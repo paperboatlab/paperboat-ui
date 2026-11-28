@@ -4,19 +4,22 @@
 // undoes the edit). Leaving the field or Enter sets the param: a number, `{ var }` for a variable's name alone,
 // `{ expr }` for anything else. Bound, it shows the name or formula in an ink outline. The list floats on the body
 // (no canvas clips it) yet is the field's surface: a click on it, or Esc while it shows, leaves the card open.
+// `matrix`: a matrix param, its rows as typed ("1 0; 0 1") or a matrix variable's name; no formula.
 // `readOnly` (an example opened read-only): the text shows, selectable, out of its well, with no list and no change.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FLOATS_FROM_FIELD } from "../dismiss.ts";
-import { isRef, nameAt, paramText, parseParam, suggestVars, type VarHint } from "./bindings.ts";
+import { isRef, nameAt, paramText, parseMatrixParam, parseParam, suggestVars, type VarHint } from "./bindings.ts";
 import type { ParamValue } from "./types.ts";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function ParamField({ value, fallback, vars, onChange, disabled, readOnly, label }: {
+export function ParamField({ value, fallback, vars, onChange, disabled, readOnly, label, matrix }: {
   value: ParamValue | undefined;
   /** Shown while `value` is unset: the param's default. */
-  fallback: number;
+  fallback: number | string;
+  /** A matrix param: rows or a variable's name, never a formula. */
+  matrix?: boolean;
   vars: readonly VarHint[];
   onChange: (v: ParamValue) => void;
   disabled?: boolean;
@@ -41,7 +44,8 @@ export function ParamField({ value, fallback, vars, onChange, disabled, readOnly
 
   /** Set the param from the edit `typed`: a number, a variable's name or a formula; nothing when unchanged. */
   const commit = (typed: string | null) => {
-    const v = typed === null || readOnly ? undefined : parseParam(typed, vars.map((x) => x.name));
+    const names = vars.map((x) => x.name);
+    const v = typed === null || readOnly ? undefined : matrix ? parseMatrixParam(typed, names) : parseParam(typed, names);
     if (v !== undefined && !same(v, value)) onChange(v);
   };
   // A press outside a floating card closes it before the field loses focus, so no blur comes: set the param as
