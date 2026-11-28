@@ -144,7 +144,7 @@ async function chooseEditorKeys(page, keys, editor = ".cm-content") {
   await page.until("the Keys dropdown", `document.querySelector('button[aria-label="Keys"]')`);
   await page.click('button[aria-label="Keys"]');
   await page.until("the Keys menu", `document.querySelector('.menu[aria-label="Keys"]')`);
-  await page.clickText('.menu[aria-label="Keys"] .menu-item', keys);
+  await page.clickText('.menu[aria-label="Keys"] .menu-item > span:first-child', keys);
   await page.until(`Keys: ${keys}`, `document.querySelector('button[aria-label="Keys"]')?.textContent.trim() === ${JSON.stringify(keys)}`);
   await page.key("Escape");
   await page.until("Settings closed", `!document.querySelector('.settings-nav')`);
