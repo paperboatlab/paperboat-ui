@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dismissOnEscape, dismissOnPress, type DismissLayer } from "../src/dismiss.ts";
+import { dismissOnEscape, dismissOnPress, FLOATS_FROM_FIELD, type DismissLayer } from "../src/dismiss.ts";
 
 const target = (id: string) => ({ id }) as unknown as EventTarget;
 const inside = (...ids: string[]) => (t: EventTarget | null) => ids.includes((t as unknown as { id: string })?.id);
@@ -53,4 +53,19 @@ test("a press on something draggable (a variable on its way to a field) closes n
   const handle = { id: "row", closest: (sel: string) => (sel === '[draggable="true"]' ? {} : null) } as unknown as EventTarget;
   assert.deepEqual(dismissOnPress([card], handle), []);
   assert.deepEqual(dismissOnPress([card], target("canvas")), [0]);
+});
+
+test("a press on a field's floating list is inside the field's surface: nothing closes", () => {
+  const card = layer("card", inside("card"));
+  const hint = { closest: (sel: string) => (sel === `[${FLOATS_FROM_FIELD}]` ? {} : null) } as unknown as EventTarget;
+  assert.deepEqual(dismissOnPress([card], hint), []);
+  assert.deepEqual(dismissOnPress([card], target("elsewhere")), [0]);
+});
+
+test("Escape in a field whose list is open closes the list, not the surface", () => {
+  const card = layer("card", inside("card"));
+  const field = (expanded: string) => ({ getAttribute: (a: string) => ({ "aria-autocomplete": "list", "aria-expanded": expanded })[a] ?? null }) as unknown as EventTarget;
+  assert.equal(dismissOnEscape([card], field("true")), undefined);
+  assert.equal(dismissOnEscape([card], field("false")), 0);
+  assert.equal(dismissOnEscape([card], target("card")), 0);
 });

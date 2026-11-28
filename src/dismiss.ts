@@ -31,6 +31,9 @@ export type DismissOptions = {
 export function dismissOnPress(open: readonly DismissLayer[], target: EventTarget | null): number[] {
   // A press that may start dragging something (a variable from the sheet) onto a surface keeps it open.
   if ((target as Element | null)?.closest?.('[draggable="true"]')) return [];
+  // A press on a list a field floats out of its surface (ParamField's variables, portaled to the body so the
+  // canvas can't clip it) is a press in that field's surface: picking from it must not close the card it is on.
+  if ((target as Element | null)?.closest?.(`[${FLOATS_FROM_FIELD}]`)) return [];
   const closing: number[] = [];
   for (let i = open.length - 1; i >= 0; i--) {
     const layer = open[i];
@@ -41,8 +44,14 @@ export function dismissOnPress(open: readonly DismissLayer[], target: EventTarge
   return closing;
 }
 
-/** The layer Escape closes: only the topmost, never a dialog under it. */
-export function dismissOnEscape(open: readonly DismissLayer[]): number | undefined {
+/** Marks a list that floats out of its field's surface (a portal): a press on it is inside that surface. */
+export const FLOATS_FROM_FIELD = "data-floats-from-field";
+
+/** The layer Escape closes: only the topmost, never a dialog under it. Escape in a field whose list is open
+ *  (a combobox, `aria-expanded`) is the field's: it closes that list, and the surface stays. */
+export function dismissOnEscape(open: readonly DismissLayer[], target: EventTarget | null = null): number | undefined {
+  const t = target as Element | null;
+  if (t?.getAttribute?.("aria-autocomplete") && t.getAttribute("aria-expanded") === "true") return undefined;
   const top = open.length - 1;
   return top >= 0 && open[top].escape ? top : undefined;
 }
