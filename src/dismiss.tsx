@@ -11,7 +11,7 @@ const onPointerDown = (event: PointerEvent) => {
 
 const onKeyDown = (event: KeyboardEvent) => {
   if (event.key !== "Escape" || event.isComposing) return;
-  const i = dismissOnEscape(layers);
+  const i = dismissOnEscape(layers, event.target);
   if (i === undefined) return;
   event.preventDefault();
   event.stopPropagation();
