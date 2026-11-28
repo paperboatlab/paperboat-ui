@@ -39,6 +39,7 @@ async function openPage(url, { width = 1400, height = 900 } = {}) {
     `--remote-debugging-port=${debug}`,
     `--user-data-dir=${profile}`,
     "--no-first-run",
+    ...process.env.CI ? ["--no-sandbox"] : [],  // CI runners (Ubuntu 24.04) keep user namespaces from the sandbox
     "--no-default-browser-check",
     "--disable-gpu",
     `--window-size=${width},${height}`,
