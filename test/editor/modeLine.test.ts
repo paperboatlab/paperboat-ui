@@ -16,7 +16,7 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
   // under node_modules, not /tmp (a shared tmpfs)
   mkdirSync("node_modules/.cache", { recursive: true });
   const dir = mkdtempSync(resolve("node_modules/.cache/mode-line-"));
-  const chrome = spawn(browser!, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1400,600", "--no-first-run", "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(browser!, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1400,600", "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore" });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let ws: WebSocket | undefined;
   try {
@@ -28,6 +28,7 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
 
     let port = "";
     for (let i = 0; i < 100 && !port; i++) { await sleep(100); const f = join(dir, "profile/DevToolsActivePort"); if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0]; }
+    assert.ok(port, "Chromium started");
     const targets: { type: string; webSocketDebuggerUrl: string }[] = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
     const sock = (ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl));
     await new Promise((r) => (sock.onopen = r));
@@ -75,7 +76,7 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
     await send("Browser.close");
   } finally {
     ws?.close();
-    if (chrome.exitCode === null) { chrome.kill(); await once(chrome, "exit"); }
+    if (chrome.exitCode === null && chrome.signalCode === null) { chrome.kill(); await once(chrome, "exit"); }
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   }
 });
