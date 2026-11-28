@@ -235,8 +235,16 @@ export function toToml(list: Variables): string {
     .join("\n\n");
 }
 
-/** A variable as a param field suggests it: its name, its type line (`typeLine`) and its value as shown (`valueText`). */
-export type VarHint = { name: string; type: string; value: string };
+/** A variable as a param field suggests it: its name, its type line (`typeLine`) and its value as shown (`valueText`);
+ *  `of`, its type (`Variable["type"]`), keeps it to the params it fits (a matrix to a matrix param). */
+export type VarHint = { name: string; type: string; value: string; of?: string };
+
+/** The variables a param of type `param` may be bound to: a number to numbers and booleans (in a formula too), a
+ *  matrix to matrices, a variable's name to any; a hint without `of` to any. */
+export function hintsFor(vars: readonly VarHint[], param: string): VarHint[] {
+  const fit = param === "number" ? ["number", "boolean"] : param === "matrix" ? ["matrix"] : null;
+  return fit ? vars.filter((v) => v.of === undefined || fit.includes(v.of)) : [...vars];
+}
 
 /** What a param field shows for `value`: a number, a variable's name, a formula. */
 export const paramText = (value: unknown): string =>
@@ -249,6 +257,12 @@ export function parseParam(text: string, names: readonly string[]): number | Ref
   const n = Number(t);
   if (Number.isFinite(n)) return n;
   return names.includes(t) ? { var: t } : { expr: t };
+}
+
+/** What the text typed into a matrix param means: a variable (a name in `names`), else the matrix's rows as typed. */
+export function parseMatrixParam(text: string, names: readonly string[]): string | Ref {
+  const t = text.trim();
+  return names.includes(t) ? { var: t } : t;
 }
 
 /** The name being typed before the caret (`ka` in `2*ka|`): where it starts; none inside a number (`1e`) or after a dot. */
