@@ -7,7 +7,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { RangeSetBuilder, StateField, type EditorState, type Extension, type Range, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { INLINE_MATH, mathHtml } from "../math.ts";
+import { INLINE_MATH, loadMath, mathHtml, mathLoaded } from "../math.ts";
 
 export type LivePreviewOptions = {
   /** A click on a link ([[note]] or [text](url)) with Ctrl/Cmd held, or on a link outside the caret's lines. */
@@ -19,7 +19,8 @@ export type LivePreviewOptions = {
   cells?: { langs: readonly string[]; mount: (el: HTMLElement, cell: { lang: string; code: string }) => void; unmount?: (el: HTMLElement) => void };
   /** "quiet" (the default): the front matter stays, small and muted; "hide": the app shows the properties. */
   frontMatter?: "quiet" | "hide";
-  /** TeX drawn with KaTeX: `$…$` in a line, `$$…$$` as a block (on by default). */
+  /** TeX drawn with KaTeX: `$…$` in a line, `$$…$$` as a block (on by default). KaTeX loads the first time
+   *  math shows; until then the TeX shows as written. */
   math?: boolean;
   /** A line that is only an embed (`![[photo.png]]`, `![alt](clip.mp4)`) drawn by the app (a picture, a
    *  player) while the caret is off it; `wiki` says which form, `target` is as written. */
@@ -43,6 +44,14 @@ class MathWidget extends WidgetType {
     const el = document.createElement(this.display ? "div" : "span");
     el.className = this.display ? "cm-lp-math-block" : "cm-lp-math";
     el.innerHTML = mathHtml(this.tex, this.display);
+    // the first math in the window: KaTeX is fetched now, the TeX shows as written until it comes
+    if (!mathLoaded()) {
+      void loadMath().then((render) => {
+        if (!el.isConnected) return;
+        el.innerHTML = render(this.tex, this.display);
+        view.requestMeasure();
+      }, () => {});
+    }
     // a click puts the caret into the TeX, which then shows as written
     el.addEventListener("mousedown", (e) => { e.preventDefault(); const at = view.posAtDOM(el); view.dispatch({ selection: { anchor: this.display ? Math.min(view.state.doc.lineAt(at).to, view.state.doc.length) : at + 1 } }); view.focus(); });
     return el;
