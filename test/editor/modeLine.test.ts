@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -16,7 +15,7 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
   // under node_modules, not /tmp (a shared tmpfs)
   mkdirSync("node_modules/.cache", { recursive: true });
   const dir = mkdtempSync(resolve("node_modules/.cache/mode-line-"));
-  const chrome = spawn(browser!, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1400,600", "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(browser!, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1400,600", "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore", detached: true });
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let ws: WebSocket | undefined;
   try {
@@ -76,7 +75,9 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
     await send("Browser.close");
   } finally {
     ws?.close();
-    if (chrome.exitCode === null && chrome.signalCode === null) { chrome.kill(); await once(chrome, "exit"); }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    // the whole group: google-chrome is a script that starts the browser
+    try { process.kill(-chrome.pid!, "SIGKILL"); } catch { /* gone already */ }
+    await sleep(300);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 });
