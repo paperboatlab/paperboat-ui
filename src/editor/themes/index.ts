@@ -68,16 +68,33 @@ function buildTheme(p: EditorPalette): Extension {
     ".cm-lintRange-error": { backgroundImage: "none", textDecoration: `underline wavy ${p.error}`, textUnderlineOffset: "3px", textDecorationSkipInk: "none" },
     ".cm-lintRange-warning, .cm-lintRange-info": { backgroundImage: "none", textDecoration: `underline dotted ${p.foreground}`, textUnderlineOffset: "3px" },
     ".cm-lint-marker-error": { content: "none" },
-    ".cm-panels": { backgroundColor: "var(--surface-raised)", color: "var(--text)", borderColor: "var(--line)" },
+    // in the editor's flow, not CodeMirror's sticky layer (z-index 300): an editor as tall as its text (a notebook
+    // cell) would pin its panels over the page. Relative and z-index 1: above the scroller, for Helix's `:` help
+    "&.cm-editor .cm-panels": { position: "relative", zIndex: "1", backgroundColor: "var(--surface-raised)", color: "var(--text)", borderColor: "var(--line)" },
     ".cm-panels-top": { borderBottom: "1px solid var(--line)" },
     ".cm-panels-bottom": { borderTop: "1px solid var(--line)" },
-    // Vim's and Helix's status line (settings.ts keymapMode): the mode, then the `:` line or the keys typed so far.
-    // `&.cm-editor`: above the modes' own colours, which come in at a higher precedence
-    "&.cm-editor .cm-vim-panel, &.cm-editor .cm-hx-status-panel, &.cm-editor .cm-hx-command-panel": {
-      font: "var(--size-2xs) var(--font-mono)", color: "var(--text-muted)", padding: "3px 10px", minHeight: "16px", gap: "12px", alignItems: "center",
+    // Vim's and Helix's status line (settings.ts keymapMode), one row on the editor's own surface: the mode, then the
+    // `:` line or the keys typed so far (Helix: its position on the right). Helix's status and command panels share the
+    // row, a panel of its own (search, lint) goes above it. `&.cm-editor`: above the modes' own styles
+    "&.cm-editor .cm-panels-bottom:has(.cm-vim-panel, .cm-hx-status-panel)": { backgroundColor: p.background, borderTop: `1px solid color-mix(in srgb, ${p.foreground} 14%, transparent)` },
+    "&.cm-editor .cm-vim-panel, &.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel)": {
+      display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 12px", font: "var(--size-2xs)/16px var(--font-mono)", color: p.gutterText,
     },
-    "&.cm-editor .cm-vim-panel > span:first-child, &.cm-editor .cm-hx-status-panel > span:first-child": { color: "var(--text)", fontWeight: "600", letterSpacing: "0.04em" },
-    "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "var(--size-2xs) var(--font-mono)", color: "var(--text)" },
+    "&.cm-editor .cm-vim-panel": { padding: "2px 10px", minHeight: "0" },
+    "&.cm-editor .cm-vim-panel > span:first-child + span, &.cm-editor .cm-vim-panel > div ~ span": { display: "none" },  // the spacer; the keys again (`:`) behind the `:` line
+    "&.cm-editor .cm-hx-status-panel": { display: "contents" },
+    "&.cm-editor .cm-hx-status-panel > span": { order: "2", padding: "2px 0" },
+    "&.cm-editor .cm-hx-status-panel > span:first-child": { order: "0", paddingLeft: "10px" },
+    "&.cm-editor .cm-hx-status-panel > span:last-child": { paddingRight: "10px" },
+    "&.cm-editor .cm-hx-status-panel > span:empty": { display: "none" },
+    "&.cm-editor .cm-hx-command-panel": { order: "1", flex: "1", minWidth: "0", minHeight: "0", padding: "2px 0" },
+    "&.cm-editor .cm-hx-command-popup": { backgroundColor: "var(--surface-raised)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-1)", marginBottom: "4px" },
+    "&.cm-editor .cm-hx-command-popup:not(:has(> :not([hidden]):not(:empty)))": { display: "none" },
+    "&.cm-editor .cm-hx-command-help": { border: "0", fontFamily: "var(--font-sans)" },
+    "&.cm-editor .cm-hx-command-autocomplete": { padding: "4px 8px", gap: "2px 8px" },
+    "&.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel) > :not(.cm-hx-status-panel, .cm-hx-command-panel)": { flexBasis: "100%", order: "-1" },
+    "&.cm-editor .cm-vim-panel > span:first-child, &.cm-editor .cm-hx-status-panel > span:first-child": { color: p.foreground, fontWeight: "600", letterSpacing: "0.04em" },
+    "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "inherit", color: p.foreground, height: "16px", padding: "0", margin: "0", border: "0", background: "transparent" },
     "&.cm-editor .cm-hx-selected-option": { backgroundColor: "color-mix(in srgb, var(--accent) var(--tint), transparent)", borderRadius: "var(--radius-sm)" },
     // the block cursor of normal mode: the caret's colour, see-through so the letter under it reads
     "&.cm-editor .cm-fat-cursor, &.cm-editor .cm-hx-block-cursor .cm-hx-cursor": { background: `color-mix(in srgb, ${p.cursor} 40%, transparent)` },
