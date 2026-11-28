@@ -65,6 +65,10 @@
     "./workspace": {
       "types": "./src/workspace/index.ts",
       "default": "./src/workspace/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/browser.ts",
+      "default": "./src/testing/browser.ts"
     }
   },
   "publishConfig": {
