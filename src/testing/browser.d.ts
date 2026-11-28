@@ -32,5 +32,5 @@ export function openPage(url: string, size?: { width?: number; height?: number }
  */
 export function chooseEditorKeys(page: Page, keys: "Standard" | "Vim" | "Helix", editor?: string): Promise<void>;
 
-/** The text of the editor's mode line (Vim's `--NORMAL--`, Helix's `NOR`), or "" without one. */
+/** The editor's mode (Vim's `--NORMAL--`, Helix's `NOR`), or "" with the Standard keys. */
 export function modeLine(page: Page): Promise<string>;

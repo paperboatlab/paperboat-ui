@@ -150,7 +150,7 @@ async function chooseEditorKeys(page, keys, editor = ".cm-content") {
   await page.until("Settings closed", `!document.querySelector('.settings-nav')`);
   await page.run(`document.querySelector(${JSON.stringify(editor)})?.focus()`);
 }
-const modeLine = (page) => page.run(`(document.querySelector('.cm-vim-panel, .cm-panels-bottom .cm-panel')?.textContent ?? "").trim()`);
+const modeLine = (page) => page.run(`(document.querySelector('.cm-vim-panel, .cm-hx-status-panel > span:first-child')?.textContent ?? "").trim()`);
 export {
   browser,
   chooseEditorKeys,
