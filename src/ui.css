@@ -231,7 +231,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .menu-note { padding: 6px 10px 3px; font-size: var(--size-meta); color: var(--text-muted); }
 .menu-group { padding: 6px 10px 3px; }
 
-.toasts { position: fixed; right: var(--gutter); bottom: var(--gutter); z-index: var(--z-toast); display: flex; flex-direction: column; width: var(--toast-width); }
+.toasts { position: fixed; right: var(--gutter); bottom: var(--gutter); z-index: var(--z-toast); display: flex; flex-direction: column; width: var(--toast-width); max-width: calc(100vw - 2 * var(--gutter)); } /* never past the window (pb#63) */
 .toast { display: flex; gap: 12px; align-items: center; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-1); animation: pb-toast-in var(--glide); }
 /* leaving: fade on --motion, then the slot closes up on --glide so the stack slides down */
 .toast-slot { display: grid; grid-template-rows: 1fr; margin-top: var(--toast-gap); }
@@ -242,8 +242,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .toast-slot.out .toast { opacity: 0; transition: opacity var(--motion); }
 @keyframes pb-toast-in { from { opacity: 0; transform: translateY(var(--toast-rise)); } }
 .toast > div { flex: 1; min-width: 0; }
-.toast b { display: block; font-weight: 600; font-size: var(--size-sm); }
-.toast small { color: var(--text-muted); font: var(--size-meta) var(--font-mono); }
+.toast b { display: block; font-weight: 600; font-size: var(--size-sm); overflow-wrap: anywhere; }
+.toast small { display: block; color: var(--text-muted); font: var(--size-meta) var(--font-mono); overflow-wrap: anywhere; } /* a long path or URL wraps */
 .toast-mark { flex: none; color: var(--accent-text); }
 .toast-mark.warn, .popover.notifications li .toast-mark.warn { color: var(--text); } /* a warning: ink, never red */
 .toast:has(.toast-acts) { align-items: flex-start; }
@@ -263,7 +263,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .popover.notifications li + li { border-top: 1px solid var(--line); border-radius: 0; }
 .popover.notifications li > div { flex: 1; min-width: 0; }
 .popover.notifications li b { display: block; font-weight: 600; font-size: var(--size-xs); }
-.popover.notifications li small { color: var(--text-muted); font: var(--size-3xs) var(--font-mono); }
+.popover.notifications li small { color: var(--text-muted); font: var(--size-3xs) var(--font-mono); overflow-wrap: anywhere; }
 .popover.notifications li.failed b, .popover.notifications li.failed .toast-mark { color: var(--danger-text); }
 .popover.notifications li .toast-mark { color: var(--accent-text); }
 .popover.notifications time { flex: none; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); }
