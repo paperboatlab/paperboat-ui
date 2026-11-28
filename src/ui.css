@@ -106,6 +106,28 @@ kbd.pb-kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); b
 .well.sm { min-height: 26px; height: 26px; padding: 0 8px; }  /* a compact form: an open row's editor */
 .well input, .well select { all: unset; flex: 1; min-width: 0; font: inherit; color: inherit; }
 .well em { font-style: normal; color: var(--text-muted); margin-left: auto; }
+/* a dropdown (Select.tsx): the well shows the choice and a chevron, and opens the kit's menu with the choice checked */
+.select-wrap { position: relative; display: inline-flex; min-width: 0; }
+.well.select { all: unset; box-sizing: border-box; min-height: 30px; display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 8px 0 10px; background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md); font: var(--size-xs) var(--font-mono); color: var(--text); cursor: pointer; white-space: nowrap; }
+.well.select.sm { min-height: 26px; height: 26px; padding: 0 6px 0 8px; }
+.well.select:hover { box-shadow: var(--well-shadow), 0 0 0 1px var(--line); }
+.well.select[aria-expanded="true"] { box-shadow: var(--well-shadow), 0 0 0 1px var(--line-strong); }
+.well.select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.well.select:disabled { opacity: 0.45; cursor: default; }
+.well.select.read-only { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+.well.select .select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.well.select .chev { flex: none; color: var(--text-muted); transition: transform var(--motion); }
+.well.select[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.select-menu { position: absolute; left: 0; top: calc(100% + 6px); min-width: max(100%, 140px); width: max-content; max-height: 320px; overflow: auto; }
+.select-menu.up { top: auto; bottom: calc(100% + 6px); }
+.select-menu.end { left: auto; right: 0; }
+/* a native <select> in a well (or one): its arrow was unset with the rest, so it read as a text field. A chevron in
+   the text's ink at its right says it opens; Select.tsx is the kit's dropdown, this is the fallback. */
+.well > select, select.well { appearance: none; cursor: pointer; padding-right: 18px;
+  background-image: linear-gradient(45deg, transparent 50%, color-mix(in srgb, currentColor 60%, transparent) 50%), linear-gradient(135deg, color-mix(in srgb, currentColor 60%, transparent) 50%, transparent 50%);
+  background-repeat: no-repeat; background-size: 5px 5px; background-position: calc(100% - 9px) 55%, calc(100% - 4px) 55%; }
+select.well { padding-right: 24px; background-color: var(--surface-well); background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; }
+.well > select.read-only, select.well.read-only, .well > select:disabled { background-image: none; cursor: default; }
 .field-error { font-size: var(--size-2xs); color: var(--danger-text); }
 /* Read-only (an example opened read-only, articula#57): the value stays in ink, selectable and copyable, but out
    of its well: no recess, only the panel's line around it, and no hover or text caret. NumberField, ParamField

@@ -26,6 +26,7 @@ export { Spinner } from "./Spinner.tsx";
 export { Splash } from "./Splash.tsx";
 export { GLYPH_FRAMES, GLYPH_FALLBACK, GLYPH_FRAME_MS } from "./glyphs.ts";
 export { Segmented, Tabs, Switch } from "./controls.tsx";
+export { Select, type SelectOption } from "./Select.tsx";
 export { Notifications, Toasts, useToasts, type Note, type Toast } from "./Toasts.tsx";
 export { RuntimeMark, RuntimesKey, type RuntimesKeyProps } from "./RuntimesKey.tsx";
 export { runtimeIcon, runtimeLine, runtimeLogo, runtimesLabel, runtimesSummary, STATE_WORDS, type Runtime, type RuntimeState, type RuntimesSummary } from "./runtimes.ts";
