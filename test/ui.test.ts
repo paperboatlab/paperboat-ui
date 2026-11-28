@@ -132,6 +132,12 @@ test("toasts: a warning, and one that offers a key, wait for the user; the warni
   assert.match(read("Toasts.tsx"), /name="warning"/);
 });
 
+test("toasts: never wider than the window, a long word wraps (paperboat#63)", () => {
+  assert.match(read("ui.css"), /\.toasts \{[^}]*max-width: calc\(100vw - 2 \* var\(--gutter\)\)/);
+  assert.match(read("ui.css"), /\.toast small \{[^}]*overflow-wrap: anywhere/);
+  assert.match(read("ui.css"), /\.toast b \{[^}]*overflow-wrap: anywhere/);
+});
+
 test("notifications: newest first, an update moves its entry up, at most LOG_MAX", async () => {
   const { record, ago, LOG_MAX } = await import("../src/toast.ts");
   let log = record([], { id: 1, title: "Pulling", state: "working", at: 1 });
