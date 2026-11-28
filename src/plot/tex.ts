@@ -1,6 +1,7 @@
 // MATLAB text conversion, without React: the `tex` interpreter's subscripts, superscripts and
-// Greek commands, and the `latex` interpreter's `$…$` maths. TexText renders these parts.
-import katex from "katex";
+// Greek commands, and the `latex` interpreter's `$…$` maths. TexText renders these parts. KaTeX loads
+// the first time a figure has math (`loadMath`); until then the maths shows as written.
+import { katexNow, loadKatex } from "../math.ts";
 
 export type Interpreter = "tex" | "latex" | "none";
 
@@ -120,28 +121,23 @@ function latexParts(source: string): Array<{ text: string; math: boolean }> {
   return parts;
 }
 
-const katexHtml = (math: string) => {
-  try {
-    return katex.renderToString(math, {
-      throwOnError: false,
-      strict: false,
-      output: "html",
-      trust: false,
-      errorColor: "#b42318",  // the danger red
-    });
-  } catch {
-    return "";
-  }
+/** The math as HTML, or nothing (it shows as written) while KaTeX loads: TexText draws again once it has. */
+const katexHtml = (math: string): string | undefined => {
+  const k = katexNow();
+  if (!k) { void loadKatex().catch(() => {}); return undefined; }
+  return k.figureHtml(math);
 };
 
-/** The parts of a MATLAB string, each either plain or KaTeX HTML. */
-export function texParts(text: string, interpreter: Interpreter = "tex"): Array<{ text: string; html?: string }> {
+/** The parts of a MATLAB string, each either plain or KaTeX HTML. A part that is math says so (`math`);
+ *  its `html` is missing until KaTeX has loaded (`loadMath()`), and its text shows as written. */
+export function texParts(text: string, interpreter: Interpreter = "tex"): Array<{ text: string; html?: string; math?: true }> {
   if (!text) return [];
   if (interpreter === "none") return [{ text }];
+  const math = (text: string, tex: string) => { const html = katexHtml(tex); return html === undefined ? { text, math: true as const } : { text, html, math: true as const }; };
   if (interpreter === "latex") {
     const parts = latexParts(text);
-    if (parts.some((p) => p.math)) return parts.map((p) => (p.math ? { text: p.text, html: katexHtml(p.text) } : { text: p.text }));
-    return MATH.test(text) ? [{ text, html: katexHtml(texToMath(text)) }] : [{ text }];
+    if (parts.some((p) => p.math)) return parts.map((p) => (p.math ? math(p.text, p.text) : { text: p.text }));
+    return MATH.test(text) ? [math(text, texToMath(text))] : [{ text }];
   }
-  return TEX.test(text) ? [{ text, html: katexHtml(texToMath(text)) }] : [{ text }];
+  return TEX.test(text) ? [math(text, texToMath(text))] : [{ text }];
 }

@@ -508,6 +508,8 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .cm-live .cm-lp-embed { padding: 6px 0; font-family: var(--font-sans); white-space: normal; cursor: text; }
 .cm-live .cm-lp-math { cursor: text; }
 .cm-live .cm-lp-math-src, .cm-live .cm-lp-math-src * { font-family: var(--font-mono); color: var(--text-muted) !important; }
+.pb-math-pending { font-family: var(--font-mono); color: var(--text-muted); background: none; }
+.pb-math-pending-block { display: block; text-align: center; white-space: pre-wrap; }
 .cm-live .cm-lp-math-block { padding: 6px 0; text-align: center; cursor: text; overflow-x: auto; }
 .cm-live .cm-lp-cell { padding: 6px 0; font-family: var(--font-sans); white-space: normal; cursor: text; }
 .pb-editor .cm-editor.cm-focused { outline: none; }
