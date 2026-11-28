@@ -70,6 +70,15 @@ test("the list: rows under their headings, the picked one selected, a pill each"
   assert.match(dense, /<b>base<\/b><small>0<\/small><\/span><\/div>/, "a count of 0 is said, and no end");
 });
 
+test("a toolkit's own icon takes the mark's place, in a row and in the head", async () => {
+  const { h, html, ToolkitList, ToolkitHead } = await components();
+  const art = h("img", { src: "tk.svg", alt: "" });
+  const row: string = html(h(ToolkitList, { toolkits: [{ name: "mine", installed: false, art }, { name: "plain", installed: true }], onSelect: () => {} }));
+  assert.match(row, /class="tk-mark absent art" aria-hidden="true"><img src="tk.svg" alt=""\/><\/span>/);
+  assert.match(row, /class="tk-mark"[^>]*><svg class="pb-icon/, "no art: the registry's icon");
+  assert.match(html(h(ToolkitHead, { toolkit: { name: "mine", installed: true, art } })), /class="tk-mark big art"[^>]*><img src="tk.svg"/);
+});
+
 test("the head and the cards: version, short repository, licence, kind, the app's keys", async () => {
   const { h, html, ToolkitHead, ToolkitCard, ToolkitBlocks } = await components();
   const m: string = html(h(ToolkitHead, { toolkit: { name: "control", version: "0.1.2", repo: "https://github.com/paperboatlab/simplicial-toolkit-control.git", licence: "GPL-3.0", kind: "optional", installed: true }, actions: h("button", null, "Install") }));

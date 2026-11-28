@@ -53,12 +53,15 @@ const BLOCKS = [
   { name: "Sine wave", kind: "source", description: "A sine of the run's time: amplitude, frequency and phase.", ports: "– → y", toolkit: "signal", plate: "∿" },
   { name: "Step", kind: "source", description: "Steps from one value to another at a time.", ports: "– → y", toolkit: "signal", plate: "⌐" },
   { name: "PID", kind: "function", description: "Proportional, integral and derivative, with its limits.", ports: "r, y → u", toolkit: "control", plate: "PID" },
+  { name: "Tank model", kind: "function", description: "Imported from Articula: the tank's level from its inflow.", ports: "q → h", toolkit: "mine", plate: "▭" },
   { name: "Kalman", kind: "function", description: "A steady state Kalman filter of a linear plant.", ports: "u, y → x̂", toolkit: "control", plate: "K" },
 ];
 const LIBRARY: (Toolkit & { count?: number })[] = [
   { name: "math", kind: "built in", installed: true, group: "Built in" },
   { name: "signal", kind: "built in", installed: true, group: "Built in" },
   { name: "control", kind: "optional · 0.1.2", installed: true, group: "Installed" },
+  // a toolkit with its own icon (Toolkit.art): the User toolkit's blocks, say (simplicial#82)
+  { name: "mine", kind: "user", installed: true, group: "User toolkit", art: <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="var(--accent)" /><path d="M5 8h6M8 5v6" stroke="var(--surface-raised)" strokeWidth="1.5" /></svg> },
   { name: "opencv", kind: "optional", installed: false, group: "Not installed", blocks: ["gray", "blur", "canny", "threshold"], repo: REGISTRY[3].repo, description: REGISTRY[3].description },
 ];
 

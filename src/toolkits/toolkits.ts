@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 // Toolkits, pure: what a toolkit is to the kit's views (Toolkits.tsx), its repository in short, the list's headings,
 // what a pill says, and the arrows in a grid of block cards.
 
@@ -17,6 +19,9 @@ export interface Toolkit {
   licence?: string;
   /** The block types it adds. */
   blocks?: string[];
+  /** The toolkit's own icon, drawn in its mark in place of the kit's (an <img> of its icon file, its own <svg>): a
+   *  toolkit brings its art as it brings its blocks' plates. Not a registry icon (icons.toml): those go by name. */
+  art?: ReactNode;
   /** The heading the list puts it under ("Built in", "Not installed"); toolkits in a row with the same one share it. */
   group?: string;
 }

@@ -27,6 +27,11 @@
 .tk-mark .pb-icon { width: 20px; height: 20px; }
 .tk-mark.big .pb-icon { width: 24px; height: 24px; }
 .tk-mark.absent { background: none; border-style: dashed; color: var(--text-muted); }
+/* a toolkit's own icon (Toolkit.art): fills the icon's room, its colours its own; greyed while not installed */
+.tk-mark.art > :is(img, svg) { width: 20px; height: 20px; object-fit: contain; }
+.tk-mark.big.art > :is(img, svg) { width: 24px; height: 24px; }
+.tk-row.dense .tk-mark.art > :is(img, svg) { width: 15px; height: 15px; }
+.tk-mark.art.absent > :is(img, svg) { opacity: 0.55; filter: grayscale(1); }
 
 /* one toolkit: its head, its cards */
 .tk-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; }

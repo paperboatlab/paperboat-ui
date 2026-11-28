@@ -8,9 +8,14 @@ import type { IconName } from "../icons.ts";
 import { Pill, Tag } from "../Pill.tsx";
 import { shortRepo, toolkitGroups, toolkitState, type Toolkit } from "./toolkits.ts";
 
-/** The toolkit's mark: the open box in a tile, dashed while it isn't installed. `big` in a head. */
-export function ToolkitMark({ installed = true, big, icon = "extensions" }: { installed?: boolean; big?: boolean; icon?: IconName }) {
-  return <span className={`tk-mark${big ? " big" : ""}${installed ? "" : " absent"}`} aria-hidden="true"><Icon name={icon} size={big ? 22 : undefined} /></span>;
+/** The toolkit's mark: a registered icon (the open box by default) in a tile, dashed while it isn't installed; `art`, the
+ *  toolkit's own icon, in its place when it has one. `big` in a head. */
+export function ToolkitMark({ installed = true, big, icon = "extensions", art }: { installed?: boolean; big?: boolean; icon?: IconName; art?: ReactNode }) {
+  return (
+    <span className={`tk-mark${big ? " big" : ""}${installed ? "" : " absent"}${art ? " art" : ""}`} aria-hidden="true">
+      {art ?? <Icon name={icon} size={big ? 22 : undefined} />}
+    </span>
+  );
 }
 
 /** Installed (quiet), available (plain), or the work going on (working). */
@@ -40,7 +45,7 @@ export function ToolkitRow({ toolkit, selected, onSelect, sub, end, icon, title,
   return (
     <div className={`tk-row${dense ? " dense" : ""}${toolkit.installed ? "" : " absent"}`} role="option" aria-selected={!!selected} tabIndex={0} title={title}
       data-toolkit={toolkit.name} onClick={onSelect} onKeyDown={onKey}>
-      <ToolkitMark installed={toolkit.installed} icon={icon} />
+      <ToolkitMark installed={toolkit.installed} icon={icon} art={toolkit.art} />
       <span className="tk-row-name"><b>{toolkit.name}</b>{what !== undefined && what !== null && what !== "" && <small>{what}</small>}</span>
       {end === undefined ? <ToolkitPill toolkit={toolkit} /> : end ?? (dense ? null : <span />)}
     </div>
@@ -81,7 +86,7 @@ export function ToolkitList<T extends Toolkit>({ toolkits, selected, onSelect, l
 export function ToolkitHead({ toolkit, tags, actions, flush }: { toolkit: Toolkit; tags?: ReactNode; actions?: ReactNode; flush?: boolean }) {
   return (
     <div className={`tk-head${flush ? " flush" : ""}`}>
-      <ToolkitMark big />
+      <ToolkitMark big art={toolkit.art} />
       <div className="tk-head-text">
         <div className="tk-name">{toolkit.name}{toolkit.version && <small>{toolkit.version}</small>}</div>
         <div className="tk-tags">
