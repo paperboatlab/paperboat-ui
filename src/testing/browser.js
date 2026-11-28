@@ -15,6 +15,8 @@ function browser() {
   if (onPath("flatpak") && spawnSync("flatpak", ["info", "org.chromium.Chromium"], { stdio: "ignore" }).status === 0) return ["flatpak", ["run", "org.chromium.Chromium"]];
   return null;
 }
+/** The browser and the processes it started (its group). */
+const stop = (proc) => { try { process.kill(-proc.pid, "SIGTERM"); } catch { proc.kill(); } };
 const NAMED = {
   Escape: ["Escape", 27],
   Enter: ["Enter", 13, "\r"],
@@ -41,7 +43,7 @@ async function openPage(url, { width = 1400, height = 900 } = {}) {
     "--disable-gpu",
     `--window-size=${width},${height}`,
     url
-  ], { stdio: "ignore" });
+  ], { stdio: "ignore", detached: true });  // its own process group: close() ends its helpers with it
   let ws = "";
   for (let i = 0; i < 160 && !ws; i++) {
     await sleep(250);
@@ -51,7 +53,7 @@ async function openPage(url, { width = 1400, height = 900 } = {}) {
     }
   }
   if (!ws) {
-    proc.kill();
+    stop(proc);
     throw new Error("the browser didn't start");
   }
   const sock = new WebSocket(ws);
@@ -124,7 +126,7 @@ async function openPage(url, { width = 1400, height = 900 } = {}) {
     },
     async close() {
       sock.close();
-      proc.kill();
+      stop(proc);
       await new Promise((r) => {
         if (proc.exitCode !== null) r(null);
         else {
@@ -132,7 +134,8 @@ async function openPage(url, { width = 1400, height = 900 } = {}) {
           setTimeout(r, 3e3);
         }
       });
-      fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      await sleep(200);  // a helper may still be writing its last files
+      try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a temporary folder left behind */ }
     }
   };
   return page;
