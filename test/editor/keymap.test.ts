@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { DEFAULT_EDITOR_SETTINGS, keymapMode } from "../../src/editor/settings.ts";
+import { DEFAULT_EDITOR_SETTINGS, editorKeyCommands, keymapMode, type EditorSettings } from "../../src/editor/settings.ts";
 import { configTemplate, readConfig } from "../../src/editor/useEditorSettings.ts";
 import { patchToml } from "../../src/toml.ts";
 
@@ -38,4 +38,15 @@ test("switching the keys reconfigures the mode's compartment in place", () => {
   const back = switchTo(helix, "standard");
   assert.deepEqual([bindings(back), inputs(back)], [0, 0]);
   assert.equal(back.doc.toString(), "x = 1");
+});
+
+test("Editor keys: Standard, Vim and Helix as Edit menu commands, the chosen one checked; picking one sets the keymap", () => {
+  let got: EditorSettings | undefined;
+  const cmds = editorKeyCommands({ ...DEFAULT_EDITOR_SETTINGS, keymap: "vim" }, (s) => { got = s; });
+  assert.deepEqual(cmds.map((c) => [c.label, c.menu, c.checked]), [["Editor keys: Standard", "edit", false], ["Editor keys: Vim", "edit", true], ["Editor keys: Helix", "edit", false]]);
+  cmds[2].run();
+  assert.equal(got?.keymap, "helix");
+  got = undefined;
+  cmds[1].run();  // already Vim: nothing to write
+  assert.equal(got, undefined);
 });
