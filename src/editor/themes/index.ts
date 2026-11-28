@@ -94,9 +94,17 @@ function buildTheme(p: EditorPalette): Extension {
     "&.cm-editor .cm-hx-command-autocomplete": { padding: "4px 8px", gap: "2px 8px" },
     "&.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel) > :not(.cm-hx-status-panel, .cm-hx-command-panel)": { flexBasis: "100%", order: "-1" },
     "&.cm-editor .cm-vim-panel > span:first-child, &.cm-editor .cm-hx-status-panel > span:first-child": { color: p.foreground, fontWeight: "600", letterSpacing: "0.04em" },
-    // the `:` input takes the room left, never its own 20 characters: a narrow editor would scroll the row sideways
-    "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "inherit", color: p.foreground, height: "16px", padding: "0", margin: "0", border: "0", background: "transparent", flex: "1", width: "0", minWidth: "0" },
-    "&.cm-editor .cm-vim-panel div, &.cm-editor .cm-vim-panel div > span, &.cm-editor .cm-hx-command-panel-flex > span": { minWidth: "0" },
+    // the `:` and `/` inputs take the room left, never their own 20 characters (a narrow editor would push the row
+    // sideways), and never less than 8: what is typed stays readable
+    "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "inherit", color: p.foreground, height: "16px", padding: "0", margin: "0", border: "0", background: "transparent", flex: "1", width: "0", minWidth: "8ch" },
+    "&.cm-editor .cm-vim-panel div": { minWidth: "0" },
+    // Vim's `/` hint ("(JavaScript regexp: set pcre)") gives way first, on one line
+    "&.cm-editor .cm-vim-panel div > span + span": { flex: "0 1 auto", minWidth: "0", marginLeft: "12px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
+    // Helix's pending keys: their own width, not its 8em; its position gives way while a command is typed
+    "&.cm-editor .cm-hx-command-panel-flex > span:last-child": { minWidth: "0 !important" },
+    "&.cm-editor .cm-hx-command-panel-flex > span:first-child": { minWidth: "0" },
+    "&.cm-editor .cm-hx-command-panel-flex > span:first-child > span:first-child": { flex: "0 1 auto", minWidth: "0", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },  // "search:" gives way too
+    "&.cm-editor .cm-panels-bottom:has(.cm-hx-command-input) .cm-hx-status-panel > span:last-child": { display: "none" },
     "&.cm-editor .cm-hx-selected-option": { backgroundColor: "color-mix(in srgb, var(--accent) var(--tint), transparent)", borderRadius: "var(--radius-sm)" },
     // the block cursor of normal mode: the caret's colour, see-through so the letter under it reads
     "&.cm-editor .cm-fat-cursor, &.cm-editor .cm-hx-block-cursor .cm-hx-cursor": { background: `color-mix(in srgb, ${p.cursor} 40%, transparent)` },
