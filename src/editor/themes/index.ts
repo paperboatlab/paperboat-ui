@@ -81,7 +81,7 @@ function buildTheme(p: EditorPalette): Extension {
       display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 12px", font: "var(--size-2xs)/16px var(--font-mono)", color: p.gutterText,
     },
     "&.cm-editor .cm-vim-panel": { padding: "2px 10px", minHeight: "0" },
-    "&.cm-editor .cm-vim-panel > span:first-child + span, &.cm-editor .cm-vim-panel > div ~ span": { display: "none" },  // the spacer; the keys again (`:`) behind the `:` line
+    "&.cm-editor .cm-vim-panel > span:first-child + span, &.cm-editor .cm-vim-panel > div:has(input) ~ span": { display: "none" },  // the spacer; the keys again (`:`) behind the `:` line (not behind "recording @q")
     "&.cm-editor .cm-hx-status-panel": { display: "contents" },
     "&.cm-editor .cm-hx-status-panel > span": { order: "2", padding: "2px 0" },
     "&.cm-editor .cm-hx-status-panel > span:first-child": { order: "0", paddingLeft: "10px" },

@@ -71,6 +71,13 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
       }
       await type("Escape");
       await type("Escape");
+      if (box.startsWith("vim")) {
+        // recording a macro: "recording @a", and the keys typed so far still show beside it
+        for (const k of ["q", "a", "d"]) await type(k);
+        const shown = await ev<string>(`document.getElementById("${box}").querySelector(".cm-vim-panel").innerText`);
+        assert.match(shown, /recording @a\s+d$/, `${box}, recording: ${JSON.stringify(shown)}`);
+        for (const k of ["Escape", "q"]) await type(k);
+      }
     }
     await send("Browser.close");
   } finally {
