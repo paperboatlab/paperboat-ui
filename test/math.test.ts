@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { INLINE_MATH, mathHtml } from "../src/math.ts";
+import { INLINE_MATH, loadMath, mathHtml, mathLoaded } from "../src/math.ts";
 
 const found = (s: string) => [...s.matchAll(INLINE_MATH)].map((m) => m[1]);
 
@@ -12,7 +12,17 @@ test("inline math is $…$, not a price, not \\$, not $$", () => {
   assert.deepEqual(found("escaped $a\\$b$ inside"), ["a\\$b"]);
 });
 
-test("math renders, and a mistake shows instead of throwing", () => {
+test("KaTeX loads the first time math is drawn: the TeX as written until then", async () => {
+  assert.equal(mathLoaded(), false);
+  assert.equal(mathHtml("a<b"), '<code class="pb-math-pending">a&lt;b</code>');
+  const render = await loadMath();
+  assert.equal(mathLoaded(), true);
+  assert.equal(await loadMath(), render);   // once
+  assert.match(render("x^2"), /katex/);
+});
+
+test("math renders, and a mistake shows instead of throwing", async () => {
+  await loadMath();
   assert.match(mathHtml("x^2"), /katex/);
   assert.match(mathHtml("\\frac{1}{2}", true), /katex-display/);
   assert.match(mathHtml("\\notacommand{x}"), /#cc0000|katex-error/);

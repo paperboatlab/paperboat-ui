@@ -2,7 +2,7 @@
 // lint and completion. Julia, Python and Modelica ask their runtime (paperboat-runtime/0 `lint` and
 // `complete`, through the app's session); JSON, TOML and Markdown are checked here. One folder per
 // language in lang/; the app only says which session serves which runtime.
-import type { Extension } from "@codemirror/state";
+import type { Extension, Text } from "@codemirror/state";
 
 export type Problem = { from: number; to: number; severity: "error" | "warning" | "info"; message: string };
 export type Completion = { label: string; detail?: string; kind?: "function" | "variable" | "keyword" | "type" | "constant" | "text" };
@@ -21,6 +21,8 @@ export type Language = {
   runtime?: "julia" | "python" | "omc";
   grammar: () => Extension;
   lint?: (code: string, session?: Session) => Promise<Problem[]>;
+  /** `code` is what completion needs, not the file: the statement the cursor is in, from its first line up
+   *  to the cursor (`completionText`); `pos` and the answer's offsets are in it. */
   complete?: (code: string, pos: number, session?: Session) => Promise<Completions | null>;
   /** Its `\name` abbreviations (Julia's \alpha → α): Tab expands one, typing `\al` offers them; no session needed. */
   abbreviations?: () => ReadonlyMap<string, string>;
@@ -62,4 +64,20 @@ export async function runtimeComplete(code: string, pos: number, session?: Sessi
   const r = (await session.request("complete", { code, pos: toBytes(code, pos) })) as { matches: string[]; start: number; end: number };
   if (!r.matches.length) return null;
   return { from: fromBytes(code, r.start), to: fromBytes(code, r.end), options: r.matches.map((label) => ({ label })) };
+}
+
+/** At most this many lines go back from the cursor for a completion. */
+export const COMPLETE_LINES = 200;
+// a line that goes on with the statement above it: indented, blank, a comment, a closing bracket, or `end`,
+// `else`… (a top-level block's own words in Julia and Python)
+const GOES_ON = /^(?:$|[\s#)\]}]|(?:end|else|elseif|elif|except|catch|finally)\b)/;
+
+/** What a completion sends to the runtime: the text from the first line of the statement the cursor is in
+ *  (the last line before it that starts at the margin, at most COMPLETE_LINES back) up to the cursor. The
+ *  runtime completes from what is before the cursor, and the whole file went with every key: 26 KB for
+ *  4,000 lines, all of it parsed again. `from`: where that text starts in the document. */
+export function completionText(doc: Text, pos: number, max = COMPLETE_LINES): { from: number; code: string } {
+  let line = doc.lineAt(pos);
+  for (let n = 0; n < max && line.number > 1 && GOES_ON.test(line.text); n++) line = doc.line(line.number - 1);
+  return { from: line.from, code: doc.sliceString(line.from, pos) };
 }

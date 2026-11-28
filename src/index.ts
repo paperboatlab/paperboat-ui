@@ -55,4 +55,4 @@ export { VariableList, VariableGroup, VariableRow } from "./VariableList.tsx";
 export { typeLine, valueText } from "./variables.ts";
 export * from "./valueTable.ts";
 export { compareVersions, newerRelease } from "./versions.ts";
-export { mathHtml, INLINE_MATH } from "./math.ts";
+export { mathHtml, loadMath, mathLoaded, INLINE_MATH, type MathRender } from "./math.ts";

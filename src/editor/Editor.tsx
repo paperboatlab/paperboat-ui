@@ -13,10 +13,11 @@ import {
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
-import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus, type CompletionContext, type CompletionSource } from "@codemirror/autocomplete";
+import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus, type CompletionSource } from "@codemirror/autocomplete";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { abbreviationSource, expandAbbreviation } from "./abbreviations.ts";
 import { gitGutter } from "./gitGutter.ts";
+import { completionOf } from "./completion.ts";
 import type { Language, Session } from "./language.ts";
 import { paletteOf, themeExtension } from "./themes/index.ts";
 import { keymapMode, saveKey, type EditorSettings } from "./settings.ts";
@@ -47,8 +48,6 @@ const tabKey = (language: Language): Extension => {
 /** The app's keys run first, ahead of a mode that would take them (vim's own keydown handler included). */
 const appKeysFirst = Prec.highest(EditorView.domEventHandlers({ keydown: (e, view) => runScopeHandlers(view, e, "pb-app") }));
 
-const KIND: Record<string, string> = { function: "function", variable: "variable", keyword: "keyword", type: "type", constant: "constant", text: "text" };
-
 /** The language's lint, as CodeMirror diagnostics; quiet while the code is being typed (400 ms). */
 const lintOf = (language: Language, session?: Session): Extension =>
   language.lint
@@ -60,19 +59,6 @@ const lintOf = (language: Language, session?: Session): Extension =>
         }
       }, { delay: 400 })]
     : [];
-
-const completionOf = (language: Language, session?: Session): CompletionSource | null =>
-  language.complete
-    ? async (ctx: CompletionContext) => {
-        // a `\name` is the language's own table's when it has one (abbreviationSource), else the runtime's
-        if (language.abbreviations && ctx.matchBefore(/\\[^\s\\]*$/u)) return null;
-        // a name of letters in any script (α_max, résumé), or a `\name` the runtime turns into its symbol
-        if (!ctx.explicit && !ctx.matchBefore(/(?:[\p{L}\p{M}\p{N}_.!]{2,}|\\[^\s\\]+)$/u)) return null;
-        const r = await language.complete!(ctx.state.doc.toString(), ctx.pos, session).catch(() => null);
-        // the runtime has matched them: `\alpha`'s α would never match what was typed again here
-        return r && { from: r.from, to: r.to, filter: false, options: r.options.map((o) => ({ label: o.label, detail: o.detail, type: KIND[o.kind ?? ""] })) };
-      }
-    : null;
 
 export type EditorPos = { line: number; col: number; selected: number };
 
