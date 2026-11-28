@@ -55,16 +55,17 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
       await sleep(300);
       for (const step of ["mode", "command"]) {
         if (step === "command") { await type(":"); await type("w"); }
-        const m = await ev<{ panel: number[]; editor: number[]; lastLine: number[]; last: string; typing: boolean; rows: number }>(`(() => {
+        const m = await ev<{ panel: number[]; editor: number[]; lastLine: number[]; last: string; typing: boolean; input: number[]; rows: number }>(`(() => {
           const b = document.getElementById("${box}"), r = (e) => { const x = e.getBoundingClientRect(); return [x.top, x.bottom]; };
           const panel = b.querySelector(".cm-panels-bottom"), lines = b.querySelectorAll(".cm-line");
           const items = [...panel.querySelectorAll(".cm-vim-panel > *, .cm-hx-status-panel > *, .cm-hx-command-panel-flex")].filter((e) => e.getClientRects().length && (e.textContent || e.querySelector("input")));
-          return { panel: r(panel), editor: r(b.querySelector(".cm-editor")), lastLine: r(lines[lines.length - 1]), last: lines[lines.length - 1].textContent, typing: !!panel.querySelector("input"), rows: new Set(items.map((e) => { const x = e.getBoundingClientRect(); return Math.round((x.top + x.bottom) / 2); })).size };
+          return { panel: r(panel), editor: r(b.querySelector(".cm-editor")), lastLine: r(lines[lines.length - 1]), last: lines[lines.length - 1].textContent, typing: !!panel.querySelector("input"), input: (() => { const i = panel.querySelector("input")?.getBoundingClientRect(), p = panel.getBoundingClientRect(); return i ? [i.left - p.left, p.right - i.right] : [0, 0]; })(), rows: new Set(items.map((e) => { const x = e.getBoundingClientRect(); return Math.round((x.top + x.bottom) / 2); })).size };
         })()`);
         const at = `${box}, ${step}: ${JSON.stringify(m)}`;
         assert.equal(m.typing, step === "command", `the \`:\` line open while typed: ${at}`);
         assert.equal(m.last, "x30 = 30", `the code's last line in sight: ${at}`);
         assert.equal(m.rows, 1, `one row: ${at}`);
+        assert.ok(m.input.every((d) => d >= -0.5), `the \`:\` input inside the row, not past the editor's edge: ${at}`);
         assert.ok(m.panel[1] - m.panel[0] <= 22, `slim: ${at}`);
         assert.ok(m.panel[0] >= m.lastLine[1] - 0.5, `under the last line: ${at}`);
         assert.ok(m.panel[1] <= m.editor[1] + 0.5, `inside the editor: ${at}`);

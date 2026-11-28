@@ -94,7 +94,9 @@ function buildTheme(p: EditorPalette): Extension {
     "&.cm-editor .cm-hx-command-autocomplete": { padding: "4px 8px", gap: "2px 8px" },
     "&.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel) > :not(.cm-hx-status-panel, .cm-hx-command-panel)": { flexBasis: "100%", order: "-1" },
     "&.cm-editor .cm-vim-panel > span:first-child, &.cm-editor .cm-hx-status-panel > span:first-child": { color: p.foreground, fontWeight: "600", letterSpacing: "0.04em" },
-    "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "inherit", color: p.foreground, height: "16px", padding: "0", margin: "0", border: "0", background: "transparent" },
+    // the `:` input takes the room left, never its own 20 characters: a narrow editor would scroll the row sideways
+    "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "inherit", color: p.foreground, height: "16px", padding: "0", margin: "0", border: "0", background: "transparent", flex: "1", width: "0", minWidth: "0" },
+    "&.cm-editor .cm-vim-panel div, &.cm-editor .cm-vim-panel div > span, &.cm-editor .cm-hx-command-panel-flex > span": { minWidth: "0" },
     "&.cm-editor .cm-hx-selected-option": { backgroundColor: "color-mix(in srgb, var(--accent) var(--tint), transparent)", borderRadius: "var(--radius-sm)" },
     // the block cursor of normal mode: the caret's colour, see-through so the letter under it reads
     "&.cm-editor .cm-fat-cursor, &.cm-editor .cm-hx-block-cursor .cm-hx-cursor": { background: `color-mix(in srgb, ${p.cursor} 40%, transparent)` },
