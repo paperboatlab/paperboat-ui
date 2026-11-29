@@ -4,6 +4,7 @@
 // Articula the Modelica libraries. The app owns loading and the actions; this owns layout,
 // the environment/registry switch, search and the detail card.
 import { useEffect, useState } from "react";
+import { Select } from "../Select.tsx";
 
 export type RuntimeChannel = { name: string; version: string; /** A newer version, if any. */ update?: string; current?: boolean };
 /** A key the app adds to a section's head or foot (Restart station, Update index). */
@@ -296,11 +297,7 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
               )}
               <div className="pk-actions">
                 {registry.pickVersion && detail.versions && detail.versions.length > 0 && (
-                  <select className="well" value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Version">
-                    {detail.versions.map((v) => (
-                      <option key={v} value={v}>{v}</option>
-                    ))}
-                  </select>
+                  <Select label="Version" value={version} onChange={setVersion} options={detail.versions.map((v) => ({ value: v, label: v }))} />
                 )}
                 {installed.has(detail.name) && (!registry.pickVersion || version === environment?.packages.find((p) => p.name === detail.name)?.version) ? (
                   <span className="tag pk-installed">installed</span>

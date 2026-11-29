@@ -194,6 +194,10 @@
 .param-well:focus-visible, .param-well:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 .param-well:disabled { opacity: 0.45; }
 .param-well.read-only { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
+/* an enum or variable param: the kit Select, at the param well's size */
+.param-select { width: 72px; }
+.param-select .well.select.sm { min-height: 20px; height: 20px; padding: 0 3px 0 6px; gap: 2px; border-radius: var(--radius-sm); font-size: var(--size-2xs); }
+.param-select .well.select .chev { width: 12px; height: 12px; }
 .param-well.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .param-bound { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border: 1px solid var(--line-ink); border-radius: var(--radius-sm); font: 500 var(--size-2xs) var(--font-mono); color: var(--text); white-space: nowrap; }
 .param-bound:hover { background: var(--surface-sunken); }

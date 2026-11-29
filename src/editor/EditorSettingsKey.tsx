@@ -2,6 +2,7 @@
 // brackets and lint. The popover sits under the key's positioned container (`.editor-settings`).
 import { useRef, useState } from "react";
 import { useDismiss, useFocusReturn } from "../dismiss.tsx";
+import { Select } from "../Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
@@ -34,35 +35,26 @@ export function EditorSettingsKey({ settings, onSettings, lintNote, file }: {
       {open && (
         <div ref={panel} className="editor-settings" role="dialog" aria-label="Editor settings" data-own-keys>
           <div className="es-head"><b>editor</b><span className="sp" /><button type="button" className="plain tag" onClick={() => setOpen(false)}>close</button></div>
-          <label className="es-row"><span>theme</span>
-            <select value={settings.theme} onChange={(e) => set("theme", e.target.value)}>
-              <option value="ui">follow ui</option>
-              {EDITOR_THEMES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              {Object.keys(settings.themes ?? {}).filter((t) => !EDITOR_THEMES.some((b) => b.id === t)).map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
-          <label className="es-row"><span>font</span>
-            <select value={settings.font} onChange={(e) => set("font", e.target.value as EditorSettings["font"])}>
-              <option value="geist">Geist Mono</option>
-              <option value="system">System mono</option>
-              <option value="serif">Serif</option>
-            </select>
-          </label>
-          <label className="es-row"><span>size</span>
-            <select value={settings.fontSize} onChange={(e) => set("fontSize", Number(e.target.value))}>
-              {[11, 12, 12.5, 13, 14, 15, 16].map((n) => <option key={n} value={n}>{n} px</option>)}
-            </select>
-          </label>
-          <label className="es-row"><span>line height</span>
-            <select value={settings.lineHeight} onChange={(e) => set("lineHeight", Number(e.target.value))}>
-              {[20, 22, 24, 26, 28].map((n) => <option key={n} value={n}>{n} px</option>)}
-            </select>
-          </label>
-          <label className="es-row"><span>tab</span>
-            <select value={settings.tabSize} onChange={(e) => set("tabSize", Number(e.target.value))}>
-              {[2, 4, 8].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
+          <div className="es-row"><span>theme</span>
+            <Select label="Theme" size="sm" value={settings.theme} onChange={(v) => set("theme", v)} options={[
+              { value: "ui", label: "follow ui" },
+              ...EDITOR_THEMES.map((t) => ({ value: t.id, label: t.label })),
+              ...Object.keys(settings.themes ?? {}).filter((t) => !EDITOR_THEMES.some((b) => b.id === t)).map((t) => ({ value: t, label: t })),
+            ]} />
+          </div>
+          <div className="es-row"><span>font</span>
+            <Select label="Font" size="sm" value={settings.font} onChange={(v) => set("font", v)}
+              options={[{ value: "geist", label: "Geist Mono" }, { value: "system", label: "System mono" }, { value: "serif", label: "Serif" }]} />
+          </div>
+          <div className="es-row"><span>size</span>
+            <Select label="Size" size="sm" value={settings.fontSize} onChange={(v) => set("fontSize", v)} options={[11, 12, 12.5, 13, 14, 15, 16].map((n) => ({ value: n, label: `${n} px` }))} />
+          </div>
+          <div className="es-row"><span>line height</span>
+            <Select label="Line height" size="sm" value={settings.lineHeight} onChange={(v) => set("lineHeight", v)} options={[20, 22, 24, 26, 28].map((n) => ({ value: n, label: `${n} px` }))} />
+          </div>
+          <div className="es-row"><span>tab</span>
+            <Select label="Tab size" size="sm" value={settings.tabSize} onChange={(v) => set("tabSize", v)} options={[2, 4, 8].map((n) => ({ value: n, label: String(n) }))} />
+          </div>
           <label className="es-check"><input type="checkbox" checked={settings.wrap} onChange={(e) => set("wrap", e.target.checked)} /> wrap lines</label>
           <label className="es-check"><input type="checkbox" checked={settings.autocomplete} onChange={(e) => set("autocomplete", e.target.checked)} /> autocomplete</label>
           <label className="es-check"><input type="checkbox" checked={settings.brackets} onChange={(e) => set("brackets", e.target.checked)} /> close brackets</label>
