@@ -9,6 +9,7 @@ import { hintsFor, isRef, type VarHint } from "./bindings.ts";
 import { ParamField } from "./ParamField.tsx";
 import { NumberField } from "../NumberField.tsx";
 import { Switch } from "../controls.tsx";
+import { Select } from "../Select.tsx";
 import type { ParamDef, ParamValue } from "./types.ts";
 
 export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, computed, label, vars }: {
@@ -42,13 +43,12 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
     const now = typeof value === "string" ? value : def.default;
     const names = vars.map((v) => v.name);
     field = (
-      // a <select> has no readonly: read-only, it is disabled, drawn as read-only rather than greyed
-      <select className={`param-well nodrag${readOnly ? " read-only" : ""}`} aria-label={name} aria-readonly={readOnly || undefined}
-        disabled={disabled || readOnly} value={now} onChange={(e) => onChange(e.target.value)}>
-        {!now && <option value="">pick a variable</option>}
-        {now && !names.includes(now) && <option value={now}>{now} (none now)</option>}
-        {vars.map((v) => <option key={v.name} value={v.name}>{v.name} · {v.type}</option>)}
-      </select>
+      <Select label={name} size="sm" className="param-select nodrag nowheel nokey" readOnly={readOnly} disabled={disabled} value={now} onChange={onChange}
+        options={[
+          ...(!now ? [{ value: "", label: "pick a variable", disabled: true }] : []),
+          ...(now && !names.includes(now) ? [{ value: now, label: `${now} (none now)` }] : []),
+          ...vars.map((v) => ({ value: v.name, label: v.name, meta: v.type })),
+        ]} />
     );
   } else if (isRef(value)) {
     const formula = "expr" in value;
@@ -66,10 +66,8 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
     field = <Switch label={name} readOnly={readOnly} checked={typeof value === "boolean" ? value : def.default} onChange={(on) => { if (!disabled) onChange(on); }} />;
   } else if (def.type === "enum") {
     field = (
-      // a <select> has no readonly: read-only, it is disabled, drawn as read-only rather than greyed
-      <select className={`param-well nodrag${readOnly ? " read-only" : ""}`} aria-label={name} aria-readonly={readOnly || undefined} disabled={disabled || readOnly} value={typeof value === "string" ? value : def.default} onChange={(e) => onChange(e.target.value)}>
-        {def.options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
+      <Select label={name} size="sm" className="param-select nodrag nowheel nokey" readOnly={readOnly} disabled={disabled}
+        value={typeof value === "string" ? value : def.default} onChange={onChange} options={def.options.map((o) => ({ value: o, label: o }))} />
     );
   } else {
     field = <input className={`param-well text nodrag${readOnly ? " read-only" : ""}`} aria-label={name} disabled={disabled} readOnly={readOnly} spellCheck={false} value={typeof value === "string" ? value : def.default} onChange={(e) => onChange(e.target.value)} />;

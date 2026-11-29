@@ -15,7 +15,7 @@ test("every token the components use is defined", () => {
   const defined = new Set([...(read("tokens.css") + all).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
   const used = new Set([...(all + read("theme.tsx")).matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
   // set by the component that uses them (inline style), each with its fallback
-  const own = new Set(["--s", "--ip-color", "--lr", "--search-x", "--search-y", "--page-zoom"]);
+  const own = new Set(["--s", "--ip-color", "--lr", "--search-x", "--search-y", "--page-zoom", "--select-room"]);
   assert.deepEqual([...used].filter((v) => !defined.has(v) && !own.has(v)), []);
 });
 
@@ -188,8 +188,8 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
   assert.match(read("NumberField.tsx"), /if \(readOnly\) return;/);
   assert.match(read("canvas/ParamField.tsx"), /readOnly=\{readOnly\}/);
   const row = read("canvas/ParamRow.tsx");
-  assert.equal(row.match(/readOnly=\{readOnly\}/g)?.length, 4, "every kind of param: formula, number, switch, text");
-  assert.match(row, /disabled=\{disabled \|\| readOnly\}/, "a select has no readonly: it is disabled, drawn read-only");
+  assert.equal(row.match(/readOnly=\{readOnly\}/g)?.length, 6, "every kind of param: formula, variable, number, switch, enum, text");
+  assert.equal(row.match(/<Select /g)?.length, 2, "a variable or an enum param: the kit Select, which takes readOnly itself");
   assert.match(read("Key.tsx"), /export function RemoveKey\(\{ label, onClick, disabled, title \}/);
   const ui = css("ui.css");
   assert.match(ui, /input\.read-only[^{]*\{[^}]*background: transparent/, "a read-only field is out of its well");

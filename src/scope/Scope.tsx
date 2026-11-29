@@ -12,6 +12,7 @@
  */
 import { useDismiss } from "../dismiss.tsx";
 import { Icon } from "../Icon.tsx";
+import { Select } from "../Select.tsx";
 import { seriesColor, token } from "../plot/tokens.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
@@ -855,15 +856,11 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
                 </button>
               ))}
             </div>
-            <label className="scope-row">
+            <div className="scope-row">
               source
-              <select className="well" value={trig?.source ?? ""} onChange={(e) => set({ trigger: { level: 0, ...trig, source: e.target.value } })}>
-                {!trig && <option value="">pick a channel</option>}
-                {channels.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
-            </label>
+              <Select label="Trigger source" size="sm" value={trig?.source ?? ""} onChange={(source) => set({ trigger: { level: 0, ...trig, source } })}
+                options={[...(!trig ? [{ value: "", label: "pick a channel", disabled: true }] : []), ...channels.map((c) => ({ value: c.id, label: c.label }))]} />
+            </div>
             <label className="scope-row">
               level
               <input className="well" type="number" step="any" defaultValue={trig?.level ?? 0} key={trig?.level} onBlur={(e) => trig && set({ trigger: { ...trig, level: Number(e.target.value) || 0 } })} />
