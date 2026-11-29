@@ -77,33 +77,41 @@ function buildTheme(p: EditorPalette): Extension {
     // `:` line or the keys typed so far (Helix: its position on the right). Helix's status and command panels share the
     // row, a panel of its own (search, lint) goes above it. `&.cm-editor`: above the modes' own styles
     "&.cm-editor .cm-panels-bottom:has(.cm-vim-panel, .cm-hx-status-panel)": { backgroundColor: p.background, borderTop: `1px solid color-mix(in srgb, ${p.foreground} 14%, transparent)` },
-    "&.cm-editor .cm-vim-panel, &.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel)": {
-      display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 12px", font: "var(--size-2xs)/16px var(--font-mono)", color: p.gutterText,
-    },
-    "&.cm-editor .cm-vim-panel": { padding: "2px 10px", minHeight: "0" },
+    "&.cm-editor .cm-vim-panel, &.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel)": { alignItems: "center", font: "var(--size-2xs)/16px var(--font-mono)", color: p.gutterText },
+    "&.cm-editor .cm-vim-panel": { display: "flex", gap: "12px", padding: "2px 10px", minHeight: "0" },
+    // one row however narrow: the mode, "recording @q" and the keys typed shrink with an ellipsis, never wrap
+    "&.cm-editor .cm-vim-panel > span, &.cm-editor .cm-vim-panel > div:not(:has(input))": { minWidth: "0", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
     "&.cm-editor .cm-vim-panel > span:first-child + span, &.cm-editor .cm-vim-panel > div:has(input) ~ span": { display: "none" },  // the spacer; the keys again (`:`) behind the `:` line (not behind "recording @q")
+    // Helix: a grid, so the row never wraps (a flex row would, in a pane narrower than its parts): the mode, the `:`
+    // line taking the room left, the register, the position. Margins, not a gap: an empty column costs nothing
+    "&.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel)": { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto auto" },
     "&.cm-editor .cm-hx-status-panel": { display: "contents" },
-    "&.cm-editor .cm-hx-status-panel > span": { order: "2", padding: "2px 0" },
-    "&.cm-editor .cm-hx-status-panel > span:first-child": { order: "0", paddingLeft: "10px" },
-    "&.cm-editor .cm-hx-status-panel > span:last-child": { paddingRight: "10px" },
+    "&.cm-editor .cm-hx-status-panel > span": { order: "2", padding: "2px 0", whiteSpace: "nowrap" },  // placed left to right
+    "&.cm-editor .cm-hx-status-panel > span:nth-child(1)": { order: "0", gridColumn: "1", paddingLeft: "10px" },
+    "&.cm-editor .cm-hx-status-panel > span:nth-child(2)": { gridColumn: "3", marginLeft: "12px" },
+    "&.cm-editor .cm-hx-status-panel > span:nth-child(3)": { gridColumn: "4", marginLeft: "12px", paddingRight: "10px" },
     "&.cm-editor .cm-hx-status-panel > span:empty": { display: "none" },
-    "&.cm-editor .cm-hx-command-panel": { order: "1", flex: "1", minWidth: "0", minHeight: "0", padding: "2px 0" },
-    "&.cm-editor .cm-hx-command-popup": { backgroundColor: "var(--surface-raised)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-1)", marginBottom: "4px" },
+    "&.cm-editor .cm-hx-command-panel": { order: "1", gridColumn: "2", marginLeft: "12px", minWidth: "0", minHeight: "0", padding: "2px 0" },
+    // Helix's `:` help and completions: a kit card over the whole row, just above it (not Helix's own place, under the
+    // `:` and as wide as the room left there, which a narrow pane made wider than the editor)
+    "&.cm-editor .cm-hx-command-popup-wrapper": { position: "static" },
+    "&.cm-editor .cm-hx-command-popup": { position: "absolute", left: "0 !important", right: "0", bottom: "100% !important", width: "auto", boxSizing: "border-box", margin: "0 4px 4px", backgroundColor: "var(--surface-raised)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-1)" },
     "&.cm-editor .cm-hx-command-popup:not(:has(> :not([hidden]):not(:empty)))": { display: "none" },
-    "&.cm-editor .cm-hx-command-help": { border: "0", fontFamily: "var(--font-sans)" },
-    "&.cm-editor .cm-hx-command-autocomplete": { padding: "4px 8px", gap: "2px 8px" },
-    "&.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel) > :not(.cm-hx-status-panel, .cm-hx-command-panel)": { flexBasis: "100%", order: "-1" },
+    "&.cm-editor .cm-hx-command-help": { border: "0", fontFamily: "var(--font-sans)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+    "&.cm-editor .cm-hx-command-autocomplete": { padding: "4px 8px", gap: "2px 8px", gridTemplateColumns: "repeat(auto-fill, minmax(min(10em, 100%), 1fr))" },
+    "&.cm-editor .cm-panels-bottom:has(.cm-hx-status-panel) > :not(.cm-hx-status-panel, .cm-hx-command-panel)": { gridColumn: "1 / -1", order: "-1" },
     "&.cm-editor .cm-vim-panel > span:first-child, &.cm-editor .cm-hx-status-panel > span:first-child": { color: p.foreground, fontWeight: "600", letterSpacing: "0.04em" },
     // the `:` and `/` inputs take the room left, never their own 20 characters (a narrow editor would push the row
-    // sideways), and never less than 8: what is typed stays readable
+    // sideways), and never less than 8 while there is room for them and the `:`
     "&.cm-editor .cm-vim-panel input, &.cm-editor .cm-hx-command-input": { font: "inherit", color: p.foreground, height: "16px", padding: "0", margin: "0", border: "0", background: "transparent", flex: "1", width: "0", minWidth: "8ch" },
+    "&.cm-editor .cm-hx-command-input": { minWidth: "min(8ch, calc(100% - 1ch))" },  // in the narrowest pane, what is left beside the `:`
     "&.cm-editor .cm-vim-panel div": { minWidth: "0" },
     // Vim's `/` hint ("(JavaScript regexp: set pcre)") gives way first, on one line
     "&.cm-editor .cm-vim-panel div > span + span": { flex: "0 1 auto", minWidth: "0", marginLeft: "12px", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
     // Helix's pending keys: their own width, not its 8em; its position gives way while a command is typed
     "&.cm-editor .cm-hx-command-panel-flex > span:last-child": { minWidth: "0 !important" },
-    "&.cm-editor .cm-hx-command-panel-flex > span:first-child": { minWidth: "0" },
-    "&.cm-editor .cm-hx-command-panel-flex > span:first-child > span:first-child": { flex: "0 1 auto", minWidth: "0", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },  // "search:" gives way too
+    "&.cm-editor .cm-hx-command-panel-flex > span:first-child": { minWidth: "0", overflow: "clip" },  // clip: never scrolled sideways, off the `:`
+    "&.cm-editor .cm-hx-command-panel-flex > span:first-child > span:first-child": { flex: "0 1 auto", minWidth: "1ch", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },  // "search:" gives way too, a `:` stays
     "&.cm-editor .cm-panels-bottom:has(.cm-hx-command-input) .cm-hx-status-panel > span:last-child": { display: "none" },
     "&.cm-editor .cm-hx-selected-option": { backgroundColor: "color-mix(in srgb, var(--accent) var(--tint), transparent)", borderRadius: "var(--radius-sm)" },
     // the block cursor of normal mode: the caret's colour, see-through so the letter under it reads
