@@ -27,7 +27,7 @@ test("the mode line is one row under the code, never over it", { skip: !browser 
     writeFileSync(join(dir, "page.html"), '<!doctype html><link rel="stylesheet" href="modeLine.page.css"><body style="margin:0"><div id="root"></div><script src="modeLine.page.js"></script>');
 
     let port = "";
-    for (let i = 0; i < 100 && !port; i++) { await sleep(100); const f = join(dir, "profile/DevToolsActivePort"); if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0]; }
+    for (let i = 0; i < 300 && !port; i++) { await sleep(100); const f = join(dir, "profile/DevToolsActivePort"); if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0]; }
     assert.ok(port, "Chromium started");
     const targets: { type: string; webSocketDebuggerUrl: string }[] = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
     const sock = (ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl));
