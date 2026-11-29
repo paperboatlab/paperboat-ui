@@ -8,6 +8,7 @@ import "../../src/tokens.css";
 import "../../src/ui.css";
 import "../../src/canvas/canvas.css";
 import { ParamRow } from "../../src/canvas/ParamRow.tsx";
+import { Select } from "../../src/Select.tsx";
 import { useCanvasHotkeys } from "../../src/canvas/canvasHotkeys.ts";
 
 const log = ((window as unknown as { log: { deleted: number; rotated: number; picked: string } }).log = { deleted: 0, rotated: 0, picked: "opt35" });
@@ -43,4 +44,15 @@ function Page() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Page />);
+/** ?plain&y=<px>&scale=<s>: the same Select off the canvas, `y` px down a page at interface scale `s` (useScale's zoom). */
+function Plain() {
+  const q = new URLSearchParams(location.search);
+  document.documentElement.style.zoom = q.get("scale") ?? "";
+  const [value, setValue] = useState("opt35");
+  return (
+    <div style={{ position: "absolute", top: Number(q.get("y") ?? 100), left: 120, width: 160 }}>
+      <Select label="mode" value={value} onChange={setValue} options={OPTIONS.map((o) => ({ value: o, label: o }))} />
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).has("plain") ? <Plain /> : <Page />);

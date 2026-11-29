@@ -2,7 +2,8 @@
 // closed or open, never move the block (React Flow's arrows); Delete, Backspace and R on its well never reach the
 // canvas hotkeys (delete, rotate). Its menu floats on the page: not clipped or zoomed by the canvas, not under the
 // block below, opened at the choice (opt35 of 40). Letters pick by name, Tab leaves the open menu, and the choice is
-// in the well's description. Skipped where no Chromium is installed (CHROME names one).
+// in the well's description. At interface scale (75, 100, 125 %) the menu hangs under its well, and in a short
+// window it stays inside, scrolling. Skipped where no Chromium is installed (CHROME names one).
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -118,6 +119,31 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
     const z2 = await look();
     assert.equal(z2.item, z1.item, "the menu's items are as tall at zoom 2 as at 1");
     assert.ok(z2.bottom <= 700, `the menu inside the window (${z2.bottom})`);
+
+    // at interface scale (useScale: CSS zoom on <html>) the menu still hangs right under its well, at its left
+    const page = (q: string) => send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?plain&${q}` });
+    const place = () => ev<{ gap: number; left: number; top: number; bottom: number; scrolls: boolean }>(`(() => {
+      const w = ${well}.getBoundingClientRect(), m = document.querySelector(".select-menu"), r = m.getBoundingClientRect();
+      return { gap: r.top - w.bottom, left: r.left - w.left, top: r.top, bottom: r.bottom, scrolls: m.scrollHeight > m.clientHeight };
+    })()`);
+    for (const scale of [0.75, 1, 1.25]) {
+      await page(`y=100&scale=${scale}`);
+      await until("the well", well);
+      await open();
+      const p = await place();
+      assert.ok(p.gap > 0 && p.gap < 12, `${scale * 100} %: the menu ${p.gap} px under its well`);
+      assert.ok(Math.abs(p.left) < 2, `${scale * 100} %: the menu ${p.left} px off its well's left`);
+    }
+    // a short window: the 40 choices don't fit above or below; the menu stays inside the window, and scrolls
+    await send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 300, deviceScaleFactor: 1, mobile: false });
+    for (const y of [40, 140, 240]) {
+      await page(`y=${y}`);
+      await until("the well", well);
+      await open();
+      const p = await place();
+      assert.ok(p.top >= 0 && p.bottom <= 300, `well at ${y} px: the menu from ${p.top} to ${p.bottom} px of a 300 px window`);
+      assert.ok(p.scrolls, `well at ${y} px: the menu scrolls`);
+    }
     await send("Browser.close");
   } finally {
     ws?.close();

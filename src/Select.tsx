@@ -36,14 +36,20 @@ export function Select<T extends string | number>({ label, value, options, onCha
   const chosen = options.find((o) => o.value === value);
   const still = readOnly || disabled;
 
-  // below the well, unless the window runs out there: then above it; at the right edge, aligned to the well's right
+  // below the well, unless the window runs out there and above has more room; a list taller than its side's room
+  // scrolls. Measured on screen (the well's rect, the window) and set in the page's own px: a page at interface
+  // scale has CSS zoom on <html>, which a fixed box's top and left are multiplied by.
   useLayoutEffect(() => {
     if (!open) { setAt(null); return; }
     const r = trigger.current?.getBoundingClientRect(), box = float.current;
     if (!r || !box) return;
-    const h = box.offsetHeight, w = Math.max(box.offsetWidth, r.width);
-    const up = r.bottom + 6 + h > innerHeight && r.top - 6 - h > 0;
-    setAt({ top: up ? r.top - 6 - h : r.bottom + 6, left: r.left + w > innerWidth ? Math.max(0, r.right - w) : r.left, minWidth: r.width });
+    const z = (box as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+    const { width, height } = box.getBoundingClientRect(), w = Math.max(width, r.width);
+    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    const up = height > below && above > below;
+    const h = Math.min(height, up ? above : below);
+    const top = up ? r.top - 6 - h : r.bottom + 6, left = r.left + w > innerWidth ? Math.max(0, r.right - w) : r.left;
+    setAt({ top: top / z, left: left / z, minWidth: r.width / z, ...(h < height ? { "--select-room": `${h / z}px` } : {}) } as CSSProperties);
   }, [open]);
   useLayoutEffect(() => {  // shown (a hidden item takes no focus): the choice in view and focused
     if (!at) return;

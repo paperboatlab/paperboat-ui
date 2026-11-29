@@ -121,7 +121,7 @@ kbd.pb-kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); b
 .well.select[aria-expanded="true"] .chev { transform: rotate(180deg); }
 /* the menu floats on the page (Select's portal), over dialogs (100) and toasts (150), under the floating search (200) */
 .select-float { position: fixed; z-index: 160; }
-.select-menu { min-width: max(100%, 140px); width: max-content; max-height: 320px; overflow: auto; }
+.select-menu { min-width: max(100%, 140px); width: max-content; max-height: min(320px, var(--select-room, 320px)); overflow: auto; box-sizing: border-box; }
 /* a native <select> in a well (or one): its arrow was unset with the rest, so it read as a text field. A chevron in
    the text's ink at its right says it opens; Select.tsx is the kit's dropdown, this is the fallback. */
 .well > select, select.well { appearance: none; cursor: pointer; padding-right: 18px;
