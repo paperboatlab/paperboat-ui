@@ -126,10 +126,10 @@ export function rank(query: string, commands: Command[], menus: Menu[] = []): Co
   return scored.sort((a, b) => a.score - b.score || (order.get(a.c.id) ?? 0) - (order.get(b.c.id) ?? 0)).map((s) => s.c);
 }
 
-/** True while the key is for a field (typing), which keeps its own keys. */
+/** True while the key is for a field (typing), which keeps its own keys: a kit Select's well too, as a native select. */
 export function typing(target: EventTarget | null): boolean {
   const t = target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || !!t.closest?.(".select-wrap"));
 }
 
 /** True inside the menus and the command search, which use the keys for themselves (arrows, Enter, Space). */

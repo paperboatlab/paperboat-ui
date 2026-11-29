@@ -2,10 +2,15 @@
 // folder well after the menu bar does (REBRAND "Hub": its icon, name, chevron). Settings' choices (the editor's Keys,
 // Theme, Font…) and any other pick among a few named values. A native <select> in a well had its arrow taken away
 // (`.well select { all: unset }`) and read as a text field: nobody found Vim under "Standard". ↑/↓ or Enter open it;
-// the menu opens upward where there is no room under the well (the foot of a Settings page).
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+// the menu opens upward where there is no room under the well (the foot of a Settings page). The menu floats out to
+// the page (a portal, fixed): a canvas doesn't clip it, zoom it or stack a node over it, and a press on it stays inside
+// the card or dialog the well is on. Letters pick by name, as a native select's; Tab leaves the open menu.
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
+import { FLOATS_FROM_FIELD } from "./dismiss.ts";
 import { Icon } from "./Icon.tsx";
 import { Menu } from "./Menu.tsx";
+import { typeAhead } from "./typeAhead.ts";
 
 export type SelectOption<T> = { value: T; label: string; /** Small text at the menu item's right. */ meta?: string; disabled?: boolean; why?: string };
 
@@ -23,48 +28,79 @@ export function Select<T extends string | number>({ label, value, options, onCha
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
-  const [end, setEnd] = useState(false);
+  const [at, setAt] = useState<CSSProperties | null>(null);  // where the menu floats, once measured
   const trigger = useRef<HTMLButtonElement>(null);
-  const wrap = useRef<HTMLSpanElement>(null);
+  const float = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: "", at: 0 });
+  const valueId = useId();
   const chosen = options.find((o) => o.value === value);
   const still = readOnly || disabled;
 
-  // below the well, unless that runs out of the scrolling box it sits in (or the window): then above it
+  // below the well, unless the window runs out there: then above it; at the right edge, aligned to the well's right
   useLayoutEffect(() => {
+    if (!open) { setAt(null); return; }
+    const r = trigger.current?.getBoundingClientRect(), box = float.current;
+    if (!r || !box) return;
+    const h = box.offsetHeight, w = Math.max(box.offsetWidth, r.width);
+    const up = r.bottom + 6 + h > innerHeight && r.top - 6 - h > 0;
+    setAt({ top: up ? r.top - 6 - h : r.bottom + 6, left: r.left + w > innerWidth ? Math.max(0, r.right - w) : r.left, minWidth: r.width });
+  }, [open]);
+  useLayoutEffect(() => {  // shown (a hidden item takes no focus): the choice in view and focused
+    if (!at) return;
+    const item = float.current?.querySelectorAll<HTMLElement>(".menu-item")[options.findIndex((o) => o.value === value)];
+    item?.scrollIntoView({ block: "nearest" });
+    item?.focus({ preventScroll: true });
+  }, [at]);  // eslint-disable-line react-hooks/exhaustive-deps -- once placed
+  // fixed where it opened: a wheel or a scroll elsewhere (a canvas panned, the page scrolled) or a resize closes it
+  useEffect(() => {
     if (!open) return;
-    const menu = wrap.current?.querySelector<HTMLElement>(".menu");
-    const at = trigger.current?.getBoundingClientRect();
-    if (!menu || !at) return;
-    let floor = window.innerHeight, wall = window.innerWidth;
-    for (let p = wrap.current?.parentElement; p; p = p.parentElement) {
-      const s = getComputedStyle(p);
-      if (/auto|scroll|hidden/.test(s.overflowY + s.overflowX)) { const r = p.getBoundingClientRect(); floor = Math.min(floor, r.bottom); wall = Math.min(wall, r.right); break; }
-    }
-    setUp(at.bottom + 6 + menu.offsetHeight > floor && at.top - 6 - menu.offsetHeight > 0);
-    setEnd(at.left + menu.offsetWidth > wall);
-    menu.querySelector<HTMLElement>('.menu-item[aria-checked="true"]')?.focus({ preventScroll: true });
+    const off = (e: Event) => { if (!(e.target instanceof Node && float.current?.contains(e.target))) setOpen(false); };
+    addEventListener("wheel", off, { capture: true, passive: true });
+    addEventListener("scroll", off, true);
+    addEventListener("resize", off);
+    return () => { removeEventListener("wheel", off, { capture: true }); removeEventListener("scroll", off, true); removeEventListener("resize", off); };
   }, [open]);
 
+  /** The option index the letters typed so far pick, from `from`; -1 for none. */
+  const pick = (key: string, from: number) => {
+    const t = typed.current, now = Date.now();
+    t.text = (now - t.at < 700 ? t.text : "") + key.toLowerCase();
+    t.at = now;
+    return typeAhead(options, t.text, from);
+  };
+  const letter = (e: KeyboardEvent) => e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey;
   const keys = (e: KeyboardEvent) => {
     if (still || open) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); }
+    else if (letter(e)) {  // closed, a letter picks, as a native select's
+      const i = pick(e.key, options.findIndex((o) => o.value === value));
+      if (i >= 0 && options[i].value !== value) onChange(options[i].value);
+    }
+  };
+  const menuKeys = (e: KeyboardEvent) => {
+    e.stopPropagation();  // a portal's keys still bubble up React's tree: not to a canvas node (its arrows move it)
+    if (e.key === "Tab") { close(); return; }  // out of the menu: focus back on the well, and Tab goes on from there
+    if (!letter(e)) return;
+    const items = [...(float.current?.querySelectorAll<HTMLElement>(".menu-item") ?? [])];
+    const i = pick(e.key, Math.max(0, items.indexOf(document.activeElement as HTMLElement)));
+    if (i >= 0) items[i]?.focus();
   };
   const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
 
   return (
-    <span ref={wrap} className={`select-wrap${className ? ` ${className}` : ""}`}>
+    <span className={`select-wrap${className ? ` ${className}` : ""}`}>
       <button ref={trigger} type="button" className={`well select${size ? ` ${size}` : ""}${readOnly ? " read-only" : ""}`}
-        aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-readonly={readOnly || undefined} disabled={disabled}
+        aria-label={label} aria-describedby={valueId} aria-haspopup="menu" aria-expanded={open} aria-readonly={readOnly || undefined} disabled={disabled}
         title={title} data-value={String(value)} onClick={() => !still && setOpen((o) => !o)} onKeyDown={keys}>
-        <span className="select-value">{chosen?.label ?? String(value)}</span>
+        <span id={valueId} className="select-value">{chosen?.label ?? String(value)}</span>
         {!readOnly && <Icon name="chevron-down" size={14} className="chev" />}
       </button>
-      {open && (
-        <Menu label={label} className={`select-menu${up ? " up" : ""}${end ? " end" : ""}`} triggerRef={trigger} onClose={close}
-          items={options.map((o) => ({ id: String(o.value), label: o.label, meta: o.meta,
-            disabled: o.disabled, why: o.why, checked: o.value === value, run: () => onChange(o.value) }))} />
-      )}
+      {open && createPortal(
+        <div ref={float} className="select-float" {...{ [FLOATS_FROM_FIELD]: "" }} style={at ?? { visibility: "hidden", top: 0, left: 0 }} onKeyDown={menuKeys}>
+          <Menu label={label} className="select-menu" triggerRef={trigger} onClose={close}
+            items={options.map((o) => ({ id: String(o.value), label: o.label, meta: o.meta,
+              disabled: o.disabled, why: o.why, checked: o.value === value, run: () => onChange(o.value) }))} />
+        </div>, document.body)}
     </span>
   );
 }

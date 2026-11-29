@@ -43,7 +43,7 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
     const now = typeof value === "string" ? value : def.default;
     const names = vars.map((v) => v.name);
     field = (
-      <Select label={name} size="sm" className="param-select nodrag nowheel" readOnly={readOnly} disabled={disabled} value={now} onChange={onChange}
+      <Select label={name} size="sm" className="param-select nodrag nowheel nokey" readOnly={readOnly} disabled={disabled} value={now} onChange={onChange}
         options={[
           ...(!now ? [{ value: "", label: "pick a variable", disabled: true }] : []),
           ...(now && !names.includes(now) ? [{ value: now, label: `${now} (none now)` }] : []),
@@ -66,7 +66,7 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
     field = <Switch label={name} readOnly={readOnly} checked={typeof value === "boolean" ? value : def.default} onChange={(on) => { if (!disabled) onChange(on); }} />;
   } else if (def.type === "enum") {
     field = (
-      <Select label={name} size="sm" className="param-select nodrag nowheel" readOnly={readOnly} disabled={disabled}
+      <Select label={name} size="sm" className="param-select nodrag nowheel nokey" readOnly={readOnly} disabled={disabled}
         value={typeof value === "string" ? value : def.default} onChange={onChange} options={def.options.map((o) => ({ value: o, label: o }))} />
     );
   } else {
