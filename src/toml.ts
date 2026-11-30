@@ -7,6 +7,8 @@ export type TomlValue = string | number | boolean;
 export type TomlTable = { [key: string]: TomlValue | TomlTable };
 
 const BARE = /^[A-Za-z0-9_-]+$/;
+/** Names that reach an object's prototype: a file is anyone's (a hub's view, a shared settings file), so refused. */
+const UNSAFE = new Set(["__proto__", "constructor", "prototype"]);
 const NUMBER = /^[+-]?\d[\d_]*(\.\d[\d_]*)?([eE][+-]?\d+)?$/;
 const ESCAPES: Record<string, string> = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\" };
 
@@ -57,6 +59,7 @@ export function parseToml(text: string): TomlTable {
         table = root;
         for (const part of head[1].split(".").map((p) => p.trim())) {
           if (!BARE.test(part)) throw new Error(`bad table name [${head[1]}]`);
+          if (UNSAFE.has(part)) throw new Error(`a table named ${part} isn't allowed`);
           const next = table[part] ?? (table[part] = {});
           if (typeof next !== "object") throw new Error(`${part} is already a value`);
           table = next;
@@ -65,6 +68,7 @@ export function parseToml(text: string): TomlTable {
       }
       const kv = /^([A-Za-z0-9_-]+)\s*=\s*(.*)$/.exec(line);
       if (!kv) throw new Error("expected key = value or [table]");
+      if (UNSAFE.has(kv[1])) throw new Error(`a key named ${kv[1]} isn't allowed`);
       const [v, end] = value(kv[2]);
       if (!restIsComment(kv[2].slice(end))) throw new Error(`unexpected ${kv[2].slice(end).trim()}`);
       if (kv[1] in table) throw new Error(`${kv[1]} is set twice`);

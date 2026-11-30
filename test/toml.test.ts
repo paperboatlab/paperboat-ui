@@ -35,3 +35,11 @@ test("patches values in place, keeping comments, and adds missing keys and table
   assert.deepEqual(parseToml(patchToml("", "editor", { wrap: false })), { editor: { wrap: false } });
   assert.match(patchToml("x = 1\n", "editor", { wrap: false }), /^x = 1\n\n\[editor\]\nwrap = false\n$/);
 });
+
+test("a name that reaches an object's prototype is refused: nothing is polluted", () => {
+  assert.throws(() => parseToml('[__proto__]\npolluted = "yes"\n'), /line 1: a table named __proto__ isn't allowed/);
+  assert.throws(() => parseToml("[a.constructor]\nx = 1\n"), /a table named constructor/);
+  assert.throws(() => parseToml("prototype = 1\n"), /line 1: a key named prototype isn't allowed/);
+  assert.throws(() => parseToml("[t]\n__proto__ = 1\n"), /line 2: a key named __proto__/);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+});
