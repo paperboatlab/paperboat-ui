@@ -104,7 +104,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
             aria-activedescendant={results[sel] ? `pb-search-${results[sel].it.id}` : undefined}
           />
           {scope && scope !== scopes[0] && <span className="search-scope">{scope}</span>}
-          <kbd className="pb-kbd">Esc</kbd>
+          <kbd className="kbd">Esc</kbd>
         </label>
         {scopes.length > 1 && (
           <div className="tabs" role="tablist" aria-label="Scope" style={{ height: 34 }}>
@@ -132,7 +132,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
                 >
                   {r.it.icon ? <Icon name={r.it.icon} /> : <span />}
                   <span><Marked text={r.it.label} at={r.at} />{r.it.detail && <small>{r.it.detail}</small>}</span>
-                  {r.it.shortcut ? <kbd className="pb-kbd">{r.it.shortcut}</kbd> : <span />}
+                  {r.it.shortcut ? <kbd className="kbd">{r.it.shortcut}</kbd> : <span />}
                 </div>
               </div>
             );

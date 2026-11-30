@@ -14,7 +14,8 @@
 .menu-side { display: inline-flex; align-items: center; gap: 12px; }
 .menu-meta, .menu-side kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 
-kbd.kbd { font: 500 var(--size-3xs) var(--font-mono); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: var(--radius-sm); padding: 0 5px; margin: 0 1px; color: var(--text); background: var(--surface-raised); }
+/* one keycap; pb-kbd is the older name, kept as an alias */
+kbd.kbd, kbd.pb-kbd { font: 500 var(--size-3xs) var(--font-mono); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: var(--radius-sm); padding: 0 5px; margin: 0 1px; color: var(--text); background: var(--surface-raised); }
 
 /* console: a window of what a run logged, on the black screen */
 .console-window { position: fixed; z-index: 50; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(480px, calc(100vh / var(--page-zoom, 1) - 140px)); display: flex; flex-direction: column; overflow: hidden; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-2); }
