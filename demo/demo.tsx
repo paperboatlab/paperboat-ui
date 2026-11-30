@@ -158,7 +158,7 @@ function Demo() {
         { id: "rl", label: "runtime list", group: "Runtimes", icon: "a-runtimes", detail: "runtimes", scope: "Runtimes", run: () => {} },
         { id: "rp", label: "runtime pull", group: "Runtimes", icon: "cloud-download", detail: "<runtime>", scope: "Runtimes", run: () => {} },
         { id: "pa", label: "package add", group: "Packages", icon: "add", detail: "<runtime> <package>", scope: "Commands", run: () => {} },
-        { id: "run", label: "run", group: "Stations", icon: "play", detail: "<station>", scope: "Commands", disabled: true, why: "Needs Simplicial, which isn't installed yet", run: () => {} },
+        { id: "run", label: "run", group: "Stations", icon: "play", detail: "<station>", scope: "Commands", shortcut: "F5", disabled: true, why: "Needs Simplicial, which isn't installed yet", run: () => {} },
       ]} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />
       {about && <About app={about as "articula"} role="Acausal physical modelling on OpenModelica" version="0.1.0" paperboat="0.1.0-alpha.3" info="omc 1.24.0 · protocol articula/0 · commit 9938032" repo={`paperboatlab/${about}`}
