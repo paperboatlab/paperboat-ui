@@ -24,7 +24,7 @@ export type LivePreviewOptions = {
   math?: boolean;
   /** A line that is only an embed (`![[photo.png]]`, `![alt](clip.mp4)`) drawn by the app (a picture, a
    *  player) while the caret is off it; `wiki` says which form, `target` is as written. */
-  embeds?: { mount: (el: HTMLElement, e: { target: string; alt: string; wiki: boolean }) => void; unmount?: (el: HTMLElement) => void };
+  embeds?: { mount: (el: HTMLElement, e: Embed) => void; unmount?: (el: HTMLElement) => void };
 };
 
 const hide = Decoration.replace({});
@@ -59,11 +59,14 @@ class MathWidget extends WidgetType {
   ignoreEvent() { return true; }
 }
 
+/** An embed line: its target, the part after `#` (a heading, a flow's subsystem) when it names one, its alt text. */
+export type Embed = { target: string; part?: string; alt: string; wiki: boolean };
+
 class EmbedBlock extends WidgetType {
-  readonly e: { target: string; alt: string; wiki: boolean };
+  readonly e: Embed;
   readonly o: NonNullable<LivePreviewOptions["embeds"]>;
-  constructor(e: { target: string; alt: string; wiki: boolean }, o: NonNullable<LivePreviewOptions["embeds"]>) { super(); this.e = e; this.o = o; }
-  eq(w: EmbedBlock) { return w.e.target === this.e.target && w.e.alt === this.e.alt && w.e.wiki === this.e.wiki; }
+  constructor(e: Embed, o: NonNullable<LivePreviewOptions["embeds"]>) { super(); this.e = e; this.o = o; }
+  eq(w: EmbedBlock) { return w.e.target === this.e.target && w.e.part === this.e.part && w.e.alt === this.e.alt && w.e.wiki === this.e.wiki; }
   toDOM(view: EditorView) {
     const el = document.createElement("div");
     el.className = "cm-lp-embed";
@@ -81,7 +84,7 @@ class EmbedBlock extends WidgetType {
   ignoreEvent() { return true; }
 }
 
-const EMBED_WIKI = /^\s*!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]\s*$/, EMBED_MD = /^\s*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
+const EMBED_WIKI = /^\s*!\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|([^\]]*))?\]\]\s*$/, EMBED_MD = /^\s*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)\s*$/;
 
 class RunKey extends WidgetType {
   readonly line: number;
@@ -225,7 +228,7 @@ function blocks(state: EditorState, o: LivePreviewOptions): DecorationSet {
       if (/^(`{3,}|~{3,})/.test(t)) { const f = t.slice(0, 3); k++; while (k <= doc.lines && !doc.line(k).text.trim().startsWith(f)) k++; continue; }   // not inside code
       const w = EMBED_WIKI.exec(line.text), m = w ? null : EMBED_MD.exec(line.text);
       if (!(w || m) || editing(state, line.from, line.to)) continue;
-      const e = w ? { target: w[1].trim(), alt: (w[2] ?? "").trim(), wiki: true } : { target: m![2], alt: m![1], wiki: false };
+      const e: Embed = w ? { target: w[1].trim(), ...(w[2]?.trim() ? { part: w[2].trim() } : {}), alt: (w[3] ?? "").trim(), wiki: true } : { target: m![2], alt: m![1], wiki: false };
       out.push(Decoration.replace({ block: true, widget: new EmbedBlock(e, o.embeds) }).range(line.from, line.to));
     }
   }

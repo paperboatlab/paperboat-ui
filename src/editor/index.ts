@@ -11,4 +11,4 @@ export { useEditorSettings, useAppConfig, readConfig, configTemplate, type Confi
 export { tabMenu, tabsToClose, afterClose, orderTabs, revealDelta, type TabClose, type TabSet, type TabActions } from "./tabs.ts";
 export { TabMenu } from "./TabMenu.tsx";
 export { EditorTabs, type EditorTab, type EditorTabsProps } from "./EditorTabs.tsx";
-export { livePreview, type LivePreviewOptions } from "./livePreview.ts";
+export { livePreview, type Embed, type LivePreviewOptions } from "./livePreview.ts";

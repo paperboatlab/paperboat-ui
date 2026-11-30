@@ -25,3 +25,15 @@ test("live preview finds its blocks in the text: front matter, embeds, math, cel
   const long = `${doc}\n${Array.from({ length: 5000 }, (_, i) => `line ${i}`).join("\n")}\n![[last.png]]`;
   assert.deepEqual(blocksOf(long, at(4)).at(-1), [long.length - "![[last.png]]".length, long.length]);
 });
+
+test("an embed line hands the app its part after # (a heading, a flow's subsystem) apart from its target", () => {
+  const embeds = (doc: string) => {
+    const state = EditorState.create({ doc, selection: { anchor: 0 }, extensions: livePreview({ embeds: { mount: () => {} } }) });
+    const out: unknown[] = [];
+    for (const d of state.facet(EditorView.decorations)) if (typeof d !== "function") for (let c = d.iter(); c.value; c.next()) out.push((c.value.spec.widget as { e: unknown }).e);
+    return out;
+  };
+  assert.deepEqual(embeds("x\n![[flows/x.psf#Shake & Chill]]"), [{ target: "flows/x.psf", part: "Shake & Chill", alt: "", wiki: true }]);
+  assert.deepEqual(embeds("x\n![[notes/a#Result|the result]]"), [{ target: "notes/a", part: "Result", alt: "the result", wiki: true }]);
+  assert.deepEqual(embeds("x\n![[plot.png]]"), [{ target: "plot.png", alt: "", wiki: true }]);
+});
