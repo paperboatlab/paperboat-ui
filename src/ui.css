@@ -53,13 +53,15 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .pb-icon .strip { fill: currentColor; stroke: none; transition: opacity var(--glide); }
 .pb-icon.off .strip { opacity: 0; }
 
-kbd.pb-kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--surface-panel); }
-
 /* ── shared small rules: one definition each, so no app writes its own ── */
 .muted { color: var(--text-muted); }
 .mono { font-family: var(--font-mono); }
 /* a group's label in caps: menus, search, help, About, and an app's own lists */
 .group-label, .menu-group, .search-group, .about-group, .help-page > h3 { font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+/* facts about a thing, as a <dl>: the name muted, the value in mono (a picker's preview, a details card) */
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font: var(--size-2xs) var(--font-mono); }
+.facts dt { color: var(--text-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
 /* a hairline between groups of keys in a bar, a dock or a tool strip */
 .sep, .lsep { width: 1px; height: 18px; flex: none; background: var(--line); }
 /* nothing here yet: a line in a list (.empty-note), or the middle of an empty card (.empty-state) */
@@ -243,6 +245,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .menu { min-width: 220px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); padding: 5px; z-index: 50; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 .menu-item { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 5px; font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer; }
+/* a menu under a title (MenuBar) sizes to its items, so they keep to one line; fixed-width menus (hub, ws, file, sub) still wrap */
+.menu-wrap > .menu .menu-item:not(.menu-sub *) { white-space: nowrap; }
 .menu-item > span { display: flex; align-items: center; gap: 8px; }
 .menu-item > span .pb-icon { color: var(--text-muted); }
 .menu-item:hover, .menu-item:focus-visible { background: var(--surface-sunken); }
