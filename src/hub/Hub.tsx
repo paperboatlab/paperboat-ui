@@ -4,7 +4,6 @@
 // Shown only once Malachite is installed; each app picks its own hub and can switch at any time.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
-import { useDismiss } from "../dismiss.tsx";
 import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
 import { Segmented, Switch } from "../controls.tsx";
@@ -28,68 +27,6 @@ export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
   const items = [...e.currentTarget.querySelectorAll<HTMLElement>(selector)];
   const i = items.indexOf(document.activeElement as HTMLElement);
   items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-}
-
-/**
- * @deprecated The workspace well (`WorkspaceWell` in `@paperboatlab/ui/workspace`) replaces it: a folder or a
- * hub, Close hub and Use a local folder instead… for Disconnect. Kept while the apps still import it.
- *
- * The hub selector, beside the app's name while it works in a hub: Malachite's mark, the name, a
- * word when something is wrong, a chevron. Its menu switches this app's hub (the others keep theirs).
- */
-export function HubSelector({ hub, hubs, app, onSwitch, onNew, onOpenInMalachite, onDisconnect }: {
-  hub: Hub;
-  /** The hubs Malachite knows, this one among them. */
-  hubs: readonly Hub[];
-  /** This app's name, for "Disconnect Julix". */
-  app: string;
-  onSwitch: (id: string) => void;
-  onNew: () => void;
-  /** Leave out in Malachite itself, which is the hub's app. */
-  onOpenInMalachite?: () => void;
-  /** Leave out in Malachite itself, which always works in a hub. */
-  onDisconnect?: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  useDismiss(box, () => setOpen(false), { enabled: open, triggerRef: trigger });
-  useEffect(() => { if (open) box.current?.querySelector<HTMLElement>(".menu-item:not([aria-disabled])")?.focus(); }, [open]);
-  const st = hubStatus(hub);
-  const run = (f: () => void) => () => { setOpen(false); f(); };
-  const head = hub.sync ? `${PLACE_NAMES[hub.place]} · ${hub.sync.text}` : hub.path;
-  return (
-    <span className="hub-sel-wrap">
-      <button ref={trigger} type="button" className={`hub-sel${st?.bad ? " bad" : ""}`} aria-haspopup="menu" aria-expanded={open}
-        title={`Hub: ${hub.name} · ${hubWhere(hub)}`} onClick={() => setOpen((o) => !o)}>
-        <HubMark />
-        <span className="nm">{hub.name}</span>
-        {st && <>{st.busy && <span className="app-malachite"><Spinner size={12} /></span>}<span className="st">{st.text}</span></>}
-        <Icon name="chevron-down" size={14} className="chev" />
-      </button>
-      {open && (
-        <div ref={box} className="menu hub-menu" role="menu" aria-label="Hub" data-own-keys onKeyDown={(e) => arrows(e, ".menu-item:not([aria-disabled])")}>
-          <div className="hub-menu-head"><b>Hub</b><span>{head}</span></div>
-          {hubs.map((h) => {
-            const s = hubStatus(h);
-            return (
-              <button key={h.id} type="button" className="menu-item hub-row" role="menuitemradio" aria-checked={h.id === hub.id}
-                aria-disabled={h.missing || undefined} title={h.missing ? `Can't find ${h.path}` : hubWhere(h)}
-                onClick={h.missing ? undefined : run(() => h.id !== hub.id && onSwitch(h.id))}>
-                <span><Icon name="chosen" size={14} className="check" />{glyph(h, 14)}{h.name}</span>
-                <span className={`meta${s?.bad ? " bad" : ""}`}>{s?.busy && <span className="app-malachite"><Spinner size={10} /></span>}{s?.bad || s?.busy ? s.text : PLACE_NAMES[h.place]}</span>
-              </button>
-            );
-          })}
-          <hr />
-          <button type="button" className="menu-item" role="menuitem" onClick={run(onNew)}><span><span className="check" /><Icon name="add" size={14} />New hub…</span></button>
-          {onOpenInMalachite && <button type="button" className="menu-item" role="menuitem" onClick={run(onOpenInMalachite)}><span><span className="check" /><Icon name="link-external" size={14} />Open {hub.name} in Malachite</span></button>}
-          {onDisconnect && <><hr /><button type="button" className="menu-item" role="menuitem" onClick={run(onDisconnect)}><span><span className="check" /><span className="hub-gap" />Disconnect {app}</span></button></>}
-          <div className="menu-note">{onDisconnect ? `Only ${app} switches; other apps keep their hub` : `Opens in a new ${app} window`}</div>
-        </div>
-      )}
-    </span>
-  );
 }
 
 /** A row to pick in a short dialog (Open asks, Connect to a hub): a glyph, a name over a line, a fact, a chevron. */

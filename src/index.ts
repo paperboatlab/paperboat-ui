@@ -32,7 +32,7 @@ export { RuntimeMark, RuntimesKey, type RuntimesKeyProps } from "./RuntimesKey.t
 export { runtimeIcon, runtimeLine, runtimeLogo, runtimesLabel, runtimesSummary, STATE_WORDS, type Runtime, type RuntimeState, type RuntimesSummary } from "./runtimes.ts";
 export { ago, record, LOG_MAX } from "./toast.ts";
 export { applyTheme } from "./themeTransition.ts";
-export { ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme.tsx";
+export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme.tsx";
 export { Settings, SettingRow, SettingsSection, ScaleSetting, ShortcutList, ThemeSetting, type SettingsPage } from "./Settings.tsx";
 export { TransferDialog, TransferPreview, type TransferTarget } from "./Transfer.tsx";
 export * from "./transfer.ts";

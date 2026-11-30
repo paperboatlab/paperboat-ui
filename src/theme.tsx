@@ -8,6 +8,7 @@ import { applyTheme } from "./themeTransition.ts";
 
 export type Theme = "light" | "dark" | "system";
 export const THEMES: readonly Theme[] = ["light", "dark", "system"];
+export const isTheme = (v: unknown): v is Theme => THEMES.includes(v as Theme);
 const NAME: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" };
 
 /** Applies the theme to <html data-theme> (system: from prefers-color-scheme, live); returns what shows. */
