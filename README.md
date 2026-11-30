@@ -45,6 +45,8 @@ npm test
 npm run demo        # every component, light and dark: serve demo/ and open index.html
 ```
 
+What CI runs besides npm, and when to run it: [scripts/README.md](scripts/README.md).
+
 ## CI
 
 [ci.yml](.github/workflows/ci.yml) typechecks and tests every push; a `v*` tag publishes the package to
