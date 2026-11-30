@@ -34,6 +34,10 @@
       "types": "./src/files/index.ts",
       "default": "./src/files/index.ts"
     },
+    "./flowfile": {
+      "types": "./src/flowfile.ts",
+      "default": "./src/flowfile.ts"
+    },
     "./graph": {
       "types": "./src/graph/index.ts",
       "default": "./src/graph/index.ts"
