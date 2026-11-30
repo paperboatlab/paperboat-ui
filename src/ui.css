@@ -244,7 +244,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 /* ── menus and toasts ── */
 .menu { min-width: 220px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); padding: 5px; z-index: 50; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
-.menu-item { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; white-space: nowrap; padding: 6px 10px; border-radius: 5px; font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer; }
+.menu-item { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 5px; font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer; }
+/* a menu under a title (MenuBar) sizes to its items, so they keep to one line; fixed-width menus (hub, ws, file, sub) still wrap */
+.menu-wrap > .menu .menu-item:not(.menu-sub *) { white-space: nowrap; }
 .menu-item > span { display: flex; align-items: center; gap: 8px; }
 .menu-item > span .pb-icon { color: var(--text-muted); }
 .menu-item:hover, .menu-item:focus-visible { background: var(--surface-sunken); }
