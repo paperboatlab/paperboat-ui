@@ -88,3 +88,12 @@ test("the card's mark comes from the next app's own server, so the page leaving 
   assert.equal(markAt("/x/?open=a.pst", "simplicial", "http://127.0.0.1:30471/"), "http://127.0.0.1:30471/marks/simplicial/rest.webp");
   assert.equal(markAt("http://127.0.0.1:1/", "../etc"), null);
 });
+
+test("every app's mark is drawn in the card's first frame: a data URI for each marks/<app>/rest.webp (npm run marks)", async () => {
+  const fs = await import("node:fs");
+  const { MARK_DATA } = await import("../src/marks.ts");
+  const dir = new URL("../src/marks/", import.meta.url);
+  const apps = fs.readdirSync(dir).filter((a) => fs.existsSync(new URL(`${a}/rest.webp`, dir))).sort();
+  assert.deepEqual(Object.keys(MARK_DATA).sort(), apps);
+  for (const a of apps) assert.match(MARK_DATA[a], /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/);
+});
