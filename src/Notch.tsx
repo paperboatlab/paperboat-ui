@@ -8,7 +8,8 @@
 // switches. It never covers what `avoid` names, nor the cards' rounded feet: it fits between them, and one that may
 // yield steps aside while it is open. Place it inside the bay (anywhere: it finds the bay round it); its layer is
 // fixed, so the bay's overflow doesn't clip it and it can cover the bay's border. The content's container (for
-// container queries) is its room.
+// container queries) is its room. It sets --notch-rise on the bay: how far it rises open, for the bay's panels to keep
+// clear at their foot.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { chordMatches, describe, typing, type Chord } from "./commands.ts";
 import { Icon } from "./Icon.tsx";
@@ -111,13 +112,16 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
     if (!bay) return;
     const again = () => {
       const m = measure(bay, avoid);
-      setPlace({ rect: m.rect, els: m.els, g: notchGeometry({ width: m.rect.width, height: m.rect.height, avoid: m.boxes, size, edge, border: m.border, side: m.side, content: box }) });
+      const g = notchGeometry({ width: m.rect.width, height: m.rect.height, avoid: m.boxes, size, edge, border: m.border, side: m.side, content: box });
+      // how far it rises open, for the bay's panels to keep clear at their foot (a list's end, say: padding-bottom)
+      bay.style.setProperty("--notch-rise", `${g.open.h}px`);
+      setPlace({ rect: m.rect, els: m.els, g });
     };
     again();
     const ro = new ResizeObserver(again);
     ro.observe(bay);
     addEventListener("resize", again);
-    return () => { ro.disconnect(); removeEventListener("resize", again); };
+    return () => { ro.disconnect(); removeEventListener("resize", again); bay.style.removeProperty("--notch-rise"); };
   }, [avoidKey, size, edge, open, box]); // eslint-disable-line react-hooks/exhaustive-deps
   // the content's own box, wrapped to its room
   const placed = !!place;
