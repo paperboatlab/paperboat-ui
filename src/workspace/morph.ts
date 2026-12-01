@@ -11,9 +11,12 @@ export const isOpenMode = (v: unknown): v is OpenMode => OPEN_MODES.includes(v a
 /** How long (minutes) the app a window morphed away from keeps running, so switching back is quick; 0 stops it
  *  at once. `settings.json` `keepMinutes`, read here alone (the Launcher's main process too, without React). */
 export const KEEP_MINUTES = 10;
+/** At most a day: a timer of more than 2^31 ms (about 24.8 days) fires at once. */
+export const KEEP_MINUTES_MAX = 24 * 60;
+export const isKeepMinutes = (k: unknown): k is number => typeof k === "number" && Number.isFinite(k) && k >= 0;
 export const keepMinutesOf = (settings: unknown): number => {
   const k = (settings as { keepMinutes?: unknown } | null)?.keepMinutes;
-  return typeof k === "number" && Number.isFinite(k) && k >= 0 ? k : KEEP_MINUTES;
+  return isKeepMinutes(k) ? Math.min(k, KEEP_MINUTES_MAX) : KEEP_MINUTES;
 };
 
 export type Rect = { x: number; y: number; w: number; h: number };

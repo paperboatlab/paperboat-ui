@@ -60,6 +60,7 @@ test("settings.json: a server outlives a morph away for keepMinutes, 10 unless s
   assert.equal(parseSettings({ keepMinutes: 0 }).keepMinutes, 0);
   assert.equal(parseSettings({ keepMinutes: 2.5 }).keepMinutes, 2.5);
   for (const k of [-1, "5", null, Infinity, NaN]) assert.equal(parseSettings({ keepMinutes: k }).keepMinutes, 10);
+  assert.equal(parseSettings({ keepMinutes: 99_999 }).keepMinutes, 24 * 60);  // a longer timer would fire at once
 });
 
 // the Settings row, rendered as an app bundles it (esbuild; Node can't read JSX)

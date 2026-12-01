@@ -11,7 +11,7 @@ import { Segmented } from "./controls.tsx";
 import { NumberField } from "./NumberField.tsx";
 import { SCALES, type Scale } from "./scale.ts";
 import { THEMES, ThemePreview, type Theme } from "./theme.tsx";
-import type { OpenMode } from "./workspace/morph.ts";
+import { isKeepMinutes, KEEP_MINUTES_MAX, type OpenMode } from "./workspace/morph.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 
@@ -102,8 +102,8 @@ export function OpenSetting({ open, keepMinutes, onOpen, onKeep }: {
         <Segmented label="Open other apps' files" value={open} onChange={(v) => onOpen(v as OpenMode)}
           options={[{ value: "morph", label: "Morph in this window" }, { value: "window", label: "New window" }]} />
       </SettingRow>
-      <SettingRow label="Keep the previous app running" hint={<>Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once</>}>
-        <label className="well sm keep-minutes"><NumberField aria-label="Keep the previous app running, minutes" value={keepMinutes} valid={(m) => Number.isFinite(m) && m >= 0} onChange={onKeep} /><em>min</em></label>
+      <SettingRow label="Keep the previous app running" hint={<>Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most</>}>
+        <label className="well sm keep-minutes"><NumberField aria-label="Keep the previous app running, minutes" value={keepMinutes} valid={(m) => isKeepMinutes(m) && m <= KEEP_MINUTES_MAX} onChange={onKeep} /><em>min</em></label>
       </SettingRow>
     </SettingsSection>
   );
