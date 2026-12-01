@@ -7,8 +7,8 @@
 export type NotchEdge = "bottom" | "top";
 
 /**
- * rest: [width, height] at rest; open: [width, height] open before its content is measured (then the height is the
- * least it takes). The height is the rise over the bay's inner edge. radius: the top corners, rest and open. fillet:
+ * rest: [width, height] at rest; open: [width, height] open (its width before its content is measured; its height
+ * always: content that doesn't fit scrolls inside). The height is the rise over the bay's inner edge. radius: the top corners, rest and open. fillet:
  * where it leaves the edge.
  */
 export type NotchSize = { rest: [number, number]; open: [number, number]; radius: [number, number]; fillet: number };
@@ -16,7 +16,7 @@ export type NotchSize = { rest: [number, number]; open: [number, number]; radius
 /** The kit's notch (paperboat-ui#119): a 132×28 stadium at rest, 40 high open. */
 export const NOTCH_SIZE: NotchSize = { rest: [132, 28], open: [560, 40], radius: [14, 20], fillet: 8 };
 
-/** How far the notch keeps from what it avoids, past its fillets. */
+/** How far the notch keeps from what it avoids, and from the bay's corners, past its fillets. */
 export const NOTCH_CLEAR = 6;
 /**
  * How far its fillets keep from the bay's sides: the bay's own corner (--radius-bay: a card's 12, the gutter's 14 and
@@ -43,7 +43,7 @@ export type NotchGeometry = {
   open: Shape;
   /** The step between rest and open: the rest's width at the open height. */
   tall: Shape;
-  /** The room the open content may take, across the bay: the content wraps to it, and container queries see it. */
+  /** The room the open content may take, across the bay: the content scrolls past it, and container queries see it. */
   room: { x: number; w: number };
   /** The indexes of the avoided elements that step aside while it is open. */
   yields: number[];
@@ -61,7 +61,7 @@ export type NotchPlace = {
   border?: number;
   /** The clearance at the bay's sides, past the fillets: the bay's corner radius. */
   side?: number;
-  /** The open content's own box, [width, height], once measured: the open shape fits it, within the room. */
+  /** The open content's own box, [width, height], once measured: the open shape is as wide, within the room. */
   content?: [number, number];
 };
 
@@ -69,15 +69,15 @@ export type NotchPlace = {
  * Where the notch sits in a bay. At rest it is centred. Open, its room is the bay less its corners, and less the
  * elements it avoids that reach into its band (its open rise and a fillet from the edge): one left of the middle
  * narrows it from the left, one right of it from the right. An element that may yield is passed over, and steps aside
- * when the open shape would cover it. The open shape is its content's box (the content wraps to the room, so it is
- * never wider), at least as wide as at rest and as high as `size.open`, centred as far as the room lets it.
+ * when the open shape would cover it. The open shape is as wide as its content (held to the room: the content then
+ * scrolls inside), at least as wide as at rest, as high as `size.open`, centred as far as the room lets it.
  */
 export function notchGeometry({ width, height, avoid = [], size = NOTCH_SIZE, edge = "bottom", border = 1, side = NOTCH_SIDE, content }: NotchPlace): NotchGeometry {
   const { rest: [rw, rh], open: [ow0, oh0], radius: [rr, or], fillet: f } = size;
-  const oh = Math.max(oh0, content?.[1] ?? 0);
+  const oh = oh0;  // never taller than its size: content that doesn't fit the room scrolls inside it
   const band = oh + f + border;
   const inBand = (a: Avoided) => (edge === "bottom" ? a.y + a.h > height - band : a.y < band);
-  let lo = side + f, hi = width - side - f;
+  let lo = side + NOTCH_CLEAR + f, hi = width - side - NOTCH_CLEAR - f;
   for (const a of avoid) {
     if (a.yieldTo || !inBand(a)) continue;
     if (a.x + a.w / 2 < width / 2) lo = Math.max(lo, a.x + a.w + NOTCH_CLEAR + f);
@@ -137,8 +137,8 @@ export type NotchFocus<E> = {
  *   (`opened`), so it never stays open with nothing in it.
  * - The key at rest opens it on Enter, Space or a click, and moves focus in (`key`), as the shortcut does.
  * - The shortcut opens it with focus in; again, it closes it and focus goes back where it came from (`shortcut`).
- * - Esc closes it when it is open, and says so (`escape` gives true): the page then leaves the key alone (a run's Esc
- *   only stops a run when the notch is closed). Focus that was in it goes to its key.
+ * - Esc, when it is the topmost layer, closes it (`escape`; the kit's dismiss layers keep that Esc from the page, so a
+ *   run's Esc only stops a run when the notch is closed). Focus that was in it goes to its key.
  * - Focus coming in by Tab (to the key) opens it and moves on into its content; focus handed back to the key on a close
  *   doesn't open it again (`focusIn`, `focusOut`).
  */

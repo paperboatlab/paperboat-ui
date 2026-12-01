@@ -1,17 +1,18 @@
 // The notch (paperboat-ui#119): a control that lives in a .bay's edge and takes no room until it is used. It is the frame
 // itself: the frame's surface rising through the bay's edge, the bay's border carried round it (notch.ts draws the
 // outline and decides what it does). At rest a small stadium with a key visual (`peek`, often a NotchKey); open, the
-// full content (`children`), as wide as it needs within the room the bay leaves it, wrapping to a second row rather
-// than ever running past it. It opens on hover, on focus, on its key (Enter, Space, a click), on its shortcut, or when
+// full content (`children`), as wide as it needs within the room the bay leaves it, scrolling inside rather than ever
+// running past it. It opens on hover, on focus, on its key (Enter, Space, a click), on its shortcut, or when
 // `openOn` changes; it closes `idleMs` after the pointer and focus have left, unless a menu in it is open, or at once on
-// Esc (and the Esc is then handled: `preventDefault`). Opening, it rises, then widens; with reduced motion it
+// Esc when it is the topmost layer (the kit's dismiss layers: the page doesn't hear that Esc) or a press outside. Opening, it rises, then widens; with reduced motion it
 // switches. It never covers what `avoid` names, nor the cards' rounded feet: it fits between them, and one that may
 // yield steps aside while it is open. Place it inside the bay (anywhere: it finds the bay round it); its layer is
 // fixed, so the bay's overflow doesn't clip it and it can cover the bay's border. The content's container (for
 // container queries) is its room. It sets --notch-rise on the bay: how far it rises open, for the bay's panels to keep
 // clear at their foot.
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { chordMatches, describe, typing, type Chord } from "./commands.ts";
+import { chordMatches, describe, type Chord } from "./commands.ts";
+import { useDismiss } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 import { NOTCH_IDLE_MS, NOTCH_SIDE, NOTCH_SIZE, NOTCH_STEP_MS, notchControl, notchGeometry, notchPath, notchTimer, type Avoided, type NotchEdge, type NotchGeometry, type NotchSize, type Shape } from "./notch.ts";
@@ -154,20 +155,22 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
     return () => clearTimeout(id);
   }, [open]);
 
-  // the shortcut, and Esc while it is open
+  // open, it is one of the kit's dismissable layers: Esc closes the topmost one only (a dialog over it, a menu in it,
+  // else it), and the page doesn't hear that Esc (a run's Esc stops the run only once it is closed); a press outside
+  // closes it too
+  useDismiss(layer, (why) => (why === "escape" ? ctl.current!.escape() : latest.current.set(false)), { enabled: open });
+
+  // its own shortcut (an app with a command registry gives none and calls `handle`): a Ctrl chord isn't text, so it
+  // works in a field too, as the registry's do
   useEffect(() => {
+    if (!shortcut) return;
     const onKey = (e: KeyboardEvent) => {
-      if (shortcut && chordMatches(shortcut, e) && !e.repeat) {
-        e.preventDefault();
-        ctl.current!.shortcut();
-      } else if (e.key === "Escape" && !e.defaultPrevented && (layer.current?.contains(document.activeElement) || !typing(e.target))) {
-        if (content.current?.querySelector('[aria-expanded="true"]')) return;  // a menu in it closes first
-        if (ctl.current!.escape()) e.preventDefault();  // handled: the page's own Esc leaves it alone
-      }
+      if (!chordMatches(shortcut, e) || e.repeat) return;
+      e.preventDefault();
+      ctl.current!.shortcut();
     };
-    // capturing: before the page's own keys hear it, whichever was added first (so they can leave a handled Esc alone)
-    addEventListener("keydown", onKey, true);
-    return () => removeEventListener("keydown", onKey, true);
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
   }, [shortcut]);
 
   // a change of openOn opens it for a while

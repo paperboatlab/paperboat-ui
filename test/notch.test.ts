@@ -2,9 +2,9 @@
 // does with the keys, the pointer and focus.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { NOTCH_SIDE, NOTCH_SIZE, notchControl, notchGeometry, notchPath, notchTimer } from "../src/notch.ts";
+import { NOTCH_CLEAR, NOTCH_SIDE, NOTCH_SIZE, notchControl, notchGeometry, notchPath, notchTimer } from "../src/notch.ts";
 
-const f = NOTCH_SIZE.fillet;
+const f = NOTCH_SIZE.fillet, side = NOTCH_SIDE + NOTCH_CLEAR;
 
 test("at rest a 132×28 stadium in the middle; open, its content's box, centred", () => {
   const g = notchGeometry({ width: 1076, height: 830, content: [520, 40] });
@@ -12,34 +12,34 @@ test("at rest a 132×28 stadium in the middle; open, its content's box, centred"
   assert.deepEqual(g.open, { x: 278, w: 520, h: 40, r: 20 });
   assert.deepEqual(g.tall, { x: 472, w: 132, h: 40, r: 20 });  // the step: rises first, then widens
   assert.equal(g.height, 42);  // the open rise, the bay's border, and the px the fill closes in
-  assert.deepEqual(g.room, { x: NOTCH_SIDE + f, w: 1076 - 2 * (NOTCH_SIDE + f) });
+  assert.deepEqual(g.room, { x: side + f, w: 1076 - 2 * (side + f) });
   assert.deepEqual(g.yields, []);
   // before the content is measured: size.open; never narrower than at rest
   assert.equal(notchGeometry({ width: 1076, height: 830 }).open.w, 560);
   assert.equal(notchGeometry({ width: 1076, height: 830, content: [60, 40] }).open.w, 132);
 });
 
-test("its fillets keep clear of the bay's corners, so never of a card's rounded foot (#120 review 4)", () => {
+test("its fillets keep clear of the bay's corners, so of a card's rounded foot, and never land on it (#120 review 4, re-review 3)", () => {
   // Simplicial at 960×600: the bay 596 wide, its corner 27 (a card's 12, the gutter's 14, the border)
   const g = notchGeometry({ width: 596, height: 530, content: [900, 40] });
-  assert.equal(g.open.x - f, NOTCH_SIDE);
-  assert.equal(g.open.x + g.open.w + f, 596 - NOTCH_SIDE);
-  assert.equal(notchGeometry({ width: 596, height: 530, side: 40, content: [900, 40] }).open.x - f, 40);
+  assert.equal(g.open.x - f, NOTCH_SIDE + NOTCH_CLEAR);
+  assert.equal(g.open.x + g.open.w + f, 596 - NOTCH_SIDE - NOTCH_CLEAR);
+  assert.equal(notchGeometry({ width: 596, height: 530, side: 40, content: [900, 40] }).open.x - f, 40 + NOTCH_CLEAR);
 });
 
-test("it fits its content to the room, taller when the content wraps, and never past it (#120 review 5)", () => {
-  // 960×600 at 125 %: the canvas tools leave the notch a narrow room; the content wraps to it, two rows high
+test("it fits its content to the room, never past it nor taller than its size: what doesn't fit scrolls inside (#120 review 5, re-review 3)", () => {
+  // 960×600 at 125 %: the canvas tools leave the notch a narrow room
   const tools = { x: 27, y: 400, w: 110, h: 24 };
-  const narrow = notchGeometry({ width: 476, height: 440, avoid: [tools], content: [270, 76] });
+  const narrow = notchGeometry({ width: 476, height: 440, avoid: [tools], content: [200, 40] });
   assert.equal(narrow.room.x, tools.x + tools.w + 6 + f);
-  assert.equal(narrow.room.w, 476 - NOTCH_SIDE - f - narrow.room.x);
-  assert.equal(narrow.open.w, 270);
-  assert.equal(narrow.open.h, 76);
-  assert.equal(narrow.height, 78);
+  assert.equal(narrow.room.w, 476 - side - f - narrow.room.x);
+  assert.equal(narrow.open.w, 200);
   assert.ok(narrow.open.x >= narrow.room.x && narrow.open.x + narrow.open.w <= narrow.room.x + narrow.room.w);
-  // a content box wider than the room (not yet wrapped) is held to it
-  const held = notchGeometry({ width: 476, height: 440, avoid: [tools], content: [309, 40] });
+  // a content box wider than the room is held to it (it scrolls inside), and its height never raises the notch
+  const held = notchGeometry({ width: 476, height: 440, avoid: [tools], content: [309, 76] });
   assert.equal(held.open.w, held.room.w);
+  assert.equal(held.open.h, NOTCH_SIZE.open[1]);
+  assert.equal(held.height, NOTCH_SIZE.open[1] + 2);
 });
 
 test("it never covers what it avoids: the canvas tools narrow its room, a yielding minimap steps aside", () => {
