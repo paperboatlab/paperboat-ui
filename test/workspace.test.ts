@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { keyAction, type Command } from "../src/commands.ts";
-import { addRecent, fileMenu, isOpening, parseRecent, parseSettings, recentFor, recentMenu, RECENT_MAX, tilde, when, type RecentEntry } from "../src/workspace/workspace.ts";
+import { addRecent, fileMenu, isOpening, parseRecent, recentFor, recentMenu, RECENT_MAX, tilde, when, type RecentEntry } from "../src/workspace/workspace.ts";
+import { legacyPatch, parseSettings, settingPatch, takes, SETTINGS } from "../src/workspace/settings.ts";
 
 const R = (kind: RecentEntry["kind"], path: string, at: number, app?: string): RecentEntry => ({ kind, path, at, app });
 const store = { version: 1 as const, recent: [R("file", "/p/a.jl", 50, "julix"), R("folder", "/p", 40, "julix"), R("hub", "/h/lab", 30, "malachite"), R("file", "/p/b.psf", 20, "simplicial")] };
@@ -94,4 +95,54 @@ test("an open shows on its own entry: a hub by its id (not a file in it), anythi
   assert.equal(isOpening({ name: "a.md", path: "/h/lab/a.md" }, file), true);
   assert.equal(isOpening(null, hub), false);
   assert.equal(isOpening({ name: "p", path: "/p" }, { kind: "folder", path: "/q" }), false);
+});
+
+test("settings.json through the schema: each key's default, a value it doesn't take is the default, other keys dropped", () => {
+  const s = parseSettings({ theme: "dark", scale: 3, open: "window", "malachite.noteSize": 1.25, "simplicial.minimap": "yes", nonsense: 1 });
+  assert.equal(s.theme, "dark");
+  assert.equal(s.scale, 1);
+  assert.equal(s.open, "window");
+  assert.equal(s["malachite.noteSize"], 1.25);
+  assert.equal(s["simplicial.minimap"], true);
+  assert.equal(s["launcher.updates"], "off");
+  assert.equal("nonsense" in s, false);
+  for (const spec of SETTINGS) assert.ok(takes(spec, spec.default), `${spec.key}'s default is one it takes`);
+});
+
+test("a change is a patch of its key alone, and only a value the schema takes", () => {
+  assert.deepEqual(settingPatch("theme", "dark"), { theme: "dark" });
+  assert.deepEqual(settingPatch("theme", "pink"), {});
+  assert.deepEqual(settingPatch("keepMinutes", 2000), {});
+  assert.deepEqual(settingPatch("nonsense", 1), {});
+  // two apps' patches on one file: each key as its last writer left it (the servers merge a patch over the file)
+  const file = { ...{ theme: "light", scale: 1 }, ...settingPatch("theme", "dark"), ...settingPatch("scale", 1.25) };
+  assert.deepEqual(file, { theme: "dark", scale: 1.25 });
+});
+
+test("the old copies move into the file once: only keys it doesn't hold, the first old key with a value it takes", () => {
+  const local: Record<string, unknown> = { "paperboat.theme": "dark", "articula.scale": 1.25, "malachite.noteSize": 9, "paperboat.launcher.updates": "ask" };
+  const { patch, found } = legacyPatch({ scale: 0.75 }, (k) => local[k]);
+  assert.deepEqual(patch, { theme: "dark", "launcher.updates": "ask" });   // scale: the file has one; 9: not a size it takes
+  assert.deepEqual(found.sort(), ["articula.scale", "malachite.noteSize", "paperboat.launcher.updates", "paperboat.theme"]);
+  assert.deepEqual(legacyPatch(null, () => undefined), { patch: {}, found: [] });
+});
+
+// the panes, rendered as an app bundles them (esbuild; Node can't read JSX)
+test("Settings: General is the same everywhere; an app's page draws its schema section, a control per kind", async () => {
+  const { build } = await import("esbuild");
+  const path = await import("node:path"), { pathToFileURL } = await import("node:url");
+  const out = path.join(import.meta.dirname, "../node_modules/.cache/settings-test.mjs");
+  await build({
+    stdin: { contents: 'export { AppSettings, GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  });
+  const { h, html, AppSettings, GeneralSettings } = await import(pathToFileURL(out).href);
+  const s = parseSettings({ theme: "dark", "malachite.noteSize": 1.1 }), set = () => {};
+  const general: string = html(h(GeneralSettings, { settings: s, set }));
+  for (const t of ["Theme", "Interface scale", "Open other apps&#x27; files", "Keep the previous app running"]) assert.ok(general.includes(t), t);
+  const mal: string = html(h(AppSettings, { app: "malachite", title: "Notes", settings: s, set }));
+  assert.match(mal, /Note text size/);
+  assert.match(mal, /aria-checked="true"[^>]*>110 %/);
+  assert.match(html(h(AppSettings, { app: "simplicial", title: "Canvas", settings: s, set })), /role="switch"[^>]*aria-checked="true"/);
+  assert.equal(html(h(AppSettings, { app: "julix", title: "x", settings: s, set })), "");   // no section: no page part
 });

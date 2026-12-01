@@ -7,11 +7,12 @@ import type { Command } from "./commands.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
-import { Segmented } from "./controls.tsx";
+import { Segmented, Switch } from "./controls.tsx";
 import { NumberField } from "./NumberField.tsx";
 import { SCALES, type Scale } from "./scale.ts";
 import { THEMES, ThemePreview, type Theme } from "./theme.tsx";
 import { isKeepMinutes, KEEP_MINUTES_MAX, type OpenMode } from "./workspace/morph.ts";
+import { SETTINGS, type SettingSpec, type SharedSettings } from "./workspace/settings.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 
@@ -105,6 +106,41 @@ export function OpenSetting({ open, keepMinutes, onOpen, onKeep }: {
       <SettingRow label="Keep the previous app running" hint={<>Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most</>}>
         <label className="well sm keep-minutes"><NumberField aria-label="Keep the previous app running, minutes" value={keepMinutes} valid={(m) => isKeepMinutes(m) && m <= KEEP_MINUTES_MAX} onChange={onKeep} /><em>min</em></label>
       </SettingRow>
+    </SettingsSection>
+  );
+}
+
+/** Settings › General, the same in every app and the Launcher: theme, size, how other apps' files open. */
+export function GeneralSettings({ settings, set }: { settings: SharedSettings; set: (key: string, value: string | number | boolean) => void }) {
+  return (
+    <>
+      <ThemeSetting theme={settings.theme} onTheme={(t) => set("theme", t)} />
+      <ScaleSetting scale={settings.scale} onScale={(s) => set("scale", s)} />
+      <OpenSetting open={settings.open} keepMinutes={settings.keepMinutes} onOpen={(o) => set("open", o)} onKeep={(m) => set("keepMinutes", m)} />
+    </>
+  );
+}
+
+/** An app's own settings (its section of the schema: `<app>.*`), a row each, its control from what it takes. */
+export function AppSettings({ app, title, settings, set }: {
+  /** The app's manifest name: the schema's page. */
+  app: string;
+  title: string;
+  settings: SharedSettings;
+  set: (key: string, value: string | number | boolean) => void;
+}) {
+  const rows = (SETTINGS as readonly SettingSpec[]).filter((s) => s.page === app);
+  if (!rows.length) return null;
+  return (
+    <SettingsSection title={title}>
+      {rows.map((s) => (
+        <SettingRow key={s.key} label={s.label} hint={s.hint}>
+          {s.values ? <Segmented label={s.label} value={String(settings[s.key])} onChange={(v) => set(s.key, s.values!.find((x) => String(x) === v)!)}
+            options={s.values.map((v, i) => ({ value: String(v), label: s.labels?.[i] ?? String(v) }))} />
+            : typeof s.default === "boolean" ? <Switch label={s.label} checked={settings[s.key] === true} onChange={(on) => set(s.key, on)} />
+            : <label className="well sm keep-minutes"><NumberField aria-label={s.label} value={Number(settings[s.key])} valid={(n) => !s.range || (n >= s.range[0] && n <= s.range[1])} onChange={(n) => set(s.key, n)} /></label>}
+        </SettingRow>
+      ))}
     </SettingsSection>
   );
 }

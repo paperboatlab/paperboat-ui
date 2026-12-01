@@ -1,8 +1,8 @@
 // Morph mode (paperboat-ui#116): the shared geometry, the hand-off across the navigation, who opens a file, the setting.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrival, box, fullRect, markAt, morphUrl, ownerOf, wayOut, withoutMorph, MARGIN } from "../src/workspace/morph.ts";
-import { parseSettings } from "../src/workspace/workspace.ts";
+import { arrival, box, fullRect, keepMinutesOf, markAt, morphUrl, ownerOf, wayOut, withoutMorph, MARGIN } from "../src/workspace/morph.ts";
+import { parseSettings } from "../src/workspace/settings.ts";
 
 test("the card at full size is the window less the margin, never negative", () => {
   assert.deepEqual(fullRect(1440, 900), { x: MARGIN, y: MARGIN, w: 1440 - 2 * MARGIN, h: 900 - 2 * MARGIN });
@@ -60,7 +60,8 @@ test("settings.json: a server outlives a morph away for keepMinutes, 10 unless s
   assert.equal(parseSettings({ keepMinutes: 0 }).keepMinutes, 0);
   assert.equal(parseSettings({ keepMinutes: 2.5 }).keepMinutes, 2.5);
   for (const k of [-1, "5", null, Infinity, NaN]) assert.equal(parseSettings({ keepMinutes: k }).keepMinutes, 10);
-  assert.equal(parseSettings({ keepMinutes: 99_999 }).keepMinutes, 24 * 60);  // a longer timer would fire at once
+  assert.equal(parseSettings({ keepMinutes: 99_999 }).keepMinutes, 10);  // past a day (a longer timer would fire at once): the default
+  assert.equal(keepMinutesOf({ keepMinutes: 99_999 }), 10);   // the Launcher reads it the same way
 });
 
 // the Settings row, rendered as an app bundles it (esbuild; Node can't read JSX)

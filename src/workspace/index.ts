@@ -2,8 +2,9 @@
 // workspace well, the dialogs, the shell client and the shared store's shapes.
 export { AskOpen, isAbsolute, NotAHub, Start, TypedPath, Unsaved, useOpening, WorkspaceWell } from "./Workspace.tsx";
 export {
-  addRecent, baseName, dropRecent, fileMenu, hasShell, isOpening, parseRecent, parseSettings, recentFor, recentMenu, shell, tilde, when, RECENT_MAX,
-  type FileMenuOptions, type Opening, type RecentEntry, type RecentKind, type RecentStore, type SharedSettings, type Shell, type Workspace,
+  addRecent, baseName, dropRecent, fileMenu, hasShell, isOpening, parseRecent, recentFor, recentMenu, shell, tilde, when, RECENT_MAX,
+  type FileMenuOptions, type Opening, type RecentEntry, type RecentKind, type RecentStore, type Shell, type Workspace,
 } from "./workspace.ts";
 export { Morph, openElsewhere, type MorphTarget } from "./Morph.tsx";
 export { arrival, fullRect, isOpenMode, isKeepMinutes, keepMinutesOf, morphUrl, ownerOf, wayOut, withoutMorph, KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type AppEntry, type OpenMode } from "./morph.ts";
+export { legacyPatch, loadSettings, parseSettings, settingPatch, takes, useSettings, SETTINGS, type SettingSpec, type SettingsIO, type SharedSettings } from "./settings.ts";
