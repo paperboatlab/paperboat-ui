@@ -54,3 +54,10 @@ test("settings.json: another app's file morphs unless New window was chosen", ()
   assert.equal(parseSettings({ open: "tab" }).open, "morph");
   assert.equal(parseSettings({ open: "morph", theme: "dark", scale: 1.25 }).theme, "dark");
 });
+
+test("settings.json: a server outlives a morph away for keepMinutes, 10 unless set to a number of minutes", () => {
+  assert.equal(parseSettings({}).keepMinutes, 10);
+  assert.equal(parseSettings({ keepMinutes: 0 }).keepMinutes, 0);
+  assert.equal(parseSettings({ keepMinutes: 2.5 }).keepMinutes, 2.5);
+  for (const k of [-1, "5", null, Infinity, NaN]) assert.equal(parseSettings({ keepMinutes: k }).keepMinutes, 10);
+});
