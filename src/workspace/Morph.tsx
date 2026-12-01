@@ -88,6 +88,15 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     return () => { leave = null; };
   }, []);
 
+  // while the card is up, panels stepping aside or coming in past the window's edge add no scrollbar
+  const up = !!card;
+  useEffect(() => {
+    if (!up) return;
+    const html = document.documentElement, was = html.style.overflow;
+    html.style.overflow = "clip";
+    return () => { html.style.overflow = was; };
+  }, [up]);
+
   // leaving: grow, then go
   useLayoutEffect(() => {
     const g = going.current;
