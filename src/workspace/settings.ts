@@ -58,7 +58,7 @@ export const SETTINGS = [
   { key: "simplicial.minimap", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
     legacy: ["simplicial.minimap"] },
   { key: "launcher.updates", default: "off", values: ["off", "ask"], page: "launcher", section: "Updates", label: "Automatic updates",
-    hint: "Check and ask: on start, a newer version asks before it installs; it never installs on its own", labels: ["Off", "Check and ask"],
+    hint: "Check and ask: looks for a newer release at start and every six hours, and asks before it installs. Nothing installs on its own", labels: ["Off", "Check and ask"],
     legacy: ["paperboat.launcher.updates"] },
 ] as const satisfies readonly SettingSpec[];
 
