@@ -8,6 +8,7 @@ import type { Theme } from "../theme.tsx";
 import { isScale, type Scale } from "../scale.ts";
 import { ago } from "../toast.ts";
 import { fileIconFor } from "../files/types.ts";
+import { isOpenMode, type OpenMode } from "./morph.ts";
 
 /** What an app works in: a folder, a hub (`hub`: its id), or nothing (the Start page). */
 export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hub?: string };
@@ -18,7 +19,8 @@ export type RecentKind = "folder" | "hub" | "file";
 /** One thing opened: `at` in seconds since 1970; `app` that opened it; `hub` the id of a hub (or of the hub a file lies in). */
 export type RecentEntry = { kind: RecentKind; path: string; hub?: string; app?: string; at: number };
 export type RecentStore = { version: 1; recent: RecentEntry[] };
-export type SharedSettings = { version: 1; theme: Theme; scale: Scale };
+/** `open`: another app's file morphs this window into that app, or opens it in a new window (morph.ts). */
+export type SharedSettings = { version: 1; theme: Theme; scale: Scale; open: OpenMode };
 
 /** A workspace on its way (`useOpening`): what was chosen (a recent entry's path or a hub's id, so that entry
  *  shows it), and for a long open what is happening (`detail`, "Indexing 4 812 files") and how to stop it. A
@@ -67,10 +69,11 @@ export function recentFor(store: RecentStore, app: string, { hubs = true, folder
   };
 }
 
-/** `settings.json` as read: the theme ("system" when unset) and the scale (1 when unset or unknown) every app starts in. */
+/** `settings.json` as read: the theme ("system" when unset), the scale (1 when unset or unknown) and how another
+ *  app's file opens ("morph" when unset) every app starts in. */
 export function parseSettings(v: unknown): SharedSettings {
-  const t = (v as SharedSettings | null)?.theme, s = (v as SharedSettings | null)?.scale;
-  return { version: 1, theme: t === "light" || t === "dark" ? t : "system", scale: isScale(s) ? s : 1 };
+  const t = (v as SharedSettings | null)?.theme, s = (v as SharedSettings | null)?.scale, o = (v as SharedSettings | null)?.open;
+  return { version: 1, theme: t === "light" || t === "dark" ? t : "system", scale: isScale(s) ? s : 1, open: isOpenMode(o) ? o : "morph" };
 }
 
 /** How long ago, in words (`at`, `now` in seconds): "now", "5 min ago", "2 h ago", "yesterday", "3 d ago", then the day. */

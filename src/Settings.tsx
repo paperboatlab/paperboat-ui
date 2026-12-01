@@ -10,6 +10,7 @@ import type { IconName } from "./icons.ts";
 import { Segmented } from "./controls.tsx";
 import { SCALES, type Scale } from "./scale.ts";
 import { THEMES, ThemePreview, type Theme } from "./theme.tsx";
+import type { OpenMode } from "./workspace/morph.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 
@@ -81,6 +82,18 @@ export function ScaleSetting({ scale, onScale }: { scale: Scale; onScale: (s: Sc
       <SettingRow label="Interface scale" hint="Applies to every Paperboat app">
         <Segmented label="Interface scale" value={String(scale)} onChange={(v) => onScale(Number(v) as Scale)}
           options={SCALES.map((s) => ({ value: String(s), label: <>{SIZE[String(s)]} <span className="muted">{s * 100} %</span></> }))} />
+      </SettingRow>
+    </SettingsSection>
+  );
+}
+
+/** General › Other apps: a file another app owns turns this window into that app (morph mode), or opens a new window. */
+export function OpenSetting({ open, onOpen }: { open: OpenMode; onOpen: (o: OpenMode) => void }) {
+  return (
+    <SettingsSection title="Other apps">
+      <SettingRow label="Open other apps' files" hint="Applies to every Paperboat app">
+        <Segmented label="Open other apps' files" value={open} onChange={(v) => onOpen(v as OpenMode)}
+          options={[{ value: "morph", label: "Morph in this window" }, { value: "window", label: "New window" }]} />
       </SettingRow>
     </SettingsSection>
   );
