@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyScale } from "../src/scale.ts";
-import { parseSettings } from "../src/workspace/workspace.ts";
+import { parseSettings } from "../src/workspace/settings.ts";
 
 test("settings.json: the scale, 1 when unset or unknown", () => {
   assert.equal(parseSettings({ scale: 0.75 }).scale, 0.75);

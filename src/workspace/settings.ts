@@ -1,0 +1,178 @@
+// Every Paperboat setting, declared once (paperboat-ui#124): $PAPERBOAT_HOME/settings.json holds them for every app
+// and the Launcher, keyed as here ("theme", "malachite.noteSize"). The file is read through this schema (a value it
+// doesn't take falls back to its default), written as a patch of the keys that changed (last writer wins per key),
+// and the Settings pane draws its rows from it. A new setting is one entry below; no app changes.
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Theme } from "../theme.tsx";
+import { SCALES, type Scale } from "../scale.ts";
+import { KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type OpenMode } from "./morph.ts";
+
+type Value = string | number | boolean | Record<string, unknown>;
+export type SettingSpec = {
+  key: string;
+  default: Value;
+  /** It takes one of these… */
+  values?: readonly Value[];
+  /** …or a number in this range (a boolean default takes true or false). */
+  range?: readonly [number, number];
+  /** Settings' page it shows on: "general" (every app and the Launcher) or an app's own (its manifest name). */
+  page: string;
+  label: string;
+  hint?: string;
+  /** Words for `values` (Segmented), in their order. */
+  labels?: readonly string[];
+  /** The heading it sits under on its page; rows with the same one share it. */
+  section: string;
+  /** "theme": the theme's miniature windows, not a row. */
+  view?: "theme";
+  /** Where this setting was kept before (this page's localStorage keys): moved into the file once. */
+  legacy?: readonly string[];
+};
+
+export const SETTINGS = [
+  { key: "theme", default: "system", values: ["light", "dark", "system"] satisfies readonly Theme[], page: "general", section: "Theme", view: "theme",
+    label: "Theme", hint: "Applies to every Paperboat app", legacy: ["paperboat.theme", "articula.theme"] },
+  { key: "scale", default: 1, values: SCALES, page: "general", section: "Size", label: "Interface scale", hint: "Applies to every Paperboat app",
+    labels: ["Compact 75 %", "Default 100 %", "Large 125 %"], legacy: ["paperboat.scale", "articula.scale"] },
+  { key: "open", default: "morph", values: OPEN_MODES, page: "general", section: "Other apps", label: "Open other apps' files", labels: ["Morph in this window", "New window"],
+    hint: "Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app" },
+  { key: "keepMinutes", default: KEEP_MINUTES, range: [0, KEEP_MINUTES_MAX], page: "general", section: "Other apps", label: "Keep the previous app running",
+    hint: "Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most" },
+  // the editor's (every app with an editor): drawn by the kit's EditorSettingsPane, read by editorOf
+  { key: "editor.theme", default: "fleet", page: "editor", section: "Look", label: "Theme" },
+  { key: "editor.font", default: "geist", values: ["geist", "system", "serif"], page: "editor", section: "Look", label: "Font" },
+  { key: "editor.fontSize", default: 12.5, range: [8, 32], page: "editor", section: "Look", label: "Size" },
+  { key: "editor.lineHeight", default: 20, range: [12, 48], page: "editor", section: "Look", label: "Line height" },
+  { key: "editor.tabSize", default: 4, range: [1, 8], page: "editor", section: "Code", label: "Tab size" },
+  { key: "editor.wrap", default: false, page: "editor", section: "Code", label: "Wrap lines" },
+  { key: "editor.autocomplete", default: true, page: "editor", section: "Code", label: "Autocomplete" },
+  { key: "editor.brackets", default: true, page: "editor", section: "Code", label: "Close brackets" },
+  { key: "editor.lint", default: true, page: "editor", section: "Code", label: "Lint" },
+  { key: "editor.keymap", default: "standard", values: ["standard", "vim", "helix"], page: "editor", section: "Keys", label: "Keys" },
+  // the user's own editor themes, by name: a base and the colours it changes (ThemeSpec)
+  { key: "editor.themes", default: {}, page: "editor", section: "Look", label: "Your themes" },
+  { key: "malachite.noteSize", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", section: "Note text", label: "Note text size",
+    hint: "Ctrl = and Ctrl - in a note, or the size in its foot", labels: ["80 %", "90 %", "100 %", "110 %", "125 %", "140 %", "160 %"], legacy: ["malachite.noteSize"] },
+  { key: "malachite.files", default: "important", values: ["important", "all"], page: "malachite", section: "Files", label: "Files shows",
+    hint: "Important: the hub's notes and what they use; All: every file in the hub", labels: ["Important", "All"], legacy: ["malachite.files"] },
+  { key: "simplicial.minimap", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
+    legacy: ["simplicial.minimap"] },
+  { key: "launcher.updates", default: "off", values: ["off", "ask"], page: "launcher", section: "Updates", label: "Automatic updates",
+    hint: "Check and ask: on start, a newer version asks before it installs; it never installs on its own", labels: ["Off", "Check and ask"],
+    legacy: ["paperboat.launcher.updates"] },
+] as const satisfies readonly SettingSpec[];
+
+/** `settings.json` as read: every setting in SETTINGS, its default where the file has none (or one it doesn't take). */
+/** `rev`: the file's change count (`paperboat settings set` adds one), so of two copies the newer is known. */
+export type SharedSettings = { version: 1; rev: number; theme: Theme; scale: Scale; open: OpenMode; keepMinutes: number } & Record<string, Value>;
+
+const spec = (key: string): SettingSpec | undefined => (SETTINGS as readonly SettingSpec[]).find((s) => s.key === key);
+/** Whether `s` takes `v`. */
+export function takes(s: SettingSpec, v: unknown): v is Value {
+  if (s.values) return s.values.includes(v as Value);
+  if (s.range) return typeof v === "number" && Number.isFinite(v) && v >= s.range[0] && v <= s.range[1];
+  if (typeof s.default === "object") return !!v && typeof v === "object" && !Array.isArray(v);
+  return typeof v === typeof s.default;
+}
+
+export function parseSettings(v: unknown): SharedSettings {
+  const raw = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  const out: Record<string, Value> = {};
+  for (const s of SETTINGS as readonly SettingSpec[]) out[s.key] = takes(s, raw[s.key]) ? (raw[s.key] as Value) : s.default;
+  const rev = Number.isInteger(raw.rev) ? (raw.rev as number) : 0;
+  return { ...out, version: 1, rev } as SharedSettings;
+}
+
+/** The patch a change makes: only its key, or nothing when the schema doesn't take it. */
+export function settingPatch(key: string, value: unknown): Record<string, Value> {
+  const s = spec(key);
+  return s && takes(s, value) ? { [key]: value } : {};
+}
+
+/** The one-time move from where a page kept a setting before (`read`: this page's localStorage): each setting the
+ *  file doesn't hold yet, from its first old key that has a value the schema takes. `found`: the old keys to drop. */
+export function legacyPatch(raw: unknown, read: (key: string) => unknown): { patch: Record<string, Value>; found: string[] } {
+  const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const patch: Record<string, Value> = {}, found: string[] = [];
+  for (const s of SETTINGS as readonly SettingSpec[]) {
+    for (const k of (s as SettingSpec).legacy ?? []) {
+      const v = read(k);
+      if (v === undefined) continue;
+      found.push(k);
+      if (!(s.key in file) && !(s.key in patch) && takes(s, v)) patch[s.key] = v;
+    }
+  }
+  return { patch, found };
+}
+
+const localValue = (k: string): unknown => {
+  try {
+    const t = localStorage.getItem(k);
+    if (t === null) return undefined;
+    try { return JSON.parse(t); } catch { return t; }
+  } catch { return undefined; }
+};
+
+/** Where an app's page reads and writes settings.json: its server's GET and PUT /api/settings, and (`watch`) the
+ *  file as it is each time it changes (the server watches it and pushes it to the page). */
+export type SettingsIO = {
+  get: () => Promise<unknown>;
+  /** Settings the app kept elsewhere before (its TOML's editor), as a patch: moved into the file once, for keys it lacks. */
+  legacy?: () => Promise<Record<string, Value>>;
+  /** Resolves with the file as written. */
+  put: (patch: Record<string, Value>) => Promise<unknown>;
+  watch?: (on: (raw: unknown) => void) => () => void;
+};
+
+/** Loaded settings: the newest copy so far, and every newer one as it comes. */
+export type LoadedSettings = { first: SharedSettings; follow: (on: (s: SharedSettings) => void) => () => void };
+
+/**
+ * The settings before the first render (the first frame has the theme). It listens before it reads, so a change made
+ * meanwhile isn't missed; of the answer and a pushed copy the newer (`rev`) wins. The one-time move of the old copies
+ * runs only on a file it read, for keys it doesn't hold, and drops an old copy only once the file has taken it.
+ */
+export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
+  let latest: SharedSettings | null = null;
+  const listeners = new Set<(s: SharedSettings) => void>();
+  const take = (s: SharedSettings) => {
+    if (latest && s.rev < latest.rev) return;
+    latest = s;
+    for (const l of listeners) l(s);
+  };
+  io.watch?.((raw) => take(parseSettings(raw)));   // for the page's life
+  let raw: unknown;
+  try { raw = await io.get(); } catch { raw = undefined; }
+  if (raw !== undefined) {
+    const { patch, found } = legacyPatch(raw, localValue);
+    const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    for (const [k, v] of Object.entries(await io.legacy?.().catch(() => ({})) ?? {})) {
+      const s = spec(k);
+      if (s && !(k in file) && !(k in patch) && takes(s, v)) patch[k] = v;
+    }
+    let kept = true;
+    if (Object.keys(patch).length) {
+      try { raw = await io.put(patch); } catch { kept = false; }
+    }
+    if (kept) for (const k of found) try { localStorage.removeItem(k); } catch { /* storage blocked */ }
+    else raw = { ...(raw as object), ...patch };   // this visit uses them; the copies stay for the next try
+  }
+  take(parseSettings(raw));
+  return { first: latest!, follow: (on) => { listeners.add(on); if (latest) on(latest); return () => listeners.delete(on); } };
+}
+
+/** The settings, live: a change here is a patch to the file; a change anywhere else (another app, the Launcher,
+ *  another window) comes in as it is pushed. Start from loadSettings' answer. */
+export function useSettings(io: SettingsIO, loaded: LoadedSettings): [SharedSettings, (key: string, value: Value) => void] {
+  const [settings, setSettings] = useState(loaded.first);
+  const ioRef = useRef(io);
+  ioRef.current = io;
+  useEffect(() => loaded.follow(setSettings), [loaded]);
+  const set = useCallback((key: string, value: Value) => {
+    const patch = settingPatch(key, value);
+    if (!Object.keys(patch).length) return;
+    setSettings((s) => ({ ...s, ...patch }));
+    void ioRef.current.put(patch).catch(() => {});
+  }, []);
+  return [settings, set];
+}

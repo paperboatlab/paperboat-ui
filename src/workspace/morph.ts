@@ -16,7 +16,7 @@ export const KEEP_MINUTES_MAX = 24 * 60;
 export const isKeepMinutes = (k: unknown): k is number => typeof k === "number" && Number.isFinite(k) && k >= 0;
 export const keepMinutesOf = (settings: unknown): number => {
   const k = (settings as { keepMinutes?: unknown } | null)?.keepMinutes;
-  return isKeepMinutes(k) ? Math.min(k, KEEP_MINUTES_MAX) : KEEP_MINUTES;
+  return isKeepMinutes(k) && k <= KEEP_MINUTES_MAX ? k : KEEP_MINUTES;   // as the settings schema reads it
 };
 
 export type Rect = { x: number; y: number; w: number; h: number };

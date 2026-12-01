@@ -35,7 +35,7 @@ export { runtimeIcon, runtimeLine, runtimeLogo, runtimesLabel, runtimesSummary, 
 export { ago, record, LOG_MAX } from "./toast.ts";
 export { applyTheme } from "./themeTransition.ts";
 export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme.tsx";
-export { OpenSetting, Settings, SettingRow, SettingsSection, ScaleSetting, ShortcutList, ThemeSetting, type SettingsPage } from "./Settings.tsx";
+export { AppSettings, GeneralSettings, OpenSetting, Settings, SettingRow, SettingsSection, ScaleSetting, ShortcutList, ThemeSetting, type SettingsPage } from "./Settings.tsx";
 export { TransferDialog, TransferPreview, type TransferTarget } from "./Transfer.tsx";
 export * from "./transfer.ts";
 export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./scale.ts";

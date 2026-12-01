@@ -7,11 +7,12 @@ import type { Command } from "./commands.ts";
 import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
-import { Segmented } from "./controls.tsx";
+import { Segmented, Switch } from "./controls.tsx";
 import { NumberField } from "./NumberField.tsx";
 import { SCALES, type Scale } from "./scale.ts";
 import { THEMES, ThemePreview, type Theme } from "./theme.tsx";
 import { isKeepMinutes, KEEP_MINUTES_MAX, type OpenMode } from "./workspace/morph.ts";
+import { SETTINGS, type SettingSpec, type SharedSettings } from "./workspace/settings.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 
@@ -108,6 +109,41 @@ export function OpenSetting({ open, keepMinutes, onOpen, onKeep }: {
     </SettingsSection>
   );
 }
+
+type SetOne = (key: string, value: string | number | boolean | Record<string, unknown>) => void;
+
+/** A page's settings as the schema declares them: under their headings, each with its control from what it takes. */
+function SchemaSettings({ page, settings, set }: { page: string; settings: SharedSettings; set: SetOne }) {
+  const rows = (SETTINGS as readonly SettingSpec[]).filter((s) => s.page === page);
+  const sections = [...new Set(rows.map((s) => s.section))];
+  return (
+    <>
+      {sections.map((title) => {
+        const here = rows.filter((s) => s.section === title);
+        if (here[0].view === "theme") return <ThemeSetting key={title} theme={settings.theme} onTheme={(t) => set(here[0].key, t)} />;
+        return (
+          <SettingsSection key={title} title={title}>
+            {here.map((s) => (
+              <SettingRow key={s.key} label={s.label} hint={s.hint}>
+                {s.values ? <Segmented label={s.label} value={String(settings[s.key])} onChange={(v) => set(s.key, s.values!.find((x) => String(x) === v)!)}
+                  options={s.values.map((v, i) => ({ value: String(v), label: s.labels?.[i] ?? String(v) }))} />
+                  : typeof s.default === "boolean" ? <Switch label={s.label} checked={settings[s.key] === true} onChange={(on) => set(s.key, on)} />
+                  : <label className="well sm keep-minutes"><NumberField aria-label={s.label} value={Number(settings[s.key])}
+                      valid={(n) => Number.isFinite(n) && (!s.range || (n >= s.range[0] && n <= s.range[1]))} onChange={(n) => set(s.key, n)} /></label>}
+              </SettingRow>
+            ))}
+          </SettingsSection>
+        );
+      })}
+    </>
+  );
+}
+
+/** Settings › General, the same in every app and the Launcher: the schema's general page (theme, size, other apps). */
+export const GeneralSettings = ({ settings, set }: { settings: SharedSettings; set: SetOne }) => <SchemaSettings page="general" settings={settings} set={set} />;
+
+/** An app's own settings: the schema's page named for it (`<app>.*`), nothing when it declares none. */
+export const AppSettings = ({ app, settings, set }: { app: string; settings: SharedSettings; set: SetOne }) => <SchemaSettings page={app} settings={settings} set={set} />;
 
 /** The Shortcuts page: every key the app's commands know, by menu; changing them comes later. */
 export function ShortcutList({ commands, menus }: { commands: Command[]; menus?: { id: string; label: string }[] }) {
