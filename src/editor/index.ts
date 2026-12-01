@@ -6,7 +6,7 @@ export * from "./themes/index.ts";
 export { gitGutter, gitMarks, type GitKind } from "./gitGutter.ts";
 export { EditorSettingsPane } from "./EditorSettingsPane.tsx";
 export { KEYMAPS, editorKeyCommands } from "./settings.ts";
-export { useEditorSettings, useAppConfig, readConfig, configTemplate, type ConfigStore, type ConfigFile, type AppConfig } from "./useEditorSettings.ts";
+export { editorFromToml, editorOf, editorPatch, useEditorSettings, useAppConfig, readConfig, configTemplate, type ConfigStore, type ConfigFile, type AppConfig } from "./useEditorSettings.ts";
 export { tabMenu, tabsToClose, afterClose, orderTabs, revealDelta, type TabClose, type TabSet, type TabActions } from "./tabs.ts";
 export { TabMenu } from "./TabMenu.tsx";
 export { EditorTabs, type EditorTab, type EditorTabsProps } from "./EditorTabs.tsx";

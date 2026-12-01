@@ -217,3 +217,12 @@ test("loadSettings listens before it reads: a change pushed meanwhile isn't lost
   srv.push({ version: 1, rev: 7, theme: "light" });
   assert.deepEqual(seen, ["dark", "light"]);
 });
+
+test("an app's other old place (its TOML's editor) moves once, only for keys the file lacks", async () => {
+  page({});
+  const srv = server({ version: 1, rev: 1, "editor.keymap": "helix" });
+  const io = { ...srv.io, legacy: async () => ({ "editor.keymap": "vim", "editor.fontSize": 14, "editor.font": "comic" }) };
+  const got = await loadSettings(io);
+  assert.deepEqual(srv.puts, [{ "editor.fontSize": 14 }]);   // the file's own keymap stays; a font it doesn't take never goes in
+  assert.equal(got.first["editor.keymap"], "helix");
+});

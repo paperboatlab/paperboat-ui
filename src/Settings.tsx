@@ -110,7 +110,7 @@ export function OpenSetting({ open, keepMinutes, onOpen, onKeep }: {
   );
 }
 
-type SetOne = (key: string, value: string | number | boolean) => void;
+type SetOne = (key: string, value: string | number | boolean | Record<string, unknown>) => void;
 
 /** A page's settings as the schema declares them: under their headings, each with its control from what it takes. */
 function SchemaSettings({ page, settings, set }: { page: string; settings: SharedSettings; set: SetOne }) {

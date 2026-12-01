@@ -183,3 +183,34 @@ export function useEditorSettings(store: ConfigStore | undefined, legacyKey: str
   const c = useAppConfig(store, { editor: legacyKey, theme: `${legacyKey}.theme` });
   return [c.editor, c.setEditor, c.file];
 }
+
+// ── the editor settings in settings.json (paperboat-ui#124): `editor.<key>` and `editor.themes`, the kit's schema ──
+
+const EDITOR_KEYS = [...Object.values(KEYS), "themes"] as const;
+
+/** The editor settings as settings.json holds them, checked as a file's are (a retired theme falls back). */
+export function editorOf(s: Record<string, unknown>): EditorSettings {
+  const raw: Record<string, unknown> = {};
+  for (const key of Object.values(KEYS)) raw[key] = s[`editor.${key}`];
+  const themes = s["editor.themes"];
+  const out = clean(raw, themes);
+  if (isObject(themes) && Object.keys(themes).length) out.themes = themes as Record<string, ThemeSpec>;
+  return out;
+}
+
+/** The settings.json keys a change of the editor settings makes: those that differ from `before` (all, without it). */
+export function editorPatch(next: EditorSettings, before?: EditorSettings): Record<string, string | number | boolean | Record<string, unknown>> {
+  const out: Record<string, string | number | boolean | Record<string, unknown>> = {};
+  for (const key of EDITOR_KEYS) {
+    const v = next[key] ?? (key === "themes" ? {} : undefined);
+    if (v !== undefined && (!before || JSON.stringify(v) !== JSON.stringify(before[key] ?? (key === "themes" ? {} : undefined)))) out[`editor.${key}`] = v as never;
+  }
+  return out;
+}
+
+/** An app's old TOML ([editor] and [themes.*], what the user set and their own themes) as settings.json keys: its
+ *  one-time move (SettingsIO.legacy). Nothing from no file or one outside the TOML subset. */
+export function editorFromToml(text: string | null): Record<string, string | number | boolean | Record<string, unknown>> {
+  if (!text) return {};
+  try { return editorPatch(readConfig(text).editor); } catch { return {}; }
+}

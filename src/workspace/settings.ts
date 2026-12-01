@@ -7,7 +7,7 @@ import type { Theme } from "../theme.tsx";
 import { SCALES, type Scale } from "../scale.ts";
 import { KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type OpenMode } from "./morph.ts";
 
-type Value = string | number | boolean;
+type Value = string | number | boolean | Record<string, unknown>;
 export type SettingSpec = {
   key: string;
   default: Value;
@@ -38,6 +38,19 @@ export const SETTINGS = [
     hint: "Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app" },
   { key: "keepMinutes", default: KEEP_MINUTES, range: [0, KEEP_MINUTES_MAX], page: "general", section: "Other apps", label: "Keep the previous app running",
     hint: "Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most" },
+  // the editor's (every app with an editor): drawn by the kit's EditorSettingsPane, read by editorOf
+  { key: "editor.theme", default: "fleet", page: "editor", section: "Look", label: "Theme" },
+  { key: "editor.font", default: "geist", values: ["geist", "system", "serif"], page: "editor", section: "Look", label: "Font" },
+  { key: "editor.fontSize", default: 12.5, range: [8, 32], page: "editor", section: "Look", label: "Size" },
+  { key: "editor.lineHeight", default: 20, range: [12, 48], page: "editor", section: "Look", label: "Line height" },
+  { key: "editor.tabSize", default: 4, range: [1, 8], page: "editor", section: "Code", label: "Tab size" },
+  { key: "editor.wrap", default: false, page: "editor", section: "Code", label: "Wrap lines" },
+  { key: "editor.autocomplete", default: true, page: "editor", section: "Code", label: "Autocomplete" },
+  { key: "editor.brackets", default: true, page: "editor", section: "Code", label: "Close brackets" },
+  { key: "editor.lint", default: true, page: "editor", section: "Code", label: "Lint" },
+  { key: "editor.keymap", default: "standard", values: ["standard", "vim", "helix"], page: "editor", section: "Keys", label: "Keys" },
+  // the user's own editor themes, by name: a base and the colours it changes (ThemeSpec)
+  { key: "editor.themes", default: {}, page: "editor", section: "Look", label: "Your themes" },
   { key: "malachite.noteSize", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", section: "Note text", label: "Note text size",
     hint: "Ctrl = and Ctrl - in a note, or the size in its foot", labels: ["80 %", "90 %", "100 %", "110 %", "125 %", "140 %", "160 %"], legacy: ["malachite.noteSize"] },
   { key: "simplicial.minimap", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
@@ -56,6 +69,7 @@ const spec = (key: string): SettingSpec | undefined => (SETTINGS as readonly Set
 export function takes(s: SettingSpec, v: unknown): v is Value {
   if (s.values) return s.values.includes(v as Value);
   if (s.range) return typeof v === "number" && Number.isFinite(v) && v >= s.range[0] && v <= s.range[1];
+  if (typeof s.default === "object") return !!v && typeof v === "object" && !Array.isArray(v);
   return typeof v === typeof s.default;
 }
 
@@ -101,6 +115,8 @@ const localValue = (k: string): unknown => {
  *  file as it is each time it changes (the server watches it and pushes it to the page). */
 export type SettingsIO = {
   get: () => Promise<unknown>;
+  /** Settings the app kept elsewhere before (its TOML's editor), as a patch: moved into the file once, for keys it lacks. */
+  legacy?: () => Promise<Record<string, Value>>;
   /** Resolves with the file as written. */
   put: (patch: Record<string, Value>) => Promise<unknown>;
   watch?: (on: (raw: unknown) => void) => () => void;
@@ -127,6 +143,11 @@ export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
   try { raw = await io.get(); } catch { raw = undefined; }
   if (raw !== undefined) {
     const { patch, found } = legacyPatch(raw, localValue);
+    const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    for (const [k, v] of Object.entries(await io.legacy?.().catch(() => ({})) ?? {})) {
+      const s = spec(k);
+      if (s && !(k in file) && !(k in patch) && takes(s, v)) patch[k] = v;
+    }
     let kept = true;
     if (Object.keys(patch).length) {
       try { raw = await io.put(patch); } catch { kept = false; }
