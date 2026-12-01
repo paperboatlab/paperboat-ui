@@ -8,6 +8,7 @@
 // to the card at full size and in from it, no movement. Dialogs stay above it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { MARK_DATA } from "../marks.ts";
 import { Spinner } from "../Spinner.tsx";
 import { arrival, box, fullRect, markAt, morphUrl, SHIFT, wayOut, withoutMorph, type OpenMode, type Rect } from "./morph.ts";
 
@@ -61,7 +62,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
 }) {
   const [card, setCard] = useState<Card | null>(() => {
     const a = typeof location === "undefined" ? null : arrival(location.search);
-    return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true, mark: markAt(location.href, app) } : null;
+    return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true, mark: MARK_DATA[app] ?? markAt(location.href, app) } : null;
   });
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null), mid = useRef<HTMLDivElement>(null);
@@ -79,7 +80,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         answered: fetch(url, { mode: "no-cors", cache: "no-store" }),  // the page is there before the window leaves for it
         done: (e) => (e ? reject(e) : resolve()),
       };
-      setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus, mark: markAt(url, to.app, location.href) });
+      setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus, mark: MARK_DATA[to.app] ?? markAt(url, to.app, location.href) });
     });
     return () => { leave = null; };
   }, []);
@@ -155,7 +156,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         <div ref={fill} className="morph-fill" />
         <div ref={mid} className="morph-mid">
           {/* its box is there from the first frame, the picture shown once it has loaded: nothing moves, no broken image */}
-          <span className="morph-mark">{card.mark && <img src={card.mark} alt="" draggable={false} onLoad={(e) => e.currentTarget.classList.add("shown")} />}</span>
+          <span className="morph-mark">{card.mark && <img src={card.mark} alt="" decoding="sync" draggable={false} onLoad={(e) => e.currentTarget.classList.add("shown")} />}</span>
           <b>{card.label}</b>
           {card.file && <span>{card.file}</span>}
           {card.arriving && !landing && say && <span className="morph-say"><Spinner size={14} />{say}</span>}
