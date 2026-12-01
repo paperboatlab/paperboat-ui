@@ -159,7 +159,8 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     let raf = 0, stop = false;
     const anims: Animation[] = [];
     const t0 = performance.now();
-    const done = () => { anims.forEach((a) => a.cancel()); setCard(null); };
+    // the card goes first: undone, its animations would draw it full size again for a frame
+    const done = () => { if (root.current) root.current.hidden = true; anims.forEach((a) => a.cancel()); setCard(null); };
     const land = () => {
       if (stop) return;
       const focus = focusPanel();
