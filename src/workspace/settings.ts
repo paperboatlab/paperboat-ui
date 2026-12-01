@@ -147,8 +147,17 @@ export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
     const { patch, found } = legacyPatch(raw, localValue);
     const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     for (const [k, v] of Object.entries(await io.legacy?.().catch(() => ({})) ?? {})) {
-      const s = spec(k);
-      if (s && !(k in file) && !(k in patch) && takes(s, v)) patch[k] = v;
+      const s = spec(k), had = k in patch ? patch[k] : file[k];
+      if (!s || !takes(s, v)) continue;
+      if (had === undefined) patch[k] = v;
+      // a table (the editor's own themes) merges by name: what another app moved first stays
+      else if (typeof s.default === "object" && takes(s, had)) {
+        const merged = { ...(v as Record<string, unknown>), ...(had as Record<string, unknown>) };
+        if (Object.keys(merged).length > Object.keys(had as object).length) patch[k] = merged;
+      } else if (JSON.stringify(had) !== JSON.stringify(v)) {
+        // both set it: the first moved (or set since) stays; said, so a user who wonders where theirs went can see
+        console.info(`settings: ${k} stays ${JSON.stringify(had)}; this app's old ${JSON.stringify(v)} isn't moved over it`);
+      }
     }
     let kept = true;
     if (Object.keys(patch).length) {

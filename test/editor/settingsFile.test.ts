@@ -20,14 +20,15 @@ base = "fleet"
 keyword = "#ff9e64"
 `;
 
-test("an app's TOML moves into settings.json keys: what the user set, their themes, the rest the defaults", () => {
+test("an app's TOML moves into settings.json keys: only what the user set there, and their themes", () => {
   const p = editorFromToml(TOML);
   assert.equal(p["editor.keymap"], "vim");
   assert.equal(p["editor.fontSize"], 14);
   assert.equal(p["editor.wrap"], true);
   assert.equal(p["editor.theme"], "mine");
   assert.deepEqual(p["editor.themes"], { mine: { base: "fleet", keyword: "#ff9e64" } });
-  assert.equal(p["editor.tabSize"], DEFAULT_EDITOR_SETTINGS.tabSize);
+  assert.equal("editor.tabSize" in p, false, "a default isn't the user's: never moved");
+  assert.deepEqual(Object.keys(editorFromToml('[editor]\nkeymap = "emacs"\nwrap = true\n')), ["editor.wrap"], "a value the editor doesn't take isn't moved");
   assert.deepEqual(editorFromToml(null), {});
   assert.deepEqual(editorFromToml("[editor\nbroken"), {});
   // read back through the schema and editorOf: the same settings
