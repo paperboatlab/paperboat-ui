@@ -21,15 +21,15 @@ test("each panel steps aside the way it sits by the focus panel", () => {
 });
 
 test("the morph crosses the navigation in the query, and a reload is no morph", () => {
-  const u = morphUrl("http://127.0.0.1:30474/?open=notes%2Fstep%20response.md#top");
-  assert.equal(u, "http://127.0.0.1:30474/?open=notes%2Fstep+response.md&morph=1#top");
+  const u = morphUrl("http://127.0.0.1:30474/?open=notes%2Fstep%20response.md#top", "malachite");
+  assert.equal(u, "http://127.0.0.1:30474/?open=notes%2Fstep+response.md&morph=malachite#top");
   const q = new URL(u).search;
   assert.deepEqual(arrival(q), { file: "step response.md" });
-  assert.deepEqual(arrival("?morph=1"), {});
+  assert.deepEqual(arrival("?morph=julix"), {});
   assert.equal(arrival("?open=a.md"), null);
   assert.equal(withoutMorph(q), "?open=notes%2Fstep+response.md");
-  assert.equal(withoutMorph("?morph=1"), "");
-  assert.equal(morphUrl("/?open=a.pst", "http://127.0.0.1:30471/x"), "http://127.0.0.1:30471/?open=a.pst&morph=1");
+  assert.equal(withoutMorph("?morph=julix"), "");
+  assert.equal(morphUrl("/?open=a.pst", "simplicial", "http://127.0.0.1:30471/x"), "http://127.0.0.1:30471/?open=a.pst&morph=simplicial");
 });
 
 test("the manifests say who opens a file; not this app, not an unknown type", () => {
