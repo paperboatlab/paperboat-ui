@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { chordMatches, describe, type Chord } from "./commands.ts";
 import { useDismiss } from "./dismiss.tsx";
+import { pageZoom } from "./scale.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 import { NOTCH_IDLE_MS, NOTCH_SIDE, NOTCH_SIZE, NOTCH_STEP_MS, notchControl, notchGeometry, notchPath, notchTimer, type Avoided, type NotchEdge, type NotchGeometry, type NotchSize, type Shape } from "./notch.ts";
@@ -51,16 +52,19 @@ const CTRL_DOT: Chord = { key: ".", ctrl: true };
 const FOCUSABLE = "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])";
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The bay's box on the page, its border and corner, and the boxes of what to avoid in its frame. */
+/** A box on the page in CSS px: a browser tab's interface scale is CSS zoom on <html>, which a fixed box's place is multiplied by. */
+const css = (r: DOMRect, z = pageZoom()) => ({ left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z, bottom: r.bottom / z });
+
+/** The bay's box on the page, its border and corner, and the boxes of what to avoid in its frame, in CSS px. */
 function measure(bay: HTMLElement, avoid: NotchAvoid[]) {
-  const rect = bay.getBoundingClientRect(), cs = getComputedStyle(bay);
+  const rect = css(bay.getBoundingClientRect()), cs = getComputedStyle(bay);
   const border = parseFloat(cs.borderBottomWidth) || 0;
   const side = parseFloat(cs.borderBottomLeftRadius) || NOTCH_SIDE;
   const els: HTMLElement[] = [], boxes: Avoided[] = [];
   for (const a of avoid) {
     const el = bay.querySelector<HTMLElement>(typeof a === "string" ? a : a.selector);
     if (!el || !el.getClientRects().length) continue;
-    const r = el.getBoundingClientRect();
+    const r = css(el.getBoundingClientRect());
     els.push(el);
     boxes.push({ x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height, yieldTo: typeof a !== "string" && !!a.yieldTo });
   }
@@ -72,7 +76,7 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
   const open = controlled ?? own;
   const layer = useRef<HTMLDivElement>(null), mark = useRef<HTMLSpanElement>(null), peekKey = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ rect: DOMRect; g: NotchGeometry; els: HTMLElement[] } | null>(null);
+  const [place, setPlace] = useState<{ rect: ReturnType<typeof css>; g: NotchGeometry; els: HTMLElement[] } | null>(null);
   const [box, setBox] = useState<[number, number] | undefined>();
   // the shape drawn: rest, open, or the step between (the rest's width at the open height)
   const [shape, setShape] = useState<"rest" | "tall" | "open">("rest");
