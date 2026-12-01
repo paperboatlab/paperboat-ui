@@ -1,19 +1,28 @@
-// The notch's geometry and its idle timer (Notch.tsx draws it): no React, no DOM, so it is tested on its own.
-// A notch is the frame itself rising through a .bay's edge: one outline, from the bay's edge up a concave fillet, round
-// its top, down a fillet, which the bay's own border follows. At rest a small stadium with a key visual; open, the
-// full content. Every measure is in px.
+// The notch's geometry, its idle timer and what it does (Notch.tsx draws it and wires it to the page): no React, no
+// DOM, so it is tested on its own. A notch is the frame itself rising through a .bay's edge: one outline, from the
+// bay's edge up a concave fillet, round its top, down a fillet, which the bay's own border follows. At rest a small
+// stadium with a key visual; open, the full content, as wide as it needs within the room the bay leaves it. Every
+// measure is in px.
 
 export type NotchEdge = "bottom" | "top";
 
-/** rest and open: [width, height]; height is the rise over the bay's inner edge. radius: the top corners, rest and open. fillet: where it leaves the edge. */
+/**
+ * rest: [width, height] at rest; open: [width, height] open before its content is measured (then the height is the
+ * least it takes). The height is the rise over the bay's inner edge. radius: the top corners, rest and open. fillet:
+ * where it leaves the edge.
+ */
 export type NotchSize = { rest: [number, number]; open: [number, number]; radius: [number, number]; fillet: number };
 
-/** The kit's notch (paperboat-ui#119): a 132×28 stadium at rest, at most 560×40 open. */
+/** The kit's notch (paperboat-ui#119): a 132×28 stadium at rest, 40 high open. */
 export const NOTCH_SIZE: NotchSize = { rest: [132, 28], open: [560, 40], radius: [14, 20], fillet: 8 };
 
-/** How far the notch keeps from what it avoids, and from the bay's sides, past its fillets. */
+/** How far the notch keeps from what it avoids, past its fillets. */
 export const NOTCH_CLEAR = 6;
-export const NOTCH_SIDE = 12;
+/**
+ * How far its fillets keep from the bay's sides: the bay's own corner (--radius-bay: a card's 12, the gutter's 14 and
+ * the border), so it never runs into a card's rounded foot.
+ */
+export const NOTCH_SIDE = 27;
 /** Open, it rises to its full height first, then widens (closing: narrows, then sinks): the first step's time. */
 export const NOTCH_STEP_MS = 170;
 /** How long it stays open once the pointer and focus have left it. */
@@ -34,33 +43,52 @@ export type NotchGeometry = {
   open: Shape;
   /** The step between rest and open: the rest's width at the open height. */
   tall: Shape;
+  /** The room the open content may take, across the bay: the content wraps to it, and container queries see it. */
+  room: { x: number; w: number };
   /** The indexes of the avoided elements that step aside while it is open. */
   yields: number[];
 };
 
 const overlaps = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 && b0 < a1;
 
+export type NotchPlace = {
+  /** The bay's border box. */
+  width: number;
+  height: number;
+  avoid?: Avoided[];
+  size?: NotchSize;
+  edge?: NotchEdge;
+  border?: number;
+  /** The clearance at the bay's sides, past the fillets: the bay's corner radius. */
+  side?: number;
+  /** The open content's own box, [width, height], once measured: the open shape fits it, within the room. */
+  content?: [number, number];
+};
+
 /**
- * Where the notch sits in a bay `width`×`height` (its border box, `border` px). It is centred at rest. Open, it is as
- * wide as `size` allows, between the bay's sides and between the elements it avoids that reach into its band (the open
- * rise and a fillet from the edge): one left of the middle pushes it right, one right of it pushes it left. An element
- * that may yield is passed over, and steps aside when the open notch would cover it.
+ * Where the notch sits in a bay. At rest it is centred. Open, its room is the bay less its corners, and less the
+ * elements it avoids that reach into its band (its open rise and a fillet from the edge): one left of the middle
+ * narrows it from the left, one right of it from the right. An element that may yield is passed over, and steps aside
+ * when the open shape would cover it. The open shape is its content's box (the content wraps to the room, so it is
+ * never wider), at least as wide as at rest and as high as `size.open`, centred as far as the room lets it.
  */
-export function notchGeometry(width: number, height: number, avoid: Avoided[] = [], size: NotchSize = NOTCH_SIZE, edge: NotchEdge = "bottom", border = 1): NotchGeometry {
-  const { rest: [rw, rh], open: [ow, oh], radius: [rr, or], fillet: f } = size;
+export function notchGeometry({ width, height, avoid = [], size = NOTCH_SIZE, edge = "bottom", border = 1, side = NOTCH_SIDE, content }: NotchPlace): NotchGeometry {
+  const { rest: [rw, rh], open: [ow0, oh0], radius: [rr, or], fillet: f } = size;
+  const oh = Math.max(oh0, content?.[1] ?? 0);
   const band = oh + f + border;
   const inBand = (a: Avoided) => (edge === "bottom" ? a.y + a.h > height - band : a.y < band);
-  let lo = border + NOTCH_SIDE + f, hi = width - border - NOTCH_SIDE - f;
+  let lo = side + f, hi = width - side - f;
   for (const a of avoid) {
     if (a.yieldTo || !inBand(a)) continue;
     if (a.x + a.w / 2 < width / 2) lo = Math.max(lo, a.x + a.w + NOTCH_CLEAR + f);
     else hi = Math.min(hi, a.x - NOTCH_CLEAR - f);
   }
-  const w = Math.max(0, Math.min(ow, hi - lo));
+  const room = { x: lo, w: Math.max(0, hi - lo) };
+  const w = Math.min(room.w, Math.max(rw, content?.[0] ?? ow0));
   const x = Math.min(Math.max((width - w) / 2, lo), hi - w);
   const restX = Math.min(Math.max((width - rw) / 2, lo), Math.max(lo, hi - rw));
   const yields = avoid.flatMap((a, i) => (a.yieldTo && inBand(a) && overlaps(a.x, a.x + a.w, x - f - NOTCH_CLEAR, x + w + f + NOTCH_CLEAR) ? [i] : []));
-  return { height: oh + border + 1, rest: { x: restX, w: rw, h: rh, r: rr }, open: { x, w, h: oh, r: or }, tall: { x: restX, w: rw, h: oh, r: or }, yields };
+  return { height: oh + border + 1, rest: { x: restX, w: rw, h: rh, r: rr }, open: { x, w, h: oh, r: or }, tall: { x: restX, w: rw, h: oh, r: or }, room, yields };
 }
 
 /**
@@ -81,8 +109,8 @@ type Clock = { set: (run: () => void, ms: number) => unknown; clear: (id: unknow
 const CLOCK: Clock = { set: (run, ms) => setTimeout(run, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
 
 /**
- * The notch's idle timer: `arm` starts the wait (the pointer and focus have left); when it ends, `close` runs unless
- * `busy` (the pointer is back, focus is in it, a menu in it is open), and then it waits again. `cancel` stops it.
+ * The notch's idle timer: `arm` starts the wait; when it ends, `close` runs unless `busy` (the pointer is in it, focus
+ * is in it, a menu in it is open), and then it waits again. `cancel` stops it.
  */
 export function notchTimer(idleMs: number, close: () => void, busy: () => boolean, clock: Clock = CLOCK) {
   let id: unknown;
@@ -91,4 +119,69 @@ export function notchTimer(idleMs: number, close: () => void, busy: () => boolea
     id = clock.set(() => (busy() ? arm() : close()), idleMs);
   };
   return { arm, cancel: () => clock.clear(id) };
+}
+
+/** Where the notch puts focus (Notch.tsx does it in the page). `to` gives false when it can't (that element is gone). */
+export type NotchFocus<E> = {
+  inside: () => boolean;
+  /** The first control in the content that takes focus (not a disabled one). */
+  toContent: () => void;
+  /** The key at rest. */
+  toKey: () => void;
+  to: (el: E) => boolean;
+};
+
+/**
+ * What the notch does, apart from the page: `set` opens or closes it (the app's, when controlled), `isOpen` reads it.
+ * - Every opening, from anything (hover, focus, the key, the shortcut, the app's `open`, `openOn`), arms the idle timer
+ *   (`opened`), so it never stays open with nothing in it.
+ * - The key at rest opens it on Enter, Space or a click, and moves focus in (`key`), as the shortcut does.
+ * - The shortcut opens it with focus in; again, it closes it and focus goes back where it came from (`shortcut`).
+ * - Esc closes it when it is open, and says so (`escape` gives true): the page then leaves the key alone (a run's Esc
+ *   only stops a run when the notch is closed). Focus that was in it goes to its key.
+ * - Focus coming in by Tab (to the key) opens it and moves on into its content; focus handed back to the key on a close
+ *   doesn't open it again (`focusIn`, `focusOut`).
+ */
+export function notchControl<E>({ set, isOpen, timer, focus }: { set: (open: boolean) => void; isOpen: () => boolean; timer: { arm: () => void }; focus: NotchFocus<E> }) {
+  let origin: E | null = null, quiet = false, byEsc = false;
+  return {
+    opened: () => timer.arm(),
+    /** It closed: focus that was in it goes back where it came from (to its key after Esc, or when that is gone). */
+    closed: () => {
+      if (focus.inside()) {
+        quiet = true;
+        if (byEsc || origin === null || !focus.to(origin)) focus.toKey();
+      }
+      origin = null;
+      byEsc = false;
+    },
+    key: () => {
+      if (!isOpen()) set(true);
+      timer.arm();
+      focus.toContent();
+    },
+    shortcut: () => {
+      if (isOpen()) return set(false);
+      set(true);
+      timer.arm();
+      focus.toContent();
+    },
+    escape: (): boolean => {
+      if (!isOpen()) return false;
+      byEsc = true;
+      set(false);
+      return true;
+    },
+    /** Focus came in from outside it, from `from` (null: from nowhere): `onKey` when it landed on the key at rest. */
+    focusIn: (from: E | null, onKey: boolean) => {
+      if (!focus.inside()) return;
+      origin = from;
+      if (quiet) return;
+      if (!isOpen()) set(true);
+      timer.arm();
+      if (onKey) focus.toContent();
+    },
+    /** Focus left it. */
+    focusOut: () => { quiet = false; },
+  };
 }
