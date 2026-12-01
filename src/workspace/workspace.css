@@ -76,7 +76,13 @@
 .morph-card { position: absolute; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-bay); overflow: hidden; }
 .morph-fill { position: absolute; inset: 0; background: var(--surface-ground); }
 .morph-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; white-space: nowrap; }
-.morph-mid img { border-radius: 12px; }
+.morph-mark { width: 56px; height: 56px; flex: none; }
+.morph-mark img { width: 56px; height: 56px; border-radius: 12px; }
+/* arriving: the seam (the document's own ground) until the card comes up; with reduced motion it stays there */
+.morph.arriving { background: var(--surface-ground); }
+.morph.arriving:not(.up) .morph-card { border-color: transparent; }
+.morph.arriving:not(.up) .morph-mid { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .morph.arriving .morph-card { visibility: hidden; } }
 .morph-mid b { font: 600 22px var(--font-sans); color: var(--text); }
 .morph-mid span { display: flex; align-items: center; gap: 8px; font: var(--size-xs) var(--font-mono); color: var(--text-muted); }
 .morph-mid .morph-say { color: var(--accent-text); }

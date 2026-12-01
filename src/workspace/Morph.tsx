@@ -8,15 +8,17 @@
 // to the card at full size and in from it, no movement. Dialogs stay above it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { markUrl } from "../AppMark.tsx";
-import { APPS, FRAMES, type App } from "../fold.ts";
+import { MARK_DATA } from "../marks.ts";
 import { Spinner } from "../Spinner.tsx";
-import { arrival, box, fullRect, morphUrl, SHIFT, wayOut, withoutMorph, type OpenMode, type Rect } from "./morph.ts";
+import { arrival, box, fullRect, markAt, morphUrl, SHIFT, wayOut, withoutMorph, type OpenMode, type Rect } from "./morph.ts";
 
 /** Where a file goes: the app (its manifest name and label) and the file, for the card. */
 export type MorphTarget = { app: string; label: string; file?: string };
 
 const GROW_MS = 340, SHRINK_MS = 420, FADE_OUT_MS = 160, FADE_IN_MS = 200, FOCUS_WAIT_MS = 5000, HOLD_MS = 20_000;
+// The seam: the next page's first frame is its document's own ground, before its script draws anything (no browser
+// holds the old frame across ports), so the page leaving ends on exactly that and the page arriving starts from it.
+const SEAM_MS = 120;
 // a navigation that never happens (the page said it has unsaved work and the user stayed): the window comes back
 const STAYED_MS = 4000;
 const EASE = "cubic-bezier(.65, 0, .25, 1)";  // --ease
@@ -48,7 +50,7 @@ const run = (el: Element, frames: Keyframe[], ms: number, opt: KeyframeAnimation
   el.animate(frames, { duration: ms, easing: EASE, fill: "both", ...opt });
 
 /** `whole`: the card covers the whole window (arriving, reduced motion, no focus panel): its ground is the frame's. */
-type Card = MorphTarget & { at: Rect; arriving: boolean; whole: boolean };
+type Card = MorphTarget & { at: Rect; arriving: boolean; whole: boolean; mark: string | null };
 
 export function Morph({ app, label, ready = true, failed = false, say }: {
   /** This app (its manifest name) and its label, for the card it arrives on. */
@@ -63,7 +65,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
 }) {
   const [card, setCard] = useState<Card | null>(() => {
     const a = typeof location === "undefined" ? null : arrival(location.search);
-    return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true } : null;
+    return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true, mark: MARK_DATA[app] ?? markAt(location.href, app) } : null;
   });
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null), mid = useRef<HTMLDivElement>(null);
@@ -81,10 +83,19 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         answered: fetch(url, { mode: "no-cors", cache: "no-store" }),  // the page is there before the window leaves for it
         done: (e) => (e ? reject(e) : resolve()),
       };
-      setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus });
+      setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus, mark: MARK_DATA[to.app] ?? markAt(url, to.app, location.href) });
     });
     return () => { leave = null; };
   }, []);
+
+  // while the card is up, panels stepping aside or coming in past the window's edge add no scrollbar
+  const up = !!card;
+  useEffect(() => {
+    if (!up) return;
+    const html = document.documentElement, was = html.style.overflow;
+    html.style.overflow = "clip";
+    return () => { html.style.overflow = was; };
+  }, [up]);
 
   // leaving: grow, then go
   useLayoutEffect(() => {
@@ -98,8 +109,14 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
       setTimeout(back, STAYED_MS);
     };
     const fail = (e: unknown) => { back(); g.done(e instanceof Error ? e : new Error(String(e))); };
-    const after = (moves: Animation[]) => void Promise.all([g.answered, ...moves.map((a) => a.finished)]).then(go, fail);
-    if (reduced()) {  // the whole window fades to the card at full size: what the next page starts from
+    // to the seam: the window all ground, the card's edge and words gone into it
+    const seam = () => Promise.all([
+      run(root.current!, [{}, { backgroundColor: "var(--surface-ground)" }], SEAM_MS, { easing: "linear" }).finished,  // from what it shows now: a whole-window card is on the panel ground already
+      run(frame.current!, [{}, { borderColor: "transparent" }], SEAM_MS, { easing: "linear" }).finished,
+      run(mid.current!, [{}, { opacity: 0 }], SEAM_MS, { easing: "linear" }).finished,
+    ]);
+    const after = (moves: Animation[]) => void Promise.all([g.answered, ...moves.map((a) => a.finished)]).then(seam).then(go, fail);
+    if (reduced()) {  // the whole window fades to the seam, no movement
       anims.push(run(root.current, [{ opacity: 0 }, { opacity: 1 }], FADE_OUT_MS, { easing: "linear" }));
       return after(anims);
     }
@@ -112,6 +129,22 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     );
     after(anims);
   }, [card]);
+
+  // arriving: from the seam, the card comes up (its edge, the window's frame round it, its words); with reduced
+  // motion the window stays at the seam until it lands
+  // once the page has painted its first frame (a page's start keeps its main thread busy: an animation begun with it
+  // would be over before it is seen)
+  useEffect(() => {
+    if (!card?.arriving || reduced()) return;
+    let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => {
+      if (!root.current || !frame.current || !mid.current) return;
+      root.current.classList.add("up");
+      run(root.current, [{ backgroundColor: "var(--surface-ground)" }, { backgroundColor: "var(--surface-panel)" }], SEAM_MS, { easing: "linear" });
+      run(frame.current, [{ borderColor: "transparent" }, { borderColor: "var(--line)" }], SEAM_MS, { easing: "linear" });
+      run(mid.current, [{ opacity: 0 }, { opacity: 1 }], SEAM_MS * 1.5, { easing: "linear" });
+    })));
+    return () => cancelAnimationFrame(raf);
+  }, [card?.arriving]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // arriving: hold while not ready (at most HOLD_MS; a failure lands at once), then shrink into the focus panel
   const [held, setHeld] = useState(false);
@@ -126,7 +159,8 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     let raf = 0, stop = false;
     const anims: Animation[] = [];
     const t0 = performance.now();
-    const done = () => { anims.forEach((a) => a.cancel()); setCard(null); };
+    // the card goes first: undone, its animations would draw it full size again for a frame
+    const done = () => { if (root.current) root.current.hidden = true; anims.forEach((a) => a.cancel()); setCard(null); };
     const land = () => {
       if (stop) return;
       const focus = focusPanel();
@@ -137,10 +171,11 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         return;
       }
       const at = rectOf(focus);
-      root.current!.style.background = "transparent";
+      // from wherever the card is (up, or still at the seam when the page was ready before its first frames)
       anims.push(
-        run(frame.current!, [box(card.at), box(at)], SHRINK_MS, { delay: 40 }),
-        run(mid.current!, [{ opacity: 1 }, { opacity: 0 }], SHRINK_MS * 0.4),
+        run(root.current!, [{}, { backgroundColor: "transparent" }], SHRINK_MS * 0.5),
+        run(frame.current!, [{ ...box(card.at) }, { ...box(at), borderColor: "var(--line)" }], SHRINK_MS, { delay: 40 }),
+        run(mid.current!, [{}, { opacity: 0 }], SHRINK_MS * 0.4),
         run(fill.current!, [{ opacity: 1 }, { opacity: 0 }], SHRINK_MS * 0.7, { delay: SHRINK_MS * 0.3 }),
         ...parts(focus, root.current).map((p, i) => run(p, [{ opacity: 0, transform: SHIFT[wayOut(rectOf(p), at)] }, { opacity: 1, transform: "none" }], SHRINK_MS, { delay: SHRINK_MS * 0.06 + i * 8 })),
       );
@@ -151,13 +186,13 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
   }, [card?.arriving, landing]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!card || typeof document === "undefined") return null;
-  const mark = (APPS as readonly string[]).includes(card.app) ? markUrl(card.app as App, FRAMES[card.app as App] + 1) : null;
   return createPortal(
-    <div ref={root} className={`morph${card.whole ? " whole" : ""}`} aria-hidden>
+    <div ref={root} className={`morph${card.whole ? " whole" : ""}${card.arriving ? " arriving" : ""}`} aria-hidden>
       <div ref={frame} className="morph-card" style={box(card.at)}>
         <div ref={fill} className="morph-fill" />
         <div ref={mid} className="morph-mid">
-          {mark && <img src={mark} width={56} height={56} alt="" draggable={false} />}
+          {/* its box is there from the first frame: nothing moves while the picture comes */}
+          <span className="morph-mark">{card.mark && <img src={card.mark} alt="" draggable={false} />}</span>
           <b>{card.label}</b>
           {card.file && <span>{card.file}</span>}
           {card.arriving && !landing && say && <span className="morph-say"><Spinner size={14} />{say}</span>}
