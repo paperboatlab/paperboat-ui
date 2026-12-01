@@ -613,6 +613,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .set-row { display: flex; align-items: center; gap: 18px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .set-row:last-child { border-bottom: 0; }
 .set-row .sl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.set-row .keep-minutes { width: 88px; }  /* General › Other apps: a few minutes */
 .set-row .sl b { font-weight: 500; }
 .set-row .sl small { font-size: var(--size-2xs); color: var(--text-muted); }
 .set-row .sctl { display: flex; align-items: center; gap: 8px; min-width: 0; }

@@ -8,8 +8,10 @@ import { Dialog } from "./Dialog.tsx";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 import { Segmented } from "./controls.tsx";
+import { NumberField } from "./NumberField.tsx";
 import { SCALES, type Scale } from "./scale.ts";
 import { THEMES, ThemePreview, type Theme } from "./theme.tsx";
+import { isKeepMinutes, KEEP_MINUTES_MAX, type OpenMode } from "./workspace/morph.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 
@@ -81,6 +83,27 @@ export function ScaleSetting({ scale, onScale }: { scale: Scale; onScale: (s: Sc
       <SettingRow label="Interface scale" hint="Applies to every Paperboat app">
         <Segmented label="Interface scale" value={String(scale)} onChange={(v) => onScale(Number(v) as Scale)}
           options={SCALES.map((s) => ({ value: String(s), label: <>{SIZE[String(s)]} <span className="muted">{s * 100} %</span></> }))} />
+      </SettingRow>
+    </SettingsSection>
+  );
+}
+
+/** General › Other apps: a file another app owns turns this window into that app (morph mode) or opens a new
+ *  window, and how long the app left behind keeps running (one setting for every Paperboat app). */
+export function OpenSetting({ open, keepMinutes, onOpen, onKeep }: {
+  open: OpenMode;
+  keepMinutes: number;
+  onOpen: (o: OpenMode) => void;
+  onKeep: (minutes: number) => void;
+}) {
+  return (
+    <SettingsSection title="Other apps">
+      <SettingRow label="Open other apps' files" hint={<>Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app</>}>
+        <Segmented label="Open other apps' files" value={open} onChange={(v) => onOpen(v as OpenMode)}
+          options={[{ value: "morph", label: "Morph in this window" }, { value: "window", label: "New window" }]} />
+      </SettingRow>
+      <SettingRow label="Keep the previous app running" hint={<>Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most</>}>
+        <label className="well sm keep-minutes"><NumberField aria-label="Keep the previous app running, minutes" value={keepMinutes} valid={(m) => isKeepMinutes(m) && m <= KEEP_MINUTES_MAX} onChange={onKeep} /><em>min</em></label>
       </SettingRow>
     </SettingsSection>
   );

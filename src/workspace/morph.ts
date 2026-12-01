@@ -1,0 +1,73 @@
+// Morph mode (paperboat-ui#116, mockup agent-docs/rebrand/apps/morph): opening a file another app owns turns
+// this window into that app. The page navigates in place and the kit animates both halves around one shared
+// geometry, the window less a margin: leaving, the app's focus panel grows to it; arriving, the next app's card
+// starts there and shrinks into its own focus panel. Here the pure parts; Morph.tsx draws.
+
+/** What the morph setting says: switch this window ("morph") or open the app in a new one (today's way). */
+export type OpenMode = "morph" | "window";
+export const OPEN_MODES: readonly OpenMode[] = ["morph", "window"];
+export const isOpenMode = (v: unknown): v is OpenMode => OPEN_MODES.includes(v as OpenMode);
+
+/** How long (minutes) the app a window morphed away from keeps running, so switching back is quick; 0 stops it
+ *  at once. `settings.json` `keepMinutes`, read here alone (the Launcher's main process too, without React). */
+export const KEEP_MINUTES = 10;
+/** At most a day: a timer of more than 2^31 ms (about 24.8 days) fires at once. */
+export const KEEP_MINUTES_MAX = 24 * 60;
+export const isKeepMinutes = (k: unknown): k is number => typeof k === "number" && Number.isFinite(k) && k >= 0;
+export const keepMinutesOf = (settings: unknown): number => {
+  const k = (settings as { keepMinutes?: unknown } | null)?.keepMinutes;
+  return isKeepMinutes(k) ? Math.min(k, KEEP_MINUTES_MAX) : KEEP_MINUTES;
+};
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+/** The card at its widest: the window less two gutters (28 px) on every side, so it still reads as framed. */
+export const MARGIN = 28;
+export const fullRect = (width: number, height: number, margin = MARGIN): Rect =>
+  ({ x: margin, y: margin, w: Math.max(0, width - 2 * margin), h: Math.max(0, height - 2 * margin) });
+
+/** The card's place as WAAPI keyframe values. */
+export const box = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+
+export type Way = "left" | "right" | "up" | "down";
+/** Where a panel steps aside to, from where it sits by the focus panel: above it up, below it down, else to its side. */
+export function wayOut(panel: Rect, focus: Rect): Way {
+  if (panel.y + panel.h <= focus.y + 1) return "up";
+  if (panel.y >= focus.y + focus.h - 1) return "down";
+  return panel.x + panel.w / 2 < focus.x + focus.w / 2 ? "left" : "right";
+}
+/** The step aside itself, a short slide (the mockup's). */
+export const SHIFT: Record<Way, string> = { left: "translateX(-28px)", right: "translateX(28px)", up: "translateY(-18px)", down: "translateY(22px)" };
+
+/** The query that says a page was opened by a morph. */
+export const MORPH_PARAM = "morph";
+/** The next app's address with the morph said: its own query (`?open=<file>`) and hash kept. */
+export function morphUrl(url: string, base = "http://127.0.0.1/"): string {
+  const u = new URL(url, base);
+  u.searchParams.set(MORPH_PARAM, "1");
+  return u.href;
+}
+/** Whether this page arrives by a morph, and the file it opens (`?open=`, for the card). */
+export function arrival(search: string): { file?: string } | null {
+  const q = new URLSearchParams(search);
+  if (!q.has(MORPH_PARAM)) return null;
+  const open = q.get("open");
+  return open ? { file: open.split(/[\\/]/).pop() } : {};
+}
+/** The query without the morph's word: what the page keeps (a reload is no morph). */
+export function withoutMorph(search: string): string {
+  const q = new URLSearchParams(search);
+  q.delete(MORPH_PARAM);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** An app as `paperboat app list` gives it: `opens`, the extensions it owns (its apps.toml entry). */
+export type AppEntry = { name: string; label: string; opens?: readonly string[] };
+/** The app that owns a file by its extension (the manifests say), unless it is `self` or none does. */
+export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], self?: string): A | undefined {
+  const m = /\.([^./\\]+)$/.exec(path), ext = m?.[1].toLowerCase();
+  if (!ext) return undefined;
+  const app = apps.find((a) => a.opens?.some((o) => o.toLowerCase() === ext));
+  return app && app.name !== self ? app : undefined;
+}

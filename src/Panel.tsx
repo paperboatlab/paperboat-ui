@@ -6,8 +6,10 @@ import type { ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 
-export function Panel({ name, showName = true, count, side, hidden = false, onHidden, width = 250, icon, head, tools, className = "", children }: {
+export function Panel({ name, showName = true, count, side, hidden = false, onHidden, width = 250, icon, head, tools, focus, className = "", children }: {
   name: string;
+  /** The app's one main panel, the one a morph grows from and lands in (Morph.tsx; `data-focus` on any element does the same). */
+  focus?: boolean;
   /** false: the view already says the name (the rail names the page), so the head opens on its count;
    *  the name still labels the panel and its slim bar. REBRAND "A name once". */
   showName?: boolean;
@@ -42,10 +44,10 @@ export function Panel({ name, showName = true, count, side, hidden = false, onHi
       <div className="panel-body">{children}</div>
     </>
   );
-  if (!side) return <section className={`panel${className ? ` ${className}` : ""}`} aria-label={name}>{body}</section>;
-  if (side === "bottom") return <section className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`} aria-label={name}>{body}</section>;
+  if (!side) return <section className={`panel${className ? ` ${className}` : ""}`} aria-label={name} data-focus={focus || undefined}>{body}</section>;
+  if (side === "bottom") return <section className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`} aria-label={name} data-focus={focus || undefined}>{body}</section>;
   return (
-    <section className={`panel side${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`} style={{ width }} aria-label={name}>
+    <section className={`panel side${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`} style={{ width }} aria-label={name} data-focus={focus || undefined}>
       <div className="panel-inner" style={{ width: width - 2 }} inert={hidden || undefined}>{body}</div>
       <button type="button" className="panel-slim" aria-label={`Show ${name}`} title={`Show ${name}`} tabIndex={hidden ? 0 : -1} onClick={() => onHidden?.(false)}>
         <Icon name={side === "left" ? "show-left" : "show-right"} />
