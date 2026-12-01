@@ -30,7 +30,7 @@ test("an app's TOML moves into settings.json keys: only what the user set there,
   assert.equal("editor.tabSize" in p, false, "a default isn't the user's: never moved");
   assert.deepEqual(Object.keys(editorFromToml('[editor]\nkeymap = "emacs"\nwrap = true\n')), ["editor.wrap"], "a value the editor doesn't take isn't moved");
   assert.deepEqual(editorFromToml(null), {});
-  assert.deepEqual(editorFromToml("[editor\nbroken"), {});
+  assert.throws(() => editorFromToml("[editor\nbroken"), /can't read it/);   // neither moved nor marked: tried again next start
   // read back through the schema and editorOf: the same settings
   const e = editorOf(parseSettings(p));
   assert.equal(e.keymap, "vim");
