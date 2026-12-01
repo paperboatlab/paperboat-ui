@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { yScaleRange } from "../../src/scope/interact.ts";
+import { timeSpan, yScaleRange } from "../../src/scope/interact.ts";
 import { findTrigger, spectrum, stats, toCsv, valueAt } from "../../src/scope/math.ts";
 
 test("trigger, spectrum, stats, values and CSV", () => {
@@ -27,15 +27,18 @@ test("trigger, spectrum, stats, values and CSV", () => {
   assert.equal(toCsv([{ label: "a", unit: "m", t: [0, 1], v: [1, 2] }, { label: "b,c", t: [1], v: [3] }]), 't (s),a (m),"b,c"\n0,1,\n1,2,3\n');
 });
 
-test("scope tracking vs squishing time span behavior", () => {
-  // Tracking mode: constant window W follows latest time [t1 - W, t1]
-  const t0 = 0, t1 = 25, W = 10;
-  const trackingRange = [t1 - W, t1];
-  assert.deepEqual(trackingRange, [15, 25]);
-
-  // Squishing mode: full bounds [t0, t1]
-  const squishingRange = [t0, t1];
-  assert.deepEqual(squishingRange, [0, 25]);
+test("a window follows a live run and a replay's playhead and is the FFT's segment; a finished run fits whole (simplicial#206)", () => {
+  const b: [number, number] = [0, 25];
+  assert.deepEqual(timeSpan(b, 10, { live: true, fft: false }), [15, 25]);
+  assert.deepEqual(timeSpan(b, undefined, { live: true, fft: false }), [0, 25]);
+  // a finished run fits whole
+  assert.deepEqual(timeSpan(b, 10, { live: false, fft: false }), [0, 25]);
+  // in replay the window ends at the playhead (the cut channels' end), as Simulink's Scope slides it
+  assert.deepEqual(timeSpan(b, 10, { live: false, replay: true, fft: false }), [15, 25]);
+  assert.deepEqual(timeSpan(b, undefined, { live: false, replay: true, fft: false }), [0, 25]);
+  // the FFT analyses the last window, live or not: a stopped run's spectrum doesn't take in its start
+  assert.deepEqual(timeSpan(b, 10, { live: false, fft: true }), [15, 25]);
+  assert.deepEqual(timeSpan(b, undefined, { live: false, fft: true }), [0, 25]);
 });
 
 test("yScaleRange keeps log-y bounds strictly positive", () => {

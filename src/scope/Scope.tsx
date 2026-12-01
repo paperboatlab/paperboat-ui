@@ -17,7 +17,7 @@ import { seriesColor, token } from "../plot/tokens.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
-import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, laneRange, laneTicks, nearXCursor, panXRange, panYRange, yScaleRange, zoomRangeAround } from "./interact.ts";
+import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, laneRange, laneTicks, nearXCursor, panXRange, panYRange, timeSpan, yScaleRange, zoomRangeAround } from "./interact.ts";
 import { findTrigger, spectrum, toCsv, valueAt } from "./math.ts";
 import type { ScopeChannel as Channel, TapPort } from "./types.ts";
 import { scopeWidget } from "./widget.ts";
@@ -46,6 +46,8 @@ type Props = {
   version: number;
   /** A running source: follow it. False shows a finished result (a check in Articula, a stopped run). */
   live: boolean;
+  /** At a replay's playhead (the channels cut there): a time window slides with it, as it does along a live run. */
+  replay?: boolean;
   settings: ScopeSettings;
   onSettings?: (next: ScopeSettings) => void;
   /** Normal size: corner ranges, a one-line legend, only ⋯ in the caption. A caption too narrow
@@ -78,7 +80,7 @@ const download = (name: string, href: string) => {
 type View = { x: [number, number] | null; y: [number, number] | null };
 const lastOf = (buf: { values: ArrayLike<number> }) => buf.values[buf.values.length - 1];
 
-export function Scope({ name, channels, version, live, settings, onSettings, small = false, placeholder, taps, onTap }: Props) {
+export function Scope({ name, channels, version, live, replay = false, settings, onSettings, small = false, placeholder, taps, onTap }: Props) {
   const mode = settings.mode ?? "time";
   const draw = settings.draw ?? "line";
   const hidden = useMemo(() => new Set(settings.hidden ?? []), [settings.hidden]);
@@ -211,10 +213,7 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
       }
       return view.current.x ?? [b[1] - width, b[1]];
     }
-    if (timeSpanMode === "tracking" && W) {
-      return [b[1] - W, b[1]];
-    }
-    return b;
+    return timeSpanMode === "tracking" ? timeSpan(b, W, { live, replay, fft: mode === "fft" }) : b;
   };
   const data = (): uPlot.AlignedData => {
     if (mode === "xy") {
@@ -349,11 +348,19 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
     };
   }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps -- `shape` says when the plot must be made again
 
-  // New samples: the same plot, new data, the window following the run (unless frozen).
+  // New samples: the same plot, new data, the window following the run (unless frozen). Not live (a finished run,
+  // a replay's playhead), it fits again each time its data or state changes: the whole run, or the window ending at
+  // the playhead; a zoom on it lasts until then.
+  const fitted = useRef("");
   useEffect(() => {
     const u = plot.current;
     if (!u) return;
-    if (!isFrozen) view.current.x = mode === "time" ? xRange() : null;
+    const now = `${version} ${live} ${replay}`;
+    if (!frozen && (live || now !== fitted.current)) {
+      if (!live) view.current.x = null;
+      view.current.x = mode === "time" ? xRange() : null;
+    }
+    fitted.current = now;
     u.setData(data(), true);
   }); // every render: version, settings, freeze and cursors all re-render
 
@@ -472,6 +479,10 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
   };
   const autoscaleNow = useRef(autoscale);
   autoscaleNow.current = autoscale;
+  // A new run follows again: a pan or zoom on the last one's result doesn't hold it frozen.
+  useEffect(() => {
+    if (live) autoscaleNow.current();
+  }, [live]);
   const drag = useRef<null | { kind: "pan" | "cursor" | "level"; i?: number; x0: number; y0?: number; min: number; max: number; ymin?: number; ymax?: number }>(null);
   const local = (e: { clientX: number; clientY: number }) => {
     const u = plot.current!;

@@ -6,6 +6,15 @@ export type PanScaleOpts = { log?: boolean; reverse?: boolean };
 const LOG_MIN_BOUND = 1e-30;
 const LOG_MAX_BOUND = 1e30;
 
+/**
+ * The time span a Scope shows of a run whose samples cover `b`. With a `window`, it shows the last `window` s while
+ * the run is live, in replay (ending at the playhead, as Simulink's Scope does) and for the FFT (the segment it
+ * analyses). A finished run, and a Scope without a window, show the whole run (simplicial#206).
+ */
+export function timeSpan(b: [number, number], window: number | undefined, at: { live: boolean; replay?: boolean; fft: boolean }): [number, number] {
+  return window && (at.live || at.replay || at.fft) ? [b[1] - window, b[1]] : b;
+}
+
 /** Compute `[min, max]` for a Y scale, keeping log-scale bounds strictly positive so uPlot ticks terminate. */
 export function yScaleRange(
   min: number | null,
