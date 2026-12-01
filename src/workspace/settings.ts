@@ -21,26 +21,35 @@ export type SettingSpec = {
   hint?: string;
   /** Words for `values` (Segmented), in their order. */
   labels?: readonly string[];
+  /** The heading it sits under on its page; rows with the same one share it. */
+  section: string;
+  /** "theme": the theme's miniature windows, not a row. */
+  view?: "theme";
   /** Where this setting was kept before (this page's localStorage keys): moved into the file once. */
   legacy?: readonly string[];
 };
 
 export const SETTINGS = [
-  { key: "theme", default: "system", values: ["light", "dark", "system"] satisfies readonly Theme[], page: "general", label: "Theme", legacy: ["paperboat.theme", "articula.theme"] },
-  { key: "scale", default: 1, values: SCALES, page: "general", label: "Interface scale", legacy: ["paperboat.scale", "articula.scale"] },
-  { key: "open", default: "morph", values: OPEN_MODES, page: "general", label: "Open other apps' files" },
-  { key: "keepMinutes", default: KEEP_MINUTES, range: [0, KEEP_MINUTES_MAX], page: "general", label: "Keep the previous app running" },
-  { key: "malachite.noteSize", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", label: "Note text size",
+  { key: "theme", default: "system", values: ["light", "dark", "system"] satisfies readonly Theme[], page: "general", section: "Theme", view: "theme",
+    label: "Theme", hint: "Applies to every Paperboat app", legacy: ["paperboat.theme", "articula.theme"] },
+  { key: "scale", default: 1, values: SCALES, page: "general", section: "Size", label: "Interface scale", hint: "Applies to every Paperboat app",
+    labels: ["Compact 75 %", "Default 100 %", "Large 125 %"], legacy: ["paperboat.scale", "articula.scale"] },
+  { key: "open", default: "morph", values: OPEN_MODES, page: "general", section: "Other apps", label: "Open other apps' files", labels: ["Morph in this window", "New window"],
+    hint: "Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app" },
+  { key: "keepMinutes", default: KEEP_MINUTES, range: [0, KEEP_MINUTES_MAX], page: "general", section: "Other apps", label: "Keep the previous app running",
+    hint: "Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most" },
+  { key: "malachite.noteSize", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", section: "Note text", label: "Note text size",
     hint: "Ctrl = and Ctrl - in a note, or the size in its foot", labels: ["80 %", "90 %", "100 %", "110 %", "125 %", "140 %", "160 %"], legacy: ["malachite.noteSize"] },
-  { key: "simplicial.minimap", default: true, page: "simplicial", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
+  { key: "simplicial.minimap", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
     legacy: ["simplicial.minimap"] },
-  { key: "launcher.updates", default: "off", values: ["off", "ask"], page: "launcher", label: "Automatic updates",
+  { key: "launcher.updates", default: "off", values: ["off", "ask"], page: "launcher", section: "Updates", label: "Automatic updates",
     hint: "Check and ask: on start, a newer version asks before it installs; it never installs on its own", labels: ["Off", "Check and ask"],
     legacy: ["paperboat.launcher.updates"] },
 ] as const satisfies readonly SettingSpec[];
 
 /** `settings.json` as read: every setting in SETTINGS, its default where the file has none (or one it doesn't take). */
-export type SharedSettings = { version: 1; theme: Theme; scale: Scale; open: OpenMode; keepMinutes: number } & Record<string, Value>;
+/** `rev`: the file's change count (`paperboat settings set` adds one), so of two copies the newer is known. */
+export type SharedSettings = { version: 1; rev: number; theme: Theme; scale: Scale; open: OpenMode; keepMinutes: number } & Record<string, Value>;
 
 const spec = (key: string): SettingSpec | undefined => (SETTINGS as readonly SettingSpec[]).find((s) => s.key === key);
 /** Whether `s` takes `v`. */
@@ -54,7 +63,8 @@ export function parseSettings(v: unknown): SharedSettings {
   const raw = v && typeof v === "object" ? (v as Record<string, unknown>) : {};
   const out: Record<string, Value> = {};
   for (const s of SETTINGS as readonly SettingSpec[]) out[s.key] = takes(s, raw[s.key]) ? (raw[s.key] as Value) : s.default;
-  return { ...out, version: 1 } as SharedSettings;
+  const rev = Number.isInteger(raw.rev) ? (raw.rev as number) : 0;
+  return { ...out, version: 1, rev } as SharedSettings;
 }
 
 /** The patch a change makes: only its key, or nothing when the schema doesn't take it. */
@@ -91,26 +101,50 @@ const localValue = (k: string): unknown => {
  *  file as it is each time it changes (the server watches it and pushes it to the page). */
 export type SettingsIO = {
   get: () => Promise<unknown>;
+  /** Resolves with the file as written. */
   put: (patch: Record<string, Value>) => Promise<unknown>;
   watch?: (on: (raw: unknown) => void) => () => void;
 };
 
-/** The settings before the first render (the first frame has the theme), with the one-time move of the old copies. */
-export async function loadSettings(io: SettingsIO): Promise<SharedSettings> {
-  const raw = await io.get().catch(() => null);
-  const { patch, found } = legacyPatch(raw, localValue);
-  if (Object.keys(patch).length) await io.put(patch).catch(() => {});
-  for (const k of found) try { localStorage.removeItem(k); } catch { /* storage blocked */ }
-  return parseSettings({ ...(raw as object), ...patch });
+/** Loaded settings: the newest copy so far, and every newer one as it comes. */
+export type LoadedSettings = { first: SharedSettings; follow: (on: (s: SharedSettings) => void) => () => void };
+
+/**
+ * The settings before the first render (the first frame has the theme). It listens before it reads, so a change made
+ * meanwhile isn't missed; of the answer and a pushed copy the newer (`rev`) wins. The one-time move of the old copies
+ * runs only on a file it read, for keys it doesn't hold, and drops an old copy only once the file has taken it.
+ */
+export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
+  let latest: SharedSettings | null = null;
+  const listeners = new Set<(s: SharedSettings) => void>();
+  const take = (s: SharedSettings) => {
+    if (latest && s.rev < latest.rev) return;
+    latest = s;
+    for (const l of listeners) l(s);
+  };
+  io.watch?.((raw) => take(parseSettings(raw)));   // for the page's life
+  let raw: unknown;
+  try { raw = await io.get(); } catch { raw = undefined; }
+  if (raw !== undefined) {
+    const { patch, found } = legacyPatch(raw, localValue);
+    let kept = true;
+    if (Object.keys(patch).length) {
+      try { raw = await io.put(patch); } catch { kept = false; }
+    }
+    if (kept) for (const k of found) try { localStorage.removeItem(k); } catch { /* storage blocked */ }
+    else raw = { ...(raw as object), ...patch };   // this visit uses them; the copies stay for the next try
+  }
+  take(parseSettings(raw));
+  return { first: latest!, follow: (on) => { listeners.add(on); if (latest) on(latest); return () => listeners.delete(on); } };
 }
 
 /** The settings, live: a change here is a patch to the file; a change anywhere else (another app, the Launcher,
- *  another window) comes back through `io.watch`. Start from loadSettings' answer. */
-export function useSettings(io: SettingsIO, first: SharedSettings): [SharedSettings, (key: string, value: Value) => void] {
-  const [settings, setSettings] = useState(first);
+ *  another window) comes in as it is pushed. Start from loadSettings' answer. */
+export function useSettings(io: SettingsIO, loaded: LoadedSettings): [SharedSettings, (key: string, value: Value) => void] {
+  const [settings, setSettings] = useState(loaded.first);
   const ioRef = useRef(io);
   ioRef.current = io;
-  useEffect(() => ioRef.current.watch?.((raw) => setSettings(parseSettings(raw))), []);
+  useEffect(() => loaded.follow(setSettings), [loaded]);
   const set = useCallback((key: string, value: Value) => {
     const patch = settingPatch(key, value);
     if (!Object.keys(patch).length) return;

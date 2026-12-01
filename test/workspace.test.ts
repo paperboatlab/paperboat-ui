@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { keyAction, type Command } from "../src/commands.ts";
 import { addRecent, fileMenu, isOpening, parseRecent, recentFor, recentMenu, RECENT_MAX, tilde, when, type RecentEntry } from "../src/workspace/workspace.ts";
-import { legacyPatch, parseSettings, settingPatch, takes, SETTINGS } from "../src/workspace/settings.ts";
+import { legacyPatch, loadSettings, parseSettings, settingPatch, takes, SETTINGS, type SettingsIO } from "../src/workspace/settings.ts";
 
 const R = (kind: RecentEntry["kind"], path: string, at: number, app?: string): RecentEntry => ({ kind, path, at, app });
 const store = { version: 1 as const, recent: [R("file", "/p/a.jl", 50, "julix"), R("folder", "/p", 40, "julix"), R("hub", "/h/lab", 30, "malachite"), R("file", "/p/b.psf", 20, "simplicial")] };
@@ -140,9 +140,80 @@ test("Settings: General is the same everywhere; an app's page draws its schema s
   const s = parseSettings({ theme: "dark", "malachite.noteSize": 1.1 }), set = () => {};
   const general: string = html(h(GeneralSettings, { settings: s, set }));
   for (const t of ["Theme", "Interface scale", "Open other apps&#x27; files", "Keep the previous app running"]) assert.ok(general.includes(t), t);
-  const mal: string = html(h(AppSettings, { app: "malachite", title: "Notes", settings: s, set }));
+  const mal: string = html(h(AppSettings, { app: "malachite", settings: s, set }));
   assert.match(mal, /Note text size/);
   assert.match(mal, /aria-checked="true"[^>]*>110 %/);
-  assert.match(html(h(AppSettings, { app: "simplicial", title: "Canvas", settings: s, set })), /role="switch"[^>]*aria-checked="true"/);
-  assert.equal(html(h(AppSettings, { app: "julix", title: "x", settings: s, set })), "");   // no section: no page part
+  assert.match(html(h(AppSettings, { app: "simplicial", settings: s, set })), /role="switch"[^>]*aria-checked="true"/);
+  assert.equal(html(h(AppSettings, { app: "julix", settings: s, set })), "");   // no section: no page part
+});
+
+test("General is drawn from the schema: every general setting has its row, under its heading", async () => {
+  const { build } = await import("esbuild");
+  const path = await import("node:path"), { pathToFileURL } = await import("node:url");
+  const out = path.join(import.meta.dirname, "../node_modules/.cache/settings-general-test.mjs");
+  await build({
+    stdin: { contents: 'export { GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  });
+  const { h, html, GeneralSettings } = await import(pathToFileURL(out).href);
+  const m: string = html(h(GeneralSettings, { settings: parseSettings({}), set: () => {} }));
+  for (const s of SETTINGS.filter((x) => x.page === "general")) {
+    assert.ok(m.includes(`<h3>${s.section}</h3>`), s.section);
+    if (!("view" in s)) assert.ok(m.includes(s.label.replace(/'/g, "&#x27;")), s.label);
+  }
+});
+
+// a page's localStorage, and a server whose GET and PUT can fail
+function page(local: Record<string, string>) {
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => (k in local ? local[k] : null), removeItem: (k: string) => void delete local[k],
+  };
+  return local;
+}
+const server = (file: Record<string, unknown> | null, o: { putFails?: boolean } = {}) => {
+  const puts: unknown[] = [];
+  let push: ((raw: unknown) => void) | undefined;
+  const io: SettingsIO = {
+    get: async () => { if (!file) throw new Error("no server"); return file; },
+    put: async (p) => { puts.push(p); if (o.putFails) throw new Error("refused"); file = { ...file, ...p, rev: Number(file!.rev ?? 0) + 1 }; return file; },
+    watch: (on) => { push = on; return () => {}; },
+  };
+  return { io, puts, push: (raw: unknown) => push!(raw), file: () => file };
+};
+
+test("the old copies move only into a file that was read, and go only once it has them", async () => {
+  // no answer: nothing is written over the file, the copies stay for next time
+  let local = page({ "malachite.noteSize": "1.25", "paperboat.theme": '"dark"' });
+  let srv = server(null);
+  let got = await loadSettings(srv.io);
+  assert.deepEqual(srv.puts, []);
+  assert.deepEqual(Object.keys(local).sort(), ["malachite.noteSize", "paperboat.theme"]);
+  assert.equal(got.first["malachite.noteSize"], 1);
+  // the PUT fails: this visit has them, the copies stay
+  local = page({ "malachite.noteSize": "1.25" });
+  srv = server({ version: 1, rev: 3 }, { putFails: true });
+  got = await loadSettings(srv.io);
+  assert.equal(got.first["malachite.noteSize"], 1.25);
+  assert.deepEqual(Object.keys(local), ["malachite.noteSize"]);
+  // it goes through: the file has them, the copies go; a key the file holds is never overwritten
+  local = page({ "malachite.noteSize": "1.25", "paperboat.theme": '"dark"' });
+  srv = server({ version: 1, rev: 3, theme: "light" });
+  got = await loadSettings(srv.io);
+  assert.deepEqual(srv.puts, [{ "malachite.noteSize": 1.25 }]);
+  assert.deepEqual(Object.keys(local), []);
+  assert.equal(got.first.theme, "light");
+  assert.equal(got.first.rev, 4);
+});
+
+test("loadSettings listens before it reads: a change pushed meanwhile isn't lost, an older copy never wins", async () => {
+  page({});
+  const srv = server({ version: 1, rev: 5, theme: "light" });
+  const io = { ...srv.io, get: async () => { srv.push({ version: 1, rev: 6, theme: "dark" }); return { version: 1, rev: 5, theme: "light" }; } };
+  const got = await loadSettings(io);
+  assert.equal(got.first.theme, "dark");   // pushed while the GET was out, and newer
+  const seen: string[] = [];
+  got.follow((s) => seen.push(s.theme));
+  srv.push({ version: 1, rev: 4, theme: "system" });   // older: ignored
+  srv.push({ version: 1, rev: 7, theme: "light" });
+  assert.deepEqual(seen, ["dark", "light"]);
 });
