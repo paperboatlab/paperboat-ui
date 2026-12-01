@@ -7,4 +7,4 @@ export {
 } from "./workspace.ts";
 export { Morph, openElsewhere, type MorphTarget } from "./Morph.tsx";
 export { arrival, fullRect, isOpenMode, isKeepMinutes, keepMinutesOf, morphUrl, ownerOf, wayOut, withoutMorph, KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type AppEntry, type OpenMode } from "./morph.ts";
-export { legacyPatch, loadSettings, parseSettings, settingPatch, takes, useSettings, SETTINGS, type SettingSpec, type SettingsIO, type SharedSettings } from "./settings.ts";
+export { legacyPatch, loadSettings, parseSettings, settingPatch, takes, useSettings, SETTINGS, type LoadedSettings, type SettingSpec, type SettingsIO, type SharedSettings } from "./settings.ts";
