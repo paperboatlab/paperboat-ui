@@ -161,11 +161,11 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         return;
       }
       const at = rectOf(focus);
-      root.current!.getAnimations().forEach((a) => a.cancel());
-      root.current!.style.background = "transparent";
+      // from wherever the card is (up, or still at the seam when the page was ready before its first frames)
       anims.push(
-        run(frame.current!, [box(card.at), box(at)], SHRINK_MS, { delay: 40 }),
-        run(mid.current!, [{ opacity: 1 }, { opacity: 0 }], SHRINK_MS * 0.4),
+        run(root.current!, [{}, { backgroundColor: "transparent" }], SHRINK_MS * 0.5),
+        run(frame.current!, [{ ...box(card.at) }, { ...box(at), borderColor: "var(--line)" }], SHRINK_MS, { delay: 40 }),
+        run(mid.current!, [{}, { opacity: 0 }], SHRINK_MS * 0.4),
         run(fill.current!, [{ opacity: 1 }, { opacity: 0 }], SHRINK_MS * 0.7, { delay: SHRINK_MS * 0.3 }),
         ...parts(focus, root.current).map((p, i) => run(p, [{ opacity: 0, transform: SHIFT[wayOut(rectOf(p), at)] }, { opacity: 1, transform: "none" }], SHRINK_MS, { delay: SHRINK_MS * 0.06 + i * 8 })),
       );
