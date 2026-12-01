@@ -6,7 +6,7 @@ import type { Chord, Command } from "../commands.ts";
 import type { RecentEntry } from "./workspace.ts";
 
 /** One running app as `paperboat session list --json` gives it: `project`, the folder or hub it works in. */
-export type Session = { id: string; app: string; url: string; project?: string; started?: number };
+export type AppSession = { id: string; app: string; url: string; project?: string; started?: number };
 
 /** What Switch app… lists: a running app of this workspace (and the file it had open last), or a recent file of it
  *  (`path` in the workspace; `app`, the one that opened it). */
@@ -37,7 +37,7 @@ export function inRoot(abs: string, root: string): string | null {
  * file it opened last here; then the workspace's recent files, newest first (`max`), whoever opened them. `self` is
  * this app: it isn't a place to switch to.
  */
-export function switchItems(sessions: readonly Session[], recent: readonly RecentEntry[], root: string, self: string, max = 8): SwitchItem[] {
+export function switchItems(sessions: readonly AppSession[], recent: readonly RecentEntry[], root: string, self: string, max = 8): SwitchItem[] {
   const files = recent.filter((e) => e.kind === "file" && inRoot(e.path, root) !== null).sort((a, b) => b.at - a.at);
   const seen = new Set<string>();
   const apps: SwitchItem[] = [...sessions]

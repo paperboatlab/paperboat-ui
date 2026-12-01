@@ -7,6 +7,6 @@ export {
 } from "./workspace.ts";
 export { Morph, openAnywhere, openElsewhere, type MorphTarget } from "./Morph.tsx";
 export { AppSwitcher, focusFiles, HubFiles } from "./HubFiles.tsx";
-export { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type Session, type SwitchItem } from "./switch.ts";
+export { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type AppSession, type SwitchItem } from "./switch.ts";
 export { arrival, backOf, fullRect, isOpenMode, isKeepMinutes, keepMinutesOf, morphUrl, ownerOf, wayOut, withoutMorph, KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type AppEntry, type BackTo, type OpenMode } from "./morph.ts";
 export { legacyPatch, loadSettings, parseSettings, settingPatch, takes, useSettings, SETTINGS, type LoadedSettings, type SettingSpec, type SettingsIO, type SharedSettings } from "./settings.ts";

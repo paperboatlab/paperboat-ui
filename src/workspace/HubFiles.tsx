@@ -12,13 +12,18 @@ import type { SwitchItem } from "./switch.ts";
 
 /**
  * Focus the page's file tree (its open row, else its first): the well's Files key in an app with a Files panel, once
- * the app has shown it. Tries for a few frames, as a panel that was hidden shows on the next render.
+ * the app has shown it. A panel that was hidden shows a render or two later, its rows drawn again: for a few frames
+ * the focus goes back to the tree while it is still where the key left it (and not somewhere the user has put it).
  */
-export function focusFiles(root: ParentNode = document, frames = 10) {
-  const tree = [...root.querySelectorAll<HTMLElement>(".files-tree")].find((t) => t.getClientRects().length);
-  const row = tree && (tree.querySelector<HTMLElement>(".file-row.on") ?? tree.querySelector<HTMLElement>(".file-row"));
-  if (row) row.focus();
-  else if (frames > 0) requestAnimationFrame(() => focusFiles(root, frames - 1));
+export function focusFiles(root: ParentNode = document, frames = 12, from = document.activeElement) {
+  const at = document.activeElement;
+  if (at === from || at === document.body || !at?.isConnected) {
+    const tree = [...root.querySelectorAll<HTMLElement>(".files-tree")].find((t) => t.offsetWidth > 0 && t.offsetHeight > 0);
+    const row = tree && (tree.querySelector<HTMLElement>(".file-row.on") ?? tree.querySelector<HTMLElement>(".file-row"));
+    row?.focus();
+    if (row && document.activeElement === row) from = row;  // a row of a panel still hidden takes no focus: try again
+  }
+  if (frames > 0) requestAnimationFrame(() => focusFiles(root, frames - 1, from));
 }
 
 /** ↑ ↓ between a tree's rows (the tree itself leaves them to Tab). */

@@ -5,12 +5,12 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { chordMatches, describe } from "../src/commands.ts";
 import { backOf, morphUrl, withoutMorph } from "../src/workspace/morph.ts";
-import { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type Session } from "../src/workspace/switch.ts";
+import { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type AppSession } from "../src/workspace/switch.ts";
 import { fileMenu, type RecentEntry } from "../src/workspace/workspace.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const R = "/home/u/hubs/tank";
-const S = (app: string, project: string, started: number): Session => ({ id: `${app}-1`, app, url: `http://127.0.0.1:${30000 + started}/`, project, started });
+const S = (app: string, project: string, started: number): AppSession => ({ id: `${app}-1`, app, url: `http://127.0.0.1:${30000 + started}/`, project, started });
 const F = (path: string, app: string, at: number): RecentEntry => ({ kind: "file", path, app, at });
 
 test("a path in the workspace, and none outside it or beside it", () => {
