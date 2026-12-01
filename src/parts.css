@@ -68,6 +68,36 @@ span.msg-source { cursor: default; }
 .run-options input, .run-options select { height: 30px; background: var(--surface-well); box-shadow: var(--well-shadow); color: var(--text); border: 0; border-radius: var(--radius-md); padding: 0 8px; font: var(--size-xs) var(--font-mono); }
 .run-options input:disabled, .run-options select:disabled { opacity: 0.45; }
 
+/* the notch (Notch.tsx, notch.ts; paperboat-ui#119): the frame itself in a bay's edge. One path in the frame's surface
+   covers the bay's border; a second carries the border round it. Its layer is fixed (the bay's overflow can't clip it) */
+.notch-mark { display: contents; }
+.notch { position: fixed; z-index: 6; pointer-events: none; --notch-move: 320ms cubic-bezier(.2, .8, .2, 1); }
+.notch > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.notch[data-edge="top"] > svg { transform: scaleY(-1); }
+.notch-fill { fill: var(--surface-panel); transition: d var(--notch-move); }
+.notch-edge { fill: none; stroke: var(--line); stroke-width: 1; transition: d var(--notch-move); }
+.notch-peek { all: unset; box-sizing: border-box; position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 13px; border-radius: var(--radius-round);
+  pointer-events: auto; cursor: pointer; color: var(--text); transition: opacity var(--motion) 120ms; }
+.notch-peek:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.notch-full { position: absolute; display: flex; align-items: center; gap: 8px; padding: 0 5px; min-width: 0; white-space: nowrap; opacity: 0; transform: translateY(4px);
+  pointer-events: none; transition: opacity var(--motion), transform var(--notch-move); }
+.notch[data-open] .notch-full { opacity: 1; transform: none; pointer-events: auto; transition-delay: 170ms, 0ms; }
+.notch[data-open] .notch-peek { opacity: 0; pointer-events: none; transition-delay: 0ms; }
+.notch-full .key.primary, .notch-full .well.select { border-radius: var(--radius-round); }
+/* what the notch avoids, stepping aside while it is open */
+[data-notch-yield] { opacity: 0 !important; transform: translateY(10px); pointer-events: none; transition: opacity var(--motion), transform var(--glide); }
+/* the key visual: a glyph or a ring, a grabber that fills, the time */
+.notch-key { display: inline-flex; align-items: center; gap: 8px; font: var(--size-meta) var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
+.notch-key > .pb-icon { width: 12px; height: 12px; color: var(--accent-text); flex: none; }
+.notch-key.danger > .pb-icon { color: var(--danger-text); }
+.notch-ring { width: 13px; height: 13px; flex: none; border-radius: 50%; background: conic-gradient(var(--accent) var(--notch-p, 0%), var(--line) 0);
+  -webkit-mask: radial-gradient(circle, transparent 4px, black 4.5px); mask: radial-gradient(circle, transparent 4px, black 4.5px); }
+.notch-grab { width: 36px; height: 5px; flex: none; border-radius: 3px; background: var(--line-strong); overflow: hidden; }
+.notch-grab > i { display: block; height: 100%; background: var(--accent); }
+.notch-key.danger .notch-grab > i { background: var(--danger); }
+.notch-text i { font-style: normal; color: var(--text-muted); }
+@media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } }
+
 /* tall windows (Dialog className="tall"): help, the value editor, the package manager */
 .dialog.tall { width: min(660px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(760px, calc(100vh / var(--page-zoom, 1) - 64px)); padding: 0; gap: 0; overflow: hidden; }
 .dialog.tall > .dialog-head { padding: 14px 16px; border-bottom: 1px solid var(--line); }

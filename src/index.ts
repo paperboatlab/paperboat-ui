@@ -21,6 +21,8 @@ export { Pill, Tag, type PillState } from "./Pill.tsx";
 export { Rail, type RailItem } from "./Rail.tsx";
 export { PageRail, type PageRailItem } from "./PageRail.tsx";
 export { Dock, DebugDock, DEBUG_KEYS, type DockProps, type DebugDockProps } from "./Dock.tsx";
+export { Notch, NotchKey, type NotchProps, type NotchAvoid } from "./Notch.tsx";
+export { NOTCH_SIZE, NOTCH_IDLE_MS, notchGeometry, notchPath, notchTimer, type NotchSize, type NotchEdge, type NotchGeometry } from "./notch.ts";
 export { Search, type SearchItem } from "./Search.tsx";
 export { Spinner } from "./Spinner.tsx";
 export { Splash } from "./Splash.tsx";

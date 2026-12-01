@@ -6,6 +6,8 @@ import "../src/ui.css";
 import { MenuBar } from "../src/Menus.tsx";
 import { MessageList } from "../src/Messages.tsx";
 import { DebugDock, Dock } from "../src/Dock.tsx";
+import { Key } from "../src/Key.tsx";
+import { Notch, NotchKey } from "../src/Notch.tsx";
 import { FileRail, FileTree, type FileEntry } from "../src/files/index.ts";
 import { Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
@@ -49,6 +51,7 @@ function Parts() {
   const [active, setActive] = useState("src/pendulum.jl");
   const [running, setRunning] = useState(false);
   const [paused, setPaused] = useState(true);
+  const [runs, setRuns] = useState(0);
   const [openVar, setOpenVar] = useState<string | null>("kd_theta");
   return (
     <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gridTemplateRows: "44px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
@@ -59,13 +62,26 @@ function Parts() {
         <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>10 files · 2 changed</span>}
           tree={<FileTree entries={FILES} active={active} actions={{ onOpen: (e) => setActive(e.path) }} ariaLabel="Files" />} />
       </div>
-      <div style={{ display: "grid", gridTemplateRows: "1fr 230px 300px", gap: 10, minHeight: 0 }}>
+      <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
           <Dock canRun running={running} status={running ? "running" : undefined} statusText="running 3.2 / 10 s" onRun={() => setRunning(true)} onCancel={() => setRunning(false)} />
           <Plot2D title="θ, simulated and measured" series={[
             { x: t, y: t.map((s) => 0.6 * Math.exp(-0.15 * s) * Math.cos(2.08 * s)), label: "θ simulated" },
             { x: t, y: t.map((s) => 0.6 * Math.exp(-0.17 * s) * Math.cos(2.11 * s + 0.03)), label: "θ measured" },
           ]} axes={{ xlabel: "t [s]", ylabel: "θ [rad]", grid: true } as never} />
+        </div>
+        {/* the notch: the frame (its surface round the bay) rising through the bay's edge; hover, Tab to it or Ctrl . */}
+        <div style={{ display: "flex", minHeight: 0, padding: "0 0 14px", background: "var(--surface-panel)", borderRadius: 12 }}>
+          <div className="bay" style={{ flex: 1, display: "flex", position: "relative" }}>
+            <div className="panel" style={{ flex: 1, padding: 12, position: "relative" }}>
+              <span className="canvas-tools" style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 4 }}><Key size="sm">−</Key><Key size="sm">+</Key></span>
+            </div>
+            <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]}
+              peek={running ? <NotchKey ring={0.4} progress={0.4}>2.4 <i>s</i></NotchKey> : <NotchKey icon="play" progress={0}>Run</NotchKey>}>
+              <Key kind="primary" icon={running ? "debug-stop" : "play"} onClick={() => { setRunning(!running); if (!running) setRuns(runs + 1); }}>{running ? "Stop" : "Run"}</Key>
+              <span style={{ font: "var(--size-xs) var(--font-mono)" }}>2.4 / 6 s</span>
+            </Notch>
+          </div>
         </div>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
           <DebugDock paused={paused} where="fit.jl:12 · in solve" onContinue={() => setPaused(false)} onPause={() => setPaused(true)}
