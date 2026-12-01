@@ -211,7 +211,7 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
       }
       return view.current.x ?? [b[1] - width, b[1]];
     }
-    if (timeSpanMode === "tracking" && W) {
+    if (timeSpanMode === "tracking" && W && live) {
       return [b[1] - W, b[1]];
     }
     return b;
@@ -349,11 +349,18 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
     };
   }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps -- `shape` says when the plot must be made again
 
-  // New samples: the same plot, new data, the window following the run (unless frozen).
+  // New samples: the same plot, new data, the window following the run (unless frozen). Not live (a finished run,
+  // a replay's playhead), it fits the whole run each time its data or state changes; a zoom on it lasts until then.
+  const fitted = useRef("");
   useEffect(() => {
     const u = plot.current;
     if (!u) return;
-    if (!isFrozen) view.current.x = mode === "time" ? xRange() : null;
+    const now = `${version} ${live}`;
+    if (!frozen && (live || now !== fitted.current)) {
+      if (!live) view.current.x = null;
+      view.current.x = mode === "time" ? xRange() : null;
+    }
+    fitted.current = now;
     u.setData(data(), true);
   }); // every render: version, settings, freeze and cursors all re-render
 
