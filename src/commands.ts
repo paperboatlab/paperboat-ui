@@ -54,11 +54,15 @@ export const isEnabled = (c: Command): boolean => (typeof c.enabled === "functio
 /** The key the command search opens with. One place to change it. */
 export const SEARCH_CHORD: Chord = { key: "k", ctrl: true };
 
-type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
+type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string };
+
+/** The letter or digit a key is by its place (`KeyA` → "a", `Digit1` → "1"): with Alt, a Mac's Option types another
+ *  character (Option A is "å"), so an Alt chord matches by place. Null for any other key. */
+export const keyAt = (code = ""): string | null => /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code)?.slice(1).find(Boolean)?.toLowerCase() ?? null;
 
 export function chordMatches(c: Chord, e: KeyLike): boolean {
   return (
-    e.key.toLowerCase() === c.key &&
+    ((c.alt && keyAt(e.code)) || e.key.toLowerCase()) === c.key &&
     (e.ctrlKey || e.metaKey) === !!c.ctrl &&
     e.altKey === !!c.alt &&
     e.shiftKey === !!c.shift
@@ -160,7 +164,7 @@ export function useShortcuts(commands: Command[]) {
       if (!a.run && !a.wait) return;
       e.preventDefault(); // not a key for the page, and not the browser's (Ctrl+K)
       if (a.wait) {
-        const held = { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey };
+        const held = { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey };
         first = held;
         timer = setTimeout(() => { first = undefined; go(stroke(latest.current, held)); }, SEQUENCE_MS);
       } else go(a.run);

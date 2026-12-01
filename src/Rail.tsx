@@ -4,6 +4,7 @@
 // The current page is a raised chip that glides on --slide; an open tool is pressed; counts are grey at
 // the row's end, and narrow, only errors (red) and live work (the spinner) show on the icon.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { keyAt } from "./commands.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 import { Spinner } from "./Spinner.tsx";
@@ -66,8 +67,9 @@ export function Rail({ label, pages, page, onPage, tools = [], open = [], onTool
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const l = latest.current;
-      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(e.key)) {
-        const p = l.pages[Number(e.key) - 1];
+      const digit = keyAt(e.code) ?? e.key;  // by the key's place: a Mac's Option 1 types "¡"
+      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(digit)) {
+        const p = l.pages[Number(digit) - 1];
         if (p) { e.preventDefault(); l.onPage(p.id); }
       } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
         e.preventDefault();

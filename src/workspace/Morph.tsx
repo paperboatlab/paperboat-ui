@@ -82,7 +82,7 @@ const run = (el: Element, frames: Keyframe[], ms: number, opt: KeyframeAnimation
 /** `whole`: the card covers the whole window (arriving, reduced motion, no focus panel): its ground is the frame's. */
 type Card = MorphTarget & { at: Rect; arriving: boolean; whole: boolean; mark: string | null };
 
-export function Morph({ app, label, ready = true, failed = false, say }: {
+export function Morph({ app, label, ready = true, failed = false, say, before }: {
   /** This app (its manifest name) and its label, for the card it arrives on. */
   app: string;
   label: string;
@@ -92,7 +92,11 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
   failed?: boolean;
   /** What is happening while not ready ("Starting the station"). */
   say?: string;
+  /** Before Back leaves through a morph: settle unsaved work as the app's own morphs do (save; false: stay here). */
+  before?: () => Promise<boolean>;
 }) {
+  const settle = useRef(before);
+  settle.current = before;
   const [card, setCard] = useState<Card | null>(() => {
     const a = typeof location === "undefined" ? null : arrival(location.search) ?? (backArrival() ? {} : null);
     return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true, mark: MARK_DATA[app] ?? markAt(location.href, app) } : null;
@@ -131,7 +135,9 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
       const b = backTo();
       if (!b || e.defaultPrevented) return;
       e.preventDefault();
-      if (e.type !== "mousedown") start(b.url, { app: b.app, label: b.label }, () => history.back()).catch(() => {});
+      if (e.type === "mousedown" || going.current) return;
+      // unsaved work first, as a forward morph settles it (a save that fails stays here, its toast says why)
+      void Promise.resolve(settle.current ? settle.current() : true).then(async (ok) => { if (ok) await start(b.url, { app: b.app, label: b.label }, () => history.back()); }).catch(() => {});
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowLeft" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !editable(e.target)) back(e); };
     const onMouse = (e: MouseEvent) => { if (e.button === 3) back(e); };

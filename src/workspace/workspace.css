@@ -53,7 +53,7 @@
 .ws-files:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
 .ws-well.split { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
-.ws-files + .ws-well + .ws-menu, .ws-files ~ .ws-menu { left: 33px; }
+.ws-files ~ .ws-menu { left: 33px; }
 
 /* the workspace's files over the bay (HubFiles), for an app without a Files panel */
 .bay:has(> .hub-fly) { position: relative; }

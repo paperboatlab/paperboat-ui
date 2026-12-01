@@ -34,3 +34,21 @@ export function dropTarget(entries: readonly FileEntry[], parents: Map<string, F
   if (!from || parents.get(from.path)?.path === folder?.path) return { ok: false };
   return { ok: true, folder };
 }
+
+/** The folders that hold `path` ("a/b/c.md" → "a", "a/b"). */
+export const holdersOf = (path?: string) => new Set(path ? path.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/")) : []);
+/** Whether a folder is shut: how it starts (open; with `closed`, closed but for those in `holding`), turned by a click. */
+export const isShut = (path: string, closed: boolean, holding: ReadonlySet<string>, turned: ReadonlySet<string>) => (closed && !holding.has(path)) !== turned.has(path);
+
+/** The rows a tree draws: every entry but those under a shut folder. */
+export function visible(entries: readonly FileEntry[], shut: (path: string) => boolean): FileEntry[] {
+  const out: FileEntry[] = [];
+  let hiddenBelow: number | null = null;
+  for (const entry of entries) {
+    if (hiddenBelow !== null && entry.depth > hiddenBelow) continue;
+    hiddenBelow = null;
+    out.push(entry);
+    if (entry.kind === "folder" && shut(entry.path)) hiddenBelow = entry.depth;
+  }
+  return out;
+}

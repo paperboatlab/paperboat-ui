@@ -41,7 +41,7 @@ function rowArrows(e: KeyboardEvent<HTMLElement>) {
  * Render it inside the bay. While it is open it sets `--hub-fly-w` on the bay, so the canvas tools step past it, and
  * tells a Notch there to measure again (`pb:avoid`): put `.hub-fly` in the Notch's `avoid`. Picking a file closes it.
  */
-export function HubFiles({ open, onClose, load, name, active, onOpen }: {
+export function HubFiles({ open, onClose, load, name, active, onOpen, trigger = ".ws-files" }: {
   open: boolean;
   onClose: () => void;
   /** The workspace's files and folders, in tree order (a server's listing as FileEntry rows). */
@@ -52,11 +52,21 @@ export function HubFiles({ open, onClose, load, name, active, onOpen }: {
   active?: string;
   /** A file picked: open it here or in its app (`openAnywhere`). */
   onOpen: (path: string) => void;
+  /** The key that opens it (the well's Files key): a press there toggles, and the focus goes back to it. */
+  trigger?: string;
 }) {
   const card = useRef<HTMLElement>(null);
+  const key = useRef<HTMLElement | null>(null);
+  key.current = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(trigger);
+  // the last listing shows at once on the next open, while the server lists again
   const [rows, setRows] = useState<FileEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useDismiss(card, () => onClose(), { enabled: open });
+  /** Closed by Esc, its own key or a pick: the focus goes back to the Files key (a press elsewhere keeps it there). */
+  const close = (back: boolean) => {
+    onClose();
+    if (back) key.current?.focus();
+  };
+  useDismiss(card, (why) => close(why === "escape"), { enabled: open, triggerRef: key });
 
   useEffect(() => {
     if (!open) return;
@@ -87,11 +97,11 @@ export function HubFiles({ open, onClose, load, name, active, onOpen }: {
       <div className="hub-fly-head">
         <Icon name="folder" size={14} />
         <b>{name}</b>
-        <Key size="sm" kind="quiet" round icon="hide-left" label="Close (Esc)" onClick={onClose} />
+        <Key size="sm" kind="quiet" round icon="hide-left" label="Close (Esc)" onClick={() => close(true)} />
       </div>
       {error ? <p className="files-empty">Couldn't list the files: {error}</p>
         : !rows ? <p className="files-empty">Listing the files…</p>
-        : <FileTree entries={rows} active={active} ariaLabel={`Files: ${name}`} actions={{ onOpen: (e) => { if (e.kind === "file") { onClose(); onOpen(e.path); } } }} />}
+        : <FileTree entries={rows} active={active} closed ariaLabel={`Files: ${name}`} actions={{ onOpen: (e) => { if (e.kind === "file") { close(true); onOpen(e.path); } } }} />}
       <p className="hub-fly-foot">↑ ↓ · Enter opens it in its app · Esc</p>
     </aside>
   );

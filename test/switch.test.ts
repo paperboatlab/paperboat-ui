@@ -78,3 +78,31 @@ test("the well's glyph is a key of its own only with onFiles, and the flyout tel
   assert.match(m, /!editable\(e\.target\)/);
   assert.match(m, /e\.button === 3/);
 });
+
+test("an Alt chord matches by the key's place: a Mac's Option A types å", async () => {
+  const { keyAt } = await import("../src/commands.ts");
+  const ev = (key: string, code: string) => ({ key, code, ctrlKey: false, metaKey: false, altKey: true, shiftKey: false });
+  assert.ok(chordMatches(SWITCH_CHORD, ev("å", "KeyA")));
+  assert.ok(chordMatches(SWITCH_CHORD, ev("a", "KeyA")));
+  assert.ok(!chordMatches(SWITCH_CHORD, ev("a", "KeyQ")), "a layout's own A elsewhere (AZERTY's A is KeyQ): by place");
+  assert.ok(chordMatches({ key: "m", alt: true }, ev("µ", "KeyM")));
+  assert.equal(keyAt("Digit1"), "1");
+  assert.equal(keyAt("ArrowLeft"), null);
+  // a chord without Alt still reads the character (Ctrl Shift E, Ctrl /)
+  assert.ok(chordMatches(FILES_CHORD, { key: "E", code: "KeyE", ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }));
+});
+
+test("a closed tree draws only what it shows: a 30 000 entry hub is its top folders, and the open file's are open", async () => {
+  const { visible, isShut, holdersOf } = await import("../src/files/tree.ts");
+  const E = (path: string, kind: "file" | "folder") => ({ path, kind, name: path.split("/").pop()!, depth: path.split("/").length - 1 });
+  const entries = [];
+  for (let f = 0; f < 300; f++) { entries.push(E(`f${f}`, "folder")); for (let i = 0; i < 100; i++) entries.push(E(`f${f}/n${i}.md`, "file")); }
+  const holding = holdersOf("f7/n3.md"), none = new Set<string>();
+  const t0 = performance.now();
+  const rows = visible(entries, (p) => isShut(p, true, holding, none));
+  assert.ok(performance.now() - t0 < 200);
+  assert.equal(rows.length, 300 + 100, "the 300 folders, and the 100 files of f7");
+  assert.equal(visible(entries, (p) => isShut(p, true, holding, new Set(["f7"]))).length, 300, "f7 closed by a click");
+  assert.equal(visible(entries, (p) => isShut(p, true, holding, new Set(["f1"]))).length, 500, "f1 opened by a click");
+  assert.equal(visible(entries, (p) => isShut(p, false, none, none)).length, entries.length, "a tree that isn't closed: all of it, as before");
+});
