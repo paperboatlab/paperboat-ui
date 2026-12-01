@@ -208,9 +208,17 @@ export function editorPatch(next: EditorSettings, before?: EditorSettings): Reco
   return out;
 }
 
-/** An app's old TOML ([editor] and [themes.*], what the user set and their own themes) as settings.json keys: its
- *  one-time move (SettingsIO.legacy). Nothing from no file or one outside the TOML subset. */
+/** An app's old TOML as settings.json keys, for its one-time move (SettingsIO.legacy): only what the user set there
+ *  (a key its [editor] names, with a value the editor takes) and their own [themes.*]; never a default, so one app's
+ *  move doesn't stand in the way of the next one's. Nothing from no file or one outside the TOML subset. */
 export function editorFromToml(text: string | null): Record<string, string | number | boolean | Record<string, unknown>> {
   if (!text) return {};
-  try { return editorPatch(readConfig(text).editor); } catch { return {}; }
+  try {
+    const doc = parseToml(text), set = (typeof doc.editor === "object" ? doc.editor : {}) as TomlTable;
+    const read = readConfig(text).editor, out: Record<string, string | number | boolean | Record<string, unknown>> = {};
+    for (const [k, key] of Object.entries(KEYS))
+      if (k in set && set[k] === read[key]) out[`editor.${key}`] = read[key] as string | number | boolean;   // a value it falls back from isn't the user's
+    if (read.themes && Object.keys(read.themes).length) out["editor.themes"] = read.themes;
+    return out;
+  } catch { return {}; }
 }

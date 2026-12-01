@@ -226,3 +226,25 @@ test("an app's other old place (its TOML's editor) moves once, only for keys the
   assert.deepEqual(srv.puts, [{ "editor.fontSize": 14 }]);   // the file's own keymap stays; a font it doesn't take never goes in
   assert.equal(got.first["editor.keymap"], "helix");
 });
+
+test("two apps' old TOMLs move in either order: both users' choices kept, themes merged by name, the first set wins", async () => {
+  const { editorFromToml } = await import("../src/editor/useEditorSettings.ts");
+  const julix = '[editor]\nkeymap = "vim"\ntheme = "mine"\n\n[themes.mine]\nbase = "fleet"\nkeyword = "#ff9e64"\n';
+  const malachite = '[editor]\nkeymap = "helix"\nline_height = 24\ntheme = "paper2"\n\n[themes.paper2]\nbase = "paperboat"\n';
+  for (const [first, second] of [[julix, malachite], [malachite, julix]]) {
+    page({});
+    const srv = server({ version: 1, rev: 0 });
+    const said: string[] = [], info = console.info;
+    console.info = (m: string) => void said.push(m);
+    try {
+      await loadSettings({ ...srv.io, legacy: async () => editorFromToml(first) });
+      await loadSettings({ ...srv.io, legacy: async () => editorFromToml(second) });
+    } finally { console.info = info; }
+    const f = srv.file()!, firstIsJulix = first === julix;
+    assert.equal(f["editor.keymap"], firstIsJulix ? "vim" : "helix", "both set it: the first stays");
+    assert.equal(f["editor.theme"], firstIsJulix ? "mine" : "paper2");
+    assert.equal(f["editor.lineHeight"], 24, "only Malachite's set it: moved whichever came first");
+    assert.deepEqual(Object.keys(f["editor.themes"] as object).sort(), ["mine", "paper2"], "both users' themes");
+    assert.ok(said.some((m) => m.includes("editor.keymap")), "the one that isn't moved is said");
+  }
+});
