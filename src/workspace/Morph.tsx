@@ -2,7 +2,7 @@
 // content, so the arriving card is the first thing painted), and marks its one main panel `data-focus` (the kit's
 // <Panel focus>). Leaving (openElsewhere): the focus panel grows into the card at the window's full
 // size, the bar, rails and other panels step aside, the next app's mark, name and file come up, then the page
-// goes. Arriving (a page opened with ?morph=1): the card is there at the first paint, holds while the app isn't
+// goes. Arriving (a page opened with ?morph=<app>): the card is there at the first paint, holds while the app isn't
 // `ready` (a station starting: `say`; at most HOLD_MS, and not once `failed`, so the app's own error shows), then
 // shrinks into this app's focus panel as its other panels come in. Reduced motion: the whole window fades out
 // to the card at full size and in from it, no movement. Dialogs stay above it.
@@ -93,7 +93,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     const anims: Animation[] = [];
     const back = () => { anims.forEach((a) => a.cancel()); going.current = null; setCard(null); };
     const go = () => {
-      location.assign(morphUrl(g.url, location.href));
+      location.assign(morphUrl(g.url, card.app, location.href));
       g.done();
       setTimeout(back, STAYED_MS);
     };

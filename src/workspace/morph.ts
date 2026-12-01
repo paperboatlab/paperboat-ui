@@ -39,12 +39,12 @@ export function wayOut(panel: Rect, focus: Rect): Way {
 /** The step aside itself, a short slide (the mockup's). */
 export const SHIFT: Record<Way, string> = { left: "translateX(-28px)", right: "translateX(28px)", up: "translateY(-18px)", down: "translateY(22px)" };
 
-/** The query that says a page was opened by a morph. */
+/** The query that says a page was opened by a morph, and by which app's name (the Launcher's window follows it). */
 export const MORPH_PARAM = "morph";
-/** The next app's address with the morph said: its own query (`?open=<file>`) and hash kept. */
-export function morphUrl(url: string, base = "http://127.0.0.1/"): string {
+/** The next app's address with the morph said, `app` its manifest name: its own query (`?open=<file>`) and hash kept. */
+export function morphUrl(url: string, app: string, base = "http://127.0.0.1/"): string {
   const u = new URL(url, base);
-  u.searchParams.set(MORPH_PARAM, "1");
+  u.searchParams.set(MORPH_PARAM, app);
   return u.href;
 }
 /** Whether this page arrives by a morph, and the file it opens (`?open=`, for the card). */
