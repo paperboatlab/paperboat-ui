@@ -248,3 +248,21 @@ test("two apps' old TOMLs move in either order: both users' choices kept, themes
     assert.ok(said.some((m) => m.includes("editor.keymap")), "the one that isn't moved is said");
   }
 });
+
+test("an app's old place is moved once: marked in the file, never read again, so a theme removed since stays removed", async () => {
+  page({});
+  const srv = server({ version: 1, rev: 0 });
+  let reads = 0;
+  const legacy = async () => { reads++; return { "editor.themes": { mine: { base: "fleet" } } }; };
+  await loadSettings({ ...srv.io, legacy, legacyName: "julix.toml" });
+  assert.equal(srv.file()!["moved.julix.toml"], true);
+  assert.deepEqual(srv.file()!["editor.themes"], { mine: { base: "fleet" } });
+  srv.file()!["editor.themes"] = {};   // the user removes it
+  await loadSettings({ ...srv.io, legacy, legacyName: "julix.toml" });
+  assert.equal(reads, 1, "never read again");
+  assert.deepEqual(srv.file()!["editor.themes"], {});
+  // an old place that couldn't be read isn't marked: the next start tries again
+  const other = server({ version: 1, rev: 0 });
+  await loadSettings({ ...other.io, legacy: async () => { throw new Error("no server"); }, legacyName: "malachite.toml" });
+  assert.equal("moved.malachite.toml" in other.file()!, false);
+});

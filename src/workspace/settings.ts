@@ -119,6 +119,9 @@ export type SettingsIO = {
   get: () => Promise<unknown>;
   /** Settings the app kept elsewhere before (its TOML's editor), as a patch: moved into the file once, for keys it lacks. */
   legacy?: () => Promise<Record<string, Value>>;
+  /** That old place's name ("julix.toml"): once it is moved, settings.json says so (`moved.<name>`) and it is never read
+   *  again, so what the user changes or removes after (a theme) stays changed. */
+  legacyName?: string;
   /** Resolves with the file as written. */
   put: (patch: Record<string, Value>) => Promise<unknown>;
   watch?: (on: (raw: unknown) => void) => () => void;
@@ -146,7 +149,15 @@ export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
   if (raw !== undefined) {
     const { patch, found } = legacyPatch(raw, localValue);
     const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    for (const [k, v] of Object.entries(await io.legacy?.().catch(() => ({})) ?? {})) {
+    const moved = io.legacyName ? `moved.${io.legacyName}` : "";
+    let old: Record<string, Value> = {};
+    if (io.legacy && !(moved && file[moved] === true)) {
+      try {
+        old = await io.legacy();
+        if (moved) patch[moved] = true;   // read: never again, whatever it held
+      } catch { /* not read: the next start tries again */ }
+    }
+    for (const [k, v] of Object.entries(old)) {
       const s = spec(k), had = k in patch ? patch[k] : file[k];
       if (!s || !takes(s, v)) continue;
       if (had === undefined) patch[k] = v;
