@@ -1,7 +1,7 @@
 // Morph mode (paperboat-ui#116): the shared geometry, the hand-off across the navigation, who opens a file, the setting.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrival, box, fullRect, morphUrl, ownerOf, wayOut, withoutMorph, MARGIN } from "../src/workspace/morph.ts";
+import { arrival, box, fullRect, markAt, morphUrl, ownerOf, wayOut, withoutMorph, MARGIN } from "../src/workspace/morph.ts";
 import { parseSettings } from "../src/workspace/workspace.ts";
 
 test("the card at full size is the window less the margin, never negative", () => {
@@ -81,4 +81,10 @@ test("General › Other apps: both choices, and a hint under each row that says 
   assert.match(hints[0], /turns into the other app.*dock or taskbar keeps the icon.*title and the window&#x27;s icon follow/);
   assert.match(hints[1], /switching back is quick.*0 stops it at once/);
   assert.match(m, /aria-label="Keep the previous app running, minutes"[^>]*value="10"/);
+});
+
+test("the card's mark comes from the next app's own server, so the page leaving shows it as the next one does", () => {
+  assert.equal(markAt("http://127.0.0.1:30474/?open=a.md", "malachite"), "http://127.0.0.1:30474/marks/malachite/rest.webp");
+  assert.equal(markAt("/x/?open=a.pst", "simplicial", "http://127.0.0.1:30471/"), "http://127.0.0.1:30471/marks/simplicial/rest.webp");
+  assert.equal(markAt("http://127.0.0.1:1/", "../etc"), null);
 });

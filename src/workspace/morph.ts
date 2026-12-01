@@ -47,6 +47,11 @@ export function morphUrl(url: string, app: string, base = "http://127.0.0.1/"): 
   u.searchParams.set(MORPH_PARAM, app);
   return u.href;
 }
+/** An app's mark as its own server serves it (every app's page has marks/<app>/ beside it): the card shows the next
+ *  app's mark from there, as that app's page shows its own, so both halves draw the same picture. */
+export const markAt = (url: string, app: string, base = "http://127.0.0.1/"): string | null =>
+  /^[a-z][a-z0-9-]*$/.test(app) ? new URL(`/marks/${app}/rest.webp`, new URL(url, base)).href : null;
+
 /** Whether this page arrives by a morph, and the file it opens (`?open=`, for the card). */
 export function arrival(search: string): { file?: string } | null {
   const q = new URLSearchParams(search);

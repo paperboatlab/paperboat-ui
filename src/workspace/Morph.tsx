@@ -8,10 +8,8 @@
 // to the card at full size and in from it, no movement. Dialogs stay above it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { markUrl } from "../AppMark.tsx";
-import { APPS, FRAMES, type App } from "../fold.ts";
 import { Spinner } from "../Spinner.tsx";
-import { arrival, box, fullRect, morphUrl, SHIFT, wayOut, withoutMorph, type OpenMode, type Rect } from "./morph.ts";
+import { arrival, box, fullRect, markAt, morphUrl, SHIFT, wayOut, withoutMorph, type OpenMode, type Rect } from "./morph.ts";
 
 /** Where a file goes: the app (its manifest name and label) and the file, for the card. */
 export type MorphTarget = { app: string; label: string; file?: string };
@@ -48,7 +46,7 @@ const run = (el: Element, frames: Keyframe[], ms: number, opt: KeyframeAnimation
   el.animate(frames, { duration: ms, easing: EASE, fill: "both", ...opt });
 
 /** `whole`: the card covers the whole window (arriving, reduced motion, no focus panel): its ground is the frame's. */
-type Card = MorphTarget & { at: Rect; arriving: boolean; whole: boolean };
+type Card = MorphTarget & { at: Rect; arriving: boolean; whole: boolean; mark: string | null };
 
 export function Morph({ app, label, ready = true, failed = false, say }: {
   /** This app (its manifest name) and its label, for the card it arrives on. */
@@ -63,7 +61,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
 }) {
   const [card, setCard] = useState<Card | null>(() => {
     const a = typeof location === "undefined" ? null : arrival(location.search);
-    return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true } : null;
+    return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true, mark: markAt(location.href, app) } : null;
   });
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null), mid = useRef<HTMLDivElement>(null);
@@ -81,7 +79,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         answered: fetch(url, { mode: "no-cors", cache: "no-store" }),  // the page is there before the window leaves for it
         done: (e) => (e ? reject(e) : resolve()),
       };
-      setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus });
+      setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus, mark: markAt(url, to.app, location.href) });
     });
     return () => { leave = null; };
   }, []);
@@ -151,13 +149,13 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
   }, [card?.arriving, landing]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!card || typeof document === "undefined") return null;
-  const mark = (APPS as readonly string[]).includes(card.app) ? markUrl(card.app as App, FRAMES[card.app as App] + 1) : null;
   return createPortal(
     <div ref={root} className={`morph${card.whole ? " whole" : ""}`} aria-hidden>
       <div ref={frame} className="morph-card" style={box(card.at)}>
         <div ref={fill} className="morph-fill" />
         <div ref={mid} className="morph-mid">
-          {mark && <img src={mark} width={56} height={56} alt="" draggable={false} />}
+          {/* its box is there from the first frame, the picture shown once it has loaded: nothing moves, no broken image */}
+          <span className="morph-mark">{card.mark && <img src={card.mark} alt="" draggable={false} onLoad={(e) => e.currentTarget.classList.add("shown")} />}</span>
           <b>{card.label}</b>
           {card.file && <span>{card.file}</span>}
           {card.arriving && !landing && say && <span className="morph-say"><Spinner size={14} />{say}</span>}
