@@ -61,3 +61,23 @@ test("settings.json: a server outlives a morph away for keepMinutes, 10 unless s
   assert.equal(parseSettings({ keepMinutes: 2.5 }).keepMinutes, 2.5);
   for (const k of [-1, "5", null, Infinity, NaN]) assert.equal(parseSettings({ keepMinutes: k }).keepMinutes, 10);
 });
+
+// the Settings row, rendered as an app bundles it (esbuild; Node can't read JSX)
+test("General › Other apps: both choices, and a hint under each row that says what they do", async () => {
+  const { build } = await import("esbuild");
+  const path = await import("node:path"), { pathToFileURL } = await import("node:url");
+  const out = path.join(import.meta.dirname, "../node_modules/.cache/morph-test.mjs");
+  await build({
+    stdin: { contents: 'export { OpenSetting } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  });
+  const { h, html, OpenSetting } = await import(pathToFileURL(out).href);
+  const m: string = html(h(OpenSetting, { open: "morph", keepMinutes: 10, onOpen: () => {}, onKeep: () => {} }));
+  assert.match(m, /Morph in this window/);
+  assert.match(m, /New window/);
+  const hints = [...m.matchAll(/<small>(.*?)<\/small>/g)].map((x) => x[1]);
+  assert.equal(hints.length, 2);
+  assert.match(hints[0], /turns into the other app.*dock or taskbar keeps the icon.*title and the window&#x27;s icon follow/);
+  assert.match(hints[1], /switching back is quick.*0 stops it at once/);
+  assert.match(m, /aria-label="Keep the previous app running, minutes"[^>]*value="10"/);
+});
