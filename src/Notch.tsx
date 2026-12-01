@@ -161,8 +161,9 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
         if (ctl.current!.escape()) e.preventDefault();  // handled: the page's own Esc leaves it alone
       }
     };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
+    // capturing: before the page's own keys hear it, whichever was added first (so they can leave a handled Esc alone)
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
   }, [shortcut]);
 
   // a change of openOn opens it for a while
