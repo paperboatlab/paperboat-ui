@@ -46,6 +46,27 @@
 .ws-well .chev { margin-left: auto; flex: none; color: var(--text-muted); transition: transform var(--motion); }
 .ws-well[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .ws-menu { position: absolute; left: 0; top: calc(100% + 6px); width: 300px; }
+/* the well's glyph as its own key, Files (paperboat-ui#129): the name and chevron stay the menu */
+.ws-well-wrap:has(> .ws-files) { gap: 1px; }
+.ws-files { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 30px; background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md) 0 0 var(--radius-md); color: var(--text-muted); cursor: pointer; }
+.ws-files:hover { color: var(--text); background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface-well)); }
+.ws-files:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
+.ws-well.split { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.ws-files + .ws-well + .ws-menu, .ws-files ~ .ws-menu { left: 33px; }
+
+/* the workspace's files over the bay (HubFiles), for an app without a Files panel */
+.bay:has(> .hub-fly) { position: relative; }
+.hub-fly { position: absolute; z-index: 30; left: calc(var(--gutter) - 1px); top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px; max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2); animation: hub-fly-in 180ms var(--ease) both; }
+@keyframes hub-fly-in { from { opacity: 0; transform: translateX(-12px); } }
+@media (prefers-reduced-motion: reduce) { .hub-fly { animation: hub-fly-fade 120ms linear both; } @keyframes hub-fly-fade { from { opacity: 0; } } }
+.hub-fly-head { display: flex; align-items: center; gap: 8px; height: var(--panel-head-height); padding: 0 6px 0 var(--panel-pad); flex: none; color: var(--text-muted); }
+.hub-fly-head b { font: 600 var(--size-md) var(--font-display); color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-fly-head .key { margin-left: auto; }
+.hub-fly-foot { margin: 0; padding: 8px var(--panel-pad); border-top: 1px solid var(--line); font-size: var(--size-2xs); color: var(--text-muted); flex: none; }
+/* what steps past it: the canvas tools at the card's foot */
+.bay[data-hub-fly] .react-flow__panel.canvas-tools { margin-left: calc(12px + var(--hub-fly-w, 0px)); }
+.switch-mark { width: 16px; height: 16px; border-radius: 4px; }
 
 /* menus: a head line, a submenu (one level), why an item can't run at the right */
 .menu-head { display: flex; align-items: center; gap: 8px; margin: -5px -5px 5px; padding: 8px 15px 7px; border-bottom: 1px solid var(--line); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }

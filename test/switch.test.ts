@@ -1,0 +1,80 @@
+// The hub's files and its other apps (paperboat-ui#129): Switch app…'s list, its keys, Back through a morph, the well's
+// Files key.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { chordMatches, describe } from "../src/commands.ts";
+import { backOf, morphUrl, withoutMorph } from "../src/workspace/morph.ts";
+import { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type Session } from "../src/workspace/switch.ts";
+import { fileMenu, type RecentEntry } from "../src/workspace/workspace.ts";
+
+const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+const R = "/home/u/hubs/tank";
+const S = (app: string, project: string, started: number): Session => ({ id: `${app}-1`, app, url: `http://127.0.0.1:${30000 + started}/`, project, started });
+const F = (path: string, app: string, at: number): RecentEntry => ({ kind: "file", path, app, at });
+
+test("a path in the workspace, and none outside it or beside it", () => {
+  assert.equal(inRoot(`${R}/notes/a.md`, R), "notes/a.md");
+  assert.equal(inRoot(`${R}/a.md`, `${R}/`), "a.md");
+  assert.equal(inRoot("/home/u/hubs/tank-2/a.md", R), null);
+  assert.equal(inRoot(R, R), null);
+});
+
+test("Switch app… lists this workspace's other running apps, newest first, then its recent files", () => {
+  const sessions = [S("simplicial", R, 2), S("julix", R, 1), S("malachite", "/elsewhere", 3), S("simplicial", `${R}/`, 1), S("articula", R, 4)];
+  const recent = [F(`${R}/cart.psf`, "simplicial", 50), F(`${R}/fit.jl`, "julix", 40), F("/elsewhere/x.md", "malachite", 60), F(`${R}/cart.psf`, "simplicial", 10),
+    { kind: "folder", path: R, at: 70 } as RecentEntry, F(`${R}/runs/a.md`, "malachite", 30)];
+  assert.deepEqual(switchItems(sessions, recent, R, "julix"), [
+    { kind: "app", app: "articula", url: "http://127.0.0.1:30004/" },
+    { kind: "app", app: "simplicial", url: "http://127.0.0.1:30002/", file: "cart.psf" },
+    { kind: "file", path: "cart.psf", app: "simplicial" },
+    { kind: "file", path: "fit.jl", app: "julix" },
+    { kind: "file", path: "runs/a.md", app: "malachite" },
+  ]);
+  assert.equal(switchItems([], recent, R, "julix", 1).length, 1);
+  assert.deepEqual(switchItems([], [], R, "julix"), []);
+});
+
+test("Show files and Switch app… have keys of their own: not the browser's Ctrl Tab, none the File menu uses", () => {
+  const cmds = hubCommands({ onFiles: () => {}, onSwitch: () => {} });
+  assert.deepEqual(cmds.map((c) => [c.label, c.shortcut, describe(c.chord!)]), [["Show files", "Ctrl Shift E", "Ctrl+Shift+E"], ["Switch app…", "Alt A", "Alt+A"]]);
+  const file = fileMenu({ noun: "x", workspace: null, file: true, hubs: true, onNew() {}, onOpenFile() {}, onOpenFolder() {}, onSave() {}, onSaveAs() {}, onCloseFile() {}, onCloseWorkspace() {}, onSettings() {}, recent: [] } as never);
+  for (const c of file) if (c.chord) for (const h of [FILES_CHORD, SWITCH_CHORD]) assert.notDeepEqual(c.chord, h, c.label);
+  const key = (key: string, m: { ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...m });
+  assert.ok(chordMatches(FILES_CHORD, key("E", { ctrlKey: true, shiftKey: true })));
+  assert.ok(chordMatches(SWITCH_CHORD, key("a", { altKey: true })));
+  assert.ok(!chordMatches(SWITCH_CHORD, key("Tab", { ctrlKey: true })));
+});
+
+test("a morph says the page it left, the arriving page reads it back, and the address it keeps has neither", () => {
+  const back = { app: "julix", label: "Julix", url: "http://127.0.0.1:30473/?open=fit.jl" };
+  const u = morphUrl("http://127.0.0.1:30471/?open=cart.psf", "simplicial", undefined, back);
+  const q = new URL(u).search;
+  assert.deepEqual(backOf(q, u), back);
+  assert.equal(withoutMorph(q), "?open=cart.psf");
+  assert.equal(backOf(new URL(morphUrl("http://127.0.0.1:30471/", "simplicial")).search, u), null);
+});
+
+test("Back never probes a page elsewhere, nor takes a name that isn't an app's", () => {
+  const q = (b: unknown) => `?back=${encodeURIComponent(JSON.stringify(b))}`;
+  const here = "http://127.0.0.1:30471/";
+  assert.equal(backOf(q({ app: "julix", label: "J", url: "https://evil.example/" }), here), null);
+  assert.equal(backOf(q({ app: "julix", label: "J", url: "file:///etc/passwd" }), here), null);
+  assert.equal(backOf(q({ app: "../x", label: "J", url: here }), here), null);
+  assert.equal(backOf(q({ app: "julix", url: here }), here), null);
+  assert.equal(backOf("?back=%7Bnot%20json", here), null);
+});
+
+test("the well's glyph is a key of its own only with onFiles, and the flyout tells the Notch to measure again", () => {
+  const w = read("workspace/Workspace.tsx");
+  assert.match(w, /\{onFiles && <button type="button" className="ws-files" aria-label="Files"/);
+  assert.match(w, /\{busy && slow \? <Spinner size=\{14\} \/> : !onFiles && glyph\}/);
+  assert.match(read("workspace/HubFiles.tsx"), /bay\.dispatchEvent\(new Event\("pb:avoid"\)\)/);
+  assert.match(read("Notch.tsx"), /bay\.addEventListener\("pb:avoid", again\)/);
+  // Back: the leaving page is marked, the arriving one keeps where it came from, a page in an editor keeps Alt Left
+  const m = read("workspace/Morph.tsx");
+  assert.match(m, /\[LEFT\]: true/);
+  assert.match(m, /\[BACK\]: backOf\(location\.search, location\.href\)/);
+  assert.match(m, /!editable\(e\.target\)/);
+  assert.match(m, /e\.button === 3/);
+});

@@ -41,11 +41,30 @@ export const SHIFT: Record<Way, string> = { left: "translateX(-28px)", right: "t
 
 /** The query that says a page was opened by a morph, and by which app's name (the Launcher's window follows it). */
 export const MORPH_PARAM = "morph";
-/** The next app's address with the morph said, `app` its manifest name: its own query (`?open=<file>`) and hash kept. */
-export function morphUrl(url: string, app: string, base = "http://127.0.0.1/"): string {
+/** The query that says which page a morph left (`BackTo`, JSON): the page it arrives on keeps it in `history.state`,
+ *  so Alt Left and the mouse's back button go back through the morph (paperboat-ui#129). */
+export const BACK_PARAM = "back";
+/** The page a morph left: its app (manifest name), label and address. */
+export type BackTo = { app: string; label: string; url: string };
+/** The next app's address with the morph said, `app` its manifest name: its own query (`?open=<file>`) and hash kept;
+ *  `back`, the page it leaves. */
+export function morphUrl(url: string, app: string, base = "http://127.0.0.1/", back?: BackTo): string {
   const u = new URL(url, base);
   u.searchParams.set(MORPH_PARAM, app);
+  if (back) u.searchParams.set(BACK_PARAM, JSON.stringify(back));
   return u.href;
+}
+/** The page a morph left, as the arriving page's query says it: an app's name and a page on this page's host (a link
+ *  can't make Back probe elsewhere), else null. */
+export function backOf(search: string, here = "http://127.0.0.1/"): BackTo | null {
+  try {
+    const b = JSON.parse(new URLSearchParams(search).get(BACK_PARAM) ?? "null") as Partial<BackTo> | null;
+    if (!b || typeof b.app !== "string" || !/^[a-z][a-z0-9-]*$/.test(b.app) || typeof b.label !== "string" || typeof b.url !== "string") return null;
+    const u = new URL(b.url), h = new URL(here);
+    return /^https?:$/.test(u.protocol) && u.hostname === h.hostname ? { app: b.app, label: b.label, url: u.href } : null;
+  } catch {
+    return null;
+  }
 }
 /** An app's mark as its own server serves it (every app's page has marks/<app>/ beside it): the card shows the next
  *  app's mark from there, as that app's page shows its own, so both halves draw the same picture. */
@@ -63,6 +82,7 @@ export function arrival(search: string): { file?: string } | null {
 export function withoutMorph(search: string): string {
   const q = new URLSearchParams(search);
   q.delete(MORPH_PARAM);
+  q.delete(BACK_PARAM);
   const s = q.toString();
   return s ? `?${s}` : "";
 }

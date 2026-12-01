@@ -145,10 +145,16 @@ export function Start({ app, noun, nouns, about, hubs, hubOnly, recent, home, no
 /**
  * The bar's workspace well, after the menu bar: a folder (its icon, name, chevron) or a hub (Malachite's
  * mark). Its menu opens, switches, connects and closes; closing goes back to Start. No Disconnect: Close hub
- * and Use a local folder instead… replace it. Reveal shows only in a Paperboat window (`shell()`).
+ * and Use a local folder instead… replace it. Reveal shows only in a Paperboat window (`shell()`). With `onFiles`, its
+ * glyph is a key of its own, Files (Ctrl Shift E): the app's Files panel shown and focused, or the HubFiles flyout
+ * (paperboat-ui#129).
  */
-export function WorkspaceWell({ workspace, home, recent, hubs = [], opening, onOpenFolder, onConnect, onClose, onSwitchHub, onNewHub, onOpenInMalachite, onUseFolder }: {
+export function WorkspaceWell({ workspace, home, recent, hubs = [], opening, onOpenFolder, onConnect, onClose, onSwitchHub, onNewHub, onOpenInMalachite, onUseFolder, onFiles, filesOpen }: {
   workspace: Workspace;
+  /** The well's glyph as its own key, Files: show (and focus) the workspace's files. */
+  onFiles?: () => void;
+  /** The files it shows are open now (a flyout): the key says so. */
+  filesOpen?: boolean;
   /** Another workspace on its way (`useOpening`): the well says so and its menu waits; a failure is said here. */
   opening?: Opening | null;
   home?: string;
@@ -197,13 +203,16 @@ export function WorkspaceWell({ workspace, home, recent, hubs = [], opening, onO
     { id: "ws.close", label: "Close folder", run: onClose },
   ];
   const where = inHub ? (hub ? (hub.sync ? `${hubWhere(hub)} · ${hub.sync.text}` : hubWhere(hub)) : tilde(workspace.root, home)) : tilde(workspace.root, home);
+  const glyph = inHub ? <HubMark /> : <FileGlyph path={workspace.root} kind="folder" />;
   return (
     <span className="ws-well-wrap">
-      <button ref={trigger} type="button" className={`ws-well${st?.bad || opening?.error ? " bad" : ""}`} aria-haspopup="menu" aria-expanded={open}
+      {onFiles && <button type="button" className="ws-files" aria-label="Files" title="Files (Ctrl Shift E)" aria-keyshortcuts="Control+Shift+E"
+        aria-expanded={filesOpen} onClick={onFiles}>{glyph}</button>}
+      <button ref={trigger} type="button" className={`ws-well${onFiles ? " split" : ""}${st?.bad || opening?.error ? " bad" : ""}`} aria-haspopup="menu" aria-expanded={open}
         aria-disabled={busy || undefined} aria-busy={busy || undefined}
         title={opening?.error ? `Couldn't open ${opening.name}: ${opening.error}` : busy ? `Opening ${opening!.name}…${opening!.detail ? ` · ${opening!.detail}` : ""}` : `${inHub ? "Hub" : "Folder"}: ${workspace.name} · switch, connect or close`}
         onClick={() => !busy && setOpen((o) => !o)}>
-        {busy && slow ? <Spinner size={14} /> : inHub ? <HubMark /> : <FileGlyph path={workspace.root} kind="folder" />}
+        {busy && slow ? <Spinner size={14} /> : !onFiles && glyph}
         <span className="nm">{busy && slow ? `Opening ${opening!.name}…` : workspace.name}</span>
         {opening?.error ? <span className="st" role="alert">couldn't open {opening.name}</span>
           : busy ? null
