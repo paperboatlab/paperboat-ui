@@ -7,17 +7,12 @@ const LOG_MIN_BOUND = 1e-30;
 const LOG_MAX_BOUND = 1e30;
 
 /**
- * After a run stops, and in replay, the time axis fits the whole run (simplicial#206). False keeps the window as
- * Simulink's Scope does: the last span after a stop, a span sliding with a replay's playhead.
+ * The time span a Scope shows of a run whose samples cover `b`. With a `window`, it shows the last `window` s while
+ * the run is live, in replay (ending at the playhead, as Simulink's Scope does) and for the FFT (the segment it
+ * analyses). A finished run, and a Scope without a window, show the whole run (simplicial#206).
  */
-export const FIT_AFTER_RUN = true;
-
-/**
- * The time span a Scope shows of a run whose samples cover `b`: with a `window`, the last `window` s while the run is
- * live, and always for the FFT (the segment it analyses); otherwise the whole run.
- */
-export function timeSpan(b: [number, number], window: number | undefined, at: { live: boolean; fft: boolean }): [number, number] {
-  return window && (at.live || at.fft || !FIT_AFTER_RUN) ? [b[1] - window, b[1]] : b;
+export function timeSpan(b: [number, number], window: number | undefined, at: { live: boolean; replay?: boolean; fft: boolean }): [number, number] {
+  return window && (at.live || at.replay || at.fft) ? [b[1] - window, b[1]] : b;
 }
 
 /** Compute `[min, max]` for a Y scale, keeping log-scale bounds strictly positive so uPlot ticks terminate. */
