@@ -150,29 +150,24 @@ export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
     const { patch, found } = legacyPatch(raw, localValue);
     const file = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const moved = io.legacyName ? `moved.${io.legacyName}` : "";
-    let old: Record<string, Value> = {};
     if (io.legacy && !(moved && file[moved] === true)) {
       try {
-        old = await io.legacy();
-        if (moved) patch[moved] = true;   // read: never again, whatever it held
-      } catch { /* not read: the next start tries again */ }
-    }
-    for (const [k, v] of Object.entries(old)) {
-      const s = spec(k), had = k in patch ? patch[k] : file[k];
-      if (!s || !takes(s, v)) continue;
-      if (had === undefined) patch[k] = v;
-      // a table (the editor's own themes) merges by name: what another app moved first stays
-      else if (typeof s.default === "object" && takes(s, had)) {
-        const merged = { ...(v as Record<string, unknown>), ...(had as Record<string, unknown>) };
-        if (Object.keys(merged).length > Object.keys(had as object).length) patch[k] = merged;
-      } else if (JSON.stringify(had) !== JSON.stringify(v)) {
-        // both set it: the first moved (or set since) stays; said, so a user who wonders where theirs went can see
-        console.info(`settings: ${k} stays ${JSON.stringify(had)}; this app's old ${JSON.stringify(v)} isn't moved over it`);
+        for (const [k, v] of Object.entries(await io.legacy())) if (spec(k) && takes(spec(k)!, v)) patch[k] = v;
+        if (moved) patch[moved] = true;   // read: marked in the same write as what it held, never read again
+      } catch (e) {   // unreadable (a TOML the parser can't read, no server): nothing moved, nothing marked; next start again
+        console.warn(`settings: ${io.legacyName ?? "the old settings"} not moved: ${e instanceof Error ? e.message : e}`);
       }
     }
     let kept = true;
     if (Object.keys(patch).length) {
-      try { raw = await io.put(patch); } catch { kept = false; }
+      // "$fill" (paperboat settings set): merged under the CLI's lock as fill-in only (keys the file hasn't, a table's
+      // names it hasn't), so two apps moving at once both land and what is there, whoever put it, stays
+      try { raw = await io.put({ ...patch, $fill: true }); } catch { kept = false; }
+      if (kept) for (const [k, v] of Object.entries(patch)) {
+        const now = (raw as Record<string, unknown> | null)?.[k];
+        if (typeof v !== "object" && now !== undefined && JSON.stringify(now) !== JSON.stringify(v))
+          console.info(`settings: ${k} stays ${JSON.stringify(now)}; this app's old ${JSON.stringify(v)} isn't moved over it`);
+      }
     }
     if (kept) for (const k of found) try { localStorage.removeItem(k); } catch { /* storage blocked */ }
     else raw = { ...(raw as object), ...patch };   // this visit uses them; the copies stay for the next try

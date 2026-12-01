@@ -175,7 +175,19 @@ const server = (file: Record<string, unknown> | null, o: { putFails?: boolean } 
   let push: ((raw: unknown) => void) | undefined;
   const io: SettingsIO = {
     get: async () => { if (!file) throw new Error("no server"); return file; },
-    put: async (p) => { puts.push(p); if (o.putFails) throw new Error("refused"); file = { ...file, ...p, rev: Number(file!.rev ?? 0) + 1 }; return file; },
+    // as `paperboat settings set` merges: "$fill" only what the file hasn't (a table by name), else every key
+    put: async (p) => {
+      puts.push(p);
+      if (o.putFails) throw new Error("refused");
+      const { $fill, ...rest } = p as Record<string, unknown>, next: Record<string, unknown> = { ...file };
+      for (const [k, v] of Object.entries(rest)) {
+        const had = next[k];
+        if (!$fill || had === undefined) next[k] = v;
+        else if (had && typeof had === "object" && v && typeof v === "object") next[k] = { ...(v as object), ...(had as object) };
+      }
+      file = { ...next, rev: Number(file!.rev ?? 0) + 1 };
+      return file;
+    },
     watch: (on) => { push = on; return () => {}; },
   };
   return { io, puts, push: (raw: unknown) => push!(raw), file: () => file };
@@ -199,7 +211,7 @@ test("the old copies move only into a file that was read, and go only once it ha
   local = page({ "malachite.noteSize": "1.25", "paperboat.theme": '"dark"' });
   srv = server({ version: 1, rev: 3, theme: "light" });
   got = await loadSettings(srv.io);
-  assert.deepEqual(srv.puts, [{ "malachite.noteSize": 1.25 }]);
+  assert.deepEqual(srv.puts, [{ "malachite.noteSize": 1.25, $fill: true }]);
   assert.deepEqual(Object.keys(local), []);
   assert.equal(got.first.theme, "light");
   assert.equal(got.first.rev, 4);
@@ -223,7 +235,8 @@ test("an app's other old place (its TOML's editor) moves once, only for keys the
   const srv = server({ version: 1, rev: 1, "editor.keymap": "helix" });
   const io = { ...srv.io, legacy: async () => ({ "editor.keymap": "vim", "editor.fontSize": 14, "editor.font": "comic" }) };
   const got = await loadSettings(io);
-  assert.deepEqual(srv.puts, [{ "editor.fontSize": 14 }]);   // the file's own keymap stays; a font it doesn't take never goes in
+  assert.deepEqual(srv.puts, [{ "editor.keymap": "vim", "editor.fontSize": 14, $fill: true }]);   // a font it doesn't take never goes in
+  assert.equal(srv.file()!["editor.fontSize"], 14);   // the file's own keymap stays: the CLI's fill-in
   assert.equal(got.first["editor.keymap"], "helix");
 });
 
@@ -265,4 +278,26 @@ test("an app's old place is moved once: marked in the file, never read again, so
   const other = server({ version: 1, rev: 0 });
   await loadSettings({ ...other.io, legacy: async () => { throw new Error("no server"); }, legacyName: "malachite.toml" });
   assert.equal("moved.malachite.toml" in other.file()!, false);
+});
+
+test("two apps moving at once both land, in one fill-in write each; an unreadable old place is neither moved nor marked", async () => {
+  page({});
+  const srv = server({ version: 1, rev: 0 });
+  await Promise.all([
+    loadSettings({ ...srv.io, legacy: async () => ({ "editor.themes": { mine: { base: "fleet" } }, "editor.keymap": "vim" }), legacyName: "julix.toml" }),
+    loadSettings({ ...srv.io, legacy: async () => ({ "editor.themes": { paper2: { base: "paperboat" } }, "editor.keymap": "helix" }), legacyName: "malachite.toml" }),
+  ]);
+  const f = srv.file()!;
+  assert.deepEqual(Object.keys(f["editor.themes"] as object).sort(), ["mine", "paper2"]);
+  assert.equal(f["moved.julix.toml"], true);
+  assert.equal(f["moved.malachite.toml"], true);
+  for (const p of srv.puts) assert.equal((p as Record<string, unknown>).$fill, true);   // each its marker with its content
+  // a TOML that can't be read: said, nothing moved, not marked
+  const other = server({ version: 1, rev: 0 }), said: string[] = [], warn = console.warn;
+  console.warn = (m: string) => void said.push(m);
+  try {
+    await loadSettings({ ...other.io, legacy: async () => { throw new Error("can't read it: line 1"); }, legacyName: "articula.toml" });
+  } finally { console.warn = warn; }
+  assert.equal("moved.articula.toml" in other.file()!, false);
+  assert.match(said.join("\n"), /articula\.toml not moved: can't read it/);
 });

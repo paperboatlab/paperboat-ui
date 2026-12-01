@@ -210,7 +210,8 @@ export function editorPatch(next: EditorSettings, before?: EditorSettings): Reco
 
 /** An app's old TOML as settings.json keys, for its one-time move (SettingsIO.legacy): only what the user set there
  *  (a key its [editor] names, with a value the editor takes) and their own [themes.*]; never a default, so one app's
- *  move doesn't stand in the way of the next one's. Nothing from no file or one outside the TOML subset. */
+ *  move doesn't stand in the way of the next one's. Nothing from no file; a file outside the TOML subset throws, so
+ *  it is neither moved nor marked moved (the user's Vim isn't lost: the next start tries again). */
 export function editorFromToml(text: string | null): Record<string, string | number | boolean | Record<string, unknown>> {
   if (!text) return {};
   try {
@@ -220,5 +221,5 @@ export function editorFromToml(text: string | null): Record<string, string | num
       if (k in set && set[k] === read[key]) out[`editor.${key}`] = read[key] as string | number | boolean;   // a value it falls back from isn't the user's
     if (read.themes && Object.keys(read.themes).length) out["editor.themes"] = read.themes;
     return out;
-  } catch { return {}; }
+  } catch (e) { throw new Error(`can't read it: ${e instanceof Error ? e.message : e}`); }
 }
