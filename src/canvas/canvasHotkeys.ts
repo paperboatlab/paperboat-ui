@@ -2,7 +2,7 @@
 // Ignores events when the user is typing in form inputs, text areas, or custom key listeners.
 
 import { useEffect, useRef } from "react";
-import { ownKeys, typing } from "../commands.ts";
+import { keyOf, ownKeys, typing } from "../commands.ts";
 
 export interface CanvasHotkeyHandlers {
   hasSelection?: boolean;
@@ -86,7 +86,7 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
         }
 
         // Flip Vertical: Alt+F (or Shift+F as browser fallback)
-        if ((key === "f" && alt && !ctrl) || (key === "f" && shift && !ctrl && !alt)) {
+        if ((keyOf(e, true) === "f" && alt && !ctrl) || (key === "f" && shift && !ctrl && !alt)) {  // Alt F: a Mac's Option F types ƒ
           e.preventDefault();
           h.onFlipV?.();
           return;

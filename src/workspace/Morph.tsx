@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MARK_DATA } from "../marks.ts";
 import { Spinner } from "../Spinner.tsx";
-import { arrival, box, fullRect, markAt, morphUrl, SHIFT, wayOut, withoutMorph, type OpenMode, type Rect } from "./morph.ts";
+import { arrival, backOf, box, fullRect, markAt, morphUrl, ownerOf, SHIFT, wayOut, withoutMorph, type AppEntry, type BackTo, type OpenMode, type Rect } from "./morph.ts";
 
 /** Where a file goes: the app (its manifest name and label) and the file, for the card. */
 export type MorphTarget = { app: string; label: string; file?: string };
@@ -26,6 +26,16 @@ const FOCUS = "[data-focus]", PARTS = ".bar, .rail, .page-rail, .panel";
 
 let leave: ((url: string, to: MorphTarget) => Promise<void>) | null = null;
 
+// Back through a morph (paperboat-ui#129): the arriving page keeps the page it came from in `history.state` (an app
+// that calls replaceState keeps history.state), and the page a morph left is marked, so coming back to it by Back
+// lands with its card as a morph does.
+const BACK = "pbMorphBack", LEFT = "pbMorphLeft";
+const stateOf = (): Record<string, unknown> => (history.state && typeof history.state === "object" ? history.state : {});
+const backTo = () => stateOf()[BACK] as BackTo | undefined;
+const backArrival = () => typeof performance !== "undefined" && !!stateOf()[LEFT]
+  && (performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "back_forward";
+const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
 /**
  * Open another app's page (its server's `paperboat app open <app> <workspace> --no-open` url, `?open=<file>`): in
  * this window by a morph, or (`mode` "window", or no <Morph> mounted) in a new window as before. Settle unsaved
@@ -35,6 +45,26 @@ let leave: ((url: string, to: MorphTarget) => Promise<void>) | null = null;
 export async function openElsewhere(url: string, to: MorphTarget, mode: OpenMode = "morph") {
   if (mode === "morph" && leave) return leave(url, to);
   window.open(url, to.label);  // named: the Launcher opens it as that app's window
+}
+
+/**
+ * Open a file of the workspace wherever it belongs (paperboat-ui#129): here (`here`) when this app (`self`) or no
+ * app's manifest claims its type (apps.toml `opens`), else in its app: `before` (settle unsaved work; false stays),
+ * `openIn` (the app's server: `paperboat app open <app> <workspace> --no-open`, `?open=<file>`), then `openElsewhere`.
+ */
+export async function openAnywhere(path: string, { apps, self, here, openIn, mode, before }: {
+  apps: readonly AppEntry[];
+  self: string;
+  here: (path: string) => void;
+  openIn: (app: string, path: string) => Promise<{ url: string }>;
+  mode?: OpenMode;
+  before?: () => Promise<boolean>;
+}) {
+  const owner = ownerOf(path, apps, self);
+  if (!owner) return here(path);
+  if (before && !(await before())) return;
+  const { url } = await openIn(owner.name, path);
+  return openElsewhere(url, { app: owner.name, label: owner.label, file: path.split(/[\\/]/).pop() }, mode);
 }
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -52,7 +82,7 @@ const run = (el: Element, frames: Keyframe[], ms: number, opt: KeyframeAnimation
 /** `whole`: the card covers the whole window (arriving, reduced motion, no focus panel): its ground is the frame's. */
 type Card = MorphTarget & { at: Rect; arriving: boolean; whole: boolean; mark: string | null };
 
-export function Morph({ app, label, ready = true, failed = false, say }: {
+export function Morph({ app, label, ready = true, failed = false, say, before }: {
   /** This app (its manifest name) and its label, for the card it arrives on. */
   app: string;
   label: string;
@@ -62,31 +92,74 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
   failed?: boolean;
   /** What is happening while not ready ("Starting the station"). */
   say?: string;
+  /** Before Back leaves through a morph: settle unsaved work as the app's own morphs do (save; false: stay here). */
+  before?: () => Promise<boolean>;
 }) {
+  const settle = useRef(before);
+  settle.current = before;
   const [card, setCard] = useState<Card | null>(() => {
-    const a = typeof location === "undefined" ? null : arrival(location.search);
+    const a = typeof location === "undefined" ? null : arrival(location.search) ?? (backArrival() ? {} : null);
     return a ? { app, label, file: a.file, at: full(), arriving: true, whole: true, mark: MARK_DATA[app] ?? markAt(location.href, app) } : null;
   });
   const root = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null), mid = useRef<HTMLDivElement>(null);
-  const going = useRef<{ url: string; parts: Element[]; answered: Promise<unknown>; done: (e?: Error) => void } | null>(null);
+  const going = useRef<{ parts: Element[]; answered: Promise<unknown>; nav: () => void; done: (e?: Error) => void } | null>(null);
+  const stayed = useRef(0);
 
-  // a reload or a link copied from here is no morph
-  useEffect(() => { if (card?.arriving) history.replaceState(history.state, "", location.pathname + withoutMorph(location.search) + location.hash); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  // a reload or a link copied from here is no morph; the page it came from stays in history.state, for Back
+  useEffect(() => {
+    if (card?.arriving && arrival(location.search)) {
+      history.replaceState({ ...stateOf(), [BACK]: backOf(location.search, location.href) ?? undefined }, "", location.pathname + withoutMorph(location.search) + location.hash);
+    }
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    leave = (url, to) => new Promise<void>((resolve, reject) => {
+    // the window leaves for `url` (its page answering first), then `nav` goes there
+    const start = (url: string, to: MorphTarget, nav: () => void) => new Promise<void>((resolve, reject) => {
       if (going.current) return resolve();
       const focus = reduced() ? undefined : focusPanel();
       going.current = {
-        url, parts: focus ? parts(focus, null) : [],
+        parts: focus ? parts(focus, null) : [], nav,
         answered: fetch(url, { mode: "no-cors", cache: "no-store" }),  // the page is there before the window leaves for it
         done: (e) => (e ? reject(e) : resolve()),
       };
       setCard({ ...to, at: focus ? rectOf(focus) : full(), arriving: false, whole: !focus, mark: MARK_DATA[to.app] ?? markAt(url, to.app, location.href) });
     });
-    return () => { leave = null; };
-  }, []);
+    leave = (url, to) => start(url, to, () => {
+      history.replaceState({ ...stateOf(), [LEFT]: true }, "");
+      location.assign(morphUrl(url, to.app, location.href, { app, label, url: location.href }));
+    });
+    // Alt Left and the mouse's back button, on a page a morph brought here: back through the morph (a page no longer
+    // answering, its server stopped, leaves the window as it is)
+    const back = (e: Event) => {
+      const b = backTo();
+      if (!b || e.defaultPrevented) return;
+      e.preventDefault();
+      if (e.type === "mousedown" || going.current) return;
+      // unsaved work first, as a forward morph settles it (a save that fails stays here, its toast says why)
+      void Promise.resolve(settle.current ? settle.current() : true).then(async (ok) => { if (ok) await start(b.url, { app: b.app, label: b.label }, () => history.back()); }).catch(() => {});
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowLeft" && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !editable(e.target)) back(e); };
+    const onMouse = (e: MouseEvent) => { if (e.button === 3) back(e); };
+    // a page the window comes back to from the back-forward cache: as a page arriving by Back
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted || !stateOf()[LEFT]) return;
+      clearTimeout(stayed.current);
+      going.current = null;
+      setCard({ app, label, at: full(), arriving: true, whole: true, mark: MARK_DATA[app] ?? markAt(location.href, app) });
+    };
+    addEventListener("keydown", onKey);
+    addEventListener("mousedown", onMouse);
+    addEventListener("mouseup", onMouse);
+    addEventListener("pageshow", onShow);
+    return () => {
+      leave = null;
+      removeEventListener("keydown", onKey);
+      removeEventListener("mousedown", onMouse);
+      removeEventListener("mouseup", onMouse);
+      removeEventListener("pageshow", onShow);
+    };
+  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // while the card is up, panels stepping aside or coming in past the window's edge add no scrollbar
   const up = !!card;
@@ -104,9 +177,9 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     const anims: Animation[] = [];
     const back = () => { anims.forEach((a) => a.cancel()); going.current = null; setCard(null); };
     const go = () => {
-      location.assign(morphUrl(g.url, card.app, location.href));
+      g.nav();
       g.done();
-      setTimeout(back, STAYED_MS);
+      stayed.current = window.setTimeout(back, STAYED_MS);
     };
     const fail = (e: unknown) => { back(); g.done(e instanceof Error ? e : new Error(String(e))); };
     // to the seam: the window all ground, the card's edge and words gone into it

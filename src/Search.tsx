@@ -3,7 +3,7 @@
 // results with fuzzy matching (matched letters in the accent text), the selected row tinted, and a
 // fixed key footer. Unavailable commands stay, greyed, with why. Esc closes; focus returns. Given `at`, it is
 // quick add: the same search floating at the cursor (no scrim), its Enter saying what it does (`action`).
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { fuzzy } from "./fuzzy.ts";
 import { Icon } from "./Icon.tsx";
@@ -14,6 +14,8 @@ export type SearchItem = {
   label: string;
   group: string;
   icon?: IconName;
+  /** Drawn instead of `icon`: an app's mark (Switch app…). */
+  glyph?: ReactNode;
   /** Small text after the label (a usage, a path). */
   detail?: string;
   shortcut?: string;
@@ -130,7 +132,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
                   onMouseMove={() => setSel(n)}
                   onClick={() => run(n)}
                 >
-                  {r.it.icon ? <Icon name={r.it.icon} /> : <span />}
+                  {r.it.glyph ?? (r.it.icon ? <Icon name={r.it.icon} /> : <span />)}
                   <span><Marked text={r.it.label} at={r.at} />{r.it.detail && <small>{r.it.detail}</small>}</span>
                   {r.it.shortcut ? <kbd className="kbd">{r.it.shortcut}</kbd> : <span />}
                 </div>

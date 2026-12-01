@@ -126,7 +126,8 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
     const ro = new ResizeObserver(again);
     ro.observe(bay);
     addEventListener("resize", again);
-    return () => { ro.disconnect(); removeEventListener("resize", again); bay.style.removeProperty("--notch-rise"); };
+    bay.addEventListener("pb:avoid", again);  // something it avoids came or went (HubFiles)
+    return () => { ro.disconnect(); removeEventListener("resize", again); bay.removeEventListener("pb:avoid", again); bay.style.removeProperty("--notch-rise"); };
   }, [avoidKey, size, edge, open, box]); // eslint-disable-line react-hooks/exhaustive-deps
   // the content's own box, wrapped to its room
   const placed = !!place;

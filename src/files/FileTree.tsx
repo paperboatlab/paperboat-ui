@@ -7,7 +7,7 @@ import { Icon } from "../Icon.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
 import { pageZoom } from "../scale.ts";
 import { fileIconFor } from "./types.ts";
-import { dropTarget, parentsOf, within } from "./tree.ts";
+import { dropTarget, holdersOf, isShut, parentsOf, visible, within } from "./tree.ts";
 
 /** A menu at the pointer (screen pixels), kept on screen; `w`, `h` its room in the page's pixels. */
 const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) =>
@@ -59,18 +59,6 @@ export type FileTreeHandle = { openNewMenu: (x: number, y: number) => void };
 
 type Menu = { entry?: FileEntry; x: number; y: number };
 
-function visible(entries: readonly FileEntry[], collapsed: ReadonlySet<string>): FileEntry[] {
-  const out: FileEntry[] = [];
-  let hiddenBelow: number | null = null;
-  for (const entry of entries) {
-    if (hiddenBelow !== null && entry.depth > hiddenBelow) continue;
-    hiddenBelow = null;
-    out.push(entry);
-    if (entry.kind === "folder" && collapsed.has(entry.path)) hiddenBelow = entry.depth;
-  }
-  return out;
-}
-
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
   const { icon, tone } = fileIconFor(entry.name, entry.kind, open);
   return <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}><Icon name={icon} /></span>;
@@ -85,14 +73,19 @@ export const FileTree = forwardRef<FileTreeHandle, {
   /** The app's own file menu (REBRAND "File menu": the shared groups, its own group under its name, an
    *  unavailable item greyed with why); without it the tree offers the actions it was given. */
   menu?: (entry?: FileEntry) => MenuEntry[];
-}>(function FileTree({ entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor }, ref) {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
+  closed?: boolean;
+}>(function FileTree({ entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, closed = false }, ref) {
+  // the folders turned from how they start (open, or closed with `closed`)
+  const [turned, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [holding] = useState(() => holdersOf(active));
+  const shut = (path: string) => isShut(path, closed, holding, turned);
   const [menu, setMenu] = useState<Menu | null>(null);
   // the folder a drag would land in ("" = the root) and the path being dragged
   const [drop, setDrop] = useState<string | null>(null);
   const dragged = useRef<string | null>(null);
   const parents = useMemo(() => parentsOf(entries), [entries]);
-  const rows = visible(entries, collapsed);
+  const rows = visible(entries, shut);
   const DND = "application/x-paperboat-file";
 
   useImperativeHandle(ref, () => ({
@@ -166,7 +159,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
       {rows.length === 0 && <p className="files-empty">{labels.empty ?? "No files here yet."}</p>}
       {rows.map((entry) => {
         const here = entry.path === active;
-        const open = entry.kind === "folder" && !collapsed.has(entry.path);
+        const open = entry.kind === "folder" && !shut(entry.path);
         return (
           <button
             key={entry.path}
@@ -198,10 +191,10 @@ export const FileTree = forwardRef<FileTreeHandle, {
               } else if (e.key === "F2" && actions.onRename) {
                 e.preventDefault();
                 actions.onRename(entry);
-              } else if (e.key === "ArrowRight" && entry.kind === "folder" && collapsed.has(entry.path)) {
+              } else if (e.key === "ArrowRight" && entry.kind === "folder" && shut(entry.path)) {
                 e.preventDefault();
                 toggle(entry.path);
-              } else if (e.key === "ArrowLeft" && entry.kind === "folder" && !collapsed.has(entry.path)) {
+              } else if (e.key === "ArrowLeft" && entry.kind === "folder" && !shut(entry.path)) {
                 e.preventDefault();
                 toggle(entry.path);
               }
