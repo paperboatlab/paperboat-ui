@@ -16,6 +16,9 @@ import { arrival, box, fullRect, markAt, morphUrl, SHIFT, wayOut, withoutMorph, 
 export type MorphTarget = { app: string; label: string; file?: string };
 
 const GROW_MS = 340, SHRINK_MS = 420, FADE_OUT_MS = 160, FADE_IN_MS = 200, FOCUS_WAIT_MS = 5000, HOLD_MS = 20_000;
+// The seam: the next page's first frame is its document's own ground, before its script draws anything (no browser
+// holds the old frame across ports), so the page leaving ends on exactly that and the page arriving starts from it.
+const SEAM_MS = 120;
 // a navigation that never happens (the page said it has unsaved work and the user stayed): the window comes back
 const STAYED_MS = 4000;
 const EASE = "cubic-bezier(.65, 0, .25, 1)";  // --ease
@@ -97,8 +100,14 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
       setTimeout(back, STAYED_MS);
     };
     const fail = (e: unknown) => { back(); g.done(e instanceof Error ? e : new Error(String(e))); };
-    const after = (moves: Animation[]) => void Promise.all([g.answered, ...moves.map((a) => a.finished)]).then(go, fail);
-    if (reduced()) {  // the whole window fades to the card at full size: what the next page starts from
+    // to the seam: the window all ground, the card's edge and words gone into it
+    const seam = () => Promise.all([
+      run(root.current!, [{ backgroundColor: "transparent" }, { backgroundColor: "var(--surface-ground)" }], SEAM_MS, { easing: "linear" }).finished,
+      run(frame.current!, [{}, { borderColor: "transparent" }], SEAM_MS, { easing: "linear" }).finished,
+      run(mid.current!, [{}, { opacity: 0 }], SEAM_MS, { easing: "linear" }).finished,
+    ]);
+    const after = (moves: Animation[]) => void Promise.all([g.answered, ...moves.map((a) => a.finished)]).then(seam).then(go, fail);
+    if (reduced()) {  // the whole window fades to the seam, no movement
       anims.push(run(root.current, [{ opacity: 0 }, { opacity: 1 }], FADE_OUT_MS, { easing: "linear" }));
       return after(anims);
     }
@@ -111,6 +120,15 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     );
     after(anims);
   }, [card]);
+
+  // arriving: from the seam, the card comes up (its edge, the window's frame round it, its words); with reduced
+  // motion the window stays at the seam until it lands
+  useLayoutEffect(() => {
+    if (!card?.arriving || reduced() || !root.current || !frame.current) return;
+    run(root.current, [{ backgroundColor: "var(--surface-ground)" }, { backgroundColor: "var(--surface-panel)" }], SEAM_MS, { easing: "linear" });
+    run(frame.current, [{ borderColor: "transparent" }, {}], SEAM_MS, { easing: "linear" });
+    run(mid.current!, [{ opacity: 0 }, { opacity: 1 }], SEAM_MS * 1.5, { easing: "linear" });
+  }, [card?.arriving]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // arriving: hold while not ready (at most HOLD_MS; a failure lands at once), then shrink into the focus panel
   const [held, setHeld] = useState(false);
@@ -136,6 +154,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
         return;
       }
       const at = rectOf(focus);
+      root.current!.getAnimations().forEach((a) => a.cancel());
       root.current!.style.background = "transparent";
       anims.push(
         run(frame.current!, [box(card.at), box(at)], SHRINK_MS, { delay: 40 }),
@@ -151,12 +170,12 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
 
   if (!card || typeof document === "undefined") return null;
   return createPortal(
-    <div ref={root} className={`morph${card.whole ? " whole" : ""}`} aria-hidden>
+    <div ref={root} className={`morph${card.whole ? " whole" : ""}${card.arriving ? " arriving" : ""}`} aria-hidden>
       <div ref={frame} className="morph-card" style={box(card.at)}>
         <div ref={fill} className="morph-fill" />
         <div ref={mid} className="morph-mid">
-          {/* its box is there from the first frame, the picture shown once it has loaded: nothing moves, no broken image */}
-          <span className="morph-mark">{card.mark && <img src={card.mark} alt="" decoding="sync" draggable={false} onLoad={(e) => e.currentTarget.classList.add("shown")} />}</span>
+          {/* its box is there from the first frame: nothing moves while the picture comes */}
+          <span className="morph-mark">{card.mark && <img src={card.mark} alt="" draggable={false} />}</span>
           <b>{card.label}</b>
           {card.file && <span>{card.file}</span>}
           {card.arriving && !landing && say && <span className="morph-say"><Spinner size={14} />{say}</span>}
