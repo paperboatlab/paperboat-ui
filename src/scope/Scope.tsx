@@ -17,7 +17,7 @@ import { seriesColor, token } from "../plot/tokens.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
-import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, laneRange, laneTicks, nearXCursor, panXRange, panYRange, yScaleRange, zoomRangeAround } from "./interact.ts";
+import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, laneRange, laneTicks, nearXCursor, panXRange, panYRange, timeSpan, yScaleRange, zoomRangeAround } from "./interact.ts";
 import { findTrigger, spectrum, toCsv, valueAt } from "./math.ts";
 import type { ScopeChannel as Channel, TapPort } from "./types.ts";
 import { scopeWidget } from "./widget.ts";
@@ -211,10 +211,7 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
       }
       return view.current.x ?? [b[1] - width, b[1]];
     }
-    if (timeSpanMode === "tracking" && W && live) {
-      return [b[1] - W, b[1]];
-    }
-    return b;
+    return timeSpanMode === "tracking" ? timeSpan(b, W, { live, fft: mode === "fft" }) : b;
   };
   const data = (): uPlot.AlignedData => {
     if (mode === "xy") {
@@ -479,6 +476,10 @@ export function Scope({ name, channels, version, live, settings, onSettings, sma
   };
   const autoscaleNow = useRef(autoscale);
   autoscaleNow.current = autoscale;
+  // A new run follows again: a pan or zoom on the last one's result doesn't hold it frozen.
+  useEffect(() => {
+    if (live) autoscaleNow.current();
+  }, [live]);
   const drag = useRef<null | { kind: "pan" | "cursor" | "level"; i?: number; x0: number; y0?: number; min: number; max: number; ymin?: number; ymax?: number }>(null);
   const local = (e: { clientX: number; clientY: number }) => {
     const u = plot.current!;
