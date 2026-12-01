@@ -111,7 +111,7 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
     const fail = (e: unknown) => { back(); g.done(e instanceof Error ? e : new Error(String(e))); };
     // to the seam: the window all ground, the card's edge and words gone into it
     const seam = () => Promise.all([
-      run(root.current!, [{ backgroundColor: "transparent" }, { backgroundColor: "var(--surface-ground)" }], SEAM_MS, { easing: "linear" }).finished,
+      run(root.current!, [{}, { backgroundColor: "var(--surface-ground)" }], SEAM_MS, { easing: "linear" }).finished,  // from what it shows now: a whole-window card is on the panel ground already
       run(frame.current!, [{}, { borderColor: "transparent" }], SEAM_MS, { easing: "linear" }).finished,
       run(mid.current!, [{}, { opacity: 0 }], SEAM_MS, { easing: "linear" }).finished,
     ]);
