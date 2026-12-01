@@ -34,6 +34,10 @@
       "types": "./src/files/index.ts",
       "default": "./src/files/index.ts"
     },
+    "./morph": {
+      "types": "./src/workspace/morph.ts",
+      "default": "./src/workspace/morph.ts"
+    },
     "./flowfile": {
       "types": "./src/flowfile.ts",
       "default": "./src/flowfile.ts"

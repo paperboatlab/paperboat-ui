@@ -8,6 +8,14 @@ export type OpenMode = "morph" | "window";
 export const OPEN_MODES: readonly OpenMode[] = ["morph", "window"];
 export const isOpenMode = (v: unknown): v is OpenMode => OPEN_MODES.includes(v as OpenMode);
 
+/** How long (minutes) the app a window morphed away from keeps running, so switching back is quick; 0 stops it
+ *  at once. `settings.json` `keepMinutes`, read here alone (the Launcher's main process too, without React). */
+export const KEEP_MINUTES = 10;
+export const keepMinutesOf = (settings: unknown): number => {
+  const k = (settings as { keepMinutes?: unknown } | null)?.keepMinutes;
+  return typeof k === "number" && Number.isFinite(k) && k >= 0 ? k : KEEP_MINUTES;
+};
+
 export type Rect = { x: number; y: number; w: number; h: number };
 
 /** The card at its widest: the window less two gutters (28 px) on every side, so it still reads as framed. */

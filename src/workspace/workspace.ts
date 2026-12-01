@@ -8,7 +8,7 @@ import type { Theme } from "../theme.tsx";
 import { isScale, type Scale } from "../scale.ts";
 import { ago } from "../toast.ts";
 import { fileIconFor } from "../files/types.ts";
-import { isOpenMode, type OpenMode } from "./morph.ts";
+import { isOpenMode, keepMinutesOf, type OpenMode } from "./morph.ts";
 
 /** What an app works in: a folder, a hub (`hub`: its id), or nothing (the Start page). */
 export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hub?: string };
@@ -22,8 +22,6 @@ export type RecentStore = { version: 1; recent: RecentEntry[] };
 /** `open`: another app's file morphs this window into that app, or opens it in a new window (morph.ts).
  *  `keepMinutes`: how long an app's server stays up after a window morphs away from it, so coming back is quick. */
 export type SharedSettings = { version: 1; theme: Theme; scale: Scale; open: OpenMode; keepMinutes: number };
-/** The default `keepMinutes`. */
-export const KEEP_MINUTES = 10;
 
 /** A workspace on its way (`useOpening`): what was chosen (a recent entry's path or a hub's id, so that entry
  *  shows it), and for a long open what is happening (`detail`, "Indexing 4 812 files") and how to stop it. A
@@ -75,9 +73,8 @@ export function recentFor(store: RecentStore, app: string, { hubs = true, folder
 /** `settings.json` as read: the theme ("system" when unset), the scale (1 when unset or unknown), how another
  *  app's file opens ("morph" when unset) and how long a server outlives a morph away (KEEP_MINUTES when unset). */
 export function parseSettings(v: unknown): SharedSettings {
-  const r = v as Partial<SharedSettings> | null, t = r?.theme, s = r?.scale, o = r?.open, k = r?.keepMinutes;
-  return { version: 1, theme: t === "light" || t === "dark" ? t : "system", scale: isScale(s) ? s : 1, open: isOpenMode(o) ? o : "morph",
-    keepMinutes: typeof k === "number" && Number.isFinite(k) && k >= 0 ? k : KEEP_MINUTES };
+  const r = v as Partial<SharedSettings> | null, t = r?.theme, s = r?.scale, o = r?.open;
+  return { version: 1, theme: t === "light" || t === "dark" ? t : "system", scale: isScale(s) ? s : 1, open: isOpenMode(o) ? o : "morph", keepMinutes: keepMinutesOf(v) };
 }
 
 /** How long ago, in words (`at`, `now` in seconds): "now", "5 min ago", "2 h ago", "yesterday", "3 d ago", then the day. */
