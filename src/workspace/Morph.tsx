@@ -123,11 +123,18 @@ export function Morph({ app, label, ready = true, failed = false, say }: {
 
   // arriving: from the seam, the card comes up (its edge, the window's frame round it, its words); with reduced
   // motion the window stays at the seam until it lands
-  useLayoutEffect(() => {
-    if (!card?.arriving || reduced() || !root.current || !frame.current) return;
-    run(root.current, [{ backgroundColor: "var(--surface-ground)" }, { backgroundColor: "var(--surface-panel)" }], SEAM_MS, { easing: "linear" });
-    run(frame.current, [{ borderColor: "transparent" }, {}], SEAM_MS, { easing: "linear" });
-    run(mid.current!, [{ opacity: 0 }, { opacity: 1 }], SEAM_MS * 1.5, { easing: "linear" });
+  // once the page has painted its first frame (a page's start keeps its main thread busy: an animation begun with it
+  // would be over before it is seen)
+  useEffect(() => {
+    if (!card?.arriving || reduced()) return;
+    let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => {
+      if (!root.current || !frame.current || !mid.current) return;
+      root.current.classList.add("up");
+      run(root.current, [{ backgroundColor: "var(--surface-ground)" }, { backgroundColor: "var(--surface-panel)" }], SEAM_MS, { easing: "linear" });
+      run(frame.current, [{ borderColor: "transparent" }, { borderColor: "var(--line)" }], SEAM_MS, { easing: "linear" });
+      run(mid.current, [{ opacity: 0 }, { opacity: 1 }], SEAM_MS * 1.5, { easing: "linear" });
+    })));
+    return () => cancelAnimationFrame(raf);
   }, [card?.arriving]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // arriving: hold while not ready (at most HOLD_MS; a failure lands at once), then shrink into the focus panel
