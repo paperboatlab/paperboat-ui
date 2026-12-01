@@ -56,13 +56,16 @@ export const SEARCH_CHORD: Chord = { key: "k", ctrl: true };
 
 type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string };
 
-/** The letter or digit a key is by its place (`KeyA` → "a", `Digit1` → "1"): with Alt, a Mac's Option types another
- *  character (Option A is "å"), so an Alt chord matches by place. Null for any other key. */
+/** The letter or digit a key is by its place (`KeyA` → "a", `Digit1` → "1"); null for any other key. */
 export const keyAt = (code = ""): string | null => /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code)?.slice(1).find(Boolean)?.toLowerCase() ?? null;
+/** The letter or digit a key types, lower-case: its own when it is one (QWERTY, AZERTY: the key labelled A), else, with
+ *  Alt, the one at its place (a Mac's Option A types "å"; AZERTY's 1 key types "&"). */
+export const keyOf = (e: { key: string; code?: string }, alt: boolean): string =>
+  /^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : (alt && keyAt(e.code)) || e.key.toLowerCase();
 
 export function chordMatches(c: Chord, e: KeyLike): boolean {
   return (
-    ((c.alt && keyAt(e.code)) || e.key.toLowerCase()) === c.key &&
+    keyOf(e, !!c.alt) === c.key &&
     (e.ctrlKey || e.metaKey) === !!c.ctrl &&
     e.altKey === !!c.alt &&
     e.shiftKey === !!c.shift

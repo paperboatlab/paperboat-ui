@@ -79,17 +79,28 @@ test("the well's glyph is a key of its own only with onFiles, and the flyout tel
   assert.match(m, /e\.button === 3/);
 });
 
-test("an Alt chord matches by the key's place: a Mac's Option A types å", async () => {
-  const { keyAt } = await import("../src/commands.ts");
+test("an Alt chord is the letter the key types: QWERTY, AZERTY, and a Mac's Option by the key's place", async () => {
+  const { keyAt, keyOf } = await import("../src/commands.ts");
   const ev = (key: string, code: string) => ({ key, code, ctrlKey: false, metaKey: false, altKey: true, shiftKey: false });
-  assert.ok(chordMatches(SWITCH_CHORD, ev("å", "KeyA")));
+  // QWERTY: A is at KeyA
   assert.ok(chordMatches(SWITCH_CHORD, ev("a", "KeyA")));
-  assert.ok(!chordMatches(SWITCH_CHORD, ev("a", "KeyQ")), "a layout's own A elsewhere (AZERTY's A is KeyQ): by place");
+  assert.ok(!chordMatches(SWITCH_CHORD, ev("q", "KeyQ")));
+  // AZERTY: the key labelled A is at KeyQ, and it is A; the key at KeyA types q, and it isn't
+  assert.ok(chordMatches(SWITCH_CHORD, ev("a", "KeyQ")));
+  assert.ok(!chordMatches(SWITCH_CHORD, ev("q", "KeyA")));
+  assert.ok(chordMatches({ key: "m", alt: true }, ev("m", "Semicolon")), "AZERTY's M sits where QWERTY has ;");
+  // a Mac's Option types another character: then the key's place
+  assert.ok(chordMatches(SWITCH_CHORD, ev("å", "KeyA")));
   assert.ok(chordMatches({ key: "m", alt: true }, ev("µ", "KeyM")));
-  assert.equal(keyAt("Digit1"), "1");
+  assert.ok(chordMatches({ key: "v", alt: true }, ev("√", "KeyV")));
+  // digits: the rail's Alt 1…, AZERTY's unshifted 1 key typing &
+  assert.equal(keyOf(ev("1", "Digit1"), true), "1");
+  assert.equal(keyOf(ev("&", "Digit1"), true), "1");
+  assert.equal(keyOf(ev("¡", "Digit1"), true), "1");
   assert.equal(keyAt("ArrowLeft"), null);
-  // a chord without Alt still reads the character (Ctrl Shift E, Ctrl /)
+  // without Alt, the character as typed (Ctrl Shift E, Ctrl /)
   assert.ok(chordMatches(FILES_CHORD, { key: "E", code: "KeyE", ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }));
+  assert.equal(keyOf({ key: "&", code: "Digit1" }, false), "&");
 });
 
 test("a closed tree draws only what it shows: a 30 000 entry hub is its top folders, and the open file's are open", async () => {
