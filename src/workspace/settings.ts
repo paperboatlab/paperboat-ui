@@ -122,13 +122,19 @@ export type SettingsIO = {
   /** That old place's name ("julix.toml"): once it is moved, settings.json says so (`moved.<name>`) and it is never read
    *  again, so what the user changes or removes after (a theme) stays changed. */
   legacyName?: string;
-  /** Resolves with the file as written. */
+  /** Resolves with the file as written. One that hasn't answered in `timeoutMs` (15 s) counts as failed. */
   put: (patch: Record<string, Value>) => Promise<unknown>;
+  timeoutMs?: number;
+  /** As the page goes (a morph, a close): send these picks not yet written, in a way that outlives it (a keepalive
+   *  request, a beacon, the main process). Without it they are lost with the page. */
+  flush?: (patch: Record<string, Value>) => void;
   watch?: (on: (raw: unknown) => void) => () => void;
 };
 
 /** Loaded settings: the newest copy so far, and every newer one as it comes. */
-export type LoadedSettings = { first: SharedSettings; follow: (on: (s: SharedSettings) => void) => () => void };
+/** Loaded settings: the newest copy so far, every newer one as it comes, and `offer` for a copy this page got itself
+ *  (a write's answer: the file as written). */
+export type LoadedSettings = { first: SharedSettings; follow: (on: (s: SharedSettings) => void) => () => void; offer: (raw: unknown) => void };
 
 /**
  * The settings before the first render (the first frame has the theme). It listens before it reads, so a change made
@@ -173,7 +179,11 @@ export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
     else raw = { ...(raw as object), ...patch };   // this visit uses them; the copies stay for the next try
   }
   take(parseSettings(raw));
-  return { first: latest!, follow: (on) => { listeners.add(on); if (latest) on(latest); return () => listeners.delete(on); } };
+  return {
+    first: latest!,
+    follow: (on) => { listeners.add(on); if (latest) on(latest); return () => listeners.delete(on); },
+    offer: (raw) => { if (raw && typeof raw === "object") take(parseSettings(raw)); },
+  };
 }
 
 /** The settings, live: a change here is a patch to the file; a change anywhere else (another app, the Launcher,
@@ -182,12 +192,50 @@ export function useSettings(io: SettingsIO, loaded: LoadedSettings): [SharedSett
   const [settings, setSettings] = useState(loaded.first);
   const ioRef = useRef(io);
   ioRef.current = io;
-  useEffect(() => loaded.follow(setSettings), [loaded]);
+  // what shows: the newest copy of the file (by rev) with the changes made here and not yet written laid over it, each
+  // by its pick (a sequence number), so a key picked A, B, A shows A, a write that fails goes back to the file's value,
+  // and a late answer never shows over a newer file. Writes go out one at a time, in the order picked.
+  const last = useRef(loaded.first);
+  const pending = useRef(new Map<string, { value: Value; n: number }>());
+  const sending = useRef(new Set<string>());
+  const seq = useRef(0);
+  const show = useCallback(() => setSettings({ ...last.current, ...Object.fromEntries([...pending.current].map(([k, p]) => [k, p.value])) }), []);
+  useEffect(() => loaded.follow((s) => { last.current = s; show(); }), [loaded, show]);
+  // one write in flight per key (a key's picks reach the file in the order picked; keys never wait on each other),
+  // the newest pick sent when it settles; a write that never answers fails after its timeout
+  const send = useCallback((key: string) => {
+    const p = pending.current.get(key);
+    if (!p) return;
+    sending.current.add(key);
+    const io = ioRef.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("no answer")), io.timeoutMs ?? 15_000); });
+    const settle = (raw?: unknown) => {
+      clearTimeout(timer);
+      sending.current.delete(key);
+      if (raw !== undefined) loaded.offer(raw);
+      if (pending.current.get(key)?.n === p.n) pending.current.delete(key);
+      else if (pending.current.has(key)) send(key);   // picked again meanwhile: that pick next
+      show();
+    };
+    void Promise.race([io.put({ [key]: p.value }), late]).then(settle, () => settle());
+  }, [loaded, show]);
   const set = useCallback((key: string, value: Value) => {
     const patch = settingPatch(key, value);
     if (!Object.keys(patch).length) return;
-    setSettings((s) => ({ ...s, ...patch }));
-    void ioRef.current.put(patch).catch(() => {});
+    pending.current.set(key, { value: patch[key], n: ++seq.current });
+    show();
+    if (!sending.current.has(key)) send(key);
+  }, [send, show]);
+  // the page going: what is picked and not yet in the file goes out in a way that outlives it
+  useEffect(() => {
+    const go = () => {
+      if (!pending.current.size) return;
+      ioRef.current.flush?.(Object.fromEntries([...pending.current].map(([k, p]) => [k, p.value])));
+    };
+    if (typeof window === "undefined") return;
+    window.addEventListener("pagehide", go);
+    return () => window.removeEventListener("pagehide", go);
   }, []);
   return [settings, set];
 }

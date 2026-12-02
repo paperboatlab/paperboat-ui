@@ -301,3 +301,15 @@ test("two apps moving at once both land, in one fill-in write each; an unreadabl
   assert.equal("moved.articula.toml" in other.file()!, false);
   assert.match(said.join("\n"), /articula\.toml not moved: can't read it/);
 });
+
+test("a write's answer is offered as a copy: newer than what was pushed it is taken, older it is not", async () => {
+  page({});
+  const srv = server({ version: 1, rev: 5, scale: 1 });
+  const got = await loadSettings(srv.io);
+  const seen: number[] = [];
+  got.follow((s) => seen.push(s.scale));
+  got.offer({ version: 1, rev: 7, scale: 1.25 });   // this page's write, as written
+  srv.push({ version: 1, rev: 6, scale: 1 });        // an older change's copy, late: never undoes it
+  got.offer(undefined);
+  assert.deepEqual(seen, [1, 1.25]);
+});
