@@ -73,3 +73,17 @@ test("JSON and TOML are checked here, with the place of the problem", async () =
   assert.ok(t[0].from >= 11, `toml problem on line 2 (at ${t[0].from})`);
 });
 
+
+test("Modelica: a /* comment */ reads as a comment, with token called as CodeMirror calls it (no `this`)", async () => {
+  const { StringStream } = await import("@codemirror/language");
+  const { modelicaParser } = await import("../../src/editor/lang/modelica/grammar.ts");
+  const token = modelicaParser.token;  // CodeMirror's readToken calls it bare
+  const state = modelicaParser.startState!(2);
+  const kinds: (string | null)[] = [];
+  for (const line of ["R = max(2*R0, 3) /* a note", "over two lines */ + 1;"]) {
+    const s = new StringStream(line, 2, 2);
+    while (!s.eol()) { kinds.push(token(s, state)); s.start = s.pos; }
+  }
+  assert.ok(kinds.includes("comment"));
+  assert.equal(kinds.at(-1), "operator", "the comment ends at */: `;` after it is code again");
+});
