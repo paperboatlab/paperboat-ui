@@ -27,14 +27,15 @@ const items = [
 ];
 
 test("the side: below when the box fits under the line, above when it doesn't and there's more room above", () => {
-  assert.equal(lineSide({ top: 100, bottom: 120, left: 40 }, 400, 900), "below");
-  assert.equal(lineSide({ top: 700, bottom: 720, left: 40 }, 400, 900), "above");
-  assert.equal(lineSide({ top: 300, bottom: 320, left: 40, limit: 600 }, 400, 900), "above", "a pane's bottom limits the room");
-  assert.equal(lineSide({ top: 150, bottom: 170, left: 40 }, 800, 900), "below", "fits nowhere: the side with more room");
+  assert.equal(lineSide({ top: 100, bottom: 120, left: 40 }, 400, 900).side, "below");
+  assert.equal(lineSide({ top: 700, bottom: 720, left: 40 }, 400, 900).side, "above");
+  assert.equal(lineSide({ top: 300, bottom: 320, left: 40, limit: 600 }, 400, 900).side, "above", "a pane's bottom limits the room");
+  assert.deepEqual(lineSide({ top: 150, bottom: 170, left: 40 }, 800, 900), { side: "below", room: 900 - 170 - LINE_GAP - 8 }, "fits nowhere: the side with more room, and its height");
 });
 
-async function open(line: { top: number; bottom: number; left: number }, tall: number) {
+async function open(line: { top: number; bottom: number; left: number }, tall: number, zoom = 1) {
   Object.defineProperty(dom.window, "innerHeight", { value: 900, configurable: true });
+  document.documentElement.style.zoom = zoom === 1 ? "" : String(zoom);
   Object.defineProperty(dom.window.HTMLElement.prototype, "scrollHeight", { get: () => tall, configurable: true });
   const host = document.getElementById("r")!;
   const root = createRoot(host);
@@ -80,9 +81,35 @@ test("above the line: its bottom on the line, the list read upward, ↑ goes to 
   await act(async () => root.unmount());
 });
 
+test("no room either side: capped to the larger side's room, so it never runs past the window; the list scrolls", async () => {
+  const { root, el } = await open({ top: 380, bottom: 400, left: 64 }, 700);
+  assert.match(el.className, /\bbelow\b/, "below has more room (900 − 400 > 380)");
+  assert.equal(el.style.getPropertyValue("--search-room"), `${900 - 400 - LINE_GAP - 8}px`);
+  await act(async () => root.unmount());
+  const fits = await open({ top: 100, bottom: 120, left: 64 }, 400);
+  assert.equal(fits.el.style.getPropertyValue("--search-room"), "", "a box that fits isn't capped");
+  await act(async () => fits.root.unmount());
+});
+
+test("at 125 % page zoom: measured on screen, placed in the page's px", async () => {
+  const z = 1.25;
+  const { root, el } = await open({ top: 700, bottom: 720, left: 100 }, 400 / z, z);   // 400 px on screen
+  assert.match(el.className, /\babove\b/);
+  assert.equal(el.style.getPropertyValue("--search-x"), `${100 / z}px`);
+  assert.equal(el.style.getPropertyValue("--search-b"), `${(900 - 700 + LINE_GAP) / z}px`, "the bottom just over the line, in page px");
+  assert.equal(el.style.getPropertyValue("--search-room"), "");
+  await act(async () => root.unmount());
+  const below = await open({ top: 100, bottom: 120, left: 100 }, 400 / z, z);
+  assert.equal(below.el.style.getPropertyValue("--search-y"), `${(120 + LINE_GAP) / z}px`);
+  await act(async () => below.root.unmount());
+  document.documentElement.style.zoom = "";
+});
+
 test("the stylesheet: above, the box is bottom-anchored and its field and list run upward", async () => {
   const css = (await import("node:fs")).readFileSync(path.join(import.meta.dirname, "../src/ui.css"), "utf8");
   assert.match(css, /\.search\.line\.above \.search-box \{[^}]*bottom: var\(--search-b\)[^}]*flex-direction: column-reverse/);
   assert.match(css, /\.search\.line\.above \.search-list \{[^}]*flex-direction: column-reverse/);
   assert.match(css, /\.search\.line\.below \.search-box \{ top: var\(--search-y\)/);
+  assert.match(css, /\.search\.line \.search-box \{ max-height: var\(--search-room, none\)/);
+  assert.match(css, /\.search\.line \.search-list \{ min-height: 0/);
 });

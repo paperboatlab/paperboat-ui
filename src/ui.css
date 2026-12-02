@@ -476,6 +476,8 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search.at .search-box { pointer-events: auto; left: min(var(--search-x), calc(100vw / var(--page-zoom, 1) - 416px)); top: min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 460px)); transform: none; width: 400px; }
 /* on a line: under it (the field touching it, the list growing down), or above it: the box's bottom on the line, the
    field at the bottom, the list over it read bottom to top, so filtering grows or shrinks it upward only */
+.search.line .search-box { max-height: var(--search-room, none); }   /* no room either side: capped to the larger, the list scrolls */
+.search.line .search-list { min-height: 0; }
 .search.line.below .search-box { top: var(--search-y); }
 .search.line.above .search-box { top: auto; bottom: var(--search-b); flex-direction: column-reverse; }
 .search.line.above .search-field { border-bottom: 0; border-top: 1px solid var(--line); }

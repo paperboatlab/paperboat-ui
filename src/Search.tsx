@@ -10,6 +10,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { fuzzy } from "./fuzzy.ts";
 import { Icon } from "./Icon.tsx";
+import { pageZoom } from "./scale.ts";
 import type { IconName } from "./icons.ts";
 
 export type SearchItem = {
@@ -45,10 +46,12 @@ function Marked({ text, at }: { text: string; at: number[] }) {
 export type SearchLine = { top: number; bottom: number; left: number; limit?: number };
 /** 4 px between the line and the box, either side. */
 export const LINE_GAP = 4;
-/** Under the line when the box fits below it; above when it doesn't and there is more room above. */
-export function lineSide(line: SearchLine, height: number, viewport: number): "below" | "above" {
-  const below = Math.min(line.limit ?? viewport, viewport) - line.bottom - LINE_GAP, above = line.top - LINE_GAP;
-  return height <= below || below >= above ? "below" : "above";
+/** Under the line when the box fits below it; above when it doesn't and there is more room above. `room` is that
+ *  side's height: a box taller than it is capped to it (its list scrolls), so it never runs past the window. All in
+ *  the screen's pixels (rects, the window). */
+export function lineSide(line: SearchLine, height: number, viewport: number): { side: "below" | "above"; room: number } {
+  const below = Math.min(line.limit ?? viewport, viewport) - line.bottom - LINE_GAP - 8, above = line.top - LINE_GAP - 8;
+  return height <= below || below >= above ? { side: "below", room: below } : { side: "above", room: above };
 }
 
 export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", onClose }: {
@@ -69,8 +72,16 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   // the side is chosen once, as it opens with every result shown (its tallest): filtering never moves the field
-  const [side, setSide] = useState<"below" | "above">("below");
-  useLayoutEffect(() => { if (line && box.current) setSide(lineSide(line, box.current.scrollHeight, window.innerHeight)); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  // measured on screen and set in the page's own px: at interface scale <html> has CSS zoom (pageZoom), which a
+  // fixed box's offsets are multiplied by
+  const z = pageZoom();
+  const [place, setPlace] = useState<{ side: "below" | "above"; room?: number }>({ side: "below" });
+  useLayoutEffect(() => {
+    if (!line || !box.current) return;
+    const tall = box.current.scrollHeight * z, p = lineSide(line, tall, window.innerHeight);
+    setPlace({ side: p.side, room: tall > p.room ? p.room / z : undefined });
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const side = place.side;
   const up = !!line && side === "above";
   useDismiss(box, () => onClose());
   useFocusReturn();
@@ -109,7 +120,8 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
 
   let lastGroup = "";
   const floats = !!(at || line);
-  const style = line ? ({ "--search-x": `${line.left}px`, "--search-y": `${line.bottom + LINE_GAP}px`, "--search-b": `${window.innerHeight - line.top + LINE_GAP}px` } as CSSProperties)
+  const style = line ? ({ "--search-x": `${line.left / z}px`, "--search-y": `${(line.bottom + LINE_GAP) / z}px`, "--search-b": `${(window.innerHeight - line.top + LINE_GAP) / z}px`,
+    ...(place.room !== undefined ? { "--search-room": `${place.room}px` } : {}) } as CSSProperties)
     : at ? ({ "--search-x": `${at.x}px`, "--search-y": `${at.y}px` } as CSSProperties) : undefined;
   return (
     <div className={`search${floats ? " at" : ""}${line ? ` line ${side}` : ""}`} data-own-keys style={style}>
