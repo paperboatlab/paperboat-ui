@@ -3,7 +3,7 @@
 // No app logic here: an app's own canvas, notebooks or pages live in the app.
 export { AppMark } from "./AppMark.tsx";
 export { APPS, FRAMES, FOLD_MS, frameAt, restMs, splashFrame, type App } from "./fold.ts";
-export { Console, ConsoleWindow, logText, type Log } from "./Console.tsx";
+export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./Console.tsx";
 export { Dialog } from "./Dialog.tsx";
 export { About } from "./About.tsx";
 export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit } from "./about.ts";
