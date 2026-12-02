@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
+import { Tabs } from "./controls.tsx";
 import { useDismiss } from "./dismiss.tsx";
 import { RemoveKey } from "./Key.tsx";
 /** One Console line; `node` names the block it is about. */
@@ -63,18 +64,35 @@ export function Console({ logs, onBlock }: { logs: Logs; onBlock?: (id: string) 
 }
 
 /**
+ * One tab of the Console window (paperboat-ui#132): its label and count badge, what it shows, the words at the right of
+ * the head (its line count, say), what Copy all copies (none: no Copy all) and keys of its own (Articula's Check model).
+ */
+export type ConsoleWindowTab = { value: string; label: string; count?: number; content: ReactNode; meta?: string; text?: () => string; tools?: ReactNode };
+
+const lines = (n: number, errors: number) => `${n} ${n === 1 ? "line" : "lines"}${errors ? ` · ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`;
+
+/**
  * The Console as a window floating in the middle of the screen, never a docked panel: View › Console, the rail's
- * Console or Ctrl ` toggle it; Escape, its × or a press outside closes it.
+ * Console or Ctrl ` toggle it; Escape, its × or a press outside closes it. With `tabs`, it shows them (each with its
+ * count) and the chosen one's content; without, the log alone.
  */
 export function ConsoleWindow({
-  logs,
-  errors,
+  logs = [],
+  errors = 0,
+  tabs,
+  tab,
+  onTab,
   onBlock,
   onClose,
   triggerRef,
 }: {
-  logs: Logs;
-  errors: number;
+  logs?: Logs;
+  errors?: number;
+  /** Tabs instead of the log alone: Log, Messages, … */
+  tabs?: ConsoleWindowTab[];
+  /** The tab shown (controlled); else the window keeps its own, from the first. */
+  tab?: string;
+  onTab?: (tab: string) => void;
   onBlock?: (id: string) => void;
   onClose: () => void;
   /** The Console key that toggles this window; a press on it must not dismiss and reopen. */
@@ -82,16 +100,21 @@ export function ConsoleWindow({
 }) {
   const root = useRef<HTMLElement>(null);
   useDismiss(root, onClose, { triggerRef });
+  const [own, setOwn] = useState(tabs?.[0]?.value);
+  const all: ConsoleWindowTab[] = tabs ?? [{ value: "log", label: "Log", content: <Console logs={logs} onBlock={onBlock} />, meta: lines(logs.length, errors), text: logs.length ? () => logs.map(logText).join("\n") : undefined }];
+  const shown = all.find((t) => t.value === (tab ?? own)) ?? all[0];
   return (
     <section className="console-window" role="dialog" aria-label="Console" ref={root}>
       <header className="console-head">
         <h2>Console</h2>
-        <span className="lbl">{`${logs.length} ${logs.length === 1 ? "line" : "lines"}${errors ? ` · ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`}</span>
-        {logs.length > 0 && <CopyKey text={() => logs.map(logText).join("\n")} label="Copy all" title="Copy every line as plain text" className="key quiet sm" />}
+        {tabs && <Tabs label="Console" value={shown.value} onChange={(v) => (setOwn(v), onTab?.(v))} tabs={tabs.map((t) => ({ value: t.value, label: t.label, count: t.count || undefined }))} />}
+        <span className="lbl">{shown.meta}</span>
+        {shown.tools}
+        {shown.text && <CopyKey text={shown.text} label="Copy all" title="Copy every line as plain text" className="key quiet sm" />}
         <RemoveKey label="Close the Console (Esc)" onClick={onClose} />
       </header>
-      <div className="console-body">
-        <Console logs={logs} onBlock={onBlock} />
+      <div className="console-body" role={tabs ? "tabpanel" : undefined}>
+        {shown.content}
       </div>
     </section>
   );
