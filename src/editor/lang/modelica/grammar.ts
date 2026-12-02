@@ -25,7 +25,8 @@ const parser: StreamParser<State> = {
     }
     if (stream.eatSpace()) return null;
     if (stream.match("//")) { stream.skipToEnd(); return "comment"; }
-    if (stream.match("/*")) { state.comment = true; return this.token!(stream, state); }
+    // CodeMirror calls token bare (no `this`): go on inside the comment through the parser itself
+    if (stream.match("/*")) { state.comment = true; return parser.token(stream, state); }
     if (stream.peek() === '"') {
       stream.next();
       let escaped = false;
