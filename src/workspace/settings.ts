@@ -126,7 +126,9 @@ export type SettingsIO = {
   put: (patch: Record<string, Value>) => Promise<unknown>;
   timeoutMs?: number;
   /** As the page goes (a morph, a close): send these picks not yet written, in a way that outlives it (a keepalive
-   *  request, a beacon, the main process). Without it they are lost with the page. */
+   *  request, a beacon, the main process). Without it they are lost with the page. The CLI's lock makes each write
+   *  whole, but doesn't order two that are waiting for it: a flush and a write of the same key still in flight may land
+   *  either way round (both carry picks made here; the flush has the newest). */
   flush?: (patch: Record<string, Value>) => void;
   watch?: (on: (raw: unknown) => void) => () => void;
 };
