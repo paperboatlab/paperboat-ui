@@ -188,16 +188,22 @@ export function useSettings(io: SettingsIO, loaded: LoadedSettings): [SharedSett
   const [settings, setSettings] = useState(loaded.first);
   const ioRef = useRef(io);
   ioRef.current = io;
-  // a change made here and not yet written: a copy pushed meanwhile (an older change's) never undoes it on screen
-  const pending = useRef(new Map<string, Value>());
-  useEffect(() => loaded.follow((s) => setSettings({ ...s, ...Object.fromEntries(pending.current) })), [loaded]);
+  // what shows: the newest copy of the file (by rev) with the changes made here and not yet written laid over it, each
+  // by its pick (a sequence number), so a key picked A, B, A shows A, a write that fails goes back to the file's value,
+  // and a late answer never shows over a newer file. Writes go out one at a time, in the order picked.
+  const last = useRef(loaded.first);
+  const pending = useRef(new Map<string, { value: Value; n: number }>());
+  const seq = useRef(0), queue = useRef<Promise<unknown>>(Promise.resolve());
+  const show = useCallback(() => setSettings({ ...last.current, ...Object.fromEntries([...pending.current].map(([k, p]) => [k, p.value])) }), []);
+  useEffect(() => loaded.follow((s) => { last.current = s; show(); }), [loaded, show]);
   const set = useCallback((key: string, value: Value) => {
     const patch = settingPatch(key, value);
     if (!Object.keys(patch).length) return;
-    pending.current.set(key, patch[key]);
-    setSettings((s) => ({ ...s, ...patch }));
-    const done = () => { if (pending.current.get(key) === patch[key]) pending.current.delete(key); };
-    void ioRef.current.put(patch).then((raw) => { done(); loaded.offer(raw); }, done);
-  }, [loaded]);
+    const n = ++seq.current;
+    pending.current.set(key, { value: patch[key], n });
+    show();
+    const done = () => { if (pending.current.get(key)?.n === n) pending.current.delete(key); show(); };
+    queue.current = queue.current.then(() => ioRef.current.put(patch)).then((raw) => { loaded.offer(raw); done(); }, done);
+  }, [loaded, show]);
   return [settings, set];
 }
