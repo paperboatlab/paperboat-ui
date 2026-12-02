@@ -47,15 +47,16 @@ async function mount(srv: ReturnType<typeof server>) {
   return { set: async (k: string, v: unknown) => act(async () => set(k, v as never)), now, seen, root, step: async (f: () => void) => act(async () => { f(); await new Promise((r) => setTimeout(r, 0)); }) };
 }
 
-test("one key, A then B then A, answers in order: the screen never shows B after the last pick", async () => {
+test("one key, A then B then A: one write in flight, then the newest pick; the screen never shows B after the last pick", async () => {
   const srv = server({ version: 1, rev: 1, scale: 1 });
   const p = await mount(srv);
   await p.set("scale", 1.25); await p.set("scale", 0.75); await p.set("scale", 1.25);
+  assert.equal(srv.writes.length, 1, "one write in flight for the key");
   const before = p.seen.length;
-  await p.step(() => srv.apply(0));   // the first write (1.25) lands and answers
-  await p.step(() => srv.apply(1));   // the second (0.75) lands: its push and answer
+  await p.step(() => srv.apply(0));   // the first write (1.25) lands and answers: the newest pick goes next
+  assert.deepEqual(srv.writes.map((w) => w.patch.scale), [1.25, 1.25]);
+  await p.step(() => srv.apply(1));
   const shown = p.seen.slice(before);
-  await p.step(() => srv.apply(2));
   assert.equal(p.now(), 1.25);
   assert.ok(!shown.includes(0.75), "never back to 0.75 while the last pick (1.25) waits");
   p.root.unmount();
@@ -81,15 +82,38 @@ test("another app changes the same key while ours is pending, and writes after u
   p.root.unmount();
 });
 
-test("different keys, quick: written one at a time in pick order, each keeps its pick meanwhile", async () => {
+test("different keys never wait on each other; each keeps its pick while another's push comes", async () => {
   const srv = server({ version: 1, rev: 1, scale: 1, theme: "light" });
   const p = await mount(srv);
   await p.set("theme", "dark"); await p.set("scale", 1.25);
-  assert.equal(srv.writes.length, 1, "the second waits for the first");
+  assert.equal(srv.writes.length, 2, "both out at once");
   await p.step(() => srv.apply(0));   // theme's lands, its push has the old scale
   assert.equal(p.now(), 1.25, "scale keeps its pick while its write waits");
-  assert.equal(srv.writes.length, 2);
   await p.step(() => srv.apply(1));
   assert.equal(p.now(), 1.25);
+  p.root.unmount();
+});
+
+test("a write that never answers fails after its timeout: back to the file's value, the key free again", async () => {
+  const srv = server({ version: 1, rev: 1, scale: 1 });
+  (srv.io as { timeoutMs?: number }).timeoutMs = 50;
+  const p = await mount(srv);
+  await p.set("scale", 1.25);
+  await p.step(() => {});
+  await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+  assert.equal(p.now(), 1, "never written: the file's value");
+  await p.set("scale", 0.75);
+  assert.equal(srv.writes.length, 2, "the key's next pick goes out");
+  p.root.unmount();
+});
+
+test("the page going: picks not yet in the file are flushed in a way that outlives it", async () => {
+  const srv = server({ version: 1, rev: 1, scale: 1, theme: "light" });
+  const flushed: Raw[] = [];
+  (srv.io as { flush?: (p: Raw) => void }).flush = (patch) => flushed.push(patch);
+  const p = await mount(srv);
+  await p.set("scale", 1.25); await p.set("scale", 0.75); await p.set("theme", "dark");
+  await act(async () => { window.dispatchEvent(new window.Event("pagehide")); });
+  assert.deepEqual(flushed, [{ scale: 0.75, theme: "dark" }], "the newest pick of each key not yet written");
   p.root.unmount();
 });
