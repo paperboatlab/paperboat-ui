@@ -41,7 +41,7 @@ export function itemSide(it: { shortcut?: string; meta?: string; why?: string; d
   return null;
 }
 
-/** An item that opens a submenu: on hover, a press, Enter or →; ← goes back. */
+/** An item that opens a submenu: on hover, a press, Enter or →; ← goes back, as leaving does. */
 export function SubMenu({ label, icon, slot, items, onPick }: {
   label: string;
   icon?: ReactNode;
@@ -60,7 +60,7 @@ export function SubMenu({ label, icon, slot, items, onPick }: {
   return (
     <div className="menu-sub-wrap" role="none" onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)}>
       <button ref={btn} type="button" className="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded={open} tabIndex={-1}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(true)}   // opens or keeps it open: a hover then a click, or a tap (enter, then click), never closes it
         onKeyDown={(e) => {
           if (e.key !== "ArrowRight" && e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault(); e.stopPropagation();
