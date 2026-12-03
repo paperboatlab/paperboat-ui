@@ -2,11 +2,15 @@
 // centre, over everything) and its scopes. A field, scopes as a segmented choice (Tab steps), grouped
 // results with fuzzy matching (matched letters in the accent text), the selected row tinted, and a
 // fixed key footer. Unavailable commands stay, greyed, with why. Esc closes; focus returns. Given `at`, it is
-// quick add: the same search floating at the cursor (no scrim), its Enter saying what it does (`action`).
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+// quick add: the same search floating at the cursor (no scrim), its Enter saying what it does (`action`). Given
+// `line`, it opens on a line of text (an editor's "/" menu): under the line, its field touching it and the list
+// growing down; or, with no room below, above it, the field at the bottom touching the line and the list over it,
+// read bottom to top (the best match next to the field), so a changing result count never moves the field.
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { fuzzy } from "./fuzzy.ts";
 import { Icon } from "./Icon.tsx";
+import { pageZoom } from "./scale.ts";
 import type { IconName } from "./icons.ts";
 
 export type SearchItem = {
@@ -37,13 +41,28 @@ function Marked({ text, at }: { text: string; at: number[] }) {
   return <>{parts.map((p, i) => (p.m ? <mark key={i}>{p.s}</mark> : <span key={i}>{p.s}</span>))}</>;
 }
 
-export function Search({ items, scopes = [], placeholder = "Search commands", at, action = "run", onClose }: {
+/** A line of text the search opens on, in the viewport: its top and bottom, the text's left edge, and the bottom
+ *  of the room it may take (a pane's bottom; the window's when not given). */
+export type SearchLine = { top: number; bottom: number; left: number; limit?: number };
+/** 4 px between the line and the box, either side. */
+export const LINE_GAP = 4;
+/** Under the line when the box fits below it; above when it doesn't and there is more room above. `room` is that
+ *  side's height: a box taller than it is capped to it (its list scrolls), so it never runs past the window. All in
+ *  the screen's pixels (rects, the window). */
+export function lineSide(line: SearchLine, height: number, viewport: number): { side: "below" | "above"; room: number } {
+  const below = Math.min(line.limit ?? viewport, viewport) - line.bottom - LINE_GAP - 8, above = line.top - LINE_GAP - 8;
+  return height <= below || below >= above ? { side: "below", room: below } : { side: "above", room: above };
+}
+
+export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", onClose }: {
   items: SearchItem[];
   /** e.g. ["All", "Commands", "Files"]: the first shows everything. */
   scopes?: string[];
   placeholder?: string;
   /** Quick add: where it floats (the cursor, in the viewport); no scrim. */
   at?: { x: number; y: number };
+  /** Opens on this line (below it, or above it with the list read upward); no scrim. */
+  line?: SearchLine;
   /** What Enter does, in the footer ("run", "add here"). */
   action?: string;
   onClose: () => void;
@@ -52,6 +71,18 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const [scope, setScope] = useState(scopes[0]);
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  // the side is chosen once, as it opens with every result shown (its tallest): filtering never moves the field
+  // measured on screen and set in the page's own px: at interface scale <html> has CSS zoom (pageZoom), which a
+  // fixed box's offsets are multiplied by
+  const z = pageZoom();
+  const [place, setPlace] = useState<{ side: "below" | "above"; room?: number }>({ side: "below" });
+  useLayoutEffect(() => {
+    if (!line || !box.current) return;
+    const tall = box.current.scrollHeight * z, p = lineSide(line, tall, window.innerHeight);
+    setPlace({ side: p.side, room: tall > p.room ? p.room / z : undefined });
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const side = place.side;
+  const up = !!line && side === "above";
   useDismiss(box, () => onClose());
   useFocusReturn();
 
@@ -74,7 +105,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const d = e.key === "ArrowDown" ? 1 : -1;
+      const d = (e.key === "ArrowDown" ? 1 : -1) * (up ? -1 : 1);   // read upward: Up goes to the next result
       setSel((s) => (results.length ? (s + d + results.length) % results.length : 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
@@ -88,9 +119,13 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   };
 
   let lastGroup = "";
+  const floats = !!(at || line);
+  const style = line ? ({ "--search-x": `${line.left / z}px`, "--search-y": `${(line.bottom + LINE_GAP) / z}px`, "--search-b": `${(window.innerHeight - line.top + LINE_GAP) / z}px`,
+    ...(place.room !== undefined ? { "--search-room": `${place.room}px` } : {}) } as CSSProperties)
+    : at ? ({ "--search-x": `${at.x}px`, "--search-y": `${at.y}px` } as CSSProperties) : undefined;
   return (
-    <div className={`search${at ? " at" : ""}`} data-own-keys style={at ? ({ "--search-x": `${at.x}px`, "--search-y": `${at.y}px` } as CSSProperties) : undefined}>
-      {!at && <div className="search-scrim" />}
+    <div className={`search${floats ? " at" : ""}${line ? ` line ${side}` : ""}`} data-own-keys style={style}>
+      {!floats && <div className="search-scrim" />}
       <div ref={box} className="search-box" role="dialog" aria-label="Search">
         <label className="search-field">
           <Icon name="search" />
@@ -118,7 +153,8 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
         <div className="search-list" id="pb-search-list" role="listbox">
           {results.length === 0 && <div className="search-empty">Nothing matches “{query}”</div>}
           {results.map((r, n) => {
-            const head = !query && r.it.group !== lastGroup ? (lastGroup = r.it.group) : undefined;
+            // a group's label sits over its rows as read: over the first one, or, read upward, over the last
+            const head = query ? undefined : up ? (results[n + 1]?.it.group !== r.it.group ? r.it.group : undefined) : r.it.group !== lastGroup ? (lastGroup = r.it.group) : undefined;
             return (
               <div key={r.it.id}>
                 {head && <div className="search-group">{head}</div>}
