@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { brotliDecompressSync } from "node:zlib";
 
@@ -93,4 +93,16 @@ test("every face tokens.css loads is in src/fonts, with its licence", () => {
   assert.deepEqual(urls, ["fonts/schibsted-grotesk.woff2", "fonts/ibm-plex-mono-400.woff2", "fonts/ibm-plex-mono-500.woff2"]);
   for (const u of urls) assert.equal(readFileSync(`src/${u}`).toString("latin1", 0, 4), "wOF2", u);
   for (const l of ["OFL-SchibstedGrotesk.txt", "OFL-IBMPlexMono.txt"]) assert.match(readFileSync(`src/fonts/${l}`, "utf8"), /SIL Open Font License, Version 1\.1/);
+});
+
+// The owner's rule: every UI string is the body face; Funnel Display (the icons' face) is only a note's headings and the logo
+test("the UI is set in the body face; Funnel Display is --font-brand, used only by a note's H1-H3", () => {
+  const tokens = readFileSync("src/tokens.css", "utf8");
+  assert.match(tokens, /--font-display: var\(--font-sans\);/);
+  const named = tokens.split("\n").filter((l) => l.includes('"Funnel Display"'));
+  assert.deepEqual(named.map((l) => l.trim().split(":")[0]), ["--font-brand"]);
+  const css = readdirSync("src", { recursive: true }).filter((f) => String(f).endsWith(".css") && f !== "tokens.css")
+    .map((f) => readFileSync(`src/${f}`, "utf8")).join("\n");
+  assert.doesNotMatch(css, /Funnel/);
+  assert.deepEqual(css.split("\n").filter((l) => l.includes("--font-brand")).map((l) => l.split("{")[0].trim()), [".cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3)"]);
 });

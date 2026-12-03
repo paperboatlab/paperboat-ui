@@ -16,7 +16,7 @@ export const KIT_CREDITS: Credit[] = [
 export const FONT_CREDITS: Credit[] = [
   ["Schibsted Grotesk", "interface", "OFL-1.1", "https://github.com/schibsted/schibsted-grotesk"],
   ["IBM Plex Mono", "code", "OFL-1.1", "https://github.com/IBM/plex"],
-  ["Funnel Display", "names and titles", "OFL-1.1", "https://fonts.google.com/specimen/Funnel+Display"],
+  ["Funnel Display", "note headings and the logo", "OFL-1.1", "https://fonts.google.com/specimen/Funnel+Display"],
   ["Codicons (classic)", "icons", "CC BY 4.0", "https://github.com/microsoft/vscode-codicons"],
 ];
 
