@@ -54,7 +54,7 @@ export function lineSide(line: SearchLine, height: number, viewport: number): { 
   return height <= below || below >= above ? { side: "below", room: below } : { side: "above", room: above };
 }
 
-export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", onClose }: {
+export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", extra, onClose }: {
   items: SearchItem[];
   /** e.g. ["All", "Commands", "Files"]: the first shows everything. */
   scopes?: string[];
@@ -65,6 +65,8 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   line?: SearchLine;
   /** What Enter does, in the footer ("run", "add here"). */
   action?: string;
+  /** Rows for what is typed, after the results (a picker's Create “…” when nothing has that name). */
+  extra?: (query: string) => SearchItem[];
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -93,8 +95,8 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
       return m ? [{ it, at: m.at, score: m.score + (it.disabled ? 100 : 0), order }] : [];
     });
     if (query) hits.sort((a, b) => a.score - b.score || a.order - b.order);
-    return hits;
-  }, [items, query, scope, scopes]);
+    return [...hits, ...(extra?.(query) ?? []).map((it, order) => ({ it, at: [] as number[], score: 0, order }))];
+  }, [items, query, scope, scopes, extra]);
 
   const run = (n: number) => {
     const r = results[n];

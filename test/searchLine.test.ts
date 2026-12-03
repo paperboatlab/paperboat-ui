@@ -113,3 +113,27 @@ test("the stylesheet: above, the box is bottom-anchored and its field and list r
   assert.match(css, /\.search\.line \.search-box \{ max-height: var\(--search-room, none\)/);
   assert.match(css, /\.search\.line \.search-list \{ min-height: 0/);
 });
+
+test("extra: rows for what is typed come after the results, and Enter runs one", async () => {
+  Object.defineProperty(dom.window, "innerHeight", { value: 900, configurable: true });
+  document.documentElement.style.zoom = "";
+  const host = document.getElementById("r")!, root = createRoot(host);
+  let made = "";
+  const extra = (q: string) => (q ? [{ id: "new", label: `Create “${q}”`, group: "New", run: () => { made = q; } }] : []);
+  await act(async () => root.render(h(Search, { items, line: { top: 100, bottom: 120, left: 64 }, extra, onClose: () => {} })));
+  const el = host.querySelector<HTMLElement>(".search")!, input = el.querySelector("input")!;
+  const labels = () => [...el.querySelectorAll(".search-row")].map((r) => r.textContent);
+  assert.ok(!labels().some((l) => l?.startsWith("Create")), "nothing typed: no extra row");
+  const type = async (v: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(input, v);
+    input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+  await type("Tab");
+  assert.deepEqual(labels(), ["Table", "Create “Tab”"], "the match, then the row for what is typed");
+  await type("Pump notes");
+  assert.deepEqual(labels(), ["Create “Pump notes”"], "no match: only it, and no 'Nothing matches'");
+  assert.equal(el.querySelector(".search-empty"), null);
+  await key(input, "Enter");
+  assert.equal(made, "Pump notes");
+  await act(async () => root.unmount());
+});
