@@ -1,5 +1,5 @@
 // A dialog, only for something that needs a word first (results and errors go to the console):
-// on a scrim, a title in Funnel Display, the question in words, the actions with the safe choice
+// on a scrim, a title in the display face, the question in words, the actions with the safe choice
 // last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen.
 import { useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
