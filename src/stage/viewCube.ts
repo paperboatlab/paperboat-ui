@@ -71,7 +71,7 @@ export function viewCube(
     canvas.width = canvas.height = 64;
     const g = canvas.getContext("2d")!;
     g.fillStyle = color;
-    g.font = "600 30px ui-monospace, monospace";
+    g.font = `600 30px ${token("--font-mono", "ui-monospace, monospace")}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(text, 32, 34);

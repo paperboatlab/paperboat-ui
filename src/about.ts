@@ -14,7 +14,8 @@ export const KIT_CREDITS: Credit[] = [
   ["smol-toml", "TOML files", "BSD-3-Clause", "https://github.com/squirrelchat/smol-toml"],
 ];
 export const FONT_CREDITS: Credit[] = [
-  ["Geist, Geist Mono", "interface and code", "OFL-1.1", "https://vercel.com/font"],
+  ["Schibsted Grotesk", "interface", "OFL-1.1", "https://github.com/schibsted/schibsted-grotesk"],
+  ["IBM Plex Mono", "code", "OFL-1.1", "https://github.com/IBM/plex"],
   ["Funnel Display", "names and titles", "OFL-1.1", "https://fonts.google.com/specimen/Funnel+Display"],
   ["Codicons (classic)", "icons", "CC BY 4.0", "https://github.com/microsoft/vscode-codicons"],
 ];

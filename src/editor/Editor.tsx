@@ -25,7 +25,7 @@ import { keymapMode, saveKey, type EditorSettings } from "./settings.ts";
 export { DEFAULT_EDITOR_SETTINGS, type EditorSettings } from "./settings.ts";
 
 const FONTS: Record<EditorSettings["font"], string> = {
-  geist: "var(--font-mono)",
+  mono: "var(--font-mono)",
   system: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   serif: "ui-serif, Georgia, Cambria, serif",
 };

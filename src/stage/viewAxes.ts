@@ -6,12 +6,12 @@ import * as THREE from "three";
 const SIZE = 84;
 const MARGIN = 10;
 
-function label(text: string, color: string): THREE.Sprite {
+function label(text: string, color: string, font: string): THREE.Sprite {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const g = canvas.getContext("2d")!;
   g.fillStyle = color;
-  g.font = "600 34px ui-monospace, monospace";
+  g.font = `600 34px ${font}`;
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(text, 32, 35);
@@ -26,7 +26,7 @@ export function viewAxes(
   host: HTMLElement,
   renderer: THREE.WebGLRenderer,
   getCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera | (() => THREE.PerspectiveCamera | THREE.OrthographicCamera),
-  _token: (name: string, fallback: string) => string,
+  token: (name: string, fallback: string) => string,
 ) {
   const getCam = () => (typeof getCamera === "function" ? getCamera() : getCamera);
   const scene = new THREE.Scene();
@@ -40,7 +40,7 @@ export function viewAxes(
     const v = new THREE.Vector3(...dir);
     const color = colors[name as keyof typeof colors];
     const arrow = new THREE.ArrowHelper(v, new THREE.Vector3(), 1, new THREE.Color(color), 0.18, 0.12);
-    const sprite = label(name, color);
+    const sprite = label(name, color, token("--font-mono", "ui-monospace, monospace"));
     sprite.position.copy(v.clone().multiplyScalar(1.3));
     scene.add(arrow, sprite);
     return { arrow, sprite };

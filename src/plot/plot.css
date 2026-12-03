@@ -5,7 +5,7 @@
 .pb-scatter { position: absolute; inset: 0; }
 .pb-scatter .uplot { width: 100%; height: 100%; }
 
-/* The figure: the paper and ink of the theme, in Geist (brand.html §14; the apps never change typeface). */
+/* The figure: the paper and ink of the theme, in the kit's faces (brand.html §14; the apps never change typeface). */
 .pb-plot2d {
   flex: 1;
   min-width: 0;
@@ -84,7 +84,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px 10px;
-  font: 400 10px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 400 10px/1.3 var(--font-mono);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -113,7 +113,7 @@
   border: 0;
   background: transparent;
   color: var(--text-muted);
-  font: 500 var(--size-2xs)/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 500 var(--size-2xs)/1 var(--font-mono);
   padding: 0 3px;
   cursor: pointer;
   border-radius: 2px;
@@ -128,7 +128,7 @@
   border-radius: 50%;
   border: 1px solid var(--line-strong);
   color: var(--text-muted);
-  font: 600 9.5px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 600 9.5px/1 var(--font-mono);
   cursor: default;
   user-select: none;
 }
@@ -148,7 +148,7 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--surface-raised) 96%, transparent);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 10%, transparent);
-  font: 400 10px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 400 10px/1.35 var(--font-mono);
   color: var(--text-muted);
   white-space: normal;
   opacity: 0;

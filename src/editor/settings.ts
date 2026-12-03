@@ -11,7 +11,7 @@ export type EditorSettings = {
   /** A theme of the collection (fleet, paperboat) or one of the user's `themes`. */
   theme: string;
   fontSize: number;
-  font: "geist" | "system" | "serif";
+  font: "mono" | "system" | "serif";  // "mono": the kit's code face; an older "geist" reads as it
   lineHeight: number;
   tabSize: number;
   wrap: boolean;
@@ -25,7 +25,7 @@ export type EditorSettings = {
 };
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
-  theme: "fleet", fontSize: 12.5, font: "geist", lineHeight: 20,
+  theme: "fleet", fontSize: 12.5, font: "mono", lineHeight: 20,
   tabSize: 4, wrap: false, autocomplete: true, brackets: true, lint: true, keymap: "standard",
 };
 

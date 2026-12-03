@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { token } from "../plot/tokens.ts";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Entity, View } from "./types.ts";
@@ -233,7 +234,7 @@ function disposePlotObject(obj: THREE.Object3D) {
 
 function textSprite(label: SceneLabel): THREE.Sprite {
   const canvas = document.createElement("canvas");
-  const font = "500 28px Helvetica, Arial, sans-serif";
+  const font = `500 28px ${token("--font-sans", "system-ui, sans-serif")}`;
   const measureCtx = canvas.getContext("2d")!;
   measureCtx.font = font;
   const textW = Math.ceil(measureCtx.measureText(label.text).width);
