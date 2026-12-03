@@ -24,7 +24,7 @@ const KEYS: Record<string, keyof EditorSettings> = {
   wrap: "wrap", autocomplete: "autocomplete", brackets: "brackets", lint: "lint", keymap: "keymap",
 };
 /** The values a string setting may take; another falls back to the default. */
-const CHOICES: Partial<Record<keyof EditorSettings, string[]>> = { font: ["geist", "system", "serif"], keymap: ["standard", "vim", "helix"] };
+const CHOICES: Partial<Record<keyof EditorSettings, string[]>> = { font: ["mono", "system", "serif"], keymap: ["standard", "vim", "helix"] };
 // theme.tsx's THEMES, kept here so this file loads without JSX (the tests run it in Node)
 const THEMES: readonly Theme[] = ["light", "dark", "system"];
 const PALETTE_KEYS = Object.keys(EDITOR_THEMES[0].light!) as (keyof EditorPalette)[];
@@ -83,7 +83,7 @@ theme = ${JSON.stringify(theme)}  # auto (follows the system), light or dark
 
 [editor]
 theme = ${JSON.stringify(t.theme)}  # "fleet" (the default) and "paperboat" follow the app. Built in: ${EDITOR_THEMES.map((t) => t.id).join(", ")}; or one of [themes] below
-font = ${JSON.stringify(t.font)}  # geist, system or serif
+font = ${JSON.stringify(t.font)}  # mono, system or serif
 font_size = ${t.font_size}
 line_height = ${t.line_height}
 tab_size = ${t.tab_size}

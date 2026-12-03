@@ -40,7 +40,7 @@ export const SETTINGS = [
     hint: "Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most" },
   // the editor's (every app with an editor): drawn by the kit's EditorSettingsPane, read by editorOf
   { key: "editor.theme", default: "fleet", page: "editor", section: "Look", label: "Theme" },
-  { key: "editor.font", default: "geist", values: ["geist", "system", "serif"], page: "editor", section: "Look", label: "Font" },
+  { key: "editor.font", default: "mono", values: ["mono", "system", "serif"], page: "editor", section: "Look", label: "Font" },
   { key: "editor.fontSize", default: 12.5, range: [8, 32], page: "editor", section: "Look", label: "Size" },
   { key: "editor.lineHeight", default: 20, range: [12, 48], page: "editor", section: "Look", label: "Line height" },
   { key: "editor.tabSize", default: 4, range: [1, 8], page: "editor", section: "Code", label: "Tab size" },

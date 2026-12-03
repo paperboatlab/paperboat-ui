@@ -30,7 +30,7 @@ export function EditorSettingsPane({ settings, onSettings, lintNote, file }: {
         </SettingRow>
         <SettingRow label="Font">
           <Select label="Font" value={settings.font} onChange={(v) => set("font", v)}
-            options={[{ value: "geist", label: "Geist Mono" }, { value: "system", label: "System mono" }, { value: "serif", label: "Serif" }]} />
+            options={[{ value: "mono", label: "IBM Plex Mono" }, { value: "system", label: "System mono" }, { value: "serif", label: "Serif" }]} />
         </SettingRow>
         <SettingRow label="Size">{choose("fontSize", "Size", [11, 12, 12.5, 13, 14, 15, 16], " px")}</SettingRow>
         <SettingRow label="Line height">{choose("lineHeight", "Line height", [20, 22, 24, 26, 28], " px")}</SettingRow>

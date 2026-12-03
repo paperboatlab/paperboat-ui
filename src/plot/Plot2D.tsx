@@ -11,7 +11,7 @@ import {
 } from "../scope/interact.ts";
 import { seriesColor, token } from "./tokens.ts";
 import { useThemeVersion } from "../theme.tsx";
-import { drawPlotLayers, layersBounds, sampleLayersAtX, sampleLayersHover, type Plot2DLayer } from "./layers2d.ts";
+import { drawPlotLayers, kitFont, layersBounds, sampleLayersAtX, sampleLayersHover, type Plot2DLayer } from "./layers2d.ts";
 import { niceTicks } from "./ticks.ts";
 import { TexText, type Interpreter } from "./TexText.tsx";
 import { isDarkColor, paperClass } from "./paper.ts";
@@ -128,8 +128,6 @@ export type Plot2DProps = {
   onViewChange?: (view: PlotViewState) => void;
 };
 
-const FONT = `11px "Geist", system-ui, sans-serif`;
-const TICK_FONT = `11px "Geist Mono", ui-monospace, monospace`;
 const PT = 96 / 72;
 
 const isLog = (scale?: string) => scale === "log";
@@ -503,8 +501,8 @@ export function Plot2D({ series, layers = [], axes, title, className, interactiv
       scale,
       side,
       stroke: axisInk,
-      font: TICK_FONT,
-      labelFont: FONT,
+      font: `11px ${kitFont("--font-mono")}`,
+      labelFont: `11px ${kitFont("--font-sans")}`,
       gap: 4,
       size: showLabels ? (side === 2 ? 24 : yGutter) : 10,
       ticks: showTicks ? { show: true, stroke: frameInk, width: 1, size: 5 } : { show: false },
@@ -722,7 +720,7 @@ export function Plot2D({ series, layers = [], axes, title, className, interactiv
                 const labelText = pin.z !== undefined
                   ? `x=${xStr}  y=${yStr}  z=${formatCoord(pin.z)}`
                   : `x=${xStr}  y=${yStr}`;
-                ctx.font = `500 ${10 * dpr}px "Geist Mono", ui-monospace, monospace`;
+                ctx.font = `500 ${10 * dpr}px ${kitFont("--font-mono")}`;
                 const padX = 5 * dpr;
                 const boxH = 16 * dpr;
                 const boxW = ctx.measureText(labelText).width + padX * 2;
