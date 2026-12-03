@@ -3,6 +3,7 @@ export { Editor, DEFAULT_EDITOR_SETTINGS, type EditorPos, type EditorProps, type
 export * from "./language.ts";
 export * from "./lang/index.ts";
 export * from "./themes/index.ts";
+export { highlightRanges } from "./highlight.ts";
 export { gitGutter, gitMarks, type GitKind } from "./gitGutter.ts";
 export { EditorSettingsPane } from "./EditorSettingsPane.tsx";
 export { KEYMAPS, editorKeyCommands } from "./settings.ts";

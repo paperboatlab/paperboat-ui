@@ -118,7 +118,20 @@ function buildTheme(p: EditorPalette): Extension {
     "&.cm-editor .cm-fat-cursor, &.cm-editor .cm-hx-block-cursor .cm-hx-cursor": { background: `color-mix(in srgb, ${p.cursor} 40%, transparent)` },
     "&.cm-editor:not(.cm-focused) .cm-fat-cursor": { background: "none", outline: `1px solid ${p.cursor}` },
   }, { dark: p.dark });
-  const highlight = HighlightStyle.define([
+  return [chrome, syntaxHighlighting(highlightStyleOf(p))];
+}
+
+const styles = new Map<string, HighlightStyle>();
+/** The palette's syntax highlighting, as the editor draws it (built once per palette: each define mints classes); for
+ *  code drawn outside an editor too (highlightRanges). */
+export function highlightStyleOf(p: EditorPalette): HighlightStyle {
+  const key = JSON.stringify(p);
+  let style = styles.get(key);
+  if (!style) styles.set(key, (style = defineHighlight(p)));
+  return style;
+}
+function defineHighlight(p: EditorPalette): HighlightStyle {
+  return HighlightStyle.define([
     { tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment], color: p.comment, fontStyle: "italic" },
     { tag: [tags.keyword, tags.operatorKeyword, tags.typeOperator, tags.macroName, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword], color: p.keyword },
     { tag: [tags.string, tags.character], color: p.string },
@@ -138,5 +151,4 @@ function buildTheme(p: EditorPalette): Extension {
     { tag: [tags.link, tags.url], color: p.property, textDecoration: "underline" },
     { tag: tags.invalid, color: p.error },
   ]);
-  return [chrome, syntaxHighlighting(highlight)];
 }
