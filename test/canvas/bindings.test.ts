@@ -45,3 +45,18 @@ test("inlineLive refuses a matrix MX could not send, with its reason", () => {
   const big: Variable = { name: "B", type: "matrix", source: "mx", note: "512 × 512: too large to share live" };
   assert.throws(() => inlineLive({ values: { var: "B" } }, [big]), /B: 512 × 512: too large/);
 });
+
+test("a matrix param is its rows; a caption shows its shape, its hover at most 8×8 short numbers", async () => {
+  const { matrixOf, matrixPeek } = await import("../../src/canvas/bindings.ts");
+  assert.deepEqual(matrixOf("[1 2; 3 4]"), [[1, 2], [3, 4]]);
+  assert.deepEqual(matrixOf([[1, 2], [3, 4]]), [[1, 2], [3, 4]]);
+  for (const one of [5, "5", "[5]", "hello", "a b", { var: "K" }]) assert.equal(matrixOf(one), undefined, JSON.stringify(one));
+  assert.deepEqual(matrixPeek([[0.123456, -2], [1234567, 1e-9]]), [["0.1235", "−2"], ["1.2e6", "1.0e−9"]]);
+  const big = Array.from({ length: 10 }, (_, i) => Array.from({ length: 12 }, (_, j) => i * 12 + j));
+  const peek = matrixPeek(big);
+  assert.equal(peek.length, 8);
+  assert.ok(peek.every((r) => r.length === 8));
+  assert.deepEqual(peek[0], ["0", "1", "2", "3", "4", "5", "6", "…"]);
+  assert.deepEqual(peek[7], ["⋮", "⋮", "⋮", "⋮", "⋮", "⋮", "⋮", "⋱"]);
+  assert.equal(matrixPeek([[1, 2], [3, 4]]).length, 2, "a small one whole");
+});

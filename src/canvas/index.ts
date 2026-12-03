@@ -16,7 +16,7 @@ export * from "./canvasHotkeys.ts";
 export * from "./wireSnap.tsx";
 export * from "./portLayout.tsx";
 export * from "./faces.ts";
-export { CompactBlock, Glyph, captionValue } from "./Compact.tsx";
+export { CompactBlock, Glyph, captionMatrix, captionValue } from "./Compact.tsx";
 export { BlockIcon } from "./BlockIcon.tsx";
 export { BlockCard } from "./BlockCard.tsx";
 export { ParamRow } from "./ParamRow.tsx";

@@ -1,6 +1,6 @@
 import { Position } from "@xyflow/react";
-import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { isRef } from "./bindings.ts";
+import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { isRef, matrixOf, matrixPeek } from "./bindings.ts";
 import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
@@ -31,10 +31,21 @@ const show = (v: ParamValue | undefined) =>
 export function captionValue(template: string | undefined, params: Record<string, ParamValue>): string {
   return template
     ? template.replace(/\{(\w+)(:poly)?\}/g, (_, id: string, poly?: string) => {
+        const m = !poly && matrixOf(params[id]);
+        if (m) return `[${m.length}×${m[0].length}]`;
         const v = show(params[id]);
         return poly && !isRef(params[id]) ? polynomial(v, typeof params.domain === "string" ? params.domain : "s") : v;
       })
     : "";
+}
+
+/** The first matrix the caption's value shows by its shape, for its hover. */
+export function captionMatrix(template: string | undefined, params: Record<string, ParamValue>): number[][] | undefined {
+  for (const [, id, poly] of template?.matchAll(/\{(\w+)(:poly)?\}/g) ?? []) {
+    const m = !poly && matrixOf(params[id]);
+    if (m) return m;
+  }
+  return undefined;
 }
 
 /**
@@ -94,6 +105,8 @@ export function CompactBlock({
   useDismiss(root, () => setOpen(false), { enabled: open });
 
   const value = captionValue(def.view?.value, params);
+  const matrix = captionMatrix(def.view?.value, params);
+  const peekId = useId();
   const glyphName = def.view?.glyph ? captionValue(def.view.glyph, params) : "const";
   const icon = iconValid(def.view?.icon) ? def.view?.icon : undefined; // else the plain plate
   const placedPorts = placePorts(def, sides);
@@ -190,7 +203,7 @@ export function CompactBlock({
       </div>
       <div className="plate-cap">
         <span className={word ? `cap-${word}` : undefined}>{word === "running" && <Spinner size={10} />}{word ?? def.label}</span>
-        {value && <span className="plate-val">{value}</span>}
+        {value && <span className="plate-val" aria-describedby={matrix ? peekId : undefined}>{value}{matrix && <MatrixPeek id={peekId} cells={matrix} />}</span>}
       </div>
       {open && card && (
         <div className="block-float nodrag nowheel" style={{ left: `calc(50% - ${size.w / 2}px)` }} aria-label={`${def.label} ${id}`} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
@@ -234,5 +247,15 @@ function IconPorts({ icon, params, connectors, wires }: { icon: IconDef; params:
         );
       })}
     </>
+  );
+}
+
+/** A matrix caption's values, on hover or with the plate focused: at most PEEK_MAX rows and columns, numbers short. */
+function MatrixPeek({ id, cells }: { id: string; cells: number[][] }) {
+  const shown = matrixPeek(cells);
+  return (
+    <span id={id} role="tooltip" className="plate-peek" style={{ gridTemplateColumns: `repeat(${shown[0].length}, auto)` }}>
+      {shown.flatMap((row, i) => row.map((v, j) => <span key={`${i}-${j}`}>{v}</span>))}
+    </span>
   );
 }
