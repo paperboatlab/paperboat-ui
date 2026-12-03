@@ -55,9 +55,6 @@ export const SETTINGS = [
     hint: "Ctrl = and Ctrl - in a note, or the size in its foot", labels: ["80 %", "90 %", "100 %", "110 %", "125 %", "140 %", "160 %"], legacy: ["malachite.noteSize"] },
   { key: "malachite.files", default: "important", values: ["important", "all"], page: "malachite", section: "Files", label: "Files shows",
     hint: "Important: the hub's notes and what they use; All: every file in the hub", labels: ["Important", "All"], legacy: ["malachite.files"] },
-  // malachite#141: the one-mode editor while it is built; off for everyone until it does all Read, Live and Edit do
-  { key: "malachite.blocks", default: false, page: "malachite", section: "Preview", label: "Blocks view",
-    hint: "The new one-mode editor, unfinished: a fourth view in a note's foot. Off by default" },
   { key: "simplicial.minimap", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
     legacy: ["simplicial.minimap"] },
   { key: "launcher.updates", default: "off", values: ["off", "ask"], page: "launcher", section: "Updates", label: "Automatic updates",
