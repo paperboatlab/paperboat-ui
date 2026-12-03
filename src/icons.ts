@@ -184,6 +184,16 @@ export const ICONS = {
   "layout-sidebar-left": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M2 1L1 2V14L2 15H14L15 14V2L14 1H2ZM14 14H7V2H14V14Z\"/>"],
   /** A cloud folder: a hub on Google Drive, OneDrive or Dropbox, and its account */
   "cloud": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M11.957 6h.05a2.99 2.99 0 0 1 2.116.879 3.003 3.003 0 0 1 0 4.242 2.99 2.99 0 0 1-2.117.879v-.013L12 12H4.523a3.486 3.486 0 0 1-2.628-1.16 3.502 3.502 0 0 1 1.958-5.78 3.462 3.462 0 0 1 1.468.04 3.486 3.486 0 0 1 3.657-2.06A3.479 3.479 0 0 1 11.957 6zM5 11h7.01a1.994 1.994 0 0 0 1.992-2 2.002 2.002 0 0 0-1.996-2h-.914l-.123-.857a2.49 2.49 0 0 0-2.126-2.122A2.478 2.478 0 0 0 6.231 5.5l-.333.762-.809-.189A2.49 2.49 0 0 0 4.523 6c-.662 0-1.297.263-1.764.732A2.503 2.503 0 0 0 4.523 11H5z\"/>"],
+  /** A heading, level 1: the kind of a block (its handle in Malachite's editor, its '/' item) */
+  "heading-1": ["0 0 16 16", "<path d='M2.5 3.5v9M7.5 3.5v9M2.5 7.5h5'/><path d='M10.5 5.25 12.5 3.5v9'/>", true],
+  /** A heading, level 2: the kind of a block (its handle in Malachite's editor, its '/' item) */
+  "heading-2": ["0 0 16 16", "<path d='M2.5 3.5v9M6.5 3.5v9M2.5 7.5h4'/><path d='M9.75 5.25a1.75 1.75 0 0 1 3.5 0c0 2-3.5 3.75-3.5 7.25h3.75'/>", true],
+  /** A heading, level 3: the kind of a block (its handle in Malachite's editor, its '/' item) */
+  "heading-3": ["0 0 16 16", "<path d='M2.5 3.5v9M6.5 3.5v9M2.5 7.5h4'/><path d='M9.75 3.5h3.5l-2 3.25a2.6 2.6 0 1 1-1.6 4.7'/>", true],
+  /** An equation: a block of display math (∑; its handle in Malachite's editor, its '/' item) */
+  "equation": ["0 0 16 16", "<path d='M11.5 4.5v-1H4l4.25 4.5L4 12.5h7.5v-1'/>", true],
+  /** A code snippet: a block of code, run or not ({ }; its handle in Malachite's editor, its '/' item) */
+  "snippet": ["0 0 16 16", "<path d='M6 3c-1.25 0-1.75.5-1.75 1.75v1.5C4.25 7.5 3.75 8 2.75 8c1 0 1.5.5 1.5 1.75v1.5C4.25 12.5 4.75 13 6 13M10 3c1.25 0 1.75.5 1.75 1.75v1.5c0 1.25.5 1.75 1.5 1.75-1 0-1.5.5-1.5 1.75v1.5c0 1.25-.5 1.75-1.75 1.75'/>", true],
   /** Hide this panel (it goes to the left edge): the key in a panel's head */
   "hide-left": ["0 0 16 16", "<path d='M3.5 3v10M11 4.5 7.5 8l3.5 3.5'/>", true],
   /** Hide this panel (it goes to the right edge) */
