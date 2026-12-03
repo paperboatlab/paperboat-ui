@@ -54,6 +54,13 @@
 .plate-prog { display: none; }  /* the rebrand: a running block shows its outline and the spinner, never a progress bar */
 .plate-cap { display: flex; gap: 5px; white-space: nowrap; font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .plate-val { font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
+/* a matrix caption is its shape ([4×4]); its values float under it on hover, or with the plate focused: up to 8×8 */
+.plate-val:has(.plate-peek) { position: relative; cursor: default; }
+.plate-peek { display: none; position: absolute; top: calc(100% + var(--space-1)); left: 50%; transform: translateX(-50%); z-index: 20; grid-auto-rows: auto; gap: 2px var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); font: var(--size-2xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text); text-align: right; pointer-events: none; }
+.plate-val:hover .plate-peek, .compact-block:has(.plate:focus-visible) .plate-peek { display: grid; }
+/* each React Flow node is its own stacking context (an inline z-index): the block showing its values goes over the
+   blocks and wires after it, or they would cover them */
+.react-flow__node:has(.plate-val:hover .plate-peek), .react-flow__node:has(.plate:focus-visible):has(.plate-peek) { z-index: 2000 !important; }
 .cap-queued { color: var(--text-muted); }
 .cap-running { color: var(--accent-text); font-weight: 500; }
 .cap-cached { color: var(--text-muted); font-weight: 500; }

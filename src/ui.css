@@ -124,6 +124,12 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 /* the menu floats on the page (Select's portal), over dialogs (100) and toasts (150), under the floating search (200) */
 .select-float { position: fixed; z-index: 160; }
 .select-menu { min-width: max(100%, 140px); width: max-content; max-height: min(320px, var(--select-room, 320px)); overflow: auto; box-sizing: border-box; }
+/* Custom… (Select's `custom`): the popup holds a number field, its unit, and the limits and steps */
+.select-custom { display: grid; gap: 2px; width: max-content; padding-bottom: var(--space-1); box-sizing: border-box; }
+.select-custom-row { display: flex; align-items: center; gap: var(--space-1); padding: 2px 10px; }
+.select-custom .well { width: 72px; }
+.select-custom input { text-align: right; }
+.select-custom-unit { font: var(--size-xs) var(--font-mono); color: var(--text); }
 /* a native <select> in a well (or one): its arrow was unset with the rest, so it read as a text field. A chevron in
    the text's ink at its right says it opens; Select.tsx is the kit's dropdown, this is the fallback. */
 .well > select, select.well { appearance: none; cursor: pointer; padding-right: 18px;

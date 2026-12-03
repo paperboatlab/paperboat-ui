@@ -4,17 +4,21 @@
 // (`.well select { all: unset }`) and read as a text field: nobody found Vim under "Standard". ↑/↓ or Enter open it;
 // the menu opens upward where there is no room under the well (the foot of a Settings page). The menu floats out to
 // the page (a portal, fixed): a canvas doesn't clip it, zoom it or stack a node over it, and a press on it stays inside
-// the card or dialog the well is on. Letters pick by name, as a native select's; Tab leaves the open menu.
+// the card or dialog the well is on. Letters pick by name, as a native select's; Tab leaves the open menu. `custom`
+// adds Custom… under the options: it turns the same popup into a number field (between limits, ↑ ↓ step, Enter
+// sets, Esc keeps the old value), and the well shows a value that is no option with its unit (7.5×).
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { customText, parseCustom, stepCustom, type CustomValue } from "./customValue.ts";
 import { FLOATS_FROM_FIELD } from "./dismiss.ts";
+import { useDismiss } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
 import { Menu } from "./Menu.tsx";
 import { typeAhead } from "./typeAhead.ts";
 
 export type SelectOption<T> = { value: T; label: string; /** Small text at the menu item's right. */ meta?: string; disabled?: boolean; why?: string };
 
-export function Select<T extends string | number>({ label, value, options, onChange, size, readOnly, disabled, className = "", title }: {
+export function Select<T extends string | number>({ label, value, options, onChange, size, readOnly, disabled, className = "", title, custom }: {
   /** What it chooses (aria-label, the menu's name). */
   label: string;
   value: T;
@@ -26,21 +30,27 @@ export function Select<T extends string | number>({ label, value, options, onCha
   disabled?: boolean;
   className?: string;
   title?: string;
+  /** A number of the user's own, under the options (a number Select only). */
+  custom?: T extends number ? CustomValue : never;
 }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);  // the popup holds the custom field instead of the menu
+  const toField = useRef(false);  // Custom… picked: the menu closing after it opens the field instead
   const [at, setAt] = useState<CSSProperties | null>(null);  // where the menu floats, once measured
   const trigger = useRef<HTMLButtonElement>(null);
   const float = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const valueId = useId();
   const chosen = options.find((o) => o.value === value);
+  const own = !!custom && !chosen && typeof value === "number";  // a custom value is set
+  const shown = chosen?.label ?? (custom && typeof value === "number" ? customText(value, custom) : String(value));
   const still = readOnly || disabled;
 
   // below the well, unless the window runs out there and above has more room; a list taller than its side's room
   // scrolls. Measured on screen (the well's rect, the window) and set in the page's own px: a page at interface
   // scale has CSS zoom on <html>, which a fixed box's top and left are multiplied by.
   useLayoutEffect(() => {
-    if (!open) { setAt(null); return; }
+    if (!open) { setAt(null); setEditing(false); return; }
     const r = trigger.current?.getBoundingClientRect(), box = float.current;
     if (!r || !box) return;
     const z = (box as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
@@ -50,7 +60,7 @@ export function Select<T extends string | number>({ label, value, options, onCha
     const h = Math.min(height, up ? above : below);
     const top = up ? r.top - 6 - h : r.bottom + 6, left = r.left + w > innerWidth ? Math.max(0, r.right - w) : r.left;
     setAt({ top: top / z, left: left / z, minWidth: r.width / z, ...(h < height ? { "--select-room": `${h / z}px` } : {}) } as CSSProperties);
-  }, [open]);
+  }, [open, editing]);  // the field is smaller than the menu: placed again
   useLayoutEffect(() => {  // shown (a hidden item takes no focus): the choice in view and focused
     if (!at) return;
     const item = float.current?.querySelectorAll<HTMLElement>(".menu-item")[options.findIndex((o) => o.value === value)];
@@ -86,27 +96,63 @@ export function Select<T extends string | number>({ label, value, options, onCha
   const menuKeys = (e: KeyboardEvent) => {
     e.stopPropagation();  // a portal's keys still bubble up React's tree: not to a canvas node (its arrows move it)
     if (e.key === "Tab") { close(); return; }  // out of the menu: focus back on the well, and Tab goes on from there
-    if (!letter(e)) return;
+    if (editing || !letter(e)) return;
     const items = [...(float.current?.querySelectorAll<HTMLElement>(".menu-item") ?? [])];
     const i = pick(e.key, Math.max(0, items.indexOf(document.activeElement as HTMLElement)));
     if (i >= 0) items[i]?.focus();
   };
   const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
+  useDismiss(float, () => close(), { enabled: editing, triggerRef: trigger });
+  const items = options.map((o) => ({ id: String(o.value), label: o.label, meta: o.meta,
+    disabled: o.disabled, why: o.why, checked: o.value === value, run: () => onChange(o.value) }));
 
   return (
     <span className={`select-wrap${className ? ` ${className}` : ""}`}>
       <button ref={trigger} type="button" className={`well select${size ? ` ${size}` : ""}${readOnly ? " read-only" : ""}`}
         aria-label={label} aria-describedby={valueId} aria-haspopup="menu" aria-expanded={open} aria-readonly={readOnly || undefined} disabled={disabled}
         title={title} data-value={String(value)} onClick={() => !still && setOpen((o) => !o)} onKeyDown={keys}>
-        <span id={valueId} className="select-value">{chosen?.label ?? String(value)}</span>
+        <span id={valueId} className="select-value">{shown}</span>
         {!readOnly && <Icon name="chevron-down" size={14} className="chev" />}
       </button>
       {open && createPortal(
         <div ref={float} className="select-float" {...{ [FLOATS_FROM_FIELD]: "" }} style={at ?? { visibility: "hidden", top: 0, left: 0 }} onKeyDown={menuKeys}>
-          <Menu label={label} className="select-menu" triggerRef={trigger} onClose={close}
-            items={options.map((o) => ({ id: String(o.value), label: o.label, meta: o.meta,
-              disabled: o.disabled, why: o.why, checked: o.value === value, run: () => onChange(o.value) }))} />
+          {editing && custom ? <CustomField label={label} value={typeof value === "number" ? value : custom.min} custom={custom}
+            onSet={(v) => { close(); if (v !== value) onChange(v as T); }} onCancel={close} />
+            : <Menu label={label} className="select-menu" triggerRef={trigger}
+              onClose={() => { if (toField.current) { toField.current = false; setEditing(true); } else close(); }}
+              items={custom ? [...items, "-", { id: "custom", label: own ? `${custom.label ?? "Custom"} (${shown})…` : custom.label ?? "Custom…",
+                checked: own, run: () => { toField.current = true; } }] : items} />}
         </div>, document.body)}
     </span>
+  );
+}
+
+/** Custom…'s field, in the Select's popup: focused with its value selected; Enter sets it, Esc leaves it. */
+function CustomField({ label, value, custom, onSet, onCancel }: { label: string; value: number; custom: CustomValue; onSet: (v: number) => void; onCancel: () => void }) {
+  const [text, setText] = useState(String(value));
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { input.current?.focus({ preventScroll: true }); input.current?.select(); }, []);
+  const typed = parseCustom(text, custom);
+  const big = custom.bigStep ?? custom.step * 10;
+  return (
+    <div className="menu select-custom" role="group" aria-label={label}>
+      <label className="menu-note" htmlFor={`${label}-custom`}>{label}</label>
+      <span className="select-custom-row">
+        <span className={`well sm${typed === undefined ? " error" : ""}`}>
+          <input ref={input} id={`${label}-custom`} inputMode="decimal" spellCheck={false} value={text} aria-invalid={typed === undefined}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") { e.preventDefault(); if (typed !== undefined) onSet(typed); }
+              else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancel(); }
+              else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                e.preventDefault();
+                setText(String(stepCustom(typed ?? value, e.key === "ArrowUp" ? 1 : -1, e.shiftKey, custom)));
+              }
+            }} />
+        </span>
+        {custom.unit && <span className="select-custom-unit">{custom.unit}</span>}
+      </span>
+      <span className="menu-note">{customText(custom.min, custom)} to {customText(custom.max, custom)} · ↑↓ {custom.step}, Shift {big} · Enter sets</span>
+    </div>
   );
 }

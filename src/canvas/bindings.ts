@@ -172,6 +172,29 @@ export function parseMatrixCells(text: string): { rows: number; cols: number; ce
   return { rows: cells.length, cols, cells };
 }
 
+/** A param that is a matrix of more than one number (rows typed, or arrays), as its rows; else undefined. A caption
+ *  shows such a param by its shape, `[4×4]`, and its values on hover (`matrixPeek`): never as one long line. */
+export function matrixOf(value: unknown): number[][] | undefined {
+  if (typeof value !== "string" && !Array.isArray(value)) return undefined;
+  const m = parseMatrixCells(matrixLiteral(value));
+  return "error" in m || m.rows * m.cols < 2 ? undefined : m.cells;
+}
+
+/** The most rows and columns a matrix's hover shows. */
+export const PEEK_MAX = 8;
+const short = (n: number) => {
+  const a = Math.abs(n), far = a >= 1e5 || (a > 0 && a < 1e-3);
+  return (far ? n.toExponential(1).replace("e+", "e") : String(Number(n.toPrecision(4)))).replaceAll("-", "−");
+};
+/** A matrix's values as its hover shows them: up to `PEEK_MAX` rows and columns, past that the first ones and an
+ *  ellipsis row (⋮) and column (…); each number short (4 significant digits; past 1e5 or under 1e-3, 1.2e6). */
+export function matrixPeek(cells: number[][], max = PEEK_MAX): string[][] {
+  const cut = <X,>(xs: X[], more: X) => (xs.length > max ? [...xs.slice(0, max - 1), more] : xs);
+  const cols = cells[0]?.length ?? 0;
+  const rows = cells.map((r) => cut(r.map(short), "…"));
+  return cut(rows, cut(Array(cols).fill("⋮"), "⋱"));
+}
+
 /** Parse MATLAB-style matrix text ("1 2; 3 4", newlines, commas, brackets) and report its shape or error. */
 export function parseMatrix(text: string): { rows: number; cols: number } | { error: string } {
   const parsed = parseMatrixCells(text);
