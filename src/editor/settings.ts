@@ -11,7 +11,7 @@ export type EditorSettings = {
   /** A theme of the collection (fleet, paperboat) or one of the user's `themes`. */
   theme: string;
   fontSize: number;
-  font: "mono" | "system" | "serif";  // "mono": the kit's code face; an older "geist" reads as it
+  font: "mono" | "system" | "serif";  // "mono": the kit's code face; a value an older kit stored falls back to it
   lineHeight: number;
   tabSize: number;
   wrap: boolean;
