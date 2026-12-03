@@ -5,6 +5,8 @@
 .split.column { flex-direction: column; }
 .split-pane { display: flex; min-width: 0; min-height: 0; flex: none; }
 .split-pane:not([style]) { flex: 1; }
+.split-pane[style] { transition: width var(--slide), height var(--slide); }   /* with a side Panel's own slide (hide, show), never ahead of it */
+.split.dragging > .split-pane { transition: none; }
 .split-pane > * { flex: 1; min-width: 0; min-height: 0; }
 .split-handle { flex: none; position: relative; outline: none; touch-action: none; }
 .split.row > .split-handle { width: var(--split-hit); cursor: col-resize; }
