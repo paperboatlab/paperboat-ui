@@ -105,8 +105,8 @@ test("settings.json through the schema: each key's default, a value it doesn't t
   assert.equal(s["malachite.noteSize"], 1.25);
   assert.equal(s["simplicial.minimap"], true);
   assert.equal(s["launcher.updates"], "off");
-  assert.equal(s["malachite.blocks"], false, "Malachite's unfinished Blocks view is off unless asked for");
-  assert.equal(parseSettings({ "malachite.blocks": true })["malachite.blocks"], true);
+  // Malachite's one-mode switch (malachite#141) is gone: a settings.json that still has it reads without it
+  assert.equal("malachite.blocks" in parseSettings({ "malachite.blocks": true }), false);
   assert.equal("nonsense" in s, false);
   for (const spec of SETTINGS) assert.ok(takes(spec, spec.default), `${spec.key}'s default is one it takes`);
 });
