@@ -213,7 +213,9 @@ export const FileTree = forwardRef<FileTreeHandle, {
       })}
 
       {menu && menuFor && (
-        <div className="file-menu own" style={placed(menu, 290, 460)}>
+        // its presses stay in it: the tree closes the menu on a press anywhere in the document, which would take the item
+        // away before its click (as the tree's own menu below does)
+        <div className="file-menu own" style={placed(menu, 290, 460)} onPointerDown={(e) => e.stopPropagation()}>
           {menu.entry && <div className="file-menu-head"><TypeIcon entry={menu.entry} open={false} />{menu.entry.name}</div>}
           <Menu label={menu.entry ? `${menu.entry.name}: actions` : "New"} items={menuFor(menu.entry)} onClose={close} />
         </div>
