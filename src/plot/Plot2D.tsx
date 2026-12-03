@@ -11,7 +11,7 @@ import {
 } from "../scope/interact.ts";
 import { seriesColor, token } from "./tokens.ts";
 import { useThemeVersion } from "../theme.tsx";
-import { drawPlotLayers, kitFont, layersBounds, sampleLayersAtX, sampleLayersHover, type Plot2DLayer } from "./layers2d.ts";
+import { drawPlotLayers, layersBounds, sampleLayersAtX, sampleLayersHover, type Plot2DLayer } from "./layers2d.ts";
 import { niceTicks } from "./ticks.ts";
 import { TexText, type Interpreter } from "./TexText.tsx";
 import { isDarkColor, paperClass } from "./paper.ts";
@@ -501,8 +501,8 @@ export function Plot2D({ series, layers = [], axes, title, className, interactiv
       scale,
       side,
       stroke: axisInk,
-      font: `11px ${kitFont("--font-mono")}`,
-      labelFont: `11px ${kitFont("--font-sans")}`,
+      font: `11px ${token("--font-mono", "ui-monospace, monospace")}`,
+      labelFont: `11px ${token("--font-sans", "system-ui, sans-serif")}`,
       gap: 4,
       size: showLabels ? (side === 2 ? 24 : yGutter) : 10,
       ticks: showTicks ? { show: true, stroke: frameInk, width: 1, size: 5 } : { show: false },
@@ -720,7 +720,7 @@ export function Plot2D({ series, layers = [], axes, title, className, interactiv
                 const labelText = pin.z !== undefined
                   ? `x=${xStr}  y=${yStr}  z=${formatCoord(pin.z)}`
                   : `x=${xStr}  y=${yStr}`;
-                ctx.font = `500 ${10 * dpr}px ${kitFont("--font-mono")}`;
+                ctx.font = `500 ${10 * dpr}px ${token("--font-mono", "ui-monospace, monospace")}`;
                 const padX = 5 * dpr;
                 const boxH = 16 * dpr;
                 const boxW = ctx.measureText(labelText).width + padX * 2;

@@ -6,11 +6,6 @@ import { sampleColormap } from "./colormaps.ts";
 
 export type NumericArray = ArrayLike<number>;
 
-/** A kit face for canvas text, which can't take var(): the token's value on the page, else a generic family. */
-export const kitFont = (token: "--font-sans" | "--font-mono") =>
-  (typeof document === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue(token).trim()) ||
-  (token === "--font-mono" ? "ui-monospace, monospace" : "system-ui, sans-serif");
-
 export type Plot2DLayerBase = {
   label?: string;
   secondaryY?: boolean;
@@ -767,7 +762,7 @@ export function drawPlotLayers(
         ctx.translate(px, py);
         if (t.rotation) ctx.rotate(-t.rotation);
         ctx.fillStyle = t.color ?? token("--text", "#161616");
-        ctx.font = `${(t.fontsize ?? 11) * r}px ${kitFont("--font-sans")}`;
+        ctx.font = `${(t.fontsize ?? 11) * r}px ${token("--font-sans", "system-ui, sans-serif")}`;
         ctx.textAlign = t.halign === "right" ? "right" : t.halign === "center" ? "center" : "left";
         ctx.textBaseline = t.valign === "top" ? "top" : t.valign === "bottom" ? "bottom" : "middle";
         ctx.fillText(t.text, 0, 0);
@@ -798,7 +793,7 @@ export function drawPlotLayers(
       ctx.closePath();
       ctx.fill();
       if (layer.text) {
-        ctx.font = `${(layer.fontsize ?? 11) * r}px ${kitFont("--font-sans")}`;
+        ctx.font = `${(layer.fontsize ?? 11) * r}px ${token("--font-sans", "system-ui, sans-serif")}`;
         ctx.textBaseline = "middle";
         ctx.textAlign = px0 <= px1 ? "right" : "left";
         ctx.fillText(layer.text, px0 + (px0 <= px1 ? -4 : 4) * r, py0);
