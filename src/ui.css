@@ -532,7 +532,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 /* live preview (livePreview.ts): Markdown as it reads, its marks only on the caret's lines; the sizes
    follow the note's Read view, links the accent's text (an app may colour them its own way) */
 .cm-live .cm-lp-h { font-weight: 600; color: var(--text); }
-.cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3) { font-family: var(--font-brand); }
+[data-app="malachite"] .cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3) { font-family: var(--font-brand); }   /* the brand face: Malachite's note headings only */
 .cm-live .cm-lp-h1 { font-size: 1.75em; line-height: 1.3; }
 .cm-live .cm-lp-h2 { font-size: 1.35em; line-height: 1.35; }
 .cm-live .cm-lp-h3 { font-size: 1.15em; }

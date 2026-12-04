@@ -95,8 +95,8 @@ test("every face tokens.css loads is in src/fonts, with its licence", () => {
   for (const l of ["OFL-SchibstedGrotesk.txt", "OFL-IBMPlexMono.txt"]) assert.match(readFileSync(`src/fonts/${l}`, "utf8"), /SIL Open Font License, Version 1\.1/);
 });
 
-// The owner's rule: every UI string is the body face; Funnel Display (the icons' face) is only a note's headings and the logo
-test("the UI is set in the body face; Funnel Display is --font-brand, used only by a note's H1-H3", () => {
+// The owner's rule: every UI string is the body face; Funnel Display (the icons' face) is only Malachite's note headings and the logo
+test("the UI is set in the body face; Funnel Display is --font-brand, used only by Malachite's note H1-H3", () => {
   const tokens = readFileSync("src/tokens.css", "utf8");
   assert.match(tokens, /--font-display: var\(--font-sans\);/);
   const named = tokens.split("\n").filter((l) => l.includes('"Funnel Display"'));
@@ -104,5 +104,5 @@ test("the UI is set in the body face; Funnel Display is --font-brand, used only 
   const css = readdirSync("src", { recursive: true }).filter((f) => String(f).endsWith(".css") && f !== "tokens.css")
     .map((f) => readFileSync(`src/${f}`, "utf8")).join("\n");
   assert.doesNotMatch(css, /Funnel/);
-  assert.deepEqual(css.split("\n").filter((l) => l.includes("--font-brand")).map((l) => l.split("{")[0].trim()), [".cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3)"]);
+  assert.deepEqual(css.split("\n").filter((l) => l.includes("--font-brand")).map((l) => l.split("{")[0].trim()), ['[data-app="malachite"] .cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3)']);
 });
