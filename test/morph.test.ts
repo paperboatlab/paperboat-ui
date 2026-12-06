@@ -98,3 +98,9 @@ test("every app's mark is drawn in the card's first frame: a data URI for each m
   assert.deepEqual(Object.keys(MARK_DATA).sort(), apps);
   for (const a of apps) assert.match(MARK_DATA[a], /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/);
 });
+
+test("the kit hides the notch while a morph's card is up (paperboat-ui#168): no app keeps its own copy", async () => {
+  const fs = await import("node:fs");
+  const css = fs.readFileSync(new URL("../src/workspace/workspace.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /body:has\(> \.morph\) \.notch \{ visibility: hidden; \}/);
+});
