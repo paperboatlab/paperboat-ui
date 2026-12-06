@@ -3,6 +3,8 @@
 // shown tab is always in view: the strip scrolls sideways (the wheel too, no scrollbar) and brings it in
 // when it changes or the strip resizes. A right click opens the kit's TabMenu and keeps the tab tinted;
 // a middle click closes. The host owns the tabs, their order (orderTabs), the closes (afterClose) and saving.
+// A preview tab (openTab) shows its name in italic and ", preview" to a screen reader; a double click on it, or
+// Enter while it shows, keeps it (onKeep).
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon } from "../Icon.tsx";
 import { RemoveKey } from "../Key.tsx";
@@ -24,7 +26,12 @@ export type EditorTab = {
   pinned?: boolean;
   /** false: no ×, no middle-click close (the one tab an app always keeps). */
   closable?: boolean;
+  /** The strip's preview (openTab): its name in italic; the next file opened to look at takes its place. */
+  preview?: boolean;
 };
+
+/** The preview tab's tooltip, under its path. */
+export const PREVIEW_TIP = "Preview: the next file you open takes its place. Double-click to keep it.";
 
 export type EditorTabsProps = {
   tabs: readonly EditorTab[];
@@ -37,6 +44,8 @@ export type EditorTabsProps = {
   menu?: (id: string) => MenuEntry[];
   /** With it, the pin is a key that unpins. */
   onUnpin?: (id: string) => void;
+  /** Keep the preview (keepTab): a double click on it, Enter while it shows. */
+  onKeep?: (id: string) => void;
   /** The tablist's name. */
   label?: string;
   /** Keys at the strip's right end (Run, the editor settings, +). */
@@ -50,7 +59,7 @@ function reveal(strip: HTMLElement, tab: Element | null | undefined) {
   if (tab) strip.scrollLeft += revealDelta(strip.getBoundingClientRect(), tab.getBoundingClientRect());
 }
 
-export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, label = "Open files", children }: EditorTabsProps) {
+export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, onKeep, label = "Open files", children }: EditorTabsProps) {
   const strip = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ id: string; x: number; y: number } | null>(null);
   const shown = () => strip.current?.querySelector('[aria-selected="true"]');
@@ -82,7 +91,8 @@ export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, labe
       const next = all[(to + all.length) % all.length];
       next.focus({ preventScroll: true });
       reveal(strip.current!, next);
-    } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onShow(t.id); }
+    } else if (e.key === "Enter" && t.preview && t.id === current && onKeep) { e.preventDefault(); onKeep(t.id); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onShow(t.id); }
     else if (e.key === "Delete") { e.preventDefault(); close(t); }
   };
 
@@ -93,9 +103,11 @@ export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, labe
           const name = t.label ?? nameOf(t.id), on = t.id === current;
           const { icon, tone } = fileIconFor(nameOf(t.id), "file");
           return (
-            <div key={t.id} role="tab" aria-selected={on} tabIndex={on || (!current && t === tabs[0]) ? 0 : -1} title={t.id}
-              className={`editor-tab${on ? " on" : ""}${at?.id === t.id ? " ctx" : ""}`}
+            <div key={t.id} role="tab" aria-selected={on} tabIndex={on || (!current && t === tabs[0]) ? 0 : -1}
+              title={t.preview ? `${t.id}\n${PREVIEW_TIP}` : t.id} aria-label={t.preview ? `${name}, preview` : undefined}
+              className={`editor-tab${on ? " on" : ""}${t.preview ? " preview" : ""}${at?.id === t.id ? " ctx" : ""}`}
               onClick={() => onShow(t.id)} onKeyDown={(e) => key(e, t)}
+              onDoubleClick={t.preview && onKeep ? () => onKeep(t.id) : undefined}
               onMouseDown={(e) => e.button === 1 && e.preventDefault()}   // no autoscroll on a middle click
               onAuxClick={(e) => e.button === 1 && close(t)}
               onContextMenu={menu && ((e) => { e.preventDefault(); setAt({ id: t.id, x: e.clientX, y: e.clientY }); })}>
@@ -112,7 +124,7 @@ export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, labe
         })}
       </div>
       {children && <div className="editor-tabs-end">{children}</div>}
-      {at && menu && <TabMenu path={at.id} x={at.x} y={at.y} items={menu(at.id)} onClose={() => setAt(null)} />}
+      {at && menu && <TabMenu path={at.id} preview={tabs.some((t) => t.id === at.id && t.preview)} x={at.x} y={at.y} items={menu(at.id)} onClose={() => setAt(null)} />}
     </div>
   );
 }

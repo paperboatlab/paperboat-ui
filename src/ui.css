@@ -662,6 +662,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .editor-tab.ctx { background: var(--surface-sunken); border-radius: var(--radius-md) var(--radius-md) 0 0; }
 .editor-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-md); }
 .editor-tab-icon { display: inline-flex; flex: none; }
+.editor-tab.preview .editor-tab-name { font-style: italic; }   /* IBM Plex Mono Italic (tokens.css), not a slanted roman */
 .editor-tab-dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 .editor-tab-x { display: inline-grid; place-items: center; width: var(--space-4); height: var(--space-4); flex: none; opacity: 0; transition: opacity var(--motion); }
 .editor-tab:hover .editor-tab-x, .editor-tab.on .editor-tab-x, .editor-tab.ctx .editor-tab-x, .editor-tab-x:focus-within { opacity: 1; }
