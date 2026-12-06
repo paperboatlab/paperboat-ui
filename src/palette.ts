@@ -3,6 +3,7 @@
 
 /** Each colour's token in tokens.css. */
 export const TERMINAL_TOKENS = {
+  /** Words, and the mark's big sail (the same paper white). */
   text: "--text-on-screen",
   muted: "--text-on-screen-muted",
   /** The screen's black: the cursor's text. */

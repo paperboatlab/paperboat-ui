@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { GLYPH_FALLBACK, GLYPH_FRAMES, glyphFrame } from "../src/glyphs.ts";
+import { APPS } from "../src/fold.ts";
 import { TERMINAL, TERMINAL_ACCENTS, TERMINAL_TOKENS } from "../src/palette.ts";
 
 const css = fs.readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -24,6 +25,7 @@ const DARK = [":root", ':root[data-theme="dark"]'];
 
 test("the terminal palette is tokens.css's dark theme, token by token", () => {
   for (const [k, name] of Object.entries(TERMINAL_TOKENS)) assert.equal(TERMINAL[k as keyof typeof TERMINAL], token(name, DARK), `${k} is ${name}`);
+  assert.deepEqual(Object.keys(TERMINAL_ACCENTS).sort(), [...APPS].sort(), "an accent for every app, a new one too");
   assert.equal(TERMINAL_ACCENTS.paperboat, token("--accent", DARK));
   for (const app of ["simplicial", "articula", "julix", "malachite"] as const)
     assert.equal(TERMINAL_ACCENTS[app], token("--accent", [...DARK, `:root[data-app="${app}"]`, `:root[data-theme="dark"][data-app="${app}"]`]), app);
