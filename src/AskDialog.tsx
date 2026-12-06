@@ -1,0 +1,55 @@
+// The small dialog that asks for a word or a yes (New folder, Rename, Move to the trash?), one for every app: the kit
+// Dialog with the answer's key first and Cancel, the safe choice, last. With a `label` it asks for a value in a well
+// (named at its right, the value selected so typing replaces it; Enter answers; OK only with something in it). Without
+// one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back. `choices`
+// adds a pick under the field (New file's type). It closes before it answers, so an answer that asks again stays open.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Dialog } from "./Dialog.tsx";
+import { Key } from "./Key.tsx";
+import { Select, type SelectOption } from "./Select.tsx";
+
+export type Ask = {
+  title: string;
+  /** The question in words, over the field; a confirm's whole body. */
+  note?: ReactNode;
+  /** Asks for a value: what it is (the field's name, at its right). Without it, a confirm. */
+  label?: string;
+  value?: string;
+  placeholder?: string;
+  /** The answer's key: Create, Rename, Move to trash. */
+  ok: string;
+  danger?: boolean;
+  /** A pick under the field, its first option chosen unless `value` says. */
+  choices?: { label: string; options: readonly SelectOption<string>[]; value?: string };
+  /** The value typed, trimmed ("" for a confirm), and the pick. */
+  run: (value: string, choice?: string) => void | Promise<unknown>;
+};
+
+export function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
+  const [value, setValue] = useState(ask.value ?? "");
+  const [choice, setChoice] = useState(ask.choices?.value ?? ask.choices?.options[0]?.value);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  const empty = !!ask.label && !value.trim();
+  const answer = () => {
+    if (empty) return;
+    onClose();
+    void ask.run(ask.label ? value.trim() : "", ask.choices ? choice : undefined);
+  };
+  return (
+    <Dialog title={ask.title} onClose={onClose}
+      actions={<><Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>{ask.ok}</Key><Key onClick={onClose}>Cancel</Key></>}>
+      {ask.note && <p>{ask.note}</p>}
+      {ask.label && (
+        <label className="well ask">
+          <input ref={input} value={value} placeholder={ask.placeholder} aria-label={ask.label} spellCheck={false}
+            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); answer(); } }} />
+          <em>{ask.label}</em>
+        </label>
+      )}
+      {ask.choices && choice !== undefined && (
+        <div className="ask-choice"><Select label={ask.choices.label} value={choice} options={ask.choices.options} onChange={setChoice} /></div>
+      )}
+    </Dialog>
+  );
+}
