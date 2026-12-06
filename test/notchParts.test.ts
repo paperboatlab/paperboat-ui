@@ -67,6 +67,10 @@ test("Notch takes the key at rest as data, drops a narrow room's parts in turn, 
   const src = readFileSync(new URL("../src/Notch.tsx", import.meta.url), "utf8");
   assert.match(src, /isPeek\(peek\) \? <NotchKey \{\.\.\.peek\} \/> : peek/);
   assert.match(src, /notchDrops\(drops,/);
+  // a room that narrows (960 px at 125 %): the centring margin of the wider shape before must not squeeze the content,
+  // or its squeezed box would set the next shape and it would never come back (julix's notch e2e)
+  assert.match(src, /el\.style\.marginLeft = "0px"/);
+  assert.match(readFileSync(new URL("../src/parts.css", import.meta.url), "utf8"), /\.notch-content \{ box-sizing: border-box; flex: none;/);
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
   for (const name of ["NotchSep", "NotchTime", "NotchChip", "useTicker", "type NotchPeek", "notchDrops"]) assert.ok(index.includes(name), name);
 });

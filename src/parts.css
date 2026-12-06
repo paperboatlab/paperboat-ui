@@ -83,7 +83,8 @@ span.msg-source { cursor: default; }
 /* the room the content may take (its container, for an app's container queries); the content is the open shape's box:
    as wide as it needs, scrolling inside rather than running past the room */
 .notch-full { position: absolute; display: flex; align-items: center; pointer-events: none; container-type: inline-size; }
-.notch-content { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 5px; width: max-content; max-width: 100%; white-space: nowrap; overflow-x: auto; scrollbar-width: none;  /* it scrolls by focus, a wheel or a trackpad: no bar to take the shape's height */
+/* the content never shrinks for the margin that centres it: its box (its natural width, held to the room) sets the shape */
+.notch-content { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; padding: 5px; width: max-content; max-width: 100%; white-space: nowrap; overflow-x: auto; scrollbar-width: none;  /* it scrolls by focus, a wheel or a trackpad: no bar to take the shape's height */
   opacity: 0; transform: translateY(4px); transition: opacity var(--motion), transform var(--notch-move), margin-left var(--notch-move); }
 .notch[data-open] .notch-content { opacity: 1; transform: none; pointer-events: auto; transition-delay: 170ms, 0ms, 0ms; }
 .notch[data-open] .notch-peek { opacity: 0; pointer-events: none; transition-delay: 0ms; }
