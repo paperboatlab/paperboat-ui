@@ -2,7 +2,7 @@
 // and groups, and the From your hubs group.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { installable, needKey, needShown, needWhat, needWords, type NeedRow } from "../src/packages/needs.ts";
+import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "../src/packages/needs.ts";
 import { defaultLicence, makeTitle } from "../src/packages/make.ts";
 import { packageGroups, rowEnd } from "../src/packages/page.ts";
 
@@ -23,6 +23,15 @@ test("a need in words, by state: the install known to fit, or why none is offere
   assert.equal(needWords(row({ state: "missing" })), "isn't installed, and no version known fits");
   assert.equal(needWords(row({ state: "old", have: "0.2.0" })), "you have 0.2.0, older, and no version known fits");
   assert.equal(needWords(row({ state: "newer", have: "1.0.0" })), "you have 1.0.0, a newer major version: it may not open as made");
+  assert.equal(needWords(row({ kind: "modelica-library", name: "Buildings", range: "10.0.0", state: "newer", have: "10.1.0" })),
+    "you have 10.1.0, newer than the 10.0.0 it was made with", "within a compatible version: said, no warning");
+  assert.equal(needWords(row({ kind: "package", name: "mytools", range: "0.2.0", state: "newer", have: "0.3.0" })),
+    "you have 0.3.0, a newer major version: it may not open as made", "before 1.0 a newer minor may break");
+  assert.equal(needWords(row({ range: "=0.2.0", state: "newer", have: "0.2.1" })), "you have 0.2.1, newer than the 0.2.0 it was made with");
+  assert.equal(needWords(row({ range: ">=1.2.0 <2.0.0", state: "newer", have: "2.0.0" })), "you have 2.0.0, a newer major version: it may not open as made");
+  assert.equal(needWords(row({ range: "^ 1.0.0", state: "newer", have: "1.4.0" })), "you have 1.4.0, newer than the 1.0.0 it was made with");
+  assert.equal(needWords(row({ range: "<2.0.0", state: "newer", have: "2.0.0" })), "you have 2.0.0, a newer major version: it may not open as made",
+    "no version it was made with: the warning");
   assert.equal(needWords(row({ state: "unknown", name: "vision" })), "isn't in any index you have, so nothing is offered");
   assert.equal(needWords(row({ state: "unlicensed" })), "isn't available to you");
   assert.equal(needWords(row({ state: "ok", have: "0.3.1" })), "you have 0.3.1");
@@ -39,6 +48,11 @@ test("the notice shows while a need is unmet or at work; a met one only beside t
   const ok = row({ state: "ok", have: "4.0.0", name: "Modelica" });
   assert.deepEqual(needShown([ok]), []);
   assert.deepEqual(needShown([ok, row({ install: control })]).map((r) => r.name), ["Modelica", "control"]);
+  const compatible = row({ kind: "modelica-library", name: "Buildings", range: "10.0.0", state: "newer", have: "10.1.0" });
+  assert.equal(needMet(compatible), true, "newer within a compatible version: met, no warning");
+  assert.equal(needMet(row({ state: "newer", have: "1.0.0" })), false, "a newer major: warned");
+  assert.deepEqual(needShown([ok, compatible]), [], "nothing to say: no notice");
+  assert.deepEqual(needShown([compatible, row({ install: control })]).length, 2);
   assert.deepEqual(needShown([row({ state: "ok", work: { state: "done", text: "installed 0.3.1" } })]).length, 1, "a done row stays until the app lets it go");
   assert.equal(installable([row({ install: control }), row({ state: "unknown" }), row({ state: "ok" })]).length, 1);
   assert.equal(installable([row({ install: control, work: { state: "working", text: "…" } })]).length, 0, "not twice");
