@@ -1,9 +1,12 @@
 // A menu: raised grey, the chosen item has a check in ink (never a bar beside it), an unavailable one
 // stays, greyed, and says why at the right and on hover. One submenu level at most (Open recent ›).
-// The caller places it (position: absolute) and opens it.
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+// The caller places it (position: absolute) and opens it, or MenuKey does both: a key that opens it, floating out to
+// the page under the key.
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useDismiss } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
+import { Key, type KeyProps } from "./Key.tsx";
+import { Popover, type FloatAlign, type FloatSide } from "./Popover.tsx";
 import type { IconName } from "./icons.ts";
 
 export type MenuItem = {
@@ -130,5 +133,48 @@ export function Menu({ label, items, onClose, triggerRef, head, className = "" }
       {head && <div className="menu-head">{head}</div>}
       <MenuItems items={items} onPick={(run) => { run(); onClose(); }} />
     </div>
+  );
+}
+
+/**
+ * A key that opens a menu: ⋯ on a card, a chip that picks a value. The open state, `aria-haspopup`/`aria-expanded`
+ * and the placing are here, once: the menu floats out to the page under the key (a Popover, bare), or over it with no
+ * room below. A press on the key toggles it; an item runs and closes it; Esc closes it and puts the focus back on the
+ * key. Opened from the keyboard, the focus goes to its first item. `plain` keeps the app's own button (a chip, a well:
+ * only `className`, `title`, `label` as its name, and the children); otherwise it is a kit Key with the Key's props.
+ * `className` goes on the button; the flex item in the app's row is the `.menu-key` wrapper round it.
+ */
+export function MenuKey({ menu, items, head, side, align, plain, menuClassName, className, title, children, onClick, ...key }: KeyProps & {
+  /** The menu's name (its aria-label). */
+  menu: string;
+  items: MenuEntry[];
+  /** A line over the items that says what the menu is about. */
+  head?: ReactNode;
+  side?: FloatSide;
+  align?: FloatAlign;
+  plain?: boolean;
+  menuClassName?: string;
+}) {
+  const [open, setOpen] = useState<false | "pointer" | "keys">(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const close = () => {
+    const inside = document.activeElement?.closest(".pop-float");
+    setOpen(false);
+    if (inside) wrap.current?.querySelector("button")?.focus();
+  };
+  // Enter or Space on a button is a click with no pointer (detail 0)
+  const press = (e: MouseEvent<HTMLButtonElement>) => { setOpen(open ? false : e.detail === 0 ? "keys" : "pointer"); onClick?.(e); };
+  const aria = { "aria-haspopup": "menu" as const, "aria-expanded": !!open };
+  return (
+    <span ref={wrap} className="menu-key">
+      {plain
+        ? <button type="button" className={className} title={title} aria-label={key.label} {...aria} disabled={key.disabled} onClick={press}>{children}</button>
+        : <Key {...key} className={className} title={title} {...aria} onClick={press}>{children}</Key>}
+      {open && (
+        <Popover anchor={wrap} label={menu} side={side} align={align} bare autoFocus={open === "keys"} onClose={close}>
+          <Menu label={menu} items={items} head={head} className={menuClassName} triggerRef={wrap} onClose={close} />
+        </Popover>
+      )}
+    </span>
   );
 }
