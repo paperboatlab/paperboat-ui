@@ -1,6 +1,7 @@
 // A page with every component, light and dark: `npm run demo`, then open demo/index.html.
 import { StrictMode, useRef, useState } from "react";
-import type { Runtime } from "../src/runtimes.ts";
+import { sessionRuntime, type Runtime } from "../src/runtimes.ts";
+import { useRuntimesPeek } from "../src/runtimesPeek.ts";
 import { ImageEditor } from "../src/media/index.ts";
 import type { Ask } from "../src/AskDialog.tsx";
 import { createRoot } from "react-dom/client";
@@ -15,6 +16,16 @@ const RUNTIMES: Runtime[] = [
   { id: "py", name: "Python 3.12", lang: "python", state: "idle", via: "podman", up: 5400, idle: 240, memory: 310 * 2 ** 20, note: "used by 1 cell in pump-check", onRestart: () => {}, onStop: () => {} },
   { id: "omc", name: "OpenModelica 1.27", lang: "openmodelica", state: "off", note: "needed by Tank.mo", onStart: () => {} },
 ];
+
+// A peek fed as Julix and Malachite feed theirs: paperboatd asked when it opens (here a fake that answers in 0.6 s),
+// each session a row by sessionRuntime; Restart asks again.
+const fakeDaemon = () => new Promise<{ sessions: { id: string; backend: string; uptime_s: number; idle_s: number; stats: { memory_bytes: number } }[] }>((ok) =>
+  setTimeout(() => ok({ sessions: [{ id: "s1", backend: "podman", uptime_s: 600 + Math.round(performance.now() / 1000), idle_s: 12, stats: { memory_bytes: 420e6 } }] }), 600));
+function PeekedRuntimes() {
+  const { peek, error, act, onOpenChange } = useRuntimesPeek(fakeDaemon);
+  const rows = peek?.sessions.map((s) => sessionRuntime(s, { name: "Julia 1.11.6", lang: "julia", busy: false, onRestart: () => act(() => new Promise((ok) => setTimeout(ok, 300))) }));
+  return <RuntimesKey scope="this folder" runtimes={rows} count={1} error={error || undefined} onOpenChange={onOpenChange} />;
+}
 
 const JL = `using DifferentialEquations
 using JulixPlot
@@ -84,6 +95,7 @@ function Demo() {
           <RuntimesKey failed scope="this workspace" error="omc exited (code 139): the next call starts a new session"
             runtimes={[{ id: "omc", name: "OpenModelica 1.24.0", lang: "omc", state: "failed", via: "session", note: "Tank.mo stopped at t = 4.2 s" }]} />
           <RuntimesKey scope="this hub" count={2} />
+          <PeekedRuntimes />
           <button type="button" className="key" aria-label="Console: 3 errors" title="Console: 3 errors"><Icon name="a-console" />Console<b className="badge bad">3</b></button>
         </span>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>

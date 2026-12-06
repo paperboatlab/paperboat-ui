@@ -1689,7 +1689,7 @@ A = rand(4, 4)
 <div class='tcard'><h4>Rules</h4><ol class='wlist'>
  <li><b>One key, not a row of pills</b>: the runtime is chosen cell by cell and block by block, and there will be more of them; the bar keeps one key and the detail floats.</li>
  <li><b>Its icon is the runtimes mark</b> (two server trays). A badge counts what runs, and while anything runs the key's border carries the travelling light, as the live pill does. A failed session turns the badge red with !.</li>
- <li><b>Click to peek</b>: a floating panel (rises on <code>--glide</code>), one row per runtime: version, state, uptime, memory; what runs now with the spinner, in the accent text; what uses it. Interrupt, restart and stop (or start) as quiet keys.</li>
+ <li><b>Click to peek</b>: a floating panel (rises on <code>--glide</code>), one row per runtime: version, state, uptime, memory; what runs now with the spinner, in the accent text; what uses it. Interrupt, restart and stop (or start) as quiet keys. The app asks only while the peek is open, and again after a key (kit: <code>RuntimesKey</code>; a paperboatd session's row is <code>sessionRuntime</code>, the asking <code>useRuntimesPeek</code>).</li>
  <li><b>Not started</b> runtimes stay listed, dashed, with what needs them; they start on first use.</li>
  <li><b>The peek is not the manager</b>: images, packages and limits live on the Launcher's Runtimes page; the foot links there.</li>
  <li>In the bar's right group: after the page's primary key, before the layout keys and the theme disc. Icon keys there are rounded squares, like the theme key.</li></ol></div></div>
