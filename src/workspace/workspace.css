@@ -77,7 +77,9 @@
 .menu-sub-chev { color: var(--text-muted); flex: none; }
 .menu-icon-slot { width: 14px; flex: none; }
 .menu-meta.why { font-style: italic; }
-.menu-item .menu-meta { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item .menu-meta { display: block; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* why an item can't run is all it has to say: whole, on two lines if it must, never cut (articula#209) */
+.menu-item .menu-meta.why { max-width: 240px; overflow: visible; white-space: normal; text-align: right; line-height: 1.35; }
 .menu-item[aria-disabled="true"] .menu-meta.why { opacity: 1; }
 
 /* the short dialogs (Open asks, Connect to a hub, a typed path) */
