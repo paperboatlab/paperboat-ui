@@ -62,6 +62,18 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font: var(--size-2xs) var(--font-mono); }
 .facts dt { color: var(--text-muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+/* a data table (paperboat-ui#169; ui-example.html §10 "Tables"): the head in muted sans, hairlines between rows, a
+   value in mono (.mono on a cell, or .table.mono for a grid of data), the selected row (aria-selected) tinted with
+   the accent; .dense for a dialog or a card. A key/value list is .facts; a Markdown table in a note is the note's own */
+.table { width: 100%; border-collapse: collapse; font-size: var(--size-sm); }
+.table th { font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); text-align: left; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.table td { padding: 7px var(--space-4); border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+.table tr:last-child td { border-bottom: 0; }
+.table.mono td, .table .mono { font: var(--size-xs) var(--font-mono); }
+.table tr[aria-selected="true"] td { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
+.table.dense { font-size: var(--size-2xs); }
+.table.dense th, .table.dense td { padding: 3px var(--space-2); }
+.table.dense.mono td, .table.dense .mono { font-size: var(--size-3xs); }
 /* a hairline between groups of keys in a bar, a dock or a tool strip */
 .sep, .lsep { width: 1px; height: 18px; flex: none; background: var(--line); }
 /* nothing here yet: a line in a list (.empty-note), or the middle of an empty card (.empty-state) */
