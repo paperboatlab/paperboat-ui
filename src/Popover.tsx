@@ -86,7 +86,7 @@ export function useFloat(anchor: RefObject<HTMLElement | null>, float: RefObject
 }
 
 /** Drawn while open: `{open && <Popover anchor={keyRef} …/>}`. `bare` leaves the box to what it holds (a Menu). */
-export function Popover({ anchor, label, side, align, gap, bare, className = "", onClose, children }: FloatOptions & {
+export function Popover({ anchor, label, side, align, gap, bare, autoFocus, className = "", onClose, children }: FloatOptions & {
   /** The key it hangs from: a press on it is left to its own click, which toggles the popover. The key itself, or a
    *  wrapper that is `inline-flex` round it (an inline span's box is its line, not the key). */
   anchor: RefObject<HTMLElement | null>;
@@ -94,6 +94,8 @@ export function Popover({ anchor, label, side, align, gap, bare, className = "",
   label: string;
   /** No popover box: only the float, for a Menu or a list with its own. */
   bare?: boolean;
+  /** Opened from the keyboard: the focus goes to its first item (a menu's first enabled one) once it is placed. */
+  autoFocus?: boolean;
   className?: string;
   onClose: () => void;
   children?: ReactNode;
@@ -101,6 +103,10 @@ export function Popover({ anchor, label, side, align, gap, bare, className = "",
   const box = useRef<HTMLDivElement>(null);
   const style = useFloat(anchor, box, { side, align, gap, onLeave: onClose });
   useDismiss(box, () => onClose(), { triggerRef: anchor });
+  const placed = style.visibility !== "hidden";  // a hidden item takes no focus
+  useEffect(() => {
+    if (placed && autoFocus) box.current?.querySelector<HTMLElement>('.menu-item:not([aria-disabled="true"]), button:not(:disabled), input, select, textarea, [tabindex="0"]')?.focus();
+  }, [placed]);  // eslint-disable-line react-hooks/exhaustive-deps -- once placed
   return createPortal(
     // a portal's keys still bubble up React's tree: not to the canvas or the notch it was opened from
     <div ref={box} className={`pop-float${bare ? "" : " popover"}${className ? ` ${className}` : ""}`} data-own-keys style={style}

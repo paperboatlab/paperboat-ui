@@ -11,7 +11,7 @@ export { Icon } from "./Icon.tsx";
 export { ICONS, type IconName } from "./icons.ts";
 export { Key, RemoveKey, type KeyProps } from "./Key.tsx";
 export { WindowKeys, windowControls, type WindowControls } from "./WindowKeys.tsx";
-export { Menu, type MenuEntry, type MenuItem } from "./Menu.tsx";
+export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./Menu.tsx";
 export { MenuBar } from "./Menus.tsx";
 export { Popover, placeFloat, useFloat, type FloatAlign, type FloatOptions, type FloatPlace, type FloatSide } from "./Popover.tsx";
 export { Panel } from "./Panel.tsx";
