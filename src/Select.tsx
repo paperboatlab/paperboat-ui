@@ -7,13 +7,14 @@
 // the card or dialog the well is on. Letters pick by name, as a native select's; Tab leaves the open menu. `custom`
 // adds Custom… under the options: it turns the same popup into a number field (between limits, ↑ ↓ step, Enter
 // sets, Esc keeps the old value), and the well shows a value that is no option with its unit (7.5×).
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { customText, parseCustom, stepCustom, type CustomValue } from "./customValue.ts";
 import { FLOATS_FROM_FIELD } from "./dismiss.ts";
 import { useDismiss } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
 import { Menu } from "./Menu.tsx";
+import { useFloat } from "./Popover.tsx";
 import { typeAhead } from "./typeAhead.ts";
 
 export type SelectOption<T> = { value: T; label: string; /** Small text at the menu item's right. */ meta?: string; disabled?: boolean; why?: string };
@@ -36,7 +37,6 @@ export function Select<T extends string | number>({ label, value, options, onCha
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);  // the popup holds the custom field instead of the menu
   const toField = useRef(false);  // Custom… picked: the menu closing after it opens the field instead
-  const [at, setAt] = useState<CSSProperties | null>(null);  // where the menu floats, once measured
   const trigger = useRef<HTMLButtonElement>(null);
   const float = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
@@ -47,35 +47,17 @@ export function Select<T extends string | number>({ label, value, options, onCha
   const still = readOnly || disabled;
 
   // below the well, unless the window runs out there and above has more room; a list taller than its side's room
-  // scrolls. Measured on screen (the well's rect, the window) and set in the page's own px: a page at interface
-  // scale has CSS zoom on <html>, which a fixed box's top and left are multiplied by.
-  useLayoutEffect(() => {
-    if (!open) { setAt(null); setEditing(false); return; }
-    const r = trigger.current?.getBoundingClientRect(), box = float.current;
-    if (!r || !box) return;
-    const z = (box as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
-    const { width, height } = box.getBoundingClientRect(), w = Math.max(width, r.width);
-    const below = innerHeight - r.bottom - 12, above = r.top - 12;
-    const up = height > below && above > below;
-    const h = Math.min(height, up ? above : below);
-    const top = up ? r.top - 6 - h : r.bottom + 6, left = r.left + w > innerWidth ? Math.max(0, r.right - w) : r.left;
-    setAt({ top: top / z, left: left / z, minWidth: r.width / z, ...(h < height ? { "--select-room": `${h / z}px` } : {}) } as CSSProperties);
-  }, [open, editing]);  // the field is smaller than the menu: placed again
+  // scrolls (`--float-room`). Placed as a Popover is (useFloat): in the page's own px, and closed by a wheel elsewhere,
+  // a scroll that moves the well (a pane or the page scrolled) or a resize, as it would be left where it opened
+  useEffect(() => { if (!open) setEditing(false); }, [open]);
+  const at = useFloat(trigger, float, { open, minWidth: true, again: editing, onLeave: () => setOpen(false) });  // the field is smaller than the menu: placed again
+  const placed = open && at.visibility !== "hidden";
   useLayoutEffect(() => {  // shown (a hidden item takes no focus): the choice in view and focused
-    if (!at) return;
+    if (!placed) return;
     const item = float.current?.querySelectorAll<HTMLElement>(".menu-item")[options.findIndex((o) => o.value === value)];
     item?.scrollIntoView({ block: "nearest" });
     item?.focus({ preventScroll: true });
-  }, [at]);  // eslint-disable-line react-hooks/exhaustive-deps -- once placed
-  // fixed where it opened: a wheel or a scroll elsewhere (a canvas panned, the page scrolled) or a resize closes it
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: Event) => { if (!(e.target instanceof Node && float.current?.contains(e.target))) setOpen(false); };
-    addEventListener("wheel", off, { capture: true, passive: true });
-    addEventListener("scroll", off, true);
-    addEventListener("resize", off);
-    return () => { removeEventListener("wheel", off, { capture: true }); removeEventListener("scroll", off, true); removeEventListener("resize", off); };
-  }, [open]);
+  }, [placed]);  // eslint-disable-line react-hooks/exhaustive-deps -- once placed
 
   /** The option index the letters typed so far pick, from `from`; -1 for none. */
   const pick = (key: string, from: number) => {
@@ -115,7 +97,7 @@ export function Select<T extends string | number>({ label, value, options, onCha
         {!readOnly && <Icon name="chevron-down" size={14} className="chev" />}
       </button>
       {open && createPortal(
-        <div ref={float} className="select-float" {...{ [FLOATS_FROM_FIELD]: "" }} style={at ?? { visibility: "hidden", top: 0, left: 0 }} onKeyDown={menuKeys}>
+        <div ref={float} className="select-float" {...{ [FLOATS_FROM_FIELD]: "" }} style={at} onKeyDown={menuKeys}>
           {editing && custom ? <CustomField label={label} value={typeof value === "number" ? value : custom.min} custom={custom}
             onSet={(v) => { close(); if (v !== value) onChange(v as T); }} onCancel={close} />
             : <Menu label={label} className="select-menu" triggerRef={trigger}
