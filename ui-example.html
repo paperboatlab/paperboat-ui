@@ -1819,7 +1819,8 @@ A = rand(4, 4)
   <li><b>Footer</b>: the keys, always the same.</li></ol></div>
  <div class='tcard'><h4>Behaviour</h4><ol class='wlist'>
   <li>Opens with <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> on a Mac) or View › Command search; rises on <code>--glide</code>, leaves on <code>--motion</code>; focus returns to where it was.</li>
-  <li>Fuzzy: letters in order, anywhere; earlier and adjacent matches rank first; the last thing run comes first for an empty query.</li>
+  <li>Fuzzy: letters in order, anywhere; earlier and adjacent matches rank first; the last thing run comes first for an empty query (kit: <code>fuzzy</code>).</li>
+  <li>A library's own find (blocks, components) takes the query whole: a name equal to it first, then one starting with it, one with a word starting with it, one containing it, then the other fields (description, group, ports) that contain it (kit: <code>rank</code>).</li>
   <li>A command that can't run now still lists, greyed, and says why (the same registry as the menus).</li>
   <li>Nothing found: say so, and offer to search the docs.</li>
   <li>One component: the field, list and keys are shared; each use passes its items, scope and where it floats.</li></ol>

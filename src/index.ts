@@ -50,6 +50,7 @@ export { NumberField, parseNumber } from "./NumberField.tsx";
 export { ExampleBanner } from "./ExampleBanner.tsx";
 export { fuzzy } from "./fuzzy.ts";
 export { formatBytes, formatNumber, minus, MINUS } from "./format.ts";
+export { rank } from "./rank.ts";
 export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from "./toml.ts";
 export { readStored, writeStored } from "./storage.ts";
 export { HelpWindow, sanitizeHtml } from "./Help.tsx";
