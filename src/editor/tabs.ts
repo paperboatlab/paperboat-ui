@@ -73,8 +73,8 @@ export function keepTab<S extends TabStrip>(strip: S, path: string): S {
 }
 
 /** Keep open for Ctrl K (`tab.keep`): keeps the shown preview. No key of its own: Ctrl K takes no chords, and on the
- *  strip Enter keeps the shown preview. */
-export function keepCommand({ current, preview }: { current: string | null; preview: string | null }, keep: (path: string) => void, menu = "file", group = "tabs"): Command {
+ *  strip Enter keeps the shown preview. Its menu, "tabs", is in no app's bar (as Open example), so only Ctrl K lists it. */
+export function keepCommand({ current, preview }: { current: string | null; preview: string | null }, keep: (path: string) => void, menu = "tabs", group = "tabs"): Command {
   const on = preview !== null && preview === current;
   return { id: "tab.keep", label: "Keep open", menu, group, enabled: on, why: "The shown tab isn't a preview", run: () => { if (on) keep(preview); } };
 }
