@@ -47,7 +47,7 @@ function Page() {
           : <PackageList packages={INSTALLED} selected={p.name} onSelect={(x) => setPick(x.name)} />}
       </div>
       <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-        <PackageHead pkg={p} tags={<Tag>paperboatlab · signed</Tag>} actions={<>{p.update && <Key kind="primary" icon="cloud-download">Update to {p.update}</Key>}<Key>Remove</Key></>} />
+        <PackageHead pkg={p} tags={<Tag>{p.fromHub ? "unverified" : "paperboatlab · signed"}</Tag>} actions={<>{p.update && <Key kind="primary" icon="cloud-download">Update to {p.update}</Key>}<Key>Remove</Key></>} />
         <div style={{ overflow: "auto", padding: "0 12px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
           {p.pinnedBy && <ToolkitCard><PinnedNote pkg={{ ...p, pinnedBy: p.pinnedBy }} /></ToolkitCard>}
           <ToolkitCard title="Add-ons" count={p.addons.length}><AddonTable addons={p.addons} /></ToolkitCard>
@@ -61,8 +61,8 @@ function Page() {
               <PackageFacts rows={[
                 ["Pinned by", p.pinnedBy && `${p.pinnedBy.label} ${p.pinnedBy.version} · ${p.name} = ${p.version}`],
                 ["Needs", p.name === "control" && "optimization ^0.2 ✓ 0.2.0"],
-                ["Source", `index:paperboatlab ${p.name}@${p.version}`],
-                ["Installed", "2026-12-02"],
+                ["Source", p.fromHub ? `hub:${p.fromHub.name} packages/${p.name}` : `index:paperboatlab ${p.name}@${p.version}`],  // a hub's: its folder, nobody checked it
+                ["Installed", p.fromHub ? "2026-12-06, when the hub opened" : "2026-12-02"],
                 ["Licence", <LicenceBadge pkg={p} />],
                 ["Used by", <UsedBy apps={p.pinnedBy ? [{ app: "julix", label: "Julix" }] : [{ app: "julix", label: "Julix" }, { app: "simplicial", label: "Simplicial" }, { app: "articula", label: "Articula" }]} />],
               ]} />

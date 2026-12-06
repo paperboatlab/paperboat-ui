@@ -1,7 +1,11 @@
 // What a file needs and Make a package (`@paperboatlab/ui/packages`, paperboat#259): `npm run demo`, then open
 // demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown), of a .mo (one met beside two
-// unmet, one an update), a need's states (installing, done, refused), and the Make dialog as an app opens it. &theme=dark.
+// unmet, one an update), of a hub (Install all from one), a need's states (installing, done, refused); the Make dialog
+// as an app opens it (?make=app), as the Launcher does (?make=launcher), and with a name that is taken (?make=taken).
+// &theme=dark.
 import { StrictMode, useState } from "react";
+import { Key } from "../src/Key.tsx";
+import { Select } from "../src/Select.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -32,6 +36,10 @@ function Notices() {
     need({ name: "mpc", range: "^0.1.0", work: { state: "failed", text: "can't be installed · ControlSystems 1.10 needs Polynomials 4; you have 3.2 (from mpc) · nothing was changed", why: "…" } }),
     need({ name: "big", range: "^0.2.0", state: "newer", have: "1.0.0" }),
   ];
+  const hub: NeedRow[] = [
+    need({ name: "optimization", range: "^0.2.0", install: { package: "optimization", version: "0.2.0", update: false }, sub: "from paperboat-index" }),
+    need({ name: "mytools", range: "0.2.0", state: "ok", have: "0.2.0", from: "hub:Pump study", sub: "from this hub · packages/mytools", detail: "installed for you, from this hub" }),
+  ];
   const nop = () => {};
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1000 }}>
@@ -39,27 +47,36 @@ function Notices() {
         needs={pss} onInstall={install} onInstallAll={(all) => all.forEach(install)} onFind={nop} onHide={nop} />
       <NeedsNotice title="PumpStation.mo uses 2 libraries you don't have." text="Read from its uses() annotation. The model opens; it checks once they are loaded."
         needs={mo} onInstall={nop} onInstallAll={nop} onHide={nop} />
+      <NeedsNotice title="Pump study needs 2 packages." text="From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed."
+        needs={hub} onInstall={nop} onInstallAll={nop} allFrom={1} onHide={nop} />
       <NeedsNotice title="A need's states" needs={states} onInstall={nop} onDetails={nop} onHide={nop} />
       <div style={{ width: 420 }}><NeedsNotice title="Narrow: lift-control.pss needs control." needs={[need({ install: control })]} onInstall={nop} onHide={nop} /></div>
     </div>
   );
 }
 
-function Make() {
-  const [files, setFiles] = useState<MakeFile[]>([
-    { path: "lib/level-controller.pss", takes: "Subsystems", chosen: true },
-    { path: "lib/tank.pss", takes: "Subsystems", chosen: true },
-    { path: "src/fit.jl", takes: "Julia package", chosen: true },
-    { path: "data/flow.csv", takes: null, chosen: false },
-  ]);
-  const [name, setName] = useState("mytools");
-  const [licence, setLicence] = useState(defaultLicence(["subsystem-library", "julia-package"]));
+function Make({ as }: { as: string }) {
+  const launcher = as === "launcher";
+  const [files, setFiles] = useState<MakeFile[]>(launcher
+    ? [{ path: "lib/level-controller.pss", takes: "Subsystems", chosen: true }, { path: "lib/tank.pss", takes: "Subsystems", chosen: true },
+        { path: "src/fit.jl", takes: "Julia package", chosen: true }, { path: "models/Valve.mo", takes: "Modelica library", chosen: true },
+        { path: "data/flow.csv", takes: null, chosen: false }]
+    : [{ path: "level-controller.pss", takes: "Subsystems", chosen: true }, { path: "tank.pss", takes: "Subsystems", chosen: true }]);
+  const [name, setName] = useState(as === "taken" ? "control" : "mytools");
+  const kinds = launcher ? ["subsystem-library", "julia-package", "modelica-library"] : ["subsystem-library"];
+  const [licence, setLicence] = useState(defaultLicence(kinds));
   const [where, setWhere] = useState<"hub" | "folder">("hub");
   const [now, setNow] = useState(true);
+  const subsystems = { goesTo: "Subsystems · Simplicial", name: `${name}/level-controller, ${name}/tank`, from: "2 .pss" };
   return (
-    <MakePackageDialog files={files} onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))} onAddFiles={() => {}}
-      name={name} onName={setName} licence={licence} onLicence={setLicence} hub="Pump study" where={where} onWhere={setWhere} folder="~/Packages" onPickFolder={() => {}}
-      becomes={[{ goesTo: "Subsystems · Simplicial", name: `${name}/level-controller, ${name}/tank`, from: "2 .pss" }, { goesTo: "Julia package · julia", name: "MyTools", from: "fit.jl" }]}
+    <MakePackageDialog launcher={launcher} files={files} onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
+      from={launcher ? <><Select label="Hub" size="sm" value="pump" options={[{ value: "pump", label: "Pump study" }]} onChange={() => {}} /><Key size="sm" kind="quiet">Choose a folder…</Key></> : undefined}
+      onAddFiles={launcher ? undefined : () => {}}
+      lead={launcher ? undefined : "From Simplicial: the subsystems you selected. Add files of other kinds if you like."}
+      licenceHint={launcher ? undefined : "subsystems: CC-BY-4.0; free, always"}
+      name={name} onName={setName} taken={as === "taken" && name === "control" ? "paperboat-index" : undefined}
+      licence={licence} onLicence={setLicence} hub="Pump study" where={where} onWhere={setWhere} folder="~/Packages" onPickFolder={() => {}}
+      becomes={launcher ? [subsystems, { goesTo: "Julia package · julia", name: "MyTools", from: "fit.jl" }, { goesTo: "Modelica library · omc", name: "MyTools", from: "Valve.mo" }] : [subsystems]}
       needs={[{ what: "control ^0.3.1", from: "from level-controller.pss" }]} installNow={now} onInstallNow={setNow} onMake={() => {}} onClose={() => {}} />
   );
 }
@@ -69,7 +86,7 @@ function Demo() {
   useTheme(theme);
   return (
     <div style={{ padding: 16, minHeight: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "var(--size-sm)/1.45 var(--font-sans)" }}>
-      {q.get("make") ? <Make /> : <Notices />}
+      {q.get("make") ? <Make as={q.get("make")!} /> : <Notices />}
     </div>
   );
 }

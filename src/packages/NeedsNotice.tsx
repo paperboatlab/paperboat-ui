@@ -9,15 +9,17 @@ import { Spinner } from "../Spinner.tsx";
 import { kindLabel } from "./page.ts";
 import { installable, needKey, needShown, needWhat, needWords, type NeedRow } from "./needs.ts";
 
-export function NeedsNotice<T extends NeedRow>({ title, text, needs, onInstall, onInstallAll, onFind, onDetails, onHide }: {
+export function NeedsNotice<T extends NeedRow>({ title, text, needs, onInstall, onInstallAll, allFrom = 2, onFind, onDetails, onHide }: {
   /** What needs what: "lift-control.pss needs 2 packages." */
   title: string;
   /** What happens meanwhile: "Their blocks stay as lost blocks until they are installed." */
   text?: ReactNode;
   needs: T[];
   onInstall: (need: T) => void;
-  /** Install all (n): shown when more than one can be installed. */
+  /** Install all (n): shown when at least `allFrom` can be installed. */
   onInstallAll?: (needs: T[]) => void;
+  /** How many installable needs show Install all: 2 by default; a hub's notice says it from 1 ("Install all (1)"). */
+  allFrom?: number;
   /** An unknown one: the Launcher's Packages, searched for it. */
   onFind?: (need: T) => void;
   /** A refused one: the whole of what the CLI said. */
@@ -32,7 +34,7 @@ export function NeedsNotice<T extends NeedRow>({ title, text, needs, onInstall, 
       <div className="needs-head">
         <Icon name="package" className="needs-mark" />
         <p><b>{title}</b> {text}</p>
-        {onInstallAll && all.length > 1 && <Key size="sm" onClick={() => onInstallAll(all)}>Install all ({all.length})</Key>}
+        {onInstallAll && all.length >= Math.max(1, allFrom) && <Key size="sm" onClick={() => onInstallAll(all)}>Install all ({all.length})</Key>}
         <RemoveKey label="Hide until the file opens again" onClick={onHide} />
       </div>
       {rows.map((r) => <NeedLine key={`${r.kind}/${r.name}`} need={r} onInstall={onInstall} onFind={onFind} onDetails={onDetails} />)}
@@ -52,7 +54,7 @@ function NeedLine<T extends NeedRow>({ need: r, onInstall, onFind, onDetails }: 
   return (
     <div className={`needs-row ${state}`} data-need={r.name}>
       {w?.state === "working" ? <Spinner size={14} /> : <Icon name={state === "ok" || state === "done" ? "check" : state === "failed" ? "error" : "warning"} />}
-      <span className="needs-what">{needWhat(r)}<small>{r.sub ?? kindLabel(r.kind)}</small></span>
+      <span className="needs-what" title={needWhat(r)}><span>{needWhat(r)}</span><small>{r.sub ?? kindLabel(r.kind)}</small></span>
       <span className="needs-why">{w ? w.text : r.detail ?? needWords(r)}</span>
       <span className="needs-keys">
         {w?.state === "failed" && w.why && onDetails && <Key size="sm" onClick={() => onDetails(r)}>Details</Key>}
