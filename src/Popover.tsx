@@ -45,6 +45,7 @@ export function placeFloat(anchor: Box, box: { width: number; height: number }, 
 export function useFloat(anchor: RefObject<HTMLElement | null>, float: RefObject<HTMLElement | null>,
   { open = true, minWidth, onLeave, again, ...options }: FloatOptions & { open?: boolean; minWidth?: boolean; onLeave: () => void; again?: unknown }): CSSProperties {
   const [at, setAt] = useState<CSSProperties | null>(null);
+  const [grown, setGrown] = useState(0);
   const { side, align, gap } = options;
   useLayoutEffect(() => {
     if (!open) { setAt(null); return; }
@@ -55,7 +56,19 @@ export function useFloat(anchor: RefObject<HTMLElement | null>, float: RefObject
     const p = placeFloat(r, { width, height: b.height }, { width: innerWidth, height: innerHeight }, { side, align, gap });
     setAt({ top: p.top / z, left: p.left / z, ...(minWidth ? { minWidth: r.width / z } : {}),
       ...(p.room !== undefined ? { "--float-room": `${p.room / z}px` } : {}) } as CSSProperties);
-  }, [open, again, side, align, gap, minWidth]);  // eslint-disable-line react-hooks/exhaustive-deps -- refs
+  }, [open, again, grown, side, align, gap, minWidth]);  // eslint-disable-line react-hooks/exhaustive-deps -- refs
+  useEffect(() => {  // placed again when what it holds changes its size (a list that loads)
+    const el = float.current;
+    if (!open || !el || typeof ResizeObserver === "undefined") return;
+    let size = "";
+    const ro = new ResizeObserver(([e]) => {
+      const now = `${Math.round(e.contentRect.width)}×${Math.round(e.contentRect.height)}`;
+      if (size && now !== size) setGrown((n) => n + 1);
+      size = now;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, float]);
   const leave = useRef(onLeave);
   leave.current = onLeave;
   useEffect(() => {
@@ -73,12 +86,12 @@ export function useFloat(anchor: RefObject<HTMLElement | null>, float: RefObject
 }
 
 /** Drawn while open: `{open && <Popover anchor={keyRef} …/>}`. `bare` leaves the box to what it holds (a Menu). */
-export function Popover({ anchor, label, side, align, gap, role = "group", bare, className = "", onClose, children }: FloatOptions & {
-  /** The key it hangs from: a press on it is left to its own click, which toggles the popover. */
+export function Popover({ anchor, label, side, align, gap, bare, className = "", onClose, children }: FloatOptions & {
+  /** The key it hangs from: a press on it is left to its own click, which toggles the popover. The key itself, or a
+   *  wrapper that is `inline-flex` round it (an inline span's box is its line, not the key). */
   anchor: RefObject<HTMLElement | null>;
   /** What it holds (its aria-label). */
   label: string;
-  role?: "group" | "dialog";
   /** No popover box: only the float, for a Menu or a list with its own. */
   bare?: boolean;
   className?: string;
@@ -91,7 +104,7 @@ export function Popover({ anchor, label, side, align, gap, role = "group", bare,
   return createPortal(
     // a portal's keys still bubble up React's tree: not to the canvas or the notch it was opened from
     <div ref={box} className={`pop-float${bare ? "" : " popover"}${className ? ` ${className}` : ""}`} data-own-keys style={style}
-      role={bare ? undefined : role} aria-label={bare ? undefined : label} onKeyDown={(e) => e.stopPropagation()}>
+      role={bare ? undefined : "group"} aria-label={bare ? undefined : label} onKeyDown={(e) => e.stopPropagation()}>
       {children}
     </div>, document.body);
 }

@@ -3,6 +3,7 @@
 // room and held inside the window; placed in the page's own px at interface scale. A press outside, Esc, a wheel
 // elsewhere, a scroll that moves its key, or a resize closes it. The placement is the one the kit's Select uses. Driven in jsdom.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -145,4 +146,11 @@ test("keys pressed in it stay in it: a canvas or notch it was opened from doesn'
   await act(async () => { document.body.querySelector(".pop-float .in")!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); });
   assert.equal(reached, 0);
   await act(async () => root.unmount());
+});
+
+test("a popover taller than its room keeps its padding and border inside it: border-box, capped to --float-room", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "../src/ui.css"), "utf8");
+  const rule = css.match(/\.popover\.pop-float\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rule, /box-sizing:\s*border-box/, "else its 10 px padding and 1 px border run 22 px past the window");
+  assert.match(rule, /max-height:\s*var\(--float-room/);
 });

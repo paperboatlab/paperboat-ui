@@ -127,7 +127,7 @@ function Demo() {
               <Key kind="quiet" icon="output">Logs</Key>
               <Key kind="danger">Prune</Key>
               <Key round icon="kebab-vertical" label="More" onClick={() => setMenu((m) => !m)} />
-              <span ref={popKey}><Key kind="quiet" icon="settings-gear" aria-expanded={pop} onClick={() => setPop((p) => !p)}>Popover</Key></span>
+              <span ref={popKey} style={{ display: "inline-flex" }}><Key kind="quiet" icon="settings-gear" aria-expanded={pop} onClick={() => setPop((p) => !p)}>Popover</Key></span>
               {pop && <Popover anchor={popKey} label="Run options" side="above" align="end" onClose={() => setPop(false)}>
                 <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
                   <Key size="sm" kind="quiet" icon="debug-restart" aria-pressed>Loop the replay</Key>
