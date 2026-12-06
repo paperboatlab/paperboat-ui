@@ -5,7 +5,8 @@
 // quick add: the same search floating at the cursor (no scrim), its Enter saying what it does (`action`). Given
 // `line`, it opens on a line of text (an editor's "/" menu): under the line, its field touching it and the list
 // growing down; or, with no room below, above it, the field at the bottom touching the line and the list over it,
-// read bottom to top (the best match next to the field), so a changing result count never moves the field.
+// read bottom to top (the best match next to the field), so a changing result count never moves the field. `footer`
+// adds a line for the selected result over the keys: what Enter will do with it (quick add's splice into a wire).
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { fuzzy } from "./fuzzy.ts";
@@ -54,7 +55,7 @@ export function lineSide(line: SearchLine, height: number, viewport: number): { 
   return height <= below || below >= above ? { side: "below", room: below } : { side: "above", room: above };
 }
 
-export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", extra, onClose }: {
+export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", extra, footer, limit, onClose }: {
   items: SearchItem[];
   /** e.g. ["All", "Commands", "Files"]: the first shows everything. */
   scopes?: string[];
@@ -67,6 +68,11 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   action?: string;
   /** Rows for what is typed, after the results (a picker's Create “…” when nothing has that name). */
   extra?: (query: string) => SearchItem[];
+  /** A line for the selected result over the key footer: what Enter will do with it (a splice into a wire, or why it
+   *  can't). None when it gives nothing. */
+  footer?: (selected: SearchItem | undefined) => ReactNode;
+  /** At most this many results (a library's thousands of classes): the best ones. */
+  limit?: number;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -95,8 +101,9 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
       return m ? [{ it, at: m.at, score: m.score + (it.disabled ? 100 : 0), order }] : [];
     });
     if (query) hits.sort((a, b) => a.score - b.score || a.order - b.order);
-    return [...hits, ...(extra?.(query) ?? []).map((it, order) => ({ it, at: [] as number[], score: 0, order }))];
-  }, [items, query, scope, scopes, extra]);
+    return [...(limit === undefined ? hits : hits.slice(0, limit)), ...(extra?.(query) ?? []).map((it, order) => ({ it, at: [] as number[], score: 0, order }))];
+  }, [items, query, scope, scopes, extra, limit]);
+  const preview = footer?.(results[sel]?.it);
 
   const run = (n: number) => {
     const r = results[n];
@@ -178,6 +185,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
             );
           })}
         </div>
+        {preview !== undefined && preview !== null && preview !== false && <div className="search-preview" aria-live="polite">{preview}</div>}
         <div className="search-foot">
           <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
           <span><kbd>Enter</kbd> {action}</span>
