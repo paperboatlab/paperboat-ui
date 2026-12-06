@@ -5,3 +5,4 @@ export type { FileActions, FileEntry, FileLabels, FileTreeHandle } from "./FileT
 export { extOf, fileIconFor, mediaOf, AUDIO_EXTS, IMAGE_EXTS, VIDEO_EXTS, type FileTone } from "./types.ts";
 export { dropTarget, parentsOf } from "./tree.ts";
 export { FileHistory, FILE_STEPS, editUndoLabels, fileStepMenu, stepLabel, trackUndoFocus, undoFocus, useFileHistory, type FileFollow, type FileHistoryOptions, type FileOpReason, type FileOps, type FileStep, type Made, type Moved, type Stamp, type Trashed } from "./history.ts";
+export { Trash, type TrashItem } from "./Trash.tsx";
