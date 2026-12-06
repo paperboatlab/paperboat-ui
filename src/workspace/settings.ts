@@ -167,7 +167,9 @@ async function json(method: string, url: string, body?: unknown): Promise<unknow
 
 /** settings.json through an app's own server (Julix, Malachite): GET and PUT `url`, a keepalive PUT as the page
  *  goes, and the file as the server pushes it on its event stream (`{type: "settings", settings}`) when `listen` is
- *  given. `legacy` and `legacyName` are the app's old TOML, moved once (SettingsIO). */
+ *  given. `legacy` and `legacyName` are the app's old TOML, moved once (SettingsIO). Pass the page's one `listen`
+ *  (the app's own events use it too): a second `eventStream` would be the same stream, but an app's own EventSource
+ *  beside it would open a second connection to the server. */
 export function httpSettingsIO({ url = "/api/settings", listen, legacy, legacyName }: { url?: string; listen?: Listen } & Pick<SettingsIO, "legacy" | "legacyName"> = {}): SettingsIO {
   return {
     get: () => json("GET", url),
