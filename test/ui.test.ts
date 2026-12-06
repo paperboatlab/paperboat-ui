@@ -195,3 +195,15 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
   assert.match(ui, /input\.read-only[^{]*\{[^}]*background: transparent/, "a read-only field is out of its well");
   assert.match(ui, /\.seg\.read-only button \{ cursor: default; \}/);
 });
+
+test("data tables take the kit's .table (paperboat-ui#169): muted sans head, hairlines, mono cells, a tinted selected row", () => {
+  const c = css("ui.css");
+  const rule = (sel: string) => c.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.[\]()"=*>]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  assert.match(rule(".table"), /width: 100%;.*border-collapse: collapse;/);
+  assert.match(rule(".table th"), /var\(--font-sans\)/); assert.match(rule(".table th"), /color: var\(--text-muted\)/);
+  assert.match(rule(".table th"), /border-bottom: 1px solid var\(--line\)/); assert.match(rule(".table td"), /border-bottom: 1px solid var\(--line\)/);
+  assert.match(rule(".table tr:last-child td"), /border-bottom: 0/);
+  assert.match(rule(".table.mono td, .table .mono"), /var\(--font-mono\)/, "a grid of data, or one value, in mono");
+  assert.match(rule('.table tr[aria-selected="true"] td'), /color-mix\(in srgb, var\(--accent\) var\(--tint\), transparent\)/, "the selected row tinted with the accent");
+  assert.match(rule(".table.dense th, .table.dense td"), /padding: /, "a dense table for a dialog or a card");
+});

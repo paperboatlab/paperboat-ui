@@ -159,6 +159,17 @@ function Demo() {
             <Segmented label="Show" value={seg} onChange={setSeg} options={[{ value: "all", label: "All" }, { value: "kernels", label: "Kernels" }, { value: "stations", label: "Stations" }]} />
             <label style={{ display: "flex", gap: 8, alignItems: "center" }}><Switch label="Allow network" checked={on} onChange={setOn} /> Allow network</label>
             <label className="well" style={{ width: 280 }}><input defaultValue="Example@0.5" /><em>package</em></label>
+            {/* a data table (ui.css .table): a selected row, a value in mono; .dense in a card */}
+            <table className="table" style={{ border: "1px solid var(--line)", borderRadius: "var(--radius-md)" }}>
+              <thead><tr><th>Package</th><th>Version</th><th>Size</th></tr></thead>
+              <tbody>{[["Example", "0.5.1", "12 MB"], ["JulixPlot", "0.3.0", "48 MB", true], ["DifferentialEquations", "7.15.0", "310 MB"]].map(([n, v, z, sel]) => (
+                <tr key={n as string} aria-selected={sel ? true : undefined}><td><b>{n}</b></td><td className="mono">{v}</td><td className="mono">{z}</td></tr>
+              ))}</tbody>
+            </table>
+            <table className="table dense mono" style={{ width: 240 }}>
+              <thead><tr><th>t</th><th>θ</th><th>ω</th></tr></thead>
+              <tbody>{[["0.00", "0.600", "0.000"], ["0.05", "0.596", "−0.177"], ["0.10", "0.584", "−0.351"]].map((r) => <tr key={r[0]}>{r.map((v, i) => <td key={i}>{v}</td>)}</tr>)}</tbody>
+            </table>
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               <Spinner /> <Spinner size={22} />
               {(["paperboat", "simplicial", "articula", "julix", "malachite"] as const).map((a) => <AppMark key={a} app={a} size={40} label={a} />)}
