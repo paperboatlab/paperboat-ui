@@ -30,6 +30,23 @@ export type Runtime = {
   onStart?: () => void;
 };
 
+/** A session as paperboatd's runtimes peek sends it (paperboat docs/runtime.md, `GET /runtimes`), the fields every
+ *  app shows; each app's own (what it runs, its runtime's name) ride beside them. Times in seconds. */
+export type RuntimeSession = {
+  id: string;
+  backend: string;
+  state?: string;
+  uptime_s?: number;
+  idle_s?: number;
+  stats?: { cpu_percent?: number; memory_bytes?: number } | null;
+};
+
+/** A paperboatd session as the key's row: its id, how it runs, its times and memory from the session; its name,
+ *  language, what it runs now and its keys from the app (`busy`: it runs something). `row.id` replaces the session's. */
+export function sessionRuntime(s: RuntimeSession, { busy, ...row }: Omit<Runtime, "state" | "id"> & { id?: string; busy: boolean }): Runtime {
+  return { id: s.id, state: busy ? "busy" : "idle", via: s.backend, up: s.uptime_s, idle: s.idle_s, memory: s.stats?.memory_bytes ?? undefined, ...row };
+}
+
 export const STATE_WORDS: Record<RuntimeState, string> = { off: "not started", starting: "starting", idle: "idle", busy: "running", failed: "failed" };
 
 const LOGOS: Record<string, string> = { julia: "jl", python: "py", openmodelica: "mo", modelica: "mo", omc: "mo" };
