@@ -13,10 +13,10 @@ Object.assign(globalThis, { window: dom.window, document: dom.window.document, H
 for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-undo-test.mjs");
 await build({
-  stdin: { contents: 'export { FileTree, trackUndoFocus, undoFocus } from "./src/files/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } from "./src/files/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
 });
-const { FileTree, trackUndoFocus, undoFocus } = await import(pathToFileURL(out).href);
+const { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -57,4 +57,18 @@ test("undoFocus: where the focus was last, Files or an editor", async () => {
   assert.equal(undoFocus(), "editor", "a press elsewhere (a menu) keeps the last of the two");
   stop();
   await act(async () => root.unmount());
+});
+
+test("Edit › Undo's words follow the focus: the file step's name in Files, typing in an editor", async () => {
+  const stop = trackUndoFocus();
+  const host = document.getElementById("r")!, root = createRoot(host);
+  await act(async () => root.render(h(FileTree, { entries: [{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }], actions: {} })));
+  const steps = new FileHistory({ move: async () => {}, trash: async () => ({ id: "1", path: "" }), restore: async () => ({ path: "" }) });
+  steps.record({ kind: "move", items: [{ from: "src/fit.jl", to: "models/fit.jl" }] });
+  (host.querySelector("[role=treeitem]") as HTMLElement).focus();
+  assert.deepEqual(editUndoLabels(steps), { files: true, undo: "Undo move of fit.jl", redo: "Redo" });
+  (document.querySelector(".pb-editor textarea") as HTMLElement).focus();
+  assert.deepEqual(editUndoLabels(steps), { files: false, undo: "Undo typing", redo: "Redo typing" });
+  await act(async () => root.unmount());
+  stop();
 });

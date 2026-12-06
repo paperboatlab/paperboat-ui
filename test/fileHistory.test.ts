@@ -37,12 +37,13 @@ function disk(files: Record<string, string>) {
 }
 
 function history(ops: FileOps) {
-  const said: ToastNews[] = [], followed: string[] = [];
+  // the toasts as said, and their ids apart (a step's toast is updated in place, by its id)
+  const said: ToastNews[] = [], ids: (number | undefined)[] = [], followed: string[] = [];
   const h = new FileHistory(ops, {
-    show: (t) => { said.push(t); },
+    show: ({ id, ...t }) => { said.push(t); ids.push(id); },
     follow: { moved: (a, b) => followed.push(`moved ${a} ${b}`), trashed: (p) => followed.push(`trashed ${p}`), restored: (p) => followed.push(`restored ${p}`) },
   });
-  return { h, said, followed };
+  return { h, said, ids, followed };
 }
 
 test("a move: undo moves it back, redo moves it again; the toasts say so, with the other key", async () => {
@@ -50,7 +51,7 @@ test("a move: undo moves it back, redo moves it again; the toasts say so, with t
   const { h, said, followed } = history(d.ops);
   const step = h.record({ kind: "move", items: [{ from: "src/fit.jl", to: "models/fit.jl", expect: "f" }] });
   const t = h.toast(step);
-  assert.deepEqual({ ...t, actions: t.actions!.map((x) => x.label) }, { title: "Moved fit.jl to models/", detail: "was src/fit.jl", state: "done", actions: ["Undo"] });
+  assert.deepEqual({ ...t, id: undefined, actions: t.actions!.map((x) => x.label) }, { title: "Moved fit.jl to models/", detail: "was src/fit.jl", state: "done", id: undefined, actions: ["Undo"] });
   assert.equal(h.label().undo, "Undo move of fit.jl");
   assert.equal(h.label().redo, undefined);
   await h.undo();
@@ -94,7 +95,7 @@ test("Move to trash: undo restores it where it was, redo trashes it again", asyn
   d.trash.set("t9", ["data/data.csv", "x,y"]);
   const { h, said, followed } = history(d.ops);
   const step = h.record({ kind: "trash", items: [{ path: "data/data.csv", id: "t9" }] });
-  assert.deepEqual({ ...h.toast(step), actions: undefined }, { title: "Moved data.csv to the trash", detail: "from data/", state: "done", actions: undefined });
+  assert.deepEqual({ ...h.toast(step), actions: undefined, id: undefined }, { title: "Moved data.csv to the trash", detail: "from data/", state: "done", actions: undefined, id: undefined });
   assert.equal(h.label().undo, "Undo move to trash");
   await h.undo();
   assert.equal(d.fs.get("data/data.csv"), "x,y");
@@ -113,7 +114,7 @@ test("a copy undone goes to the trash, and a copy changed since still goes, with
   const d = disk({ "fit (copy).jl": "f2" });
   const { h, said } = history(d.ops);
   const step = h.record({ kind: "copy", items: [{ path: "fit (copy).jl", expect: "f" }], of: "fit.jl" });
-  assert.deepEqual({ ...h.toast(step), actions: undefined }, { title: "Duplicated fit.jl", detail: "as fit (copy).jl", state: "done", actions: undefined });
+  assert.deepEqual({ ...h.toast(step), actions: undefined, id: undefined }, { title: "Duplicated fit.jl", detail: "as fit (copy).jl", state: "done", actions: undefined, id: undefined });
   await h.undo();
   assert.equal(d.fs.has("fit (copy).jl"), false);
   assert.deepEqual(said.at(-1), { title: "Moved fit (copy).jl to the trash", detail: "changed since the copy · in the trash", state: "warning", actions: said.at(-1)!.actions });
@@ -135,6 +136,70 @@ test("several rows at once are one step; a new action clears redo; at most 50 st
   assert.equal(h.size, 50);
   h.clear();
   assert.equal(h.canUndo, false, "another folder or hub");
+});
+
+// a refusal changes nothing (the review of #207): what ran before it is put back, so the toast's "nothing changed" is true
+test("several rows: one refused partway puts back the ones already done; nothing changed, the step stays", async () => {
+  const d = disk({ "b/x": "x", "b/y": "y", "x": "newcomer" });
+  const { h, said } = history(d.ops);
+  h.record({ kind: "move", items: [{ from: "x", to: "b/x" }, { from: "y", to: "b/y" }] });
+  await h.undo();
+  assert.deepEqual([...d.fs.keys()].sort(), ["b/x", "b/y", "x"], "y went back to b/");
+  assert.deepEqual(said.at(-1), { title: "Couldn't undo the move", detail: "x is there now · nothing changed", state: "failed" });
+  assert.equal(h.canUndo, true, "the step stays, to try again");
+  d.fs.delete("x");
+  await h.undo();
+  assert.deepEqual([...d.fs.keys()].sort(), ["x", "y"]);
+});
+
+test("a carried file goes back to where the move put it when the file itself is refused", async () => {
+  const d = disk({ "n/a.md": "a", "n/a.png": "p", "a.md": "newcomer" });
+  const { h, said } = history(d.ops);
+  h.record({ kind: "move", items: [{ from: "a.md", to: "n/a.md" }], carried: { moved: [{ from: "a.png", to: "n/a.png" }] } });
+  await h.undo();
+  assert.deepEqual([...d.fs.keys()].sort(), ["a.md", "n/a.md", "n/a.png"]);
+  assert.equal(said.at(-1)!.detail, "a.md is there now · nothing changed");
+});
+
+test("a put-back that fails says so, and the step goes", async () => {
+  const d = disk({ "b/x": "x", "b/y": "y", "x": "newcomer" });
+  const ops: FileOps = { ...d.ops, move: async (from, to, expect) => { if (from === "y") throw new Error("the disk is full"); return d.ops.move(from, to, expect); } };
+  const { h, said } = history(ops);
+  h.record({ kind: "move", items: [{ from: "x", to: "b/x" }, { from: "y", to: "b/y" }] });
+  await h.undo();
+  assert.equal(said.at(-1)!.detail, "x is there now · part of it was done", "the put-back failed: not \"nothing changed\"");
+  assert.equal(h.canUndo, false, "where it stands isn't the step's any more");
+});
+
+test("an error with no reason (the network, a 500) doesn't claim nothing changed", async () => {
+  const d = disk({ "b/x": "x" });
+  const { h, said } = history({ ...d.ops, move: async () => { throw new Error("Failed to fetch"); } });
+  h.record({ kind: "move", items: [{ from: "x", to: "b/x" }] });
+  await h.undo();
+  assert.deepEqual(said.at(-1), { title: "Couldn't undo the move", detail: "Failed to fetch", state: "failed" });
+});
+
+test("redo of Move to trash is checked with the stamp the restore left, and warns when it changed", async () => {
+  const d = disk({});
+  d.trash.set("t9", ["a.jl", "1"]);
+  const { h, said } = history(d.ops);
+  h.record({ kind: "trash", items: [{ path: "a.jl", id: "t9" }] });
+  await h.undo();
+  d.fs.set("a.jl", "typed since");
+  await h.redo();
+  assert.equal(d.fs.has("a.jl"), false);
+  assert.deepEqual({ ...said.at(-1)!, actions: undefined }, { title: "Moved a.jl to the trash", detail: "changed since the undo · in the trash", state: "warning", actions: undefined });
+});
+
+test("the step's toast turns into what happened: undone from the keys, it says so and offers Redo", async () => {
+  const d = disk({ "b/x": "x" });
+  const { h, said, ids } = history(d.ops);
+  const step = h.record({ kind: "move", items: [{ from: "x", to: "b/x" }] });
+  const first = h.toast(step);
+  assert.equal(typeof first.id, "number");
+  await h.undo();
+  assert.equal(ids.at(-1), first.id, "the same toast, updated");
+  assert.equal(said.at(-1)!.actions![0].label, "Redo");
 });
 
 test("a toast's Undo is always its own step, wherever the stack is", async () => {

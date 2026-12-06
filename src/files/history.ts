@@ -13,7 +13,8 @@ export type Stamp = unknown;
 /** Something a step made (a new file, a copy): where it is, its stamp, and its trash id while undone. */
 export type Made = { path: string; expect?: Stamp; trash?: string };
 export type Moved = { from: string; to: string; expect?: Stamp };
-export type Trashed = { path: string; id: string };
+/** `expect`: the stamp its restore left (an undo), so a redo is checked like any step. */
+export type Trashed = { path: string; id: string; expect?: Stamp };
 
 export type FileStep =
   | { kind: "create"; items: Made[] }
@@ -48,8 +49,9 @@ export type FileFollow = {
 };
 
 export type FileHistoryOptions = {
-  /** Shows a toast (the app's `useToasts().show`). */
-  show?: (news: ToastNews) => void;
+  /** Shows a toast, or updates the one with the same `id` (the app's `useToasts().show`): a step's toast turns into
+   *  what happened to it. */
+  show?: (news: ToastNews & { id?: number }) => unknown;
   follow?: FileFollow;
   /** Steps kept; the oldest goes past it. */
   depth?: number;
@@ -84,11 +86,13 @@ export function stepLabel(step: FileStep): string {
   }
 }
 
-/** The toast for a step just done (or redone). */
-function doneNews(step: FileStep): ToastNews {
+/** The toast for a step just done (or redone; `changed`: a redo of Move to trash found it changed since the undo). */
+function doneNews(step: FileStep, changed = false): ToastNews {
   switch (step.kind) {
     case "custom": return { title: `Done: ${step.label}`, state: "done" };
-    case "trash": return { title: `Moved ${subject(step)} to the trash`, detail: step.items.length === 1 ? `from ${where(step.items[0].path)}` : undefined, state: "done" };
+    case "trash":
+      if (changed) return { title: `Moved ${subject(step)} to the trash`, detail: "changed since the undo · in the trash", state: "warning" };
+      return { title: `Moved ${subject(step)} to the trash`, detail: step.items.length === 1 ? `from ${where(step.items[0].path)}` : undefined, state: "done" };
     case "move": {
       const one = step.items[0];
       if (isRename(step) && step.items.length === 1) return { title: `Renamed ${nameOf(one.from)} to ${nameOf(one.to)}`, state: "done" };
@@ -154,9 +158,17 @@ export class FileHistory {
     return step;
   }
 
-  /** The toast for an action just done, with an Undo key that always undoes this step. */
-  toast(step: FileStep): ToastNews {
-    return { ...doneNews(step), actions: [{ label: "Undo", run: () => { void this.undoStep(step); } }] };
+  /** The toast for an action just done, with an Undo key that always undoes this step. Its `id` is the step's: an
+   *  undo or redo later updates that toast in place. */
+  toast(step: FileStep): ToastNews & { id: number } {
+    return { ...doneNews(step), id: this.idOf(step), actions: [{ label: "Undo", run: () => { void this.undoStep(step); } }] };
+  }
+
+  private ids = new WeakMap<FileStep, number>();
+  private idOf(step: FileStep) {
+    let id = this.ids.get(step);
+    if (id === undefined) { id = Date.now() + Math.random(); this.ids.set(step, id); }
+    return id;
   }
 
   undo() { const s = this.past.at(-1); return s ? this.undoStep(s) : Promise.resolve(); }
@@ -186,14 +198,20 @@ export class FileHistory {
     if (!from.includes(step)) return;   // already undone (a second press of the toast's key)
     const { show, follow, before } = this.options;
     await before?.();
+    // each operation done pushes its opposite: a refusal partway puts them back, so a refusal changes nothing
+    const done: Back[] = [];
     let changed = false;
     try {
-      changed = redo ? await this.forward(step) : await this.back(step);
+      changed = redo ? await this.forward(step, done) : await this.back(step, done);
     } catch (e) {
       const reason = (e as { reason?: FileOpReason }).reason;
       const why = e instanceof Error ? e.message : String(e);
-      show?.({ title: `Couldn't ${redo ? "redo" : "undo"} the ${failVerb(step)}`, detail: `${why} · nothing changed`, state: "failed" });
-      if (reason === "missing" || reason === "trash-gone") { this.remove(step); this.changed(); }
+      let whole = true;
+      for (const b of done.reverse()) { try { await b(); } catch { whole = false; } }
+      // "nothing changed" only when the server said why (a FileOpReason) and all that ran was put back
+      const tail = !whole ? " · part of it was done" : reason ? " · nothing changed" : "";
+      show?.({ title: `Couldn't ${redo ? "redo" : "undo"} the ${failVerb(step)}`, detail: `${why}${tail}`, state: "failed" });
+      if (!whole || reason === "missing" || reason === "trash-gone") { this.remove(step); this.changed(); }
       follow?.done?.();
       return;
     }
@@ -202,8 +220,8 @@ export class FileHistory {
     else this.future.push(step);
     this.changed();
     follow?.done?.();
-    const news = redo ? doneNews(step) : undoneNews(step, changed);
-    show?.({ ...news, actions: [redo ? { label: "Undo", run: () => { void this.undoStep(step); } } : { label: "Redo", run: () => { void this.redoStep(step); } }] });
+    const news = redo ? doneNews(step, changed) : undoneNews(step, changed);
+    show?.({ ...news, id: this.idOf(step), actions: [redo ? { label: "Undo", run: () => { void this.undoStep(step); } } : { label: "Redo", run: () => { void this.redoStep(step); } }] });
   }
 
   private remove(step: FileStep) {
@@ -211,71 +229,98 @@ export class FileHistory {
     this.future = this.future.filter((s) => s !== step);
   }
 
-  /** Undo: returns whether something had changed since (the warning). */
-  private async back(step: FileStep): Promise<boolean> {
+  /** Undo: returns whether something had changed since (the warning). Pushes onto `done` how to put back each
+   *  operation it ran. */
+  private async back(step: FileStep, done: Back[]): Promise<boolean> {
     const { ops } = this, f = this.options.follow;
     let changed = false;
     switch (step.kind) {
       case "custom": await step.undo(); break;
       case "create": case "copy":
         for (const m of [...step.items].reverse()) {
-          const r = await ops.trash(m.path, m.expect);
+          const r = await ops.trash(m.path, m.expect), was = m.path;
           m.trash = r.id;
           changed ||= !!r.changed;
-          f?.trashed?.(m.path);
+          f?.trashed?.(was);
+          done.push(async () => { const x = await ops.restore(r.id, was); m.path = x.path; m.expect = x.expect; m.trash = undefined; f?.restored?.(x.path); });
         }
         break;
       case "move":
-        for (const c of [...(step.carried?.copied ?? [])].reverse()) { const r = await ops.trash(c.path, c.expect); c.trash = r.id; }
-        for (const c of [...(step.carried?.moved ?? [])].reverse()) await ops.move(c.to, c.from, c.expect);
+        for (const c of [...(step.carried?.copied ?? [])].reverse()) {
+          const r = await ops.trash(c.path, c.expect), was = c.path;
+          c.trash = r.id;
+          done.push(async () => { const x = await ops.restore(r.id, was); c.path = x.path; c.expect = x.expect; c.trash = undefined; });
+        }
+        for (const c of [...(step.carried?.moved ?? [])].reverse()) {
+          const r = await ops.move(c.to, c.from, c.expect), had = c.expect;
+          done.push(async () => { const x = await ops.move(c.from, c.to, r ? r.expect : undefined); c.expect = x ? x.expect : had; });
+        }
         for (const m of [...step.items].reverse()) {
-          const r = await ops.move(m.to, m.from, m.expect);
+          const had = m.expect, r = await ops.move(m.to, m.from, m.expect);
           m.expect = r ? r.expect : undefined;
           f?.moved?.(m.to, m.from);
+          done.push(async () => { const x = await ops.move(m.from, m.to, m.expect); m.expect = x ? x.expect : had; f?.moved?.(m.from, m.to); });
         }
         break;
       case "trash":
         for (const t of [...step.items].reverse()) {
-          const r = await ops.restore(t.id, t.path);
-          t.path = r.path;
+          const was = { path: t.path, id: t.id }, r = await ops.restore(t.id, t.path);
+          t.path = r.path; t.expect = r.expect;
           f?.restored?.(r.path);
+          done.push(async () => { const x = await ops.trash(r.path, r.expect); t.id = x.id; t.path = was.path; t.expect = undefined; f?.trashed?.(r.path); });
         }
         break;
     }
     return changed;
   }
 
-  private async forward(step: FileStep): Promise<boolean> {
+  /** Redo: returns whether something had changed since the undo (a trash step's warning). */
+  private async forward(step: FileStep, done: Back[]): Promise<boolean> {
     const { ops } = this, f = this.options.follow;
+    let changed = false;
     switch (step.kind) {
       case "custom": await step.redo(); break;
       case "create": case "copy":
         for (const m of step.items) {
           if (!m.trash) continue;
-          const r = await ops.restore(m.trash, m.path);
+          const was = { path: m.path, trash: m.trash }, r = await ops.restore(m.trash, m.path);
           m.path = r.path; m.expect = r.expect; m.trash = undefined;
           f?.restored?.(r.path);
+          done.push(async () => { const x = await ops.trash(r.path, r.expect); m.trash = x.id; m.path = was.path; f?.trashed?.(r.path); });
         }
         break;
       case "move":
         for (const m of step.items) {
-          const r = await ops.move(m.from, m.to, m.expect);
+          const had = { expect: m.expect, carried: step.carried }, r = await ops.move(m.from, m.to, m.expect);
           m.expect = r ? r.expect : undefined;
           if (r && r.carried) step.carried = r.carried;   // the server carries again what goes with it
           f?.moved?.(m.from, m.to);
+          done.push(async () => {
+            // what it carried this time goes back first, then the file
+            for (const c of [...(r?.carried?.copied ?? [])].reverse()) await ops.trash(c.path, c.expect);
+            for (const c of [...(r?.carried?.moved ?? [])].reverse()) await ops.move(c.to, c.from, c.expect);
+            const x = await ops.move(m.to, m.from, m.expect);
+            m.expect = x ? x.expect : had.expect; step.carried = had.carried;
+            f?.moved?.(m.to, m.from);
+          });
         }
         break;
       case "trash":
         for (const t of step.items) {
-          const r = await ops.trash(t.path);
-          t.id = r.id;
+          const was = t.id, r = await ops.trash(t.path, t.expect);
+          t.id = r.id; t.expect = undefined;
+          changed ||= !!r.changed;
           f?.trashed?.(t.path);
+          done.push(async () => { const x = await ops.restore(r.id, t.path); t.path = x.path; t.expect = x.expect; t.id = was; f?.restored?.(x.path); });
         }
         break;
     }
-    return false;
+    return changed;
   }
 }
+
+/** How to put back one operation a step ran (a refusal partway). */
+type Back = () => Promise<void>;
 
 /** The stack for a window, kept across renders; the component redraws when it changes. `ops` and `options` are
  *  read when a step runs, so they may be new each render. */
@@ -315,7 +360,16 @@ export function trackUndoFocus() {
   return () => { if (--tracking === 0) document.removeEventListener("focusin", onFocus, true); };
 }
 
-/** Where Edit › Undo acts: "files" when the file tree had the focus last, "editor" when an editor had it, else null. */
+/** Where Edit › Undo acts: "files" when the file tree had the focus last, "editor" when an editor had it, else null.
+ *  It follows the focus only while something tracks it: a mounted `useFileHistory`, or `trackUndoFocus()`. */
 export function undoFocus(): "files" | "editor" | null {
   return lastFocus;
+}
+
+/** Edit › Undo and Redo's words, following the focus: Files' step while the tree had it last ("Undo move of fit.jl"),
+ *  else the editor's ("Undo typing"). `files`: they act on Files (run `h.undo()`), else on the editor. */
+export function editUndoLabels(h: FileHistory): { files: boolean; undo: string; redo: string } {
+  if (undoFocus() !== "files") return { files: false, undo: "Undo typing", redo: "Redo typing" };
+  const l = h.label();
+  return { files: true, undo: l.undo ?? "Undo", redo: l.redo ?? "Redo" };
 }
