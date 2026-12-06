@@ -254,6 +254,11 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.full > .dialog-head h2 { font-size: var(--size-md); }
 .dialog.full > :not(.dialog-head, .dialog-actions) { flex: 1; min-height: 0; }
 .dialog.full > .dialog-actions { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
+/* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
+.well.ask { min-height: 32px; }
+.well.ask em { flex: none; font: var(--size-3xs) var(--font-sans); }
+.ask-choice { display: flex; }
+.ask-choice .select-wrap { flex: 1; }
 
 /* ── menus and toasts ── */
 .menu { min-width: 220px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); padding: 5px; z-index: 50; }

@@ -2,11 +2,13 @@
 import { StrictMode, useRef, useState } from "react";
 import type { Runtime } from "../src/runtimes.ts";
 import { ImageEditor } from "../src/media/index.ts";
+import type { Ask } from "../src/AskDialog.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, languageFor, orderTabs, tabMenu, type EditorSettings } from "../src/editor/index.ts";
 import { About, AppMark, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
+import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, Notifications, Panel, PanelsKey, Pill, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 
 const RUNTIMES: Runtime[] = [
   { id: "jl", name: "Julia 1.11.6", lang: "julia@1.11.6", state: "busy", via: "podman", up: 2520, memory: 1.2 * 2 ** 30, cpu: 87, now: "cell [4] in step-response-5cm · 0.6 s", note: "used by 5 cells in 3 notes", onInterrupt: () => {}, onRestart: () => {}, onStop: () => {} },
@@ -64,6 +66,9 @@ function Demo() {
   const [quick, setQuick] = useState(new URLSearchParams(location.search).has("quick"));
   const notes = useToasts();
   const { toasts, show, dismiss } = notes;
+  const rename = (): Ask => ({ title: "Rename", label: "Path in the folder", value: "src/pendulum.jl", ok: "Rename", run: (to) => notes.show({ title: `Renamed to ${to}` }) });
+  const trash = (): Ask => ({ title: "Move pendulum.jl to the trash?", note: "It goes to .julix/trash in the folder, so it can come back.", ok: "Move to trash", danger: true, run: () => {} });
+  const [ask, setAsk] = useState<Ask | null>(() => ({ rename, trash } as Record<string, () => Ask>)[new URLSearchParams(location.search).get("ask") ?? ""]?.() ?? null);
   const [edTheme, setEdTheme] = useState(new URLSearchParams(location.search).get("ed") || DEFAULT_EDITOR_THEME);
   const [edKeys, setEdKeys] = useState<EditorSettings["keymap"]>("standard");
   const [saveKeys] = useState(() => [{ key: "Mod-s", preventDefault: true, run: () => { notes.show({ title: "Saved pendulum.jl" }); return true; } }]);
@@ -150,6 +155,8 @@ function Demo() {
               <Key onClick={() => setDialog(true)}>Open dialog</Key>
               <Key onClick={() => setQuick(true)}>Quick add on a wire</Key>
               <Key onClick={() => setEditing(true)}>Full-window dialog</Key>
+              <Key onClick={() => setAsk(rename())}>Rename…</Key>
+              <Key onClick={() => setAsk(trash())}>Move to trash…</Key>
               <Key onClick={() => setAbout("articula")}>About</Key>
               <Key onClick={() => show({ title: "Pulled julia", detail: "ghcr.io/paperboatlab/julia · 412 MB", state: "done" })}>Toast</Key>
               <Key onClick={() => show({ title: "Pull failed", detail: "no network", state: "failed" })}>Failed toast</Key>
@@ -184,6 +191,7 @@ function Demo() {
           <ImageEditor src="out/marks/paperboat/icon.png" name="icon.png" onCancel={() => setEditing(false)} onSave={() => setEditing(false)} />
         </Dialog>
       )}
+      {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />
       {about && <About app={about as "articula"} role="Acausal physical modelling on OpenModelica" version="0.1.0" paperboat="0.1.0-alpha.3" info="omc 1.24.0 · protocol articula/0 · commit 9938032" repo={`paperboatlab/${about}`}
         credits={[["OpenModelica (omc)", "compiles and simulates models", "OSMC-PL / GPL-3.0", "https://openmodelica.org"], ["three.js", "the 3D view", "MIT", "https://threejs.org"]]} onClose={() => setAbout(null)} />}
