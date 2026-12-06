@@ -233,6 +233,10 @@ test("theme scope classes: .theme-light and .theme-dark set every token the them
     assert.deepEqual([...need].filter((k) => !s.has(k)), [], `${cls}: every token the theme changes`);
     for (const [k, v] of s) assert.equal(v, want.get(k), `${cls} ${k}: the theme's own value`);
   }
+  const raw = read("tokens.css");
+  assert.equal(raw.match(/\/\* Theme scopes/g)?.length, 1, "one note on the scopes, the one over them");
+  assert.match(raw, /\/\* Theme scopes[^]*?\*\/\n\.theme-light \{/, "the note sits over .theme-light");
+  assert.ok(raw.startsWith("/* Paperboat design tokens"), "the file opens with what it is");
   assert.match(t, /\.theme-light \{[^}]*color-scheme: light;[^}]*color: var\(--text\);/);
   assert.match(t, /\.theme-dark \{[^}]*color-scheme: dark;[^}]*color: var\(--text\);/);
   for (const app of ["simplicial", "articula", "julix", "malachite"]) {
