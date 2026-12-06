@@ -244,3 +244,34 @@
 .param-hint b { display: block; font: 500 var(--size-xs)/1.35 var(--font-mono); color: var(--text); }
 .param-hint small { display: block; font: var(--size-2xs)/1.35 var(--font-mono); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .param-hint em { font: normal var(--size-xs) var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* A flow drawn read-only, without React Flow (FlowPreview.tsx, paperboat-ui#163): plates with their ports on a
+   dotted ground, the wires between them (a step wire thicker, with its arrow), dashed frames round groups and
+   dashed stubs naming the block a wire leaves the part for. A subsystem or story is a plate on a plate. Every
+   class is fp-, so an app's own rules (a .out, a .step) never reach it. */
+.fp-wrap { position: relative; margin: 0 8px 8px; }
+.fp-canvas { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-panel); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; cursor: grab; touch-action: none; }
+.fp-canvas:active { cursor: grabbing; }
+.fp-sheet { position: relative; }
+.fp-wires { position: absolute; inset: 0; pointer-events: none; fill: none; stroke: var(--line-ink); stroke-width: 1.2px; }
+.fp-wires .fp-step { stroke-width: 2px; }
+.fp-wires .fp-arrow { fill: var(--line-ink); stroke: none; }
+.fp-wires .fp-stub-wire { stroke-dasharray: 3 3; }
+.fp-block { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.fp-plate { position: relative; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: center; background: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: var(--radius-md); }
+.fp-plate b { padding: 0 2px; font: 500 0.85em/1.15 var(--font-mono); letter-spacing: -0.02em; color: var(--text); text-align: center; white-space: nowrap; }
+.fp-block.fp-group .fp-plate { border: 1.5px solid var(--line-ink); box-shadow: 3px 3px 0 -1px var(--surface-raised), 3px 3px 0 0 var(--line-strong); }
+.fp-port { position: absolute; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--surface-raised); border: 1px solid var(--line-ink); box-sizing: border-box; }
+.fp-port.fp-in { left: -4px; }
+.fp-port.fp-out { right: -4px; background: var(--line-ink); }
+.fp-cap { font-size: 1.05em; line-height: 1.1; color: var(--text-muted); white-space: nowrap; }
+.fp-frame { position: absolute; border: 1px dashed var(--line-strong); border-radius: var(--radius-md); pointer-events: none; }
+.fp-frame span { position: absolute; top: 2px; left: 6px; font: 500 var(--size-3xs) var(--font-sans); color: var(--text-muted); white-space: nowrap; }
+.fp-stub { position: absolute; transform: translateY(-50%); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+.fp-tools { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin-top: 2px; }
+.fp-zoom { padding: 0 6px 0 2px; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.fp-subsystem { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 16px 12px; }
+.fp-subsystem-plate { display: flex; flex-direction: column; align-items: center; min-width: 120px; padding: 14px 16px; background: var(--surface-raised); border: 1.5px solid var(--line-ink); border-radius: var(--radius-md); box-shadow: 3px 3px 0 -1px var(--surface-raised), 3px 3px 0 0 var(--line-strong); }
+.fp-subsystem-plate small { color: var(--text-muted); font-size: var(--size-2xs); }
+.fp-subsystem-ports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.fp-subsystem-ports.fp-in { align-items: flex-end; } .fp-subsystem-ports.fp-in li::after { content: " ●"; } .fp-subsystem-ports.fp-out li::before { content: "● "; }
