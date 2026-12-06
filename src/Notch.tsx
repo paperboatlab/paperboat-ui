@@ -167,11 +167,8 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
     };
     if (!drops?.length) return void delete el.dataset.drop;
     const whole = () => [el, ...el.querySelectorAll<HTMLElement>("[data-notch-fit]")].every((x) => x.scrollWidth <= x.clientWidth + 1);
-    // measured against the whole room: the margin that centres the last shape would hold a grown content short of it,
-    // and what was dropped would never come back
-    const margin = el.style.marginLeft;
-    el.style.marginLeft = "0px";
-    try { set(notchDrops(drops, (d) => (set(d), whole()))); } finally { el.style.marginLeft = margin; }
+    // measured against the whole room: the content never shrinks for its centring margin (parts.css, flex: none)
+    set(notchDrops(drops, (d) => (set(d), whole())));
   };
   useLayoutEffect(() => fit.current());
   const dropsKey = drops?.join(" ") ?? "";
