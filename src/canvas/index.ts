@@ -27,5 +27,5 @@ export { iconValid, isOn, plateSize, iconNodes, CELL, CORNER, DASH, FILL, FONT, 
 export * from "./bindings.ts";
 export { useWireBends } from "./wireBends.tsx";
 export { ConnectionLine } from "./ConnectionLine.tsx";
-export * from "./flowPreview.ts";
+export { GROUP_KIND, previewLayout, type PreviewFrame, type PreviewLayout, type PreviewPlate, type PreviewStub, type PreviewWire } from "./flowPreview.ts";
 export { FlowPreview, SubsystemPlate, type FlowPreviewProps } from "./FlowPreview.tsx";
