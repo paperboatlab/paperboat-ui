@@ -34,6 +34,9 @@ import "@paperboatlab/ui/ui.css";
 import { Key, Rail, ThemePicker } from "@paperboatlab/ui";
 ```
 
+A list of things with one of them in detail (the Launcher's pages, the block library) is `ui.css`'s `.item-list`,
+`.item-row`, `.item-mark`, `.detail-head` and `.detail-card`; the Toolkits components draw with them.
+
 Each app sets `data-app` on `<html>` (`paperboat`, `simplicial`, `articula`, `julix`, `malachite`) for
 its accent.
 

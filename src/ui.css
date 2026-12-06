@@ -74,6 +74,64 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .table.dense { font-size: var(--size-2xs); }
 .table.dense th, .table.dense td { padding: 3px var(--space-2); }
 .table.dense.mono td, .table.dense .mono { font-size: var(--size-3xs); }
+/* ── lists and details (paperboat-ui#158; ui-example.html §10 "Lists and details"): a list of things at the left, one
+   of them at the right. From the Launcher's Runtimes, Hubs, Stations and Toolkits pages (ToolkitList, ToolkitHead and
+   ToolkitCard draw with them). The list is a listbox of .item-row options (aria-selected), under .item-group headings;
+   a row is a mark, a name with what it is in small mono, and its end (a pill, a count) ── */
+.item-list, .item-row, .item-mark, .detail-head, .detail-card, .detail-card-head { box-sizing: border-box; }
+
+/* the list: a row each, under its group's heading */
+.item-list { padding: var(--space-2); display: flex; flex-direction: column; gap: 2px; }
+.item-list > [role="group"] { display: flex; flex-direction: column; gap: 2px; }
+.item-group { padding: var(--space-2) var(--space-2) 2px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.item-row { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: var(--space-2); border-radius: var(--radius-md); cursor: pointer; border: 1px solid transparent; }
+.item-row:hover { background: var(--row-hover); }
+.item-row[aria-selected="true"] { background: var(--surface-raised); border-color: var(--line); }
+.item-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.item-row-name { min-width: 0; }
+.item-row b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item-row small { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* dense: one line, what it is at the end (a dialog's list) */
+.item-row.dense { grid-template-columns: 24px 1fr auto; gap: var(--space-2); padding: 3px var(--space-2) 3px 3px; }
+.item-row.dense .item-mark { width: 24px; height: 24px; border-radius: var(--radius-sm); }
+.item-row.dense .item-mark .pb-icon { width: 15px; height: 15px; }
+.item-row.dense .item-row-name { display: flex; align-items: baseline; gap: var(--space-2); }
+.item-row.dense .item-row-name small { margin-left: auto; flex: none; font-size: var(--size-3xs); }
+.item-row.dense:not([aria-selected="true"]) b { font-weight: 500; }
+
+/* the mark: an icon (or two or three letters, in mono) in a tile, dashed while the thing isn't there (not installed) */
+.item-mark { width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; font: 600 var(--size-xs) var(--font-mono); color: var(--text); background: var(--surface-sunken); border: 1px solid var(--line); flex: none; }
+.item-mark.big { width: 44px; height: 44px; border-radius: var(--radius-lg); font-size: var(--size-md); }
+.item-mark .pb-icon { width: 20px; height: 20px; }
+.item-mark.big .pb-icon { width: 24px; height: 24px; }
+.item-mark.absent { background: none; border-style: dashed; color: var(--text-muted); }
+/* its own art (a toolkit's icon, Toolkit.art): fills the icon's room, its colours its own; greyed while not there */
+.item-mark.art > :is(img, svg) { width: 20px; height: 20px; object-fit: contain; }
+.item-mark.big.art > :is(img, svg) { width: 24px; height: 24px; }
+.item-row.dense .item-mark.art > :is(img, svg) { width: 15px; height: 15px; }
+.item-mark.art.absent > :is(img, svg) { opacity: 0.55; filter: grayscale(1); }
+
+/* one item at the right: its head (big mark, name and version, tags, keys at the end), then its cards */
+.detail-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; }
+.detail-head.flush { padding: var(--space-2) 0; }  /* in a page that pads its own */
+.detail-head-text { min-width: 0; flex: 1; }
+.detail-name { font: 600 24px var(--font-display); letter-spacing: -0.01em; line-height: 1.1; }
+.detail-name small { font: 400 var(--size-md) var(--font-mono); color: var(--text-muted); margin-left: var(--space-2); }
+.detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.detail-tags .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.detail-end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.detail-card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.detail-card-head { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.detail-card-head:last-child { border-bottom: 0; }
+.detail-card-head b { font: 600 var(--size-md) var(--font-display); }
+.detail-card-head .detail-end { gap: 6px; }
+.detail-count { font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.detail-text { padding: var(--space-3) var(--space-4); margin: 0; }
+.detail-text.failed { color: var(--danger-text); }
+.detail-text code { font: var(--size-xs) var(--font-mono); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.detail-card-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.detail-card-foot .detail-end { gap: var(--space-2); }
+
 /* a hairline between groups of keys in a bar, a dock or a tool strip */
 .sep, .lsep { width: 1px; height: 18px; flex: none; background: var(--line); }
 /* nothing here yet: a line in a list (.empty-note), or the middle of an empty card (.empty-state) */

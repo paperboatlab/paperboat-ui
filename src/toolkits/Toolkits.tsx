@@ -12,7 +12,7 @@ import { shortRepo, toolkitGroups, toolkitState, type Toolkit } from "./toolkits
  *  toolkit's own icon, in its place when it has one. `big` in a head. */
 export function ToolkitMark({ installed = true, big, icon = "extensions", art }: { installed?: boolean; big?: boolean; icon?: IconName; art?: ReactNode }) {
   return (
-    <span className={`tk-mark${big ? " big" : ""}${installed ? "" : " absent"}${art ? " art" : ""}`} aria-hidden="true">
+    <span className={`item-mark${big ? " big" : ""}${installed ? "" : " absent"}${art ? " art" : ""}`} aria-hidden="true">
       {art ?? <Icon name={icon} size={big ? 22 : undefined} />}
     </span>
   );
@@ -43,10 +43,10 @@ export function ToolkitRow({ toolkit, selected, onSelect, sub, end, icon, title,
     onSelect?.();
   };
   return (
-    <div className={`tk-row${dense ? " dense" : ""}${toolkit.installed ? "" : " absent"}`} role="option" aria-selected={!!selected} tabIndex={0} title={title}
+    <div className={`item-row tk-row${dense ? " dense" : ""}${toolkit.installed ? "" : " absent"}`} role="option" aria-selected={!!selected} tabIndex={0} title={title}
       data-toolkit={toolkit.name} onClick={onSelect} onKeyDown={onKey}>
       <ToolkitMark installed={toolkit.installed} icon={icon} art={toolkit.art} />
-      <span className="tk-row-name"><b>{toolkit.name}</b>{what !== undefined && what !== null && what !== "" && <small>{what}</small>}</span>
+      <span className="item-row-name"><b>{toolkit.name}</b>{what !== undefined && what !== null && what !== "" && <small>{what}</small>}</span>
       {end === undefined ? <ToolkitPill toolkit={toolkit} /> : end ?? (dense ? null : <span />)}
     </div>
   );
@@ -69,11 +69,11 @@ export function ToolkitList<T extends Toolkit>({ toolkits, selected, onSelect, l
 }) {
   const row = (t: T) => <ToolkitRow key={t.name} toolkit={t} selected={t.name === selected} onSelect={() => onSelect(t)} sub={sub?.(t)} end={end?.(t)} icon={icon?.(t)} dense={dense} />;
   return (
-    <div className="tk-list" role="listbox" aria-label={label}>
+    <div className="item-list tk-list" role="listbox" aria-label={label}>
       {before}
       {toolkitGroups(toolkits).map((run, i) => run.group ? (
         <div key={`${run.group}-${i}`} role="group" aria-label={run.group}>
-          <div className="tk-group">{run.group}</div>
+          <div className="item-group">{run.group}</div>
           {run.toolkits.map(row)}
         </div>
       ) : <Fragment key={i}>{run.toolkits.map(row)}</Fragment>)}
@@ -85,18 +85,18 @@ export function ToolkitList<T extends Toolkit>({ toolkits, selected, onSelect, l
  *  app's keys at the end (`actions`). `flush`: no padding at the sides, in a page that pads its own. */
 export function ToolkitHead({ toolkit, tags, actions, flush }: { toolkit: Toolkit; tags?: ReactNode; actions?: ReactNode; flush?: boolean }) {
   return (
-    <div className={`tk-head${flush ? " flush" : ""}`}>
+    <div className={`detail-head tk-head${flush ? " flush" : ""}`}>
       <ToolkitMark big art={toolkit.art} />
-      <div className="tk-head-text">
-        <div className="tk-name">{toolkit.name}{toolkit.version && <small>{toolkit.version}</small>}</div>
-        <div className="tk-tags">
+      <div className="detail-head-text">
+        <div className="detail-name tk-name">{toolkit.name}{toolkit.version && <small>{toolkit.version}</small>}</div>
+        <div className="detail-tags">
           {toolkit.repo && <Tag>{shortRepo(toolkit.repo)}</Tag>}
           {toolkit.licence && <Tag>{toolkit.licence}</Tag>}
           {toolkit.kind && <Tag>{toolkit.kind}</Tag>}
           {tags}
         </div>
       </div>
-      {actions && <span className="tk-end">{actions}</span>}
+      {actions && <span className="detail-end">{actions}</span>}
     </div>
   );
 }
@@ -114,14 +114,14 @@ export function ToolkitCard({ title, count, actions, text, failed, foot, childre
   label?: string;
 }) {
   return (
-    <section className="tk-card" aria-label={label ?? (typeof title === "string" ? title : undefined)}>
+    <section className="detail-card tk-card" aria-label={label ?? (typeof title === "string" ? title : undefined)}>
       {title !== undefined && (
-        <div className="tk-card-head"><b>{title}</b>{count !== undefined && <span className="tk-count">{count}</span>}
-          {actions && <span className="tk-end">{actions}</span>}</div>
+        <div className="detail-card-head"><b>{title}</b>{count !== undefined && <span className="detail-count">{count}</span>}
+          {actions && <span className="detail-end">{actions}</span>}</div>
       )}
-      {text !== undefined && <p className={`tk-text${failed ? " failed" : ""}`}>{text}</p>}
+      {text !== undefined && <p className={`detail-text${failed ? " failed" : ""}`}>{text}</p>}
       {children}
-      {foot && <div className="tk-card-foot">{foot}</div>}
+      {foot && <div className="detail-card-foot">{foot}</div>}
     </section>
   );
 }
