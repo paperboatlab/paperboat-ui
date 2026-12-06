@@ -39,7 +39,10 @@ test("useToasts' fail and copy show those toasts; a clipboard that refuses fails
   await act(async () => { await toasts.copy("~/lab/a.psf", "Path"); });
   refuse = true;
   await act(async () => { await toasts.copy("x", "Link"); });
+  // outside a secure context there is no clipboard: a failed toast, never a throw
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  await act(async () => { await toasts.copy("y", "Link"); });
   assert.deepEqual(written, ["~/lab/a.psf"]);
-  assert.deepEqual(toasts.toasts.map((t) => [t.title, t.detail, t.state]), [["Couldn't do that", "boom", "failed"], ["Path copied", "~/lab/a.psf", "done"], ["Couldn't do that", "not allowed", "failed"]]);
+  assert.deepEqual(toasts.toasts.map((t) => [t.title, t.detail, t.state]), [["Couldn't do that", "boom", "failed"], ["Path copied", "~/lab/a.psf", "done"], ["Couldn't do that", "not allowed", "failed"], ["Couldn't do that", "Cannot read properties of undefined (reading 'writeText')", "failed"]]);
   await act(async () => root.unmount());
 });

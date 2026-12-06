@@ -37,8 +37,9 @@ export function useToasts() {
   /** Something the user asked for failed: "Couldn't do that" (or `title`) and the error's words; it stays. Fits
    *  straight into a promise's catch: `api.save(p).catch(fail)`. */
   const fail = useCallback((e: unknown, title?: string) => show(failedToast(e, title)), [show]);
-  /** Put `text` on the clipboard and say so ("Path copied"), or fail if the clipboard refuses. */
-  const copy = useCallback((text: string, what: string) => navigator.clipboard.writeText(text).then(() => { show(copiedToast(text, what)); }, (e) => { fail(e); }), [show, fail]);
+  /** Put `text` on the clipboard and say so ("Path copied"), or fail if the clipboard refuses or there is none (a page
+   *  served over plain http has no navigator.clipboard). */
+  const copy = useCallback((text: string, what: string) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => { show(copiedToast(text, what)); }, (e) => { fail(e); }), [show, fail]);
   return { toasts, show, dismiss, log, seenAt, markSeen, clearLog, fail, copy };
 }
 
