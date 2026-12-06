@@ -584,12 +584,13 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-scope { font: var(--size-meta) var(--font-mono); padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-sunken)); color: var(--accent-text); }
 .search-list { padding: 6px; max-height: 330px; overflow: auto; }
 .search-group { padding: 8px 10px 4px; }
-.search-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; font-size: var(--size-sm); cursor: pointer; transition: background var(--motion); }
+.search-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 8px; font-size: var(--size-sm); cursor: pointer; transition: background var(--motion); }
 .search-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
 .search-row .pb-icon { color: var(--text-muted); }
 .search-row[aria-selected="true"] .pb-icon { color: var(--accent-text); }
 .search-row mark { background: none; color: var(--accent-text); font-weight: 700; }
 .search-row small { color: var(--text-muted); font-size: var(--size-meta); margin-left: 8px; }
+.search-row > :nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* a long detail (a class's package) ends in "…" inside the box (articula#208) */
 .search-row.unavailable { opacity: 0.5; }
 .search-empty { padding: 18px 12px; font-size: var(--size-sm); color: var(--text-muted); }
 /* the selected result's preview (`footer`): what Enter will do with it; a refusal in words, in the danger text */

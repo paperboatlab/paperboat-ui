@@ -7,6 +7,8 @@ import { MenuBar } from "../src/Menus.tsx";
 import { MessageList } from "../src/Messages.tsx";
 import { DebugDock, Dock } from "../src/Dock.tsx";
 import { Key } from "../src/Key.tsx";
+import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
+import { Search, type SearchItem } from "../src/Search.tsx";
 import { Notch, NotchChip, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
 import type { NotchPeek } from "../src/notch.ts";
 import { FileRail, FileTree, type FileEntry } from "../src/files/index.ts";
@@ -34,6 +36,9 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
       <NotchTime value={t.toFixed(1)} unit="/ 6 s" />
       <NotchSep className="demo-chip" />
       <NotchChip className="demo-chip" title="Run settings: the solver and the clock step">RK45 · dt 0.01 s</NotchChip>
+      <NotchSep />
+      {/* ⋯ floats out of the notch: a disabled item's reason is whole, however little room the notch has (articula#209) */}
+      <MenuKey kind="quiet" round icon="kebab-vertical" label="More" menu="Station and check" items={MORE} side="above" align="end" gap={12} />
     </Notch>
   );
 }
@@ -67,6 +72,20 @@ const COMMANDS: Command[] = [
   { id: "system", label: "System", menu: "view", group: "theme", checked: true, run: () => {} },
 ];
 
+const WHY = "add a public parameter or an input/output first";
+const MORE: MenuEntry[] = [
+  { id: "export", label: "Export station…", disabled: true, why: WHY, run: () => {} },
+  { id: "start", label: "Start in Simplicial", disabled: true, why: WHY, run: () => {} },
+  "-",
+  { id: "check", label: "Check model", shortcut: "Ctrl Shift C", run: () => {} },
+];
+/** Quick add's rows (articula#208): a class's long package path ends in "…" inside the box. */
+const PARTS: SearchItem[] = ["Modelica.Electrical.Analog.Basic.Resistor", "Modelica.Thermal.HeatTransfer.Components.ConvectiveResistor",
+  "Modelica.Electrical.Spice3.Semiconductors.ModelcardRESISTOR", "Modelica.Electrical.QuasiStatic.SinglePhase.Basic.Resistor"].map((n) => {
+  const dot = n.lastIndexOf(".");
+  return { id: n, label: n.slice(dot + 1), detail: n.slice(0, dot), group: "Parts", run: () => {} };
+});
+
 function Parts() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
   useTheme(theme);
@@ -75,6 +94,7 @@ function Parts() {
   const [paused, setPaused] = useState(true);
   const [runs, setRuns] = useState(0);
   const [openVar, setOpenVar] = useState<string | null>("kd_theta");
+  const [adding, setAdding] = useState(q.get("add") !== null);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gridTemplateRows: "44px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header className="panel" style={{ gridColumn: "1 / -1", flexDirection: "row", alignItems: "center", padding: "0 6px", overflow: "visible", zIndex: 5 }}>
@@ -96,7 +116,9 @@ function Parts() {
         <div style={{ display: "flex", minHeight: 0, padding: "0 0 14px", background: "var(--surface-panel)", borderRadius: 12 }}>
           <div className="bay" style={{ flex: 1, display: "flex", position: "relative" }}>
             <div className="panel" style={{ flex: 1, padding: 12, position: "relative" }}>
-              <span className="canvas-tools" style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 4 }}><Key size="sm">−</Key><Key size="sm">+</Key></span>
+              <span className="canvas-tools" style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 4 }}><Key size="sm">−</Key><Key size="sm">+</Key>
+                <Key size="sm" onClick={() => setAdding(true)}>Add a part… /</Key></span>
+              {adding && <Search items={PARTS} at={{ x: 420, y: 160 }} limit={12} action="add" placeholder="Add a part…" onClose={() => setAdding(false)} />}
             </div>
             <RunNotch running={running} runs={runs} onRun={() => { setRunning(!running); if (!running) setRuns(runs + 1); }} />
           </div>
