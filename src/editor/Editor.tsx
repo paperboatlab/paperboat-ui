@@ -4,13 +4,13 @@
 // From the legacy kit's CodeEditor; the app no longer passes a grammar or a linter, only a language.
 // The keys are Standard, Vim's or Helix's (settings.keymap): the mode goes ahead of the other keymaps,
 // the app's own keys (`keys`) ahead of the mode, and `:w` runs the app's Save (its Mod-s key).
-import { useEffect, useRef } from "react";
-import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { Compartment, EditorState, Prec, Transaction, type Extension, type StateEffect } from "@codemirror/state";
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
   drawSelection, dropCursor, rectangularSelection, crosshairCursor, runScopeHandlers, type KeyBinding,
 } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyField, historyKeymap, indentWithTab, isolateHistory } from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus, type CompletionSource } from "@codemirror/autocomplete";
@@ -21,6 +21,7 @@ import { completionOf } from "./completion.ts";
 import type { Language, Session } from "./language.ts";
 import { paletteOf, themeExtension } from "./themes/index.ts";
 import { keymapMode, saveKey, type EditorSettings } from "./settings.ts";
+import type { DocStates } from "./history.ts";
 
 export { DEFAULT_EDITOR_SETTINGS, type EditorSettings } from "./settings.ts";
 
@@ -83,7 +84,43 @@ export type EditorProps = {
   readOnly?: boolean;
   onPos?: (pos: EditorPos) => void;
   onView?: (view: EditorView | null) => void;
+  /** The file's path: with `states`, its history, selection and scroll are kept when the editor unmounts and come
+   *  back on the next mount of the same path (a tab shown again). */
+  path?: string;
+  /** The window's kept states (`new DocStates()`, one for the tab strip). */
+  states?: DocStates;
 };
+
+/** What the editor leaves in `DocStates`: CodeMirror's own JSON (history included) and the scroll (CodeMirror's
+ *  snapshot, applied once the new view has measured its lines, so a long file's scroll isn't cut short). */
+type KeptView = { json: unknown; scroll: StateEffect<unknown> };
+
+/** Steps kept per file (CodeMirror's default is 100). */
+const DEPTH = 200;
+
+/** The text changed from elsewhere (git, another editor, the disk read again) as one step of its own, tagged
+ *  `reload`: Ctrl Z goes back to what was there. Only the part that differs is replaced, so the caret stays when
+ *  it is outside it. Returns whether anything changed. */
+export function reloadText(view: EditorView, text: string): boolean {
+  const spec = reloadSpec(view.state, text);
+  if (!spec) return false;
+  view.dispatch(spec);
+  return true;
+}
+
+function reloadSpec(state: EditorState, text: string) {
+  const old = state.doc.toString();
+  if (old === text) return null;
+  let a = 0;
+  const n = Math.min(old.length, text.length);
+  while (a < n && old.charCodeAt(a) === text.charCodeAt(a)) a++;
+  let b = 0;
+  while (b < n - a && old.charCodeAt(old.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
+  return {
+    changes: { from: a, to: old.length - b, insert: text.slice(a, text.length - b) },
+    annotations: [Transaction.userEvent.of("reload"), isolateHistory.of("full" as const)],
+  };
+}
 
 const posOf = (state: EditorState): EditorPos => {
   const sel = state.selection.main;
@@ -91,12 +128,16 @@ const posOf = (state: EditorState): EditorPos => {
   return { line: line.number, col: sel.head - line.from + 1, selected: sel.to - sel.from };
 };
 
-/** One document; remount (`key`) for another. `value` is the initial text, then the editor owns it. */
+/** One document; remount (`key`) for another. `value` is the initial text, then the editor owns it (a change from
+ *  elsewhere while it shows goes in with `reloadText`). With `path` and `states` its history outlives the mount. */
 export function Editor({
-  value, onChange, language, session, settings, appTheme, ariaLabel, keys, completions, extra, base, readOnly, onPos, onView,
+  value, onChange, language, session, settings, appTheme, ariaLabel, keys, completions, extra, base, readOnly, onPos, onView, path, states,
 }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  // the scroll as the editor leaves: read while it is still on the page (an unmount's effects run after it is gone)
+  const leftAt = useRef<StateEffect<unknown> | null>(null);
+  useLayoutEffect(() => () => { leftAt.current = view.current?.scrollSnapshot() ?? null; }, []);
   const change = useRef(onChange);
   change.current = onChange;
   const pos = useRef(onPos);
@@ -119,42 +160,57 @@ export function Editor({
   const readOnlyExt = () => (readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []);
 
   useEffect(() => {
-    const instance = new EditorView({
-      state: EditorState.create({
-        doc: value,
-        extensions: [
-          c.mode.of(keymapMode(settings.keymap)),  // first: ahead of the keymaps below
-          appKeysFirst,
-          keymap.of((keys ?? []).map((k) => ({ ...k, scope: "pb-app" }))),
-          saveKey.of(keys?.find((k) => k.key === "Mod-s")?.run ?? (() => false)),
-          lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), dropCursor(),
-          rectangularSelection(), crosshairCursor(), indentOnInput(), highlightSelectionMatches(), search({ top: true }),
-          tabKey(language),
-          keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, ...closeBracketsKeymap, ...completionKeymap]),
-          language.grammar(),
-          c.theme.of(themeExt()),
-          c.font.of(geometry(settings)),
-          c.wrap.of(settings.wrap ? EditorView.lineWrapping : []),
-          c.tab.of(EditorState.tabSize.of(settings.tabSize)),
-          c.auto.of(autoExt()),
-          c.brackets.of(bracketExt()),
-          c.lint.of(lintExt()),
-          c.git.of(gitExt()),
-          c.extra.of(extra ?? []),
-          c.readOnly.of(readOnlyExt()),
-          EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
-          EditorView.updateListener.of((u) => {
-            if (u.docChanged) change.current?.(u.state.doc.toString());
-            if (u.docChanged || u.selectionSet) pos.current?.(posOf(u.state));
-          }),
-        ],
+    const extensions: Extension[] = [
+      c.mode.of(keymapMode(settings.keymap)),  // first: ahead of the keymaps below
+      appKeysFirst,
+      keymap.of((keys ?? []).map((k) => ({ ...k, scope: "pb-app" }))),
+      saveKey.of(keys?.find((k) => k.key === "Mod-s")?.run ?? (() => false)),
+      lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history({ minDepth: DEPTH }), drawSelection(), dropCursor(),
+      rectangularSelection(), crosshairCursor(), indentOnInput(), highlightSelectionMatches(), search({ top: true }),
+      tabKey(language),
+      keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, ...closeBracketsKeymap, ...completionKeymap]),
+      language.grammar(),
+      c.theme.of(themeExt()),
+      c.font.of(geometry(settings)),
+      c.wrap.of(settings.wrap ? EditorView.lineWrapping : []),
+      c.tab.of(EditorState.tabSize.of(settings.tabSize)),
+      c.auto.of(autoExt()),
+      c.brackets.of(bracketExt()),
+      c.lint.of(lintExt()),
+      c.git.of(gitExt()),
+      c.extra.of(extra ?? []),
+      c.readOnly.of(readOnlyExt()),
+      EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged) change.current?.(u.state.doc.toString());
+        if (u.docChanged || u.selectionSet) pos.current?.(posOf(u.state));
       }),
-      parent: host.current!,
-    });
+    ];
+    // the history kept for this path: as it was when the text is the same, else with the change as one more step
+    const kept = path && states ? states.take<KeptView>(path, value) : undefined;
+    let state: EditorState;
+    try {
+      state = kept
+        ? EditorState.fromJSON(kept.data.json, { extensions }, { history: historyField })
+        : EditorState.create({ doc: value, extensions });
+    } catch {
+      state = EditorState.create({ doc: value, extensions });   // a kept state that no longer reads: start afresh
+    }
+    if (kept && !kept.same) { const spec = reloadSpec(state, value); if (spec) state = state.update(spec).state; }
+    const instance = new EditorView({ state, parent: host.current! });
     view.current = instance;
+    // the scroll as it was left, once the view has laid out its lines (sooner, a long file's is cut short)
+    // until then it is still the scroll to keep (React's StrictMode unmounts a new view at once, before it applies)
+    let scroll = kept?.same ? kept.data.scroll : undefined;
+    if (scroll) requestAnimationFrame(() => { if (view.current === instance && scroll) instance.dispatch({ effects: scroll }); scroll = undefined; });
     onView?.(instance);
     pos.current?.(posOf(instance.state));
+    // live in the store while it shows: a rename moves it, a trash means it keeps nothing when it unmounts
+    const detach = path && states
+      ? states.attach(path, () => ({ text: instance.state.doc.toString(), data: { json: instance.state.toJSON({ history: historyField }), scroll: scroll ?? leftAt.current ?? instance.scrollSnapshot() } satisfies KeptView }))
+      : undefined;
     return () => {
+      detach?.();
       onView?.(null);
       instance.destroy();
       view.current = null;
