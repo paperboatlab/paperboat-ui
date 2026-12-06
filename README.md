@@ -41,8 +41,8 @@ Each app sets `data-app` on `<html>` (`paperboat`, `simplicial`, `articula`, `ju
 its accent.
 
 Part of a page in the other theme, whatever the page's (a light and a dark preview side by side), takes
-`.theme-light` or `.theme-dark` from `tokens.css`: that theme's surface, text and line roles and the app's accent
-in it. Never copy a theme's tokens into an app.
+`.theme-light` or `.theme-dark` from `tokens.css`: every token that theme changes, at its value there, and the
+app's accent in it. Never copy a theme's tokens into an app.
 
 ## Check
 

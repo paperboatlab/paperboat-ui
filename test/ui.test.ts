@@ -208,7 +208,7 @@ test("data tables take the kit's .table (paperboat-ui#169): muted sans head, hai
   assert.match(rule(".table.dense th, .table.dense td"), /padding: /, "a dense table for a dialog or a card");
 });
 
-test("theme scope classes: .theme-light and .theme-dark hold the theme's surface, text and line roles (paperboat-ui#172)", () => {
+test("theme scope classes: .theme-light and .theme-dark set every token the theme changes, to its value (paperboat-ui#172)", () => {
   const t = css("tokens.css");
   // the effective value of each token in a theme: the :root blocks in order, then (dark) the dark ones
   const blocks = [...t.matchAll(/(?:^|\n)([^{}@\n][^{}]*?)\s*\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(",").map((s) => s.trim()), body: m[2] }));
@@ -218,13 +218,20 @@ test("theme scope classes: .theme-light and .theme-dark hold the theme's surface
     for (const b of blocks) if (b.sel.includes(":root") || (dark && b.sel.includes(':root[data-theme="dark"]'))) for (const [k, v] of decls(b.body)) out.set(k, v);
     return out;
   };
+  const light = effective(false), dark = effective(true);
+  // what a scope must set: every token whose value differs between the themes, and every token drawn from one
+  // (declared at the root, a var() there resolves with the page's theme, not the scope's)
+  const need = new Set([...dark.keys()].filter((k) => light.get(k) !== dark.get(k)));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [k, v] of light) if (!need.has(k) && [...v.matchAll(/var\((--[\w-]+)/g)].some((m) => need.has(m[1]))) { need.add(k); grew = true; }
+  }
+  assert.ok(need.has("--surface-panel") && need.has("--row-hover") && need.has("--accent-select"));
   const scope = (cls: string) => new Map(decls(blocks.find((b) => b.sel.includes(cls))?.body ?? ""));
-  const ROLES = ["--surface-ground", "--surface-panel", "--surface-raised", "--surface-sunken", "--surface-well", "--surface-float", "--well-shadow",
-    "--text", "--text-muted", "--line", "--line-strong", "--line-ink", "--dots", "--focus", "--danger", "--danger-text"];
-  for (const [cls, dark] of [[".theme-light", false], [".theme-dark", true]] as const) {
-    const s = scope(cls), want = effective(dark);
-    for (const r of ROLES) assert.equal(s.get(r), want.get(r), `${cls} ${r}: the theme's own value`);
-    for (const [k, v] of s) assert.equal(v, want.get(k), `${cls} ${k}: no value the theme doesn't have`);
+  for (const [cls, want] of [[".theme-light", light], [".theme-dark", dark]] as const) {
+    const s = scope(cls);
+    assert.deepEqual([...need].filter((k) => !s.has(k)), [], `${cls}: every token the theme changes`);
+    for (const [k, v] of s) assert.equal(v, want.get(k), `${cls} ${k}: the theme's own value`);
   }
   assert.match(t, /\.theme-light \{[^}]*color-scheme: light;[^}]*color: var\(--text\);/);
   assert.match(t, /\.theme-dark \{[^}]*color-scheme: dark;[^}]*color: var\(--text\);/);
