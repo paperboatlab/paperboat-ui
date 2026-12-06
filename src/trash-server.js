@@ -6,6 +6,7 @@
 // plain folder the app's own (`.julix/trash/`, `.articula/trash/`). Undo and redo in Files hand back the stamp an
 // action left (a file's size and time, a folder's entries); a step that no longer fits the disk is refused with a
 // reason (`TrashError`), and nothing changes.
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -89,8 +90,9 @@ export class FolderTrash {
     const st = stampOf(abs);
     if (!st) throw new TrashError(`${rel} isn't there now`, "missing");
     const p = path.relative(this.root, abs).split(path.sep).join("/");
-    let id = now.toISOString().replace(/[:.]/g, "-");
-    while (fs.existsSync(path.join(this.dir, id))) id += "x";
+    // the time, and a random part: an id is never used twice, so an undo step's id can't reach a later entry
+    let id;
+    do id = `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`; while (fs.existsSync(path.join(this.dir, id)));
     const dest = path.join(this.dir, id, p);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.renameSync(abs, dest);

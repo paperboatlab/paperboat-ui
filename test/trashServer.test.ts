@@ -27,6 +27,14 @@ test("Move to trash: <trash>/<id>/<path> and trashed.json; the list newest first
   assert.deepEqual(meta, { path: "data/data.csv", kind: "file", time: "2026-12-06T10:00:00.000Z", actor: "Julix" });
   assert.deepEqual(f.trash.list().map((t) => t.path), ["old-fit.jl", "data/data.csv"]);
   assert.notEqual(a.id, b.id);
+  // the same moment twice, after the first entry left: still a new id (an undo step holding the first must not reach it)
+  const at = new Date("2026-12-06T12:00:00Z");
+  fs.writeFileSync(path.join(f.root, "x.jl"), "1");
+  const x1 = f.trash.put("x.jl", { now: at }); f.trash.restore(x1.id);
+  const x2 = f.trash.put("x.jl", { now: at });
+  assert.notEqual(x1.id, x2.id);
+  assert.deepEqual(reason(() => f.trash.restore(x1.id))?.[0], "trash-gone");
+  f.trash.restore(x2.id); fs.rmSync(path.join(f.root, "x.jl"));
   fs.rmSync(path.join(f.root, "data"), { recursive: true });
   const back = f.trash.restore(a.id);
   assert.equal(back.path, "data/data.csv", "its folder made again");
