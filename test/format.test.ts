@@ -1,0 +1,44 @@
+// Numbers and sizes as every app writes them (paperboat-ui#166): a true minus, short numbers, byte sizes.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { formatBytes, formatNumber, minus, MINUS } from "../src/format.ts";
+import { runtimeLine } from "../src/runtimes.ts";
+import { valueText } from "../src/variables.ts";
+import { matrixPeek } from "../src/canvas/bindings.ts";
+
+test("every hyphen-minus becomes the true minus (U+2212), the exponent's too", () => {
+  assert.equal(MINUS, "−");
+  assert.equal(minus("-1.5e-3"), "−1.5e−3");
+  assert.equal(minus("-1, -2"), "−1, −2");
+  assert.equal(minus("3"), "3");
+});
+
+test("a number to so many significant digits, its trailing zeros gone, with a true minus", () => {
+  assert.equal(formatNumber(-0.5), "−0.5");
+  assert.equal(formatNumber(1234.5678), "1235");
+  assert.equal(formatNumber(3.14159265, 6), "3.14159");
+  assert.equal(formatNumber(2), "2");
+  assert.equal(formatNumber(-1.23456e-9), "−1.235e−9");
+  assert.equal(formatNumber(0), "0");
+  assert.equal(formatNumber(NaN), "NaN");
+  assert.equal(formatNumber(-Infinity), "−∞");
+  assert.equal(formatNumber(Infinity), "∞");
+});
+
+test("a byte size in binary steps: B, KB, MB, GB; one decimal under ten", () => {
+  assert.equal(formatBytes(0), "0 B");
+  assert.equal(formatBytes(512), "512 B");
+  assert.equal(formatBytes(1536), "1.5 KB");
+  assert.equal(formatBytes(20 * 1024), "20 KB");
+  assert.equal(formatBytes(3 * 2 ** 20), "3 MB");
+  assert.equal(formatBytes(310 * 2 ** 20), "310 MB");
+  assert.equal(formatBytes(1.2 * 2 ** 30), "1.2 GB");
+  assert.equal(formatBytes(40 * 2 ** 30), "40 GB");
+  assert.equal(formatBytes(-1), "–", "an unknown size");
+});
+
+test("the kit's own copies write the same", () => {
+  assert.equal(runtimeLine({ id: "a", name: "a", lang: "julia", state: "idle", memory: 1.2 * 2 ** 30 }), "session · 1.2 GB");
+  assert.equal(valueText(-0.000123456789), "−0.000123457");
+  assert.deepEqual(matrixPeek([[-1, 2], [3, -4e-7]]), [["−1", "2"], ["3", "−4.0e−7"]]);
+});

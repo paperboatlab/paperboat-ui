@@ -21,6 +21,7 @@ import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, laneRange, laneTic
 import { findTrigger, spectrum, toCsv, valueAt } from "./math.ts";
 import type { ScopeChannel as Channel, TapPort } from "./types.ts";
 import { scopeWidget } from "./widget.ts";
+import { formatNumber } from "../format.ts";
 
 export type ScopeMode = "time" | "xy" | "fft";
 export type TimeSpanMode = "tracking" | "squishing";
@@ -66,7 +67,7 @@ const DRAWS: DrawStyle[] = ["line", "line+points", "points", "smooth"];
 const dashOf = (k: number) => (k < 6 ? [] : k < 12 ? [6, 4] : [1.5, 3]);
 const colourOf = (k: number, _css: CSSStyleDeclaration, from?: Element | null) => token(`--trace-${(k % 8) + 1}`, seriesColor(k, from), from);
 /** A lane's tick label: short, with a true minus. */
-const tick = (v: number) => String(+v.toPrecision(4)).replace("-", "−");
+const tick = (v: number) => formatNumber(v);
 const fmt = formatCoord;
 const download = (name: string, href: string) => {
   const a = document.createElement("a");

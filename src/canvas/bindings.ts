@@ -3,6 +3,7 @@
 // resolves and checks them (variables.values); nothing here evaluates a formula.
 
 import type { ParamDef, ParamValue, Station, Variable, Variables } from "./types.ts";
+import { formatNumber, minus } from "../format.ts";
 
 export type Ref = { var: string } | { expr: string };
 export const isRef = (v: unknown): v is Ref => typeof v === "object" && v !== null && ("var" in v || "expr" in v);
@@ -184,7 +185,7 @@ export function matrixOf(value: unknown): number[][] | undefined {
 export const PEEK_MAX = 8;
 const short = (n: number) => {
   const a = Math.abs(n), far = a >= 1e5 || (a > 0 && a < 1e-3);
-  return (far ? n.toExponential(1).replace("e+", "e") : String(Number(n.toPrecision(4)))).replaceAll("-", "−");
+  return far ? minus(n.toExponential(1).replace("e+", "e")) : formatNumber(n);
 };
 /** A matrix's values as its hover shows them: up to `PEEK_MAX` rows and columns, past that the first ones and an
  *  ellipsis row (⋮) and column (…); each number short (4 significant digits; past 1e5 or under 1e-3, 1.2e6). */

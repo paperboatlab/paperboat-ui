@@ -2,8 +2,8 @@
 // latest value as a host sends it (Simplicial: run.cpp matrix_text / points_text); and the Graph's caption.
 // Pure, so tests and apps agree.
 import type { ScopeChannel } from "../scope/types.ts";
+import { minus } from "../format.ts";
 
-const minus = (s: string) => s.replace("-", "−");
 /** How many values a Display lists, by card size, before it shows only the first ones and an ellipsis (#24, #349). */
 export const SHOWN = 6;
 const SHOWN_BY_SIZE: Record<string, number> = { compact: SHOWN, normal: SHOWN, large: 16, xlarge: 32 };

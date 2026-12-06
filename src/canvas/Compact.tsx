@@ -9,6 +9,7 @@ import { connectorHint, hasIconPorts, placeIconPorts, placePorts, portHint, port
 import type { BlockDef, Connectors, IconDef, ParamValue } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 import { Spinner } from "../Spinner.tsx";
+import { minus } from "../format.ts";
 
 export function Glyph({ name }: { name: string }) {
   return (
@@ -22,7 +23,7 @@ export function Glyph({ name }: { name: string }) {
 
 /** A param as the caption shows it: a bound one by its variable's name or formula (#36). */
 const show = (v: ParamValue | undefined) =>
-  isRef(v) ? ("var" in v ? v.var : `ƒ ${v.expr}`) : typeof v === "number" ? String(+v.toFixed(4)).replace("-", "−") : typeof v === "boolean" ? (v ? "on" : "off") : String(v ?? "");
+  isRef(v) ? ("var" in v ? v.var : `ƒ ${v.expr}`) : typeof v === "number" ? minus(String(+v.toFixed(4))) : typeof v === "boolean" ? (v ? "on" : "off") : String(v ?? "");
 
 /**
  * The caption's value: `{k}` and `{min}…{max}` with the block's params filled in. `{den:poly}` reads
