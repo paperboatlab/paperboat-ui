@@ -20,13 +20,15 @@ export type EditorSettings = {
   lint: boolean;
   /** The keys: Standard, or Vim's or Helix's modes. */
   keymap: "standard" | "vim" | "helix";
+  /** A file opened only to look at it shows in the strip's one preview tab (openTab); off: every open is kept. */
+  previewTabs: boolean;
   /** The user's own themes: a base and the colours it changes. */
   themes?: Record<string, ThemeSpec>;
 };
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
   theme: "fleet", fontSize: 12.5, font: "mono", lineHeight: 20,
-  tabSize: 4, wrap: false, autocomplete: true, brackets: true, lint: true, keymap: "standard",
+  tabSize: 4, wrap: false, autocomplete: true, brackets: true, lint: true, keymap: "standard", previewTabs: true,
 };
 
 /** The app's Save (its Mod-s key), which `:w` runs. */

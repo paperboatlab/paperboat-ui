@@ -41,8 +41,13 @@ export type FileLabels = {
   empty?: string;
 };
 
+/** How a file opens: `keep` false for a look (a click, Enter: a preview tab), true for a double click (a kept tab). */
+export type OpenWay = { keep: boolean };
+
 export type FileActions = {
-  onOpen?: (entry: FileEntry) => void;
+  /** A file's row was clicked or took Enter (keep: false), or was double-clicked (keep: true): openTab's `keep`.
+   *  A host that ignores the second argument opens on the click, as before. */
+  onOpen?: (entry: FileEntry, how?: OpenWay) => void;
   /** A folder's row was pressed (it also opens or closes): a picker choosing where to save. */
   onFolder?: (entry: FileEntry) => void;
   onNewFile?: (parent?: FileEntry) => void;
@@ -183,7 +188,8 @@ export const FileTree = forwardRef<FileTreeHandle, {
             }}
             onDragOver={(e) => over(e, entry)}
             onDrop={(e) => land(e, entry)}
-            onClick={() => { if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry); }}
+            onClick={() => { if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry, { keep: false }); }}
+            onDoubleClick={entry.kind === "file" && actions.onOpen ? () => actions.onOpen!(entry, { keep: true }) : undefined}
             onKeyDown={(e) => {
               const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
               if (mod && !e.altKey && k === "z") {   // never Ctrl Y (the shortcut registry)
@@ -198,7 +204,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
               } else if (e.key === "Enter") {
                 e.preventDefault();
                 if (entry.kind === "folder") toggle(entry.path);
-                else actions.onOpen?.(entry);
+                else actions.onOpen?.(entry, { keep: false });
               } else if (e.key === "F2" && actions.onRename) {
                 e.preventDefault();
                 actions.onRename(entry);
@@ -243,7 +249,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
           >
             {actions.onNewFile && item(labels.newFile ?? "New file…", () => actions.onNewFile?.(parentOf(menu.entry)))}
             {actions.onNewFolder && item(labels.newFolder ?? "New folder…", () => actions.onNewFolder?.(parentOf(menu.entry)))}
-            {menu.entry && actions.onOpen && menu.entry.kind === "file" && item(labels.open ?? "Open", () => actions.onOpen?.(menu.entry!))}
+            {menu.entry && actions.onOpen && menu.entry.kind === "file" && item(labels.open ?? "Open", () => actions.onOpen?.(menu.entry!, { keep: false }))}
             {menu.entry && actions.onRename && <hr />}
             {menu.entry && actions.onRename && item(labels.rename ?? "Rename…", () => actions.onRename?.(menu.entry!))}
             {menu.entry && actions.onDuplicate && menu.entry.kind === "file" && item(labels.duplicate ?? "Duplicate…", () => actions.onDuplicate?.(menu.entry!))}
