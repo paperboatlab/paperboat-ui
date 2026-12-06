@@ -398,6 +398,23 @@
   --file-folder: #cdb98e; --file-amber: #d6bd7a; --file-green: #a8c98f; --file-steel: #a9b8ca; --file-rose: #d6a2b7; --file-slate: #b0b0b5;
 }
 
+/* Modelica domains (canvas/icon.ts, ui-example.html §07 "Tokens"): a block's icon ink, its ports and its wires, lightly
+   after OpenModelica; light, then dark (set and System). Signal is a causal block's in- and outputs. */
+:root {
+  --dom-signal: #1e3a8a; --dom-electrical: #2563eb; --dom-rotational: #6b7280; --dom-translational: #15803d;
+  --dom-multibody: #4b5563; --dom-thermal: #b91c1c; --dom-fluid: #0284c7; --dom-magnetic: #c2410c;
+}
+:root[data-theme="dark"] {
+  --dom-signal: #8da2f0; --dom-electrical: #5b9bff; --dom-rotational: #9ca3af; --dom-translational: #4ade80;
+  --dom-multibody: #a1a1aa; --dom-thermal: #f87171; --dom-fluid: #38bdf8; --dom-magnetic: #fb923c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --dom-signal: #8da2f0; --dom-electrical: #5b9bff; --dom-rotational: #9ca3af; --dom-translational: #4ade80;
+    --dom-multibody: #a1a1aa; --dom-thermal: #f87171; --dom-fluid: #38bdf8; --dom-magnetic: #fb923c;
+  }
+}
+
 /* Panel size (brand.html §14 "Panel size", Split.tsx): the gutter is the handle */
 :root {
   --split-hit: var(--gutter);          /* the handle is the gutter between the cards: 14 px to grab */

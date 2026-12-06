@@ -11,12 +11,12 @@ export const STROKE = {
   ink: "var(--ink, var(--text))",
   muted: "var(--line-strong)",
   signal: "var(--signal)",
-  electrical: "var(--dom-electrical, var(--text))",
-  translational: "var(--dom-translational, var(--text))",
-  thermal: "var(--dom-thermal, var(--text))",
-  fluid: "var(--dom-fluid, var(--text))",
-  magnetic: "var(--dom-magnetic, var(--text))",
-  rotational: "var(--dom-rotational, var(--text))",
+  electrical: "var(--dom-electrical)",
+  translational: "var(--dom-translational)",
+  thermal: "var(--dom-thermal)",
+  fluid: "var(--dom-fluid)",
+  magnetic: "var(--dom-magnetic)",
+  rotational: "var(--dom-rotational)",
 } as const;
 export const WEIGHT = { thin: 1, normal: 1.5, wire: 2 } as const;
 export const DASH = { solid: "none", axis: "2 2", dash: "5 3", dot: "1 2", dashdot: "5 2 1 2" } as const;
@@ -28,12 +28,12 @@ export const FILL = {
   signal: "var(--signal)",
   /** A display's black, the same in light and dark (an instrument's screen). */
   screen: "var(--surface-screen)",
-  electrical: "var(--dom-electrical, var(--text))",
-  translational: "var(--dom-translational, var(--text))",
-  thermal: "var(--dom-thermal, var(--text))",
-  fluid: "var(--dom-fluid, var(--text))",
-  magnetic: "var(--dom-magnetic, var(--text))",
-  rotational: "var(--dom-rotational, var(--text))",
+  electrical: "var(--dom-electrical)",
+  translational: "var(--dom-translational)",
+  thermal: "var(--dom-thermal)",
+  fluid: "var(--dom-fluid)",
+  magnetic: "var(--dom-magnetic)",
+  rotational: "var(--dom-rotational)",
 } as const;
 export const CORNER = { "0": 0, sm: 3, md: 5 } as const; // --radius-sm, --radius-md in px
 export const FONT = { sans: "var(--font-sans)", mono: "var(--font-mono)" } as const;
