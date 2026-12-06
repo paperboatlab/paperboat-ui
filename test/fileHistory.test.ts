@@ -191,7 +191,7 @@ test("redo of Move to trash is checked with the stamp the restore left, and warn
   assert.deepEqual({ ...said.at(-1)!, actions: undefined }, { title: "Moved a.jl to the trash", detail: "changed since the undo · in the trash", state: "warning", actions: undefined });
 });
 
-test("the step's toast turns into what happened: undone from the keys, it says so and offers Redo", async () => {
+test("the step's toast turns into what happened when undone from the keys; its own key's news is a new toast", async () => {
   const d = disk({ "b/x": "x" });
   const { h, said, ids } = history(d.ops);
   const step = h.record({ kind: "move", items: [{ from: "x", to: "b/x" }] });
@@ -200,6 +200,12 @@ test("the step's toast turns into what happened: undone from the keys, it says s
   await h.undo();
   assert.equal(ids.at(-1), first.id, "the same toast, updated");
   assert.equal(said.at(-1)!.actions![0].label, "Redo");
+  // the toast's own key: that toast leaves (using a key dismisses it), so the news is a toast of its own, not one
+  // that would be dismissed under it
+  said.at(-1)!.actions![0].run();
+  await h.idle();
+  assert.notEqual(ids.at(-1), first.id);
+  assert.equal(said.at(-1)!.title, "Moved x to b/");
 });
 
 test("a toast's Undo is always its own step, wherever the stack is", async () => {

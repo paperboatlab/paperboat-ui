@@ -159,9 +159,15 @@ export class FileHistory {
   }
 
   /** The toast for an action just done, with an Undo key that always undoes this step. Its `id` is the step's: an
-   *  undo or redo later updates that toast in place. */
+   *  undo or redo from the keys (Ctrl Z) later updates that toast in place. */
   toast(step: FileStep): ToastNews & { id: number } {
-    return { ...doneNews(step), id: this.idOf(step), actions: [{ label: "Undo", run: () => { void this.undoStep(step); } }] };
+    return { ...doneNews(step), id: this.idOf(step), actions: [{ label: "Undo", run: () => this.fromToast(step, false) }] };
+  }
+
+  /** A toast's own key: that toast leaves (using a key dismisses it), so what happens is a toast of its own. */
+  private fromToast(step: FileStep, redo: boolean) {
+    this.ids.delete(step);
+    void (redo ? this.redoStep(step) : this.undoStep(step));
   }
 
   private ids = new WeakMap<FileStep, number>();
@@ -221,7 +227,7 @@ export class FileHistory {
     this.changed();
     follow?.done?.();
     const news = redo ? doneNews(step, changed) : undoneNews(step, changed);
-    show?.({ ...news, id: this.idOf(step), actions: [redo ? { label: "Undo", run: () => { void this.undoStep(step); } } : { label: "Redo", run: () => { void this.redoStep(step); } }] });
+    show?.({ ...news, id: this.idOf(step), actions: [redo ? { label: "Undo", run: () => this.fromToast(step, false) } : { label: "Redo", run: () => this.fromToast(step, true) }] });
   }
 
   private remove(step: FileStep) {
