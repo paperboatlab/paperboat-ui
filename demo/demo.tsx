@@ -57,6 +57,7 @@ function Demo() {
   const [about, setAbout] = useState(new URLSearchParams(location.search).get("about"));
   const [menu, setMenu] = useState(new URLSearchParams(location.search).has("menu"));
   const [search, setSearch] = useState(new URLSearchParams(location.search).has("search"));
+  const [quick, setQuick] = useState(new URLSearchParams(location.search).has("quick"));
   const notes = useToasts();
   const { toasts, show, dismiss } = notes;
   const [edTheme, setEdTheme] = useState(new URLSearchParams(location.search).get("ed") || DEFAULT_EDITOR_THEME);
@@ -134,6 +135,7 @@ function Demo() {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <Key onClick={() => setDialog(true)}>Open dialog</Key>
+              <Key onClick={() => setQuick(true)}>Quick add on a wire</Key>
               <Key onClick={() => setAbout("articula")}>About</Key>
               <Key onClick={() => show({ title: "Pulled julia", detail: "ghcr.io/paperboatlab/julia · 412 MB", state: "done" })}>Toast</Key>
               <Key onClick={() => show({ title: "Pull failed", detail: "no network", state: "failed" })}>Failed toast</Key>
@@ -160,6 +162,9 @@ function Demo() {
         { id: "pa", label: "package add", group: "Packages", icon: "add", detail: "<runtime> <package>", scope: "Commands", run: () => {} },
         { id: "run", label: "run", group: "Stations", icon: "play", detail: "<station>", scope: "Commands", shortcut: "F5", disabled: true, why: "Needs Simplicial, which isn't installed yet", run: () => {} },
       ]} />}
+      {quick && <Search at={{ x: 560, y: 200 }} placeholder="Insert into R1.n - L1.p…" action="insert" limit={4} onClose={() => setQuick(false)}
+        items={["Resistor", "Capacitor", "Inductor", "Ground", "ConstantVoltage", "Diode"].map((label) => ({ id: label, label, group: "Parts", detail: label === "Ground" ? "Modelica.Electrical.Analog.Basic" : "Modelica.Electrical.Analog", run: () => {} }))}
+        footer={(it) => it && (it.label === "Ground" ? <span className="refused">Ground has one connector: it can't sit in a wire</span> : `R1.n - ${it.label.toLowerCase()}1.p, ${it.label.toLowerCase()}1.n - L1.p`)} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />
       {about && <About app={about as "articula"} role="Acausal physical modelling on OpenModelica" version="0.1.0" paperboat="0.1.0-alpha.3" info="omc 1.24.0 · protocol articula/0 · commit 9938032" repo={`paperboatlab/${about}`}
         credits={[["OpenModelica (omc)", "compiles and simulates models", "OSMC-PL / GPL-3.0", "https://openmodelica.org"], ["three.js", "the 3D view", "MIT", "https://threejs.org"]]} onClose={() => setAbout(null)} />}

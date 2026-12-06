@@ -504,6 +504,10 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-row small { color: var(--text-muted); font-size: var(--size-meta); margin-left: 8px; }
 .search-row.unavailable { opacity: 0.5; }
 .search-empty { padding: 18px 12px; font-size: var(--size-sm); color: var(--text-muted); }
+/* the selected result's preview (`footer`): what Enter will do with it; a refusal in words, in the danger text */
+.search-preview { padding: 7px 14px; border-top: 1px solid var(--line); font: var(--size-xs) var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.search-preview .refused { color: var(--danger-text); font-family: var(--font-sans); }
+.search.line.above .search-preview { border-top: 0; border-bottom: 1px solid var(--line); }
 .search-foot { display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: var(--size-meta); color: var(--text-muted); background: var(--surface-panel); }
 .search-foot kbd { font: var(--size-3xs) var(--font-mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 3px; }
 
