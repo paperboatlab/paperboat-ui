@@ -5,8 +5,10 @@
 /** The true minus sign, U+2212. */
 export const MINUS = "−";
 
-/** `text` with every hyphen-minus as the true minus: "-1.5e-3" reads "−1.5e−3". For numbers shown, not typed. */
-export const minus = (text: string) => text.replaceAll("-", MINUS);
+/** `text` with each number's minus as the true one: a sign ("-1.5", "x -2", "[-1, -2]") and an exponent's ("1e-3").
+ *  Any other hyphen stays, so text that isn't a number reads as written ("2026-12-06", "pump-1"). For numbers shown,
+ *  not typed. */
+export const minus = (text: string) => text.replace(/(?<=^|[\s,;:=(\[])-(?=\.?\d)|(?<=\d[eE])-(?=\d)/g, MINUS);
 
 /** A number to `digits` significant digits (4), its trailing zeros gone, with a true minus: 1234.5678 is "1235",
  *  -0.5 is "−0.5"; NaN and the infinities as "NaN", "∞", "−∞". */
