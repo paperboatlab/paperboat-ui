@@ -7,7 +7,7 @@ import type { Ask } from "../src/AskDialog.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, languageFor, orderTabs, tabMenu, type EditorSettings } from "../src/editor/index.ts";
+import { DocStates, Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, languageFor, orderTabs, tabMenu, type EditorSettings } from "../src/editor/index.ts";
 import { About, AppMark, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, Notifications, Panel, PanelsKey, Pill, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 
@@ -39,6 +39,10 @@ function pendulum!(du, u, p, t)
     du[2] = -(g / L) * sin(θ) - c * ω  # "drag"
 end
 `;
+
+// Undo history: the editor below switches files and each keeps its history (one DocStates for the window)
+const STATES = new DocStates();
+const TEXTS: Record<string, string> = { "pendulum.jl": JL, "fit.jl": "function fit(d)\n    w = d.y ./ maximum(d.y)\nend\n" };
 
 // enough tabs to overflow the strip; the shown one sits far right so it has to scroll into view
 const FILES = ["Project.toml", "pendulum.jl", "fit.jl", "sweep.jl", "plots.jl", "measured.csv", "notes.md", "src/model.jl", "src/solve.jl", "test/runtests.jl", "data/params.json", "README.md"];
@@ -82,6 +86,7 @@ function Demo() {
   const [ask, setAsk] = useState<Ask | null>(() => ({ rename, trash } as Record<string, () => Ask>)[new URLSearchParams(location.search).get("ask") ?? ""]?.() ?? null);
   const [edTheme, setEdTheme] = useState(new URLSearchParams(location.search).get("ed") || DEFAULT_EDITOR_THEME);
   const [edKeys, setEdKeys] = useState<EditorSettings["keymap"]>("standard");
+  const [edFile, setEdFile] = useState<"pendulum.jl" | "fit.jl">("pendulum.jl");
   const [saveKeys] = useState(() => [{ key: "Mod-s", preventDefault: true, run: () => { notes.show({ title: "Saved pendulum.jl" }); return true; } }]);
   const shown = useTheme(theme);
   return (
@@ -124,10 +129,11 @@ function Demo() {
         <Panel name="pendulum.jl" count="Julia · Ink">
           <DemoTabs />
           <div style={{ padding: "8px 12px" }}><Segmented label="Editor theme" value={edTheme} onChange={setEdTheme} options={EDITOR_THEMES.map((t) => ({ value: t.id, label: t.label }))} />{" "}
-            <Segmented label="Editor keys" value={edKeys} onChange={setEdKeys} options={[{ value: "standard", label: "Standard" }, { value: "vim", label: "Vim" }, { value: "helix", label: "Helix" }]} /></div>
+            <Segmented label="Editor keys" value={edKeys} onChange={setEdKeys} options={[{ value: "standard", label: "Standard" }, { value: "vim", label: "Vim" }, { value: "helix", label: "Helix" }]} />{" "}
+            <Segmented label="File (each keeps its undo)" value={edFile} onChange={setEdFile} options={[{ value: "pendulum.jl", label: "pendulum.jl" }, { value: "fit.jl", label: "fit.jl" }]} /></div>
           <div style={{ height: 250, borderTop: "1px solid var(--line)" }}>
-            <Editor key={"jl"} ariaLabel="pendulum.jl" language={languageFor("pendulum.jl")} settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown} keys={saveKeys} base={JL.replace("0.3", "0.25").replace("using DifferentialEquations\n", "")}
-              value={JL} />
+            <Editor key={edFile} path={edFile} states={STATES} onChange={(t) => { TEXTS[edFile] = t; }} ariaLabel={edFile} language={languageFor(edFile)} settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown} keys={saveKeys} base={JL.replace("0.3", "0.25").replace("using DifferentialEquations\n", "")}
+              value={TEXTS[edFile]} />
           </div>
           <div style={{ height: 120, borderTop: "1px solid var(--line)" }}>
             <Editor key={"toml"} ariaLabel="Project.toml" language={languageFor("Project.toml")} settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown}

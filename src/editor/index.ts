@@ -1,5 +1,6 @@
 // @paperboatlab/ui/editor: the code editor, its languages (one folder each) and its theme collection.
-export { Editor, DEFAULT_EDITOR_SETTINGS, type EditorPos, type EditorProps, type EditorSettings } from "./Editor.tsx";
+export { Editor, DEFAULT_EDITOR_SETTINGS, reloadText, type EditorPos, type EditorProps, type EditorSettings } from "./Editor.tsx";
+export { DocStates, DOC_LIMITS, type DocLimits, type Kept } from "./history.ts";
 export * from "./language.ts";
 export * from "./lang/index.ts";
 export * from "./themes/index.ts";
