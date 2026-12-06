@@ -174,6 +174,14 @@ function Demo() {
               <Spinner /> <Spinner size={22} />
               {(["paperboat", "simplicial", "articula", "julix", "malachite"] as const).map((a) => <AppMark key={a} app={a} size={40} label={a} />)}
             </div>
+            {/* theme scopes (tokens.css .theme-light / .theme-dark): a light and a dark tile side by side, whatever the page's theme */}
+            <div style={{ display: "flex", gap: 8 }}>
+              {(["theme-light", "theme-dark"] as const).map((t) => (
+                <div key={t} className={t} style={{ display: "flex", gap: 8, alignItems: "center", padding: 8, background: "var(--surface-panel)", border: "1px solid var(--line)", borderRadius: "var(--radius-md)" }}>
+                  <Key kind="primary" size="sm" icon="play">Run</Key><Key size="sm">Share</Key><small style={{ color: "var(--text-muted)" }}>.{t}</small>
+                </div>
+              ))}
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
               <Key onClick={() => setDialog(true)}>Open dialog</Key>
               <Key onClick={() => setQuick(true)}>Quick add on a wire</Key>
