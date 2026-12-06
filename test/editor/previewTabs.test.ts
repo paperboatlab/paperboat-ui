@@ -25,6 +25,12 @@ test("a preview opens right of the shown tab, after the pins, and the next one t
   assert.deepEqual(openTab(strip([], null), "a.jl", {}), { tabs: ["a.jl"], current: "a.jl", preview: "a.jl", closed: [] });
 });
 
+test("an unsaved or pinned preview is never replaced: it stays, kept, and the new preview opens beside it", () => {
+  const s = strip(["a.jl", "b.jl"], "b.jl", "b.jl");
+  assert.deepEqual(openTab(s, "c.jl", { dirty: (p) => p === "b.jl" }), { tabs: ["a.jl", "b.jl", "c.jl"], current: "c.jl", preview: "c.jl", closed: [] });
+  assert.deepEqual(openTab(s, "c.jl", { pinned: new Set(["b.jl"]) }), { tabs: ["a.jl", "b.jl", "c.jl"], current: "c.jl", preview: "c.jl", closed: [] });
+});
+
 test("a file already open just shows: a kept tab stays kept, a preview stays a preview", () => {
   const s = strip(["main.jl", "plots.jl", "solve.jl"], "solve.jl", "solve.jl");
   assert.deepEqual(openTab(s, "plots.jl", {}), { tabs: ["main.jl", "plots.jl", "solve.jl"], current: "plots.jl", preview: "solve.jl", closed: [] });

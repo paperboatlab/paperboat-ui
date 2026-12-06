@@ -41,13 +41,15 @@ export type OpenHow = {
 
 /** The strip once `path` opens and shows. Already open, it just shows (a keep: true keeps it if it was the preview).
  *  A new preview takes the old one's place; with no preview, a new tab goes right of the shown one, after the pins.
+ *  An unsaved or pinned preview is never replaced: it stays as a kept tab, so no work is lost.
  *  `closed`: the tabs it dropped (the replaced preview, the kept tabs past `limit`). */
 export function openTab(strip: TabStrip, path: string, { keep = false, pinned, dirty, limit }: OpenHow = {}): TabStrip & { tabs: string[]; current: string; closed: string[] } {
   const { tabs, current, preview } = strip;
   if (tabs.includes(path)) return { tabs: [...tabs], current: path, preview: keep && preview === path ? null : preview, closed: [] };
   let next = [...tabs];
   const closed: string[] = [];
-  if (!keep && preview !== null && next.includes(preview)) {
+  // a preview is never unsaved or pinned (an edit or Pin keeps it first); if a host missed that, it stays, kept
+  if (!keep && preview !== null && next.includes(preview) && !dirty?.(preview) && !pinned?.has(preview)) {
     next[next.indexOf(preview)] = path;
     return { tabs: next, current: path, preview: path, closed: [preview] };
   }
