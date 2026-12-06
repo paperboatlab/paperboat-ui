@@ -1,5 +1,5 @@
 // The ported parts on one page, light and dark: `npm run demo`, then open demo/parts.html.
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -11,7 +11,8 @@ import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
 import { Search, type SearchItem } from "../src/Search.tsx";
 import { Notch, NotchChip, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
 import type { NotchPeek } from "../src/notch.ts";
-import { FileRail, FileTree, type FileEntry } from "../src/files/index.ts";
+import { FileRail, FileTree, editUndoLabels, fileStepMenu, useFileHistory, type FileEntry, type FileOps } from "../src/files/index.ts";
+import { Toasts, useToasts } from "../src/Toasts.tsx";
 import { Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
 import { VariableGroup, VariableList, VariableRow } from "../src/VariableList.tsx";
@@ -51,6 +52,71 @@ const FILES: FileEntry[] = [
   { path: "Tank.mo", name: "Tank.mo", depth: 0, kind: "file" }, { path: "Project.toml", name: "Project.toml", depth: 0, kind: "file" },
   { path: "settings.json", name: "settings.json", depth: 0, kind: "file" }, { path: "README.md", name: "README.md", depth: 0, kind: "file" },
 ];
+/** Undo in Files (paperboat-ui#205): the tree over a folder in memory. Del moves to the trash with no question, a drag
+ *  moves; each says so in a toast with Undo, and Ctrl Z or Ctrl Shift Z in the tree take it back or again (the
+ *  mockup's parts 2 and 4). `conflict` (`?conflict`, part 6): after a drag a newcomer takes the old name, so its undo
+ *  is refused and nothing changes; a file trashed again after an undo has changed since, so the toast warns. */
+function useDemoFiles(show: (n: Parameters<ReturnType<typeof useToasts>["show"]>[0]) => void, conflict = false) {
+  const [entries, setEntries] = useState(FILES);
+  // Edit › Undo follows the focus (part 3): redrawn when the focus moves
+  const [, refocus] = useState(0);
+  useEffect(() => {
+    const f = () => queueMicrotask(() => refocus((n) => n + 1));
+    window.addEventListener("focusin", f);
+    return () => window.removeEventListener("focusin", f);
+  }, []);
+  const [trash] = useState(() => new Map<string, FileEntry[]>());
+  const err = (message: string, reason: string) => Object.assign(new Error(message), { reason });
+  const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+  const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
+  // the rows of a path and what is inside it, put at `to` (a folder's depth follows), kept in tree order
+  const place = (rows: FileEntry[], from: string, to: string) => rows.map((e) => ({ ...e, path: to + e.path.slice(from.length),
+    name: e.path === from ? nameOf(to) : e.name, depth: e.depth - (from.split("/").length - to.split("/").length) }));
+  const sorted = (rows: FileEntry[]) => [...rows].sort((a, b) => a.path.localeCompare(b.path));
+  const ops: FileOps = {
+    async move(from, to) {
+      if (!entries.some((e) => e.path === from)) throw err(`${from} isn't there now`, "missing");
+      if (entries.some((e) => e.path === to)) throw err(`${to} is there now`, "taken");
+      setEntries((all) => sorted([...all.filter((e) => !under(e.path, from)), ...place(all.filter((e) => under(e.path, from)), from, to)]));
+    },
+    async trash(path, expect) {
+      const id = `t${trash.size + 1}${Date.now()}`;
+      trash.set(id, entries.filter((e) => under(e.path, path)));
+      setEntries((all) => all.filter((e) => !under(e.path, path)));
+      return { id, path, changed: conflict && expect !== undefined };
+    },
+    async restore(id, to) {
+      const rows = trash.get(id);
+      if (!rows) throw err("it isn't in the trash any more", "trash-gone");
+      trash.delete(id);
+      setEntries((all) => sorted([...all, ...place(rows, rows[0].path, to)]));
+      return { path: to, expect: "restored" };
+    },
+  };
+  const files = useFileHistory(ops, { show });
+  const actions = {
+    onDelete: (e: FileEntry) => { void ops.trash(e.path).then((r) => show(files.toast(files.record({ kind: "trash", items: [r] })))); },
+    onMove: (src: FileEntry, target?: FileEntry) => {
+      const to = target ? `${target.path}/${src.name}` : src.name;
+      void ops.move(src.path, to).then(() => {
+        show(files.toast(files.record({ kind: "move", items: [{ from: src.path, to }] })));
+        if (conflict) setEntries((all) => sorted([...all, { ...src, badge: "A" }]));   // a newcomer with the old name
+      });
+    },
+    onUndo: () => { void files.undo(); },
+    onRedo: () => { void files.redo(); },
+  };
+  return { entries, actions, files };
+}
+/** Edit › Undo and Redo, named as the focus says (part 3): the file step in Files, typing in an editor. */
+function editCommands(files: ReturnType<typeof useFileHistory>): Command[] {
+  const l = editUndoLabels(files);
+  return [
+    { id: "undo", label: l.undo, menu: "edit", group: "undo", shortcut: "Ctrl Z", ...(l.files && !files.canUndo ? { enabled: false, why: "nothing to undo in Files" } : {}), run: () => { if (l.files) void files.undo(); } },
+    { id: "redo", label: l.redo, menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", ...(l.files && !files.canRedo ? { enabled: false, why: "nothing to redo in Files" } : {}), run: () => { if (l.files) void files.redo(); } },
+  ];
+}
+
 const t = Array.from({ length: 401 }, (_, i) => i * 0.05);
 // The Scope in lanes, one per unit: a cart-pole's angle (rad) and force (N).
 const th = t.map((s) => 0.2 * Math.exp(-1.3 * s) * Math.cos(3.6 * s));
@@ -90,6 +156,8 @@ function Parts() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
   useTheme(theme);
   const [active, setActive] = useState("src/pendulum.jl");
+  const { toasts, show, dismiss } = useToasts();
+  const demoFiles = useDemoFiles(show, q.get("conflict") !== null);
   const [running, setRunning] = useState(false);
   const [paused, setPaused] = useState(true);
   const [runs, setRuns] = useState(0);
@@ -98,11 +166,11 @@ function Parts() {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gridTemplateRows: "44px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header className="panel" style={{ gridColumn: "1 / -1", flexDirection: "row", alignItems: "center", padding: "0 6px", overflow: "visible", zIndex: 5 }}>
-        <MenuBar commands={COMMANDS} menus={[{ id: "file", label: "File" }, { id: "view", label: "View" }]} groupTitles={{ theme: "Theme" }} />
+        <MenuBar commands={[...COMMANDS, ...editCommands(demoFiles.files)]} menus={[{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }]} groupTitles={{ theme: "Theme" }} />
       </header>
       <div className="panel">
-        <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>10 files · 2 changed</span>}
-          tree={<FileTree entries={FILES} active={active} actions={{ onOpen: (e) => setActive(e.path) }} ariaLabel="Files" />} />
+        <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{demoFiles.entries.filter((e) => e.kind === "file").length} files · Del, drag, Ctrl Z <MenuKey size="sm" kind="quiet" label="Files" menu="Files" items={fileStepMenu(demoFiles.files)}>⋯</MenuKey></span>}
+          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} ariaLabel="Files" />} />
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
@@ -150,6 +218,7 @@ function Parts() {
           </VariableList>
         </div>
       </div>
+      <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }
