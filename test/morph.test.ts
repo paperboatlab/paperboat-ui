@@ -102,5 +102,5 @@ test("every app's mark is drawn in the card's first frame: a data URI for each m
 test("the kit hides the notch while a morph's card is up (paperboat-ui#168): no app keeps its own copy", async () => {
   const fs = await import("node:fs");
   const css = fs.readFileSync(new URL("../src/workspace/workspace.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /body:has\(> \.morph\) \.notch \{ visibility: hidden; \}/);
+  assert.match(css, /body:has\(>\s*\.morph\)\s*\.notch\s*\{[^}]*visibility:\s*hidden/);
 });
