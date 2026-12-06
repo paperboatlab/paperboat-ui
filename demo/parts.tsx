@@ -7,7 +7,8 @@ import { MenuBar } from "../src/Menus.tsx";
 import { MessageList } from "../src/Messages.tsx";
 import { DebugDock, Dock } from "../src/Dock.tsx";
 import { Key } from "../src/Key.tsx";
-import { Notch, NotchKey } from "../src/Notch.tsx";
+import { Notch, NotchChip, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
+import type { NotchPeek } from "../src/notch.ts";
 import { FileRail, FileTree, type FileEntry } from "../src/files/index.ts";
 import { Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
@@ -15,6 +16,27 @@ import { VariableGroup, VariableList, VariableRow } from "../src/VariableList.ts
 import { typeLine, valueText } from "../src/variables.ts";
 import type { Variable } from "../src/canvas/types.ts";
 import type { Command } from "../src/commands.ts";
+
+/** The run notch's parts (paperboat-ui#157): the key at rest as data, a clock that ticks while it runs, a hairline, the
+ *  time with its muted unit, a quiet mono text key, and what a narrow room drops (the chip, then the keys' words). */
+function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; onRun: () => void }) {
+  const now = useTicker(running);
+  const [since, setSince] = useState(0);
+  if (running && !since) setSince(now);
+  if (!running && since) setSince(0);
+  const t = running ? Math.min(6, (now - since) / 1000) : 0;
+  const peek: NotchPeek = running ? { ring: t / 6, progress: t / 6, text: t.toFixed(1), unit: "s" } : { icon: "play", progress: 0, text: "Run" };
+  return (
+    <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]} peek={peek} drops={["chip", "words"]}>
+      <style>{'.notch-content[data-drop~="chip"] .demo-chip, .notch-content[data-drop~="words"] .demo-word { display: none; }'}</style>
+      <Key kind="primary" icon={running ? "debug-stop" : "play"} aria-label={running ? "Stop" : "Run"} onClick={onRun}><span className="demo-word">{running ? "Stop" : "Run"}</span></Key>
+      <NotchSep />
+      <NotchTime value={t.toFixed(1)} unit="/ 6 s" />
+      <NotchSep className="demo-chip" />
+      <NotchChip className="demo-chip" title="Run settings: the solver and the clock step">RK45 · dt 0.01 s</NotchChip>
+    </Notch>
+  );
+}
 
 const q = new URLSearchParams(location.search);
 const FILES: FileEntry[] = [
@@ -76,11 +98,7 @@ function Parts() {
             <div className="panel" style={{ flex: 1, padding: 12, position: "relative" }}>
               <span className="canvas-tools" style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 4 }}><Key size="sm">−</Key><Key size="sm">+</Key></span>
             </div>
-            <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]}
-              peek={running ? <NotchKey ring={0.4} progress={0.4}>2.4 <i>s</i></NotchKey> : <NotchKey icon="play" progress={0}>Run</NotchKey>}>
-              <Key kind="primary" icon={running ? "debug-stop" : "play"} onClick={() => { setRunning(!running); if (!running) setRuns(runs + 1); }}>{running ? "Stop" : "Run"}</Key>
-              <span style={{ font: "var(--size-xs) var(--font-mono)" }}>2.4 / 6 s</span>
-            </Notch>
+            <RunNotch running={running} runs={runs} onRun={() => { setRunning(!running); if (!running) setRuns(runs + 1); }} />
           </div>
         </div>
         <div className="panel" style={{ padding: 12, position: "relative" }}>

@@ -100,7 +100,17 @@ span.msg-source { cursor: default; }
 .notch-grab > i { display: block; height: 100%; background: var(--accent); }
 .notch-key.danger .notch-grab > i { background: var(--danger); }
 .notch-text i { font-style: normal; color: var(--text-muted); }
-@media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } }
+/* busy with no known end (a check, a build, a run until stopped): the ring turns; still with reduced motion */
+.notch-key.spin .notch-ring { animation: notch-spin 1s linear infinite; }
+@keyframes notch-spin { to { transform: rotate(1turn); } }
+/* the open notch's parts (paperboat-ui#157): a time or a place in mono, its unit muted (NotchTime); a quiet text key in
+   mono, what a run runs with (NotchChip). NotchSep is the kit's .sep */
+.notch-time { font: var(--size-xs) var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notch-time i { font-style: normal; color: var(--text-muted); }
+.notch-chip { all: unset; flex: none; height: 24px; padding: 0 8px; border-radius: var(--radius-sm); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.notch-chip:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text); }
+.notch-chip:focus-visible { outline: 2px solid var(--focus); }
+@media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } .notch-key.spin .notch-ring { animation: none; } }
 
 /* tall windows (Dialog className="tall"): help, the value editor, the package manager */
 .dialog.tall { width: min(660px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(760px, calc(100vh / var(--page-zoom, 1) - 64px)); padding: 0; gap: 0; overflow: hidden; }
