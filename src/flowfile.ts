@@ -1,6 +1,7 @@
 // A Simplicial flow file (`name.psf`, simplicial plans/2026-11-26_12-55_psf_pst_rework.md): its shape and the check
 // every app reads one with, so Simplicial opening it and Malachite drawing it in a note say the same thing about a
 // damaged file. Moved from simplicial's web/src/project.ts; the shape follows its protocol schema (`StationFlow`).
+// Below it, a subsystem or story file (`.pss`) and its check, `parsePss`.
 
 /** The format this kit reads (and 0, the old full copies). A newer file is refused. */
 export const FLOW_FORMAT = 1;
@@ -141,6 +142,73 @@ export function parseFlow<T = FlowFile>(text: string): T {
   if (v > FLOW_FORMAT) throw new Error(`it was saved by a newer Simplicial (flow format ${v}; this one reads ${FLOW_FORMAT})`);
   if (v === 0 ? !isText(data.station) : !(isObj(data.station) && isText(data.station.name))) throw new Error("it doesn't say which station it was made on");
   const problem = (v === 0 ? null : refProblem(data)) ?? graphProblem(data.flow) ?? partsProblem(data);
+  if (problem) throw new Error(`it is damaged: ${problem}`);
+  return data as T;
+}
+
+// ---- Subsystem and story files (`name.pss`, simplicial#235) ----
+// Moved from simplicial's web/src/flow/pss.ts (paperboat-ui#162): Malachite draws one in a note with the same check.
+
+/** The subsystem format this kit reads. A newer file is refused. */
+export const PSS_FORMAT = 1;
+
+/** A parameter of a subsystem file (its mask): a default value or a formula over the file's other parameters, never
+ *  a reference to a variable outside it. Simplicial's `Variable`, with the label its inspector shows. */
+export type SubsystemParam = {
+  name: string; type: string; label?: string; value?: number | boolean | string; expr?: string; unit?: string;
+  min?: number; max?: number; options?: string[]; group?: string; note?: string;
+};
+/** A subsystem or story file: one group's inside, its parameters (its mask) and the toolkits its blocks need. The
+ *  shape follows Simplicial's protocol schema (`SubsystemFile`); a story is run as one step of a Step flow. */
+export type SubsystemFile = {
+  paperboat: number;
+  kind: "subsystem" | "story";
+  name: string;
+  version?: string;
+  note?: string;
+  label?: string;
+  toolkits?: { name: string; version?: string }[];
+  params?: SubsystemParam[];
+  flow: FlowFileGraph;
+  seconds?: number;
+  reset?: boolean;
+};
+
+/** The first thing wrong with a subsystem file's parts, in words, or null. */
+function pssProblem(p: Record<string, unknown>): string | null {
+  if (p.kind !== "subsystem" && p.kind !== "story") return 'kind must be "subsystem" or "story"';
+  if (!isText(p.name) || !p.name) return "it needs a name";
+  for (const k of ["version", "note", "label"]) if (p[k] !== undefined && !isText(p[k])) return `${k} must be text`;
+  if (p.toolkits !== undefined) {
+    if (!Array.isArray(p.toolkits)) return "toolkits must be a list";
+    for (const [i, t] of p.toolkits.entries()) if (!isObj(t) || !isText(t.name) || (t.version !== undefined && !isText(t.version))) return `toolkits[${i}] needs a name`;
+  }
+  if (p.params !== undefined) {
+    if (!Array.isArray(p.params)) return "params must be a list";
+    for (const [i, v] of p.params.entries()) {
+      if (!isObj(v) || !isText(v.name) || !isText(v.type)) return `params[${i}] needs a name and a type`;
+      // a default never refers to a variable: that is the flow's to set, on an instance
+      if (v.value !== undefined && !["number", "boolean", "string"].includes(typeof v.value)) return `params[${i}]: its value must be a number, true or false, or text`;
+      if (v.expr !== undefined && !isText(v.expr)) return `params[${i}]: its expr must be a formula`;
+    }
+  }
+  return graphProblem(p.flow);
+}
+
+/** A .pss's text as a subsystem file, or an error that says why not (for "Can't open x: …"); reading changes
+ *  nothing. `T` is the app's own type for it (Simplicial's generated `SubsystemFile`). */
+export function parsePss<T = SubsystemFile>(text: string): T {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("it isn't a subsystem file (not JSON)");
+  }
+  if (!isObj(data) || data.paperboat === undefined) throw new Error('it isn\'t a subsystem file (no "paperboat" version)');
+  const v = data.paperboat;
+  if (!(typeof v === "number" && Number.isInteger(v) && v >= 1)) throw new Error('its "paperboat" version must be a whole number from 1');
+  if (v > PSS_FORMAT) throw new Error(`it was saved by a newer Simplicial (subsystem format ${v}; this one reads ${PSS_FORMAT})`);
+  const problem = pssProblem(data);
   if (problem) throw new Error(`it is damaged: ${problem}`);
   return data as T;
 }
