@@ -1,0 +1,81 @@
+/* The Packages page's parts (Page.tsx): the Launcher's page over every kind. From the r3 mockup
+   (packages-page-r3-b5e1); every class is .pp-scoped, the cards are the toolkits' (.tk-card). */
+.pp-list, .pp-row, .pp-icon, .pp-head, .pp-addons, .pp-example, .pp-facts, .pp-note, .pp-doctor { box-sizing: border-box; }
+
+/* the list: a row each, under its group's heading */
+.pp-list { padding: var(--space-2); display: flex; flex-direction: column; gap: 2px; }
+.pp-list > [role="group"] { display: flex; flex-direction: column; gap: 2px; }
+.pp-group { padding: var(--space-3) var(--space-2) var(--space-1); font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.pp-empty { margin: 0; padding: var(--space-4) var(--space-2); color: var(--text-muted); font-size: var(--size-xs); }
+.pp-row { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: var(--space-2); border-radius: var(--radius-md); cursor: pointer; border: 1px solid transparent; }
+.pp-row:hover { background: var(--row-hover); }
+.pp-row[aria-selected="true"] { background: var(--surface-raised); border-color: var(--line); }
+.pp-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pp-row-name { min-width: 0; }
+.pp-row b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-row small { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-end { display: inline-flex; align-items: center; gap: 5px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+.pp-end.update { color: var(--accent-text); }
+
+/* the icon: the package's own image, else the generic package glyph in a tile; dashed while not installed */
+.pp-icon { width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--text); background: var(--surface-sunken); border: 1px solid var(--line); flex: none; overflow: hidden; }
+.pp-icon.big { width: 44px; height: 44px; border-radius: var(--radius-lg); }
+.pp-icon .pb-icon { width: 18px; height: 18px; }
+.pp-icon.big .pb-icon { width: 22px; height: 22px; }
+.pp-icon.own { border: 0; background: none; }
+.pp-icon.own img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pp-icon.absent { background: none; border-style: dashed; color: var(--text-muted); }
+.pp-icon.own.absent img { opacity: 0.55; filter: grayscale(1); }
+
+/* an app's icon: its mark, else the generic app glyph */
+.pp-app { display: inline-flex; flex: none; }
+.pp-app.generic { align-items: center; justify-content: center; color: var(--text-muted); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+
+/* one package: its head */
+.pp-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; flex-wrap: wrap; }
+.pp-head-text { min-width: 0; flex: 1; }
+.pp-name { font: 600 24px var(--font-display); letter-spacing: -0.01em; line-height: 1.1; }
+.pp-name small { font: 400 var(--size-md) var(--font-mono); color: var(--text-muted); margin-left: var(--space-2); }
+.pp-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.pp-newer { color: var(--accent-text); font: var(--size-xs) var(--font-mono); }
+.pp-keys { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.pp-pinned { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.tag.pp-badge { color: var(--text); border-color: var(--line-strong); font: 600 var(--size-2xs) var(--font-sans); gap: 6px; }
+.tag.pp-licence.paid { color: var(--accent-text); border-color: var(--accent); }
+
+/* the add-ons: where each goes, its name, its version */
+.pp-addons { width: 100%; border-collapse: collapse; }
+.pp-addons th { font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); text-align: left; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pp-addons td { padding: 7px var(--space-4); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pp-addons tr:last-child td { border-bottom: 0; }
+.pp-addons .v { font: var(--size-xs) var(--font-mono); }
+.pp-addons tr.waiting td { color: var(--text-muted); }
+
+/* an example, with the icon of the app it opens in */
+.pp-example { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 9px var(--space-4); border-bottom: 1px solid var(--line); }
+.pp-example:last-child { border-bottom: 0; }
+.pp-example b { font-weight: 600; }
+.pp-example small { display: block; color: var(--text-muted); font-size: var(--size-2xs); }
+
+/* the facts: Needs, Source, Installed, Pinned by, Used by */
+.pp-facts { display: grid; grid-template-columns: 120px 1fr; gap: 7px var(--space-3); padding: var(--space-3) var(--space-4); margin: 0; font-size: var(--size-2xs); }
+.pp-fact { display: contents; }
+.pp-facts dt { color: var(--text-muted); }
+.pp-facts dd { margin: 0; font: var(--size-2xs) var(--font-mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pp-apps { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pp-apps > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* why a package that comes with an app has no keys */
+.pp-note { display: flex; gap: 10px; align-items: flex-start; padding: var(--space-3) var(--space-4); font-size: var(--size-xs); color: var(--text-muted); }
+.pp-note b { color: var(--text); font-weight: 600; }
+
+/* package doctor's findings */
+.pp-doctor { display: flex; flex-direction: column; }
+.pp-finding { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
+.pp-finding:last-child { border-bottom: 0; }
+.pp-finding .pb-icon { width: 14px; height: 14px; margin-top: 2px; color: var(--danger-text); }
+.pp-finding.fixed .pb-icon { color: var(--text-muted); }
+.pp-finding b { display: block; font-weight: 500; font-size: var(--size-xs); }
+.pp-finding small { display: block; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.pp-doctor-quiet { margin: 0; padding: var(--space-3) var(--space-4); display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--size-xs); }
+.pp-doctor-quiet .pb-icon { width: 14px; height: 14px; }

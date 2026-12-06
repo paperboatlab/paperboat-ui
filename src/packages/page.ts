@@ -1,0 +1,122 @@
+// The Packages page's words and order (the Launcher's page, the TUI's view): what a package row says, how the list
+// groups, the tabs and their counts, the search. Pure: the components in Page.tsx draw them, and the TUI uses the same.
+
+/** Who takes an add-on's kind: the declarer (`runtime julia`, `app simplicial`) and its label. */
+export type Declarer = { by: string; label: string };
+
+export type PackageAddon = {
+  kind: string;
+  name: string;
+  version?: string;
+  /** `pending`: waiting for an app or runtime that takes its kind. */
+  state?: string;
+  goesTo?: Declarer | null;
+};
+
+/** The app a package comes with (it pins it): `app` is the app's name, `label` how it is shown. */
+export type PinnedBy = { app: string; label: string; version?: string };
+
+export type PackageItem = {
+  name: string;
+  version: string;
+  description?: string;
+  /** The URL of the package's own icon (`[package] icon`), already checked against its signed hash; else the generic one. */
+  icon?: string;
+  addons: PackageAddon[];
+  /** How many examples it brings, and their names (search finds a package by them). */
+  examples?: number;
+  exampleNames?: string[];
+  /** A newer version that fits. */
+  update?: string;
+  pinnedBy?: PinnedBy | null;
+  /** The step a change of it is on ("checking it fits with what you have…"). */
+  step?: string;
+  license?: string;
+  /** A paid package's product (pb#262); absent: free. */
+  entitlement?: string;
+};
+
+/** "julia-package" → "Julia package". */
+export function kindLabel(kind: string): string {
+  const words = kind.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The declarer, as short as the page says it: a runtime's name (`julia`), else the label (`Simplicial`). */
+export function declarerName(d: Declarer): string {
+  return d.by.startsWith("runtime ") ? d.by.slice("runtime ".length) : d.label;
+}
+
+/** "Julia package · julia": where an add-on goes, naming no app but by the declarer's label. */
+export function goesTo(a: Pick<PackageAddon, "kind" | "goesTo">): string {
+  return `${kindLabel(a.kind)} · ${a.goesTo ? declarerName(a.goesTo) : "waiting"}`;
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const waitingOf = (p: Pick<PackageItem, "addons">) => p.addons.filter((a) => a.state === "pending").length;
+
+/** "0.3.0 · 4 add-ons · 3 examples", or "0.1.0 · 1 add-on waiting". */
+export function packageSummary(p: PackageItem): string {
+  const waiting = waitingOf(p), here = p.addons.length - waiting;
+  const parts = [p.version];
+  if (here) parts.push(plural(here, "add-on"));
+  if (waiting) parts.push(`${plural(waiting, "add-on")} waiting`);
+  if (p.examples) parts.push(plural(p.examples, "example"));
+  return parts.join(" · ");
+}
+
+export type RowEnd = { kind: "step" | "app" | "update" | "waiting"; text: string; app?: string } | null;
+
+/** What a row shows at its end: the step it is on, else the app it comes with, else the newer version, else waiting. */
+export function rowEnd(p: PackageItem): RowEnd {
+  if (p.step) return { kind: "step", text: p.step };
+  if (p.pinnedBy) return { kind: "app", text: `with ${p.pinnedBy.label}`, app: p.pinnedBy.app };
+  if (p.update) return { kind: "update", text: `→ ${p.update}` };
+  if (waitingOf(p)) return { kind: "waiting", text: "waiting" };
+  return null;
+}
+
+export type PackageGroup<T> = { label: string; packages: T[] };
+
+/** Installed by you, then Comes with your apps; a group with nothing in it is left out. */
+export function packageGroups<T extends Pick<PackageItem, "pinnedBy">>(packages: T[]): PackageGroup<T>[] {
+  return [
+    { label: "Installed by you", packages: packages.filter((p) => !p.pinnedBy) },
+    { label: "Comes with your apps", packages: packages.filter((p) => p.pinnedBy) },
+  ].filter((g) => g.packages.length);
+}
+
+export type PackageTab = "installed" | "available" | "updates" | "waiting" | "developer";
+
+/** The tabs, with a count where one means something. Updates leaves out what comes with an app: it updates with it. */
+export function packageTabs({ installed, waiting }: { installed: PackageItem[]; waiting: number }): { id: PackageTab; label: string; count?: number }[] {
+  return [
+    { id: "installed", label: "Installed", count: installed.length },
+    { id: "available", label: "Available" },
+    { id: "updates", label: "Updates", count: updatable(installed).length },
+    { id: "waiting", label: "Waiting", count: waiting },
+    { id: "developer", label: "Developer" },
+  ];
+}
+
+/** The packages Update all takes: a newer version, and not one that comes with an app. */
+export function updatable<T extends Pick<PackageItem, "update" | "pinnedBy">>(packages: T[]): T[] {
+  return packages.filter((p) => p.update && !p.pinnedBy);
+}
+
+/** The index, searched: by name, description or an example's name; name matches first, else the index's order. */
+export function searchPackages<T extends Pick<PackageItem, "name" | "description" | "exampleNames">>(packages: T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return packages;
+  const rank = (p: T) => p.name.toLowerCase().includes(q) ? 0
+    : (p.description ?? "").toLowerCase().includes(q) ? 1
+    : (p.exampleNames ?? []).some((e) => e.toLowerCase().includes(q)) ? 2 : -1;
+  return packages.map((p, i) => ({ p, i, r: rank(p) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.p);
+}
+
+/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), or a paid package's "Pro" (LicenceBadge, from P10). */
+export function licenceWords(p: Pick<PackageItem, "license" | "entitlement">): string {
+  if (p.entitlement) return "Pro";
+  const id = (p.license ?? "").replace(/-(only|or-later)$/, "");
+  return id ? `Free · ${id}` : "Free";
+}

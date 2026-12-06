@@ -1,0 +1,186 @@
+// The Packages page's parts (the Launcher's page over every kind, paperboat#258): the package icon with its fallback,
+// the package row and list, a package's head with the Comes with badge, the add-on table, the example row (with its
+// app's icon), the facts card with Used by, the pinned note, the doctor list and LicenceBadge. The page and its
+// actions are the app's: the Launcher runs `paperboat package …`. Beside PackagePanel (one runtime's package manager
+// inside an app), sharing the toolkits' card styles.
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { AppMark } from "../AppMark.tsx";
+import { APPS, type App } from "../fold.ts";
+import { Icon } from "../Icon.tsx";
+import { Spinner } from "../Spinner.tsx";
+import { goesTo, licenceWords, packageGroups, packageSummary, rowEnd, type PackageAddon, type PackageItem, type PinnedBy } from "./page.ts";
+
+const isApp = (name: string): name is App => (APPS as readonly string[]).includes(name);
+
+/** An app's registered icon (its mark), or the generic app glyph for one the kit has no mark for. */
+export function AppIcon({ app, size = 22, label }: { app: string; size?: number; label?: string }) {
+  return isApp(app) ? <span className="pp-app" title={label}><AppMark app={app} size={size} /></span>
+    : <span className="pp-app generic" style={{ width: size, height: size }} title={label}><Icon name="a-apps" /></span>;
+}
+
+/** A package's own icon (`src`, an image: no script in an SVG ever runs), else the generic `package` icon, also when the
+ *  image fails to load. Dashed while it isn't installed. `big` in a head. */
+export function PackageIcon({ src, big, absent }: { src?: string; big?: boolean; absent?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const own = src && !failed;
+  return (
+    <span className={`pp-icon${big ? " big" : ""}${absent ? " absent" : ""}${own ? " own" : ""}`} aria-hidden="true">
+      {own ? <img src={src} alt="" onError={() => setFailed(true)} /> : <Icon name="package" />}
+    </span>
+  );
+}
+
+/** One package in a list: its icon, name, summary (`sub`, else packageSummary) and its end (rowEnd: the step it is on,
+ *  the app it comes with, the newer version, waiting), or `end`. */
+export function PackageRow({ pkg, selected, onSelect, sub, end, absent }: {
+  pkg: PackageItem;
+  selected?: boolean;
+  onSelect?: () => void;
+  sub?: ReactNode;
+  end?: ReactNode;
+  /** Not installed (Available): the icon dashed. */
+  absent?: boolean;
+}) {
+  const e = rowEnd(pkg);
+  const onKey = (ev: KeyboardEvent) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    onSelect?.();
+  };
+  return (
+    <div className={`pp-row${absent ? " absent" : ""}${e?.kind === "waiting" ? " waiting" : ""}`} role="option" aria-selected={!!selected} tabIndex={0}
+      data-package={pkg.name} onClick={onSelect} onKeyDown={onKey}>
+      <PackageIcon src={pkg.icon} absent={absent || e?.kind === "waiting"} />
+      <span className="pp-row-name"><b>{pkg.name}</b><small>{sub ?? packageSummary(pkg)}</small></span>
+      {end !== undefined ? end : e && (
+        <span className={`pp-end ${e.kind}`} title={e.kind === "app" ? `Comes with ${pkg.pinnedBy!.label}: it updates and goes with ${pkg.pinnedBy!.label}` : undefined}>
+          {e.kind === "step" && <Spinner size={12} />}
+          {e.kind === "app" && <AppIcon app={e.app!} size={18} />}
+          {e.text}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The installed packages, grouped: Installed by you, then Comes with your apps. `groups: false` for one plain run. */
+export function PackageList<T extends PackageItem>({ packages, selected, onSelect, label = "Packages", groups = true, absent, sub, end, empty }: {
+  packages: T[];
+  selected?: string;
+  onSelect: (p: T) => void;
+  label?: string;
+  groups?: boolean;
+  absent?: (p: T) => boolean;
+  sub?: (p: T) => ReactNode;
+  end?: (p: T) => ReactNode;
+  /** What shows when there are none. */
+  empty?: ReactNode;
+}) {
+  const row = (p: T) => <PackageRow key={p.name} pkg={p} selected={p.name === selected} onSelect={() => onSelect(p)} absent={absent?.(p)} sub={sub?.(p)} end={end?.(p)} />;
+  return (
+    <div className="pp-list" role="listbox" aria-label={label}>
+      {!packages.length && empty && <p className="pp-empty">{empty}</p>}
+      {groups ? packageGroups(packages).map((g) => (
+        <div key={g.label} role="group" aria-label={g.label}><div className="pp-group">{g.label}</div>{g.packages.map(row)}</div>
+      )) : packages.map(row)}
+    </div>
+  );
+}
+
+/** "Comes with Julix", with the app's icon: a package the app pins. */
+export function ComesWithBadge({ pinnedBy }: { pinnedBy: PinnedBy }) {
+  return <span className="tag pp-badge" title={`${pinnedBy.label} pins it: it updates and goes with ${pinnedBy.label}`}><AppIcon app={pinnedBy.app} size={18} />Comes with {pinnedBy.label}</span>;
+}
+
+/** Free or paid, in words (designed now, shown from P10: a paid package's edition in the accent). */
+export function LicenceBadge({ pkg }: { pkg: Pick<PackageItem, "license" | "entitlement"> }) {
+  return <span className={`tag pp-licence${pkg.entitlement ? " paid" : ""}`}>{licenceWords(pkg)}</span>;
+}
+
+/** One package's head: its big icon, name and version, the Comes with badge, the licence, `tags`, the newer version,
+ *  and the keys at the end. A package that comes with an app has no keys: "updates with Julix" stands there. */
+export function PackageHead({ pkg, tags, actions, absent }: { pkg: PackageItem; tags?: ReactNode; actions?: ReactNode; absent?: boolean }) {
+  return (
+    <div className="pp-head">
+      <PackageIcon src={pkg.icon} big absent={absent} />
+      <div className="pp-head-text">
+        <div className="pp-name">{pkg.name}<small>{pkg.version}</small></div>
+        <div className="pp-tags">
+          {pkg.pinnedBy && <ComesWithBadge pinnedBy={pkg.pinnedBy} />}
+          <LicenceBadge pkg={pkg} />
+          {tags}
+          {pkg.update && !pkg.pinnedBy && <span className="pp-newer">→ {pkg.update}</span>}
+        </div>
+      </div>
+      <span className="pp-keys">{pkg.pinnedBy ? <span className="pp-pinned">updates with {pkg.pinnedBy.label}</span> : actions}</span>
+    </div>
+  );
+}
+
+/** The add-ons: where each goes (by the declarer's label, so nothing names an app), its name and its version. `third`:
+ *  the last column's heading ("Version"; "" in Available, where it says what is new). */
+export function AddonTable({ addons, third = "Version", value }: { addons: PackageAddon[]; third?: string; value?: (a: PackageAddon) => ReactNode }) {
+  return (
+    <table className="pp-addons">
+      <thead><tr><th>Goes to</th><th>Name</th><th>{third}</th></tr></thead>
+      <tbody>{addons.map((a) => (
+        <tr key={`${a.kind}/${a.name}`} className={a.state === "pending" ? "waiting" : undefined}>
+          <td>{goesTo(a)}</td><td className="v">{a.name}</td><td className="v">{value ? value(a) : a.state === "pending" ? "waiting" : a.version}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
+export type PackageExample = { name: string; description?: string; app: string; appLabel: string };
+
+/** An example: the icon of the app it opens in (24 px), its name, what it is and the app, and its keys (Copy…, Open; or
+ *  Install and open in Available). */
+export function ExampleRow({ example, actions }: { example: PackageExample; actions?: ReactNode }) {
+  return (
+    <div className="pp-example">
+      <AppIcon app={example.app} size={24} label={`Opens in ${example.appLabel}`} />
+      <span><b>{example.name}</b><small>{[example.description, example.appLabel].filter(Boolean).join(" · ")}</small></span>
+      {actions && <span className="pp-keys">{actions}</span>}
+    </div>
+  );
+}
+
+/** The apps that use a package, each with its icon (22 px). */
+export function UsedBy({ apps }: { apps: { app: string; label: string }[] }) {
+  return <span className="pp-apps">{apps.map((a) => <span key={a.app}><AppIcon app={a.app} size={22} />{a.label}</span>)}</span>;
+}
+
+/** Facts as a definition list: Needs, Source, Installed, Pinned by, Used by. A row with no value is left out. */
+export function PackageFacts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="pp-facts">
+      {rows.filter(([, v]) => v !== undefined && v !== null && v !== "" && v !== false).map(([k, v]) => <div key={k} className="pp-fact"><dt>{k}</dt><dd>{v}</dd></div>)}
+    </dl>
+  );
+}
+
+/** Why a package that comes with an app has no Remove or Update. */
+export function PinnedNote({ pkg }: { pkg: PackageItem & { pinnedBy: PinnedBy } }) {
+  const app = pkg.pinnedBy.label;
+  return (
+    <div className="pp-note">
+      <AppIcon app={pkg.pinnedBy.app} size={24} />
+      <span><b>{app} brings {pkg.name} and keeps it at the version it needs.</b> It updates when {app} updates and goes when {app} goes, so it can't be removed or updated on its own.</span>
+    </div>
+  );
+}
+
+export type DoctorFinding = { what: string; fix: string };
+
+/** `package doctor`'s findings, one each with how it is fixed; none: says all is well. */
+export function DoctorList({ findings, fixed = [], checking }: { findings: DoctorFinding[]; fixed?: string[]; checking?: boolean }) {
+  if (checking) return <p className="pp-doctor-quiet"><Spinner size={12} /> checking every add-on against its record…</p>;
+  return (
+    <div className="pp-doctor">
+      {fixed.map((f) => <div key={f} className="pp-finding fixed"><Icon name="check" /><span>{f}</span></div>)}
+      {findings.map((f) => <div key={f.what} className="pp-finding"><Icon name="warning" /><span><b>{f.what}</b><small>{f.fix}</small></span></div>)}
+      {!findings.length && !fixed.length && <p className="pp-doctor-quiet"><Icon name="check" /> Nothing to fix: every add-on is where its record says.</p>}
+    </div>
+  );
+}

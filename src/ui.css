@@ -17,6 +17,7 @@
 @import "./scope/scope.css";
 @import "./stage/stage.css";
 @import "./packages/packages.css";
+@import "./packages/page.css";
 @import "./toolkits/toolkits.css";
 @import "./hub/hub.css";
 @import "./workspace/workspace.css";
