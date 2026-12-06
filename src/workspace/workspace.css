@@ -94,6 +94,8 @@
 /* Morph mode (Morph.tsx): the card that carries the window from one app to the next, over everything */
 .morph { position: fixed; inset: 0; z-index: 90; pointer-events: none; }  /* over panels and popovers, under dialogs (100) */
 .morph.whole { background: var(--surface-panel); }  /* the window's frame, as round the bay */
+/* the card grows from and lands in the bay the run notch (Notch.tsx) sits in: the notch hides till it is done */
+body:has(> .morph) .notch { visibility: hidden; }
 .morph-card { position: absolute; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-bay); overflow: hidden; }
 .morph-fill { position: absolute; inset: 0; background: var(--surface-ground); }
 .morph-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; white-space: nowrap; }
