@@ -35,7 +35,7 @@ function Launcher() {
           actions={<><Key icon="github">Repository</Key>{!t.installed && <Key kind="primary">Install</Key>}</>} />
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--gutter)", padding: "0 var(--panel-pad) var(--panel-pad)" }}>
           <ToolkitCard title="About" text={t.description} />
-          <ToolkitCard title="Blocks" count={t.blocks?.length} foot={<>Offline: what the repository said on 28/11/2026<span className="tk-end"><Key size="sm">Try again</Key></span></>}>
+          <ToolkitCard title="Blocks" count={t.blocks?.length} foot={<>Offline: what the repository said on 28/11/2026<span className="detail-end"><Key size="sm">Try again</Key></span></>}>
             <ToolkitBlocks blocks={t.blocks ?? []} />
           </ToolkitCard>
           <ToolkitCard title="From the repository" text="no answer from github.com" failed actions={<Key size="sm">Try again</Key>} />

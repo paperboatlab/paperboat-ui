@@ -1,58 +1,7 @@
 /* Toolkits and their blocks (Toolkits.tsx, Blocks.tsx): the Launcher's Toolkits page and Simplicial's block library.
-   From the Launcher's list, head and cards, and Simplicial's block cards; every class is .tk-scoped. */
-.tk-list, .tk-row, .tk-mark, .tk-head, .tk-card, .tk-card-head, .tk-search, .tk-block, .tk-plate { box-sizing: border-box; }
-
-/* the list: a row each, under its group's heading */
-.tk-list { padding: var(--space-2); display: flex; flex-direction: column; gap: 2px; }
-.tk-list > [role="group"] { display: flex; flex-direction: column; gap: 2px; }
-.tk-group { padding: var(--space-2) var(--space-2) 2px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
-.tk-row { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: var(--space-2); border-radius: var(--radius-md); cursor: pointer; border: 1px solid transparent; }
-.tk-row:hover { background: var(--row-hover); }
-.tk-row[aria-selected="true"] { background: var(--surface-raised); border-color: var(--line); }
-.tk-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.tk-row-name { min-width: 0; }
-.tk-row b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tk-row small { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* dense: one line, what it is at the end (a dialog's list) */
-.tk-row.dense { grid-template-columns: 24px 1fr auto; gap: var(--space-2); padding: 3px var(--space-2) 3px 3px; }
-.tk-row.dense .tk-mark { width: 24px; height: 24px; border-radius: var(--radius-sm); }
-.tk-row.dense .tk-mark .pb-icon { width: 15px; height: 15px; }
-.tk-row.dense .tk-row-name { display: flex; align-items: baseline; gap: var(--space-2); }
-.tk-row.dense .tk-row-name small { margin-left: auto; flex: none; font-size: var(--size-3xs); }
-.tk-row.dense:not([aria-selected="true"]) b { font-weight: 500; }
-
-/* the mark: the open box in a tile, dashed while the toolkit isn't installed */
-.tk-mark { width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--text); background: var(--surface-sunken); border: 1px solid var(--line); flex: none; }
-.tk-mark.big { width: 44px; height: 44px; border-radius: var(--radius-lg); }
-.tk-mark .pb-icon { width: 20px; height: 20px; }
-.tk-mark.big .pb-icon { width: 24px; height: 24px; }
-.tk-mark.absent { background: none; border-style: dashed; color: var(--text-muted); }
-/* a toolkit's own icon (Toolkit.art): fills the icon's room, its colours its own; greyed while not installed */
-.tk-mark.art > :is(img, svg) { width: 20px; height: 20px; object-fit: contain; }
-.tk-mark.big.art > :is(img, svg) { width: 24px; height: 24px; }
-.tk-row.dense .tk-mark.art > :is(img, svg) { width: 15px; height: 15px; }
-.tk-mark.art.absent > :is(img, svg) { opacity: 0.55; filter: grayscale(1); }
-
-/* one toolkit: its head, its cards */
-.tk-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; }
-.tk-head.flush { padding: var(--space-2) 0; }  /* in a page that pads its own */
-.tk-head-text { min-width: 0; flex: 1; }
-.tk-name { font: 600 24px var(--font-display); letter-spacing: -0.01em; line-height: 1.1; }
-.tk-name small { font: 400 var(--size-md) var(--font-mono); color: var(--text-muted); margin-left: var(--space-2); }
-.tk-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.tk-tags .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.tk-end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); flex: none; }
-.tk-card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.tk-card-head { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.tk-card-head:last-child { border-bottom: 0; }
-.tk-card-head b { font: 600 var(--size-md) var(--font-display); }
-.tk-card-head .tk-end { gap: 6px; }
-.tk-count { font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
-.tk-text { padding: var(--space-3) var(--space-4); margin: 0; }
-.tk-text.failed { color: var(--danger-text); }
-.tk-text code { font: var(--size-xs) var(--font-mono); padding: 1px 6px; border-radius: var(--radius-sm); background: var(--surface-sunken); }
-.tk-card-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
-.tk-card-foot .tk-end { gap: var(--space-2); }
+   The list, head and cards are ui.css's generic list/detail classes (.item-*, .detail-*); what is the toolkits' own
+   (the blocks by name, the README, the block cards and their search) is .tk-scoped here. */
+.tk-search, .tk-block, .tk-plate { box-sizing: border-box; }
 
 /* the blocks a toolkit adds, by name */
 .tk-blocks { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--space-3) var(--space-4); }
