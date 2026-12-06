@@ -4,7 +4,7 @@
 // From the legacy kit's CodeEditor; the app no longer passes a grammar or a linter, only a language.
 // The keys are Standard, Vim's or Helix's (settings.keymap): the mode goes ahead of the other keymaps,
 // the app's own keys (`keys`) ahead of the mode, and `:w` runs the app's Save (its Mod-s key).
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { Compartment, EditorState, Prec, Transaction, type Extension, type StateEffect } from "@codemirror/state";
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
@@ -135,6 +135,9 @@ export function Editor({
 }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  // the scroll as the editor leaves: read while it is still on the page (an unmount's effects run after it is gone)
+  const leftAt = useRef<StateEffect<unknown> | null>(null);
+  useLayoutEffect(() => () => { leftAt.current = view.current?.scrollSnapshot() ?? null; }, []);
   const change = useRef(onChange);
   change.current = onChange;
   const pos = useRef(onPos);
@@ -194,13 +197,17 @@ export function Editor({
       state = EditorState.create({ doc: value, extensions });   // a kept state that no longer reads: start afresh
     }
     if (kept && !kept.same) { const spec = reloadSpec(state, value); if (spec) state = state.update(spec).state; }
-    const instance = new EditorView({ state, parent: host.current!, ...(kept?.same && kept.data.scroll ? { scrollTo: kept.data.scroll } : {}) });
+    const instance = new EditorView({ state, parent: host.current! });
     view.current = instance;
+    // the scroll as it was left, once the view has laid out its lines (sooner, a long file's is cut short)
+    // until then it is still the scroll to keep (React's StrictMode unmounts a new view at once, before it applies)
+    let scroll = kept?.same ? kept.data.scroll : undefined;
+    if (scroll) requestAnimationFrame(() => { if (view.current === instance && scroll) instance.dispatch({ effects: scroll }); scroll = undefined; });
     onView?.(instance);
     pos.current?.(posOf(instance.state));
     // live in the store while it shows: a rename moves it, a trash means it keeps nothing when it unmounts
     const detach = path && states
-      ? states.attach(path, () => ({ text: instance.state.doc.toString(), data: { json: instance.state.toJSON({ history: historyField }), scroll: instance.scrollSnapshot() } satisfies KeptView }))
+      ? states.attach(path, () => ({ text: instance.state.doc.toString(), data: { json: instance.state.toJSON({ history: historyField }), scroll: scroll ?? leftAt.current ?? instance.scrollSnapshot() } satisfies KeptView }))
       : undefined;
     return () => {
       detach?.();
