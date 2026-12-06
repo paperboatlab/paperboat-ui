@@ -60,7 +60,8 @@ export function useFloat(anchor: RefObject<HTMLElement | null>, float: RefObject
   leave.current = onLeave;
   useEffect(() => {
     if (!open) return;
-    const off = (e: Event) => { if (!(e.target instanceof Node && float.current?.contains(e.target))) leave.current(); };
+    // a wheel in it, or in a float opened from it (a Select's menu in a popover), is its own
+    const off = (e: Event) => { if (!(e.target instanceof Node && (float.current?.contains(e.target) || (e.target as Element).closest?.(".pop-float, .select-float")))) leave.current(); };
     // a scroll that moves its key (the page, a pane the key is in); a log scrolling itself elsewhere leaves it open
     const moved = (e: Event) => { const a = anchor.current; if (e.target instanceof Node && (e.target.nodeType === 9 || (a && e.target.contains(a)))) leave.current(); };
     addEventListener("wheel", off, { capture: true, passive: true });

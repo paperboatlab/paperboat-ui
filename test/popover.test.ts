@@ -125,6 +125,10 @@ test("Esc, a press outside, a wheel elsewhere, a scroll that moves its key, or a
   log.remove();
   await act(async () => { document.getElementById("r")!.dispatchEvent(new dom.window.Event("scroll")); });
   assert.equal(closed(), 3, "a scroll that moves its key: it would be left where it opened");
+  const menu = document.body.appendChild(Object.assign(document.createElement("div"), { className: "select-float" }));
+  await act(async () => { menu.dispatchEvent(new dom.window.WheelEvent("wheel", { bubbles: true })); });
+  assert.equal(closed(), 3, "a wheel in a Select's menu opened from it");
+  menu.remove();
   await act(async () => { document.getElementById("r")!.dispatchEvent(new dom.window.WheelEvent("wheel", { bubbles: true })); });
   assert.equal(closed(), 4, "a wheel elsewhere");
   await act(async () => { dom.window.dispatchEvent(new dom.window.Event("resize")); });
