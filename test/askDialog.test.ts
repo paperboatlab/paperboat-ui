@@ -91,3 +91,23 @@ test("a pick beside the field: its first choice, or the one given, goes with the
   assert.equal(again.host.querySelector(".ask-choice .select-value")?.textContent, "Table (.csv)");
   await act(async () => again.root.unmount());
 });
+
+test("an answer that asks again: the next ask has its own value, selected and focused", async () => {
+  const host = document.getElementById("r")!, root = createRoot(host);
+  let ask: Record<string, unknown> | null = null;
+  const draw = () => root.render(ask ? h(AskDialog, { ask, onClose: () => { ask = null; draw(); } }) : null);
+  const second = { title: "Rename", label: "Path", value: "second-default", ok: "Rename", run: () => {} };
+  ask = { title: "New folder", label: "Name", ok: "Create", run: () => { ask = second; draw(); } };
+  await act(async () => draw());
+  const input = () => host.querySelector<HTMLInputElement>(".well.ask input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(input(), "first");
+    input().dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+  await act(async () => { input().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  assert.equal(host.querySelector(".dialog h2")?.textContent, "Rename");
+  assert.equal(input().value, "second-default", "not the first ask's typed value");
+  assert.equal(document.activeElement, input());
+  assert.deepEqual([input().selectionStart, input().selectionEnd], [0, "second-default".length]);
+  await act(async () => root.unmount());
+});

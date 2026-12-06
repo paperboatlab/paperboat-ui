@@ -2,7 +2,8 @@
 // Dialog with the answer's key first and Cancel, the safe choice, last. With a `label` it asks for a value in a well
 // (named at its right, the value selected so typing replaces it; Enter answers; OK only with something in it). Without
 // one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back. `choices`
-// adds a pick under the field (New file's type). It closes before it answers, so an answer that asks again stays open.
+// adds a pick under the field (New file's type). It closes before it answers, so an answer that asks again stays open,
+// with its own value.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog.tsx";
 import { Key } from "./Key.tsx";
@@ -26,6 +27,14 @@ export type Ask = {
 };
 
 export function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
+  // an answer that asks again sets the next ask as this one closes: one render, so this stays mounted. Each ask gets
+  // its own field (its value, its pick, the focus), keyed by the ask
+  const asked = useRef<{ ask: Ask; n: number }>({ ask, n: 0 });
+  if (asked.current.ask !== ask) asked.current = { ask, n: asked.current.n + 1 };
+  return <AskBox key={asked.current.n} ask={ask} onClose={onClose} />;
+}
+
+function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   const [value, setValue] = useState(ask.value ?? "");
   const [choice, setChoice] = useState(ask.choices?.value ?? ask.choices?.options[0]?.value);
   const input = useRef<HTMLInputElement>(null);
