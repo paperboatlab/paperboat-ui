@@ -104,3 +104,18 @@ test("a primitive with `when` draws only while the block is on, or only while it
   assert.ok(!iconValid({ g: [{ t: "rect", x: 0, y: 0, w: 5, h: 5, when: "sometimes" as never }] }));
   assert.ok(isOn(1) && isOn(true) && !isOn(0) && !isOn(0.5) && !isOn(undefined) && !isOn("1"));
 });
+
+test("the domain colours are kit tokens, light and dark (paperboat-ui#165): an icon never falls back to plain ink", async () => {
+  const fs = await import("node:fs");
+  const tokens = fs.readFileSync(new URL("../../src/tokens.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const used = [...new Set([...Object.values(STROKE), ...Object.values(FILL)].flatMap((v) => [...v.matchAll(/var\((--dom-[\w-]+)/g)].map((m) => m[1])))];
+  assert.ok(used.length >= 6, "the icon maps draw the domains with --dom-* tokens");
+  for (const v of [...Object.values(STROKE), ...Object.values(FILL)]) assert.doesNotMatch(v, /var\(--dom-[\w-]+,/, `${v}: a token, never a fallback`);
+  const sets = {
+    light: [...tokens.matchAll(/(?:^|\n):root \{([^}]*)\}/g)].map((m) => m[1]).join("\n"),
+    dark: [...tokens.matchAll(/(?:^|\n):root\[data-theme="dark"\] \{([^}]*)\}/g)].map((m) => m[1]).join("\n"),
+    system: [...tokens.matchAll(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{([^}]*)\}/g)].map((m) => m[1]).join("\n"),
+  };
+  for (const name of [...used, "--dom-signal", "--dom-multibody"])
+    for (const [theme, set] of Object.entries(sets)) assert.match(set, new RegExp(`${name}:`), `${name} in ${theme}`);
+});
