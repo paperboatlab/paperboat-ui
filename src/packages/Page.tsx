@@ -1,5 +1,5 @@
 // The Packages page's parts (the Launcher's page over every kind, paperboat#258): the package icon with its fallback,
-// the package row and list, a package's head with the Comes with badge, the add-on table, the example row (with its
+// the package row and list, a package's head with the Comes with badge (and From hub, paperboat#259), the add-on table, the example row (with its
 // app's icon), the facts card with Used by, the pinned note, the doctor list and LicenceBadge. The page and its
 // actions are the app's: the Launcher runs `paperboat package …`. Beside PackagePanel (one runtime's package manager
 // inside an app), sharing the toolkits' card styles.
@@ -8,7 +8,7 @@ import { AppMark } from "../AppMark.tsx";
 import { APPS, type App } from "../fold.ts";
 import { Icon } from "../Icon.tsx";
 import { Spinner } from "../Spinner.tsx";
-import { goesTo, licenceWords, packageGroups, packageSummary, rowEnd, type PackageAddon, type PackageItem, type PinnedBy } from "./page.ts";
+import { goesTo, licenceWords, packageGroups, packageSummary, rowEnd, type FromHub, type PackageAddon, type PackageItem, type PinnedBy } from "./page.ts";
 
 const isApp = (name: string): name is App => (APPS as readonly string[]).includes(name);
 
@@ -53,9 +53,10 @@ export function PackageRow({ pkg, selected, onSelect, sub, end, absent }: {
       <PackageIcon src={pkg.icon} absent={absent || e?.kind === "waiting"} />
       <span className="pp-row-name"><b>{pkg.name}</b><small>{sub ?? packageSummary(pkg)}</small></span>
       {end !== undefined ? end : e && (
-        <span className={`pp-end ${e.kind}`} title={e.kind === "app" ? `Comes with ${pkg.pinnedBy!.label}: it updates and goes with ${pkg.pinnedBy!.label}` : undefined}>
+        <span className={`pp-end ${e.kind}`} title={e.kind === "app" ? `Comes with ${pkg.pinnedBy!.label}: it updates and goes with ${pkg.pinnedBy!.label}`
+          : e.kind === "hub" ? `From hub ${e.text}: it updates with the hub` : undefined}>
           {e.kind === "step" && <Spinner size={12} />}
-          {e.kind === "app" && <AppIcon app={e.app!} size={18} />}
+          {(e.kind === "app" || e.kind === "hub") && <AppIcon app={e.app!} size={18} />}
           {e.text}
         </span>
       )}
@@ -92,6 +93,11 @@ export function ComesWithBadge({ pinnedBy }: { pinnedBy: PinnedBy }) {
   return <span className="tag pp-badge" title={`${pinnedBy.label} pins it: it updates and goes with ${pinnedBy.label}`}><AppIcon app={pinnedBy.app} size={18} />Comes with {pinnedBy.label}</span>;
 }
 
+/** "From hub Pump study", with the hub app's icon: a package that lives in a hub, installed when the hub opened. */
+export function FromHubBadge({ hub }: { hub: FromHub }) {
+  return <span className="tag pp-badge" title={`It lives in the hub ${hub.name}: it updates with the hub`}><AppIcon app="malachite" size={18} />From hub {hub.name}</span>;
+}
+
 /** Free or paid, in words (designed now, shown from P10: a paid package's edition in the accent). */
 export function LicenceBadge({ pkg }: { pkg: Pick<PackageItem, "license" | "entitlement"> }) {
   return <span className={`tag pp-licence${pkg.entitlement ? " paid" : ""}`}>{licenceWords(pkg)}</span>;
@@ -107,12 +113,14 @@ export function PackageHead({ pkg, tags, actions, absent }: { pkg: PackageItem; 
         <div className="pp-name">{pkg.name}<small>{pkg.version}</small></div>
         <div className="pp-tags">
           {pkg.pinnedBy && <ComesWithBadge pinnedBy={pkg.pinnedBy} />}
+          {!pkg.pinnedBy && pkg.fromHub && <FromHubBadge hub={pkg.fromHub} />}
           <LicenceBadge pkg={pkg} />
           {tags}
           {pkg.update && !pkg.pinnedBy && <span className="pp-newer">→ {pkg.update}</span>}
         </div>
       </div>
-      <span className="pp-keys">{pkg.pinnedBy ? <span className="pp-pinned">updates with {pkg.pinnedBy.label}</span> : actions}</span>
+      <span className="pp-keys">{pkg.pinnedBy ? <span className="pp-pinned">updates with {pkg.pinnedBy.label}</span>
+        : <>{pkg.fromHub && <span className="pp-pinned">updates with the hub</span>}{actions}</>}</span>
     </div>
   );
 }

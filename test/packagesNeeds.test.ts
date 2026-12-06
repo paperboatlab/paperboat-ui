@@ -1,0 +1,66 @@
+// paperboat#259 (P7): NeedsNotice's words (a file's needs, from `paperboat package check`), Make a package's licence
+// and groups, and the From your hubs group.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { installable, needKey, needShown, needWhat, needWords, type NeedRow } from "../src/packages/needs.ts";
+import { defaultLicence, makeTitle } from "../src/packages/make.ts";
+import { packageGroups, rowEnd } from "../src/packages/page.ts";
+
+const row = (more: Partial<NeedRow>): NeedRow => ({ kind: "toolkit", name: "control", range: "^0.3.1", state: "missing", have: null, from: null, install: null, ...more });
+const control = { package: "control", version: "0.3.1", update: false };
+
+test("what a need is: its name and range; a hub's own package at its exact version", () => {
+  assert.equal(needWhat(row({})), "control ^0.3.1");
+  assert.equal(needWhat(row({ range: "" })), "control");
+});
+
+test("a need in words, by state: the install known to fit, or why none is offered", () => {
+  assert.equal(needWords(row({ install: control })), "isn't installed: package control 0.3.1 fits");
+  assert.equal(needWords(row({ kind: "modelica-library", name: "Buildings", range: "10.0.0", install: { package: "buildings", version: "10.0.0", update: false } })),
+    "isn't installed: package buildings 10.0.0 has it");
+  assert.equal(needWords(row({ state: "old", have: "2.1.0", install: { package: "ibpsa", version: "3.0.1", update: true }, name: "IBPSA" })),
+    "you have 2.1.0, older: package ibpsa 3.0.1 fits");
+  assert.equal(needWords(row({ state: "missing" })), "isn't installed, and no version known fits");
+  assert.equal(needWords(row({ state: "old", have: "0.2.0" })), "you have 0.2.0, older, and no version known fits");
+  assert.equal(needWords(row({ state: "newer", have: "1.0.0" })), "you have 1.0.0, a newer major version: it may not open as made");
+  assert.equal(needWords(row({ state: "unknown", name: "vision" })), "isn't in any index you have, so nothing is offered");
+  assert.equal(needWords(row({ state: "unlicensed" })), "isn't available to you");
+  assert.equal(needWords(row({ state: "ok", have: "0.3.1" })), "you have 0.3.1");
+});
+
+test("a need's key: Install or Update with the version; none when nothing is known to fit", () => {
+  assert.equal(needKey(row({ install: control })), "Install control 0.3.1");
+  assert.equal(needKey(row({ state: "old", install: { package: "ibpsa", version: "3.0.1", update: true } })), "Update ibpsa to 3.0.1");
+  assert.equal(needKey(row({ state: "unknown" })), null);
+  assert.equal(needKey(row({ state: "newer", have: "1.0.0" })), null);
+});
+
+test("the notice shows while a need is unmet or at work; a met one only beside them", () => {
+  const ok = row({ state: "ok", have: "4.0.0", name: "Modelica" });
+  assert.deepEqual(needShown([ok]), []);
+  assert.deepEqual(needShown([ok, row({ install: control })]).map((r) => r.name), ["Modelica", "control"]);
+  assert.deepEqual(needShown([row({ state: "ok", work: { state: "done", text: "installed 0.3.1" } })]).length, 1, "a done row stays until the app lets it go");
+  assert.equal(installable([row({ install: control }), row({ state: "unknown" }), row({ state: "ok" })]).length, 1);
+  assert.equal(installable([row({ install: control, work: { state: "working", text: "…" } })]).length, 0, "not twice");
+});
+
+test("Make's licence: models and subsystems CC-BY-4.0, code MIT, both for a mix", () => {
+  assert.equal(defaultLicence(["subsystem-library"]), "CC-BY-4.0");
+  assert.equal(defaultLicence(["julia-package"]), "MIT");
+  assert.equal(defaultLicence(["subsystem-library", "julia-package", "modelica-library"]), "CC-BY-4.0 AND MIT");
+  assert.equal(defaultLicence([]), "CC-BY-4.0");
+});
+
+test("Make's title: from the Launcher, or from the files an app passes", () => {
+  assert.equal(makeTitle(0), "Make a package");
+  assert.equal(makeTitle(1), "Make a package from 1 file");
+  assert.equal(makeTitle(2), "Make a package from 2 files");
+});
+
+test("packages from a hub are their own group, between yours and the apps'; the row names the hub", () => {
+  const p = (name: string, more: object = {}) => ({ name, version: "0.1.0", addons: [], ...more });
+  const groups = packageGroups([p("optimization"), p("julixplot", { pinnedBy: { app: "julix", label: "Julix" } }), p("mytools", { fromHub: { id: "h1", name: "Pump study" } })]);
+  assert.deepEqual(groups.map((g) => [g.label, g.packages.map((x) => x.name)]),
+    [["Installed by you", ["optimization"]], ["From your hubs", ["mytools"]], ["Comes with your apps", ["julixplot"]]]);
+  assert.deepEqual(rowEnd(p("mytools", { fromHub: { id: "h1", name: "Pump study" } })), { kind: "hub", text: "Pump study", app: "malachite" });
+});

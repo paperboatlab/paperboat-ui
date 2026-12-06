@@ -16,6 +16,9 @@ export type PackageAddon = {
 /** The app a package comes with (it pins it): `app` is the app's name, `label` how it is shown. */
 export type PinnedBy = { app: string; label: string; version?: string };
 
+/** The hub a package came from (it lives in the hub, paperboat#259): installed for you when the hub opened. */
+export type FromHub = { id: string; name: string };
+
 export type PackageItem = {
   name: string;
   version: string;
@@ -29,6 +32,7 @@ export type PackageItem = {
   /** A newer version that fits. */
   update?: string;
   pinnedBy?: PinnedBy | null;
+  fromHub?: FromHub | null;
   /** The step a change of it is on ("checking it fits with what you have…"). */
   step?: string;
   license?: string;
@@ -65,12 +69,14 @@ export function packageSummary(p: PackageItem): string {
   return parts.join(" · ");
 }
 
-export type RowEnd = { kind: "step" | "app" | "update" | "waiting"; text: string; app?: string } | null;
+export type RowEnd = { kind: "step" | "app" | "hub" | "update" | "waiting"; text: string; app?: string } | null;
 
-/** What a row shows at its end: the step it is on, else the app it comes with, else the newer version, else waiting. */
+/** What a row shows at its end: the step it is on, else the app it comes with, else the hub it came from (with the hub
+ *  app's icon), else the newer version, else waiting. */
 export function rowEnd(p: PackageItem): RowEnd {
   if (p.step) return { kind: "step", text: p.step };
   if (p.pinnedBy) return { kind: "app", text: `with ${p.pinnedBy.label}`, app: p.pinnedBy.app };
+  if (p.fromHub) return { kind: "hub", text: p.fromHub.name, app: "malachite" };
   if (p.update) return { kind: "update", text: `→ ${p.update}` };
   if (waitingOf(p)) return { kind: "waiting", text: "waiting" };
   return null;
@@ -78,10 +84,11 @@ export function rowEnd(p: PackageItem): RowEnd {
 
 export type PackageGroup<T> = { label: string; packages: T[] };
 
-/** Installed by you, then Comes with your apps; a group with nothing in it is left out. */
-export function packageGroups<T extends Pick<PackageItem, "pinnedBy">>(packages: T[]): PackageGroup<T>[] {
+/** Installed by you, then From your hubs, then Comes with your apps; a group with nothing in it is left out. */
+export function packageGroups<T extends Pick<PackageItem, "pinnedBy" | "fromHub">>(packages: T[]): PackageGroup<T>[] {
   return [
-    { label: "Installed by you", packages: packages.filter((p) => !p.pinnedBy) },
+    { label: "Installed by you", packages: packages.filter((p) => !p.pinnedBy && !p.fromHub) },
+    { label: "From your hubs", packages: packages.filter((p) => !p.pinnedBy && p.fromHub) },
     { label: "Comes with your apps", packages: packages.filter((p) => p.pinnedBy) },
   ].filter((g) => g.packages.length);
 }
