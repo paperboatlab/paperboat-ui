@@ -123,7 +123,7 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .well.select[aria-expanded="true"] .chev { transform: rotate(180deg); }
 /* the menu floats on the page (Select's portal), over dialogs (100) and toasts (150), under the floating search (200) */
 .select-float { position: fixed; z-index: 160; }
-.select-menu { min-width: max(100%, 140px); width: max-content; max-height: min(320px, var(--select-room, 320px)); overflow: auto; box-sizing: border-box; }
+.select-menu { min-width: max(100%, 140px); width: max-content; max-height: min(320px, var(--float-room, 320px)); overflow: auto; box-sizing: border-box; }
 /* Custom… (Select's `custom`): the popup holds a number field, its unit, and the limits and steps */
 .select-custom { display: grid; gap: 2px; width: max-content; padding-bottom: var(--space-1); box-sizing: border-box; }
 .select-custom-row { display: flex; align-items: center; gap: var(--space-1); padding: 2px 10px; }
@@ -346,6 +346,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .theme-picker > .key { border-radius: var(--radius-md); }
 .theme-picker .disc { display: block; transition: transform var(--glide); }
 .popover { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 10px; z-index: 30; }
+/* a Popover: hung from its key, floating out to the page (a portal, fixed); `useFloat` sets its top and left */
+.pop-float { position: fixed; z-index: 160; }
+.popover.pop-float { right: auto; box-sizing: border-box; max-height: var(--float-room, none); overflow: auto; }  /* its padding and border inside the room */
 .popover h3 { font: 600 var(--size-sm) var(--font-display); margin: 0 2px 8px; }
 .theme-choices { display: flex; gap: 8px; }
 .theme-choices button { all: unset; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); cursor: pointer; border-radius: 8px; }
