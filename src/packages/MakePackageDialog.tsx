@@ -8,7 +8,7 @@ import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
 import { Select } from "../Select.tsx";
 import { Switch } from "../controls.tsx";
-import { LICENCES, makeTitle } from "./make.ts";
+import { LICENCES, makeTitle, packageNameWhy } from "./make.ts";
 
 /** A file to make it from: `takes`, what takes it ("Subsystems"), none when nothing does (greyed, never chosen). */
 export type MakeFile = { path: string; takes: string | null; chosen: boolean };
@@ -54,7 +54,7 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
   const nameField = useRef<HTMLInputElement>(null);
   useEffect(() => { nameField.current?.focus(); nameField.current?.select(); }, []);  // after the Dialog's own focus: the name first
   const chosen = files.filter((f) => f.chosen && f.takes);
-  const nameOk = /^[A-Za-z0-9._-]+$/.test(name);
+  const why = packageNameWhy(name), nameOk = why === null;
   const licences = [...new Set([licence, ...LICENCES])].map((l) => ({ value: l, label: l }));
   return (
     <Dialog title={makeTitle(launcher ? 0 : files.filter((f) => f.takes).length)} className="make-package" onClose={onClose} actions={<>
@@ -70,7 +70,7 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
           <label className={`well make-name${nameOk ? "" : " error"}`}>
             <input ref={nameField} value={name} spellCheck={false} aria-label="Name" aria-invalid={!nameOk} onChange={(e) => onName(e.target.value)} />
           </label></div>
-        <p className="make-hint">0.1.0 to start; a change you share later is a new version.</p>
+        {why ? <p className="make-hint error" role="alert">{why}</p> : <p className="make-hint">0.1.0 to start; a change you share later is a new version.</p>}
         {taken && nameOk && (
           <div className="make-taken" role="status"><Icon name="warning" />
             <p><b>A package named {name} is installed</b><small>from {taken} · yours would be a second {name} from another source: pick another name, or

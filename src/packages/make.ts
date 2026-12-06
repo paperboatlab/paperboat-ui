@@ -14,6 +14,14 @@ export function defaultLicence(kinds: string[]): string {
 /** The licences the dialog offers; a user package is always free. */
 export const LICENCES = ["CC-BY-4.0 AND MIT", "CC-BY-4.0", "MIT", "Apache-2.0", "GPL-3.0-only", "CC0-1.0"] as const;
 
+/** Why `name` can't be a package's, in the CLI's words: exactly what `paperboat package make` takes (a-z, 0-9 and -,
+ *  at most 64, as paperboat/lib's kPackageName), so Make is never on for a name that then fails (review of
+ *  paperboat#339). "" while there is none yet; null when it is one. */
+export function packageNameWhy(name: string): string | null {
+  if (!name) return "";
+  return /^[a-z0-9][a-z0-9-]{0,63}$/.test(name) ? null : `${name} isn't a package name: a-z, 0-9 and -`;
+}
+
 /** "Make a package" (the Launcher), "Make a package from 2 files" (an app's selection). */
 export function makeTitle(files: number): string {
   return files ? `Make a package from ${files} file${files === 1 ? "" : "s"}` : "Make a package";

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "../src/packages/needs.ts";
-import { defaultLicence, makeTitle } from "../src/packages/make.ts";
+import { defaultLicence, makeTitle, packageNameWhy } from "../src/packages/make.ts";
 import { packageGroups, rowEnd } from "../src/packages/page.ts";
 
 const row = (more: Partial<NeedRow>): NeedRow => ({ kind: "toolkit", name: "control", range: "^0.3.1", state: "missing", have: null, from: null, install: null, ...more });
@@ -63,6 +63,13 @@ test("Make's licence: models and subsystems CC-BY-4.0, code MIT, both for a mix"
   assert.equal(defaultLicence(["julia-package"]), "MIT");
   assert.equal(defaultLicence(["subsystem-library", "julia-package", "modelica-library"]), "CC-BY-4.0 AND MIT");
   assert.equal(defaultLicence([]), "CC-BY-4.0");
+});
+
+test("Make's name: exactly what the CLI takes (a-z, 0-9 and -, at most 64), else why not", () => {
+  for (const ok of ["mytools", "my-tools", "3d-tools", "a", "x".repeat(64)]) assert.equal(packageNameWhy(ok), null, ok);
+  assert.equal(packageNameWhy("My_Tools"), "My_Tools isn't a package name: a-z, 0-9 and -");
+  for (const no of ["MyTools", "my_tools", "my tools", "my.tools", "-tools", "x".repeat(65)]) assert.ok(packageNameWhy(no), no);
+  assert.equal(packageNameWhy(""), "", "none yet: nothing to say, and nothing to make");
 });
 
 test("Make's title: from the Launcher, or from the files an app passes", () => {
