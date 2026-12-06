@@ -187,6 +187,24 @@ test("a move: a broken symlink in the way is taken, a folder into itself is refu
   f.done();
 });
 
+test("a root of / still holds its paths (its own separator isn't doubled)", () => {
+  const f = folder({ "a.jl": "a" }), rel = path.relative("/", f.root);
+  moveChecked("/", `${rel}/a.jl`, `${rel}/b.jl`);
+  assert.equal(f.read("b.jl"), "a");
+  f.done();
+});
+
+test("a server's move goes through its trash: never into the trash, whatever the caller passes", () => {
+  const f = folder({ "a.jl": "a" });
+  f.trash.put("a.jl"); fs.writeFileSync(path.join(f.root, "b.jl"), "b");
+  assert.equal(reason(() => f.trash.move("b.jl", ".julix/trash/b.jl"))?.[0], "refused");
+  assert.equal(reason(() => f.trash.move(".julix/trash", "t"))?.[0], "refused");
+  const r = f.trash.move("b.jl", "c.jl");
+  assert.equal(f.read("c.jl"), "b");
+  assert.equal(r.changed, false);
+  f.done();
+});
+
 test("a double extension stays whole beside a newcomer: archive (restored).tar.gz", () => {
   const f = folder({ "archive.tar.gz": "1" });
   const r = f.trash.put("archive.tar.gz");

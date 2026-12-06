@@ -46,8 +46,8 @@ export function sameStamp(a, b) {
 
 /** Whether anything is at `abs`, a broken symlink included. @param {string} abs */
 const present = (abs) => { try { fs.lstatSync(abs); return true; } catch { return false; } };
-/** `p` is `dir` or inside it. @param {string} p @param {string} dir */
-const under = (p, dir) => p === dir || p.startsWith(dir + path.sep);
+/** `p` is `dir` or inside it (a `dir` of `/` holds every absolute path). @param {string} p @param {string} dir */
+const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
 /** Where a write at `abs` lands: the real path of its deepest existing parent, with the rest after it (the last part
  *  itself isn't followed: a symlink there is moved as the link). @param {string} abs */
@@ -86,8 +86,9 @@ function splitExt(p) {
 }
 
 /** Moves `from` to `to` inside `root` (folders made), checked first: a file in the way (a broken symlink too) or a
- *  file gone refuses with nothing changed, as does a folder into itself or a path under `keepOut` (pass the trash's
- *  `dir`). `changed` says that what moved isn't what `expect` stamped (a move never loses content, so it still
+ *  file gone refuses with nothing changed, as does a folder into itself or a path under `keepOut`. A server's move
+ *  route uses `FolderTrash.move`, which always keeps the trash out; call this directly only where there is no trash.
+ *  `changed` says that what moved isn't what `expect` stamped (a move never loses content, so it still
  *  happens). Returns the stamp of what is at `to` now.
  *  @param {string} root @param {string} from @param {string} to @param {Stamp} [expect] @param {readonly string[]} [keepOut] */
 export function moveChecked(root, from, to, expect, keepOut = []) {
@@ -118,6 +119,12 @@ export class FolderTrash {
     if (!/^[\w-]+$/.test(id)) return null;   // an id is a name, never a path
     const at = path.join(this.dir, id);
     return fs.existsSync(at) ? at : null;
+  }
+
+  /** A move in the folder for a server's move route (undo in Files included): `moveChecked`, never into or out of
+   *  this trash. @param {string} from @param {string} to @param {Stamp} [expect] */
+  move(from, to, expect) {
+    return moveChecked(this.root, from, to, expect, [this.dir]);
   }
 
   /** `trashed.json` of an entry, or null. @param {string} at */
