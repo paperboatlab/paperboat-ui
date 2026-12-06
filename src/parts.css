@@ -83,7 +83,8 @@ span.msg-source { cursor: default; }
 /* the room the content may take (its container, for an app's container queries); the content is the open shape's box:
    as wide as it needs, scrolling inside rather than running past the room */
 .notch-full { position: absolute; display: flex; align-items: center; pointer-events: none; container-type: inline-size; }
-.notch-content { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 5px; width: max-content; max-width: 100%; white-space: nowrap; overflow-x: auto; scrollbar-width: none;  /* it scrolls by focus, a wheel or a trackpad: no bar to take the shape's height */
+/* the content never shrinks for the margin that centres it: its box (its natural width, held to the room) sets the shape */
+.notch-content { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 8px; padding: 5px; width: max-content; max-width: 100%; white-space: nowrap; overflow-x: auto; scrollbar-width: none;  /* it scrolls by focus, a wheel or a trackpad: no bar to take the shape's height */
   opacity: 0; transform: translateY(4px); transition: opacity var(--motion), transform var(--notch-move), margin-left var(--notch-move); }
 .notch[data-open] .notch-content { opacity: 1; transform: none; pointer-events: auto; transition-delay: 170ms, 0ms, 0ms; }
 .notch[data-open] .notch-peek { opacity: 0; pointer-events: none; transition-delay: 0ms; }
@@ -100,7 +101,17 @@ span.msg-source { cursor: default; }
 .notch-grab > i { display: block; height: 100%; background: var(--accent); }
 .notch-key.danger .notch-grab > i { background: var(--danger); }
 .notch-text i { font-style: normal; color: var(--text-muted); }
-@media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } }
+/* busy with no known end (a check, a build, a run until stopped): the ring turns; still with reduced motion */
+.notch-key.spin .notch-ring { animation: notch-spin 1s linear infinite; }
+@keyframes notch-spin { to { transform: rotate(1turn); } }
+/* the open notch's parts (paperboat-ui#157): a time or a place in mono, its unit muted (NotchTime); a quiet text key in
+   mono, what a run runs with (NotchChip). NotchSep is the kit's .sep */
+.notch-time { font: var(--size-xs) var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notch-time i { font-style: normal; color: var(--text-muted); }
+.notch-chip { all: unset; flex: none; height: 24px; padding: 0 8px; border-radius: var(--radius-sm); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.notch-chip:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text); }
+.notch-chip:focus-visible { outline: 2px solid var(--focus); }
+@media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } .notch-key.spin .notch-ring { animation: none; } }
 
 /* tall windows (Dialog className="tall"): help, the value editor, the package manager */
 .dialog.tall { width: min(660px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(760px, calc(100vh / var(--page-zoom, 1) - 64px)); padding: 0; gap: 0; overflow: hidden; }

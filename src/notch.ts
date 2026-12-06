@@ -4,6 +4,8 @@
 // stadium with a key visual; open, the full content, as wide as it needs within the room the bay leaves it. Every
 // measure is in px.
 
+import type { IconName } from "./icons.ts";
+
 export type NotchEdge = "bottom" | "top";
 
 /**
@@ -184,4 +186,25 @@ export function notchControl<E>({ set, isOpen, timer, focus }: { set: (open: boo
     /** Focus left it. */
     focusOut: () => { quiet = false; },
   };
+}
+
+/**
+ * The key visual at rest as data, for `Notch`'s `peek` (and `NotchKey`'s props): the state as a glyph (`icon`), or a
+ * ring that fills (`ring`, 0 to 1) or turns (`spin`: busy with no known end); a grabber that fills (`progress`; null or
+ * none: no grabber); its words (`text`) with a muted `unit` ("2.4 s", "line 12"). `tone` danger: a fault. Each app
+ * keeps its own `peekOf`, from its state to this.
+ */
+export type NotchPeek = { icon?: IconName; ring?: number; spin?: boolean; progress?: number | null; tone?: "accent" | "danger"; text?: string; unit?: string };
+
+/** The ring a turning key shows when it says no `ring` of its own: a part of it, so its turn is seen. */
+export const NOTCH_SPIN_RING = 0.3;
+
+/**
+ * What a narrow notch drops (`Notch`'s `drops`): the open content's parts, named in the order they go, the least
+ * needed first. As few of them go as let the content fit its room: `fits` says whether it does with those dropped
+ * (Notch.tsx sets them on the content as `data-drop` and measures). When none fits, all of them go.
+ */
+export function notchDrops(drops: readonly string[], fits: (dropped: string[]) => boolean): string[] {
+  for (let n = 0; n < drops.length; n++) if (fits(drops.slice(0, n))) return drops.slice(0, n);
+  return [...drops];
 }
