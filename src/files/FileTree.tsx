@@ -53,6 +53,10 @@ export type FileActions = {
   onCopyPath?: (entry: FileEntry) => void;
   /** Move `source` into `target`; no target means the workspace root. */
   onMove?: (source: FileEntry, target?: FileEntry) => void;
+  /** Ctrl Z with the focus in the tree: the last file step back (`useFileHistory`). */
+  onUndo?: () => void;
+  /** Ctrl Shift Z with the focus in the tree: the file step again. */
+  onRedo?: () => void;
 };
 
 export type FileTreeHandle = { openNewMenu: (x: number, y: number) => void };
@@ -181,7 +185,14 @@ export const FileTree = forwardRef<FileTreeHandle, {
             onDrop={(e) => land(e, entry)}
             onClick={() => { if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry); }}
             onKeyDown={(e) => {
-              if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete) {
+              const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+              if (mod && !e.altKey && k === "z") {   // never Ctrl Y (the shortcut registry)
+                const run = e.shiftKey ? actions.onRedo : actions.onUndo;
+                if (!run) return;
+                e.preventDefault();
+                e.stopPropagation();   // the tree's undo, not a canvas's or the window's
+                run();
+              } else if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete) {
                 e.preventDefault();
                 actions.onDelete(entry);
               } else if (e.key === "Enter") {

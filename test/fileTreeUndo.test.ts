@@ -1,0 +1,60 @@
+// Undo in Files (paperboat-ui#205): with the focus in the tree, Ctrl Z and Ctrl Shift Z (never Ctrl Y) are the file steps'
+// undo and redo, and go no further (a canvas's own Ctrl Z doesn't hear them). Edit › Undo knows whether Files or an
+// editor had the focus last (undoFocus). Driven in jsdom.
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+
+const dom = new JSDOM("<!doctype html><div id=r></div><div class=pb-editor><textarea></textarea></div>", { pretendToBeVisual: true });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
+for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-undo-test.mjs");
+await build({
+  stdin: { contents: 'export { FileTree, trackUndoFocus, undoFocus } from "./src/files/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+});
+const { FileTree, trackUndoFocus, undoFocus } = await import(pathToFileURL(out).href);
+const { act, createElement: h } = await import("react");
+const { createRoot } = await import("react-dom/client");
+
+test("Ctrl Z and Ctrl Shift Z in the tree undo and redo the file steps, and stop there", async () => {
+  const said: string[] = [];
+  const host = document.getElementById("r")!, root = createRoot(host);
+  const entries = [{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }];
+  await act(async () => root.render(h(FileTree, { entries, actions: { onUndo: () => said.push("undo"), onRedo: () => said.push("redo") } })));
+  let heard = 0;
+  const outside = () => { heard++; };
+  window.addEventListener("keydown", outside);
+  const row = host.querySelector(".file-row")!;
+  const key = (init: KeyboardEventInit) => act(async () => { row.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })); });
+  await key({ key: "z", ctrlKey: true });
+  await key({ key: "Z", ctrlKey: true, shiftKey: true });
+  await key({ key: "z", metaKey: true });
+  assert.deepEqual(said, ["undo", "redo", "undo"]);
+  assert.equal(heard, 0, "a window's Ctrl Z (a canvas) doesn't hear it");
+  await key({ key: "y", ctrlKey: true });
+  assert.equal(said.length, 3, "never Ctrl Y");
+  heard = 0;
+  await act(async () => root.render(h(FileTree, { entries, actions: {} })));
+  await key({ key: "z", ctrlKey: true });
+  assert.equal(heard, 1, "without onUndo the tree leaves the key alone");
+  window.removeEventListener("keydown", outside);
+  await act(async () => root.unmount());
+});
+
+test("undoFocus: where the focus was last, Files or an editor", async () => {
+  const stop = trackUndoFocus();
+  const host = document.getElementById("r")!, root = createRoot(host);
+  await act(async () => root.render(h(FileTree, { entries: [{ path: "a", name: "a", depth: 0, kind: "file" }], actions: {} })));
+  host.querySelector<HTMLElement>(".file-row")!.focus();
+  assert.equal(undoFocus(), "files");
+  document.querySelector<HTMLElement>(".pb-editor textarea")!.focus();
+  assert.equal(undoFocus(), "editor");
+  document.body.focus();
+  assert.equal(undoFocus(), "editor", "a press elsewhere (a menu) keeps the last of the two");
+  stop();
+  await act(async () => root.unmount());
+});
