@@ -32,3 +32,15 @@ export function ago(at: number, now: number) {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
+
+/** A toast as `show` takes it, without its id. */
+export type ToastNews = { title: string; detail?: string; state?: ToastState; actions?: NoteAction[] };
+
+/** Something the user asked for failed: `title` ("Couldn't do that"), and the error's own words under it. */
+export function failedToast(e: unknown, title = "Couldn't do that"): ToastNews {
+  const why = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
+  return { title, detail: why, state: "failed" };
+}
+
+/** A text the clipboard took: "Path copied", the text under it, cut at 80 characters. */
+export const copiedToast = (text: string, what: string): ToastNews => ({ title: `${what} copied`, detail: text.length > 80 ? `${text.slice(0, 80)}…` : text, state: "done" });

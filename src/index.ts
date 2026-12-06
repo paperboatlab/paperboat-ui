@@ -35,7 +35,7 @@ export { Notifications, Toasts, useToasts, type Note, type Toast } from "./Toast
 export { RuntimeMark, RuntimesKey, type RuntimesKeyProps } from "./RuntimesKey.tsx";
 export { runtimeIcon, runtimeLine, runtimeLogo, runtimesLabel, runtimesSummary, sessionRuntime, STATE_WORDS, type Runtime, type RuntimeSession, type RuntimeState, type RuntimesSummary } from "./runtimes.ts";
 export { useRuntimesPeek } from "./runtimesPeek.ts";
-export { ago, record, LOG_MAX } from "./toast.ts";
+export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./toast.ts";
 export { applyTheme } from "./themeTransition.ts";
 export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme.tsx";
 export { AppSettings, GeneralSettings, OpenSetting, Settings, SettingRow, SettingsSection, ScaleSetting, ShortcutList, ThemeSetting, type SettingsPage } from "./Settings.tsx";
