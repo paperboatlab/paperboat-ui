@@ -38,7 +38,7 @@ async function open(ask: Record<string, unknown>) {
   return { root, host, keys, input, type, click, said };
 }
 
-test("a field: named in its well, the value there and selected, focused; OK, then Cancel last", async () => {
+test("a field: named in its well, the value there and selected, focused; OK, then Cancel last, with Esc", async () => {
   const { root, host, keys, input } = await open({ title: "Rename", label: "Path in the folder", value: "src/fit.jl", ok: "Rename" });
   assert.equal(host.querySelector(".dialog h2")?.textContent, "Rename");
   const el = input()!;
@@ -47,7 +47,9 @@ test("a field: named in its well, the value there and selected, focused; OK, the
   assert.equal(host.querySelector(".well.ask em")?.textContent, "Path in the folder");
   assert.equal(document.activeElement, el);
   assert.deepEqual([el.selectionStart, el.selectionEnd], [0, "src/fit.jl".length], "selected: typing replaces it");
-  assert.deepEqual(keys().map((k) => k.textContent), ["Rename", "Cancel"]);
+  assert.deepEqual(keys().map((k) => k.firstChild?.textContent), ["Rename", "Cancel"]);
+  assert.equal(keys()[1].querySelector("kbd")?.textContent, "Esc", "Cancel shows the key that takes it");
+  assert.equal(keys()[0].querySelector("kbd"), null);
   assert.match(keys()[0].className, /\bprimary\b/);
   await act(async () => root.unmount());
 });
