@@ -28,7 +28,7 @@ export { NOTCH_SIZE, NOTCH_IDLE_MS, NOTCH_SIDE, notchControl, notchGeometry, not
 export { Search, type SearchItem } from "./Search.tsx";
 export { Spinner } from "./Spinner.tsx";
 export { Splash } from "./Splash.tsx";
-export { GLYPH_FRAMES, GLYPH_FALLBACK, GLYPH_FRAME_MS } from "./glyphs.ts";
+export { GLYPH_FRAMES, GLYPH_FALLBACK, GLYPH_FRAME_MS, glyphFrame } from "./glyphs.ts";
 export { Segmented, Tabs, Switch } from "./controls.tsx";
 export { Select, type SelectOption } from "./Select.tsx";
 export { Notifications, Toasts, useToasts, type Note, type Toast } from "./Toasts.tsx";

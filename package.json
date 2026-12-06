@@ -42,6 +42,14 @@
       "types": "./src/workspace/morph.ts",
       "default": "./src/workspace/morph.ts"
     },
+    "./glyphs": {
+      "types": "./src/glyphs.ts",
+      "default": "./src/glyphs.ts"
+    },
+    "./palette": {
+      "types": "./src/palette.ts",
+      "default": "./src/palette.ts"
+    },
     "./flowfile": {
       "types": "./src/flowfile.ts",
       "default": "./src/flowfile.ts"
