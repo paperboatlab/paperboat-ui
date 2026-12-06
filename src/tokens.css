@@ -324,10 +324,10 @@
   --live-time: 2s;
 }
 
-:root[data-app="simplicial"] { --accent: var(--vermilion-600); --accent-text: var(--vermilion-700); }
-:root[data-app="articula"]   { --accent: var(--blue-600);  --accent-text: var(--blue-700); }
-:root[data-app="julix"]      { --accent: var(--purple-600); --accent-text: var(--purple-600); }
-:root[data-app="malachite"]  { --accent: var(--green-600); --accent-text: var(--green-700); }
+:root[data-app="simplicial"],:root[data-app="simplicial"] .theme-light { --accent: var(--vermilion-600); --accent-text: var(--vermilion-700); }
+:root[data-app="articula"],  :root[data-app="articula"] .theme-light   { --accent: var(--blue-600);  --accent-text: var(--blue-700); }
+:root[data-app="julix"],     :root[data-app="julix"] .theme-light      { --accent: var(--purple-600); --accent-text: var(--purple-600); }
+:root[data-app="malachite"], :root[data-app="malachite"] .theme-light  { --accent: var(--green-600); --accent-text: var(--green-700); }
 /* the accent on the black screen: the app's light shade in both themes (the dark theme's accent) */
 :root { --accent-on-screen: var(--screen-text); }
 :root[data-app="simplicial"] { --accent-on-screen: var(--vermilion-300); }
@@ -343,10 +343,10 @@
   --tint: 20%;
   --shadow-key: 0 1px 0 rgb(0 0 0 / 0.4);
 }
-:root[data-theme="dark"][data-app="simplicial"] { --accent: var(--vermilion-300); --accent-text: var(--vermilion-300); }
-:root[data-theme="dark"][data-app="articula"]   { --accent: var(--blue-300);  --accent-text: var(--blue-300); }
-:root[data-theme="dark"][data-app="julix"]      { --accent: var(--purple-300); --accent-text: var(--purple-300); }
-:root[data-theme="dark"][data-app="malachite"]  { --accent: var(--green-300); --accent-text: var(--green-300); }
+:root[data-theme="dark"][data-app="simplicial"], :root[data-app="simplicial"] .theme-dark { --accent: var(--vermilion-300); --accent-text: var(--vermilion-300); }
+:root[data-theme="dark"][data-app="articula"], :root[data-app="articula"] .theme-dark   { --accent: var(--blue-300);  --accent-text: var(--blue-300); }
+:root[data-theme="dark"][data-app="julix"], :root[data-app="julix"] .theme-dark      { --accent: var(--purple-300); --accent-text: var(--purple-300); }
+:root[data-theme="dark"][data-app="malachite"], :root[data-app="malachite"] .theme-dark  { --accent: var(--green-300); --accent-text: var(--green-300); }
 
 /* ── Data and code (ui-example.html §14, 2026-11-24) ──
  * Series: six slots in a fixed order, never cycled, and never the app's accent (a series is an
@@ -452,4 +452,33 @@
   --surface-raised: var(--night-100); --surface-sunken: #151515; --text: var(--night-850); --text-muted: var(--night-650);
   --line: #2e2e2e; --line-strong: #4a4a4a; --line-ink: var(--night-850); --focus: var(--night-850);
   color-scheme: dark;
+}
+
+/* Theme scopes (paperboat-ui#172): part of a page in the other theme, whatever the page's (Articula's light and dark
+   icon previews side by side). The theme's surface, text and line roles, its keys' tint and shadows, the accent in
+   that theme (the app's, from the data-app rules above), and the tokens drawn from them, so they resolve inside the
+   scope. The values are the theme's own; test/ui.test.ts holds them to it. */
+.theme-light {
+  color-scheme: light; color: var(--text);
+  --surface-ground: var(--grey-200); --surface-panel: var(--grey-100); --surface-raised: var(--grey-50); --surface-sunken: #e1e1dd;
+  --surface-well: #dcdcd7; --surface-float: rgb(236 236 232 / 0.78); --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.08);
+  --text: var(--grey-900); --text-muted: var(--grey-650); --line: var(--grey-300); --line-strong: var(--grey-500); --line-ink: var(--grey-900);
+  --dots: rgb(0 0 0 / 0.15); --focus: var(--grey-900); --danger: var(--red); --danger-text: #b42318;
+  --tint: 14%; --shadow-key: 0 1px 0 rgb(0 0 0 / 0.06); --shadow-1: 0 8px 22px rgb(0 0 0 / 0.16); --shadow-2: 0 16px 40px rgb(0 0 0 / 0.18);
+  --accent: var(--slate-700); --accent-text: var(--slate-700); --text-on-accent: #ffffff;
+  --signal: var(--accent); --signal-text: var(--accent-text); --text-on-signal: var(--text-on-accent);
+  --accent-select: color-mix(in srgb, var(--accent) 45%, transparent); --select-outline: 2px solid var(--accent-select);
+  --row-hover: color-mix(in srgb, var(--surface-raised) 60%, transparent);
+}
+.theme-dark {
+  color-scheme: dark; color: var(--text);
+  --surface-ground: var(--night-300); --surface-panel: var(--night-200); --surface-raised: var(--night-100); --surface-sunken: #151515;
+  --surface-well: #111111; --surface-float: rgb(34 34 34 / 0.8); --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  --text: var(--night-850); --text-muted: var(--night-650); --line: #2e2e2e; --line-strong: #4a4a4a; --line-ink: var(--night-850);
+  --dots: rgb(255 255 255 / 0.1); --focus: var(--night-850); --danger: var(--red-dark); --danger-text: var(--red-dark);
+  --tint: 20%; --shadow-key: 0 1px 0 rgb(0 0 0 / 0.4); --shadow-1: 0 8px 22px rgb(0 0 0 / 0.5); --shadow-2: 0 16px 40px rgb(0 0 0 / 0.6);
+  --accent: var(--slate-300); --accent-text: var(--slate-300); --text-on-accent: #1a1a1a;
+  --signal: var(--accent); --signal-text: var(--accent-text); --text-on-signal: var(--text-on-accent);
+  --accent-select: color-mix(in srgb, var(--accent) 45%, transparent); --select-outline: 2px solid var(--accent-select);
+  --row-hover: color-mix(in srgb, var(--surface-raised) 60%, transparent);
 }
