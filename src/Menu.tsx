@@ -144,7 +144,7 @@ export function Menu({ label, items, onClose, triggerRef, head, className = "" }
  * only `className`, `title`, `label` as its name, and the children); otherwise it is a kit Key with the Key's props.
  * `className` goes on the button; the flex item in the app's row is the `.menu-key` wrapper round it.
  */
-export function MenuKey({ menu, items, head, side, align, plain, menuClassName, className, title, children, onClick, ...key }: KeyProps & {
+export function MenuKey({ menu, items, head, side, align, gap, plain, menuClassName, className, title, children, onClick, ...key }: KeyProps & {
   /** The menu's name (its aria-label). */
   menu: string;
   items: MenuEntry[];
@@ -152,6 +152,8 @@ export function MenuKey({ menu, items, head, side, align, plain, menuClassName, 
   head?: ReactNode;
   side?: FloatSide;
   align?: FloatAlign;
+  /** Between the key and its menu, px. Default 6. */
+  gap?: number;
   plain?: boolean;
   menuClassName?: string;
 }) {
@@ -171,7 +173,7 @@ export function MenuKey({ menu, items, head, side, align, plain, menuClassName, 
         ? <button type="button" className={className} title={title} aria-label={key.label} {...aria} disabled={key.disabled} onClick={press}>{children}</button>
         : <Key {...key} className={className} title={title} {...aria} onClick={press}>{children}</Key>}
       {open && (
-        <Popover anchor={wrap} label={menu} side={side} align={align} bare autoFocus={open === "keys"} onClose={close}>
+        <Popover anchor={wrap} label={menu} side={side} align={align} gap={gap} bare autoFocus={open === "keys"} onClose={close}>
           <Menu label={menu} items={items} head={head} className={menuClassName} triggerRef={wrap} onClose={close} />
         </Popover>
       )}
