@@ -26,6 +26,10 @@
       "types": "./src/canvas/index.ts",
       "default": "./src/canvas/index.ts"
     },
+    "./flowpreview": {
+      "types": "./src/canvas/preview.ts",
+      "default": "./src/canvas/preview.ts"
+    },
     "./editor": {
       "types": "./src/editor/index.ts",
       "default": "./src/editor/index.ts"

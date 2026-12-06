@@ -1,7 +1,8 @@
 // A flow drawn read-only, without React Flow (paperboat-ui#163): a flow file's graph, or one part of it, as plates
 // with their ports, the wires between them, frames round their groups and stubs to the rest of the flow
-// (flowPreview.ts). Opened fitted to its box; drag to pan, the keys under it to zoom. Malachite draws a linked
-// .psf, .pst and .pss with it. SubsystemPlate is a subsystem or story from outside: its name and its ports by name.
+// (flowPreview.ts). Opened fitted to its box; drag to pan, the keys under it to zoom. For a flow shown inside a
+// document, where it is read, not edited. SubsystemPlate is a subsystem or story from outside: its name and its
+// ports by name. `@paperboatlab/ui/flowpreview` brings it without React Flow in the bundle.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
 import { Key } from "../Key.tsx";
@@ -70,7 +71,7 @@ export function FlowPreview({ graph, scope, maxHeight = 360, empty = null }: Flo
           {l.plates.map((p) => {
             const [cx, cy] = mid(p), w = p.w * kp, h = p.h * kp;
             return (
-              <div key={p.id} className={`fp-block${p.group ? " fp-group" : ""}`} style={{ left: cx - w / 2, top: cy - h / 2, width: w, fontSize: Math.max(5.5, 12 * kp) }} aria-label={`${p.label}: ${p.type}`} title={`${p.label}: ${p.type}`}>
+              <div key={p.id} className={`fp-block${p.group ? " fp-group" : ""}`} role="group" style={{ left: cx - w / 2, top: cy - h / 2, width: w, fontSize: Math.max(5.5, 12 * kp) }} aria-label={`${p.label}: ${p.type}`} title={`${p.label}: ${p.type}`}>
                 <div className="fp-plate" style={{ height: h }}>
                   {p.ins.map((x, i) => <i key={`i${x}`} className="fp-port fp-in" style={{ top: h / 2 + portFromMiddle(i, p.ins.length) * kp }} title={x} />)}
                   {p.outs.map((x, i) => <i key={`o${x}`} className="fp-port fp-out" style={{ top: h / 2 + portFromMiddle(i, p.outs.length) * kp }} title={x} />)}
@@ -80,7 +81,7 @@ export function FlowPreview({ graph, scope, maxHeight = 360, empty = null }: Flo
               </div>
             );
           })}
-          {/* a name 4px past its stub on the left, 12px on the right (as Malachite first drew them) */}
+          {/* a name 4px past its stub on the left, 12px on the right */}
           {l.stubs.map((s, i) => { const [x, y] = port(s.at[0], s.at[1], s.out); return <span key={i} className={`fp-stub ${s.out ? "fp-out" : "fp-in"}`} style={s.out ? { left: x + 48, top: y } : { right: sheetW - x + 40, top: y }}>{s.other}</span>; })}
         </div>
       </div>
@@ -97,7 +98,7 @@ export function FlowPreview({ graph, scope, maxHeight = 360, empty = null }: Flo
 /** A subsystem or story from outside, as a flow shows its block: its name, what it is, its ports by name. */
 export function SubsystemPlate({ label, kind, ins, outs }: { label: string; kind: "subsystem" | "story"; ins: string[]; outs: string[] }) {
   return (
-    <div className="fp-subsystem" aria-label={`${label}: ${GROUP_KIND[kind]}`}>
+    <div className="fp-subsystem" role="group" aria-label={`${label}: ${GROUP_KIND[kind]}`}>
       <ul className="fp-subsystem-ports fp-in">{ins.map((p) => <li key={p}>{p}</li>)}</ul>
       <div className="fp-subsystem-plate"><b>{label}</b><small>{GROUP_KIND[kind]}</small></div>
       <ul className="fp-subsystem-ports fp-out">{outs.map((p) => <li key={p}>{p}</li>)}</ul>

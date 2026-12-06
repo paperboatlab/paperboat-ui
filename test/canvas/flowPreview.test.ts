@@ -1,7 +1,7 @@
 // FlowPreview (paperboat-ui#163): what it draws for a flow file's graph or one part of it, and the drawing itself,
 // rendered to static markup (no browser, no React Flow).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -93,12 +93,22 @@ test("the drawing: plates by id and type, ports, step wires with arrows, a frame
     assert.match(html, /class="fp-frame"[^>]*><span>Pour Base<\/span>/);
     assert.match(html, /<b>cup_<br\/>sensor<\/b>/, "a long type breaks after its underscores");
     assert.match(html, /aria-label="Zoom in"/);
+    assert.equal(html.match(/class="fp-block[^"]*" role="group"[^>]*aria-label=/g)?.length, 7, "a screen reader names each plate");
     assert.equal(renderToStaticMarkup(createElement(FlowPreview, { graph: { nodes: [], edges: [] }, empty: "Nothing to draw" })), "Nothing to draw");
     const part = renderToStaticMarkup(createElement(FlowPreview, { graph: g, scope: g.groups![1] }));
     assert.deepEqual([...part.matchAll(/class="fp-stub fp-(in|out)"[^>]*>([^<]+)</g)].map((m) => `${m[1]} ${m[2]}`), ["in pour-2.next", "out Story.in"]);
     const plate = renderToStaticMarkup(createElement(SubsystemPlate, { label: "PID", kind: "subsystem", ins: ["error"], outs: ["Out 1"] }));
-    assert.equal(plate, '<div class="fp-subsystem" aria-label="PID: subsystem"><ul class="fp-subsystem-ports fp-in"><li>error</li></ul><div class="fp-subsystem-plate"><b>PID</b><small>subsystem</small></div><ul class="fp-subsystem-ports fp-out"><li>Out 1</li></ul></div>');
+    assert.equal(plate, '<div class="fp-subsystem" role="group" aria-label="PID: subsystem"><ul class="fp-subsystem-ports fp-in"><li>error</li></ul><div class="fp-subsystem-plate"><b>PID</b><small>subsystem</small></div><ul class="fp-subsystem-ports fp-out"><li>Out 1</li></ul></div>');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("./flowpreview draws without React Flow in the bundle", async () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  assert.equal(pkg.exports["./flowpreview"].default, "./src/canvas/preview.ts");
+  const out = await build({ entryPoints: ["src/canvas/preview.ts"], bundle: true, format: "esm", write: false, metafile: true, logLevel: "silent", jsx: "automatic", external: ["react", "react-dom", "react/jsx-runtime"] });
+  const inputs = Object.keys(out.metafile!.inputs);
+  assert.ok(inputs.some((f) => f.endsWith("FlowPreview.tsx")));
+  assert.deepEqual(inputs.filter((f) => f.includes("xyflow")), []);
 });

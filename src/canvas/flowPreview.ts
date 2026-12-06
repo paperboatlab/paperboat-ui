@@ -2,7 +2,7 @@
 // file has no block catalogue, so a block shows its type and id, and its ports are the ones its wires use (inputs
 // left, outputs right), 16px apart on a plate as tall as they need (ports.ts). A subsystem or story is one block (as
 // Simplicial shows it from outside), a frame an outline round its blocks. Drawn at a part, the wires to the rest of
-// the flow end in stubs that name the block. From Malachite's flow cards (malachite#103).
+// the flow end in stubs that name the block.
 import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
 import { CELL } from "./icon.ts";
 import { portOffset, sideLength } from "./ports.ts";
