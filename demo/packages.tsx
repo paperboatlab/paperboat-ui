@@ -1,6 +1,6 @@
 // The Packages page's parts (`@paperboatlab/ui/packages`, paperboat#258): `npm run demo`, then open demo/packages.html.
 // The Launcher's Packages page: the tabs, the grouped list (one package with its own icon, one waiting, one that comes
-// with Julix), the chosen package's head, add-ons, examples and facts; Developer's doctor list. &theme=dark,
+// with Julix, one from a hub), the chosen package's head, add-ons, examples and facts; Developer's doctor list. &theme=dark,
 // &pkg=julixplot, &tab=developer.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,6 +24,7 @@ const INSTALLED: (PackageItem & { examplesList?: { name: string; description: st
     examplesList: [{ name: "lqr-cart", description: "An LQR on the cart-pole", app: "simplicial", appLabel: "Simplicial" },
       { name: "pid-tuning", description: "Tune a PID on a step", app: "julix", appLabel: "Julix" }, { name: "servo", description: "A DC servo in Modelica", app: "articula", appLabel: "Articula" }] },
   { name: "patio", version: "0.1.0", license: "Apache-2.0", addons: [{ kind: "ros2-node", name: "PatioBridge", state: "pending" }] },
+  { name: "mytools", version: "0.3.0", license: "CC-BY-4.0 AND MIT", fromHub: { id: "h1", name: "Pump study" }, addons: [{ kind: "subsystem-library", name: "mytools", version: "0.3.0", goesTo: simplicial }, { kind: "julia-package", name: "MyTools", version: "0.3.0", goesTo: julia }] },
   { name: "julixplot", version: "0.4.1", license: "MIT", pinnedBy: { app: "julix", label: "Julix", version: "0.9.2" }, addons: [{ kind: "julia-package", name: "JulixPlot", version: "0.4.1", goesTo: julia }] },
 ];
 

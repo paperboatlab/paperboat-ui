@@ -79,3 +79,52 @@
 .pp-finding small { display: block; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .pp-doctor-quiet { margin: 0; padding: var(--space-3) var(--space-4); display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--size-xs); }
 .pp-doctor-quiet .pb-icon { width: 14px; height: 14px; }
+
+/* What a file needs (NeedsNotice, paperboat#259): ExampleBanner's line (raised surface, line, --radius-lg) with a row
+   per need; warnings are ink, only a refusal red (parts.css) */
+.needs-notice { flex: none; box-sizing: border-box; container-type: inline-size; min-width: 0; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--text-muted); font: var(--size-2xs) / 1.4 var(--font-sans); }
+.needs-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); flex-wrap: wrap; }
+.needs-head p { flex: 1 1 22em; min-width: 0; margin: 0; }
+.needs-head b { color: var(--text); font-weight: 600; margin-right: var(--space-1); }
+.needs-mark { width: 14px; height: 14px; color: var(--text); flex: none; }
+.needs-row { display: grid; grid-template-columns: 16px minmax(10em, auto) 1fr auto; gap: var(--space-3); align-items: center; padding: 6px var(--space-2) 6px var(--space-3); border-top: 1px solid var(--line); }
+.needs-row > .pb-icon { width: 14px; height: 14px; color: var(--text); }
+.needs-row.ok > .pb-icon, .needs-row.done > .pb-icon { color: var(--accent-text); }
+.needs-row.failed > .pb-icon, .needs-row.failed .needs-why { color: var(--danger-text); }
+.needs-what { font: var(--size-2xs) var(--font-mono); color: var(--text); min-width: 0; }
+.needs-what small { display: block; color: var(--text-muted); font-family: var(--font-sans); }
+.needs-why { min-width: 0; }
+.needs-keys { display: flex; gap: 6px; justify-content: flex-end; }
+@container (max-width: 520px) { .needs-row { grid-template-columns: 16px 1fr auto; } .needs-why { grid-column: 2 / 4; grid-row: 2; } }
+
+/* Make a package (MakePackageDialog) */
+.dialog.make-package { width: min(760px, 94vw); }
+.make-body { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); font-size: var(--size-xs); max-height: 70vh; overflow: auto; }
+.make-lead, .make-hint { margin: 0; color: var(--text-muted); }
+.make-hint { font-size: var(--size-2xs); margin: -6px 0 0 calc(110px + var(--space-3)); }
+.make-field { display: grid; grid-template-columns: 110px 1fr; gap: var(--space-3); align-items: center; }
+.make-field.top { align-items: start; }
+.make-field > span:first-child { color: var(--text-muted); font-size: var(--size-2xs); }
+.make-field.top > span:first-child { padding-top: 6px; }
+.make-name { height: 28px; padding: 0 10px; border-radius: var(--radius-md); border: 0; background: var(--surface-well); box-shadow: var(--well-shadow); font: var(--size-xs) var(--font-mono); color: var(--text); }
+.make-name[aria-invalid="true"] { outline: 1px solid var(--danger); }
+.make-files { background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.make-from { display: flex; gap: 8px; align-items: center; padding: 2px 4px 6px; }
+.make-file { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--radius-md); min-width: 0; }
+.make-file .pb-icon { width: 14px; height: 14px; color: var(--text-muted); flex: none; }
+.make-file small { margin-left: auto; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); white-space: nowrap; }
+.make-file.none { color: var(--text-muted); }
+.make-becomes { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
+.make-licence { display: flex; align-items: center; gap: 10px; }
+.make-licence small { color: var(--text-muted); font-size: var(--size-2xs); }
+.make-where { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
+.make-where label { display: flex; gap: 10px; align-items: flex-start; padding: 8px var(--space-3); }
+.make-where label + label { border-top: 1px solid var(--line); }
+.make-where label > span { flex: 1; min-width: 0; }
+.make-where b { font-weight: 600; overflow-wrap: anywhere; }
+.make-where small { display: block; color: var(--text-muted); font-size: var(--size-2xs); }
+.make-install { display: flex; align-items: center; gap: 10px; }
+.make-cmd { color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }
+.make-becomes { width: 100%; table-layout: fixed; }
+.make-becomes td { white-space: normal; overflow-wrap: anywhere; }
+.make-package input[type="checkbox"], .make-package input[type="radio"] { accent-color: var(--text); margin: 0; flex: none; }
