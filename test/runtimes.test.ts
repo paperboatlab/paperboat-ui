@@ -12,8 +12,8 @@ test("a runtime's logo: its language, a pin's version dropped", () => {
 
 test("a runtime's line says its state in words", () => {
   assert.equal(runtimeLine(rt("off")), "not started · starts on first use");
-  assert.equal(runtimeLine(rt("busy", { via: "podman", up: 2520, memory: 1.2 * 2 ** 30, cpu: 87.4 })), "session · podman · up 42 min · 1.2 GB · 87 % cpu");
-  assert.equal(runtimeLine(rt("idle", { up: 9000, idle: 240, memory: 310 * 2 ** 20 })), "session · idle 4 min · 310 MB");
+  assert.equal(runtimeLine(rt("busy", { via: "podman", up: 2520, memory: 1.2e9, cpu: 87.4 })), "session · podman · up 42 min · 1.2 GB · 87 % cpu");
+  assert.equal(runtimeLine(rt("idle", { up: 9000, idle: 240, memory: 310e6 })), "session · idle 4 min · 310 MB");
   assert.equal(runtimeLine(rt("idle", { up: 30 })), "session · up 30 s");
   assert.equal(runtimeLine(rt("starting", { via: "podman" })), "starting · podman");
   assert.equal(runtimeLine(rt("failed", { up: 60, cpu: 3 })), "failed");

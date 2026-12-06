@@ -25,20 +25,21 @@ test("a number to so many significant digits, its trailing zeros gone, with a tr
   assert.equal(formatNumber(Infinity), "∞");
 });
 
-test("a byte size in binary steps: B, KB, MB, GB; one decimal under ten", () => {
+test("a byte size in decimal SI steps: B, kB, MB, GB; one decimal under ten", () => {
   assert.equal(formatBytes(0), "0 B");
   assert.equal(formatBytes(512), "512 B");
-  assert.equal(formatBytes(1536), "1.5 KB");
-  assert.equal(formatBytes(20 * 1024), "20 KB");
-  assert.equal(formatBytes(3 * 2 ** 20), "3 MB");
-  assert.equal(formatBytes(310 * 2 ** 20), "310 MB");
-  assert.equal(formatBytes(1.2 * 2 ** 30), "1.2 GB");
-  assert.equal(formatBytes(40 * 2 ** 30), "40 GB");
+  assert.equal(formatBytes(999), "999 B");
+  assert.equal(formatBytes(1500), "1.5 kB");
+  assert.equal(formatBytes(20e3), "20 kB");
+  assert.equal(formatBytes(3e6), "3 MB");
+  assert.equal(formatBytes(310e6), "310 MB");
+  assert.equal(formatBytes(1.2e9), "1.2 GB");
+  assert.equal(formatBytes(40e9), "40 GB");
   assert.equal(formatBytes(-1), "–", "an unknown size");
 });
 
 test("the kit's own copies write the same", () => {
-  assert.equal(runtimeLine({ id: "a", name: "a", lang: "julia", state: "idle", memory: 1.2 * 2 ** 30 }), "session · 1.2 GB");
+  assert.equal(runtimeLine({ id: "a", name: "a", lang: "julia", state: "idle", memory: 1.2e9 }), "session · 1.2 GB");
   assert.equal(valueText(-0.000123456789), "−0.000123457");
   assert.deepEqual(matrixPeek([[-1, 2], [3, -4e-7]]), [["−1", "2"], ["3", "−4.0e−7"]]);
 });

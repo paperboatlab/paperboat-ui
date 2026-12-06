@@ -1,5 +1,6 @@
 // Numbers and sizes as every app writes them (paperboat-ui#166): a true minus (U+2212) wherever a number is read, never
-// where one is typed (a field keeps the hyphen-minus it parses); short numbers; byte sizes in binary steps.
+// where one is typed (a field keeps the hyphen-minus it parses); short numbers; byte sizes in decimal SI steps, as
+// the Launcher and the system's file managers show them.
 
 /** The true minus sign, U+2212. */
 export const MINUS = "−";
@@ -17,12 +18,12 @@ export function formatNumber(v: number, digits = 4): string {
 
 const step = (x: number) => String(x < 10 ? Number(x.toFixed(1)) : Math.round(x));
 
-/** A byte size in binary steps, one decimal under ten: "512 B", "1.5 KB", "310 MB", "1.2 GB"; "–" for an unknown
- *  (negative) one. */
+/** A byte size in decimal SI steps (1 kB is 1000 B), one decimal under ten: "512 B", "1.5 kB", "310 MB", "1.2 GB";
+ *  "–" for an unknown (negative) one. */
 export function formatBytes(b: number): string {
   if (!(b >= 0)) return "–";
-  if (b < 1024) return `${Math.round(b)} B`;
-  if (b < 2 ** 20) return `${step(b / 1024)} KB`;
-  if (b < 2 ** 30) return `${step(b / 2 ** 20)} MB`;
-  return `${step(b / 2 ** 30)} GB`;
+  if (b < 1e3) return `${Math.round(b)} B`;
+  if (b < 1e6) return `${step(b / 1e3)} kB`;
+  if (b < 1e9) return `${step(b / 1e6)} MB`;
+  return `${step(b / 1e9)} GB`;
 }

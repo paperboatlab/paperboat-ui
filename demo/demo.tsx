@@ -12,8 +12,8 @@ import { About, AppMark, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel,
 import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, Notifications, Panel, PanelsKey, Pill, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 
 const RUNTIMES: Runtime[] = [
-  { id: "jl", name: "Julia 1.11.6", lang: "julia@1.11.6", state: "busy", via: "podman", up: 2520, memory: 1.2 * 2 ** 30, cpu: 87, now: "cell [4] in step-response-5cm · 0.6 s", note: "used by 5 cells in 3 notes", onInterrupt: () => {}, onRestart: () => {}, onStop: () => {} },
-  { id: "py", name: "Python 3.12", lang: "python", state: "idle", via: "podman", up: 5400, idle: 240, memory: 310 * 2 ** 20, note: "used by 1 cell in pump-check", onRestart: () => {}, onStop: () => {} },
+  { id: "jl", name: "Julia 1.11.6", lang: "julia@1.11.6", state: "busy", via: "podman", up: 2520, memory: 1.2e9, cpu: 87, now: "cell [4] in step-response-5cm · 0.6 s", note: "used by 5 cells in 3 notes", onInterrupt: () => {}, onRestart: () => {}, onStop: () => {} },
+  { id: "py", name: "Python 3.12", lang: "python", state: "idle", via: "podman", up: 5400, idle: 240, memory: 310e6, note: "used by 1 cell in pump-check", onRestart: () => {}, onStop: () => {} },
   { id: "omc", name: "OpenModelica 1.27", lang: "openmodelica", state: "off", note: "needed by Tank.mo", onStart: () => {} },
 ];
 
