@@ -133,6 +133,53 @@ export type SettingsIO = {
   watch?: (on: (raw: unknown) => void) => () => void;
 };
 
+/** Listen to a server's event stream: `on` gets each event's JSON (one that isn't JSON is skipped); returns stop. */
+export type Listen = (on: (event: any) => void) => () => void;
+
+const streams = new Map<string, { source: EventSource; handlers: Set<(e: any) => void> }>();
+
+/** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`): one EventSource for the page however
+ *  many listen (a browser allows six connections to a host), closed when the last one stops; it reconnects by
+ *  itself. Each message is JSON; one that isn't is not ours and is skipped. */
+export function eventStream(url = "/events"): Listen {
+  return (on) => {
+    let s = streams.get(url);
+    if (!s) {
+      const handlers = new Set<(e: any) => void>(), source = new EventSource(url);
+      source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; } for (const h of handlers) h(e); };
+      streams.set(url, (s = { source, handlers }));
+    }
+    const mine = s;
+    mine.handlers.add(on);
+    return () => {
+      mine.handlers.delete(on);
+      if (!mine.handlers.size) { mine.source.close(); if (streams.get(url) === mine) streams.delete(url); }
+    };
+  };
+}
+
+async function json(method: string, url: string, body?: unknown): Promise<unknown> {
+  const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error((j as { error?: string }).error ?? r.statusText);
+  return j;
+}
+
+/** settings.json through an app's own server (Julix, Malachite): GET and PUT `url`, a keepalive PUT as the page
+ *  goes, and the file as the server pushes it on its event stream (`{type: "settings", settings}`) when `listen` is
+ *  given. `legacy` and `legacyName` are the app's old TOML, moved once (SettingsIO). */
+export function httpSettingsIO({ url = "/api/settings", listen, legacy, legacyName }: { url?: string; listen?: Listen } & Pick<SettingsIO, "legacy" | "legacyName"> = {}): SettingsIO {
+  return {
+    get: () => json("GET", url),
+    put: (patch) => json("PUT", url, patch),
+    // the page going (a morph, a close): what is picked and not yet written, in a request that outlives the page
+    flush: (patch) => void fetch(url, { method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).catch(() => {}),
+    ...(listen ? { watch: (on: (raw: unknown) => void) => listen((e) => { if (e?.type === "settings") on(e.settings); }) } : {}),
+    ...(legacy ? { legacy } : {}),
+    ...(legacyName ? { legacyName } : {}),
+  };
+}
+
 /** Loaded settings: the newest copy so far, and every newer one as it comes. */
 /** Loaded settings: the newest copy so far, every newer one as it comes, and `offer` for a copy this page got itself
  *  (a write's answer: the file as written). */
