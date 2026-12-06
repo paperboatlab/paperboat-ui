@@ -1,8 +1,8 @@
 // What a variables row says (VariableList.tsx): its type line and its value, from a paperboat/0 Variable.
 import { matrixLiteral, parseMatrix } from "./canvas/bindings.ts";
+import { formatNumber } from "./format.ts";
 import type { Variable } from "./canvas/types.ts";
 
-const num = (n: number) => String(Number(n.toPrecision(6))).replace("-", "−");
 
 /** The matrix's shape ("2×3"), if `value` is one. */
 function shape(value: unknown): string {
@@ -29,7 +29,7 @@ export function typeLine(v: Pick<Variable, "type" | "value" | "expr" | "unit" | 
 /** A value as the row shows it: numbers to 6 digits with a real minus, booleans on / off, a file by its name, "–" for none. */
 export function valueText(value: unknown, type?: Variable["type"]): string {
   if (value === undefined || value === null || value === "") return "–";
-  if (typeof value === "number") return num(value);
+  if (typeof value === "number") return formatNumber(value, 6);
   if (typeof value === "boolean") return value ? "on" : "off";
   if (type === "matrix") return matrixLiteral(value);
   if (type === "file") return String(value).split(/[\\/]/).pop() || String(value);

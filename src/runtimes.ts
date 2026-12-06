@@ -1,5 +1,6 @@
 // The runtimes key's words (RuntimesKey.tsx; ui-example "Runtimes key"): a row's logo and line, the key's
 // badge and name. Pure, so the apps show a session the same way whatever their daemon calls it.
+import { formatBytes } from "./format.ts";
 import type { IconName } from "./icons.ts";
 
 /** Not started, starting, up and idle, running something, failed. */
@@ -62,14 +63,13 @@ export function runtimeLogo(lang: string) {
 export const runtimeIcon = (lang: string): IconName | undefined => ICONS[runtimeLogo(lang)];
 
 export const duration = (s: number) => (s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
-export const bytes = (b: number) => (b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : `${Math.round(b / (1 << 20))} MB`);
 
 /** The mono line under a row's name: "session · podman · up 42 min · 1.2 GB". */
 export function runtimeLine(r: Runtime) {
   if (r.state === "off") return "not started · starts on first use";
   const time = r.state === "idle" && r.idle !== undefined ? `idle ${duration(r.idle)}` : r.up !== undefined && r.state !== "failed" ? `up ${duration(r.up)}` : "";
   const head = r.state === "idle" || r.state === "busy" ? "session" : STATE_WORDS[r.state];
-  return [head, r.via, time, r.memory ? bytes(r.memory) : "", r.cpu !== undefined && r.state !== "failed" ? `${Math.round(r.cpu)} % cpu` : ""].filter(Boolean).join(" · ");
+  return [head, r.via, time, r.memory ? formatBytes(r.memory) : "", r.cpu !== undefined && r.state !== "failed" ? `${Math.round(r.cpu)} % cpu` : ""].filter(Boolean).join(" · ");
 }
 
 export type RuntimesSummary = { count: number; live: boolean; failed: boolean };
