@@ -14,7 +14,7 @@ import { useDismiss } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
 import { Key, RemoveKey } from "./Key.tsx";
 import { Spinner } from "./Spinner.tsx";
-import { ago, leaves, ms, record, type Note, type NoteAction, type ToastState } from "./toast.ts";
+import { ago, copiedToast, failedToast, leaves, ms, record, type Note, type NoteAction, type ToastState } from "./toast.ts";
 
 export type Toast = { id: number; title: string; detail?: string; state?: ToastState; actions?: NoteAction[] };
 export type { Note, NoteAction };
@@ -34,7 +34,13 @@ export function useToasts() {
   }, []);
   const markSeen = useCallback(() => setSeenAt(Date.now()), []);
   const clearLog = useCallback(() => setLog([]), []);
-  return { toasts, show, dismiss, log, seenAt, markSeen, clearLog };
+  /** Something the user asked for failed: "Couldn't do that" (or `title`) and the error's words; it stays. Fits
+   *  straight into a promise's catch: `api.save(p).catch(fail)`. */
+  const fail = useCallback((e: unknown, title?: string) => show(failedToast(e, title)), [show]);
+  /** Put `text` on the clipboard and say so ("Path copied"), or fail if the clipboard refuses or there is none (a page
+   *  served over plain http has no navigator.clipboard). */
+  const copy = useCallback((text: string, what: string) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => { show(copiedToast(text, what)); }, (e) => { fail(e); }), [show, fail]);
+  return { toasts, show, dismiss, log, seenAt, markSeen, clearLog, fail, copy };
 }
 
 function Mark({ state }: { state?: ToastState }) {
