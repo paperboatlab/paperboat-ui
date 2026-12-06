@@ -118,7 +118,11 @@ function Demo() {
   const { toasts, show, dismiss } = notes;
   const rename = (): Ask => ({ title: "Rename", label: "Path in the folder", value: "src/pendulum.jl", ok: "Rename", run: (to) => notes.show({ title: `Renamed to ${to}` }) });
   const trash = (): Ask => ({ title: "Move pendulum.jl to the trash?", note: "It goes to .julix/trash in the folder, so it can come back.", ok: "Move to trash", danger: true, run: () => {} });
-  const [ask, setAsk] = useState<Ask | null>(() => ({ rename, trash } as Record<string, () => Ask>)[new URLSearchParams(location.search).get("ask") ?? ""]?.() ?? null);
+  // a live note: where the answer goes, said again as it is typed
+  const named = (): Ask => ({ title: "New note from Run log", label: "Name", ok: "Make the note",
+    note: (v) => `In runs/ as ${v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "untitled"}.md. Its properties and body come from labnotes' Run log; it gets its own id.`,
+    run: (n) => notes.show({ title: `Made ${n}` }) });
+  const [ask, setAsk] = useState<Ask | null>(() => ({ rename, trash, named } as Record<string, () => Ask>)[new URLSearchParams(location.search).get("ask") ?? ""]?.() ?? null);
   const [edTheme, setEdTheme] = useState(new URLSearchParams(location.search).get("ed") || DEFAULT_EDITOR_THEME);
   const [edKeys, setEdKeys] = useState<EditorSettings["keymap"]>("standard");
   const [edFile, setEdFile] = useState<"pendulum.jl" | "fit.jl">("pendulum.jl");
@@ -232,6 +236,7 @@ function Demo() {
               <Key onClick={() => setEditing(true)}>Full-window dialog</Key>
               <Key onClick={() => setAsk(rename())}>Rename…</Key>
               <Key onClick={() => setAsk(trash())}>Move to trash…</Key>
+              <Key onClick={() => setAsk(named())}>New note from a template…</Key>
               <Key onClick={() => setAbout("articula")}>About</Key>
               <Key onClick={() => show({ title: "Pulled julia", detail: "ghcr.io/paperboatlab/julia · 412 MB", state: "done" })}>Toast</Key>
               <Key onClick={() => notes.fail(new Error("no network"), "Pull failed")}>Failed toast</Key>
