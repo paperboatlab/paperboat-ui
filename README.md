@@ -49,7 +49,9 @@ app's accent in it. Never copy a theme's tokens into an app.
 without a bundle): the trash every
 app writes (`<trash>/<id>/<path>` with `trashed.json`), restore beside a newcomer as "name (restored)", delete
 forever, clearing old entries (`FolderTrash`), and the disk check undo in Files relies on (`stampOf`,
-`moveChecked`, `TrashError` with its reason and HTTP status).
+`moveChecked`, `TrashError` with its reason and HTTP status). It never reaches outside the folder: symlinks are
+resolved, a path into the trash itself is refused, restore moves only what was trashed, and an entry whose
+`trashed.json` names a path outside it is refused.
 
 ## Check
 

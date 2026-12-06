@@ -3,8 +3,8 @@
 
 export type TrashEntry = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
 
-/** What an action left behind: a file's size and modification time, a folder's entries. */
-export type Stamp = { size: number; mtime: number } | { entries: string[] };
+/** What an action left behind: a file's size and modification time, a folder's entries, a symlink's target. */
+export type Stamp = { size: number; mtime: number } | { entries: string[] } | { link: string };
 
 /** Why a step can't run, as `FileOps` in the page reads it: `taken` (something is in the way; try again later),
  *  `missing` (the file isn't there any more), `trash-gone` (deleted forever or emptied), `refused` (not allowed). */
@@ -21,9 +21,10 @@ export declare class TrashError extends Error {
 export declare function stampOf(abs: string): Stamp | null;
 export declare function sameStamp(a?: Stamp | null, b?: Stamp | null): boolean;
 
-/** Moves `from` to `to` inside `root` (folders made), checked first: a file in the way (`taken`) or a file gone
- *  (`missing`) refuses with nothing changed. `changed`: what moved isn't what `expect` stamped (it still moves). */
-export declare function moveChecked(root: string, from: string, to: string, expect?: Stamp): { expect: Stamp; changed: boolean };
+/** Moves `from` to `to` inside `root` (folders made), checked first: a file in the way (`taken`), a file gone
+ *  (`missing`), a folder into itself, a path out of `root` through a symlink or under `keepOut` (pass the trash's
+ *  `dir`) (`refused`) changes nothing. `changed`: what moved isn't what `expect` stamped (it still moves). */
+export declare function moveChecked(root: string, from: string, to: string, expect?: Stamp, keepOut?: readonly string[]): { expect: Stamp; changed: boolean };
 
 export type FolderTrashOptions = {
   /** The folder whose files go to the trash (the hub, the workspace). */
@@ -34,7 +35,9 @@ export type FolderTrashOptions = {
   actor?: string;
 };
 
-/** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`. Keep one per folder. */
+/** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`; a path starting with
+ *  `trashed.json` sits at `<dir>/<id>/<stored>` (`_/<path>`) and `trashed.json` adds `stored`. Never reaches outside
+ *  `root` (symlinks resolved) or into `dir`. Keep one per folder. */
 export declare class FolderTrash {
   readonly root: string;
   readonly dir: string;
@@ -44,7 +47,8 @@ export declare class FolderTrash {
   put(rel: string, options?: { expect?: Stamp; actor?: string; now?: Date }): { id: string; path: string; changed: boolean };
   /** What is in the trash, newest first. */
   list(): TrashEntry[];
-  /** Back to `to` (or where it was), beside a newcomer as "name (restored)"; missing folders made again. */
+  /** Back to `to` (or where it was), beside a newcomer as "name (restored)"; missing folders made again. Only what
+   *  was trashed moves; anything else in the entry stays. An entry whose path leaves it is `refused`. */
   restore(id: string, to?: string): { path: string; expect: Stamp };
   /** Gone for good: one entry, or (no id) the whole trash. */
   purge(id?: string): TrashEntry[];

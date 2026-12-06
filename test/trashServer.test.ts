@@ -110,6 +110,91 @@ test("a checked move: a file in the way or a file gone refuses with nothing chan
   f.done();
 });
 
+// data safety (the review of #208): what the user has is never overwritten or deleted for good by the trash, and the
+// trash never reaches outside its folder
+test("a root file or folder named trashed.json goes to the trash and comes back as it was", () => {
+  const f = folder({ "trashed.json": '{"mine":true}' });
+  const r = f.trash.put("trashed.json");
+  assert.deepEqual(f.trash.list().map((t) => [t.path, t.kind]), [["trashed.json", "file"]]);
+  f.trash.restore(r.id);
+  assert.equal(f.read("trashed.json"), '{"mine":true}');
+  fs.rmSync(path.join(f.root, "trashed.json"));
+  fs.mkdirSync(path.join(f.root, "trashed.json")); fs.writeFileSync(path.join(f.root, "trashed.json/a"), "1");   // a folder of that name
+  const d = f.trash.put("trashed.json");
+  assert.equal(f.trash.list()[0].kind, "folder");
+  f.trash.restore(d.id);
+  assert.equal(f.read("trashed.json/a"), "1");
+  f.done();
+});
+
+test("a symlink never leads the trash or a move outside the folder", () => {
+  const f = folder({ "a.jl": "a" }), out = fs.mkdtempSync(path.resolve("node_modules/.cache/out-"));
+  fs.writeFileSync(path.join(out, "secret.txt"), "s");
+  fs.symlinkSync(out, path.join(f.root, "link"));
+  assert.equal(reason(() => f.trash.put("link/secret.txt"))?.[0], "refused");
+  assert.equal(reason(() => moveChecked(f.root, "a.jl", "link/a.jl"))?.[0], "refused");
+  assert.equal(reason(() => moveChecked(f.root, "link/secret.txt", "s.txt"))?.[0], "refused");
+  assert.ok(fs.existsSync(path.join(out, "secret.txt")) && f.has("a.jl") && !fs.existsSync(path.join(out, "a.jl")), "nothing moved");
+  // the link itself is the folder's: it goes to the trash as a link, and what it points to stays
+  const r = f.trash.put("link");
+  assert.ok(fs.existsSync(path.join(out, "secret.txt")));
+  f.trash.restore(r.id);
+  assert.ok(fs.lstatSync(path.join(f.root, "link")).isSymbolicLink());
+  f.done(); fs.rmSync(out, { recursive: true });
+});
+
+test("restore puts back what was trashed and deletes nothing else from the entry", () => {
+  const f = folder({ "a.jl": "a" });
+  const r = f.trash.put("a.jl"), at = path.join(f.root, ".julix/trash", r.id);
+  fs.writeFileSync(path.join(at, "other.jl"), "keep me");   // an older entry held two files, or another app left one
+  f.trash.restore(r.id);
+  assert.equal(f.read("a.jl"), "a");
+  assert.equal(fs.readFileSync(path.join(at, "other.jl"), "utf8"), "keep me");
+  f.done();
+});
+
+test("a trashed.json whose path leaves its entry is refused, and nothing moves", () => {
+  const f = folder({ "keep.jl": "k", "a.jl": "a" });
+  const r = f.trash.put("a.jl"), at = path.join(f.root, ".julix/trash", r.id);
+  for (const bad of ["../../../keep.jl", "/etc/passwd", "../" + r.id + "/a.jl/.."]) {
+    fs.writeFileSync(path.join(at, "trashed.json"), JSON.stringify({ path: bad, kind: "file", time: "2026-12-06T10:00:00Z", actor: "" }));
+    assert.equal(reason(() => f.trash.restore(r.id, "restored.jl"))?.[0], "refused", bad);
+  }
+  assert.equal(f.read("keep.jl"), "k");
+  assert.equal(fs.readFileSync(path.join(at, "a.jl"), "utf8"), "a", "the trashed file is still there");
+  f.done();
+});
+
+test("nothing inside the trash itself goes to the trash or is restored into it", () => {
+  const f = folder({ "a.jl": "a", "b.jl": "b" });
+  const r = f.trash.put("a.jl");
+  assert.equal(reason(() => f.trash.put(`.julix/trash/${r.id}/a.jl`))?.[0], "refused");
+  assert.equal(reason(() => f.trash.put(".julix/trash"))?.[0], "refused");
+  assert.equal(reason(() => f.trash.restore(r.id, ".julix/trash/x.jl"))?.[0], "refused");
+  assert.equal(reason(() => moveChecked(f.root, "b.jl", ".julix/trash/b.jl", undefined, [f.trash.dir]))?.[0], "refused");
+  assert.ok(f.has("b.jl"));
+  f.done();
+});
+
+test("a move: a broken symlink in the way is taken, a folder into itself is refused, the same file renamed is no clash", () => {
+  const f = folder({ "a.jl": "a", "d/x.jl": "x" });
+  fs.symlinkSync(path.join(f.root, "nowhere"), path.join(f.root, "b.jl"));
+  assert.equal(reason(() => moveChecked(f.root, "a.jl", "b.jl"))?.[0], "taken");
+  assert.equal(reason(() => moveChecked(f.root, "d", "d/e/d"))?.[0], "refused");
+  fs.rmSync(path.join(f.root, "b.jl"));
+  fs.linkSync(path.join(f.root, "a.jl"), path.join(f.root, "A.jl"));   // the same file, as a case-insensitive disk sees A.jl
+  assert.equal(reason(() => moveChecked(f.root, "a.jl", "A.jl")), null);
+  f.done();
+});
+
+test("a double extension stays whole beside a newcomer: archive (restored).tar.gz", () => {
+  const f = folder({ "archive.tar.gz": "1" });
+  const r = f.trash.put("archive.tar.gz");
+  fs.writeFileSync(path.join(f.root, "archive.tar.gz"), "2");
+  assert.equal(f.trash.restore(r.id).path, "archive (restored).tar.gz");
+  f.done();
+});
+
 test("server code only: no page entry of the kit takes it in (it needs node:fs)", async () => {
   const { build } = await import("esbuild");
   const r = await build({
