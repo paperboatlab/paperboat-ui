@@ -77,3 +77,18 @@
 /* a row's warning (FileEntry.warn): the warning icon and a word, in muted ink, never red */
 .file-warn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-warn .pb-icon { flex: none; }
+
+/* The trash list (Trash.tsx, the Undo history note): newest first, where it was · when · who, Restore and Delete forever. */
+.trash { display: flex; flex-direction: column; min-height: 0; }
+.trash-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 14px 6px; }
+.trash-head b { font: 600 var(--size-sm) var(--font-sans); }
+.trash-head small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.trash-list { display: flex; flex-direction: column; overflow: auto; padding: 0 6px; }
+.trash-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-md); }
+.trash-row:hover { background: var(--row-hover); }
+.trash-row .file-icon { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; }
+.trash-row .tn { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.trash-row .tn b { font-weight: 500; font-size: var(--size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trash-row .tn small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trash-row .tk { display: flex; align-items: center; gap: 6px; flex: none; }
+.trash-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; margin-top: 6px; border-top: 1px solid var(--line); font: var(--size-xs) var(--font-sans); color: var(--text-muted); }

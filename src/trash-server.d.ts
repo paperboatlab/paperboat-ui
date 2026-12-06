@@ -1,0 +1,60 @@
+// The types of trash-server.js (`@paperboatlab/ui/trash-server`): server code, Node only, in plain JavaScript.
+/// <reference types="node" />
+
+export type TrashEntry = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
+
+/** What an action left behind: a file's size and modification time, a folder's entries, a symlink's target. */
+export type Stamp = { size: number; mtime: number } | { entries: string[] } | { link: string };
+
+/** Why a step can't run, as `FileOps` in the page reads it: `taken` (something is in the way; try again later),
+ *  `missing` (the file isn't there any more), `trash-gone` (deleted forever or emptied), `refused` (not allowed). */
+export type TrashReason = "taken" | "missing" | "trash-gone" | "refused";
+
+export declare class TrashError extends Error {
+  readonly reason: TrashReason;
+  /** The HTTP status a server answers with: 409, 404, 410, 403. */
+  readonly status: number;
+  constructor(message: string, reason: TrashReason);
+}
+
+/** The stamp of what is at `abs` now, or null when nothing is. */
+export declare function stampOf(abs: string): Stamp | null;
+export declare function sameStamp(a?: Stamp | null, b?: Stamp | null): boolean;
+
+/** Moves `from` to `to` inside `root` (folders made), checked first: a file in the way (`taken`), a file gone
+ *  (`missing`), a folder into itself, a path out of `root` through a symlink or under `keepOut` (pass the trash's
+ *  `dir`) (`refused`) changes nothing. A server's move route uses `FolderTrash.move`, which always passes the trash. `changed`: what moved isn't what `expect` stamped (it still moves). */
+export declare function moveChecked(root: string, from: string, to: string, expect?: Stamp, keepOut?: readonly string[]): { expect: Stamp; changed: boolean };
+
+export type FolderTrashOptions = {
+  /** The folder whose files go to the trash (the hub, the workspace). */
+  root: string;
+  /** The trash folder itself (`<hub>/.malachite/trash`, `<folder>/.julix/trash`). */
+  dir: string;
+  /** Who trashes: the app's name, or the hub's author. */
+  actor?: string;
+};
+
+/** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`; a path starting with
+ *  `trashed.json` sits at `<dir>/<id>/<stored>` (`_/<path>`) and `trashed.json` adds `stored`. Never reaches outside
+ *  `root` (symlinks resolved) or into `dir`. Keep one per folder. */
+export declare class FolderTrash {
+  readonly root: string;
+  readonly dir: string;
+  actor: string;
+  constructor(options: FolderTrashOptions);
+  /** A move in the folder for a server's move route (undo in Files included): `moveChecked` that never goes into or
+   *  out of this trash. Use it rather than `moveChecked` wherever there is a trash. */
+  move(from: string, to: string, expect?: Stamp): { expect: Stamp; changed: boolean };
+  /** To the trash; `changed` when what is there differs from `expect` (it still goes: nothing is lost there). */
+  put(rel: string, options?: { expect?: Stamp; actor?: string; now?: Date }): { id: string; path: string; changed: boolean };
+  /** What is in the trash, newest first. */
+  list(): TrashEntry[];
+  /** Back to `to` (or where it was), beside a newcomer as "name (restored)"; missing folders made again. Only what
+   *  was trashed moves; anything else in the entry stays. An entry whose path leaves it is `refused`. */
+  restore(id: string, to?: string): { path: string; expect: Stamp };
+  /** Gone for good: one entry, or (no id) the whole trash. */
+  purge(id?: string): TrashEntry[];
+  /** Clears what was trashed longer than `keepMs` ago. Returns how many went. */
+  clear(keepMs: number, now?: Date): number;
+}

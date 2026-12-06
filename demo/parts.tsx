@@ -11,7 +11,7 @@ import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
 import { Search, type SearchItem } from "../src/Search.tsx";
 import { Notch, NotchChip, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
 import type { NotchPeek } from "../src/notch.ts";
-import { FileRail, FileTree, editUndoLabels, fileStepMenu, useFileHistory, type FileEntry, type FileOps } from "../src/files/index.ts";
+import { FileRail, FileTree, Trash, editUndoLabels, fileStepMenu, useFileHistory, type FileEntry, type FileOps, type TrashItem } from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/Toasts.tsx";
 import { Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
@@ -117,6 +117,18 @@ function editCommands(files: ReturnType<typeof useFileHistory>): Command[] {
   ];
 }
 
+/** The trash (paperboat-ui#205), as Julix or Articula opens it from Files › ⋯ › Trash (n)…: parts.html?trash. */
+const TRASHED: TrashItem[] = [
+  { id: "1", path: "data/data.csv", kind: "file", time: new Date(Date.now() - 20_000).toISOString(), actor: "Julix" },
+  { id: "2", path: "src/old-fit.jl", kind: "file", time: new Date(Date.now() - 2 * 3600_000).toISOString(), actor: "Julix" },
+  { id: "3", path: "draft.md", kind: "file", time: "2026-12-03T09:00:00Z", actor: "Malachite" },
+];
+function DemoTrash() {
+  const [list, setList] = useState(TRASHED);
+  const drop = (t: TrashItem) => setList((l) => l.filter((x) => x.id !== t.id));
+  return <Trash list={list} where="~/fitting" keep="kept 30 days" onRestore={drop} onDelete={drop} onEmpty={() => setList([])} />;
+}
+
 const t = Array.from({ length: 401 }, (_, i) => i * 0.05);
 // The Scope in lanes, one per unit: a cart-pole's angle (rad) and force (N).
 const th = t.map((s) => 0.2 * Math.exp(-1.3 * s) * Math.cos(3.6 * s));
@@ -169,8 +181,8 @@ function Parts() {
         <MenuBar commands={[...COMMANDS, ...editCommands(demoFiles.files)]} menus={[{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }]} groupTitles={{ theme: "Theme" }} />
       </header>
       <div className="panel">
-        <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{demoFiles.entries.filter((e) => e.kind === "file").length} files · Del, drag, Ctrl Z <MenuKey size="sm" kind="quiet" label="Files" menu="Files" items={fileStepMenu(demoFiles.files)}>⋯</MenuKey></span>}
-          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} ariaLabel="Files" />} />
+        {q.has("trash") ? <DemoTrash /> : <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{demoFiles.entries.filter((e) => e.kind === "file").length} files · Del, drag, Ctrl Z <MenuKey size="sm" kind="quiet" label="Files" menu="Files" items={fileStepMenu(demoFiles.files)}>⋯</MenuKey></span>}
+          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} ariaLabel="Files" />} />}
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
