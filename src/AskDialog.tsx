@@ -22,7 +22,7 @@ export type Ask = {
   /** A pick under the field, its first option chosen unless `value` says. */
   choices?: { label: string; options: readonly SelectOption<string>[]; value?: string };
   /** The value typed, trimmed ("" for a confirm), and the pick. */
-  run: (value: string, choice?: string) => void | Promise<unknown>;
+  run: (value: string, choice?: string) => unknown;
 };
 
 export function AskDialog({ ask, onClose }: { ask: Ask; onClose: () => void }) {
