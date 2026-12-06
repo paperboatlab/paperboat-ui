@@ -1,5 +1,5 @@
 // The small dialog that asks for a word or a yes (New folder, Rename, Move to the trash?), one for every app: the kit
-// Dialog with the answer's key first and Cancel, the safe choice, last. With a `label` it asks for a value in a well
+// Dialog with the answer's key first and Cancel, the safe choice, last (it shows Esc, which takes it). With a `label` it asks for a value in a well
 // (named at its right, the value selected so typing replaces it; Enter answers; OK only with something in it). Without
 // one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back. `choices`
 // adds a pick under the field (New file's type). It closes before it answers, so an answer that asks again stays open,
@@ -47,7 +47,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   };
   return (
     <Dialog title={ask.title} onClose={onClose}
-      actions={<><Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>{ask.ok}</Key><Key onClick={onClose}>Cancel</Key></>}>
+      actions={<><Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>{ask.ok}</Key><Key shortcut="Esc" onClick={onClose}>Cancel</Key></>}>
       {ask.note && <p>{ask.note}</p>}
       {ask.label && (
         <label className="well ask">
