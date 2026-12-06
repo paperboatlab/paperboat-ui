@@ -495,6 +495,8 @@
   --file-simplicial: #a85c3d; --file-articula: #4767a2; --file-julix: #675492; --file-malachite: #417565;
   --file-folder: #8a7650; --file-amber: #957530; --file-green: #4f7840; --file-steel: #56687d; --file-rose: #94546e;
   --file-slate: #66666b;
+  --dom-signal: #1e3a8a; --dom-electrical: #2563eb; --dom-rotational: #6b7280; --dom-translational: #15803d;
+  --dom-multibody: #4b5563; --dom-thermal: #b91c1c; --dom-fluid: #0284c7; --dom-magnetic: #c2410c;
   --split-grip: var(--line-strong); --split-grip-active: var(--line-ink);
 }
 .theme-dark {
@@ -530,5 +532,7 @@
   --file-simplicial: #f3b78b; --file-articula: #abc6ed; --file-julix: #cdbbf6; --file-malachite: #99d0ba;
   --file-folder: #cdb98e; --file-amber: #d6bd7a; --file-green: #a8c98f; --file-steel: #a9b8ca; --file-rose: #d6a2b7;
   --file-slate: #b0b0b5;
+  --dom-signal: #8da2f0; --dom-electrical: #5b9bff; --dom-rotational: #9ca3af; --dom-translational: #4ade80;
+  --dom-multibody: #a1a1aa; --dom-thermal: #f87171; --dom-fluid: #38bdf8; --dom-magnetic: #fb923c;
   --split-grip: var(--line-strong); --split-grip-active: var(--line-ink);
 }
