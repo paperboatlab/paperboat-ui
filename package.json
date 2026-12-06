@@ -39,8 +39,8 @@
       "default": "./src/files/index.ts"
     },
     "./trash-server": {
-      "types": "./src/trash-server.ts",
-      "default": "./src/trash-server.ts"
+      "types": "./src/trash-server.d.ts",
+      "default": "./src/trash-server.js"
     },
     "./morph": {
       "types": "./src/workspace/morph.ts",

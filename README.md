@@ -44,7 +44,9 @@ Part of a page in the other theme, whatever the page's (a light and a dark previ
 `.theme-light` or `.theme-dark` from `tokens.css`: every token that theme changes, at its value there, and the
 app's accent in it. Never copy a theme's tokens into an app.
 
-**Server code:** `@paperboatlab/ui/trash-server` is Node only, for the apps' servers, never a page: the trash every
+**Server code:** `@paperboatlab/ui/trash-server` is Node only, for the apps' servers, never a page, and plain JavaScript
+(`src/trash-server.js` with its types in `trash-server.d.ts`: Node won't strip a package's types, and the servers run
+without a bundle): the trash every
 app writes (`<trash>/<id>/<path>` with `trashed.json`), restore beside a newcomer as "name (restored)", delete
 forever, clearing old entries (`FolderTrash`), and the disk check undo in Files relies on (`stampOf`,
 `moveChecked`, `TrashError` with its reason and HTTP status).

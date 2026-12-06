@@ -1,0 +1,53 @@
+// The types of trash-server.js (`@paperboatlab/ui/trash-server`): server code, Node only, in plain JavaScript.
+/// <reference types="node" />
+
+export type TrashEntry = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
+
+/** What an action left behind: a file's size and modification time, a folder's entries. */
+export type Stamp = { size: number; mtime: number } | { entries: string[] };
+
+/** Why a step can't run, as `FileOps` in the page reads it: `taken` (something is in the way; try again later),
+ *  `missing` (the file isn't there any more), `trash-gone` (deleted forever or emptied), `refused` (not allowed). */
+export type TrashReason = "taken" | "missing" | "trash-gone" | "refused";
+
+export declare class TrashError extends Error {
+  readonly reason: TrashReason;
+  /** The HTTP status a server answers with: 409, 404, 410, 403. */
+  readonly status: number;
+  constructor(message: string, reason: TrashReason);
+}
+
+/** The stamp of what is at `abs` now, or null when nothing is. */
+export declare function stampOf(abs: string): Stamp | null;
+export declare function sameStamp(a?: Stamp | null, b?: Stamp | null): boolean;
+
+/** Moves `from` to `to` inside `root` (folders made), checked first: a file in the way (`taken`) or a file gone
+ *  (`missing`) refuses with nothing changed. `changed`: what moved isn't what `expect` stamped (it still moves). */
+export declare function moveChecked(root: string, from: string, to: string, expect?: Stamp): { expect: Stamp; changed: boolean };
+
+export type FolderTrashOptions = {
+  /** The folder whose files go to the trash (the hub, the workspace). */
+  root: string;
+  /** The trash folder itself (`<hub>/.malachite/trash`, `<folder>/.julix/trash`). */
+  dir: string;
+  /** Who trashes: the app's name, or the hub's author. */
+  actor?: string;
+};
+
+/** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`. Keep one per folder. */
+export declare class FolderTrash {
+  readonly root: string;
+  readonly dir: string;
+  actor: string;
+  constructor(options: FolderTrashOptions);
+  /** To the trash; `changed` when what is there differs from `expect` (it still goes: nothing is lost there). */
+  put(rel: string, options?: { expect?: Stamp; actor?: string; now?: Date }): { id: string; path: string; changed: boolean };
+  /** What is in the trash, newest first. */
+  list(): TrashEntry[];
+  /** Back to `to` (or where it was), beside a newcomer as "name (restored)"; missing folders made again. */
+  restore(id: string, to?: string): { path: string; expect: Stamp };
+  /** Gone for good: one entry, or (no id) the whole trash. */
+  purge(id?: string): TrashEntry[];
+  /** Clears what was trashed longer than `keepMs` ago. Returns how many went. */
+  clear(keepMs: number, now?: Date): number;
+}

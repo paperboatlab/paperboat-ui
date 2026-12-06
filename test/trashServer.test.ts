@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { FolderTrash, TrashError, moveChecked, sameStamp, stampOf } from "../src/trash-server.ts";
+import { pathToFileURL } from "node:url";
+import { FolderTrash, TrashError, moveChecked, sameStamp, stampOf } from "../src/trash-server.js";
 
 fs.mkdirSync("node_modules/.cache", { recursive: true });
 function folder(files: Record<string, string>) {
@@ -109,4 +110,15 @@ test("server code only: no page entry of the kit takes it in (it needs node:fs)"
     loader: { ".woff2": "file", ".woff": "file", ".ttf": "file", ".svg": "file" }, external: ["react", "react-dom", "@xyflow/react"], logLevel: "silent",
   });
   assert.deepEqual(Object.keys(r.metafile.inputs).filter((i) => i.includes("trash-server")), []);
+});
+
+test("plain JavaScript, so an app's server (run without a bundle) loads it from node_modules", async () => {
+  const at = path.resolve("node_modules/.cache/nm/node_modules/@paperboatlab/ui/src");
+  fs.mkdirSync(at, { recursive: true });
+  fs.copyFileSync("src/trash-server.js", path.join(at, "trash-server.js"));
+  fs.writeFileSync(path.join(at, "..", "package.json"), JSON.stringify({ name: "@paperboatlab/ui", type: "module" }));
+  const mod = await import(pathToFileURL(path.join(at, "trash-server.js")).href);
+  assert.deepEqual(Object.keys(mod).sort(), ["FolderTrash", "TrashError", "moveChecked", "sameStamp", "stampOf"]);
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  assert.deepEqual(pkg.exports["./trash-server"], { types: "./src/trash-server.d.ts", default: "./src/trash-server.js" });
 });
