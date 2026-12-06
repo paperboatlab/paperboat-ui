@@ -1,0 +1,104 @@
+// FlowPreview (paperboat-ui#163): what it draws for a flow file's graph or one part of it, and the drawing itself,
+// rendered to static markup (no browser, no React Flow).
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { FlowFileGraph } from "../../src/flowfile.ts";
+import { plateScale, portFromMiddle, previewLayout, previewWirePath } from "../../src/canvas/flowPreview.ts";
+import { PORT_PITCH } from "../../src/canvas/ports.ts";
+
+// a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor
+const g: FlowFileGraph = {
+  flow: "step",
+  nodes: [
+    { id: "start-1", type: "start", pos: [0, 0] }, { id: "pour-1", type: "dispense", pos: [200, 0] }, { id: "pour-2", type: "dispense", pos: [400, 0] },
+    { id: "shake", type: "shake_chill", pos: [600, 0] }, { id: "ice", type: "constant", pos: [600, 120] },
+    { id: "serve", type: "serve", pos: [800, 0] }, { id: "cup", type: "cup_sensor", pos: [0, 200] }, { id: "show", type: "display", pos: [200, 200] },
+  ],
+  edges: [
+    { from: ["start-1", "next"], to: ["pour-1", "in"] }, { from: ["pour-1", "next"], to: ["pour-2", "in"] }, { from: ["pour-2", "next"], to: ["shake", "in"] },
+    { from: ["ice", "y"], to: ["shake", "ice"] }, { from: ["shake", "next"], to: ["serve", "in"] }, { from: ["cup", "fill_ml"], to: ["show", "in"] },
+  ],
+  groups: [
+    { id: "pour", kind: "visual", label: "Pour Base", nodes: ["pour-1", "pour-2"] },
+    { id: "mix", kind: "subsystem", label: "Shake & Chill", nodes: ["shake", "ice"] },
+    { id: "s1", kind: "story", label: "Story", nodes: ["serve"] },
+    { id: "s2", kind: "story", label: "Story", nodes: [], parent: "mix" },
+  ],
+};
+
+test("the whole flow: a subsystem is one block, ports come from the wires, step wires known by their port", () => {
+  const l = previewLayout(g);
+  assert.deepEqual(l.plates.map((p) => p.id), ["start-1", "pour-1", "pour-2", "mix", "s1", "cup", "show"]);
+  const mix = l.plates.find((p) => p.id === "mix")!;
+  assert.deepEqual([mix.group, mix.label, mix.ins, mix.outs], ["subsystem", "Shake & Chill", ["in"], ["next"]]);   // `ice` is inside it: no port
+  assert.deepEqual([l.plates.find((p) => p.id === "s1")!.group, l.plates.find((p) => p.id === "s1")!.label], ["story", "Story"]);
+  assert.deepEqual(l.wires.map((w) => `${w.from.join(".")}>${w.to.join(".")}${w.step ? " step" : ""}`),
+    ["start-1.next>pour-1.in step", "pour-1.next>pour-2.in step", "pour-2.next>mix.in step", "mix.next>s1.in step", "cup.fill_ml>show.in"]);
+  assert.deepEqual(l.frames, [{ id: "pour", label: "Pour Base", plates: ["pour-1", "pour-2"] }]);
+  assert.deepEqual(l.stubs, []);
+});
+
+test("a plate is the kit's cell, as tall as its ports need, 16px apart round its middle", () => {
+  const l = previewLayout({ nodes: [{ id: "a", type: "t" }, { id: "b", type: "t" }], edges: ["u", "v", "w", "x"].map((p) => ({ from: ["a", "y"] as [string, string], to: ["b", p] as [string, string] })) });
+  assert.deepEqual(l.plates.map((p) => [p.w, p.h]), [[64, 56], [64, 72]]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => portFromMiddle(i, 4)), [-24, -8, 8, 24]);
+  assert.equal(portFromMiddle(1, 4) - portFromMiddle(0, 4), PORT_PITCH);
+  assert.equal(portFromMiddle(0, 1), 0);
+});
+
+test("a part: only its blocks, its own subsystem opened, wires to the rest as stubs naming the block", () => {
+  const mix = previewLayout(g, g.groups![1]);
+  assert.deepEqual(mix.plates.map((p) => p.id), ["shake", "ice"]);
+  assert.deepEqual(mix.wires.map((w) => `${w.from.join(".")}>${w.to.join(".")}`), ["ice.y>shake.ice"]);
+  assert.deepEqual(mix.stubs, [{ at: ["shake", "in"], out: false, other: "pour-2.next" }, { at: ["shake", "next"], out: true, other: "Story.in" }]);
+  const pour = previewLayout(g, g.groups![0]);
+  assert.deepEqual(pour.plates.map((p) => p.id), ["pour-1", "pour-2"]);
+  // the block outside a subsystem is named by the subsystem
+  assert.deepEqual(pour.stubs.map((s) => s.other), ["start-1.next", "Shake & Chill.in"]);
+  assert.deepEqual(pour.frames, []);
+});
+
+test("a starter flow without places still draws: in rows", () => {
+  const l = previewLayout({ nodes: Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, type: "t" })), edges: [] });
+  assert.deepEqual(l.plates.map((p) => [p.x, p.y]).slice(5, 7), [[800, 0], [0, 120]]);
+});
+
+test("plates grow to read their names but never into a neighbour; wires go across, or round under", () => {
+  const far = [{ x: 0, y: 0, w: 64, h: 56 }, { x: 400, y: 0, w: 64, h: 56 }];
+  assert.equal(plateScale(far, 0.5), 0.85);
+  assert.equal(plateScale([{ x: 0, y: 0, w: 64, h: 56 }, { x: 70, y: 0, w: 64, h: 56 }], 0.5), 0.5, "never under the flow's own scale");
+  assert.equal(previewWirePath(10, 20, 110, 40, 30), "M10 20H60V40H110");
+  assert.equal(previewWirePath(110, 20, 10, 40, 30), "M110 20h8V70H2V40H10");
+});
+
+test("the drawing: plates by id and type, ports, step wires with arrows, a frame, stubs; a subsystem from outside", async () => {
+  mkdirSync("node_modules/.cache", { recursive: true });  // under node_modules, not /tmp (a shared tmpfs)
+  const dir = mkdtempSync(resolve("node_modules/.cache/flow-preview-"));
+  try {
+    await build({ entryPoints: ["src/canvas/FlowPreview.tsx"], bundle: true, format: "esm", outdir: dir, jsx: "automatic", logLevel: "silent", packages: "external" });
+    const { FlowPreview, SubsystemPlate } = await import(pathToFileURL(join(dir, "FlowPreview.js")).href);
+    const html = renderToStaticMarkup(createElement(FlowPreview, { graph: g }));
+    assert.deepEqual([...html.matchAll(/class="fp-block[^"]*"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1].replace("&amp;", "&")).sort(),
+      ["Shake & Chill: subsystem", "Story: story", "cup: cup_sensor", "pour-1: dispense", "pour-2: dispense", "show: display", "start-1: start"]);
+    assert.equal(html.match(/<g class="fp-step">/g)?.length, 4, "the step wires drawn as steps");
+    assert.equal(html.match(/class="fp-arrow"/g)?.length, 4);
+    assert.equal(html.match(/class="fp-port fp-in"/g)?.length, 5);
+    assert.equal(html.match(/class="fp-port fp-out"/g)?.length, 5);
+    assert.match(html, /class="fp-frame"[^>]*><span>Pour Base<\/span>/);
+    assert.match(html, /<b>cup_<br\/>sensor<\/b>/, "a long type breaks after its underscores");
+    assert.match(html, /aria-label="Zoom in"/);
+    assert.equal(renderToStaticMarkup(createElement(FlowPreview, { graph: { nodes: [], edges: [] }, empty: "Nothing to draw" })), "Nothing to draw");
+    const part = renderToStaticMarkup(createElement(FlowPreview, { graph: g, scope: g.groups![1] }));
+    assert.deepEqual([...part.matchAll(/class="fp-stub fp-(in|out)"[^>]*>([^<]+)</g)].map((m) => `${m[1]} ${m[2]}`), ["in pour-2.next", "out Story.in"]);
+    const plate = renderToStaticMarkup(createElement(SubsystemPlate, { label: "PID", kind: "subsystem", ins: ["error"], outs: ["Out 1"] }));
+    assert.equal(plate, '<div class="fp-subsystem" aria-label="PID: subsystem"><ul class="fp-subsystem-ports fp-in"><li>error</li></ul><div class="fp-subsystem-plate"><b>PID</b><small>subsystem</small></div><ul class="fp-subsystem-ports fp-out"><li>Out 1</li></ul></div>');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
