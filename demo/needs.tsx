@@ -35,6 +35,7 @@ function Notices() {
     need({ name: "optimization", range: "^0.2.0", state: "ok", have: "0.2.0", work: { state: "done", text: "installed 0.2.0" } }),
     need({ name: "mpc", range: "^0.1.0", work: { state: "failed", text: "can't be installed · ControlSystems 1.10 needs Polynomials 4; you have 3.2 (from mpc) · nothing was changed", why: "…" } }),
     need({ name: "big", range: "^0.2.0", state: "newer", have: "1.0.0" }),
+    need({ kind: "modelica-library", name: "Buildings", range: "10.0.0", state: "newer", have: "10.1.0", sub: "Modelica library" }),
   ];
   const hub: NeedRow[] = [
     need({ name: "optimization", range: "^0.2.0", install: { package: "optimization", version: "0.2.0", update: false }, sub: "from paperboat-index" }),

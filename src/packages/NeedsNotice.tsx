@@ -7,7 +7,7 @@ import { Icon } from "../Icon.tsx";
 import { Key, RemoveKey } from "../Key.tsx";
 import { Spinner } from "../Spinner.tsx";
 import { kindLabel } from "./page.ts";
-import { installable, needKey, needShown, needWhat, needWords, type NeedRow } from "./needs.ts";
+import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "./needs.ts";
 
 export function NeedsNotice<T extends NeedRow>({ title, text, needs, onInstall, onInstallAll, allFrom = 2, onFind, onDetails, onHide }: {
   /** What needs what: "lift-control.pss needs 2 packages." */
@@ -49,7 +49,7 @@ function NeedLine<T extends NeedRow>({ need: r, onInstall, onFind, onDetails }: 
   onDetails?: (need: T) => void;
 }) {
   const w = r.work;
-  const state = w?.state ?? (r.state === "ok" ? "ok" : "need");
+  const state = w?.state ?? (needMet(r) ? "ok" : "need");
   const key = needKey(r);
   return (
     <div className={`needs-row ${state}`} data-need={r.name}>
