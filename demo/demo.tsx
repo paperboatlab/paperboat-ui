@@ -20,7 +20,7 @@ const RUNTIMES: Runtime[] = [
 // A peek fed as Julix and Malachite feed theirs: paperboatd asked when it opens (here a fake that answers in 0.6 s),
 // each session a row by sessionRuntime; Restart asks again.
 const fakeDaemon = () => new Promise<{ sessions: { id: string; backend: string; uptime_s: number; idle_s: number; stats: { memory_bytes: number } }[] }>((ok) =>
-  setTimeout(() => ok({ sessions: [{ id: "s1", backend: "podman", uptime_s: 600 + Math.round(performance.now() / 1000), idle_s: 12, stats: { memory_bytes: 420 * 2 ** 20 } }] }), 600));
+  setTimeout(() => ok({ sessions: [{ id: "s1", backend: "podman", uptime_s: 600 + Math.round(performance.now() / 1000), idle_s: 12, stats: { memory_bytes: 420e6 } }] }), 600));
 function PeekedRuntimes() {
   const { peek, error, act, onOpenChange } = useRuntimesPeek(fakeDaemon);
   const rows = peek?.sessions.map((s) => sessionRuntime(s, { name: "Julia 1.11.6", lang: "julia", busy: false, onRestart: () => act(() => new Promise((ok) => setTimeout(ok, 300))) }));

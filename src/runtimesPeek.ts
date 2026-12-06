@@ -11,6 +11,8 @@ export function useRuntimesPeek<P>(ask: () => Promise<P>, version: unknown = 0) 
   const [error, setError] = useState("");
   const askRef = useRef(ask);
   askRef.current = ask;
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -18,7 +20,9 @@ export function useRuntimesPeek<P>(ask: () => Promise<P>, version: unknown = 0) 
     return () => { live = false; };
   }, [open, version]);
   const act = useCallback((f: () => Promise<unknown>) => {
-    void f().catch((e) => setError(message(e))).then(() => askRef.current().then(setPeek, () => {}));
+    // a key's answer may come after the key is gone (a restart): then nothing is set
+    void f().catch((e) => { if (mounted.current) setError(message(e)); })
+      .then(() => askRef.current().then((p) => { if (mounted.current) setPeek(p); }, () => {}));
   }, []);
   /** For RuntimesKey's `onOpenChange`. */
   const onOpenChange = useCallback((o: boolean) => setOpen(o), []);
