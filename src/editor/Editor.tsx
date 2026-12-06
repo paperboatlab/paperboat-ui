@@ -5,7 +5,7 @@
 // The keys are Standard, Vim's or Helix's (settings.keymap): the mode goes ahead of the other keymaps,
 // the app's own keys (`keys`) ahead of the mode, and `:w` runs the app's Save (its Mod-s key).
 import { useEffect, useRef } from "react";
-import { Compartment, EditorState, Prec, Transaction, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, Prec, Transaction, type Extension, type StateEffect } from "@codemirror/state";
 import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
   drawSelection, dropCursor, rectangularSelection, crosshairCursor, runScopeHandlers, type KeyBinding,
@@ -91,8 +91,9 @@ export type EditorProps = {
   states?: DocStates;
 };
 
-/** What the editor leaves in `DocStates`: CodeMirror's own JSON (history included) and the scroll. */
-type KeptView = { json: unknown; top: number; left: number };
+/** What the editor leaves in `DocStates`: CodeMirror's own JSON (history included) and the scroll (CodeMirror's
+ *  snapshot, applied once the new view has measured its lines, so a long file's scroll isn't cut short). */
+type KeptView = { json: unknown; scroll: StateEffect<unknown> };
 
 /** Steps kept per file (CodeMirror's default is 100). */
 const DEPTH = 200;
@@ -193,21 +194,16 @@ export function Editor({
       state = EditorState.create({ doc: value, extensions });   // a kept state that no longer reads: start afresh
     }
     if (kept && !kept.same) { const spec = reloadSpec(state, value); if (spec) state = state.update(spec).state; }
-    const instance = new EditorView({ state, parent: host.current! });
+    const instance = new EditorView({ state, parent: host.current!, ...(kept?.same && kept.data.scroll ? { scrollTo: kept.data.scroll } : {}) });
     view.current = instance;
-    if (kept?.same) {
-      const s = instance.scrollDOM;
-      s.scrollTop = kept.data.top;
-      s.scrollLeft = kept.data.left;
-    }
     onView?.(instance);
     pos.current?.(posOf(instance.state));
+    // live in the store while it shows: a rename moves it, a trash means it keeps nothing when it unmounts
+    const detach = path && states
+      ? states.attach(path, () => ({ text: instance.state.doc.toString(), data: { json: instance.state.toJSON({ history: historyField }), scroll: instance.scrollSnapshot() } satisfies KeptView }))
+      : undefined;
     return () => {
-      if (path && states) {
-        states.keep(path, instance.state.doc.toString(), {
-          json: instance.state.toJSON({ history: historyField }), top: instance.scrollDOM.scrollTop, left: instance.scrollDOM.scrollLeft,
-        } satisfies KeptView);
-      }
+      detach?.();
       onView?.(null);
       instance.destroy();
       view.current = null;

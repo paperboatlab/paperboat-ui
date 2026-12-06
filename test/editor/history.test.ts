@@ -142,6 +142,30 @@ test("changed on disk while shown: reloadText makes the same step in place, with
   await act(async () => root.unmount());
 });
 
+// the file that shows (the review of #206): a rename or a trash reaches its live editor, not only what was kept
+test("renamed while it shows: the history goes with it to the new path", async () => {
+  const states = new kit.DocStates();
+  const root = createRoot(document.getElementById("r")!);
+  let v = await mount(root, "a.jl", "x\n", states);
+  type(v, 0, "y");
+  states.rename("a.jl", "b.jl");   // the host renames, then the tab's key changes
+  v = await mount(root, "b.jl", "yx\n", states);
+  assert.equal(kit.undoDepth(v.state), 1);
+  assert.deepEqual(states.paths(), ["b.jl"], "nothing left under the old path");
+  await act(async () => root.unmount());
+  assert.deepEqual(states.paths(), ["b.jl"]);
+});
+
+test("trashed while it shows: its history is dropped, not kept again when the tab closes", async () => {
+  const states = new kit.DocStates();
+  const root = createRoot(document.getElementById("r")!);
+  const v = await mount(root, "a.jl", "x\n", states);
+  type(v, 0, "y");
+  states.drop("a.jl");
+  await act(async () => root.unmount());
+  assert.deepEqual(states.paths(), []);
+});
+
 test("without path and states the editor is as before: a new history per mount", async () => {
   const root = createRoot(document.getElementById("r")!);
   let view: View | null = null;
