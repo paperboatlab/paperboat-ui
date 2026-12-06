@@ -1,5 +1,5 @@
 // Settings › Editor: what the sliders key held (theme, font, size, line height, tab, wrap, autocomplete,
-// brackets, lint) and the keys, as rows of the Settings window. The same EditorSettings, the same config file.
+// brackets, lint, preview tabs) and the keys, as rows of the Settings window. The same EditorSettings, the same config file.
 import { SettingRow, SettingsSection } from "../Settings.tsx";
 import { Switch } from "../controls.tsx";
 import { Select } from "../Select.tsx";
@@ -44,6 +44,11 @@ export function EditorSettingsPane({ settings, onSettings, lintNote, file }: {
         <SettingRow label="Autocomplete"><Switch label="Autocomplete" checked={settings.autocomplete} onChange={(v) => set("autocomplete", v)} /></SettingRow>
         <SettingRow label="Close brackets"><Switch label="Close brackets" checked={settings.brackets} onChange={(v) => set("brackets", v)} /></SettingRow>
         <SettingRow label="Lint" hint={lintNote}><Switch label="Lint" checked={settings.lint} onChange={(v) => set("lint", v)} /></SettingRow>
+      </SettingsSection>
+      <SettingsSection title="Tabs">
+        <SettingRow label="Preview tabs" hint="A file you open to look at shows in one italic tab, and the next one takes its place; an edit or a double click keeps it">
+          <Switch label="Preview tabs" checked={settings.previewTabs} onChange={(v) => set("previewTabs", v)} />
+        </SettingRow>
       </SettingsSection>
       {file && <p className="settings-note" title="Edit this file for your own themes; the app reads it again when its window regains focus">
         Kept in <code>{file.path}</code>{file.error && <span className="es-error"> {file.error}</span>}

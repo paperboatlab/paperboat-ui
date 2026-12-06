@@ -90,7 +90,7 @@ test("the interface face's tabular figures are the digits only, not the punctuat
 test("every face tokens.css loads is in src/fonts, with its licence", () => {
   const css = readFileSync("src/tokens.css", "utf8");
   const urls = [...css.matchAll(/url\("\.\/(fonts\/[^"]+)"\)/g)].map((m) => m[1]);
-  assert.deepEqual(urls, ["fonts/schibsted-grotesk.woff2", "fonts/ibm-plex-mono-400.woff2", "fonts/ibm-plex-mono-500.woff2"]);
+  assert.deepEqual(urls, ["fonts/schibsted-grotesk.woff2", "fonts/ibm-plex-mono-400.woff2", "fonts/ibm-plex-mono-400-italic.woff2", "fonts/ibm-plex-mono-500.woff2"]);
   for (const u of urls) assert.equal(readFileSync(`src/${u}`).toString("latin1", 0, 4), "wOF2", u);
   for (const l of ["OFL-SchibstedGrotesk.txt", "OFL-IBMPlexMono.txt"]) assert.match(readFileSync(`src/fonts/${l}`, "utf8"), /SIL Open Font License, Version 1\.1/);
 });

@@ -7,7 +7,8 @@ import type { Ask } from "../src/AskDialog.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { DocStates, Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, languageFor, orderTabs, tabMenu, type EditorSettings } from "../src/editor/index.ts";
+import { DocStates, Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, keepTab, languageFor, openTab, orderTabs, tabMenu, type EditorSettings, type TabStrip } from "../src/editor/index.ts";
+import { FileTree, type FileEntry } from "../src/files/index.ts";
 import { About, AppMark, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, Notifications, Panel, PanelsKey, Pill, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 
@@ -60,6 +61,40 @@ function DemoTabs() {
       menu={(p) => tabMenu(p, { tabs: files, pinned, dirty }, { close, pin, reveal: () => {} })}>
       <Key size="sm" kind="quiet" icon="play">Run file</Key>
     </EditorTabs>
+  );
+}
+
+// Preview tabs: a click in Files shows the file in the one italic tab, the next click takes its place; a double click
+// (the file or the tab), an edit, Pin, Keep open or Enter on the shown preview keeps it. Each file keeps its undo (STATES).
+const LOOK: FileEntry[] = [
+  { path: "src", name: "src", depth: 0, kind: "folder" },
+  ...["main.jl", "model.jl", "data.jl", "solve.jl", "plots.jl"].map((name): FileEntry => ({ path: `src/${name}`, name, depth: 1, kind: "file" })),
+];
+for (const e of LOOK) if (e.kind === "file" && !TEXTS[e.path]) TEXTS[e.path] = `# ${e.name}\nfunction step(x, u; k = 0.8)\n    x .+ k .* u\nend\n`;
+
+function DemoPreview({ settings, appTheme }: { settings: EditorSettings; appTheme: "light" | "dark" }) {
+  const [strip, setStrip] = useState<TabStrip>({ tabs: ["src/main.jl", "src/plots.jl", "src/model.jl"], current: "src/model.jl", preview: "src/model.jl" });
+  const [pinned, setPinned] = useState<ReadonlySet<string>>(new Set(["src/main.jl"]));
+  const open = (p: string, keep = false) => setStrip((s) => openTab(s, p, { keep, pinned, limit: 12 }));
+  const keep = (p: string) => setStrip((s) => keepTab(s, p));
+  const close = (paths: string[]) => setStrip((s) => ({ ...afterClose(s.tabs, s.current, paths), preview: s.preview && paths.includes(s.preview) ? null : s.preview }));
+  const pin = (p: string, on: boolean) => { const n = new Set(pinned); if (on) n.add(p); else n.delete(p); setPinned(n); setStrip((s) => ({ ...s, tabs: orderTabs(s.tabs, n) })); };
+  const { current } = strip;
+  return (
+    <div style={{ display: "flex", height: 260 }}>
+      <div style={{ width: 170, borderRight: "1px solid var(--line)", overflow: "auto" }}>
+        <FileTree entries={LOOK} active={current ?? undefined} ariaLabel="Files" actions={{ onOpen: (e, how) => open(e.path, how?.keep) }} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <EditorTabs label="Open scripts" tabs={strip.tabs.map((id) => ({ id, pinned: pinned.has(id), preview: id === strip.preview }))} current={current}
+          onShow={(p) => setStrip((s) => ({ ...s, current: p }))} onClose={(p) => close([p])} onKeep={keep} onUnpin={(p) => pin(p, false)}
+          menu={(p) => tabMenu(p, { tabs: strip.tabs, pinned, preview: strip.preview }, { close, keep, pin, reveal: () => {} })} />
+        {current && <div style={{ flex: 1, minHeight: 0 }}>
+          <Editor key={current} path={current} states={STATES} value={TEXTS[current]} ariaLabel={current} language={languageFor(current)} settings={settings} appTheme={appTheme}
+            onChange={(t) => { TEXTS[current] = t; keep(current); }} />
+        </div>}
+      </div>
+    </div>
   );
 }
 
@@ -139,6 +174,9 @@ function Demo() {
             <Editor key={"toml"} ariaLabel="Project.toml" language={languageFor("Project.toml")} settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown}
               value={'name = "pendulum"\nversion = \n[deps]\nJulixPlot = "6f2a"\n'} />
           </div>
+        </Panel>
+        <Panel name="Preview tabs" count="click: look · double-click or type: keep">
+          <DemoPreview settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown} />
         </Panel>
         <Panel name="Julia 1.11.6" count="podman · ready">
           <Tabs label="Runtime" value={tab} onChange={setTab} tabs={[{ value: "overview", label: "Overview" }, { value: "packages", label: "Packages", count: 4 }, { value: "logs", label: "Logs" }]} />

@@ -21,7 +21,7 @@ export type ConfigFile = { path: string; error?: string };
 
 const KEYS: Record<string, keyof EditorSettings> = {
   theme: "theme", font: "font", font_size: "fontSize", line_height: "lineHeight", tab_size: "tabSize",
-  wrap: "wrap", autocomplete: "autocomplete", brackets: "brackets", lint: "lint", keymap: "keymap",
+  wrap: "wrap", autocomplete: "autocomplete", brackets: "brackets", lint: "lint", keymap: "keymap", preview_tabs: "previewTabs",
 };
 /** The values a string setting may take; another falls back to the default. */
 const CHOICES: Partial<Record<keyof EditorSettings, string[]>> = { font: ["mono", "system", "serif"], keymap: ["standard", "vim", "helix"] };
@@ -92,6 +92,7 @@ autocomplete = ${t.autocomplete}
 brackets = ${t.brackets}
 lint = ${t.lint}
 keymap = ${JSON.stringify(t.keymap)}  # standard, vim or helix
+preview_tabs = ${t.preview_tabs}  # a file opened to look at it shows in one italic tab, the next one takes its place
 
 # Your own theme: start from a built-in (base) and change any colour; then set theme = "mine".
 # Colours: ${PALETTE_KEYS.filter((k) => k !== "dark").map(snake).join(", ")}.

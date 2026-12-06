@@ -49,6 +49,8 @@ export const SETTINGS = [
   { key: "editor.brackets", default: true, page: "editor", section: "Code", label: "Close brackets" },
   { key: "editor.lint", default: true, page: "editor", section: "Code", label: "Lint" },
   { key: "editor.keymap", default: "standard", values: ["standard", "vim", "helix"], page: "editor", section: "Keys", label: "Keys" },
+  { key: "editor.previewTabs", default: true, page: "editor", section: "Tabs", label: "Preview tabs",
+    hint: "A file you open to look at shows in one italic tab, and the next one takes its place; an edit or a double click keeps it" },
   // the user's own editor themes, by name: a base and the colours it changes (ThemeSpec)
   { key: "editor.themes", default: {}, page: "editor", section: "Look", label: "Your themes" },
   { key: "malachite.noteSize", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", section: "Note text", label: "Note text size",
