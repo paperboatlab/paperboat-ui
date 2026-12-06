@@ -158,8 +158,10 @@ export type SubsystemParam = {
   name: string; type: string; label?: string; value?: number | boolean | string; expr?: string; unit?: string;
   min?: number; max?: number; options?: string[]; group?: string; note?: string;
 };
-/** A subsystem or story file: one group's inside, its parameters (its mask) and the toolkits its blocks need. The
- *  shape follows Simplicial's protocol schema (`SubsystemFile`); a story is run as one step of a Step flow. */
+/** A subsystem or story file: one group's inside, its parameters (its mask) and the toolkits its blocks need; a story
+ *  is run as one step of a Step flow. The part of Simplicial's protocol schema (`SubsystemFile`) apps read: the
+ *  schema's `ports`, `expose` and `release` pass through the check untouched, and Simplicial reads them with its own
+ *  generated type (`parsePss<T>`). */
 export type SubsystemFile = {
   paperboat: number;
   kind: "subsystem" | "story";
