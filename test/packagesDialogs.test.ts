@@ -120,6 +120,15 @@ test("make: the name focused and selected in the kit's well; Make only with a fi
   await d.rerender({ name: "my tools" });
   assert.equal(make().disabled, true, "a name that can't be a package's");
   assert.match(d.host.querySelector("label.well")!.className, /\berror\b/);
+  // what the CLI refuses, the dialog refuses first, saying why (review of paperboat#339)
+  for (const no of ["My_Tools", "MyTools", "my_tools"]) {
+    await d.rerender({ name: no });
+    assert.equal(make().disabled, true, no);
+    assert.equal(d.host.querySelector(".make-hint.error")?.textContent, `${no} isn't a package name: a-z, 0-9 and -`);
+  }
+  await d.rerender({ name: "my-tools" });
+  assert.equal(make().disabled, false);
+  assert.equal(d.host.querySelector(".make-hint.error"), null);
   await d.rerender({ files: [file("level-controller.pss", "Subsystems", false)] });
   assert.equal(make().disabled, true, "no file chosen");
   await d.rerender({ where: "folder", folder: undefined });

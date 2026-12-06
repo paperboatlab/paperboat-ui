@@ -103,6 +103,7 @@
 .make-body { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); font-size: var(--size-xs); max-height: 70vh; overflow: auto; }
 .make-lead, .make-hint { margin: 0; color: var(--text-muted); }
 .make-hint { font-size: var(--size-2xs); margin: -6px 0 0 calc(110px + var(--space-3)); }
+.make-hint.error { color: var(--danger-text); }
 .make-field { display: grid; grid-template-columns: 110px 1fr; gap: var(--space-3); align-items: center; }
 .make-field.top { align-items: start; }
 .make-field > span:first-child { color: var(--text-muted); font-size: var(--size-2xs); }
