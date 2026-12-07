@@ -11,7 +11,7 @@ import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
 import { Search, type SearchItem } from "../src/Search.tsx";
 import { Notch, NotchChip, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
 import type { NotchPeek } from "../src/notch.ts";
-import { FileRail, FileTree, Trash, editUndoLabels, fileStepMenu, useFileHistory, type FileEntry, type FileOps, type TrashItem } from "../src/files/index.ts";
+import { FileRail, FileTree, FilesMoreKey, TrashDialog, editUndoLabels, fileStepMenu, trashMenuItem, useFileHistory, type FileEntry, type FileOps, type TrashItem } from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/Toasts.tsx";
 import { Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
@@ -117,16 +117,16 @@ function editCommands(files: ReturnType<typeof useFileHistory>): Command[] {
   ];
 }
 
-/** The trash (paperboat-ui#205), as Julix or Articula opens it from Files › ⋯ › Trash (n)…: parts.html?trash. */
+/** The trash (paperboat-ui#205), as Julix or Articula opens it from Files › ⋯ › Trash (n)… (TrashDialog, paperboat-ui#220):
+ *  parts.html?trash. */
 const TRASHED: TrashItem[] = [
   { id: "1", path: "data/data.csv", kind: "file", time: new Date(Date.now() - 20_000).toISOString(), actor: "Julix" },
   { id: "2", path: "src/old-fit.jl", kind: "file", time: new Date(Date.now() - 2 * 3600_000).toISOString(), actor: "Julix" },
   { id: "3", path: "draft.md", kind: "file", time: "2026-12-03T09:00:00Z", actor: "Malachite" },
 ];
-function DemoTrash() {
-  const [list, setList] = useState(TRASHED);
+function DemoTrash({ list, setList, onClose }: { list: TrashItem[]; setList: (f: (l: TrashItem[]) => TrashItem[]) => void; onClose: () => void }) {
   const drop = (t: TrashItem) => setList((l) => l.filter((x) => x.id !== t.id));
-  return <Trash list={list} where="~/fitting" keep="kept 30 days" onRestore={drop} onDelete={drop} onEmpty={() => setList([])} />;
+  return <TrashDialog list={list} where="~/fitting" keep={30 * 86400_000} onRestore={drop} onDelete={drop} onEmpty={() => setList(() => [])} onClose={onClose} />;
 }
 
 const t = Array.from({ length: 401 }, (_, i) => i * 0.05);
@@ -176,14 +176,17 @@ function Parts() {
   const [openVar, setOpenVar] = useState<string | null>("kd_theta");
   const [adding, setAdding] = useState(q.get("add") !== null);
   const [chosen, setChosen] = useState(0);
+  const [trashed, setTrashed] = useState(TRASHED);
+  const [trashOpen, setTrashOpen] = useState(q.has("trash"));
   return (
     <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gridTemplateRows: "44px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header className="panel" style={{ gridColumn: "1 / -1", flexDirection: "row", alignItems: "center", padding: "0 6px", overflow: "visible", zIndex: 5 }}>
         <MenuBar commands={[...COMMANDS, ...editCommands(demoFiles.files)]} menus={[{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }]} groupTitles={{ theme: "Theme" }} />
       </header>
       <div className="panel">
-        {q.has("trash") ? <DemoTrash /> : <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{chosen ? `${chosen} chosen` : `${demoFiles.entries.filter((e) => e.kind === "file").length} files`} · Del, drag, Ctrl Z, Shift or Ctrl click <MenuKey size="sm" kind="quiet" label="Files" menu="Files" items={fileStepMenu(demoFiles.files)}>⋯</MenuKey></span>}
-          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} onSelect={(c) => setChosen(c.length)} ariaLabel="Files" />} />}
+        {trashOpen && <DemoTrash list={trashed} setList={setTrashed} onClose={() => setTrashOpen(false)} />}
+        <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{chosen ? `${chosen} chosen` : `${demoFiles.entries.filter((e) => e.kind === "file").length} files`} · Del, drag, Ctrl Z, Shift or Ctrl click <FilesMoreKey items={[...fileStepMenu(demoFiles.files), "-", trashMenuItem(trashed.length, () => setTrashOpen(true))]} /></span>}
+          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} onSelect={(c) => setChosen(c.length)} ariaLabel="Files" />} />
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
