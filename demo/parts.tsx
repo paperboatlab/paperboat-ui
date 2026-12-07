@@ -9,7 +9,7 @@ import { DebugDock, Dock } from "../src/Dock.tsx";
 import { Key } from "../src/Key.tsx";
 import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
 import { Search, type SearchItem } from "../src/Search.tsx";
-import { Notch, NotchChip, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
+import { Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
 import type { NotchPeek } from "../src/notch.ts";
 import { FileRail, FileTree, FilesMoreKey, TrashDialog, editUndoLabels, fileStepMenu, trashMenuItem, useFileHistory, type FileEntry, type FileOps, type TrashItem } from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/Toasts.tsx";
@@ -21,7 +21,8 @@ import type { Variable } from "../src/canvas/types.ts";
 import type { Command } from "../src/commands.ts";
 
 /** The run notch's parts (paperboat-ui#157): the key at rest as data, a clock that ticks while it runs, a hairline, the
- *  time with its muted unit, a quiet mono text key, and what a narrow room drops (the chip, then the keys' words). */
+ *  time with its muted unit, a quiet mono text key, and what a narrow room drops (the chip, then the keys' words). With
+ *  ?failed, a failure in its place (NotchError, paperboat-ui#225): it keeps 16 characters until the last drop, tight. */
 function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; onRun: () => void }) {
   const now = useTicker(running);
   const [since, setSince] = useState(0);
@@ -30,11 +31,13 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
   const t = running ? Math.min(6, (now - since) / 1000) : 0;
   const peek: NotchPeek = running ? { ring: t / 6, progress: t / 6, text: t.toFixed(1), unit: "s" } : { icon: "play", progress: 0, text: "Run" };
   return (
-    <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]} peek={peek} drops={["chip", "words"]}>
+    <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]} peek={peek} drops={["chip", "words", "tight"]}>
       <style>{'.notch-content[data-drop~="chip"] .demo-chip, .notch-content[data-drop~="words"] .demo-word { display: none; }'}</style>
       <Key kind="primary" icon={running ? "debug-stop" : "play"} aria-label={running ? "Stop" : "Run"} onClick={onRun}><span className="demo-word">{running ? "Stop" : "Run"}</span></Key>
       <NotchSep />
-      <NotchTime value={t.toFixed(1)} unit="/ 6 s" />
+      {q.has("failed")
+        ? <NotchError title="UndefVarError: `g` not defined in Main" onClick={() => {}}>line 12: UndefVarError: `g` not defined in Main</NotchError>
+        : <NotchTime value={t.toFixed(1)} unit="/ 6 s" />}
       <NotchSep className="demo-chip" />
       <NotchChip className="demo-chip" title="Run settings: the solver and the clock step">RK45 · dt 0.01 s</NotchChip>
       <NotchSep />

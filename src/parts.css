@@ -111,6 +111,14 @@ span.msg-source { cursor: default; }
 .notch-chip { all: unset; flex: none; height: 24px; padding: 0 8px; border-radius: var(--radius-sm); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .notch-chip:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text); }
 .notch-chip:focus-visible { outline: 2px solid var(--focus); }
+/* a failure (NotchError, paperboat-ui#225): it keeps 16 characters, or all of a shorter one, while the notch's other drops
+   go; a length, not a percentage, so the content's own width counts it (a percentage of the content is cyclic, counted
+   as 0). Only the last drop, tight, makes it give way */
+.notch-error { all: unset; min-width: 16ch; min-width: calc-size(max-content, min(size, 16ch)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono); color: var(--danger-text); }
+button.notch-error:not(:disabled) { cursor: pointer; }
+button.notch-error:not(:disabled):hover { text-decoration: underline; }
+.notch-error:focus-visible { outline: 2px solid var(--focus); }
+:where(.notch-content[data-drop~="tight"]) .notch-error { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } .notch-key.spin .notch-ring { animation: none; } }
 
 /* tall windows (Dialog className="tall"): help, the value editor, the package manager */
