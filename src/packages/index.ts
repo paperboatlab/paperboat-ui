@@ -8,4 +8,5 @@ export * from "./NeedsNotice.tsx";
 export * from "./needs.ts";
 export * from "./MakePackageDialog.tsx";
 export * from "./make.ts";
+export * from "./MakePackage.tsx";
 export { compareVersions, newerRelease } from "../versions.ts";
