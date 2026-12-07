@@ -277,8 +277,8 @@
   --tile-julix: linear-gradient(135deg, #c2a8ea, #7a5db4);
   --tile-malachite: linear-gradient(135deg, #8fdcbc, #2d8a6c);
 
-  --font-display: var(--font-sans);   /* titles, panel heads, the app's name: every UI string is the body face */
-  --font-brand: "Funnel Display", var(--font-sans);   /* only a note's headings (Malachite) and the logo; never app UI */
+  --font-display: var(--font-sans);   /* titles, panel heads: every UI string is the body face */
+  --font-brand: "Funnel Display", var(--font-sans);   /* only the logo (the app's wordmark) and Malachite's note headings; never app UI */
 
   /* ---- Roles ------------------------------------------------------------------------ */
   /* Light and dark, chosen from the research (ui-example.html, Tokens):
@@ -1740,7 +1740,7 @@ A = rand(4, 4)
 .fw-pair{display:flex;gap:0;align-items:flex-start}.fw-menu{width:270px;position:static}.fw-sub{margin:118px 0 0 -6px;width:210px}.fw-menu .mi>span{display:flex;align-items:center;gap:8px}.fw-menu .mi svg{color:var(--text-muted)}.fw-menu .mi svg.fc-malachite{color:var(--file-malachite)}
 .fw-menu .meta{font:italic 10.5px var(--font-mono);color:var(--text-muted)}.fw-slot{width:14px;flex:none}.fw-menu .mh{display:flex;gap:8px;align-items:center;padding:4px 10px 8px;margin:0 -5px 5px;border-bottom:1px solid var(--line);font:11px var(--font-mono);color:var(--text-muted)}
 .fw-menu .mg{font:500 10.5px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);padding:6px 10px 2px}.fw-menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
-.fw-wm{font:600 15px var(--font-display)}.fw-well{min-width:150px}.fw-well span{flex:1}.fbar+.fw-menu{margin:6px 0 0 150px}
+.fw-wm{font:600 15px var(--font-brand);letter-spacing:-.01em}.fw-well{min-width:150px}.fw-well span{flex:1}.fbar+.fw-menu{margin:6px 0 0 150px}
 .fdlg h5 .fw-tag{font:11px var(--font-mono);color:var(--text-muted);margin-left:6px}.fdlg .frow2 svg:last-child{color:var(--text-muted)}.fw-hint{font-size:11.5px;color:var(--text-muted);margin-right:auto;align-self:center}
 .fw-path{font-size:12.5px}.fw-path svg{width:14px;height:14px;margin:0;color:var(--text-muted)}
 .fw-pick{max-width:none;width:100%}.fw-pbar{display:flex;gap:8px;align-items:center}.fw-crumb{flex:1;display:flex;gap:6px;align-items:center;font:12px var(--font-mono);color:var(--text-muted)}.fw-crumb b{color:var(--text);font-weight:500}
