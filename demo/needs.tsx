@@ -1,30 +1,39 @@
 // What a file needs and Make a package (`@paperboatlab/ui/packages`, paperboat#259): `npm run demo`, then open
-// demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown), of a .mo (one met beside two
+// demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown; live through useNeeds), of a .mo (one met beside two
 // unmet, one an update), of a hub (Install all from one), a need's states (installing, done, refused, a range it can't read); the Make dialog
 // as an app opens it (?make=app), as the Launcher does (?make=launcher), and with a name that is taken (?make=taken).
 // &theme=dark.
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { Key } from "../src/Key.tsx";
 import { Select } from "../src/Select.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { useTheme, type Theme } from "../src/theme.tsx";
-import { MakePackageDialog, NeedsNotice, defaultLicence, type MakeFile, type NeedRow } from "../src/packages/index.ts";
+import { MakePackageDialog, NeedsNotice, defaultLicence, useNeeds, type MakeFile, type NeedRow } from "../src/packages/index.ts";
 
 const q = new URLSearchParams(location.search);
 const need = (more: Partial<NeedRow>): NeedRow => ({ kind: "toolkit", name: "control", range: "^0.3.1", state: "missing", have: null, from: null, install: null, ...more });
 const control = { package: "control", version: "0.3.1", update: false };
 
 function Notices() {
-  const [pss, setPss] = useState<NeedRow[]>([
-    need({ install: control, sub: "toolkit · its blocks lqr, kalman" }),
-    need({ name: "vision", range: "^0.1.0", state: "unknown", sub: "toolkit · its block camera" }),
-  ]);
-  const install = (n: NeedRow) => {
-    setPss((rows) => rows.map((r) => (r === n ? { ...r, work: { state: "working", text: `installing ${n.install!.package} ${n.install!.version}: checking it fits…` } } : r)));
-    setTimeout(() => setPss((rows) => rows.map((r) => (r.name === n.name ? { ...r, state: "ok", have: n.install!.version, work: { state: "done", text: `installed ${n.install!.version} · restarting the station…` } } : r))), 1500);
-  };
+  // the .pss notice is live (useNeeds, paperboat-ui#221): Install runs a stand-in for 1.5 s, then the file is checked again
+  const installed = useRef(false);
+  const needs = useNeeds<NeedRow>({
+    check: async () => [
+      need({ ...(installed.current ? { state: "ok", have: "0.3.1" } : { install: control }), sub: "toolkit · its blocks lqr, kalman" }),
+      need({ name: "vision", range: "^0.1.0", state: "unknown", sub: "toolkit · its block camera" }),
+    ],
+    install: async (_r, { line }) => {
+      line("checking it fits…");
+      await new Promise((ok) => setTimeout(ok, 1500));
+      installed.current = true;
+      return "installed 0.3.1 · restarting the station…";
+    },
+  });
+  useEffect(() => needs.ask("lift-control.pss", undefined), []);  // eslint-disable-line react-hooks/exhaustive-deps
+  const pss = needs.notices[0]?.rows ?? [];
+  const install = (n: NeedRow) => void needs.install("lift-control.pss", [n]);
   const mo: NeedRow[] = [
     need({ kind: "modelica-library", name: "Modelica", range: "4.0.0", state: "ok", have: "4.0.0", from: "", detail: "loaded (comes with omc)", sub: "Modelica library" }),
     need({ kind: "modelica-library", name: "Buildings", range: "10.0.0", install: { package: "buildings", version: "10.0.0", update: false }, sub: "Modelica library" }),
@@ -46,7 +55,7 @@ function Notices() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1000 }}>
       <NeedsNotice title="lift-control.pss needs 2 packages." text="Their blocks stay as lost blocks until they are installed; installing restarts the station to load them."
-        needs={pss} onInstall={install} onInstallAll={(all) => all.forEach(install)} onFind={nop} onHide={nop} />
+        needs={pss} onInstall={install} onInstallAll={(all) => void needs.install("lift-control.pss", all)} onFind={nop} onHide={() => needs.hide("lift-control.pss")} />
       <NeedsNotice title="PumpStation.mo uses 2 libraries you don't have." text="Read from its uses() annotation. The model opens; it checks once they are loaded."
         needs={mo} onInstall={nop} onInstallAll={nop} onHide={nop} />
       <NeedsNotice title="Pump study needs 2 packages." text="From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed."
