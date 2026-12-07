@@ -7,8 +7,9 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
 // Focus mode in Chromium (focusMode.page.tsx, paperboat-ui#67): with the focus in the kit's real editor, in Standard,
-// Vim (normal and insert) and Helix keys, and the app's own keys binding Ctrl Shift Enter, Ctrl Enter and Shift Enter,
-// a real Ctrl Shift Enter collapses every panel (the rail and the bar stay) and reaches neither the editor nor its keys;
+// Vim (normal and insert) and Helix keys, and the app's own keys binding Ctrl Shift F, Ctrl Shift Enter, Ctrl Enter and
+// Shift Enter, and its registry holding Find (Ctrl F) and a command on Ctrl Shift F, a real Ctrl Shift F collapses every
+// panel (the rail and the bar stay) and reaches neither the editor, nor its keys, nor any command;
 // the same key draws exactly the layout it left, every panel at the same place and size. FOCUS_SHOTS=<dir> also saves
 // the light and dark screenshots, before and in focus mode. Skipped where no Chromium is installed (CHROME names one).
 const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"]
@@ -16,7 +17,7 @@ const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chr
 
 type Box = { name: string; cls: string; x: number; y: number; w: number; h: number };
 
-test("Ctrl Shift Enter in the editor: every panel collapses, and comes back to the pixel; the editor never gets it", { skip: !browser && "no Chromium", timeout: 180_000 }, async () => {
+test("Ctrl Shift F in the editor: every panel collapses, and comes back to the pixel; the editor never gets it", { skip: !browser && "no Chromium", timeout: 180_000 }, async () => {
   mkdirSync("node_modules/.cache", { recursive: true });
   const dir = mkdtempSync(resolve("node_modules/.cache/focus-mode-"));
   const chrome = spawn(browser!, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "profile")}`, "--window-size=1280,760", "--no-first-run", "--no-sandbox", "about:blank"], { stdio: "ignore", detached: true });
@@ -44,7 +45,7 @@ test("Ctrl Shift Enter in the editor: every panel collapses, and comes back to t
       assert.ok(!r.result.exceptionDetails, JSON.stringify(r.result.exceptionDetails));
       return r.result.result.value;
     };
-    // a real key: Chromium's own keydown (and the Enter's text, which an editor would insert unless the key is stopped)
+    // a real key: Chromium's own keydown (and an Enter's text, which an editor would insert unless the key is stopped)
     const key = async (k: string, mods = 0) => {
       const code = k === "Enter" ? 13 : k === "Escape" ? 27 : k.toUpperCase().charCodeAt(0);
       const text = k === "Enter" ? "\r" : k.length === 1 ? k : undefined;
@@ -75,11 +76,12 @@ test("Ctrl Shift Enter in the editor: every panel collapses, and comes back to t
       const text = await doc(), before = await boxes();
       if (keys === "standard") await shot(`before-${theme}`);
 
-      await key("Enter", CTRL | SHIFT);
+      await key("F", CTRL | SHIFT);
       await settle();
       assert.equal(await ev<boolean>("window.focusOn"), true, `${what}: on`);
-      assert.deepEqual(await ev<string[]>("window.swallowed"), [], `${what}: the app's editor keys never got it`);
-      assert.equal(await doc(), text, `${what}: no newline, nothing typed`);
+      assert.deepEqual(await ev<string[]>("window.swallowed"), [], `${what}: neither the editor's keys nor any command got it`);
+      assert.equal(await doc(), text, `${what}: nothing typed`);
+      assert.equal(await ev<number>('document.querySelectorAll(".cm-search, .cm-panel.cm-search").length'), 0, `${what}: no search panel`);
       assert.equal(await ev<boolean>('document.activeElement?.classList.contains("cm-content")'), true, `${what}: the focus stays in the editor`);
       const on = await boxes();
       const at = (bs: Box[], n: string) => bs.find((b) => b.name === n)!;
@@ -93,7 +95,7 @@ test("Ctrl Shift Enter in the editor: every panel collapses, and comes back to t
       await key("Escape");
       await settle();
       assert.equal(await ev<boolean>("window.focusOn"), true, `${what}: Esc doesn't leave`);
-      await key("Enter", CTRL | SHIFT);
+      await key("F", CTRL | SHIFT);
       await settle();
       assert.equal(await ev<boolean>("window.focusOn"), false, `${what}: off`);
       const after = await boxes();
@@ -104,10 +106,13 @@ test("Ctrl Shift Enter in the editor: every panel collapses, and comes back to t
       assert.deepEqual(await ev<string[]>("window.swallowed"), [], what);
       if (keys === "vim" && theme === "dark") await shot("before-dark");
     }
-    // the editor's own keys still work: Ctrl Enter and Shift Enter reach the app's bindings
+    // the editor's own keys still work: Ctrl Shift Enter (Run all cells), Ctrl Enter and Shift Enter reach the app's
+    // bindings, and focus mode stays off
+    await key("Enter", CTRL | SHIFT);
     await key("Enter", CTRL);
     await key("Enter", SHIFT);
-    assert.deepEqual(await ev<string[]>("window.swallowed"), ["Ctrl Enter", "Shift Enter"]);
+    assert.deepEqual(await ev<string[]>("window.swallowed"), ["Ctrl Shift Enter", "Ctrl Enter", "Shift Enter"]);
+    assert.equal(await ev<boolean>("window.focusOn"), false);
   } finally {
     ws?.close();
     try { process.kill(-chrome.pid!, "SIGKILL"); } catch { /* gone already */ }
