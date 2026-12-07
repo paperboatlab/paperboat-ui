@@ -1,4 +1,4 @@
-// Focus mode (paperboat-ui#67): Ctrl Shift Enter (⌘ Shift Enter) collapses every collapsible panel through the app's
+// Focus mode (paperboat-ui#67): Ctrl Shift F (⌘ Shift F) collapses every collapsible panel through the app's
 // own panel state and the same key opens them again as they were, sizes untouched; View › Focus mode is checked while
 // it is on; the key is heard ahead of anything focused (an editor that stops the key or binds it never gets it) and
 // Esc never leaves. Driven in jsdom; the drawn layout and the kit's real editor (Standard, Vim, Helix) in Chromium
@@ -26,20 +26,21 @@ const { createRoot } = await import("react-dom/client");
 
 const K = (key: string, more: Record<string, boolean> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...more });
 
-test("the key: Ctrl (or ⌘) Shift Enter, and nothing like it", () => {
-  assert.equal(FOCUS_KEYS, "Ctrl Shift Enter");
-  assert.ok(isFocusKey(K("Enter", { ctrlKey: true, shiftKey: true })));
-  assert.ok(isFocusKey(K("Enter", { metaKey: true, shiftKey: true })), "Cmd Shift Enter on a Mac");
-  for (const [k, m] of [["Enter", { ctrlKey: true }], ["Enter", { shiftKey: true }], ["Enter", { ctrlKey: true, shiftKey: true, altKey: true }], ["Escape", {}], ["e", { ctrlKey: true, shiftKey: true }]] as const)
+test("the key: Ctrl (or ⌘) Shift F, and nothing like it", () => {
+  assert.equal(FOCUS_KEYS, "Ctrl Shift F");
+  assert.ok(isFocusKey(K("F", { ctrlKey: true, shiftKey: true })));
+  assert.ok(isFocusKey(K("F", { metaKey: true, shiftKey: true })), "Cmd Shift F on a Mac");
+  for (const [k, m] of [["f", { ctrlKey: true }], ["F", { shiftKey: true }], ["F", { ctrlKey: true, shiftKey: true, altKey: true }], ["Escape", {}],
+    ["Enter", { ctrlKey: true, shiftKey: true }], ["e", { ctrlKey: true, shiftKey: true }]] as const)
     assert.ok(!isFocusKey(K(k, m)), `${JSON.stringify(m)} ${k}`);
-  assert.ok(!isFocusKey({ ...K("Enter", { ctrlKey: true, shiftKey: true }), repeat: true }), "held down: once");
-  assert.ok(!isFocusKey({ ...K("Enter", { ctrlKey: true, shiftKey: true }), isComposing: true }), "an IME's Enter");
+  assert.ok(!isFocusKey({ ...K("F", { ctrlKey: true, shiftKey: true }), repeat: true }), "held down: once");
+  assert.ok(!isFocusKey({ ...K("F", { ctrlKey: true, shiftKey: true }), isComposing: true }), "mid-composition");
 });
 
 test("the command: View › Focus mode, checked while on, the key shown but left to the hook", () => {
   let ran = 0;
   const c = focusCommand({ on: true, onToggle: () => ran++ });
-  assert.deepEqual([c.id, c.label, c.menu, c.shortcut, c.checked, c.chord], ["view.focus", "Focus mode", "view", "Ctrl Shift Enter", true, undefined]);
+  assert.deepEqual([c.id, c.label, c.menu, c.shortcut, c.checked, c.chord], ["view.focus", "Focus mode", "view", "Ctrl Shift F", true, undefined]);
   assert.equal(focusCommand({ on: false, onToggle: () => {} }).checked, false);
   c.run();
   assert.equal(ran, 1);
@@ -60,7 +61,7 @@ test("the layout: collapse all, held while one it collapsed stays collapsed, bac
 type Hidden = Record<string, boolean>;
 async function mount(initial: Hidden = { l: false, f: false, b: true, r: false }, remember?: string) {
   const host = document.getElementById("r")!, root = createRoot(host);
-  const editorGot: string[] = [], toggled: string[] = [];
+  const editorGot: string[] = [], toggled: string[] = [], ran: string[] = [];
   const app: { hidden?: Hidden; set?: (h: Hidden) => void; on?: boolean } = {};
   function App() {
     // the app's own panel state (what its hide keys, Ctrl B and Ctrl J set) and its sizes
@@ -71,6 +72,11 @@ async function mount(initial: Hidden = { l: false, f: false, b: true, r: false }
     const commands = [
       { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !hidden.l, run: () => setHidden((x: Hidden) => ({ ...x, l: !x.l })) },
       focusCommand({ on: focus.on, onToggle: () => { toggled.push("menu"); focus.toggle(); } }),
+      // keys near it an app may hold: Find (Ctrl F), Run all cells (Ctrl Shift Enter, Malachite's), and one an app might
+      // still bind to Ctrl Shift F (Articula's flat model had it): the focus key must run none of them
+      { id: "edit.find", label: "Find", menu: "edit", group: "find", shortcut: "Ctrl F", chord: { key: "f", ctrl: true }, run: () => ran.push("find") },
+      { id: "note.runall", label: "Run all cells", menu: "note", group: "run", shortcut: "Ctrl Shift Enter", chord: { key: "enter", ctrl: true, shift: true }, run: () => ran.push("runall") },
+      { id: "model.flat", label: "Flat model", menu: "model", group: "model", shortcut: "Ctrl Shift F", chord: { key: "f", ctrl: true, shift: true }, run: () => ran.push("flat") },
     ];
     useShortcuts(commands);
     const side = (id: string, name: string, s: "left" | "right") =>
@@ -96,16 +102,17 @@ async function mount(initial: Hidden = { l: false, f: false, b: true, r: false }
   const layout = () => [...host.querySelectorAll<HTMLElement>(".panel")].map((p) => `${p.getAttribute("aria-label")}: ${p.className} ${p.style.width}`);
   const menu = () => act(async () => { host.querySelector<HTMLButtonElement>(".menu-title")!.click(); });
   const item = () => [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((i) => i.textContent!.includes("Focus mode")) as HTMLElement;
-  return { host, root, app, editorGot, toggled, press, layout, menu, item, ed: document.getElementById("ed")! };
+  return { host, root, app, editorGot, toggled, ran, press, layout, menu, item, ed: document.getElementById("ed")! };
 }
 
 test("toggling: the key collapses every panel through the app's state and opens them as they were, ahead of a focused editor", async () => {
   const t = await mount();
   const before = t.layout();
   assert.deepEqual(before.map((l) => l.replace(/:.*/, "")), ["Files", "Script", "Figure", "Console", "Workspace"]);
-  const ev = await t.press(t.ed, "Enter", { ctrlKey: true, shiftKey: true });
-  assert.ok(ev.defaultPrevented, "not a newline");
+  const ev = await t.press(t.ed, "F", { ctrlKey: true, shiftKey: true });
+  assert.ok(ev.defaultPrevented, "not the browser's, not the page's");
   assert.deepEqual(t.editorGot, [], "the editor never saw it");
+  assert.deepEqual(t.ran, [], "no command of the app ran: not Find, not Run all cells, not one bound to the same key");
   assert.deepEqual(t.app.hidden, { l: true, f: true, b: true, r: true }, "every collapsible panel collapsed, in the app's own state");
   assert.ok(t.app.on);
   assert.ok(t.host.querySelector(".rail") && t.host.querySelector(".bar"), "the rail and the bar stay");
@@ -116,10 +123,10 @@ test("toggling: the key collapses every panel through the app's state and opens 
   await t.press(t.ed, "Escape");
   assert.ok(t.app.on, "Esc is the editor's");
   assert.deepEqual(t.editorGot, ["Escape"]);
-  await t.press(t.ed, "Enter", { metaKey: true, shiftKey: true, repeat: true });
+  await t.press(t.ed, "F", { metaKey: true, shiftKey: true, repeat: true });
   assert.ok(t.app.on, "a held key toggles once");
 
-  await t.press(t.ed, "Enter", { metaKey: true, shiftKey: true });
+  await t.press(t.ed, "F", { metaKey: true, shiftKey: true });
   assert.ok(!t.app.on);
   assert.deepEqual(t.app.hidden, { l: false, f: false, b: true, r: false }, "as they were: the Console stays collapsed");
   assert.deepEqual(t.layout(), before, "which panels show and their widths: as before");
@@ -130,7 +137,7 @@ test("the View menu: Focus mode checked while on, and it toggles", async () => {
   const t = await mount();
   await t.menu();
   assert.equal(t.item().getAttribute("aria-checked"), "false");
-  assert.match(t.item().textContent!, /Ctrl Shift Enter/);
+  assert.match(t.item().textContent!, /Ctrl Shift F/);
   await act(async () => { t.item().click(); });
   assert.ok(t.app.on);
   assert.deepEqual(t.toggled, ["menu"]);
@@ -144,43 +151,55 @@ test("the View menu: Focus mode checked while on, and it toggles", async () => {
 
 test("a panel opened by hand while on: the key still brings back the whole layout; all opened by hand, it is over", async () => {
   const t = await mount();
-  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   await t.press(document.body, "b", { ctrlKey: true });   // Ctrl B: Files opens
   assert.deepEqual(t.app.hidden, { l: false, f: true, b: true, r: true });
   assert.ok(t.app.on);
-  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   assert.deepEqual(t.app.hidden, { l: false, f: false, b: true, r: false });
   assert.ok(!t.app.on);
 
-  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   await act(async () => t.app.set!({ l: false, f: false, b: false, r: false }));   // each one opened again (and the Console too)
   assert.ok(!t.app.on, "over: nothing it collapsed is collapsed");
-  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   assert.deepEqual(t.app.hidden, { l: true, f: true, b: true, r: true }, "the key starts it afresh");
   await act(async () => t.root.unmount());
 });
 
 test("nothing open: the key does nothing; unmounted, it isn't heard", async () => {
   const t = await mount({ l: true, f: true, b: true, r: true });
-  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   assert.ok(!t.app.on);
   assert.deepEqual(t.app.hidden, { l: true, f: true, b: true, r: true });
   await act(async () => t.root.unmount());
-  const ev = await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  const ev = await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   assert.ok(!ev.defaultPrevented);
 });
 
 test("remember: a reload in focus mode can still leave it", async () => {
   localStorage.clear();
   const t = await mount(undefined, "test.focus");
-  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   assert.deepEqual(JSON.parse(localStorage.getItem("test.focus")!), { l: false, f: false, b: true, r: false });
   await act(async () => t.root.unmount());
   // the app reloads its own (collapsed) panels and focus mode its layout to come back to
   const again = await mount({ l: true, f: true, b: true, r: true }, "test.focus");
   assert.ok(again.app.on);
-  await again.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await again.press(document.body, "F", { ctrlKey: true, shiftKey: true });
   assert.deepEqual(again.app.hidden, { l: false, f: false, b: true, r: false });
   assert.equal(localStorage.getItem("test.focus"), null, "left: forgotten");
   await act(async () => again.root.unmount());
+});
+
+test("Ctrl Shift Enter is the app's again (Malachite's Run all cells), and Ctrl F its Find; neither touches focus mode", async () => {
+  const t = await mount();
+  await t.press(document.body, "Enter", { ctrlKey: true, shiftKey: true });
+  await t.press(document.body, "f", { ctrlKey: true });
+  assert.deepEqual(t.ran, ["runall", "find"]);
+  assert.ok(!t.app.on);
+  await t.press(document.body, "F", { ctrlKey: true, shiftKey: true });
+  assert.ok(t.app.on);
+  assert.deepEqual(t.ran, ["runall", "find"]);
+  await act(async () => t.root.unmount());
 });

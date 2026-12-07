@@ -2,7 +2,8 @@
 // and its View menu, the rail, Files at the left, the Workspace card at the right, and in the bay the script with the
 // Figure beside it in a Split and the Console below), at sizes that aren't the defaults and with the Workspace
 // collapsed to its slim bar. The script is the kit's Editor with `?keys=standard|vim|helix`, its app keys binding Ctrl
-// Shift Enter, Ctrl Enter and Shift Enter as an app might (window.swallowed lists what reached them). `?theme=dark`.
+// Shift F, Ctrl Shift Enter (Malachite's Run all cells), Ctrl Enter and Shift Enter as an app might, and its registry Find (Ctrl F)
+// and a command still bound to Ctrl Shift F (window.swallowed lists what reached them). `?theme=dark`.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -30,6 +31,8 @@ function Page() {
     { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !hidden.l, run: () => toggle("l") },
     { id: "view.console", label: "Console", menu: "view", group: "panels", shortcut: "Ctrl J", chord: { key: "j", ctrl: true }, checked: !hidden.b, run: () => toggle("b") },
     focusCommand({ on: focus.on, onToggle: focus.toggle }),
+    { id: "edit.find", label: "Find", menu: "edit", group: "find", shortcut: "Ctrl F", chord: { key: "f", ctrl: true }, run: () => w.swallowed.push("command: Find") },
+    { id: "model.flat", label: "Flat model", menu: "model", group: "model", shortcut: "Ctrl Shift F", chord: { key: "f", ctrl: true, shift: true }, run: () => w.swallowed.push("command: Flat model") },
   ];
   useShortcuts(commands);
   return (
@@ -48,6 +51,7 @@ function Page() {
             <section id="script" className="panel" aria-label="Script" data-focus>
               <Editor ariaLabel="Script" language={languageFor("fit.jl")} settings={{ ...DEFAULT_EDITOR_SETTINGS, keymap: keys }} appTheme={dark ? "dark" : "light"} value={text}
                 keys={[
+                  { key: "Mod-Shift-f", run: () => { w.swallowed.push("Ctrl Shift F"); return true; } },
                   { key: "Mod-Shift-Enter", run: () => { w.swallowed.push("Ctrl Shift Enter"); return true; } },
                   { key: "Mod-Enter", run: () => { w.swallowed.push("Ctrl Enter"); return true; } },
                   { key: "Shift-Enter", run: () => { w.swallowed.push("Shift Enter"); return true; } },

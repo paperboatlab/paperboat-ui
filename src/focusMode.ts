@@ -1,5 +1,6 @@
 // Focus mode (paperboat-ui#67; agent-docs shortcuts.toml and "Focus mode", the owner's choices 2026-12-07): one key,
-// Ctrl Shift Enter (Cmd Shift Enter on a Mac), collapses every collapsible panel of the app (its side and bottom
+// Ctrl Shift F (Cmd Shift F on a Mac; the owner's choice 2026-12-07, after Ctrl Shift Enter clashed with Malachite's
+// Run all cells), collapses every collapsible panel of the app (its side and bottom
 // panels: in Julix the Files, Figure, Workspace and Console), leaving the main panel; the rail and the bar stay as they
 // are. The same key opens them again exactly as they were.
 //
@@ -12,15 +13,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { chordMatches, type Chord, type Command } from "./commands.ts";
 import { readStored, writeStored } from "./storage.ts";
 
-/** Ctrl Shift Enter (⌘ Shift Enter on a Mac). */
-export const FOCUS_CHORD: Chord = { key: "enter", ctrl: true, shift: true };
+/** Ctrl Shift F (⌘ Shift F on a Mac). */
+export const FOCUS_CHORD: Chord = { key: "f", ctrl: true, shift: true };
 /** The key as menus and Settings › Shortcuts show it. */
-export const FOCUS_KEYS = "Ctrl Shift Enter";
+export const FOCUS_KEYS = "Ctrl Shift F";
 
 /** The app's collapsible panels by id, true while collapsed (its slim bar, a bottom panel's head). */
 export type PanelsHidden = Record<string, boolean>;
 
-/** Whether a key is focus mode's: Ctrl (or ⌘) Shift Enter, not held down, not mid-composition (an IME's Enter). */
+/** Whether a key is focus mode's: Ctrl (or ⌘) Shift F, not held down, not mid-composition (an IME's). */
 export const isFocusKey = (e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { repeat?: boolean; isComposing?: boolean }) =>
   !e.repeat && !e.isComposing && chordMatches(FOCUS_CHORD, e);
 
