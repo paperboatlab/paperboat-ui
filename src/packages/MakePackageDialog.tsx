@@ -57,7 +57,7 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
   const why = packageNameWhy(name), nameOk = why === null;
   const licences = [...new Set([licence, ...LICENCES])].map((l) => ({ value: l, label: l }));
   return (
-    <Dialog title={makeTitle(launcher ? 0 : files.filter((f) => f.takes).length)} className="make-package" onClose={onClose} actions={<>
+    <Dialog title={makeTitle(launcher ? 0 : files.filter((f) => f.takes && f.chosen).length)} className="make-package" onClose={onClose} actions={<>
       <span className="make-cmd">paperboat package make · copies the files, never moves them</span>
       <span className="grow" />
       <Key kind="quiet" onClick={onClose}>Cancel</Key>
