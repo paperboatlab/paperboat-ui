@@ -1,6 +1,6 @@
 // What a file needs and Make a package (`@paperboatlab/ui/packages`, paperboat#259): `npm run demo`, then open
 // demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown), of a .mo (one met beside two
-// unmet, one an update), of a hub (Install all from one), a need's states (installing, done, refused); the Make dialog
+// unmet, one an update), of a hub (Install all from one), a need's states (installing, done, refused, a range it can't read); the Make dialog
 // as an app opens it (?make=app), as the Launcher does (?make=launcher), and with a name that is taken (?make=taken).
 // &theme=dark.
 import { StrictMode, useState } from "react";
@@ -36,6 +36,7 @@ function Notices() {
     need({ name: "mpc", range: "^0.1.0", work: { state: "failed", text: "can't be installed · ControlSystems 1.10 needs Polynomials 4; you have 3.2 (from mpc) · nothing was changed", why: "…" } }),
     need({ name: "big", range: "^0.2.0", state: "newer", have: "1.0.0" }),
     need({ kind: "modelica-library", name: "Buildings", range: "10.0.0", state: "newer", have: "10.1.0", sub: "Modelica library" }),
+    need({ name: "meshop", range: "^0.1", state: "unreadable", why: "'^0.1' isn't a range Paperboat reads", sub: "toolkit · its block mesh" }),
   ];
   const hub: NeedRow[] = [
     need({ name: "optimization", range: "^0.2.0", install: { package: "optimization", version: "0.2.0", update: false }, sub: "from paperboat-index" }),

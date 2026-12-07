@@ -6,11 +6,14 @@ export type NeedCheck = {
   kind: string;
   name: string;
   range: string;
-  state: "ok" | "missing" | "old" | "newer" | "unknown" | "unlicensed";
+  /** unreadable: a range the CLI can't read (paperboat#363), said on its row; the other needs are checked. */
+  state: "ok" | "missing" | "old" | "newer" | "unknown" | "unlicensed" | "unreadable";
   have: string | null;
   /** Where what you have came from: its package, "loose", "" (the app's own). */
   from: string | null;
   install: { package: string; version: string; update: boolean; path?: string } | null;
+  /** Why nothing is offered, in the CLI's words (an unreadable range: "'^0.1' isn't a range Paperboat reads"). */
+  why?: string;
 };
 
 /** A row as the notice shows it: the check, what the app says under its name (`sub`) or instead of the words
@@ -41,6 +44,7 @@ export function needWords(r: NeedCheck): string {
     case "old": return r.install ? `you have ${r.have}, older: ${offer(r)}` : `you have ${r.have}, older, and no version known fits`;
     case "newer": return newerWords(r.have ?? "", r.range);
     case "unlicensed": return "isn't available to you";
+    case "unreadable": return "its range isn't one Paperboat reads, so it can't be checked";
     default: return "isn't in any index you have, so nothing is offered";
   }
 }
