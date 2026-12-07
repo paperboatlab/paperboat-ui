@@ -115,15 +115,6 @@
 .make-taken b { display: block; color: var(--text); font-weight: 600; }
 .make-files { background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .make-from { display: flex; gap: 8px; align-items: center; padding: 2px 4px 6px; }
-.make-file { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--radius-md); min-width: 0; }
-.make-file .pb-icon { width: 14px; height: 14px; color: var(--text-muted); flex: none; }
-.make-folder + .make-folder { margin-top: 4px; }
-.make-dir { display: flex; align-items: center; gap: 8px; padding: 4px 6px 2px; color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }
-.make-dir .pb-icon { width: 14px; height: 14px; flex: none; }
-.make-folder .make-file { padding-left: 22px; }
-.make-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.make-file small { margin-left: auto; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); white-space: nowrap; }
-.make-file.none { color: var(--text-muted); }
 .make-becomes { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
 .make-becomes th, .make-becomes td { padding-left: var(--space-3); padding-right: var(--space-3); }
 .make-becomes td.v { font-size: var(--size-2xs); }

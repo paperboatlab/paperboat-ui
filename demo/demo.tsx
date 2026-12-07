@@ -9,7 +9,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import { DocStates, Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, keepTab, languageFor, openTab, orderTabs, tabMenu, type EditorSettings, type TabStrip } from "../src/editor/index.ts";
 import { FileTree, type FileEntry } from "../src/files/index.ts";
-import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, SplitKey, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
+import { About, AppMark, AskDialog, ChoiceList, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, SplitKey, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 
 const RUNTIMES: Runtime[] = [
   { id: "jl", name: "Julia 1.11.6", lang: "julia@1.11.6", state: "busy", via: "podman", up: 2520, memory: 1.2e9, cpu: 87, now: "cell [4] in step-response-5cm · 0.6 s", note: "used by 5 cells in 3 notes", onInterrupt: () => {}, onRestart: () => {}, onStop: () => {} },
@@ -127,6 +127,7 @@ function Demo() {
   const [edFile, setEdFile] = useState<"pendulum.jl" | "fit.jl">("pendulum.jl");
   const [saveKeys] = useState(() => [{ key: "Mod-s", preventDefault: true, run: () => { notes.show({ title: "Saved pendulum.jl" }); return true; } }]);
   const shown = useTheme(theme);
+  const [choices, setChoices] = useState(new URLSearchParams(location.search).get("choices"));
   return (
     <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gridTemplateRows: "48px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header className="panel" style={{ gridColumn: "1 / -1", overflow: "visible", flexDirection: "row", alignItems: "center", gap: 10, padding: "0 10px" }}>
@@ -242,6 +243,8 @@ function Demo() {
               <Key onClick={() => setAsk(rename())}>Rename…</Key>
               <Key onClick={() => setAsk(trash())}>Move to trash…</Key>
               <Key onClick={() => setAsk(named())}>New note from a template…</Key>
+              <Key onClick={() => setChoices("stack")}>Tick rows…</Key>
+              <Key onClick={() => setChoices("pick")}>Pick a row…</Key>
               <Key onClick={() => setAbout("articula")}>About</Key>
               <Key onClick={() => show({ title: "Pulled julia", detail: "ghcr.io/paperboatlab/julia · 412 MB", state: "done" })}>Toast</Key>
               <Key onClick={() => notes.fail(new Error("no network"), "Pull failed")}>Failed toast</Key>
@@ -278,6 +281,7 @@ function Demo() {
         </Dialog>
       )}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+      {choices && <DemoChoices look={choices} onClose={() => setChoices(null)} />}
       <Toasts toasts={toasts} onDismiss={dismiss} />
       {about && <About app={about as "articula"} role="Acausal physical modelling on OpenModelica" version="0.1.0" paperboat="0.1.0-alpha.3" info="omc 1.24.0 · protocol articula/0 · commit 9938032" repo={`paperboatlab/${about}`}
         credits={[["OpenModelica (omc)", "compiles and simulates models", "OSMC-PL / GPL-3.0", "https://openmodelica.org"], ["three.js", "the 3D view", "MIT", "https://threejs.org"]]} onClose={() => setAbout(null)} />}
@@ -286,3 +290,35 @@ function Demo() {
 }
 
 createRoot(document.getElementById("root")!).render(<StrictMode><Demo /></StrictMode>);
+
+/** ChoiceList (paperboat-ui#223) in a Dialog with a foot: ?choices=stack (rows to tick, a note under one), ?choices=pick
+ *  (one chosen from groups, with a find well; double-click picks). */
+function DemoChoices({ look, onClose }: { look: string; onClose: () => void }) {
+  const [ticked, setTicked] = useState(["control", "labnotes"]);
+  const [find, setFind] = useState("");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const flip = (k: string) => setTicked((t) => (t.includes(k) ? t.filter((x) => x !== k) : [...t, k]));
+  if (look === "pick") {
+    const all = [
+      { key: "labnotes/run", head: "Run log", sub: "run-log.md", icon: "file" as const, group: "labnotes" },
+      { key: "labnotes/fit", head: "Fit report", sub: "fit-report.md", icon: "file" as const, group: "labnotes" },
+      { key: "mytools/day", head: "Lab day", sub: "lab-day.md", icon: "file" as const, group: "mytools" },
+    ].filter((r) => !find || r.head.toLowerCase().includes(find.toLowerCase()));
+    const on = all.find((r) => r.key === chosen) ?? all[0];
+    return (
+      <Dialog title="New note from a template" onClose={onClose} foot="3 templates from 2 packages" actions={<><Key onClick={onClose}>Cancel</Key><Key kind="primary" disabled={!on} onClick={onClose}>Next…</Key></>}>
+        <ChoiceList label="Templates" look="pick" groupIcon="package" rows={all} chosen={on?.key ?? null} onChoose={setChosen} onPick={onClose}
+          find={{ value: find, onChange: setFind, label: "Find a template", autoFocus: true, onEnter: onClose }} />
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title="Pump study has its own packages" wait onClose={onClose} foot="Unverified: made by its author" actions={<><Key onClick={onClose}>Open without them</Key><Key kind="primary" onClick={onClose}>Install and open</Key></>}>
+      <p>It asks for these, from its own folder. Install the ones you want; the hub opens either way.</p>
+      <ChoiceList label="Its packages" multiple rows={[
+        { key: "control", head: "control 0.3.1", sub: "a toolkit: blocks lqr, kalman · unverified", note: "Native code: it runs as you on this computer." },
+        { key: "labnotes", head: "labnotes 1.0.0", sub: "templates · unverified" },
+      ]} chosen={ticked} onChoose={flip} />
+    </Dialog>
+  );
+}

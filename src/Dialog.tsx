@@ -2,12 +2,12 @@
 // on a scrim, a title in the display face, the question in words, the actions with the safe choice
 // last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. `full` is
 // the same dialog over the whole window, for work that needs the room (the image editor over a note):
-// its head on top, its body taking the rest.
+// its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
 import { useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { RemoveKey } from "./Key.tsx";
 
-export function Dialog({ title, tags = [], wide, full, icon, aside, wait, className = "", onClose, actions, children }: {
+export function Dialog({ title, tags = [], wide, full, icon, aside, wait, className = "", onClose, actions, foot, children }: {
   title: string;
   /** Short facts beside the title: a version, a backend. */
   tags?: (string | false | undefined | null)[];
@@ -25,6 +25,8 @@ export function Dialog({ title, tags = [], wide, full, icon, aside, wait, classN
   onClose: () => void;
   /** The keys, the safe one last. */
   actions?: ReactNode;
+  /** A muted line beside the keys, at the left: what the keys will do ("paperboat package make · copies the files"). */
+  foot?: ReactNode;
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export function Dialog({ title, tags = [], wide, full, icon, aside, wait, classN
           {!wait && <RemoveKey label="Close" onClick={onClose} />}
         </header>
         {children}
-        {actions && <div className="dialog-actions">{actions}</div>}
+        {(actions || foot) && <div className="dialog-actions">{foot && <span className="dialog-foot">{foot}</span>}{actions}</div>}
       </div>
     </div>
   );
