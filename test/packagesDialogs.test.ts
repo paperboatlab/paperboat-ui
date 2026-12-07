@@ -113,6 +113,10 @@ test("make: the name focused and selected in the kit's well; Make only with a fi
   assert.equal(document.activeElement, name, "the name first, as the mockup opens");
   assert.deepEqual([name.selectionStart, name.selectionEnd], [0, "mytools".length]);
   assert.equal(d.host.querySelector(".dialog h2")?.textContent, "Make a package from 1 file", "the files something takes");
+  // after Add files…: the files listed that something takes but not chosen aren't counted (review of julix#125)
+  await d.rerender({ files: [file("level-controller.pss", "Subsystems"), file("tank.pss", "Subsystems", false), file("fit.jl", "Julia package", false), file("flow.csv", null, false)] });
+  assert.equal(d.host.querySelector(".dialog h2")?.textContent, "Make a package from 1 file", "the chosen ones only");
+  await d.rerender({ files: props.files });
   const make = () => d.key("Make package")!;
   assert.equal(make().disabled, false);
   await d.click(make());
