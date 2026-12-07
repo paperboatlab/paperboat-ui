@@ -1,11 +1,14 @@
 // An example opened read-only (paperboat-ui#85): the banner at the top of a bay, and the shared fields
-// editable beside read-only. `npm run demo`, then open demo/example.html (?theme=dark&app=articula&scale=1.25).
+// editable beside read-only; a package's example (paperboat#296) and the offer to install one (?offer=1, or its key).
+// `npm run demo`, then open demo/example.html (?theme=dark&app=articula&scale=1.25).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import "../src/canvas/canvas.css";
 import { ExampleBanner } from "../src/ExampleBanner.tsx";
+import { ExampleOffer } from "../src/ExampleOffer.tsx";
+import { Key } from "../src/Key.tsx";
 import { RemoveKey } from "../src/Key.tsx";
 import { NumberField } from "../src/NumberField.tsx";
 import { Panel } from "../src/Panel.tsx";
@@ -56,11 +59,16 @@ function Fields({ readOnly }: { readOnly?: boolean }) {
 function Example() {
   useTheme((q.get("theme") as Theme) || "light");
   const width = q.get("width");
+  const [offer, setOffer] = useState(q.has("offer"));
   return (
     <div style={{ padding: 14, background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)", minHeight: "100vh", boxSizing: "border-box", width: width ? `${width}px` : undefined }}>
       <div className="bay" style={{ display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
         <ExampleBanner name="03 Tank Loop" folder="~/Documents/paperboat" onCopy={() => {}} />
         <ExampleBanner name="02 Notebook" onCopy={() => {}} />
+        <ExampleBanner name="Beam sizing" pkg="optimization 0.2.0" folder="~/work" onCopy={() => {}} />
+        <div><Key size="sm" onClick={() => setOffer(true)}>Open LQR cart…</Key></div>
+        {offer && <ExampleOffer name="LQR cart" pkg="optimization" version="0.2.0" index="paperboatlab" onInstall={() => {}} onClose={() => setOffer(false)}
+          adds={[{ what: "Simplicial toolkit", name: "optimization" }, { what: "Julia package", name: "JulixOptim" }, { what: "Examples", name: "4" }]} />}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--gutter)" }}>
           <Fields />
           <Fields readOnly />
