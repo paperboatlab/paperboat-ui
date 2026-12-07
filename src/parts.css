@@ -184,6 +184,12 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .example-banner p { flex: 1 1 22em; min-width: 0; margin: 0; padding-left: 22px; text-indent: -22px; }  /* the lock hangs left of every line */
 .example-banner-mark { width: 14px; height: 14px; margin-right: 8px; vertical-align: -3px; color: var(--text-muted); }
 .example-banner p b { font-weight: 600; color: var(--text); margin-right: var(--space-1); }
+.example-banner-pkg { font: inherit; color: var(--text-muted); margin-right: var(--space-2); }  /* a package's example: its package, after the name */
+.example-offer p { margin: 0 0 var(--space-2); max-width: 34em; }
+.example-offer-adds { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); }
+.example-offer-adds li { display: contents; }
+.example-offer-adds span { color: var(--text-muted); }
+.example-offer-wait { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); }
 .example-banner .key { flex: none; max-width: 100%; margin-left: auto; }
 .example-banner .key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 

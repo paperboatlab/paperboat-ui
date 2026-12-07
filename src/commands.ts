@@ -41,13 +41,87 @@ export type Command = {
   run: () => void;
 };
 
-/** One example, as `paperboat example list --app <app> --json` gives it (paperboat#72). */
-export type Example = { id: string; app: string; kind: string; name: string; description: string; path: string };
+/** One example, as `paperboat example list --app <app> --json` gives it (paperboat#72). A package's (paperboat#296)
+ *  has its `package` and `version`; `source` is "package", "local" (added loose), "examples" (paperboat-examples) or
+ *  "index": one of a package you don't have, from `example search --index --json`, with no path, its `index` and the
+ *  `install` command. */
+export type Example = {
+  id: string; app: string; kind: string; name: string; description: string; path: string | null;
+  root?: string | null; cache?: boolean; source?: string; package?: string | null; version?: string | null; index?: string; install?: string;
+};
 
 /** Ctrl+K's **Open example: <name>**, one per example of the app (paperboat#72). They sit in no menu of the bar,
- *  so only the command search lists them; `open` runs `paperboat example open <id>` (through the app's server). */
-export const exampleCommands = (examples: Example[], open: (id: string) => void): Command[] =>
-  examples.map((e) => ({ id: `example:${e.id}`, label: `Open example: ${e.name}`, menu: "examples", group: "examples", run: () => open(e.id) }));
+ *  so only the command search lists them; `open` runs `paperboat example open <id>` (through the app's server).
+ *  A package's has the package as its `meta` (the P8 mockup). One of a package you don't have (`example search
+ *  --index`) is in the group "examples-to-install", after the rest, its `meta` what Enter installs; Enter runs `offer`
+ *  (ExampleOffer), and without `offer` it is left out. One whose id is installed too is left out. */
+export function exampleCommands(examples: Example[], open: (id: string) => void, offer?: (e: Example) => void): Command[] {
+  const have = new Set(examples.filter((e) => !toInstall(e)).map((e) => e.id));
+  const row = (e: Example, to: boolean): Command => ({
+    id: `example:${e.id}`, label: `Open example: ${e.name}`, menu: "examples", group: to ? EXAMPLES_TO_INSTALL : "examples",
+    meta: exampleDetail(e), run: () => (to ? offer?.(e) : open(e.id)),
+  });
+  return [
+    ...examples.filter((e) => !toInstall(e)).map((e) => row(e, false)),
+    ...(offer ? examples.filter((e) => toInstall(e) && !have.has(e.id)).map((e) => row(e, true)) : []),
+  ];
+}
+
+/** The group of the examples of packages you don't have; its heading is EXAMPLES_TO_INSTALL_LABEL. */
+export const EXAMPLES_TO_INSTALL = "examples-to-install";
+export const EXAMPLES_TO_INSTALL_LABEL = "Examples in packages to install";
+
+/** Whether it is a package's you don't have: opening it installs that package first. */
+export const toInstall = (e: Pick<Example, "source" | "package">) => e.source === "index" && !!e.package;
+
+/** The words after its name: its package, "local", or what Enter installs ("installs optimization 0.2.0"). */
+export function exampleDetail(e: Pick<Example, "source" | "package" | "version">): string | undefined {
+  if (toInstall(e)) return `installs ${e.package}${e.version ? ` ${e.version}` : ""}`;
+  if (e.package) return e.package;
+  return e.source === "local" ? "local" : undefined;
+}
+
+/** The selected row's line over the keys (Search's `footer`): what Enter does with one you don't have. */
+export const exampleLine = (e: Pick<Example, "source" | "package">) =>
+  toInstall(e) ? `Installs the package ${e.package}, then opens the example` : undefined;
+
+/** The banner's package words ("optimization 0.2.0"), none for an example that came with no package. */
+export const examplePackage = (e: Pick<Example, "package" | "version">) => (e.package ? `${e.package}${e.version ? ` ${e.version}` : ""}` : undefined);
+
+/** One thing a package adds, for ExampleOffer: its kind's words ("Simplicial toolkit", "Julia package", "Examples") and
+ *  its name or a count ("optimization", "JulixOptim", "4"). */
+export type OfferedAddon = { what: string; name: string };
+
+const ADDS = new Set(["install", "adopt", "share", "pending"]);
+
+/** What a package adds, from its install's dry run (`package install <name> --dry-run --json`): each add-on that would
+ *  install, be adopted or shared, or wait for its kind, by its kind's label (the handler's, else the kind); examples
+ *  counted in one line. */
+export function offeredAddons(plan: unknown): OfferedAddon[] {
+  const list = plan && typeof plan === "object" ? (plan as { addons?: unknown }).addons : undefined;
+  if (!Array.isArray(list)) return [];
+  const out: OfferedAddon[] = [];
+  let examples = 0;
+  for (const a of list) {
+    if (!a || typeof a !== "object") continue;
+    const { kind, name, state, handler } = a as { kind?: unknown; name?: unknown; state?: unknown; handler?: { label?: unknown } };
+    if (typeof kind !== "string" || typeof name !== "string") continue;
+    if (typeof state === "string" && !ADDS.has(state)) continue;  // skipped or unsupported: it wouldn't come
+    if (kind === "example") { examples++; continue; }
+    out.push({ what: typeof handler?.label === "string" && handler.label ? handler.label : kind, name });
+  }
+  if (examples) out.push({ what: "Examples", name: String(examples) });
+  return out;
+}
+
+/** The offer a failed `paperboat example open <id> --json` carries when the example is a package's you don't have
+ *  (its `install`: package, version, command), or none. */
+export function installOffer(extra: unknown): { package: string; version: string; command: string } | undefined {
+  const i = extra && typeof extra === "object" ? (extra as { install?: unknown }).install : undefined;
+  if (!i || typeof i !== "object") return undefined;
+  const { package: pkg, version, command } = i as Record<string, unknown>;
+  return typeof pkg === "string" && typeof command === "string" ? { package: pkg, version: typeof version === "string" ? version : "", command } : undefined;
+}
 
 export const isEnabled = (c: Command): boolean => (typeof c.enabled === "function" ? c.enabled() : c.enabled ?? true);
 

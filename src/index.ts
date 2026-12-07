@@ -51,6 +51,7 @@ export * from "./commands.ts";
 export type { Menu as CommandMenu } from "./commands.ts";
 export { NumberField, parseNumber } from "./NumberField.tsx";
 export { ExampleBanner } from "./ExampleBanner.tsx";
+export { ExampleOffer } from "./ExampleOffer.tsx";
 export { fuzzy } from "./fuzzy.ts";
 export { formatBytes, formatNumber, minus, MINUS } from "./format.ts";
 export { rank } from "./rank.ts";
