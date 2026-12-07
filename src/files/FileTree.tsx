@@ -241,6 +241,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
               } else if (e.key === "Escape" && chosen.length) {
                 e.preventDefault();
                 e.stopPropagation();   // letting go of the rows is all it does
+                anchor.current = undefined;   // and of the run's start: a Ctrl press next starts afresh
                 setPicked([]);
               } else if (mod && !e.altKey && k === "z") {   // never Ctrl Y (the shortcut registry)
                 const run = e.shiftKey ? actions.onRedo : actions.onUndo;

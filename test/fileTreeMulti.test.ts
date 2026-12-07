@@ -110,6 +110,11 @@ test("the keys: ↑ ↓ move, Shift ↑ ↓ take the run, Ctrl Space toggles, Ct
   await t.key("data", { key: "Escape" });
   assert.deepEqual(t.told.at(-1), []);
   assert.equal(heard, 0, "Escape letting go of rows goes no further");
+  // after letting go, a Ctrl click starts afresh: never with the run's old anchor
+  await t.click("README.md", { ctrlKey: true });
+  assert.deepEqual(t.told.at(-1), ["README.md"]);
+  await t.key("data", { key: "Escape" });
+  assert.equal(heard, 0);
   await t.key("data", { key: "Escape" });
   assert.equal(heard, 1, "with nothing chosen, Escape is the page's");
   window.removeEventListener("keydown", outside);
