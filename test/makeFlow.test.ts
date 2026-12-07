@@ -84,7 +84,7 @@ const { createRoot } = await import("react-dom/client");
 const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
 type Toast = { id?: number; title: string; detail?: string; state?: string; actions?: { label: string }[] };
-function stand(refuse = false, installed: MakeDry["installed"] = null, slow = 0) {
+function stand(refuse = false, installed: MakeDry["installed"] = null, slow = 0, o: { put?: number | void; version?: string } = { put: 2, version: "0.1.0" }) {
   const said: string[] = [], toasts: Toast[] = [], made: unknown[] = [];
   const mo = (f: string) => ({ file: f, kind: f.endsWith(".mo") ? "modelica-library" : null, label: f.endsWith(".mo") ? "Modelica library" : null, by: f.endsWith(".mo") ? "runtime omc" : null });
   const calls = {
@@ -93,9 +93,9 @@ function stand(refuse = false, installed: MakeDry["installed"] = null, slow = 0)
       if (!b.dry && refuse) throw new Error("a package folder mytools is already there\nmore");
       const files = b.files.map((f) => `/w/${f}`);
       if (slow && b.dry && b.name === "slow") await new Promise((r) => setTimeout(r, slow));
-      return { name: b.name, folder: `${b.to ?? "/w/packages"}/${b.name}`, files: files.map(mo), installed: b.dry && installed?.name === b.name ? installed : null, addons: [{ kind: "modelica-library", name: b.name[0].toUpperCase() + b.name.slice(1), files: files.filter((f) => f.endsWith(".mo")) }] };
+      return { name: b.name, folder: `${b.to ?? "/w/packages"}/${b.name}`, ...(b.dry || !o.version ? {} : { version: o.version }), files: files.map(mo), installed: b.dry && installed?.name === b.name ? installed : null, addons: [{ kind: "modelica-library", name: b.name[0].toUpperCase() + b.name.slice(1), files: files.filter((f) => f.endsWith(".mo")) }] };
     },
-    install: async (folder: string, onLine: (l: string) => void) => { said.push(`install --from ${folder}`); onLine("installing"); },
+    install: async (folder: string, onLine: (l: string) => void) => { said.push(`install --from ${folder}`); onLine("installing"); return o.put; },
     pack: async () => "packed",
     others: async () => { said.push("others"); return ["Valve.mo", "Pipe.mo", "readme.txt"]; },
     openPackages: async () => { said.push("packages"); },
@@ -141,8 +141,8 @@ test("the flow: what takes each file, then made into the folder chosen last time
   assert.equal(s.said[0], "make package Valve.mo notes.txt --dry-run", "what takes each file: all of them, once");
   assert.equal(closed, 1);
   const last = s.toasts.at(-1)!;
-  assert.equal(last.title, "mytools 0.1.0 made");
-  assert.equal(last.detail, "in /out/mytools · installed for you · 1 add-on");
+  assert.equal(last.title, "mytools 0.1.0 made", "the version make's answer says");
+  assert.equal(last.detail, "in /out/mytools · installed for you · 2 add-ons", "what install says it put in, not the dry run's 1");
   assert.deepEqual(last.actions?.map((a) => a.label), ["Show in Packages", "Save as .pbpkg…"]);
   assert.deepEqual(s.made, [{ name: "mytools", folder: "/out/mytools", addons: [{ kind: "modelica-library", name: "Mytools", files: ["/w/Valve.mo"] }], installed: true }]);
   await d.done();
@@ -201,4 +201,25 @@ test("picking (Malachite's Settings › Hub): the files offered under their fold
   assert.ok(d.host.querySelector(".choice-group"), "grouped under their folders");
   assert.deepEqual([...d.host.querySelectorAll<HTMLInputElement>(".choice-row input")].map((i) => i.checked), [false, false]);
   await d.done();
+});
+
+test("installed for you says what install put in: none is a warning; no version from make, none assumed", async () => {
+  for (const [put, version, title, detail, state] of [
+    [0, "0.2.0", "mytools 0.2.0 made", "in /out/mytools · installed, but no add-on went in · paperboat package status mytools", "warning"],
+    [undefined, undefined, "mytools made", "in /out/mytools · installed for you · 1 add-on", "done"],  // an app's install that says no count: the dry run's
+  ] as const) {
+    localStorage.setItem("app.make.folder", "/out");
+    const s = stand(false, null, 0, { put, version });
+    const d = await mount({ paths: ["Valve.mo"], root: "/w", calls: s.calls, show: s.show, pickFolder: async () => null, folderKey: "app.make.folder",
+      onMade: (m: unknown) => s.made.push(m), onClose: () => {} });
+    await d.type("mytools");
+    await d.click(d.key("Make package")!);
+    await sleep(20);
+    const last = s.toasts.at(-1)!;
+    assert.equal(last.title, title);
+    assert.equal(last.detail, detail);
+    assert.equal(last.state, state);
+    assert.equal((s.made[0] as { installed: boolean }).installed, put !== 0, "nothing went in: not installed, so the app loads none");
+    await d.done();
+  }
 });

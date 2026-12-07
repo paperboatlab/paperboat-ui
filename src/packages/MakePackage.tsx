@@ -15,8 +15,9 @@ export type MakeCalls = {
    *  `to`, the app's server makes it in the hub it works in. A refusal throws the CLI's words. */
   make: (body: { name: string; files: string[]; dry?: boolean; to?: string; license?: string }) => Promise<MakeDry>;
   /** `paperboat package install --from <folder>` (with `--hub` when it is in the hub's packages/), to its end; `onLine`
-   *  hears its latest line; a refusal throws its words. */
-  install: (folder: string, onLine: (line: string) => void) => Promise<void>;
+   *  hears its latest line; a refusal throws its words. How many add-ons it put in (its answer's `installed`), which the
+   *  toast says; none given: the dry run's count. */
+  install: (folder: string, onLine: (line: string) => void) => Promise<number | void>;
   /** Save as .pbpkg…: `paperboat package pack <folder> --to <to>`; the CLI's line ("packed …"). */
   pack: (folder: string, to: string) => Promise<string>;
   /** Show in Packages: the Launcher on its Packages page. */
@@ -115,31 +116,37 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
     onClose();
     const addons = made.addons ?? dry?.addons ?? [];
     const place = inHub ? `${hub}/packages/${name}` : made.folder;
-    const n = addons.length || kinds.length, count = `${n} add-on${n === 1 ? "" : "s"}`;
+    const addOns = (n: number) => `${n} add-on${n === 1 ? "" : "s"}`;
+    const n = addons.length || kinds.length, count = addOns(n);
+    // the version make wrote, as its answer says (paperboat#375); an older CLI's says none, and none is assumed
+    const title = `${name}${made.version ? ` ${made.version}` : ""} made`, pbpkg = `${name}${made.version ? `-${made.version}` : ""}.pbpkg`;
     const save = async () => {
-      const to = await pickFolder(`Save ${name}-0.1.0.pbpkg in`);
+      const to = await pickFolder(`Save ${pbpkg} in`);
       if (!to) return;
-      const id = show({ title: `Saving ${name}-0.1.0.pbpkg`, state: "working" });
-      calls.pack(made.folder, to).then((line) => show({ id, title: `Saved ${name}-0.1.0.pbpkg`, detail: line, state: "done" }),
-        (e) => show({ id, title: `Can't save ${name}-0.1.0.pbpkg`, detail: words(e), state: "failed" }));
+      const id = show({ title: `Saving ${pbpkg}`, state: "working" });
+      calls.pack(made.folder, to).then((line) => show({ id, title: `Saved ${pbpkg}`, detail: line, state: "done" }),
+        (e) => show({ id, title: `Can't save ${pbpkg}`, detail: words(e), state: "failed" }));
     };
     const actions = [
       { label: "Show in Packages", run: () => void calls.openPackages().catch((e) => show({ title: "Can't open the Launcher", detail: words(e), state: "failed" })) },
       { label: "Save as .pbpkg…", run: () => void save() },
     ];
     if (!installNow) {
-      show({ title: `${name} 0.1.0 made`, detail: `in ${place} · ${count}`, state: "done", actions });
+      show({ title, detail: `in ${place} · ${count}`, state: "done", actions });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
     const id = show({ title: `Making ${name}`, detail: `made in ${place} · installing it for you…`, state: "working" });
+    let put: number | void;
     try {
-      await calls.install(made.folder, (line) => show({ id, title: `Making ${name}`, detail: `made in ${place} · installing: ${line}`, state: "working" }));
+      put = await calls.install(made.folder, (line) => show({ id, title: `Making ${name}`, detail: `made in ${place} · installing: ${line}`, state: "working" }));
     } catch (e) {
-      show({ id, title: `${name} 0.1.0 made`, detail: `in ${place} · not installed: ${words(e).split("\n")[0]}`, state: "warning", actions });
+      show({ id, title, detail: `in ${place} · not installed: ${words(e).split("\n")[0]}`, state: "warning", actions });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
-    show({ id, title: `${name} 0.1.0 made`, detail: `in ${place} · installed for you · ${count}`, state: "done", actions });
-    onMade?.({ name, folder: made.folder, addons, installed: true });
+    // what install says it put in, never the dry run's count: an add-on it skipped or left waiting isn't in (QA on 0.3.1)
+    if (put === 0) show({ id, title, detail: `in ${place} · installed, but no add-on went in · paperboat package status ${name}`, state: "warning", actions });
+    else show({ id, title, detail: `in ${place} · installed for you · ${typeof put === "number" ? addOns(put) : count}`, state: "done", actions });
+    onMade?.({ name, folder: made.folder, addons, installed: put !== 0 });
   };
 
   return (
