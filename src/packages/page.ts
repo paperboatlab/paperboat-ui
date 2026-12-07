@@ -121,6 +121,19 @@ export function searchPackages<T extends Pick<PackageItem, "name" | "description
   return packages.map((p, i) => ({ p, i, r: rank(p) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.p);
 }
 
+/** A registry searched as you type (PackagePanel's own list, Articula's libraries): the name exactly first, then a name
+ *  that starts with the text, then one that holds it, then a description or note that does; else the registry's order.
+ *  "Modelica" lists the library named Modelica first, not among the many that say Modelica (QA on 0.3.1). */
+export function searchRegistry<T extends { name: string; description?: string; note?: string }>(items: T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return items;
+  const rank = (i: T) => {
+    const name = i.name.toLowerCase();
+    return name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : `${i.description ?? ""} ${i.note ?? ""}`.toLowerCase().includes(q) ? 3 : -1;
+  };
+  return items.map((p, i) => ({ p, i, r: rank(p) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.p);
+}
+
 /** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), or a paid package's "Pro" (LicenceBadge, from P10). */
 export function licenceWords(p: Pick<PackageItem, "license" | "entitlement">): string {
   if (p.entitlement) return "Pro";

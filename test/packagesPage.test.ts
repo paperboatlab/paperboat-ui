@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { goesTo, kindLabel, licenceWords, packageGroups, packageSummary, packageTabs, rowEnd, searchPackages } from "../src/packages/page.ts";
+import { goesTo, kindLabel, licenceWords, packageGroups, packageSummary, packageTabs, rowEnd, searchPackages, searchRegistry } from "../src/packages/page.ts";
 
 const pkg = (name: string, more: object = {}) => ({ name, version: "0.1.0", addons: [], ...more });
 
@@ -63,4 +63,17 @@ test("a licence in words: free and its licence; a paid one's edition", () => {
   assert.equal(licenceWords({ license: "MIT" }), "Free · MIT");
   assert.equal(licenceWords({}), "Free");
   assert.equal(licenceWords({ license: "LicenseRef-Paperboat-Commercial", entitlement: "paperboatlab/x" }), "Pro");
+});
+
+test("a registry searched: the name exactly first, then a name starting with it, holding it, then the words (QA 0.3.1)", () => {
+  const items = [
+    { name: "AixLib", description: "Modelica library for building simulation" },
+    { name: "ModelicaTest", note: "tests" },
+    { name: "ExternalMedia", description: "for Modelica" },
+    { name: "Modelica", description: "The Modelica Standard Library" },
+    { name: "BuildingsModelica" },
+    { name: "Other" },
+  ];
+  assert.deepEqual(searchRegistry(items, " modelica ").map((i) => i.name), ["Modelica", "ModelicaTest", "BuildingsModelica", "AixLib", "ExternalMedia"]);
+  assert.equal(searchRegistry(items, "").length, 6);
 });
