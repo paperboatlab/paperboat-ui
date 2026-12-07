@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { makeBecomesOf, makeFilesOf, makeItem, type MakeDry } from "../src/packages/make.ts";
+import { makeAddedFiles, makeBecomesOf, makeFilesOf, makeItem, makeTakenFrom, type MakeDry } from "../src/packages/make.ts";
 
 const dry: MakeDry = {
   name: "mytools", folder: "/hub/packages/mytools",
@@ -40,6 +40,27 @@ test("it becomes: a subsystem library by the shelf's names, a runtime's module b
   assert.deepEqual(makeBecomesOf(mo, makeFilesOf(mo, "/w"), "/w"), [{ goesTo: "Modelica library · omc", name: "Mytools", from: "Valve.mo" }]);
 });
 
+test("the name taken: where the package of that name you have comes from, only for the name the dry run was asked", () => {
+  const index = { ...dry, installed: { name: "mytools", source: "index:paperboat-index", hub: null } };
+  assert.equal(makeTakenFrom(index, "mytools"), "paperboat-index");
+  assert.equal(makeTakenFrom(index, "mytool"), undefined, "asked for another name");
+  assert.equal(makeTakenFrom({ ...dry, installed: { name: "mytools", source: "path:/x", hub: "Pump study" } }, "mytools"), "hub Pump study");
+  assert.equal(makeTakenFrom({ ...dry, installed: { name: "mytools", source: "/home/me/mytools", hub: null } }, "mytools"), "/home/me/mytools");
+  assert.equal(makeTakenFrom({ ...dry, installed: null }, "mytools"), undefined);
+  assert.equal(makeTakenFrom(dry, "mytools"), undefined, "a server that doesn't say");
+  assert.equal(makeTakenFrom(null, "mytools"), undefined);
+});
+
+test("Add files…: those something takes, unticked, after the files listed; none twice, none nothing takes", () => {
+  const files = makeFilesOf(dry, "/hub");
+  const more: MakeDry = { ...dry, files: [
+    { file: "/hub/lib/tank.pss", kind: "subsystem-library", label: "Subsystems", by: "app simplicial" },
+    { file: "/hub/src/fit.jl", kind: "julia-package", label: "Julia package", by: "runtime julia" },
+    { file: "/hub/notes.txt", kind: null, label: null, by: null },
+  ] };
+  assert.deepEqual(makeAddedFiles(files, more, "/hub"), [...files, { path: "src/fit.jl", takes: "Julia package", chosen: false }]);
+});
+
 test("the menu item: how many files; none chosen, the app's words for how to choose them", () => {
   const run = () => {};
   assert.deepEqual(makeItem(["a.mo", "b.mo"], run, "x"), { id: "make-package", label: "Make a package from these…", meta: "2 files", run });
@@ -63,7 +84,7 @@ const { createRoot } = await import("react-dom/client");
 const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
 type Toast = { id?: number; title: string; detail?: string; state?: string; actions?: { label: string }[] };
-function stand(refuse = false) {
+function stand(refuse = false, installed: MakeDry["installed"] = null, slow = 0) {
   const said: string[] = [], toasts: Toast[] = [], made: unknown[] = [];
   const mo = (f: string) => ({ file: f, kind: f.endsWith(".mo") ? "modelica-library" : null, label: f.endsWith(".mo") ? "Modelica library" : null, by: f.endsWith(".mo") ? "runtime omc" : null });
   const calls = {
@@ -71,10 +92,12 @@ function stand(refuse = false) {
       said.push(`make ${b.name} ${b.files.join(" ")}${b.dry ? " --dry-run" : ""}${b.to ? ` --to ${b.to}` : ""}${b.license ? ` --license ${b.license}` : ""}`);
       if (!b.dry && refuse) throw new Error("a package folder mytools is already there\nmore");
       const files = b.files.map((f) => `/w/${f}`);
-      return { name: b.name, folder: `${b.to ?? "/w/packages"}/${b.name}`, files: files.map(mo), addons: [{ kind: "modelica-library", name: b.name[0].toUpperCase() + b.name.slice(1), files: files.filter((f) => f.endsWith(".mo")) }] };
+      if (slow && b.dry && b.name === "slow") await new Promise((r) => setTimeout(r, slow));
+      return { name: b.name, folder: `${b.to ?? "/w/packages"}/${b.name}`, files: files.map(mo), installed: b.dry && installed?.name === b.name ? installed : null, addons: [{ kind: "modelica-library", name: b.name[0].toUpperCase() + b.name.slice(1), files: files.filter((f) => f.endsWith(".mo")) }] };
     },
     install: async (folder: string, onLine: (l: string) => void) => { said.push(`install --from ${folder}`); onLine("installing"); },
     pack: async () => "packed",
+    others: async () => { said.push("others"); return ["Valve.mo", "Pipe.mo", "readme.txt"]; },
     openPackages: async () => { said.push("packages"); },
   };
   let n = 0;
@@ -138,5 +161,44 @@ test("the flow in a hub: its packages/ first, no folder; a refusal is make's wor
   assert.equal(closed, 0);
   assert.deepEqual(s.toasts.at(-1), { title: "mytools can't be made", detail: "a package folder mytools is already there · nothing was written", state: "failed" });
   assert.ok(!s.said.some((l) => l.startsWith("install")));
+  await d.done();
+});
+
+test("the name taken is warned of, never refused; Add files… adds what something takes, unticked", async () => {
+  localStorage.clear();
+  const s = stand(false, { name: "control", source: "index:paperboat-index", hub: null });
+  const d = await mount({ paths: ["Valve.mo"], root: "/w", calls: s.calls, show: s.show, pickFolder: async () => null, folderKey: "k", onClose: () => {} });
+  await d.type("control");
+  assert.match(d.host.querySelector(".make-taken")!.textContent!, /A package named control is installed.*from paperboat-index/);
+  await d.type("mytools");
+  assert.equal(d.host.querySelector(".make-taken"), null);
+  await d.click(d.key("Add files…")!);
+  await sleep(20);
+  assert.ok(s.said.includes("make package Pipe.mo readme.txt --dry-run"), "only the files not listed yet");
+  const rows = [...d.host.querySelectorAll<HTMLLabelElement>(".make-file")].map((l) => `${l.querySelector(".make-path")!.textContent} ${l.querySelector("input")!.checked}`);
+  assert.deepEqual(rows, ["Valve.mo true", "Pipe.mo false"]);
+  await d.done();
+});
+
+test("no Add files… when the app can't list more; a slower dry run for an older name never wins", async () => {
+  localStorage.clear();
+  const s = stand(false, null, 500);
+  const { others: _, ...calls } = s.calls;
+  const d = await mount({ paths: ["Valve.mo"], root: "/w", calls, show: s.show, pickFolder: async () => null, folderKey: "k", onClose: () => {} });
+  assert.equal(d.key("Add files…"), undefined);
+  await d.type("slow");
+  await d.type("fast");
+  await sleep(500);
+  assert.match(d.host.querySelector(".make-becomes")!.textContent!, /Fast/);
+  await d.done();
+});
+
+test("picking (Malachite's Settings › Hub): the files offered under their folders, none chosen", async () => {
+  localStorage.clear();
+  const s = stand();
+  const d = await mount({ paths: ["models/Valve.mo", "models/Pipe.mo"], root: "/w", pick: true, calls: s.calls, show: s.show, pickFolder: async () => null, folderKey: "k", onClose: () => {} });
+  assert.doesNotMatch(d.host.textContent!, /Make a package from 2 files/, "the Launcher's title: no count");
+  assert.ok(d.host.querySelector(".make-dir"), "grouped under their folders");
+  assert.deepEqual([...d.host.querySelectorAll<HTMLInputElement>(".make-file input")].map((i) => i.checked), [false, false]);
   await d.done();
 });

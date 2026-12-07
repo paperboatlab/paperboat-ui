@@ -1,6 +1,7 @@
 // Make a package's words (paperboat#259, P7): the licence it starts with and the dialog's title. Pure: the dialog is
 // MakePackageDialog.tsx, and `paperboat package make` does the work.
 import type { MenuItem } from "../Menu.tsx";
+import type { MakeFile } from "./MakePackageDialog.tsx";
 
 /** The kinds that are code: what they become is MIT by default. Every other (models, subsystems, templates) is
  *  CC-BY-4.0 (RFC §6.5). */
@@ -37,6 +38,9 @@ export type MakeDry = {
   name: string; folder: string;
   files: { file: string; kind: string | null; label: string | null; by: string | null }[];
   addons: { kind: string; name: string; files: string[] }[];
+  /** The app's server's, on a dry run: the package of that name you have already (`package list --json`'s row), or
+   *  null. A server that leaves it out has no warning. */
+  installed?: { name: string; source: string; hub?: string | null } | null;
 };
 
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -48,8 +52,21 @@ const inRoot = (abs: string, root: string) => {
 };
 
 /** The dialog's Files: each with what takes it, in the folder's words; a file nothing takes is greyed and never chosen. */
-export const makeFilesOf = (dry: MakeDry, root: string): { path: string; takes: string | null; chosen: boolean }[] =>
+export const makeFilesOf = (dry: MakeDry, root: string): MakeFile[] =>
   dry.files.map((f) => ({ path: inRoot(f.file, root), takes: f.label, chosen: !!f.kind }));
+
+/** Add files…: those the dry run says something takes, unticked, after the files listed; a file nothing takes isn't added. */
+export const makeAddedFiles = (files: readonly MakeFile[], dry: MakeDry, root: string): MakeFile[] =>
+  [...files, ...makeFilesOf(dry, root).filter((f) => f.takes && !files.some((g) => g.path === f.path)).map((f) => ({ ...f, chosen: false }))];
+
+/** The name taken (MakePackageDialog's warning, "from …"): where the package of that name you have comes from: its
+ *  hub, its index, or its folder or git URL. None when you have none, or when the dry run was asked for another name. */
+export function makeTakenFrom(dry: MakeDry | null, name: string): string | undefined {
+  const have = dry?.name === name ? dry.installed : null;
+  if (!have) return undefined;
+  if (have.hub) return `hub ${have.hub}`;
+  return /^index:(\S+)/.exec(have.source)?.[1] ?? (have.source || "elsewhere");
+}
 
 /** It becomes: one row per add-on, going to what takes it and who declares that ("Subsystems · Simplicial",
  *  "Modelica library · omc": `apps` gives an app's label by its manifest name). A subsystem library's names are the

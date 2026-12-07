@@ -4,10 +4,10 @@
 // app works in a hub, else a folder you choose, the last one remembered), then `package install --from` it when Install
 // it for me now is on. One toast says how it went, with Show in Packages and Save as .pbpkg… (`package pack`); a refusal
 // is make's own words, and nothing is written. The app gives its words (the lead, Needs) and its server's calls.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Toast } from "../Toasts.tsx";
 import { MakePackageDialog, type MakeFile } from "./MakePackageDialog.tsx";
-import { defaultLicence, makeBecomesOf, makeFilesOf, packageNameWhy, type MakeDry } from "./make.ts";
+import { defaultLicence, makeAddedFiles, makeBecomesOf, makeFilesOf, makeTakenFrom, packageNameWhy, type MakeDry } from "./make.ts";
 
 /** What the flow asks of the app's server: each runs the CLI on this computer. */
 export type MakeCalls = {
@@ -21,6 +21,9 @@ export type MakeCalls = {
   pack: (folder: string, to: string) => Promise<string>;
   /** Show in Packages: the Launcher on its Packages page. */
   openPackages: () => Promise<void>;
+  /** Add files…: the folder's or hub's other files, as `paths` are given (at most 500); the dry run says what takes
+   *  them. None: no Add files…. */
+  others?: () => Promise<string[]>;
 };
 
 type Show = (t: Omit<Toast, "id"> & { id?: number }) => number;
@@ -30,13 +33,17 @@ const askName = (n: string) => (packageNameWhy(n) === null ? n : "package");
 const recall = (key: string) => { try { return localStorage.getItem(key) || undefined; } catch { return undefined; } };
 const keep = (key: string, folder: string) => { try { localStorage.setItem(key, folder); } catch { /* a private window */ } };
 
-export function MakePackage({ paths, root, hub, apps = {}, lead, licenceHint, needs = [], calls, show, pickFolder, folderKey, onMade, onClose }: {
+export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, licenceHint, needs = [], calls, show, pickFolder, folderKey, onMade, onClose }: {
   /** The chosen files, as the app's server takes them (paths in the folder or hub). */
   paths: string[];
   /** The folder or hub's folder on this computer: the dry run's paths are under it. */
   root: string;
   /** The hub's name, when the app works in one: Where offers its packages/ first. */
   hub?: string;
+  /** The files are offered to pick, none chosen, under their folders and with no count in the title, as the
+   *  Launcher's (Malachite's Settings › Hub › Packages: the hub's files something takes). Else they are the files
+   *  chosen in the files panel. */
+  pick?: boolean;
   /** An app's label by its manifest name ("simplicial": "Simplicial"), for It becomes. */
   apps?: Readonly<Record<string, string>>;
   /** Over the fields: "From Articula: the models you selected." */
@@ -68,15 +75,27 @@ export function MakePackage({ paths, root, hub, apps = {}, lead, licenceHint, ne
 
   // what takes each file: once, as they were chosen
   useEffect(() => {
-    calls.make({ name: "package", files: paths, dry: true }).then((d) => setFiles(makeFilesOf(d, root)),
+    calls.make({ name: "package", files: paths, dry: true }).then((d) => setFiles(makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f))),
       (e) => show({ title: "Can't read the files", detail: words(e), state: "failed" }));
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
-  // what it becomes, named as make names it: asked again as the name and the files change
+  // what it becomes, named as make names it: asked again as the name and the files change; only the latest answer counts
+  const asked = useRef(0);
   useEffect(() => {
+    const n = ++asked.current;
     if (!chosen.length) return void setDry(null);
-    const t = setTimeout(() => void calls.make({ name: askName(name), files: chosen, dry: true }).then(setDry, () => {}), 250);
+    const t = setTimeout(() => void calls.make({ name: askName(name), files: chosen, dry: true }).then((d) => { if (n === asked.current) setDry(d); }, () => {}), 250);
     return () => clearTimeout(t);
   }, [name, chosen.join("\n")]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // Add files…: the folder's other files something takes, unticked, after the files listed
+  const others = calls.others;
+  const addFiles = async () => {
+    try {
+      const ask = (await others!()).filter((p) => !files.some((f) => f.path === p)).slice(0, 500);
+      if (ask.length) { const more = await calls.make({ name: "package", files: ask, dry: true }); setFiles((fs) => makeAddedFiles(fs, more, root)); }
+    } catch (e) {
+      show({ title: "Can't read the files", detail: words(e), state: "failed" });
+    }
+  };
   const becomes = useMemo(() => (dry ? makeBecomesOf({ ...dry, name: askName(name) }, files, root, apps) : []), [dry, files, name, root, apps]);
   const kinds = [...new Set((dry?.addons ?? []).map((a) => a.kind))];
   const lic = licence ?? defaultLicence(kinds);
@@ -94,7 +113,7 @@ export function MakePackage({ paths, root, hub, apps = {}, lead, licenceHint, ne
     setBusy(false);
     if (!inHub && folder) keep(folderKey, folder);
     onClose();
-    const addons = dry?.addons ?? made.addons ?? [];
+    const addons = made.addons ?? dry?.addons ?? [];
     const place = inHub ? `${hub}/packages/${name}` : made.folder;
     const n = addons.length || kinds.length, count = `${n} add-on${n === 1 ? "" : "s"}`;
     const save = async () => {
@@ -125,7 +144,8 @@ export function MakePackage({ paths, root, hub, apps = {}, lead, licenceHint, ne
 
   return (
     <MakePackageDialog files={files} onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
-      lead={lead} name={name} onName={setName} becomes={becomes} needs={needs} licence={lic} onLicence={setLicence}
+      onAddFiles={others ? () => void addFiles() : undefined} launcher={pick}
+      lead={lead} name={name} onName={setName} taken={makeTakenFrom(dry, askName(name) === name ? name : "")} becomes={becomes} needs={needs} licence={lic} onLicence={setLicence}
       licenceHint={licenceHint?.(kinds)} hub={hub} where={inHub ? "hub" : "folder"} onWhere={setWhere} folder={folder}
       onPickFolder={() => void pickFolder("Where to make the package").then((f) => { if (f) { setFolder(f); setWhere("folder"); } })}
       installNow={installNow} onInstallNow={setInstallNow} busy={busy} onMake={() => void make()} onClose={onClose} />
