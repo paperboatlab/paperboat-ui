@@ -38,6 +38,8 @@ export type MakeDry = {
   name: string; folder: string;
   files: { file: string; kind: string | null; label: string | null; by: string | null }[];
   addons: { kind: string; name: string; files: string[] }[];
+  /** The make's (not the dry run's): the version it wrote (paperboat#375); an older CLI says none. */
+  version?: string;
   /** The app's server's, on a dry run: the package of that name you have already (`package list --json`'s row), or
    *  null. A server that leaves it out has no warning. */
   installed?: { name: string; source: string; hub?: string | null } | null;
