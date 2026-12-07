@@ -1,11 +1,14 @@
 // The trash list (paperboat-ui#205, the hub's Undo history note), the same in every app: what went to the trash, from
 // any app, newest first, with where it was, when and who. Restore puts it back (the server puts it beside a newcomer
 // that took its name); Delete forever and Empty trash ask first, since they can't be taken back. From Malachite's
-// TrashList. The app reads the list from its server and passes it in, with the three actions.
+// TrashList. The app reads the list from its server and passes it in, with the three actions. TrashDialog is the list
+// as Files › ⋯ › Trash (n)… opens it (paperboat-ui#220), with FilesMoreKey and trashMenuItem for the ⋯ that opens it.
 import { useState } from "react";
 import { AskDialog, type Ask } from "../AskDialog.tsx";
+import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../Icon.tsx";
 import { Key, RemoveKey } from "../Key.tsx";
+import { MenuKey, type MenuEntry } from "../Menu.tsx";
 import { ago } from "../toast.ts";
 import { fileIconFor } from "./types.ts";
 
@@ -68,5 +71,35 @@ export function Trash({ list, where, keep, readOnly, now, onRestore, onDelete, o
       )}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
     </div>
+  );
+}
+
+const DAY = 86400_000;
+
+/** How long the trash keeps things, in words: "kept 30 days", "kept a year", "kept until emptied" (null). The same in
+ *  every app's Trash, from the `keep` its server lists. */
+export const keptWords = (ms: number | null) => (ms === null ? "kept until emptied" : ms >= 365 * DAY ? "kept a year" : `kept ${Math.round(ms / DAY)} days`);
+
+/** Files › ⋯ › Trash (n)…: the item that opens the Trash dialog, after the file steps (`fileStepMenu`). */
+export const trashMenuItem = (n: number, open: () => void): MenuEntry => ({ id: "files.trash", label: `Trash (${n})…`, icon: "trash", run: open });
+
+/** Files › ⋯: the panel's More key and its menu (`fileStepMenu`, then `trashMenuItem`), floating under the key. */
+export function FilesMoreKey({ items }: { items: MenuEntry[] }) {
+  return <MenuKey size="sm" kind="quiet" round icon="kebab-vertical" label="More in Files" menu="Files" items={items} gap={4} menuClassName="files-more" />;
+}
+
+/** The Trash, as Files › ⋯ › Trash (n)… opens it: the list in a dialog of its width, the folder or hub and how long it
+ *  keeps beside the title (the list's own head isn't shown). */
+export function TrashDialog({ where, keep, onClose, ...trash }: Omit<Parameters<typeof Trash>[0], "where" | "keep"> & {
+  /** The folder or hub, as it is shown ("~/fitting"). */
+  where?: string;
+  /** How long it keeps things, in ms; null until emptied; undefined while it isn't known. */
+  keep?: number | null;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog title="Trash" className="trash-dialog" onClose={onClose} aside={[where, keep === undefined ? "" : keptWords(keep)].filter(Boolean).join(" · ")}>
+      <Trash {...trash} />
+    </Dialog>
   );
 }

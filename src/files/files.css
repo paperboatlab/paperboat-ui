@@ -92,3 +92,9 @@
 .trash-row .tn small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trash-row .tk { display: flex; align-items: center; gap: 6px; flex: none; }
 .trash-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; margin-top: 6px; border-top: 1px solid var(--line); font: var(--size-xs) var(--font-sans); color: var(--text-muted); }
+/* Files › ⋯ › Trash (n)… (TrashDialog): the list in a dialog of its width; the folder and how long it keeps, beside the title */
+.dialog.trash-dialog { width: min(520px, calc(100vw / var(--page-zoom, 1) - 32px)); }
+.trash-dialog .dialog-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-dialog .trash-list { max-height: 60vh; padding-bottom: 6px; }
+/* Files › ⋯ (FilesMoreKey): the file steps and Trash (n)…, a menu of the files menu's width */
+.menu.files-more { width: 280px; box-sizing: border-box; }
