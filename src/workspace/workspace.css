@@ -57,7 +57,7 @@
 
 /* the workspace's files over the bay (HubFiles), for an app without a Files panel */
 .bay:has(> .hub-fly) { position: relative; }
-.bay > .hub-fly { position: absolute; height: auto; z-index: 30; left: calc(var(--gutter) - 1px); top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px; max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2); animation: hub-fly-in 180ms var(--ease) both; }
+.bay > .hub-fly { position: absolute; height: auto; z-index: 30; left: calc(var(--gutter) - 1px); top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px; max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2); animation: hub-fly-in 180ms var(--ease) backwards; }
 @keyframes hub-fly-in { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { .hub-fly { animation: hub-fly-fade 120ms linear both; } @keyframes hub-fly-fade { from { opacity: 0; } } }
 .hub-fly-head { display: flex; align-items: center; gap: 8px; height: var(--panel-head-height); padding: 0 6px 0 var(--panel-pad); flex: none; color: var(--text-muted); }

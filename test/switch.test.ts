@@ -117,3 +117,12 @@ test("a closed tree draws only what it shows: a 30 000 entry hub is its top fold
   assert.equal(visible(entries, (p) => isShut(p, true, holding, new Set(["f1"]))).length, 500, "f1 opened by a click");
   assert.equal(visible(entries, (p) => isShut(p, false, none, none)).length, entries.length, "a tree that isn't closed: all of it, as before");
 });
+
+test("the flyout's slide-in leaves no transform behind: its tree's menu (position: fixed) isn't held inside the card", () => {
+  // an animation that fills forwards keeps its transform, and a transformed card is where a fixed menu is placed and
+  // clipped: half of Make a package from these… lay under the canvas, and a press there closed the card (simplicial#282)
+  const css = read("workspace/workspace.css");
+  const fly = /\.bay > \.hub-fly \{[^}]*animation: hub-fly-in ([^;]*);/.exec(css)?.[1] ?? "";
+  assert.ok(fly, "the card slides in");
+  assert.doesNotMatch(fly, /\b(both|forwards)\b/, fly);
+});
