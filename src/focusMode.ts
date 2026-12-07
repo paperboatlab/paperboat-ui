@@ -84,5 +84,5 @@ export function useFocusMode({ hidden, onHidden, remember }: {
  * View › Focus mode for the app's registry (the menu bar, Ctrl K, Settings › Shortcuts): checked while on. It shows the
  * key but has no `chord`: useFocusMode hears the key itself, ahead of the editors, so the registry must not run it twice.
  */
-export const focusCommand = ({ on, onToggle, menu = "view", group = "focus" }: { on: boolean; onToggle: () => void; menu?: string; group?: string }): Command =>
+export const focusCommand = ({ on, onToggle, menu = "view", group = "focus-mode" }: { on: boolean; onToggle: () => void; menu?: string; group?: string }): Command =>
   ({ id: "view.focus", label: "Focus mode", menu, group, shortcut: FOCUS_KEYS, checked: on, run: onToggle });
