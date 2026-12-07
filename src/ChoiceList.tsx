@@ -35,7 +35,7 @@ export type ChoiceFind = {
   onEnter?: () => void;
 };
 
-export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "stack", groupIcon, find, onPick, className }: {
+export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "stack", groupIcon, find, onPick, onEnter, className }: {
   /** The list's name (its aria-label). */
   label: string;
   rows: Choice[];
@@ -51,6 +51,9 @@ export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "st
   find?: ChoiceFind;
   /** A row double-clicked: picked at once (Next…). */
   onPick?: (key: string) => void;
+  /** Enter on a focused row (its radio has the focus once clicked): that row handed on, as Next… would (paperboat-ui#234, malachite#234).
+   *  One-of lists only: in a list of boxes Enter stays the dialog's. */
+  onEnter?: (key: string) => void;
   /** The list's own place in the app's dialog (its margins, its height). */
   className?: string;
 }) {
@@ -59,7 +62,8 @@ export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "st
   const cls = `choice-list ${look}${className ? ` ${className}` : ""}`;
   const role = multiple ? undefined : "radiogroup";
   const row = (c: Choice) => {
-    const input = <input type={multiple ? "checkbox" : "radio"} name={multiple ? undefined : name} checked={on(c.key) && !c.disabled} disabled={c.disabled} onChange={() => onChoose(c.key)} />;
+    const input = <input type={multiple ? "checkbox" : "radio"} name={multiple ? undefined : name} checked={on(c.key) && !c.disabled} disabled={c.disabled} onChange={() => onChoose(c.key)}
+      onKeyDown={onEnter && !multiple && !c.disabled ? (e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(c.key); } } : undefined} />;
     const more = { title: c.title, onDoubleClick: onPick && !c.disabled ? () => onPick(c.key) : undefined };
     const rowCls = `choice-row${c.disabled ? " none" : ""}${on(c.key) && !c.disabled ? " on" : ""}`;
     return look === "stack"

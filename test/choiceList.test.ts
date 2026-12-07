@@ -108,6 +108,29 @@ test("pick: one chosen, no radio shown, the chosen row on; a double-click picks 
   await d.done();
 });
 
+test("onEnter: Enter on a focused row (its radio, once clicked) hands that row on, as Next… would (paperboat-ui#234, malachite#234)", async () => {
+  const entered: string[] = [];
+  const d = await mount(h(ChoiceList, { label: "Templates", look: "pick", chosen: "fit", onChoose: () => {}, onEnter: (k: string) => entered.push(k), rows: [
+    { key: "run", head: "Run log", sub: "run-log.md" },
+    { key: "fit", head: "Fit report", sub: "fit-report.md" },
+    { key: "none", head: "Nothing", disabled: true },
+  ] }));
+  const inputs = [...d.host.querySelectorAll<HTMLInputElement>(".choice-row input")];
+  const key = (el: Element, k: string) => act(async () => { el.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); });
+  inputs[0].focus();
+  await key(inputs[0], "Enter");
+  await key(inputs[1], "Enter");
+  await key(inputs[1], "a");
+  assert.deepEqual(entered, ["run", "fit"]);
+  await d.done();
+  // a list of boxes takes no onEnter: Enter there stays the dialog's
+  const ticked: string[] = [];
+  const m = await mount(h(ChoiceList, { label: "Its packages", multiple: true, rows: ROWS, chosen: [], onChoose: () => {}, onEnter: (k: string) => ticked.push(k) }));
+  await key(m.host.querySelector(".choice-row input")!, "Enter");
+  assert.deepEqual(ticked, []);
+  await m.done();
+});
+
 test("Dialog's foot: a muted line at the keys' left, before them; on its own too", async () => {
   let d = await mount(h(Dialog, { title: "Make a package", onClose: () => {}, foot: "paperboat package make", actions: h(Key, {}, "Cancel") }));
   const actions = d.host.querySelector(".dialog-actions")!;
