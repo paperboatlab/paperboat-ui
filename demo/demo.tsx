@@ -9,8 +9,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import { DocStates, Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, keepTab, languageFor, openTab, orderTabs, tabMenu, type EditorSettings, type TabStrip } from "../src/editor/index.ts";
 import { FileTree, type FileEntry } from "../src/files/index.ts";
-import { About, AppMark, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
-import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, Notifications, Panel, PanelsKey, Pill, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
+import { About, AppMark, AskDialog, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, SplitKey, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
 
 const RUNTIMES: Runtime[] = [
   { id: "jl", name: "Julia 1.11.6", lang: "julia@1.11.6", state: "busy", via: "podman", up: 2520, memory: 1.2e9, cpu: 87, now: "cell [4] in step-response-5cm · 0.6 s", note: "used by 5 cells in 3 notes", onInterrupt: () => {}, onRestart: () => {}, onStop: () => {} },
@@ -194,6 +193,12 @@ function Demo() {
               <MenuKey round icon="kebab-vertical" label="More" menu="Runtime: more" items={[{ id: "a", label: "Restart", icon: "debug-restart", shortcut: "Ctrl R", run: () => {} },
                 { id: "b", label: "Interrupt", icon: "debug-pause", disabled: true, why: "Nothing is running", run: () => {} }, "-", { note: "Kernel 3f2a" }]} />
               <MenuKey size="sm" kind="quiet" menu="Show" align="end" items={[{ id: "a", label: "Kernels", checked: true, run: () => {} }, { id: "b", label: "Stations", checked: false, run: () => {} }]}>Show <Icon name="chevron-down" size={12} /></MenuKey>
+              {/* SplitKey: New note's press makes a blank note; its caret has the other ways */}
+              <SplitKey kind="primary" icon="new-file" menu="New note" onClick={() => show({ title: "A blank note" })} items={[
+                { id: "blank", label: "Blank note", shortcut: "Ctrl N", run: () => show({ title: "A blank note" }) },
+                { id: "template", label: "From a template…", meta: "5 templates", run: () => show({ title: "From a template…" }) }]}>New note</SplitKey>
+              <SplitKey size="sm" menu="Run" icon="play" onClick={() => {}} items={[{ id: "all", label: "Run all", run: () => {} },
+                { id: "here", label: "Run from here", disabled: true, why: "no cell chosen", run: () => {} }]}>Run</SplitKey>
               <span ref={popKey} style={{ display: "inline-flex" }}><Key kind="quiet" icon="settings-gear" aria-expanded={pop} onClick={() => setPop((p) => !p)}>Popover</Key></span>
               {pop && <Popover anchor={popKey} label="Run options" side="above" align="end" onClose={() => setPop(false)}>
                 <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
