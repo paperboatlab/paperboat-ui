@@ -101,3 +101,33 @@ export function needShown<T extends NeedRow>(rows: T[]): T[] {
 export function installable<T extends NeedRow>(rows: T[]): T[] {
   return rows.filter((r) => needKey(r) && !r.work);
 }
+
+/** A row's work: installing, done, or refused (`why`: the whole of what the CLI said, for Details). */
+export type NeedWork = NonNullable<NeedRow["work"]>;
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A refused install on its row, as the mockup words it: "can't be installed · <the reason> · nothing was changed",
+ *  and the whole of what the CLI said for Details. The reason is what follows the CLI's "…; nothing was changed:" (two
+ *  lines at most), else its first two lines, each without "paperboat:" and the "<name> can't be installed:" lead-in
+ *  (paperboat-ui#221: Articula's, Simplicial's and Malachite's words, once). */
+export function refusedWork(name: string, why: string): NeedWork {
+  const lead = new RegExp(`^${escape(name)}(\\s+\\S+)? can't be installed[:;]\\s*`);
+  let lines = why.split("\n").map((l) => l.trim().replace(/^paperboat( package \w+)?:\s*/, "")).filter(Boolean);
+  const at = lines.findIndex((l) => /nothing was changed[:.]?$/.test(l));
+  lines = at >= 0 && lines.length > at + 1 ? lines.slice(at + 1, at + 3) : lines.slice(0, 2);
+  const reason = lines.map((l) => l.replace(lead, "")).join("; ").replace(/[;:,]?\s*nothing was changed[:.]?$/, "").replace(/:$/, "").trim();
+  return { state: "failed", text: `can't be installed${reason ? ` · ${reason}` : ""} · nothing was changed`, why };
+}
+
+/** A check's fresh rows, with the work of the rows before them kept where it still holds: an install at work goes on
+ *  (in the background, a check meanwhile never wipes it), and a refusal stays said while its need is unmet. Only an
+ *  install's work is kept (a row that offered one); a row that brings its own work keeps that. */
+export function keepWork<T extends NeedRow>(fresh: T[], was: readonly NeedRow[]): T[] {
+  return fresh.map((r) => {
+    if (r.work) return r;
+    const old = was.find((x) => x.kind === r.kind && x.name === r.name);
+    const w = old?.install ? old.work : undefined;
+    return w && (w.state === "working" || (w.state === "failed" && r.state !== "ok")) ? { ...r, work: w } : r;
+  });
+}

@@ -6,6 +6,7 @@ export * from "./page.ts";
 // What a file needs, and Make a package (paperboat#259)
 export * from "./NeedsNotice.tsx";
 export * from "./needs.ts";
+export * from "./useNeeds.ts";
 export * from "./MakePackageDialog.tsx";
 export * from "./make.ts";
 export * from "./MakePackage.tsx";
