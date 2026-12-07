@@ -35,6 +35,12 @@ test("a need in words, by state: the install known to fit, or why none is offere
   assert.equal(needWords(row({ state: "unknown", name: "vision" })), "isn't in any index you have, so nothing is offered");
   assert.equal(needWords(row({ state: "unlicensed" })), "isn't available to you");
   assert.equal(needWords(row({ state: "ok", have: "0.3.1" })), "you have 0.3.1");
+  // a range the CLI can't read (paperboat#363): that row says so, the others are checked; never "in no index"
+  const unreadable = row({ name: "meshop", range: "^0.1", state: "unreadable", why: "'^0.1' isn't a range Paperboat reads" });
+  assert.equal(needWords(unreadable), "its range isn't one Paperboat reads, so it can't be checked");
+  assert.equal(needKey(unreadable), null);
+  assert.equal(needMet(unreadable), false, "said: the notice shows");
+  assert.deepEqual(needShown([row({ state: "ok", have: "0.3.1" }), unreadable]).length, 2);
 });
 
 test("a need's key: Install or Update with the version; none when nothing is known to fit", () => {
