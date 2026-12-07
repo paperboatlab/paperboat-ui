@@ -95,8 +95,9 @@ test("every face tokens.css loads is in src/fonts, with its licence", () => {
   for (const l of ["OFL-SchibstedGrotesk.txt", "OFL-IBMPlexMono.txt"]) assert.match(readFileSync(`src/fonts/${l}`, "utf8"), /SIL Open Font License, Version 1\.1/);
 });
 
-// The owner's rule: every UI string is the body face; Funnel Display (the icons' face) is only Malachite's note headings and the logo
-test("the UI is set in the body face; Funnel Display is --font-brand, used only by Malachite's note H1-H3", () => {
+// The owner's rule (2026-12-07): every UI string is the body face; Funnel Display (--font-brand) is only the logo (an
+// app's wordmark: the bar's name and the About lockup) and Malachite's note headings, at every level
+test("the UI is set in the body face; Funnel Display is --font-brand, used only by the wordmarks and Malachite's note headings", () => {
   const tokens = readFileSync("src/tokens.css", "utf8");
   assert.match(tokens, /--font-display: var\(--font-sans\);/);
   const named = tokens.split("\n").filter((l) => l.includes('"Funnel Display"'));
@@ -104,5 +105,17 @@ test("the UI is set in the body face; Funnel Display is --font-brand, used only 
   const css = readdirSync("src", { recursive: true }).filter((f) => String(f).endsWith(".css") && f !== "tokens.css")
     .map((f) => readFileSync(`src/${f}`, "utf8")).join("\n");
   assert.doesNotMatch(css, /Funnel/);
-  assert.deepEqual(css.split("\n").filter((l) => l.includes("--font-brand")).map((l) => l.split("{")[0].trim()), ['[data-app="malachite"] .cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3)']);
+  assert.deepEqual(css.split("\n").filter((l) => l.includes("--font-brand")).map((l) => l.split("{")[0].trim()),
+    [".about-lockup", ".win > .bar .wm", '[data-app="malachite"] .cm-live .cm-lp-h']);
+});
+
+// The wordmark is "Paperboat" regular and the app's name semibold; the headings are semibold: both weights are loaded
+test("tokens.css loads the Funnel Display weights the wordmark and the headings use", () => {
+  const tokens = readFileSync("src/tokens.css", "utf8");
+  const weights = [...tokens.matchAll(/@import "@fontsource\/funnel-display\/(\d+)\.css";/g)].map((m) => m[1]);
+  assert.deepEqual(weights, ["400", "600"]);
+  const ui = readFileSync("src/ui.css", "utf8");
+  assert.match(ui, /\.about-lockup \{ font: 400 26px var\(--font-brand\);/);
+  assert.match(ui, /\.about-lockup b \{ font-weight: 600; \}/);
+  assert.match(ui, /\.win > \.bar \.wm \{ font: 600 /);
 });
