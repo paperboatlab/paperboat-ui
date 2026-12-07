@@ -52,3 +52,27 @@ export function visible(entries: readonly FileEntry[], shut: (path: string) => b
   }
   return out;
 }
+
+/** How a press chooses rows: a plain press ("one"), Ctrl or Cmd ("toggle"), Shift ("range"). */
+export type ChooseHow = "one" | "toggle" | "range";
+
+/**
+ * The rows chosen after a press on `path` (paths in the tree's order) and the row the next Shift press runs from.
+ * A plain press chooses nothing beyond the row it opens; Ctrl adds or takes away one row, counting the last row
+ * pressed as chosen when nothing else is; Shift takes every shown row from the anchor to `path`.
+ */
+export function choose(rows: readonly FileEntry[], chosen: readonly string[], anchor: string | undefined, path: string, how: ChooseHow):
+  { chosen: string[]; anchor: string } {
+  const order = rows.map((r) => r.path);
+  const at = order.indexOf(path);
+  if (how === "one") return { chosen: [], anchor: path };
+  if (how === "toggle") {
+    const base = new Set(chosen.length ? chosen : anchor && order.includes(anchor) ? [anchor] : []);
+    if (base.has(path)) base.delete(path);
+    else base.add(path);
+    return { chosen: order.filter((p) => base.has(p)), anchor: path };
+  }
+  const from = anchor ? order.indexOf(anchor) : -1;
+  if (from < 0 || at < 0) return { chosen: [path], anchor: path };
+  return { chosen: order.slice(Math.min(from, at), Math.max(from, at) + 1), anchor: anchor! };
+}
