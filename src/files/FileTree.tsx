@@ -7,7 +7,7 @@ import { Icon } from "../Icon.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
 import { pageZoom } from "../scale.ts";
 import { fileIconFor } from "./types.ts";
-import { dropTarget, holdersOf, isShut, parentsOf, visible, within } from "./tree.ts";
+import { choose, dropTarget, holdersOf, isShut, parentsOf, visible, within, type ChooseHow } from "./tree.ts";
 
 /** A menu at the pointer (screen pixels), kept on screen; `w`, `h` its room in the page's pixels. */
 const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) =>
@@ -80,11 +80,16 @@ export const FileTree = forwardRef<FileTreeHandle, {
   labels?: FileLabels;
   ariaLabel?: string;
   /** The app's own file menu (REBRAND "File menu": the shared groups, its own group under its name, an
-   *  unavailable item greyed with why); without it the tree offers the actions it was given. */
-  menu?: (entry?: FileEntry) => MenuEntry[];
+   *  unavailable item greyed with why); without it the tree offers the actions it was given. `chosen`: the rows
+   *  it acts on, the chosen ones when the press was on one of them, else the row pressed. */
+  menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
+  /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Ctrl Space, Ctrl A; a plain press or Escape
+   *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
+   *  a file as before and chooses nothing more. */
+  onSelect?: (chosen: FileEntry[]) => void;
   /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
   closed?: boolean;
-}>(function FileTree({ entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, closed = false }, ref) {
+}>(function FileTree({ entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, onSelect, closed = false }, ref) {
   // the folders turned from how they start (open, or closed with `closed`)
   const [turned, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [holding] = useState(() => holdersOf(active));
@@ -96,6 +101,24 @@ export const FileTree = forwardRef<FileTreeHandle, {
   const parents = useMemo(() => parentsOf(entries), [entries]);
   const rows = visible(entries, shut);
   const DND = "application/x-paperboat-file";
+  // the rows chosen (paths, in the tree's order) and the one the next Shift press runs from
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const anchor = useRef<string | undefined>(undefined);
+  const box = useRef<HTMLDivElement>(null);
+  const picked = useMemo(() => new Set(chosen), [chosen]);
+  const entriesOf = (paths: readonly string[]) => paths.map((p) => entries.find((e) => e.path === p)).filter((e): e is FileEntry => !!e);
+  const setPicked = (next: readonly string[]) => {
+    if (next.length === chosen.length && next.every((p, i) => p === chosen[i])) return;
+    setChosen(next);
+    onSelect?.(entriesOf(next));
+  };
+  const pick = (path: string, how: ChooseHow) => {
+    const r = choose(rows, chosen, anchor.current, path, how);
+    anchor.current = r.anchor;
+    setPicked(r.chosen);
+  };
+  const multi = !!onSelect;
+  const focusRow = (i: number) => box.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i]?.focus();
 
   useImperativeHandle(ref, () => ({
     openNewMenu: (x, y) => setMenu({ x, y }),
@@ -158,16 +181,18 @@ export const FileTree = forwardRef<FileTreeHandle, {
 
   return (
     <div
+      ref={box}
       className="files-tree"
       role="tree"
       aria-label={ariaLabel}
+      aria-multiselectable={multi || undefined}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
       onDragEnd={() => { dragged.current = null; setDrop(null); }}
     >
       {rows.length === 0 && <p className="files-empty">{labels.empty ?? "No files here yet."}</p>}
       {rows.map((entry) => {
-        const here = entry.path === active;
+        const here = entry.path === active || picked.has(entry.path);
         const open = entry.kind === "folder" && !shut(entry.path);
         return (
           <button
@@ -175,7 +200,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
             type="button"
             role="treeitem"
             aria-expanded={entry.kind === "folder" ? open : undefined}
-            aria-selected={entry.kind === "file" ? here : undefined}
+            aria-selected={here}
             className={`file-row${here ? " on" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
             style={{ paddingLeft: 8 + entry.depth * 14 }}
             title={entry.path}
@@ -188,11 +213,37 @@ export const FileTree = forwardRef<FileTreeHandle, {
             }}
             onDragOver={(e) => over(e, entry)}
             onDrop={(e) => land(e, entry)}
-            onClick={() => { if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry, { keep: false }); }}
+            onClick={(e) => {
+              if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) { pick(entry.path, e.shiftKey ? "range" : "toggle"); return; }
+              pick(entry.path, "one");
+              if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry, { keep: false }); }}
             onDoubleClick={entry.kind === "file" && actions.onOpen ? () => actions.onOpen!(entry, { keep: true }) : undefined}
             onKeyDown={(e) => {
-              const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-              if (mod && !e.altKey && k === "z") {   // never Ctrl Y (the shortcut registry)
+              const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), i = rows.indexOf(entry);
+              if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
+                const to = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
+                if (!to) return;
+                e.preventDefault();
+                e.stopPropagation();   // the tree moved: a card's own arrows (HubFiles before) would move again
+                // a plain arrow only moves; Shift with nothing chosen yet runs from the row it starts on
+                if (e.shiftKey && multi) {
+                  if (!chosen.length || !rows.some((r) => r.path === anchor.current)) anchor.current = entry.path;
+                  pick(to.path, "range");
+                }
+                focusRow(i + (e.key === "ArrowDown" ? 1 : -1));
+              } else if (multi && mod && !e.altKey && !e.shiftKey && e.key === " ") {
+                e.preventDefault();
+                pick(entry.path, "toggle");
+              } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
+                e.preventDefault();
+                e.stopPropagation();   // the tree's rows, not the page's text
+                setPicked(rows.map((r) => r.path));
+              } else if (e.key === "Escape" && chosen.length) {
+                e.preventDefault();
+                e.stopPropagation();   // letting go of the rows is all it does
+                anchor.current = undefined;   // and of the run's start: a Ctrl press next starts afresh
+                setPicked([]);
+              } else if (mod && !e.altKey && k === "z") {   // never Ctrl Y (the shortcut registry)
                 const run = e.shiftKey ? actions.onRedo : actions.onUndo;
                 if (!run) return;
                 e.preventDefault();
@@ -218,6 +269,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
             }}
             onContextMenu={(e) => {
               e.preventDefault();
+              if (!picked.has(entry.path)) pick(entry.path, "one");
               menuAt(entry, e.clientX, e.clientY);
             }}
           >
@@ -234,7 +286,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
         // away before its click (as the tree's own menu below does)
         <div className="file-menu own" style={placed(menu, 290, 460)} onPointerDown={(e) => e.stopPropagation()}>
           {menu.entry && <div className="file-menu-head"><TypeIcon entry={menu.entry} open={false} />{menu.entry.name}</div>}
-          <Menu label={menu.entry ? `${menu.entry.name}: actions` : "New"} items={menuFor(menu.entry)} onClose={close} />
+          <Menu label={menu.entry ? `${menu.entry.name}: actions` : "New"} items={menuFor(menu.entry, menu.entry && !picked.has(menu.entry.path) ? [menu.entry] : entriesOf(chosen.length ? chosen : menu.entry ? [menu.entry.path] : []))} onClose={close} />
         </div>
       )}
       {menu && !menuFor && (

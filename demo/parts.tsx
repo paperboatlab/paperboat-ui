@@ -175,14 +175,15 @@ function Parts() {
   const [runs, setRuns] = useState(0);
   const [openVar, setOpenVar] = useState<string | null>("kd_theta");
   const [adding, setAdding] = useState(q.get("add") !== null);
+  const [chosen, setChosen] = useState(0);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gridTemplateRows: "44px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header className="panel" style={{ gridColumn: "1 / -1", flexDirection: "row", alignItems: "center", padding: "0 6px", overflow: "visible", zIndex: 5 }}>
         <MenuBar commands={[...COMMANDS, ...editCommands(demoFiles.files)]} menus={[{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }]} groupTitles={{ theme: "Theme" }} />
       </header>
       <div className="panel">
-        {q.has("trash") ? <DemoTrash /> : <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{demoFiles.entries.filter((e) => e.kind === "file").length} files · Del, drag, Ctrl Z <MenuKey size="sm" kind="quiet" label="Files" menu="Files" items={fileStepMenu(demoFiles.files)}>⋯</MenuKey></span>}
-          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} ariaLabel="Files" />} />}
+        {q.has("trash") ? <DemoTrash /> : <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{chosen ? `${chosen} chosen` : `${demoFiles.entries.filter((e) => e.kind === "file").length} files`} · Del, drag, Ctrl Z, Shift or Ctrl click <MenuKey size="sm" kind="quiet" label="Files" menu="Files" items={fileStepMenu(demoFiles.files)}>⋯</MenuKey></span>}
+          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} onSelect={(c) => setChosen(c.length)} ariaLabel="Files" />} />}
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
