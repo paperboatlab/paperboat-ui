@@ -113,3 +113,17 @@ test("an answer that asks again: the next ask has its own value, selected and fo
   assert.deepEqual([input().selectionStart, input().selectionEnd], [0, "second-default".length]);
   await act(async () => root.unmount());
 });
+
+test("a live note: a function of the value typed (and the pick), under the field, said again as it changes", async () => {
+  const options = [{ value: ".md", label: "Note" }, { value: ".csv", label: "Table" }];
+  const note = (v: string, choice?: string) => `In runs/ as ${v.trim().toLowerCase().replace(/\s+/g, "-") || "…"}${choice ?? ""}.`;
+  const { root, host, type } = await open({ title: "New note from Run log", label: "Name", ok: "Make the note", note, choices: { label: "Type", options } });
+  const said = () => host.querySelector(".ask-live")?.textContent;
+  assert.equal(said(), "In runs/ as ….md.");
+  assert.ok(host.querySelector(".well.ask")!.compareDocumentPosition(host.querySelector(".ask-live")!) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "under the field");
+  assert.equal(host.querySelector(".dialog > p:not(.ask-live)"), null, "no note above it");
+  await type("Pump 3 at 40");
+  assert.equal(said(), "In runs/ as pump-3-at-40.md.");
+  assert.equal(host.querySelector(".ask-live")?.getAttribute("aria-live"), "polite", "read out as it changes");
+  await act(async () => root.unmount());
+});

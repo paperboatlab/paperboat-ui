@@ -2,7 +2,8 @@
 // Dialog with the answer's key first and Cancel, the safe choice, last (it shows Esc, which takes it). With a `label` it asks for a value in a well
 // (named at its right, the value selected so typing replaces it; Enter answers; OK only with something in it). Without
 // one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back. `choices`
-// adds a pick under the field (New file's type). It closes before it answers, so an answer that asks again stays open,
+// adds a pick under the field (New file's type). A `note` that is a function is said under the field, again as the
+// value (or the pick) changes: where the answer goes ("In runs/ as pump-3-at-40.md"). It closes before it answers, so an answer that asks again stays open,
 // with its own value.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog.tsx";
@@ -11,8 +12,9 @@ import { Select, type SelectOption } from "./Select.tsx";
 
 export type Ask = {
   title: string;
-  /** The question in words, over the field; a confirm's whole body. */
-  note?: ReactNode;
+  /** The question in words, over the field; a confirm's whole body. A function of the value typed (trimmed) and the
+   *  pick: said under the field instead, as they change (where the answer goes, what it will be called). */
+  note?: ReactNode | ((value: string, choice?: string) => ReactNode);
   /** Asks for a value: what it is (the field's name, at its right). Without it, a confirm. */
   label?: string;
   value?: string;
@@ -48,7 +50,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   return (
     <Dialog title={ask.title} onClose={onClose}
       actions={<><Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>{ask.ok}</Key><Key shortcut="Esc" onClick={onClose}>Cancel</Key></>}>
-      {ask.note && <p>{ask.note}</p>}
+      {ask.note && typeof ask.note !== "function" && <p>{ask.note}</p>}
       {ask.label && (
         <label className="well ask">
           <input ref={input} value={value} placeholder={ask.placeholder} aria-label={ask.label} spellCheck={false}
@@ -59,6 +61,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
       {ask.choices && choice !== undefined && (
         <div className="ask-choice"><Select label={ask.choices.label} value={choice} options={ask.choices.options} onChange={setChoice} /></div>
       )}
+      {typeof ask.note === "function" && <p className="ask-live" aria-live="polite">{ask.note(value.trim(), choice)}</p>}
     </Dialog>
   );
 }
