@@ -1,7 +1,7 @@
 // The file tree (brand.html §14), shared by every app with files: Articula's Modelica packages and
 // classes, Julix's and Malachite's scripts and folders. It owns only the interaction state (collapse,
 // menu, drop); the host owns the entries and the mutations. Icons by file type (§11), from the registry.
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 
 import { Icon } from "../Icon.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
@@ -119,6 +119,22 @@ export const FileTree = forwardRef<FileTreeHandle, {
   };
   const multi = !!onSelect;
   const focusRow = (i: number) => box.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i]?.focus();
+  // A row Delete took (or the menu's Delete…) leaves the tree with nowhere to put the focus: once it is gone, the row
+  // now in its place (else the last) takes it, so Ctrl Z in the tree brings it back at once (paperboat-ui#232).
+  // Only while nothing else took the focus meanwhile (a question the app asked, a click elsewhere).
+  const refocus = useRef<{ path: string; index: number } | null>(null);
+  const deleting = (entry: FileEntry) => {
+    refocus.current = { path: entry.path, index: rows.indexOf(entry) };
+    actions.onDelete?.(entry);
+  };
+  useLayoutEffect(() => {
+    const r = refocus.current;
+    if (!r || rows.some((x) => x.path === r.path)) return;   // not gone (yet: the app's trash is a round trip)
+    refocus.current = null;
+    const at = document.activeElement;
+    if (at && at !== document.body && at.isConnected) return;
+    if (rows.length) focusRow(Math.min(r.index, rows.length - 1));
+  }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(ref, () => ({
     openNewMenu: (x, y) => setMenu({ x, y }),
@@ -251,7 +267,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
                 run();
               } else if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete) {
                 e.preventDefault();
-                actions.onDelete(entry);
+                deleting(entry);
               } else if (e.key === "Enter") {
                 e.preventDefault();
                 if (entry.kind === "folder") toggle(entry.path);
@@ -306,7 +322,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
             {menu.entry && actions.onRename && item(labels.rename ?? "Rename…", () => actions.onRename?.(menu.entry!))}
             {menu.entry && actions.onDuplicate && menu.entry.kind === "file" && item(labels.duplicate ?? "Duplicate…", () => actions.onDuplicate?.(menu.entry!))}
             {menu.entry && actions.onDelete && <hr />}
-            {menu.entry && actions.onDelete && item(labels.delete ?? "Delete…", () => actions.onDelete?.(menu.entry!), true)}
+            {menu.entry && actions.onDelete && item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true)}
             {menu.entry && actions.onCopyPath && <hr />}
             {menu.entry && actions.onCopyPath && item(labels.copyPath ?? "Copy path", () => actions.onCopyPath?.(menu.entry!))}
           </div>

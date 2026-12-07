@@ -72,3 +72,35 @@ test("Edit › Undo's words follow the focus: the file step's name in Files, typ
   await act(async () => root.unmount());
   stop();
 });
+
+test("Delete on a row (paperboat-ui#232): once it is gone, the row in its place takes the focus, so Ctrl Z in the tree undoes at once", async () => {
+  const said: string[] = [];
+  const host = document.getElementById("r")!, root = createRoot(host);
+  const file = (p: string) => ({ path: p, name: p, depth: 0, kind: "file" });
+  let entries = [file("a.md"), file("b.md"), file("c.md")];
+  const actions = { onDelete: (e: { path: string }) => said.push(`delete ${e.path}`), onUndo: () => said.push("undo") };
+  const draw = () => act(async () => root.render(h(FileTree, { entries, actions })));
+  await draw();
+  const rowOf = (p: string) => host.querySelector<HTMLElement>(`.file-row[title="${p}"]`)!;
+  rowOf("b.md").focus();
+  await act(async () => { rowOf("b.md").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); });
+  await draw();   // the app's trash is a round trip: the row is still there
+  assert.equal(document.activeElement, rowOf("b.md"));
+  entries = [file("a.md"), file("c.md")];
+  await draw();
+  assert.equal(document.activeElement, rowOf("c.md"), "the row now in its place");
+  await act(async () => { document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })); });
+  assert.deepEqual(said, ["delete b.md", "undo"]);
+  // the last row: the one before it; and focus somewhere else meanwhile stays there
+  rowOf("c.md").focus();
+  await act(async () => { rowOf("c.md").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); });
+  entries = [file("a.md")];
+  await draw();
+  assert.equal(document.activeElement, rowOf("a.md"));
+  rowOf("a.md").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+  document.querySelector<HTMLElement>(".pb-editor textarea")!.focus();
+  entries = [];
+  await draw();
+  assert.equal(document.activeElement, document.querySelector(".pb-editor textarea"), "a focus taken meanwhile stays");
+  await act(async () => root.unmount());
+});
