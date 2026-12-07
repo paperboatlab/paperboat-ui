@@ -132,7 +132,7 @@ function Demo() {
     <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gridTemplateRows: "48px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header className="panel" style={{ gridColumn: "1 / -1", overflow: "visible", flexDirection: "row", alignItems: "center", gap: 10, padding: "0 10px" }}>
         <AppMark app="paperboat" size={26} idle label="Paperboat" />
-        <b style={{ font: "600 17px var(--font-display)" }}>Paperboat</b>
+        <b style={{ font: "600 17px var(--font-brand)" }}>Paperboat</b>
         <span className="demo-keys" style={{ marginLeft: 24, display: "flex", gap: 18, alignItems: "center" }}>
           <RuntimesKey runtimes={[]} scope="this folder" />
           <RuntimesKey count={1} live scope="this folder" />

@@ -70,7 +70,7 @@ function Demo() {
   return (
     <div className="frame" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", color: "var(--text)", font: "13px var(--font-sans)" }}>
       <header style={{ display: "flex", alignItems: "center", gap: 16, padding: "0 12px", height: 52 }}>
-        <b style={{ font: "600 17px var(--font-display)" }}>Simplicial</b>
+        <b style={{ font: "600 17px var(--font-brand)" }}>Simplicial</b>
         <MenuBar commands={commands} menus={[{ id: "file", label: "File" }]} />
         {ws && <WorkspaceWell workspace={ws} home={HOME} recent={recent} hubs={hubs ? HUBS : []} onOpenFolder={() => setShow("path")} onConnect={() => setShow("connect")}
           onClose={() => setShow("unsaved-ws")} opening={opener.opening} onSwitchHub={switchHub} onNewHub={() => say("new hub")}

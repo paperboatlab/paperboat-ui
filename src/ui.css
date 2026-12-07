@@ -294,7 +294,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.about { gap: 14px; overflow: auto; }
 .about-top { display: flex; gap: 20px; align-items: center; }
 .about-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.about-lockup { font: 400 26px var(--font-display); letter-spacing: -0.01em; }
+.about-lockup { font: 400 26px var(--font-brand); letter-spacing: -0.01em; }
 .about-lockup span { color: var(--text-muted); }
 .about-lockup b { font-weight: 600; }
 .about-name > small { color: var(--text-muted); font-size: var(--size-sm); }
@@ -452,7 +452,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
    menus, the open file centred (its folder muted, an unsaved dot), then the right end after a rule (.lsep) ── */
 .win > .bar { position: relative; min-width: 0; height: var(--bar-height); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-3) 0 var(--space-4); background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .win > .bar .lk { display: inline-flex; align-items: center; gap: var(--space-2); }
-.win > .bar .wm { font: 600 var(--size-lg) var(--font-display); letter-spacing: -0.01em; white-space: nowrap; }
+.win > .bar .wm { font: 600 var(--size-lg) var(--font-brand); letter-spacing: -0.01em; white-space: nowrap; }
 .win > .bar .proj { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; font: var(--size-xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
 .win > .bar .proj u { text-decoration: none; color: var(--text); }
 .win > .bar .proj .dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
@@ -631,7 +631,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 /* live preview (livePreview.ts): Markdown as it reads, its marks only on the caret's lines; the sizes
    follow the note's Read view, links the accent's text (an app may colour them its own way) */
 .cm-live .cm-lp-h { font-weight: 600; color: var(--text); }
-[data-app="malachite"] .cm-live :is(.cm-lp-h1, .cm-lp-h2, .cm-lp-h3) { font-family: var(--font-brand); }   /* the brand face: Malachite's note headings only */
+[data-app="malachite"] .cm-live .cm-lp-h { font-family: var(--font-brand); }   /* the brand face: Malachite's note headings, every level */
 .cm-live .cm-lp-h1 { font-size: 1.75em; line-height: 1.3; }
 .cm-live .cm-lp-h2 { font-size: 1.35em; line-height: 1.35; }
 .cm-live .cm-lp-h3 { font-size: 1.15em; }
