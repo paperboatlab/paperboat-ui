@@ -6,6 +6,7 @@ export { APPS, FRAMES, FOLD_MS, frameAt, restMs, splashFrame, type App } from ".
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./Console.tsx";
 export { Dialog } from "./Dialog.tsx";
 export { AskDialog, type Ask } from "./AskDialog.tsx";
+export { ChoiceList, type Choice, type ChoiceFind } from "./ChoiceList.tsx";
 export { About } from "./About.tsx";
 export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit } from "./about.ts";
 export { Icon } from "./Icon.tsx";

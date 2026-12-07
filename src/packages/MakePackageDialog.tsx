@@ -3,6 +3,7 @@
 // and gathers the name, licence, where and whether to install it now; the app runs the command. Paperboat knows no
 // file types: what takes a file comes from the app (`package make --dry-run`, each kind's declared `make` endings).
 import { useEffect, useRef, type ReactNode } from "react";
+import { ChoiceList } from "../ChoiceList.tsx";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
@@ -57,9 +58,8 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
   const why = packageNameWhy(name), nameOk = why === null;
   const licences = [...new Set([licence, ...LICENCES])].map((l) => ({ value: l, label: l }));
   return (
-    <Dialog title={makeTitle(launcher ? 0 : files.filter((f) => f.takes && f.chosen).length)} className="make-package" onClose={onClose} actions={<>
-      <span className="make-cmd">paperboat package make · copies the files, never moves them</span>
-      <span className="grow" />
+    <Dialog title={makeTitle(launcher ? 0 : files.filter((f) => f.takes && f.chosen).length)} className="make-package" onClose={onClose}
+      foot={<span className="make-cmd">paperboat package make · copies the files, never moves them</span>} actions={<>
       <Key kind="quiet" onClick={onClose}>Cancel</Key>
       <Key kind="primary" icon="package" busy={busy} disabled={!chosen.length || !nameOk || busy || (where === "folder" && !folder)} onClick={onMake}>Make package</Key>
     </>}>
@@ -79,14 +79,11 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
         <div className="make-field top"><span>Files</span>
           <div className="make-files">
             {from && <div className="make-from">{from}</div>}
-            {launcher
-              ? byFolder(files).map(([dir, fs]) => (
-                  <div key={dir} className="make-folder" role="group" aria-label={dir || "this folder"}>
-                    {dir && <div className="make-dir"><Icon name="folder" />{dir}</div>}
-                    {fs.map((f) => <FileLine key={f.path} file={f} label={f.path.slice(dir ? dir.length + 1 : 0)} onToggle={onToggle} />)}
-                  </div>
-                ))
-              : files.map((f) => <FileLine key={f.path} file={f} label={f.path} onToggle={onToggle} />)}
+            <ChoiceList label="Files" multiple look="line" groupIcon="folder" chosen={files.filter((f) => f.chosen && f.takes).map((f) => f.path)} onChoose={onToggle}
+              rows={files.map((f) => {
+                const dir = launcher ? folderOf(f.path) : undefined;
+                return { key: f.path, head: f.path.slice(dir ? dir.length + 1 : 0), sub: f.takes ?? `nothing takes ${ext(f.path)}`, icon: "file", title: f.path, disabled: !f.takes, group: dir };
+              })} />
             {onAddFiles && <Key size="sm" kind="quiet" icon="add" onClick={onAddFiles}>Add files…</Key>}
           </div>
         </div>
@@ -117,23 +114,13 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
   );
 }
 
-function FileLine({ file: f, label, onToggle }: { file: MakeFile; label: string; onToggle: (path: string) => void }) {
-  return (
-    <label className={`make-file${f.takes ? "" : " none"}`}>
-      <input type="checkbox" checked={f.chosen && !!f.takes} disabled={!f.takes} onChange={() => onToggle(f.path)} />
-      <Icon name="file" /><span className="make-path" title={f.path}>{label}</span><small>{f.takes ?? `nothing takes ${ext(f.path)}`}</small>
-    </label>
-  );
-}
-
 /** The Launcher's files under their folders, in the order they first come: [folder, its files]; "" for the top. */
 export function byFolder<T extends { path: string }>(files: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>();
-  for (const f of files) {
-    const at = f.path.lastIndexOf("/"), dir = at < 0 ? "" : f.path.slice(0, at);
-    groups.set(dir, [...(groups.get(dir) ?? []), f]);
-  }
+  for (const f of files) groups.set(folderOf(f.path), [...(groups.get(folderOf(f.path)) ?? []), f]);
   return [...groups];
 }
+
+const folderOf = (p: string) => { const at = p.lastIndexOf("/"); return at < 0 ? "" : p.slice(0, at); };
 
 const ext = (p: string) => { const m = /(\.[^./]+)$/.exec(p); return m ? m[1] : "this file"; };

@@ -143,9 +143,9 @@ test("make: the name focused and selected in the kit's well; Make only with a fi
 test("make: a file nothing takes is greyed and never chosen; the taken warning; Where is one group; the switch's words toggle it", async () => {
   const { props, said } = makeProps({ taken: "paperboat-index", name: "control" });
   const d = await mount(MakePackageDialog, props);
-  const boxes = [...d.host.querySelectorAll<HTMLInputElement>(".make-file input[type=checkbox]")];
+  const boxes = [...d.host.querySelectorAll<HTMLInputElement>(".choice-row input[type=checkbox]")];
   assert.deepEqual(boxes.map((b) => [b.checked, b.disabled]), [[true, false], [false, true]]);
-  assert.match(d.host.querySelector(".make-file.none")!.textContent!, /nothing takes \.csv/);
+  assert.match(d.host.querySelector(".choice-row.none")!.textContent!, /nothing takes \.csv/);
   assert.match(d.host.querySelector(".make-taken")!.textContent!, /A package named control is installed.*from paperboat-index · yours would be a second control/);
   const radios = [...d.host.querySelectorAll<HTMLInputElement>(".make-where input[type=radio]")];
   assert.equal(radios.length, 2);
@@ -165,7 +165,7 @@ test("make from the Launcher: no count in the title, the files under their folde
   const d = await mount(MakePackageDialog, props);
   assert.equal(d.host.querySelector(".dialog h2")?.textContent, "Make a package");
   assert.ok(d.host.querySelector(".make-files > .make-from .picker"), "the hub chooser first");
-  const groups = [...d.host.querySelectorAll(".make-folder")].map((g) => [g.getAttribute("aria-label"), [...g.querySelectorAll(".make-path")].map((p) => p.textContent)]);
+  const groups = [...d.host.querySelectorAll(".choice-set")].map((g) => [g.getAttribute("aria-label"), [...g.querySelectorAll(".choice-head")].map((p) => p.textContent)]);
   assert.deepEqual(groups, [["lib", ["level-controller.pss", "tank.pss"]], ["src", ["fit.jl"]], ["data", ["flow.csv"]]]);
   await d.done();
 });

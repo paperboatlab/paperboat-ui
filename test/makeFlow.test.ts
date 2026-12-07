@@ -175,7 +175,7 @@ test("the name taken is warned of, never refused; Add files… adds what somethi
   await d.click(d.key("Add files…")!);
   await sleep(20);
   assert.ok(s.said.includes("make package Pipe.mo readme.txt --dry-run"), "only the files not listed yet");
-  const rows = [...d.host.querySelectorAll<HTMLLabelElement>(".make-file")].map((l) => `${l.querySelector(".make-path")!.textContent} ${l.querySelector("input")!.checked}`);
+  const rows = [...d.host.querySelectorAll<HTMLLabelElement>(".choice-row")].map((l) => `${l.querySelector(".choice-head")!.textContent} ${l.querySelector("input")!.checked}`);
   assert.deepEqual(rows, ["Valve.mo true", "Pipe.mo false"]);
   await d.done();
 });
@@ -198,7 +198,7 @@ test("picking (Malachite's Settings › Hub): the files offered under their fold
   const s = stand();
   const d = await mount({ paths: ["models/Valve.mo", "models/Pipe.mo"], root: "/w", pick: true, calls: s.calls, show: s.show, pickFolder: async () => null, folderKey: "k", onClose: () => {} });
   assert.doesNotMatch(d.host.textContent!, /Make a package from 2 files/, "the Launcher's title: no count");
-  assert.ok(d.host.querySelector(".make-dir"), "grouped under their folders");
-  assert.deepEqual([...d.host.querySelectorAll<HTMLInputElement>(".make-file input")].map((i) => i.checked), [false, false]);
+  assert.ok(d.host.querySelector(".choice-group"), "grouped under their folders");
+  assert.deepEqual([...d.host.querySelectorAll<HTMLInputElement>(".choice-row input")].map((i) => i.checked), [false, false]);
   await d.done();
 });

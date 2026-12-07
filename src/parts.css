@@ -178,3 +178,36 @@ span.msg-source { cursor: default; }
 .example-banner p b { font-weight: 600; color: var(--text); margin-right: var(--space-1); }
 .example-banner .key { flex: none; max-width: 100%; margin-left: auto; }
 .example-banner .key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* a dialog's foot (Dialog foot): a muted line at the keys' left, what they will do */
+.dialog-foot { margin-right: auto; align-self: center; color: var(--text-muted); }
+
+/* ChoiceList (paperboat-ui#223): rows you tick or choose one of. stack: the box, the name over its line */
+.choice-list.stack { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.choice-list.stack .choice-row { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.choice-list.stack .choice-row > span { display: grid; gap: 2px; min-width: 0; }
+.choice-list.stack small { color: var(--text-muted); overflow-wrap: anywhere; }
+.choice-note { margin: 4px 0 0 24px; color: var(--text-muted); font-size: 0.92em; }
+/* line: the box, an icon, the name and its line at the right, one line each; a group's rows under its folder */
+.choice-list.line { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.choice-list.line .choice-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--radius-md); min-width: 0; }
+.choice-list.line .choice-row .pb-icon { width: 14px; height: 14px; color: var(--text-muted); flex: none; }
+.choice-list.line .choice-head { font-weight: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-list.line small { margin-left: auto; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); white-space: nowrap; }
+.choice-list.line .choice-row.none { color: var(--text-muted); }
+.choice-list.line .choice-set + .choice-set { margin-top: 4px; }
+.choice-list.line .choice-group { display: flex; align-items: center; gap: 8px; padding: 4px 6px 2px; color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }
+.choice-list.line .choice-group .pb-icon { width: 14px; height: 14px; flex: none; }
+.choice-list.line .choice-set .choice-row { padding-left: 22px; }
+/* pick: one chosen, no radio: the chosen row tinted (never a bar beside it), its focus the selection's outline */
+.choice-list.pick, .choice-list.pick .choice-set { display: flex; flex-direction: column; gap: 2px; }
+.choice-list.pick .choice-group { display: flex; align-items: center; gap: 6px; padding: 8px 8px 2px; margin-bottom: -2px; font-size: var(--size-3xs); color: var(--text-muted); }
+.choice-list.pick .choice-group .pb-icon { width: 13px; height: 13px; }
+.choice-list.pick .choice-row { position: relative; display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer; }
+.choice-list.pick .choice-row input { position: absolute; opacity: 0; pointer-events: none; }
+.choice-list.pick .choice-row:has(input:focus-visible) { outline: var(--select-outline); outline-offset: 1px; }
+.choice-list.pick .choice-head { font-weight: 500; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice-list.pick small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.choice-list.pick .choice-row .pb-icon { width: 15px; height: 15px; color: var(--text-muted); }
+.choice-list.pick .choice-row.on { background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised)); }
+.choice-list.pick .choice-row.on .choice-head { color: var(--accent-text); }
