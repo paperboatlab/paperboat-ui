@@ -308,7 +308,7 @@ export function TypedPath({ title, what = "folder", initial = "", onOpen, onClos
       <label className={`well ws-path${tried && !ok ? " error" : ""}`}>
         <Icon name={what === "folder" ? "folder" : "file"} size={14} />
         <input aria-label={`The ${what}'s path`} autoFocus spellCheck={false} placeholder={what === "folder" ? "~/projects/tank-level" : "~/projects/tank-level/…"}
-          value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} />
+          value={path} onChange={(e) => setPath(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(); } }} />
       </label>
       {tried && !ok && <small className="field-error">A whole path: from / or ~ (C:\ on Windows)</small>}
     </Dialog>
