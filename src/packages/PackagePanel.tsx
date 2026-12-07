@@ -5,6 +5,7 @@
 // the environment/registry switch, search and the detail card.
 import { useEffect, useState } from "react";
 import { Select } from "../Select.tsx";
+import { searchRegistry } from "./page.ts";
 
 export type RuntimeChannel = { name: string; version: string; /** A newer version, if any. */ update?: string; current?: boolean };
 /** A key the app adds to a section's head or foot (Restart station, Update index). */
@@ -138,7 +139,7 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
     };
   }, [text, view, local, registry.search, registry.title]);
 
-  const filtered = local && text ? registry.items.filter((i) => `${i.name} ${i.description ?? ""} ${i.note ?? ""}`.toLowerCase().includes(text.toLowerCase())) : null;
+  const filtered = local && text ? searchRegistry(registry.items, text) : null;   // the exact name first
   const shown = filtered ?? found?.results ?? registry.items;
   const count = filtered ? filtered.length : found ? found.total : undefined;
 
