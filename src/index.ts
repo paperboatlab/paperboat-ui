@@ -21,6 +21,7 @@ export { Panel } from "./Panel.tsx";
 export { Split } from "./Split.tsx";
 export { resolveSize, keySize, maxSize, SPLIT_SNAP, SPLIT_STEP, SPLIT_STEP_BIG, type SplitLimits } from "./split.ts";
 export { PanelsKey, type PaneRect, type PanelChoice } from "./PanelsKey.tsx";
+export { focusCollapse, focusCommand, focusHeld, focusRestore, isFocusKey, useFocusMode, FOCUS_CHORD, FOCUS_KEYS, type PanelsHidden } from "./focusMode.ts";
 export { Pill, Tag, type PillState } from "./Pill.tsx";
 export { Rail, type RailItem } from "./Rail.tsx";
 export { PageRail, type PageRailItem } from "./PageRail.tsx";
