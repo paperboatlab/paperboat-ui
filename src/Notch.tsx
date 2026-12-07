@@ -302,6 +302,20 @@ export function NotchChip({ className, type = "button", ...rest }: ButtonHTMLAtt
 }
 
 /**
+ * A run's failure in the open notch, in mono in the danger's text colour, cut short with its whole on hover (`title`).
+ * It keeps 16 characters (or all of a shorter one) while the notch's other drops go, and gives way only at the last,
+ * `tight` (paperboat-ui#225: Julix's and Simplicial's own rule). With `onClick` it is a key (Julix's: to the line that
+ * failed); without, words.
+ */
+export function NotchError({ className, type = "button", onClick, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  if (!onClick) {
+    const { title, children, id, "aria-label": label } = rest;
+    return <span className={cls("notch-error", className)} title={title} id={id} aria-label={label}>{children}</span>;
+  }
+  return <button type={type} className={cls("notch-error", className)} onClick={onClick} {...rest} />;
+}
+
+/**
  * The time now (Date.now()), drawn again every `ms` while `on` (a run's clock, so it moves without the page redrawing);
  * off, the time of each render. Put it in the smallest part that shows the time (the key at rest), so the rest isn't
  * drawn again.
