@@ -84,7 +84,8 @@ export const FileTree = forwardRef<FileTreeHandle, {
    *  it acts on, the chosen ones when the press was on one of them, else the row pressed. */
   menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
   /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Ctrl Space, Ctrl A; a plain press or Escape
-   *  lets them go: []). A plain press opens a file as before and chooses nothing more. */
+   *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
+   *  a file as before and chooses nothing more. */
   onSelect?: (chosen: FileEntry[]) => void;
   /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
   closed?: boolean;
@@ -116,6 +117,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
     anchor.current = r.anchor;
     setPicked(r.chosen);
   };
+  const multi = !!onSelect;
   const focusRow = (i: number) => box.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i]?.focus();
 
   useImperativeHandle(ref, () => ({
@@ -183,7 +185,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
       className="files-tree"
       role="tree"
       aria-label={ariaLabel}
-      aria-multiselectable
+      aria-multiselectable={multi || undefined}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
       onDragEnd={() => { dragged.current = null; setDrop(null); }}
@@ -212,7 +214,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
             onDragOver={(e) => over(e, entry)}
             onDrop={(e) => land(e, entry)}
             onClick={(e) => {
-              if (e.shiftKey || e.ctrlKey || e.metaKey) { pick(entry.path, e.shiftKey ? "range" : "toggle"); return; }
+              if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) { pick(entry.path, e.shiftKey ? "range" : "toggle"); return; }
               pick(entry.path, "one");
               if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry, { keep: false }); }}
             onDoubleClick={entry.kind === "file" && actions.onOpen ? () => actions.onOpen!(entry, { keep: true }) : undefined}
@@ -222,15 +224,17 @@ export const FileTree = forwardRef<FileTreeHandle, {
                 const to = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
                 if (!to) return;
                 e.preventDefault();
-                if (e.shiftKey) {
-                  if (!anchor.current || !rows.some((r) => r.path === anchor.current)) anchor.current = entry.path;
+                e.stopPropagation();   // the tree moved: a card's own arrows (HubFiles before) would move again
+                // a plain arrow only moves; Shift with nothing chosen yet runs from the row it starts on
+                if (e.shiftKey && multi) {
+                  if (!chosen.length || !rows.some((r) => r.path === anchor.current)) anchor.current = entry.path;
                   pick(to.path, "range");
-                } else anchor.current = to.path;
+                }
                 focusRow(i + (e.key === "ArrowDown" ? 1 : -1));
-              } else if (mod && !e.altKey && !e.shiftKey && e.key === " ") {
+              } else if (multi && mod && !e.altKey && !e.shiftKey && e.key === " ") {
                 e.preventDefault();
                 pick(entry.path, "toggle");
-              } else if (mod && !e.altKey && !e.shiftKey && k === "a") {
+              } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
                 e.preventDefault();
                 e.stopPropagation();   // the tree's rows, not the page's text
                 setPicked(rows.map((r) => r.path));

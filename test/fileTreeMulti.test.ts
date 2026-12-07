@@ -28,14 +28,14 @@ test("choose: one press chooses nothing more, Ctrl adds and takes away, Shift ta
 });
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window) });
 for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-multi-test.mjs");
 await build({
-  stdin: { contents: 'export { FileTree } from "./src/files/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { FileTree } from "./src/files/index.ts"; export { HubFiles } from "./src/workspace/HubFiles.tsx";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
 });
-const { FileTree } = await import(pathToFileURL(out).href);
+const { FileTree, HubFiles } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -127,4 +127,33 @@ test("the app's menu hears the chosen rows; a right click outside them chooses t
   assert.deepEqual(heard.at(-1), ["data"]);
   assert.deepEqual(t.told.at(-1), []);
   await act(async () => t.root.unmount());
+});
+
+test("a tree not given onSelect chooses one row as before: Ctrl click opens, Shift ↓ only moves", async () => {
+  const t = await mount({ onSelect: undefined });
+  assert.equal(t.host.querySelector("[role=tree]")!.getAttribute("aria-multiselectable"), null);
+  await t.click("src/a.jl", { ctrlKey: true });
+  assert.deepEqual(t.opened, ["src/a.jl"]);
+  t.row("src/a.jl").focus();
+  await t.key("src/a.jl", { key: "ArrowDown", shiftKey: true });
+  assert.equal(document.activeElement, t.row("src/b.jl"));
+  assert.deepEqual(t.on(), ["README.md"]);
+  await act(async () => t.root.unmount());
+});
+
+test("HubFiles: ↓ moves one row (the tree's arrows, not the card's too), and the app's menu and onSelect reach its tree", async () => {
+  const host = document.getElementById("r")!, root = createRoot(host);
+  const told: string[][] = [];
+  await act(async () => root.render(h(HubFiles, { open: true, onClose: () => {}, name: "lab", load: async () => rows, onOpen: () => {},
+    onSelect: (c: FileEntry[]) => told.push(c.map((e) => e.path)), menu: () => [] })));
+  await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+  const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][title="${p}"]`)!;
+  assert.equal(host.querySelector("[role=tree]")!.getAttribute("aria-multiselectable"), "true");
+  row("src").focus();
+  await act(async () => { row("src").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); });
+  // folders start closed in the card: src's next row is data
+  assert.equal(document.activeElement, row("data"));
+  await act(async () => { row("README.md").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
+  assert.deepEqual(told.at(-1), ["README.md"]);
+  await act(async () => root.unmount());
 });

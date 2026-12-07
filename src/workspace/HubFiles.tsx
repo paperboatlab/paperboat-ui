@@ -1,8 +1,9 @@
 // The hub's files and its other apps, drawn (paperboat-ui#129): focusFiles for an app with its own Files panel, the
 // HubFiles flyout for one without (Simplicial), and AppSwitcher (Switch app…, Alt A). switch.ts has the rules (the file is HubFiles.tsx: switch.ts and Switch.tsx would be one file on a case-blind disk).
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../dismiss.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
+import type { MenuEntry } from "../Menu.tsx";
 import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
 import { MARK_DATA } from "../marks.ts";
@@ -26,22 +27,12 @@ export function focusFiles(root: ParentNode = document, frames = 12, from = docu
   if (frames > 0) requestAnimationFrame(() => focusFiles(root, frames - 1, from));
 }
 
-/** ↑ ↓ between a tree's rows (the tree itself leaves them to Tab). */
-function rowArrows(e: KeyboardEvent<HTMLElement>) {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...e.currentTarget.querySelectorAll<HTMLElement>(".file-row")];
-  const i = rows.indexOf(document.activeElement as HTMLElement);
-  if (i < 0) return;
-  e.preventDefault();
-  rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
-}
-
 /**
  * The workspace's files as a card over the bay, for an app without a Files panel (the well's Files key, Show files).
  * Render it inside the bay. While it is open it sets `--hub-fly-w` on the bay, so the canvas tools step past it, and
  * tells a Notch there to measure again (`pb:avoid`): put `.hub-fly` in the Notch's `avoid`. Picking a file closes it.
  */
-export function HubFiles({ open, onClose, load, name, active, onOpen, trigger = ".ws-files" }: {
+export function HubFiles({ open, onClose, load, name, active, onOpen, menu, onSelect, trigger = ".ws-files" }: {
   open: boolean;
   onClose: () => void;
   /** The workspace's files and folders, in tree order (a server's listing as FileEntry rows). */
@@ -52,6 +43,10 @@ export function HubFiles({ open, onClose, load, name, active, onOpen, trigger = 
   active?: string;
   /** A file picked: open it here or in its app (`openAnywhere`). */
   onOpen: (path: string) => void;
+  /** The app's menu on its rows (FileTree's `menu`, with the chosen rows): Make a package from these…. */
+  menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
+  /** Several rows chosen (FileTree's `onSelect`): given, the card chooses them with Shift and Ctrl or Cmd. */
+  onSelect?: (chosen: FileEntry[]) => void;
   /** The key that opens it (the well's Files key): a press there toggles, and the focus goes back to it. */
   trigger?: string;
 }) {
@@ -93,7 +88,7 @@ export function HubFiles({ open, onClose, load, name, active, onOpen, trigger = 
 
   if (!open) return null;
   return (
-    <aside ref={card} className="hub-fly panel" aria-label={`Files: ${name}`} onKeyDown={rowArrows}>
+    <aside ref={card} className="hub-fly panel" aria-label={`Files: ${name}`}>
       <div className="hub-fly-head">
         <Icon name="folder" size={14} />
         <b>{name}</b>
@@ -101,7 +96,7 @@ export function HubFiles({ open, onClose, load, name, active, onOpen, trigger = 
       </div>
       {error ? <p className="files-empty">Couldn't list the files: {error}</p>
         : !rows ? <p className="files-empty">Listing the files…</p>
-        : <FileTree entries={rows} active={active} closed ariaLabel={`Files: ${name}`} actions={{ onOpen: (e) => { if (e.kind === "file") { close(true); onOpen(e.path); } } }} />}
+        : <FileTree entries={rows} active={active} closed ariaLabel={`Files: ${name}`} menu={menu} onSelect={onSelect} actions={{ onOpen: (e) => { if (e.kind === "file") { close(true); onOpen(e.path); } } }} />}
       <p className="hub-fly-foot">↑ ↓ · Enter opens it in its app · Esc</p>
     </aside>
   );
