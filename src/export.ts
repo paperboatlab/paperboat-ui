@@ -21,8 +21,8 @@ export type SettingEntry = {
 };
 export type MessageEntry = Omit<MessageSpec, "from"> & { from: "page" | "server" | "kit" };
 
-/** A command's keys, one per key: "F5, Ctrl Shift Enter" is two. */
-export const keysOf = (c: Pick<Command, "shortcut">): string[] => (c.shortcut ?? "").split(/\s*,\s*/).filter(Boolean);
+/** A command's keys, one per key: "F5, Ctrl Shift Enter" is two; "Ctrl ," is one (its comma is the key). */
+export const keysOf = (c: Pick<Command, "shortcut">): string[] => (c.shortcut ?? "").split(/,\s+/).map((k) => k.trim()).filter(Boolean);
 
 /** The same key on a Mac: Ctrl is ⌘, Alt is Option ("Ctrl Shift Z" → "⌘ Shift Z"). */
 export const macKeys = (keys: string): string => keys.split(" ").map((w) => (w === "Ctrl" ? "⌘" : w === "Alt" ? "Option" : w)).join(" ");

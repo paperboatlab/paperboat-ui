@@ -58,8 +58,8 @@
       "from": "kit"
     },
     {
-      "keys": "Ctrl",
-      "mac": "⌘",
+      "keys": "Ctrl ,",
+      "mac": "⌘ ,",
       "command": "file.settings",
       "label": "Settings…",
       "menu": "File",

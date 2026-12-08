@@ -27,6 +27,7 @@ const commands: Command[] = [
 
 test("keys: one entry per key, its Mac form, its menu and where it works; the kit's say so", () => {
   assert.deepEqual(keysOf({ shortcut: "F5, Ctrl Shift Enter" }), ["F5", "Ctrl Shift Enter"]);
+  assert.deepEqual(keysOf({ shortcut: "Ctrl ," }), ["Ctrl ,"]);
   assert.equal(macKeys("Ctrl Alt B"), "⌘ Option B");
   assert.equal(macKeys("Shift F11"), "Shift F11");
   const k = keysExport("julix", "0.3.0", commands, menus);
