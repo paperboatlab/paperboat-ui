@@ -153,5 +153,7 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `params`: what each `{name}` holds.
 - `meaning`: what it means; `fix`: what to do. Plain sentences, for the Messages page.
 
-The platform's own messages (the CLI, paperboatd, the Launcher) come next, as the same `messages.json` from the
-`paperboat` repository: `"app": "paperboat"`, and `"launcher"` for the Launcher's own UI.
+The platform's own messages (the CLI, paperboatd, the Launcher) come from the `paperboat` repository, which holds two
+apps' exports, each in its own folder: `docs/export/paperboat/` (`"app": "paperboat"`: the CLI and paperboatd) and
+`docs/export/launcher/` (`"launcher"`: the Launcher's own UI). `runDocsExport({ root, entry, dir })` writes to `dir`
+in place of `<root>/docs/export/`.

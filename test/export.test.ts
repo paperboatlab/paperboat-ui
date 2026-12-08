@@ -12,7 +12,7 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { commandsExport, docsExport, helpIdProblems, keysExport, keysOf, macKeys, messagesExport, settingsExport } from "../src/export.ts";
 import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help.ts";
-import { staleExport, writeExport } from "../src/exportFiles.js";
+import { runDocsExport, staleExport, writeExport } from "../src/exportFiles.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
 import { FONT_SIZES } from "../src/editor/sizes.ts";
@@ -223,4 +223,19 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   } finally { console.error = error; }
   assert.deepEqual(said.filter((s) => /Hooks/.test(s)), []);
   await act(async () => root.unmount());
+});
+
+test("runDocsExport writes to <root>/docs/export/, or to `dir` (a repository with two apps' exports)", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "docs-export-dir-"));
+  try {
+    const entry = 'export const files = { "keys.json": "{}\\n" };';
+    assert.equal(await runDocsExport({ root, entry, check: false }), 0);
+    assert.equal(fs.readFileSync(path.join(root, "docs/export/keys.json"), "utf8"), "{}\n");
+    const dir = path.join(root, "docs/export/launcher");
+    assert.equal(await runDocsExport({ root, entry, dir, check: false }), 0);
+    assert.equal(fs.readFileSync(path.join(dir, "keys.json"), "utf8"), "{}\n");
+    assert.equal(await runDocsExport({ root, entry, dir, check: true }), 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

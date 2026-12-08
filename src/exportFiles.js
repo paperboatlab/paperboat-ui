@@ -32,8 +32,8 @@ export function writeExport(dir, files, check) {
 
 /** An app's `npm run docs:export`: bundles `entry` (TypeScript that exports `files`, docsExport's result, made from the
  *  page's own modules) with esbuild as the browser gets them (CSS, fonts and images left out), runs it, and writes or
- *  checks `<root>/docs/export/`. */
-export async function runDocsExport({ root, entry, check = process.argv.includes("--check") }) {
+ *  checks `<root>/docs/export/`, or `dir` (a repository with two apps' exports: paperboat's CLI and its Launcher). */
+export async function runDocsExport({ root, entry, dir = path.join(root, "docs", "export"), check = process.argv.includes("--check") }) {
   const { build } = await import("esbuild");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "docs-export-"));
   let files;
@@ -45,5 +45,5 @@ export async function runDocsExport({ root, entry, check = process.argv.includes
     });
     ({ files } = await import(pathToFileURL(out).href));
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-  return writeExport(path.join(root, "docs", "export"), files, check);
+  return writeExport(dir, files, check);
 }
