@@ -1,0 +1,209 @@
+// The docs export (docs/export.md): the JSON the docs build reads, made from the app's command list, the settings
+// schema and the message catalogue; the help ids F1 and Learn more open; a toast's Learn more. Dialog and Panel
+// driven in jsdom.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+import { commandsExport, docsExport, helpIdProblems, keysExport, keysOf, macKeys, messagesExport, settingsExport } from "../src/export.ts";
+import { HELP_DOCS, helpAtFocus, helpUrl, helpIdAt } from "../src/help.ts";
+import { staleExport, writeExport } from "../src/exportFiles.js";
+import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
+import { copiedToast, failedToast } from "../src/toast.ts";
+import { searchCommand, type Command } from "../src/commands.ts";
+import { fileMenu } from "../src/workspace/workspace.ts";
+
+const none = () => {};
+const menus = [{ id: "edit", label: "Edit" }, { id: "kernel", label: "Kernel" }];
+const commands: Command[] = [
+  { id: "edit.redo", label: "Redo", menu: "edit", group: "h", shortcut: "Ctrl Shift Z", run: none },
+  { id: "kernel.run", label: "Run the script", menu: "kernel", group: "run", shortcut: "F5, Ctrl Shift Enter", when: "a .jl script is open", run: none },
+  { id: "kernel.bp", label: "Toggle breakpoint", menu: "kernel", group: "keys", shortcut: "F9", where: "editor", run: none },
+  { id: "files.make", label: "Make a package from these…", menu: "files", group: "files", run: none },
+  searchCommand(none),
+];
+
+test("keys: one entry per key, its Mac form, its menu and where it works; the kit's say so", () => {
+  assert.deepEqual(keysOf({ shortcut: "F5, Ctrl Shift Enter" }), ["F5", "Ctrl Shift Enter"]);
+  assert.deepEqual(keysOf({ shortcut: "Ctrl ," }), ["Ctrl ,"]);
+  assert.equal(macKeys("Ctrl Alt B"), "⌘ Option B");
+  assert.equal(macKeys("Shift F11"), "Shift F11");
+  const k = keysExport("julix", "0.3.0", commands, menus);
+  assert.equal(k.schema, "paperboat-keys/1");
+  assert.deepEqual(k.keys.map((e) => e.keys), ["Ctrl Shift Z", "F5", "Ctrl Shift Enter", "F9", "Ctrl K"]);
+  assert.deepEqual(k.keys[0], { keys: "Ctrl Shift Z", mac: "⌘ Shift Z", command: "edit.redo", label: "Redo", menu: "Edit", where: "window" });
+  assert.equal(k.keys[3].where, "editor");
+  assert.equal(k.keys[4].from, "kit");
+  assert.equal(k.keys[4].menu, null);
+});
+
+test("commands: what Ctrl K lists, its menu path, keys and when; the quiet ones left out", () => {
+  const c = commandsExport("julix", "0.3.0", commands, menus).commands;
+  assert.deepEqual(c.map((x) => x.id), ["edit.redo", "kernel.run", "kernel.bp", "files.make"]);
+  assert.deepEqual(c[1], { id: "kernel.run", label: "Run the script", menu: ["Kernel"], keys: ["F5", "Ctrl Shift Enter"], when: "a .jl script is open" });
+  assert.deepEqual(c[3].menu, []);
+  const file = commandsExport("julix", "0", fileMenu({ noun: "script", workspace: null, file: false, recent: [], onNew: none, onOpenFile: none,
+    onOpenFolder: none, onSave: none, onSaveAs: none, onCloseFile: none, onCloseWorkspace: none, onSettings: none }), [{ id: "file", label: "File" }]).commands;
+  assert.ok(file.every((x) => x.from === "kit"));
+  assert.equal(file.find((x) => x.id === "file.save")?.when, "a file is open");
+});
+
+test("settings: every app's and the app's own page, with type, values or range, owner and when it applies", () => {
+  const s = settingsExport("julix", "0.3.0", { julix: "Julix" }).settings;
+  assert.ok(s.some((x) => x.key === "theme") && s.some((x) => x.key === "editor.keymap"));
+  assert.ok(!s.some((x) => x.key.startsWith("malachite.") || x.key.startsWith("launcher.")));
+  const size = s.find((x) => x.key === "editor.fontSize")!;
+  assert.deepEqual([size.type, size.default, size.range, size.app, size.page, size.applies], ["number", 12.5, [8, 32], "all", "Editor", "now"]);
+  const m = settingsExport("malachite", "0", { malachite: "Malachite" }).settings.find((x) => x.key === "malachite.files")!;
+  assert.deepEqual([m.app, m.page, m.values, m.labels], ["malachite", "Malachite", ["important", "all"], ["Important", "All"]]);
+});
+
+const msg: MessageSpec = { id: "julix.msg.save-failed", level: "error", from: "page", title: "Couldn't save {name}", detail: "{error} · the text stays",
+  params: { name: "the file", error: "why" }, meaning: "m", fix: "f" };
+
+test("messages: the words filled in, the toast's state by level, Learn more on the docs' page", () => {
+  assert.equal(fillMessage("Couldn't save {name}: {nope}", { name: "a.jl" }), "Couldn't save a.jl: {nope}");
+  assert.deepEqual(messageToast(msg, { name: "a.jl", error: "disk full" }, { app: "julix", version: "0.3.0" }), {
+    title: "Couldn't save a.jl", detail: "disk full · the text stays", state: "failed", help: `${HELP_DOCS}julix/0.3.0/help/julix.msg.save-failed.html`,
+  });
+  assert.equal(messageToast({ ...msg, level: "info" }).state, undefined);
+  const all = messagesExport("julix", "0", [msg], KIT_MESSAGES).messages;
+  assert.deepEqual(all.slice(0, 3).map((m) => [m.id, m.from]), [["julix.msg.save-failed", "page"], ["kit.msg.failed", "kit"], ["kit.msg.copied", "kit"]]);
+  assert.ok(all.slice(1).every((m) => m.from === "kit" && m.id.startsWith("kit.msg.")));
+  // a value given as null leaves its detail out (a move of several files has no "from")
+  const moved = KIT_MESSAGES.find((m) => m.id === "kit.msg.moved")!;
+  assert.deepEqual(messageToast(moved, { what: "2 files", where: "src", from: null }), { title: "Moved 2 files to src", state: "done" });
+  assert.deepEqual(messageToast(moved, { what: "a.jl", where: "src", from: "a.jl" }), { title: "Moved a.jl to src", detail: "was a.jl", state: "done" });
+});
+
+test("the kit shows its toasts from its catalogue: no words of their own in the code, every id used, every {value} declared", () => {
+  const src = path.join(import.meta.dirname, "../src");
+  const files = fs.readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && f !== "catalogue.ts");
+  const used = new Set<string>();
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(src, f), "utf8");
+    assert.doesNotMatch(text, /show\??\.?\(\{[^)]*\btitle:\s*[`"']/, `${f}: a toast with its own words`);
+    for (const m of text.matchAll(/"(kit\.msg\.[a-z0-9-]+)"/g)) used.add(m[1]);
+  }
+  for (const m of KIT_MESSAGES) {
+    assert.match(m.id, /^kit\.msg\.[a-z0-9]+(-[a-z0-9]+)*$/);
+    const holes = new Set([...`${m.title} ${"detail" in m ? m.detail : ""}`.matchAll(/\{(\w+)\}/g)].map((x) => x[1]));
+    assert.deepEqual([...holes].sort(), Object.keys(("params" in m ? m.params : undefined) ?? {}).sort(), `${m.id}: its {values} and params`);
+  }
+  // failed and copied are made by failedToast and copiedToast (toast.ts), by their words
+  assert.deepEqual(KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id) && id !== "kit.msg.failed" && id !== "kit.msg.copied"), [], "in the catalogue, used nowhere");
+});
+
+test("the kit's own toasts say what its catalogue says", () => {
+  const [failed, copied] = KIT_MESSAGES;
+  assert.deepEqual(failedToast(new Error("no room")), messageToast(failed, { error: "no room" }));
+  assert.deepEqual(copiedToast("a/b.jl", "Path"), messageToast(copied, { what: "Path", text: "a/b.jl" }));
+  // an error that names its page keeps it
+  assert.equal(failedToast(Object.assign(new Error("x"), { help: "https://h" })).help, "https://h");
+});
+
+test("help ids: the form, the app's own, once each, a parent before its child", () => {
+  assert.deepEqual(helpIdProblems("julix", [{ id: "julix.panel.figure" }, { id: "julix.dialog.settings" }, { id: "kit.msg.failed" }, { id: "julix.dialog.settings-shortcuts", parent: "julix.dialog.settings" }]), []);
+  assert.equal(helpIdProblems("julix", [{ id: "julix.panel.Figure" }]).length, 1);
+  assert.equal(helpIdProblems("julix", [{ id: "malachite.panel.notes" }]).length, 1);
+  assert.equal(helpIdProblems("julix", [{ id: "julix.panel.files" }, { id: "julix.panel.files" }]).length, 1);
+  assert.equal(helpIdProblems("julix", [{ id: "julix.panel.tab", parent: "julix.panel.files" }]).length, 1);
+  assert.throws(() => docsExport({ app: "julix", version: "0", commands: [], menus: [], ids: [{ id: "julix.thing.x", kind: "panel", title: "X" }], messages: [] }), /help ids/);
+  const files = docsExport({ app: "julix", version: "0.3.0", commands, menus, ids: [{ id: "julix.panel.figure", kind: "panel", title: "Figure" }], messages: [msg] });
+  assert.deepEqual(Object.keys(files), ["help-ids.json", "keys.json", "commands.json", "settings.json", "messages.json"]);
+  const ids = JSON.parse(files["help-ids.json"]);
+  assert.deepEqual(ids.ids.map((e: { id: string; kind: string }) => [e.id, e.kind]), [["julix.panel.figure", "panel"], ["julix.msg.save-failed", "message"]]);
+});
+
+test("F1's page: the app, its version (next for a dev build), the id", () => {
+  assert.equal(helpUrl("julix", "0.3.0", "julix.panel.figure"), "https://paperboatlab.org/docs/julix/0.3.0/help/julix.panel.figure.html");
+  assert.equal(helpUrl("julix", "", "julix.panel.figure"), "https://paperboatlab.org/docs/julix/next/help/julix.panel.figure.html");
+});
+
+test("the kit's own export is as the code makes it", () => {
+  const dir = path.join(import.meta.dirname, "../docs/export");
+  for (const f of ["help-ids.json", "keys.json", "commands.json", "settings.json", "messages.json"]) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  execFileSync(process.execPath, [path.join(import.meta.dirname, "../scripts/docs-export.ts"), "--check"], { stdio: "pipe" });
+});
+
+test("--check fails on a changed, a missing or a leftover file, and writes nothing; a write puts it right", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "export-check-"));
+  const quiet = { error: console.error, log: console.log };
+  console.error = console.log = () => {};
+  try {
+    const files = { "keys.json": "{}\n", "commands.json": "[]\n" };
+    assert.deepEqual(staleExport(dir, files), ["keys.json", "commands.json"]);
+    assert.equal(writeExport(dir, files, true), 1);
+    assert.deepEqual(fs.readdirSync(dir), [], "--check writes nothing");
+    assert.equal(writeExport(dir, files, false), 0);
+    assert.equal(writeExport(dir, files, true), 0);
+    fs.writeFileSync(path.join(dir, "keys.json"), "{ }\n");
+    assert.equal(writeExport(dir, files, true), 1);
+    assert.deepEqual(staleExport(dir, files), ["keys.json"]);
+    writeExport(dir, files, false);
+    fs.writeFileSync(path.join(dir, "old.json"), "{}");
+    assert.deepEqual(staleExport(dir, files), ["old.json"]);
+    writeExport(dir, files, false);
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["commands.json", "keys.json"]);
+  } finally {
+    Object.assign(console, quiet);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Dialog and Panel carry their help id; F1's target is the nearest around the focus", async () => {
+  const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
+  const out = path.join(import.meta.dirname, "../node_modules/.cache/export-test.mjs");
+  await build({
+    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog, Search } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  });
+  const { Dialog, Panel, HelpScope, AskDialog, Search } = await import(pathToFileURL(out).href);
+  const { act, createElement: h } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const host = document.getElementById("r")!, root = createRoot(host);
+  await act(async () => root.render(h("div", null,
+    h(Panel, { name: "Figure", help: "julix.panel.figure" }, h("button", { id: "inpanel" }, "Save")),
+    h(HelpScope, { id: "julix.dialog.trash" }, h(Dialog, { title: "Trash", onClose: none }, h("button", { id: "indialog" }, "Empty"))),
+    h(AskDialog, { ask: { title: "Rename", help: "julix.dialog.rename", ok: "Rename", run: none }, onClose: none }),
+    h("div", { className: "cm-editor", "data-help": "julix.panel.script" }, h("div", { id: "text" })),
+    h(HelpScope, { id: "julix.dialog.search" }, h(Search, { items: [], onClose: none })),
+  )));
+  assert.equal(helpIdAt(document.getElementById("inpanel")), "julix.panel.figure");
+  assert.equal(helpIdAt(document.getElementById("indialog")), "julix.dialog.trash");
+  assert.ok(host.querySelector('[data-help="julix.dialog.rename"][role="dialog"]'));
+  assert.equal(helpIdAt(document.getElementById("text"), (el) => !!el.closest(".cm-editor")), null);
+  assert.equal(helpIdAt(document.body), null);
+  assert.ok(host.querySelector('.search-box[data-help="julix.dialog.search"]'));
+  // F1: the focused panel's page, opened in the browser; in a place that keeps F1, the app's Help
+  const opened: string[] = [];
+  let helped = 0;
+  window.open = ((u: string) => { opened.push(u); return null; }) as typeof window.open;
+  Object.assign(globalThis, { window: dom.window });
+  const docs = { app: "julix", version: "next" };
+  (document.getElementById("inpanel") as HTMLElement).focus();
+  helpAtFocus(docs, () => helped++);
+  (document.getElementById("text") as HTMLElement).tabIndex = 0;
+  (document.getElementById("text") as HTMLElement).focus();
+  helpAtFocus(docs, () => helped++, (el) => !!el.closest(".cm-editor"));
+  assert.deepEqual([opened, helped], [["https://paperboatlab.org/docs/julix/next/help/julix.panel.figure.html"], 1]);
+  // a Dialog given its own help id after a render without one (and back): its hooks stay in order
+  const one = (help?: string) => h(HelpScope, { id: "julix.dialog.trash" }, h(Dialog, { title: "Trash", help, onClose: none }));
+  const said: string[] = [], error = console.error;
+  console.error = (...a: unknown[]) => void said.push(a.map(String).join(" "));
+  try {
+    await act(async () => root.render(one()));
+    await act(async () => root.render(one("julix.dialog.empty-trash")));
+    assert.ok(host.querySelector('[data-help="julix.dialog.empty-trash"]'));
+    await act(async () => root.render(one()));
+    assert.ok(host.querySelector('[data-help="julix.dialog.trash"]'));
+  } finally { console.error = error; }
+  assert.deepEqual(said.filter((s) => /Hooks/.test(s)), []);
+  await act(async () => root.unmount());
+});

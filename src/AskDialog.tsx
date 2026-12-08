@@ -12,6 +12,8 @@ import { Select, type SelectOption } from "./Select.tsx";
 
 export type Ask = {
   title: string;
+  /** Its help id (Dialog's `help`): F1 opens its page in the app's docs. */
+  help?: string;
   /** The question in words, over the field; a confirm's whole body. A function of the value typed (trimmed) and the
    *  pick: said under the field instead, as they change (where the answer goes, what it will be called). */
   note?: ReactNode | ((value: string, choice?: string) => ReactNode);
@@ -48,7 +50,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
     void ask.run(ask.label ? value.trim() : "", ask.choices ? choice : undefined);
   };
   return (
-    <Dialog title={ask.title} onClose={onClose}
+    <Dialog help={ask.help} title={ask.title} onClose={onClose}
       actions={<><Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>{ask.ok}</Key><Key shortcut="Esc" onClick={onClose}>Cancel</Key></>}>
       {ask.note && typeof ask.note !== "function" && <p>{ask.note}</p>}
       {ask.label && (

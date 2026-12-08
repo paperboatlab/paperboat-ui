@@ -28,6 +28,8 @@ export type NotchAvoid = string | { selector: string; yieldTo?: boolean };
 export type NotchHandle = { toggle: () => void };
 
 export type NotchProps = {
+  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  help?: string;
   /** The bay's edge it lives in. */
   edge?: NotchEdge;
   /** Its name, for the key at rest and the group open ("Run controls"). */
@@ -85,7 +87,7 @@ function measure(bay: HTMLElement, avoid: NotchAvoid[]) {
 const isPeek = (p: ReactNode | NotchPeek): p is NotchPeek =>
   typeof p === "object" && p !== null && !("$$typeof" in p) && !(Symbol.iterator in p) && !("then" in p);
 
-export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown, idleMs = NOTCH_IDLE_MS, open: controlled, onOpenChange, openOn, avoid = [], size = NOTCH_SIZE, peek, children, drops, handle }: NotchProps) {
+export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys: shown, idleMs = NOTCH_IDLE_MS, open: controlled, onOpenChange, openOn, avoid = [], size = NOTCH_SIZE, peek, children, drops, handle }: NotchProps) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const layer = useRef<HTMLDivElement>(null), mark = useRef<HTMLSpanElement>(null), peekKey = useRef<HTMLButtonElement>(null);
@@ -237,7 +239,7 @@ export function Notch({ edge = "bottom", label, shortcut = CTRL_DOT, keys: shown
   const keys = shortcut ? describe(shortcut) : shown;
   return (
     <span ref={mark} className="notch-mark">
-      <div ref={layer} className="notch" data-edge={edge} data-open={open || undefined} style={style}
+      <div ref={layer} className="notch" data-help={help} data-edge={edge} data-open={open || undefined} style={style}
         onPointerEnter={() => { if (!latest.current.open) set(true); timer.current?.arm(); }} onPointerLeave={() => timer.current?.arm()}
         onFocus={(e) => { if (!layer.current?.contains(e.relatedTarget as Node)) ctl.current!.focusIn(e.relatedTarget, (e.target as Element) === peekKey.current); }}
         onBlur={(e) => { if (!layer.current?.contains(e.relatedTarget as Node)) { ctl.current!.focusOut(); timer.current?.arm(); } }}>

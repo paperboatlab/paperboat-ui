@@ -21,8 +21,8 @@ export const SWITCH_CHORD: Chord = { key: "a", alt: true };
 
 /** Show files and Switch app… for the app's registry (the menu bar, Ctrl K, Settings › Shortcuts), in `menu`. */
 export const hubCommands = ({ menu = "view", group = "hub", onFiles, onSwitch }: { menu?: string; group?: string; onFiles: () => void; onSwitch: () => void }): Command[] => [
-  { id: "hub.files", label: "Show files", menu, group, shortcut: "Ctrl Shift E", chord: FILES_CHORD, run: onFiles },
-  { id: "hub.switch", label: "Switch app…", menu, group, shortcut: "Alt A", chord: SWITCH_CHORD, run: onSwitch },
+  { from: "kit", id: "hub.files", label: "Show files", menu, group, shortcut: "Ctrl Shift E", chord: FILES_CHORD, run: onFiles },
+  { from: "kit", id: "hub.switch", label: "Switch app…", menu, group, shortcut: "Alt A", chord: SWITCH_CHORD, run: onSwitch },
 ];
 
 const trim = (p: string) => p.replace(/[\\/]+$/, "");

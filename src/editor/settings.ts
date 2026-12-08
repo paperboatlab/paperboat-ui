@@ -55,6 +55,6 @@ export const KEYMAPS: readonly { value: EditorSettings["keymap"]; label: string;
  */
 export const editorKeyCommands = (settings: EditorSettings, onSettings: (next: EditorSettings) => void, menu = "edit", group = "keys"): AppCommand[] =>
   KEYMAPS.map((k) => ({
-    id: `editor.keys.${k.value}`, label: `Editor keys: ${k.label}`, menu, group, checked: settings.keymap === k.value,
+    from: "kit" as const, id: `editor.keys.${k.value}`, label: `Editor keys: ${k.label}`, menu, group, checked: settings.keymap === k.value,
     run: () => { if (settings.keymap !== k.value) onSettings({ ...settings, keymap: k.value }); },
   }));

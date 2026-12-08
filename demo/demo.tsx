@@ -9,7 +9,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import { DocStates, Editor, EditorTabs, DEFAULT_EDITOR_SETTINGS, DEFAULT_EDITOR_THEME, EDITOR_THEMES, afterClose, keepTab, languageFor, openTab, orderTabs, tabMenu, type EditorSettings, type TabStrip } from "../src/editor/index.ts";
 import { FileTree, type FileEntry } from "../src/files/index.ts";
-import { About, AppMark, AskDialog, ChoiceList, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, SplitKey, Switch, Tabs, Tag, ThemePicker, Toasts, useTheme, useToasts, type Theme } from "../src/index.ts";
+import { About, AppMark, AskDialog, ChoiceList, Dialog, Icon, Key, Menu, MenuKey, Notifications, Panel, PanelsKey, Pill, Popover, Rail, RemoveKey, RuntimesKey, Search, Segmented, Spinner, SplitKey, Switch, Tabs, Tag, ThemePicker, Toasts, helpUrl, useTheme, useToasts, type Theme } from "../src/index.ts";
 
 const RUNTIMES: Runtime[] = [
   { id: "jl", name: "Julia 1.11.6", lang: "julia@1.11.6", state: "busy", via: "podman", up: 2520, memory: 1.2e9, cpu: 87, now: "cell [4] in step-response-5cm · 0.6 s", note: "used by 5 cells in 3 notes", onInterrupt: () => {}, onRestart: () => {}, onStop: () => {} },
@@ -248,6 +248,7 @@ function Demo() {
               <Key onClick={() => setAbout("articula")}>About</Key>
               <Key onClick={() => show({ title: "Pulled julia", detail: "ghcr.io/paperboatlab/julia · 412 MB", state: "done" })}>Toast</Key>
               <Key onClick={() => notes.fail(new Error("no network"), "Pull failed")}>Failed toast</Key>
+              <Key onClick={() => show({ title: "This folder is an example", detail: "Copy it to change it", state: "failed", help: helpUrl("julix", "next", "julix.msg.example-locked") })}>Toast with Learn more</Key>
               <Key onClick={() => notes.copy("~/lab/tank-rig/level-loop.psf", "Path")}>Copy path</Key>
               <Key onClick={() => show({ title: "Opened level-loop on tank-rig", detail: "found at stations/tank-rig.pst; Save keeps the new place", state: "done", actions: [{ label: "Save", run: () => show({ title: "Saved", detail: "level-loop.psf", state: "done" }) }] })}>Toast with a key</Key>
               <Key onClick={() => show({ title: "tank-rig is 0.3.0; level-loop was made on 0.2.0", detail: "2 of its changes don't fit the new version", state: "warning", actions: [{ label: "Review", primary: true, run: () => {} }] })}>Warning</Key>

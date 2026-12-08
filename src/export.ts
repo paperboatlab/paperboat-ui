@@ -1,0 +1,109 @@
+// What an app exports for its docs (docs/export.md): its help ids, keys, Ctrl K commands, settings and messages, as
+// JSON made from the same command list, settings schema and message catalogue the app runs on, so the reference pages
+// can't drift from the app. Pure: the app's `npm run docs:export` writes what `docsExport` returns.
+import type { Command, Menu } from "./commands.ts";
+import type { MessageSpec } from "./catalogue.ts";
+import { HELP_ID, type HelpKind } from "./help.ts";
+import { SETTINGS, type SettingSpec } from "./workspace/settings.ts";
+
+/** Each file's head. */
+type Head = { schema: string; app: string; version: string };
+const head = (schema: string, app: string, version: string): Head => ({ schema, app, version });
+
+/** One help id of the app's interface: `parent`, a panel inside a page or a tab in a dialog. In window order. */
+export type HelpEntry = { id: string; kind: Exclude<HelpKind, "message">; title: string; parent?: string };
+
+export type KeyEntry = { keys: string; mac: string; command: string; label: string; menu: string | null; where: string; from?: "kit" };
+export type CommandEntry = { id: string; label: string; menu: string[]; keys: string[]; when?: string; from?: "kit" };
+export type SettingEntry = {
+  key: string; type: "string" | "number" | "boolean" | "object"; default: unknown; values?: readonly unknown[]; labels?: readonly string[];
+  range?: readonly [number, number]; app: string; page: string; section: string; label: string; hint?: string; applies?: string;
+};
+export type MessageEntry = Omit<MessageSpec, "from"> & { from: "page" | "server" | "kit" };
+
+/** A command's keys, one per key: "F5, Ctrl Shift Enter" is two; "Ctrl ," is one (its comma is the key). */
+export const keysOf = (c: Pick<Command, "shortcut">): string[] => (c.shortcut ?? "").split(/,\s+/).map((k) => k.trim()).filter(Boolean);
+
+/** The same key on a Mac: Ctrl is ⌘, Alt is Option ("Ctrl Shift Z" → "⌘ Shift Z"). */
+export const macKeys = (keys: string): string => keys.split(" ").map((w) => (w === "Ctrl" ? "⌘" : w === "Alt" ? "Option" : w)).join(" ");
+
+const menuLabel = (menus: Menu[], id: string) => menus.find((m) => m.id === id)?.label ?? null;
+const kit = (c: { from?: "kit" }) => (c.from === "kit" ? { from: "kit" as const } : {});
+
+/** keys.json: the standard keymap (Vim and Helix are linked from the docs, not exported), one entry per key. */
+export function keysExport(app: string, version: string, commands: Command[], menus: Menu[]) {
+  const keys: KeyEntry[] = commands.flatMap((c) => keysOf(c).map((k) => ({
+    keys: k, mac: macKeys(k), command: c.id, label: c.label, menu: menuLabel(menus, c.menu), where: c.where ?? "window", ...kit(c),
+  })));
+  return { ...head("paperboat-keys/1", app, version), keys };
+}
+
+/** commands.json: what Ctrl K lists (not the quiet ones), with the menu it sits in, its keys and when it can run. */
+export function commandsExport(app: string, version: string, commands: Command[], menus: Menu[]) {
+  const list: CommandEntry[] = commands.filter((c) => !c.quiet).map((c) => {
+    const m = menuLabel(menus, c.menu);
+    return { id: c.id, label: c.label, menu: m ? [m] : [], keys: keysOf(c), ...(c.when ? { when: c.when } : {}), ...kit(c) };
+  });
+  return { ...head("paperboat-commands/1", app, version), commands: list };
+}
+
+/** Settings' page names, by a SettingSpec's `page`: the app's own page is its label. */
+const PAGES: Record<string, string> = { general: "General", editor: "Editor" };
+/** settings.json: the settings `pages` shows (every app's, "general" and "editor", and the app's own). `app` is "all"
+ *  for every app's. */
+export function settingsExport(app: string, version: string, pages: Record<string, string> = {}, settings: readonly SettingSpec[] = SETTINGS) {
+  const label = { ...PAGES, ...pages };
+  const list: SettingEntry[] = settings.filter((s) => s.page in label).map((s) => ({
+    key: s.key, type: typeof s.default as SettingEntry["type"], default: s.default,
+    ...(s.values ? { values: s.values } : {}), ...(s.labels ? { labels: s.labels } : {}), ...(s.range ? { range: s.range } : {}),
+    app: s.page === "general" || s.page === "editor" ? "all" : s.page, page: label[s.page], section: s.section, label: s.label,
+    ...(s.hint ? { hint: s.hint } : {}), ...(s.applies ? { applies: s.applies } : {}),
+  }));
+  return { ...head("paperboat-settings/1", app, version), settings: list };
+}
+
+/** messages.json: the app's catalogue, then the kit's messages it shows (`from: "kit"`). */
+export function messagesExport(app: string, version: string, messages: readonly MessageSpec[], kitMessages: readonly MessageSpec[] = []) {
+  const list: MessageEntry[] = [...messages, ...kitMessages.map((m) => ({ ...m, from: "kit" as const }))];
+  return { ...head("paperboat-messages/1", app, version), messages: list };
+}
+
+/** help-ids.json: the interface's ids in window order, then every message's. */
+export function helpIdsExport(app: string, version: string, ids: HelpEntry[], messages: readonly MessageSpec[]) {
+  return {
+    ...head("paperboat-help-ids/1", app, version),
+    ids: [...ids, ...messages.map((m) => ({ id: m.id, kind: "message" as const, title: m.title }))],
+  };
+}
+
+/** What is wrong with an export's ids: one not of the form, one twice, one not the app's (the kit's `kit.`
+ *  aside), a parent that isn't listed before it. Empty when all is well. */
+export function helpIdProblems(app: string, ids: { id: string; parent?: string }[]): string[] {
+  const seen = new Set<string>(), out: string[] = [];
+  for (const e of ids) {
+    if (!HELP_ID.test(e.id)) out.push(`${e.id}: not <app>.<panel|dialog|page|msg>.<kebab-name>`);
+    else if (!e.id.startsWith(`${app}.`) && !e.id.startsWith("kit.")) out.push(`${e.id}: not ${app}'s`);
+    if (seen.has(e.id)) out.push(`${e.id}: twice`);
+    if (e.parent && !seen.has(e.parent)) out.push(`${e.id}: its parent ${e.parent} isn't listed before it`);
+    seen.add(e.id);
+  }
+  return out;
+}
+
+/** Everything an app exports, by file name: `docs/export/<name>` in the app's repository. Throws on a bad id. */
+export function docsExport(o: {
+  app: string; version: string; commands: Command[]; menus: Menu[]; ids: HelpEntry[]; messages: readonly MessageSpec[];
+  kitMessages?: readonly MessageSpec[]; pages?: Record<string, string>; settings?: readonly SettingSpec[];
+}): Record<string, string> {
+  const all = [...o.ids, ...o.messages, ...(o.kitMessages ?? [])];
+  const problems = helpIdProblems(o.app, all);
+  if (problems.length) throw new Error(`help ids:\n${problems.join("\n")}`);
+  const files = {
+    "help-ids.json": helpIdsExport(o.app, o.version, o.ids, [...o.messages, ...(o.kitMessages ?? [])]),
+    "keys.json": keysExport(o.app, o.version, o.commands, o.menus),
+    "commands.json": commandsExport(o.app, o.version, o.commands, o.menus),
+    "settings.json": settingsExport(o.app, o.version, o.pages, o.settings),
+    "messages.json": messagesExport(o.app, o.version, o.messages, o.kitMessages),
+  };
+  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, `${JSON.stringify(v, null, 2)}\n`]));
+}

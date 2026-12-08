@@ -1,0 +1,148 @@
+# What the apps export for the docs
+
+Each app writes five JSON files that the docs build reads, so the reference pages (Shortcuts, Ctrl K
+commands, Settings, Messages, and every help id of the Interface reference) are generated from the code and
+can't drift. The kit builds them (`src/export.ts`); an app's `npm run docs:export` calls it with the app's own
+command list, menus and message catalogue and writes them to `docs/export/` in the app's repository.
+
+Every file starts with the same head:
+
+```json
+{ "schema": "paperboat-keys/1", "app": "julix", "version": "0.3.0" }
+```
+
+- `schema`: the shape's name and its number. A change that drops or renames a field raises the number.
+- `app`: the app's manifest name (`julix`, `malachite`, `articula`, `simplicial`, `launcher`).
+- `version`: the app's version as in its `package.json`.
+
+What the kit makes the same in every app (the File menu, Ctrl K, Focus mode, preview tabs, its own messages) carries
+`"from": "kit"` in keys, commands and messages, the way a setting every app shares carries `"app": "all"`; an entry
+without `from` is the app's own. The kit exports its own files too, with `"app": "kit"`, in paperboat-ui's
+`docs/export/` (`npm run docs:export` there), for the platform's docs.
+
+The files are committed. The docs build reads them at the release's tag for `/docs/<app>/<version>/`
+and from `main` for `/docs/<app>/next/`. CI runs `npm run docs:export -- --check`, which fails when a file
+differs from what the code makes now, is missing, or is left over (a `.json` the code no longer makes).
+
+What an app writes is data: its help ids, its command list and menus, its message catalogue. The behaviour is the
+kit's:
+
+- `npm run docs:export` is `runDocsExport({ root, entry })` (`@paperboatlab/ui/export/files`): `entry` is a few lines
+  of TypeScript that export `files = docsExport({ … })` from the page's own modules; the kit bundles it, runs it and
+  writes or checks `docs/export/`.
+- F1 is `helpAtFocus({ app, version }, openHelp, keep)`: the page of the panel or dialog with the focus (its
+  `data-help`, from `Panel`'s and `Dialog`'s `help`, a `HelpScope` around a kit dialog, or `Notch`'s `help`), opened in
+  the browser; else, or where `keep` says F1 is the app's own (a script's text), the app's Help. Only the key does
+  this: Help… from a menu or Ctrl K opens Help.
+- Learn more is a catalogue message's toast: `messageToast(spec, params, { app, version })` gives it its `help`
+  link, and `failedToast` keeps the `help` of an error that carries one (a server's refusal that names its message).
+
+## Help ids: `help-ids.json` (`paperboat-help-ids/1`)
+
+```json
+{ "schema": "paperboat-help-ids/1", "app": "julix", "version": "0.3.0",
+  "ids": [
+    { "id": "julix.panel.figure", "kind": "panel", "title": "Figure" },
+    { "id": "julix.dialog.settings-shortcuts", "kind": "dialog", "title": "Shortcuts", "parent": "julix.dialog.settings" },
+    { "id": "julix.dialog.settings", "kind": "dialog", "title": "Settings" },
+    { "id": "julix.msg.read-only-folder", "kind": "message", "title": "This folder is an example" }
+  ] }
+```
+
+- `id`: `<app>.<kind>.<name>`, kebab-case `<name>`; stable: once shipped, an id is never renamed or reused.
+- `kind`: `panel`, `dialog`, `page` (a whole view, as Start) or `message`.
+- `title`: what the app calls it, as shown.
+- `parent` (optional): the id it sits in: a panel inside a page, a tab in a dialog. Listed after its parent.
+- Order: the panels and pages in window order (left to right, top to bottom), then the dialogs, then the
+  messages in catalogue order.
+
+Every id the app uses is here and every id here is used (a test in the app). The docs build fails when an id
+has no page: a `panel`, `dialog` or `page` in the Interface reference, a `message` in Messages.
+
+**Where F1 and Learn more go:** `https://paperboatlab.org/docs/<app>/<version>/help/<id>.html`, `<version>`
+being `next` for a build that isn't a release. The docs build writes one small page per id there, which
+redirects to the section that documents it, so the docs can move a section without the apps changing.
+
+## Key bindings: `keys.json` (`paperboat-keys/1`)
+
+The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps are documented by a link, not exported.
+
+```json
+{ "schema": "paperboat-keys/1", "app": "julix", "version": "0.3.0",
+  "keys": [
+    { "keys": "Ctrl Shift Z", "mac": "⌘ Shift Z", "command": "edit.redo", "label": "Redo", "menu": "Edit", "where": "window" },
+    { "keys": "F9", "mac": "F9", "command": "kernel.bp", "label": "Toggle breakpoint", "menu": "Kernel", "where": "editor" }
+  ] }
+```
+
+- `keys`: as written everywhere (`Ctrl Shift O`, never `Ctrl+O`); a sequence is two strokes, `Ctrl K Ctrl O`.
+  A command with two keys (`F5, Ctrl Shift Enter`) has one entry per key.
+- `mac`: the same key on a Mac: `Ctrl` is `⌘`, `Alt` is `Option`, the rest as written.
+- `command`: the command's id (as in `commands.json`).
+- `label`: the command's words, as the menu shows them.
+- `menu`: the menu it sits in, by its label; `null` for one in no menu.
+- `where` it applies: `window` (anywhere in the window), or only while the focus is in `editor`, `files`,
+  `console`, `canvas`, `debug` (a debug run waits) or `dialog`.
+
+## Ctrl K commands: `commands.json` (`paperboat-commands/1`)
+
+```json
+{ "schema": "paperboat-commands/1", "app": "julix", "version": "0.3.0",
+  "commands": [
+    { "id": "kernel.run", "label": "Run the script", "menu": ["Kernel"], "keys": ["F5", "Ctrl Shift Enter"] },
+    { "id": "files.makePackage", "label": "Make a package from these…", "menu": [], "keys": [], "when": "files are chosen in Files" },
+    { "id": "file.save", "label": "Save", "menu": ["File"], "keys": ["Ctrl S"], "when": "a file is open", "from": "kit" }
+  ] }
+```
+
+- `id`, `label`: as the registry has them; a label that names the open file is exported as it reads with none
+  open ("Run the script").
+- `menu`: the menu path, outermost first (`["View", "Theme"]`); `[]` for one only Ctrl K lists.
+- `keys`: its shortcuts, as in `keys.json`.
+- `when` (optional): when it can run, in plain words ("a .jl script is open", "a debug run waits"). Without it: always.
+- Commands Ctrl K leaves out (`quiet`) and those made from data (one per example) are not listed.
+
+## Settings: `settings.json` (`paperboat-settings/1`)
+
+```json
+{ "schema": "paperboat-settings/1", "app": "julix", "version": "0.3.0",
+  "settings": [
+    { "key": "editor.fontSize", "type": "number", "default": 12.5, "range": [8, 32],
+      "app": "all", "page": "Editor", "section": "Look", "label": "Size", "applies": "now" },
+    { "key": "editor.keymap", "type": "string", "default": "standard", "values": ["standard", "vim", "helix"],
+      "labels": ["Standard", "Vim", "Helix"], "app": "all", "page": "Editor", "section": "Keys", "label": "Keys" }
+  ] }
+```
+
+- `key`: the key in `$PAPERBOAT_HOME/settings.json`.
+- `type`: `string`, `number`, `boolean` or `object`.
+- `default`; and what it takes: `values` (one of them, with their `labels` as Settings shows them when it
+  has them) or `range` (a number from, to); neither: any value of its type.
+- `app`: the app that owns it, `all` for every app's (General, Editor).
+- `page`, `section`, `label`, `hint`: where Settings shows it and its words.
+- `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.
+- An app's file holds the settings it shows: every app's, and its own.
+
+## Messages: `messages.json` (`paperboat-messages/1`)
+
+```json
+{ "schema": "paperboat-messages/1", "app": "julix", "version": "0.3.0",
+  "messages": [
+    { "id": "julix.msg.save-failed", "level": "error", "from": "page",
+      "title": "Couldn't save {name}", "detail": "{error} · the text stays in the editor",
+      "params": { "name": "the script's file name", "error": "why, in the system's words" },
+      "meaning": "Julix couldn't write the script to disk. What you typed is still in the editor.",
+      "fix": "Check that the folder is still there and writable; Julix tries again after your next pause." }
+  ] }
+```
+
+- `id`: the message's help id (also in `help-ids.json`).
+- `level`: `error`, `warning`, `info` or `done`.
+- `from`: `page` (a toast, notice or dialog the page shows), `server` (the app's server sends it) or `kit` (the
+  kit shows it the same in every app; its id is `kit.msg.<name>`).
+- `title`, `detail`: the text as shown, `{name}` where a value goes; `detail` may be absent.
+- `params`: what each `{name}` holds.
+- `meaning`: what it means; `fix`: what to do. Plain sentences, for the Messages page.
+
+The platform's own messages (the CLI, paperboatd, the Launcher) come next, as the same `messages.json` from the
+`paperboat` repository: `"app": "paperboat"`, and `"launcher"` for the Launcher's own UI.

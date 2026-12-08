@@ -16,7 +16,7 @@ import { Key, RemoveKey } from "./Key.tsx";
 import { Spinner } from "./Spinner.tsx";
 import { ago, copiedToast, failedToast, leaves, ms, record, type Note, type NoteAction, type ToastState } from "./toast.ts";
 
-export type Toast = { id: number; title: string; detail?: string; state?: ToastState; actions?: NoteAction[] };
+export type Toast = { id: number; title: string; detail?: string; state?: ToastState; actions?: NoteAction[]; help?: string };
 export type { Note, NoteAction };
 const OUT_MS = 450; // fade on --motion (150), then close up on --glide (300)
 
@@ -51,6 +51,11 @@ function Mark({ state }: { state?: ToastState }) {
   return null;
 }
 
+/** Learn more: the message's page in the docs, in the browser. */
+function More({ help }: { help?: string }) {
+  return help ? <a className="toast-more" href={help} target="_blank" rel="noopener noreferrer">Learn more</a> : null;
+}
+
 function Actions({ actions, after }: { actions?: NoteAction[]; after?: () => void }) {
   if (!actions?.length) return null;
   return (
@@ -74,7 +79,7 @@ function ToastView({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
     <div className={`toast-slot${out ? " out" : ""}`}><div>
       <div className={`toast${toast.state === "failed" ? " failed" : ""}`} role={toast.state === "failed" ? "alert" : "status"} {...hold}>
         <Mark state={toast.state} />
-        <div><b>{toast.title}</b>{toast.detail && <small>{toast.detail}</small>}<Actions actions={toast.actions} after={leave} /></div>
+        <div><b>{toast.title}</b>{toast.detail && <small>{toast.detail}</small>}<More help={toast.help} /><Actions actions={toast.actions} after={leave} /></div>
         <RemoveKey label="Dismiss" onClick={leave} />
       </div>
     </div></div>
@@ -113,7 +118,7 @@ export function Notifications({ log, seenAt, markSeen, clearLog }: { log: Note[]
               {log.map((n) => (
                 <li key={n.id} className={n.state === "failed" ? "failed" : ""}>
                   <Mark state={n.state} />
-                  <div><b>{n.title}</b>{n.detail && <small>{n.detail}</small>}<Actions actions={n.actions} after={() => setOpen(false)} /></div>
+                  <div><b>{n.title}</b>{n.detail && <small>{n.detail}</small>}<More help={n.help} /><Actions actions={n.actions} after={() => setOpen(false)} /></div>
                   <time dateTime={new Date(n.at).toISOString()}>{ago(n.at, now)}</time>
                 </li>
               ))}

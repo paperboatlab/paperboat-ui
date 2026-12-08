@@ -25,39 +25,42 @@ export type SettingSpec = {
   section: string;
   /** "theme": the theme's miniature windows, not a row. */
   view?: "theme";
+  /** When a change takes effect, for the docs: at once (every app follows the file live), the next run, or after a
+   *  restart. Left out: not said. */
+  applies?: "now" | "next run" | "restart";
   /** Where this setting was kept before (this page's localStorage keys): moved into the file once. */
   legacy?: readonly string[];
 };
 
 export const SETTINGS = [
-  { key: "theme", default: "system", values: ["light", "dark", "system"] satisfies readonly Theme[], page: "general", section: "Theme", view: "theme",
+  { key: "theme", applies: "now", default: "system", values: ["light", "dark", "system"] satisfies readonly Theme[], page: "general", section: "Theme", view: "theme",
     label: "Theme", hint: "Applies to every Paperboat app", legacy: ["paperboat.theme", "articula.theme"] },
-  { key: "scale", default: 1, values: SCALES, page: "general", section: "Size", label: "Interface scale", hint: "Applies to every Paperboat app",
+  { key: "scale", applies: "now", default: 1, values: SCALES, page: "general", section: "Size", label: "Interface scale", hint: "Applies to every Paperboat app",
     labels: ["Compact 75 %", "Default 100 %", "Large 125 %"], legacy: ["paperboat.scale", "articula.scale"] },
-  { key: "open", default: "morph", values: OPEN_MODES, page: "general", section: "Other apps", label: "Open other apps' files", labels: ["Morph in this window", "New window"],
+  { key: "open", applies: "now", default: "morph", values: OPEN_MODES, page: "general", section: "Other apps", label: "Open other apps' files", labels: ["Morph in this window", "New window"],
     hint: "Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app" },
-  { key: "keepMinutes", default: KEEP_MINUTES, range: [0, KEEP_MINUTES_MAX], page: "general", section: "Other apps", label: "Keep the previous app running",
+  { key: "keepMinutes", applies: "now", default: KEEP_MINUTES, range: [0, KEEP_MINUTES_MAX], page: "general", section: "Other apps", label: "Keep the previous app running",
     hint: "Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most" },
   // the editor's (every app with an editor): drawn by the kit's EditorSettingsPane, read by editorOf
-  { key: "editor.theme", default: "fleet", page: "editor", section: "Look", label: "Theme" },
-  { key: "editor.font", default: "mono", values: ["mono", "system", "serif"], page: "editor", section: "Look", label: "Font" },
-  { key: "editor.fontSize", default: 12.5, range: [8, 32], page: "editor", section: "Look", label: "Size" },
-  { key: "editor.lineHeight", default: 20, range: [12, 48], page: "editor", section: "Look", label: "Line height" },
-  { key: "editor.tabSize", default: 4, range: [1, 8], page: "editor", section: "Code", label: "Tab size" },
-  { key: "editor.wrap", default: false, page: "editor", section: "Code", label: "Wrap lines" },
-  { key: "editor.autocomplete", default: true, page: "editor", section: "Code", label: "Autocomplete" },
-  { key: "editor.brackets", default: true, page: "editor", section: "Code", label: "Close brackets" },
-  { key: "editor.lint", default: true, page: "editor", section: "Code", label: "Lint" },
-  { key: "editor.keymap", default: "standard", values: ["standard", "vim", "helix"], page: "editor", section: "Keys", label: "Keys" },
-  { key: "editor.previewTabs", default: true, page: "editor", section: "Tabs", label: "Preview tabs",
+  { key: "editor.theme", applies: "now", default: "fleet", page: "editor", section: "Look", label: "Theme" },
+  { key: "editor.font", applies: "now", default: "mono", values: ["mono", "system", "serif"], page: "editor", section: "Look", label: "Font" },
+  { key: "editor.fontSize", applies: "now", default: 12.5, range: [8, 32], page: "editor", section: "Look", label: "Size" },
+  { key: "editor.lineHeight", applies: "now", default: 20, range: [12, 48], page: "editor", section: "Look", label: "Line height" },
+  { key: "editor.tabSize", applies: "now", default: 4, range: [1, 8], page: "editor", section: "Code", label: "Tab size" },
+  { key: "editor.wrap", applies: "now", default: false, page: "editor", section: "Code", label: "Wrap lines" },
+  { key: "editor.autocomplete", applies: "now", default: true, page: "editor", section: "Code", label: "Autocomplete" },
+  { key: "editor.brackets", applies: "now", default: true, page: "editor", section: "Code", label: "Close brackets" },
+  { key: "editor.lint", applies: "now", default: true, page: "editor", section: "Code", label: "Lint" },
+  { key: "editor.keymap", applies: "now", default: "standard", values: ["standard", "vim", "helix"], page: "editor", section: "Keys", label: "Keys" },
+  { key: "editor.previewTabs", applies: "now", default: true, page: "editor", section: "Tabs", label: "Preview tabs",
     hint: "A file you open to look at shows in one italic tab, and the next one takes its place; an edit or a double click keeps it" },
   // the user's own editor themes, by name: a base and the colours it changes (ThemeSpec)
-  { key: "editor.themes", default: {}, page: "editor", section: "Look", label: "Your themes" },
-  { key: "malachite.noteSize", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", section: "Note text", label: "Note text size",
+  { key: "editor.themes", applies: "now", default: {}, page: "editor", section: "Look", label: "Your themes" },
+  { key: "malachite.noteSize", applies: "now", default: 1, values: [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6], page: "malachite", section: "Note text", label: "Note text size",
     hint: "Ctrl = and Ctrl - in a note, or the size in its foot", labels: ["80 %", "90 %", "100 %", "110 %", "125 %", "140 %", "160 %"], legacy: ["malachite.noteSize"] },
-  { key: "malachite.files", default: "important", values: ["important", "all"], page: "malachite", section: "Files", label: "Files shows",
+  { key: "malachite.files", applies: "now", default: "important", values: ["important", "all"], page: "malachite", section: "Files", label: "Files shows",
     hint: "Important: the hub's notes and what they use; All: every file in the hub", labels: ["Important", "All"], legacy: ["malachite.files"] },
-  { key: "simplicial.minimap", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
+  { key: "simplicial.minimap", applies: "now", default: true, page: "simplicial", section: "Canvas", label: "Minimap", hint: "The small map of the whole flow, at the Flow's corner",
     legacy: ["simplicial.minimap"] },
   { key: "launcher.updates", default: "off", values: ["off", "ask"], page: "launcher", section: "Updates", label: "Automatic updates",
     hint: "Check and ask: looks for a newer release at start and every six hours, and asks before it installs. Nothing installs on its own", labels: ["Off", "Check and ask"],

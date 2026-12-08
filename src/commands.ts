@@ -38,8 +38,17 @@ export type Command = {
   icon?: IconName;
   /** A submenu (Open recent): the item opens it instead of running. One level at most. */
   sub?: MenuEntry[];
+  /** "kit": the kit makes it the same in every app (fileMenu, Ctrl K, Focus mode); the docs export says so. */
+  from?: "kit";
+  /** Where its keys work (docs/export.md): anywhere in the window (the default), or only while the focus is there. */
+  where?: KeyScope;
+  /** When it can run, in plain words ("a .jl script is open"), for the docs. */
+  when?: string;
   run: () => void;
 };
+
+/** Where a key works: the whole window, or only while the focus is in one place. */
+export type KeyScope = "window" | "editor" | "files" | "console" | "canvas" | "debug" | "dialog";
 
 /** One example, as `paperboat example list --app <app> --json` gives it (paperboat#72). A package's (paperboat#296)
  *  has its `package` and `version`; `source` is "package", "local" (added loose), "examples" (paperboat-examples) or
@@ -58,7 +67,7 @@ export type Example = {
 export function exampleCommands(examples: Example[], open: (id: string) => void, offer?: (e: Example) => void): Command[] {
   const have = new Set(examples.filter((e) => !toInstall(e)).map((e) => e.id));
   const row = (e: Example, to: boolean): Command => ({
-    id: `example:${e.id}`, label: `Open example: ${e.name}`, menu: "examples", group: to ? EXAMPLES_TO_INSTALL : "examples",
+    from: "kit", id: `example:${e.id}`, label: `Open example: ${e.name}`, menu: "examples", group: to ? EXAMPLES_TO_INSTALL : "examples",
     meta: exampleDetail(e), run: () => (to ? offer?.(e) : open(e.id)),
   });
   return [
@@ -127,6 +136,11 @@ export const isEnabled = (c: Command): boolean => (typeof c.enabled === "functio
 
 /** The key the command search opens with. One place to change it. */
 export const SEARCH_CHORD: Chord = { key: "k", ctrl: true };
+
+/** View › Search… (Ctrl K) for the app's registry: quiet, as Ctrl K doesn't list itself. */
+export const searchCommand = (toggle: () => void, menu = "view", group = "search"): Command => ({
+  from: "kit", id: "view.search", label: "Search…", menu, group, shortcut: "Ctrl K", chord: SEARCH_CHORD, quiet: true, run: toggle,
+});
 
 type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string };
 

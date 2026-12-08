@@ -78,7 +78,7 @@ export function keepTab<S extends TabStrip>(strip: S, path: string): S {
  *  strip Enter keeps the shown preview. Its menu, "tabs", is in no app's bar (as Open example), so only Ctrl K lists it. */
 export function keepCommand({ current, preview }: { current: string | null; preview: string | null }, keep: (path: string) => void, menu = "tabs", group = "tabs"): Command {
   const on = preview !== null && preview === current;
-  return { id: "tab.keep", label: "Keep open", menu, group, enabled: on, why: "The shown tab isn't a preview", run: () => { if (on) keep(preview); } };
+  return { from: "kit", id: "tab.keep", label: "Keep open", menu, group, enabled: on, why: "The shown tab isn't a preview", when: "the shown tab is a preview", run: () => { if (on) keep(preview); } };
 }
 
 /** The tabs a close removes, in strip order. */
