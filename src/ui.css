@@ -452,12 +452,33 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 /* ── the app's bar: the window's first row (.win > .bar), --bar-height tall. Its lockup (the mark and the name), the
    menus, the open file centred (its folder muted, an unsaved dot), then the right end after a rule (.lsep) ── */
 .win > .bar { position: relative; min-width: 0; height: var(--bar-height); display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-3) 0 var(--space-4); background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.win > .bar > * { flex-shrink: 0; }   /* out of room, the bar folds (useBarFit) rather than squeezing its parts */
 .win > .bar .lk { display: inline-flex; align-items: center; gap: var(--space-2); }
 .win > .bar .wm { font: 600 var(--size-lg) var(--font-brand); letter-spacing: -0.01em; white-space: nowrap; }
 .win > .bar .proj { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; font: var(--size-xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
 .win > .bar .proj u { text-decoration: none; color: var(--text); }
 .win > .bar .proj .dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .win > .bar .bend { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+/* a bar too narrow for its keys (useBarFit, measured): icons only. The menus fold into one Menu key, a key's label
+   (.bar-label) goes and the key keeps its icon; "bare", still short of room: the wordmark goes and the gaps tighten (the
+   mark stays). A key that shows only its icon names itself in the kit's tooltip (.bar-tip), its name and its keys */
+.menubar-key { display: none; }
+.win > .bar[data-fit~="icons"] .menubar { display: none; }
+.win > .bar[data-fit~="icons"] .menubar-key { display: inline-flex; flex: none; }
+/* a label goes from view, kept for a screen reader; a picture (.bar-icon) shows in its stead: across the bar at "icons",
+   or in a part the app folds first (data-bar-folded, barFit.ts) */
+.win > .bar .bar-icon { display: none; }
+.win > .bar[data-fit~="icons"] .bar-icon, .win > .bar [data-bar-folded] .bar-icon { display: revert; }
+.win > .bar [data-bar-folded] .bar-label, .win > .bar[data-fit~="icons"] .bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.win > .bar[data-fit~="icons"] .key:has(> .bar-label) { padding: 0 7px; }
+.win > .bar[data-fit~="icons"] .key.sm:has(> .bar-label) { padding: 0 4px; }
+.win > .bar[data-fit~="bare"] { gap: var(--space-2); }
+.win > .bar[data-fit~="bare"] .wm { display: none; }
+.win > .bar[data-fit~="bare"] .bend { gap: 2px; }
+.bar-tip { position: fixed; z-index: 1001; background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-1); border-radius: 6px; padding: 4px 8px; font: var(--size-2xs) var(--font-sans); color: var(--text); white-space: nowrap; pointer-events: none; animation: pb-bar-tip var(--glide); }
+.bar-tip kbd { font: var(--size-label) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
+@keyframes pb-bar-tip { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .bar-tip { animation: none; } }
 
 /* ── panels: a card with a head (name, a short count, its hide key); hidden, a slim bar of itself ── */
 .panel { background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; position: relative; }
@@ -544,8 +565,8 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .page-rail-item[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .page-rail-item[aria-disabled="true"]:hover .page-rail-chip { color: var(--text-muted); }
 .page-rail-item .rail-count { position: absolute; top: calc(50% - 22px); right: -2px; opacity: 1; }
-/* below 860 px a bottom tab bar, as the Rail's (REBRAND "Rail"): the pages side by side, icons alone; the app lays it
-   under its pages. Stepping aside, it folds its height */
+/* below 860 px a bottom tab bar, as the Rail's (REBRAND "Rail"): the pages side by side, icons alone, under the pages
+   (the window rule after the Rail's). Stepping aside, it folds its height */
 @media (max-width: 860px) {
   .page-rail { width: auto; height: 52px; flex-direction: row; transition: height var(--slide), padding var(--slide), border-width var(--slide), opacity var(--motion); }
   .page-rail.aside { width: auto; height: 0; padding-top: 0; padding-bottom: 0; }
@@ -589,6 +610,17 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   .rail hr, .rail-toggle, .rail-chip, .rail-tip, .rail-label { display: none; }
   .rail-group, .rail-foot { flex-direction: row; margin: 0; }
   .rail-item[aria-current="page"] { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line); }
+}
+/* the window around either rail, below 860 px (RAIL_BREAK): one column, the rail a tab bar under the pages, across
+   the window; a gutter at the left where the rail stood (usePanelFit's `rail`). Stepping aside, a page rail folds its
+   height */
+@media (max-width: 860px) {
+  .win:has(> :is(.rail, .page-rail)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr) auto; padding-left: var(--gutter); }
+  .win > :is(.rail, .page-rail) { grid-row: 3; grid-column: 1 / -1; margin: 0; }
+  .win > .page-rail.aside { width: auto; }
+  /* a page rail's frame (the old app's) runs its pages to the window's right edge, with no gutter there: its tab bar
+     keeps one at the right as at the left, so its tabs sit in the middle of the window */
+  .win > .page-rail { margin-right: var(--gutter); }
 }
 
 /* ── floating search: Ctrl K, top centre, over everything ── */

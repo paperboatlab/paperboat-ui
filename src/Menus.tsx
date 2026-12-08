@@ -4,12 +4,15 @@ import { byMenu, isEnabled, type Command, type Menu } from "./commands.ts";
 type MenuId = string;
 import { useDismiss } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
-import { itemSide, SubMenu } from "./Menu.tsx";
+import { itemSide, MenuKey, SubMenu, type MenuEntry } from "./Menu.tsx";
 
 /**
  * The menu bar (#78): one menu per `MenuId` that has commands. An ARIA menubar: Tab enters it once,
  * ←/→ move between menus, ↓ or Enter opens one, ↑/↓ move in it, Esc closes. Disabled items stay and say
  * why in their tooltip. Keys here are the menu's own, never forwarded to the station (`data-own-keys`).
+ *
+ * In a bar too narrow for its keys (useBarFit, `data-fit` on the bar) the menus become one Menu key, each menu a submenu
+ * of it; Alt alone or F10 then opens it, its first item focused.
  */
 export function MenuBar({ commands, menus: own, groupTitles = {}, menuLabels }: {
   commands: Command[];
@@ -101,7 +104,7 @@ export function MenuBar({ commands, menus: own, groupTitles = {}, menuLabels }: 
   };
   const activate = (c: Command) => isEnabled(c) && pick(c.run);
 
-  return (
+  return (<>
     <div className="menubar" role="menubar" aria-label="Menus" data-own-keys ref={root} onKeyDown={onKey}>
       {menus.map((m, i) => (
         <div className="menu-wrap" key={m.id}>
@@ -153,5 +156,65 @@ export function MenuBar({ commands, menus: own, groupTitles = {}, menuLabels }: 
         </div>
       ))}
     </div>
+    <MenusKey menus={menus} groupTitles={groupTitles} menuLabels={menuLabels} />
+  </>);
+}
+
+/** The menus as one menu's entries, each menu a submenu of its items in their groups (a group's title over it). */
+export function menuEntries(menus: { id: string; label: string; items: Command[] }[], groupTitles: Record<string, string> = {}, menuLabels?: Record<string, string | undefined>): MenuEntry[] {
+  return menus.map((m) => ({
+    id: `menu.${m.id}`, label: menuLabels?.[m.id] ?? m.label, run: () => {},
+    sub: m.items.flatMap((c, j): MenuEntry[] => {
+      const first = j === 0 || m.items[j - 1].group !== c.group;
+      const on = isEnabled(c);
+      return [
+        ...(first && j > 0 ? ["-" as const] : []),
+        ...(first && groupTitles[c.group] ? [{ note: groupTitles[c.group] }] : []),
+        { id: c.id, label: c.label, icon: c.icon, shortcut: c.shortcut, checked: c.checked, meta: c.meta, disabled: !on, why: c.why, sub: c.sub, run: c.run },
+      ];
+    }),
+  }));
+}
+
+/** The folded menus' key (shown only in a fitted bar, ui.css), and Alt alone or F10 to open it while it shows. */
+function MenusKey({ menus, groupTitles, menuLabels }: { menus: { id: string; label: string; items: Command[] }[]; groupTitles: Record<string, string>; menuLabels?: Record<string, string | undefined> }) {
+  const wrap = useRef<HTMLSpanElement>(null);
+  const [, read] = useState(0);   // the items again as it opens: a command's `enabled` is read then
+  useEffect(() => {
+    const key = () => wrap.current?.querySelector<HTMLButtonElement>("button");
+    const open = () => {
+      const k = key();
+      if (!k || !(k.checkVisibility?.() ?? k.offsetParent !== null) || k.getAttribute("aria-expanded") === "true") return false;
+      k.focus();
+      k.click();   // a click with no pointer: the menu opens with its first item focused (MenuKey)
+      return true;
+    };
+    let alone = false;   // Alt went down with nothing else
+    const down = (e: globalThis.KeyboardEvent) => {
+      alone = e.key === "Alt" && !e.repeat && !e.ctrlKey && !e.shiftKey && !e.metaKey;
+      // F10 after the page has had it: an app's own F10 (Julix's Step over, while paused) keeps it
+      if (e.key === "F10" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && !e.repeat) setTimeout(() => { if (!e.defaultPrevented) open(); });
+    };
+    const up = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Alt" && alone && !e.defaultPrevented && open()) e.preventDefault();
+      alone = false;
+    };
+    const cancel = () => { alone = false; };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    addEventListener("pointerdown", cancel, true);
+    addEventListener("blur", cancel);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+      removeEventListener("pointerdown", cancel, true);
+      removeEventListener("blur", cancel);
+    };
+  }, []);
+  return (
+    <span ref={wrap} className="menubar-key">
+      <MenuKey menu="Menu" round icon="menu" label="Menu" data-tip="Menu" data-tip-keys="Alt" aria-keyshortcuts="Alt F10" align="start"
+        onClick={() => read((n) => n + 1)} items={menuEntries(menus, groupTitles, menuLabels)} />
+    </span>
   );
 }
