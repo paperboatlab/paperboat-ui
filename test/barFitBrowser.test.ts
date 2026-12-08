@@ -125,6 +125,8 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     assert.equal(await tip(), "Check the modelCtrl Shift C");
     await hover(".ws-well");
     assert.equal(await tip(), "Hub: Lab notebook · switch, connect or close", "the well names its hub");
+    assert.equal(await ev('document.querySelector(".ws-well").getAttribute("aria-label")'), "Hub: Lab notebook · switch, connect or close",
+      "its name out of view, the well keeps one for a screen reader");
     await hover(".menubar-key .key");
     assert.equal(await tip(), "MenuAlt", "the Menu key's tooltip");
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 300, pointerType: "mouse" });
@@ -189,6 +191,7 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     assert.equal((await measure()).fit, "");
     assert.equal(await ev(`document.querySelector(".key[aria-label='Panels: show or hide']").getAttribute("title")`), "Panels: show or hide");
     assert.deepEqual(await ev(`[${check}.getAttribute("title"), ${check}.hasAttribute("aria-label")]`), ["Check the model (Ctrl Shift C)", false], "Check as it was");
+    assert.equal(await ev('document.querySelector(".ws-well").hasAttribute("aria-label")'), false, "the well named by its words again");
     await key("Alt", "AltLeft", 18);
     assert.equal(await menu(), null, "the full bar: Alt as before");
   } finally {

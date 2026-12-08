@@ -82,9 +82,11 @@ export function tipOf(el: HTMLElement): { name: string; keys?: string } | null {
   return { name: t.name, keys: el.getAttribute("data-tip-keys") ?? t.keys ?? ariaKeys(el.getAttribute("aria-keyshortcuts")) };
 }
 
-/** A key's own words, a badge's count and its keys aside. */
+/** A key's own words, a badge's count and its keys aside, and those out of view and of a screen reader's (`display:
+ *  none`, as the workspace well's name in a fitted bar; a `.bar-label` hidden for view only still names its key). */
 const words = (el: Element): string => [...el.childNodes].map((n) =>
-  n.nodeType === Node.TEXT_NODE ? n.textContent ?? "" : n instanceof Element && !n.classList.contains("badge") && n.tagName !== "KBD" ? words(n) : "").join("").trim();
+  n.nodeType === Node.TEXT_NODE ? n.textContent ?? ""
+    : n instanceof Element && !n.classList.contains("badge") && n.tagName !== "KBD" && (n.checkVisibility?.() ?? true) ? words(n) : "").join("").trim();
 
 /** In a part folded, or the whole bar showing icons only: its titles go aside, its keys name themselves in tooltips. */
 const folded = (bar: HTMLElement, el: Element) => iconsOnly(bar) || !!el.closest(`[${FOLDED}]`);
@@ -117,16 +119,20 @@ export function useBarFit({ least }: { least?: number } = {}): (bar: HTMLElement
     const titles = (all = false) => {
       for (const el of bar.querySelectorAll<HTMLElement>(`[title], [${STASH}]`)) {
         const aside = !all && folded(bar, el);
-        if (aside === el.hasAttribute(STASH) && !el.hasAttribute("title")) continue;
         if (aside) {
-          const title = el.getAttribute("title")!;
-          el.setAttribute(STASH, title);
-          el.removeAttribute("title");
-          // a key named only by its title keeps its name
-          if (el.matches(KEYS) && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby") && !words(el)) {
-            el.setAttribute("aria-label", splitTitle(title).name);
-            el.setAttribute(NAMED, "");
+          if (el.hasAttribute("title")) {
+            el.setAttribute(STASH, el.getAttribute("title")!);
+            el.removeAttribute("title");
           }
+          // a key named only by its title, or whose words went from view with the fit (the well's name at "icons"),
+          // keeps a name: its title's; given back once its words show again
+          const named = el.hasAttribute(NAMED);
+          if (!el.matches(KEYS) || (!named && (el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby")))) continue;
+          if (!words(el)) {
+            const name = splitTitle(el.getAttribute(STASH)!).name;
+            if (el.getAttribute("aria-label") !== name) el.setAttribute("aria-label", name);
+            el.setAttribute(NAMED, "");
+          } else if (named) { el.removeAttribute("aria-label"); el.removeAttribute(NAMED); }
         } else if (el.hasAttribute(STASH)) {
           if (!el.hasAttribute("title")) el.setAttribute("title", el.getAttribute(STASH)!);   // else set again meanwhile
           el.removeAttribute(STASH);
