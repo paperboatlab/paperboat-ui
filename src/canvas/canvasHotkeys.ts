@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { keyOf, ownKeys, typing } from "../commands.ts";
+import { panelOverlayOpen } from "../panelFit.ts";
 
 export interface CanvasHotkeyHandlers {
   hasSelection?: boolean;
@@ -56,7 +57,7 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
       // 3. Escape: deselect / up-level; while a side panel lies over the main view (usePanelFit's overlay), Esc is
       // its first: it folds, and the next Esc comes here
       if (e.key === "Escape") {
-        if (document.querySelector(".panel.side.overlay")) return;
+        if (panelOverlayOpen()) return;
         e.preventDefault();
         h.onEscape?.();
         return;

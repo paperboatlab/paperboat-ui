@@ -15,6 +15,14 @@ import { pageZoom } from "./scale.ts";
 
 /** A hidden side panel's slim bar (ui.css `.panel.side.hidden`; the apps size boxes border-box, edges included). */
 export const SLIM_WIDTH = 38;
+/** Below this window width a Rail or a PageRail is a tab bar under the pages (ui.css), beside them above it. */
+export const RAIL_BREAK = 860;
+/** The gutter round the app's parts (tokens.css `--gutter`). */
+const GUTTER = 14;
+
+/** A side panel lies over the main view now (usePanelFit's overlay): Esc is its first, to fold it, before the main
+ *  view's own Esc (the kit's canvas keys, an app's editor). */
+export const panelOverlayOpen = () => typeof document !== "undefined" && !!document.querySelector(".panel.side.overlay");
 
 /**
  * The open side panels that fold. `room` is what the main view and the side panels share (their slim bars too);
@@ -79,10 +87,10 @@ function useWindowWidth() {
 /**
  * Fits the app's side panels to the window. The app renders its panels from what it returns: `hidden` (the user's
  * own state, with the folded panels collapsed too) and `overlay` (the folded panel shown over the main view, its Panel's
- * `onFold` calling `fold`), and sends every show or hide of a side panel through `set` or `toggle` (its hide key and slim bar, Ctrl B, the Panels
+ * `onFold` calling `fold`; `panel(id)` gives all four of a Panel's props), and sends every show or hide of a side panel through `set` or `toggle` (its hide key and slim bar, Ctrl B, the Panels
  * key, the View menu) so a folded panel opens as it can. Panels not in `panels` pass `set` straight to `onHidden`.
  */
-export function usePanelFit({ hidden, onHidden, panels, main, fixed, floats, width: given }: {
+export function usePanelFit({ hidden, onHidden, panels, main, fixed, rail, floats, width: given }: {
   /** The user's panels, true while collapsed (the app's own state, as for focus mode). */
   hidden: PanelsHidden;
   /** Set it (one panel shown or hidden by the user). */
@@ -92,9 +100,12 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, floats, wid
   panels: Record<string, number>;
   /** The main view's minimum width. */
   main: number;
-  /** What else the row takes from the window's width (the rail, the gutters, the bay's edges), or a function of the
-   *  window's width (a rail that becomes a bottom bar below 860 px takes none there). */
+  /** What else the row takes from the window's width (the gutters, the bay's edges), or a function of the window's
+   *  width. */
   fixed: number | ((width: number) => number);
+  /** The width at the row's left of the app's Rail or PageRail (52, 208; a gutter while a page rail steps aside):
+   *  below RAIL_BREAK the rail is a bar under the pages, and the row loses a gutter there instead. */
+  rail?: number;
   /** The panels that lie over another while it is docked (`fitPanels`), each with the one it lies over. */
   floats?: Record<string, string>;
   /** The window's width; measured when left out (tests and stories pass one). */
@@ -102,7 +113,7 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, floats, wid
 }) {
   const measured = useWindowWidth();
   const width = given ?? measured;
-  const room = width - (typeof fixed === "function" ? fixed(width) : fixed);
+  const room = width - (typeof fixed === "function" ? fixed(width) : fixed) - (rail === undefined ? 0 : width > RAIL_BREAK ? rail : GUTTER);
   // when each panel was opened: kept across renders, moved on as the user's state changes (also by focus mode)
   const order = useRef<string[]>(Object.keys(panels));
   const was = useRef(hidden);
@@ -143,11 +154,14 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, floats, wid
     if (l.over.was && !l.hidden[id]) l.onHidden({ ...l.hidden, [id]: true });
   }, []);
   const isShown = (id: string) => !hidden[id] && (!folded.has(id) || overlay === id);
-  // the same key again puts a look away as Esc does; otherwise it shows or hides
-  const toggle = useCallback((id: string) => (latest.current.overlay === id ? fold(id) : set(id, isShownNow(latest.current, id))), [set, fold]);
+  // the same key again puts a look away as Esc does; otherwise it shows or hides; `hide` given, it is `set`
+  const toggle = useCallback((id: string, hide?: boolean) =>
+    (hide !== undefined ? set(id, hide) : latest.current.overlay === id ? fold(id) : set(id, isShownNow(latest.current, id))), [set, fold]);
   const shownHidden: PanelsHidden = { ...hidden };
   for (const id of folded) shownHidden[id] = true;
-  return { hidden: shownHidden, overlay, folded, set, toggle, fold, shown: isShown };
+  /** A side Panel's props from the fit, to spread on it: `<Panel {...fit.panel("l")} …>`. */
+  const panel = (id: string) => ({ hidden: !!shownHidden[id], overlay: overlay === id, onFold: () => fold(id), onHidden: (h: boolean) => set(id, h) });
+  return { hidden: shownHidden, overlay, folded, set, toggle, fold, shown: isShown, panel };
 }
 
 const isShownNow = (l: { hidden: PanelsHidden; folded: Set<string>; overlay: string | null }, id: string) =>
