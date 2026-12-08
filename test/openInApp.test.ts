@@ -15,11 +15,11 @@ dom.window.open = ((url: string, name: string) => { opened.push([url, name]); re
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/open-in-app-test.mjs");
 await build({
-  stdin: { contents: 'export { openAnywhere, openInApp, AppSwitcher, switchEmpty } from "./src/workspace/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { openAnywhere, openInApp, reloadAt, AppSwitcher, switchEmpty } from "./src/workspace/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
   loader: { ".webp": "dataurl", ".woff2": "file", ".woff": "file", ".ttf": "file" },
 });
-const { openAnywhere, openInApp, AppSwitcher, switchEmpty } = await import(pathToFileURL(out).href);
+const { openAnywhere, openInApp, reloadAt, AppSwitcher, switchEmpty } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -92,4 +92,29 @@ test("an empty Switch app… says why, an example's too, instead of Nothing matc
   await act(async () => root.render(h(AppSwitcher, { items: [], labels: {}, onApp: () => {}, onFile: () => {}, onClose: () => {} })));
   assert.equal(host.querySelector(".search-empty")?.textContent, switchEmpty(false));
   await act(async () => root.unmount());
+});
+
+test("a page a morph brought here, loaded at another address of its own, keeps Back through the morph (B1)", () => {
+  const was = { history: globalThis.history, location: globalThis.location };
+  const did: string[] = [];
+  const fake = (state: unknown) => {
+    const h = { state, replaceState: (st: unknown, _t: string, url: string) => { h.state = st; did.push(`replace ${url}`); } };
+    Object.assign(globalThis, { history: h, location: { assign: (u: string) => did.push(`assign ${u}`), reload: () => did.push("reload") } });
+    return h;
+  };
+  try {
+    // Simplicial on its station (?station=), arrived by a morph from Malachite: its entry holds the way back
+    const back = { app: "malachite", label: "Malachite", url: "http://127.0.0.1:30500/" };
+    const h = fake({ pbMorphBack: back, other: 1 });
+    reloadAt("/?station=ws%3A%2F%2Flocalhost%3A30710");
+    assert.deepEqual(did, ["replace /?station=ws%3A%2F%2Flocalhost%3A30710", "reload"], "the same entry, loaded again: no new entry with an empty state");
+    assert.deepEqual(h.state, { pbMorphBack: back, other: 1 });
+    // a page no morph brought: a new entry, as location.search = … did
+    did.length = 0;
+    fake(null);
+    reloadAt("/?station=x");
+    assert.deepEqual(did, ["assign /?station=x"]);
+  } finally {
+    Object.assign(globalThis, was);
+  }
 });

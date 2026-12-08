@@ -47,6 +47,18 @@ export async function openElsewhere(url: string, to: MorphTarget, mode: OpenMode
   window.open(url, to.label);  // named: the Launcher opens it as that app's window
 }
 
+/**
+ * This page at another address of its own, loaded again (Simplicial on another station, `?station=`). A page a morph
+ * brought here keeps the way back through it: the load takes this history entry's place with its `history.state`, as
+ * a new entry's state would be empty and Alt Left would do nothing (QA of Morph mode, B1). Any other page goes there
+ * as a new entry, as `location.assign` does.
+ */
+export function reloadAt(href: string) {
+  if (!backTo()) return location.assign(href);
+  history.replaceState(history.state, "", href);
+  location.reload();
+}
+
 // What is opening in another app now: the same ask again while it opens, or just after it went (a double click's
 // clicks: the tree hears click, click and dblclick), is that one opening, never a second window (QA of Morph mode, B4).
 const AGAIN_MS = 800;

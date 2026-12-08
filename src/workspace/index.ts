@@ -5,7 +5,7 @@ export {
   addRecent, baseName, dropRecent, fileMenu, hasShell, isOpening, parseRecent, recentFor, recentMenu, shell, tilde, when, RECENT_MAX,
   type FileMenuOptions, type Opening, type RecentEntry, type RecentKind, type RecentStore, type Shell, type Workspace,
 } from "./workspace.ts";
-export { Morph, openAnywhere, openElsewhere, openInApp, type MorphTarget } from "./Morph.tsx";
+export { Morph, openAnywhere, openElsewhere, openInApp, reloadAt, type MorphTarget } from "./Morph.tsx";
 export { AppSwitcher, focusFiles, HubFiles, switchEmpty } from "./HubFiles.tsx";
 export { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type AppSession, type SwitchItem } from "./switch.ts";
 export { arrival, backOf, fullRect, openInItem, isOpenMode, isKeepMinutes, keepMinutesOf, morphUrl, ownerOf, wayOut, withoutMorph, KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type AppEntry, type BackTo, type OpenMode } from "./morph.ts";
