@@ -56,6 +56,9 @@ test("another file, or the same one later, opens again; a refused save opens not
   assert.equal(opened.length, 3, "a second click well after the first is a second ask");
   await openInApp({ app: "julix", label: "Julix", file: "b.jl" }, page("b.jl"), { mode: "window", before: async () => false });
   assert.equal(opened.length, 3);
+  // the save goes through on the next press, at once: that press opens it (a refused one holds nothing back)
+  await openInApp({ app: "julix", label: "Julix", file: "b.jl" }, page("b.jl"), { mode: "window", before: async () => true });
+  assert.equal(opened.length, 4);
 });
 
 test("the hub's Open in Malachite goes through the setting: its page, never a window the server opens (B3)", async () => {

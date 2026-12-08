@@ -57,7 +57,7 @@ let opening: { key: string; at: number; busy: boolean; done: Promise<void> } | n
  * false stays), ask its server for the page (`page`: `paperboat app open <app> <folder> --no-open`'s url, a file's
  * `?open=` with it), then this window morphs into it or a new one opens, as the setting says (`mode`). The well's
  * Open in Malachite, a file of another app, Switch app…: none opens a window of its own. Asked again for the same app
- * and `path` (by default the file) while it opens or within a double click of it, it is the same opening.
+ * and `path` (by default the file) while it opens or within a double click after it went, it is the same opening.
  */
 export function openInApp(to: MorphTarget, page: () => Promise<{ url: string }>, { mode, before, path = to.file ?? "" }: {
   mode?: OpenMode;
@@ -67,14 +67,17 @@ export function openInApp(to: MorphTarget, page: () => Promise<{ url: string }>,
 } = {}): Promise<void> {
   const key = `${to.app}\n${path}`, now = Date.now();
   if (opening && opening.key === key && (opening.busy || now - opening.at < AGAIN_MS)) return opening.done;
+  let went = false;
   const done = (async () => {
     if (before && !(await before())) return;
     const { url } = await page();
     await openElsewhere(url, to, mode);
+    went = true;
   })();
   const o = { key, at: now, busy: true, done };
   opening = o;
-  const over = () => { o.busy = false; o.at = Date.now(); };
+  // one that didn't go (a save refused, a page that didn't answer) holds nothing back: the next press is a new ask
+  const over = () => { o.busy = false; o.at = Date.now(); if (!went && opening === o) opening = null; };
   done.then(over, over);
   return done;
 }
