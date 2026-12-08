@@ -2,8 +2,9 @@
 // main view (Julix's script, Simplicial's flow, Articula's stage), the panels fold to their slim bars, the one opened
 // last staying open while it fits, then the others in the order they were opened, each while it still fits; no panel
 // ever covers another. A folded panel opened again (its slim bar, its key, the Panels key) docks if it fits, folding the
-// ones opened before it, and otherwise covers the main view as an overlay rather than squeezing it; a click in the main
-// view or Esc puts it back. Nothing changes in a window wide enough for everything.
+// ones opened before it, and otherwise covers the main view as an overlay rather than squeezing it. A look, not a change:
+// a click in the main view or Esc (`fold`) puts it back as the user had it (a panel they had hidden stays hidden),
+// while its hide key or a toggle hides it. Nothing changes in a window wide enough for everything.
 //
 // It works over the app's own panel state, as focus mode does: the app keeps which panels the user hid (`hidden`) and
 // the hook only derives what fits; it never writes a fold into that state, so the layout the user chose comes back
@@ -43,8 +44,9 @@ export function fitPanels({ room, main, panels, hidden, order, slim = SLIM_WIDTH
 /** The order the panels were opened in, the last opened last: those opened just now (shown in `now`, hidden in
  *  `was`) move to the end, keeping their order among themselves. */
 export const openedOrder = (order: readonly string[], was: PanelsHidden, now: PanelsHidden): string[] => {
-  const opened = order.filter((id) => was[id] === true && now[id] === false);
-  return opened.length ? [...order.filter((id) => !opened.includes(id)), ...opened] : [...order];
+  const all = [...order, ...Object.keys(now).filter((id) => !order.includes(id))];   // a panel the app gained (a mode's)
+  const opened = all.filter((id) => was[id] === true && now[id] === false);
+  return opened.length ? [...all.filter((id) => !opened.includes(id)), ...opened] : all;
 };
 
 /** The window's width in the page's pixels (the interface scale is a zoom on the page). */
@@ -62,8 +64,8 @@ function useWindowWidth() {
 
 /**
  * Fits the app's side panels to the window. The app renders its panels from what it returns: `hidden` (the user's
- * own state, with the folded panels collapsed too) and `overlay` (the folded panel shown over the main view), and
- * sends every show or hide of a side panel through `set` or `toggle` (its hide key and slim bar, Ctrl B, the Panels
+ * own state, with the folded panels collapsed too) and `overlay` (the folded panel shown over the main view, its Panel's
+ * `onFold` calling `fold`), and sends every show or hide of a side panel through `set` or `toggle` (its hide key and slim bar, Ctrl B, the Panels
  * key, the View menu) so a folded panel opens as it can. Panels not in `panels` pass `set` straight to `onHidden`.
  */
 export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: given }: {
@@ -89,33 +91,42 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: give
   const order = useRef<string[]>(Object.keys(panels));
   const was = useRef(hidden);
   if (was.current !== hidden) { order.current = openedOrder(order.current, was.current, hidden); was.current = hidden; }
+  for (const id of Object.keys(panels)) if (!order.current.includes(id)) order.current.push(id);
   const [, bump] = useReducer((n: number) => n + 1, 0);
-  const [over, setOver] = useState<string | null>(null);
+  // the panel opened while folded, and whether the user had hidden it before (a fold hides it again)
+  const [over, setOver] = useState<{ id: string; was: boolean } | null>(null);
   const folded = fitPanels({ room, main, panels, hidden, order: order.current });
-  const overlay = over !== null && folded.has(over) ? over : null;
-  // the overlay docked (the window widened) or was hidden another way: it is over
-  useEffect(() => { if (over !== null && !folded.has(over)) setOver(null); });
+  const overlay = over !== null && folded.has(over.id) ? over.id : null;
+  // the overlay docked (the window widened: the user keeps it open) or was hidden another way: it is over
+  useEffect(() => { if (over !== null && !folded.has(over.id)) setOver(null); });
 
-  const latest = useRef({ hidden, onHidden, panels, overlay, folded });
-  latest.current = { hidden, onHidden, panels, overlay, folded };
+  const latest = useRef({ hidden, onHidden, panels, overlay, over, folded });
+  latest.current = { hidden, onHidden, panels, overlay, over, folded };
   const set = useCallback((id: string, hide: boolean) => {
     const l = latest.current;
     if (!(id in l.panels)) { if (!!l.hidden[id] !== hide) l.onHidden({ ...l.hidden, [id]: hide }); return; }
     if (hide) {
-      if (l.overlay === id) { setOver(null); return; }   // the overlay goes back to its slim bar; the layout keeps it open
+      if (l.overlay === id) setOver(null);
       if (!l.hidden[id]) l.onHidden({ ...l.hidden, [id]: true });
       return;
     }
     // shown: the last opened now; it docks if it fits, else covers the main view
     if (l.hidden[id]) l.onHidden({ ...l.hidden, [id]: false });
     else { order.current = [...order.current.filter((x) => x !== id), id]; bump(); }
-    setOver(id);
+    setOver({ id, was: !!l.hidden[id] });
+  }, []);
+  // the overlay put away (Esc, a click in the main view): back to its slim bar, and hidden again if the user had hidden it
+  const fold = useCallback((id: string) => {
+    const l = latest.current;
+    if (l.overlay !== id || !l.over) return;
+    setOver(null);
+    if (l.over.was && !l.hidden[id]) l.onHidden({ ...l.hidden, [id]: true });
   }, []);
   const isShown = (id: string) => !hidden[id] && (!folded.has(id) || overlay === id);
   const toggle = useCallback((id: string) => set(id, isShownNow(latest.current, id)), [set]);
   const shownHidden: PanelsHidden = { ...hidden };
   for (const id of folded) shownHidden[id] = true;
-  return { hidden: shownHidden, overlay, folded, set, toggle, shown: isShown };
+  return { hidden: shownHidden, overlay, folded, set, toggle, fold, shown: isShown };
 }
 
 const isShownNow = (l: { hidden: PanelsHidden; folded: Set<string>; overlay: string | null }, id: string) =>

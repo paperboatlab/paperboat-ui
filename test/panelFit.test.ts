@@ -42,4 +42,7 @@ test("opening moves a panel to the end, those opened together keeping their orde
   assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: true, f: true }, { r: false, l: false, f: false }), ["r", "l", "f"]);
   assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: true }, { r: false, l: false, f: false }), ["l", "r", "f"]);
   assert.deepEqual(openedOrder(["r", "l", "f"], open, { r: true, l: false, f: false }), ["r", "l", "f"]);   // hiding moves nothing
+  // a panel the app gained since (another view mode's) joins the order, and opening it moves it to the end too
+  assert.deepEqual(openedOrder(["r"], { r: false, fl: true }, { r: false, fl: false }), ["r", "fl"]);
+  assert.deepEqual(openedOrder(["r"], { r: true, fl: false }, { r: false, fl: false }), ["fl", "r"]);
 });

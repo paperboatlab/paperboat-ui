@@ -10,7 +10,7 @@ import { Panel, Rail, Split, usePanelFit, useTheme } from "../src/index.ts";
 
 const q = new URLSearchParams(location.search);
 const fitOn = q.get("fit") !== "0";
-const w = window as unknown as { fit: { folded: string[]; overlay: string | null } };
+const w = window as unknown as { fit: { folded: string[]; overlay: string | null }; user: Record<string, boolean> };
 type Side = "l" | "f" | "b" | "r";
 const FILES = 250, WORKSPACE = 300, MAIN = 320;
 // what the row takes besides the main view and the side panels: the rail (52) and its gutter, the gutters between the
@@ -26,6 +26,7 @@ function Page() {
   const hidden = fitOn ? fit.hidden as Record<Side, boolean> : user;
   const over = (s: Side) => fitOn && fit.overlay === s;
   const set = (s: Side, h: boolean) => (fitOn ? fit.set(s, h) : setUser((x) => ({ ...x, [s]: h })));
+  w.user = user;
   w.fit = { folded: fitOn ? [...fit.folded].sort() : [], overlay: fitOn ? fit.overlay : null };
   return (
     <div className="win frame" style={{ height: "100vh", display: "grid", gridTemplateRows: "var(--bar-height) minmax(0, 1fr)", color: "var(--text)", font: "13px var(--font-sans)" }}>
@@ -35,15 +36,15 @@ function Page() {
       <main style={{ gap: "var(--gutter)", minHeight: 0, padding: "0 var(--gutter) var(--gutter) 0" }}>
         <Rail label="Pages" page="script" onPage={() => {}} wide={false} onWide={() => {}}
           pages={[{ id: "script", label: "Script", icon: "file-code" }, { id: "runs", label: "Runs", icon: "play" }]} />
-        <Panel name="Files" side="left" width={FILES} hidden={hidden.l} overlay={over("l")} onHidden={(h) => set("l", h)} icon="folder"><p className="fig">fit.jl<br />data.csv</p></Panel>
+        <Panel name="Files" side="left" width={FILES} hidden={hidden.l} overlay={over("l")} onFold={() => fit.fold("l")} onHidden={(h) => set("l", h)} icon="folder"><p className="fig">fit.jl<br />data.csv</p></Panel>
         <div className="bay" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
           <Split sized="end" size={hidden.f ? 38 : figW} defaultSize={320} min={200} otherMin={MAIN} onSize={setFigW} onHidden={() => set("f", true)} label="Figure width">
             <section id="script" className="panel" aria-label="Script" data-focus><p className="fig">τ, k = 4.2, 0.8</p></section>
-            <Panel name="Figure 1" side="right" width={figW} hidden={hidden.f} overlay={over("f")} onHidden={(h) => set("f", h)} icon="file-media"><p className="fig">level against time</p></Panel>
+            <Panel name="Figure 1" side="right" width={figW} hidden={hidden.f} overlay={over("f")} onFold={() => fit.fold("f")} onHidden={(h) => set("f", h)} icon="file-media"><p className="fig">level against time</p></Panel>
           </Split>
           <Panel name="Console" side="bottom" hidden={hidden.b} onHidden={(h) => set("b", h)} className="con"><p className="fig">julia&gt; include("fit.jl")</p></Panel>
         </div>
-        <Panel name="Workspace" side="right" width={WORKSPACE} hidden={hidden.r} overlay={over("r")} onHidden={(h) => set("r", h)} icon="a-variables"><p className="fig">τ = 4.2</p></Panel>
+        <Panel name="Workspace" side="right" width={WORKSPACE} hidden={hidden.r} overlay={over("r")} onFold={() => fit.fold("r")} onHidden={(h) => set("r", h)} icon="a-variables"><p className="fig">τ = 4.2</p></Panel>
       </main>
     </div>
   );

@@ -130,11 +130,46 @@ test("narrow windows: the side panels fold so the script keeps its width, and no
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await settle();
     assert.equal((await ev<{ overlay: string | null }>("window.fit")).overlay, null, "Esc folds it again");
+    assert.equal(await ev("document.activeElement?.getAttribute('aria-label')"), "Show Files", "the focus back on Files' slim bar");
+    const key = (k: string, code: string, vk: number) => Promise.all(["keyDown", "keyUp"].map((type) => send("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk })));
+    // the focus goes into the overlay
+    await clickOn(at(await boxes(), "Figure 1"));
+    await settle();
+    assert.equal((await ev<{ overlay: string }>("window.fit")).overlay, "f");
+    assert.ok(await ev("!!document.activeElement?.closest('[aria-label=\"Figure 1\"]')"), "the focus in the Figure's card");
+    // its hide key hides it: the user closed it, so it stays hidden once the window is wide again
+    await ev(`document.querySelector('[aria-label="Figure 1"] .hide-key').click()`);
+    await settle();
+    assert.deepEqual(await ev("window.fit"), { folded: ["l", "r"], overlay: null }, "the hide key hides the Figure");
+    assert.equal(await ev("window.user.f"), true, "and the user's layout says so");
 
-    // widening again: the layout the user had, every panel open
+    // widening again: the layout the user had, every panel open but the one they hid
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 760, deviceScaleFactor: 1, mobile: false });
     await settle();
     assert.deepEqual(await ev("window.fit"), { folded: [], overlay: null }, "wide again, every panel docked");
+    assert.deepEqual(await ev("window.user"), { l: false, f: true, b: false, r: false }, "the Figure the user hid stays hidden");
+
+    // a look at a panel the user had hidden: Esc puts it back hidden, so widening reopens nothing they closed
+    await send("Emulation.setDeviceMetricsOverride", { width: 720, height: 760, deviceScaleFactor: 1, mobile: false });
+    await settle();
+    await clickOn(at(await boxes(), "Figure 1"));
+    await settle();
+    assert.equal((await ev<{ overlay: string }>("window.fit")).overlay, "f", "the Figure lies over the script");
+    await key("Escape", "Escape", 27);
+    await settle();
+    assert.equal((await ev<{ overlay: string | null }>("window.fit")).overlay, null);
+    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 760, deviceScaleFactor: 1, mobile: false });
+    await settle();
+    assert.deepEqual(await ev("window.user"), { l: false, f: true, b: false, r: false }, "wide again, the Figure still hidden");
+    // opened over the script and the window widened while it is: the user opened it, and it docks
+    await send("Emulation.setDeviceMetricsOverride", { width: 720, height: 760, deviceScaleFactor: 1, mobile: false });
+    await settle();
+    await clickOn(at(await boxes(), "Figure 1"));
+    await settle();
+    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 760, deviceScaleFactor: 1, mobile: false });
+    await settle();
+    assert.deepEqual(await ev("window.fit"), { folded: [], overlay: null });
+    assert.deepEqual(await ev("window.user"), { l: false, f: false, b: false, r: false }, "the Figure opened, docked");
   } finally {
     ws?.close();
     try { process.kill(-chrome.pid!, "SIGKILL"); } catch { /* gone already */ }
