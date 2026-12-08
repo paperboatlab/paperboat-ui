@@ -16,7 +16,7 @@ export { WindowKeys, windowControls, type WindowControls } from "./WindowKeys.ts
 export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./Menu.tsx";
 export { SplitKey } from "./SplitKey.tsx";
 export { MenuBar, menuEntries } from "./Menus.tsx";
-export { ariaKeys, BAR_FITS, fitBar, splitTitle, tipOf, useBarFit, type BarFit } from "./barFit.ts";
+export { ariaKeys, BAR_FITS, fitBar, iconsOnly, splitTitle, tipOf, useBarFit } from "./barFit.ts";
 export { Popover, placeFloat, useFloat, type FloatAlign, type FloatOptions, type FloatPlace, type FloatSide } from "./Popover.tsx";
 export { Panel } from "./Panel.tsx";
 export { Split } from "./Split.tsx";

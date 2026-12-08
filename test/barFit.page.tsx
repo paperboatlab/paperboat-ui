@@ -1,7 +1,7 @@
 // The page barFitBrowser.test.ts opens in Chromium, and the PR's screenshots: a bar as Malachite builds it (the lockup,
 // its mark a tile of the same size as AppMark wants an ES module; the menu bar, the hub's well with its Files key, New
 // note as a split key, the runtimes, notifications and panels keys, the window keys' room), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
-// `?theme=dark`. window.ran names the last command run from a menu.
+// `?theme=dark`; `?steps=tight`: an app's own step first, the well shrinking (as Simplicial's). window.ran names the last command run from a menu.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -23,9 +23,11 @@ const COMMANDS: Command[] = [
 
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
-  const fit = useBarFit();
+  const steps = q.get("steps");
+  const fit = useBarFit(steps ? steps.split(",") : []);
   return (
     <div className="win frame" style={{ height: "100vh", display: "grid", gridTemplateRows: "var(--bar-height) minmax(0, 1fr)", color: "var(--text)", font: "13px var(--font-sans)" }}>
+      <style>{'.win > .bar[data-fit~="tight"] > .ws-well-wrap { flex: 0 1 auto; min-width: 72px; } .win > .bar[data-fit~="tight"] .ws-well { min-width: 0; flex: 1 1 0; }'}</style>
       <header className="bar" ref={fitOn ? fit : undefined}>
         <span className="lk"><span role="img" aria-label="Malachite" style={{ width: 26, height: 26, borderRadius: 7, background: "var(--accent)" }} /><span className="wm">Malachite</span></span>
         <MenuBar commands={COMMANDS} menus={MENUS} />

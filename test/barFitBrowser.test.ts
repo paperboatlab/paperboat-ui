@@ -55,9 +55,9 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     const shots = process.env.BAR_SHOTS;
     const save = (name: string, data: string) => { if (shots) { mkdirSync(shots, { recursive: true }); writeFileSync(join(shots, `${name}.png`), Buffer.from(data, "base64")); } };
     const resize = async (width: number) => { await send("Emulation.setDeviceMetricsOverride", { width, height: 400, deviceScaleFactor: 1, mobile: false }); await sleep(200); };
-    const open = async (width: number, fit: boolean, theme = "light") => {
+    const open = async (width: number, fit: boolean, theme = "light", more = "") => {
       await resize(width);
-      await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?fit=${fit ? 1 : 0}&theme=${theme}` });
+      await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?fit=${fit ? 1 : 0}&theme=${theme}${more}` });
       for (let i = 0; i < 50 && !(await ev<number>('document.querySelectorAll(".win > .bar .bend").length')); i++) await sleep(100);
       await ev("document.fonts.ready.then(() => true)");
       await sleep(400);
@@ -94,9 +94,9 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
       save(`after-${width}`, await shot());
       assert.deepEqual(now.past, [], `at ${width} every key is inside the bar`);
       assert.equal(now.scroll, 0, `at ${width} nothing scrolls sideways`);
-      assert.ok(now.fit === "icons" || now.fit === "bare", `at ${width} icons only (${now.fit})`);
+      assert.ok(now.fit === "icons" || now.fit === "icons bare", `at ${width} icons only (${now.fit})`);
     }
-    assert.equal((await measure()).fit, "bare", "at 480 the wordmark goes too");
+    assert.equal((await measure()).fit, "icons bare", "at 480 the wordmark goes too");
     assert.equal(await ev('getComputedStyle(document.querySelector(".wm")).display'), "none");
 
     // the tooltips: a key's name and keys, never a native title; the aria-label stays
@@ -137,7 +137,22 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     await key("Alt", "AltLeft", 18, "keyUp");
     assert.equal(await menu(), null, "Alt X opens nothing");
 
+    // an app's own step comes first (the well shrinks), the kit's after it; at 1440 still the full bar
+    await open(1440, true, "light", "&steps=tight");
+    assert.equal((await measure()).fit, "");
+    const fits: string[] = [];
+    for (let width = 1000; width >= 480; width -= 20) {
+      await resize(width);
+      const m = await measure();
+      assert.deepEqual(m.past, [], `with a step of the app's at ${width} every key is inside the bar`);
+      fits.push(m.fit);
+    }
+    assert.ok(fits.includes("tight"), `the app's step alone at some width (${[...new Set(fits)].join(", ")})`);
+    assert.equal(fits.at(-1), "tight icons bare", "and the kit's after it");
+    assert.equal(await ev('getComputedStyle(document.querySelector(".menubar")).display'), "none");
+
     // wide again: the full bar, the titles back as they were, and Alt opens nothing
+    await open(720, true);
     await resize(1440);
     assert.equal((await measure()).fit, "");
     assert.equal(await ev(`document.querySelector(".key[aria-label='Panels: show or hide']").getAttribute("title")`), "Panels: show or hide");

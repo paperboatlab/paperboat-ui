@@ -7,13 +7,15 @@
 //
 //   <header ref={useBarFit()} className="bar">…</header>
 //
-// The fit is on the bar as `data-fit`: none (the full bar), "icons", or "bare" (icons, no wordmark). It is worked out
-// before the browser paints, from the full bar down: whenever the bar's width or its content changes, the bar is laid out
-// full, then with icons only, then bare, and keeps the first that fits.
+// The fit is on the bar as `data-fit`, a list of the steps taken: none (the full bar), then the app's own steps if it
+// has any (Simplicial's "tight" well and view switch in "pictures"), then "icons", then "bare" (icons, no wordmark); each
+// step keeps those before it ("tight pictures icons"), so CSS matches one with `[data-fit~="icons"]`. It is worked out
+// before the browser paints, from the full bar down: whenever the bar's width or its content changes, the bar is laid
+// out at each step in turn and keeps the first that fits.
 import { useCallback, useEffect, useRef } from "react";
 
-export type BarFit = "" | "icons" | "bare";
-export const BAR_FITS: readonly BarFit[] = ["", "icons", "bare"];
+/** The kit's steps, after an app's own. */
+export const BAR_FITS = ["icons", "bare"] as const;
 
 /** A part of the bar in its row (not a menu or a peek hung from a key) ends past the bar's inner edge. */
 function over(bar: HTMLElement): boolean {
@@ -25,16 +27,22 @@ function over(bar: HTMLElement): boolean {
   });
 }
 
-/** Lays the bar out at each fit in turn, the full bar first, and keeps the first one that fits (the last if none does). */
-export function fitBar(bar: HTMLElement): BarFit {
-  let fit: BarFit = "";
-  for (fit of BAR_FITS) {
+/** Lays the bar out at each step in turn, the full bar first, and keeps the first that fits (all of them if none
+ *  does): the steps taken, as `data-fit` says them. */
+export function fitBar(bar: HTMLElement, steps: readonly string[] = []): string {
+  const all = [...steps, ...BAR_FITS];
+  let fit = "";
+  for (let i = 0; i <= all.length; i++) {
+    fit = all.slice(0, i).join(" ");
     if (fit) bar.dataset.fit = fit;
     else delete bar.dataset.fit;
     if (!over(bar)) break;
   }
   return fit;
 }
+
+/** The bar shows its keys' icons only (the kit's steps have begun). */
+export const iconsOnly = (bar: HTMLElement) => (bar.dataset.fit ?? "").split(" ").includes("icons");
 
 /** "Files (Ctrl Shift E)" → its name and its keys; a title with no keys in brackets is all name. */
 export function splitTitle(title: string): { name: string; keys?: string } {
@@ -64,14 +72,17 @@ const iconOnly = (el: HTMLElement) => el.hasAttribute("data-tip") || ![...el.chi
   if (n.nodeType === Node.TEXT_NODE) return !!n.textContent?.trim();
   if (!(n instanceof HTMLElement) || n.classList.contains("badge") || n.tagName === "KBD") return false;
   if (n.offsetParent === null && getComputedStyle(n).position !== "fixed") return false;
+  if (n.getBoundingClientRect().width <= 1) return false;   // visually hidden: a name for a screen reader only
   return [...n.childNodes].some(shows);
 });
 
 /**
- * The bar's fit (`data-fit` on it) and its tooltips: the callback ref for the app's `.win > .bar`. While the bar is
- * fitted, a native title on a key in it is kept aside (the tooltip says it) and put back when the full bar fits again.
+ * The bar's fit (`data-fit` on it) and its tooltips: the callback ref for the app's `.win > .bar`. `steps`: the app's
+ * own, tried before the kit's (each a token of `data-fit` its CSS acts on). While the bar shows icons only, a native
+ * title on a key in it is kept aside (the kit's tooltip says it) and put back when it no longer does.
  */
-export function useBarFit(): (bar: HTMLElement | null) => void {
+export function useBarFit(steps: readonly string[] = []): (bar: HTMLElement | null) => void {
+  const key = steps.join(" ");
   const done = useRef<() => void>(() => {});
   useEffect(() => () => done.current(), []);
   return useCallback((bar: HTMLElement | null) => {
@@ -79,15 +90,16 @@ export function useBarFit(): (bar: HTMLElement | null) => void {
     done.current = () => {};
     if (!bar) return;
     let width = -1;
-    let fit: BarFit = "";
+    let icons = false;   // the kit's steps: native titles aside, the tooltips on
     const titles = () => {
-      for (const el of bar.querySelectorAll<HTMLElement>(fit ? "[title]" : `[${STASH}]`)) {
-        if (fit) { el.setAttribute(STASH, el.getAttribute("title")!); el.removeAttribute("title"); }
+      for (const el of bar.querySelectorAll<HTMLElement>(icons ? "[title]" : `[${STASH}]`)) {
+        if (icons) { el.setAttribute(STASH, el.getAttribute("title")!); el.removeAttribute("title"); }
         else { el.setAttribute("title", el.getAttribute(STASH)!); el.removeAttribute(STASH); }
       }
     };
     const refit = () => {
-      fit = fitBar(bar);
+      fitBar(bar, key ? key.split(" ") : []);
+      icons = iconsOnly(bar);
       titles();
     };
     const sized = new ResizeObserver(() => {
@@ -99,7 +111,7 @@ export function useBarFit(): (bar: HTMLElement | null) => void {
     // a key that comes or goes, a name that changes; a title React sets again goes aside while fitted
     const changed = new MutationObserver((records) => {
       if (records.some((r) => r.type !== "attributes")) refit();
-      else if (fit) titles();
+      else if (icons) titles();
     });
     changed.observe(bar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["title"] });
     let live = true;
@@ -110,13 +122,14 @@ export function useBarFit(): (bar: HTMLElement | null) => void {
       sized.disconnect();
       changed.disconnect();
       tips();
-      if (fit) { fit = ""; titles(); }
+      if (icons) { icons = false; titles(); }
       delete bar.dataset.fit;
     };
-  }, []);
+  }, [key]);
 }
 
-/** The tooltips of a fitted bar's icon-only keys: on a pointer resting on one, or on one reached with the keyboard. */
+/** The tooltips of a bar showing icons only: its icon-only keys and those whose title is kept aside, on a pointer
+ *  resting on one, or on one reached with the keyboard. */
 function barTips(bar: HTMLElement): () => void {
   let tip: HTMLDivElement | null = null;
   let on: HTMLElement | null = null;
@@ -130,7 +143,7 @@ function barTips(bar: HTMLElement): () => void {
   const show = (el: HTMLElement) => {
     hide();
     const t = tipOf(el);
-    if (!t || !bar.dataset.fit || el.getAttribute("aria-expanded") === "true" || !iconOnly(el)) return;
+    if (!t || !iconsOnly(bar) || el.getAttribute("aria-expanded") === "true" || !(el.hasAttribute(STASH) || iconOnly(el))) return;
     on = el;
     tip = document.createElement("div");
     tip.className = "bar-tip";
