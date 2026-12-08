@@ -495,9 +495,10 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 /* folded for want of room and opened again (usePanelFit): the slim bar keeps its place and the card lies over the main
    view beside it, raised, at its own width while the window has it */
 .panel.side.hidden.overlay { overflow: visible; z-index: 30; }
-.panel.side.hidden.overlay > .panel-inner { position: absolute; top: -1px; bottom: -1px; max-width: calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter) - 2px); box-sizing: content-box; opacity: 1; visibility: visible; background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); overflow: hidden; animation: pb-panel-over var(--glide); transition: opacity var(--motion); }
+.panel.side.hidden.overlay > .panel-inner { position: absolute; top: -1px; bottom: -1px; max-width: min(calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter) - 2px), var(--over-room, 100vw)); box-sizing: content-box; opacity: 1; visibility: visible; background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); overflow: hidden; animation: pb-panel-over var(--glide); transition: opacity var(--motion); }
 .panel.side.hidden.overlay[data-side="left"] > .panel-inner { left: -1px; }
 .panel.side.hidden.overlay[data-side="right"] > .panel-inner { right: -1px; }
+/* --over-room (Panel.tsx): the card's room from its slim bar, inside the window and short of the main view's far edge */
 .panel.side.hidden.overlay > .panel-slim { opacity: 0; visibility: hidden; }
 .frame .panel.side.hidden.overlay > .panel-inner > .panel-head { border-bottom-color: var(--line); }
 .panel.side.hidden.overlay > .panel-inner:focus { outline: none; }

@@ -5,8 +5,11 @@
 // of room (usePanelFit) and opened again, a side panel can cover the main view (`overlay`): its slim bar keeps its
 // place, the card lies over the work beside it, and a click in the main view, Esc or Tab out into it folds it again
 // (`onFold`); its hide key hides it (`onHidden(true)`). Opened from its slim bar it takes the focus, and gives it back.
+// Its card stays inside the window and leaves OVER_KEEP px of the main view showing, so there is always somewhere to
+// click it away; Esc folds it before a canvas's keys see it (useCanvasHotkeys), from the card or the main view.
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
+import { pageZoom } from "./scale.ts";
 import type { IconName } from "./icons.ts";
 
 export function Panel({ name, showName = true, count, side, hidden = false, overlay = false, onFold, onHidden, width = 250, icon, head, tools, focus, className = "", children }: {
@@ -48,12 +51,41 @@ export function Panel({ name, showName = true, count, side, hidden = false, over
     const inMain = (t: EventTarget | null) => inMainView(t, box.current);
     const down = (e: PointerEvent) => { if (inMain(e.target)) fold(); };
     document.addEventListener("pointerdown", down, true);
+    // Esc in the card, or in the main view (opened by a key there, the focus stayed), unless something took it first
+    // (a menu, the editor's completions); a canvas's keys leave it to the overlay (canvasHotkeys.ts)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const t = e.target as Element | null;
+      if (!(!t || t === document.body || box.current?.contains(t) || inMain(t))) return;
+      e.preventDefault();
+      fold();
+    };
+    document.addEventListener("keydown", key);
+    // the card's room: inside the window, and short of the main view's far edge by OVER_KEEP
+    const fitCard = () => {
+      const el = box.current;
+      if (!el) return;
+      const z = pageZoom(), vw = window.innerWidth / z;
+      const css = getComputedStyle(el), gutter = parseFloat(css.getPropertyValue("--gutter")) || 14;
+      const r = el.getBoundingClientRect(), right = side === "right";
+      // the card's edge at its slim bar: 1 px past the panel's padding box (ui.css `right: -1px`, `left: -1px`)
+      const anchor = right ? r.right / z - parseFloat(css.borderRightWidth) + 1 : r.left / z + parseFloat(css.borderLeftWidth) - 1;
+      const main = mainViewOf(el)?.getBoundingClientRect();
+      let room = right ? anchor - gutter : vw - gutter - anchor;
+      if (main && main.width > 0) room = Math.min(room, right ? anchor - (main.left / z + OVER_KEEP) : main.right / z - OVER_KEEP - anchor);
+      el.style.setProperty("--over-room", `${Math.max(OVER_MIN, Math.floor(room)) - 2}px`);   // its 1 px edges
+    };
+    fitCard();
+    window.addEventListener("resize", fitCard);
     // its slim bar, clicked, hides under the card: the focus goes into the card (Esc there folds it again); opened from
     // anywhere else (a key in the editor, a run showing its figure) the focus stays where the user is
     const before = document.activeElement as HTMLElement | null;
     if (!before || before === document.body || box.current?.querySelector(".panel-slim") === before) inner.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("resize", fitCard);
+      box.current?.style.removeProperty("--over-room");
       // folded (or hidden) with the focus inside, now inert: back to where it was, else to the slim bar
       const now = document.activeElement;
       if (!inner.current?.inert || !(now === document.body || !now || box.current?.contains(now))) return;
@@ -81,7 +113,6 @@ export function Panel({ name, showName = true, count, side, hidden = false, over
   if (side === "bottom") return <section className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`} aria-label={name} data-focus={focus || undefined}>{body}</section>;
   return (
     <section ref={box} className={`panel side${hidden ? " hidden" : ""}${over ? " overlay" : ""}${className ? ` ${className}` : ""}`} style={{ width }} aria-label={name} data-focus={focus || undefined} data-side={side}
-      onKeyDown={over ? (e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); fold(); } } : undefined}
       onBlur={over ? (e) => { if (inMainView(e.relatedTarget, box.current)) fold(); } : undefined}>
       <div ref={inner} className="panel-inner" style={{ width: width - 2 }} tabIndex={over ? -1 : undefined} inert={(hidden && !over) || undefined}>{body}</div>
       <button type="button" className="panel-slim" aria-label={`Show ${name}`} title={`Show ${name}`} tabIndex={hidden && !over ? 0 : -1} onClick={() => onHidden?.(false)}>
@@ -93,6 +124,18 @@ export function Panel({ name, showName = true, count, side, hidden = false, over
     </section>
   );
 }
+
+/** How much of the main view an overlay leaves showing (a place to click it away), and the narrowest it gets. */
+export const OVER_KEEP = 48;
+const OVER_MIN = 160;
+
+/** The main view an overlay lies over: what the app marks `data-main` (where it isn't its main panel: Simplicial's
+ *  Board in Lookout, its drawers beside it in the bay), else the app's main panel (`data-focus`), else the bay. */
+const mainViewOf = (el: Element) => {
+  const shown = (e: Element) => !el.contains(e) && (e as HTMLElement).offsetParent !== null;
+  for (const sel of ["[data-main]", "[data-focus]", ".bay"]) { const e = [...document.querySelectorAll(sel)].find(shown); if (e) return e; }
+  return null;
+};
 
 /** Whether an element is in the main view the overlay covers (the bay, the app's main panel), not in the panel itself. */
 const inMainView = (t: EventTarget | null, box: HTMLElement | null) => t instanceof Element && !box?.contains(t) && !!t.closest(".bay, [data-focus]");

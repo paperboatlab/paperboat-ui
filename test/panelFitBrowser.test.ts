@@ -54,9 +54,9 @@ test("narrow windows: the side panels fold so the script keeps its width, and no
     const shot = async () => (await send("Page.captureScreenshot", { format: "png" })).result.data as string;
     const shots = process.env.FIT_SHOTS;
     const save = (name: string, data: string) => { if (shots) { mkdirSync(shots, { recursive: true }); writeFileSync(join(shots, `${name}.png`), Buffer.from(data, "base64")); } };
-    const open = async (width: number, fit: boolean, theme = "light") => {
+    const open = async (width: number, fit: boolean, theme = "light", more = "") => {
       await send("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false });
-      await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?fit=${fit ? 1 : 0}&theme=${theme}` });
+      await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?fit=${fit ? 1 : 0}&theme=${theme}${more}` });
       for (let i = 0; i < 50 && !(await ev<number>('document.querySelectorAll("#script").length')); i++) await sleep(100);
       await ev("document.fonts.ready.then(() => true)");
       await settle();
@@ -170,6 +170,80 @@ test("narrow windows: the side panels fold so the script keeps its width, and no
     await settle();
     assert.deepEqual(await ev("window.fit"), { folded: [], overlay: null });
     assert.deepEqual(await ev("window.user"), { l: false, f: false, b: false, r: false }, "the Figure opened, docked");
+    const resize = async (width: number) => { await send("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false }); await settle(); };
+    const esc = async () => { await key("Escape", "Escape", 27); await settle(); };
+
+    // a look is not a change: a panel looked at and put away doesn't become the one opened last, so widening brings
+    // back the layout the window had (the Workspace folded, Files and the Figure docked), not Files folded instead
+    await open(1280, true);
+    assert.deepEqual(await ev("window.fit"), { folded: ["r"], overlay: null });
+    await resize(720);
+    await clickOn(at(await boxes(), "Workspace"));
+    await settle();
+    assert.equal((await ev<{ overlay: string }>("window.fit")).overlay, "r");
+    await esc();
+    await resize(1280);
+    assert.deepEqual(await ev("window.fit"), { folded: ["r"], overlay: null }, "after a look, the same layout as before it");
+    // the same with a click in the script to put it away
+    await resize(720);
+    await clickOn(at(await boxes(), "Workspace"));
+    await settle();
+    await clickOn(at(await boxes(), "Script"));
+    await settle();
+    await resize(1280);
+    assert.deepEqual(await ev("window.fit"), { folded: ["r"], overlay: null }, "after a look put away with a click, the same layout");
+    // kept open while the window widens, it is the user's: it docks and stays, Files folding as before
+    await resize(720);
+    await clickOn(at(await boxes(), "Workspace"));
+    await settle();
+    await resize(1280);
+    assert.deepEqual(await ev("window.fit"), { folded: ["l"], overlay: null }, "kept open: the Workspace docks");
+
+    // an overlay that isn't at the window's edge (the Figure, the Workspace's slim bar to its right) stays inside the
+    // window, and however wide, it leaves some of the main view showing: a click there folds it
+    await open(1280, true);
+    await ev("window.setFig(440), true");
+    await settle();
+    await resize(480);
+    await clickOn(at(await boxes(), "Figure 1"));
+    await settle();
+    assert.equal((await ev<{ overlay: string }>("window.fit")).overlay, "f");
+    let bs = await boxes();
+    const fig = at(bs, "Figure 1 card"), script = at(bs, "Script");
+    save("overlay-figure-480", await shot());
+    assert.ok(fig.x >= 14 - 0.5, `the Figure's card inside the window (x ${fig.x})`);
+    assert.ok(fig.x + fig.w <= at(bs, "Figure 1").x + at(bs, "Figure 1").w + 1.5, "still anchored at its slim bar");
+    assert.ok(fig.x >= script.x + 48 - 0.5, `some of the script still shows beside it (card at ${fig.x}, script at ${script.x})`);
+    await click(script.x + 20, script.y + 60);
+    await settle();
+    assert.equal((await ev<{ overlay: string | null }>("window.fit")).overlay, null, "a click in what shows of the script folds it");
+    // Files from the left edge: the same cap on its right side
+    await clickOn(at(await boxes(), "Files"));
+    await settle();
+    bs = await boxes();
+    assert.ok(at(bs, "Files card").x + at(bs, "Files card").w <= at(bs, "Script").x + at(bs, "Script").w - 48 + 0.5, "Files leaves some of the script showing");
+    await esc();
+
+    // a canvas on screen (its keys on the window): Esc folds the overlay first, and only the next one reaches the canvas
+    await open(720, true, "light", "&canvas=1");
+    await clickOn(at(await boxes(), "Workspace"));
+    await settle();
+    assert.equal((await ev<{ overlay: string }>("window.fit")).overlay, "r");
+    await esc();
+    assert.equal((await ev<{ overlay: string | null }>("window.fit")).overlay, null, "Esc in the card folds it, a canvas on screen or not");
+    assert.equal(await ev("window.escapes"), 0, "the canvas didn't take that Esc");
+    await esc();
+    assert.equal(await ev("window.escapes"), 1, "the next Esc reaches the canvas");
+    // opened from the main view (a key there), the focus stays in the main view: Esc there folds it too
+    await ev("document.getElementById('sbtn').focus(), window.show('r'), true");
+    await settle();
+    assert.equal((await ev<{ overlay: string }>("window.fit")).overlay, "r");
+    assert.equal(await ev("document.activeElement?.id"), "sbtn");
+    await esc();
+    assert.equal((await ev<{ overlay: string | null }>("window.fit")).overlay, null, "Esc in the main view folds it");
+    assert.equal(await ev("window.escapes"), 1, "and doesn't reach the canvas");
+    await esc();
+    assert.equal(await ev("window.escapes"), 2);
   } finally {
     ws?.close();
     try { process.kill(-chrome.pid!, "SIGKILL"); } catch { /* gone already */ }
