@@ -93,6 +93,11 @@
         "system",
         "serif"
       ],
+      "labels": [
+        "IBM Plex Mono",
+        "System mono",
+        "Serif"
+      ],
       "app": "all",
       "page": "Editor",
       "section": "Look",
@@ -159,6 +164,11 @@
         "standard",
         "vim",
         "helix"
+      ],
+      "labels": [
+        "Standard",
+        "Vim",
+        "Helix"
       ],
       "app": "all",
       "page": "Editor",

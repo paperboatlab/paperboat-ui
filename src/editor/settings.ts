@@ -6,6 +6,7 @@ import { vim, Vim } from "@replit/codemirror-vim";
 import { helix, commands as helixCommands } from "codemirror-helix";
 import type { Command as AppCommand } from "../commands.ts";
 import type { ThemeSpec } from "./themes/index.ts";
+import { KEYMAP_CHOICES } from "./sizes.ts";
 
 export type EditorSettings = {
   /** A theme of the collection (fleet, paperboat) or one of the user's `themes`. */
@@ -43,11 +44,7 @@ export const keymapMode = (mode: EditorSettings["keymap"]): Extension =>
   : [];
 
 /** The editor's keys, as Settings › Editor › Keys and the Edit menu (editorKeyCommands) offer them. */
-export const KEYMAPS: readonly { value: EditorSettings["keymap"]; label: string; meta: string }[] = [
-  { value: "standard", label: "Standard", meta: "Ctrl keys" },
-  { value: "vim", label: "Vim", meta: "modes, :w" },
-  { value: "helix", label: "Helix", meta: "select first" },
-];
+export const KEYMAPS: readonly { value: EditorSettings["keymap"]; label: string; meta: string }[] = KEYMAP_CHOICES;
 
 /**
  * Keys: Standard, Vim and Helix as commands, the chosen one checked: in the app's `menu` (Edit) and in the command

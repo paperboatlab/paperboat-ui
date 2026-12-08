@@ -6,7 +6,7 @@ import { Select } from "../Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { KEYMAPS } from "./settings.ts";
 import { SETTINGS } from "../workspace/settings.ts";
-import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "./sizes.ts";
+import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "./sizes.ts";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
 
@@ -33,7 +33,7 @@ export function EditorSettingsPane({ settings, onSettings, lintNote, file }: {
         </SettingRow>
         <SettingRow label="Font">
           <Select label="Font" value={settings.font} onChange={(v) => set("font", v)}
-            options={[{ value: "mono", label: "IBM Plex Mono" }, { value: "system", label: "System mono" }, { value: "serif", label: "Serif" }]} />
+            options={FONTS} />
         </SettingRow>
         <SettingRow label="Size">{choose("fontSize", "Size", FONT_SIZES, px)}</SettingRow>
         <SettingRow label="Line height">{choose("lineHeight", "Line height", LINE_HEIGHTS, px)}</SettingRow>
