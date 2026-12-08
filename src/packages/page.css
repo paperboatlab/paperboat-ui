@@ -20,6 +20,8 @@
 /* the icon: the package's own image, else the generic package glyph in a tile; dashed while not installed */
 .pp-icon { width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--text); background: var(--surface-sunken); border: 1px solid var(--line); flex: none; overflow: hidden; }
 .pp-icon.big { width: 44px; height: 44px; border-radius: var(--radius-lg); }
+.pp-icon.app { background: none; border: 0; border-radius: 0; }  /* an app's mark or icon: its own tile and corner */
+.pp-icon.app.absent img { opacity: 0.55; filter: grayscale(1); }  /* not installed, as a package's own icon */
 .pp-icon .pb-icon { width: 18px; height: 18px; }
 .pp-icon.big .pb-icon { width: 22px; height: 22px; }
 .pp-icon.own { border: 0; background: none; }
@@ -29,7 +31,6 @@
 
 /* an app's icon: its mark, else the generic app glyph */
 .pp-app { display: inline-flex; flex: none; }
-.pp-app.generic { align-items: center; justify-content: center; color: var(--text-muted); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 
 /* one package: its head */
 .pp-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; flex-wrap: wrap; }

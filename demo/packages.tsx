@@ -17,6 +17,8 @@ const q = new URLSearchParams(location.search);
 const ICON = `data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#365f8c'/><path d='M10 48h44' stroke='#cfe0f2' stroke-width='3'/><rect x='20' y='36' width='24' height='10' rx='3' fill='#ffd27a'/><path d='M32 36L44 13' stroke='#fff' stroke-width='4' stroke-linecap='round'/></svg>")}`;
 const julia = { by: "runtime julia", label: "julia 1.11 runtime" }, simplicial = { by: "app simplicial", label: "Simplicial" }, omc = { by: "runtime omc", label: "omc 1.27 runtime" };
 const INSTALLED: (PackageItem & { examplesList?: { name: string; description: string; app: string; appLabel: string }[] })[] = [
+  // an app's package (P9): first, under Your apps, with the app's mark
+  { name: "julix", version: "0.4.0", update: "0.4.1", license: "MIT", examples: 3, addons: [{ kind: "app", name: "julix", version: "0.4.0" }, { kind: "example", name: "01-basics", version: "0.4.0" }] },
   { name: "optimization", version: "0.2.0", license: "GPL-3.0-only", examples: 1, addons: [{ kind: "julia-package", name: "JulixOptim", version: "0.1.0", goesTo: julia }, { kind: "toolkit", name: "optimization", version: "0.1.1", goesTo: simplicial }] },
   { name: "control", version: "0.3.0", update: "0.3.1", icon: ICON, license: "GPL-3.0-only", examples: 3,
     addons: [{ kind: "julia-package", name: "ControlSystems", version: "1.10.2", goesTo: julia }, { kind: "toolkit", name: "control", version: "0.3.0", goesTo: simplicial },

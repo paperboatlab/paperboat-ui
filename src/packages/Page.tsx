@@ -5,23 +5,22 @@
 // inside an app), sharing the toolkits' card styles.
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { AppMark } from "../AppMark.tsx";
-import { APPS, type App } from "../fold.ts";
 import { Icon } from "../Icon.tsx";
 import { Spinner } from "../Spinner.tsx";
-import { goesTo, licenceWords, packageGroups, packageSummary, rowEnd, type FromHub, type PackageAddon, type PackageItem, type PinnedBy } from "./page.ts";
+import { appOf, goesTo, licenceWords, packageGroups, packageSummary, rowEnd, type FromHub, type PackageAddon, type PackageItem, type PinnedBy } from "./page.ts";
 
-const isApp = (name: string): name is App => (APPS as readonly string[]).includes(name);
-
-/** An app's registered icon (its mark), or the generic app glyph for one the kit has no mark for. */
-export function AppIcon({ app, size = 22, label }: { app: string; size?: number; label?: string }) {
-  return isApp(app) ? <span className="pp-app" title={label}><AppMark app={app} size={size} /></span>
-    : <span className="pp-app generic" style={{ width: size, height: size }} title={label}><Icon name="a-apps" /></span>;
+/** An app's mark; for an app the kit has no mark for, its own `icon`, else the Paperboat mark (AppMark, P9). */
+export function AppIcon({ app, icon, size = 22, label }: { app: string; icon?: string; size?: number; label?: string }) {
+  return <span className="pp-app" title={label}><AppMark app={app} icon={icon} size={size} /></span>;
 }
 
 /** A package's own icon (`src`, an image: no script in an SVG ever runs), else the generic `package` icon, also when the
- *  image fails to load. Dashed while it isn't installed. `big` in a head. */
-export function PackageIcon({ src, big, absent }: { src?: string; big?: boolean; absent?: boolean }) {
+ *  image fails to load. Dashed while it isn't installed. `big` in a head. An app's package (`app`, P9) shows its app's
+ *  mark, or for an app the kit has no mark for its own icon (`src`, the app's), else the Paperboat mark. */
+export function PackageIcon({ src, app, big, absent }: { src?: string; app?: string | null; big?: boolean; absent?: boolean }) {
   const [failed, setFailed] = useState(false);
+  if (app)
+    return <span className={`pp-icon app${big ? " big" : ""}${absent ? " absent" : ""}`} aria-hidden="true"><AppMark app={app} icon={src} size={big ? 44 : 32} /></span>;
   const own = src && !failed;
   return (
     <span className={`pp-icon${big ? " big" : ""}${absent ? " absent" : ""}${own ? " own" : ""}`} aria-hidden="true">
@@ -50,7 +49,7 @@ export function PackageRow({ pkg, selected, onSelect, sub, end, absent }: {
   return (
     <div className={`pp-row${absent ? " absent" : ""}${e?.kind === "waiting" ? " waiting" : ""}`} role="option" aria-selected={!!selected} tabIndex={0}
       data-package={pkg.name} onClick={onSelect} onKeyDown={onKey}>
-      <PackageIcon src={pkg.icon} absent={absent || e?.kind === "waiting"} />
+      <PackageIcon src={pkg.icon} app={appOf(pkg)} absent={absent || e?.kind === "waiting"} />
       <span className="pp-row-name"><b>{pkg.name}</b><small>{sub ?? packageSummary(pkg)}</small></span>
       {end !== undefined ? end : e && (
         <span className={`pp-end ${e.kind}`} title={e.kind === "app" ? `Comes with ${pkg.pinnedBy!.label}: it updates and goes with ${pkg.pinnedBy!.label}`
@@ -108,7 +107,7 @@ export function LicenceBadge({ pkg }: { pkg: Pick<PackageItem, "license" | "enti
 export function PackageHead({ pkg, tags, actions, absent }: { pkg: PackageItem; tags?: ReactNode; actions?: ReactNode; absent?: boolean }) {
   return (
     <div className="pp-head">
-      <PackageIcon src={pkg.icon} big absent={absent} />
+      <PackageIcon src={pkg.icon} app={appOf(pkg)} big absent={absent} />
       <div className="pp-head-text">
         <div className="pp-name">{pkg.name}<small>{pkg.version}</small></div>
         <div className="pp-tags">
