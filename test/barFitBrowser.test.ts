@@ -8,7 +8,8 @@ import { build } from "esbuild";
 
 // The bar in a narrow window, in Chromium (barFit.page.tsx, a bar as Malachite builds it): at 1440 px, wide enough for
 // the full bar, the page is pixel for pixel the one without useBarFit; at 720, 560 and 480 px the bar without it has
-// keys past its edge (or the page scrolls sideways), and with it every key is inside the bar and nothing scrolls. An
+// keys past its edge (or the page scrolls sideways), and with it every key is inside the bar and nothing scrolls, loaded
+// at that width or narrowed to it, the window keys following their room. An
 // icon-only key names itself in the kit's tooltip (its name and keys, no native title); Alt or F10 opens the Menu key.
 // BAR_SHOTS=<dir> saves the screenshots, before (without) and after (with). Skipped where no Chromium is installed.
 const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"]
@@ -18,8 +19,8 @@ const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chr
 const MEASURE = `(() => {
   const bar = document.querySelector(".win > .bar"), r = bar.getBoundingClientRect(), s = getComputedStyle(bar);
   const edge = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
-  const keys = [...bar.querySelectorAll("button, .window-keys-room")].filter((k) => k.checkVisibility());
-  const past = keys.filter((k) => k.getBoundingClientRect().right > edge + 0.5).map((k) => k.getAttribute("aria-label") || k.className);
+  const keys = [...bar.querySelectorAll("button, .window-keys-room"), ...document.querySelectorAll(".window-keys button")].filter((k) => k.checkVisibility());
+  const past = keys.filter((k) => k.getBoundingClientRect().right > Math.min(edge, innerWidth) + 0.5).map((k) => k.getAttribute("aria-label") || k.className);
   return { past, scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, fit: bar.dataset.fit ?? "" };
 })()`;
 
@@ -97,6 +98,14 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
       assert.ok(now.fit === "icons" || now.fit === "icons bare", `at ${width} icons only (${now.fit})`);
     }
     assert.equal((await measure()).fit, "icons bare", "at 480 the wordmark goes too");
+    // the same page narrowed step by step: the window keys follow their room as the bar's fit moves it
+    await open(1440, true);
+    for (const width of [720, 560, 480]) {
+      await resize(1440);
+      await resize(width);
+      const m = await measure();
+      assert.deepEqual(m.past, [], `narrowed from 1440 to ${width} (${m.fit}), every key (the window keys too) is inside the bar`);
+    }
     assert.equal(await ev('getComputedStyle(document.querySelector(".wm")).display'), "none");
 
     // the tooltips: a key's name and keys, never a native title; the aria-label stays

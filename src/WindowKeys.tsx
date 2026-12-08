@@ -39,7 +39,7 @@ export function WindowKeys() {
   const [max, setMax] = useState(false);
   const room = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
-  // follow the room in the bar: after a render (the bar's keys changing), a resize
+  // follow the room in the bar: after a render (the bar's keys changing), a resize, the bar's fit
   const place = () => {
     const r = room.current?.getBoundingClientRect();
     if (!r) return;
@@ -54,8 +54,12 @@ export function WindowKeys() {
     const ro = new ResizeObserver(place);
     ro.observe(el);
     ro.observe(document.documentElement);
+    // the bar fitted to a narrow window (useBarFit) moves the room with no resize of its own
+    const fit = new MutationObserver(place);
+    const bar = el.closest(".bar");
+    if (bar) fit.observe(bar, { attributes: true, attributeFilter: ["data-fit"] });
     addEventListener("resize", place);
-    return () => { ro.disconnect(); removeEventListener("resize", place); };
+    return () => { ro.disconnect(); fit.disconnect(); removeEventListener("resize", place); };
   }, [w]);
   useEffect(() => {
     if (!w) return;

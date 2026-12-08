@@ -1,16 +1,18 @@
 // The page barFitBrowser.test.ts opens in Chromium, and the PR's screenshots: a bar as Malachite builds it (the lockup,
 // its mark a tile of the same size as AppMark wants an ES module; the menu bar, the hub's well with its Files key, New
 // note as a split key, Check named by its title alone as Articula's, the runtimes, notifications and panels keys, the
-// window keys' room), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
+// window keys), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
 // `?theme=dark`; `?steps=tight`: an app's own step first, the well shrinking (as Simplicial's). window.ran names the last
 // command run from a menu.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Key, MenuBar, Notifications, PanelsKey, RuntimesKey, SplitKey, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
+import { Key, MenuBar, WindowKeys, Notifications, PanelsKey, RuntimesKey, SplitKey, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
 import { WorkspaceWell } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
+// a Paperboat window: WindowKeys draws its keys over the room it keeps at the bar's end
+(window as unknown as { paperboatWindow: unknown }).paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn: (m: boolean) => void) { fn(false); return () => {}; } };
 const fitOn = q.get("fit") !== "0";
 const w = window as unknown as { ran: string };
 const run = (id: string) => () => { w.ran = id; };
@@ -42,8 +44,7 @@ function Page() {
           <RuntimesKey runtimes={[]} />
           <Notifications log={[]} seenAt={0} markSeen={() => {}} clearLog={() => {}} />
           <PanelsKey layout={{ main: [0, 0, 10, 10] }} onToggle={() => {}} panels={[{ id: "l", label: "Files", keys: "Ctrl B", shown: true }]} />
-          <span className="sep" />
-          <span className="window-keys-room" aria-hidden="true" />
+          <WindowKeys />
         </span>
       </header>
       <main className="bay" style={{ margin: "0 var(--gutter) var(--gutter)" }} />
