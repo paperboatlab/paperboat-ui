@@ -47,3 +47,16 @@ export function helpIdAt(el: Element | null, skip?: (el: Element) => boolean): s
   if (!el || (skip && skip(el))) return null;
   return el.closest?.("[data-help]")?.getAttribute("data-help") ?? null;
 }
+
+/** Where an app's docs are: its name in the docs' URLs and the version they are at ("next" for a build that isn't a
+ *  release). */
+export type DocsAt = { app: string; version: string };
+
+/** The F1 key, the same in every app: the docs' page of the panel or dialog with the focus (helpIdAt), in the
+ *  browser (a Paperboat window sends a new window there); else, or where `keep` says F1 is the app's own (a script's
+ *  text: the language's docs), `fallback`, the app's Help. For the key only: Help… from a menu or Ctrl K opens Help. */
+export function helpAtFocus(docs: DocsAt, fallback: () => void, keep?: (el: Element) => boolean): void {
+  const id = helpIdAt(typeof document === "undefined" ? null : document.activeElement, keep);
+  if (id) window.open(helpUrl(docs.app, docs.version, id), "_blank", "noopener");
+  else fallback();
+}

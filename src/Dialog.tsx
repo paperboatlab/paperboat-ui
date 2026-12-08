@@ -33,7 +33,8 @@ export function Dialog({ help, title, tags = [], wide, full, icon, aside, wait, 
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const id = help ?? useHelpId();
+  const scoped = useHelpId();   // always called: a hook can't hide behind `help ??`
+  const id = help ?? scoped;
   useDismiss(box, () => onClose(), { outside: !wait });
   useFocusReturn(box);
   return (

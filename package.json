@@ -58,6 +58,10 @@
       "types": "./src/export.ts",
       "default": "./src/export.ts"
     },
+    "./export/files": {
+      "types": "./src/exportFiles.ts",
+      "default": "./src/exportFiles.ts"
+    },
     "./flowfile": {
       "types": "./src/flowfile.ts",
       "default": "./src/flowfile.ts"

@@ -1,7 +1,8 @@
 // npm run docs:export [-- --check]: the kit's own export for the platform's docs (docs/export.md): the commands and keys
 // every app gets from the kit, every app's settings, and the kit's messages, in docs/export/. --check: fails when a
-// file differs from what the code makes now (CI), and writes nothing.
+// file differs from what the code makes now, is missing or is left over (CI), and writes nothing (src/exportFiles.ts).
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import { fileMenu } from "../src/workspace/workspace.ts";
 import { hubCommands } from "../src/workspace/switch.ts";
 import { focusCommand } from "../src/focusMode.ts";
@@ -11,6 +12,7 @@ import { helpCommand } from "../src/help.ts";
 import { searchCommand } from "../src/commands.ts";
 import { KIT_MESSAGES } from "../src/catalogue.ts";
 import { docsExport } from "../src/export.ts";
+import { writeExport } from "../src/exportFiles.ts";
 
 const none = () => {};
 const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
@@ -24,13 +26,4 @@ const commands = [
 const menus = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "help", label: "Help" }];
 const files = docsExport({ app: "kit", version: pkg.version, commands, menus, ids: [], messages: KIT_MESSAGES });
 
-const dir = new URL("../docs/export/", import.meta.url);
-const check = process.argv.includes("--check");
-const stale = Object.entries(files).filter(([name, text]) => !fs.existsSync(new URL(name, dir)) || fs.readFileSync(new URL(name, dir), "utf8") !== text);
-if (check) {
-  if (stale.length) { console.error(`docs/export is stale (${stale.map(([n]) => n).join(", ")}): run npm run docs:export and commit it`); process.exit(1); }
-} else {
-  fs.mkdirSync(dir, { recursive: true });
-  for (const [name, text] of Object.entries(files)) fs.writeFileSync(new URL(name, dir), text);
-  console.log(`docs/export: ${Object.keys(files).join(", ")}`);
-}
+process.exit(writeExport(fileURLToPath(new URL("../docs/export/", import.meta.url)), files, process.argv.includes("--check")));

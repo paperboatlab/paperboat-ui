@@ -2,14 +2,17 @@
 // schema and the message catalogue; the help ids F1 and Learn more open; a toast's Learn more. Dialog and Panel
 // driven in jsdom.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { commandsExport, docsExport, helpIdProblems, keysExport, keysOf, macKeys, messagesExport, settingsExport } from "../src/export.ts";
-import { HELP_DOCS, helpUrl, helpIdAt } from "../src/help.ts";
+import { HELP_DOCS, helpAtFocus, helpUrl, helpIdAt } from "../src/help.ts";
+import { staleExport, writeExport } from "../src/exportFiles.ts";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
 import { searchCommand, type Command } from "../src/commands.ts";
@@ -102,6 +105,32 @@ test("F1's page: the app, its version (next for a dev build), the id", () => {
 test("the kit's own export is as the code makes it", () => {
   const dir = path.join(import.meta.dirname, "../docs/export");
   for (const f of ["help-ids.json", "keys.json", "commands.json", "settings.json", "messages.json"]) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  execFileSync(process.execPath, [path.join(import.meta.dirname, "../scripts/docs-export.ts"), "--check"], { stdio: "pipe" });
+});
+
+test("--check fails on a changed, a missing or a leftover file, and writes nothing; a write puts it right", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "export-check-"));
+  const quiet = { error: console.error, log: console.log };
+  console.error = console.log = () => {};
+  try {
+    const files = { "keys.json": "{}\n", "commands.json": "[]\n" };
+    assert.deepEqual(staleExport(dir, files), ["keys.json", "commands.json"]);
+    assert.equal(writeExport(dir, files, true), 1);
+    assert.deepEqual(fs.readdirSync(dir), [], "--check writes nothing");
+    assert.equal(writeExport(dir, files, false), 0);
+    assert.equal(writeExport(dir, files, true), 0);
+    fs.writeFileSync(path.join(dir, "keys.json"), "{ }\n");
+    assert.equal(writeExport(dir, files, true), 1);
+    assert.deepEqual(staleExport(dir, files), ["keys.json"]);
+    writeExport(dir, files, false);
+    fs.writeFileSync(path.join(dir, "old.json"), "{}");
+    assert.deepEqual(staleExport(dir, files), ["old.json"]);
+    writeExport(dir, files, false);
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["commands.json", "keys.json"]);
+  } finally {
+    Object.assign(console, quiet);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("Dialog and Panel carry their help id; F1's target is the nearest around the focus", async () => {
@@ -129,5 +158,29 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   assert.equal(helpIdAt(document.getElementById("text"), (el) => !!el.closest(".cm-editor")), null);
   assert.equal(helpIdAt(document.body), null);
   assert.ok(host.querySelector('.search-box[data-help="julix.dialog.search"]'));
+  // F1: the focused panel's page, opened in the browser; in a place that keeps F1, the app's Help
+  const opened: string[] = [];
+  let helped = 0;
+  window.open = ((u: string) => { opened.push(u); return null; }) as typeof window.open;
+  Object.assign(globalThis, { window: dom.window });
+  const docs = { app: "julix", version: "next" };
+  (document.getElementById("inpanel") as HTMLElement).focus();
+  helpAtFocus(docs, () => helped++);
+  (document.getElementById("text") as HTMLElement).tabIndex = 0;
+  (document.getElementById("text") as HTMLElement).focus();
+  helpAtFocus(docs, () => helped++, (el) => !!el.closest(".cm-editor"));
+  assert.deepEqual([opened, helped], [["https://paperboatlab.org/docs/julix/next/help/julix.panel.figure.html"], 1]);
+  // a Dialog given its own help id after a render without one (and back): its hooks stay in order
+  const one = (help?: string) => h(HelpScope, { id: "julix.dialog.trash" }, h(Dialog, { title: "Trash", help, onClose: none }));
+  const said: string[] = [], error = console.error;
+  console.error = (...a: unknown[]) => void said.push(a.map(String).join(" "));
+  try {
+    await act(async () => root.render(one()));
+    await act(async () => root.render(one("julix.dialog.empty-trash")));
+    assert.ok(host.querySelector('[data-help="julix.dialog.empty-trash"]'));
+    await act(async () => root.render(one()));
+    assert.ok(host.querySelector('[data-help="julix.dialog.trash"]'));
+  } finally { console.error = error; }
+  assert.deepEqual(said.filter((s) => /Hooks/.test(s)), []);
   await act(async () => root.unmount());
 });

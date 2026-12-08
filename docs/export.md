@@ -22,7 +22,20 @@ without `from` is the app's own. The kit exports its own files too, with `"app":
 
 The files are committed. The docs build reads them at the release's tag for `/docs/<app>/<version>/`
 and from `main` for `/docs/<app>/next/`. CI runs `npm run docs:export -- --check`, which fails when a file
-differs from what the code makes now.
+differs from what the code makes now, is missing, or is left over (a `.json` the code no longer makes).
+
+What an app writes is data: its help ids, its command list and menus, its message catalogue. The behaviour is the
+kit's:
+
+- `npm run docs:export` is `runDocsExport({ root, entry })` (`@paperboatlab/ui/export/files`): `entry` is a few lines
+  of TypeScript that export `files = docsExport({ … })` from the page's own modules; the kit bundles it, runs it and
+  writes or checks `docs/export/`.
+- F1 is `helpAtFocus({ app, version }, openHelp, keep)`: the page of the panel or dialog with the focus (its
+  `data-help`, from `Panel`'s and `Dialog`'s `help`, a `HelpScope` around a kit dialog, or `Notch`'s `help`), opened in
+  the browser; else, or where `keep` says F1 is the app's own (a script's text), the app's Help. Only the key does
+  this: Help… from a menu or Ctrl K opens Help.
+- Learn more is a catalogue message's toast: `messageToast(spec, params, { app, version })` gives it its `help`
+  link, and `failedToast` keeps the `help` of an error that carries one (a server's refusal that names its message).
 
 ## Help ids: `help-ids.json` (`paperboat-help-ids/1`)
 
