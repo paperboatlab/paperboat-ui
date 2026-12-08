@@ -48,3 +48,24 @@ test("before the first frame it is idle (the dashed frame); a value that isn't a
   assert.match(other, /<output>no image<\/output>/);
   assert.doesNotMatch(other, /a very long text/);
 });
+
+test("any data: URL is safe: only an image's renders, in an <img> (an SVG's scripts never run there), never as markup", () => {
+  for (const bad of ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "data:text/html;base64,PHNjcmlwdD4=",
+    "data:application/xhtml+xml,<x/>", "DATA:image/png;base64,iVBO", " data:image/png;base64,iVBO", "data:image/,x", "data:image/png",
+    "data:,<svg onload=alert(1)>", "blob:https://example.org/1", "//example.org/a.png"]) {
+    assert.equal(isPicture(bad), false, bad);
+    const shown: string = html(h(ImageInstrument, { name: "v", src: bad }));
+    assert.doesNotMatch(shown, /<img|<script|<svg/, bad);
+  }
+  // an SVG's markup or a quote in the URL stays inside the src attribute, escaped: no element of its own, no attribute
+  const svg = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script></svg>';
+  const quoted = 'data:image/png;base64,x" onerror="alert(1)"><script>alert(3)</script>';
+  for (const src of [svg, quoted]) {
+    assert.equal(isPicture(src), true);
+    const shown: string = html(h(ImageInstrument, { name: "v", src }));
+    assert.equal((shown.match(/<img /g) ?? []).length, 1);
+    assert.doesNotMatch(shown, /<script|<svg/);
+    assert.match(shown, /<img src="data:image\/[^"]*" alt="v" draggable="false"\/>/);
+    assert.doesNotMatch(shown.replace(/ src="[^"]*"/, ""), /\son\w+=/, "no event handler outside the src");
+  }
+});
