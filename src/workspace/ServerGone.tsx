@@ -11,12 +11,17 @@ import { onServerReplaced } from "./settings.ts";
 export function ServerGone({ app, url = "/events", reload = () => location.reload() }: {
   /** The app's name, as its windows say it: "Julix". */
   app: string;
-  /** The page's event stream (eventStream's URL). */
-  url?: string;
+  /** The page's server, or its servers, by the URLs the page heard them at (eventStream's, heardServer's): another
+   *  in the place of any one of them is enough. */
+  url?: string | readonly string[];
   reload?: () => void;
 }) {
   const [gone, setGone] = useState(false);
-  useEffect(() => onServerReplaced(() => setGone(true), url), [url]);
+  const urls = typeof url === "string" ? [url] : url, key = urls.join(" ");
+  useEffect(() => {
+    const stops = urls.map((u) => onServerReplaced(() => setGone(true), u));
+    return () => stops.forEach((stop) => stop());
+  }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps -- the same URLs in a new array
   if (!gone) return null;
   const win = windowControls();
   return (
