@@ -70,6 +70,12 @@ test("settings: every app's and the app's own page, with type, values or range, 
   assert.deepEqual([m.app, m.page, m.values, m.labels], ["malachite", "Malachite", ["important", "all"], ["Important", "All"]]);
 });
 
+test("settings: an app without a code editor leaves the Editor page out", () => {
+  const keys = settingsExport("simplicial", "1.0.0", { simplicial: "Simplicial", editor: false }).settings.map((s) => s.key);
+  assert.ok(keys.includes("theme") && keys.includes("simplicial.minimap"));
+  assert.ok(!keys.some((k) => k.startsWith("editor.")));
+});
+
 const msg: MessageSpec = { id: "julix.msg.save-failed", level: "error", from: "page", title: "Couldn't save {name}", detail: "{error} · the text stays",
   params: { name: "the file", error: "why" }, meaning: "m", fix: "f" };
 

@@ -142,7 +142,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `app`: the app that owns it, `all` for every app's (General, Editor).
 - `page`, `section`, `label`, `hint`: where Settings shows it and its words.
 - `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.
-- An app's file holds the settings it shows: every app's, and its own.
+- An app's file holds the settings it shows: every app's (General, and Editor in an app with a code editor), and its
+  own. `docsExport`'s `pages` names the app's own pages; `editor: false` leaves Editor out (Simplicial, the Launcher).
 
 ## Messages: `messages.json` (`paperboat-messages/1`)
 

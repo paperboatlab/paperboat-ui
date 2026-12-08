@@ -49,10 +49,11 @@ export function commandsExport(app: string, version: string, commands: Command[]
 
 /** Settings' page names, by a SettingSpec's `page`: the app's own page is its label. */
 const PAGES: Record<string, string> = { general: "General", editor: "Editor" };
-/** settings.json: the settings `pages` shows (every app's, "general" and "editor", and the app's own). `app` is "all"
- *  for every app's. */
-export function settingsExport(app: string, version: string, pages: Record<string, string> = {}, settings: readonly SettingSpec[] = SETTINGS) {
-  const label = { ...PAGES, ...pages };
+/** settings.json: the settings the app's Settings shows: every app's ("general", and "editor" in an app with an
+ *  editor) and its own pages, `pages` by their labels; `false` leaves a page out (`editor: false`: no code editor, as
+ *  Simplicial and the Launcher). `app` is "all" for every app's. */
+export function settingsExport(app: string, version: string, pages: Record<string, string | false> = {}, settings: readonly SettingSpec[] = SETTINGS) {
+  const label = Object.fromEntries(Object.entries({ ...PAGES, ...pages }).filter((e): e is [string, string] => e[1] !== false));
   const list: SettingEntry[] = settings.filter((s) => s.page in label).map((s) => ({
     key: s.key, type: typeof s.default as SettingEntry["type"], default: s.default,
     ...(s.values ? { values: s.values } : {}), ...(s.labels ? { labels: s.labels } : {}), ...(s.range ? { range: s.range } : {}),
@@ -93,7 +94,7 @@ export function helpIdProblems(app: string, ids: { id: string; parent?: string }
 /** Everything an app exports, by file name: `docs/export/<name>` in the app's repository. Throws on a bad id. */
 export function docsExport(o: {
   app: string; version: string; commands: Command[]; menus: Menu[]; ids: HelpEntry[]; messages: readonly MessageSpec[];
-  kitMessages?: readonly MessageSpec[]; pages?: Record<string, string>; settings?: readonly SettingSpec[];
+  kitMessages?: readonly MessageSpec[]; pages?: Record<string, string | false>; settings?: readonly SettingSpec[];
 }): Record<string, string> {
   const all = [...o.ids, ...o.messages, ...(o.kitMessages ?? [])];
   const problems = helpIdProblems(o.app, all);
