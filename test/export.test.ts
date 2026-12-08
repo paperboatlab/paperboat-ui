@@ -12,7 +12,7 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { commandsExport, docsExport, helpIdProblems, keysExport, keysOf, macKeys, messagesExport, settingsExport } from "../src/export.ts";
 import { HELP_DOCS, helpAtFocus, helpUrl, helpIdAt } from "../src/help.ts";
-import { staleExport, writeExport } from "../src/exportFiles.ts";
+import { staleExport, writeExport } from "../src/exportFiles.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
 import { searchCommand, type Command } from "../src/commands.ts";
