@@ -152,61 +152,6 @@
       "applies": "now"
     },
     {
-      "key": "editor.tabSize",
-      "type": "number",
-      "default": 4,
-      "values": [
-        2,
-        4,
-        8
-      ],
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Tab size",
-      "applies": "now"
-    },
-    {
-      "key": "editor.wrap",
-      "type": "boolean",
-      "default": false,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Wrap lines",
-      "applies": "now"
-    },
-    {
-      "key": "editor.autocomplete",
-      "type": "boolean",
-      "default": true,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Autocomplete",
-      "applies": "now"
-    },
-    {
-      "key": "editor.brackets",
-      "type": "boolean",
-      "default": true,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Close brackets",
-      "applies": "now"
-    },
-    {
-      "key": "editor.lint",
-      "type": "boolean",
-      "default": true,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Lint",
-      "applies": "now"
-    },
-    {
       "key": "editor.keymap",
       "type": "string",
       "default": "standard",
@@ -217,8 +162,64 @@
       ],
       "app": "all",
       "page": "Editor",
-      "section": "Keys",
+      "section": "Typing",
       "label": "Keys",
+      "hint": "Vim and Helix show their mode and the : line under the code; :w saves",
+      "applies": "now"
+    },
+    {
+      "key": "editor.tabSize",
+      "type": "number",
+      "default": 4,
+      "values": [
+        2,
+        4,
+        8
+      ],
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Tab size",
+      "applies": "now"
+    },
+    {
+      "key": "editor.wrap",
+      "type": "boolean",
+      "default": false,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Wrap lines",
+      "applies": "now"
+    },
+    {
+      "key": "editor.autocomplete",
+      "type": "boolean",
+      "default": true,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Autocomplete",
+      "applies": "now"
+    },
+    {
+      "key": "editor.brackets",
+      "type": "boolean",
+      "default": true,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Close brackets",
+      "applies": "now"
+    },
+    {
+      "key": "editor.lint",
+      "type": "boolean",
+      "default": true,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Lint",
       "applies": "now"
     },
     {

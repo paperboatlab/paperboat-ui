@@ -5,6 +5,7 @@ import { Switch } from "../controls.tsx";
 import { Select } from "../Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { KEYMAPS } from "./settings.ts";
+import { SETTINGS } from "../workspace/settings.ts";
 import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "./sizes.ts";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
@@ -38,7 +39,7 @@ export function EditorSettingsPane({ settings, onSettings, lintNote, file }: {
         <SettingRow label="Line height">{choose("lineHeight", "Line height", LINE_HEIGHTS, px)}</SettingRow>
       </SettingsSection>
       <SettingsSection title="Typing">
-        <SettingRow label="Keys" hint="Vim and Helix show their mode and the : line under the code; :w saves">
+        <SettingRow label="Keys" hint={SETTINGS.find((s) => s.key === "editor.keymap")?.hint}>
           <Select label="Keys" value={settings.keymap} onChange={(v) => set("keymap", v)} options={KEYMAPS} />
         </SettingRow>
         <SettingRow label="Tab size">{choose("tabSize", "Tab size", TAB_SIZES)}</SettingRow>
