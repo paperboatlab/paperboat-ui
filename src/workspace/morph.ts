@@ -2,6 +2,7 @@
 // this window into that app. The page navigates in place and the kit animates both halves around one shared
 // geometry, the window less a margin: leaving, the app's focus panel grows to it; arriving, the next app's card
 // starts there and shrinks into its own focus panel. Here the pure parts; Morph.tsx draws.
+import type { MenuItem } from "../Menu.tsx";
 
 /** What the morph setting says: switch this window ("morph") or open the app in a new one (today's way). */
 export type OpenMode = "morph" | "window";
@@ -95,4 +96,12 @@ export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], se
   if (!ext) return undefined;
   const app = apps.find((a) => a.opens?.some((o) => o.toLowerCase() === ext));
   return app && app.name !== self ? app : undefined;
+}
+
+/** A file menu's Open in <app> (Malachite's file menu, any tree's): the app the manifests say owns the file, when it
+ *  isn't this one; `run` opens it there (`openAnywhere`, `openInApp`). None when no other app owns it. One entry for
+ *  every app, from `paperboat app list`'s `opens` (QA of Morph mode, B2: Malachite's was always greyed). */
+export function openInItem<A extends AppEntry>(path: string, apps: readonly A[], self: string, run: (app: A) => void): MenuItem | null {
+  const owner = ownerOf(path, apps, self);
+  return owner ? { id: "in", label: `Open in ${owner.label}`, icon: "link-external", run: () => run(owner) } : null;
 }

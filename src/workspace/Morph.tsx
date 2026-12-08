@@ -47,10 +47,44 @@ export async function openElsewhere(url: string, to: MorphTarget, mode: OpenMode
   window.open(url, to.label);  // named: the Launcher opens it as that app's window
 }
 
+// What is opening in another app now: the same ask again while it opens, or just after it went (a double click's
+// clicks: the tree hears click, click and dblclick), is that one opening, never a second window (QA of Morph mode, B4).
+const AGAIN_MS = 800;
+let opening: { key: string; at: number; busy: boolean; done: Promise<void> } | null = null;
+
+/**
+ * Open another app's page, the one way every app does it (QA of Morph mode, B3, B4): settle unsaved work (`before`;
+ * false stays), ask its server for the page (`page`: `paperboat app open <app> <folder> --no-open`'s url, a file's
+ * `?open=` with it), then this window morphs into it or a new one opens, as the setting says (`mode`). The well's
+ * Open in Malachite, a file of another app, Switch app…: none opens a window of its own. Asked again for the same app
+ * and `path` (by default the file) while it opens or within a double click of it, it is the same opening.
+ */
+export function openInApp(to: MorphTarget, page: () => Promise<{ url: string }>, { mode, before, path = to.file ?? "" }: {
+  mode?: OpenMode;
+  before?: () => Promise<boolean>;
+  /** What is opened there (a file's path in the workspace), for telling the same ask again; the file by default. */
+  path?: string;
+} = {}): Promise<void> {
+  const key = `${to.app}\n${path}`, now = Date.now();
+  if (opening && opening.key === key && (opening.busy || now - opening.at < AGAIN_MS)) return opening.done;
+  const done = (async () => {
+    if (before && !(await before())) return;
+    const { url } = await page();
+    await openElsewhere(url, to, mode);
+  })();
+  const o = { key, at: now, busy: true, done };
+  opening = o;
+  const over = () => { o.busy = false; o.at = Date.now(); };
+  done.then(over, over);
+  return done;
+}
+
 /**
  * Open a file of the workspace wherever it belongs (paperboat-ui#129): here (`here`) when this app (`self`) or no
- * app's manifest claims its type (apps.toml `opens`), else in its app: `before` (settle unsaved work; false stays),
- * `openIn` (the app's server: `paperboat app open <app> <workspace> --no-open`, `?open=<file>`), then `openElsewhere`.
+ * app's manifest claims its type (apps.toml `opens`), else in its app (`openInApp`): `before` (settle unsaved work;
+ * false stays), `openIn` (the app's server: `paperboat app open <app> <workspace> --no-open`, `?open=<file>`), then
+ * a morph or a new window (`mode`). An example opens another app's file there too: the CLI starts that app on the
+ * example as the example (QA of Morph mode, X1, X3).
  */
 export async function openAnywhere(path: string, { apps, self, here, openIn, mode, before }: {
   apps: readonly AppEntry[];
@@ -62,9 +96,7 @@ export async function openAnywhere(path: string, { apps, self, here, openIn, mod
 }) {
   const owner = ownerOf(path, apps, self);
   if (!owner) return here(path);
-  if (before && !(await before())) return;
-  const { url } = await openIn(owner.name, path);
-  return openElsewhere(url, { app: owner.name, label: owner.label, file: path.split(/[\\/]/).pop() }, mode);
+  return openInApp({ app: owner.name, label: owner.label, file: path.split(/[\\/]/).pop() }, () => openIn(owner.name, path), { mode, before, path });
 }
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
