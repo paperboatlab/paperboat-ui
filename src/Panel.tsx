@@ -129,10 +129,12 @@ export function Panel({ name, showName = true, count, side, hidden = false, over
 export const OVER_KEEP = 48;
 const OVER_MIN = 160;
 
-/** The main view an overlay lies over: the app's main panel (`data-focus`), else the bay. */
+/** The main view an overlay lies over: what the app marks `data-main` (where it isn't its main panel: Simplicial's
+ *  Board in Lookout, its drawers beside it in the bay), else the app's main panel (`data-focus`), else the bay. */
 const mainViewOf = (el: Element) => {
-  const shown = (e: Element | null) => (e && (e as HTMLElement).offsetParent !== null ? e : null);
-  return [...document.querySelectorAll("[data-focus]")].find((e) => !el.contains(e) && shown(e)) ?? shown(document.querySelector(".bay"));
+  const shown = (e: Element) => !el.contains(e) && (e as HTMLElement).offsetParent !== null;
+  for (const sel of ["[data-main]", "[data-focus]", ".bay"]) { const e = [...document.querySelectorAll(sel)].find(shown); if (e) return e; }
+  return null;
 };
 
 /** Whether an element is in the main view the overlay covers (the bay, the app's main panel), not in the panel itself. */
