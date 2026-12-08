@@ -15,6 +15,7 @@ import { HELP_DOCS, helpAtFocus, helpUrl, helpIdAt } from "../src/help.ts";
 import { staleExport, writeExport } from "../src/exportFiles.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
+import { FONT_SIZES } from "../src/editor/sizes.ts";
 import { searchCommand, type Command } from "../src/commands.ts";
 import { fileMenu } from "../src/workspace/workspace.ts";
 
@@ -58,7 +59,9 @@ test("settings: every app's and the app's own page, with type, values or range, 
   assert.ok(s.some((x) => x.key === "theme") && s.some((x) => x.key === "editor.keymap"));
   assert.ok(!s.some((x) => x.key.startsWith("malachite.") || x.key.startsWith("launcher.")));
   const size = s.find((x) => x.key === "editor.fontSize")!;
-  assert.deepEqual([size.type, size.default, size.range, size.app, size.page, size.applies], ["number", 12.5, [8, 32], "all", "Editor", "now"]);
+  // what Settings › Editor offers, the one list (editor/sizes.ts): no range the pane doesn't offer
+  assert.deepEqual([size.type, size.default, size.values, size.labels, size.range, size.app, size.page, size.applies],
+    ["number", 12.5, [...FONT_SIZES], FONT_SIZES.map((n) => `${n} px`), undefined, "all", "Editor", "now"]);
   const m = settingsExport("malachite", "0", { malachite: "Malachite" }).settings.find((x) => x.key === "malachite.files")!;
   assert.deepEqual([m.app, m.page, m.values, m.labels], ["malachite", "Malachite", ["important", "all"], ["Important", "All"]]);
 });

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Theme } from "../theme.tsx";
 import { SCALES, type Scale } from "../scale.ts";
 import { KEEP_MINUTES, KEEP_MINUTES_MAX, OPEN_MODES, type OpenMode } from "./morph.ts";
+import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "../editor/sizes.ts";
 
 type Value = string | number | boolean | Record<string, unknown>;
 export type SettingSpec = {
@@ -44,9 +45,10 @@ export const SETTINGS = [
   // the editor's (every app with an editor): drawn by the kit's EditorSettingsPane, read by editorOf
   { key: "editor.theme", applies: "now", default: "fleet", page: "editor", section: "Look", label: "Theme" },
   { key: "editor.font", applies: "now", default: "mono", values: ["mono", "system", "serif"], page: "editor", section: "Look", label: "Font" },
-  { key: "editor.fontSize", applies: "now", default: 12.5, range: [8, 32], page: "editor", section: "Look", label: "Size" },
-  { key: "editor.lineHeight", applies: "now", default: 20, range: [12, 48], page: "editor", section: "Look", label: "Line height" },
-  { key: "editor.tabSize", applies: "now", default: 4, range: [1, 8], page: "editor", section: "Code", label: "Tab size" },
+  // the sizes Settings offers are the ones the file takes (editor/sizes.ts)
+  { key: "editor.fontSize", applies: "now", default: 12.5, values: FONT_SIZES, labels: FONT_SIZES.map(px), page: "editor", section: "Look", label: "Size" },
+  { key: "editor.lineHeight", applies: "now", default: 20, values: LINE_HEIGHTS, labels: LINE_HEIGHTS.map(px), page: "editor", section: "Look", label: "Line height" },
+  { key: "editor.tabSize", applies: "now", default: 4, values: TAB_SIZES, page: "editor", section: "Code", label: "Tab size" },
   { key: "editor.wrap", applies: "now", default: false, page: "editor", section: "Code", label: "Wrap lines" },
   { key: "editor.autocomplete", applies: "now", default: true, page: "editor", section: "Code", label: "Autocomplete" },
   { key: "editor.brackets", applies: "now", default: true, page: "editor", section: "Code", label: "Close brackets" },

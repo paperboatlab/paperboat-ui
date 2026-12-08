@@ -103,9 +103,23 @@
       "key": "editor.fontSize",
       "type": "number",
       "default": 12.5,
-      "range": [
-        8,
-        32
+      "values": [
+        11,
+        12,
+        12.5,
+        13,
+        14,
+        15,
+        16
+      ],
+      "labels": [
+        "11 px",
+        "12 px",
+        "12.5 px",
+        "13 px",
+        "14 px",
+        "15 px",
+        "16 px"
       ],
       "app": "all",
       "page": "Editor",
@@ -117,9 +131,19 @@
       "key": "editor.lineHeight",
       "type": "number",
       "default": 20,
-      "range": [
-        12,
-        48
+      "values": [
+        20,
+        22,
+        24,
+        26,
+        28
+      ],
+      "labels": [
+        "20 px",
+        "22 px",
+        "24 px",
+        "26 px",
+        "28 px"
       ],
       "app": "all",
       "page": "Editor",
@@ -131,8 +155,9 @@
       "key": "editor.tabSize",
       "type": "number",
       "default": 4,
-      "range": [
-        1,
+      "values": [
+        2,
+        4,
         8
       ],
       "app": "all",

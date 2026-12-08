@@ -111,7 +111,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 ```json
 { "schema": "paperboat-settings/1", "app": "julix", "version": "0.3.0",
   "settings": [
-    { "key": "editor.fontSize", "type": "number", "default": 12.5, "range": [8, 32],
+    { "key": "editor.fontSize", "type": "number", "default": 12.5, "values": [11, 12, 12.5, 13, 14, 15, 16],
+      "labels": ["11 px", "12 px", "12.5 px", "13 px", "14 px", "15 px", "16 px"],
       "app": "all", "page": "Editor", "section": "Look", "label": "Size", "applies": "now" },
     { "key": "editor.keymap", "type": "string", "default": "standard", "values": ["standard", "vim", "helix"],
       "labels": ["Standard", "Vim", "Helix"], "app": "all", "page": "Editor", "section": "Keys", "label": "Keys" }
@@ -121,7 +122,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `key`: the key in `$PAPERBOAT_HOME/settings.json`.
 - `type`: `string`, `number`, `boolean` or `object`.
 - `default`; and what it takes: `values` (one of them, with their `labels` as Settings shows them when it
-  has them) or `range` (a number from, to); neither: any value of its type.
+  has them) or `range` (a number from, to); neither: any value of its type. What Settings offers and what the file
+  takes are one list (the editor's sizes: `src/editor/sizes.ts`), so the two never disagree.
 - `app`: the app that owns it, `all` for every app's (General, Editor).
 - `page`, `section`, `label`, `hint`: where Settings shows it and its words.
 - `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.
