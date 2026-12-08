@@ -119,8 +119,8 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     assert.equal(await tip(), "Panels: show or hide", "the Panels key's tooltip");
     assert.equal(await ev(`document.querySelector(".key[aria-label='Panels: show or hide']").hasAttribute("title")`), false, "no native title beside it");
     const check = `document.querySelector(".bend > .key.sm")`;
-    assert.deepEqual(await ev(`[${check}.getAttribute("aria-label"), ${check}.textContent, ${check}.querySelector(".bar-label").getBoundingClientRect().width <= 1]`), [null, "Check", true],
-      "a key's label goes from view, its name kept for a screen reader as in the full bar");
+    assert.deepEqual(await ev(`[${check}.getAttribute("aria-label"), ${check}.textContent, ${check}.querySelector(".bar-label").getBoundingClientRect().width <= 1]`), ["Check", "Check", true],
+      "a key's label goes from view, its name kept for a screen reader as in the full bar, as its aria-label");
     await hover(".bend > .key.sm");
     assert.equal(await tip(), "Check the modelCtrl Shift C");
     await hover(".ws-well");
@@ -173,8 +173,8 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     assert.equal(fits.at(-1), "fold1 fold2 icons bare", "and the kit's after them");
     await resize(pictures);
     const seg = `document.querySelector(".seg button[aria-checked='true']")`;
-    assert.deepEqual(await ev(`[${seg}.querySelector(".bar-label").getBoundingClientRect().width <= 1, getComputedStyle(${seg}.querySelector(".bar-icon")).display !== "none", ${seg}.textContent, ${seg}.hasAttribute("title"), ${seg}.hasAttribute("aria-label")]`),
-      [true, true, "One page", false, false], "folded: its picture, its name for a screen reader, its title aside");
+    assert.deepEqual(await ev(`[${seg}.querySelector(".bar-label").getBoundingClientRect().width <= 1, getComputedStyle(${seg}.querySelector(".bar-icon")).display !== "none", ${seg}.textContent, ${seg}.hasAttribute("title"), ${seg}.getAttribute("aria-label")]`),
+      [true, true, "One page", false, "One page"], "folded: its picture, its name for a screen reader (its aria-label), its title aside");
     assert.equal(await ev('getComputedStyle(document.querySelector(".menubar")).display !== "none"'), true, "the menus still there");
     await hover(".seg button[aria-checked='true']");
     assert.equal(await tip(), "One page: A page at a time", "the kit's tooltip names it");
@@ -183,7 +183,7 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     assert.deepEqual(await ev('[getComputedStyle(document.querySelector(".win")).minWidth, document.querySelector(".win > .bar").dataset.fit]'), ["560px", "fold1 fold2 icons bare"],
       "below its least width the window keeps it (the page scrolls)");
     await resize(1440);
-    assert.deepEqual(await ev(`[document.querySelectorAll("[data-bar-folded]").length, ${seg}.getAttribute("title")]`), [0, "A page at a time"], "unfolded, as it was");
+    assert.deepEqual(await ev(`[document.querySelectorAll("[data-bar-folded]").length, ${seg}.getAttribute("title"), ${seg}.hasAttribute("aria-label")]`), [0, "A page at a time", false], "unfolded, as it was");
 
     // wide again: the full bar, the titles back as they were, and Alt opens nothing
     await open(720, true);

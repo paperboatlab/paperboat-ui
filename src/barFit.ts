@@ -117,25 +117,30 @@ export function useBarFit({ least }: { least?: number } = {}): (bar: HTMLElement
     const win = least ? bar.closest<HTMLElement>(".win") : null;
     if (win) win.style.minWidth = `${least}px`;
     const titles = (all = false) => {
-      for (const el of bar.querySelectorAll<HTMLElement>(`[title], [${STASH}]`)) {
+      for (const el of bar.querySelectorAll<HTMLElement>(`[title], [${STASH}], [${NAMED}], :is(${KEYS}):has(.bar-label)`)) {
         const aside = !all && folded(bar, el);
         if (aside) {
           if (el.hasAttribute("title")) {
             el.setAttribute(STASH, el.getAttribute("title")!);
             el.removeAttribute("title");
           }
-          // a key named only by its title, or whose words went from view with the fit (the well's name at "icons"),
-          // keeps a name: its title's; given back once its words show again
+          // a key that shows only its icon now has an aria-label: its words (a label out of view, "Check"), else its
+          // title's name (a key named only by its title; the well, whose name went with the fit); taken back as its
+          // words show again
           const named = el.hasAttribute(NAMED);
           if (!el.matches(KEYS) || (!named && (el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby")))) continue;
-          if (!words(el)) {
-            const name = splitTitle(el.getAttribute(STASH)!).name;
+          if (iconOnly(el)) {
+            const title = el.getAttribute(STASH);
+            const name = words(el) || (title ? splitTitle(title).name : "");
+            if (!name) continue;
             if (el.getAttribute("aria-label") !== name) el.setAttribute("aria-label", name);
             el.setAttribute(NAMED, "");
           } else if (named) { el.removeAttribute("aria-label"); el.removeAttribute(NAMED); }
-        } else if (el.hasAttribute(STASH)) {
-          if (!el.hasAttribute("title")) el.setAttribute("title", el.getAttribute(STASH)!);   // else set again meanwhile
-          el.removeAttribute(STASH);
+        } else {
+          if (el.hasAttribute(STASH)) {
+            if (!el.hasAttribute("title")) el.setAttribute("title", el.getAttribute(STASH)!);   // else set again meanwhile
+            el.removeAttribute(STASH);
+          }
           if (el.hasAttribute(NAMED)) { el.removeAttribute("aria-label"); el.removeAttribute(NAMED); }
         }
       }
