@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fitPanels, openedOrder } from "../src/panelFit.ts";
+
+// Julix's row: Files 250, the Figure 320, the Workspace 300, the script at least 320
+const panels = { l: 250, f: 320, r: 300 };
+const open = { l: false, f: false, r: false };
+// a card's footprint: its width and its edges; a slim bar 38 and its edges
+const card = (w: number) => w + 2, SLIM = 40;
+const fit = (room: number, hidden = open, order = ["r", "l", "f"]) => [...fitPanels({ room, main: 320, panels, hidden, order })].sort();
+
+test("a window wide enough for everything folds nothing", () => {
+  assert.deepEqual(fit(320 + card(250) + card(320) + card(300)), []);
+  assert.deepEqual(fit(320 + 250 + 320 + 300), ["r"]);   // their edges count too
+  assert.deepEqual(fit(4000), []);
+});
+
+test("too narrow: the one opened last stays while it fits, then the others while they still fit", () => {
+  // the Figure (opened last) and Files fit, the Workspace doesn't
+  assert.deepEqual(fit(320 + card(320) + card(250) + SLIM), ["r"]);
+  // only the Figure
+  assert.deepEqual(fit(320 + card(320) + 2 * SLIM), ["l", "r"]);
+  // not even the Figure: Files, opened before it, still fits
+  assert.deepEqual(fit(320 + card(250) + 2 * SLIM), ["f", "r"]);
+  // nothing fits: every open panel is a slim bar
+  assert.deepEqual(fit(320 + 3 * SLIM), ["f", "l", "r"]);
+  assert.deepEqual(fit(100), ["f", "l", "r"]);
+});
+
+test("a panel the user hid is never folded, and its slim bar is counted", () => {
+  const hidden = { l: true, f: false, r: false };
+  assert.deepEqual(fit(320 + card(320) + card(300) + SLIM, hidden), []);
+  assert.deepEqual(fit(320 + card(320) + 2 * SLIM, hidden), ["r"]);
+});
+
+test("a panel not yet in the order counts as opened last; one not in `panels` is ignored", () => {
+  assert.deepEqual([...fitPanels({ room: 320 + card(300) + 2 * SLIM, main: 320, panels, hidden: open, order: ["f", "x"] })].sort(), ["f", "l"]);
+});
+
+test("opening moves a panel to the end, those opened together keeping their order", () => {
+  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: false }, { r: false, l: false, f: false }), ["l", "f", "r"]);
+  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: true, f: true }, { r: false, l: false, f: false }), ["r", "l", "f"]);
+  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: true }, { r: false, l: false, f: false }), ["l", "r", "f"]);
+  assert.deepEqual(openedOrder(["r", "l", "f"], open, { r: true, l: false, f: false }), ["r", "l", "f"]);   // hiding moves nothing
+});

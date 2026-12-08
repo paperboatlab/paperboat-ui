@@ -492,6 +492,16 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .panel.bottom .hide-key svg { transition: transform var(--slide); }
 .panel.bottom.hidden .hide-key svg { transform: scaleY(-1); }
 .panel-slim .count { margin-top: auto; font: var(--size-3xs) var(--font-mono); writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+/* folded for want of room and opened again (usePanelFit): the slim bar keeps its place and the card lies over the main
+   view beside it, raised, at its own width while the window has it */
+.panel.side.hidden.overlay { overflow: visible; z-index: 30; }
+.panel.side.hidden.overlay > .panel-inner { position: absolute; top: -1px; bottom: -1px; max-width: calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter) - 2px); box-sizing: content-box; opacity: 1; visibility: visible; background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); overflow: hidden; animation: pb-panel-over var(--glide); transition: opacity var(--motion); }
+.panel.side.hidden.overlay[data-side="left"] > .panel-inner { left: -1px; }
+.panel.side.hidden.overlay[data-side="right"] > .panel-inner { right: -1px; }
+.panel.side.hidden.overlay > .panel-slim { opacity: 0; visibility: hidden; }
+.frame .panel.side.hidden.overlay > .panel-inner > .panel-head { border-bottom-color: var(--line); }
+.panel.side.hidden.overlay > .panel-inner:focus { outline: none; }
+@keyframes pb-panel-over { from { opacity: 0; } }
 
 /* ── the frame (REBRAND "Frame"): the bar, the rail and the side panels are one panel-grey surface wrapped
    round the work, no edges between them; the work sits in a bay cut into it, its cards the only cards.
@@ -532,6 +542,16 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .page-rail-item[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .page-rail-item[aria-disabled="true"]:hover .page-rail-chip { color: var(--text-muted); }
 .page-rail-item .rail-count { position: absolute; top: calc(50% - 22px); right: -2px; opacity: 1; }
+/* below 860 px a bottom tab bar, as the Rail's (REBRAND "Rail"): the pages side by side, icons alone; the app lays it
+   under its pages. Stepping aside, it folds its height */
+@media (max-width: 860px) {
+  .page-rail { width: auto; height: 52px; flex-direction: row; transition: height var(--slide), padding var(--slide), border-width var(--slide), opacity var(--motion); }
+  .page-rail.aside { width: auto; height: 0; padding-top: 0; padding-bottom: 0; }
+  .page-rail-item { justify-content: center; }
+  .page-rail-chip, .page-rail-item:hover .page-rail-chip, .page-rail-item:focus-visible .page-rail-chip { left: 50%; transform: translate(-50%, -50%); max-width: 40px; }
+  .page-rail-item:hover .page-rail-chip > :not(.pb-icon), .page-rail-item:focus-visible .page-rail-chip > :not(.pb-icon) { opacity: 0; }
+  .page-rail-item .rail-count { top: 2px; right: calc(50% - 24px); }
+}
 
 /* ── the rail: 52 px (icons, tooltips) or 208 px (icon and label), switched only by its foot key ── */
 .rail { box-sizing: border-box; flex: none; width: 52px; background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 8px 5px; display: flex; flex-direction: column; gap: 2px; transition: width var(--slide); position: relative; }
