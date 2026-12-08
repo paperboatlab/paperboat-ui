@@ -159,7 +159,7 @@ test("the flow in a hub: its packages/ first, no folder; a refusal is make's wor
   await sleep(20);
   assert.ok(s.said.includes("make mytools Valve.mo --license CC-BY-4.0"), "no --to: the app's server makes it in the hub");
   assert.equal(closed, 0);
-  assert.deepEqual(s.toasts.at(-1), { title: "mytools can't be made", detail: "a package folder mytools is already there · nothing was written", state: "failed" });
+  assert.deepEqual(s.toasts.at(-1), { title: "mytools can't be made", detail: "a package folder mytools is already there · nothing was written", state: "failed", msg: "kit.msg.package-not-made" });
   assert.ok(!s.said.some((l) => l.startsWith("install")));
   await d.done();
 });

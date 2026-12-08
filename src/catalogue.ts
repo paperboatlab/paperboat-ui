@@ -35,7 +35,8 @@ const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]
 const STATE: Record<CatalogueLevel, ToastState | undefined> = { error: "failed", warning: "warning", info: undefined, done: "done" };
 
 /** A catalogue message as a toast: its words filled in, its state by its level, and Learn more on its page in the
- *  app's docs (`docs`: the app and the version its docs are at, "next" for a build that isn't a release). */
+ *  app's docs (`docs`: the app and the version its docs are at, "next" for a build that isn't a release; without
+ *  it, the DocsScope's docs give Learn more by the toast's `msg`). */
 export function messageToast(m: MessageSpec, params: MessageParams = {}, docs?: { app: string; version: string }): ToastNews {
   const state = STATE[m.level];
   const detail = m.detail !== undefined && !holes(m.detail).some((k) => params[k] === null);
@@ -44,6 +45,7 @@ export function messageToast(m: MessageSpec, params: MessageParams = {}, docs?: 
     ...(detail ? { detail: fillMessage(m.detail!, params) } : {}),
     ...(state ? { state } : {}),
     ...(docs ? { help: helpUrl(docs.app, docs.version, m.id) } : {}),
+    msg: m.id,
   };
 }
 
@@ -125,5 +127,6 @@ export const KIT_MESSAGES = [
 export type KitMessageId = (typeof KIT_MESSAGES)[number]["id"];
 const KIT_BY_ID = new Map<string, MessageSpec>(KIT_MESSAGES.map((m) => [m.id, m]));
 
-/** One of the kit's messages as a toast (its words, its state); the app's Learn more is the app's to add. */
+/** One of the kit's messages as a toast (its words, its state, its `msg`): Learn more comes from the app's DocsScope,
+ *  its entry in the app's Messages (the app's messages.json carries the kit's). */
 export const kitToast = (id: KitMessageId, params: MessageParams = {}): ToastNews => messageToast(KIT_BY_ID.get(id)!, params);

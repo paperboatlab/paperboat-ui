@@ -36,6 +36,10 @@ kit's:
   this: Help… from a menu or Ctrl K opens Help.
 - Learn more is a catalogue message's toast: `messageToast(spec, params, { app, version })` gives it its `help`
   link, and `failedToast` keeps the `help` of an error that carries one (a server's refusal that names its message).
+- The kit's own toasts (`kitToast`, `failedToast`, `copiedToast`) carry their message's id as `msg`; the app wraps its
+  window in `<DocsScope docs={{ app, version }}>`, and the toasts and the bell under it link a toast with `msg` and no
+  `help` to that id's page in the app's docs. The app's `messages.json` carries the kit's messages, so the page is
+  there.
 
 ## Help ids: `help-ids.json` (`paperboat-help-ids/1`)
 

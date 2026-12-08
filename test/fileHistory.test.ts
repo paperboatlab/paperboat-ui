@@ -37,13 +37,13 @@ function disk(files: Record<string, string>) {
 }
 
 function history(ops: FileOps) {
-  // the toasts as said, and their ids apart (a step's toast is updated in place, by its id)
-  const said: ToastNews[] = [], ids: (number | undefined)[] = [], followed: string[] = [];
+  // the toasts as said, and their ids and catalogue messages apart (a step's toast is updated in place, by its id)
+  const said: ToastNews[] = [], ids: (number | undefined)[] = [], msgs: (string | undefined)[] = [], followed: string[] = [];
   const h = new FileHistory(ops, {
-    show: ({ id, ...t }) => { said.push(t); ids.push(id); },
+    show: ({ id, msg, ...t }) => { said.push(t); ids.push(id); msgs.push(msg); },
     follow: { moved: (a, b) => followed.push(`moved ${a} ${b}`), trashed: (p) => followed.push(`trashed ${p}`), restored: (p) => followed.push(`restored ${p}`) },
   });
-  return { h, said, ids, followed };
+  return { h, said, ids, msgs, followed };
 }
 
 test("a move: undo moves it back, redo moves it again; the toasts say so, with the other key", async () => {
@@ -51,7 +51,7 @@ test("a move: undo moves it back, redo moves it again; the toasts say so, with t
   const { h, said, followed } = history(d.ops);
   const step = h.record({ kind: "move", items: [{ from: "src/fit.jl", to: "models/fit.jl", expect: "f" }] });
   const t = h.toast(step);
-  assert.deepEqual({ ...t, id: undefined, actions: t.actions!.map((x) => x.label) }, { title: "Moved fit.jl to models/", detail: "was src/fit.jl", state: "done", id: undefined, actions: ["Undo"] });
+  assert.deepEqual({ ...t, id: undefined, actions: t.actions!.map((x) => x.label) }, { title: "Moved fit.jl to models/", detail: "was src/fit.jl", state: "done", id: undefined, actions: ["Undo"], msg: "kit.msg.moved" });
   assert.equal(h.label().undo, "Undo move of fit.jl");
   assert.equal(h.label().redo, undefined);
   await h.undo();
@@ -68,13 +68,14 @@ test("a move: undo moves it back, redo moves it again; the toasts say so, with t
 
 test("a rename in the same folder is named a rename", async () => {
   const d = disk({ "src/plots.jl": "p" });
-  const { h, said } = history(d.ops);
+  const { h, said, msgs } = history(d.ops);
   const step = h.record({ kind: "move", items: [{ from: "src/plot.jl", to: "src/plots.jl" }] });
   assert.equal(h.toast(step).title, "Renamed plot.jl to plots.jl");
   assert.equal(stepLabel(step), "rename of plot.jl");
   d.fs.delete("src/plots.jl");   // git removed it meanwhile
   await h.undo();
   assert.deepEqual(said.at(-1), { title: "Couldn't undo the rename", detail: "src/plots.jl isn't there now · nothing changed", state: "failed" });
+  assert.equal(msgs.at(-1), "kit.msg.step-failed", "its catalogue message: the app's DocsScope gives Learn more");
   assert.equal(h.canUndo, false, "the file isn't there any more: the step is dropped");
 });
 
@@ -95,7 +96,7 @@ test("Move to trash: undo restores it where it was, redo trashes it again", asyn
   d.trash.set("t9", ["data/data.csv", "x,y"]);
   const { h, said, followed } = history(d.ops);
   const step = h.record({ kind: "trash", items: [{ path: "data/data.csv", id: "t9" }] });
-  assert.deepEqual({ ...h.toast(step), actions: undefined, id: undefined }, { title: "Moved data.csv to the trash", detail: "from data/", state: "done", actions: undefined, id: undefined });
+  assert.deepEqual({ ...h.toast(step), actions: undefined, id: undefined }, { title: "Moved data.csv to the trash", detail: "from data/", state: "done", actions: undefined, id: undefined, msg: "kit.msg.trashed" });
   assert.equal(h.label().undo, "Undo move to trash");
   await h.undo();
   assert.equal(d.fs.get("data/data.csv"), "x,y");
@@ -114,7 +115,7 @@ test("a copy undone goes to the trash, and a copy changed since still goes, with
   const d = disk({ "fit (copy).jl": "f2" });
   const { h, said } = history(d.ops);
   const step = h.record({ kind: "copy", items: [{ path: "fit (copy).jl", expect: "f" }], of: "fit.jl" });
-  assert.deepEqual({ ...h.toast(step), actions: undefined, id: undefined }, { title: "Duplicated fit.jl", detail: "as fit (copy).jl", state: "done", actions: undefined, id: undefined });
+  assert.deepEqual({ ...h.toast(step), actions: undefined, id: undefined }, { title: "Duplicated fit.jl", detail: "as fit (copy).jl", state: "done", actions: undefined, id: undefined, msg: "kit.msg.duplicated" });
   await h.undo();
   assert.equal(d.fs.has("fit (copy).jl"), false);
   assert.deepEqual(said.at(-1), { title: "Moved fit (copy).jl to the trash", detail: "changed since the copy · in the trash", state: "warning", actions: said.at(-1)!.actions });

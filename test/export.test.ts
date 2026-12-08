@@ -69,7 +69,7 @@ const msg: MessageSpec = { id: "julix.msg.save-failed", level: "error", from: "p
 test("messages: the words filled in, the toast's state by level, Learn more on the docs' page", () => {
   assert.equal(fillMessage("Couldn't save {name}: {nope}", { name: "a.jl" }), "Couldn't save a.jl: {nope}");
   assert.deepEqual(messageToast(msg, { name: "a.jl", error: "disk full" }, { app: "julix", version: "0.3.0" }), {
-    title: "Couldn't save a.jl", detail: "disk full · the text stays", state: "failed", help: `${HELP_DOCS}julix/0.3.0/help/julix.msg.save-failed.html`,
+    title: "Couldn't save a.jl", detail: "disk full · the text stays", state: "failed", help: `${HELP_DOCS}julix/0.3.0/help/julix.msg.save-failed.html`, msg: "julix.msg.save-failed",
   });
   assert.equal(messageToast({ ...msg, level: "info" }).state, undefined);
   const all = messagesExport("julix", "0", [msg], KIT_MESSAGES).messages;
@@ -77,8 +77,8 @@ test("messages: the words filled in, the toast's state by level, Learn more on t
   assert.ok(all.slice(1).every((m) => m.from === "kit" && m.id.startsWith("kit.msg.")));
   // a value given as null leaves its detail out (a move of several files has no "from")
   const moved = KIT_MESSAGES.find((m) => m.id === "kit.msg.moved")!;
-  assert.deepEqual(messageToast(moved, { what: "2 files", where: "src", from: null }), { title: "Moved 2 files to src", state: "done" });
-  assert.deepEqual(messageToast(moved, { what: "a.jl", where: "src", from: "a.jl" }), { title: "Moved a.jl to src", detail: "was a.jl", state: "done" });
+  assert.deepEqual(messageToast(moved, { what: "2 files", where: "src", from: null }), { title: "Moved 2 files to src", state: "done", msg: "kit.msg.moved" });
+  assert.deepEqual(messageToast(moved, { what: "a.jl", where: "src", from: "a.jl" }), { title: "Moved a.jl to src", detail: "was a.jl", state: "done", msg: "kit.msg.moved" });
 });
 
 test("the kit shows its toasts from its catalogue: no words of their own in the code, every id used, every {value} declared", () => {
@@ -95,8 +95,8 @@ test("the kit shows its toasts from its catalogue: no words of their own in the 
     const holes = new Set([...`${m.title} ${"detail" in m ? m.detail : ""}`.matchAll(/\{(\w+)\}/g)].map((x) => x[1]));
     assert.deepEqual([...holes].sort(), Object.keys(("params" in m ? m.params : undefined) ?? {}).sort(), `${m.id}: its {values} and params`);
   }
-  // failed and copied are made by failedToast and copiedToast (toast.ts), by their words
-  assert.deepEqual(KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id) && id !== "kit.msg.failed" && id !== "kit.msg.copied"), [], "in the catalogue, used nowhere");
+  // failed and copied are made by failedToast and copiedToast (toast.ts), which name them by their ids
+  assert.deepEqual(KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id)), [], "in the catalogue, used nowhere");
 });
 
 test("the kit's own toasts say what its catalogue says", () => {
@@ -105,6 +105,8 @@ test("the kit's own toasts say what its catalogue says", () => {
   assert.deepEqual(copiedToast("a/b.jl", "Path"), messageToast(copied, { what: "Path", text: "a/b.jl" }));
   // an error that names its page keeps it
   assert.equal(failedToast(Object.assign(new Error("x"), { help: "https://h" })).help, "https://h");
+  // a failure under the app's own title isn't the kit's message: no msg, so no Learn more of the kit's
+  assert.equal(failedToast(new Error("x"), "Couldn't save").msg, undefined);
 });
 
 test("help ids: the form, the app's own, once each, a parent before its child", () => {
