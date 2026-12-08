@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import * as esbuild from "esbuild";
 import { JSDOM } from "jsdom";
 import { loadWebParts, webPartUrl, WEB_PART_SHARED } from "../src/webparts/index.ts";
-import { sharedModules } from "../src/webparts/build.js";
+import { sharedModules, WEB_PART_SHARED as SHARED_IN_NODE } from "../src/webparts/build.js";
 
 const ORIGIN = "http://127.0.0.1:30471";
 const LIST = "/__paperboat/toolkits";
@@ -94,6 +94,7 @@ test("no list (another server, a page opened from a file, no toolkits) is no par
 test("the shared modules: React's and the kit's, what a toolkit's bundle keeps external", () => {
   for (const s of ["react", "react/jsx-runtime", "react-dom", "react-dom/client", "@paperboatlab/ui", "@paperboatlab/ui/plot", "@paperboatlab/ui/scope"])
     assert.ok(WEB_PART_SHARED.includes(s), s);
+  assert.equal(SHARED_IN_NODE, WEB_PART_SHARED, "one list, for the page and its build script");
 });
 
 test("each shared module is an entry that re-exports the page's own copy: a part gets the same React and kit as the page", async () => {

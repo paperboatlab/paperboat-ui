@@ -63,7 +63,7 @@ what the parts register into. It takes only files the same server serves under `
 a URL from elsewhere, and a part that fails is named in the result while the rest load. A part's bundle keeps
 `WEB_PART_SHARED` external (React and the kit's faces); the page supplies its own copies through an import map:
 `sharedModules` from `@paperboatlab/ui/webparts/build` (build code, Node only, plain JavaScript like the server code)
-gives the page's esbuild build an entry per shared module (`shared/<specifier>.js`, with `splitting: true`, so the
+gives the page's esbuild build an entry per shared module (`shared/<specifier>.js`, `WEB_PART_SHARED` unless told, with `splitting: true`, so the
 page and its parts share one copy) and the `<script type="importmap">` for its index.html.
 
 ## Check

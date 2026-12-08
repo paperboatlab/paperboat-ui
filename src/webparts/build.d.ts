@@ -1,4 +1,5 @@
 // The types of build.js (`@paperboatlab/ui/webparts/build`): build code, Node only, in plain JavaScript.
+export { WEB_PART_SHARED } from "./shared.js";
 
 /** esbuild's API, the app's own (the kit takes no dependency on it). */
 type Esbuild = { build: (options: never) => Promise<unknown> } & Record<string, unknown>;
@@ -17,7 +18,7 @@ export interface SharedModules {
 /**
  * The modules a page shares with the web parts it loads (`WEB_PART_SHARED` from `@paperboatlab/ui/webparts`):
  * add `entryPoints` and `plugin` to its esbuild build (`splitting: true`, `format: "esm"`) and put `importMapTag` in
- * its index.html. `resolveDir` is where the page's modules resolve from; `base` where its server serves `shared/`.
+ * its index.html. `specifiers` defaults to WEB_PART_SHARED. `resolveDir` is where the page's modules resolve from; `base` where its server serves `shared/`.
  * Fails, naming it, when a specifier doesn't resolve or exports nothing.
  */
-export declare function sharedModules(options: { esbuild: Esbuild; specifiers: readonly string[]; resolveDir: string; base?: string }): Promise<SharedModules>;
+export declare function sharedModules(options: { esbuild: Esbuild; specifiers?: readonly string[]; resolveDir: string; base?: string }): Promise<SharedModules>;

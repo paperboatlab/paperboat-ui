@@ -8,6 +8,9 @@
 // one's (React) can't, so they are read at build time from the module itself and re-exported by name.
 import { createRequire } from "node:module";
 import path from "node:path";
+import { WEB_PART_SHARED } from "./shared.js";
+
+export { WEB_PART_SHARED };
 
 const NS = "paperboat-shared";
 const IDENT = /^[A-Za-z_$][\w$]*$/;
@@ -52,9 +55,9 @@ async function entrySource(esbuild, specifier, resolveDir) {
 /**
  * The shared modules of a page's build: `entryPoints` and `plugin` to add to its esbuild options (with
  * `splitting: true`, `format: "esm"`), and the import map that names them, `importMapTag` to put in index.html before
- * the page's own script. `base` is where the page's server serves the build's `shared/` folder ("/shared/").
+ * the page's own script. `specifiers` defaults to WEB_PART_SHARED; `base` is where the page's server serves the build's `shared/` folder ("/shared/").
  */
-export async function sharedModules({ esbuild, specifiers, resolveDir, base = "/shared/" }) {
+export async function sharedModules({ esbuild, specifiers = WEB_PART_SHARED, resolveDir, base = "/shared/" }) {
   const entryPoints = {}, imports = {}, sources = new Map();
   for (const s of specifiers) {
     const file = `shared/${s.replace(/^[./]+/, "")}`;

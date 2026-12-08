@@ -6,11 +6,7 @@
 // Only the page's own server is asked, and only for files under the list's path in the toolkit's own folder:
 // never a URL that a page, a station or a list names elsewhere.
 
-/** The modules a part's bundle keeps external, which the page shares with it: React and the kit's faces. */
-export const WEB_PART_SHARED: readonly string[] = [
-  "react", "react/jsx-runtime", "react-dom", "react-dom/client",
-  "@paperboatlab/ui", "@paperboatlab/ui/plot", "@paperboatlab/ui/scope", "@paperboatlab/ui/stage",
-];
+export { WEB_PART_SHARED } from "./shared.js";
 
 /** One toolkit's part as the server lists it: its bundle, and its styles when it has any. */
 export interface WebPart {
