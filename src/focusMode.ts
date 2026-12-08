@@ -43,7 +43,8 @@ const isPanels = (v: unknown): v is PanelsHidden => !!v && typeof v === "object"
  * Focus mode over the app's own panel state, and its key. The key is heard on the window ahead of everything (the
  * capture phase) and goes no further: an editor (CodeMirror, its Vim and Helix modes, Malachite's blocks, a canvas)
  * never sees it, so it can't swallow it or take it for its own. `remember` keeps the layout to come back to under that
- * key in localStorage (the app keeps its panels there too), so a reload in focus mode can still leave it.
+ * key in localStorage (the app keeps its panels there too), so a reload in focus mode can still leave it, and so can
+ * a morph away and back (Back reloads the page): every app gives one (QA of Morph mode, B5: Malachite gave none).
  */
 export function useFocusMode({ hidden, onHidden, remember }: {
   /** The collapsible panels, true while collapsed. */
@@ -51,13 +52,13 @@ export function useFocusMode({ hidden, onHidden, remember }: {
   /** Collapse or open them all at once (the same state the panels' hide keys set). */
   onHidden: (next: PanelsHidden) => void;
   /** A localStorage key for the layout to come back to ("julix.focus"). */
-  remember?: string;
+  remember: string;
 }) {
-  const [before, setBefore] = useState<PanelsHidden | null>(() => (remember ? readStored(remember, isPanels) ?? null : null));
+  const [before, setBefore] = useState<PanelsHidden | null>(() => readStored(remember, isPanels) ?? null);
   const on = focusHeld(before, hidden);
   // every panel it collapsed opened again by hand (or the app's layout came back otherwise): it is over
   useEffect(() => { if (before && !on) setBefore(null); }, [before, on]);
-  useEffect(() => { if (remember) writeStored(remember, before); }, [remember, before]);
+  useEffect(() => { writeStored(remember, before); }, [remember, before]);
   const latest = useRef({ hidden, onHidden, before, on });
   latest.current = { hidden, onHidden, before, on };
   const toggle = useCallback(() => {

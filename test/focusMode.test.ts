@@ -4,6 +4,7 @@
 // Esc never leaves. Driven in jsdom; the drawn layout and the kit's real editor (Standard, Vim, Helix) in Chromium
 // (focusModeBrowser.test.ts).
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -59,7 +60,8 @@ test("the layout: collapse all, held while one it collapsed stays collapsed, bac
 });
 
 type Hidden = Record<string, boolean>;
-async function mount(initial: Hidden = { l: false, f: false, b: true, r: false }, remember?: string) {
+let mounts = 0;
+async function mount(initial: Hidden = { l: false, f: false, b: true, r: false }, remember = `mount-${++mounts}.focus`) {
   const host = document.getElementById("r")!, root = createRoot(host);
   const editorGot: string[] = [], toggled: string[] = [], ran: string[] = [];
   const app: { hidden?: Hidden; set?: (h: Hidden) => void; on?: boolean } = {};
@@ -190,6 +192,13 @@ test("remember: a reload in focus mode can still leave it", async () => {
   assert.deepEqual(again.app.hidden, { l: false, f: false, b: true, r: false });
   assert.equal(localStorage.getItem("test.focus"), null, "left: forgotten");
   await act(async () => again.root.unmount());
+});
+
+test("every app remembers it: a morph away and Back (a page loaded again) finds focus mode on (QA of Morph mode, B5)", () => {
+  // Malachite gave no key and lost focus mode across a morph; the kit's type has no way to leave it out now
+  const src = fs.readFileSync(new URL("../src/focusMode.ts", import.meta.url), "utf8");
+  assert.match(src, /\n  remember: string;\n/);
+  assert.doesNotMatch(src, /remember\?: string/);
 });
 
 test("Ctrl Shift Enter is the app's again (Malachite's Run all cells), and Ctrl F its Find; neither touches focus mode", async () => {

@@ -57,8 +57,10 @@ export function lineSide(line: SearchLine, height: number, viewport: number): { 
   return height <= below || below >= above ? { side: "below", room: below } : { side: "above", room: above };
 }
 
-export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", extra, footer, limit, onClose }: {
+export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", extra, footer, limit, empty, onClose }: {
   items: SearchItem[];
+  /** What the list says when it has nothing at all and nothing is typed (why it is empty), for "Nothing matches". */
+  empty?: ReactNode;
   /** e.g. ["All", "Commands", "Files"]: the first shows everything. */
   scopes?: string[];
   placeholder?: string;
@@ -163,7 +165,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
           </div>
         )}
         <div className="search-list" id="pb-search-list" role="listbox">
-          {results.length === 0 && <div className="search-empty">Nothing matches “{query}”</div>}
+          {results.length === 0 && <div className="search-empty">{empty && !query && !items.length ? empty : <>Nothing matches “{query}”</>}</div>}
           {results.map((r, n) => {
             // a group's label sits over its rows as read: over the first one, or, read upward, over the last
             const head = query ? undefined : up ? (results[n + 1]?.it.group !== r.it.group ? r.it.group : undefined) : r.it.group !== lastGroup ? (lastGroup = r.it.group) : undefined;

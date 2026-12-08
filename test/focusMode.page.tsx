@@ -22,7 +22,7 @@ type Side = "l" | "f" | "b" | "r";
 function Page() {
   useTheme(dark ? "dark" : "light");
   const [hidden, setHidden] = useState<Record<Side, boolean>>({ l: false, f: false, b: false, r: true });
-  const focus = useFocusMode({ hidden, onHidden: (h) => setHidden(h as Record<Side, boolean>) });
+  const focus = useFocusMode({ hidden, onHidden: (h) => setHidden(h as Record<Side, boolean>), remember: "page.focus" });
   w.focusOn = focus.on;
   const [wide, setWide] = useState(false);
   const [figW, setFigW] = useState(333);

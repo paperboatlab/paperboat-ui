@@ -107,15 +107,23 @@ const Mark = ({ app, url }: { app?: string; url?: string }) => {
   return src ? <img className="switch-mark" src={src} alt="" draggable={false} /> : <Icon name="file" />;
 };
 
+/** What an empty Switch app… says: why there is nothing (no other app on this workspace yet; an example keeps no recent
+ *  files) and how something comes (QA of Morph mode, E5: it said "Nothing matches “”"). */
+export const switchEmpty = (example = false) => example
+  ? "No other app is open on this example yet, and an example keeps no recent files. Open another app's file from Files: that app shows here."
+  : "No other app is open on this workspace yet, and no file of it was opened lately. Open another app's file from Files: that app shows here.";
+
 /**
  * Switch app… (Alt A, and Ctrl K): this workspace's running apps and its recent files (`switchItems`), each with its
  * app's mark, in the command search's look. Choosing one runs `onApp` (a running app: morph to its `url`) or
- * `onFile` (a file: `openAnywhere`).
+ * `onFile` (a file: `openAnywhere`). Empty, it says why (`example`: the workspace is an example, which keeps none).
  */
-export function AppSwitcher({ items, labels, onApp, onFile, onClose }: {
+export function AppSwitcher({ items, labels, example, onApp, onFile, onClose }: {
   items: readonly SwitchItem[];
   /** An app's label by its manifest name ("Julix"); the name itself when unknown. */
   labels: Readonly<Record<string, string>>;
+  /** The workspace is an example: the empty list says it keeps no recent files. */
+  example?: boolean;
   onApp: (item: Extract<SwitchItem, { kind: "app" }>) => void;
   onFile: (path: string) => void;
   onClose: () => void;
@@ -124,5 +132,5 @@ export function AppSwitcher({ items, labels, onApp, onFile, onClose }: {
   const rows: SearchItem[] = items.map((it) => it.kind === "app"
     ? { id: `app:${it.app}`, group: "Running", glyph: <Mark app={it.app} url={it.url} />, label: label(it.app), detail: it.file, run: () => onApp(it) }
     : { id: `file:${it.path}`, group: "Recent", glyph: <Mark app={it.app} />, label: it.path.split("/").pop()!, detail: [it.path.includes("/") ? it.path : "", label(it.app)].filter(Boolean).join(" · "), run: () => onFile(it.path) });
-  return <Search items={rows} placeholder="Switch to an app or a recent file" onClose={onClose} />;
+  return <Search items={rows} placeholder="Switch to an app or a recent file" empty={switchEmpty(example)} onClose={onClose} />;
 }
