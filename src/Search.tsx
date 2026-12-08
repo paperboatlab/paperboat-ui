@@ -9,6 +9,7 @@
 // adds a line for the selected result over the keys: what Enter will do with it (quick add's splice into a wire).
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
+import { useHelpId } from "./HelpScope.tsx";
 import { fuzzy } from "./fuzzy.ts";
 import { Icon } from "./Icon.tsx";
 import { pageZoom } from "./scale.ts";
@@ -79,6 +80,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const [scope, setScope] = useState(scopes[0]);
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const helpId = useHelpId();   // a HelpScope around it: F1 opens its page in the docs
   // the side is chosen once, as it opens with every result shown (its tallest): filtering never moves the field
   // measured on screen and set in the page's own px: at interface scale <html> has CSS zoom (pageZoom), which a
   // fixed box's offsets are multiplied by
@@ -135,7 +137,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   return (
     <div className={`search${floats ? " at" : ""}${line ? ` line ${side}` : ""}`} data-own-keys style={style}>
       {!floats && <div className="search-scrim" />}
-      <div ref={box} className="search-box" role="dialog" aria-label="Search">
+      <div ref={box} className="search-box" role="dialog" aria-label="Search" data-help={helpId}>
         <label className="search-field">
           <Icon name="search" />
           <input

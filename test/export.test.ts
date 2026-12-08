@@ -108,10 +108,10 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
   const out = path.join(import.meta.dirname, "../node_modules/.cache/export-test.mjs");
   await build({
-    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog, Search } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
     bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
   });
-  const { Dialog, Panel, HelpScope, AskDialog } = await import(pathToFileURL(out).href);
+  const { Dialog, Panel, HelpScope, AskDialog, Search } = await import(pathToFileURL(out).href);
   const { act, createElement: h } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const host = document.getElementById("r")!, root = createRoot(host);
@@ -120,11 +120,13 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
     h(HelpScope, { id: "julix.dialog.trash" }, h(Dialog, { title: "Trash", onClose: none }, h("button", { id: "indialog" }, "Empty"))),
     h(AskDialog, { ask: { title: "Rename", help: "julix.dialog.rename", ok: "Rename", run: none }, onClose: none }),
     h("div", { className: "cm-editor", "data-help": "julix.panel.script" }, h("div", { id: "text" })),
+    h(HelpScope, { id: "julix.dialog.search" }, h(Search, { items: [], onClose: none })),
   )));
   assert.equal(helpIdAt(document.getElementById("inpanel")), "julix.panel.figure");
   assert.equal(helpIdAt(document.getElementById("indialog")), "julix.dialog.trash");
   assert.ok(host.querySelector('[data-help="julix.dialog.rename"][role="dialog"]'));
   assert.equal(helpIdAt(document.getElementById("text"), (el) => !!el.closest(".cm-editor")), null);
   assert.equal(helpIdAt(document.body), null);
+  assert.ok(host.querySelector('.search-box[data-help="julix.dialog.search"]'));
   await act(async () => root.unmount());
 });
