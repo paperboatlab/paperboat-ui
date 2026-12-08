@@ -466,6 +466,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .win > .bar[data-fit~="icons"] .menubar-key { display: inline-flex; flex: none; }
 .win > .bar[data-fit~="icons"] .bar-label { display: none; }
 .win > .bar[data-fit~="icons"] .key:has(> .bar-label) { padding: 0 7px; }
+.win > .bar[data-fit~="icons"] .key.sm:has(> .bar-label) { padding: 0 4px; }
 .win > .bar[data-fit~="bare"] { gap: var(--space-2); }
 .win > .bar[data-fit~="bare"] .wm { display: none; }
 .win > .bar[data-fit~="bare"] .bend { gap: 2px; }
