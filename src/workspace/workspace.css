@@ -54,6 +54,9 @@
 .ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
 .ws-well.split { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .ws-files ~ .ws-menu { left: 33px; }
+/* in a bar fitted to a narrow window (useBarFit): the well shows its glyph and its chevron, its name in the tooltip */
+.win > .bar[data-fit] .ws-well :is(.nm, .st) { display: none; }
+.win > .bar[data-fit] .ws-well { min-width: 0; gap: 4px; padding: 0 8px; }
 
 /* the workspace's files over the bay (HubFiles), for an app without a Files panel */
 .bay:has(> .hub-fly) { position: relative; }

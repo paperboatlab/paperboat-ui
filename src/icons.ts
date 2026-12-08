@@ -66,6 +66,8 @@ export const ICONS = {
   "debug-step-out": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M8 1h-.542L3.553 4.905l1.061 1.06 2.637-2.61v6.177h1.498V3.355l2.637 2.61 1.061-1.06L8.542 1H8zm1.956 12.013a2 2 0 1 1-4 0 2 2 0 0 1 4 0z\"/>"],
   /** Copy to the clipboard */
   "copy": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M4 4l1-1h5.414L14 6.586V14l-1 1H5l-1-1V4zm9 3l-3-3H5v10h8V7z\"/><path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M3 1L2 2v10l1 1V2h6.414l-1-1H3z\"/>"],
+  /** The menus, folded into one key (a narrow window's bar) */
+  "menu": ["0 0 16 16", "<path d=\"M16 5H0V4h16v1zm0 8H0v-1h16v1zm0-4.008H0V8h16v.992z\"/>"],
   /** More actions */
   "kebab-vertical": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M7.444 13.832a1 1 0 1 0 1.111-1.663 1 1 0 0 0-1.11 1.662zM8 9a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm0-5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z\"/>"],
   /** Open in another app */

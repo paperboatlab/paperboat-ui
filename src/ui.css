@@ -458,6 +458,21 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .win > .bar .proj u { text-decoration: none; color: var(--text); }
 .win > .bar .proj .dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .win > .bar .bend { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+/* a bar too narrow for its keys (useBarFit, measured): icons only. The menus fold into one Menu key, a key's label
+   (.bar-label) goes and the key keeps its icon; "bare", still short of room: the wordmark goes and the gaps tighten (the
+   mark stays). A key that shows only its icon names itself in the kit's tooltip (.bar-tip), its name and its keys */
+.menubar-key { display: none; }
+.win > .bar[data-fit] .menubar { display: none; }
+.win > .bar[data-fit] .menubar-key { display: inline-flex; flex: none; }
+.win > .bar[data-fit] .bar-label { display: none; }
+.win > .bar[data-fit] .key:has(> .bar-label) { padding: 0 7px; }
+.win > .bar[data-fit="bare"] { gap: var(--space-2); }
+.win > .bar[data-fit="bare"] .wm { display: none; }
+.win > .bar[data-fit="bare"] .bend { gap: 2px; }
+.bar-tip { position: fixed; z-index: 1001; background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-1); border-radius: 6px; padding: 4px 8px; font: var(--size-2xs) var(--font-sans); color: var(--text); white-space: nowrap; pointer-events: none; animation: pb-bar-tip var(--glide); }
+.bar-tip kbd { font: var(--size-label) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
+@keyframes pb-bar-tip { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .bar-tip { animation: none; } }
 
 /* ── panels: a card with a head (name, a short count, its hide key); hidden, a slim bar of itself ── */
 .panel { background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; position: relative; }
