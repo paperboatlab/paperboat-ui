@@ -272,24 +272,25 @@ export function eventStream(url = "/events"): Listen {
   };
 }
 
-async function json(method: string, url: string, body?: unknown): Promise<unknown> {
-  const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+async function json(method: string, url: string, server: string, body?: unknown): Promise<unknown> {
+  const r = await serverFetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }, server);
   const j = await r.json().catch(() => ({ error: r.statusText }));
   if (!r.ok) throw new Error((j as { error?: string }).error ?? r.statusText);
   return j;
 }
 
-/** settings.json through an app's own server (Julix, Malachite): GET and PUT `url`, a keepalive PUT as the page
- *  goes, and the file as the server pushes it on its event stream (`{type: "settings", settings}`) when `listen` is
+/** settings.json through an app's own server (Julix, Malachite): GET and PUT `url` (through serverFetch, `server` the
+ *  name the page knows its server by: its event stream's URL), a keepalive PUT as the page goes, and the file as the server pushes it on its event stream (`{type: "settings", settings}`) when `listen` is
  *  given. `legacy` and `legacyName` are the app's old TOML, moved once (SettingsIO). Pass the page's one `listen`
  *  (the app's own events use it too): a second `eventStream` would be the same stream, but an app's own EventSource
  *  beside it would open a second connection to the server. */
-export function httpSettingsIO({ url = "/api/settings", listen, legacy, legacyName }: { url?: string; listen?: Listen } & Pick<SettingsIO, "legacy" | "legacyName"> = {}): SettingsIO {
+export function httpSettingsIO({ url = "/api/settings", server = "/events", listen, legacy, legacyName }: { url?: string; server?: string; listen?: Listen } & Pick<SettingsIO, "legacy" | "legacyName"> = {}): SettingsIO {
   return {
-    get: () => json("GET", url),
-    put: (patch) => json("PUT", url, patch),
-    // the page going (a morph, a close): what is picked and not yet written, in a request that outlives the page
-    flush: (patch) => void fetch(url, { method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).catch(() => {}),
+    get: () => json("GET", url, server),
+    put: (patch) => json("PUT", url, server, patch),
+    // the page going (a morph, a close): what is picked and not yet written, in a request that outlives the page; to
+    // the page's own server only (serverFetch): once another took its place, nothing is sent
+    flush: (patch) => void serverFetch(url, { method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }, server).catch(() => {}),
     ...(listen ? { watch: (on: (raw: unknown) => void) => listen((e) => { if (e?.type === "settings") on(e.settings); }) } : {}),
     ...(legacy ? { legacy } : {}),
     ...(legacyName ? { legacyName } : {}),

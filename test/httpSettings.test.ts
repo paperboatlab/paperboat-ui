@@ -2,16 +2,16 @@
 // serve them: GET and PUT /api/settings, a keepalive PUT as the page goes, `{type: "settings"}` pushed on /events.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eventStream, httpSettingsIO } from "../src/workspace/settings.ts";
+import { eventStream, httpSettingsIO, SERVER_HEADER } from "../src/workspace/settings.ts";
 
-type Call = { url: string; method?: string; body?: unknown; keepalive?: boolean };
+type Call = { url: string; method?: string; body?: unknown; keepalive?: boolean; server?: string | null };
 function fakeFetch(answer: (c: Call) => { status?: number; json: unknown }) {
   const calls: Call[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
-    const c = { url, method: init.method, body: init.body ? JSON.parse(init.body as string) : undefined, keepalive: init.keepalive };
+    const c = { url, method: init.method, body: init.body ? JSON.parse(init.body as string) : undefined, keepalive: init.keepalive, server: new Headers(init.headers).get(SERVER_HEADER) };
     calls.push(c);
     const { status = 200, json } = answer(c);
-    return { ok: status < 400, status, statusText: "Bad", json: async () => json } as Response;
+    return { ok: status < 400, status, statusText: "Bad", headers: new Headers(), json: async () => json } as Response;
   }) as typeof fetch;
   return calls;
 }
@@ -72,4 +72,21 @@ test("the settings file over HTTP: get, put, the keepalive flush, and the pushed
   await other.get();
   assert.equal(c2[0].url, "/settings");
   assert.equal(other.watch, undefined, "no stream, no watch");
+});
+
+test("the settings go to the page's own server only: named, and nothing once another took its place (U2)", async () => {
+  FakeSource.made = [];
+  const calls = fakeFetch(() => ({ json: { rev: 1 } }));
+  const listen = eventStream("/events-u2");
+  const io = httpSettingsIO({ listen, server: "/events-u2" });
+  const stop = listen(() => {});
+  FakeSource.made[0].send('{"type":"server","id":"one"}');
+  await io.get();
+  assert.equal(calls[0].server, "one", "the request names the server the page heard");
+  FakeSource.made[0].send('{"type":"server","id":"two"}');   // another server on the port
+  io.flush!({ theme: "dark" });
+  await assert.rejects(io.put({ theme: "dark" }), /another server/);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.length, 1, "neither the flush nor the put is sent");
+  stop();
 });
