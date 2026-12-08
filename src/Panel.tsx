@@ -4,7 +4,7 @@
 // (its readout stays) and the key flips to point up. Hide is not close: never ×. (The Julix mockup.) Folded for want
 // of room (usePanelFit) and opened again, a side panel can cover the main view (`overlay`): its slim bar keeps its
 // place, the card lies over the work beside it, and a click in the main view, Esc or Tab out into it folds it again
-// (`onFold`); its hide key hides it (`onHidden(true)`). It takes the focus from what it covers, and gives it back.
+// (`onFold`); its hide key hides it (`onHidden(true)`). Opened from its slim bar it takes the focus, and gives it back.
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
@@ -48,10 +48,10 @@ export function Panel({ name, showName = true, count, side, hidden = false, over
     const inMain = (t: EventTarget | null) => inMainView(t, box.current);
     const down = (e: PointerEvent) => { if (inMain(e.target)) fold(); };
     document.addEventListener("pointerdown", down, true);
-    // it takes the focus from what it covers (or from its slim bar, clicked, now under the card), so Esc there folds it
-    // again; from a menu, a dialog or the bar it leaves it where it is
+    // its slim bar, clicked, hides under the card: the focus goes into the card (Esc there folds it again); opened from
+    // anywhere else (a key in the editor, a run showing its figure) the focus stays where the user is
     const before = document.activeElement as HTMLElement | null;
-    if (!before || before === document.body || box.current?.querySelector(".panel-slim") === before || inMain(before)) inner.current?.focus({ preventScroll: true });
+    if (!before || before === document.body || box.current?.querySelector(".panel-slim") === before) inner.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("pointerdown", down, true);
       // folded (or hidden) with the focus inside, now inert: back to where it was, else to the slim bar
