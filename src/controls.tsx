@@ -2,7 +2,7 @@
 // raised thumb and the underline are one element each that glides to the choice (REBRAND "Motion":
 // a choice moving glides on --glide); the first placement doesn't move. `readOnly` (an example, articula#57):
 // the choice shows, focusable and read out, but can't change (no hover, no click, no arrows); `disabled`: greyed.
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 function step<T>(e: KeyboardEvent, options: { value: T }[], value: T, onChange: (v: T) => void) {
   const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
@@ -15,7 +15,7 @@ function step<T>(e: KeyboardEvent, options: { value: T }[], value: T, onChange: 
 /** Keeps `mark` over the chosen child of `box` (its left and width), gliding after the first time. */
 function useGlide() {
   const box = useRef<HTMLDivElement>(null), mark = useRef<HTMLSpanElement>(null), placed = useRef(false);
-  useLayoutEffect(() => {
+  const place = () => {
     const on = box.current?.querySelector<HTMLElement>('[aria-checked="true"], [aria-selected="true"]'), m = mark.current;
     if (!m) return;
     m.style.opacity = on ? "1" : "0";
@@ -24,7 +24,16 @@ function useGlide() {
     m.style.width = `${on.offsetWidth}px`;
     m.style.transform = `translateX(${on.offsetLeft}px)`;
     if (!placed.current) { void m.offsetWidth; m.style.transition = ""; placed.current = true; }
-  });
+  };
+  useLayoutEffect(place);
+  // the choices change width with no render of their own (a narrow bar's view switch turning to pictures, a font
+  // arriving): the mark follows
+  useEffect(() => {
+    if (!box.current || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => place());
+    for (const el of [box.current, ...box.current.children]) ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return { box, mark };
 }
 
