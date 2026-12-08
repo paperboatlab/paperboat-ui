@@ -93,6 +93,11 @@
         "system",
         "serif"
       ],
+      "labels": [
+        "IBM Plex Mono",
+        "System mono",
+        "Serif"
+      ],
       "app": "all",
       "page": "Editor",
       "section": "Look",
@@ -103,9 +108,23 @@
       "key": "editor.fontSize",
       "type": "number",
       "default": 12.5,
-      "range": [
-        8,
-        32
+      "values": [
+        11,
+        12,
+        12.5,
+        13,
+        14,
+        15,
+        16
+      ],
+      "labels": [
+        "11 px",
+        "12 px",
+        "12.5 px",
+        "13 px",
+        "14 px",
+        "15 px",
+        "16 px"
       ],
       "app": "all",
       "page": "Editor",
@@ -117,68 +136,24 @@
       "key": "editor.lineHeight",
       "type": "number",
       "default": 20,
-      "range": [
-        12,
-        48
+      "values": [
+        20,
+        22,
+        24,
+        26,
+        28
+      ],
+      "labels": [
+        "20 px",
+        "22 px",
+        "24 px",
+        "26 px",
+        "28 px"
       ],
       "app": "all",
       "page": "Editor",
       "section": "Look",
       "label": "Line height",
-      "applies": "now"
-    },
-    {
-      "key": "editor.tabSize",
-      "type": "number",
-      "default": 4,
-      "range": [
-        1,
-        8
-      ],
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Tab size",
-      "applies": "now"
-    },
-    {
-      "key": "editor.wrap",
-      "type": "boolean",
-      "default": false,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Wrap lines",
-      "applies": "now"
-    },
-    {
-      "key": "editor.autocomplete",
-      "type": "boolean",
-      "default": true,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Autocomplete",
-      "applies": "now"
-    },
-    {
-      "key": "editor.brackets",
-      "type": "boolean",
-      "default": true,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Close brackets",
-      "applies": "now"
-    },
-    {
-      "key": "editor.lint",
-      "type": "boolean",
-      "default": true,
-      "app": "all",
-      "page": "Editor",
-      "section": "Code",
-      "label": "Lint",
       "applies": "now"
     },
     {
@@ -190,10 +165,71 @@
         "vim",
         "helix"
       ],
+      "labels": [
+        "Standard",
+        "Vim",
+        "Helix"
+      ],
       "app": "all",
       "page": "Editor",
-      "section": "Keys",
+      "section": "Typing",
       "label": "Keys",
+      "hint": "Vim and Helix show their mode and the : line under the code; :w saves",
+      "applies": "now"
+    },
+    {
+      "key": "editor.tabSize",
+      "type": "number",
+      "default": 4,
+      "values": [
+        2,
+        4,
+        8
+      ],
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Tab size",
+      "applies": "now"
+    },
+    {
+      "key": "editor.wrap",
+      "type": "boolean",
+      "default": false,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Wrap lines",
+      "applies": "now"
+    },
+    {
+      "key": "editor.autocomplete",
+      "type": "boolean",
+      "default": true,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Autocomplete",
+      "applies": "now"
+    },
+    {
+      "key": "editor.brackets",
+      "type": "boolean",
+      "default": true,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Close brackets",
+      "applies": "now"
+    },
+    {
+      "key": "editor.lint",
+      "type": "boolean",
+      "default": true,
+      "app": "all",
+      "page": "Editor",
+      "section": "Typing",
+      "label": "Lint",
       "applies": "now"
     },
     {

@@ -11,10 +11,11 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { commandsExport, docsExport, helpIdProblems, keysExport, keysOf, macKeys, messagesExport, settingsExport } from "../src/export.ts";
-import { HELP_DOCS, helpAtFocus, helpUrl, helpIdAt } from "../src/help.ts";
-import { staleExport, writeExport } from "../src/exportFiles.js";
+import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help.ts";
+import { runDocsExport, staleExport, writeExport } from "../src/exportFiles.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
+import { FONT_SIZES } from "../src/editor/sizes.ts";
 import { searchCommand, type Command } from "../src/commands.ts";
 import { fileMenu } from "../src/workspace/workspace.ts";
 
@@ -40,6 +41,10 @@ test("keys: one entry per key, its Mac form, its menu and where it works; the ki
   assert.equal(k.keys[3].where, "editor");
   assert.equal(k.keys[4].from, "kit");
   assert.equal(k.keys[4].menu, null);
+  // F1 does more than Help…: its entry says what, as Settings › Shortcuts does
+  const f1 = keysExport("julix", "0.3.0", [helpCommand(() => {})], [{ id: "view", label: "View" }]).keys[0];
+  assert.deepEqual([f1.keys, f1.label, f1.does], ["F1", "Help…", F1_DOES]);
+  assert.ok(!("does" in k.keys[0]), "a key that just runs its command says nothing more");
 });
 
 test("commands: what Ctrl K lists, its menu path, keys and when; the quiet ones left out", () => {
@@ -58,9 +63,17 @@ test("settings: every app's and the app's own page, with type, values or range, 
   assert.ok(s.some((x) => x.key === "theme") && s.some((x) => x.key === "editor.keymap"));
   assert.ok(!s.some((x) => x.key.startsWith("malachite.") || x.key.startsWith("launcher.")));
   const size = s.find((x) => x.key === "editor.fontSize")!;
-  assert.deepEqual([size.type, size.default, size.range, size.app, size.page, size.applies], ["number", 12.5, [8, 32], "all", "Editor", "now"]);
+  // what Settings › Editor offers, the one list (editor/sizes.ts): no range the pane doesn't offer
+  assert.deepEqual([size.type, size.default, size.values, size.labels, size.range, size.app, size.page, size.applies],
+    ["number", 12.5, [...FONT_SIZES], FONT_SIZES.map((n) => `${n} px`), undefined, "all", "Editor", "now"]);
   const m = settingsExport("malachite", "0", { malachite: "Malachite" }).settings.find((x) => x.key === "malachite.files")!;
   assert.deepEqual([m.app, m.page, m.values, m.labels], ["malachite", "Malachite", ["important", "all"], ["Important", "All"]]);
+});
+
+test("settings: an app without a code editor leaves the Editor page out", () => {
+  const keys = settingsExport("simplicial", "1.0.0", { simplicial: "Simplicial", editor: false }).settings.map((s) => s.key);
+  assert.ok(keys.includes("theme") && keys.includes("simplicial.minimap"));
+  assert.ok(!keys.some((k) => k.startsWith("editor.")));
 });
 
 const msg: MessageSpec = { id: "julix.msg.save-failed", level: "error", from: "page", title: "Couldn't save {name}", detail: "{error} · the text stays",
@@ -69,7 +82,7 @@ const msg: MessageSpec = { id: "julix.msg.save-failed", level: "error", from: "p
 test("messages: the words filled in, the toast's state by level, Learn more on the docs' page", () => {
   assert.equal(fillMessage("Couldn't save {name}: {nope}", { name: "a.jl" }), "Couldn't save a.jl: {nope}");
   assert.deepEqual(messageToast(msg, { name: "a.jl", error: "disk full" }, { app: "julix", version: "0.3.0" }), {
-    title: "Couldn't save a.jl", detail: "disk full · the text stays", state: "failed", help: `${HELP_DOCS}julix/0.3.0/help/julix.msg.save-failed.html`,
+    title: "Couldn't save a.jl", detail: "disk full · the text stays", state: "failed", help: `${HELP_DOCS}julix/0.3.0/help/julix.msg.save-failed.html`, msg: "julix.msg.save-failed",
   });
   assert.equal(messageToast({ ...msg, level: "info" }).state, undefined);
   const all = messagesExport("julix", "0", [msg], KIT_MESSAGES).messages;
@@ -77,8 +90,8 @@ test("messages: the words filled in, the toast's state by level, Learn more on t
   assert.ok(all.slice(1).every((m) => m.from === "kit" && m.id.startsWith("kit.msg.")));
   // a value given as null leaves its detail out (a move of several files has no "from")
   const moved = KIT_MESSAGES.find((m) => m.id === "kit.msg.moved")!;
-  assert.deepEqual(messageToast(moved, { what: "2 files", where: "src", from: null }), { title: "Moved 2 files to src", state: "done" });
-  assert.deepEqual(messageToast(moved, { what: "a.jl", where: "src", from: "a.jl" }), { title: "Moved a.jl to src", detail: "was a.jl", state: "done" });
+  assert.deepEqual(messageToast(moved, { what: "2 files", where: "src", from: null }), { title: "Moved 2 files to src", state: "done", msg: "kit.msg.moved" });
+  assert.deepEqual(messageToast(moved, { what: "a.jl", where: "src", from: "a.jl" }), { title: "Moved a.jl to src", detail: "was a.jl", state: "done", msg: "kit.msg.moved" });
 });
 
 test("the kit shows its toasts from its catalogue: no words of their own in the code, every id used, every {value} declared", () => {
@@ -95,8 +108,8 @@ test("the kit shows its toasts from its catalogue: no words of their own in the 
     const holes = new Set([...`${m.title} ${"detail" in m ? m.detail : ""}`.matchAll(/\{(\w+)\}/g)].map((x) => x[1]));
     assert.deepEqual([...holes].sort(), Object.keys(("params" in m ? m.params : undefined) ?? {}).sort(), `${m.id}: its {values} and params`);
   }
-  // failed and copied are made by failedToast and copiedToast (toast.ts), by their words
-  assert.deepEqual(KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id) && id !== "kit.msg.failed" && id !== "kit.msg.copied"), [], "in the catalogue, used nowhere");
+  // failed and copied are made by failedToast and copiedToast (toast.ts), which name them by their ids
+  assert.deepEqual(KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id)), [], "in the catalogue, used nowhere");
 });
 
 test("the kit's own toasts say what its catalogue says", () => {
@@ -105,6 +118,8 @@ test("the kit's own toasts say what its catalogue says", () => {
   assert.deepEqual(copiedToast("a/b.jl", "Path"), messageToast(copied, { what: "Path", text: "a/b.jl" }));
   // an error that names its page keeps it
   assert.equal(failedToast(Object.assign(new Error("x"), { help: "https://h" })).help, "https://h");
+  // a failure under the app's own title isn't the kit's message: no msg, so no Learn more of the kit's
+  assert.equal(failedToast(new Error("x"), "Couldn't save").msg, undefined);
 });
 
 test("help ids: the form, the app's own, once each, a parent before its child", () => {
@@ -161,10 +176,10 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
   const out = path.join(import.meta.dirname, "../node_modules/.cache/export-test.mjs");
   await build({
-    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog, Search } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog, Search, Rail, PageRail, ConsoleWindow } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
     bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
   });
-  const { Dialog, Panel, HelpScope, AskDialog, Search } = await import(pathToFileURL(out).href);
+  const { Dialog, Panel, HelpScope, AskDialog, Search, Rail, PageRail, ConsoleWindow } = await import(pathToFileURL(out).href);
   const { act, createElement: h } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const host = document.getElementById("r")!, root = createRoot(host);
@@ -174,6 +189,9 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
     h(AskDialog, { ask: { title: "Rename", help: "julix.dialog.rename", ok: "Rename", run: none }, onClose: none }),
     h("div", { className: "cm-editor", "data-help": "julix.panel.script" }, h("div", { id: "text" })),
     h(HelpScope, { id: "julix.dialog.search" }, h(Search, { items: [], onClose: none })),
+    h(Rail, { help: "malachite.panel.rail", label: "Pages", pages: [{ id: "a", label: "A", icon: "a-station" }], page: "a", onPage: none }),
+    h(PageRail, { help: "simplicial.panel.pages", label: "Pages", pages: [{ id: "a", label: "A", icon: "a-station" }], page: "a", onPage: none }),
+    h(HelpScope, { id: "julix.dialog.console" }, h(ConsoleWindow, { logs: [], onClose: none })),
   )));
   assert.equal(helpIdAt(document.getElementById("inpanel")), "julix.panel.figure");
   assert.equal(helpIdAt(document.getElementById("indialog")), "julix.dialog.trash");
@@ -181,6 +199,11 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   assert.equal(helpIdAt(document.getElementById("text"), (el) => !!el.closest(".cm-editor")), null);
   assert.equal(helpIdAt(document.body), null);
   assert.ok(host.querySelector('.search-box[data-help="julix.dialog.search"]'));
+  // the rails take theirs as a prop (a wrapper would break the window's grid, which finds them as its children);
+  // the Console from a HelpScope, as a dialog does
+  assert.ok(host.querySelector('nav.rail[data-help="malachite.panel.rail"]'));
+  assert.ok(host.querySelector('nav.page-rail[data-help="simplicial.panel.pages"]'));
+  assert.ok(host.querySelector('.console-window[data-help="julix.dialog.console"]'));
   // F1: the focused panel's page, opened in the browser; in a place that keeps F1, the app's Help
   const opened: string[] = [];
   let helped = 0;
@@ -206,4 +229,19 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   } finally { console.error = error; }
   assert.deepEqual(said.filter((s) => /Hooks/.test(s)), []);
   await act(async () => root.unmount());
+});
+
+test("runDocsExport writes to <root>/docs/export/, or to `dir` (a repository with two apps' exports)", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "docs-export-dir-"));
+  try {
+    const entry = 'export const files = { "keys.json": "{}\\n" };';
+    assert.equal(await runDocsExport({ root, entry, check: false }), 0);
+    assert.equal(fs.readFileSync(path.join(root, "docs/export/keys.json"), "utf8"), "{}\n");
+    const dir = path.join(root, "docs/export/launcher");
+    assert.equal(await runDocsExport({ root, entry, dir, check: false }), 0);
+    assert.equal(fs.readFileSync(path.join(dir, "keys.json"), "utf8"), "{}\n");
+    assert.equal(await runDocsExport({ root, entry, dir, check: true }), 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

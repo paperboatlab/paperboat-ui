@@ -37,7 +37,9 @@ function Row({ item, current, pressed, onClick }: { item: RailItem; current?: bo
   );
 }
 
-export function Rail({ label, pages, page, onPage, tools = [], open = [], onTool, foot = [], onFoot, wide, onWide }: {
+export function Rail({ help, label, pages, page, onPage, tools = [], open = [], onTool, foot = [], onFoot, wide, onWide }: {
+  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  help?: string;
   label: string;
   pages: RailItem[];
   page: string;
@@ -81,7 +83,7 @@ export function Rail({ label, pages, page, onPage, tools = [], open = [], onTool
   }, []);
 
   return (
-    <nav className={`rail${wide ? " wide" : ""}`} aria-label={label}>
+    <nav className={`rail${wide ? " wide" : ""}`} aria-label={label} data-help={help}>
       <div className="rail-group">
         <span ref={chip} className="rail-chip" style={placed ? undefined : { transition: "none" }} aria-hidden="true" />
         {pages.map((p) => <Row key={p.id} item={p} current={p.id === page} onClick={() => onPage(p.id)} />)}

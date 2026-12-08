@@ -27,15 +27,32 @@ differs from what the code makes now, is missing, or is left over (a `.json` the
 What an app writes is data: its help ids, its command list and menus, its message catalogue. The behaviour is the
 kit's:
 
+- The app's own module is its data and one call: `appDocs({ app, version, ids, messages, keep })` (`appDocs.ts`)
+  gives `HELP` (the ids by their last part: `HELP.files`), `docsAt()`, `docsUrl(id)`, `home()` and `openDocs()` (its
+  docs at this version), `setVersion(v)` (a version learned at run time), `toast(id, values)`, `news(said)` (words a
+  server filled in), `heard(id, words)` (a server's message by its id), `failed(id, error, values)` (Learn more is the
+  error's own message when it names one), and `f1(fallback)` and `f1Key(fallback)` (F1, below).
+- The catalogue's lookups, `catalogue(messages)` → `{ spec, say }` (`@paperboatlab/ui/messages-server`, plain
+  JavaScript with no imports), are the page's and a Node server's alike: a server refuses with `say(id, values)`, sent
+  as `{error, id}`. A C++ server's are generated: `runDocsExport({ …, cpp: { file, namespace, source } })` writes the
+  header `cppMessages` makes from the catalogue's `server` messages, with `throw say(id, {{"name", value}})`, and
+  `--check` fails when it is stale.
+- The docs' version a build opens is `docsVersion(root)` (`@paperboatlab/ui/export/files`): the package's version
+  when the commit is that release's tag, else `next`.
 - `npm run docs:export` is `runDocsExport({ root, entry })` (`@paperboatlab/ui/export/files`): `entry` is a few lines
   of TypeScript that export `files = docsExport({ … })` from the page's own modules; the kit bundles it, runs it and
   writes or checks `docs/export/`.
 - F1 is `helpAtFocus({ app, version }, openHelp, keep)`: the page of the panel or dialog with the focus (its
-  `data-help`, from `Panel`'s and `Dialog`'s `help`, a `HelpScope` around a kit dialog, or `Notch`'s `help`), opened in
+  `data-help`, from the `help` of `Panel`, `Dialog`, `Notch`, `Rail` and `PageRail`, or a `HelpScope` around a kit
+  dialog or the `ConsoleWindow`), opened in
   the browser; else, or where `keep` says F1 is the app's own (a script's text), the app's Help. Only the key does
   this: Help… from a menu or Ctrl K opens Help.
 - Learn more is a catalogue message's toast: `messageToast(spec, params, { app, version })` gives it its `help`
   link, and `failedToast` keeps the `help` of an error that carries one (a server's refusal that names its message).
+- The kit's own toasts (`kitToast`, `failedToast`, `copiedToast`) carry their message's id as `msg`; the app wraps its
+  window in `<DocsScope docs={{ app, version }}>`, and the toasts and the bell under it link a toast with `msg` and no
+  `help` to that id's page in the app's docs. The app's `messages.json` carries the kit's messages, so the page is
+  there.
 
 ## Help ids: `help-ids.json` (`paperboat-help-ids/1`)
 
@@ -43,8 +60,8 @@ kit's:
 { "schema": "paperboat-help-ids/1", "app": "julix", "version": "0.3.0",
   "ids": [
     { "id": "julix.panel.figure", "kind": "panel", "title": "Figure" },
-    { "id": "julix.dialog.settings-shortcuts", "kind": "dialog", "title": "Shortcuts", "parent": "julix.dialog.settings" },
     { "id": "julix.dialog.settings", "kind": "dialog", "title": "Settings" },
+    { "id": "julix.dialog.settings-shortcuts", "kind": "dialog", "title": "Shortcuts", "parent": "julix.dialog.settings" },
     { "id": "julix.msg.read-only-folder", "kind": "message", "title": "This folder is an example" }
   ] }
 ```
@@ -80,6 +97,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `mac`: the same key on a Mac: `Ctrl` is `⌘`, `Alt` is `Option`, the rest as written.
 - `command`: the command's id (as in `commands.json`).
 - `label`: the command's words, as the menu shows them.
+- `does` (optional): what the key does, where it does more than the command (F1: the page of the panel or dialog
+  with the focus, else Help); Settings › Shortcuts shows the same words under the label.
 - `menu`: the menu it sits in, by its label; `null` for one in no menu.
 - `where` it applies: `window` (anywhere in the window), or only while the focus is in `editor`, `files`,
   `console`, `canvas`, `debug` (a debug run waits) or `dialog`.
@@ -107,7 +126,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 ```json
 { "schema": "paperboat-settings/1", "app": "julix", "version": "0.3.0",
   "settings": [
-    { "key": "editor.fontSize", "type": "number", "default": 12.5, "range": [8, 32],
+    { "key": "editor.fontSize", "type": "number", "default": 12.5, "values": [11, 12, 12.5, 13, 14, 15, 16],
+      "labels": ["11 px", "12 px", "12.5 px", "13 px", "14 px", "15 px", "16 px"],
       "app": "all", "page": "Editor", "section": "Look", "label": "Size", "applies": "now" },
     { "key": "editor.keymap", "type": "string", "default": "standard", "values": ["standard", "vim", "helix"],
       "labels": ["Standard", "Vim", "Helix"], "app": "all", "page": "Editor", "section": "Keys", "label": "Keys" }
@@ -117,11 +137,13 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `key`: the key in `$PAPERBOAT_HOME/settings.json`.
 - `type`: `string`, `number`, `boolean` or `object`.
 - `default`; and what it takes: `values` (one of them, with their `labels` as Settings shows them when it
-  has them) or `range` (a number from, to); neither: any value of its type.
+  has them) or `range` (a number from, to); neither: any value of its type. What Settings offers and what the file
+  takes are one list (the editor's sizes: `src/editor/sizes.ts`), so the two never disagree.
 - `app`: the app that owns it, `all` for every app's (General, Editor).
 - `page`, `section`, `label`, `hint`: where Settings shows it and its words.
 - `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.
-- An app's file holds the settings it shows: every app's, and its own.
+- An app's file holds the settings it shows: every app's (General, and Editor in an app with a code editor), and its
+  own. `docsExport`'s `pages` names the app's own pages; `editor: false` leaves Editor out (Simplicial, the Launcher).
 
 ## Messages: `messages.json` (`paperboat-messages/1`)
 
@@ -144,5 +166,7 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `params`: what each `{name}` holds.
 - `meaning`: what it means; `fix`: what to do. Plain sentences, for the Messages page.
 
-The platform's own messages (the CLI, paperboatd, the Launcher) come next, as the same `messages.json` from the
-`paperboat` repository: `"app": "paperboat"`, and `"launcher"` for the Launcher's own UI.
+The platform's own messages (the CLI, paperboatd, the Launcher) come from the `paperboat` repository, which holds two
+apps' exports, each in its own folder: `docs/export/paperboat/` (`"app": "paperboat"`: the CLI and paperboatd) and
+`docs/export/launcher/` (`"launcher"`: the Launcher's own UI). `runDocsExport({ root, entry, dir })` writes to `dir`
+in place of `<root>/docs/export/`.

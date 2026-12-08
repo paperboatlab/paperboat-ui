@@ -13,7 +13,7 @@ const head = (schema: string, app: string, version: string): Head => ({ schema, 
 /** One help id of the app's interface: `parent`, a panel inside a page or a tab in a dialog. In window order. */
 export type HelpEntry = { id: string; kind: Exclude<HelpKind, "message">; title: string; parent?: string };
 
-export type KeyEntry = { keys: string; mac: string; command: string; label: string; menu: string | null; where: string; from?: "kit" };
+export type KeyEntry = { keys: string; mac: string; command: string; label: string; does?: string; menu: string | null; where: string; from?: "kit" };
 export type CommandEntry = { id: string; label: string; menu: string[]; keys: string[]; when?: string; from?: "kit" };
 export type SettingEntry = {
   key: string; type: "string" | "number" | "boolean" | "object"; default: unknown; values?: readonly unknown[]; labels?: readonly string[];
@@ -33,7 +33,7 @@ const kit = (c: { from?: "kit" }) => (c.from === "kit" ? { from: "kit" as const 
 /** keys.json: the standard keymap (Vim and Helix are linked from the docs, not exported), one entry per key. */
 export function keysExport(app: string, version: string, commands: Command[], menus: Menu[]) {
   const keys: KeyEntry[] = commands.flatMap((c) => keysOf(c).map((k) => ({
-    keys: k, mac: macKeys(k), command: c.id, label: c.label, menu: menuLabel(menus, c.menu), where: c.where ?? "window", ...kit(c),
+    keys: k, mac: macKeys(k), command: c.id, label: c.label, ...(c.keyDoes ? { does: c.keyDoes } : {}), menu: menuLabel(menus, c.menu), where: c.where ?? "window", ...kit(c),
   })));
   return { ...head("paperboat-keys/1", app, version), keys };
 }
@@ -49,10 +49,11 @@ export function commandsExport(app: string, version: string, commands: Command[]
 
 /** Settings' page names, by a SettingSpec's `page`: the app's own page is its label. */
 const PAGES: Record<string, string> = { general: "General", editor: "Editor" };
-/** settings.json: the settings `pages` shows (every app's, "general" and "editor", and the app's own). `app` is "all"
- *  for every app's. */
-export function settingsExport(app: string, version: string, pages: Record<string, string> = {}, settings: readonly SettingSpec[] = SETTINGS) {
-  const label = { ...PAGES, ...pages };
+/** settings.json: the settings the app's Settings shows: every app's ("general", and "editor" in an app with an
+ *  editor) and its own pages, `pages` by their labels; `false` leaves a page out (`editor: false`: no code editor, as
+ *  Simplicial and the Launcher). `app` is "all" for every app's. */
+export function settingsExport(app: string, version: string, pages: Record<string, string | false> = {}, settings: readonly SettingSpec[] = SETTINGS) {
+  const label = Object.fromEntries(Object.entries({ ...PAGES, ...pages }).filter((e): e is [string, string] => e[1] !== false));
   const list: SettingEntry[] = settings.filter((s) => s.page in label).map((s) => ({
     key: s.key, type: typeof s.default as SettingEntry["type"], default: s.default,
     ...(s.values ? { values: s.values } : {}), ...(s.labels ? { labels: s.labels } : {}), ...(s.range ? { range: s.range } : {}),
@@ -93,7 +94,7 @@ export function helpIdProblems(app: string, ids: { id: string; parent?: string }
 /** Everything an app exports, by file name: `docs/export/<name>` in the app's repository. Throws on a bad id. */
 export function docsExport(o: {
   app: string; version: string; commands: Command[]; menus: Menu[]; ids: HelpEntry[]; messages: readonly MessageSpec[];
-  kitMessages?: readonly MessageSpec[]; pages?: Record<string, string>; settings?: readonly SettingSpec[];
+  kitMessages?: readonly MessageSpec[]; pages?: Record<string, string | false>; settings?: readonly SettingSpec[];
 }): Record<string, string> {
   const all = [...o.ids, ...o.messages, ...(o.kitMessages ?? [])];
   const problems = helpIdProblems(o.app, all);

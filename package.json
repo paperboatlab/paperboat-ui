@@ -42,6 +42,10 @@
       "types": "./src/trash-server.d.ts",
       "default": "./src/trash-server.js"
     },
+    "./messages-server": {
+      "types": "./src/messages-server.d.ts",
+      "default": "./src/messages-server.js"
+    },
     "./app-server": {
       "types": "./src/app-server.d.ts",
       "default": "./src/app-server.js"

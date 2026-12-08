@@ -5,6 +5,8 @@ import { Switch } from "../controls.tsx";
 import { Select } from "../Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { KEYMAPS } from "./settings.ts";
+import { SETTINGS } from "../workspace/settings.ts";
+import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "./sizes.ts";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
 
@@ -17,8 +19,9 @@ export function EditorSettingsPane({ settings, onSettings, lintNote, file }: {
   file?: ConfigFile;
 }) {
   const set = <K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) => onSettings({ ...settings, [key]: value });
-  const choose = <K extends "fontSize" | "lineHeight" | "tabSize">(key: K, label: string, values: number[], unit = "") => (
-    <Select label={label} value={settings[key]} onChange={(v) => set(key, v)} options={values.map((n) => ({ value: n, label: `${n}${unit}` }))} />
+  // the choices settings.json takes (sizes.ts), the same list the docs' export shows
+  const choose = <K extends "fontSize" | "lineHeight" | "tabSize">(key: K, label: string, values: readonly number[], name: (n: number) => string = String) => (
+    <Select label={label} value={settings[key]} onChange={(v) => set(key, v)} options={values.map((n) => ({ value: n, label: name(n) }))} />
   );
   const own = Object.keys(settings.themes ?? {}).filter((t) => !EDITOR_THEMES.some((b) => b.id === t));
   return (
@@ -30,16 +33,16 @@ export function EditorSettingsPane({ settings, onSettings, lintNote, file }: {
         </SettingRow>
         <SettingRow label="Font">
           <Select label="Font" value={settings.font} onChange={(v) => set("font", v)}
-            options={[{ value: "mono", label: "IBM Plex Mono" }, { value: "system", label: "System mono" }, { value: "serif", label: "Serif" }]} />
+            options={FONTS} />
         </SettingRow>
-        <SettingRow label="Size">{choose("fontSize", "Size", [11, 12, 12.5, 13, 14, 15, 16], " px")}</SettingRow>
-        <SettingRow label="Line height">{choose("lineHeight", "Line height", [20, 22, 24, 26, 28], " px")}</SettingRow>
+        <SettingRow label="Size">{choose("fontSize", "Size", FONT_SIZES, px)}</SettingRow>
+        <SettingRow label="Line height">{choose("lineHeight", "Line height", LINE_HEIGHTS, px)}</SettingRow>
       </SettingsSection>
       <SettingsSection title="Typing">
-        <SettingRow label="Keys" hint="Vim and Helix show their mode and the : line under the code; :w saves">
+        <SettingRow label="Keys" hint={SETTINGS.find((s) => s.key === "editor.keymap")?.hint}>
           <Select label="Keys" value={settings.keymap} onChange={(v) => set("keymap", v)} options={KEYMAPS} />
         </SettingRow>
-        <SettingRow label="Tab size">{choose("tabSize", "Tab size", [2, 4, 8])}</SettingRow>
+        <SettingRow label="Tab size">{choose("tabSize", "Tab size", TAB_SIZES)}</SettingRow>
         <SettingRow label="Wrap lines"><Switch label="Wrap lines" checked={settings.wrap} onChange={(v) => set("wrap", v)} /></SettingRow>
         <SettingRow label="Autocomplete"><Switch label="Autocomplete" checked={settings.autocomplete} onChange={(v) => set("autocomplete", v)} /></SettingRow>
         <SettingRow label="Close brackets"><Switch label="Close brackets" checked={settings.brackets} onChange={(v) => set("brackets", v)} /></SettingRow>

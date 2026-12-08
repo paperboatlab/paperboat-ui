@@ -9,21 +9,22 @@ import { JSDOM } from "jsdom";
 import { copiedToast, failedToast } from "../src/toast.ts";
 import type { useToasts as UseToasts } from "../src/Toasts.tsx";
 const dom = new JSDOM("<!doctype html><div id=r></div>");
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, getComputedStyle: dom.window.getComputedStyle, IS_REACT_ACT_ENVIRONMENT: true });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/toast-helpers-test.mjs");
 await build({
-  stdin: { contents: 'export { useToasts } from "./src/Toasts.tsx";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { useToasts, Toasts, Notifications } from "./src/Toasts.tsx"; export { DocsScope } from "./src/HelpScope.tsx"; export { kitToast } from "./src/catalogue.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
 });
-const { useToasts }: { useToasts: typeof UseToasts } = await import(pathToFileURL(out).href);
+const kit = await import(pathToFileURL(out).href);
+const { useToasts }: { useToasts: typeof UseToasts } = kit;
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 test("a failure says what failed in the error's words; a copy says what was copied, cut at 80", () => {
-  assert.deepEqual(failedToast(new Error("no such file")), { title: "Couldn't do that", detail: "no such file", state: "failed" });
+  assert.deepEqual(failedToast(new Error("no such file")), { title: "Couldn't do that", detail: "no such file", state: "failed", msg: "kit.msg.failed" });
   assert.deepEqual(failedToast("offline", "Couldn't save"), { title: "Couldn't save", detail: "offline", state: "failed" });
-  assert.deepEqual(failedToast({ message: "from a server" }), { title: "Couldn't do that", detail: "from a server", state: "failed" });
-  assert.deepEqual(copiedToast("notes/a.md", "Path"), { title: "Path copied", detail: "notes/a.md", state: "done" });
+  assert.deepEqual(failedToast({ message: "from a server" }), { title: "Couldn't do that", detail: "from a server", state: "failed", msg: "kit.msg.failed" });
+  assert.deepEqual(copiedToast("notes/a.md", "Path"), { title: "Path copied", detail: "notes/a.md", state: "done", msg: "kit.msg.copied" });
   assert.equal(copiedToast("x".repeat(100), "Link").detail, `${"x".repeat(80)}…`);
 });
 
@@ -44,5 +45,29 @@ test("useToasts' fail and copy show those toasts; a clipboard that refuses fails
   await act(async () => { await toasts.copy("y", "Link"); });
   assert.deepEqual(written, ["~/lab/a.psf"]);
   assert.deepEqual(toasts.toasts.map((t) => [t.title, t.detail, t.state]), [["Couldn't do that", "boom", "failed"], ["Path copied", "~/lab/a.psf", "done"], ["Couldn't do that", "not allowed", "failed"], ["Couldn't do that", "Cannot read properties of undefined (reading 'writeText')", "failed"]]);
+  await act(async () => root.unmount());
+});
+
+test("under the app's DocsScope a kit toast links Learn more to its entry in the app's docs; without one, no link", async () => {
+  const { DocsScope, Toasts, Notifications, kitToast } = kit;
+  const at = "https://paperboatlab.org/docs/julix/next/help/";
+  const toasts = [
+    { id: 1, ...kitToast("kit.msg.renamed", { from: "a.jl", to: "b.jl" }) },
+    { id: 2, ...failedToast(new Error("gone")) },
+    { id: 3, ...failedToast(Object.assign(new Error("outside"), { help: `${at}julix.msg.outside-folder.html` })) },
+    { id: 4, ...failedToast(new Error("x"), "Couldn't save") },
+  ];
+  const log = toasts.map((t) => ({ ...t, at: Date.now() }));
+  const el = document.getElementById("r")!;
+  const root = createRoot(el);
+  const links = () => [...el.querySelectorAll(".toasts .toast")].map((t) => t.querySelector(".toast-more")?.getAttribute("href") ?? null);
+  await act(async () => root.render(h(DocsScope, { docs: { app: "julix", version: "next" } },
+    h(Toasts, { toasts, onDismiss: () => {} }), h(Notifications, { log, seenAt: 0, markSeen: () => {}, clearLog: () => {} }))));
+  assert.deepEqual(links(), [`${at}kit.msg.renamed.html`, `${at}kit.msg.failed.html`, `${at}julix.msg.outside-folder.html`, null]);
+  // the bell's entries too
+  await act(async () => { (el.querySelector(".notes-anchor button") as HTMLButtonElement).click(); });
+  assert.deepEqual([...el.querySelectorAll(".notifications li")].map((li) => li.querySelector(".toast-more")?.getAttribute("href") ?? null), links());
+  await act(async () => root.render(h(Toasts, { toasts, onDismiss: () => {} })));
+  assert.deepEqual(links(), [null, null, `${at}julix.msg.outside-folder.html`, null]);
   await act(async () => root.unmount());
 });
