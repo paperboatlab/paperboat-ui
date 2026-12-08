@@ -3,8 +3,8 @@
 // last staying open while it fits, then the others in the order they were opened, each while it still fits; no panel
 // ever covers another. A folded panel opened again (its slim bar, its key, the Panels key) docks if it fits, folding the
 // ones opened before it, and otherwise covers the main view as an overlay rather than squeezing it. A look, not a change:
-// a click in the main view or Esc (`fold`) puts it back as the user had it (a panel they had hidden stays hidden),
-// while its hide key or a toggle hides it. Nothing changes in a window wide enough for everything.
+// a click in the main view, Esc or its key again (`fold`, `toggle`) puts it back as the user had it (a panel they had
+// hidden stays hidden), while its hide key (`set(id, true)`) hides it. Nothing changes in a window wide enough for everything.
 //
 // It works over the app's own panel state, as focus mode does: the app keeps which panels the user hid (`hidden`) and
 // the hook only derives what fits; it never writes a fold into that state, so the layout the user chose comes back
@@ -123,7 +123,8 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: give
     if (l.over.was && !l.hidden[id]) l.onHidden({ ...l.hidden, [id]: true });
   }, []);
   const isShown = (id: string) => !hidden[id] && (!folded.has(id) || overlay === id);
-  const toggle = useCallback((id: string) => set(id, isShownNow(latest.current, id)), [set]);
+  // the same key again puts a look away as Esc does; otherwise it shows or hides
+  const toggle = useCallback((id: string) => (latest.current.overlay === id ? fold(id) : set(id, isShownNow(latest.current, id))), [set, fold]);
   const shownHidden: PanelsHidden = { ...hidden };
   for (const id of folded) shownHidden[id] = true;
   return { hidden: shownHidden, overlay, folded, set, toggle, fold, shown: isShown };
