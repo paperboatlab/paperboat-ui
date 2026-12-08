@@ -96,6 +96,21 @@ export function roundedPolyline(points: readonly [number, number][], radius = 10
   return d;
 }
 
+/**
+ * A step wire's arrowhead (Simplicial's, now the kit's; the annotation arrows take it too): a filled triangle
+ * `size` long and `2 * half` wide, its tip on the route's last point, pointing along its last run. The points of an
+ * SVG `<polygon>`, or null for a route of fewer than two points.
+ */
+export function stepArrow(points: readonly Point[], size = 9, half = 4): string | null {
+  if (points.length < 2) return null;
+  const [a, b] = [points[points.length - 2], points[points.length - 1]];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const length = Math.hypot(dx, dy) || 1;
+  const [ux, uy] = [dx / length, dy / length];
+  const [bx, by] = [b[0] - ux * size, b[1] - uy * size];
+  return `${b[0]},${b[1]} ${bx - uy * half},${by + ux * half} ${bx + uy * half},${by - ux * half}`;
+}
+
 const DIR: Record<Side, [number, number]> = {
   right: [1, 0],
   left: [-1, 0],
