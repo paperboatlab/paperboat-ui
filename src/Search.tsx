@@ -11,6 +11,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ke
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useHelpId } from "./HelpScope.tsx";
 import { fuzzy } from "./fuzzy.ts";
+import { commandsHeld } from "./holdKeys.ts";
 import { Icon } from "./Icon.tsx";
 import { pageZoom } from "./scale.ts";
 import type { IconName } from "./icons.ts";
@@ -109,7 +110,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
 
   const run = (n: number) => {
     const r = results[n];
-    if (!r || r.it.disabled) return;
+    if (!r || r.it.disabled || commandsHeld()) return;
     onClose();
     r.it.run();
   };

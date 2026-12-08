@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { byMenu, isEnabled, type Command, type Menu } from "./commands.ts";
+import { commandsHeld } from "./holdKeys.ts";
 
 type MenuId = string;
 import { useDismiss } from "./dismiss.tsx";
@@ -102,7 +103,7 @@ export function MenuBar({ commands, menus: own, groupTitles = {}, menuLabels }: 
     (document.activeElement as HTMLElement | null)?.blur(); // the keys go back to the page
     run();
   };
-  const activate = (c: Command) => isEnabled(c) && pick(c.run);
+  const activate = (c: Command) => !commandsHeld() && isEnabled(c) && pick(c.run);
 
   return (<>
     <div className="menubar" role="menubar" aria-label="Menus" data-own-keys ref={root} onKeyDown={onKey}>

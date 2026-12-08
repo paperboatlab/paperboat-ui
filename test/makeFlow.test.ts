@@ -223,3 +223,13 @@ test("installed for you says what install put in: none is a warning; no version 
     await d.done();
   }
 });
+
+test("no files something takes (a folder of only a CSV, Malachite QA N4): the dialog opens empty, with no error", async () => {
+  localStorage.clear();
+  const s = stand();
+  const d = await mount({ paths: [], root: "/w", calls: s.calls, show: s.show, pickFolder: async () => null, folderKey: "k", onClose: () => {} });
+  assert.deepEqual(s.toasts, [], "not \"Can't read the files\": nothing was unreadable");
+  assert.deepEqual(s.said, [], "make is asked nothing about no files");
+  assert.ok(d.key("Add files…"), "Add files… is there");
+  await d.done();
+});

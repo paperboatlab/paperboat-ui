@@ -75,8 +75,10 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
   const [busy, setBusy] = useState(false);
   const chosen = files.filter((f) => f.chosen && f.takes).map((f) => f.path);
 
-  // what takes each file: once, as they were chosen
+  // what takes each file: once, as they were chosen; none (a folder of files nothing takes) asks nothing, and the dialog
+  // opens empty with Add files… (Malachite QA N4: not "Can't read the files" over make's "no files to make it from")
   useEffect(() => {
+    if (!paths.length) return;
     calls.make({ name: "package", files: paths, dry: true }).then((d) => setFiles(makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f))),
       (e) => show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })));
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps

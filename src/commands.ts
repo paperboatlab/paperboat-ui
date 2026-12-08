@@ -3,6 +3,7 @@
 // whether it is enabled can't drift between them. Pure functions and types; the app draws them.
 
 import { useEffect, useRef } from "react";
+import { commandsHeld } from "./holdKeys.ts";
 import type { IconName } from "./icons.ts";
 import type { MenuEntry } from "./Menu.tsx";
 
@@ -245,7 +246,7 @@ export function useShortcuts(commands: Command[]) {
   useEffect(() => {
     let first: KeyLike | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const go = (c?: Command) => c && isEnabled(c) && c.run();
+    const go = (c?: Command) => c && !commandsHeld() && isEnabled(c) && c.run();   // none while the window is held (ServerGone)
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ["Control", "Meta", "Shift", "Alt"].includes(e.key)) return;
       clearTimeout(timer);

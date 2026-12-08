@@ -151,10 +151,10 @@ export type ServerHello = { type: "server"; id: string };
 
 /** Per server (the URL that names it: its event stream, its socket, "/" for the page's own): the server the page was
  *  opened from, whether another took its place, and who to tell. */
-const servers = new Map<string, { id?: string; replaced: boolean; watchers: Set<() => void> }>();
+const servers = new Map<string, { id?: string; replaced: boolean; stopped: boolean; watchers: Set<() => void> }>();
 const serverAt = (url: string) => {
   let s = servers.get(url);
-  if (!s) servers.set(url, (s = { replaced: false, watchers: new Set() }));
+  if (!s) servers.set(url, (s = { replaced: false, stopped: false, watchers: new Set() }));
   return s;
 };
 
@@ -170,13 +170,18 @@ export function heardServer(url: string, id: string): boolean {
   return false;
 }
 
-/** Whether another server took the place of the page's at `url` (heardServer said so). */
+/** Whether another server took the place of the page's at `url` (heardServer said so), or it stopped (serverStopped). */
 export const serverReplaced = (url: string): boolean => serverAt(url).replaced;
 
-function replace(url: string) {
+/** Whether the page's server at `url` stopped with nothing in its place: its event stream broke, and nothing answers
+ *  there (QA of Malachite 0.3.0, N2). It is gone as one replaced is (serverReplaced): whatever answers next is another. */
+export const serverStopped = (url: string): boolean => serverAt(url).stopped;
+
+function replace(url: string, stopped = false) {
   const s = serverAt(url);
   if (s.replaced) return;
   s.replaced = true;
+  s.stopped = stopped;
   for (const w of [...s.watchers]) w();
   s.watchers.clear();
 }
@@ -238,29 +243,67 @@ export function watchServer(url: string, everyMs = 1000): () => void {
   };
 }
 
+/** What answers at an event stream's `url` now: nothing (a refused connection: its server stopped), an event stream,
+ *  or something else. The connection is let go as soon as it answers. */
+async function answerAt(url: string): Promise<"nothing" | "stream" | "other"> {
+  const ctl = new AbortController();
+  try {
+    const r = await fetch(url, { cache: "no-store", headers: { accept: "text/event-stream" }, signal: ctl.signal });
+    return r.ok && (r.headers.get("content-type") ?? "").startsWith("text/event-stream") ? "stream" : "other";
+  } catch {
+    return "nothing";
+  } finally {
+    ctl.abort();
+  }
+}
+
+/** How many times in a row a stream that ended for good is opened again while an event stream answers there, before
+ *  the page takes it for another's. */
+const REOPENS = 3;
+
 /** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`): one EventSource for the page however
  *  many listen (a browser allows six connections to a host), closed when the last one stops; it reconnects by
- *  itself, to the same server only: another's hello (ServerHello), or no event stream where its server had one, closes it
- *  for good. Each message is JSON; one that isn't is not ours and is skipped. */
+ *  itself, to the same server only: another's hello (ServerHello) closes it for good. Once its server said who it was,
+ *  a stream that breaks asks what answers there: nothing is a server that stopped (serverStopped, QA of Malachite 0.3.0
+ *  N2: the window says so at once, not when another server comes); a stream that ended for good though an event stream
+ *  answers is opened again, its hello saying whose it is (one failed reconnect isn't another server, N3); anything else
+ *  is not that server either. Each message is JSON; one that isn't is not ours and is skipped. */
 export function eventStream(url = "/events"): Listen {
   return (on) => {
     const server = serverAt(url);
     let s = streams.get(url);
     if (!s && !server.replaced) {
-      const handlers = new Set<(e: any) => void>(), source = new EventSource(url);
-      const unwatch = onServerReplaced(() => source.close(), url);
-      source.onmessage = (m) => {
-        if (server.replaced) return;
-        let e: unknown;
-        try { e = JSON.parse(m.data); } catch { return; }
-        const hello = e as Partial<ServerHello> | null;
-        if (hello?.type === "server" && typeof hello.id === "string") return void heardServer(url, hello.id);
-        for (const h of handlers) h(e);
+      const handlers = new Set<(e: any) => void>();
+      const mine: { source: EventSource; handlers: Set<(e: any) => void>; unwatch: () => void } = { source: null!, handlers, unwatch: () => {} };
+      let asking = false, reopened = 0;
+      const open = () => {
+        const source = new EventSource(url);
+        mine.source = source;
+        source.onmessage = (m) => {
+          if (server.replaced) return;
+          reopened = 0;
+          let e: unknown;
+          try { e = JSON.parse(m.data); } catch { return; }
+          const hello = e as Partial<ServerHello> | null;
+          if (hello?.type === "server" && typeof hello.id === "string") return void heardServer(url, hello.id);
+          for (const h of handlers) h(e);
+        };
+        source.onerror = () => {
+          if (server.id === undefined || server.replaced || asking) return;   // a server that never said who it is: as before
+          asking = true;
+          void answerAt(url).then((what) => {
+            asking = false;
+            if (mine.source !== source || server.replaced || streams.get(url) !== mine) return;
+            if (what === "nothing") return replace(url, true);
+            if (source.readyState !== 2 /* CLOSED */) return;   // reconnecting by itself: its hello says whose it is
+            if (what === "stream" && reopened++ < REOPENS) { source.close(); open(); }
+            else replace(url);   // no event stream where its server had one: another app's server, or not one of ours
+          });
+        };
       };
-      // a stream that ends for good once its server said who it was: what answers on the port now has no event stream
-      // there (another app's server, or not one of ours), so it isn't that server either
-      source.onerror = () => { if (server.id !== undefined && source.readyState === 2 /* CLOSED */) replace(url); };
-      streams.set(url, (s = { source, handlers, unwatch }));
+      open();
+      mine.unwatch = onServerReplaced(() => mine.source.close(), url);
+      streams.set(url, (s = mine));
     }
     if (!s) return () => {};  // another server's: nothing to hear
     const mine = s;
