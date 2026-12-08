@@ -31,10 +31,10 @@ Object.assign(globalThis, { EventSource: FakeSource });
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/server-gone-test.mjs");
 await build({
-  stdin: { contents: 'export { eventStream, onServerReplaced, ServerGone } from "./src/workspace/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
 });
-const { eventStream, onServerReplaced, ServerGone } = await import(pathToFileURL(out).href);
+const { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, SERVER_HEADER, ServerGone, watchServer } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -115,6 +115,90 @@ test("ServerGone: nothing until the server is another, then Reload and Close win
   assert.deepEqual(did, ["reload", "close"]);
   await act(async () => root.unmount());
   stop();
+});
+
+test("heardServer: the first id is the page's server, another its place taken, for good (a socket's hello)", () => {
+  let told = 0;
+  const unwatch = onServerReplaced(() => told++, "ws://localhost:51301");
+  assert.equal(heardServer("ws://localhost:51301", "one"), true);
+  assert.equal(heardServer("ws://localhost:51301", "one"), true, "the same server, reconnected");
+  assert.equal(serverReplaced("ws://localhost:51301"), false);
+  assert.equal(heardServer("ws://localhost:51301", "two"), false);
+  assert.equal(heardServer("ws://localhost:51301", "one"), false, "and from then on");
+  assert.equal(serverReplaced("ws://localhost:51301"), true);
+  assert.equal(told, 1);
+  assert.equal(heardServer("ws://localhost:51302", "two"), true, "each server by its own URL");
+  unwatch();
+});
+
+test("serverFetch: sends the id it heard, hears the answer's, and asks another server nothing", async () => {
+  const sent: (string | null)[] = [];
+  let answers = "one";
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_: string, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get(SERVER_HEADER));
+    return new Response("{}", { headers: { [SERVER_HEADER]: answers } });
+  }) as typeof fetch;
+  try {
+    await serverFetch("/api/a", {}, "page-e");
+    await serverFetch("/api/b", { method: "POST", headers: { "content-type": "application/json" } }, "page-e");
+    assert.deepEqual(sent, [null, "one"], "the first asks as it is; then it names its server");
+    answers = "two";
+    await assert.rejects(serverFetch("/api/c", {}, "page-e"), /another server/);
+    assert.equal(serverReplaced("page-e"), true);
+    await assert.rejects(serverFetch("/api/d", {}, "page-e"), /another server/);
+    assert.equal(sent.length, 3, "nothing more is sent");
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("watchServer: after its own socket ended, who answers the port, until it is another", async () => {
+  class FakeSocket {
+    static made: FakeSocket[] = [];
+    onmessage: ((m: { data: string }) => void) | null = null;
+    onclose: (() => void) | null = null;
+    readyState = 0;
+    sent: string[] = [];
+    url: string;
+    constructor(url: string) { this.url = url; FakeSocket.made.push(this); }
+    send(d: string) { this.sent.push(d); }
+    close() { this.readyState = 3; this.onclose?.(); }
+  }
+  const real = (globalThis as { WebSocket?: unknown }).WebSocket;
+  Object.assign(globalThis, { WebSocket: FakeSocket });
+  try {
+    const url = "ws://localhost:30472/f";
+    assert.equal(heardServer(url, "one"), true);   // the page's own socket heard its server
+    const stop = watchServer(url, 5);
+    FakeSocket.made[0].close();                       // nothing answers: it looks again
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(FakeSocket.made.length >= 2);
+    FakeSocket.made.at(-1)!.onmessage?.({ data: '{"type":"server","id":"one"}' });
+    assert.equal(serverReplaced(url), false);
+    await new Promise((r) => setTimeout(r, 20));
+    const n = FakeSocket.made.length;
+    FakeSocket.made.at(-1)!.onmessage?.({ data: '{"type":"server","id":"two"}' });
+    assert.equal(serverReplaced(url), true);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(FakeSocket.made.length, n, "it stops once another answers");
+    assert.deepEqual(FakeSocket.made.flatMap((s) => s.sent), [], "it sends nothing");
+    stop();
+  } finally {
+    Object.assign(globalThis, { WebSocket: real });
+  }
+});
+
+test("ServerGone over two servers: another in the place of either is enough", async () => {
+  const host = document.getElementById("r")!, root = createRoot(host);
+  await act(async () => root.render(h(ServerGone, { app: "Simplicial", url: ["page-f", "ws://localhost:51399"] })));
+  heardServer("page-f", "p");
+  heardServer("ws://localhost:51399", "s");
+  await act(async () => {});
+  assert.equal(host.querySelector(".dialog"), null);
+  await act(async () => { heardServer("ws://localhost:51399", "s2"); });
+  assert.ok(host.querySelector(".dialog"), "the station's place was taken");
+  await act(async () => root.unmount());
 });
 
 test("app-server: a hello per start, and reveal without the session's tag", async () => {
