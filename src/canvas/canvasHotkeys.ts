@@ -1,5 +1,6 @@
 // Unified canvas hotkeys across diagram and visual block editors.
-// Ignores events when the user is typing in form inputs, text areas, or custom key listeners.
+// Ignores events when the user is typing in form inputs, text areas, or custom key listeners, and leaves Esc to a
+// side panel lying over the main view (Panel.tsx folds it).
 
 import { useEffect, useRef } from "react";
 import { keyOf, ownKeys, typing } from "../commands.ts";
@@ -52,8 +53,10 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
         return;
       }
 
-      // 3. Escape: deselect / up-level
+      // 3. Escape: deselect / up-level; while a side panel lies over the main view (usePanelFit's overlay), Esc is
+      // its first: it folds, and the next Esc comes here
       if (e.key === "Escape") {
+        if (document.querySelector(".panel.side.overlay")) return;
         e.preventDefault();
         h.onEscape?.();
         return;

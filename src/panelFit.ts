@@ -20,25 +20,39 @@ export const SLIM_WIDTH = 38;
  * The open side panels that fold. `room` is what the main view and the side panels share (their slim bars too);
  * `panels` is each side panel's open width; `order` the panels by when they were opened, the last opened last.
  * From the last opened back, a panel stays docked while the main view keeps `main` beside it and those kept before it.
+ * `floats` names the panels that lie over another while that one is docked (Articula's Variables sheet over Simulate):
+ * such a panel then needs no room of its own, and once the one under it folds or is hidden, it needs its own as any other.
  */
-export function fitPanels({ room, main, panels, hidden, order, slim = SLIM_WIDTH }: {
+export function fitPanels({ room, main, panels, hidden, order, floats = {}, slim = SLIM_WIDTH }: {
   room: number;
   main: number;
   panels: Record<string, number>;
   hidden: PanelsHidden;
   order: readonly string[];
+  floats?: Record<string, string>;
   slim?: number;
 }): Set<string> {
   const ids = Object.keys(panels);
   const open = [...order.filter((id) => ids.includes(id)), ...ids.filter((id) => !order.includes(id))].filter((id) => !hidden[id]);
-  let need = main + ids.length * slim;
-  const folded = new Set<string>();
-  for (const id of [...open].reverse()) {
-    const more = Math.max(0, panels[id] - slim);
-    if (need + more <= room) need += more;
-    else folded.add(id);
+  // a floating panel over a docked one takes no room; each pass gives the floats whose panel is folded or hidden their
+  // own, which only folds more, so it settles in a pass per float at most
+  const fit = (own: Set<string>) => {
+    let need = main + ids.length * slim;
+    const folded = new Set<string>();
+    for (const id of [...open].reverse()) {
+      const more = id in floats && !own.has(id) ? 0 : Math.max(0, panels[id] - slim);
+      if (need + more <= room) need += more;
+      else folded.add(id);
+    }
+    return folded;
+  };
+  const own = new Set<string>();
+  for (;;) {
+    const folded = fit(own);
+    const more = open.filter((id) => id in floats && !own.has(id) && floats[id] in panels && (!!hidden[floats[id]] || folded.has(floats[id])));
+    if (!more.length) return folded;
+    for (const id of more) own.add(id);
   }
-  return folded;
 }
 
 /** The order the panels were opened in, the last opened last: those opened just now (shown in `now`, hidden in
@@ -68,7 +82,7 @@ function useWindowWidth() {
  * `onFold` calling `fold`), and sends every show or hide of a side panel through `set` or `toggle` (its hide key and slim bar, Ctrl B, the Panels
  * key, the View menu) so a folded panel opens as it can. Panels not in `panels` pass `set` straight to `onHidden`.
  */
-export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: given }: {
+export function usePanelFit({ hidden, onHidden, panels, main, fixed, floats, width: given }: {
   /** The user's panels, true while collapsed (the app's own state, as for focus mode). */
   hidden: PanelsHidden;
   /** Set it (one panel shown or hidden by the user). */
@@ -81,6 +95,8 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: give
   /** What else the row takes from the window's width (the rail, the gutters, the bay's edges), or a function of the
    *  window's width (a rail that becomes a bottom bar below 860 px takes none there). */
   fixed: number | ((width: number) => number);
+  /** The panels that lie over another while it is docked (`fitPanels`), each with the one it lies over. */
+  floats?: Record<string, string>;
   /** The window's width; measured when left out (tests and stories pass one). */
   width?: number;
 }) {
@@ -93,11 +109,13 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: give
   if (was.current !== hidden) { order.current = openedOrder(order.current, was.current, hidden); was.current = hidden; }
   for (const id of Object.keys(panels)) if (!order.current.includes(id)) order.current.push(id);
   const [, bump] = useReducer((n: number) => n + 1, 0);
-  // the panel opened while folded, and whether the user had hidden it before (a fold hides it again)
-  const [over, setOver] = useState<{ id: string; was: boolean } | null>(null);
-  const folded = fitPanels({ room, main, panels, hidden, order: order.current });
+  // the panel opened while folded, whether the user had hidden it before (a fold hides it again), and the open order
+  // before it: a look put away leaves the order as it was, so it doesn't change which panel the window keeps
+  const [over, setOver] = useState<{ id: string; was: boolean; order: string[] } | null>(null);
+  const folded = fitPanels({ room, main, panels, hidden, order: order.current, floats });
   const overlay = over !== null && folded.has(over.id) ? over.id : null;
-  // the overlay docked (the window widened: the user keeps it open) or was hidden another way: it is over
+  // the overlay docked (the window widened: the user keeps it open, and it counts as opened last) or was hidden another
+  // way: it is over
   useEffect(() => { if (over !== null && !folded.has(over.id)) setOver(null); });
 
   const latest = useRef({ hidden, onHidden, panels, overlay, over, folded });
@@ -106,19 +124,21 @@ export function usePanelFit({ hidden, onHidden, panels, main, fixed, width: give
     const l = latest.current;
     if (!(id in l.panels)) { if (!!l.hidden[id] !== hide) l.onHidden({ ...l.hidden, [id]: hide }); return; }
     if (hide) {
-      if (l.overlay === id) setOver(null);
+      if (l.overlay === id && l.over) { order.current = l.over.order; setOver(null); }
       if (!l.hidden[id]) l.onHidden({ ...l.hidden, [id]: true });
       return;
     }
     // shown: the last opened now; it docks if it fits, else covers the main view
+    const before = [...order.current];
     if (l.hidden[id]) l.onHidden({ ...l.hidden, [id]: false });
     else { order.current = [...order.current.filter((x) => x !== id), id]; bump(); }
-    setOver({ id, was: !!l.hidden[id] });
+    setOver({ id, was: !!l.hidden[id], order: l.overlay !== null && l.over ? l.over.order : before });
   }, []);
   // the overlay put away (Esc, a click in the main view): back to its slim bar, and hidden again if the user had hidden it
   const fold = useCallback((id: string) => {
     const l = latest.current;
     if (l.overlay !== id || !l.over) return;
+    order.current = l.over.order;
     setOver(null);
     if (l.over.was && !l.hidden[id]) l.onHidden({ ...l.hidden, [id]: true });
   }, []);

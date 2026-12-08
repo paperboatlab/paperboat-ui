@@ -46,3 +46,19 @@ test("opening moves a panel to the end, those opened together keeping their orde
   assert.deepEqual(openedOrder(["r"], { r: false, fl: true }, { r: false, fl: false }), ["r", "fl"]);
   assert.deepEqual(openedOrder(["r"], { r: true, fl: false }, { r: false, fl: false }), ["fl", "r"]);
 });
+
+test("a panel floating over another needs no room while that one is docked, and its own once that one folds", () => {
+  // Articula: Files 272, Simulate 420, the Variables sheet 396 over Simulate, the stage at least 420
+  const ps = { l: 272, r: 420, v: 396 };
+  const f = (room: number, hidden: Record<string, boolean> = { l: false, r: false, v: false }, order = ["l", "r", "v"]) =>
+    [...fitPanels({ room, main: 420, panels: ps, hidden, order, floats: { v: "r" } })].sort();
+  // room for Files and Simulate: the sheet lies over Simulate and takes nothing more
+  assert.deepEqual(f(420 + 272 + 420 + SLIM), []);
+  // Simulate folds: the sheet needs its own room, here none, so it folds too
+  assert.deepEqual(f(420 + 272 + 2 * SLIM), ["r", "v"]);
+  // Simulate folded but room for the sheet (Files folding first, opened before it)
+  assert.deepEqual(f(420 + 396 + 2 * SLIM), ["l", "r"]);
+  // Simulate hidden by the user: the sheet is a panel like any other
+  assert.deepEqual(f(420 + 272 + 396 + SLIM, { l: false, r: true, v: false }), []);
+  assert.deepEqual(f(420 + 272 + 2 * SLIM, { l: false, r: true, v: false }), ["v"]);
+});
