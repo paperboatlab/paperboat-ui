@@ -168,14 +168,20 @@ export function onServerReplaced(on: () => void, url = "/events"): () => void {
 
 /** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`): one EventSource for the page however
  *  many listen (a browser allows six connections to a host), closed when the last one stops; it reconnects by
- *  itself, to the same server only: another's hello (ServerHello) closes it for good. Each message is JSON; one that
- *  isn't is not ours and is skipped. */
+ *  itself, to the same server only: another's hello (ServerHello), or no event stream where its server had one, closes it
+ *  for good. Each message is JSON; one that isn't is not ours and is skipped. */
 export function eventStream(url = "/events"): Listen {
   return (on) => {
     const server = serverAt(url);
     let s = streams.get(url);
     if (!s && !server.replaced) {
       const handlers = new Set<(e: any) => void>(), source = new EventSource(url);
+      const replaced = () => {
+        server.replaced = true;
+        source.close();
+        for (const w of [...server.watchers]) w();
+        server.watchers.clear();
+      };
       source.onmessage = (m) => {
         if (server.replaced) return;
         let e: unknown;
@@ -183,14 +189,13 @@ export function eventStream(url = "/events"): Listen {
         const hello = e as Partial<ServerHello> | null;
         if (hello?.type === "server" && typeof hello.id === "string") {
           if (server.id === undefined || server.id === hello.id) return void (server.id = hello.id);
-          server.replaced = true;
-          source.close();
-          for (const w of [...server.watchers]) w();
-          server.watchers.clear();
-          return;
+          return replaced();
         }
         for (const h of handlers) h(e);
       };
+      // a stream that ends for good once its server said who it was: what answers on the port now has no event stream
+      // there (another app's server, or not one of ours), so it isn't that server either
+      source.onerror = () => { if (!server.replaced && server.id !== undefined && source.readyState === 2 /* CLOSED */) replaced(); };
       streams.set(url, (s = { source, handlers }));
     }
     if (!s) return () => {};  // another server's: nothing to hear

@@ -52,6 +52,9 @@ forever, clearing old entries (`FolderTrash`), and the disk check undo in Files 
 `moveChecked`, and `FolderTrash.move` for a server's move route, which always keeps the trash out; `TrashError` with its reason and HTTP status). It never reaches outside the folder: symlinks are
 resolved, a path into the trash itself is refused, restore moves only what was trashed, and an entry whose
 `trashed.json` names a path outside it is refused.
+`@paperboatlab/ui/app-server`, the same kind of code: `serverHello()`, the `{type: "server", id}` a server writes
+first on each event-stream connection (`ServerGone` in its pages), and `reveal(dir)`, a folder in the OS file
+manager started without the session's `PAPERBOAT_SESSION`, so paperboat's session stop leaves the user's file manager alone.
 
 ## Check
 

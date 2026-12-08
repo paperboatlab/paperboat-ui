@@ -18,11 +18,14 @@ for (const k of ["addEventListener", "removeEventListener"] as const) Object.ass
 class FakeSource {
   static made: FakeSource[] = [];
   onmessage: ((m: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  readyState = 1;
   closed = false;
   url: string;
   constructor(url: string) { this.url = url; FakeSource.made.push(this); }
   close() { this.closed = true; }
   send(data: string) { this.onmessage?.({ data }); }
+  fail(forGood: boolean) { this.readyState = forGood ? 2 : 0; this.onerror?.(); }
 }
 Object.assign(globalThis, { EventSource: FakeSource });
 
@@ -71,6 +74,24 @@ test("a server that doesn't say who it is (one from before) is never taken for a
   stop();
 });
 
+test("a stream that ends for good after its server said who it was: another serves the port", () => {
+  FakeSource.made = [];
+  let told = 0;
+  const stop = eventStream("/events-d")(() => {});
+  const unwatch = onServerReplaced(() => told++, "/events-d");
+  const src = FakeSource.made[0];
+  src.fail(true);  // before any hello: nothing known of the server, nothing said
+  assert.equal(told, 0);
+  src.send('{"type":"server","id":"one"}');
+  src.fail(false);  // the server went away: the browser tries again
+  assert.equal(told, 0);
+  src.fail(true);   // what answers now has no event stream there (another app's server)
+  assert.equal(told, 1);
+  assert.equal(src.closed, true);
+  unwatch();
+  stop();
+});
+
 test("ServerGone: nothing until the server is another, then Reload and Close window", async () => {
   FakeSource.made = [];
   const host = document.getElementById("r")!, root = createRoot(host);
@@ -94,4 +115,20 @@ test("ServerGone: nothing until the server is another, then Reload and Close win
   assert.deepEqual(did, ["reload", "close"]);
   await act(async () => root.unmount());
   stop();
+});
+
+test("app-server: a hello per start, and reveal without the session's tag", async () => {
+  const { serverHello, revealCommand } = await import("../src/app-server.js");
+  const a = serverHello(), b = serverHello();
+  assert.match(a, /^data: .*\n\n$/);
+  const hello = JSON.parse(a.slice("data: ".length));
+  assert.equal(hello.type, "server");
+  assert.equal(typeof hello.id, "string");
+  assert.notEqual(a, b, "a new id each start");
+  const env = { PATH: "/usr/bin", PAPERBOAT_SESSION: "julix-30473-ab12", PAPERBOAT_FROM: "julix" };
+  const linux = revealCommand("/x/y", "linux", env);
+  assert.deepEqual([linux.command, linux.args], ["xdg-open", ["/x/y"]]);
+  assert.deepEqual(linux.env, { PATH: "/usr/bin", PAPERBOAT_FROM: "julix" }, "a file manager it starts is the user's");
+  assert.equal(revealCommand("/x", "darwin", env).command, "open");
+  assert.equal(revealCommand("C:\\x", "win32", env).command, "explorer");
 });
