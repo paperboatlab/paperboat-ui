@@ -618,6 +618,9 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   .win:has(> :is(.rail, .page-rail)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr) auto; padding-left: var(--gutter); }
   .win > :is(.rail, .page-rail) { grid-row: 3; grid-column: 1 / -1; margin: 0; }
   .win > .page-rail.aside { width: auto; }
+  /* a page rail's frame (the old app's) runs its pages to the window's right edge, with no gutter there: its tab bar
+     keeps one at the right as at the left, so its tabs sit in the middle of the window */
+  .win > .page-rail { margin-right: var(--gutter); }
 }
 
 /* ── floating search: Ctrl K, top centre, over everything ── */
