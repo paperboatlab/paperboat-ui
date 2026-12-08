@@ -464,7 +464,11 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .menubar-key { display: none; }
 .win > .bar[data-fit~="icons"] .menubar { display: none; }
 .win > .bar[data-fit~="icons"] .menubar-key { display: inline-flex; flex: none; }
-.win > .bar[data-fit~="icons"] .bar-label { display: none; }
+/* a label goes from view, kept for a screen reader; a picture (.bar-icon) shows in its stead: across the bar at "icons",
+   or in a part the app folds first (data-bar-folded, barFit.ts) */
+.win > .bar .bar-icon { display: none; }
+.win > .bar[data-fit~="icons"] .bar-icon, .win > .bar [data-bar-folded] .bar-icon { display: revert; }
+.win > .bar [data-bar-folded] .bar-label, .win > .bar[data-fit~="icons"] .bar-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .win > .bar[data-fit~="icons"] .key:has(> .bar-label) { padding: 0 7px; }
 .win > .bar[data-fit~="icons"] .key.sm:has(> .bar-label) { padding: 0 4px; }
 .win > .bar[data-fit~="bare"] { gap: var(--space-2); }
@@ -560,8 +564,8 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .page-rail-item[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .page-rail-item[aria-disabled="true"]:hover .page-rail-chip { color: var(--text-muted); }
 .page-rail-item .rail-count { position: absolute; top: calc(50% - 22px); right: -2px; opacity: 1; }
-/* below 860 px a bottom tab bar, as the Rail's (REBRAND "Rail"): the pages side by side, icons alone; the app lays it
-   under its pages. Stepping aside, it folds its height */
+/* below 860 px a bottom tab bar, as the Rail's (REBRAND "Rail"): the pages side by side, icons alone, under the pages
+   (the window rule after the Rail's). Stepping aside, it folds its height */
 @media (max-width: 860px) {
   .page-rail { width: auto; height: 52px; flex-direction: row; transition: height var(--slide), padding var(--slide), border-width var(--slide), opacity var(--motion); }
   .page-rail.aside { width: auto; height: 0; padding-top: 0; padding-bottom: 0; }
@@ -605,6 +609,13 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   .rail hr, .rail-toggle, .rail-chip, .rail-tip, .rail-label { display: none; }
   .rail-group, .rail-foot { flex-direction: row; margin: 0; }
   .rail-item[aria-current="page"] { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line); }
+}
+/* the window around either rail, below 860 px: one column, the rail a tab bar under the pages, across the window
+   between two gutters; the pages a gutter in from either side. Stepping aside, a page rail folds its height */
+@media (max-width: 860px) {
+  .win:has(> :is(.rail, .page-rail)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr) auto; padding-left: var(--gutter); padding-right: var(--gutter); }
+  .win > :is(.rail, .page-rail) { grid-row: 3; grid-column: 1 / -1; margin: 0; }
+  .win > .page-rail.aside { width: auto; }
 }
 
 /* ── floating search: Ctrl K, top centre, over everything ── */

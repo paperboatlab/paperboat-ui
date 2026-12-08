@@ -2,12 +2,13 @@
 // its mark a tile of the same size as AppMark wants an ES module; the menu bar, the hub's well with its Files key, New
 // note as a split key, Check named by its title alone as Articula's, the runtimes, notifications and panels keys, the
 // window keys), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
-// `?theme=dark`; `?steps=tight`: an app's own step first, the well shrinking (as Simplicial's). window.ran names the last
-// command run from a menu.
+// `?theme=dark`; `?folds=1`: an app's own folds first, as Simplicial's (no runtimes key, and 560 px its least width), the well shrinking (barFold 1), then a view
+// switch to its pictures (data-bar-fold 2). window.ran names the last command run from a menu.
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Key, MenuBar, WindowKeys, Notifications, PanelsKey, RuntimesKey, SplitKey, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
+import { Key, MenuBar, Segmented, WindowKeys, Notifications, PanelsKey, RuntimesKey, SplitKey, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
 import { WorkspaceWell } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
@@ -27,21 +28,26 @@ const COMMANDS: Command[] = [
 
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
-  const steps = q.get("steps");
-  const fit = useBarFit(steps ? steps.split(",") : []);
+  const folds = q.get("folds") === "1";
+  const fit = useBarFit(folds ? { least: 560 } : {});
+  const [view, setView] = useState("one");
+  const pic = (d: string) => <svg className="bar-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={d} fill="currentColor" /></svg>;
   return (
     <div className="win frame" style={{ height: "100vh", display: "grid", gridTemplateRows: "var(--bar-height) minmax(0, 1fr)", color: "var(--text)", font: "13px var(--font-sans)" }}>
-      <style>{'.win > .bar[data-fit~="tight"] > .ws-well-wrap { flex: 0 1 auto; min-width: 72px; } .win > .bar[data-fit~="tight"] .ws-well { min-width: 0; flex: 1 1 0; }'}</style>
       <header className="bar" ref={fitOn ? fit : undefined}>
         <span className="lk"><span role="img" aria-label="Malachite" style={{ width: 26, height: 26, borderRadius: 7, background: "var(--accent)" }} /><span className="wm">Malachite</span></span>
         <MenuBar commands={COMMANDS} menus={MENUS} />
         <WorkspaceWell workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: "Lab notebook", hub: "h1" }} recent={[]}
-          onOpenFolder={() => {}} onClose={() => {}} onFiles={() => {}} />
+          onOpenFolder={() => {}} onClose={() => {}} onFiles={() => {}} barFold={folds ? 1 : undefined} />
         <span className="bend">
+          {folds && <span data-bar-fold="2"><Segmented size="sm" label="View" value={view} onChange={setView} options={[
+            { value: "one", label: <>{pic("M2 2h12v12H2z")}<span className="bar-label">One page</span></>, hint: "A page at a time" },
+            { value: "two", label: <>{pic("M1 2h6v12H1zM9 2h6v12H9z")}<span className="bar-label">Two pages</span></>, hint: "Two pages side by side" },
+          ]} /></span>}
           <SplitKey kind="primary" icon="new-file" menu="New note" aria-label="New note" data-tip-keys="Ctrl N" onClick={run("new")}
             items={[{ id: "blank", label: "Blank note", shortcut: "Ctrl N", run: run("new") }]}><span className="bar-label">New note</span></SplitKey>
           <Key size="sm" kind="quiet" icon="check" title="Check the model (Ctrl Shift C)" onClick={run("check")}><span className="bar-label">Check</span></Key>
-          <RuntimesKey runtimes={[]} />
+          {!folds && <RuntimesKey runtimes={[]} />}
           <Notifications log={[]} seenAt={0} markSeen={() => {}} clearLog={() => {}} />
           <PanelsKey layout={{ main: [0, 0, 10, 10] }} onToggle={() => {}} panels={[{ id: "l", label: "Files", keys: "Ctrl B", shown: true }]} />
           <WindowKeys />

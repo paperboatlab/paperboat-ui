@@ -54,6 +54,9 @@
 .ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
 .ws-well.split { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .ws-files ~ .ws-menu { left: 33px; }
+/* folded (its barFold, useBarFit): the well gives up its width, down to 72 px, its name ending in an ellipsis */
+.win > .bar > .ws-well-wrap[data-bar-folded] { flex: 0 1 auto; min-width: 72px; }
+.win > .bar > .ws-well-wrap[data-bar-folded] .ws-well { min-width: 0; flex: 1 1 auto; }
 /* in a bar fitted to a narrow window (useBarFit): the well shows its glyph and its chevron, its name in the tooltip */
 .win > .bar[data-fit~="icons"] .ws-well :is(.nm, .st) { display: none; }
 .win > .bar[data-fit~="icons"] .ws-well { min-width: 0; gap: 4px; padding: 0 8px; }

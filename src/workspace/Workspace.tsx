@@ -149,8 +149,11 @@ export function Start({ app, noun, nouns, about, hubs, hubOnly, recent, home, no
  * glyph is a key of its own, Files (Ctrl Shift E): the app's Files panel shown and focused, or the HubFiles flyout
  * (paperboat-ui#129).
  */
-export function WorkspaceWell({ workspace, home, recent, hubs = [], opening, onOpenFolder, onConnect, onClose, onSwitchHub, onNewHub, onOpenInMalachite, onUseFolder, onFiles, filesOpen }: {
+export function WorkspaceWell({ workspace, home, recent, hubs = [], opening, onOpenFolder, onConnect, onClose, onSwitchHub, onNewHub, onOpenInMalachite, onUseFolder, onFiles, filesOpen, barFold }: {
   workspace: Workspace;
+  /** In a bar out of room (useBarFit), the well gives up its width at this fold (1 first), down to 72 px, before the
+   *  kit's icons only. */
+  barFold?: number;
   /** The well's glyph as its own key, Files: show (and focus) the workspace's files. */
   onFiles?: () => void;
   /** The files it shows are open now (a flyout): the key says so. */
@@ -205,7 +208,7 @@ export function WorkspaceWell({ workspace, home, recent, hubs = [], opening, onO
   const where = inHub ? (hub ? (hub.sync ? `${hubWhere(hub)} · ${hub.sync.text}` : hubWhere(hub)) : tilde(workspace.root, home)) : tilde(workspace.root, home);
   const glyph = inHub ? <HubMark /> : <FileGlyph path={workspace.root} kind="folder" />;
   return (
-    <span className="ws-well-wrap">
+    <span className="ws-well-wrap" data-bar-fold={barFold}>
       {onFiles && <button type="button" className="ws-files" aria-label="Files" title="Files (Ctrl Shift E)" aria-keyshortcuts="Control+Shift+E"
         aria-expanded={filesOpen} onClick={onFiles}>{glyph}</button>}
       <button ref={trigger} type="button" className={`ws-well${onFiles ? " split" : ""}${st?.bad || opening?.error ? " bad" : ""}`} aria-haspopup="menu" aria-expanded={open}

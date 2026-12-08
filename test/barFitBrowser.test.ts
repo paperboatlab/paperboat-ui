@@ -119,7 +119,8 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     assert.equal(await tip(), "Panels: show or hide", "the Panels key's tooltip");
     assert.equal(await ev(`document.querySelector(".key[aria-label='Panels: show or hide']").hasAttribute("title")`), false, "no native title beside it");
     const check = `document.querySelector(".bend > .key.sm")`;
-    assert.equal(await ev(`${check}.getAttribute("aria-label")`), "Check the model", "a key named by its title alone keeps its name");
+    assert.deepEqual(await ev(`[${check}.getAttribute("aria-label"), ${check}.textContent, ${check}.querySelector(".bar-label").getBoundingClientRect().width <= 1]`), [null, "Check", true],
+      "a key's label goes from view, its name kept for a screen reader as in the full bar");
     await hover(".bend > .key.sm");
     assert.equal(await tip(), "Check the modelCtrl Shift C");
     await hover(".ws-well");
@@ -150,19 +151,37 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     await key("Alt", "AltLeft", 18, "keyUp");
     assert.equal(await menu(), null, "Alt X opens nothing");
 
-    // an app's own step comes first (the well shrinks), the kit's after it; at 1440 still the full bar
-    await open(1440, true, "light", "&steps=tight");
+    // an app's own folds come first, in order (the well shrinks, then the view switch shows its pictures), the kit's
+    // after them; at 1440 still the full bar
+    await open(1440, true, "light", "&folds=1");
     assert.equal((await measure()).fit, "");
+    assert.equal(await ev('document.querySelectorAll("[data-bar-folded]").length'), 0);
+    assert.equal(await ev('getComputedStyle(document.querySelector(".seg .bar-icon")).display'), "none", "no pictures in the full bar");
     const fits: string[] = [];
-    for (let width = 1000; width >= 480; width -= 20) {
+    let pictures = 0;
+    for (let width = 1100; width >= 560; width -= 20) {
       await resize(width);
       const m = await measure();
-      assert.deepEqual(m.past, [], `with a step of the app's at ${width} every key is inside the bar`);
+      assert.deepEqual(m.past, [], `with the app's folds at ${width} every key is inside the bar (${m.fit})`);
       fits.push(m.fit);
+      if (m.fit === "fold1 fold2" && !pictures) pictures = width;
     }
-    assert.ok(fits.includes("tight"), `the app's step alone at some width (${[...new Set(fits)].join(", ")})`);
-    assert.equal(fits.at(-1), "tight icons bare", "and the kit's after it");
+    assert.ok(fits.includes("fold1"), `the well's fold alone at some width (${[...new Set(fits)].join(", ")})`);
+    assert.ok(pictures, `then the view switch's (${[...new Set(fits)].join(", ")})`);
+    assert.equal(fits.at(-1), "fold1 fold2 icons bare", "and the kit's after them");
+    await resize(pictures);
+    const seg = `document.querySelector(".seg button[aria-checked='true']")`;
+    assert.deepEqual(await ev(`[${seg}.querySelector(".bar-label").getBoundingClientRect().width <= 1, getComputedStyle(${seg}.querySelector(".bar-icon")).display !== "none", ${seg}.textContent, ${seg}.hasAttribute("title"), ${seg}.hasAttribute("aria-label")]`),
+      [true, true, "One page", false, false], "folded: its picture, its name for a screen reader, its title aside");
+    assert.equal(await ev('getComputedStyle(document.querySelector(".menubar")).display !== "none"'), true, "the menus still there");
+    await hover(".seg button[aria-checked='true']");
+    assert.equal(await tip(), "One page: A page at a time", "the kit's tooltip names it");
+    await resize(480);
     assert.equal(await ev('getComputedStyle(document.querySelector(".menubar")).display'), "none");
+    assert.deepEqual(await ev('[getComputedStyle(document.querySelector(".win")).minWidth, document.querySelector(".win > .bar").dataset.fit]'), ["560px", "fold1 fold2 icons bare"],
+      "below its least width the window keeps it (the page scrolls)");
+    await resize(1440);
+    assert.deepEqual(await ev(`[document.querySelectorAll("[data-bar-folded]").length, ${seg}.getAttribute("title")]`), [0, "A page at a time"], "unfolded, as it was");
 
     // wide again: the full bar, the titles back as they were, and Alt opens nothing
     await open(720, true);

@@ -7,14 +7,19 @@
 //
 //   <header ref={useBarFit()} className="bar">…</header>
 //
-// The fit is on the bar as `data-fit`, a list of the steps taken: none (the full bar), then the app's own steps if it
-// has any (Simplicial's "tight" well and view switch in "pictures"), then "icons", then "bare" (icons, no wordmark); each
-// step keeps those before it ("tight pictures icons"), so CSS matches one with `[data-fit~="icons"]`. It is worked out
-// before the browser paints, from the full bar down: whenever the bar's width or its content changes, the bar is laid
-// out at each step in turn and keeps the first that fits.
+// An app only declares, in its markup: a key's label (`.bar-label`), a picture shown only once its part is folded
+// (`.bar-icon`), and the parts that fold before the kit's icons only, in order (`data-bar-fold="1"` first, then "2"…):
+// a folded part (`data-bar-folded` on it) hides its labels for a screen reader only, shows its pictures, and its keys
+// name themselves in the kit's tooltip; the workspace well folded (WorkspaceWell's `barFold`) gives up its width, down to
+// 72 px. Its least width, if the bar can't fit below it, is `useBarFit({ least })`.
+//
+// The fit is on the bar as `data-fit`, a list of the steps taken: none (the full bar), then the app's folds ("fold1",
+// "fold2"…), then "icons", then "bare" (icons, no wordmark); each step keeps those before it ("fold1 icons"), so CSS
+// matches one with `[data-fit~="icons"]`. It is worked out before the browser paints, from the full bar down: whenever
+// the bar's width or its content changes, the bar is laid out at each step in turn and keeps the first that fits.
 import { useCallback, useEffect, useRef } from "react";
 
-/** The kit's steps, after an app's own. */
+/** The kit's steps, after an app's folds. */
 export const BAR_FITS = ["icons", "bare"] as const;
 
 /** A part of the bar in its row (not a menu or a peek hung from a key) ends past the bar's inner edge. */
@@ -27,15 +32,21 @@ function over(bar: HTMLElement): boolean {
   });
 }
 
+const FOLD = "data-bar-fold";
+const FOLDED = "data-bar-folded";
+
 /** Lays the bar out at each step in turn, the full bar first, and keeps the first that fits (all of them if none
- *  does): the steps taken, as `data-fit` says them. */
-export function fitBar(bar: HTMLElement, steps: readonly string[] = []): string {
-  const all = [...steps, ...BAR_FITS];
+ *  does): the steps taken, as `data-fit` says them. The app's parts marked `data-bar-fold` fold first, in order. */
+export function fitBar(bar: HTMLElement): string {
+  const parts = [...bar.querySelectorAll<HTMLElement>(`[${FOLD}]`)].map((el) => [el, Number(el.getAttribute(FOLD))] as const).filter(([, n]) => n > 0);
+  const folds = [...new Set(parts.map(([, n]) => n))].sort((a, b) => a - b);
+  const all = [...folds.map((n) => `fold${n}`), ...BAR_FITS];
   let fit = "";
   for (let i = 0; i <= all.length; i++) {
     fit = all.slice(0, i).join(" ");
     if (fit) bar.dataset.fit = fit;
     else delete bar.dataset.fit;
+    for (const [el, n] of parts) el.toggleAttribute(FOLDED, folds.indexOf(n) < i);
     if (!over(bar)) break;
   }
   return fit;
@@ -59,14 +70,24 @@ const TIP_MS = 500;     // a pointer resting on a key
 const STASH = "data-bar-title";
 const NAMED = "data-bar-named";   // the aria-label the kit gave it from its title
 
-/** What a key's tooltip says: `data-tip` (and `data-tip-keys`), else its title as it was, else its aria-label. */
+/** What a key's tooltip says: `data-tip` (and `data-tip-keys`), else its title as it was (after its label, "Navigator: One
+ *  page at a time", unless the title says it), else its label, else its aria-label. */
 export function tipOf(el: HTMLElement): { name: string; keys?: string } | null {
   const own = el.getAttribute("data-tip");
   const title = el.getAttribute(STASH) ?? el.getAttribute("title");
-  const t = own ? { name: own } : title ? splitTitle(title) : el.getAttribute("aria-label") ? { name: el.getAttribute("aria-label")! } : null;
+  const label = el.querySelector(".bar-label")?.textContent?.trim();
+  const named = (t: { name: string; keys?: string }) => (label && !t.name.includes(label) ? { ...t, name: `${label}: ${t.name}` } : t);
+  const t = own ? { name: own } : title ? named(splitTitle(title)) : label ? { name: label } : el.getAttribute("aria-label") ? { name: el.getAttribute("aria-label")! } : null;
   if (!t) return null;
   return { name: t.name, keys: el.getAttribute("data-tip-keys") ?? t.keys ?? ariaKeys(el.getAttribute("aria-keyshortcuts")) };
 }
+
+/** A key's own words, a badge's count and its keys aside. */
+const words = (el: Element): string => [...el.childNodes].map((n) =>
+  n.nodeType === Node.TEXT_NODE ? n.textContent ?? "" : n instanceof Element && !n.classList.contains("badge") && n.tagName !== "KBD" ? words(n) : "").join("").trim();
+
+/** In a part folded, or the whole bar showing icons only: its titles go aside, its keys name themselves in tooltips. */
+const folded = (bar: HTMLElement, el: Element) => iconsOnly(bar) || !!el.closest(`[${FOLDED}]`);
 
 /** A key that shows only its icon: no text of its own in view (a badge's count isn't a name). */
 const iconOnly = (el: HTMLElement) => el.hasAttribute("data-tip") || ![...el.childNodes].some(function shows(n): boolean {
@@ -78,12 +99,12 @@ const iconOnly = (el: HTMLElement) => el.hasAttribute("data-tip") || ![...el.chi
 });
 
 /**
- * The bar's fit (`data-fit` on it) and its tooltips: the callback ref for the app's `.win > .bar`. `steps`: the app's
- * own, tried before the kit's (each a token of `data-fit` its CSS acts on). While the bar shows icons only, a native
- * title on a key in it is kept aside (the kit's tooltip says it) and put back when it no longer does.
+ * The bar's fit (`data-fit` on it) and its tooltips: the callback ref for the app's `.win > .bar`. While the bar shows
+ * icons only, or a part of it is folded, a native title in it is kept aside (the kit's tooltip says it) and put back
+ * when it no longer is. `least`: the app's least width, in CSS px; the window keeps it (`.win`'s min-width), the page
+ * scrolling below it.
  */
-export function useBarFit(steps: readonly string[] = []): (bar: HTMLElement | null) => void {
-  const key = steps.join(" ");
+export function useBarFit({ least }: { least?: number } = {}): (bar: HTMLElement | null) => void {
   const done = useRef<() => void>(() => {});
   useEffect(() => () => done.current(), []);
   return useCallback((bar: HTMLElement | null) => {
@@ -91,28 +112,30 @@ export function useBarFit(steps: readonly string[] = []): (bar: HTMLElement | nu
     done.current = () => {};
     if (!bar) return;
     let width = -1;
-    let icons = false;   // the kit's steps: native titles aside, the tooltips on
-    const titles = () => {
-      for (const el of bar.querySelectorAll<HTMLElement>(icons ? "[title]" : `[${STASH}]`)) {
-        if (icons) {
+    const win = least ? bar.closest<HTMLElement>(".win") : null;
+    if (win) win.style.minWidth = `${least}px`;
+    const titles = (all = false) => {
+      for (const el of bar.querySelectorAll<HTMLElement>(`[title], [${STASH}]`)) {
+        const aside = !all && folded(bar, el);
+        if (aside === el.hasAttribute(STASH) && !el.hasAttribute("title")) continue;
+        if (aside) {
           const title = el.getAttribute("title")!;
           el.setAttribute(STASH, title);
           el.removeAttribute("title");
           // a key named only by its title keeps its name
-          if (el.matches(KEYS) && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby") && iconOnly(el)) {
+          if (el.matches(KEYS) && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby") && !words(el)) {
             el.setAttribute("aria-label", splitTitle(title).name);
             el.setAttribute(NAMED, "");
           }
-        } else {
-          el.setAttribute("title", el.getAttribute(STASH)!);
+        } else if (el.hasAttribute(STASH)) {
+          if (!el.hasAttribute("title")) el.setAttribute("title", el.getAttribute(STASH)!);   // else set again meanwhile
           el.removeAttribute(STASH);
           if (el.hasAttribute(NAMED)) { el.removeAttribute("aria-label"); el.removeAttribute(NAMED); }
         }
       }
     };
     const refit = () => {
-      fitBar(bar, key ? key.split(" ") : []);
-      icons = iconsOnly(bar);
+      fitBar(bar);
       titles();
     };
     const sized = new ResizeObserver(() => {
@@ -121,12 +144,12 @@ export function useBarFit(steps: readonly string[] = []): (bar: HTMLElement | nu
       refit();
     });
     sized.observe(bar);
-    // a key that comes or goes, a name that changes; a title React sets again goes aside while fitted
+    // a key that comes or goes, a name or a part's fold that changes; a title React sets again goes aside while fitted
     const changed = new MutationObserver((records) => {
-      if (records.some((r) => r.type !== "attributes")) refit();
-      else if (icons) titles();
+      if (records.some((r) => r.type !== "attributes" || r.attributeName === FOLD)) refit();
+      else titles();
     });
-    changed.observe(bar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["title"] });
+    changed.observe(bar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["title", FOLD] });
     let live = true;
     document.fonts?.ready.then(() => live && refit());
     const tips = barTips(bar);
@@ -135,13 +158,15 @@ export function useBarFit(steps: readonly string[] = []): (bar: HTMLElement | nu
       sized.disconnect();
       changed.disconnect();
       tips();
-      if (icons) { icons = false; titles(); }
+      titles(true);
       delete bar.dataset.fit;
+      for (const el of bar.querySelectorAll(`[${FOLDED}]`)) el.removeAttribute(FOLDED);
+      if (win) win.style.minWidth = "";
     };
-  }, [key]);
+  }, [least]);
 }
 
-/** The tooltips of a bar showing icons only: its icon-only keys and those whose title is kept aside, on a pointer
+/** The tooltips of a bar showing icons only, or of its parts folded: its icon-only keys and those whose title is kept aside, on a pointer
  *  resting on one, or on one reached with the keyboard. */
 function barTips(bar: HTMLElement): () => void {
   let tip: HTMLDivElement | null = null;
@@ -156,7 +181,7 @@ function barTips(bar: HTMLElement): () => void {
   const show = (el: HTMLElement) => {
     hide();
     const t = tipOf(el);
-    if (!t || !iconsOnly(bar) || el.getAttribute("aria-expanded") === "true" || !(el.hasAttribute(STASH) || iconOnly(el))) return;
+    if (!t || !folded(bar, el) || el.getAttribute("aria-expanded") === "true" || !(el.hasAttribute(STASH) || iconOnly(el))) return;
     on = el;
     tip = document.createElement("div");
     tip.className = "bar-tip";
