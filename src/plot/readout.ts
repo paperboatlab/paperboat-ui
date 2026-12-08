@@ -73,6 +73,10 @@ export function readout(latest: unknown, vector?: string, size = "compact"): Rea
   return m ? { dims: m[1], type: "points", values: m[3] } : { values: text };
 }
 
+/** A picture a monitor received: an image's data URL ("data:image/jpeg;base64,…"), as Simplicial's opencv toolkit sends
+ *  its view blocks' frames. Only a data URL: a picture is what the run sent, never something to fetch. */
+export const isPicture = (v: unknown): v is string => typeof v === "string" && /^data:image\/[\w.+-]+[;,]/.test(v);
+
 /** The latest value(s) as the Graph's caption says them: "0.250 m", or "x 0.25  v −1.00" for several. */
 export function graphValue(channels: readonly ScopeChannel[], idle?: boolean, unit?: string): string | undefined {
   const last = channels.map((c) => (c.buf.values.length ? c.buf.values[c.buf.values.length - 1] : undefined));

@@ -61,3 +61,7 @@
 .speaker-bars { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
 .speaker-bars i { width: 4px; border-radius: 2px; background: var(--text-on-screen-muted); opacity: 0.4; }
 .speaker-bars.on i { background: var(--trace-1); opacity: 1; }
+
+/* Image: the picture fills the screen and fits it, never cropped; "no image" muted when the value isn't one. */
+.instrument.image .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.instrument.image .screen > output { position: absolute; inset: 0; display: grid; place-items: center; font: var(--size-2xs) var(--font-mono); color: var(--text-on-screen-muted); }
