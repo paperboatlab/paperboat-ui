@@ -1,0 +1,32 @@
+{
+  "schema": "paperboat-messages/1",
+  "app": "kit",
+  "version": "0.1.0",
+  "messages": [
+    {
+      "id": "kit.msg.failed",
+      "level": "error",
+      "from": "page",
+      "title": "Couldn't do that",
+      "detail": "{error}",
+      "params": {
+        "error": "why, in the words of what failed"
+      },
+      "meaning": "Something you asked for didn't happen; the words under the title say why.",
+      "fix": "Read the reason: it usually names what to change (a name that is taken, a folder that is gone). Then try again."
+    },
+    {
+      "id": "kit.msg.copied",
+      "level": "done",
+      "from": "page",
+      "title": "{what} copied",
+      "detail": "{text}",
+      "params": {
+        "what": "what was copied (Path)",
+        "text": "the text, cut at 80 characters"
+      },
+      "meaning": "The text is on the clipboard.",
+      "fix": "Nothing to do: paste it where you need it."
+    }
+  ]
+}

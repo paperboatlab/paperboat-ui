@@ -86,4 +86,4 @@ export function useFocusMode({ hidden, onHidden, remember }: {
  * key but has no `chord`: useFocusMode hears the key itself, ahead of the editors, so the registry must not run it twice.
  */
 export const focusCommand = ({ on, onToggle, menu = "view", group = "focus-mode" }: { on: boolean; onToggle: () => void; menu?: string; group?: string }): Command =>
-  ({ id: "view.focus", label: "Focus mode", menu, group, shortcut: FOCUS_KEYS, checked: on, run: onToggle });
+  ({ from: "kit", id: "view.focus", label: "Focus mode", menu, group, shortcut: FOCUS_KEYS, checked: on, run: onToggle });

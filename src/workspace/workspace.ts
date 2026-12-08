@@ -114,9 +114,9 @@ export type FileMenuOptions = {
  */
 export function fileMenu(o: FileMenuOptions): Command[] {
   const menu = o.menu ?? "file";
-  const noFile = o.file ? {} : { enabled: false, why: "no file open" };
+  const noFile = o.file ? { when: "a file is open" } : { enabled: false, why: "no file open", when: "a file is open" };
   const c = (id: string, label: string, group: string, run: () => void, more: Partial<Command> = {}): Command =>
-    ({ id: `file.${id}`, label, menu, group, run, ...more });
+    ({ from: "kit", id: `file.${id}`, label, menu, group, run, ...more });
   return [
     c("new", `New ${o.noun}`, "open", o.onNew, { shortcut: "Ctrl N", chord: { key: "n", ctrl: true } }),
     c("open", "Open file…", "open", o.onOpenFile, { shortcut: "Ctrl O", chord: { key: "o", ctrl: true } }),

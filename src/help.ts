@@ -17,7 +17,7 @@ export const HELP_CHORD: Chord = { key: "f1" };
 
 /** The Help command, the same in every app's registry: F1, the View menu and the command search. */
 export const helpCommand = (open: () => void): Command => ({
-  id: "help", label: "Help…", menu: "view", group: "help", shortcut: describe(HELP_CHORD), chord: HELP_CHORD, run: open,
+  from: "kit", id: "help", label: "Help…", menu: "view", group: "help", shortcut: describe(HELP_CHORD), chord: HELP_CHORD, run: open,
 });
 
 export const SHORTCUTS = "help:shortcuts";
@@ -26,4 +26,24 @@ export const SHORTCUTS = "help:shortcuts";
 export function matches(item: HelpItem, query: string): boolean {
   const text = `${item.title} ${item.summary ?? ""} ${item.kind ?? ""}`.toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+
+/** Where F1 and a message's Learn more go: each docs site has one small page per help id under `help/`, which leads
+ *  to the section that documents it (docs/export.md). One place to change it. */
+export const HELP_DOCS = "https://paperboatlab.org/docs/";
+
+/** A help id: `<app>.<kind>.<name>` (`julix.panel.figure`, `julix.msg.save-failed`). */
+export const HELP_ID = /^[a-z][a-z0-9-]*\.(panel|dialog|page|msg)\.[a-z0-9]+(-[a-z0-9]+)*$/;
+export type HelpKind = "panel" | "dialog" | "page" | "message";
+
+/** The docs' page for a help id: `version` is the app's release, or "next" for a build that isn't one. */
+export function helpUrl(app: string, version: string, id: string, base = HELP_DOCS): string {
+  return `${base}${encodeURIComponent(app)}/${encodeURIComponent(version || "next")}/help/${encodeURIComponent(id)}.html`;
+}
+
+/** The help id of what has the focus: the nearest panel, dialog or page around `el` that carries one
+ *  (`data-help`), or null. `skip`: a place that keeps F1 for itself (a script's text: Julia's docs). */
+export function helpIdAt(el: Element | null, skip?: (el: Element) => boolean): string | null {
+  if (!el || (skip && skip(el))) return null;
+  return el.closest?.("[data-help]")?.getAttribute("data-help") ?? null;
 }

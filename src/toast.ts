@@ -16,7 +16,8 @@ export type ToastState = "working" | "done" | "warning" | "failed";
 /** A key on a toast, under its words (Save, Review): a follow-up, never a question. One may be primary. */
 export type NoteAction = { label: string; run: () => void; primary?: boolean };
 /** One entry of the notifications history: a toast and when it last changed. */
-export type Note = { id: number; title: string; detail?: string; state?: ToastState; actions?: NoteAction[]; at: number };
+/** `help`: the docs' page for it (a catalogue message's, help.ts helpUrl): the toast and its entry offer Learn more. */
+export type Note = { id: number; title: string; detail?: string; state?: ToastState; actions?: NoteAction[]; help?: string; at: number };
 export const LOG_MAX = 50;
 
 /** The history with this toast added, or its entry (same id) moved up with the latest news; newest first. */
@@ -34,12 +35,14 @@ export function ago(at: number, now: number) {
 }
 
 /** A toast as `show` takes it, without its id. */
-export type ToastNews = { title: string; detail?: string; state?: ToastState; actions?: NoteAction[] };
+export type ToastNews = { title: string; detail?: string; state?: ToastState; actions?: NoteAction[]; help?: string };
 
 /** Something the user asked for failed: `title` ("Couldn't do that"), and the error's own words under it. */
 export function failedToast(e: unknown, title = "Couldn't do that"): ToastNews {
   const why = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
-  return { title, detail: why, state: "failed" };
+  // an error that names its docs page (a catalogue message from the app's server) keeps it: Learn more
+  const help = e && typeof e === "object" && "help" in e && typeof (e as { help: unknown }).help === "string" ? (e as { help: string }).help : undefined;
+  return { title, detail: why, state: "failed", ...(help ? { help } : {}) };
 }
 
 /** A text the clipboard took: "Path copied", the text under it, cut at 80 characters. */

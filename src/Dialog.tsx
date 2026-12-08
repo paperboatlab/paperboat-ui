@@ -5,10 +5,13 @@
 // its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
 import { useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
+import { useHelpId } from "./HelpScope.tsx";
 import { RemoveKey } from "./Key.tsx";
 
-export function Dialog({ title, tags = [], wide, full, icon, aside, wait, className = "", onClose, actions, foot, children }: {
+export function Dialog({ help, title, tags = [], wide, full, icon, aside, wait, className = "", onClose, actions, foot, children }: {
   title: string;
+  /** Its help id (F1 opens its page in the docs); else the one a HelpScope around it gives. */
+  help?: string;
   /** Short facts beside the title: a version, a backend. */
   tags?: (string | false | undefined | null)[];
   wide?: boolean;
@@ -30,11 +33,12 @@ export function Dialog({ title, tags = [], wide, full, icon, aside, wait, classN
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const id = help ?? useHelpId();
   useDismiss(box, () => onClose(), { outside: !wait });
   useFocusReturn(box);
   return (
     <div className={`dialog-scrim${full ? " full" : ""}`} data-own-keys>
-      <div ref={box} className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={box} className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={title} data-help={id}>
         <header className="dialog-head">
           {icon}
           <h2>{title}</h2>

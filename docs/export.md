@@ -15,6 +15,11 @@ Every file starts with the same head:
 - `app`: the app's manifest name (`julix`, `malachite`, `articula`, `simplicial`, `launcher`).
 - `version`: the app's version as in its `package.json`.
 
+What the kit makes the same in every app (the File menu, Ctrl K, Focus mode, preview tabs, its own messages) carries
+`"from": "kit"` in keys, commands and messages, the way a setting every app shares carries `"app": "all"`; an entry
+without `from` is the app's own. The kit exports its own files too, with `"app": "kit"`, in paperboat-ui's
+`docs/export/` (`npm run docs:export` there), for the platform's docs.
+
 The files are committed. The docs build reads them at the release's tag for `/docs/<app>/<version>/`
 and from `main` for `/docs/<app>/next/`. CI runs `npm run docs:export -- --check`, which fails when a file
 differs from what the code makes now.
@@ -25,6 +30,7 @@ differs from what the code makes now.
 { "schema": "paperboat-help-ids/1", "app": "julix", "version": "0.3.0",
   "ids": [
     { "id": "julix.panel.figure", "kind": "panel", "title": "Figure" },
+    { "id": "julix.dialog.settings-shortcuts", "kind": "dialog", "title": "Shortcuts", "parent": "julix.dialog.settings" },
     { "id": "julix.dialog.settings", "kind": "dialog", "title": "Settings" },
     { "id": "julix.msg.read-only-folder", "kind": "message", "title": "This folder is an example" }
   ] }
@@ -33,6 +39,9 @@ differs from what the code makes now.
 - `id`: `<app>.<kind>.<name>`, kebab-case `<name>`; stable: once shipped, an id is never renamed or reused.
 - `kind`: `panel`, `dialog`, `page` (a whole view, as Start) or `message`.
 - `title`: what the app calls it, as shown.
+- `parent` (optional): the id it sits in: a panel inside a page, a tab in a dialog. Listed after its parent.
+- Order: the panels and pages in window order (left to right, top to bottom), then the dialogs, then the
+  messages in catalogue order.
 
 Every id the app uses is here and every id here is used (a test in the app). The docs build fails when an id
 has no page: a `panel`, `dialog` or `page` in the Interface reference, a `message` in Messages.
@@ -42,6 +51,8 @@ being `next` for a build that isn't a release. The docs build writes one small p
 redirects to the section that documents it, so the docs can move a section without the apps changing.
 
 ## Key bindings: `keys.json` (`paperboat-keys/1`)
+
+The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps are documented by a link, not exported.
 
 ```json
 { "schema": "paperboat-keys/1", "app": "julix", "version": "0.3.0",
@@ -66,7 +77,8 @@ redirects to the section that documents it, so the docs can move a section witho
 { "schema": "paperboat-commands/1", "app": "julix", "version": "0.3.0",
   "commands": [
     { "id": "kernel.run", "label": "Run the script", "menu": ["Kernel"], "keys": ["F5", "Ctrl Shift Enter"] },
-    { "id": "files.makePackage", "label": "Make a package from these…", "menu": [], "keys": [] }
+    { "id": "files.makePackage", "label": "Make a package from these…", "menu": [], "keys": [], "when": "files are chosen in Files" },
+    { "id": "file.save", "label": "Save", "menu": ["File"], "keys": ["Ctrl S"], "when": "a file is open", "from": "kit" }
   ] }
 ```
 
@@ -74,6 +86,7 @@ redirects to the section that documents it, so the docs can move a section witho
   open ("Run the script").
 - `menu`: the menu path, outermost first (`["View", "Theme"]`); `[]` for one only Ctrl K lists.
 - `keys`: its shortcuts, as in `keys.json`.
+- `when` (optional): when it can run, in plain words ("a .jl script is open", "a debug run waits"). Without it: always.
 - Commands Ctrl K leaves out (`quiet`) and those made from data (one per example) are not listed.
 
 ## Settings: `settings.json` (`paperboat-settings/1`)
@@ -82,7 +95,7 @@ redirects to the section that documents it, so the docs can move a section witho
 { "schema": "paperboat-settings/1", "app": "julix", "version": "0.3.0",
   "settings": [
     { "key": "editor.fontSize", "type": "number", "default": 12.5, "range": [8, 32],
-      "app": "all", "page": "Editor", "section": "Look", "label": "Size" },
+      "app": "all", "page": "Editor", "section": "Look", "label": "Size", "applies": "now" },
     { "key": "editor.keymap", "type": "string", "default": "standard", "values": ["standard", "vim", "helix"],
       "labels": ["Standard", "Vim", "Helix"], "app": "all", "page": "Editor", "section": "Keys", "label": "Keys" }
   ] }
@@ -94,6 +107,7 @@ redirects to the section that documents it, so the docs can move a section witho
   has them) or `range` (a number from, to); neither: any value of its type.
 - `app`: the app that owns it, `all` for every app's (General, Editor).
 - `page`, `section`, `label`, `hint`: where Settings shows it and its words.
+- `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.
 - An app's file holds the settings it shows: every app's, and its own.
 
 ## Messages: `messages.json` (`paperboat-messages/1`)
@@ -111,7 +125,11 @@ redirects to the section that documents it, so the docs can move a section witho
 
 - `id`: the message's help id (also in `help-ids.json`).
 - `level`: `error`, `warning`, `info` or `done`.
-- `from`: `page` (a toast, notice or dialog the page shows) or `server` (the app's server sends it).
+- `from`: `page` (a toast, notice or dialog the page shows), `server` (the app's server sends it) or `kit` (the
+  kit shows it the same in every app; its id is `kit.msg.<name>`).
 - `title`, `detail`: the text as shown, `{name}` where a value goes; `detail` may be absent.
 - `params`: what each `{name}` holds.
 - `meaning`: what it means; `fix`: what to do. Plain sentences, for the Messages page.
+
+The platform's own messages (the CLI, paperboatd, the Launcher) come next, as the same `messages.json` from the
+`paperboat` repository: `"app": "paperboat"`, and `"launcher"` for the Launcher's own UI.

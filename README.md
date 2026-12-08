@@ -60,6 +60,7 @@ npm ci
 npm run typecheck
 npm test
 npm run demo        # every component, light and dark: serve demo/ and open index.html
+npm run docs:export # docs/export/: what the kit gives every app's docs (docs/export.md)
 ```
 
 What CI runs besides npm, and when to run it: [scripts/README.md](scripts/README.md).

@@ -1,0 +1,17 @@
+{
+  "schema": "paperboat-help-ids/1",
+  "app": "kit",
+  "version": "0.1.0",
+  "ids": [
+    {
+      "id": "kit.msg.failed",
+      "kind": "message",
+      "title": "Couldn't do that"
+    },
+    {
+      "id": "kit.msg.copied",
+      "kind": "message",
+      "title": "{what} copied"
+    }
+  ]
+}

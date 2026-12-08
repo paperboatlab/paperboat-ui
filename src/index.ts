@@ -60,6 +60,8 @@ export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from
 export { readStored, writeStored } from "./storage.ts";
 export { HelpWindow, sanitizeHtml } from "./Help.tsx";
 export * from "./help.ts";
+export { HelpScope, useHelpId } from "./HelpScope.tsx";
+export * from "./catalogue.ts";
 export * from "./docs.ts";
 export { MessageCard, MessageList } from "./Messages.tsx";
 export * from "./messages.ts";
