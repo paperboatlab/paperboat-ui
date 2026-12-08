@@ -1,12 +1,12 @@
 // The Board's instruments as faces in the kit's Instrument frame (ui-example §14): graph, display, lamp, switch,
-// choice, speaker. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
+// choice, speaker, image. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
 // and hands them in, so any app's dashboard draws the same instruments. The Scope is the one to study (scope/).
 // Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instruments.css.
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "../controls.tsx";
 import { minus } from "../format.ts";
 import { Instrument } from "./Instrument.tsx";
-import { GRID_BY_SIZE, graphValue, readout } from "./readout.ts";
+import { GRID_BY_SIZE, graphValue, isPicture, readout } from "./readout.ts";
 import type { ScopeChannel } from "../scope/types.ts";
 
 const W = 300, H = 100;
@@ -94,6 +94,26 @@ export function DisplayInstrument({ name, detail, latest, vector, unit, idle, si
       ) : (
         <output className="list">{values}</output>
       )}
+    </Instrument>
+  );
+}
+
+export type ImageInstrumentProps = {
+  name: string;
+  /** What is wired in; default "image". */
+  detail?: string;
+  /** The latest frame: an image's data URL (`isPicture`). Anything else shows "no image", never as text. */
+  src: unknown;
+  idle?: boolean;
+  /** Idle, the line in the frame (the Instrument's `hint`). */
+  hint?: string;
+};
+
+/** An Image: the latest picture, fitted to the screen without cropping (a camera's frame, a mask, a result). */
+export function ImageInstrument({ name, detail, src, idle, hint }: ImageInstrumentProps) {
+  return (
+    <Instrument name={name} detail={detail ?? "image"} idle={idle} hint={hint} className="image">
+      {idle ? null : isPicture(src) ? <img src={src} alt={name} draggable={false} /> : <output>no image</output>}
     </Instrument>
   );
 }

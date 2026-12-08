@@ -13,7 +13,7 @@ import { Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker } from "..
 import type { NotchPeek } from "../src/notch.ts";
 import { FileRail, FileTree, FilesMoreKey, TrashDialog, editUndoLabels, fileStepMenu, trashMenuItem, useFileHistory, type FileEntry, type FileOps, type TrashItem } from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/Toasts.tsx";
-import { Instrument, Plot2D, Scope } from "../src/plot/index.ts";
+import { ImageInstrument, Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
 import { VariableGroup, VariableList, VariableRow } from "../src/VariableList.tsx";
 import { typeLine, valueText } from "../src/variables.ts";
@@ -135,6 +135,8 @@ function DemoTrash({ list, setList, onClose }: { list: TrashItem[]; setList: (f:
 const t = Array.from({ length: 401 }, (_, i) => i * 0.05);
 // The Scope in lanes, one per unit: a cart-pole's angle (rad) and force (N).
 const th = t.map((s) => 0.2 * Math.exp(-1.3 * s) * Math.cos(3.6 * s));
+/** A frame as a run sends one, an image's data URL: a puck on the table, for the Image face. */
+const PUCK = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><rect width="320" height="180" fill="#1e3a5f"/><rect x="6" y="6" width="308" height="168" fill="none" stroke="#cbd5e1" stroke-width="4"/><circle cx="196" cy="74" r="14" fill="#ef4444"/><path d="M196 56v36M178 74h36" stroke="#22c55e" stroke-width="2"/></svg>')}`;
 const SCOPE = [
   { id: "a", label: "cart.θ", unit: "rad", buf: { times: t, values: th } },
   { id: "b", label: "sat.y", unit: "N", buf: { times: t, values: th.map((v) => Math.max(-20, Math.min(20, 90 * v))) } },
@@ -219,10 +221,11 @@ function Parts() {
             { level: "info", text: "Check of Tank completed successfully." },
           ]} selected={null} />
         </div>
-        <div className="panel" style={{ padding: 12, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 260px", gap: 12 }}>
+        <div className="panel" style={{ padding: 12, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 260px", gap: 12 }}>
           <Scope name="scope" channels={SCOPE} version={0} live={false} settings={{}} />
           <Instrument name="x" detail="cart position" value="0.470 m"><span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", font: "30px var(--font-mono)" }}>0.47</span></Instrument>
           <Instrument name="θ" detail="pole" value="–" idle hint="No run yet · Run (Ctrl R)" />
+          <ImageInstrument name="view-result" detail="centroid-1.image" src={PUCK} />
           <VariableList>
             {["pid", "plant", "Julix"].map((g) => (
               <VariableGroup key={g} title={g}>
