@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Tabs } from "./controls.tsx";
 import { useDismiss } from "./dismiss.tsx";
+import { useHelpId } from "./HelpScope.tsx";
 import { RemoveKey } from "./Key.tsx";
 /** One Console line; `node` names the block it is about. */
 export type Log = { level: string; text: string; node?: string };
@@ -99,12 +100,13 @@ export function ConsoleWindow({
   triggerRef?: RefObject<HTMLElement | null>;
 }) {
   const root = useRef<HTMLElement>(null);
+  const help = useHelpId();   // a HelpScope around it gives its help id (F1)
   useDismiss(root, onClose, { triggerRef });
   const [own, setOwn] = useState(tabs?.[0]?.value);
   const all: ConsoleWindowTab[] = tabs ?? [{ value: "log", label: "Log", content: <Console logs={logs} onBlock={onBlock} />, meta: lines(logs.length, errors), text: logs.length ? () => logs.map(logText).join("\n") : undefined }];
   const shown = all.find((t) => t.value === (tab ?? own)) ?? all[0];
   return (
-    <section className="console-window" role="dialog" aria-label="Console" ref={root}>
+    <section className="console-window" role="dialog" aria-label="Console" ref={root} data-help={help}>
       <header className="console-head">
         <h2>Console</h2>
         {tabs && <Tabs label="Console" value={shown.value} onChange={(v) => (setOwn(v), onTab?.(v))} tabs={tabs.map((t) => ({ value: t.value, label: t.label, count: t.count || undefined }))} />}

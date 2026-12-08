@@ -12,7 +12,9 @@ export type PageRailItem = RailItem & {
   why?: string;
 };
 
-export function PageRail({ label, pages, page, onPage, aside }: {
+export function PageRail({ help, label, pages, page, onPage, aside }: {
+  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  help?: string;
   label: string;
   pages: PageRailItem[];
   page: string;
@@ -20,7 +22,7 @@ export function PageRail({ label, pages, page, onPage, aside }: {
   aside?: boolean;
 }) {
   return (
-    <nav className={`page-rail${aside ? " aside" : ""}`} aria-label={label} aria-hidden={aside || undefined} inert={aside || undefined}>
+    <nav className={`page-rail${aside ? " aside" : ""}`} aria-label={label} aria-hidden={aside || undefined} inert={aside || undefined} data-help={help}>
       {pages.map((p) => {
         const err = typeof p.count === "string" && p.count.endsWith("!");
         return (

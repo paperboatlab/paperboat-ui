@@ -170,10 +170,10 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
   const out = path.join(import.meta.dirname, "../node_modules/.cache/export-test.mjs");
   await build({
-    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog, Search } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+    stdin: { contents: 'export { Dialog, Panel, HelpScope, AskDialog, Search, Rail, PageRail, ConsoleWindow } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
     bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
   });
-  const { Dialog, Panel, HelpScope, AskDialog, Search } = await import(pathToFileURL(out).href);
+  const { Dialog, Panel, HelpScope, AskDialog, Search, Rail, PageRail, ConsoleWindow } = await import(pathToFileURL(out).href);
   const { act, createElement: h } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const host = document.getElementById("r")!, root = createRoot(host);
@@ -183,6 +183,9 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
     h(AskDialog, { ask: { title: "Rename", help: "julix.dialog.rename", ok: "Rename", run: none }, onClose: none }),
     h("div", { className: "cm-editor", "data-help": "julix.panel.script" }, h("div", { id: "text" })),
     h(HelpScope, { id: "julix.dialog.search" }, h(Search, { items: [], onClose: none })),
+    h(Rail, { help: "malachite.panel.rail", label: "Pages", pages: [{ id: "a", label: "A", icon: "a-station" }], page: "a", onPage: none }),
+    h(PageRail, { help: "simplicial.panel.pages", label: "Pages", pages: [{ id: "a", label: "A", icon: "a-station" }], page: "a", onPage: none }),
+    h(HelpScope, { id: "julix.dialog.console" }, h(ConsoleWindow, { logs: [], onClose: none })),
   )));
   assert.equal(helpIdAt(document.getElementById("inpanel")), "julix.panel.figure");
   assert.equal(helpIdAt(document.getElementById("indialog")), "julix.dialog.trash");
@@ -190,6 +193,11 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   assert.equal(helpIdAt(document.getElementById("text"), (el) => !!el.closest(".cm-editor")), null);
   assert.equal(helpIdAt(document.body), null);
   assert.ok(host.querySelector('.search-box[data-help="julix.dialog.search"]'));
+  // the rails take theirs as a prop (a wrapper would break the window's grid, which finds them as its children);
+  // the Console from a HelpScope, as a dialog does
+  assert.ok(host.querySelector('nav.rail[data-help="malachite.panel.rail"]'));
+  assert.ok(host.querySelector('nav.page-rail[data-help="simplicial.panel.pages"]'));
+  assert.ok(host.querySelector('.console-window[data-help="julix.dialog.console"]'));
   // F1: the focused panel's page, opened in the browser; in a place that keeps F1, the app's Help
   const opened: string[] = [];
   let helped = 0;
