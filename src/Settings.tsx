@@ -156,7 +156,7 @@ export function ShortcutList({ commands, menus }: { commands: Command[]; menus?:
       {order.filter((m) => keyed.some((c) => c.menu === m)).map((m) => (
         <SettingsSection key={m} title={label(m)}>
           {keyed.filter((c) => c.menu === m).map((c) => (
-            <div key={c.id} className="set-row key-row"><span>{c.label.replace(/…$/, "")}</span><kbd>{c.shortcut}</kbd></div>
+            <div key={c.id} className="set-row key-row"><span>{c.label.replace(/…$/, "")}{c.keyDoes && <small>{c.keyDoes}</small>}</span><kbd>{c.shortcut}</kbd></div>
           ))}
         </SettingsSection>
       ))}

@@ -84,6 +84,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `mac`: the same key on a Mac: `Ctrl` is `⌘`, `Alt` is `Option`, the rest as written.
 - `command`: the command's id (as in `commands.json`).
 - `label`: the command's words, as the menu shows them.
+- `does` (optional): what the key does, where it does more than the command (F1: the page of the panel or dialog
+  with the focus, else Help); Settings › Shortcuts shows the same words under the label.
 - `menu`: the menu it sits in, by its label; `null` for one in no menu.
 - `where` it applies: `window` (anywhere in the window), or only while the focus is in `editor`, `files`,
   `console`, `canvas`, `debug` (a debug run waits) or `dialog`.

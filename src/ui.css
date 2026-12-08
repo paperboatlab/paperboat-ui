@@ -791,6 +791,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .set-row .well { min-width: 120px; }
 .set-row.key-row { justify-content: space-between; padding: 7px 0; }
 .set-row.key-row kbd { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.set-row.key-row small { display: block; font-size: var(--size-2xs); color: var(--text-muted); }
 
 /* ── export and import (Transfer.tsx): the kinds on the rail's ground, the chosen one raised; its options as Settings rows ── */
 .dialog.transfer { width: min(980px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(700px, calc(100vh / var(--page-zoom, 1) - 64px)); }

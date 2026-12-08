@@ -45,6 +45,9 @@ export type Command = {
   where?: KeyScope;
   /** When it can run, in plain words ("a .jl script is open"), for the docs. */
   when?: string;
+  /** What its key does, in words, where the key does more than the command (F1: the page of the panel or dialog with
+   *  the focus): Settings › Shortcuts shows it under the label and keys.json exports it as `does`. */
+  keyDoes?: string;
   run: () => void;
 };
 

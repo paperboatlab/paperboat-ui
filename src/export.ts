@@ -13,7 +13,7 @@ const head = (schema: string, app: string, version: string): Head => ({ schema, 
 /** One help id of the app's interface: `parent`, a panel inside a page or a tab in a dialog. In window order. */
 export type HelpEntry = { id: string; kind: Exclude<HelpKind, "message">; title: string; parent?: string };
 
-export type KeyEntry = { keys: string; mac: string; command: string; label: string; menu: string | null; where: string; from?: "kit" };
+export type KeyEntry = { keys: string; mac: string; command: string; label: string; does?: string; menu: string | null; where: string; from?: "kit" };
 export type CommandEntry = { id: string; label: string; menu: string[]; keys: string[]; when?: string; from?: "kit" };
 export type SettingEntry = {
   key: string; type: "string" | "number" | "boolean" | "object"; default: unknown; values?: readonly unknown[]; labels?: readonly string[];
@@ -33,7 +33,7 @@ const kit = (c: { from?: "kit" }) => (c.from === "kit" ? { from: "kit" as const 
 /** keys.json: the standard keymap (Vim and Helix are linked from the docs, not exported), one entry per key. */
 export function keysExport(app: string, version: string, commands: Command[], menus: Menu[]) {
   const keys: KeyEntry[] = commands.flatMap((c) => keysOf(c).map((k) => ({
-    keys: k, mac: macKeys(k), command: c.id, label: c.label, menu: menuLabel(menus, c.menu), where: c.where ?? "window", ...kit(c),
+    keys: k, mac: macKeys(k), command: c.id, label: c.label, ...(c.keyDoes ? { does: c.keyDoes } : {}), menu: menuLabel(menus, c.menu), where: c.where ?? "window", ...kit(c),
   })));
   return { ...head("paperboat-keys/1", app, version), keys };
 }

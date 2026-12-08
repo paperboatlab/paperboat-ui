@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { commandsExport, docsExport, helpIdProblems, keysExport, keysOf, macKeys, messagesExport, settingsExport } from "../src/export.ts";
-import { HELP_DOCS, helpAtFocus, helpUrl, helpIdAt } from "../src/help.ts";
+import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help.ts";
 import { staleExport, writeExport } from "../src/exportFiles.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
@@ -41,6 +41,10 @@ test("keys: one entry per key, its Mac form, its menu and where it works; the ki
   assert.equal(k.keys[3].where, "editor");
   assert.equal(k.keys[4].from, "kit");
   assert.equal(k.keys[4].menu, null);
+  // F1 does more than Help…: its entry says what, as Settings › Shortcuts does
+  const f1 = keysExport("julix", "0.3.0", [helpCommand(() => {})], [{ id: "view", label: "View" }]).keys[0];
+  assert.deepEqual([f1.keys, f1.label, f1.does], ["F1", "Help…", F1_DOES]);
+  assert.ok(!("does" in k.keys[0]), "a key that just runs its command says nothing more");
 });
 
 test("commands: what Ctrl K lists, its menu path, keys and when; the quiet ones left out", () => {
