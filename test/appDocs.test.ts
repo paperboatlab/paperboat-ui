@@ -25,6 +25,7 @@ test("catalogue: an entry by its id, and its words said with their values (a ser
   assert.equal(spec("demo.msg.nothing"), undefined);
   assert.deepEqual(say("demo.msg.no-file", { path: "/x" }), { id: "demo.msg.no-file", title: "no file /x" });
   assert.deepEqual(say("demo.msg.saved", { name: "a.md" }), { id: "demo.msg.saved", title: "Saved a.md", detail: "in {place}" });
+  assert.deepEqual(say("demo.msg.saved", { name: "a.md", place: null }), { id: "demo.msg.saved", title: "Saved a.md" });
   assert.throws(() => say("demo.msg.nothing" as never), /no message demo\.msg\.nothing/);
 });
 

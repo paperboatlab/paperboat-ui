@@ -15,7 +15,9 @@ export function catalogue(list) {
   const say = (id, params = {}) => {
     const m = byId.get(id);
     if (!m) throw new Error(`no message ${id} in the catalogue`);
-    return { id, title: fillMessage(m.title, params), ...(m.detail !== undefined ? { detail: fillMessage(m.detail, params) } : {}) };
+    // a value given as null leaves out the detail it is in, as messageToast does (a move of several files: no "from")
+    const detail = m.detail !== undefined && ![...m.detail.matchAll(/\{(\w+)\}/g)].some(([, k]) => params[k] === null);
+    return { id, title: fillMessage(m.title, params), ...(detail ? { detail: fillMessage(m.detail, params) } : {}) };
   };
   return { spec, say };
 }
