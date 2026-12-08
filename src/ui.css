@@ -611,10 +611,11 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   .rail-group, .rail-foot { flex-direction: row; margin: 0; }
   .rail-item[aria-current="page"] { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line); }
 }
-/* the window around either rail, below 860 px: one column, the rail a tab bar under the pages, across the window
-   between two gutters; the pages a gutter in from either side. Stepping aside, a page rail folds its height */
+/* the window around either rail, below 860 px (RAIL_BREAK): one column, the rail a tab bar under the pages, across
+   the window; a gutter at the left where the rail stood (usePanelFit's `rail`). Stepping aside, a page rail folds its
+   height */
 @media (max-width: 860px) {
-  .win:has(> :is(.rail, .page-rail)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr) auto; padding-left: var(--gutter); padding-right: var(--gutter); }
+  .win:has(> :is(.rail, .page-rail)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr) auto; padding-left: var(--gutter); }
   .win > :is(.rail, .page-rail) { grid-row: 3; grid-column: 1 / -1; margin: 0; }
   .win > .page-rail.aside { width: auto; }
 }
