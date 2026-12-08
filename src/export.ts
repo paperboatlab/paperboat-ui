@@ -63,13 +63,13 @@ export function settingsExport(app: string, version: string, pages: Record<strin
 }
 
 /** messages.json: the app's catalogue, then the kit's messages it shows (`from: "kit"`). */
-export function messagesExport(app: string, version: string, messages: MessageSpec[], kitMessages: MessageSpec[] = []) {
+export function messagesExport(app: string, version: string, messages: readonly MessageSpec[], kitMessages: readonly MessageSpec[] = []) {
   const list: MessageEntry[] = [...messages, ...kitMessages.map((m) => ({ ...m, from: "kit" as const }))];
   return { ...head("paperboat-messages/1", app, version), messages: list };
 }
 
 /** help-ids.json: the interface's ids in window order, then every message's. */
-export function helpIdsExport(app: string, version: string, ids: HelpEntry[], messages: MessageSpec[]) {
+export function helpIdsExport(app: string, version: string, ids: HelpEntry[], messages: readonly MessageSpec[]) {
   return {
     ...head("paperboat-help-ids/1", app, version),
     ids: [...ids, ...messages.map((m) => ({ id: m.id, kind: "message" as const, title: m.title }))],
@@ -92,8 +92,8 @@ export function helpIdProblems(app: string, ids: { id: string; parent?: string }
 
 /** Everything an app exports, by file name: `docs/export/<name>` in the app's repository. Throws on a bad id. */
 export function docsExport(o: {
-  app: string; version: string; commands: Command[]; menus: Menu[]; ids: HelpEntry[]; messages: MessageSpec[];
-  kitMessages?: MessageSpec[]; pages?: Record<string, string>; settings?: readonly SettingSpec[];
+  app: string; version: string; commands: Command[]; menus: Menu[]; ids: HelpEntry[]; messages: readonly MessageSpec[];
+  kitMessages?: readonly MessageSpec[]; pages?: Record<string, string>; settings?: readonly SettingSpec[];
 }): Record<string, string> {
   const all = [...o.ids, ...o.messages, ...(o.kitMessages ?? [])];
   const problems = helpIdProblems(o.app, all);

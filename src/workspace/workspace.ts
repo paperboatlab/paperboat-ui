@@ -122,7 +122,7 @@ export function fileMenu(o: FileMenuOptions): Command[] {
     c("open", "Open file…", "open", o.onOpenFile, { shortcut: "Ctrl O", chord: { key: "o", ctrl: true } }),
     c("openFolder", "Open folder…", "open", o.onOpenFolder, { shortcut: "Ctrl Shift O", chord: { key: "o", ctrl: true, shift: true } }),
     c("recent", "Open recent", "open", () => {}, { sub: o.recent, quiet: true }),
-    ...(o.hubs && o.onConnect ? [c("connect", o.hubOnly ? "Open a hub…" : "Connect to a hub…", "hub", o.onConnect, { icon: "mark-malachite" })] : []),
+    ...(o.hubs && o.onConnect ? [c("connect", o.hubOnly ? "Open a hub…" : "Connect to a hub…", "hub", o.onConnect, { icon: "mark-malachite", ...(o.hubOnly ? {} : { when: "Malachite is installed" }) })] : []),
     c("save", "Save", "save", o.onSave, { shortcut: "Ctrl S", chord: { key: "s", ctrl: true }, ...noFile }),
     c("saveAs", "Save as…", "save", o.onSaveAs, { shortcut: "Ctrl Shift S", chord: { key: "s", ctrl: true, shift: true }, ...noFile }),
     c("close", "Close file", "close", o.onCloseFile, { shortcut: "Ctrl W", chord: { key: "w", ctrl: true }, ...noFile }),

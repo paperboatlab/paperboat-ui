@@ -73,7 +73,30 @@ test("messages: the words filled in, the toast's state by level, Learn more on t
   });
   assert.equal(messageToast({ ...msg, level: "info" }).state, undefined);
   const all = messagesExport("julix", "0", [msg], KIT_MESSAGES).messages;
-  assert.deepEqual(all.map((m) => [m.id, m.from]), [["julix.msg.save-failed", "page"], ["kit.msg.failed", "kit"], ["kit.msg.copied", "kit"]]);
+  assert.deepEqual(all.slice(0, 3).map((m) => [m.id, m.from]), [["julix.msg.save-failed", "page"], ["kit.msg.failed", "kit"], ["kit.msg.copied", "kit"]]);
+  assert.ok(all.slice(1).every((m) => m.from === "kit" && m.id.startsWith("kit.msg.")));
+  // a value given as null leaves its detail out (a move of several files has no "from")
+  const moved = KIT_MESSAGES.find((m) => m.id === "kit.msg.moved")!;
+  assert.deepEqual(messageToast(moved, { what: "2 files", where: "src", from: null }), { title: "Moved 2 files to src", state: "done" });
+  assert.deepEqual(messageToast(moved, { what: "a.jl", where: "src", from: "a.jl" }), { title: "Moved a.jl to src", detail: "was a.jl", state: "done" });
+});
+
+test("the kit shows its toasts from its catalogue: no words of their own in the code, every id used, every {value} declared", () => {
+  const src = path.join(import.meta.dirname, "../src");
+  const files = fs.readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && f !== "catalogue.ts");
+  const used = new Set<string>();
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(src, f), "utf8");
+    assert.doesNotMatch(text, /show\??\.?\(\{[^)]*\btitle:\s*[`"']/, `${f}: a toast with its own words`);
+    for (const m of text.matchAll(/"(kit\.msg\.[a-z0-9-]+)"/g)) used.add(m[1]);
+  }
+  for (const m of KIT_MESSAGES) {
+    assert.match(m.id, /^kit\.msg\.[a-z0-9]+(-[a-z0-9]+)*$/);
+    const holes = new Set([...`${m.title} ${"detail" in m ? m.detail : ""}`.matchAll(/\{(\w+)\}/g)].map((x) => x[1]));
+    assert.deepEqual([...holes].sort(), Object.keys(("params" in m ? m.params : undefined) ?? {}).sort(), `${m.id}: its {values} and params`);
+  }
+  // failed and copied are made by failedToast and copiedToast (toast.ts), by their words
+  assert.deepEqual(KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id) && id !== "kit.msg.failed" && id !== "kit.msg.copied"), [], "in the catalogue, used nowhere");
 });
 
 test("the kit's own toasts say what its catalogue says", () => {

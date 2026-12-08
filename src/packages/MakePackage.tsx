@@ -6,6 +6,7 @@
 // is make's own words, and nothing is written. The app gives its words (the lead, Needs) and its server's calls.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Toast } from "../Toasts.tsx";
+import { kitToast } from "../catalogue.ts";
 import { MakePackageDialog, type MakeFile } from "./MakePackageDialog.tsx";
 import { defaultLicence, makeAddedFiles, makeBecomesOf, makeFilesOf, makeTakenFrom, packageNameWhy, type MakeDry } from "./make.ts";
 
@@ -77,7 +78,7 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
   // what takes each file: once, as they were chosen
   useEffect(() => {
     calls.make({ name: "package", files: paths, dry: true }).then((d) => setFiles(makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f))),
-      (e) => show({ title: "Can't read the files", detail: words(e), state: "failed" }));
+      (e) => show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })));
   }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   // what it becomes, named as make names it: asked again as the name and the files change; only the latest answer counts
   const asked = useRef(0);
@@ -94,7 +95,7 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
       const ask = (await others!()).filter((p) => !files.some((f) => f.path === p)).slice(0, 500);
       if (ask.length) { const more = await calls.make({ name: "package", files: ask, dry: true }); setFiles((fs) => makeAddedFiles(fs, more, root)); }
     } catch (e) {
-      show({ title: "Can't read the files", detail: words(e), state: "failed" });
+      show(kitToast("kit.msg.make-files-unreadable", { error: words(e) }));
     }
   };
   const becomes = useMemo(() => (dry ? makeBecomesOf({ ...dry, name: askName(name) }, files, root, apps) : []), [dry, files, name, root, apps]);
@@ -109,7 +110,7 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
       made = await calls.make({ name, files: chosen, license: lic, ...(inHub ? {} : { to: folder }) });
     } catch (e) {
       setBusy(false);
-      return void show({ title: `${name} can't be made`, detail: `${words(e).split("\n")[0]} · nothing was written`, state: "failed" });
+      return void show(kitToast("kit.msg.package-not-made", { name, error: words(e).split("\n")[0] }));
     }
     setBusy(false);
     if (!inHub && folder) keep(folderKey, folder);
@@ -119,33 +120,33 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
     const addOns = (n: number) => `${n} add-on${n === 1 ? "" : "s"}`;
     const n = addons.length || kinds.length, count = addOns(n);
     // the version make wrote, as its answer says (paperboat#375); an older CLI's says none, and none is assumed
-    const title = `${name}${made.version ? ` ${made.version}` : ""} made`, pbpkg = `${name}${made.version ? `-${made.version}` : ""}.pbpkg`;
+    const named = `${name}${made.version ? ` ${made.version}` : ""}`, pbpkg = `${name}${made.version ? `-${made.version}` : ""}.pbpkg`;
     const save = async () => {
       const to = await pickFolder(`Save ${pbpkg} in`);
       if (!to) return;
-      const id = show({ title: `Saving ${pbpkg}`, state: "working" });
-      calls.pack(made.folder, to).then((line) => show({ id, title: `Saved ${pbpkg}`, detail: line, state: "done" }),
-        (e) => show({ id, title: `Can't save ${pbpkg}`, detail: words(e), state: "failed" }));
+      const id = show({ ...kitToast("kit.msg.package-saving", { file: pbpkg }), state: "working" });
+      calls.pack(made.folder, to).then((line) => show({ id, ...kitToast("kit.msg.package-saved", { file: pbpkg, line }) }),
+        (e) => show({ id, ...kitToast("kit.msg.package-not-saved", { file: pbpkg, error: words(e) }) }));
     };
     const actions = [
-      { label: "Show in Packages", run: () => void calls.openPackages().catch((e) => show({ title: "Can't open the Launcher", detail: words(e), state: "failed" })) },
+      { label: "Show in Packages", run: () => void calls.openPackages().catch((e) => show(kitToast("kit.msg.launcher-not-opened", { error: words(e) }))) },
       { label: "Save as .pbpkg…", run: () => void save() },
     ];
     if (!installNow) {
-      show({ title, detail: `in ${place} · ${count}`, state: "done", actions });
+      show({ ...kitToast("kit.msg.package-made", { name: named, place, count }), actions });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
-    const id = show({ title: `Making ${name}`, detail: `made in ${place} · installing it for you…`, state: "working" });
+    const id = show({ ...kitToast("kit.msg.package-making", { name, place }), state: "working" });
     let put: number | void;
     try {
-      put = await calls.install(made.folder, (line) => show({ id, title: `Making ${name}`, detail: `made in ${place} · installing: ${line}`, state: "working" }));
+      put = await calls.install(made.folder, (line) => show({ id, ...kitToast("kit.msg.package-installing", { name, place, line }), state: "working" }));
     } catch (e) {
-      show({ id, title, detail: `in ${place} · not installed: ${words(e).split("\n")[0]}`, state: "warning", actions });
+      show({ id, ...kitToast("kit.msg.package-not-installed", { name: named, place, error: words(e).split("\n")[0] }), actions });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
     // what install says it put in, never the dry run's count: an add-on it skipped or left waiting isn't in (QA on 0.3.1)
-    if (put === 0) show({ id, title, detail: `in ${place} · installed, but no add-on went in · paperboat package status ${name}`, state: "warning", actions });
-    else show({ id, title, detail: `in ${place} · installed for you · ${typeof put === "number" ? addOns(put) : count}`, state: "done", actions });
+    if (put === 0) show({ id, ...kitToast("kit.msg.package-no-addon", { name: named, place, package: name }), actions });
+    else show({ id, ...kitToast("kit.msg.package-installed", { name: named, place, count: typeof put === "number" ? addOns(put) : count }), actions });
     onMade?.({ name, folder: made.folder, addons, installed: put !== 0 });
   };
 

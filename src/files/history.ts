@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useReducer } from "react";
 import type { MenuEntry } from "../Menu.tsx";
 import type { ToastNews } from "../toast.ts";
+import { kitToast } from "../catalogue.ts";
 
 /** What a step left behind, as the server stamps it (a file's size and time, a folder's entries); opaque here. */
 export type Stamp = unknown;
@@ -89,35 +90,33 @@ export function stepLabel(step: FileStep): string {
 /** The toast for a step just done (or redone; `changed`: a redo of Move to trash found it changed since the undo). */
 function doneNews(step: FileStep, changed = false): ToastNews {
   switch (step.kind) {
-    case "custom": return { title: `Done: ${step.label}`, state: "done" };
+    case "custom": return kitToast("kit.msg.step-done", { step: step.label });
     case "trash":
-      if (changed) return { title: `Moved ${subject(step)} to the trash`, detail: "changed since the undo · in the trash", state: "warning" };
-      return { title: `Moved ${subject(step)} to the trash`, detail: step.items.length === 1 ? `from ${where(step.items[0].path)}` : undefined, state: "done" };
+      if (changed) return kitToast("kit.msg.trashed-changed", { what: subject(step), since: "the undo" });
+      return kitToast("kit.msg.trashed", { what: subject(step), where: step.items.length === 1 ? where(step.items[0].path) : null });
     case "move": {
       const one = step.items[0];
-      if (isRename(step) && step.items.length === 1) return { title: `Renamed ${nameOf(one.from)} to ${nameOf(one.to)}`, state: "done" };
-      return { title: `Moved ${subject(step)} to ${where(one.to)}`, detail: step.items.length === 1 ? `was ${one.from}` : undefined, state: "done" };
+      if (isRename(step) && step.items.length === 1) return kitToast("kit.msg.renamed", { from: nameOf(one.from), to: nameOf(one.to) });
+      return kitToast("kit.msg.moved", { what: subject(step), where: where(one.to), from: step.items.length === 1 ? one.from : null });
     }
-    case "copy": return { title: `Duplicated ${step.of ? nameOf(step.of) : subject(step)}`, detail: step.items.length === 1 ? `as ${nameOf(step.items[0].path)}` : undefined, state: "done" };
-    case "create": return { title: `Created ${subject(step)}`, detail: step.items.length === 1 ? `in ${where(step.items[0].path)}` : undefined, state: "done" };
+    case "copy": return kitToast("kit.msg.duplicated", { what: step.of ? nameOf(step.of) : subject(step), name: step.items.length === 1 ? nameOf(step.items[0].path) : null });
+    case "create": return kitToast("kit.msg.created", { what: subject(step), where: step.items.length === 1 ? where(step.items[0].path) : null });
   }
 }
 
 /** The toast for a step just undone. */
 function undoneNews(step: FileStep, changed: boolean): ToastNews {
   switch (step.kind) {
-    case "custom": return { title: `Undone: ${step.label}`, state: "done" };
-    case "trash": return { title: `Restored ${subject(step)}`, detail: step.items.length === 1 ? `to ${where(step.items[0].path)}` : undefined, state: "done" };
+    case "custom": return kitToast("kit.msg.step-undone", { step: step.label });
+    case "trash": return kitToast("kit.msg.restored", { what: subject(step), where: step.items.length === 1 ? where(step.items[0].path) : null });
     case "move": {
       const one = step.items[0];
-      if (isRename(step) && step.items.length === 1) return { title: `Renamed ${nameOf(one.to)} back to ${nameOf(one.from)}`, state: "done" };
-      return { title: `Moved ${subject(step)} back to ${where(one.from)}`, state: "done" };
+      if (isRename(step) && step.items.length === 1) return kitToast("kit.msg.renamed-back", { to: nameOf(one.to), from: nameOf(one.from) });
+      return kitToast("kit.msg.moved-back", { what: subject(step), where: where(one.from) });
     }
     case "copy": case "create": {
       const since = step.kind === "copy" ? "the copy" : "it was made";
-      return changed
-        ? { title: `Moved ${subject(step)} to the trash`, detail: `changed since ${since} · in the trash`, state: "warning" }
-        : { title: `Moved ${subject(step)} to the trash`, detail: "in the trash", state: "done" };
+      return changed ? kitToast("kit.msg.trashed-changed", { what: subject(step), since }) : kitToast("kit.msg.trashed-undo", { what: subject(step) });
     }
   }
 }
@@ -216,7 +215,7 @@ export class FileHistory {
       for (const b of done.reverse()) { try { await b(); } catch { whole = false; } }
       // "nothing changed" only when the server said why (a FileOpReason) and all that ran was put back
       const tail = !whole ? " · part of it was done" : reason ? " · nothing changed" : "";
-      show?.({ title: `Couldn't ${redo ? "redo" : "undo"} the ${failVerb(step)}`, detail: `${why}${tail}`, state: "failed" });
+      show?.(kitToast("kit.msg.step-failed", { undo: redo ? "redo" : "undo", step: failVerb(step), error: why, after: tail }));
       if (!whole || reason === "missing" || reason === "trash-gone") { this.remove(step); this.changed(); }
       follow?.done?.();
       return;

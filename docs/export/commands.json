@@ -43,6 +43,7 @@
         "File"
       ],
       "keys": [],
+      "when": "Malachite is installed",
       "from": "kit"
     },
     {
