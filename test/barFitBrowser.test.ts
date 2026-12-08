@@ -109,6 +109,10 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     await hover(".panels-key > .key, .key[aria-label='Panels: show or hide']");
     assert.equal(await tip(), "Panels: show or hide", "the Panels key's tooltip");
     assert.equal(await ev(`document.querySelector(".key[aria-label='Panels: show or hide']").hasAttribute("title")`), false, "no native title beside it");
+    const check = `document.querySelector(".bend > .key.sm")`;
+    assert.equal(await ev(`${check}.getAttribute("aria-label")`), "Check the model", "a key named by its title alone keeps its name");
+    await hover(".bend > .key.sm");
+    assert.equal(await tip(), "Check the modelCtrl Shift C");
     await hover(".ws-well");
     assert.equal(await tip(), "Hub: Lab notebook · switch, connect or close", "the well names its hub");
     await hover(".menubar-key .key");
@@ -156,6 +160,7 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
     await resize(1440);
     assert.equal((await measure()).fit, "");
     assert.equal(await ev(`document.querySelector(".key[aria-label='Panels: show or hide']").getAttribute("title")`), "Panels: show or hide");
+    assert.deepEqual(await ev(`[${check}.getAttribute("title"), ${check}.hasAttribute("aria-label")]`), ["Check the model (Ctrl Shift C)", false], "Check as it was");
     await key("Alt", "AltLeft", 18);
     assert.equal(await menu(), null, "the full bar: Alt as before");
   } finally {

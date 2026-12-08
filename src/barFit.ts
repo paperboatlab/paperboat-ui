@@ -57,6 +57,7 @@ export const ariaKeys = (k: string | null | undefined) =>
 const KEYS = "button, [role='button'], a[href]";
 const TIP_MS = 500;     // a pointer resting on a key
 const STASH = "data-bar-title";
+const NAMED = "data-bar-named";   // the aria-label the kit gave it from its title
 
 /** What a key's tooltip says: `data-tip` (and `data-tip-keys`), else its title as it was, else its aria-label. */
 export function tipOf(el: HTMLElement): { name: string; keys?: string } | null {
@@ -93,8 +94,20 @@ export function useBarFit(steps: readonly string[] = []): (bar: HTMLElement | nu
     let icons = false;   // the kit's steps: native titles aside, the tooltips on
     const titles = () => {
       for (const el of bar.querySelectorAll<HTMLElement>(icons ? "[title]" : `[${STASH}]`)) {
-        if (icons) { el.setAttribute(STASH, el.getAttribute("title")!); el.removeAttribute("title"); }
-        else { el.setAttribute("title", el.getAttribute(STASH)!); el.removeAttribute(STASH); }
+        if (icons) {
+          const title = el.getAttribute("title")!;
+          el.setAttribute(STASH, title);
+          el.removeAttribute("title");
+          // a key named only by its title keeps its name
+          if (el.matches(KEYS) && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby") && iconOnly(el)) {
+            el.setAttribute("aria-label", splitTitle(title).name);
+            el.setAttribute(NAMED, "");
+          }
+        } else {
+          el.setAttribute("title", el.getAttribute(STASH)!);
+          el.removeAttribute(STASH);
+          if (el.hasAttribute(NAMED)) { el.removeAttribute("aria-label"); el.removeAttribute(NAMED); }
+        }
       }
     };
     const refit = () => {
