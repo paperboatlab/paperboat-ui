@@ -16,7 +16,7 @@ const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chr
   .find((b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0);
 
 type Box = { name: string; cls: string; x: number; y: number; w: number; h: number };
-const MAIN = 320, SLIMS = 3 * 40;   // three slim bars and their edges
+const MAIN = 320, SLIMS = 3 * 38;
 const FIXED = (width: number) => (width > 860 ? 52 + 14 : 14) + 3 * 14 + 2 + 2 * 14 + 14;   // panelFit.page.tsx
 
 test("narrow windows: the side panels fold so the script keeps its width, and nothing changes where all fit", { skip: !browser && "no Chromium", timeout: 180_000 }, async () => {
@@ -93,7 +93,6 @@ test("narrow windows: the side panels fold so the script keeps its width, and no
       const now = await boxes();
       save(`after-${width}`, await shot());
       const room = width - FIXED(width);
-      if (process.env.FIT_DEBUG) console.log(width, JSON.stringify(now.map((b) => [b.name, Math.round(b.x), Math.round(b.w)])));
       assert.ok(at(now, "Script").w >= Math.min(MAIN, room - SLIMS) - 0.5, `at ${width} the script keeps ${MAIN} px or all there is (${at(now, "Script").w} px)`);
       assert.deepEqual(overlaps(now), [], `at ${width} no panel covers another`);
       assert.ok(at(now, "Script").w > at(was, "Script").w, `at ${width} the script is wider than without it`);

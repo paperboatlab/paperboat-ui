@@ -5,13 +5,13 @@ import { fitPanels, openedOrder } from "../src/panelFit.ts";
 // Julix's row: Files 250, the Figure 320, the Workspace 300, the script at least 320
 const panels = { l: 250, f: 320, r: 300 };
 const open = { l: false, f: false, r: false };
-// a card's footprint: its width and its edges; a slim bar 38 and its edges
-const card = (w: number) => w + 2, SLIM = 40;
+// a card's footprint: its width (border-box, as in every app); a slim bar 38
+const card = (w: number) => w, SLIM = 38;
 const fit = (room: number, hidden = open, order = ["r", "l", "f"]) => [...fitPanels({ room, main: 320, panels, hidden, order })].sort();
 
 test("a window wide enough for everything folds nothing", () => {
   assert.deepEqual(fit(320 + card(250) + card(320) + card(300)), []);
-  assert.deepEqual(fit(320 + 250 + 320 + 300), ["r"]);   // their edges count too
+  assert.deepEqual(fit(320 + 250 + 320 + 300 - 1), ["r"]);
   assert.deepEqual(fit(4000), []);
 });
 

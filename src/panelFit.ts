@@ -12,16 +12,13 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { PanelsHidden } from "./focusMode.ts";
 import { pageZoom } from "./scale.ts";
 
-/** A hidden side panel's slim bar (ui.css `.panel.side.hidden`). */
+/** A hidden side panel's slim bar (ui.css `.panel.side.hidden`; the apps size boxes border-box, edges included). */
 export const SLIM_WIDTH = 38;
-/** A side panel's card edges, outside its width (1 px each side). */
-const EDGES = 2;
 
 /**
  * The open side panels that fold. `room` is what the main view and the side panels share (their slim bars too);
  * `panels` is each side panel's open width; `order` the panels by when they were opened, the last opened last.
  * From the last opened back, a panel stays docked while the main view keeps `main` beside it and those kept before it.
- * Each card's edges (1 px each side) count besides its width, folded or open.
  */
 export function fitPanels({ room, main, panels, hidden, order, slim = SLIM_WIDTH }: {
   room: number;
@@ -33,7 +30,7 @@ export function fitPanels({ room, main, panels, hidden, order, slim = SLIM_WIDTH
 }): Set<string> {
   const ids = Object.keys(panels);
   const open = [...order.filter((id) => ids.includes(id)), ...ids.filter((id) => !order.includes(id))].filter((id) => !hidden[id]);
-  let need = main + ids.length * (slim + EDGES);
+  let need = main + ids.length * slim;
   const folded = new Set<string>();
   for (const id of [...open].reverse()) {
     const more = Math.max(0, panels[id] - slim);

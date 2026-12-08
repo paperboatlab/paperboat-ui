@@ -1,7 +1,7 @@
 // The page panelFitBrowser.test.ts opens in Chromium, and the PR's screenshots: a frame as Julix builds it (the bar,
 // the rail, Files at the left, the Workspace card at the right, and in the bay the script with the Figure beside it in
 // a Split and the Console below), its side panels fitted to the window by usePanelFit: the script keeps 320 px.
-// `?fit=0` draws the same frame without it (the layout as it was), `?theme=dark`. window.fit reports what it folded.
+// Boxes are border-box, as in every app. `?fit=0` draws the same frame without it (the layout as it was), `?theme=dark`. window.fit reports what it folded.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -29,7 +29,7 @@ function Page() {
   w.fit = { folded: fitOn ? [...fit.folded].sort() : [], overlay: fitOn ? fit.overlay : null };
   return (
     <div className="win frame" style={{ height: "100vh", display: "grid", gridTemplateRows: "var(--bar-height) minmax(0, 1fr)", color: "var(--text)", font: "13px var(--font-sans)" }}>
-      <style>{".con { height: 151px; } .fig { padding: 12px; color: var(--text-muted); } main { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; } "
+      <style>{"*, *::before, *::after { box-sizing: border-box; } .con { height: 151px; } .fig { padding: 12px; color: var(--text-muted); } main { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; } "
         + "@media (max-width: 860px) { main { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; padding-left: var(--gutter) !important; } main > .rail { grid-row: 2; grid-column: 1 / -1; } }"}</style>
       <header className="bar"><span className="lk"><span className="wm">Julix</span></span></header>
       <main style={{ gap: "var(--gutter)", minHeight: 0, padding: "0 var(--gutter) var(--gutter) 0" }}>
