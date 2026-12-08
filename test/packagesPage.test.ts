@@ -23,6 +23,21 @@ test("the list's groups: yours first, then those that come with your apps; an em
   assert.deepEqual(packageGroups([pkg("a")]).map((g) => g.label), ["Installed by you"]);
 });
 
+test("an app's package (it brings an app, P9): first, under Your apps; the others as before", () => {
+  const app = (name: string, more: object = {}) => pkg(name, { addons: [{ kind: "app", name }], ...more });
+  const groups = packageGroups([pkg("control"), app("julix"), pkg("julixplot", { pinnedBy: { app: "julix", label: "Julix" } }), app("patio")]);
+  assert.deepEqual(groups.map((g) => [g.label, g.packages.map((p) => p.name)]),
+    [["Your apps", ["julix", "patio"]], ["Installed by you", ["control"]], ["Comes with your apps", ["julixplot"]]]);
+});
+
+test("an app package's second line: the app, then its examples, or its add-ons when it brings more than examples", () => {
+  const app = (name: string, more: object = {}) => pkg(name, { addons: [{ kind: "app", name }], ...more });
+  assert.equal(packageSummary(app("julix", { version: "0.4.0", examples: 3, addons: [{ kind: "app", name: "julix" }, { kind: "example", name: "e" }] })), "0.4.0 · the app · 3 examples");
+  const seven = [{ kind: "app", name: "patio" }, ...Array.from({ length: 6 }, (_, i) => ({ kind: "toolkit", name: `t${i}` }))];
+  assert.equal(packageSummary(app("patio", { addons: seven })), "0.1.0 · the app · 7 add-ons");
+  assert.equal(packageSummary(app("tidepool", { version: "0.2.0" })), "0.2.0 · the app");
+});
+
 test("a row's second line: version, add-ons, examples; waiting ones say so", () => {
   const addons = (n: number, state = "installed") => Array.from({ length: n }, (_, i) => ({ kind: "toolkit", name: `t${i}`, state }));
   assert.equal(packageSummary(pkg("control", { version: "0.3.0", addons: addons(4), examples: 3 })), "0.3.0 · 4 add-ons · 3 examples");
