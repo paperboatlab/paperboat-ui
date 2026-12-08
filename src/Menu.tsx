@@ -4,6 +4,7 @@
 // the page under the key.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useDismiss } from "./dismiss.tsx";
+import { commandsHeld } from "./holdKeys.ts";
 import { Icon } from "./Icon.tsx";
 import { Key, type KeyProps } from "./Key.tsx";
 import { Popover, type FloatAlign, type FloatSide } from "./Popover.tsx";
@@ -103,7 +104,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: (run:
           aria-checked={it.checked}
           aria-disabled={it.disabled || undefined}
           title={it.disabled ? it.why : undefined}
-          onClick={() => { if (!it.disabled) onPick(it.run); }}
+          onClick={() => { if (!it.disabled && !commandsHeld()) onPick(it.run); }}
         >
           <span>
             {checkable && <Icon name="chosen" className="check" size={14} />}

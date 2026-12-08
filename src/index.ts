@@ -49,6 +49,7 @@ export * from "./transfer.ts";
 export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./scale.ts";
 export { useDismiss, useFocusReturn } from "./dismiss.tsx";
 export * from "./commands.ts";
+export { commandsHeld, holdKeys, holdWindow } from "./holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands.ts";
 export { NumberField, parseNumber } from "./NumberField.tsx";

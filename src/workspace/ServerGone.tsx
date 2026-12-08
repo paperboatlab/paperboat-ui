@@ -1,34 +1,44 @@
-// The window whose server is gone (QA of paperboat 0.5.0, U2 and Julix N1): its session stopped, and another server
-// answers on its port now (the app started again, or another Paperboat's). That one knows nothing of the folder this
-// window shows, so the window doesn't carry on with it: it says so, and offers Reload (the page as that server
-// serves it, Recent at hand) and, in a Paperboat window, Close window. Nothing until then. Put it once in the page.
+// The window whose server is gone (QA of paperboat 0.5.0, U2 and Julix N1): its session stopped, and nothing answers on
+// its port (QA of Malachite 0.3.0, N2), or another server does now (the app started again, or another Paperboat's).
+// Neither knows anything of the folder this window shows, so the window doesn't carry on with it: it says so at once,
+// and offers Reload (the page as the server then serves it, Recent at hand) and, in a Paperboat window, Close window.
+// Meanwhile the window takes nothing else (holdWindow, QA K1): no shortcut, menu, search or press of the app's runs,
+// so nothing of the old folder is shown or sent to another server. Put it once in the page.
 import { useEffect, useState } from "react";
 import { Dialog } from "../Dialog.tsx";
+import { holdWindow } from "../holdKeys.ts";
 import { Key } from "../Key.tsx";
 import { windowControls } from "../WindowKeys.tsx";
-import { onServerReplaced } from "./settings.ts";
+import { onServerReplaced, serverStopped } from "./settings.ts";
 
 export function ServerGone({ app, url = "/events", reload = () => location.reload() }: {
   /** The app's name, as its windows say it: "Julix". */
   app: string;
   /** The page's server, or its servers, by the URLs the page heard them at (eventStream's, heardServer's): another
-   *  in the place of any one of them is enough. */
+   *  in the place of any one of them, or none, is enough. */
   url?: string | readonly string[];
   reload?: () => void;
 }) {
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState<"stopped" | "replaced" | null>(null);
   const urls = typeof url === "string" ? [url] : url, key = urls.join(" ");
   useEffect(() => {
-    const stops = urls.map((u) => onServerReplaced(() => setGone(true), u));
+    const stops = urls.map((u) => onServerReplaced(() => setGone((g) => g ?? (serverStopped(u) ? "stopped" : "replaced")), u));
     return () => stops.forEach((stop) => stop());
   }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps -- the same URLs in a new array
+  useEffect(() => {
+    if (!gone) return;
+    return holdWindow(() => document.querySelector(".dialog.server-gone"), { reload });
+  }, [!!gone]);  // eslint-disable-line react-hooks/exhaustive-deps -- held from the moment it shows, for good
   if (!gone) return null;
   const win = windowControls();
   return (
-    <Dialog title={`${app} stopped`} wait onClose={() => {}}
+    <Dialog title={`${app} stopped`} className="server-gone" wait onClose={() => {}}
       actions={<><Key kind="primary" onClick={reload}>Reload</Key>{win && <Key onClick={() => win.close()}>Close window</Key>}</>}>
-      <p>This window's {app} stopped, and another server answers at its address now. It knows nothing of what this
-        window shows, so the window can't carry on: reload it to open {app} again here, or close it.</p>
+      {gone === "stopped"
+        ? <p>This window's {app} stopped, and nothing answers at its address now. The window can't carry on: reload it
+          once {app} runs again, or close it.</p>
+        : <p>This window's {app} stopped, and another server answers at its address now. It knows nothing of what this
+          window shows, so the window can't carry on: reload it to open {app} again here, or close it.</p>}
     </Dialog>
   );
 }
