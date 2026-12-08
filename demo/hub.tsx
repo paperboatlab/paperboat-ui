@@ -1,5 +1,5 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
-// (?show=connect|ask|open|save|nothub|unsaved|path, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark).
+// (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -9,7 +9,7 @@ import { useShortcuts } from "../src/commands.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
 import type { FileEntry } from "../src/files/index.ts";
 import { ConnectHub, HubSettings, OpenFile, SaveFile, type Hub, type HubSettingsValues } from "../src/hub/index.ts";
-import { addRecent, AskOpen, baseName, fileMenu, NotAHub, parseRecent, recentFor, recentMenu, Start, TypedPath, Unsaved, useOpening, WorkspaceWell, type RecentEntry, type Workspace } from "../src/workspace/index.ts";
+import { addRecent, AskOpen, baseName, eventStream, fileMenu, NotAHub, parseRecent, recentFor, recentMenu, ServerGone, Start, TypedPath, Unsaved, useOpening, WorkspaceWell, type RecentEntry, type Workspace } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
 if (q.has("shell")) (window as { paperboatShell?: unknown }).paperboatShell = {
@@ -77,6 +77,7 @@ function Demo() {
           onOpenInMalachite={hubOnly ? undefined : () => say("open in Malachite")} onUseFolder={hubOnly ? undefined : () => setShow("path")} />}
         <span style={{ marginLeft: "auto", font: "12px var(--font-mono)", color: "var(--text-muted)" }}>{said}</span>
         {["open", "save", "connect", "ask", "nothub", "path"].map((s) => <button key={s} className="key sm" onClick={() => setShow(s)}>{s}</button>)}
+        <button className="key sm" onClick={replaceServer}>gone</button>
       </header>
       <main className="bay" style={{ flex: 1, margin: "0 12px 12px", display: "flex" }}>
         <div className="panel" style={{ flex: 1, display: "flex" }}>
@@ -100,8 +101,21 @@ function Demo() {
       {show === "nothub" && <NotAHub name="tank-level" onMake={() => { setWs(inHub(HUBS[0])); setShow(""); }} onOpenHub={() => setShow("connect")} onClose={() => setShow("")} />}
       {(show === "unsaved" || show === "unsaved-ws") && <Unsaved name="level-loop.psf" closing={show === "unsaved-ws" ? (ws?.kind === "hub" ? "the hub" : "the folder") : undefined}
         onSave={() => { say("saved"); setFile(false); if (show === "unsaved-ws") setWs(null); setShow(""); }} onDiscard={() => { setFile(false); if (show === "unsaved-ws") setWs(null); setShow(""); }} onClose={() => setShow("")} />}
+      <ServerGone app={hubOnly ? "Malachite" : "Simplicial"} url={DEMO_EVENTS} />
       {show === "path" && <TypedPath title="Open folder" onOpen={(p) => { setWs({ kind: "folder", root: p, name: p.split("/").pop()! }); setShow(""); }} onClose={() => setShow("")} />}
     </div>
   );
 }
+// ServerGone: the page's stream (here a stand-in) hears its server, then another on its port
+const DEMO_EVENTS = "/demo-events";
+function replaceServer() {
+  const real = window.EventSource;
+  let source: { onmessage: ((m: { data: string }) => void) | null } | undefined;
+  (window as { EventSource: unknown }).EventSource = class { onmessage = null; constructor() { source = this; } close() {} };
+  eventStream(DEMO_EVENTS)(() => {});
+  window.EventSource = real;
+  for (const id of ["one", "two"]) source?.onmessage?.({ data: JSON.stringify({ type: "server", id }) });
+}
+
 createRoot(document.getElementById("root")!).render(<StrictMode><Demo /></StrictMode>);
+if (new URLSearchParams(location.search).get("show") === "gone") setTimeout(replaceServer, 100);

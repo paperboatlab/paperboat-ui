@@ -143,17 +143,57 @@ export type Listen = (on: (event: any) => void) => () => void;
 
 const streams = new Map<string, { source: EventSource; handlers: Set<(e: any) => void> }>();
 
+/** The first event of each connection to a server's event stream: who the server is, a new `id` each time it starts.
+ *  A page that heard one id, then another, was opened from a server that stopped: what answers on its port now is
+ *  another (a new session of the app, or another Paperboat's), and knows nothing of what the page shows (QA of
+ *  paperboat 0.5.0, U2 and Julix N1). A server that sends none is never taken for another. */
+export type ServerHello = { type: "server"; id: string };
+
+/** Per stream URL: the server the page was opened from, whether another took its place, and who to tell. */
+const servers = new Map<string, { id?: string; replaced: boolean; watchers: Set<() => void> }>();
+const serverAt = (url: string) => {
+  let s = servers.get(url);
+  if (!s) servers.set(url, (s = { replaced: false, watchers: new Set() }));
+  return s;
+};
+
+/** `on` once the server at `url`'s stream is another than the one the page was opened from (at once when it already
+ *  is); returns stop. From then on the stream takes nothing: `ServerGone` says so. */
+export function onServerReplaced(on: () => void, url = "/events"): () => void {
+  const s = serverAt(url);
+  if (s.replaced) { on(); return () => {}; }
+  s.watchers.add(on);
+  return () => void s.watchers.delete(on);
+}
+
 /** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`): one EventSource for the page however
  *  many listen (a browser allows six connections to a host), closed when the last one stops; it reconnects by
- *  itself. Each message is JSON; one that isn't is not ours and is skipped. */
+ *  itself, to the same server only: another's hello (ServerHello) closes it for good. Each message is JSON; one that
+ *  isn't is not ours and is skipped. */
 export function eventStream(url = "/events"): Listen {
   return (on) => {
+    const server = serverAt(url);
     let s = streams.get(url);
-    if (!s) {
+    if (!s && !server.replaced) {
       const handlers = new Set<(e: any) => void>(), source = new EventSource(url);
-      source.onmessage = (m) => { let e: unknown; try { e = JSON.parse(m.data); } catch { return; } for (const h of handlers) h(e); };
+      source.onmessage = (m) => {
+        if (server.replaced) return;
+        let e: unknown;
+        try { e = JSON.parse(m.data); } catch { return; }
+        const hello = e as Partial<ServerHello> | null;
+        if (hello?.type === "server" && typeof hello.id === "string") {
+          if (server.id === undefined || server.id === hello.id) return void (server.id = hello.id);
+          server.replaced = true;
+          source.close();
+          for (const w of [...server.watchers]) w();
+          server.watchers.clear();
+          return;
+        }
+        for (const h of handlers) h(e);
+      };
       streams.set(url, (s = { source, handlers }));
     }
+    if (!s) return () => {};  // another server's: nothing to hear
     const mine = s;
     mine.handlers.add(on);
     return () => {
