@@ -64,6 +64,8 @@ export { HelpWindow, sanitizeHtml } from "./Help.tsx";
 export * from "./help.ts";
 export { DocsScope, HelpScope, useDocs, useHelpId, useLearnMore } from "./HelpScope.tsx";
 export * from "./catalogue.ts";
+export { appDocs } from "./appDocs.ts";
+export { catalogue, type Catalogue, type Said } from "./messages-server.js";
 export * from "./docs.ts";
 export { MessageCard, MessageList } from "./Messages.tsx";
 export * from "./messages.ts";

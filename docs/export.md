@@ -27,6 +27,18 @@ differs from what the code makes now, is missing, or is left over (a `.json` the
 What an app writes is data: its help ids, its command list and menus, its message catalogue. The behaviour is the
 kit's:
 
+- The app's own module is its data and one call: `appDocs({ app, version, ids, messages, keep })` (`appDocs.ts`)
+  gives `HELP` (the ids by their last part: `HELP.files`), `docsAt()`, `docsUrl(id)`, `home()` and `openDocs()` (its
+  docs at this version), `setVersion(v)` (a version learned at run time), `toast(id, values)`, `news(said)` (words a
+  server filled in), `heard(id, words)` (a server's message by its id), `failed(id, error, values)` (Learn more is the
+  error's own message when it names one), and `f1(fallback)` and `f1Key(fallback)` (F1, below).
+- The catalogue's lookups, `catalogue(messages)` → `{ spec, say }` (`@paperboatlab/ui/messages-server`, plain
+  JavaScript with no imports), are the page's and a Node server's alike: a server refuses with `say(id, values)`, sent
+  as `{error, id}`. A C++ server's are generated: `runDocsExport({ …, cpp: { file, namespace, source } })` writes the
+  header `cppMessages` makes from the catalogue's `server` messages, with `throw say(id, {{"name", value}})`, and
+  `--check` fails when it is stale.
+- The docs' version a build opens is `docsVersion(root)` (`@paperboatlab/ui/export/files`): the package's version
+  when the commit is that release's tag, else `next`.
 - `npm run docs:export` is `runDocsExport({ root, entry })` (`@paperboatlab/ui/export/files`): `entry` is a few lines
   of TypeScript that export `files = docsExport({ … })` from the page's own modules; the kit bundles it, runs it and
   writes or checks `docs/export/`.
@@ -48,8 +60,8 @@ kit's:
 { "schema": "paperboat-help-ids/1", "app": "julix", "version": "0.3.0",
   "ids": [
     { "id": "julix.panel.figure", "kind": "panel", "title": "Figure" },
-    { "id": "julix.dialog.settings-shortcuts", "kind": "dialog", "title": "Shortcuts", "parent": "julix.dialog.settings" },
     { "id": "julix.dialog.settings", "kind": "dialog", "title": "Settings" },
+    { "id": "julix.dialog.settings-shortcuts", "kind": "dialog", "title": "Shortcuts", "parent": "julix.dialog.settings" },
     { "id": "julix.msg.read-only-folder", "kind": "message", "title": "This folder is an example" }
   ] }
 ```

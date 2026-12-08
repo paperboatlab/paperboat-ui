@@ -25,10 +25,8 @@ export type MessageSpec = {
  *  (a move of several files says no "from"). */
 export type MessageParams = Record<string, string | number | null>;
 
-/** The words with each `{name}` filled in; a value not given is left as `{name}`, so a miss shows. */
-export function fillMessage(text: string, params: MessageParams = {}): string {
-  return text.replace(/\{(\w+)\}/g, (all, k: string) => (k in params ? String(params[k] ?? "") : all));
-}
+export { fillMessage } from "./messages-server.js";
+import { fillMessage } from "./messages-server.js";
 
 const holes = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
 
