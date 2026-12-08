@@ -74,6 +74,10 @@
       "types": "./src/graph/index.ts",
       "default": "./src/graph/index.ts"
     },
+    "./annotate": {
+      "types": "./src/annotate/index.ts",
+      "default": "./src/annotate/index.ts"
+    },
     "./media": {
       "types": "./src/media/index.ts",
       "default": "./src/media/index.ts"

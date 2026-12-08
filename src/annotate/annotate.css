@@ -1,0 +1,128 @@
+/*
+ * Annotations (ui-example.html §15): marks drawn over a screenshot for the docs. Every value is a kit token or a kit
+ * part's own measure; none is new.
+ *
+ *   mark                  comes from
+ *   number marker         .key.round.sm (24 px, round) in the active state: --accent filled, --text-on-accent, 600 --size-sm
+ *   letter marker         the same key squared to --radius-md
+ *   tinted marker         .key.primary: --accent at --tint over --surface-raised, its 40 % line, --accent-text
+ *   a marker's ring       .wire-target's ring: 2 px of the ground under it (--surface-panel), with --shadow-key
+ *   arrow                 a step wire (canvas.css .wire-step, 2 px) in its casing (.wire-casing, 5 px, round caps), its head
+ *                         (stepArrow, 9 by 4) and its bends (roundedPolyline, 8 px)
+ *   box, a control        --select-outline in the full accent, --radius-md, --select-offset out
+ *   box, an area          --select-outline as it is (--accent-select), --radius-lg
+ *   focus                 the dialog scrim (--scrim), cutouts of --radius-lg at --select-offset, the ring in --accent-select
+ *   callout               .toast: --surface-raised, 1 px --line, --radius-lg, 12/14 px, --shadow-1
+ *   redact                a well (--surface-well, --well-shadow, --radius-sm), or glass (--surface-float over --float-blur)
+ *   size                  over a screenshot, the Large interface scale (scale.ts SCALES: 1.25): the docs show a 1440 px
+ *                         shot at about 60 %. A legend in HTML (.mark) is drawn at 1.
+ *
+ * The scope .pb-marks takes the app and the theme of the SCREENSHOT, not the page's, the way .pb-paper-light and
+ * .pb-paper-dark set a figure's paper: data-app="julix" for its accent, and .theme-light or .theme-dark (tokens.css)
+ * for its theme. Without them it takes the page's. A Julix shot in dark is <svg class="pb-marks theme-dark" data-app="julix">.
+ */
+.pb-marks {
+  /* drawn from the accent: declared again here, so an accent set on this scope reaches it */
+  --accent-select: color-mix(in srgb, var(--accent) 45%, transparent);
+  --mark: var(--accent);
+  --mark-text: var(--text-on-accent);
+  --mark-tint: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised));
+  --mark-tint-line: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
+  --mark-tint-text: var(--accent-text);
+  --mark-area: var(--accent-select);
+  --mark-casing: var(--surface-panel);
+  --mark-key-shadow: var(--shadow-key);
+  --mark-scale: 1.25;
+  --mark-size: 24px;
+  --mark-pad: 9px;
+  --mark-font-size: var(--size-sm);
+  --mark-font-weight: 600;
+  --mark-ring: 2px;
+  --mark-line: 2px;
+  --mark-casing-width: 5px;
+  --mark-head-length: 9px;
+  --mark-head-half: 4px;
+  --mark-bend: 8px;
+  --mark-letter-radius: var(--radius-md);
+  --mark-box-radius: var(--radius-md);
+  --mark-area-radius: var(--radius-lg);
+  --mark-offset: var(--select-offset);
+  --mark-dim: var(--scrim);
+  --mark-cutout-radius: var(--radius-lg);
+  --mark-callout-bg: var(--surface-raised);
+  --mark-callout-line: var(--line);
+  --mark-callout-text: var(--text);
+  --mark-callout-meta: var(--text-muted);
+  --mark-callout-radius: var(--radius-lg);
+  --mark-callout-pad-y: 12px;
+  --mark-callout-pad-x: 14px;
+  --mark-callout-gap: 12px;
+  --mark-callout-shadow: var(--shadow-1);
+  --mark-redact: var(--surface-well);
+  --mark-redact-shadow: var(--well-shadow);
+  --mark-redact-radius: var(--radius-sm);
+  --mark-glass: var(--surface-float);
+  --mark-glass-blur: var(--float-blur);
+}
+
+/* The screenshot's app: its accent in light, then in dark (a .theme-dark scope, or a dark page the scope leaves be).
+   :root and :not() outrank tokens.css's `:root[data-app] .theme-light`, so the page's app never shows through. */
+:root .pb-marks[data-app="paperboat"]:not(.theme-dark)  { --accent: var(--slate-700);     --accent-text: var(--slate-700); }
+:root .pb-marks[data-app="simplicial"]:not(.theme-dark) { --accent: var(--vermilion-600); --accent-text: var(--vermilion-700); }
+:root .pb-marks[data-app="articula"]:not(.theme-dark)   { --accent: var(--blue-600);      --accent-text: var(--blue-700); }
+:root .pb-marks[data-app="julix"]:not(.theme-dark)      { --accent: var(--purple-600);    --accent-text: var(--purple-600); }
+:root .pb-marks[data-app="malachite"]:not(.theme-dark)  { --accent: var(--green-600);     --accent-text: var(--green-700); }
+:root .pb-marks.theme-dark[data-app="paperboat"],  :root[data-theme="dark"] .pb-marks[data-app="paperboat"]:not(.theme-light)  { --accent: var(--slate-300);     --accent-text: var(--slate-300); }
+:root .pb-marks.theme-dark[data-app="simplicial"], :root[data-theme="dark"] .pb-marks[data-app="simplicial"]:not(.theme-light) { --accent: var(--vermilion-300); --accent-text: var(--vermilion-300); }
+:root .pb-marks.theme-dark[data-app="articula"],   :root[data-theme="dark"] .pb-marks[data-app="articula"]:not(.theme-light)   { --accent: var(--blue-300);      --accent-text: var(--blue-300); }
+:root .pb-marks.theme-dark[data-app="julix"],      :root[data-theme="dark"] .pb-marks[data-app="julix"]:not(.theme-light)      { --accent: var(--purple-300);    --accent-text: var(--purple-300); }
+:root .pb-marks.theme-dark[data-app="malachite"],  :root[data-theme="dark"] .pb-marks[data-app="malachite"]:not(.theme-light)  { --accent: var(--green-300);     --accent-text: var(--green-300); }
+
+/* A marker in HTML: the legend under a figure, and the same number in the docs' text (<span class="pb-marks mark">,
+   or a .mark inside a .pb-marks). --mark-pad is .key.sm's side padding. */
+.mark {
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: var(--mark-size); height: var(--mark-size);
+  padding: 0 var(--mark-pad); border-radius: var(--radius-round); background: var(--mark); color: var(--mark-text);
+  font: var(--mark-font-weight) var(--mark-font-size)/1 var(--font-sans); font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 var(--mark-ring) var(--mark-casing), var(--mark-key-shadow);
+}
+.mark.letter { border-radius: var(--mark-letter-radius); }
+.mark.tint {
+  background: var(--mark-tint); color: var(--mark-tint-text);
+  box-shadow: inset 0 0 0 1px var(--mark-tint-line), 0 0 0 var(--mark-ring) var(--mark-casing), var(--mark-key-shadow);
+}
+.mark.inline { --mark-size: 18px; --mark-font-size: var(--size-3xs); --mark-pad: 5px; vertical-align: 1px; }
+
+/* The marks in SVG (marks.ts, Marks.tsx): the geometry is in the attributes, the paint here. */
+.pb-marks .mark-casing { fill: var(--mark-casing); filter: drop-shadow(var(--mark-key-shadow)); }
+.pb-marks .mark-key { fill: var(--mark); }
+.pb-marks .mark-label { fill: var(--mark-text); font-family: var(--font-sans); font-weight: var(--mark-font-weight); font-variant-numeric: tabular-nums; }
+.pb-marks .mark-tinted .mark-key { fill: var(--mark-tint); }
+.pb-marks .mark-tinted .mark-label { fill: var(--mark-tint-text); }
+.pb-marks .mark-tint-line { fill: none; stroke: var(--mark-tint-line); }
+.pb-marks .mark-wire-casing { fill: none; stroke: var(--mark-casing); stroke-linecap: round; stroke-linejoin: round; }
+.pb-marks .mark-head-casing { fill: var(--mark-casing); stroke: var(--mark-casing); stroke-linejoin: round; }
+.pb-marks .mark-wire { fill: none; stroke: var(--mark); stroke-linejoin: round; }
+.pb-marks .mark-head { fill: var(--mark); }
+.pb-marks .mark-box-casing { fill: none; stroke: var(--mark-casing); }
+.pb-marks .mark-outline { fill: none; stroke: var(--mark); }
+.pb-marks .mark-area .mark-outline, .pb-marks .mark-focus .mark-outline { stroke: var(--mark-area); }
+.pb-marks .mark-dim { fill: var(--mark-dim); }
+.pb-marks .mark-glass { fill: var(--mark-glass); }
+.pb-marks .mark-blur { filter: var(--mark-glass-blur); }
+.pb-marks foreignObject { overflow: visible; }
+/* a callout is the kit's toast; a well is the kit's well. Over a screenshot both are drawn at --mark-scale. */
+.mark-callout {
+  position: absolute; width: max-content; box-sizing: border-box; display: flex; align-items: center;
+  gap: calc(var(--mark-callout-gap) * var(--mark-scale));
+  padding: calc(var(--mark-callout-pad-y) * var(--mark-scale)) calc(var(--mark-callout-pad-x) * var(--mark-scale));
+  background: var(--mark-callout-bg); border: calc(1px * var(--mark-scale)) solid var(--mark-callout-line);
+  border-radius: calc(var(--mark-callout-radius) * var(--mark-scale)); box-shadow: var(--mark-callout-shadow);
+  color: var(--mark-callout-text); font: var(--mark-font-weight) calc(var(--mark-font-size) * var(--mark-scale))/1.3 var(--font-sans);
+}
+.mark-callout .mark { zoom: var(--mark-scale); flex: none; }
+.mark-callout-meta { display: block; margin-top: calc(2px * var(--mark-scale)); color: var(--mark-callout-meta); font: 400 calc(var(--size-meta) * var(--mark-scale)) var(--font-mono); }
+.mark-well {
+  width: 100%; height: 100%; box-sizing: border-box; background: var(--mark-redact); box-shadow: var(--mark-redact-shadow);
+  border-radius: calc(var(--mark-redact-radius) * var(--mark-scale));
+}
