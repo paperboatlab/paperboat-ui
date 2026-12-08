@@ -109,6 +109,14 @@
     "./workspace": {
       "types": "./src/workspace/index.ts",
       "default": "./src/workspace/index.ts"
+    },
+    "./webparts": {
+      "types": "./src/webparts/index.ts",
+      "default": "./src/webparts/index.ts"
+    },
+    "./webparts/build": {
+      "types": "./src/webparts/build.d.ts",
+      "default": "./src/webparts/build.js"
     }
   },
   "publishConfig": {
