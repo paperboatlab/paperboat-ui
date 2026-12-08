@@ -13,6 +13,9 @@ export type PackageAddon = {
   goesTo?: Declarer | null;
 };
 
+/** The app a package brings (P9: an app is a package), by its `app` add-on; an app package's `icon` is its app's. */
+export const appOf = (p: Pick<PackageItem, "addons">): string | null => p.addons.find((a) => a.kind === "app")?.name ?? null;
+
 /** The app a package comes with (it pins it): `app` is the app's name, `label` how it is shown. */
 export type PinnedBy = { app: string; label: string; version?: string };
 
@@ -59,8 +62,13 @@ export function goesTo(a: Pick<PackageAddon, "kind" | "goesTo">): string {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const waitingOf = (p: Pick<PackageItem, "addons">) => p.addons.filter((a) => a.state === "pending").length;
 
-/** "0.3.0 · 4 add-ons · 3 examples", or "0.1.0 · 1 add-on waiting". */
+/** "0.3.0 · 4 add-ons · 3 examples", or "0.1.0 · 1 add-on waiting". An app's package: "0.4.0 · the app · 3 examples",
+ *  or its add-ons when it brings more than its app and examples ("0.1.0 · the app · 7 add-ons"). */
 export function packageSummary(p: PackageItem): string {
+  if (appOf(p)) {
+    const more = p.addons.some((a) => a.kind !== "app" && a.kind !== "example");
+    return [p.version, "the app", ...(more ? [plural(p.addons.length, "add-on")] : p.examples ? [plural(p.examples, "example")] : [])].join(" · ");
+  }
   const waiting = waitingOf(p), here = p.addons.length - waiting;
   const parts = [p.version];
   if (here) parts.push(plural(here, "add-on"));
@@ -84,10 +92,13 @@ export function rowEnd(p: PackageItem): RowEnd {
 
 export type PackageGroup<T> = { label: string; packages: T[] };
 
-/** Installed by you, then From your hubs, then Comes with your apps; a group with nothing in it is left out. */
-export function packageGroups<T extends Pick<PackageItem, "pinnedBy" | "fromHub">>(packages: T[]): PackageGroup<T>[] {
+/** Your apps (the packages that bring one), Installed by you, From your hubs, then Comes with your apps; a group with
+ *  nothing in it is left out. */
+export function packageGroups<T extends Pick<PackageItem, "pinnedBy" | "fromHub" | "addons">>(packages: T[]): PackageGroup<T>[] {
+  const app = (p: T) => !p.pinnedBy && !!appOf(p);
   return [
-    { label: "Installed by you", packages: packages.filter((p) => !p.pinnedBy && !p.fromHub) },
+    { label: "Your apps", packages: packages.filter(app) },  // the packages that bring an app, first (P9, M1)
+    { label: "Installed by you", packages: packages.filter((p) => !app(p) && !p.pinnedBy && !p.fromHub) },
     { label: "From your hubs", packages: packages.filter((p) => !p.pinnedBy && p.fromHub) },
     { label: "Comes with your apps", packages: packages.filter((p) => p.pinnedBy) },
   ].filter((g) => g.packages.length);

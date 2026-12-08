@@ -4,21 +4,32 @@
 // unfold, never cut mid-fold), and reduced motion keeps the rest pose. `loop` (About) folds on and on,
 // a second on the finished logo between folds. A click folds it back to the parcel and unfolds it once, as
 // the site's icons do; a click while it plays does nothing.
+// An app the kit has no mark for (P9, paperboat#261) shows its own `icon` (from its app.toml, kept with the install) at
+// the mark's size and corner, still: it has no fold. With none, or one that doesn't load, it is the Paperboat mark.
 import { useEffect, useRef, useState } from "react";
-import { FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
+import { APPS, FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
+
+/** Whether the kit has a mark (and a fold) for this app. */
+export const hasMark = (app: string): app is App => (APPS as readonly string[]).includes(app);
 
 /** A frame of the app's fold (1 the parcel … FRAMES), past the last the rest pose. */
 export const markUrl = (app: App, frame: number) =>
   frame > FRAMES[app] ? new URL(`./marks/${app}/rest.webp`, import.meta.url).href : new URL(`./marks/${app}/${String(frame).padStart(2, "0")}.webp`, import.meta.url).href;
 
-export function AppMark({ app, size = 24, idle = false, loop = false, paused = false, label }: {
-  app: App;
+export function AppMark({ app: name, icon, size = 24, idle = false, loop = false, paused = false, label }: {
+  /** The app's name: one the kit has a mark for, or any other. */
+  app: string;
+  /** The app's own icon (a URL), for an app the kit has no mark for. */
+  icon?: string;
   size?: number;
   idle?: boolean;
   loop?: boolean;
   paused?: boolean;
   label?: string;
 }) {
+  const [failed, setFailed] = useState<string | null>(null);  // the icon that didn't load
+  const app: App = hasMark(name) ? name : "paperboat";
+  const own = !hasMark(name) && icon && failed !== icon ? icon : null;
   const [frame, setFrame] = useState(FRAMES[app] + 1);
   const still = useRef(false);  // hover or click: no new fold; a fold under way turns back at once
   const busy = useRef(false);   // a fold is playing (idle's or a click's)
@@ -37,7 +48,7 @@ export function AppMark({ app, size = 24, idle = false, loop = false, paused = f
   };
 
   useEffect(() => {
-    if (!(idle || loop) || typeof window === "undefined") return;
+    if (own || !(idle || loop) || typeof window === "undefined") return;
     if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f);  // ready before the first fold
     const rest = () => (loop ? 1000 : restMs());
@@ -65,8 +76,10 @@ export function AppMark({ app, size = 24, idle = false, loop = false, paused = f
     };
     tick();
     return () => { clearTimeout(timer); cancelAnimationFrame(raf); busy.current = false; setFrame(FRAMES[app] + 1); };
-  }, [app, idle, loop, paused]);
+  }, [app, own, idle, loop, paused]);
 
+  if (own)
+    return <img className="app-mark own" src={own} width={size} height={size} alt={label ?? ""} draggable={false} onError={() => setFailed(own)} />;
   return (
     <img
       className="app-mark"
