@@ -30,6 +30,49 @@ export class CaptureRefused extends Error {
   }
 }
 
+/** What the browser shared when it wasn't this tab (paperboat-ui#274): the marks name this window's parts, so any
+ *  other surface is stopped at once. `surface` is the catalogue's words for it (kit.msg.capture-not-this-tab). */
+export class CaptureNotThisTab extends Error {
+  readonly surface: string;
+  constructor(surface: string) {
+    super(`The browser shared ${surface}, not this tab`);
+    this.name = "CaptureNotThisTab";
+    this.surface = surface;
+  }
+}
+
+type CaptureHandle = { handle?: string } | null;
+type SharedTrack = MediaStreamTrack & { getCaptureHandle?: () => CaptureHandle };
+
+/** Names this tab for the capture (Capture Handle, where the browser has it): a random handle, which a capture of
+ *  this tab carries and one of another tab doesn't. Null where the browser can't, or not from a frame. */
+function nameThisTab(): string | null {
+  const media = navigator.mediaDevices as MediaDevices & {
+    setCaptureHandleConfig?: (c: { handle: string; exposeOrigin?: boolean; permittedOrigins: string[] }) => void;
+  };
+  if (typeof media.setCaptureHandleConfig !== "function") return null;
+  const handle = `paperboat-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  try {
+    media.setCaptureHandleConfig({ handle, permittedOrigins: [window.location.origin] });
+    return handle;
+  } catch {
+    return null; // an iframe, or a browser that refuses it: the surface alone says
+  }
+}
+
+/** What `track` shares, when it isn't this tab: the screen or a window (its displaySurface), or another tab (a
+ *  handle that isn't `ours`, where the browser gives one); null when it is this tab, or the browser doesn't say. */
+export function notThisTab(track: SharedTrack | undefined, ours: string | null): string | null {
+  if (!track) return "nothing";
+  const surface = (track.getSettings?.() as { displaySurface?: string } | undefined)?.displaySurface;
+  if (surface === "monitor") return "the whole screen";
+  if (surface === "window") return "a window";
+  if (surface !== undefined && surface !== "browser") return "another surface";
+  if (ours && typeof track.getCaptureHandle === "function" && track.getCaptureHandle()?.handle !== ours)
+    return "another tab";
+  return null;
+}
+
 /** Where a frame comes from: the tab's stream, or an app's own (Electron's capturePage) or a test's. */
 export type FrameSource = {
   /** The window now, as a PNG data URL `size` CSS pixels big. */
@@ -43,6 +86,10 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The browser's capture of this tab: asks the user (every time), then gives frames until stopped. */
 export async function tabSource({ pointer = false }: { pointer?: boolean } = {}): Promise<FrameSource> {
   let stream: MediaStream;
+  // a Paperboat window's own shell grants a page only its own window, with no prompt (the Launcher, paperboat#485);
+  // in a browser tab the prompt offers other tabs, windows and the screen too (paperboat-ui#274)
+  const tab = !(window as { paperboatShell?: unknown }).paperboatShell;
+  const ours = tab ? nameThisTab() : null;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       // the page at its own device pixels (a tab's capture is scaled down to a small default otherwise)
@@ -54,14 +101,22 @@ export async function tabSource({ pointer = false }: { pointer?: boolean } = {})
         frameRate: { ideal: 30 },
       } as MediaTrackConstraints,
       audio: false,
+      // this tab first in the prompt (Chrome), this tab among those offered, no screen to pick where the browser can
+      // leave it out, and no switching to another tab once shared
       preferCurrentTab: true,
       selfBrowserSurface: "include",
+      monitorTypeSurfaces: "exclude",
       surfaceSwitching: "exclude",
     } as DisplayMediaStreamOptions);
   } catch (e) {
     const name = (e as Error).name;
     if (name === "NotAllowedError" || name === "AbortError") throw new CaptureRefused();
     throw e;
+  }
+  const other = tab ? notThisTab(stream.getVideoTracks()[0], ours) : null;
+  if (other) {
+    for (const t of stream.getTracks()) t.stop();
+    throw new CaptureNotThisTab(other);
   }
   const video = document.createElement("video");
   video.muted = true;

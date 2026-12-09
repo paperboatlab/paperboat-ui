@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
+import { KIT_MESSAGES, fillMessage } from "../src/catalogue.ts";
 
 const dom = new JSDOM("<!doctype html><html data-theme=light><body><div id=r></div></body></html>", {
   pretendToBeVisual: true,
@@ -210,6 +211,77 @@ test("the prompt refused: nothing was captured, with Try again", async () => {
     assert.equal(n, 2, "Try again asks the browser again");
   } finally {
     await a.unmount();
+  }
+});
+
+// paperboat-ui#274: in a browser tab the share prompt also offers other tabs, windows and the screen. The kit asks for
+// this tab (preferCurrentTab, selfBrowserSurface, no screens where the browser can leave them out), then checks the
+// track: a window or the screen (displaySurface), or a tab that isn't this one (its capture handle), is stopped at
+// once and nothing is captured, with the catalogue's words and Try again.
+test("another tab, a window or the screen shared: the track stopped, nothing captured, the catalogue says why", async () => {
+  const spec = KIT_MESSAGES.find((m) => m.id === ("kit.msg.capture-not-this-tab" as string));
+  assert.ok(spec, "the refusal is the kit catalogue's");
+  const asked: Record<string, unknown>[] = [];
+  let ours = "";
+  let stopped = 0;
+  let shared: () => unknown = () => null;
+  const stream = (settings: Record<string, unknown>, handle?: () => { handle: string } | null) => {
+    const track = {
+      kind: "video",
+      getSettings: () => settings,
+      stop: () => stopped++,
+      ...(handle ? { getCaptureHandle: handle } : {}),
+    };
+    return { getVideoTracks: () => [track], getTracks: () => [track] };
+  };
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      setCaptureHandleConfig: (c: { handle: string }) => {
+        ours = c.handle;
+      },
+      getDisplayMedia: async (o: Record<string, unknown>) => {
+        asked.push(o);
+        return shared();
+      },
+    },
+  });
+  Object.assign(globalThis, { screen: { width: 1280, height: 800 }, devicePixelRatio: 1 });
+  const a = await app({});
+  try {
+    const cases: [string, () => unknown][] = [
+      ["the whole screen", () => stream({ displaySurface: "monitor" })],
+      ["a window", () => stream({ displaySurface: "window" })],
+      ["another tab", () => stream({ displaySurface: "browser" }, () => ({ handle: "another tab's" }))],
+      ["another tab", () => stream({ displaySurface: "browser" }, () => null)],
+    ];
+    for (const [i, [what, next]] of cases.entries()) {
+      shared = next;
+      stopped = 0;
+      if (i === 0) {
+        await a.run("screenshot.annotate");
+        await a.click(a.byText("Capture"));
+      } else await a.click(a.byText("Try again"));
+      const t = a.dialog("Screenshot and annotate");
+      const words = t?.textContent ?? "";
+      assert.ok(
+        words.includes(fillMessage(spec.title, { surface: what })),
+        `${what}: the catalogue's title (${words})`,
+      );
+      if (spec.detail) assert.ok(words.includes(fillMessage(spec.detail, { surface: what })), `${what}: its detail`);
+      assert.equal(stopped, 1, `${what}: its track is stopped`);
+      assert.equal(a.host.querySelector(".shot-window"), null, `${what}: nothing captured`);
+      assert.ok(a.byText("Try again"), "Try again");
+    }
+    assert.ok(ours, "the tab names itself for the capture (setCaptureHandleConfig)");
+    for (const o of asked) {
+      assert.equal(o.preferCurrentTab, true);
+      assert.equal(o.selfBrowserSurface, "include");
+      assert.equal(o.monitorTypeSurfaces, "exclude");
+    }
+  } finally {
+    await a.unmount();
+    delete (navigator as { mediaDevices?: unknown }).mediaDevices;
   }
 });
 

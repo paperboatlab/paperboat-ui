@@ -88,6 +88,13 @@ The scene format is Shots' version 1; `@paperboatlab/ui/annotate/core` is its pa
 `installSceneRunner()` puts the runner on `window.paperboatScenes` for Shots to call. In Electron, the window's
 session needs a `setDisplayMediaRequestHandler` that grants the window's own frame.
 
+In a browser tab the share prompt also offers other tabs, windows and the screen. The kit asks for this tab
+(`preferCurrentTab`, `selfBrowserSurface: "include"`, `monitorTypeSurfaces: "exclude"`), names the tab with a
+capture handle where the browser has one, and checks the track it gets: a window or the screen
+(`getSettings().displaySurface`), or a tab whose capture handle isn't this one's, is stopped at once, nothing is
+captured, and the window says so with `kit.msg.capture-not-this-tab` and Try again. A Paperboat window
+(`window.paperboatShell`) is not checked: its shell grants only the window's own frame.
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the
