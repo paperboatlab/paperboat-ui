@@ -7,7 +7,7 @@ import { Switch } from "../controls/controls.tsx";
 import { minus } from "../values/format.ts";
 import { Instrument } from "./Instrument.tsx";
 import { GRID_BY_SIZE, graphValue, isPicture, readout } from "./readout.ts";
-import type { ScopeChannel } from "../scope/types.ts";
+import type { ScopeChannel } from "./scope/types.ts";
 
 const W = 300,
   H = 100;

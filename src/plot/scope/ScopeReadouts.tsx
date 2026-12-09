@@ -1,8 +1,8 @@
 // What the Scope writes on its screen: the legend along the top (a channel's line, label, value and unit, a button
 // that hides and shows it; in xy, the x channel first), and with the cursors on, their times and each channel's change.
 import type { Shown } from "./data.ts";
-import { formatCoord as fmt } from "./interact.ts";
-import { valueAt } from "./math.ts";
+import { formatCoord as fmt } from "../core/interact.ts";
+import { valueAt } from "../../scope/math.ts";
 import { dashOf, lastOf } from "./traces.ts";
 import type { ScopeChannel, ScopeMode } from "./types.ts";
 
