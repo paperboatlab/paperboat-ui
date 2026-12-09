@@ -923,7 +923,7 @@ function Demo() {
           onClose={() => setEditing(false)}
         >
           <ImageEditor
-            src="out/marks/paperboat/icon.png"
+            src="marks/paperboat/icon.png"
             name="icon.png"
             onCancel={() => setEditing(false)}
             onSave={() => setEditing(false)}

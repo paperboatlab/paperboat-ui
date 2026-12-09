@@ -140,7 +140,7 @@
     "test": "node --test test/*.test.ts test/canvas/*.test.ts test/editor/*.test.ts test/plot/*.test.ts test/stage/*.test.ts",
     "marks": "python3 scripts/marks.py",
     "icons": "python3 scripts/icons.py \"${REBRAND:-../paperboat_design_documents/UI kit and design system/files/rebrand}\"",
-    "demo": "esbuild demo/demo.tsx demo/parts.tsx demo/hub.tsx demo/transfer.tsx demo/example.tsx demo/toolkits.tsx demo/flow.tsx demo/packages.tsx demo/needs.tsx demo/screenshot.tsx --bundle --format=esm --outdir=demo/out --loader:.woff2=file --loader:.woff=file --loader:.ttf=file --jsx=automatic --log-level=warning && cp -r src/marks demo/out/",
+    "demo": "esbuild demo/demo.tsx demo/parts.tsx demo/hub.tsx demo/transfer.tsx demo/example.tsx demo/toolkits.tsx demo/flow.tsx demo/packages.tsx demo/needs.tsx demo/screenshot.tsx --bundle --format=esm --outdir=demo/out --loader:.woff2=file --loader:.woff=file --loader:.ttf=file --jsx=automatic --log-level=warning && cp -r src/marks demo/",
     "docs:export": "node scripts/docs-export.ts"
   },
   "peerDependencies": {
