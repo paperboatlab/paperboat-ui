@@ -264,11 +264,18 @@ async function answerAt(url: string): Promise<"nothing" | "stream" | "other"> {
  *  the page takes it for another's. */
 const REOPENS = 3;
 
+/** How long a broken stream's address is asked what answers there, and how often, before the page decides its server
+ *  stopped (nothing answers) or was replaced (something else does): a refusal of half a second, or two answers in a row
+ *  that aren't an event stream (a 502 from a busy machine), are a blip of the same server (QA of Malachite 0.3.0, N3b);
+ *  a server that stopped is still said within the second (N2). */
+const ASK_MS = 1000, ASK_EVERY_MS = 200;
+
 /** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`): one EventSource for the page however
  *  many listen (a browser allows six connections to a host), closed when the last one stops; it reconnects by
  *  itself, to the same server only: another's hello (ServerHello) closes it for good. Once its server said who it was,
- *  a stream that breaks asks what answers there: nothing is a server that stopped (serverStopped, QA of Malachite 0.3.0
- *  N2: the window says so at once, not when another server comes); a stream that ended for good though an event stream
+ *  a stream that breaks asks what answers there, again for a second while it isn't an event stream (ASK_MS): nothing is
+ *  a server that stopped (serverStopped, QA of Malachite 0.3.0 N2: the window says so then, not when another server
+ *  comes); a stream that ended for good though an event stream
  *  answers is opened again, its hello saying whose it is (one failed reconnect isn't another server, N3); anything else
  *  is not that server either. Each message is JSON; one that isn't is not ours and is skipped. */
 export function eventStream(url = "/events"): Listen {
@@ -294,14 +301,21 @@ export function eventStream(url = "/events"): Listen {
         source.onerror = () => {
           if (server.id === undefined || server.replaced || asking) return;   // a server that never said who it is: as before
           asking = true;
-          void answerAt(url).then((what) => {
+          const until = Date.now() + ASK_MS;
+          const ask = () => void answerAt(url).then((what) => {
+            if (mine.source !== source || server.replaced || streams.get(url) !== mine || source.readyState === 1 /* OPEN */) {
+              asking = false;   // gone, or back by itself: its hello says whose it is
+              return;
+            }
+            // nothing, or no event stream, for a moment yet: ask again before deciding (N3b)
+            if (what !== "stream" && Date.now() < until) return void setTimeout(ask, ASK_EVERY_MS);
             asking = false;
-            if (mine.source !== source || server.replaced || streams.get(url) !== mine) return;
             if (what === "nothing") return replace(url, true);
             if (source.readyState !== 2 /* CLOSED */) return;   // reconnecting by itself: its hello says whose it is
             if (what === "stream" && reopened++ < REOPENS) { source.close(); open(); }
             else replace(url);   // no event stream where its server had one: another app's server, or not one of ours
           });
+          ask();
         };
       };
       open();
