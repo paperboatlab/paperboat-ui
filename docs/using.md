@@ -243,6 +243,11 @@ const r = await readResults(file);
 - **Display units.** A signal's `display_unit`, a view's `display_units`, or the user's choice in the legend (rad/s as
   rpm); `displayChoices(unit)` lists them.
 - `small` makes a thumbnail: no bar, no legend, no pointer.
+- **A live run.** Given a `LiveResults`, the plot follows it as it grows: the last `window` seconds (10 by
+  default; `span="squishing"` for the whole run, also in ⋯), or a trigger's window (`trigger`, the trigger key or T,
+  its level dragged at the plot's right edge). Its status shows after Home; F freezes it, Home follows again. Once
+  the run finished it shows whole; at a replay's playhead (`live.cut(t)`) the window ends there. `onSpan` and
+  `onTrigger` hear the user's changes, for an app that keeps them.
 
 ## Docs
 

@@ -1,8 +1,10 @@
 // ResultsPlot (paperboat-ui#306; the approved mockup results-format-0adc): the mockup's motor step written as a real
 // results file and drawn by the kit. `npm run demo`, then open demo/results.html (?theme=dark). The first plot compares
 // the run with the same run from Julix (bit-identical); + compare adds a run with another gain. Under it, two plots
-// with linked x, and a thumbnail. Narrow the window to see the bar and legend wrap.
-// resultsBrowser.test.ts opens this page too: window.results says what the plots did.
+// with linked x, and a thumbnail; then a live run (stage 7), followed as it runs, and replayed to a playhead after it
+// stopped. Narrow the window to see the bar and legend wrap.
+// resultsBrowser.test.ts opens this page too: window.results says what the plots did, and window.results.live drives
+// the live run (stop its clock, advance it, finish it, cut it at a playhead). ?still keeps the live run's clock off.
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -10,15 +12,24 @@ import "../src/ui.css";
 import type { TomlTable } from "../src/pbr/manifest.ts";
 import { PlotLink } from "../src/plot/core/link.ts";
 import { ResultsPlot, type ResultsPlotFile } from "../src/plot/ResultsPlot.tsx";
+import type { LiveTrigger } from "../src/plot/resultsplot/live.ts";
 import type { Results } from "../src/results/resultsRead.ts";
 import { useTheme } from "../src/theme/theme.tsx";
+import { type MotorLive, motorLive } from "../test/fixtures/motorLive.ts";
 import { motorStep } from "../test/fixtures/motorStep.ts";
 
 const q = new URLSearchParams(location.search);
 const w = window as unknown as {
-  results: { saved: TomlTable[]; ready: boolean; compared: number; errors: string[] };
+  results: {
+    saved: TomlTable[];
+    ready: boolean;
+    compared: number;
+    errors: string[];
+    live?: MotorLive;
+    triggers: (LiveTrigger | undefined)[];
+  };
 };
-w.results = { saved: [], ready: false, compared: 0, errors: [] };
+w.results = { saved: [], ready: false, compared: 0, errors: [], triggers: [] };
 window.addEventListener("error", (e) => w.results.errors.push(`${e.message} ${e.error?.stack ?? ""}`));
 
 const CSS = `
@@ -29,6 +40,7 @@ const CSS = `
 .demo .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .demo .short { height: 260px; }
 .demo .thumb { height: 170px; max-width: 420px; }
+.demo .live-keys { margin-top: 8px; font: var(--size-xs) var(--font-sans); display: flex; gap: 8px; align-items: center; }
 `;
 
 function Page() {
@@ -45,7 +57,7 @@ function Page() {
     });
   }, []);
   if (!runs) return <div className="demo">Writing the results files…</div>;
-  const main: Results = runs[0].results;
+  const main = runs[0].results as Results;
   return (
     <div className="demo">
       <style>{CSS}</style>
@@ -76,6 +88,7 @@ function Page() {
           </div>
         </div>
       </section>
+      <LiveSection />
       <section>
         <h2>Thumbnail</h2>
         <div className="card thumb">
@@ -83,6 +96,59 @@ function Page() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** A live run: followed as it runs (the last 4 s), then stopped and replayed to a playhead. */
+function LiveSection() {
+  const run = useMemo(() => motorLive(), []);
+  const [state, setState] = useState<"running" | "stopped" | "replay">("running");
+  const [playhead, setPlayhead] = useState(0);
+  useEffect(() => {
+    w.results.live = run;
+    run.advance(1.5);
+    if (!q.has("still")) run.start();
+    return () => run.stop();
+  }, [run]);
+  const stop = () => {
+    run.stop();
+    run.results.finish();
+    setPlayhead(run.t);
+    setState("stopped");
+  };
+  return (
+    <section>
+      <h2>Live · a run as it runs, then replayed</h2>
+      <div className="card tall" id="live-plot">
+        <ResultsPlot results={[run.results]} window={4} onTrigger={(t) => w.results.triggers.push(t)} />
+      </div>
+      <div className="live-keys">
+        {state === "running" ? (
+          <button type="button" className="key sm" onClick={stop}>
+            Stop the run
+          </button>
+        ) : (
+          <label>
+            Replay{" "}
+            <input
+              type="range"
+              aria-label="Playhead"
+              min={0}
+              max={run.t}
+              step={0.01}
+              value={playhead}
+              onChange={(e) => {
+                const t = Number(e.target.value);
+                setPlayhead(t);
+                setState("replay");
+                run.results.cut(t >= run.t ? null : t);
+              }}
+            />{" "}
+            {playhead.toFixed(2)} s
+          </label>
+        )}
+      </div>
+    </section>
   );
 }
 

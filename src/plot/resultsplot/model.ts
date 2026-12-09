@@ -3,10 +3,11 @@
 // signal in each file, a difference trace, *bit-identical* by the tables' hashes), the signal picker's tree, and the
 // x–y and fft data.
 import type { TomlTable, TomlValue } from "../../pbr/manifest.ts";
+import { isLive } from "../../results/resultsLive.ts";
 import type { Results, ResultsSignal } from "../../results/resultsRead.ts";
 import { spectrum } from "../../scope/math.ts";
 import { MinMax, upperBound } from "../core/thin.ts";
-import { plots, type Trace, valueAt } from "./traces.ts";
+import { plots, type ResultsInput, type Trace, valueAt } from "./traces.ts";
 import { conversion, convert, shownUnit } from "./units.ts";
 
 export type Range = [number, number];
@@ -39,7 +40,7 @@ const range = (v: TomlValue | undefined): Range | null =>
 const strings = (v: TomlValue | undefined) => (Array.isArray(v) ? v.filter((s) => typeof s === "string") : []);
 
 /** The signals a plot shows first with no view: the first three that plot (the embed's rule). */
-export const firstSignals = (r: Results) =>
+export const firstSignals = (r: ResultsInput) =>
   r.signals
     .filter(plots)
     .slice(0, 3)
@@ -47,7 +48,7 @@ export const firstSignals = (r: Results) =>
 
 /** A `[[results.view]]` (or none: the first three signals, the whole run) as the plot's view. Signals the file
  * doesn't have, or that don't plot, are left out; display units default to each signal's `display_unit`. */
-export function viewFrom(entry: TomlTable | undefined, r: Results): PlotView {
+export function viewFrom(entry: TomlTable | undefined, r: ResultsInput): PlotView {
   const known = (id: string) => {
     const s = r.signal(id);
     return !!s && plots(s);
@@ -213,8 +214,9 @@ function sameTimes(a: ArrayLike<number>, b: ArrayLike<number>, n: number, m: num
 }
 
 /** Whether two results files hold the same tables, bit for bit: every table of each, by id, with the same part hash
- * in its manifest. Null when a table has no hash to compare. */
-export function bitIdentical(a: Results, b: Results): boolean | null {
+ * in its manifest. Null when a table has no hash to compare (and for a live run, which has none yet). */
+export function bitIdentical(a: ResultsInput, b: ResultsInput): boolean | null {
+  if (isLive(a) || isLive(b)) return null;
   const hashes = (r: Results) =>
     new Map(
       r.tables.map((t) => {
@@ -241,7 +243,7 @@ export type PickerRow =
 
 /** The signal picker's tree: the plotted signals by `path` (else id), split at dots, each group before what is in
  * it, in the file's order; filtered by a search over name, id, path and unit (every word must match). */
-export function pickerRows(r: Results, query = ""): PickerRow[] {
+export function pickerRows(r: ResultsInput, query = ""): PickerRow[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const match = (s: ResultsSignal) => {
     const hay = [s.name, s.id, s.path, s.unit].filter(Boolean).join(" ").toLowerCase();

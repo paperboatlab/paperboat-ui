@@ -1,9 +1,9 @@
 // The keys every plot shares, while it has the focus: Z the box zoom tool (again: back to pan), C the two cursors,
 // G the grid, A or Home back to all the data, Escape out of the zoom tool or a pinned point. The Scope's are the
-// same letters (its own until stage 7), with F to freeze and T for the trigger of a live run.
+// same letters, with F to freeze a live run (and follow it again) and T for its trigger.
 
 /** What a key does in a plot. */
-export type PlotKey = "zoom" | "cursors" | "grid" | "home" | "escape";
+export type PlotKey = "zoom" | "cursors" | "grid" | "home" | "escape" | "freeze" | "trigger";
 
 /** The plot's action for a key press, or null when the key is not a plot's (or a field has it). */
 export function plotKey(e: {
@@ -19,5 +19,6 @@ export function plotKey(e: {
   if (e.key === "Home") return "home";
   if (e.key === "Escape") return "escape";
   const k = e.key.toLowerCase();
-  return k === "z" ? "zoom" : k === "c" ? "cursors" : k === "g" ? "grid" : k === "a" ? "home" : null;
+  const keys: Record<string, PlotKey> = { z: "zoom", c: "cursors", g: "grid", a: "home", f: "freeze", t: "trigger" };
+  return keys[k] ?? null;
 }

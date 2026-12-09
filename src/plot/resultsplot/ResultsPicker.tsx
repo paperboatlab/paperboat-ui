@@ -1,7 +1,7 @@
 // The signal picker (Results format, "A signal picker from the manifest"): the file's signals as a tree by `path`, a
 // search over name, id, path and unit, each with its unit and size (rows); a check shows or takes away a signal.
 import { useState } from "react";
-import type { Results } from "../../results/resultsRead.ts";
+import type { ResultsInput } from "./traces.ts";
 import { type PlotView, pickerRows } from "./model.ts";
 
 export function ResultsPicker({
@@ -9,7 +9,7 @@ export function ResultsPicker({
   view,
   onView,
 }: {
-  results: Results;
+  results: ResultsInput;
   view: PlotView;
   onView: (v: PlotView) => void;
 }) {
