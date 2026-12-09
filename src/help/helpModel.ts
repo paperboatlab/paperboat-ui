@@ -1,5 +1,6 @@
 // Help's pure half: the types every app's provider fills in, the F1 command and the matcher.
 import { describe, type Chord, type Command } from "../commands/commands.ts";
+import type { DocsPanelStore } from "./docsPanelModel.ts";
 
 export type HelpItem = { id: string; title: string; kind?: string; summary?: string };
 /** A page: `text` is plain paragraphs ("## " headings, "- " lists, `code` in backticks); `html` is sanitized before it's shown. */
@@ -53,9 +54,10 @@ export function matches(item: HelpItem, query: string): boolean {
  *  to the section that documents it (docs/export.md). One place to change it. */
 export const HELP_DOCS = "https://paperboatlab.org/docs/";
 
-/** A help id: `<app>.<kind>.<name>` (`julix.panel.figure`, `julix.msg.save-failed`). */
-export const HELP_ID = /^[a-z][a-z0-9-]*\.(panel|dialog|page|msg)\.[a-z0-9]+(-[a-z0-9]+)*$/;
-export type HelpKind = "panel" | "dialog" | "page" | "message";
+/** A help id: `<app>.<kind>.<name>` (`julix.panel.figure`, `julix.msg.save-failed`, `simplicial.block.lag`). */
+export const HELP_ID = /^[a-z][a-z0-9-]*\.(panel|dialog|page|block|msg)\.[a-z0-9]+(-[a-z0-9]+)*$/;
+/** `block`: a block of a canvas (Simplicial's), documented by a note of the app's docs hub (Malachite reader). */
+export type HelpKind = "panel" | "dialog" | "page" | "block" | "message";
 
 /** One help id of the app's interface: `parent`, a panel inside a page or a tab in a dialog. In window order. */
 export type HelpEntry = { id: string; kind: Exclude<HelpKind, "message">; title: string; parent?: string };
@@ -78,9 +80,18 @@ export type DocsAt = { app: string; version: string };
 
 /** The F1 key, the same in every app: the docs' page of the panel or dialog with the focus (helpIdAt), in the
  *  browser (a Paperboat window sends a new window there); else, or where `keep` says F1 is the app's own (a script's
- *  text: the language's docs), `fallback`, the app's Help. For the key only: Help… from a menu or Ctrl K opens Help. */
-export function helpAtFocus(docs: DocsAt, fallback: () => void, keep?: (el: Element) => boolean): void {
+ *  text: the language's docs), `fallback`, the app's Help. For the key only: Help… from a menu or Ctrl K opens Help.
+ *  With the app's docs export (`panel`, appDocs' `reader`): the docs panel at the id's page in the export's help.json,
+ *  the browser's page for an id it doesn't have, and with no id at the focus the panel shown or hidden. */
+export function helpAtFocus(
+  docs: DocsAt,
+  fallback: () => void,
+  keep?: (el: Element) => boolean,
+  panel?: DocsPanelStore,
+): void | Promise<void> {
   const id = helpIdAt(typeof document === "undefined" ? null : document.activeElement, keep);
-  if (id) window.open(helpUrl(docs.app, docs.version, id), "_blank", "noopener");
-  else fallback();
+  const browser = (id: string) => void window.open(helpUrl(docs.app, docs.version, id), "_blank", "noopener");
+  if (!panel) return id ? browser(id) : fallback();
+  if (!id) return panel.toggle();
+  return panel.place(id).then((at) => (at ? panel.show(at) : browser(id)));
 }

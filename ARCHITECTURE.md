@@ -44,7 +44,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/stage` | `src/stage/` | The 3D stage on three.js: scene entities, view cube, axes, floor grid. |
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
 | `/media` | `src/media/` | The video and sound player, and the image editor (crop, rotate). |
-| `/reader` | `src/reader/` | Malachite reader's frame and parts: the bar's lockup, the contents, On this page, the page frame, previous and next, the narrow fit ([docs/reader.md](docs/reader.md)). |
+| `/reader` | `src/reader/` | Malachite reader's frame and parts: the bar's lockup, the contents, On this page, the page frame, previous and next, the narrow fit; F1's docs panel and the Docs key ([docs/reader.md](docs/reader.md)). |
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
@@ -69,7 +69,7 @@ modules' names differ only by case or one letter.
 | `commands/` | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
 | `settings/` | Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
 | `feedback/` | Toasts and messages | `Toasts.tsx` / `toastModel.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messagesModel.ts` (compiler messages), `Console.tsx` |
-| `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `aboutModel.ts` |
+| `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `docsPanelModel.ts` (F1's docs panel: its state and the docs export's lookups), `About.tsx` / `aboutModel.ts` |
 | `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notchModel.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
 | `values/` | Values and text | `ValueTable.tsx` / `valueTableModel.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
 | `offers/` | What an app offers the user to open or install | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `PackageOffer.tsx`, `versions.ts`, `WebPageBar.tsx` / `webPage.ts` |

@@ -4,6 +4,10 @@
 // message its server said. The app's own module is data and one call:
 //
 //   export const { HELP, docsAt, toast, failed, f1Key } = appDocs({ app: "articula", version: __DOCS__, ids: INTERFACE, messages: MESSAGES, keep });
+//
+// With `reader` (where the app's docs export is, Malachite reader's site export), F1 opens the docs panel
+// (reader/DocsPanel.tsx) at the page of the id with the focus, and `panel` is its state for DocsPanel and the Docs key.
+import { docsPanel, type DocsReader } from "./docsPanelModel.ts";
 import { HELP_DOCS, helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
 import { messageToast, type MessageParams, type MessageSpec } from "../feedback/catalogue.ts";
 import { catalogue, type Said } from "../messages-server.js";
@@ -26,16 +30,21 @@ export function appDocs<
   messages: M;
   /** Where F1 stays the app's own (a script's text): helpAtFocus's `keep`. */
   keep?: (el: Element) => boolean;
+  /** Where its docs export is (`/docs/`, its own server's copy of its docs hub's site export): F1 opens the docs panel.
+   *  Left out, F1 opens the docs' page on paperboatlab.org in the browser, as before. */
+  reader?: DocsReader;
 }) {
   type Id = M[number]["id"];
   let version = o.version || "next";
   const { spec, say } = catalogue(o.messages);
   const docsAt = (): DocsAt => ({ app: o.app, version });
+  const panel = o.reader ? docsPanel(o.reader) : undefined;
   /** A catalogue message as a toast, its words filled in and Learn more on its page. */
   const toast = (id: Id, params: MessageParams = {}): ToastNews => messageToast(spec(id), params, docsAt());
-  /** F1 (helpAtFocus): the docs' page of the panel, page or dialog with the focus; else `fallback` (the app's Help). */
+  /** F1 (helpAtFocus): the docs' page of the panel, page or dialog with the focus; else `fallback` (the app's Help).
+   *  With `reader`: the docs panel at the id's page, and with no id the panel shown or hidden. */
   const f1 = (fallback: () => void = () => void window.open(home(), "_blank", "noopener")) =>
-    helpAtFocus(docsAt(), fallback, o.keep);
+    helpAtFocus(docsAt(), fallback, o.keep, panel);
   /** The app's docs, their first page, at this version. */
   const home = () => `${HELP_DOCS}${o.app}/${version}/`;
   return {
@@ -82,6 +91,8 @@ export function appDocs<
       };
     },
     f1,
+    /** The docs panel's state, for DocsPanel and DocsKey (@paperboatlab/ui/reader); undefined without `reader`. */
+    panel,
     /** F1 as a window's keydown listener (F1 alone; Help… from a menu or Ctrl K is the app's Help). */
     f1Key: (fallback?: () => void) => (e: KeyboardEvent) => {
       if (e.key !== "F1" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;

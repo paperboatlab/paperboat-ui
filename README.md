@@ -32,7 +32,7 @@ CI ([ci.yml](.github/workflows/ci.yml)) runs these on every push and pull reques
 - [CONTRIBUTING.md](CONTRIBUTING.md): conventions and what to check before a pull request.
 - [ui-example.html](ui-example.html): every token, pattern and component, drawn.
 - [docs/export.md](docs/export.md): what each app exports for its docs.
-- [docs/reader.md](docs/reader.md): Malachite reader's frame and parts (`@paperboatlab/ui/reader`).
+- [docs/reader.md](docs/reader.md): Malachite reader's frame and parts, and F1's docs panel (`@paperboatlab/ui/reader`).
 - User docs for Paperboat and its apps: <https://paperboatlab.org/paperboat/>.
 
 ## Licence

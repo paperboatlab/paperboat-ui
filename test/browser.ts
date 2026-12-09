@@ -41,6 +41,7 @@ const KEYS: Record<string, [string, number]> = {
   End: ["End", 35],
   Enter: ["Enter", 13],
   Escape: ["Escape", 27],
+  F1: ["F1", 112],
   F10: ["F10", 121],
   Home: ["Home", 36],
   Tab: ["Tab", 9],

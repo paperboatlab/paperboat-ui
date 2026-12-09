@@ -4,6 +4,7 @@
 // the contents", which chapters are open on arrival, the lockup the bar shows (Malachite reader, or the hub's own title
 // and icon), the heading On this page marks, and the widths the narrow fit works with. No app logic: the kit draws, the
 // app says what there is.
+import type { ReaderContentsFile } from "../help/docsPanelModel.ts";
 
 /** A page of the contents: a note, named by its title (never its file name), with its pages if it is a chapter or a
  *  section (a folder's index note). `id` is the app's (a path without `.md`, as the site export names its pages). */
@@ -86,6 +87,13 @@ export function openFor(root: ReaderEntry, id: string): Set<string> {
       .filter((e) => e !== root && e.kids?.length)
       .map((e) => e.id),
   );
+}
+
+/** F1's docs panel's foot (DocsPanel): a page's note path and its place, from the export's `reader/contents.json`; the
+ *  path alone until they are read, or when the page isn't in them. */
+export function docsFoot(file: ReaderContentsFile | null, page: string): { path: string; place: string } {
+  const p = file ? placeOf(file.contents as unknown as ReaderContents, page) : null;
+  return { path: p?.page?.path ?? `${page}.md`, place: p?.page ? pageWords(p.at, p.count) : "" };
 }
 
 /** The bar's lockup. With no title (none set, or an empty one) it is the default: Malachite's mark, "Malachite reader",
