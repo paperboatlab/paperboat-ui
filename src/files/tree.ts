@@ -21,6 +21,10 @@ export type FileEntry = {
   parent?: string | null;
   /** A short warning on the row ("pump-rig 0.1.0 not found"), with the warning icon; never red. */
   warn?: string;
+  /** A row that is no file: a line in the host's own list that names none (Malachite's toctree line to no note),
+   *  drawn where the line stands. Its name dashed and its icon faint; it is never dragged, takes no file, and a
+   *  press (or Enter) opens the host's menu for it (`menu`) instead of opening it. */
+  ghost?: boolean;
 };
 
 /** Each entry's folder (undefined at the root), for entries in tree order. */
@@ -60,6 +64,32 @@ export function dropTarget(
   const from = entries.find((e) => e.path === source);
   if (!from || parents.get(from.path)?.path === folder?.path) return { ok: false };
   return { ok: true, folder };
+}
+
+/** Where over a row a drop lands: on its line `before` or `after` it, or `into` the folder that holds it. */
+export type DropSpot = "before" | "after" | "into";
+
+/**
+ * Where a drop at `y` (0 at the row's top, `height` its bottom) lands. Without reordering (`reorder` false) always
+ * `into`, as before; with it, a file's (or a ghost's) upper half is before it and its lower half after it, and a
+ * folder keeps its middle half for `into`, its top and bottom quarters for before and after.
+ */
+export function dropSpot(row: FileEntry, y: number, height: number, reorder: boolean): DropSpot {
+  if (!reorder) return "into";
+  if (row.kind === "folder") return y < height / 4 ? "before" : y > (height * 3) / 4 ? "after" : "into";
+  return y < height / 2 ? "before" : "after";
+}
+
+/** Whether `source` can be put on a line beside `row`: not beside itself, nor among what it holds, nor a ghost moved. */
+export function reorderOk(
+  entries: readonly FileEntry[],
+  parents: Map<string, FileEntry | undefined>,
+  row: FileEntry,
+  source: string,
+): boolean {
+  const from = entries.find((e) => e.path === source);
+  if (!from || from.ghost || row.path === source) return false;
+  return !within(parents, parents.get(row.path), source);
 }
 
 /** The folders that hold `path` ("a/b/c.md" → "a", "a/b"). */

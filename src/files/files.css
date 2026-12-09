@@ -18,6 +18,23 @@
 .file-row .caret { width: 14px; flex: none; display: inline-flex; color: var(--text-muted); }
 .file-row .file-icon { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; }
 .file-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row { position: relative; }
+/* a row that is no file (FileEntry.ghost): a line of the host's list naming none, its name dashed, its icon faint */
+.file-row.ghost .nm {
+  color: var(--text-muted); text-decoration: underline dashed var(--line-strong); text-underline-offset: 3px;
+}
+.file-row.ghost .file-icon { opacity: .55; }
+.file-row.dragged { opacity: .4; }  /* the row being dragged */
+/* a drop between rows (FileActions.onReorder): a 1 px ink line from the icon, a ring at its start (§14) */
+.file-drop-line {
+  position: absolute; right: 6px; height: 0; border-top: 1px solid var(--line-ink); pointer-events: none;
+}
+.file-drop-line.before { top: -1px; }
+.file-drop-line.after { bottom: -2px; }
+.file-drop-line::before {
+  content: ""; position: absolute; left: -4px; top: -3px; width: 5px; height: 5px; border-radius: 50%;
+  border: 1px solid var(--line-ink); background: var(--surface-panel);
+}
 .file-row .k { margin-left: auto; font-size: var(--size-3xs); color: var(--text-muted); }
 .files-empty { margin: 0; padding: var(--space-3); font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .file-menu-scrim { position: fixed; inset: 0; z-index: calc(var(--z-context) - 1); }
