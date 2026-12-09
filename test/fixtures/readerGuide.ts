@@ -52,7 +52,7 @@ export const WIRING_HEADINGS = [
 export function pageOf(id: string, title: string): { html: string; headings: typeof WIRING_HEADINGS } {
   if (id !== "stations/wiring")
     return {
-      html: `<h1>${title}</h1><p>A page of the Simplicial user guide. Previous and next walk the contents in order.</p><h2 id="see">See also</h2><ul><li><a href="#">Wiring a station</a></li></ul>`,
+      html: `<h1>${title}</h1><p>A page of the Simplicial user guide. Previous and next walk the contents in order.</p><h2 id="see">See also</h2><ul><li><a href="stations/wiring.html">Wiring a station</a></li></ul>`,
       headings: [{ id: "see", text: "See also" }],
     };
   const rows = [
@@ -65,7 +65,7 @@ export function pageOf(id: string, title: string): { html: string; headings: typ
     "A port's domain sets its colour and what it may wire to. A signal wire is causal, from one output to any number of inputs; a physical one joins pins of the same domain.";
   return {
     html:
-      `<h1>Wiring a station</h1><p>A wire carries one value from an output port to an input port. Drag from a port to another to draw one; Simplicial routes it round the blocks. This page wires the station of <a href="#">Your first station</a> and checks it against the arithmetic.</p>` +
+      `<h1>Wiring a station</h1><p>A wire carries one value from an output port to an input port. Drag from a port to another to draw one; Simplicial routes it round the blocks. This page wires the station of <a href="getting-started/first-station.html">Your first station</a> and checks it against the arithmetic.</p>` +
       `<h2 id="ports">Ports and what they carry</h2><p>${para}</p><table><thead><tr><th>Port</th><th>Drawn as</th><th>Carries</th><th>Wires to</th></tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>` +
       `<h2 id="lag">The first-order lag</h2><p>The lag passes its input on, scaled by the gain K and slowed by the time constant τ.</p><p>${para}</p><p>${para}</p>` +
       `<h2 id="check">Checking it by hand</h2><p>${para}</p><p>${para}</p><p>${para}</p>`,

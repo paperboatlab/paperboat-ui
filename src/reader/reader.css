@@ -12,7 +12,6 @@
 /* the bar's lockup: "Malachite" semibold, "reader" regular in muted ink (both in the wordmark's face); the hub's own title */
 .pb-reader-bar .wm small { font: 400 var(--size-lg) var(--font-brand); color: var(--text-muted); margin-left: var(--space-1); }
 .pb-reader-icon { width: 26px; height: 26px; border-radius: var(--radius-sm); object-fit: cover; flex: none; }
-.pb-reader-bar .ws-well .pb-icon { color: var(--text-muted); }
 .pb-reader-bar .pb-reader-search {
   min-width: 220px; justify-content: flex-start; color: var(--text-muted); font-weight: 400;
   background: var(--surface-well); box-shadow: var(--well-shadow); border-color: transparent;
