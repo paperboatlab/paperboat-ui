@@ -50,22 +50,51 @@ export function upperBound(t: ArrayLike<number>, x: number, from = 0, to = t.len
 /** A signal's samples on its own time base (times in order, equal times allowed: an event's two rows), with the
  * pyramid that thins it. Made once per signal; `thin` and `extent` are then cheap at any zoom. */
 export class MinMax {
-  readonly t: ArrayLike<number>;
-  readonly v: ArrayLike<number>;
-  readonly n: number;
+  t: ArrayLike<number>;
+  v: ArrayLike<number>;
+  n: number;
   readonly #levels: Level[] = [];
 
-  constructor(t: ArrayLike<number>, v: ArrayLike<number>) {
+  constructor(t: ArrayLike<number>, v: ArrayLike<number>, n = Math.min(t.length, v.length)) {
     this.t = t;
     this.v = v;
-    this.n = Math.min(t.length, v.length);
+    this.n = n;
+    this.#build(0);
+  }
+
+  /** The samples grew (a live run), or were cut back (a replay's playhead): `t` and `v` hold the old ones first, as
+   * they were, then the new (they may be new arrays, a live table's grown storage). Only the blocks from the first
+   * changed sample are made again. */
+  update(t: ArrayLike<number>, v: ArrayLike<number>, n = Math.min(t.length, v.length)) {
+    const from = Math.min(this.n, n);
+    this.t = t;
+    this.v = v;
+    this.n = n;
+    this.#build(from);
+  }
+
+  /** Each level's blocks from the one holding sample `from` on (the first level from the samples, each next one from
+   * the level below), growing the levels' arrays as the samples grow. */
+  #build(from: number) {
+    const v = this.v;
     let size = FAN;
-    // The first level from the samples, each next one from the level below.
     let below: Level | null = null;
-    while (size < this.n) {
+    for (let k = 0; size < this.n; k++, size *= FAN) {
       const count = Math.ceil(this.n / size);
-      const level: Level = { size, lo: new Uint32Array(count), hi: new Uint32Array(count), gap: new Uint8Array(count) };
-      for (let b = 0; b < count; b++) {
+      let level = this.#levels[k];
+      if (!level) {
+        level = { size, lo: new Uint32Array(count), hi: new Uint32Array(count), gap: new Uint8Array(count) };
+        this.#levels.push(level);
+      } else if (level.lo.length < count) {
+        // Room for this many again, so a live run's appends seldom copy.
+        const room = Math.max(count, level.lo.length * 2);
+        const grown = { size, lo: new Uint32Array(room), hi: new Uint32Array(room), gap: new Uint8Array(room) };
+        grown.lo.set(level.lo);
+        grown.hi.set(level.hi);
+        grown.gap.set(level.gap);
+        this.#levels[k] = level = grown;
+      }
+      for (let b = Math.floor(from / size); b < count; b++) {
         let lo = NONE,
           hi = NONE,
           gap = 0;
@@ -81,7 +110,7 @@ export class MinMax {
             if (hi === NONE || x > v[hi]) hi = i;
           }
         } else {
-          const end = Math.min(below.lo.length, (b + 1) * FAN);
+          const end = Math.min(Math.ceil(this.n / below.size), (b + 1) * FAN);
           for (let c = b * FAN; c < end; c++) {
             gap |= below.gap[c];
             const l = below.lo[c],
@@ -95,9 +124,7 @@ export class MinMax {
         level.hi[b] = hi;
         level.gap[b] = gap;
       }
-      this.#levels.push(level);
       below = level;
-      size *= FAN;
     }
   }
 
