@@ -140,3 +140,200 @@ export function checkMethod(e: ZipEntry): void {
       `${e.name} is compressed by method ${e.method}: only stored (0) and deflated (8) are read`,
     );
 }
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+/** A CRC-32 (the zip's) fed in chunks: `crc32(chunk, previous)`, starting from 0. */
+export function crc32(data: Uint8Array, crc = 0): number {
+  let c = ~crc >>> 0;
+  for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
+  return ~c >>> 0;
+}
+
+/** An entry to write: its name, its size, how to open its bytes (more than once for a stored entry: the CRC is taken
+ * before its header), and whether it is deflated. */
+export type ZipSource = {
+  name: string;
+  size: number;
+  deflate: boolean;
+  open: () => Promise<ReadableStream<Uint8Array>>;
+};
+
+// 1980-01-01 00:00 in MS-DOS form: every entry gets it, so the same parts make the same zip (container.md 1.5)
+const DOS_TIME = 0;
+const DOS_DATE = (0 << 9) | (1 << 5) | 1;
+const ZIP64_AT = 0xffffffff - 1024 * 1024; // a part this large (deflate may grow it a little) gets Zip64 records
+
+/** The zip of these entries, in their order, as a stream: a stored entry with its sizes and CRC in its header, a
+ * deflated one (by `CompressionStream("deflate-raw")`) with them in a data descriptor after its data; Zip64 records
+ * where a size, an offset or the count passes the classic limits (on every entry with `zip64`, for a test); UTF-8
+ * names (flag bit 11). */
+export function writeZip(entries: readonly ZipSource[], options: { zip64?: boolean } = {}): ReadableStream<Uint8Array> {
+  const force = !!options.zip64;
+  const utf8 = new TextEncoder();
+  const central: Uint8Array[] = [];
+  let offset = 0;
+  async function* chunks(): AsyncGenerator<Uint8Array> {
+    for (const e of entries) {
+      const name = utf8.encode(e.name);
+      const big = force || e.size >= ZIP64_AT;
+      const flags = 0x0800 | (e.deflate ? 0x0008 : 0);
+      let crc = 0;
+      if (!e.deflate) for await (const c of await e.open()) crc = crc32(c, crc);
+      const start = offset;
+      const local = new DataView(new ArrayBuffer(30 + name.length + (big ? 20 : 0)));
+      local.setUint32(0, LOCAL, true);
+      local.setUint16(4, big ? 45 : 20, true);
+      local.setUint16(6, flags, true);
+      local.setUint16(8, e.deflate ? 8 : 0, true);
+      local.setUint16(10, DOS_TIME, true);
+      local.setUint16(12, DOS_DATE, true);
+      local.setUint32(14, crc, true);
+      local.setUint32(18, e.deflate ? 0 : big ? MAX32 : e.size, true);
+      local.setUint32(22, e.deflate ? 0 : big ? MAX32 : e.size, true);
+      local.setUint16(26, name.length, true);
+      local.setUint16(28, big ? 20 : 0, true);
+      new Uint8Array(local.buffer).set(name, 30);
+      if (big) {
+        local.setUint16(30 + name.length, 1, true);
+        local.setUint16(32 + name.length, 16, true);
+        if (!e.deflate) {
+          local.setBigUint64(34 + name.length, BigInt(e.size), true);
+          local.setBigUint64(42 + name.length, BigInt(e.size), true);
+        }
+      }
+      yield new Uint8Array(local.buffer);
+      offset += local.byteLength;
+      let size = 0;
+      let compressed = 0;
+      let data = await e.open();
+      if (e.deflate) {
+        const counted = data.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>({
+            transform(c, ctl) {
+              crc = crc32(c, crc);
+              size += c.length;
+              ctl.enqueue(c);
+            },
+          }),
+        );
+        data = counted.pipeThrough(
+          new CompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>,
+        );
+      }
+      for await (const c of data) {
+        compressed += c.length;
+        if (!e.deflate) size += c.length;
+        yield c;
+      }
+      offset += compressed;
+      if (size !== e.size) throw new PbrError("io", `${e.name} changed while it was zipped`);
+      if (e.deflate) {
+        const d = new DataView(new ArrayBuffer(big ? 24 : 16));
+        d.setUint32(0, 0x08074b50, true);
+        d.setUint32(4, crc, true);
+        if (big) {
+          d.setBigUint64(8, BigInt(compressed), true);
+          d.setBigUint64(16, BigInt(size), true);
+        } else {
+          d.setUint32(8, compressed, true);
+          d.setUint32(12, size, true);
+        }
+        yield new Uint8Array(d.buffer);
+        offset += d.byteLength;
+      }
+      central.push(centralEntry(name, flags, e.deflate ? 8 : 0, crc, compressed, size, start, force));
+    }
+    const dirOffset = offset;
+    let dirSize = 0;
+    for (const c of central) {
+      yield c;
+      dirSize += c.length;
+    }
+    const count = central.length;
+    const zip64 = force || count >= 0xffff || dirOffset >= MAX32 || dirSize >= MAX32;
+    if (zip64) {
+      const e = new DataView(new ArrayBuffer(56 + 20));
+      e.setUint32(0, EOCD64, true);
+      e.setBigUint64(4, 44n, true);
+      e.setUint16(12, 0x031e, true);
+      e.setUint16(14, 45, true);
+      e.setBigUint64(24, BigInt(count), true);
+      e.setBigUint64(32, BigInt(count), true);
+      e.setBigUint64(40, BigInt(dirSize), true);
+      e.setBigUint64(48, BigInt(dirOffset), true);
+      e.setUint32(56, LOCATOR64, true);
+      e.setBigUint64(64, BigInt(dirOffset + dirSize), true);
+      e.setUint32(72, 1, true);
+      yield new Uint8Array(e.buffer);
+    }
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, EOCD, true);
+    end.setUint16(8, zip64 ? 0xffff : count, true);
+    end.setUint16(10, zip64 ? 0xffff : count, true);
+    end.setUint32(12, zip64 ? MAX32 : dirSize, true);
+    end.setUint32(16, zip64 ? MAX32 : dirOffset, true);
+    yield new Uint8Array(end.buffer);
+  }
+  const it = chunks();
+  return new ReadableStream({
+    async pull(c) {
+      const { done, value } = await it.next();
+      if (done) c.close();
+      else c.enqueue(value);
+    },
+    async cancel() {
+      await it.return(undefined);
+    },
+  });
+}
+
+function centralEntry(
+  name: Uint8Array,
+  flags: number,
+  method: number,
+  crc: number,
+  compressed: number,
+  size: number,
+  at: number,
+  force: boolean,
+) {
+  const over = (x: number) => force || x >= MAX32;
+  const fields = [over(size) ? size : -1, over(compressed) ? compressed : -1, over(at) ? at : -1].filter((x) => x >= 0);
+  const extra = fields.length ? 4 + 8 * fields.length : 0;
+  const d = new DataView(new ArrayBuffer(46 + name.length + extra));
+  d.setUint32(0, CENTRAL, true);
+  d.setUint16(4, 0x031e, true); // made on Unix, so the mode below is read
+  d.setUint16(6, extra ? 45 : 20, true);
+  d.setUint16(8, flags, true);
+  d.setUint16(10, method, true);
+  d.setUint16(12, DOS_TIME, true);
+  d.setUint16(14, DOS_DATE, true);
+  d.setUint32(16, crc, true);
+  d.setUint32(20, over(compressed) ? MAX32 : compressed, true);
+  d.setUint32(24, over(size) ? MAX32 : size, true);
+  d.setUint16(28, name.length, true);
+  d.setUint16(30, extra, true);
+  d.setUint32(38, 0o100644 << 16, true); // a plain file, rw-r--r--
+  d.setUint32(42, over(at) ? MAX32 : at, true);
+  new Uint8Array(d.buffer).set(name, 46);
+  if (extra) {
+    let x = 46 + name.length;
+    d.setUint16(x, 1, true);
+    d.setUint16(x + 2, extra - 4, true);
+    x += 4;
+    for (const f of fields) {
+      d.setBigUint64(x, BigInt(f), true);
+      x += 8;
+    }
+  }
+  return new Uint8Array(d.buffer);
+}
