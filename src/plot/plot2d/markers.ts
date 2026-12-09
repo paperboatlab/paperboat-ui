@@ -14,12 +14,15 @@ export function markerPaths(marker: string, sizePx: number, fill: string) {
             : marker === "none"
               ? ""
               : marker;
-  return (u: uPlot, seriesIdx: number): uPlot.Series.Points.Paths | null => {
-    const [xs, ys] = u.data[seriesIdx] as unknown as [number[], number[]];
-    if (!xs?.length) return null;
-    const scale = u.series[seriesIdx]?.scale ?? "y";
+  // uPlot's data is aligned: x is u.data[0] and this series' y is u.data[seriesIdx], with a gap (null) where another
+  // curve has a point and this one has none. A null path would stop uPlot's whole draw, so none is an empty one.
+  return (u: uPlot, seriesIdx: number, idx0 = 0, idx1 = Number.POSITIVE_INFINITY): uPlot.Series.Points.Paths => {
+    const xs = u.data[0] as ArrayLike<number | null | undefined>;
+    const ys = u.data[seriesIdx] as ArrayLike<number | null | undefined>;
     const strokePath = new Path2D();
     const fillPath = new Path2D();
+    if (!xs?.length || !ys?.length) return { stroke: strokePath, fill: null, flags: 0 };
+    const scale = u.series[seriesIdx]?.scale ?? "y";
     const r = Math.max(1, sizePx / 2);
     const polygon = (x: number, y: number, n: number, rotation: number) => {
       const path = new Path2D();
@@ -33,9 +36,12 @@ export function markerPaths(marker: string, sizePx: number, fill: string) {
       path.closePath();
       return path;
     };
-    for (let i = 0; i < xs.length; i++) {
-      const x = u.valToPos(xs[i], "x", true);
-      const y = u.valToPos(ys[i], scale, true);
+    for (let i = Math.max(0, idx0); i <= Math.min(idx1, xs.length - 1); i++) {
+      const xv = xs[i];
+      const yv = ys[i];
+      if (xv == null || yv == null) continue;
+      const x = u.valToPos(xv, "x", true);
+      const y = u.valToPos(yv, scale, true);
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       if (shape === "o" || shape === "") {
         const p = new Path2D();
