@@ -302,6 +302,9 @@
 .pb-results-grow { flex: 1; }
 .pb-results-pick { display: inline-flex; }
 .pb-results-away { color: var(--text); border-color: var(--line-strong); }
+/* A live run's status after Home: in mono, the accent's text while it follows the run. */
+.pb-results-status { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); padding: 0 6px; }
+.pb-results-status.live, .pb-results-status.armed, .pb-results-status.triggered { color: var(--accent-text); }
 .pb-results-plot { flex: 1; min-height: 120px; position: relative; cursor: grab; }
 .pb-results-plot.tool-zoom { cursor: crosshair; }
 .pb-results.small .pb-results-plot { cursor: default; }
