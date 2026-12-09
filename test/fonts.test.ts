@@ -204,7 +204,7 @@ test("the UI is set in the body face; Funnel Display is --font-brand, used only 
       .split("\n")
       .filter((l) => l.includes("--font-brand"))
       .map((l) => l.split("{")[0].trim()),
-    [".about-lockup", ".win > .bar .wm", '[data-app="malachite"] .cm-live .cm-lp-h'],
+    [".about-lockup", ".win > .bar .wm", '[data-app="malachite"] .cm-live .cm-lp-h', ".pb-reader-bar .wm small"],
   );
 });
 

@@ -9,7 +9,7 @@
 .pb-reader-row > .bay { flex: 1; display: flex; min-width: 0; }
 .pb-reader-row > .panel.side { flex: none; }
 
-/* the bar's lockup: "Malachite" semibold, "reader" regular in muted ink (Funnel Display both); the hub's own title */
+/* the bar's lockup: "Malachite" semibold, "reader" regular in muted ink (both in the wordmark's face); the hub's own title */
 .pb-reader-bar .wm small { font: 400 var(--size-lg) var(--font-brand); color: var(--text-muted); margin-left: var(--space-1); }
 .pb-reader-icon { width: 26px; height: 26px; border-radius: var(--radius-sm); object-fit: cover; flex: none; }
 .pb-reader-bar .ws-well .pb-icon { color: var(--text-muted); }
