@@ -50,7 +50,7 @@ export function WindowKeys() {
     // Animation, which fires no DOM event): placed again where it ends (Morph QA N4)
     for (let el: Element | null = room.current; el; el = el.parentElement)
       for (const a of (el as Element & { getAnimations?: () => Animation[] }).getAnimations?.() ?? [])
-        if (a.playState === "running") void a.finished.then(place, () => {}); // a finished one that fills stays listed
+        if (a.playState === "running") void a.finished.then(place, place); // a filling one stays listed; cancelled: back too
   };
   useLayoutEffect(place);
   useLayoutEffect(() => {
