@@ -158,3 +158,112 @@ export const previewWirePath = (ax: number, ay: number, bx: number, by: number, 
   bx > ax + 4
     ? `M${ax} ${ay}H${(ax + bx) / 2}V${by}H${bx}`
     : `M${ax} ${ay}h8V${Math.max(ay, by) + under}H${bx - 8}V${by}H${bx}`;
+
+/** A plate placed on the sheet: its box (the plate, its caption under it), its type's size, and its ports' heights
+ *  from the plate's top, in order. */
+export type PlacedPlate = {
+  plate: PreviewPlate;
+  left: number;
+  top: number;
+  w: number;
+  h: number;
+  font: number;
+  ins: number[];
+  outs: number[];
+};
+/** The preview at a size: what FlowPreview places and `flowPreviewSvg` draws, so the two agree to the pixel. */
+export type PreviewDrawing = {
+  /** The sheet. */
+  w: number;
+  h: number;
+  /** The flow's scale. */
+  k: number;
+  plates: PlacedPlate[];
+  wires: { d: string; step: boolean; arrow?: string }[];
+  /** `x`, `y`: the stub's port; its name is 48px right of it (out) or ends 40px left of it (in). */
+  stubs: { d: string; x: number; y: number; out: boolean; other: string }[];
+  frames: { id: string; label: string; left: number; top: number; w: number; h: number }[];
+};
+
+const CAPTION = 14;
+
+/** Where everything of `l` goes on a sheet `width` wide, fitted to `maxHeight` at `zoom` 1. Blocks never shrink past
+ *  what their names need (they are placed at the flow's scale, drawn at their own). Null when there is no block. */
+export function previewDrawing(l: PreviewLayout, width: number, maxHeight: number, zoom = 1): PreviewDrawing | null {
+  if (!l.plates.length) return null;
+  // room on screen, whatever the zoom: a stub's name beside its port, a frame's title and a caption under a block
+  const side = l.stubs.length ? 48 + 7.4 * Math.max(...l.stubs.map((x) => x.other.length)) : 24,
+    over = 34,
+    under = 30;
+  const x0 = Math.min(...l.plates.map((p) => p.x)),
+    y0 = Math.min(...l.plates.map((p) => p.y));
+  const fw = Math.max(...l.plates.map((p) => p.x + p.w)) - x0,
+    fh = Math.max(...l.plates.map((p) => p.y + p.h)) - y0;
+  const fit = Math.min(1, (width - 2 * side) / fw, (maxHeight - over - under) / fh),
+    k = fit * zoom,
+    kp = plateScale(l.plates, k, CAPTION);
+  const X = (x: number) => (x - x0) * k + side,
+    Y = (y: number) => (y - y0) * k + over;
+  const by = new Map(l.plates.map((p) => [p.id, p]));
+  const mid = (p: PreviewPlate) => [X(p.x + p.w / 2), Y(p.y + p.h / 2)] as const;
+  const port = (id: string, name: string, out: boolean): [number, number] => {
+    const p = by.get(id)!,
+      ports = out ? p.outs : p.ins,
+      [cx, cy] = mid(p);
+    return [cx + ((out ? 1 : -1) * (p.w * kp)) / 2, cy + portFromMiddle(ports.indexOf(name), ports.length) * kp];
+  };
+  const w = Math.max(width - 2, Math.ceil(fw * k + 2 * side)),
+    h = Math.ceil(fh * k + over + under + ((kp - k) * Math.max(...l.plates.map((p) => p.h))) / 2);
+  const frames = l.frames.map((f) => {
+    const bs = f.plates.map((id) => {
+      const p = by.get(id)!,
+        [cx, cy] = mid(p);
+      return [cx - (p.w * kp) / 2, cy - (p.h * kp) / 2, cx + (p.w * kp) / 2, cy + (p.h * kp) / 2 + 16];
+    });
+    const left = Math.min(...bs.map((b) => b[0])) - 10,
+      top = Math.min(...bs.map((b) => b[1])) - 20;
+    return {
+      id: f.id,
+      label: f.label,
+      left,
+      top,
+      w: Math.max(...bs.map((b) => b[2])) + 10 - left,
+      h: Math.max(...bs.map((b) => b[3])) + 4 - top,
+    };
+  });
+  return {
+    w,
+    h,
+    k,
+    plates: l.plates.map((p) => {
+      const [cx, cy] = mid(p),
+        pw = p.w * kp,
+        ph = p.h * kp;
+      const at = (ports: string[]) => ports.map((_, i) => ph / 2 + portFromMiddle(i, ports.length) * kp);
+      return {
+        plate: p,
+        left: cx - pw / 2,
+        top: cy - ph / 2,
+        w: pw,
+        h: ph,
+        font: Math.max(5.5, 12 * kp),
+        ins: at(p.ins),
+        outs: at(p.outs),
+      };
+    }),
+    wires: l.wires.map((x) => {
+      const [ax, ay] = port(x.from[0], x.from[1], true),
+        [bx, by] = port(x.to[0], x.to[1], false);
+      return {
+        d: previewWirePath(ax, ay, bx, by, 30 * kp),
+        step: x.step,
+        ...(x.step ? { arrow: `M${bx - 6} ${by - 4}L${bx} ${by}L${bx - 6} ${by + 4}z` } : {}),
+      };
+    }),
+    stubs: l.stubs.map((s) => {
+      const [x, y] = port(s.at[0], s.at[1], s.out);
+      return { d: s.out ? `M${x} ${y}h36` : `M${x - 36} ${y}H${x}`, x, y, out: s.out, other: s.other };
+    }),
+    frames,
+  };
+}

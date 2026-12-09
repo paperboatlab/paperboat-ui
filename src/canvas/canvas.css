@@ -387,3 +387,13 @@
 .fp-subsystem-ports.fp-in { align-items: flex-end; }
 .fp-subsystem-ports.fp-in li::after { content: " ●"; }
 .fp-subsystem-ports.fp-out li::before { content: "● "; }
+/* flowPreviewSvg: the same marks as one SVG (a page made without the browser); its fallbacks are in currentColor */
+.fp-svg { display: block; max-width: 100%; height: auto; color: var(--line-ink); font-family: var(--font-sans); }
+.fp-svg-frame rect { stroke: var(--line-strong); stroke-opacity: 1; }
+.fp-svg-frame text, .fp-svg-stub text, .fp-svg-cap { fill: var(--text-muted); fill-opacity: 1; }
+.fp-svg-stub text { font-family: var(--font-mono); }
+.fp-svg-plate { fill: var(--surface-raised); stroke: var(--line-strong); stroke-opacity: 1; }
+.fp-svg-block.fp-group .fp-svg-plate { stroke: var(--line-ink); }
+.fp-svg-shadow { fill: var(--surface-raised); stroke: var(--line-strong); stroke-opacity: 1; }
+.fp-svg-port.fp-in { fill: var(--surface-raised); }
+.fp-svg-type { fill: var(--text); font-family: var(--font-mono); letter-spacing: -0.02em; }
