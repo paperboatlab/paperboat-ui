@@ -192,7 +192,14 @@ export function Plot2D({
     setAtHome(true);
     setPinned(null);
     pinnedRef.current = null;
-    plot.current?.redraw(true);
+    // x back to the data's extent, as uPlot first ranged it (a redraw hands x's range its current, zoomed, ends); and
+    // at once, not in uPlot's next microtask, so the view told below is Home's and not the one before it
+    const u = plot.current;
+    u?.batch(() => {
+      const xs = u.data[0] ?? [];
+      if (xs.length) u.setScale("x", { min: xs[0] as number, max: xs[xs.length - 1] as number });
+      else u.redraw(true);
+    });
     emitView();
   };
   const resetHomeRef = useLatest(resetHome);

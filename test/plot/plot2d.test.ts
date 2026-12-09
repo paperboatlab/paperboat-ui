@@ -146,10 +146,12 @@ test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home
     await press("a");
     const back = (await lastView())!;
     assert.equal(back.atHome, true);
+    assert.deepEqual(back.limits, home, "Home tells the view it went back to, not the one before");
     assert.equal(await has(".pb-plot2d-btn.home-dirty"), false);
     await mouse("mouseMoved", { x: box.x - 40, y: box.y - 40 });
     await sleep(100);
     await snap("home");
+    assert.equal(pixels.home, pixels.start, "Home draws the figure as it first was");
     await noErrors();
   } finally {
     await chrome.close();
