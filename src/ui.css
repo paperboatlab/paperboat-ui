@@ -22,6 +22,7 @@
 @import "./hub/hub.css";
 @import "./workspace/workspace.css";
 @import "./annotate/annotate.css";
+@import "./reader/reader.css";
 @import "./theme/parts.css";
 @import "./theme/themeTransition.css";
 @import "./layout/split.css";
