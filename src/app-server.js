@@ -160,8 +160,24 @@ export function pageHeaders(abs, req) {
   return h;
 }
 
-/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders, or 404. */
+/** Whether the request names this server by its own host: localhost, 127.0.0.1 or [::1], with the port it came in on
+ *  (none only on port 80). Anything else is refused: a site the user visits can point its own name at 127.0.0.1 (DNS
+ *  rebinding) and would read the answer as a same-origin page. */
+export function isOwnHost(req) {
+  const port = req.socket?.localPort;
+  const m = /^(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/i.exec(req.headers.host ?? "");
+  if (!m || !port) return false;
+  return m[2] === undefined ? port === 80 : Number(m[2]) === port;
+}
+
+/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders; 421 for a request
+ *  to another host (isOwnHost), 404 for a file it doesn't serve. */
 export function servePage(req, res, root, pathname) {
+  if (!isOwnHost(req)) {
+    res.writeHead(421, { "content-type": "text/plain; charset=utf-8" });
+    res.end("Misdirected request");
+    return;
+  }
   const abs = root ? pageFile(root, pathname) : null;
   if (!abs) {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });

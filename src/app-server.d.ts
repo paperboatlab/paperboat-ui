@@ -41,7 +41,12 @@ export declare function pageFile(root: string, pathname: string): string | null;
  *  own pages. */
 export declare function pageHeaders(abs: string, req: import("node:http").IncomingMessage): Record<string, string>;
 
-/** Answer a GET (or HEAD) for `/page/<path>` from `root`, the open folder or hub (none: 404). */
+/** Whether the request names this server by its own host (localhost, 127.0.0.1 or [::1], with the port it came in on;
+ *  none only on port 80): a guard against DNS rebinding. */
+export declare function isOwnHost(req: import("node:http").IncomingMessage): boolean;
+
+/** Answer a GET (or HEAD) for `/page/<path>` from `root`, the open folder or hub (none: 404); a request to another
+ *  host (isOwnHost) gets 421. */
 export declare function servePage(
   req: import("node:http").IncomingMessage,
   res: import("node:http").ServerResponse,

@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { PAGE_ROUTE as SERVER_ROUTE, pageFile, servePage } from "../src/app-server.js";
+import { isOwnHost, PAGE_ROUTE as SERVER_ROUTE, pageFile, servePage } from "../src/app-server.js";
 import { isWebPage, PAGE_ROUTE, pageUrl, webPageItem } from "../src/webPage.ts";
 
 test("Open in browser is offered on a web page only, at the server's /page/ URL", () => {
@@ -72,7 +72,35 @@ test("servePage answers with the file's type, sandboxed, and lets only its own p
     });
     assert.equal(other.headers.get("access-control-allow-origin"), null);
     assert.equal((await fetch(`http://${at}/page/missing.html`)).status, 404);
+    // DNS rebinding: another name pointed at 127.0.0.1 gets nothing
+    const as = (host: string) =>
+      new Promise<number>((done, fail) =>
+        http
+          .get(
+            { host: "127.0.0.1", port: Number(at.split(":")[1]), path: "/page/index.html", headers: { host } },
+            (r) => {
+              r.resume();
+              done(r.statusCode!);
+            },
+          )
+          .on("error", fail),
+      );
+    const port = at.split(":")[1];
+    assert.equal(await as(`evil.example:${port}`), 421);
+    assert.equal(await as(`127.0.0.1.evil.example:${port}`), 421);
+    assert.equal(await as("localhost:1"), 421, "another port");
+    assert.equal(await as(`localhost:${port}`), 200);
+    assert.equal(await as(`[::1]:${port}`), 200);
   } finally {
     server.close();
   }
+});
+
+test("isOwnHost takes only localhost, 127.0.0.1 or [::1] with the port the request came in on", () => {
+  const req = (host: string | undefined, localPort = 5173) =>
+    ({ headers: { host }, socket: { localPort } }) as unknown as http.IncomingMessage;
+  for (const h of ["localhost:5173", "127.0.0.1:5173", "[::1]:5173", "LOCALHOST:5173"]) assert.ok(isOwnHost(req(h)), h);
+  for (const h of ["evil.example:5173", "localhost.evil.example:5173", "127.0.0.1:80", "localhost", "", undefined])
+    assert.ok(!isOwnHost(req(h)), String(h));
+  assert.ok(isOwnHost(req("localhost", 80)), "no port on port 80");
 });
