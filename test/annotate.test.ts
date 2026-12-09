@@ -103,14 +103,14 @@ test("the scope takes the screenshot's app in each theme, with the kit's own acc
     assert.match(
       annotate,
       new RegExp(
-        `:root \\.pb-marks\\[data-app="${app}"\\]:not\\(\\.theme-dark\\)\\s*\\{ --accent: ${light.get(app)!.replace(/[()]/g, "\\$&")};`,
+        `:root \\.pb-marks\\[data-app="${app}"\\]:not\\(\\.theme-dark\\)\\s*\\{\\s*--accent: ${light.get(app)!.replace(/[()]/g, "\\$&")};`,
       ),
       `${app}, light`,
     );
     assert.match(
       annotate,
       new RegExp(
-        `:root \\.pb-marks\\.theme-dark\\[data-app="${app}"\\],\\s*:root\\[data-theme="dark"\\] \\.pb-marks\\[data-app="${app}"\\]:not\\(\\.theme-light\\)\\s*\\{ --accent: ${dark.get(app)!.replace(/[()]/g, "\\$&")};`,
+        `:root \\.pb-marks\\.theme-dark\\[data-app="${app}"\\],\\s*:root\\[data-theme="dark"\\] \\.pb-marks\\[data-app="${app}"\\]:not\\(\\.theme-light\\)\\s*\\{\\s*--accent: ${dark.get(app)!.replace(/[()]/g, "\\$&")};`,
       ),
       `${app}, dark`,
     );

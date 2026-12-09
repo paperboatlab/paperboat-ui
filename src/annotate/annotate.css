@@ -72,11 +72,21 @@
 :root .pb-marks[data-app="articula"]:not(.theme-dark)   { --accent: var(--blue-600);      --accent-text: var(--blue-700); }
 :root .pb-marks[data-app="julix"]:not(.theme-dark)      { --accent: var(--purple-600);    --accent-text: var(--purple-600); }
 :root .pb-marks[data-app="malachite"]:not(.theme-dark)  { --accent: var(--green-600);     --accent-text: var(--green-700); }
-:root .pb-marks.theme-dark[data-app="paperboat"],  :root[data-theme="dark"] .pb-marks[data-app="paperboat"]:not(.theme-light)  { --accent: var(--slate-300);     --accent-text: var(--slate-300); }
-:root .pb-marks.theme-dark[data-app="simplicial"], :root[data-theme="dark"] .pb-marks[data-app="simplicial"]:not(.theme-light) { --accent: var(--vermilion-300); --accent-text: var(--vermilion-300); }
-:root .pb-marks.theme-dark[data-app="articula"],   :root[data-theme="dark"] .pb-marks[data-app="articula"]:not(.theme-light)   { --accent: var(--blue-300);      --accent-text: var(--blue-300); }
-:root .pb-marks.theme-dark[data-app="julix"],      :root[data-theme="dark"] .pb-marks[data-app="julix"]:not(.theme-light)      { --accent: var(--purple-300);    --accent-text: var(--purple-300); }
-:root .pb-marks.theme-dark[data-app="malachite"],  :root[data-theme="dark"] .pb-marks[data-app="malachite"]:not(.theme-light)  { --accent: var(--green-300);     --accent-text: var(--green-300); }
+:root .pb-marks.theme-dark[data-app="paperboat"],  :root[data-theme="dark"] .pb-marks[data-app="paperboat"]:not(.theme-light) {
+  --accent: var(--slate-300); --accent-text: var(--slate-300);
+}
+:root .pb-marks.theme-dark[data-app="simplicial"], :root[data-theme="dark"] .pb-marks[data-app="simplicial"]:not(.theme-light) {
+  --accent: var(--vermilion-300); --accent-text: var(--vermilion-300);
+}
+:root .pb-marks.theme-dark[data-app="articula"],   :root[data-theme="dark"] .pb-marks[data-app="articula"]:not(.theme-light) {
+  --accent: var(--blue-300); --accent-text: var(--blue-300);
+}
+:root .pb-marks.theme-dark[data-app="julix"],      :root[data-theme="dark"] .pb-marks[data-app="julix"]:not(.theme-light) {
+  --accent: var(--purple-300); --accent-text: var(--purple-300);
+}
+:root .pb-marks.theme-dark[data-app="malachite"],  :root[data-theme="dark"] .pb-marks[data-app="malachite"]:not(.theme-light) {
+  --accent: var(--green-300); --accent-text: var(--green-300);
+}
 
 /* A marker in HTML: the legend under a figure, and the same number in the docs' text (<span class="pb-marks mark">,
    or a .mark inside a .pb-marks). --mark-pad is .key.sm's side padding. */
@@ -121,7 +131,10 @@
   color: var(--mark-callout-text); font: var(--mark-font-weight) calc(var(--mark-font-size) * var(--mark-scale))/1.3 var(--font-sans);
 }
 .mark-callout .mark { zoom: var(--mark-scale); flex: none; }
-.mark-callout-meta { display: block; margin-top: calc(2px * var(--mark-scale)); color: var(--mark-callout-meta); font: 400 calc(var(--size-meta) * var(--mark-scale)) var(--font-mono); }
+.mark-callout-meta {
+  display: block; margin-top: calc(2px * var(--mark-scale)); color: var(--mark-callout-meta);
+  font: 400 calc(var(--size-meta) * var(--mark-scale)) var(--font-mono);
+}
 .mark-well {
   width: 100%; height: 100%; box-sizing: border-box; background: var(--mark-redact); box-shadow: var(--mark-redact-shadow);
   border-radius: calc(var(--mark-redact-radius) * var(--mark-scale));
@@ -135,35 +148,55 @@
 html.pb-shooting, html.pb-shooting * { transition: none !important; caret-color: transparent !important; }
 html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 
-.shot-form { display: grid; font-family: var(--font-sans); grid-template-columns: max-content 1fr; gap: var(--space-3) var(--space-4); align-items: center; font-size: var(--size-sm); }
+.shot-form {
+  display: grid; font-family: var(--font-sans); grid-template-columns: max-content 1fr;
+  gap: var(--space-3) var(--space-4); align-items: center; font-size: var(--size-sm);
+}
 .shot-field { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .shot-label { font-size: var(--size-2xs); color: var(--text-muted); }
 .shot-note { font-size: var(--size-2xs); color: var(--text-muted); }
 .shot-switch { display: inline-flex; align-items: center; gap: var(--space-2); }
-.shot-info { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: var(--size-2xs); color: var(--text-muted); background: var(--surface-panel); }
+.shot-info {
+  margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  font-size: var(--size-2xs); color: var(--text-muted); background: var(--surface-panel);
+}
 .dialog.shot-ask { width: min(560px, 94vw); }
 .shot-trouble { display: flex; flex-direction: column; gap: var(--space-1); }
 .shot-trouble b { color: var(--text); font-weight: 600; }
 
 .shot-picker { position: fixed; inset: 0; z-index: var(--z-picker); cursor: crosshair; user-select: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .shot-picker > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.shot-picker-bar { position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-3); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); font-size: var(--size-2xs); white-space: nowrap; }
+.shot-picker-bar {
+  position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); display: flex; align-items: center;
+  gap: var(--space-2); padding: 6px var(--space-3); background: var(--surface-raised); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-1); font-size: var(--size-2xs); white-space: nowrap;
+}
 .shot-picker-bar b { color: var(--accent-text); font-weight: 600; }
 .shot-picker-bar kbd { font: var(--size-3xs) var(--font-mono); padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
 .shot-hover, .shot-waiting, .shot-drag { position: absolute; box-sizing: border-box; pointer-events: none; border-radius: var(--radius-md); }
 .shot-hover { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .shot-waiting { outline: 2px dashed var(--text-muted); outline-offset: 2px; background: color-mix(in srgb, var(--surface-raised) 40%, transparent); }
 .shot-drag { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.shot-hover-name { position: absolute; z-index: 1; pointer-events: none; display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; max-width: 360px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); }
+.shot-hover-name {
+  position: absolute; z-index: 1; pointer-events: none; display: flex; flex-direction: column; gap: 2px;
+  padding: 4px 8px; max-width: 360px; background: var(--surface-raised); border: 1px solid var(--line);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+}
 .shot-hover-name b { font: 600 var(--size-2xs) var(--font-sans); color: var(--accent-text); }
 .shot-hover-name span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .dialog.shot-window { font-family: var(--font-sans); width: min(1280px, 94vw); height: min(860px, 92vh); max-height: 92vh; overflow: hidden; }
 .shot-aside { display: inline-flex; align-items: center; gap: var(--space-3); }
 .shot-editor { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 280px; gap: var(--space-3); }
-.shot-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.shot-main {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2);
+  background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
 .shot-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.shot-tool[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised)); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised)); }
+.shot-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised)); color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
+}
 .shot-tools-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
 .shot-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .shot-frame { position: relative; box-shadow: 0 0 0 1px var(--line), var(--shadow-1); }
@@ -171,8 +204,16 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-image svg { display: block; }
 .shot-image.placing { cursor: crosshair; }
 .shot-over { position: absolute; inset: 0; pointer-events: none; }
-.shot-hint { position: absolute; bottom: var(--space-2); left: 50%; transform: translateX(-50%); padding: 4px var(--space-3); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); font-size: var(--size-2xs); color: var(--text-muted); white-space: nowrap; }
-.shot-marks { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.shot-hint {
+  position: absolute; bottom: var(--space-2); left: 50%; transform: translateX(-50%); padding: 4px var(--space-3);
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1); font-size: var(--size-2xs); color: var(--text-muted); white-space: nowrap;
+}
+.shot-marks {
+  min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3); background: var(--surface-panel); border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
 .shot-marks > header { display: flex; align-items: baseline; justify-content: space-between; }
 .shot-marks h3 { margin: 0; font: 600 var(--size-sm) var(--font-sans); }
 .shot-marks small { font: var(--size-meta) var(--font-mono); color: var(--text-muted); }
@@ -181,9 +222,16 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-mark { display: flex; flex-direction: column; gap: 6px; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-lg); }
 .shot-mark.sel { background: var(--surface-raised); border-color: var(--line); }
 .shot-mark.waiting { border: 1px dashed var(--line-strong); }
-.shot-mark-head { display: flex; align-items: flex-start; gap: var(--space-2); padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.shot-mark-head {
+  display: flex; align-items: flex-start; gap: var(--space-2); padding: 0; border: 0; background: none; color: inherit;
+  text-align: left; cursor: pointer; font: inherit;
+}
 .shot-mark-head .mark { flex: none; }
-.shot-chip { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); font: 600 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.shot-chip {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); font: 600 var(--size-2xs) var(--font-sans);
+  color: var(--text-muted);
+}
 .shot-mark-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .shot-mark-txt b { font-weight: 600; font-size: var(--size-xs); }
 .shot-mark-txt code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -192,5 +240,8 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-delete { align-self: flex-start; }
 .dialog.shot-save { width: min(520px, 94vw); }
 .shot-folder { font: var(--size-xs) var(--font-mono); }
-.shot-writes { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
+.shot-writes {
+  display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel);
+}
 .shot-writes code { font: var(--size-3xs) var(--font-mono); }

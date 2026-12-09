@@ -286,5 +286,5 @@ test("the CSS: the foot pushed left; each look as the dialogs drew it", () => {
     css,
     /\.choice-list\.pick \.choice-row input \{ position: absolute; opacity: 0; pointer-events: none; \}/,
   );
-  assert.match(css, /\.choice-list\.pick \.choice-row\.on \{ background: color-mix/);
+  assert.match(css, /\.choice-list\.pick \.choice-row\.on \{\s*background: color-mix/);
 });

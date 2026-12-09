@@ -8,7 +8,10 @@
 }
 .file-row:hover { background: var(--surface-sunken); color: var(--text); }
 .file-row:focus-visible { outline-offset: -2px; }
-.file-row.on { background: color-mix(in srgb, var(--accent) var(--tint), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }  /* tinted, never a bar beside it */
+.file-row.on {
+  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}  /* tinted, never a bar beside it */
 .file-row.on .nm { font-weight: 500; }
 .file-row.drop-target { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line-ink); }  /* the folder a drop lands in */
 .file-row.drop-inside { background: var(--surface-sunken); }  /* and what it already holds: dropping on any of these lands there too */
@@ -24,24 +27,37 @@
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
   box-shadow: var(--shadow-1);
 }
-.file-menu button { border: 0; background: none; padding: 6px 10px; border-radius: 5px; text-align: left; font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer; }
+.file-menu button {
+  border: 0; background: none; padding: 6px 10px; border-radius: 5px; text-align: left;
+  font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer;
+}
 .file-menu button:hover { background: var(--surface-sunken); }
 .file-menu button.danger { color: var(--danger-text); }
 .file-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 /* the app's own menu: the kit's Menu under a head that names the file */
 .file-menu.own { padding: 0; background: none; border: 0; box-shadow: none; width: 280px; }
 .file-menu.own .menu { position: static; width: 100%; box-sizing: border-box; border-top-left-radius: 0; border-top-right-radius: 0; }
-.file-menu-head { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface-raised); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0; font: var(--size-meta) var(--font-mono); color: var(--text-muted); box-shadow: var(--shadow-1); }
+.file-menu-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface-raised);
+  border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0;
+  font: var(--size-meta) var(--font-mono); color: var(--text-muted); box-shadow: var(--shadow-1);
+}
 
 /* The rail: tab strip, body (the files panel and any other tab), and a standing tab when folded.
    The app places the rail and sizes it; folded, it should give the rail ~30px. */
 .file-rail { position: relative; display: flex; flex-direction: column; min-height: 0; }
-.file-rail-tabs { display: flex; align-items: center; gap: var(--space-3); min-height: var(--panel-head-height); padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--surface-raised); }
+.file-rail-tabs {
+  display: flex; align-items: center; gap: var(--space-3); min-height: var(--panel-head-height);
+  padding: 0 var(--space-3); border-bottom: 1px solid var(--line); background: var(--surface-raised);
+}
 .file-rail-tab { border: 0; background: none; padding: 0; font: var(--size-sm) var(--font-sans); color: var(--text-muted); cursor: pointer; }
 .file-rail-tab:hover { color: var(--text); }
 .file-rail-tab { position: relative; height: 100%; display: inline-flex; align-items: center; }
 .file-rail-tab.on { color: var(--text); }
-.file-rail-tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }  /* tabs are underlined */
+.file-rail-tab.on::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--accent);
+}  /* tabs are underlined */
 /* One size in every app, above an app's own .key.sm. */
 .file-rail-tabs .key.rail-add { margin-left: auto; height: 22px; min-width: 24px; padding: 0 6px; }
 .rail-add + .panel-toggle { margin-left: 2px; }
@@ -49,15 +65,25 @@
 .file-rail-body { flex: 1; min-height: 0; display: flex; min-width: 0; }
 .file-rail-body > [hidden] { display: none; }
 .files-panel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.files-head { display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box; height: var(--panel-head-height); padding: 0 6px 0 12px; border-bottom: 1px solid var(--line); }
+.files-head {
+  display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box; height: var(--panel-head-height);
+  padding: 0 6px 0 12px; border-bottom: 1px solid var(--line);
+}
 .files-head .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--size-sm) var(--font-display); }
 .files-head .lbl { margin-left: auto; white-space: nowrap; }
 .files-foot { margin: 0; padding: 6px var(--space-3); border-top: 1px solid var(--line); font: 400 var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 
 /* Fold: the chevron in the strip, and the standing tab that brings the rail back. */
-.panel-toggle { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-muted); display: inline-grid; place-items: center; cursor: pointer; transition: background var(--motion), color var(--motion); }
+.panel-toggle {
+  flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none;
+  color: var(--text-muted); display: inline-grid; place-items: center; cursor: pointer;
+  transition: background var(--motion), color var(--motion);
+}
 .panel-toggle:hover { color: var(--text); background: var(--surface-sunken); }
-.panel-toggle svg, .panel-stand svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.panel-toggle svg, .panel-stand svg {
+  width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .panel-stand {
   position: absolute; inset: 4px; z-index: 2;
   display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 7px 0;
@@ -67,15 +93,23 @@
   transition: opacity var(--motion), visibility 0s linear 150ms;
 }
 .panel-stand:hover { color: var(--text); }
-.panel-stand span { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 var(--size-xs) var(--font-sans); }  /* the slim bar of §10: the name up the edge */
+.panel-stand span {
+  writing-mode: vertical-rl; transform: rotate(180deg); font: 500 var(--size-xs) var(--font-sans);
+}  /* the slim bar of §10: the name up the edge */
 .rail > .rail-tabs, .rail > .file-rail-body { transition: opacity var(--motion); }
-.rail.collapsed > .rail-tabs, .rail.collapsed > .file-rail-body { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--motion), visibility 0s linear 150ms; }
+.rail.collapsed > .rail-tabs, .rail.collapsed > .file-rail-body {
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity var(--motion), visibility 0s linear 150ms;
+}
 .file-rail.collapsed > .panel-stand { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--motion), visibility 0s; }
 @media (prefers-reduced-motion: reduce) {
   .rail > .rail-tabs, .rail > .file-rail-body, .panel-stand { transition: none !important; }
 }
 /* a row's warning (FileEntry.warn): the warning icon and a word, in muted ink, never red */
-.file-warn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-warn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+  font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis;
+}
 .file-warn .pb-icon { flex: none; }
 
 /* The trash list (Trash.tsx, the Undo history note): newest first, where it was · when · who, Restore and Delete forever. */
@@ -91,7 +125,10 @@
 .trash-row .tn b { font-weight: 500; font-size: var(--size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trash-row .tn small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .trash-row .tk { display: flex; align-items: center; gap: 6px; flex: none; }
-.trash-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; margin-top: 6px; border-top: 1px solid var(--line); font: var(--size-xs) var(--font-sans); color: var(--text-muted); }
+.trash-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; margin-top: 6px;
+  border-top: 1px solid var(--line); font: var(--size-xs) var(--font-sans); color: var(--text-muted);
+}
 /* Files › ⋯ › Trash (n)… (TrashDialog): the list in a dialog of its width; the folder and how long it keeps, beside the title */
 .dialog.trash-dialog { width: min(520px, calc(100vw / var(--page-zoom, 1) - 32px)); }
 .trash-dialog .dialog-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
