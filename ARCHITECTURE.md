@@ -39,7 +39,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/toolkits` | `src/toolkits/` | Toolkits and their blocks, as lists and cards. |
 | `/webparts` | `src/webparts/index.ts` | Loads the UI that installed toolkits bring into an app's page. |
 | `/webparts/build` | `src/webparts/build.js` | Node only: the build half of web parts (shared modules and the import map). |
-| `/plot` | `src/plot/` | Plots (`Plot2D`, heat maps, scatter, sparkline), colour maps, ticks, the Board's instruments. |
+| `/plot` | `src/plot/` | Plots (`Plot2D`, heat maps, scatter, sparkline), colour maps, ticks, the Board's instruments. `core/`: what the plots share (`thin.ts`: min and max per pixel, from a pyramid built once per signal); `resultsplot/`: `ResultsPlot`'s parts (`traces.ts`: a results file's signals, each on its own time base). |
 | `/scope` | `src/scope/` | The Scope, the live study instrument (also re-exported from `/plot`). |
 | `/stage` | `src/stage/` | The 3D stage on three.js: scene entities, view cube, axes, floor grid. |
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
