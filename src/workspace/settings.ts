@@ -2,6 +2,7 @@
 // and the Launcher, keyed as here ("theme", "malachite.noteSize"). The file is read through this schema (a value it
 // doesn't take falls back to its default), written as a patch of the keys that changed (last writer wins per key),
 // and the Settings pane draws its rows from it. A new setting is one entry below; no app changes.
+// The app's server, which reads and writes the file for the page, is reached through server.ts.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Theme } from "../theme.tsx";
 import { SCALES, type Scale } from "../scale.ts";

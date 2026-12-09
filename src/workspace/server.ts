@@ -1,3 +1,9 @@
+// The page and the server it came from: which server answers (each says who it is, with a new id each time it
+// starts), whether another took its place or it stopped, `serverFetch`, which never talks to another, and one shared
+// event stream per server. What the page knows is module-level state, one copy per page, in two maps keyed by the URL
+// that names a server (its event stream, its socket, "/" for the page's own): `servers` (who answered, and whether it
+// was replaced or stopped) and `streams` (one EventSource per event stream, however many listen to it).
+// `ServerGone.tsx` draws what the user sees when the server is gone.
 /** Listen to a server's event stream: `on` gets each event's JSON (one that isn't JSON is skipped); returns stop. */
 export type Listen = (on: (event: any) => void) => () => void;
 
