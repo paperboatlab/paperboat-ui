@@ -10,7 +10,8 @@
 // alone, in the screen's inks, its state the instrument's (resultsplot/screen.ts).
 // Its parts are in resultsplot/: the traces (traces.ts), what it shows (model.ts, display units in units.ts), what it
 // draws on the canvas (draw.ts) and around it (ResultsBar.tsx, ResultsLegend.tsx, ResultsPicker.tsx). The interaction
-// is the kit's shared core (core/), with Plot2D's.
+// is the kit's shared core (core/), with Plot2D's. ⋯ › Export and Import (stage 8) are ResultsExport.tsx: Results,
+// CSV, MAT, the picture (results/svg.ts, the same drawing as the static form) and Copy picture (Ctrl Shift C).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
