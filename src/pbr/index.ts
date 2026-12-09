@@ -39,4 +39,16 @@ export {
   type ReadPbrOptions,
 } from "./container.ts";
 export { checkClashes, checkPath, pathProblem } from "./paths.ts";
-export { readZipDirectory, zipEntryStream, type ZipEntry } from "./zip.ts";
+export { crc32, readZipDirectory, writeZip, zipEntryStream, type ZipEntry, type ZipSource } from "./zip.ts";
+export {
+  isTextType,
+  memoryStore,
+  PbrWriter,
+  rewritePbr,
+  type MemoryStore,
+  type PbrChange,
+  type PbrPartInfo,
+  type PbrPartWriter,
+  type PbrStore,
+  type PbrWritten,
+} from "./write.ts";
