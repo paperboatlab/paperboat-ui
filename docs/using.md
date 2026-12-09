@@ -108,6 +108,8 @@ capture handle where the browser has one, and checks the track it gets: a window
 (`getSettings().displaySurface`), or a tab whose capture handle isn't this one's, is stopped at once, nothing is
 captured, and the window says so with `kit.msg.capture-not-this-tab` and Try again. A Paperboat window
 (`window.paperboatShell`) is not checked: its shell grants only the window's own frame.
+The capture dialog says the browser asks first only in a browser tab; in a Paperboat window it says that only the
+window is captured (`asks` in the options says either way).
 
 What a server accepts from Save is one rule, exported as data beside `shotFiles`: a path `isShotPath` takes
 (`screenshots/<name>.webp`, `.png` or `.scene.toml`, the name of letters, digits, `_ . -`, not starting with a dot),

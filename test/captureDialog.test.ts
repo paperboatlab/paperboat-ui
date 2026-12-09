@@ -1,6 +1,6 @@
 // The Screenshot capture dialog (paperboat QA of 0.6.0, N5 and N9): it opens with the focus on Capture, so Enter
 // captures as its key says (the focus was on ×, and Enter closed it with nothing captured); and it says the browser
-// asks first only where one does, never in the Launcher or a window it opened (Electron). Driven in jsdom.
+// asks first only where one does, never in a Paperboat window (the Launcher, a window it opened). Driven in jsdom.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -78,4 +78,13 @@ test("the capture dialog says the browser asks first only where it does", async 
   assert.doesNotMatch(said, /browser asks/);
   assert.match(said, /Only this window is captured/);
   await close();
+  // by default: a browser tab asks; a Paperboat window (the Launcher, a window it opened) doesn't
+  ({ dialog, close } = await ask({}));
+  assert.match(dialog.querySelector(".shot-info")?.textContent ?? "", /Your browser asks first/);
+  await close();
+  Object.assign(dom.window, { paperboatShell: {} });
+  ({ dialog, close } = await ask({}));
+  assert.match(dialog.querySelector(".shot-info")?.textContent ?? "", /Only this window is captured/);
+  await close();
+  Reflect.deleteProperty(dom.window, "paperboatShell");
 });
