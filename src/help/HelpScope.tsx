@@ -1,8 +1,8 @@
 // A help id for a kit dialog the app shows (Settings, Connect to a hub, the trash): the dialog inside takes it as its
-// `data-help`, so F1 on it opens its page in the app's docs (help.ts helpIdAt, docs/export.md). And the app's docs
+// `data-help`, so F1 on it opens its page in the app's docs (helpModel.ts helpIdAt, docs/export.md). And the app's docs
 // for the kit's own messages: under a DocsScope, a kit toast's Learn more opens its entry in the app's Messages.
 import { createContext, useContext, type ReactNode } from "react";
-import { helpUrl, type DocsAt } from "./help.ts";
+import { helpUrl, type DocsAt } from "./helpModel.ts";
 
 const HelpId = createContext<string | undefined>(undefined);
 

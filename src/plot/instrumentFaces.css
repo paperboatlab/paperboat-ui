@@ -1,4 +1,4 @@
-/* The Board's instrument faces (instruments.tsx), on the Instrument frame's black screen (scope.css). Tokens only:
+/* The Board's instrument faces (InstrumentFaces.tsx), on the Instrument frame's black screen (scope.css). Tokens only:
    no hex, no --signal. A host cell with size-large / size-xlarge grows the readouts. */
 
 .instrument.graph svg { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }

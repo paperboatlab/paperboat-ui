@@ -4,9 +4,9 @@
 import { Fragment, useMemo, type KeyboardEvent, type ReactNode } from "react";
 import { sanitizeHtml } from "../help/Help.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import { Pill, Tag } from "../controls/Pill.tsx";
-import { shortRepo, toolkitGroups, toolkitState, type Toolkit } from "./toolkits.ts";
+import { shortRepo, toolkitGroups, toolkitState, type Toolkit } from "./toolkitsModel.ts";
 
 /** The toolkit's mark: a registered icon (the open box by default) in a tile, dashed while it isn't installed; `art`, the
  *  toolkit's own icon, in its place when it has one. `big` in a head. */

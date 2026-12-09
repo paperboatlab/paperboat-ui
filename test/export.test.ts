@@ -21,13 +21,13 @@ import {
   messagesExport,
   settingsExport,
 } from "../src/export/docs.ts";
-import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help/help.ts";
+import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help/helpModel.ts";
 import { runDocsExport, staleExport, writeExport } from "../src/export/files.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/feedback/catalogue.ts";
-import { copiedToast, failedToast } from "../src/feedback/toast.ts";
+import { copiedToast, failedToast } from "../src/feedback/toastModel.ts";
 import { FONT_SIZES } from "../src/settings/editorChoices.ts";
 import { searchCommand, type Command } from "../src/commands/commands.ts";
-import { fileMenu } from "../src/workspace/workspace.ts";
+import { fileMenu } from "../src/workspace/workspaceModel.ts";
 
 const none = () => {};
 const menus = [
@@ -217,7 +217,7 @@ test("the kit shows its toasts from its catalogue: no words of their own in the 
       `${m.id}: its {values} and params`,
     );
   }
-  // failed and copied are made by failedToast and copiedToast (toast.ts), which name them by their ids
+  // failed and copied are made by failedToast and copiedToast (toastModel.ts), which name them by their ids
   assert.deepEqual(
     KIT_MESSAGES.map((m) => m.id).filter((id) => !used.has(id)),
     [],

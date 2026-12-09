@@ -106,7 +106,7 @@ span.msg-source { cursor: default; }
 }
 .run-options input:disabled, .run-options select:disabled { opacity: 0.45; }
 
-/* the notch (Notch.tsx, notch.ts; paperboat-ui#119): the frame itself in a bay's edge. One path in the frame's surface
+/* the notch (Notch.tsx, notchModel.ts; paperboat-ui#119): the frame itself in a bay's edge. One path in the frame's surface
    covers the bay's border; a second carries the border round it. Its layer is fixed (the bay's overflow can't clip it) */
 .notch-mark { display: contents; }
 .notch { position: fixed; z-index: var(--z-run); pointer-events: none; --notch-move: 320ms cubic-bezier(.2, .8, .2, 1); }

@@ -1,6 +1,6 @@
-// An icon from the registry (icons.ts, generated from agent-docs/rebrand/icons.toml): one icon, one
+// An icon from the registry (iconSet.ts, generated from agent-docs/rebrand/icons.toml): one icon, one
 // meaning. An icon that isn't registered can't be named here; register it first (GUIDELINES §4).
-import { ICONS, type IconName } from "./icons.ts";
+import { ICONS, type IconName } from "./iconSet.ts";
 
 export function Icon({
   name,

@@ -50,5 +50,5 @@ export {
   type PreviewPlate,
   type PreviewStub,
   type PreviewWire,
-} from "./flowPreview.ts";
+} from "./flowPreviewModel.ts";
 export { FlowPreview, SubsystemPlate, type FlowPreviewProps } from "./FlowPreview.tsx";

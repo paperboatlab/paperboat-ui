@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
-import { keySize, maxSize, resolveSize, SPLIT_SNAP, SPLIT_STEP, SPLIT_STEP_BIG } from "../src/layout/split.ts";
+import { keySize, maxSize, resolveSize, SPLIT_SNAP, SPLIT_STEP, SPLIT_STEP_BIG } from "../src/layout/splitModel.ts";
 
 const L = { min: 200, otherMin: 240, total: 1000 }; // Julix: plots at least 200, the editor at least 240
 

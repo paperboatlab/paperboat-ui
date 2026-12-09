@@ -4,10 +4,10 @@
 // message its server said. The app's own module is data and one call:
 //
 //   export const { HELP, docsAt, toast, failed, f1Key } = appDocs({ app: "articula", version: __DOCS__, ids: INTERFACE, messages: MESSAGES, keep });
-import { HELP_DOCS, helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./help.ts";
+import { HELP_DOCS, helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
 import { messageToast, type MessageParams, type MessageSpec } from "../feedback/catalogue.ts";
 import { catalogue, type Said } from "../messages-server.js";
-import type { ToastNews } from "../feedback/toast.ts";
+import type { ToastNews } from "../feedback/toastModel.ts";
 
 type Name<A extends string, T extends string> = T extends `${A}.${string}.${infer N}` ? N : never;
 

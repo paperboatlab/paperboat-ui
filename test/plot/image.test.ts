@@ -1,4 +1,4 @@
-// The Image face (instruments.tsx): a picture an app's monitor receives as an image's data URL, drawn on the screen.
+// The Image face (InstrumentFaces.tsx): a picture an app's monitor receives as an image's data URL, drawn on the screen.
 // Simplicial's opencv toolkit sends its view blocks' frames that way; a Board that has no adapter for the block (its
 // station runs from its module, the toolkit's web part not installed) still shows them as pictures, not as text.
 import assert from "node:assert/strict";

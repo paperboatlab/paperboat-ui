@@ -4,7 +4,7 @@
 // shortcuts page is built here from the app's command registry, so it can't drift from the menus.
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import type { Command } from "../commands/commands.ts";
-import { matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./help.ts";
+import { matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 
 const DROP = "script, style, iframe, object, embed, link, meta, form, input, button, textarea, select, base";

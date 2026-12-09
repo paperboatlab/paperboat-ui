@@ -3,7 +3,7 @@
 // sessions, `paperboat session list --json`) and its recent files (the store every app shares). Pure: the app draws
 // them with WorkspaceWell's `onFiles`, HubFiles and AppSwitcher.
 import type { Chord, Command } from "../commands/commands.ts";
-import type { RecentEntry } from "./workspace.ts";
+import type { RecentEntry } from "./workspaceModel.ts";
 
 /** One running app as `paperboat session list --json` gives it: `project`, the folder or hub it works in. */
 export type AppSession = { id: string; app: string; url: string; project?: string; started?: number };

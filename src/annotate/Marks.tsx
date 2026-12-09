@@ -1,6 +1,6 @@
 // The annotation marks as React (ui-example.html §15), for the docs' editor and pages: SVG parts to put in an
 // `<svg className="pb-marks theme-dark" data-app="julix">` over the screenshot, in its pixels. The geometry is
-// marks.ts's, the paint annotate.css's. `scale` defaults to the Large interface scale (MARK_SCALE).
+// marksModel.ts's, the paint annotate.css's. `scale` defaults to the Large interface scale (MARK_SCALE).
 import { useId, type CSSProperties, type ReactNode } from "react";
 import {
   arrowPath,
@@ -16,7 +16,7 @@ import {
   type Point,
   type Rect,
   type RoundBox,
-} from "./marks.ts";
+} from "./marksModel.ts";
 
 type Scaled = { scale?: number };
 /** A scale other than annotate.css's, set on the mark so the CSS-drawn parts (callout, well) agree. */

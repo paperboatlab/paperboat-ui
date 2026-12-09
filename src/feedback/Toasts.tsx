@@ -25,7 +25,7 @@ import {
   type Note,
   type NoteAction,
   type ToastState,
-} from "./toast.ts";
+} from "./toastModel.ts";
 
 export type Toast = {
   id: number;

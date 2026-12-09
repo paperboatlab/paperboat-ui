@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dismissOnEscape, dismissOnPress, FLOATS_FROM_FIELD, type DismissLayer } from "../src/dialogs/dismiss.ts";
+import { dismissOnEscape, dismissOnPress, FLOATS_FROM_FIELD, type DismissLayer } from "../src/dialogs/dismissModel.ts";
 
 const target = (id: string) => ({ id }) as unknown as EventTarget;
 const inside =

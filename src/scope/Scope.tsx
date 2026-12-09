@@ -30,7 +30,7 @@ import { lastOf, scopeSeries } from "./traces.ts";
 import type { ScopeChannel as Channel, ScopeSettings, ScopeTool, TapPort } from "./types.ts";
 import { useCaptionFold } from "./useCaptionFold.ts";
 import { type ScopeView, useScopePointer } from "./useScopePointer.ts";
-import { scopeWidget } from "./widget.ts";
+import { scopeWidget } from "./scopeWidget.ts";
 
 export type { DrawStyle, ScopeMode, ScopeSettings, ScopeTool, TimeSpanMode, Trigger } from "./types.ts";
 

@@ -16,7 +16,7 @@ export type ToastState = "working" | "done" | "warning" | "failed";
 /** A key on a toast, under its words (Save, Review): a follow-up, never a question. One may be primary. */
 export type NoteAction = { label: string; run: () => void; primary?: boolean };
 /** One entry of the notifications history: a toast and when it last changed. */
-/** `help`: the docs' page for it (a catalogue message's, help.ts helpUrl): the toast and its entry offer Learn more.
+/** `help`: the docs' page for it (a catalogue message's, helpModel.ts helpUrl): the toast and its entry offer Learn more.
  *  `msg`: its catalogue message's id; under a DocsScope, a toast without `help` links to that id's page. */
 export type Note = {
   id: number;

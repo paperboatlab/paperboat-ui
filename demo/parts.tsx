@@ -3,14 +3,14 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { MenuBar } from "../src/menus/Menus.tsx";
+import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { MessageList } from "../src/feedback/Messages.tsx";
 import { DebugDock, Dock } from "../src/runtimes/Dock.tsx";
 import { Key } from "../src/controls/Key.tsx";
 import { MenuKey, type MenuEntry } from "../src/menus/Menu.tsx";
 import { Search, type SearchItem } from "../src/commands/Search.tsx";
 import { Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker } from "../src/runtimes/Notch.tsx";
-import type { NotchPeek } from "../src/runtimes/notch.ts";
+import type { NotchPeek } from "../src/runtimes/notchModel.ts";
 import {
   FileRail,
   FileTree,

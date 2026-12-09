@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { ShotError, writeShots } from "../src/app-server.js";
-import { SHOT_MAX, defaultName, isShotPath, shotFiles, shotKind } from "../src/annotate/screenshot.ts";
+import { SHOT_MAX, defaultName, isShotPath, shotFiles, shotKind } from "../src/annotate/screenshotModel.ts";
 
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const webp = new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ");

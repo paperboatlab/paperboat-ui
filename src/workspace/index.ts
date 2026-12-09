@@ -32,8 +32,8 @@ export {
   type RecentStore,
   type Shell,
   type Workspace,
-} from "./workspace.ts";
-export { Morph, openAnywhere, openElsewhere, openInApp, reloadAt, type MorphTarget } from "./Morph.tsx";
+} from "./workspaceModel.ts";
+export { Morph, openAnywhere, openElsewhere, openInApp, reloadAt, type MorphTarget } from "./MorphView.tsx";
 export { AppSwitcher, focusFiles, HubFiles, switchEmpty } from "./HubFiles.tsx";
 export {
   hubCommands,
@@ -87,5 +87,5 @@ export {
   type ServerHello,
 } from "./server.ts";
 export { ServerGone } from "./ServerGone.tsx";
-export { isOpening, type Opening } from "../hub/hub.ts";
+export { isOpening, type Opening } from "../hub/hubModel.ts";
 export { SETTINGS, type SettingSpec, type SharedSettings } from "../settings/settingsSchema.ts";

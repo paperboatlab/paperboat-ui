@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import { Key } from "../controls/Key.tsx";
 import {
   runtimeIcon,

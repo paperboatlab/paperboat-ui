@@ -8,14 +8,14 @@ export { Dialog } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
 export { ChoiceList, type Choice, type ChoiceFind } from "./controls/ChoiceList.tsx";
 export { About } from "./help/About.tsx";
-export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit } from "./help/about.ts";
+export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit } from "./help/aboutModel.ts";
 export { Icon } from "./icons/Icon.tsx";
-export { ICONS, type IconName } from "./icons/icons.ts";
+export { ICONS, type IconName } from "./icons/iconSet.ts";
 export { Key, RemoveKey, type KeyProps } from "./controls/Key.tsx";
 export { WindowKeys, windowControls, type WindowControls } from "./layout/WindowKeys.tsx";
 export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./menus/Menu.tsx";
 export { SplitKey } from "./menus/SplitKey.tsx";
-export { MenuBar, menuEntries } from "./menus/Menus.tsx";
+export { MenuBar, menuEntries } from "./menus/MenuBar.tsx";
 export { ariaKeys, BAR_FITS, fitBar, iconsOnly, splitTitle, tipOf, useBarFit } from "./menus/barFit.ts";
 export {
   Popover,
@@ -36,7 +36,7 @@ export {
   SPLIT_STEP,
   SPLIT_STEP_BIG,
   type SplitLimits,
-} from "./layout/split.ts";
+} from "./layout/splitModel.ts";
 export { PanelsKey, type PaneRect, type PanelChoice } from "./layout/PanelsKey.tsx";
 export {
   focusCollapse,
@@ -81,7 +81,7 @@ export {
   type NotchGeometry,
   type NotchPeek,
   type NotchPlace,
-} from "./runtimes/notch.ts";
+} from "./runtimes/notchModel.ts";
 export { Search, type SearchItem } from "./commands/Search.tsx";
 export { Spinner } from "./icons/Spinner.tsx";
 export { Splash } from "./icons/Splash.tsx";
@@ -104,7 +104,7 @@ export {
   type RuntimesSummary,
 } from "./runtimes/runtimes.ts";
 export { useRuntimesPeek } from "./runtimes/runtimesPeek.ts";
-export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./feedback/toast.ts";
+export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./feedback/toastModel.ts";
 export { applyTheme } from "./theme/themeTransition.ts";
 export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme/theme.tsx";
 export {
@@ -120,7 +120,7 @@ export {
   type SettingsPage,
 } from "./settings/Settings.tsx";
 export { TransferDialog, TransferPreview, type TransferTarget } from "./transfer/Transfer.tsx";
-export * from "./transfer/transfer.ts";
+export * from "./transfer/transferModel.ts";
 export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./theme/scale.ts";
 export { useDismiss, useFocusReturn } from "./dialogs/dismiss.tsx";
 export * from "./commands/commands.ts";
@@ -139,17 +139,17 @@ export { rank } from "./commands/rank.ts";
 export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from "./settings/toml.ts";
 export { readStored, writeStored } from "./settings/storage.ts";
 export { HelpWindow, sanitizeHtml } from "./help/Help.tsx";
-export * from "./help/help.ts";
+export * from "./help/helpModel.ts";
 export { DocsScope, HelpScope, useDocs, useHelpId, useLearnMore } from "./help/HelpScope.tsx";
 export * from "./feedback/catalogue.ts";
 export { appDocs } from "./help/appDocs.ts";
 export { catalogue, type Catalogue, type Said } from "./messages-server.js";
 export * from "./help/docs.ts";
 export { MessageCard, MessageList } from "./feedback/Messages.tsx";
-export * from "./feedback/messages.ts";
+export * from "./feedback/messagesModel.ts";
 export { VariableEditor } from "./values/ValueTable.tsx";
 export { VariableList, VariableGroup, VariableRow } from "./values/VariableList.tsx";
 export { typeLine, valueText } from "./values/variables.ts";
-export * from "./values/valueTable.ts";
+export * from "./values/valueTableModel.ts";
 export { compareVersions, newerRelease } from "./offers/versions.ts";
 export { mathHtml, loadMath, mathLoaded, INLINE_MATH, type MathRender } from "./values/math.ts";

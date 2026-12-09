@@ -4,13 +4,13 @@
 // app's parts. Copy puts a PNG on the clipboard; Save… writes the images and the scene file (Shots' format) into the
 // open folder's screenshots/; Retake captures the live window again and puts each mark back on its part. An app wires
 // it in with `useScreenshot`: its commands go in the app's registry and its element in the tree; the app only says how
-// to write files (`save`) and, if it can, how Shots would open the same view (`setup`). screenshot.ts is its pure half.
+// to write files (`save`) and, if it can, how Shots would open the same view (`setup`). screenshotModel.ts is its pure half.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Command } from "../commands/commands.ts";
 import { Segmented, Switch } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
-import type { ToastNews } from "../feedback/toast.ts";
+import type { ToastNews } from "../feedback/toastModel.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import {
@@ -45,7 +45,7 @@ import {
   type SceneSetup,
   type ShotFormat,
   type ShotOptions,
-} from "./screenshot.ts";
+} from "./screenshotModel.ts";
 
 /** A file Save writes: its path in the open folder ("screenshots/run-a-cell-light.webp") and its bytes. */
 export type ShotFile = { path: string; data: Blob };

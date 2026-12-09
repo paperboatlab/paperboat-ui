@@ -18,7 +18,7 @@ import {
   type PackageAddon,
   type PackageItem,
   type PinnedBy,
-} from "./page.ts";
+} from "./pageModel.ts";
 
 /** An app's mark; for an app the kit has no mark for, its own `icon`, else the Paperboat mark (AppMark, P9). */
 export function AppIcon({

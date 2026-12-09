@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FileEntry } from "../src/files/FileTree.tsx";
-import { byParent, folderOf, hubStatus, hubWhere, pickable, saveName, type Hub } from "../src/hub/hub.ts";
+import { byParent, folderOf, hubStatus, hubWhere, pickable, saveName, type Hub } from "../src/hub/hubModel.ts";
 
 const E = (path: string, kind: "file" | "folder" = "file"): FileEntry => ({
   path,

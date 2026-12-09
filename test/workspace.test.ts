@@ -12,7 +12,7 @@ import {
   untilde,
   when,
   type RecentEntry,
-} from "../src/workspace/workspace.ts";
+} from "../src/workspace/workspaceModel.ts";
 import {
   legacyPatch,
   loadSettings,
@@ -21,7 +21,7 @@ import {
   takes,
   type SettingsIO,
 } from "../src/workspace/settings.ts";
-import { isOpening } from "../src/hub/hub.ts";
+import { isOpening } from "../src/hub/hubModel.ts";
 import { SETTINGS } from "../src/settings/settingsSchema.ts";
 
 const R = (kind: RecentEntry["kind"], path: string, at: number, app?: string): RecentEntry => ({ kind, path, at, app });

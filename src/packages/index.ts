@@ -2,7 +2,7 @@
 export * from "./PackagePanel.tsx";
 export * from "./PackageWindow.tsx";
 export * from "./Page.tsx";
-export * from "./page.ts";
+export * from "./pageModel.ts";
 // What a file needs, and Make a package (paperboat#259)
 export * from "./NeedsNotice.tsx";
 export * from "./needs.ts";

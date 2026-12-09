@@ -4,7 +4,7 @@
 // minimum and it hides (`onHidden`, the app shows its slim bar); double-click puts the default back; with
 // focus, the arrow keys move it (Shift: further), Home and End go to the limits. The app keeps the size.
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { keySize, maxSize, resolveSize, type SplitLimits } from "./split.ts";
+import { keySize, maxSize, resolveSize, type SplitLimits } from "./splitModel.ts";
 import { pageZoom } from "../theme/scale.ts";
 
 export function Split({

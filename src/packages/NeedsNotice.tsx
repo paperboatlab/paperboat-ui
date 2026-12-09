@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
-import { kindLabel } from "./page.ts";
+import { kindLabel } from "./pageModel.ts";
 import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "./needs.ts";
 
 export function NeedsNotice<T extends NeedRow>({

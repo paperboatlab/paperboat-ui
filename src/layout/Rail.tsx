@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keyOf } from "../commands/commands.ts";
 import { Icon } from "../icons/Icon.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import { Spinner } from "../icons/Spinner.tsx";
 
 export type RailItem = {
@@ -75,7 +75,7 @@ export function Rail({
   wide,
   onWide,
 }: {
-  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  /** Its help id: F1 with the focus in it opens its page in the docs (helpModel.ts helpIdAt). */
   help?: string;
   label: string;
   pages: RailItem[];

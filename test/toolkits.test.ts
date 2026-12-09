@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { cardTowards, shortRepo, toolkitGroups, toolkitState } from "../src/toolkits/toolkits.ts";
+import { cardTowards, shortRepo, toolkitGroups, toolkitState } from "../src/toolkits/toolkitsModel.ts";
 
 test("a repository as a tag says it", () => {
   assert.equal(

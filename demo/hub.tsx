@@ -4,7 +4,7 @@ import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { MenuBar } from "../src/menus/Menus.tsx";
+import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { useShortcuts } from "../src/commands/commands.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import type { FileEntry } from "../src/files/index.ts";

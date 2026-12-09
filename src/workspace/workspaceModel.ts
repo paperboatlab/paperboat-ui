@@ -4,7 +4,7 @@
 // under $PAPERBOAT_HOME; no file IO here), the File menu's commands, and the Paperboat window's shell.
 import type { Command } from "../commands/commands.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import { ago } from "../feedback/toast.ts";
+import { ago } from "../feedback/toastModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
 /** What an app works in: a folder, a hub (`hub`: its id), or nothing (the Start page). */

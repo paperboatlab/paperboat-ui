@@ -9,7 +9,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
 import { MenuKey, type MenuEntry } from "../menus/Menu.tsx";
-import { ago } from "../feedback/toast.ts";
+import { ago } from "../feedback/toastModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
 /** An entry of the trash, as each app's server lists it (`trashed.json`). */

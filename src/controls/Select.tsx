@@ -10,7 +10,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { customText, parseCustom, stepCustom, type CustomValue } from "./customValue.ts";
-import { FLOATS_FROM_FIELD } from "../dialogs/dismiss.ts";
+import { FLOATS_FROM_FIELD } from "../dialogs/dismissModel.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Menu } from "../menus/Menu.tsx";

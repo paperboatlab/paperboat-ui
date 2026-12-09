@@ -10,7 +10,7 @@ import {
   rowEnd,
   searchPackages,
   searchRegistry,
-} from "../src/packages/page.ts";
+} from "../src/packages/pageModel.ts";
 
 const pkg = (name: string, more: object = {}) => ({ name, version: "0.1.0", addons: [], ...more });
 

@@ -2,7 +2,7 @@
 // pages split by section, and the root's sites.json lists them. An app picks the sites it wants
 // (Simplicial: the engine and the toolkits; another app: its own and the engine's) and Help
 // searches them with the app's own topics. docs/site/helpjson.py in paperboat writes the files.
-import type { HelpItem, HelpPage, HelpProvider } from "./help.ts";
+import type { HelpItem, HelpPage, HelpProvider } from "./helpModel.ts";
 
 export const DOCS_URL = "https://paperboatlab.github.io/";
 

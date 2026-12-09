@@ -1,5 +1,5 @@
 // The annotation marks (ui-example.html §15): annotate.css's tokens are the kit's, the geometry is the kit's parts'
-// measures at the Large scale, and the components draw what marks.ts says.
+// measures at the Large scale, and the components draw what marksModel.ts says.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -18,7 +18,7 @@ import {
   MARK_SCALE,
   redactRect,
   redactSvg,
-} from "../src/annotate/marks.ts";
+} from "../src/annotate/marksModel.ts";
 import { stepArrow } from "../src/canvas/wireRouting.ts";
 import { SCALES } from "../src/theme/scale.ts";
 
@@ -67,7 +67,7 @@ test("annotate.css: every mark token is a kit token or a measure a kit part alre
   assert.equal(MARK_SCALE, Math.max(...SCALES), "Large");
 });
 
-test("marks.ts's lengths are annotate.css's", () => {
+test("marksModel.ts's lengths are annotate.css's", () => {
   const css: Record<keyof typeof MARK_METRICS, string> = {
     size: "--mark-size",
     pad: "--mark-pad",
@@ -276,7 +276,7 @@ await build({
 });
 const ui = await import(pathToFileURL(out).href);
 
-test("the components draw what marks.ts draws", () => {
+test("the components draw what marksModel.ts draws", () => {
   const { h, html } = ui;
   const svg = (el: unknown) => html(h("svg", { className: "pb-marks" }, el));
   assert.equal(

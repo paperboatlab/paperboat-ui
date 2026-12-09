@@ -1,4 +1,4 @@
-// Screenshot and annotate (src/annotate/Screenshot.tsx, screenshot.ts; design hub "Annotating inside the apps"), driven
+// Screenshot and annotate (src/annotate/Screenshot.tsx, screenshotModel.ts; design hub "Annotating inside the apps"), driven
 // in jsdom with a stand-in for the browser's capture: Alt S (Option S on a Mac) asks what to capture, light, dark or
 // both, the window's size or the docs'; the capture opens the annotate window over the app; Alt S again skips the
 // dialog; a refused prompt says so with Try again; Save… is greyed without an open folder and lists what it writes;

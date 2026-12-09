@@ -9,7 +9,7 @@
 // The rows come and go with the find well's words: the app filters them, as only it knows what a row matches.
 import { Fragment, useId, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 
 /** A row: its `key`, what it is (`head`), its muted line (`sub`). `group` puts it under a head; `note` goes under it. */
 export type Choice = {

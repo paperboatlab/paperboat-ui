@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { NOTCH_SPIN_RING, notchDrops } from "../src/runtimes/notch.ts";
+import { NOTCH_SPIN_RING, notchDrops } from "../src/runtimes/notchModel.ts";
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/notch-parts-test.mjs");
 await build({

@@ -2,7 +2,7 @@
 // app can write out or read in, as kinds. One dialog draws them (Transfer.tsx); the same kinds make the app's
 // "Export as ▸" and "Import ▸" submenus, so the menu, Ctrl K and the dialog list the same things.
 // Pure functions and types; the app draws its own options and does the work.
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import type { MenuItem } from "../menus/Menu.tsx";
 
 export type TransferMode = "export" | "import";

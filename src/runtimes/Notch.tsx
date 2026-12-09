@@ -1,5 +1,5 @@
 // The notch (paperboat-ui#119): a control that lives in a .bay's edge and takes no room until it is used. It is the frame
-// itself: the frame's surface rising through the bay's edge, the bay's border carried round it (notch.ts draws the
+// itself: the frame's surface rising through the bay's edge, the bay's border carried round it (notchModel.ts draws the
 // outline and decides what it does). At rest a small stadium with a key visual (`peek`, often a NotchKey); open, the
 // full content (`children`), as wide as it needs within the room the bay leaves it, scrolling inside rather than ever
 // running past it. It opens on hover, on focus, on its key (Enter, Space, a click), on its shortcut, or when
@@ -9,7 +9,7 @@
 // yield steps aside while it is open. Place it inside the bay (anywhere: it finds the bay round it); its layer is
 // fixed, so the bay's overflow doesn't clip it and it can cover the bay's border. The content's container (for
 // container queries) is its room. It sets --notch-rise on the bay: how far it rises open, for the bay's panels to keep
-// clear at their foot. A narrow room drops the content's parts named in `drops`, in turn, till it fits (notch.ts
+// clear at their foot. A narrow room drops the content's parts named in `drops`, in turn, till it fits (notchModel.ts
 // `notchDrops`).
 //
 // The parts a run notch is made of (paperboat-ui#157): the key at rest as data (`NotchPeek`, which `peek` takes as it
@@ -49,7 +49,7 @@ import {
   type NotchPeek,
   type NotchSize,
   type Shape,
-} from "./notch.ts";
+} from "./notchModel.ts";
 
 export type NotchAvoid = string | { selector: string; yieldTo?: boolean };
 
@@ -57,7 +57,7 @@ export type NotchAvoid = string | { selector: string; yieldTo?: boolean };
 export type NotchHandle = { toggle: () => void };
 
 export type NotchProps = {
-  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  /** Its help id: F1 with the focus in it opens its page in the docs (helpModel.ts helpIdAt). */
   help?: string;
   /** The bay's edge it lives in. */
   edge?: NotchEdge;

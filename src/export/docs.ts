@@ -3,10 +3,10 @@
 // can't drift from the app. Pure: the app's `npm run docs:export` writes what `docsExport` returns.
 import type { Command, Menu } from "../commands/commands.ts";
 import type { MessageSpec } from "../feedback/catalogue.ts";
-import { HELP_ID, type HelpEntry } from "../help/help.ts";
+import { HELP_ID, type HelpEntry } from "../help/helpModel.ts";
 
 export type { HelpEntry };
-import { screenshotCommands } from "../annotate/screenshot.ts";
+import { screenshotCommands } from "../annotate/screenshotModel.ts";
 import { SETTINGS, type SettingSpec } from "../settings/settingsSchema.ts";
 
 /** Each file's head. */

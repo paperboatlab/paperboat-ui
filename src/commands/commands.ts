@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { commandsHeld } from "../menus/holdKeys.ts";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 
 /** A menu: an app names its own (`{ id: "file", label: "File" }`), in the order they appear. */

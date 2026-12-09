@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { AppMark } from "../icons/AppMark.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
-import { appName, builtOn, FONT_CREDITS, versionInfo, type Credit } from "./about.ts";
+import { appName, builtOn, FONT_CREDITS, versionInfo, type Credit } from "./aboutModel.ts";
 import type { App } from "../icons/fold.ts";
 
 function Credits({ title, rows }: { title: string; rows: Credit[] }) {

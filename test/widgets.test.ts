@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 
-import { scopeWidget, widgets } from "../src/scope/widgets.ts";
+import { scopeWidget, widgets } from "../src/scope/widgetManifest.ts";
 
 test("every widget is marked once, with a stable id and a version", () => {
   assert.deepEqual(

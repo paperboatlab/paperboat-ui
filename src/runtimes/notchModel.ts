@@ -4,7 +4,7 @@
 // stadium with a key visual; open, the full content, as wide as it needs within the room the bay leaves it. Every
 // measure is in px.
 
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 
 export type NotchEdge = "bottom" | "top";
 

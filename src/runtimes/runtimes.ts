@@ -1,7 +1,7 @@
 // The runtimes key's words (RuntimesKey.tsx; ui-example "Runtimes key"): a row's logo and line, the key's
 // badge and name. Pure, so the apps show a session the same way whatever their daemon calls it.
 import { formatBytes } from "../values/format.ts";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 
 /** Not started, starting, up and idle, running something, failed. */
 export type RuntimeState = "off" | "starting" | "idle" | "busy" | "failed";

@@ -103,7 +103,7 @@
 }
 .mark.inline { --mark-size: 18px; --mark-font-size: var(--size-3xs); --mark-pad: 5px; vertical-align: 1px; }
 
-/* The marks in SVG (marks.ts, Marks.tsx): the geometry is in the attributes, the paint here. */
+/* The marks in SVG (marksModel.ts, Marks.tsx): the geometry is in the attributes, the paint here. */
 .pb-marks .mark-casing { fill: var(--mark-casing); filter: drop-shadow(var(--mark-key-shadow)); }
 .pb-marks .mark-key { fill: var(--mark); }
 .pb-marks .mark-label { fill: var(--mark-text); font-family: var(--font-sans); font-weight: var(--mark-font-weight); font-variant-numeric: tabular-nums; }

@@ -18,7 +18,7 @@ import {
   typesText,
   type TransferKind,
   type TransferMode,
-} from "./transfer.ts";
+} from "./transferModel.ts";
 
 export type TransferTarget = {
   /** Where the file goes, in the workspace ("stations/furuta-rig-0.1.0.pst"). */

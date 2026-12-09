@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { Segmented } from "../controls/controls.tsx";
-import { messageCounts, messageSource, visibleMessages, type Message, type MessageFilter } from "./messages.ts";
+import { messageCounts, messageSource, visibleMessages, type Message, type MessageFilter } from "./messagesModel.ts";
 
 /** One message as a card. `onSelect` marks it; `onOpen` jumps to its source line. */
 export function MessageCard({

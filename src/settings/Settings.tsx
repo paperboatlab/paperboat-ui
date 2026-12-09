@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import type { Command } from "../commands/commands.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import { Segmented, Switch } from "../controls/controls.tsx";
 import { NumberField } from "../controls/NumberField.tsx";
 import { SCALES, type Scale } from "../theme/scale.ts";
