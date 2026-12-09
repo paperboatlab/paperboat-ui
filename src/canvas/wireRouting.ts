@@ -569,22 +569,40 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
     if (directHits.length > 0 || directOverlaps > 0) {
       const spanMinX = Math.min(w.sx, w.tx) - STUB * 2;
       const spanMaxX = Math.max(w.sx, w.tx) + STUB * 2;
-      const inSpan = obstacles.filter(
-        (o) =>
-          o.id !== w.source &&
-          o.id !== w.target &&
-          o.x + o.width + CLEARANCE >= spanMinX &&
-          o.x - CLEARANCE <= spanMaxX,
-      );
-
-      if (horizontal(sSide) && horizontal(tSide) && inSpan.length > 0) {
-        const minTop = Math.min(...inSpan.map((o) => o.y));
-        const maxBottom = Math.max(...inSpan.map((o) => o.y + o.height));
-        const ys = new Set<number>();
+      // the blocks across the wire's span; its own two (`ends`) too, for a wire whose port faces away from its
+      // other end has to go round its own block
+      const nearX = obstacles.filter((o) => o.x + o.width + CLEARANCE >= spanMinX && o.x - CLEARANCE <= spanMaxX);
+      const own = (o: Obstacle) => o.id === w.source || o.id === w.target;
+      const inSpan = nearX.filter((o) => !own(o));
+      const ends = nearX.filter(own);
+      /** Lanes above and below `blocks`: past all of them, and past each one. */
+      const lanesY = (blocks: readonly Obstacle[], ys: Set<number>) => {
+        if (!blocks.length) return ys;
+        const minTop = Math.min(...blocks.map((o) => o.y));
+        const maxBottom = Math.max(...blocks.map((o) => o.y + o.height));
         for (let k = 0; k < 8; k++) {
           ys.add(Math.round(minTop - CLEARANCE - k * LANE_PITCH));
           ys.add(Math.round(maxBottom + CLEARANCE + k * LANE_PITCH));
         }
+        for (const o of blocks)
+          for (let k = 0; k < 4; k++) {
+            ys.add(Math.round(o.y - CLEARANCE - k * LANE_PITCH));
+            ys.add(Math.round(o.y + o.height + CLEARANCE + k * LANE_PITCH));
+          }
+        return ys;
+      };
+
+      if (horizontal(sSide) && horizontal(tSide) && nearX.length > 0) {
+        const ys = new Set<number>();
+        if (inSpan.length) {
+          const minTop = Math.min(...inSpan.map((o) => o.y));
+          const maxBottom = Math.max(...inSpan.map((o) => o.y + o.height));
+          for (let k = 0; k < 8; k++) {
+            ys.add(Math.round(minTop - CLEARANCE - k * LANE_PITCH));
+            ys.add(Math.round(maxBottom + CLEARANCE + k * LANE_PITCH));
+          }
+        }
+        lanesY(ends, ys);
         for (const o of inSpan) {
           for (let k = 0; k < 4; k++) {
             ys.add(Math.round(o.y - CLEARANCE - k * LANE_PITCH));
@@ -629,17 +647,26 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
             o.y + o.height + CLEARANCE >= spanMinY &&
             o.y - CLEARANCE <= spanMaxY,
         );
-        if (inSpanY.length > 0) {
-          const minLeft = Math.min(...inSpanY.map((o) => o.x));
-          const maxRight = Math.max(...inSpanY.map((o) => o.x + o.width));
-          const exitPt: Point = [w.sx + DIR[sSide][0] * STUB, w.sy + DIR[sSide][1] * STUB];
-          const entryPt: Point = [w.tx + DIR[tSide][0] * STUB, w.ty + DIR[tSide][1] * STUB];
+        const exitPt: Point = [w.sx + DIR[sSide][0] * STUB, w.sy + DIR[sSide][1] * STUB];
+        const entryPt: Point = [w.tx + DIR[tSide][0] * STUB, w.ty + DIR[tSide][1] * STUB];
+        // round the side of the blocks across the span, its own two included
+        const sideways = [...inSpanY, ...obstacles.filter(own)];
+        if (sideways.length > 0) {
+          const minLeft = Math.min(...sideways.map((o) => o.x));
+          const maxRight = Math.max(...sideways.map((o) => o.x + o.width));
           for (let k = 0; k < 6; k++) {
             const lx = Math.round(minLeft - CLEARANCE - k * LANE_PITCH);
             const rx = Math.round(maxRight + CLEARANCE + k * LANE_PITCH);
             addCandidate([[w.sx, w.sy], exitPt, [lx, exitPt[1]], [lx, entryPt[1]], entryPt, [w.tx, w.ty]]);
             addCandidate([[w.sx, w.sy], exitPt, [rx, exitPt[1]], [rx, entryPt[1]], entryPt, [w.tx, w.ty]]);
           }
+        }
+        // or across, above or below the blocks in the span (its own two included): out of a top or bottom port
+        // straight on past its block, then across and into the other port
+        for (const ly of lanesY(nearX, new Set<number>())) {
+          const out: Point = horizontal(sSide) ? exitPt : [w.sx, ly];
+          const into: Point = horizontal(tSide) ? entryPt : [w.tx, ly];
+          addCandidate([[w.sx, w.sy], exitPt, out, [out[0], ly], [into[0], ly], into, entryPt, [w.tx, w.ty]]);
         }
       }
     }
