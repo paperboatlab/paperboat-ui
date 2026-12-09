@@ -6,7 +6,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
-import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "../scope/interact.ts";
+import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
+import { plotKey } from "./core/keys.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useLatest } from "../hooks/useLatest.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
@@ -457,12 +458,12 @@ export function Plot2D({
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (!interactive) return;
-    const k = e.key.toLowerCase();
-    if (k === "z") setTool((t) => (t === "zoom" ? "pan" : "zoom"));
-    else if (k === "c") toggleCursors();
-    else if (k === "g") toggleGrid();
-    else if (k === "a" || e.key === "Home") resetHome();
-    else if (e.key === "Escape") {
+    const k = plotKey(e);
+    if (k === "zoom") setTool((t) => (t === "zoom" ? "pan" : "zoom"));
+    else if (k === "cursors") toggleCursors();
+    else if (k === "grid") toggleGrid();
+    else if (k === "home") resetHome();
+    else if (k === "escape") {
       if (tool === "zoom") setTool("pan");
       else if (pinnedRef.current) unpin();
       else return;

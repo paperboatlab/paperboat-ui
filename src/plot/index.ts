@@ -33,7 +33,7 @@ export { TexText, texParts, texToMath } from "./TexText.tsx";
 export type { Interpreter, TexTextProps } from "./TexText.tsx";
 export { MATLAB_COLORS, colormapCss, colormapStops, rgbHex, sampleColormap } from "./colormaps.ts";
 export { formatTick, niceTicks } from "./ticks.ts";
-export { formatCoord } from "../scope/interact.ts";
+export { formatCoord } from "./core/interact.ts";
 export {
   GraphInstrument,
   DisplayInstrument,
