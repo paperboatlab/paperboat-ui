@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 
-import { scopeWidget, widgets } from "../src/scope/widgetManifest.ts";
+import { scopeWidget, widgets } from "../src/plot/scope/widgetManifest.ts";
 
 test("every widget is marked once, with a stable id and a version", () => {
   assert.deepEqual(
@@ -20,7 +20,7 @@ test("every widget is marked once, with a stable id and a version", () => {
 });
 
 test("the Scope root says which widget it is", () => {
-  const source = fs.readFileSync(new URL("../src/scope/Scope.tsx", import.meta.url), "utf8");
+  const source = fs.readFileSync(new URL("../src/plot/scope/Scope.tsx", import.meta.url), "utf8");
   assert.match(source, /data-widget=\{scopeWidget\.id\}/);
   assert.match(source, /data-widget-version=\{scopeWidget\.version\}/);
 });

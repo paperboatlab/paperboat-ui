@@ -1,8 +1,8 @@
 // What the Scope saves: a CSV of the window or the whole run and a PNG of the screen, each a download named for the
 // scope, and the cursors' values as text for the clipboard.
 import type uPlot from "uplot";
-import { formatCoord as fmt } from "./interact.ts";
-import { toCsv, valueAt } from "./math.ts";
+import { formatCoord as fmt } from "../core/interact.ts";
+import { toCsv, valueAt } from "../../scope/math.ts";
 import type { Shown } from "./data.ts";
 import { colourOf } from "./traces.ts";
 import type { ScopeMode } from "./types.ts";

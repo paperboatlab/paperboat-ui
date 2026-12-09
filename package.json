@@ -95,8 +95,8 @@
       "default": "./src/plot/index.ts"
     },
     "./scope": {
-      "types": "./src/scope/index.ts",
-      "default": "./src/scope/index.ts"
+      "types": "./src/plot/scope/index.ts",
+      "default": "./src/plot/scope/index.ts"
     },
     "./packages": {
       "types": "./src/packages/index.ts",

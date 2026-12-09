@@ -1,7 +1,7 @@
 // What a Display reads out: a number, a vector cut to its card, a matrix corner or a point list, from the
 // latest value as a host sends it (Simplicial: run.cpp matrix_text / points_text); and the Graph's caption.
 // Pure, so tests and apps agree.
-import type { ScopeChannel } from "../scope/types.ts";
+import type { ScopeChannel } from "./scope/types.ts";
 import { minus } from "../values/format.ts";
 
 /** How many values a Display lists, by card size, before it shows only the first ones and an ellipsis (#24, #349). */

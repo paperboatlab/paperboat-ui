@@ -1,8 +1,8 @@
 // How the Scope draws a channel and labels it: its modes and draw styles, a trace's colour and dash by its place
 // (the legend's line the same), its uPlot series, a lane's tick label, and a channel's newest value.
 import uPlot from "uplot";
-import { seriesColor, token } from "../theme/drawTokens.ts";
-import { formatNumber } from "../values/format.ts";
+import { seriesColor, token } from "../../theme/drawTokens.ts";
+import { formatNumber } from "../../values/format.ts";
 import type { Shown } from "./data.ts";
 import type { DrawStyle, ScopeMode } from "./types.ts";
 

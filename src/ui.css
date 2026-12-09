@@ -14,7 +14,7 @@
 @import "./media/media.css";
 @import "./plot/plot.css";
 @import "./plot/instrumentFaces.css";
-@import "./scope/scope.css";
+@import "./plot/scope/scope.css";
 @import "./stage/stage.css";
 @import "./packages/packages.css";
 @import "./packages/page.css";

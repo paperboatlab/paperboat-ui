@@ -6,8 +6,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
 import "../../src/ui.css";
-import { Scope, type ScopeSettings } from "../../src/scope/index.ts";
-import type { ScopeChannel } from "../../src/scope/types.ts";
+import { Scope, type ScopeSettings } from "../../src/plot/scope/index.ts";
+import type { ScopeChannel } from "../../src/plot/scope/types.ts";
 
 declare global {
   interface Window {

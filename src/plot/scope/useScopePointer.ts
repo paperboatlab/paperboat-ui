@@ -5,7 +5,7 @@
 import { type PointerEvent as ReactPointerEvent, type RefObject, useEffect, useRef } from "react";
 import type uPlot from "uplot";
 import type { ScopeDraws } from "./draw.ts";
-import { nearXCursor, panXRange, panYRange, zoomRangeAround } from "./interact.ts";
+import { nearXCursor, panXRange, panYRange, zoomRangeAround } from "../core/interact.ts";
 import type { ScopeChannel, ScopeMode, ScopeSettings, ScopeTool } from "./types.ts";
 
 /** The x and y the user zoomed or panned to; null follows the data. */
