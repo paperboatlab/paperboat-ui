@@ -46,6 +46,11 @@ export function WindowKeys() {
     // a bar too full for its window (a narrow window, a large scale) pushes the room out: the keys stay in sight
     const left = Math.min(r.left, innerWidth - r.width - 8);
     setAt((a) => (a && a.top === r.top && a.left === left ? a : { top: r.top, left }));
+    // read while the bar or a frame around it moves (a morph's landing slides the bar in from 18px above, a Web
+    // Animation, which fires no DOM event): placed again where it ends (Morph QA N4)
+    for (let el: Element | null = room.current; el; el = el.parentElement)
+      for (const a of (el as Element & { getAnimations?: () => Animation[] }).getAnimations?.() ?? [])
+        if (a.playState === "running") void a.finished.then(place, place); // a filling one stays listed; cancelled: back too
   };
   useLayoutEffect(place);
   useLayoutEffect(() => {
