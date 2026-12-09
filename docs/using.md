@@ -255,6 +255,47 @@ const r = await readResults(file);
   `ResultsPlot` in the screen's inks (`screen`: the instrument's mode, hidden channels, draw style, log y, grid, tool
   and cursors). An app that has a Scope changes nothing.
 
+### Export and import
+
+The plot's ⋯ menu exports what it shows, the same in every app (Results format, stage 8):
+
+- **Results (.pbr), visible range… / all…**: a results file of the shown signals (`resultsSubset`, through
+  `rewritePbr`). Only the tables and signals not shown are left out, and for a range the rows and events outside it;
+  every other part and key, the origin and the sources included, is kept as it was.
+- **CSV, visible range / all**: the shown signals on one time base, `name (unit)` headers in their units as shown, an
+  event's two rows kept two, `-0`, `NaN` and `Inf` spelt as the format spells them (`signalsCsv`).
+- **MAT…**: a MATLAB v7 file, each signal a struct `{time, values, unit}` named by its id as MATLAB's
+  `makeValidName` would (`motor.w` is `motor_w`), the parameters one struct `parameters` (`resultsMat`).
+- **Picture, PNG / SVG** and **Copy picture** (Ctrl Shift C while the plot has the focus): the plot drawn by the kit,
+  in the page's theme, with its title, axes, events and legend. The SVG is `resultsSvg`'s drawing; the PNG is that
+  SVG on a canvas; Copy picture puts the PNG on the clipboard, for Screenshot and annotate or any app.
+- **Import › CSV… / MAT (dsres)…** (only with `onImport`): a CSV (the first column the time, units from `name (unit)`
+  headers) or an OpenModelica `_res.mat` or Dymola `dsres.mat` becomes a `.pbr`, saved like an export and given to
+  `onImport` to open.
+
+Each file is saved where `usePickSave` says (the system's save dialog in a Paperboat window, else the path typed) and
+written by the app; without `save`, it is a browser download.
+
+```tsx
+<ResultsPlot
+  results={[r]}
+  save={(path, data) => writeFile(path, data)} // the app writes each export and import at the path picked
+  home={homeFolder} // the typed path's ~
+  onImport={(results, path) => openResults(path)} // ⋯ › Import made this .pbr
+  onNotice={(text, failed) => toasts.show(text, failed)} // "Saved …", "Picture copied", or why it failed
+/>
+```
+
+The same without a page: `@paperboatlab/ui/results` has `signalsCsv`, `csvResults`, `resultsMat`, `dsresResults`,
+`resultsSubset` and `resultsSvg`, none of which need a DOM. `resultsSvg(r, { view, theme, width, height })` draws a
+file's view as a standalone SVG: Malachite's reader embeds it as the static form of a plot.
+
+```ts
+import { readResults, resultsSvg } from "@paperboatlab/ui/results";
+
+const svg = await resultsSvg(await readResults(bytes), { theme: "dark", width: 720, height: 360 });
+```
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the

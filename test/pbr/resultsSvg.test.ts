@@ -1,0 +1,74 @@
+// Export › Picture's SVG and the static form (`resultsSvg`), in Node with no DOM: the motor step (test/fixtures/
+// motorStep.ts) drawn in each mode and theme matches its golden SVG in test/fixtures/svg/. `UPDATE_SVG=1` writes them
+// again; look at each before committing it.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { figureSvg, padded, resultsSvg, SVG_INKS } from "../../src/results/svg.ts";
+import { motorStep } from "../fixtures/motorStep.ts";
+
+const DIR = fileURLToPath(new URL("../fixtures/svg/", import.meta.url));
+
+function golden(name: string, svg: string) {
+  const file = join(DIR, name);
+  if (process.env.UPDATE_SVG || !existsSync(file)) {
+    mkdirSync(DIR, { recursive: true });
+    writeFileSync(file, svg);
+    if (!process.env.UPDATE_SVG) assert.fail(`${name} was missing: written, look at it and run again`);
+  }
+  assert.equal(svg, readFileSync(file, "utf8"), `${name} differs from its golden SVG (UPDATE_SVG=1 writes it)`);
+}
+
+test("resultsSvg: the file's first view, light and dark", async () => {
+  const run = await motorStep();
+  golden("motor-view.svg", await resultsSvg(run));
+  golden("motor-view-dark.svg", await resultsSvg(run, { theme: "dark" }));
+});
+
+test("resultsSvg: a lane per unit, a span and a display unit, events, a held signal to the end", async () => {
+  const run = await motorStep();
+  const svg = await resultsSvg(run, {
+    view: { signals: ["motor.w", "motor.i", "ctrl.u"], x: [0.5, 2], display_units: { "motor.w": "rpm" } },
+    layout: "lanes",
+    title: false,
+    width: 640,
+    height: 420,
+  });
+  assert.match(svg, /rpm/);
+  assert.match(svg, /load on/);
+  assert.doesNotMatch(svg, /Motor step/);
+  golden("motor-lanes.svg", svg);
+});
+
+test("resultsSvg: a compared run dashed; x–y and fft", async () => {
+  const [a, b] = [await motorStep(), await motorStep({ gain: 1.4, title: "Motor step, higher gain" })];
+  const svg = await resultsSvg([a, b], { view: { signals: ["motor.w"] } });
+  assert.match(svg, /stroke-dasharray="6 4"/);
+  golden("motor-compare.svg", svg);
+  golden("motor-xy.svg", await resultsSvg(a, { view: { mode: "xy", signals: ["motor.w", "motor.i"] } }));
+  golden("motor-fft.svg", await resultsSvg(a, { view: { mode: "fft", signals: ["motor.i"] } }));
+});
+
+test("figureSvg: a gap at NaN, stairs held to the end, text escaped, no DOM", () => {
+  const svg = figureSvg(
+    {
+      title: "a < b & c",
+      x: { label: "t (s)", range: [0, 4] },
+      axes: [{ unit: "V", side: "left", lane: 0, range: padded([0, 2]) }],
+      series: [
+        { x: [0, 1, 2, 3], y: [0, 1, Number.NaN, 2], axis: 0, slot: 0, dash: [] },
+        { x: [0, 1], y: [1, 2], axis: 0, slot: 1, dash: [], stairs: true, until: 4 },
+      ],
+      legend: [{ label: "x", unit: "V", slot: 0, dash: [] }],
+    },
+    { width: 200, height: 120, inks: SVG_INKS.dark },
+  );
+  assert.match(svg, /a &lt; b &amp; c/);
+  assert.equal((svg.match(/<path d="M/g) ?? []).length, 2);
+  assert.match(svg, /d="M[^"]*L[^"]*M/, "NaN starts the line again");
+  assert.match(svg, /M[\d.]+ [\d.]+H[\d.]+V[\d.]+H188V[\d.]+"/, "stairs, then held to 4 s");
+  assert.match(svg, new RegExp(SVG_INKS.dark.paper));
+  assert.equal(typeof (globalThis as { document?: unknown }).document, "undefined");
+});

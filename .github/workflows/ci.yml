@@ -21,6 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install scipy # test/pbr/resultsExport.test.ts reads an Export › MAT file back in SciPy
       - run: npm run check # format, lint (errors only) and type check: the same command as before a commit
       - run: npm test
       # test/fixtures/pbr is byte for byte the pbr conformance fixtures at the paperboat commit in its PIN

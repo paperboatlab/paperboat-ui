@@ -10,19 +10,22 @@
 // alone, in the screen's inks, its state the instrument's (resultsplot/screen.ts).
 // Its parts are in resultsplot/: the traces (traces.ts), what it shows (model.ts, display units in units.ts), what it
 // draws on the canvas (draw.ts) and around it (ResultsBar.tsx, ResultsLegend.tsx, ResultsPicker.tsx). The interaction
-// is the kit's shared core (core/), with Plot2D's.
+// is the kit's shared core (core/), with Plot2D's. ⋯ › Export and Import (stage 8) are ResultsExport.tsx: Results,
+// CSV, MAT, the picture (results/svg.ts, the same drawing as the static form) and Copy picture (Ctrl Shift C).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
 import { useLatest } from "../hooks/useLatest.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
-import type { ResultsRecord } from "../results/resultsRead.ts";
+import type { Results, ResultsRecord } from "../results/resultsRead.ts";
+import { drawnFigure, type SvgFigure } from "../results/svg.ts";
+import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
 import { laneRange, yScaleRange } from "../scope/interact.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, formatCoord } from "./core/interact.ts";
-import { plotKey } from "./core/keys.ts";
+import { isCopyPicture, plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
 import { usePlotPointer } from "./core/pointer.ts";
 import {
@@ -96,6 +99,16 @@ export type ResultsPlotProps = {
   onTrigger?: (trigger: LiveTrigger | undefined) => void;
   /** An instrument's screen (the Scope): the plot alone, in the screen's inks, its state the instrument's. */
   screen?: ResultsScreen;
+  /** ⋯ › Export and Import: the app writes each file at the path the user gave (`usePickSave`: the system's save
+   * dialog, or the path typed). Without it, each is a browser download. */
+  save?: ResultsSave;
+  /** The home folder, for the typed path's ~. */
+  home?: string;
+  /** ⋯ › Import › CSV or MAT made this `.pbr` (saved at `path`; null: downloaded): the app opens it. Without it, no
+   * Import. */
+  onImport?: (results: Results, path: string | null) => void;
+  /** What an export did, or why it failed: for the app's toast. */
+  onNotice?: (text: string, failed?: boolean) => void;
   className?: string;
 };
 
@@ -122,6 +135,10 @@ export function ResultsPlot({
   trigger: triggerProp,
   onTrigger,
   screen,
+  save,
+  home: homeFolder,
+  onImport,
+  onNotice,
 }: ResultsPlotProps) {
   const files = results.map(fileOf);
   const main = files[0]?.results;
@@ -798,6 +815,10 @@ export function ResultsPlot({
   };
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (small) return;
+    if (isCopyPicture(e)) {
+      e.preventDefault();
+      return exports.copyPicture();
+    }
     const k = plotKey(e);
     if (k === "zoom") setTool((t) => (t === "zoom" ? "pan" : "zoom"));
     else if (k === "cursors" && mode === "time") toggleCursors();
@@ -829,6 +850,48 @@ export function ResultsPlot({
   };
 
   const end = span?.[1];
+
+  // ---- ⋯ › Export and Import (ResultsExport.tsx): what is drawn now, as a figure, and its time span ----
+  const scaleRange = (key: string): Range | null => {
+    const sc = plot.current?.scales[key];
+    return sc && sc.min != null && sc.max != null && sc.min < sc.max ? [sc.min, sc.max] : null;
+  };
+  const visible = (): Range | null => (mode === "time" ? (scaleRange("x") ?? span) : null);
+  const figure = (): SvgFigure | null => {
+    if (!drawn.length || !span) return null;
+    const y: Record<string, Range> = {};
+    for (const a of axes) {
+      // In lanes a scale's range spans every lane: only a zoom the user made is a lane's own.
+      const r = laned ? zoom.current.y[a.scale] : scaleRange(a.scale);
+      if (r) y[a.scale] = r;
+    }
+    return drawnFigure(drawn, axes, {
+      mode,
+      x: mode === "time" ? (visible() ?? span) : mode === "fft" ? (fftSpan ?? span) : span,
+      xScale: mode === "time" ? undefined : (scaleRange("x") ?? undefined),
+      y: mode === "time" ? y : undefined,
+      events: mode === "time" ? events : [],
+      end,
+      title: typeof main?.manifest.title === "string" ? main.manifest.title : undefined,
+      grid,
+      files: files.map((f, i) => f.label ?? String(f.results.manifest.title ?? (i ? `compared ${i}` : ""))),
+    });
+  };
+  const exports = useResultsExport(
+    {
+      results: main,
+      drawn: () => drawn,
+      visible,
+      figure,
+      size: () => {
+        const b = host.current?.getBoundingClientRect();
+        return [b?.width || 720, b?.height || 360];
+      },
+      element: () => host.current,
+    },
+    { save, home: homeFolder, onImport, onNotice },
+  );
+
   const readouts = drawn
     .filter((d) => mode === "time" && (d.trace.file === 0 || d.diff || filesShown[d.trace.file]))
     .slice(0, 8);
@@ -903,6 +966,7 @@ export function ResultsPlot({
           onApplyView={applyView}
           onSaveView={onSaveView && (() => onSaveView(viewTable(current())))}
           onCompare={onCompare}
+          exports={exports.items}
           live={
             liveRun && status
               ? {
@@ -969,6 +1033,7 @@ export function ResultsPlot({
           onDiff={files.length > 1 ? () => setDiff((d) => !d) : undefined}
         />
       )}
+      {!small && exports.element}
     </div>
   );
 }
