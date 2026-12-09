@@ -69,7 +69,8 @@ export function signalColumns(id: string, shape?: readonly number[]): string[] {
   return out.map((index) => `${id}[${index}]`);
 }
 
-/** A file's media type in `[[part]]`, from its name: the text types a source is likely to be, else `text/plain`. */
+/** A copied source's media type in `[[part]]`, by its extension (paperboat docs/pbr/container.md 4.1): `.csv`,
+ * `.toml`, `.json`, `.ndjson` and `.svg` theirs, any other `text/plain`. */
 export function textTypeOf(path: string): string {
   const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
   const types: Record<string, string> = {
@@ -77,7 +78,6 @@ export function textTypeOf(path: string): string {
     json: "application/json",
     ndjson: "application/x-ndjson",
     csv: "text/csv",
-    md: "text/markdown",
     svg: "image/svg+xml",
   };
   return path.includes(".") ? (types[ext] ?? "text/plain") : "text/plain";

@@ -169,10 +169,9 @@ const blob = await new Response(done.zip()).blob(); // or pipe done.zip() to a f
   a `number`, `i64` a `bigint` (or a safe whole `number`), `bool` a boolean, `text` a string; `null` is missing.
 - **Kept on rewrite.** `rewritePbr(pbr, { manifest: (m) => { m.title = "…" } })` copies every part it isn't told to
   change byte for byte (listed or not) and writes every key as it was read.
-- **Choices the spec leaves open**, kept simple: a date and time is written in UTC with `Z`, with its milliseconds only
-  when they aren't zero (a `Date` holds nothing finer); an empty table keeps its header; a copied source's media type
-  comes from its extension (`.toml` `application/toml`, `.json`, `.ndjson`, `.csv`, `.md`, `.svg` theirs, anything else
-  `text/plain`); the log's line between its first 10 000 and last 1 000 has the wall time of the first line it leaves out.
+- **Choices the spec left open**, now in container.md (paperboat#519): a date and time is written in UTC with `Z`, with its milliseconds only
+  when they aren't zero (a `Date` holds nothing finer); an empty table keeps its header; a source is plain text when
+  it is valid UTF-8 with no NUL byte; the log's line between its first 10 000 and last 1 000 has the wall time of the first line it leaves out. A copy's media type is by its extension, as container.md 4.1 says.
 - **Conformance.** `test/fixtures/pbr/` is paperboat's fixture set at the commit in its `PIN`; `npm test` reads and
   writes every case, and CI checks the copy. To take newer fixtures, see ARCHITECTURE.md's "Where to change".
 
