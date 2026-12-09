@@ -22,7 +22,7 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/example-offer-test.mjs");
 await build({
   stdin: {
-    contents: 'export { ExampleBanner, ExampleOffer } from "./src/index.ts";',
+    contents: 'export { ExampleBanner, ExampleOffer, PackageOffer } from "./src/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -34,7 +34,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { ExampleBanner, ExampleOffer } = await import(pathToFileURL(out).href);
+const { ExampleBanner, ExampleOffer, PackageOffer } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -73,7 +73,7 @@ test("the offer: what the package adds, Install and open first, Cancel last; Ins
     /LQR cart is an example in the package optimization 0\.2\.0, which you don't have\. Install it, then open the example\?/,
   );
   assert.deepEqual(
-    [...host.querySelectorAll(".example-offer-adds li")].map((li) => li.textContent),
+    [...host.querySelectorAll(".offer-adds li")].map((li) => li.textContent),
     ["Simplicial toolkitoptimization", "Julia packageJulixOptim", "Examples4"],
   );
   assert.equal(host.querySelector(".dialog-foot")?.textContent, "From paperboatlab's index");
@@ -98,7 +98,7 @@ test("the offer while the dry run is read: a spinner, and Cancel installs nothin
       onClose: () => said.push("close"),
     }),
   );
-  assert.match(host.querySelector(".example-offer-wait")!.textContent!, /Reading what it adds/);
+  assert.match(host.querySelector(".offer-wait")!.textContent!, /Reading what it adds/);
   assert.equal(host.querySelector(".dialog-foot"), null, "no index named: no line");
   await click([...host.querySelectorAll(".dialog-actions button")][1]);
   assert.deepEqual(said, ["close"]);
@@ -114,5 +114,48 @@ test("the banner: a package's example has its package after the name; one withou
   await act(async () => root.unmount());
   ({ host, root } = await render(h(ExampleBanner, { name: "01 Numerics", onCopy: () => {} })));
   assert.equal(host.querySelector(".example-banner-pkg"), null);
+  await act(async () => root.unmount());
+});
+
+test("a package offer, boxed (Articula's MSL offer): rows removed and added in mono, its keys, Esc the safe one", async () => {
+  const said: string[] = [];
+  const { host, root, click } = await render(
+    h(PackageOffer, {
+      boxed: true,
+      title: "Use the index's Modelica Standard Library?",
+      question: "Put it in place of yours?",
+      rows: [
+        ["Yours, removed", "Modelica 4.1.0+maint.om"],
+        ["Package", "msl 4.1.0"],
+      ],
+      rowsLabel: "What it removes and adds",
+      foot: "From paperboatlab's index",
+      ok: "Replace",
+      no: "Keep mine",
+      onOk: () => said.push("ok"),
+      onNo: () => said.push("no"),
+    }),
+  );
+  assert.match(host.querySelector(".dialog")!.className, /\bpackage-offer\b.*\bboxed\b/);
+  const list = host.querySelector(".offer-adds.boxed")!;
+  assert.equal(list.getAttribute("aria-label"), "What it removes and adds");
+  assert.deepEqual(
+    [...list.querySelectorAll("li")].map((li) => [
+      li.querySelector("span")!.textContent,
+      li.querySelector("code")!.textContent,
+    ]),
+    [
+      ["Yours, removed", "Modelica 4.1.0+maint.om"],
+      ["Package", "msl 4.1.0"],
+    ],
+  );
+  const keys = [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
+  assert.deepEqual(
+    keys.map((k) => k.firstChild?.textContent),
+    ["Replace", "Keep mine"],
+  );
+  await click(keys[0]);
+  await click(keys[1]);
+  assert.deepEqual(said, ["ok", "no"]);
   await act(async () => root.unmount());
 });

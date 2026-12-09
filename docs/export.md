@@ -42,6 +42,10 @@ kit's:
 - `npm run docs:export` is `runDocsExport({ root, entry })` (`@paperboatlab/ui/export/files`): `entry` is a few lines
   of TypeScript that export `files = docsExport({ … })` from the page's own modules; the kit bundles it, runs it and
   writes or checks `docs/export/`.
+- The kit's own commands are added by `docsExport` itself, after the app's, as every window gets them: Screenshot and
+  annotate's three (Alt S; `kitCommands`). `kitCommands: { menu, group }` puts them where the app's page does (the
+  Launcher's `launcher` menu); `kitCommands: false` leaves them out of an export with no window (the platform's CLI
+  messages). One the app still lists by hand is not added twice (paperboat-ui#281).
 - F1 is `helpAtFocus({ app, version }, openHelp, keep)`: the page of the panel or dialog with the focus (its
   `data-help`, from the `help` of `Panel`, `Dialog`, `Notch`, `Rail` and `PageRail`, or a `HelpScope` around a kit
   dialog or the `ConsoleWindow`), opened in

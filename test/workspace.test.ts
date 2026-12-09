@@ -10,6 +10,7 @@ import {
   recentMenu,
   RECENT_MAX,
   tilde,
+  untilde,
   when,
   type RecentEntry,
 } from "../src/workspace/workspace.ts";
@@ -96,6 +97,15 @@ test("how long ago, in words", () => {
   assert.equal(when(now - 3 * 86400, now), "3 d ago");
   assert.equal(tilde("/home/me/projects", "/home/me"), "~/projects");
   assert.equal(tilde("/home/meow", "/home/me"), "/home/meow");
+  // its inverse, for a path typed (paperboat-ui#280)
+  assert.equal(untilde("~/projects", "/home/me"), "/home/me/projects");
+  assert.equal(untilde("~", "/home/me"), "/home/me");
+  assert.equal(untilde("~/a", "/home/me/"), "/home/me/a");
+  assert.equal(untilde("~me/a", "/home/me"), "~me/a");
+  assert.equal(untilde("/srv/~/a", "/home/me"), "/srv/~/a");
+  assert.equal(untilde("~/a"), "~/a");
+  for (const p of ["/home/me/projects", "/home/me", "/srv/x"])
+    assert.equal(untilde(tilde(p, "/home/me"), "/home/me"), p);
 });
 
 const run = () => {};

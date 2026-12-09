@@ -45,7 +45,8 @@ because Node does not strip types inside a package and the servers run without a
   trashed, and an entry whose `trashed.json` names a path outside it is refused.
 - `@paperboatlab/ui/app-server`: `serverHello()`, the `{type: "server", id}` a server writes first on each
   event-stream connection (the page's `ServerGone` uses it), and `reveal(dir)`, which opens a folder in the OS file
-  manager outside the Paperboat session, so stopping the session leaves the file manager open.
+  manager outside the Paperboat session, so stopping the session leaves the file manager open; `writeShots(root,
+  files)`, Screenshot and annotate's Save written into the open folder (below).
 - `@paperboatlab/ui/messages-server`: the message catalogue's lookups, the same on the page and the server
   ([export.md](export.md)).
 - `@paperboatlab/ui/webparts/build`: see below.
@@ -63,6 +64,17 @@ Toolkits installed beside an app can bring UI of their own (a Board face, a pane
    through an import map: `sharedModules` from `@paperboatlab/ui/webparts/build` gives the page's esbuild build one
    entry per shared module (`shared/<specifier>.js`, built with `splitting: true` so the page and its parts share one
    copy) and the `<script type="importmap">` for its `index.html`.
+4. Parts can come after the page opened (a station's module built and placed its toolkits' parts, a toolkit
+   installed). `webPartsLoader({ list, host })` loads them again on each `load()`, taking only the parts it hasn't
+   tried yet, so none is imported or registered twice; loads made meanwhile wait their turn. What draws with the
+   parts reads `useWebPartsVersion(loader)` and draws again when one registers.
+
+## Where to save a file
+
+`usePickSave()` (`@paperboatlab/ui/workspace`) gives `pick({ name, types, title, home })` and an `element` to put in
+the tree. In a Paperboat window `pick` is the system's save dialog (`shell().pickSave`); in a browser tab it is
+`TypedPath` in save mode, a whole path typed, starting at `name` with the home folder as `~` and giving it back with
+`~` expanded (`untilde`, the inverse of `tilde`). Cancelled, it is null.
 
 ## Screenshot and annotate
 
@@ -94,6 +106,14 @@ capture handle where the browser has one, and checks the track it gets: a window
 (`getSettings().displaySurface`), or a tab whose capture handle isn't this one's, is stopped at once, nothing is
 captured, and the window says so with `kit.msg.capture-not-this-tab` and Try again. A Paperboat window
 (`window.paperboatShell`) is not checked: its shell grants only the window's own frame.
+
+What a server accepts from Save is one rule, exported as data beside `shotFiles`: a path `isShotPath` takes
+(`screenshots/<name>.webp`, `.png` or `.scene.toml`, the name of letters, digits, `_ . -`, not starting with a dot),
+bytes `shotKind` finds of that kind (PNG's or WebP's signature; a scene is text with no NUL), at most `SHOT_MAX`
+(32 MiB). A Node server writes them with `writeShots(root, files)` (`@paperboatlab/ui/app-server`): every file checked
+before any is written, never through a link (a `screenshots/` leading out of the folder, a link in a file's place),
+each written whole through a temporary name; a refusal is a `ShotError` whose message the server sends back. A C++
+server keeps its own copy of the same rule, by the same names.
 
 ## Docs
 

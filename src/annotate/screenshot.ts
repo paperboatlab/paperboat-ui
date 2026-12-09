@@ -3,6 +3,7 @@
 // format (scene.ts) so `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
 import type { Chord, Command } from "../commands.ts";
 import type { Anchor } from "./anchor.ts";
+import { SHOTS_DIR } from "./shotRule.js";
 import { parseScene, sceneToml, type App, type Mark, type Open, type Scene, type Step, type Theme } from "./scene.ts";
 
 /** Alt S (Option S on a Mac: the kit reads Alt keys by their place), free in every app; in the editor with Helix
@@ -95,8 +96,9 @@ export function defaultName(app: string, at = new Date()): string {
   return `${app}-${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}-${p(at.getHours())}${p(at.getMinutes())}`;
 }
 
-/** Where Save writes, in the open folder. */
-export const SHOTS_DIR = "screenshots";
+// Where Save writes, in the open folder (SHOTS_DIR), and what a server accepts from it: the rule as data, in plain
+// JavaScript so a Node server shares it (`writeShots`, @paperboatlab/ui/app-server; paperboat-ui#277).
+export { SHOT_MAX, SHOTS_DIR, isShotPath, shotKind, shotPathKind, type ShotKind } from "./shotRule.js";
 
 /** The files Save writes, relative to the open folder: one image per theme, then the scene file when `scene`. */
 export function shotFiles(name: string, themes: readonly Theme[], format: ShotFormat = "webp", scene = true): string[] {
