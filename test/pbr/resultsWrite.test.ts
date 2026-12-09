@@ -1,0 +1,99 @@
+// Writing results against the conformance fixtures (write/minimal … write/made-of): given input.json, the writer
+// writes the expected folder byte for byte, the canonical manifest included; the zip reads back and passes unzip -t.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { TomlTable } from "../../src/pbr/manifest.ts";
+import { memoryStore } from "../../src/pbr/write.ts";
+import { readResults } from "../../src/results/resultsRead.ts";
+import { signalColumns } from "../../src/results/resultsLayout.ts";
+import { ResultsWriter } from "../../src/results/resultsWrite.ts";
+import { FIXTURES, fromBits, fromInput } from "./fixtures.ts";
+import { sameAsExpected } from "./written.ts";
+
+const CASES = ["minimal", "two-rates", "changes", "events", "numbers", "types", "blanks", "made-of"];
+const nullable = (v: unknown) => (v === null ? null : fromBits(v as string));
+
+for (const name of CASES) {
+  test(`write/${name}`, async () => {
+    const dir = join(FIXTURES, "write", name);
+    const input = JSON.parse(readFileSync(join(dir, "input.json"), "utf8"));
+    const manifest = fromInput(input.manifest) as TomlTable;
+    const store = memoryStore();
+    const w = new ResultsWriter({ manifest, store });
+    for (const s of input.sources ?? []) await w.source(s.path, s.text, s.copied);
+    const types = new Map<string, string>([["t", "f64"]]);
+    for (const s of input.manifest.results.signal)
+      for (const c of signalColumns(s.id, s.shape)) types.set(c, s.type ?? "f64");
+    for (const [id, columns] of Object.entries(input.tables as Record<string, Record<string, unknown[]>>)) {
+      const ids = Object.keys(columns);
+      const table = await w.table(id, ids);
+      const n = columns.t.length;
+      for (let i = 0; i < n; i++)
+        await table.row(
+          ids.map((c) => {
+            const v = columns[c][i];
+            if (v === null) return null;
+            const type = types.get(c);
+            return type === "f64"
+              ? fromBits(v as string)
+              : type === "i64"
+                ? BigInt(v as string)
+                : (v as string | boolean);
+          }),
+        );
+    }
+    for (const e of input.events ?? []) await w.event({ ...e, t: fromBits(e.t) });
+    for (const p of input.parameters ?? []) await w.parameter(p);
+    for (const l of input.log ?? []) await w.log({ ...l, t: nullable(l.t) });
+    const written = await w.finish();
+    await sameAsExpected(written, join(dir, "folder"), store);
+    const back = await readResults(await new Response(written.zip()).blob());
+    assert.equal(back.opens, "kind");
+    assert.deepEqual(back.unknown, []);
+  });
+}
+
+test("the log keeps its first 10 000 lines and its last 1 000, and says how many it left out", async () => {
+  const store = memoryStore();
+  const w = new ResultsWriter({
+    manifest: {
+      created: new Date(0),
+      origin: { app: "script" },
+      results: { table: [{ id: "main", kind: "variable" }], signal: [{ id: "x", table: "main" }] },
+    },
+    store,
+  });
+  for (let i = 0; i < 12_000; i++)
+    await w.log({ wall: new Date(i * 1000), t: i, level: "info", source: "run", text: `line ${i}` });
+  await (await w.table("main", ["t", "x"])).row([0, 1]);
+  const r = await readResults(await new Response((await w.finish()).zip()).blob());
+  await assert.rejects(w.finish(), { reason: "io" } as object);
+  const log = await r.log();
+  assert.equal(log.length, 11_001);
+  assert.equal(log[9_999].text, "line 9999");
+  assert.deepEqual(log[10_000], {
+    wall: new Date(10_000_000).toISOString().replace(".000Z", "Z"),
+    t: null,
+    level: "info",
+    source: "log",
+    text: "1000 lines left out",
+  });
+  assert.equal(log[10_001].text, "line 11000");
+  assert.equal(log[11_000].text, "line 11999");
+});
+
+test("a source past the copy limit, or binary, is listed by its hash only", async () => {
+  const w = new ResultsWriter({ manifest: { results: {} }, copyLimit: 10 });
+  await w.source("flows/a.psf", "0123456789");
+  await w.source("flows/b.psf", "more");
+  await w.source("stations/s.wasm", new Uint8Array([0, 97, 115, 109]));
+  const done = await w.finish();
+  assert.deepEqual(
+    done.parts.map((p) => p.path),
+    ["sources/flows/a.psf"],
+  );
+  assert.match(done.manifest, /path = "flows\/b.psf"\nsha256 = "sha256:[0-9a-f]{64}"\nbytes = 4\n/);
+  assert.match(done.manifest, /path = "stations\/s.wasm"\nsha256 = "sha256:[0-9a-f]{64}"\nbytes = 4\n/);
+});
