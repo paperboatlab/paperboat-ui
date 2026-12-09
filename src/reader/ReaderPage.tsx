@@ -44,6 +44,7 @@ export function ReaderPage({
   onGo,
   bodyRef,
   foot = true,
+  version,
   children,
 }: {
   /** The guide's name, the chapters, the page (placeOf's `crumbs`): all but the last are links. */
@@ -60,6 +61,8 @@ export function ReaderPage({
   bodyRef?: Ref<HTMLDivElement>;
   /** false: no foot (the page in F1's docs panel, whose own foot says where it is). */
   foot?: boolean;
+  /** The version read, before the place in the foot ("0.4.0 · page 13 of 24"): the docs site's. */
+  version?: string;
   /** The note, as the app renders it. */
   children?: ReactNode;
 }) {
@@ -95,7 +98,10 @@ export function ReaderPage({
       {foot && (
         <div className="pb-reader-foot">
           <span>{path}</span>
-          <span>{pageWords(at, count)}</span>
+          <span>
+            {version ? `${version} · ` : ""}
+            {pageWords(at, count)}
+          </span>
         </div>
       )}
     </section>

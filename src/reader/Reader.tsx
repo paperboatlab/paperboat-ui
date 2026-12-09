@@ -15,6 +15,7 @@ import { usePanelFit } from "../layout/panelFit.ts";
 import { OnThisPage, useActiveHeading, type ReaderHeading } from "./OnThisPage.tsx";
 import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderContents } from "./ReaderContents.tsx";
+import { UnreleasedBanner } from "./ReaderDocs.tsx";
 import { ReaderPage } from "./ReaderPage.tsx";
 import {
   countWords,
@@ -22,7 +23,10 @@ import {
   placeOf,
   READER_FIXED,
   READER_WIDTHS,
+  versionOf,
+  versionWords,
   type ReaderContents as Contents,
+  type ReaderDocs,
 } from "./readerModel.ts";
 
 export function Reader({
@@ -40,6 +44,7 @@ export function Reader({
   intro,
   width,
   help,
+  docs,
   children,
 }: {
   /** The contents: the start note and its chapters, and the Other pages (none when the hub hides them). */
@@ -70,6 +75,9 @@ export function Reader({
   width?: number;
   /** The page's help id (malachite.page.reader). */
   help?: string;
+  /** The docs site (paperboat-ui#330): the guides and the version in the bar, the Unreleased banner on a next build,
+   *  the version in the foot. */
+  docs?: ReaderDocs;
   /** The note, as the app renders it. */
   children?: ReactNode;
 }) {
@@ -127,8 +135,14 @@ export function Reader({
     body.current?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
 
   const place = placeOf(contents, current);
+  const shown = versionOf(docs);
+  const banner = !!shown?.unreleased;
   return (
-    <div ref={frame} className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}`} data-help={help}>
+    <div
+      ref={frame}
+      className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}${banner ? " has-banner" : ""}`}
+      data-help={help}
+    >
       {bar && (
         <ReaderBar
           hub={hub}
@@ -138,8 +152,10 @@ export function Reader({
           onContents={() => fit.toggle("contents")}
           onSearch={onSearch}
           windowKeys={windowKeys}
+          docs={docs}
         />
       )}
+      {banner && docs && <UnreleasedBanner docs={docs} name={title?.trim() || hub} />}
       <div className="pb-reader-row">
         <Panel
           name="Contents"
@@ -161,6 +177,7 @@ export function Reader({
             next={place.next}
             onGo={go}
             bodyRef={body}
+            version={shown ? versionWords(shown) : undefined}
           >
             {children}
           </ReaderPage>

@@ -14,12 +14,16 @@ export type MenuItem = {
   id: string;
   label: string;
   icon?: IconName;
+  /** Drawn instead of `icon`: an app's or a guide's mark (PickKey's items). */
+  mark?: ReactNode;
   shortcut?: string;
   checked?: boolean;
   disabled?: boolean;
   why?: string;
   /** Small text at the right, such as a count or where it lives. */
   meta?: string;
+  /** The meta in the accent's text (a version's "unreleased"). */
+  accent?: boolean;
   /** A submenu: the item opens it instead of running. */
   sub?: MenuEntry[];
   run: () => void;
@@ -47,9 +51,9 @@ export function menuArrows(e: KeyboardEvent<HTMLElement>) {
 }
 
 /** The right-hand side of an item: its key, else its meta, else why it is unavailable. */
-export function itemSide(it: { shortcut?: string; meta?: string; why?: string; disabled?: boolean }) {
+export function itemSide(it: { shortcut?: string; meta?: string; accent?: boolean; why?: string; disabled?: boolean }) {
   if (it.shortcut) return <kbd>{it.shortcut}</kbd>;
-  if (it.meta) return <span className="menu-meta">{it.meta}</span>;
+  if (it.meta) return <span className={`menu-meta${it.accent ? " acc" : ""}`}>{it.meta}</span>;
   if (it.disabled && it.why) return <span className="menu-meta why">{it.why}</span>;
   return null;
 }
@@ -154,7 +158,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: (run:
               {it.group}
             </div>
           );
-        const icon = it.icon && <Icon name={it.icon} />;
+        const icon = it.mark ?? (it.icon && <Icon name={it.icon} />);
         if (it.sub)
           return <SubMenu key={it.id} label={it.label} icon={icon} slot={checkable} items={it.sub} onPick={onPick} />;
         return (

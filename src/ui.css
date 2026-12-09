@@ -580,6 +580,20 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .pop-float { position: fixed; z-index: var(--z-select); }
 .popover.pop-float { right: auto; box-sizing: border-box; max-height: var(--float-room, none); overflow: auto; }  /* its padding and border inside the room */
 .menu-key { display: inline-flex; flex: none; }  /* MenuKey: its key, which its menu hangs from */
+/* PickKey (paperboat-ui#330): the chosen one's mark and name, then a chevron; `plain` without the key's border and
+   fill (the reader's lockup). Its menu: each item's mark, name and note, the chosen one checked */
+.pick-key { gap: 6px; }
+.pick-key .pick-chev { width: 14px; height: 14px; color: var(--text-muted); flex: none; }
+.pick-key.plain {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0;
+  height: 32px; padding: 0 6px 0 2px; border-radius: var(--radius-md); cursor: pointer; transition: background var(--motion);
+}
+.pick-key.plain:hover, .pick-key.plain[aria-expanded="true"] { background: var(--surface-sunken); }
+.pick-key.plain:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pick-key .app-mark { cursor: inherit; }
+.pick-menu { min-width: 236px; }
+.pick-menu .menu-item .app-mark { width: 18px; height: 18px; flex: none; }
+.menu-meta.acc { color: var(--accent-text); }
 /* SplitKey: one key in two parts (new-note-template-p7-3a9f.html): the main key's right edge joined to the caret's */
 .split-key { display: inline-flex; flex: none; }
 .split-key > .key:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -896,7 +910,10 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-sunken)); color: var(--accent-text);
 }
 .search-list { padding: 6px; max-height: 330px; overflow: auto; }
-.search-group { padding: 8px 10px 4px; }
+.search-group { padding: 8px 10px 4px; display: flex; align-items: center; gap: 6px; }
+/* a group's head with a guide's mark and version (the reader's search across guides) */
+.search-group .app-mark { width: 16px; height: 16px; cursor: inherit; }
+.search-group-meta { margin-left: auto; font: var(--size-3xs) var(--font-mono); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .search-row {
   display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px;
   border-radius: 8px; font-size: var(--size-sm); cursor: pointer; transition: background var(--motion);

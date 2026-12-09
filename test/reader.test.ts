@@ -14,6 +14,9 @@ import {
   activeHeading,
   countWords,
   findPage,
+  GUIDE_SCOPES,
+  guideName,
+  guideSearch,
   lockupOf,
   openFor,
   outlineFits,
@@ -21,8 +24,10 @@ import {
   placeOf,
   readingOrder,
   trailTo,
+  unreleasedOf,
+  versionOf,
 } from "../src/reader/readerModel.ts";
-import { GUIDE, WIRING_HEADINGS } from "./fixtures/readerGuide.ts";
+import { GUIDE, GUIDES, OTHER_PAGES, VERSIONS, WIRING_HEADINGS } from "./fixtures/readerGuide.ts";
 
 test("the reading order walks the contents depth first from the start note", () => {
   const order = readingOrder(GUIDE.root).map((e) => e.title);
@@ -111,6 +116,52 @@ test("On this page goes first in a narrow window", () => {
   assert.equal(outlineFits(900), true);
   assert.equal(outlineFits(860), false);
   assert.equal(outlineFits(480), false);
+});
+
+// ── the docs site (paperboat-ui#330): versions, the Unreleased line, search across guides ──
+test("the version shown, and the Unreleased line only on an unreleased one, going to the newest release", () => {
+  const docs = { guides: GUIDES, guide: "simplicial", versions: VERSIONS, version: "next" };
+  assert.equal(versionOf(docs)?.id, "next");
+  assert.deepEqual(unreleasedOf(docs, "Simplicial user guide"), { name: "Simplicial", released: VERSIONS[1] });
+  assert.equal(unreleasedOf({ ...docs, version: "0.4.0" }, "x"), null);
+  assert.equal(unreleasedOf({ ...docs, version: "0.3.1" }, "x"), null);
+  // no guides: the hub's name; only next listed: no release to go to
+  assert.deepEqual(unreleasedOf({ versions: [VERSIONS[0]], version: "next" }, "Julix"), {
+    name: "Julix",
+    released: undefined,
+  });
+  assert.equal(unreleasedOf(undefined, "x"), null);
+  assert.equal(guideName(docs, "x"), "Simplicial");
+  assert.equal(guideName({}, "x"), "x");
+});
+
+test("search across guides: this guide's results first in their groups, then the others' by guide", () => {
+  const run = () => {};
+  const own = [
+    { id: "stations/wiring", label: "Wiring a station", group: "Pages", run },
+    { id: "stations/wiring#0", label: "Ports and what they carry", group: "Headings", run },
+  ];
+  const others = OTHER_PAGES.map(([guide, id, label, detail]) => ({ guide, id, label, detail, run }));
+  others.push({ guide: "simplicial", id: "x", label: "This guide again", detail: "", run });
+  others.push({ guide: "gone", id: "y", label: "A guide not listed", detail: "", run });
+  const items = guideSearch(own, others, { guides: GUIDES, guide: "simplicial", name: "Simplicial", version: "0.4.0" });
+  assert.deepEqual(
+    items.map((i) => [i.group, i.label, i.groupMeta ?? "", i.scope ?? ""]),
+    [
+      ["Simplicial · Pages", "Wiring a station", "0.4.0", "This guide"],
+      ["Simplicial · Headings", "Ports and what they carry", "0.4.0", "This guide"],
+      ["Paperboat", "Wires between apps", "0.3.0", ""],
+      ["Malachite", "A station's flow in a note", "1.0.0", ""],
+      ["Julix", "Signals from a station", "0.3.0", ""],
+      ["Articula", "Building a document", "0.2.1", ""],
+      ["Developers' guide", "Wire routing", "next", ""],
+      ["gone", "A guide not listed", "", ""],
+    ],
+  );
+  // each other guide's result names its guide (for its mark), its id kept apart from this guide's
+  assert.equal(items[2].guide, "paperboat");
+  assert.equal(items[2].id, "paperboat:with-other-apps/wires");
+  assert.deepEqual(GUIDE_SCOPES, ["All guides", "This guide"]);
 });
 
 // ── the frame, in jsdom ──
@@ -253,6 +304,41 @@ test("the contents: Introduction, the chapters, the page shown, Other pages apar
   assert.equal(r.$(".pb-reader-foot")?.textContent, "glossary.mdnot in the contents");
   assert.equal(r.$(".pb-reader-pn"), null, "an Other page has no previous or next");
   await r.close();
+});
+
+test("the docs site's bar: the guides' key, the version key, the Unreleased line, the version in the foot", async () => {
+  const picked: string[] = [];
+  const docs = {
+    guides: GUIDES,
+    guide: "simplicial",
+    onGuide: (id: string) => picked.push(`guide ${id}`),
+    versions: VERSIONS,
+    version: "next",
+    onVersion: (id: string) => picked.push(`version ${id}`),
+  };
+  const r = await open(1280, { title: "Simplicial", docs });
+  assert.equal(r.$(".pb-reader-guides .wm")?.textContent, "Simplicial");
+  assert.equal(r.$(".pb-reader-guides")?.getAttribute("aria-haspopup"), "menu");
+  assert.equal(r.$(".pb-reader-version .pick-label")?.textContent, "next");
+  assert.ok(r.$(".pb-reader")?.classList.contains("has-banner"));
+  assert.match(
+    r.$(".pb-reader-unreleased")?.textContent ?? "",
+    /^Unreleased\. These docs follow Simplicial's main branch/,
+  );
+  assert.match(r.$(".pb-reader-foot")?.textContent ?? "", /next · page 9 of 17$/);
+  await r.click(r.$(".pb-reader-unreleased .key"));
+  assert.deepEqual(picked, ["version 0.4.0"]);
+  await r.close();
+  // a release: no line; no docs at all: no keys, the foot as before
+  const rel = await open(1280, { title: "Simplicial", docs: { ...docs, version: "0.4.0" } });
+  assert.equal(rel.$(".pb-reader-unreleased"), null);
+  assert.equal(rel.$(".pb-reader-version .pick-label")?.textContent, "0.4.0");
+  await rel.close();
+  const none = await open(1280);
+  assert.equal(none.$(".pb-reader-version"), null);
+  assert.equal(none.$(".pb-reader-guides"), null);
+  assert.equal(none.$(".pb-reader-foot")?.textContent, "stations/wiring.mdpage 9 of 17");
+  await none.close();
 });
 
 test("Other pages hidden by the hub: not listed", async () => {

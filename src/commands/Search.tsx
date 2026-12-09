@@ -28,6 +28,10 @@ export type SearchItem = {
   id: string;
   label: string;
   group: string;
+  /** Drawn before the group's name in its head: a guide's mark (the reader's search across guides). */
+  groupGlyph?: ReactNode;
+  /** At the right of the group's head: a guide's version. */
+  groupMeta?: string;
   icon?: IconName;
   /** Drawn instead of `icon`: an app's mark (Switch app…). */
   glyph?: ReactNode;
@@ -81,6 +85,7 @@ export function Search({
   footer,
   limit,
   empty,
+  grouped,
   onClose,
 }: {
   items: SearchItem[];
@@ -95,13 +100,17 @@ export function Search({
   line?: SearchLine;
   /** What Enter does, in the footer ("run", "add here"). */
   action?: string;
-  /** Rows for what is typed, after the results (a picker's Create “…” when nothing has that name). */
-  extra?: (query: string) => SearchItem[];
+  /** Rows for what is typed, after the results (a picker's Create “…” when nothing has that name; the pages whose
+   *  text holds it), given the scope chosen. */
+  extra?: (query: string, scope: string | undefined) => SearchItem[];
   /** A line for the selected result over the key footer: what Enter will do with it (a splice into a wire, or why it
    *  can't). None when it gives nothing. */
   footer?: (selected: SearchItem | undefined) => ReactNode;
   /** At most this many results (a library's thousands of classes): the best ones. */
   limit?: number;
+  /** The groups stay in the order they first come (the items', then `extra`'s), the best match first within each,
+   *  and keep their heads while typing (the reader's search across guides: this guide's results, then the others'). */
+  grouped?: boolean;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -132,11 +141,21 @@ export function Search({
       return m ? [{ it, at: m.at, score: m.score + (it.disabled ? 100 : 0), order }] : [];
     });
     if (query) hits.sort((a, b) => a.score - b.score || a.order - b.order);
-    return [
-      ...(limit === undefined ? hits : hits.slice(0, limit)),
-      ...(extra?.(query) ?? []).map((it, order) => ({ it, at: [] as number[], score: 0, order })),
-    ];
-  }, [items, query, scope, scopes, extra, limit]);
+    const more = (extra?.(query, scope) ?? []).map((it, order) => ({
+      it,
+      at: grouped ? (fuzzy(query, it.label)?.at ?? []) : ([] as number[]),
+      score: 0,
+      order,
+    }));
+    const all = [...(limit === undefined ? hits : hits.slice(0, limit)), ...more];
+    if (!grouped) return all;
+    const first = new Map<string, number>();
+    for (const it of [...inScope, ...more.map((m) => m.it)]) if (!first.has(it.group)) first.set(it.group, first.size);
+    return all
+      .map((r, n) => ({ r, n }))
+      .sort((a, b) => first.get(a.r.it.group)! - first.get(b.r.it.group)! || a.n - b.n)
+      .map(({ r }) => r);
+  }, [items, query, scope, scopes, extra, limit, grouped]);
   const preview = footer?.(results[sel]?.it);
 
   const run = (n: number) => {
@@ -223,18 +242,25 @@ export function Search({
           )}
           {results.map((r, n) => {
             // a group's label sits over its rows as read: over the first one, or, read upward, over the last
-            const head = query
-              ? undefined
-              : up
-                ? results[n + 1]?.it.group !== r.it.group
-                  ? r.it.group
-                  : undefined
-                : r.it.group !== lastGroup
-                  ? (lastGroup = r.it.group)
-                  : undefined;
+            const head =
+              query && !grouped
+                ? undefined
+                : up
+                  ? results[n + 1]?.it.group !== r.it.group
+                    ? r.it.group
+                    : undefined
+                  : r.it.group !== lastGroup
+                    ? (lastGroup = r.it.group)
+                    : undefined;
             return (
               <div key={r.it.id}>
-                {head && <div className="search-group">{head}</div>}
+                {head && (
+                  <div className="search-group">
+                    {r.it.groupGlyph}
+                    {head}
+                    {r.it.groupMeta && <span className="search-group-meta">{r.it.groupMeta}</span>}
+                  </div>
+                )}
                 <div
                   id={`pb-search-${r.it.id}`}
                   className={`search-row${r.it.disabled ? " unavailable" : ""}`}

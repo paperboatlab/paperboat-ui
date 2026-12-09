@@ -8,3 +8,4 @@ export { PrevNext, ReaderPage } from "./ReaderPage.tsx";
 export { OnThisPage, useActiveHeading, type ReaderHeading } from "./OnThisPage.tsx";
 export * from "./readerModel.ts";
 export { DocsKey, DocsPanel } from "./DocsPanel.tsx";
+export { GuideMark, GuidesKey, OLDER_SITE, ReaderSearch, UnreleasedBanner, VersionKey } from "./ReaderDocs.tsx";

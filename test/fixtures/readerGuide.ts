@@ -1,7 +1,7 @@
 // The guide the reader's tests, its browser page and the demo read: the approved mockup's Simplicial user guide
 // (malachite-reader-4ed7), 17 pages in three chapters, "Wiring a station" the 9th, and three Other pages. The ids are
 // the pages' paths without `.md`, as the site export names them.
-import type { ReaderContents, ReaderEntry } from "../../src/reader/readerModel.ts";
+import type { ReaderContents, ReaderEntry, ReaderGuide, ReaderVersion } from "../../src/reader/readerModel.ts";
 
 const page = (id: string, title: string, kids?: ReaderEntry[]): ReaderEntry => ({
   id,
@@ -72,3 +72,30 @@ export function pageOf(id: string, title: string): { html: string; headings: typ
     headings: WIRING_HEADINGS,
   };
 }
+
+// ── the docs site (paperboat-ui#330; the approved mockup malachite-reader-docs-3fa5): the six guides, Simplicial's
+// versions, and other guides' results for "wire" from the site's merged search ──
+export const GUIDES: ReaderGuide[] = [
+  { id: "paperboat", name: "Paperboat", version: "0.3.0" },
+  { id: "malachite", name: "Malachite", version: "1.0.0" },
+  { id: "julix", name: "Julix", version: "0.3.0" },
+  { id: "articula", name: "Articula", version: "0.2.1" },
+  { id: "simplicial", name: "Simplicial", version: "0.4.0" },
+  { id: "develop", name: "Developers' guide", app: "paperboat", version: "next" },
+];
+
+export const VERSIONS: ReaderVersion[] = [
+  { id: "next", unreleased: true },
+  { id: "0.4.0", note: "newest" },
+  { id: "0.3.2" },
+  { id: "0.3.1", note: "older site" },
+];
+
+/** Other guides' results (the site's merged search), each found by its words: [guide, page, title, where]. */
+export const OTHER_PAGES: [string, string, string, string][] = [
+  ["malachite", "embeds", "A station's flow in a note", "Embeds › …its wires drawn read-only…"],
+  ["paperboat", "with-other-apps/wires", "Wires between apps", "With other apps"],
+  ["julix", "with-other-apps/signals", "Signals from a station", "With other apps › …the station's wired outputs…"],
+  ["develop", "canvas/routing", "Wire routing", "The canvas"],
+  ["articula", "build", "Building a document", "Guides › …a build log…"],
+];
