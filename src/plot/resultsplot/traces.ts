@@ -55,35 +55,10 @@ export function labelOf(s: ResultsSignal, column: string): string {
   return column === s.id ? base : `${base}${column.slice(s.id.length)}`;
 }
 
-/** The traces of these signals (every one that plots, when none is named), read from the file: each table they are
- * on read once, whole. `file` is the file's place among the plot's results. */
-export async function loadTraces(results: Results, file = 0, ids?: readonly string[]): Promise<Trace[]> {
-  const wanted = (ids ? ids.map((id) => results.signal(id)) : results.signals).filter(
-    (s): s is ResultsSignal => !!s && plots(s),
-  );
-  const out: Trace[] = [];
-  for (const table of results.tables) {
-    const mine = wanted.filter((s) => s.table === table.id);
-    if (!mine.length) continue;
-    const cols = await results.readTable(table.id);
-    const t = cols.t.values as Float64Array;
-    for (const s of mine)
-      for (const column of s.columns)
-        out.push({
-          key: `${file}:${column}`,
-          file,
-          column,
-          signal: s,
-          label: labelOf(s, column),
-          unit: s.unit ?? "",
-          style: styleOf(s, table.kind),
-          table: table.id,
-          minmax: new MinMax(t, asDoubles(cols[column])),
-        });
-  }
-  // In the order asked (or the file's), not the tables'.
-  const order = (ids ?? results.signals.map((s) => s.id)) as readonly string[];
-  return out.sort((a, b) => order.indexOf(a.signal.id) - order.indexOf(b.signal.id));
+/** The traces of these signals (every one that plots, when none is named), read from the file in the order asked.
+ * `file` is the file's place among the plot's results. */
+export function loadTraces(results: Results, file = 0, ids?: readonly string[]): Promise<Trace[]> {
+  return new TraceSource(results, file).traces(ids ?? results.signals.map((s) => s.id));
 }
 
 /** A trace's value at time `x`: at a sample, that sample (at an event's two rows, the right limit, the later one);
@@ -115,4 +90,50 @@ export function timeSpan(traces: readonly Trace[]): [number, number] | null {
     b = Math.max(b, t[n - 1]);
   }
   return a <= b ? [a, b] : null;
+}
+
+/** A file's traces, read on demand and kept: each table read once (the first time a signal on it is asked for), each
+ * column's pyramid built once. What a plot holds for each file it shows. */
+export class TraceSource {
+  readonly results: Results;
+  readonly file: number;
+  readonly #tables = new Map<string, Promise<Record<string, ResultsColumn>>>();
+  readonly #traces = new Map<string, Trace[]>();
+
+  constructor(results: Results, file = 0) {
+    this.results = results;
+    this.file = file;
+  }
+
+  /** The traces of these signals (those the file has and that plot), in the order asked. */
+  async traces(ids: readonly string[]): Promise<Trace[]> {
+    const out: Trace[] = [];
+    for (const id of ids) {
+      const s = this.results.signal(id);
+      if (!s || !plots(s)) continue;
+      let mine = this.#traces.get(id);
+      if (!mine) {
+        const table = this.results.table(s.table);
+        if (!table) continue;
+        let cols = this.#tables.get(table.id);
+        if (!cols) this.#tables.set(table.id, (cols = this.results.readTable(table.id)));
+        const c = await cols;
+        const t = c.t.values as Float64Array;
+        mine = s.columns.map((column) => ({
+          key: `${this.file}:${column}`,
+          file: this.file,
+          column,
+          signal: s,
+          label: labelOf(s, column),
+          unit: s.unit ?? "",
+          style: styleOf(s, table.kind),
+          table: table.id,
+          minmax: new MinMax(t, asDoubles(c[column])),
+        }));
+        this.#traces.set(id, mine);
+      }
+      out.push(...mine);
+    }
+    return out;
+  }
 }

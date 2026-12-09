@@ -175,6 +175,36 @@ const blob = await new Response(done.zip()).blob(); // or pipe done.zip() to a f
 - **Conformance.** `test/fixtures/pbr/` is paperboat's fixture set at the commit in its `PIN`; `npm test` reads and
   writes every case, and CI checks the copy. To take newer fixtures, see ARCHITECTURE.md's "Where to change".
 
+### Plotting a results file
+
+`ResultsPlot` (`@paperboatlab/ui/plot`) draws a finished results file: each signal on its own time base, `hold`
+signals as stairs, events as markers, an axis per unit (or a lane per unit, and always past three units), the min and
+max of each pixel so a run of tens of millions of points stays smooth. Zoom with the wheel or Z, pan by dragging,
+A or Home for the whole run, C for two cursors and their deltas, G for the grid; time, x–y and fft.
+
+```tsx
+import { PlotLink, ResultsPlot } from "@paperboatlab/ui/plot";
+
+const r = await readResults(file);
+<ResultsPlot
+  results={[r, { results: older, label: "julix 0.3" }]} // the first is the run; the others are compared, dashed
+  onCompare={pickAnotherFile} // + compare: the app adds a file to `results`
+  onRemove={(i) => drop(i)} // a compared file's ×
+  onSaveView={(view) => saveView(view)} // ⋯ › Save view: a [[results.view]] table to write into the file
+  link={link} // plots sharing a PlotLink show the same time span
+  wheel="ctrl" // in a page that scrolls: the wheel zooms only with Ctrl
+/>;
+```
+
+- **The view** it shows first is `view` (a `[[results.view]]` table), else the file's first view, else its first three
+  signals over the whole run. `viewFrom` and `viewTable` read and write one.
+- **Compare.** The same signal in each file is overlaid, the compared ones dashed, each file a chip to hide or remove;
+  Δ draws each compared file minus the first. Files whose tables' hashes all match are marked *bit-identical*
+  (`bitIdentical`).
+- **Display units.** A signal's `display_unit`, a view's `display_units`, or the user's choice in the legend (rad/s as
+  rpm); `displayChoices(unit)` lists them.
+- `small` makes a thumbnail: no bar, no legend, no pointer.
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the

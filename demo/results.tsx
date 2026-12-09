@@ -1,0 +1,89 @@
+// ResultsPlot (paperboat-ui#306; the approved mockup results-format-0adc): the mockup's motor step written as a real
+// results file and drawn by the kit. `npm run demo`, then open demo/results.html (?theme=dark). The first plot compares
+// the run with the same run from Julix (bit-identical); + compare adds a run with another gain. Under it, two plots
+// with linked x, and a thumbnail. Narrow the window to see the bar and legend wrap.
+// resultsBrowser.test.ts opens this page too: window.results says what the plots did.
+import { useEffect, useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "../src/tokens.css";
+import "../src/ui.css";
+import type { TomlTable } from "../src/pbr/manifest.ts";
+import { PlotLink } from "../src/plot/core/link.ts";
+import { ResultsPlot, type ResultsPlotFile } from "../src/plot/ResultsPlot.tsx";
+import type { Results } from "../src/results/resultsRead.ts";
+import { useTheme } from "../src/theme/theme.tsx";
+import { motorStep } from "../test/fixtures/motorStep.ts";
+
+const q = new URLSearchParams(location.search);
+const w = window as unknown as {
+  results: { saved: TomlTable[]; ready: boolean; compared: number; errors: string[] };
+};
+w.results = { saved: [], ready: false, compared: 0, errors: [] };
+window.addEventListener("error", (e) => w.results.errors.push(`${e.message} ${e.error?.stack ?? ""}`));
+
+const CSS = `
+.demo { font: var(--size-sm) var(--font-sans); color: var(--text); background: var(--surface-ground); min-height: 100vh; padding: 16px; box-sizing: border-box; display: grid; gap: 16px; }
+.demo h2 { font: 600 var(--size-xs) var(--font-sans); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 6px; color: var(--text-muted); }
+.demo .card { border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-panel); }
+.demo .tall { height: 340px; }
+.demo .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.demo .short { height: 260px; }
+.demo .thumb { height: 170px; max-width: 420px; }
+`;
+
+function Page() {
+  useTheme(q.get("theme") === "dark" ? "dark" : "light");
+  const [runs, setRuns] = useState<ResultsPlotFile[] | null>(null);
+  const link = useMemo(() => new PlotLink(), []);
+  useEffect(() => {
+    void Promise.all([motorStep(), motorStep({ title: "Motor step, from Julix" })]).then(([a, b]) => {
+      setRuns([
+        { results: a, label: "motor-step.pbr" },
+        { results: b, label: "motor-step-julix.pbr" },
+      ]);
+      w.results.ready = true;
+    });
+  }, []);
+  if (!runs) return <div className="demo">Writing the results files…</div>;
+  const main: Results = runs[0].results;
+  return (
+    <div className="demo">
+      <style>{CSS}</style>
+      <section>
+        <h2>Results plot · compared</h2>
+        <div className="card tall" id="main-plot">
+          <ResultsPlot
+            results={runs}
+            onSaveView={(v) => w.results.saved.push(v)}
+            onCompare={() =>
+              void motorStep({ gain: 1.2, title: "Motor step, gain 1.2" }).then((r) => {
+                w.results.compared++;
+                setRuns((rs) => [...(rs ?? []), { results: r, label: "motor-step-gain.pbr" }]);
+              })
+            }
+            onRemove={(i) => setRuns((rs) => (rs ?? []).filter((_, j) => j !== i))}
+          />
+        </div>
+      </section>
+      <section>
+        <h2>Linked x · a lane per unit</h2>
+        <div className="row">
+          <div className="card short" id="linked-a">
+            <ResultsPlot results={[main]} link={link} />
+          </div>
+          <div className="card short" id="linked-b">
+            <ResultsPlot results={[main]} link={link} view={main.views[1]} layout="lanes" />
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2>Thumbnail</h2>
+        <div className="card thumb">
+          <ResultsPlot results={[main]} small />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Page />);

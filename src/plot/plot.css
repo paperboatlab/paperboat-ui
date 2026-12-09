@@ -286,3 +286,82 @@
   font: var(--size-3xs) var(--font-mono);
   white-space: nowrap;
 }
+
+/* ResultsPlot (Results format; the mockup results-format-0adc): the bar, the plot on the panel's paper, the legend
+   and the compare chips under it, the readout and the cursors' box over it. */
+.pb-results {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--surface-panel);
+  color: var(--text); font: var(--size-3xs) var(--font-sans); outline: none;
+}
+.pb-results:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-results-bar {
+  flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line);
+  flex-wrap: wrap; min-width: 0;
+}
+.pb-results-sep { color: var(--text-muted); padding: 0 2px; }
+.pb-results-grow { flex: 1; }
+.pb-results-pick { display: inline-flex; }
+.pb-results-away { color: var(--text); border-color: var(--line-strong); }
+.pb-results-plot { flex: 1; min-height: 120px; position: relative; cursor: grab; }
+.pb-results-plot.tool-zoom { cursor: crosshair; }
+.pb-results.small .pb-results-plot { cursor: default; }
+.pb-results-canvas { position: absolute; inset: 0; }
+.pb-results-canvas .uplot { width: 100%; height: 100%; }
+/* uPlot keeps the box at no size between zooms: no border then, or its corner shows as a dot */
+.pb-results-canvas .u-select[style]:not([style*="width: 0px"]) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.pb-results-note {
+  position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-muted);
+  font: var(--size-2xs) var(--font-sans); pointer-events: none;
+}
+.pb-results-note.failed { color: var(--danger-text); }
+.pb-results-box {
+  position: absolute; top: 34px; z-index: 1; pointer-events: none; padding: 5px 8px; border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong); background: var(--surface-raised); font: var(--size-3xs)/1.45 var(--font-mono);
+  white-space: nowrap; color: var(--text);
+}
+.pb-results-box.hover { top: 22px; }
+.pb-results-box span { color: var(--text-muted); }
+.pb-results-swatch { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+.pb-results-legend {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 10px 8px;
+  min-width: 0;
+}
+.pb-results-entry { display: inline-flex; align-items: center; gap: 5px; }
+.pb-results-entry > button, .pb-results-chip > button {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: var(--text);
+  border-radius: var(--radius-sm);
+}
+.pb-results-entry > button:focus-visible, .pb-results-chip > button:focus-visible { outline: 2px solid var(--focus); }
+.pb-results-entry.off > button, .pb-results-chip.off > button { color: var(--text-muted); text-decoration: line-through; }
+.pb-results-entry .u { color: var(--text-muted); font-family: var(--font-mono); }
+.pb-results-unit {
+  all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong); font-family: var(--font-mono);
+}
+.pb-results-unit:hover { color: var(--text); border-bottom-color: var(--line-ink); }
+.pb-results-unit:focus-visible { outline: 2px solid var(--focus); }
+.pb-results-files { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pb-results-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--line);
+  border-radius: var(--radius-round); background: var(--surface-raised);
+}
+.pb-results-chip svg line { stroke: var(--text); stroke-width: 1.5; }
+.pb-results-picker {
+  display: grid; gap: 6px; width: min(380px, 80vw); font: var(--size-xs) var(--font-sans); color: var(--text);
+}
+.pb-results-picker .well input { all: unset; flex: 1; min-width: 0; font: var(--size-xs) var(--font-sans); color: var(--text); }
+.pb-results-picker ul { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
+.pb-results-picker li { font-size: var(--size-2xs); }
+.pb-results-picker li.group { color: var(--text-muted); font-family: var(--font-mono); padding-top: 4px; }
+.pb-results-picker li.none { color: var(--text-muted); padding: 6px; }
+.pb-results-picker label input { margin: 0; accent-color: var(--accent); }
+.pb-results-picker label {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;
+  padding: 2px 4px; border-radius: var(--radius-sm); cursor: pointer;
+}
+.pb-results-picker label:hover { background: var(--surface-sunken); }
+.pb-results-picker .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-results-picker .id, .pb-results-picker .unit, .pb-results-picker .size { font-family: var(--font-mono); color: var(--text-muted); }
+.pb-results-picker .size { text-align: right; min-width: 5ch; }
