@@ -43,7 +43,8 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/stage` | `src/stage/` | The 3D stage on three.js: scene entities, view cube, axes, floor grid. |
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
 | `/media` | `src/media/` | The video and sound player, and the image editor (crop, rotate). |
-| `/annotate` | `src/annotate/` | The marks drawn over a screenshot for the docs. |
+| `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
+| `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
 | `/export`, `/export/files` | `src/export.ts`, `src/exportFiles.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |

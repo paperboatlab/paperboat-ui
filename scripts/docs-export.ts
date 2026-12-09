@@ -10,6 +10,7 @@ import { keepCommand } from "../src/editor/tabs.ts";
 import { editorKeyCommands } from "../src/editor/settings.ts";
 import { helpCommand } from "../src/help.ts";
 import { searchCommand } from "../src/commands.ts";
+import { screenshotCommands } from "../src/annotate/screenshot.ts";
 import { KIT_MESSAGES } from "../src/catalogue.ts";
 import { docsExport } from "../src/export.ts";
 import { writeExport } from "../src/exportFiles.js";
@@ -37,6 +38,7 @@ const commands = [
   searchCommand(none),
   ...hubCommands({ onFiles: none, onSwitch: none }),
   focusCommand({ on: false, onToggle: none }),
+  ...screenshotCommands({ onAnnotate: none, onCopy: none, onRetake: none }),
   helpCommand(none),
   keepCommand({ current: null, preview: null }, none),
 ];

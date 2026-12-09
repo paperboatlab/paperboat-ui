@@ -1,0 +1,330 @@
+// Screenshot and annotate (src/annotate/Screenshot.tsx, screenshot.ts; design hub "Annotating inside the apps"), driven
+// in jsdom with a stand-in for the browser's capture: Alt S (Option S on a Mac) asks what to capture, light, dark or
+// both, the window's size or the docs'; the capture opens the annotate window over the app; Alt S again skips the
+// dialog; a refused prompt says so with Try again; Save… is greyed without an open folder and lists what it writes;
+// Retake waits for a first screenshot. Alt S is the kit's in keys.json and stays Helix's inside a Helix editor.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+
+const dom = new JSDOM("<!doctype html><html data-theme=light><body><div id=r></div></body></html>", {
+  pretendToBeVisual: true,
+});
+const w = dom.window;
+Object.assign(globalThis, {
+  window: w,
+  document: w.document,
+  HTMLElement: w.HTMLElement,
+  Element: w.Element,
+  Node: w.Node,
+  KeyboardEvent: w.KeyboardEvent,
+  getComputedStyle: w.getComputedStyle.bind(w),
+  requestAnimationFrame: w.requestAnimationFrame.bind(w),
+  cancelAnimationFrame: w.cancelAnimationFrame.bind(w),
+  getSelection: w.getSelection.bind(w),
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+for (const k of ["innerWidth", "innerHeight", "outerWidth", "outerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => w[k], configurable: true });
+for (const k of ["addEventListener", "removeEventListener"] as const) Object.assign(globalThis, { [k]: w[k].bind(w) });
+
+const out = path.join(import.meta.dirname, "../node_modules/.cache/screenshot-test.mjs");
+await build({
+  stdin: {
+    contents: [
+      'export { useScreenshot, screenshotCommands, shotScene, shotSceneToml, shotFiles, resizeWindow, SCREENSHOT_CHORD } from "./src/annotate/index.ts";',
+      'export { useShortcuts, chordMatches, describe, isEnabled } from "./src/commands.ts";',
+      'export { sceneFromText } from "./src/annotate/core.ts";',
+    ].join("\n"),
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
+});
+const kit = await import(pathToFileURL(out).href);
+const { act, createElement: h } = await import("react");
+const { createRoot } = await import("react-dom/client");
+
+const PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+type Hook = { commands: { id: string; run: () => void; enabled?: unknown; why?: string }[] };
+
+/** An app with Screenshot wired in: its commands in the registry (and its keys), its element in the tree. */
+async function app(o: Record<string, unknown>) {
+  const host = document.getElementById("r") as HTMLElement;
+  const root = createRoot(host);
+  const seen: { hook?: Hook } = {};
+  const told: unknown[] = [];
+  function App() {
+    const shot = kit.useScreenshot({ app: "julix", notify: (t: unknown) => told.push(t), ...o });
+    seen.hook = shot;
+    kit.useShortcuts(shot.commands);
+    return h("div", null, h("section", { "aria-label": "Files", "data-help": "files" }, "Files"), shot.element);
+  }
+  await act(async () => root.render(h(App)));
+  const run = (id: string) =>
+    act(async () => {
+      seen.hook?.commands.find((c) => c.id === id)?.run();
+      await new Promise((r) => setTimeout(r, 400));
+    });
+  const click = (el: Element | null | undefined) =>
+    act(async () => {
+      assert.ok(el, "the element is there");
+      (el as HTMLElement).click();
+      await new Promise((r) => setTimeout(r, 400));
+    });
+  const byText = (text: string, sel = "button") =>
+    [...host.querySelectorAll(sel)].find((b) => b.textContent?.trim().startsWith(text));
+  const dialog = (name: string) => host.querySelector(`[role=dialog][aria-label="${name}"]`);
+  return { host, root, seen, told, run, click, byText, dialog, unmount: () => act(async () => root.unmount()) };
+}
+
+/** The browser's capture, stood in for: each frame says which theme the window showed when it was taken. */
+function source() {
+  const frames: string[] = [];
+  const calls: { pointer: boolean }[] = [];
+  return {
+    frames,
+    calls,
+    open: async (o: { pointer: boolean }) => {
+      calls.push(o);
+      return {
+        frame: async () => {
+          frames.push(document.documentElement.dataset.theme ?? "");
+          return PNG;
+        },
+        stop: () => {},
+      };
+    },
+  };
+}
+
+test("the commands: Screenshot and annotate… on Alt S (Option S on a Mac), the clipboard, Retake greyed with why", () => {
+  const cmds = kit.screenshotCommands({ onAnnotate() {}, onCopy() {}, onRetake() {} });
+  assert.deepEqual(
+    cmds.map((c: { label: string }) => c.label),
+    ["Screenshot and annotate…", "Screenshot the window to the clipboard", "Retake the last screenshot"],
+  );
+  assert.ok(cmds.every((c: { from?: string }) => c.from === "kit"));
+  assert.equal(kit.describe(cmds[0].chord), "Alt+S");
+  assert.equal(cmds[0].shortcut, "Alt S");
+  const key = (k: Record<string, unknown>) => ({ ctrlKey: false, metaKey: false, shiftKey: false, ...k });
+  assert.ok(kit.chordMatches(kit.SCREENSHOT_CHORD, key({ key: "s", code: "KeyS", altKey: true })));
+  assert.ok(kit.chordMatches(kit.SCREENSHOT_CHORD, key({ key: "ß", code: "KeyS", altKey: true })), "Option S");
+  assert.equal(kit.isEnabled(cmds[2]), false);
+  assert.match(cmds[2].why, /Take a screenshot first/);
+});
+
+test("keys.json: Alt S is the kit's Screenshot and annotate…, and no other kit key", () => {
+  const keys = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../docs/export/keys.json"), "utf8")).keys;
+  const alt = keys.filter((k: { keys: string }) => k.keys === "Alt S");
+  assert.deepEqual(
+    alt.map((k: { command: string; from: string; mac: string }) => [k.command, k.from, k.mac]),
+    [["screenshot.annotate", "kit", "Option S"]],
+  );
+});
+
+test("Alt S asks what to capture; Capture takes both themes from one stream, then opens the annotate window", async () => {
+  const src = source();
+  const a = await app({ source: src.open });
+  try {
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", altKey: true, bubbles: true }));
+    });
+    const ask = a.dialog("Screenshot");
+    assert.ok(ask, "Alt S opens the capture dialog");
+    const words = ask?.textContent ?? "";
+    for (const want of [
+      "The window",
+      "A panel",
+      "A region",
+      "Light (as it is)",
+      "Dark",
+      "Light and dark",
+      `The window's, ${innerWidth} × ${innerHeight}`,
+      "The docs', 1440 × 900",
+      "Toasts, the pointer and this dialog",
+      "Your browser asks first, every time",
+      "Alt S again skips this",
+    ])
+      assert.ok(words.includes(want), `the dialog says ${want}`);
+    await a.click(a.byText("Light and dark"));
+    assert.match(ask?.textContent ?? "", /the window switches for a moment, then back/);
+    await a.click(a.byText("Capture"));
+    assert.deepEqual(src.calls, [{ pointer: false }], "one stream, the pointer left out");
+    assert.deepEqual(src.frames, ["light", "dark"], "the theme showing first, then the other");
+    assert.equal(document.documentElement.dataset.theme, "light", "and back");
+    const win = a.dialog("Screenshot and annotate");
+    assert.ok(win, "the annotate window opens");
+    assert.match(
+      win?.querySelector(".dialog-head")?.textContent ?? "",
+      new RegExp(`Julix.*${innerWidth} × ${innerHeight}`),
+    );
+    const tools = [...(win?.querySelectorAll(".shot-tool") ?? [])].map((b) => b.textContent);
+    assert.deepEqual(tools, ["SelectV", "FocusF", "NumberN", "LetterL", "ArrowA", "BoxB", "TextT", "RedactR", "CropC"]);
+    assert.ok(a.byText("Undo")?.hasAttribute("disabled"), "nothing to undo yet");
+    assert.match(win?.textContent ?? "", /No marks yet/);
+    const save = a.byText("Save…") as HTMLButtonElement;
+    assert.ok(save.disabled);
+    assert.equal(save.title, "Open a folder to save into");
+    assert.ok(a.byText("Retake") && a.byText("Copy"), "Retake and Copy");
+    assert.equal(kit.isEnabled(a.seen.hook?.commands.find((c) => c.id === "screenshot.retake")), true);
+
+    await a.click(a.byText("Close"));
+    assert.equal(a.dialog("Screenshot and annotate"), null);
+    await a.run("screenshot.annotate");
+    assert.equal(a.dialog("Screenshot"), null, "the second time, Alt S skips the dialog");
+    assert.equal(src.calls.length, 2, "and captures with the same choices");
+    assert.ok(a.dialog("Screenshot and annotate"));
+  } finally {
+    await a.unmount();
+  }
+});
+
+test("the prompt refused: nothing was captured, with Try again", async () => {
+  let n = 0;
+  const a = await app({
+    source: async () => {
+      n++;
+      throw Object.assign(new Error("Permission denied"), { name: "NotAllowedError" });
+    },
+  });
+  try {
+    await a.run("screenshot.annotate");
+    await a.click(a.byText("Capture"));
+    const t = a.dialog("Screenshot and annotate");
+    assert.match(t?.textContent ?? "", /The browser didn't share the window/);
+    assert.match(t?.textContent ?? "", /shots run <scene>/);
+    await a.click(a.byText("Try again"));
+    assert.equal(n, 2, "Try again asks the browser again");
+  } finally {
+    await a.unmount();
+  }
+});
+
+test("Save… in an app with a folder open: the name, the format, and what it writes into screenshots/", async () => {
+  const src = source();
+  const a = await app({ source: src.open, save: async () => {}, folder: "tank-level" });
+  try {
+    await a.run("screenshot.annotate");
+    await a.click(a.byText("Capture"));
+    await a.click(a.byText("Save…"));
+    const d = a.dialog("Save into the open folder");
+    assert.ok(d);
+    assert.match(d?.textContent ?? "", /tank-level\/screenshots\//);
+    const writes = [...(d?.querySelectorAll(".shot-writes code") ?? [])].map((c) => c.textContent);
+    assert.equal(writes.length, 2);
+    assert.match(writes[0] ?? "", /^screenshots\/julix-\d{4}-\d\d-\d\d-\d{4}-light\.webp$/);
+    assert.match(writes[1] ?? "", /^screenshots\/julix-\d{4}-\d\d-\d\d-\d{4}\.scene\.toml$/);
+    const input = d?.querySelector("input") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")?.set?.call(input, "run a cell");
+      input.dispatchEvent(new w.Event("input", { bubbles: true }));
+    });
+    assert.match(d?.textContent ?? "", /Letters, digits/);
+    assert.ok((a.byText("Save", ".shot-save button") as HTMLButtonElement)?.disabled);
+  } finally {
+    await a.unmount();
+  }
+});
+
+test("the scene Save writes is Shots': the app on the open folder, its steps, the marks on their parts", () => {
+  const s = kit.shotScene({
+    app: "julix",
+    name: "run-a-cell",
+    size: [1440, 900],
+    themes: ["dark", "light"],
+    marks: [{ kind: "number", n: 1, on: { label: "Files" }, place: "top-right", legend: "Open the script." }],
+    setup: {
+      open: { wait: { label: "Files" } },
+      steps: [{ click: { text: "tank-level.jl", in: { label: "Files" } } }],
+    },
+  });
+  const text = kit.shotSceneToml(s);
+  assert.equal(
+    text,
+    [
+      "# Saved by Screenshot and annotate (Alt S). Shots reads it as it is.",
+      "version = 1",
+      'app = "julix"',
+      'name = "run-a-cell"',
+      "",
+      "[open]",
+      'launch = "julix"',
+      'folder = ".."',
+      'wait = { label = "Files" }',
+      "",
+      "[[step]]",
+      'click = { text = "tank-level.jl", in = { label = "Files" } }',
+      "",
+      "[[mark]]",
+      'kind = "number"',
+      "n = 1",
+      'on = { label = "Files" }',
+      'place = "top-right"',
+      'legend = "Open the script."',
+      "",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(kit.sceneFromText(text, "run-a-cell.scene.toml").marks)),
+    s.marks,
+    "it reads back",
+  );
+  const one = kit.shotScene({ app: "malachite", name: "x", size: [1280, 800], themes: ["dark"], marks: [] });
+  assert.match(kit.shotSceneToml(one), /size = \[1280, 800\]\nthemes = \["dark"\]/, "a size and a theme not the docs'");
+  assert.deepEqual(kit.shotFiles("x", ["light", "dark"], "png", false), [
+    "screenshots/x-light.png",
+    "screenshots/x-dark.png",
+  ]);
+});
+
+test("the docs' size where the window can't be resized: says so, and nothing is captured", async () => {
+  await assert.rejects(kit.resizeWindow([1440, 900]), /can't be resized to 1440 × 900/);
+});
+
+test("in a code editor with Helix keys, Alt S stays Helix's (it took the key); anywhere else it's the command", async () => {
+  const host = document.getElementById("r") as HTMLElement;
+  const root = createRoot(host);
+  let ran = 0;
+  function App() {
+    kit.useShortcuts(
+      kit.screenshotCommands({
+        onAnnotate: () => {
+          ran++;
+        },
+        onCopy() {},
+        onRetake() {},
+      }),
+    );
+    return h("div", { className: "cm-editor" }, h("div", { className: "cm-content", tabIndex: 0 }));
+  }
+  await act(async () => root.render(h(App)));
+  try {
+    const content = host.querySelector(".cm-content") as HTMLElement;
+    const helix = (e: Event) => e.preventDefault(); // Helix's Alt-s binding: CodeMirror prevents the default
+    content.addEventListener("keydown", helix);
+    const alt = () =>
+      new KeyboardEvent("keydown", { key: "s", code: "KeyS", altKey: true, bubbles: true, cancelable: true });
+    content.dispatchEvent(alt());
+    assert.equal(ran, 0, "Helix took it");
+    content.removeEventListener("keydown", helix);
+    content.dispatchEvent(alt());
+    assert.equal(ran, 1, "not bound in the editor (Standard keys, or Helix's insert mode): the command");
+    host.dispatchEvent(alt());
+    assert.equal(ran, 2);
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

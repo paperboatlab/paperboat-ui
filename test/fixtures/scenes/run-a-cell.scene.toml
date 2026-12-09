@@ -1,0 +1,59 @@
+# Julix: running one cell. Every mark names a part of Julix, none a pixel, so this scene re-renders after each
+# release: `shots run run-a-cell.scene.toml` writes run-a-cell-light.webp and run-a-cell-dark.webp.
+version = 1
+app = "julix"
+name = "run-a-cell"
+about = "Run a cell: open the script, put the caret in a cell, Run cell"
+
+[open]
+launch = "julix"
+folder = "tank-level"
+wait = { label = "Files" }
+
+[[step]]
+click = { text = "tank-level.jl", in = { label = "Files" } }
+
+[[step]]
+wait = { css = ".cm-editor" }
+
+[[step]]
+click = { lines = 22 }
+
+[[mark]]
+kind = "focus"
+on = [{ label = "Files" }, { lines = [19, 24] }, { label = "Run the cell at the cursor (Ctrl Enter)" }]
+
+[[mark]]
+kind = "box"
+on = { label = "Run the cell at the cursor (Ctrl Enter)" }
+
+[[mark]]
+kind = "number"
+n = 1
+on = { label = "Files" }
+place = "top-right"
+legend = "Files: open the script."
+ref = "files"
+
+[[mark]]
+kind = "number"
+n = 2
+on = { lines = [19, 24] }
+place = "top-left"
+legend = "A cell runs from one `##` line to the next; put the caret in it."
+ref = "cell"
+
+[[mark]]
+kind = "number"
+n = 3
+on = { label = "Run the cell at the cursor (Ctrl Enter)" }
+place = "top-left"
+legend = "Run cell (Ctrl Enter) runs the cell the caret is in."
+ref = "run-cell"
+
+[[mark]]
+kind = "text"
+on = { lines = [19, 24] }
+side = "right"
+text = "Ctrl Enter runs this cell"
+meta = "## Fit K and τ on a grid"
