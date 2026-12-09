@@ -1,9 +1,12 @@
 // What ResultsPlot draws on uPlot's canvas: each trace's path (thinned for the screen: min and max per pixel; a
 // `hold` trace as stairs, run on to the end of the run; `none` as dots; a NaN a gap), and over the traces the events
-// as markers with their names, the two cursors A and B, the hover's line, and each axis's unit. uPlot gives the
+// as markers with their names, the two cursors A and B, the hover's line, each axis's unit, each lane's ticks and grid,
+// and on an instrument's screen a smooth curve or a ring at each sample, and an x–y trail's newest point. uPlot gives the
 // scales, the axes, the grid and the box zoom; the data it holds is only the span, so it never walks the samples.
 import type uPlot from "uplot";
 import type { ResultsRecord } from "../../results/resultsRead.ts";
+import { laneTicks } from "../../scope/interact.ts";
+import { formatNumber } from "../../values/format.ts";
 import type { Axis, Drawn } from "./model.ts";
 import { convert } from "./units.ts";
 
@@ -20,31 +23,52 @@ export type Inks = {
 
 const r = () => (typeof devicePixelRatio === "number" && devicePixelRatio) || 1;
 
+/** How a path joins its points: a line, stairs (`hold`), a dot each (`dots`), a smooth curve through them
+ * (`smooth`), with a ring at each (`rings`). */
+export type PathStyle = {
+  hold?: boolean;
+  dots?: boolean;
+  smooth?: boolean;
+  rings?: boolean;
+  /** A dot's radius (CSS px): 1.6 a trace of samples only; less, a dot its stroke fills (a screen's points). */
+  dot?: number;
+  end?: number;
+  conv?: { scale: number; offset: number };
+};
+
 /** A path in canvas pixels from points (NaN breaks it). `hold` draws stairs and runs the last value on to `end`'s x;
- * `dots` draws a dot at each point instead of a line. */
+ * `dots` draws a dot at each point instead of a line; `smooth` a monotone curve through them; `rings` a ring at each
+ * point besides the line. */
 export function pathOf(
   u: uPlot,
   pts: { t: ArrayLike<number>; v: ArrayLike<number> },
   scale: string,
-  style: { hold?: boolean; dots?: boolean; end?: number; conv?: { scale: number; offset: number } },
+  style: PathStyle,
 ): Path2D {
   const p = new Path2D();
   const c = style.conv;
   let pen = false;
   let lastY = 0;
-  const dot = 1.6 * r();
+  const dot = (style.dot ?? 1.6) * r();
+  const ring = 2.5 * r();
+  /** The run of points since the last gap, for a smooth curve. */
+  let run: [number, number][] = [];
+  const rings: [number, number][] = [];
   for (let k = 0; k < pts.t.length; k++) {
     const v = pts.v[k];
     if (Number.isNaN(v)) {
+      if (style.smooth) run = curve(p, run);
       pen = false;
       continue;
     }
     const x = u.valToPos(pts.t[k], "x", true);
     const y = u.valToPos(c ? convert(v, c) : v, scale, true);
+    if (style.rings) rings.push([x, y]);
     if (style.dots) {
       p.moveTo(x + dot, y);
       p.arc(x, y, dot, 0, 2 * Math.PI);
-    } else if (!pen) p.moveTo(x, y);
+    } else if (style.smooth) run.push([x, y]);
+    else if (!pen) p.moveTo(x, y);
     else if (style.hold) {
       p.lineTo(x, lastY);
       p.lineTo(x, y);
@@ -52,9 +76,41 @@ export function pathOf(
     pen = true;
     lastY = y;
   }
+  if (style.smooth) curve(p, run);
   if (style.hold && pen && style.end !== undefined && pts.t.length && pts.t[pts.t.length - 1] < style.end)
     p.lineTo(u.valToPos(style.end, "x", true), lastY);
+  for (const [x, y] of rings) {
+    p.moveTo(x + ring, y);
+    p.arc(x, y, ring, 0, 2 * Math.PI);
+  }
   return p;
+}
+
+/** A monotone cubic through points in order of x (Fritsch and Carlson: no overshoot past a sample), added to `p`;
+ * returns an empty run for the next. */
+function curve(p: Path2D, pts: [number, number][]): [number, number][] {
+  const n = pts.length;
+  if (!n) return pts;
+  p.moveTo(pts[0][0], pts[0][1]);
+  if (n < 3) {
+    for (let i = 1; i < n; i++) p.lineTo(pts[i][0], pts[i][1]);
+    return [];
+  }
+  const d: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = pts[i + 1][0] - pts[i][0];
+    d.push(dx ? (pts[i + 1][1] - pts[i][1]) / dx : 0);
+  }
+  const m = [d[0]];
+  for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]));
+  m.push(d[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i],
+      [x1, y1] = pts[i + 1];
+    const h = (x1 - x0) / 3;
+    p.bezierCurveTo(x0 + h, y0 + m[i] * h, x1 - h, y1 - m[i + 1] * h, x1, y1);
+  }
+  return [];
 }
 
 /** uPlot's paths from a Path2D we built: a stroke, nothing else. */
@@ -65,6 +121,7 @@ export const strokeOnly = (stroke: Path2D) =>
 export function timePaths(
   drawn: () => readonly Drawn[],
   end: () => number | undefined,
+  look: { smooth?: boolean; dots?: boolean; rings?: boolean } = {},
 ): (i: number) => uPlot.Series.PathBuilder {
   return (i) => (u) => {
     const d = drawn()[i];
@@ -74,8 +131,11 @@ export function timePaths(
     const pts = d.trace.minmax.thin(x0, x1, u.bbox.width / r());
     return strokeOnly(
       pathOf(u, pts, d.scale, {
-        hold: d.trace.style === "hold",
-        dots: d.trace.style === "none",
+        hold: d.trace.style === "hold" && !look.dots,
+        dots: d.trace.style === "none" || look.dots,
+        dot: look.dots ? 1 : undefined,
+        smooth: look.smooth && d.trace.style === "linear",
+        rings: look.rings,
         end: end(),
         conv: d.conv,
       }),
@@ -243,6 +303,67 @@ export function drawTrigger(
       ctx.closePath();
       ctx.fill();
     }
+  }
+  ctx.restore();
+}
+
+/** Each lane's grid lines and tick labels, and its unit at its top left (lanes have no axis of their own). `bands` are
+ * the lanes' data ranges, lane k on scale `y` (the first) or `y{k+1}`; `grid` dashed on a screen. */
+export function drawLanes(
+  u: uPlot,
+  units: readonly string[],
+  bands: readonly [number, number][],
+  dim: string,
+  grid: { stroke: string; dash?: boolean } | null,
+  font: string,
+) {
+  const { ctx } = u;
+  const { left, width } = u.bbox;
+  const k = r();
+  ctx.save();
+  ctx.font = font.replace(/^(\d+)px/, (_, n) => `${Number(n) * k}px`);
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  units.forEach((unit, lane) => {
+    const band = bands[lane];
+    if (!band) return;
+    const scale = lane ? `y${lane + 1}` : "y";
+    for (const v of laneTicks(band[0], band[1])) {
+      const y = Math.round(u.valToPos(v, scale, true)) + 0.5;
+      if (grid) {
+        ctx.strokeStyle = grid.stroke;
+        ctx.lineWidth = k;
+        ctx.setLineDash(grid.dash === false ? [] : [2 * k, 4 * k]);
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + width, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = dim;
+      ctx.fillText(formatNumber(v), left - 6 * k, y);
+    }
+    if (unit) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(unit, left + 4 * k, u.valToPos(band[1], scale, true) + 2 * k);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+    }
+  });
+  ctx.restore();
+}
+
+/** Each x–y trail's newest point, a dot in its colour. */
+export function drawNewest(u: uPlot, points: readonly { x: number; y: number; scale: string; colour: string }[]) {
+  const k = r();
+  const { ctx } = u;
+  ctx.save();
+  for (const pt of points) {
+    if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+    ctx.fillStyle = pt.colour;
+    ctx.beginPath();
+    ctx.arc(u.valToPos(pt.x, "x", true), u.valToPos(pt.y, pt.scale, true), 3.5 * k, 0, 2 * Math.PI);
+    ctx.fill();
   }
   ctx.restore();
 }

@@ -29,13 +29,21 @@ export function useTheme(theme: Theme): "light" | "dark" {
   return shown;
 }
 
-/** A counter that changes with `<html data-theme>`: what reads CSS tokens once (a canvas, a scene) re-reads on it. */
+/** A counter that changes with the theme (`<html data-theme>`, its class, the system scheme): what reads CSS tokens once
+ * (a canvas, a scene) re-reads on it. */
 export function useThemeVersion(): number {
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    const observer = new MutationObserver(() => setVersion((value) => value + 1));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => observer.disconnect();
+    const bump = () => setVersion((value) => value + 1);
+    const observer = new MutationObserver(bump);
+    // The theme's attribute, a host's theme class, and the system's scheme (followed when no theme is set).
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    const scheme = window.matchMedia?.("(prefers-color-scheme: dark)");
+    scheme?.addEventListener("change", bump);
+    return () => {
+      observer.disconnect();
+      scheme?.removeEventListener("change", bump);
+    };
   }, []);
   return version;
 }

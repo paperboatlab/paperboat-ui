@@ -176,16 +176,35 @@ export function shownAt(d: Drawn, x: number, end?: number): number | null {
   return y === null ? null : convert(y, d.conv);
 }
 
-/** The value range of the drawn traces on a scale over [x0, x1], in their units as shown; null when none has one. */
-export function scaleExtent(drawn: readonly Drawn[], scale: string, x0: number, x1: number): Range | null {
+/** The value range of the drawn traces on a scale over [x0, x1], in their units as shown; null when none has one.
+ * `positive` (a log scale) takes the positive values only, read from the traces thinned to a few thousand points. */
+export function scaleExtent(
+  drawn: readonly Drawn[],
+  scale: string,
+  x0: number,
+  x1: number,
+  positive = false,
+): Range | null {
   let lo = Number.POSITIVE_INFINITY,
     hi = Number.NEGATIVE_INFINITY;
   for (const d of drawn) {
     if (d.scale !== scale) continue;
     const e = d.trace.minmax.extent(x0, x1);
     if (!e) continue;
-    lo = Math.min(lo, convert(e[0], d.conv));
-    hi = Math.max(hi, convert(e[1], d.conv));
+    let a = convert(e[0], d.conv),
+      b = convert(e[1], d.conv);
+    if (positive && Math.min(a, b) <= 0) {
+      const { v } = d.trace.minmax.thin(x0, x1, 4096);
+      a = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < v.length; i++) {
+        const y = convert(v[i], d.conv);
+        if (y > 0 && y < a) a = y;
+      }
+      b = Math.max(a, b);
+      if (!Number.isFinite(a)) continue;
+    }
+    lo = Math.min(lo, a);
+    hi = Math.max(hi, b);
   }
   return lo <= hi ? [lo, hi] : null;
 }

@@ -1,6 +1,7 @@
-// The pointer every 2D plot shares (Plot2D and ResultsPlot; the Scope joins in stage 7): a drag pans x and every y
-// scale (or moves cursor A or B, when it starts on one), a click pins the point under it, a move hovers (the crosshair
-// and the readout), and the wheel zooms about the pointer (Shift keeps x, Alt keeps y). The box zoom tool's drag is
+// The pointer every 2D plot shares (Plot2D, ResultsPlot and the Scope on it): a drag pans x and every y scale (or moves
+// cursor A or B, when it starts on one), a click pins the point under it, a move hovers (the crosshair and the
+// readout), and the wheel zooms about the pointer (Shift keeps x, Alt keeps y). On an instrument's screen (the Scope)
+// only Ctrl+wheel zooms, time alone (Shift+Ctrl, the value alone): a plain wheel scrolls the board. The box zoom tool's drag is
 // uPlot's own select box (`cursorBind`). A plot says which y scales it has and where a pan or zoom goes; it keeps its
 // own view.
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
@@ -23,8 +24,11 @@ export type PlotPointerOptions<H> = {
   /** Where a pan or zoom goes: the x range, a y scale's range. */
   setX: (r: Range) => void;
   setY: (key: string, r: Range) => void;
-  /** The wheel zooms always, or only with Ctrl (a plot in a page that scrolls: the wheel is the page's). */
-  wheel?: "always" | "ctrl";
+  /** The wheel zooms always, or only with Ctrl (a plot in a page that scrolls: the wheel is the page's); on a screen,
+   * Ctrl+wheel zooms time and Shift+Ctrl+wheel the value. */
+  wheel?: "always" | "ctrl" | "screen";
+  /** Where a wheel's x zoom goes, when not `setX` (a screen following a live run takes it as its window). */
+  setWheelX?: (r: Range) => void;
   tool: RefObject<"pan" | "zoom">;
   cursors: RefObject<[number, number] | null>;
   setCursors: (c: [number, number]) => void;
@@ -155,15 +159,16 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     const onWheel = (e: WheelEvent) => {
       const u = plot.current;
       const c = latest.current;
-      if (!u || (c.wheel === "ctrl" && !(e.ctrlKey || e.metaKey))) return;
+      if (!u || ((c.wheel === "ctrl" || c.wheel === "screen") && !(e.ctrlKey || e.metaKey))) return;
       e.preventDefault();
       const p = local(e);
-      const factor = e.deltaY > 0 ? 1.2 : 1 / 1.2;
+      const screen = c.wheel === "screen";
+      const factor = screen ? (e.deltaY > 0 ? 1.25 : 0.8) : e.deltaY > 0 ? 1.2 : 1 / 1.2;
       if (!e.shiftKey) {
         const [a, b] = rangeOf(u, "x");
-        c.setX(zoomRangeAround(a, b, u.posToVal(p.x, "x"), factor, c.x?.log));
+        (c.setWheelX ?? c.setX)(zoomRangeAround(a, b, u.posToVal(p.x, "x"), factor, c.x?.log));
       }
-      if (!e.altKey)
+      if (!e.altKey && (!screen || e.shiftKey))
         for (const s of c.yScales()) {
           const [a, b] = rangeOf(u, s.key);
           c.setY(s.key, zoomRangeAround(a, b, u.posToVal(p.y, s.key), factor, s.log));

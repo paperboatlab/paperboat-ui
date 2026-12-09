@@ -1,6 +1,7 @@
 // ResultsPlot on a live run, in the demo (demo/results.html?still, its live section), light and dark: the window
 // follows the run as rows are appended, F freezes it and Home follows again, T and the trigger's menu hold it at an
-// edge, ⋯ shows the whole run, and once the run stopped it shows whole and a replay's playhead cuts it.
+// edge, ⋯ shows the whole run, and once the run stopped it shows whole and a replay's playhead cuts it. The kit's
+// Scope on the same run (its channels and settings, ResultsPlot its screen) follows, freezes, stops and replays alike.
 // RESULTS_SHOTS=<dir> saves a shot at each step. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 const PAGE = resolve("demo/results.html");
 
-test("ResultsPlot live: append, the window, freeze, trigger, the whole run, stopped and replayed", {
+test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger, the whole run, stopped and replayed", {
   skip: NO_CHROMIUM,
   timeout: 170_000,
 }, async () => {
@@ -37,6 +38,16 @@ test("ResultsPlot live: append, the window, freeze, trigger, the whole run, stop
       const span = async () =>
         (await ev<string>(`document.querySelector("${plot}").dataset.span`)).split(" ").map(Number);
       const status = () => ev<string>(`document.querySelector("${plot}").dataset.status`);
+      // The Scope: its screen's span, its caption's status, its keys on the figure.
+      const scope = "#live-scope";
+      const scopeSpan = async () =>
+        (await ev<string>(`document.querySelector("${scope} .pb-results").dataset.span`)).split(" ").map(Number);
+      const scopeStatus = () => ev<string>(`document.querySelector("${scope} .scope-status").textContent`);
+      const scopeKey = async (k: string) => {
+        await ev(`document.querySelector("${scope} .scope").focus(), true`);
+        await c.key(k);
+        await frame();
+      };
       const t = () => ev<number>("window.results.live.t");
       const advance = async (s: number) => {
         await ev(`window.results.live.advance(${s}), true`);
@@ -77,6 +88,20 @@ test("ResultsPlot live: append, the window, freeze, trigger, the whole run, stop
       await advance(2);
       near(await span(), [(await t()) - 4.001, (await t()) - 0.001], 1e-6, "they follow at 3.5 s");
       await shot("following");
+
+      // The Scope follows the same run, its last 4 s (its settings'); F holds it, F again follows.
+      assert.equal(await scopeStatus(), "live");
+      assert.ok(await ev(`!!document.querySelector("${scope} .scope canvas")`), "the Scope's screen");
+      near(await scopeSpan(), [(await t()) - 4.001, (await t()) - 0.001], 1e-6, "the Scope follows");
+      await scopeKey("f");
+      assert.equal(await scopeStatus(), "frozen");
+      const scopeHeld = await scopeSpan();
+      await advance(0.5);
+      near(await scopeSpan(), scopeHeld, 1e-9, "the Scope frozen");
+      await scopeKey("f");
+      assert.equal(await scopeStatus(), "live");
+      near(await scopeSpan(), [(await t()) - 4.001, (await t()) - 0.001], 1e-6, "the Scope follows again");
+      await shot("scope");
 
       // F holds the window while the run goes on; Home follows it again.
       await press("f");
@@ -130,6 +155,8 @@ test("ResultsPlot live: append, the window, freeze, trigger, the whole run, stop
       await clickText("#live-plot ~ .live-keys button", "Stop the run");
       assert.equal(await status(), "result");
       near(await span(), [0, (await t()) - 0.001], 1e-6, "the run whole");
+      assert.equal(await scopeStatus(), "result");
+      near(await scopeSpan(), [0, (await t()) - 0.001], 1e-6, "the Scope shows the run whole");
       await ev(`(() => {
         const input = document.querySelector('input[aria-label="Playhead"]');
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "3");
@@ -138,6 +165,7 @@ test("ResultsPlot live: append, the window, freeze, trigger, the whole run, stop
       })()`);
       await frame();
       near(await span(), [-1, 3], 1e-6, "the window ending at the playhead");
+      near(await scopeSpan(), [-1, 3], 1e-6, "the Scope's window ends at the playhead too");
       await shot("replay");
       assert.deepEqual(await ev("window.results.errors"), []);
     }

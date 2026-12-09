@@ -103,6 +103,8 @@ export class TraceSource {
   readonly file: number;
   readonly #tables = new Map<string, Promise<Record<string, ResultsColumn>>>();
   readonly #traces = new Map<string, Trace[]>();
+  /** Each live trace's table rewrites (`replace`) as it last read them. */
+  readonly #writes = new WeakMap<Trace, number>();
 
   constructor(results: ResultsInput, file = 0) {
     this.results = results;
@@ -122,7 +124,10 @@ export class TraceSource {
         if (!table) continue;
         mine = s.columns.flatMap((column) => {
           const col = r.doubles(table.id, column);
-          return col ? [this.#trace(s, column, table, new MinMax(col.t, col.v, col.n))] : [];
+          if (!col) return [];
+          const tr = this.#trace(s, column, table, new MinMax(col.t, col.v, col.n));
+          this.#writes.set(tr, col.writes);
+          return [tr];
         });
         this.#traces.set(id, mine);
       }
@@ -152,8 +157,10 @@ export class TraceSource {
         const col = r.doubles(tr.table, tr.column);
         if (!col) continue;
         const m = tr.minmax;
-        if (col.n === m.n && col.t === m.t && col.v === m.v) continue;
-        m.update(col.t, col.v, col.n);
+        const writes = this.#writes.get(tr) ?? 0;
+        if (col.n === m.n && col.t === m.t && col.v === m.v && col.writes === writes) continue;
+        m.update(col.t, col.v, col.n, col.writes === writes ? undefined : 0);
+        this.#writes.set(tr, col.writes);
         changed = true;
       }
     return changed;

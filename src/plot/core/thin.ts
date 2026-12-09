@@ -64,9 +64,8 @@ export class MinMax {
 
   /** The samples grew (a live run), or were cut back (a replay's playhead): `t` and `v` hold the old ones first, as
    * they were, then the new (they may be new arrays, a live table's grown storage). Only the blocks from the first
-   * changed sample are made again. */
-  update(t: ArrayLike<number>, v: ArrayLike<number>, n = Math.min(t.length, v.length)) {
-    const from = Math.min(this.n, n);
+   * changed sample are made again; `from` 0 makes them all again (samples rewritten, as a host's thinning does). */
+  update(t: ArrayLike<number>, v: ArrayLike<number>, n = Math.min(t.length, v.length), from = Math.min(this.n, n)) {
     this.t = t;
     this.v = v;
     this.n = n;

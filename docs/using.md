@@ -174,7 +174,8 @@ const live = new LiveResults({ title: "Motor", results: { table: [{ id: "main", 
 live.append("main", [[t, w]]); // rows as a writer's: t, then each column; or appendColumns("main", { t, "motor.w": w })
 live.event({ t: 1, kind: "mode", name: "load on" });
 live.cut(playhead); // a replay: only what is at or before the playhead shows (null: all)
-live.finish(); // the run ended
+live.replace("main", { t, "motor.w": w }); // the table written anew (a host that thins what it keeps)
+live.finish(); // the run ended; live.resume() runs it again
 ```
 
 - **Where it is written while it runs.** `PbrWriter` and `ResultsWriter` write the folder form into a `PbrStore`
@@ -248,6 +249,11 @@ const r = await readResults(file);
   its level dragged at the plot's right edge). Its status shows after Home; F freezes it, Home follows again. Once
   the run finished it shows whole; at a replay's playhead (`live.cut(t)`) the window ends there. `onSpan` and
   `onTrigger` hear the user's changes, for an app that keeps them.
+- **The Scope is this plot in live mode.** `Scope` (`@paperboatlab/ui/scope`) keeps its own props, `ScopeChannel`s
+  and `ScopeSettings`, and its chrome (the legend, the caption's keys and menus, the exports); its channels become a
+  live source (a table each, appended as their version ticks, written anew when a host thins them) and its screen is
+  `ResultsPlot` in the screen's inks (`screen`: the instrument's mode, hidden channels, draw style, log y, grid, tool
+  and cursors). An app that has a Scope changes nothing.
 
 ## Docs
 

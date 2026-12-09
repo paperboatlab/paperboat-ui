@@ -41,7 +41,7 @@ export function savePng(name: string, u: uPlot, shown: readonly Shown[], entry: 
   g.font = `${11 * (devicePixelRatio || 1)}px monospace`;
   let x = 8;
   shown.forEach((s) => {
-    g.fillStyle = colourOf(s.k, css);
+    g.fillStyle = colourOf(s.k, u.root);
     const text = entry(s);
     g.fillText(text, x, 14 * (devicePixelRatio || 1));
     x += g.measureText(text).width + 16;

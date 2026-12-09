@@ -6,7 +6,8 @@
 // Large data: each trace is thinned for the screen (min and max per pixel) from a pyramid built once, never the data.
 // Live (stage 7): given a live source (`LiveResults`), it follows the run as it grows: the last window (tracking), the
 // whole run (squishing), or a trigger's window; F freezes it, Home follows again; at a replay's playhead the window ends
-// there. The window's rules are in resultsplot/live.ts.
+// there. The window's rules are in resultsplot/live.ts. As an instrument's screen (`screen`: the Scope), it is the plot
+// alone, in the screen's inks, its state the instrument's (resultsplot/screen.ts).
 // Its parts are in resultsplot/: the traces (traces.ts), what it shows (model.ts, display units in units.ts), what it
 // draws on the canvas (draw.ts) and around it (ResultsBar.tsx, ResultsLegend.tsx, ResultsPicker.tsx). The interaction
 // is the kit's shared core (core/), with Plot2D's.
@@ -17,11 +18,10 @@ import { useLatest } from "../hooks/useLatest.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
 import type { ResultsRecord } from "../results/resultsRead.ts";
-import { drawLanes } from "./scope/draw.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
 import { laneRange, yScaleRange } from "../scope/interact.ts";
-import { applyBoxZoom, cursorBind, formatCoord } from "./core/interact.ts";
+import { applyBoxZoom, cursorBind, drawXCursors, formatCoord } from "./core/interact.ts";
 import { plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
 import { usePlotPointer } from "./core/pointer.ts";
@@ -46,6 +46,8 @@ import {
   drawCursors,
   drawEvents,
   drawHoverLine,
+  drawLanes,
+  drawNewest,
   drawTrigger,
   drawUnits,
   type Inks,
@@ -56,6 +58,7 @@ import {
 import { DEFAULT_WINDOW, type LiveSpan, type LiveTrigger, liveRange, liveStatus } from "./resultsplot/live.ts";
 import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
 import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
+import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
 import { convert } from "./resultsplot/units.ts";
 import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
 import { formatTick } from "./ticks.ts";
@@ -91,6 +94,8 @@ export type ResultsPlotProps = {
   /** A live run's trigger; the user sets it (the trigger key, T) and drags its level; `onTrigger` hears it. */
   trigger?: LiveTrigger;
   onTrigger?: (trigger: LiveTrigger | undefined) => void;
+  /** An instrument's screen (the Scope): the plot alone, in the screen's inks, its state the instrument's. */
+  screen?: ResultsScreen;
   className?: string;
 };
 
@@ -116,6 +121,7 @@ export function ResultsPlot({
   onSpan,
   trigger: triggerProp,
   onTrigger,
+  screen,
 }: ResultsPlotProps) {
   const files = results.map(fileOf);
   const main = files[0]?.results;
@@ -127,11 +133,26 @@ export function ResultsPlot({
     return s;
   };
 
-  const [view, setView] = useState<PlotView>(() => viewFrom(initial ?? main?.views[0], main as ResultsInput));
-  const [layout, setLayout] = useState<PlotLayout>(initialLayout);
-  const [grid, setGrid] = useState(true);
-  const [tool, setTool] = useState<"pan" | "zoom">("pan");
-  const [cursors, setCursors] = useState<[number, number] | null>(view.cursors);
+  const [viewState, setView] = useState<PlotView>(() => viewFrom(initial ?? main?.views[0], main as ResultsInput));
+  const [layoutState, setLayout] = useState<PlotLayout>(initialLayout);
+  const [gridState, setGrid] = useState(true);
+  const [toolState, setTool] = useState<"pan" | "zoom">("pan");
+  const [cursorsState, setCursorsState] = useState<[number, number] | null>(viewState.cursors);
+  // On a screen, what it shows is the instrument's: its mode, every signal (each keeps its colour) but the hidden, lanes.
+  const screenKey = screen ? JSON.stringify([screen.mode, screen.hidden, main?.signals.map((s) => s.id)]) : "";
+  const view = useMemo<PlotView>(
+    () =>
+      screen && main
+        ? { ...viewState, mode: screen.mode, signals: main.signals.map((s) => s.id), hidden: [...screen.hidden] }
+        : viewState,
+    [viewState, screenKey], // eslint-disable-line react-hooks/exhaustive-deps -- by its key
+  );
+  const layout: PlotLayout = screen ? "lanes" : layoutState;
+  const grid = screen ? screen.grid : gridState;
+  const tool = screen ? screen.tool : toolState;
+  const cursors = screen ? screen.cursors : cursorsState;
+  const setCursors = (c: [number, number] | null) => (screen ? screen.onCursors(c) : setCursorsState(c));
+  const ylog = !!screen?.ylog && view.mode === "time";
   const [hover, setHover] = useState<Hover | null>(null);
   const [shownFiles, setShownFiles] = useState<boolean[]>([]);
   const [diff, setDiff] = useState(false);
@@ -140,6 +161,8 @@ export function ResultsPlot({
   const [failed, setFailed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [atHome, setAtHome] = useState(!view.x);
+  /** The span held where the user put it (a pan, a zoom, freeze): a live run's window doesn't follow it then. */
+  const [held, setHeld] = useState(!!view.x);
   const theme = useThemeVersion();
 
   // ---- A live run: the window it follows, its trigger; redrawn as it grows ----
@@ -169,10 +192,11 @@ export function ResultsPlot({
     first.current = main;
     const v = viewFrom(initial ?? main.views[0], main);
     setView(v);
-    setCursors(v.cursors);
+    if (!screen) setCursors(v.cursors);
     zoom.current = { x: v.x, y: {} };
     setAtHome(!v.x);
-  }, [main, initial]);
+    setHeld(!!v.x);
+  }, [main, initial]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The traces of the shown signals in every file, and the first file's events.
   const fileKey = files.map((f) => f.results);
@@ -260,6 +284,7 @@ export function ResultsPlot({
 
   const inks = (): Inks => {
     const el = host.current;
+    if (screen) return screenInks(el);
     return {
       text: token("--text", "#161616", el),
       muted: token("--text-muted", "#4f4f4a", el),
@@ -279,10 +304,18 @@ export function ResultsPlot({
   const moved = () => {
     const homeNow = zoom.current.x === null && Object.values(zoom.current.y).every((r) => !r);
     setAtHome(homeNow);
+    setHeld(zoom.current.x !== null);
     if (mode === "time") link?.set(zoom.current.x, me.current);
   };
   const home = () => {
     zoom.current = { x: null, y: {} };
+    // A screen's Fit follows with the instrument's own window again (a wheel zoom while live changed it).
+    if (screen) {
+      setLiveWindow(windowProp);
+      liveCfg.current = { ...liveCfg.current, window: windowProp };
+      triggeredRef.current = null;
+      setTriggered(null);
+    }
     yFromView.current = {};
     setFftSpan(null);
     advance.current();
@@ -383,7 +416,7 @@ export function ResultsPlot({
   const toggleFreeze = () => {
     const u = plot.current;
     if (!liveRun || !u || mode !== "time") return;
-    if (!atHome) return home();
+    if (zoom.current.x) return home();
     zoom.current.x = [u.scales.x.min ?? 0, u.scales.x.max ?? 1];
     moved();
   };
@@ -410,14 +443,17 @@ export function ResultsPlot({
     small,
     xy?.length ?? -1,
     !!fft,
+    screen ? [screen.draw, ylog, !!screen.small] : null,
   ]);
   useLayoutEffect(() => {
     const el = host.current;
     if (!el || !drawn.length || !span) return;
     const ink = inks();
-    const font = `10px ${ink.font}`;
-    const gridLine = grid ? { stroke: ink.line, width: 1 } : { show: false };
+    const font = `${screen ? 11 : 10}px ${ink.font}`;
+    // A screen's grid is dotted, as an oscilloscope's graticule.
+    const gridLine = grid ? { stroke: ink.line, width: 1, ...(screen ? { dash: [2, 4] } : {}) } : { show: false };
     const fmt = (_u: uPlot, splits: number[]) => splits.map(formatTick);
+    const yAxisSize = screen?.small ? 36 : Y_AXIS;
     const axis = (scale: string, side: 0 | 1 | 2 | 3, withGrid: boolean): uPlot.Axis => ({
       scale,
       side,
@@ -425,11 +461,11 @@ export function ResultsPlot({
       font,
       grid: withGrid ? gridLine : { show: false },
       ticks: { show: false },
-      size: side === 2 ? 22 : Y_AXIS,
-      // Round time ticks with room between them (the mockup's 0 … 5 s), the y axes' a little closer.
-      space: side === 2 ? 64 : 36,
+      size: side === 2 ? 22 : yAxisSize,
       gap: 4,
-      values: fmt,
+      // Round time ticks with room between them (the mockup's 0 … 5 s), the y axes' a little closer; a screen keeps
+      // uPlot's own ticks.
+      ...(screen ? {} : { space: side === 2 ? 64 : 36, values: fmt }),
     });
     const xr = (): Range => {
       if (mode === "xy") return extentOf(...(xyRef.current ?? []).map((p) => p.data.x)) ?? [0, 1];
@@ -439,15 +475,18 @@ export function ResultsPlot({
       }
       return spanRef.current ?? span;
     };
+    /** The x range drawn: the user's, the live window, or the data's. uPlot works out the y scales before it sets the
+     * x scale's new range, so they read it here, not from the scale. */
+    const xNow = (): Range => zoom.current.x ?? (liveRef.current && mode === "time" ? follow.current : null) ?? xr();
     const yRange =
       (k: number, scale: string, unit: string): uPlot.Scale.Range =>
-      (u) => {
+      () => {
         const z = zoom.current.y[scale] ?? (laned ? null : (yFromView.current[unit] ?? null));
         let lo: number | null = null,
           hi: number | null = null;
         if (mode === "time") {
-          const s = spanRef.current ?? span;
-          const e = scaleExtent(drawnRef.current, scale, u.scales.x.min ?? s[0], u.scales.x.max ?? s[1]);
+          const [x0, x1] = xNow();
+          const e = scaleExtent(drawnRef.current, scale, x0, x1, ylog && !laned);
           if (e) [lo, hi] = e;
         } else if (mode === "xy") {
           const e = extentOf(...(xyRef.current ?? []).map((p) => p.data.y));
@@ -456,7 +495,7 @@ export function ResultsPlot({
           const e = extentOf(...(fftRef.current ?? []).map((s) => s.db));
           if (e) [lo, hi] = e;
         }
-        const [a, b] = yScaleRange(lo, hi, { view: laned ? null : z });
+        const [a, b] = yScaleRange(lo, hi, { view: laned ? null : z, log: ylog && !laned });
         bands.current[k] = [a, b];
         return laned ? laneRange(a, b, k, axes.length) : [a, b];
       };
@@ -464,13 +503,13 @@ export function ResultsPlot({
       x: {
         time: false,
         ...(mode === "fft" ? { distr: 3 } : {}),
-        range: () => zoom.current.x ?? (liveRef.current && mode === "time" ? follow.current : null) ?? xr(),
+        range: xNow,
       },
     };
     const yAxes: uPlot.Axis[] = [];
     const yKeys = mode === "time" ? axes : axes.slice(0, 1);
     yKeys.forEach((a, k) => {
-      scales[a.scale] = { range: yRange(k, a.scale, a.unit) };
+      scales[a.scale] = { range: yRange(k, a.scale, a.unit), ...(ylog && !laned ? { distr: 3 } : {}) };
       if (laned) {
         if (!k) yAxes.push({ ...axis(a.scale, 3, false), splits: () => [] });
       } else yAxes.push(axis(a.scale, a.side === "left" ? 3 : 1, k === 0));
@@ -481,6 +520,9 @@ export function ResultsPlot({
     const paths = timePaths(
       () => drawnRef.current,
       () => spanRef.current?.[1],
+      screen
+        ? { smooth: screen.draw === "smooth", dots: screen.draw === "points", rings: screen.draw === "line+points" }
+        : {},
     );
     const xyPath =
       (j: number): uPlot.Series.PathBuilder =>
@@ -518,9 +560,9 @@ export function ResultsPlot({
       series.push({
         label: d.trace.label,
         scale: scaleOf(d),
-        stroke: seriesColor(d.slot, el),
-        width: d.diff ? 1.2 : 1.6,
-        dash: d.dash,
+        stroke: screen ? screenColour(d.slot, el) : seriesColor(d.slot, el),
+        width: screen ? 1.5 : d.diff ? 1.2 : 1.6,
+        dash: screen ? screenDash(d.slot) : d.dash,
         spanGaps: false,
         points: { show: false },
         paths: built,
@@ -532,9 +574,12 @@ export function ResultsPlot({
       height: Math.max(1, el.clientHeight),
       pxAlign: 0,
       legend: { show: false },
-      padding: [18, axes.some((a) => a.side === "right") && !laned && mode === "time" ? 0 : 22, 0, 0],
+      padding: screen
+        ? [screen.small ? 6 : 14, 18, 0, 0]
+        : [18, axes.some((a) => a.side === "right") && !laned && mode === "time" ? 0 : 22, 0, 0],
       scales,
-      axes: [axis("x", 2, false), ...yAxes],
+      // A screen has its graticule both ways; a plot, its y grid only.
+      axes: [axis("x", 2, !!screen), ...yAxes],
       series,
       select: { show: !small, left: 0, top: 0, width: 0, height: 0 },
       cursor: small
@@ -568,7 +613,7 @@ export function ResultsPlot({
                 axesRef.current.map((a) => a.unit),
                 bands.current,
                 ink.muted,
-                grid ? { stroke: ink.line } : null,
+                grid ? { stroke: ink.line, dash: !!screen } : null,
                 font,
               );
           },
@@ -587,7 +632,16 @@ export function ResultsPlot({
               : mode === "time"
                 ? yKeys
                 : [{ ...y0, unit: mode === "fft" ? "dB" : units(pairs.map((p) => p.y.unit)) }];
-            drawUnits(u, shownAxes, x, Y_AXIS, ink);
+            // A screen writes its units in its corners itself (the instrument's chrome).
+            if (!screen) drawUnits(u, shownAxes, x, Y_AXIS, ink);
+            if (mode === "xy" && screen)
+              drawNewest(
+                u,
+                pairs.map((p) => {
+                  const k = p.data.x.length - 1;
+                  return { x: p.data.x[k], y: p.data.y[k], scale: axes[0].scale, colour: screenColour(p.y.slot, el) };
+                }),
+              );
             if (mode === "time") {
               drawEvents(u, eventsRef.current, ink);
               const tr = triggerRef.current;
@@ -599,12 +653,21 @@ export function ResultsPlot({
                     level: convert(dragLevel.current ?? tr.level, src.conv),
                     scale: src.scale,
                     at: triggeredRef.current,
-                    colour: seriesColor(src.slot, u.root),
+                    // A screen's trigger is in its first trace colour, the accent, whatever its source.
+                    colour: screen ? screenColour(0, u.root) : seriesColor(src.slot, u.root),
                   },
                   ink,
                 );
-              if (cursorsRef.current) drawCursors(u, cursorsRef.current, ink);
-              if (hoverRef.current && !cursorsRef.current) drawHoverLine(u, hoverRef.current.x, ink);
+              const cs = cursorsRef.current;
+              if (cs && screen)
+                drawXCursors(u.ctx, u, cs, {
+                  labels: ["1", "2"],
+                  ink: ink.ink,
+                  screenBg: ink.bg,
+                  r: devicePixelRatio || 1,
+                });
+              else if (cs) drawCursors(u, cs, ink);
+              if (hoverRef.current && !cs) drawHoverLine(u, hoverRef.current.x, ink);
             }
             el?.setAttribute("data-draw-ms", (performance.now() - drawStart).toFixed(1));
           },
@@ -642,15 +705,24 @@ export function ResultsPlot({
     });
   }, [link, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const noHover = useRef<Hover | null>(null);
   const pointer = usePlotPointer<Hover>({
     plot,
     host,
     interactive: !small,
-    wheel,
+    wheel: screen ? "screen" : wheel,
     x: { log: mode === "fft" },
-    yScales: () => (laned ? [] : (mode === "time" ? axes : axes.slice(0, 1)).map((a) => ({ key: a.scale }))),
+    yScales: () => (laned ? [] : (mode === "time" ? axes : axes.slice(0, 1)).map((a) => ({ key: a.scale, log: ylog }))),
     setX: (r) => {
       zoom.current.x = r;
+    },
+    // On a screen following a live run, a wheel's zoom is its new window: it goes on following.
+    setWheelX: (r) => {
+      if (screen && liveRun?.running && !zoom.current.x && mode === "time") {
+        setLiveWindow(r[1] - r[0]);
+        liveCfg.current = { ...liveCfg.current, window: r[1] - r[0] };
+        advance.current();
+      } else zoom.current.x = r;
     },
     setY: (key, r) => {
       zoom.current.y[key] = r;
@@ -661,8 +733,9 @@ export function ResultsPlot({
       cursorsRef.current = c;
       setCursors(c);
     },
-    hover: hoverRef,
-    setHover,
+    // A screen has no hover readout: its cursors are its readout.
+    hover: screen ? noHover : hoverRef,
+    setHover: screen ? () => {} : setHover,
     sample: (u, p) => {
       const x = u.posToVal(p.x, "x");
       return Number.isFinite(x) ? { x, px: p.x, py: p.y } : null;
@@ -680,6 +753,7 @@ export function ResultsPlot({
     return { u, src, x: e.clientX - r.left, y: e.clientY - r.top, w: r.width };
   };
   const onPointerDown = (e: ReactPointerEvent) => {
+    if (screen && mode !== "time") return; // a screen's x–y and fft hold still
     const at = e.button === 0 && !small ? onLevel(e) : null;
     if (at && trigger) {
       const y = at.u.valToPos(convert(trigger.level, at.src.conv), at.src.scale);
@@ -761,12 +835,44 @@ export function ResultsPlot({
   const status = liveRun
     ? liveStatus({
         running: liveRun.running,
-        frozen: !atHome,
+        frozen: held,
         trigger: mode === "time" ? trigger : undefined,
         triggered,
       })
     : undefined;
   const identical = files.map((f, i) => (i && main ? bitIdentical(main, f.results) : null));
+
+  // ---- On a screen: the instrument hears the status, and holds the handle its keys and saves use ----
+  const onStatus = screen?.onStatus;
+  useEffect(() => {
+    if (status) onStatus?.(status);
+  }, [status, onStatus]);
+  if (screen?.handle) screen.handle.current = { plot: () => plot.current, home, toggleFreeze };
+  // The instrument's mode changed: x–y and fft fit their own data, every mode its own y.
+  const lastMode = useRef(mode);
+  useEffect(() => {
+    if (!screen || lastMode.current === mode) return;
+    lastMode.current = mode;
+    zoom.current = { x: mode === "time" ? zoom.current.x : null, y: {} };
+    setFftSpan(null);
+    moved();
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (screen)
+    return (
+      <div className={`pb-results pb-screen${className ? ` ${className}` : ""}`} data-status={status}>
+        <div className={`pb-results-plot${tool === "zoom" ? " tool-zoom" : ""}`}>
+          <div
+            ref={host}
+            className="pb-results-canvas"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          />
+        </div>
+      </div>
+    );
 
   return (
     <div
@@ -801,7 +907,7 @@ export function ResultsPlot({
             liveRun && status
               ? {
                   status,
-                  frozen: !atHome && liveRun.running,
+                  frozen: held && liveRun.running,
                   onFreeze: toggleFreeze,
                   trigger,
                   onTrigger: setTrigger,
