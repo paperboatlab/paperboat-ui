@@ -1,5 +1,6 @@
 // An example opened read-only (paperboat-ui#85): the banner at the top of a bay, and the shared fields
-// editable beside read-only; a package's example (paperboat#296) and the offer to install one (?offer=1, or its key).
+// editable beside read-only; a package's example (paperboat#296) and the offer to install one (?offer=1, or its key),
+// and a package offer's boxed look (?replace=1, Articula's offer of the Modelica Standard Library).
 // `npm run demo`, then open demo/example.html (?theme=dark&app=articula&scale=1.25).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,6 +9,7 @@ import "../src/ui.css";
 import "../src/canvas/canvas.css";
 import { ExampleBanner } from "../src/ExampleBanner.tsx";
 import { ExampleOffer } from "../src/ExampleOffer.tsx";
+import { PackageOffer } from "../src/PackageOffer.tsx";
 import { Key } from "../src/Key.tsx";
 import { RemoveKey } from "../src/Key.tsx";
 import { NumberField } from "../src/NumberField.tsx";
@@ -89,6 +91,7 @@ function Example() {
   useTheme((q.get("theme") as Theme) || "light");
   const width = q.get("width");
   const [offer, setOffer] = useState(q.has("offer"));
+  const [replace, setReplace] = useState(q.has("replace"));
   return (
     <div
       style={{
@@ -108,8 +111,34 @@ function Example() {
         <div>
           <Key size="sm" onClick={() => setOffer(true)}>
             Open LQR cart…
+          </Key>{" "}
+          <Key size="sm" onClick={() => setReplace(true)}>
+            Replace a library…
           </Key>
         </div>
+        {replace && (
+          <PackageOffer
+            boxed
+            title="Use the index's Modelica Standard Library?"
+            question={
+              <>
+                You have Modelica <b>4.1.0</b>. The index's package pins <b>4.1.0</b>, and it can't go in beside yours.
+                Put it in place of yours?
+              </>
+            }
+            rows={[
+              ["Yours, removed", "Modelica 4.1.0+maint.om"],
+              ["Package", "msl 4.1.0"],
+              ["Modelica library", "Modelica 4.1.0"],
+            ]}
+            rowsLabel="What it removes and adds"
+            foot="From paperboatlab's index"
+            ok="Replace"
+            no="Keep mine"
+            onOk={() => setReplace(false)}
+            onNo={() => setReplace(false)}
+          />
+        )}
         {offer && (
           <ExampleOffer
             name="LQR cart"

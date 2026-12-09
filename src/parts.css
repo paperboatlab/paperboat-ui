@@ -186,11 +186,19 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .example-banner-mark { width: 14px; height: 14px; margin-right: 8px; vertical-align: -3px; color: var(--text-muted); }
 .example-banner p b { font-weight: 600; color: var(--text); margin-right: var(--space-1); }
 .example-banner-pkg { font: inherit; color: var(--text-muted); margin-right: var(--space-2); }  /* a package's example: its package, after the name */
-.example-offer p { margin: 0 0 var(--space-2); max-width: 34em; }
-.example-offer-adds { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); }
-.example-offer-adds li { display: contents; }
-.example-offer-adds span { color: var(--text-muted); }
-.example-offer-wait { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); }
+/* PackageOffer (paperboat-ui#278): the question, then what the package removes and adds. Plain: each name bold beside
+   what it is (ExampleOffer). Boxed: a sunken box, each name in mono at the right, the dialog a little wider (Articula's
+   offer of the Modelica Standard Library, its mockup). */
+.package-offer p { margin: 0 0 var(--space-2); max-width: 34em; }
+.offer-adds { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); }
+.offer-adds li { display: contents; }
+.offer-adds span { color: var(--text-muted); }
+.offer-wait { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); }
+.dialog.package-offer.boxed { width: min(460px, 92vw); }  /* its keys beside the foot, on one line */
+.offer-adds.boxed { padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); display: grid; grid-template-columns: none; gap: 4px; font-size: var(--size-2xs); }
+.offer-adds.boxed li { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--text-muted); }
+.offer-adds.boxed span { color: inherit; }
+.offer-adds.boxed code { font: var(--size-3xs) var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .example-banner .key { flex: none; max-width: 100%; margin-left: auto; }
 .example-banner .key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
