@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, resolve } from "node:path";
+import { extname, join } from "node:path";
 import { test } from "node:test";
-import { build } from "esbuild";
 import { sceneFromText } from "../src/annotate/core.ts";
+import { ALT, CTRL, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 // Screenshot and annotate in Chromium, end to end (demo/screenshot.tsx): Alt S, Light and dark, Capture (the browser's
 // own tab capture, granted here by --auto-select-tab-capture-source-by-title as a user's Allow would), then in the
@@ -13,33 +12,18 @@ import { sceneFromText } from "../src/annotate/core.ts";
 // scene file, the marks painted in Julix's accent, the scene Shots' with the mark on the part's help id. Retake with
 // Files gone: the mark waits for its part and Save waits with it; Keep it where it was lets it save. Skipped where no
 // Chromium is installed (CHROME names one).
-const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"].find(
-  (b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0,
-);
 const TITLE = "Screenshot test";
 
 test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' scene; Retake keeps it on its part", {
-  skip: !browser && "no Chromium",
+  skip: NO_CHROMIUM,
   timeout: 180_000,
 }, async () => {
-  mkdirSync("node_modules/.cache", { recursive: true });
-  const dir = mkdtempSync(resolve("node_modules/.cache/screenshot-"));
-  const chrome = spawn(
-    browser as string,
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${join(dir, "profile")}`,
-      "--window-size=1280,800",
-      "--no-first-run",
-      "--no-sandbox",
-      `--auto-select-tab-capture-source-by-title=${TITLE}`,
-      "about:blank",
-    ],
-    { stdio: "ignore", detached: true },
-  );
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let ws: WebSocket | undefined;
+  const chrome = await openChromium("screenshot", {
+    width: 1280,
+    height: 800,
+    args: [`--auto-select-tab-capture-source-by-title=${TITLE}`],
+  });
+  const { dir, send, ev } = chrome;
   // served over http, as an app's page is: the page reads its own stylesheets to paint the marks in the image
   const TYPES: Record<string, string> = {
     ".html": "text/html",
@@ -55,71 +39,15 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const http = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   try {
-    await build({
-      entryPoints: ["demo/screenshot.tsx"],
-      bundle: true,
-      format: "iife",
-      outdir: dir,
-      jsx: "automatic",
-      logLevel: "silent",
-      loader: { ".woff2": "file", ".woff": "file", ".ttf": "file", ".svg": "file", ".webp": "file", ".png": "file" },
+    await chrome.bundle("demo/screenshot.tsx", {
+      head: `<title>${TITLE}</title>`,
+      body: "margin:0;font:var(--size-sm)/1.45 var(--font-sans);color:var(--text)",
     });
-    writeFileSync(
-      join(dir, "page.html"),
-      `<!doctype html><title>${TITLE}</title><link rel="stylesheet" href="screenshot.css"><body style="margin:0;font:var(--size-sm)/1.45 var(--font-sans);color:var(--text)"><div id="root"></div><script src="screenshot.js"></script>`,
-    );
-    let port = "";
-    for (let i = 0; i < 300 && !port; i++) {
-      await sleep(100);
-      const f = join(dir, "profile/DevToolsActivePort");
-      if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0];
-    }
-    assert.ok(port, "Chromium started");
-    const targets: { type: string; webSocketDebuggerUrl: string }[] = await (
-      await fetch(`http://127.0.0.1:${port}/json`)
-    ).json();
-    const sock = (ws = new WebSocket(
-      (targets.find((t) => t.type === "page") as { webSocketDebuggerUrl: string }).webSocketDebuggerUrl,
-    ));
-    await new Promise((r) => (sock.onopen = r));
-    let id = 0;
-    const pending = new Map<number, (v: any) => void>();
-    sock.onmessage = (m) => {
-      const d = JSON.parse(String(m.data));
-      pending.get(d.id)?.(d);
-      pending.delete(d.id);
-    };
-    const send = (method: string, params = {}) =>
-      new Promise<any>((r) => {
-        pending.set(++id, r);
-        sock.send(JSON.stringify({ id, method, params }));
-      });
-    const ev = async <T>(expression: string, awaitPromise = false): Promise<T> => {
-      const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise });
-      assert.ok(!r.result.exceptionDetails, JSON.stringify(r.result.exceptionDetails));
-      return r.result.result.value;
-    };
     const until = async (what: string, expression: string, ms = 20_000) => {
       for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await ev<boolean>(expression)) return;
       assert.fail(`waited for ${what}`);
     };
-    const ALT = 1,
-      CTRL = 2;
-    const key = async (k: string, mods = 0) => {
-      const named = k.length > 1;
-      const code = k === "Enter" ? 13 : k === "Escape" ? 27 : k.toUpperCase().charCodeAt(0);
-      const text = k === "Enter" ? "\r" : !named ? k : undefined;
-      await send("Input.dispatchKeyEvent", {
-        type: "keyDown",
-        key: k,
-        code: named ? k : `Key${k.toUpperCase()}`,
-        modifiers: mods,
-        windowsVirtualKeyCode: code,
-        text: mods ? undefined : text,
-        unmodifiedText: text,
-      });
-      await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, modifiers: mods, windowsVirtualKeyCode: code });
-    };
+    const key = (k: string, mods = 0) => chrome.key(k, mods);
     const clickAt = async (x: number, y: number) => {
       await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
       await sleep(50);
@@ -139,8 +67,7 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     const snap = async (name: string) => {
       if (!process.env.SHOT_UI) return;
       await sleep(250);
-      const { result } = await send("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(process.env.SHOT_UI, `${name}.png`), Buffer.from(result.data, "base64"));
+      chrome.save("SHOT_UI", name, await chrome.shot());
     };
     const win = `document.querySelector('[role=dialog][aria-label="Screenshot and annotate"]')`;
 
@@ -204,7 +131,6 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
         x.drawImage(i, 0, 0); const g = x.getImageData(${size[0] - 40}, 20, 1, 1).data;
         const m = x.getImageData(${Math.round(files[0] + files[2]) - 9}, ${Math.round(files[1])}, 1, 1).data;
         return { w: i.width, h: i.height, ground: (g[0] + g[1] + g[2]) / 3, marker: [m[0], m[1], m[2]] }; }))`,
-      true,
     );
     assert.deepEqual(
       look.map((l) => [l.w, l.h]),
@@ -281,13 +207,7 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     );
     await snap("7-panel-window");
   } finally {
-    ws?.close();
     server.close();
-    try {
-      process.kill(-(chrome.pid as number), "SIGKILL");
-    } catch {
-      /* gone already */
-    }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    await chrome.close();
   }
 });

@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
+import { NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 import { keySize, maxSize, resolveSize, SPLIT_SNAP, SPLIT_STEP, SPLIT_STEP_BIG } from "../src/split.ts";
 
 const L = { min: 200, otherMin: 240, total: 1000 }; // Julix: plots at least 200, the editor at least 240
@@ -33,75 +29,17 @@ test("keys step (Shift further), Home and End go to the limits, the arrow toward
 // frame inside it: not a pane that snaps to 38 px (the editor jumping wide) while the panel slides out past it over
 // whatever is beside, nor one that snaps open, the panel growing into a gap (Julix's Figure panel). Skipped where no
 // Chromium is installed (CHROME names one).
-const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"].find(
-  (b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0,
-);
-
 test("a side Panel in a Split slides with its pane as it hides and shows", {
-  skip: !browser && "no Chromium",
+  skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
-  mkdirSync("node_modules/.cache", { recursive: true }); // under node_modules, not /tmp (a shared tmpfs)
-  const dir = mkdtempSync(resolve("node_modules/.cache/split-"));
-  const chrome = spawn(
-    browser!,
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${join(dir, "profile")}`,
-      "--window-size=1200,600",
-      "--no-first-run",
-      "--no-sandbox",
-      "about:blank",
-    ],
-    { stdio: "ignore", detached: true },
-  );
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let ws: WebSocket | undefined;
+  const chrome = await openChromium("split", { width: 1200, height: 600 });
+  const { ev } = chrome;
   try {
-    await build({
-      entryPoints: ["test/split.page.tsx"],
-      bundle: true,
-      format: "iife",
-      outdir: dir,
-      jsx: "automatic",
-      logLevel: "silent",
-      loader: { ".woff2": "file", ".woff": "file", ".ttf": "file", ".svg": "file" },
+    const url = await chrome.bundle("test/split.page.tsx", {
+      head: "<style>*, *::before, *::after { box-sizing: border-box; }</style>",
     });
-    writeFileSync(
-      join(dir, "page.html"),
-      '<!doctype html><link rel="stylesheet" href="split.page.css"><style>*, *::before, *::after { box-sizing: border-box; }</style><body style="margin:0"><div id="root"></div><script src="split.page.js"></script>',
-    );
-    let port = "";
-    for (let i = 0; i < 300 && !port; i++) {
-      await sleep(100);
-      const f = join(dir, "profile/DevToolsActivePort");
-      if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0];
-    }
-    assert.ok(port, "Chromium started");
-    const targets: { type: string; webSocketDebuggerUrl: string }[] = await (
-      await fetch(`http://127.0.0.1:${port}/json`)
-    ).json();
-    const sock = (ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl));
-    await new Promise((r) => (sock.onopen = r));
-    let id = 0;
-    const pending = new Map<number, (v: any) => void>();
-    sock.onmessage = (m) => {
-      const d = JSON.parse(String(m.data));
-      pending.get(d.id)?.(d);
-      pending.delete(d.id);
-    };
-    const send = (method: string, params = {}) =>
-      new Promise<any>((r) => {
-        pending.set(++id, r);
-        sock.send(JSON.stringify({ id, method, params }));
-      });
-    const ev = async <T>(expression: string): Promise<T> => {
-      const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-      assert.ok(!r.result.exceptionDetails, JSON.stringify(r.result.exceptionDetails));
-      return r.result.result.value;
-    };
-    await send("Page.navigate", { url: pathToFileURL(join(dir, "page.html")).href });
+    await chrome.navigate(url);
     for (let i = 0; i < 50 && !(await ev<number>('document.querySelectorAll(".figp").length')); i++) await sleep(100);
     await sleep(300);
     // press the key, then every frame for 700 ms (the slide is 560): the pane's and the panel's widths and right edges
@@ -136,16 +74,7 @@ test("a side Panel in a Split slides with its pane as it hides and shows", {
       );
       await sleep(300);
     }
-    await send("Browser.close");
   } finally {
-    ws?.close();
-    // the whole group: google-chrome is a script that starts the browser
-    try {
-      process.kill(-chrome.pid!, "SIGKILL");
-    } catch {
-      /* gone already */
-    }
-    await sleep(300);
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await chrome.close();
   }
 });
