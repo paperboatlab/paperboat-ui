@@ -46,7 +46,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
-| `/export`, `/export/files` | `src/export.ts`, `src/exportFiles.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
+| `/export`, `/export/files` | `src/export/docs.ts`, `src/export/files.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |
 | `/trash-server`, `/app-server` | `src/trash-server.js`, `src/app-server.js` | Node only, for the apps' servers: the trash and disk checks; the server hello, `reveal` and `writeShots`. |
 
@@ -57,19 +57,18 @@ half (rules, geometry, words; tested without a browser), and the `.tsx` draws it
 
 | Group | Files |
 | --- | --- |
-| Styles and theme | `tokens.css`, `ui.css`, `parts.css`, `split.css`, `theme-transition.css`, `theme.tsx`, `themeTransition.ts`, `scale.ts` |
-| Icons, marks, motion | `Icon.tsx`, `icons.ts` (generated), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`, `glyphs.ts`, `palette.ts` |
+| Styles and theme | `tokens.css`, `ui.css`, `parts.css`, `split.css`, `theme-transition.css`, `theme.tsx`, `themeTransition.ts`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`) |
+| Icons, marks, motion | `Icon.tsx`, `icons.ts` (generated), `fileTypes.ts` (a file's icon by its type), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`, `glyphs.ts`, `palette.ts` |
 | Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `Select.tsx`, `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx` |
 | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `split.ts`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
 | Bar, menus, floating surfaces | `Menus.tsx` (the menu bar), `barFit.ts`, `Menu.tsx`, `SplitKey.tsx`, `Popover.tsx`, `dismiss.ts` / `dismiss.tsx`, `holdKeys.ts`, `Dialog.tsx`, `AskDialog.tsx` |
 | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
-| Settings and storage | `Settings.tsx`, `toml.ts`, `storage.ts` |
+| Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
 | Feedback | `Toasts.tsx` / `toast.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messages.ts` (compiler messages), `Console.tsx` |
-| Help and docs | `Help.tsx` / `help.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `about.ts`, `export.ts`, `exportFiles.js`, `messages-server.js` |
+| Help and docs | `Help.tsx` / `help.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `about.ts`, `messages-server.js` |
 | Running code | `Dock.tsx`, `Notch.tsx` / `notch.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
-| Values and text | `ValueTable.tsx` / `valueTable.ts`, `VariableList.tsx`, `variables.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
+| Values and text | `ValueTable.tsx` / `valueTable.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
 | Examples, packages, transfer | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `versions.ts`, `Transfer.tsx` / `transfer.ts`, `flowfile.ts` |
-| Widgets | `widget.ts` (a widget's public mark, used by the Scope), `widgets.ts` (their manifest; not exported) |
 | Server code (Node only) | `trash-server.js`, `app-server.js`, with their `.d.ts` |
 
 ## How the pieces connect
@@ -80,16 +79,19 @@ flowchart LR
   kit["src/ components"] --> page
   page -- "loadWebParts" --> parts["toolkits' web parts"]
   server["an app's server"] -- "trash-server, app-server, messages-server" --> page
-  app["the app's commands, menus, messages"] -- "export.ts" --> json["docs/export/*.json"] --> site["docs on paperboatlab.org"]
+  app["the app's commands, menus, messages"] -- "export/docs.ts" --> json["docs/export/*.json"] --> site["docs on paperboatlab.org"]
   registry["icon registry"] -- "npm run icons" --> icons["src/icons.ts"]
   marks["src/marks/"] -- "npm run marks" --> marksts["src/marks.ts"]
 ```
 
-- **Layers.** The top of `src/` is the base: keys, icons, menus, dialogs, toasts. Area folders build on it; some also
-  use each other (`plot` and `scope` share the sample maths and colour tokens, `stage` uses `plot`'s colour maps,
-  `workspace` and `hub` use `files` and `editor`). A few base files reach up into a folder's pure files: `Settings.tsx` and `export.ts`
-  read `workspace/settings.ts`'s setting list, `Transfer.tsx` takes `files/types.ts`'s file icons, and `variables.ts`
-  `canvas/bindings.ts`'s matrix parsing. None of them pulls in React Flow, CodeMirror, uPlot or three.js.
+- **Layers.** The top of `src/` is the base: keys, icons, menus, dialogs, toasts, the setting list, and the data they
+  share (file icons, matrix text, the tokens for drawing). It imports no folder; only `index.ts`, which lists the public
+  names, and the Node server modules (`app-server.js` takes `annotate/shotRule.js`) do. Area folders build on the base
+  and on each other in one direction, never in a loop: `plot` uses `scope`'s sample maths (and re-exports it), `stage`
+  uses `plot`'s colour maps, `annotate` the canvas's wire routing, `canvas` the editor's undo states, `hub` and
+  `workspace` the file tree, `workspace` the hub picker, and `export` the screenshot commands. What two areas both need
+  goes down into the base (`settingsSchema.ts`, `drawTokens.ts`, `fileTypes.ts`, `matrix.ts`), and inside a folder the
+  pure file holds the types its component uses (`files/tree.ts`'s `FileEntry`), never the other way round.
 - **Styles.** Components use semantic and component tokens from `tokens.css`, never a raw value. `data-app` on
   `<html>` picks the app's accent.
 - **Pages and servers.** Everything an app's page imports is TypeScript the app bundles. The modules for a Node server
@@ -110,9 +112,9 @@ flowchart LR
 | A new subpath | A folder with an `index.ts` | Add it to `package.json`'s `exports` and to the table above |
 | A kit toast or error's words | `KIT_MESSAGES` in `src/catalogue.ts` | `npm run docs:export` |
 | How a page knows its server stopped or was replaced, and its event stream | `src/workspace/server.ts`; what the user sees, `src/workspace/ServerGone.tsx` | `test/serverGone.test.ts` |
-| A setting every app shares | `SETTINGS` in `src/workspace/settings.ts`; Settings pages in `src/Settings.tsx` | `npm run docs:export` |
+| A setting every app shares | `SETTINGS` in `src/settingsSchema.ts`; Settings pages in `src/Settings.tsx` | `npm run docs:export` |
 | A command or key every app gets | `src/commands.ts`, the File menu in `src/workspace/workspace.ts`, focus mode in `src/focusMode.ts` | `npm run docs:export` |
-| The docs export's shape | `src/export.ts`, `src/exportFiles.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
+| The docs export's shape | `src/export/docs.ts`, `src/export/files.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 
 ## Tests

@@ -1,3 +1,7 @@
+// Every Paperboat setting, declared once (paperboat-ui#124): $PAPERBOAT_HOME/settings.json holds them for every app
+// and the Launcher, keyed as here ("theme", "malachite.noteSize"), and the Settings pane draws its rows from this
+// list. A new setting is one entry below; no app changes. Plain data, so the base (Settings.tsx, the docs export) and
+// the areas (the editor's pane, workspace/settings.ts, which reads and writes the file) all take it from here.
 import { FONTS, FONT_SIZES, KEYMAP_CHOICES, LINE_HEIGHTS, TAB_SIZES, px } from "./editorChoices.ts";
 import { SCALES, type Scale } from "./scale.ts";
 import type { Theme } from "./theme.tsx";
@@ -97,7 +101,7 @@ export const SETTINGS = [
     section: "Look",
     label: "Font",
   },
-  // the sizes Settings offers are the ones the file takes (editor/sizes.ts)
+  // the sizes Settings offers are the ones the file takes (editorChoices.ts)
   {
     key: "editor.fontSize",
     applies: "now",

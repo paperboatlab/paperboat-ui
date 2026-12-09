@@ -129,7 +129,7 @@ test("settings: every app's and the app's own page, with type, values or range, 
   assert.ok(s.some((x) => x.key === "theme") && s.some((x) => x.key === "editor.keymap"));
   assert.ok(!s.some((x) => x.key.startsWith("malachite.") || x.key.startsWith("launcher.")));
   const size = s.find((x) => x.key === "editor.fontSize")!;
-  // what Settings › Editor offers, the one list (editor/sizes.ts): no range the pane doesn't offer
+  // what Settings › Editor offers, the one list (editorChoices.ts): no range the pane doesn't offer
   assert.deepEqual(
     [size.type, size.default, size.values, size.labels, size.range, size.app, size.page, size.applies],
     ["number", 12.5, [...FONT_SIZES], FONT_SIZES.map((n) => `${n} px`), undefined, "all", "Editor", "now"],

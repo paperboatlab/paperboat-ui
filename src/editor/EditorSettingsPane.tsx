@@ -25,7 +25,7 @@ export function EditorSettingsPane({
 }) {
   const set = <K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) =>
     onSettings({ ...settings, [key]: value });
-  // the choices settings.json takes (sizes.ts), the same list the docs' export shows
+  // the choices settings.json takes (editorChoices.ts), the same list the docs' export shows
   const choose = <K extends "fontSize" | "lineHeight" | "tabSize">(
     key: K,
     label: string,

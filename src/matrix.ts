@@ -1,3 +1,6 @@
+// A matrix written as text, MATLAB's way ("1 2; 3 4"): parsed into its rows, its shape or why it isn't one, a live
+// value turned into that text, and the few numbers a caption's hover shows. Used by a block's matrix params
+// (canvas/bindings.ts, Compact.tsx) and a variables row (variables.ts).
 import { formatNumber, minus } from "./format.ts";
 
 /** A live matrix value as a text param sees it: JSON arrays become MATLAB-style rows. */

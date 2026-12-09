@@ -1,5 +1,5 @@
 // The node half of the docs export (docs/export.md), in plain JavaScript (Node won't strip a package's types; its types
-// are exportFiles.d.ts; `@paperboatlab/ui/export/files`): every app's `npm run docs:export [-- --check]` is this, given the
+// are files.d.ts; `@paperboatlab/ui/export/files`): every app's `npm run docs:export [-- --check]` is this, given the
 // module that makes its files. It writes them to docs/export/, or with --check (CI) writes nothing and fails when one
 // differs from what the code makes now, is missing, or is a JSON file there that the code no longer makes.
 import { execFileSync } from "node:child_process";

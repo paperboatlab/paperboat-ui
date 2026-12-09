@@ -1,4 +1,4 @@
-// The types of exportFiles.js (`@paperboatlab/ui/export/files`): the docs export's node half, Node only, in plain JavaScript.
+// The types of files.js (`@paperboatlab/ui/export/files`): the docs export's node half, Node only, in plain JavaScript.
 /// <reference types="node" />
 
 /** The files that differ from `dir`'s: changed, missing, or there but no longer made (a .json only). */

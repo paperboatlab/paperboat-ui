@@ -1,7 +1,6 @@
-// Every Paperboat setting, declared once (paperboat-ui#124): $PAPERBOAT_HOME/settings.json holds them for every app
-// and the Launcher, keyed as here ("theme", "malachite.noteSize"). The file is read through this schema (a value it
+// $PAPERBOAT_HOME/settings.json in a page (paperboat-ui#124): read through the schema in settingsSchema.ts (a value it
 // doesn't take falls back to its default), written as a patch of the keys that changed (last writer wins per key),
-// and the Settings pane draws its rows from it. A new setting is one entry below; no app changes.
+// through the app's server (httpSettingsIO) or the host's own, and kept live in useSettings.
 // The app's server, which reads and writes the file for the page, is reached through server.ts.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SETTINGS, type SettingSpec, type SharedSettings, type Value } from "../settingsSchema.ts";

@@ -1,4 +1,5 @@
-// What a variables row says (VariableList.tsx): its type line and its value, from a paperboat/0 Variable.
+// What a variables row says (VariableList.tsx): its type line and its value, from a paperboat/0 Variable, whose
+// type is here too (canvas/types.ts, the canvas contract, lists it from here).
 import { formatNumber } from "./format.ts";
 import { matrixLiteral, parseMatrix } from "./matrix.ts";
 

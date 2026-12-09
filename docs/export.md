@@ -2,7 +2,7 @@
 
 Each app writes five JSON files that the docs build reads, so the reference pages (Shortcuts, Ctrl K
 commands, Settings, Messages, and every help id of the Interface reference) are generated from the code and
-can't drift. The kit builds them (`src/export.ts`); an app's `npm run docs:export` calls it with the app's own
+can't drift. The kit builds them (`src/export/docs.ts`); an app's `npm run docs:export` calls it with the app's own
 command list, menus and message catalogue and writes them to `docs/export/` in the app's repository.
 
 Every file starts with the same head:
@@ -142,7 +142,7 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `type`: `string`, `number`, `boolean` or `object`.
 - `default`; and what it takes: `values` (one of them, with their `labels` as Settings shows them when it
   has them) or `range` (a number from, to); neither: any value of its type. What Settings offers and what the file
-  takes are one list (the editor's sizes: `src/editor/sizes.ts`), so the two never disagree.
+  takes are one list (the editor's sizes: `src/editorChoices.ts`), so the two never disagree.
 - `app`: the app that owns it, `all` for every app's (General, Editor).
 - `page`, `section`, `label`, `hint`: where Settings shows it and its words.
 - `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.

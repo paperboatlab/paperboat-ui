@@ -54,7 +54,7 @@ test("the schema's editor defaults are the editor's, and a change is the keys th
   // a theme no longer built in, and not the user's: the default
   assert.equal(editorOf(parseSettings({ "editor.theme": "ink" })).theme, DEFAULT_EDITOR_SETTINGS.theme);
   assert.equal(editorOf(parseSettings({ "editor.keymap": "emacs", "editor.fontSize": 99 })).keymap, "standard");
-  // the sizes the file takes are the ones Settings › Editor offers (editor/sizes.ts)
+  // the sizes the file takes are the ones Settings › Editor offers (editorChoices.ts)
   assert.equal(editorOf(parseSettings({ "editor.fontSize": 14 })).fontSize, 14);
   assert.equal(editorOf(parseSettings({ "editor.fontSize": 32 })).fontSize, DEFAULT_EDITOR_SETTINGS.fontSize);
   for (const [key, list] of [

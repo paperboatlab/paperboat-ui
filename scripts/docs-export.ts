@@ -1,6 +1,6 @@
 // npm run docs:export [-- --check]: the kit's own export for the platform's docs (docs/export.md): the commands and keys
 // every app gets from the kit, every app's settings, and the kit's messages, in docs/export/. --check: fails when a
-// file differs from what the code makes now, is missing or is left over (CI), and writes nothing (src/exportFiles.js).
+// file differs from what the code makes now, is missing or is left over (CI), and writes nothing (src/export/files.js).
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fileMenu } from "../src/workspace/workspace.ts";
