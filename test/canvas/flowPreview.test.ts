@@ -17,7 +17,8 @@ import {
   previewWirePath,
 } from "../../src/canvas/flowPreviewModel.ts";
 import { flowPreviewSvg } from "../../src/canvas/flowPreviewSvg.ts";
-import { PORT_PITCH } from "../../src/canvas/ports.ts";
+import { PORT_PITCH, sideLength } from "../../src/canvas/ports.ts";
+import { CELL } from "../../src/canvas/icon.ts";
 
 // a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor
 const g: FlowFileGraph = {
@@ -285,5 +286,39 @@ test("./flowpreview draws without React Flow in the bundle", async () => {
   assert.deepEqual(
     inputs.filter((f) => f.includes("xyflow")),
     [],
+  );
+});
+
+test("a block's own ports from a catalogue: drawn in order with no wire on them, and a wired port not listed added", () => {
+  const own = { pid: { ins: ["r", "y", "reset"], outs: ["u"] } } as Record<string, { ins: string[]; outs: string[] }>;
+  const ports = (n: { type: string }) => own[n.type];
+  const alone: FlowFileGraph = { nodes: [{ id: "PID", type: "pid" }], edges: [] };
+  assert.deepEqual(
+    previewLayout(alone).plates.map((p) => [p.ins, p.outs]),
+    [[[], []]],
+    "without a catalogue a lone block has no ports",
+  );
+  const [p] = previewLayout(alone, undefined, ports).plates;
+  assert.deepEqual([p.ins, p.outs, p.h], [["r", "y", "reset"], ["u"], sideLength(3, CELL.h)]);
+  const svg = flowPreviewSvg(alone, { ports, label: "PID" });
+  assert.equal(svg.match(/class="fp-svg-port fp-in"/g)?.length, 3);
+  assert.equal(svg.match(/class="fp-svg-port fp-out"/g)?.length, 1);
+  const wired: FlowFileGraph = {
+    nodes: [
+      { id: "a", type: "pid", pos: [0, 0] },
+      { id: "b", type: "gain", pos: [300, 0] },
+    ],
+    edges: [{ from: ["a", "extra"], to: ["b", "u"] }],
+  };
+  const l = previewLayout(wired, undefined, ports);
+  assert.deepEqual(
+    l.plates.map((x) => [x.ins, x.outs]),
+    [
+      [
+        ["r", "y", "reset"],
+        ["u", "extra"],
+      ],
+      [["u"], []],
+    ],
   );
 });

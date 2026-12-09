@@ -51,6 +51,7 @@ export {
   type PreviewFrame,
   type PreviewLayout,
   type PreviewPlate,
+  type PreviewPorts,
   type PreviewStub,
   type PreviewWire,
 } from "./flowPreviewModel.ts";

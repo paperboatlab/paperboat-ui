@@ -6,7 +6,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
 import { Key } from "../controls/Key.tsx";
-import { GROUP_KIND, previewDrawing, previewLayout } from "./flowPreviewModel.ts";
+import { GROUP_KIND, previewDrawing, previewLayout, type PreviewPorts } from "./flowPreviewModel.ts";
 
 export type FlowPreviewProps = {
   graph: FlowFileGraph;
@@ -16,11 +16,13 @@ export type FlowPreviewProps = {
   maxHeight?: number;
   /** What shows when there is no block to draw. */
   empty?: ReactNode;
+  /** Each block's own ports, from a block catalogue: drawn even with no wire on them. */
+  ports?: PreviewPorts;
 };
 
 /** The flow (or its part) at a zoom: fitted to the box's width and `maxHeight` when it opens. Blocks never shrink
  *  past what their names need (they are placed at the flow's scale, drawn at their own); drag to pan, keys to zoom. */
-export function FlowPreview({ graph, scope, maxHeight = 360, empty = null }: FlowPreviewProps) {
+export function FlowPreview({ graph, scope, maxHeight = 360, empty = null, ports }: FlowPreviewProps) {
   const box = useRef<HTMLDivElement>(null),
     [width, setWidth] = useState(640),
     [zoom, setZoom] = useState(1);
@@ -33,7 +35,7 @@ export function FlowPreview({ graph, scope, maxHeight = 360, empty = null }: Flo
     setWidth(el.clientWidth || 640);
     return () => o.disconnect();
   }, []);
-  const l = useMemo(() => previewLayout(graph, scope), [graph, scope]);
+  const l = useMemo(() => previewLayout(graph, scope, ports), [graph, scope, ports]);
   const d = useMemo(() => previewDrawing(l, width, maxHeight, zoom), [l, width, maxHeight, zoom]);
   if (!d) return <>{empty}</>;
   const { w: sheetW, h: sheetH, k } = d;

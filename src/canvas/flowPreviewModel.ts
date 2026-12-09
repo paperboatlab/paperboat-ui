@@ -1,9 +1,10 @@
 // What FlowPreview draws for a flow file's graph, or one part of it (paperboat-ui#163): pure, no React Flow. A flow
 // file has no block catalogue, so a block shows its type and id, and its ports are the ones its wires use (inputs
-// left, outputs right), 16px apart on a plate as tall as they need (ports.ts). A subsystem or story is one block (as
+// left, outputs right), 16px apart on a plate as tall as they need (ports.ts); a caller with a catalogue gives each
+// block its own ports (`PreviewPorts`), drawn in their order even with no wire on them (a block alone on its docs page). A subsystem or story is one block (as
 // Simplicial shows it from outside), a frame an outline round its blocks. Drawn at a part, the wires to the rest of
 // the flow end in stubs that name the block.
-import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
+import type { FlowFileGraph, FlowFileGroup, FlowFileNode } from "../flowfile.ts";
 import { CELL } from "./icon.ts";
 import { portOffset, sideLength } from "./ports.ts";
 
@@ -29,6 +30,9 @@ export type PreviewPlate = {
 export type PreviewWire = { from: [string, string]; to: [string, string]; step: boolean };
 /** A wire that leaves the part: its end inside (`at`), which way, and the block outside (`block.port`). */
 export type PreviewStub = { at: [string, string]; out: boolean; other: string };
+/** A block's own ports, inputs and outputs in order, from a block catalogue the caller has; undefined: only the ports
+ *  its wires use. */
+export type PreviewPorts = (node: FlowFileNode) => { ins: string[]; outs: string[] } | undefined;
 export type PreviewFrame = { id: string; label: string; plates: string[] };
 export type PreviewLayout = {
   plates: PreviewPlate[];
@@ -55,8 +59,9 @@ function within(g: FlowFileGraph, top: FlowFileGroup): { groups: Set<string>; bl
   return { groups, blocks: new Set((g.groups ?? []).filter((x) => groups.has(x.id)).flatMap((x) => x.nodes)) };
 }
 
-/** What the preview draws for the flow, or for its part `scope`: plates at the flow's own places. */
-export function previewLayout(g: FlowFileGraph, scope?: FlowFileGroup): PreviewLayout {
+/** What the preview draws for the flow, or for its part `scope`: plates at the flow's own places, with each block's
+ *  own ports first when `ports` knows them. */
+export function previewLayout(g: FlowFileGraph, scope?: FlowFileGroup, ports?: PreviewPorts): PreviewLayout {
   const inn = scope ? within(g, scope) : null,
     isIn = (id: string) => !inn || inn.blocks.has(id);
   const groups = (g.groups ?? []).filter((x) => x.id !== scope?.id && (!inn || inn.groups.has(x.id)));
@@ -83,8 +88,20 @@ export function previewLayout(g: FlowFileGraph, scope?: FlowFileGroup): PreviewL
     if (!isIn(n.id)) return;
     const x = folded.get(n.id),
       [px, py] = placed(n, i);
-    if (!x) plates.push({ id: n.id, type: n.type, label: n.id, x: px, y: py, w: CELL.w, h: 0, ins: [], outs: [] });
-    else if (!seen.has(x.id)) {
+    if (!x) {
+      const own = ports?.(n);
+      plates.push({
+        id: n.id,
+        type: n.type,
+        label: n.id,
+        x: px,
+        y: py,
+        w: CELL.w,
+        h: 0,
+        ins: [...(own?.ins ?? [])],
+        outs: [...(own?.outs ?? [])],
+      });
+    } else if (!seen.has(x.id)) {
       seen.add(x.id);
       plates.push({
         id: x.id,
