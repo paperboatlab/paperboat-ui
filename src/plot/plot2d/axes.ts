@@ -1,6 +1,10 @@
-// A Plot2D axis's numbers: the range uPlot gets for a linear or a log scale, the ticks of a log scale, the tick
-// labels, and how wide the y axis's gutter is for them.
+// A Plot2D's axes and scales for uPlot: the range a linear or a log scale gets (the user's view, else the figure's
+// limits, else the data and layers), its ticks (the figure's own at Home, else nice or log ones) and their labels, and
+// how wide the y axis's gutter is for them.
 import type uPlot from "uplot";
+import { token } from "../../drawTokens.ts";
+import { niceTicks } from "../ticks.ts";
+import type { PlotAxes, ViewLimitsRef } from "./types.ts";
 
 export const isLog = (scale?: string) => scale === "log";
 
@@ -58,4 +62,153 @@ export function tickGutterWidth(
   if (!samples.length) return fallback;
   const maxLen = samples.reduce((m, s) => Math.max(m, s.length), 1);
   return Math.max(28, Math.min(48, Math.ceil(maxLen * 5.5) + 15));
+}
+
+/** The colours an axis draws in; the grid's is read at each draw, as the grid turns on and off. */
+export type AxisInks = { axis: string; frame: string; grid: () => string };
+
+/** The x axis, the y axis on its side, and the y2 axis on the other when there is one. */
+export function plotAxes(
+  axes: PlotAxes | undefined,
+  view: { current: ViewLimitsRef },
+  hasY2: boolean,
+  ink: AxisInks,
+): uPlot.Axis[] {
+  const xLog = isLog(axes?.xscale);
+  const yLog = isLog(axes?.yscale);
+  const y2Log = isLog(axes?.y2scale);
+  const primSide: 1 | 3 = axes?.ySide === "right" ? 1 : 3;
+
+  const makeAxis = (
+    scale: string,
+    side: 0 | 1 | 2 | 3,
+    showTicks: boolean,
+    showLabels: boolean,
+    yGutter = 38,
+  ): uPlot.Axis => ({
+    scale,
+    side,
+    stroke: ink.axis,
+    font: `11px ${token("--font-mono", "ui-monospace, monospace")}`,
+    labelFont: `11px ${token("--font-sans", "system-ui, sans-serif")}`,
+    gap: 4,
+    size: showLabels ? (side === 2 ? 24 : yGutter) : 10,
+    ticks: showTicks ? { show: true, stroke: ink.frame, width: 1, size: 5 } : { show: false },
+    values: showLabels ? (_u, splits) => splits.map(fmtTick) : () => [],
+    grid: {
+      show: true,
+      stroke: ink.grid,
+      width: 1,
+    },
+  });
+
+  const yGutter = tickGutterWidth(axes?.yticks, axes?.yticklabels, axes?.ylim);
+  const xAxis = makeAxis("x", 2, axes?.xticksvisible !== false, axes?.xticklabelsvisible !== false);
+  const yAxis = makeAxis("y", primSide, axes?.yticksvisible !== false, axes?.yticklabelsvisible !== false, yGutter);
+  xAxis.splits = (_u, _idx, smin, smax) => {
+    if (view.current.x === null && axes?.xticks?.length) return axes.xticks;
+    return xLog ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
+  };
+  xAxis.values =
+    axes?.xticklabelsvisible === false
+      ? () => []
+      : (_u, splits) => {
+          if (view.current.x === null && axes?.xticks?.length && axes.xticklabels?.length) {
+            return splits.map((v) => axes.xticklabels![axes.xticks!.indexOf(v)] ?? fmtTick(v));
+          }
+          return splits.map(xLog ? formatLogTick : fmtTick);
+        };
+  yAxis.splits = (_u, _idx, smin, smax) => {
+    if (view.current.y === null && axes?.yticks?.length) return axes.yticks;
+    return yLog ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
+  };
+  yAxis.values =
+    axes?.yticklabelsvisible === false
+      ? () => []
+      : (_u, splits) => {
+          if (view.current.y === null && axes?.yticks?.length && axes.yticklabels?.length) {
+            return splits.map((v) => axes.yticklabels![axes.yticks!.indexOf(v)] ?? fmtTick(v));
+          }
+          return splits.map(yLog ? formatLogTick : fmtTick);
+        };
+
+  const allAxes: uPlot.Axis[] = [xAxis, yAxis];
+  if (hasY2) {
+    const y2Gutter = tickGutterWidth(axes?.y2ticks, axes?.y2ticklabels, axes?.y2lim);
+    const y2Axis = makeAxis("y2", primSide === 3 ? 1 : 3, true, true, y2Gutter);
+    y2Axis.grid = { show: false };
+    y2Axis.splits = (_u, _idx, smin, smax) => {
+      if (view.current.y2 === null && axes?.y2ticks?.length) return axes.y2ticks;
+      return y2Log ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
+    };
+    y2Axis.values = (_u, splits) => {
+      if (view.current.y2 === null && axes?.y2ticks?.length && axes.y2ticklabels?.length) {
+        return splits.map((v) => axes.y2ticklabels![axes.y2ticks!.indexOf(v)] ?? fmtTick(v));
+      }
+      return splits.map(y2Log ? formatLogTick : fmtTick);
+    };
+    allAxes.push(y2Axis);
+  }
+  return allAxes;
+}
+
+/** A layer's own extent on an axis, from layersBounds. */
+type LayerLim = [number, number] | null;
+
+/** The x, y and (with a second axis) y2 scales; `hasData` is whether any curve has points. */
+export function plotScales(
+  axes: PlotAxes | undefined,
+  view: { current: ViewLimitsRef },
+  layerBounds: { primary: { x: LayerLim; y: LayerLim }; secondary: { y: LayerLim } },
+  hasY2: boolean,
+  hasData: boolean,
+): uPlot.Scales {
+  const xLog = isLog(axes?.xscale);
+  const yLog = isLog(axes?.yscale);
+  const y2Log = isLog(axes?.y2scale);
+  const resolveScaleRange =
+    (
+      override: () => [number, number] | null,
+      fixed: [number, number] | undefined,
+      layerLim: LayerLim,
+      log: boolean,
+    ): uPlot.Scale.Range =>
+    (u, min, max) => {
+      const ov = override();
+      if (ov && Number.isFinite(ov[0]) && Number.isFinite(ov[1])) return ov;
+      if (fixed && fixed.length === 2 && Number.isFinite(fixed[0]) && Number.isFinite(fixed[1])) return fixed;
+      if (layerLim && Number.isFinite(layerLim[0]) && Number.isFinite(layerLim[1])) {
+        if (Number.isFinite(min) && Number.isFinite(max) && hasData) {
+          return log
+            ? logRange(u, Math.min(min, layerLim[0]), Math.max(max, layerLim[1]))
+            : autoRange(u, Math.min(min, layerLim[0]), Math.max(max, layerLim[1]));
+        }
+        return autoRange(u, layerLim[0], layerLim[1]);
+      }
+      return log ? logRange(u, min, max) : autoRange(u, min, max);
+    };
+
+  const scales: uPlot.Scales = {
+    x: {
+      time: false,
+      dir: axes?.xreversed ? -1 : 1,
+      ...(xLog ? { distr: 3, log: 10 } : {}),
+      range: resolveScaleRange(() => view.current.x, axes?.xlim, layerBounds.primary.x, xLog),
+    },
+    y: {
+      time: false,
+      dir: axes?.yreversed ? -1 : 1,
+      ...(yLog ? { distr: 3, log: 10 } : {}),
+      range: resolveScaleRange(() => view.current.y, axes?.ylim, layerBounds.primary.y, yLog),
+    },
+  };
+  if (hasY2) {
+    scales.y2 = {
+      time: false,
+      dir: axes?.y2reversed ? -1 : 1,
+      ...(y2Log ? { distr: 3, log: 10 } : {}),
+      range: resolveScaleRange(() => view.current.y2, axes?.y2lim, layerBounds.secondary.y, y2Log),
+    };
+  }
+  return scales;
 }

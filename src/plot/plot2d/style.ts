@@ -1,5 +1,9 @@
-// How a Plot2D series is drawn: points to pixels, a colour or "none", and a line style as a canvas dash.
-import type { PlotSeries } from "./types.ts";
+// How a Plot2D curve is drawn: points to pixels, a colour or "none", a line style as a canvas dash, and the uPlot
+// series for each curve (a line, its markers, or a scatter's).
+import uPlot from "uplot";
+import { seriesColor } from "../../drawTokens.ts";
+import { markerPaths } from "./markers.ts";
+import type { Plot2DInput, PlotSeries } from "./types.ts";
 
 export const PT = 96 / 72;
 
@@ -21,3 +25,39 @@ export const dashOf = (style?: PlotSeries["lineStyle"] | string, width = 1) => {
       return [] as number[];
   }
 };
+
+/** uPlot's series: the x axis's, then one a curve, shown unless the legend hid it. */
+export function plotSeries(input: readonly Plot2DInput[], hidden: ReadonlySet<number>): uPlot.Series[] {
+  const uSeries: uPlot.Series[] = [{}];
+  input.forEach((s, index) => {
+    const color = resolveColor(s.color, seriesColor(index));
+    const lw = Math.max(0.75, (s.lineWidth ?? 1.5) * PT); // 2 px unless the figure says (brand.html §14)
+    const scatter = s.mode === "scatter";
+    const marker = s.marker === "none" ? "" : (s.marker ?? (scatter ? "o" : ""));
+    const markerPx = Math.max(1, (scatter ? Math.sqrt(s.area ?? 36) : (s.markerSize ?? 6)) * PT);
+    const face =
+      scatter && s.filled !== false ? resolveColor(s.markerFill, color) : resolveColor(s.markerFill, "transparent");
+    const custom = marker && marker !== "o";
+    uSeries.push({
+      show: !hidden.has(index),
+      label: s.label,
+      scale: s.secondaryY ? "y2" : "y",
+      stroke: color,
+      width: scatter ? 0 : lw,
+      dash: scatter || s.lineStyle === "none" ? undefined : dashOf(s.lineStyle, lw),
+      spanGaps: true,
+      paths: scatter || s.lineStyle === "none" ? () => null : uPlot.paths.linear!(),
+      points: marker
+        ? {
+            show: true,
+            size: markerPx,
+            width: Math.max(0.5, lw * 0.75),
+            stroke: color,
+            fill: face,
+            ...(custom ? { paths: markerPaths(marker, markerPx, face) } : {}),
+          }
+        : { show: false },
+    });
+  });
+  return uSeries;
+}

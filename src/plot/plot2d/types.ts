@@ -113,3 +113,20 @@ export type Plot2DProps = {
   /** Called on user zoom/pan/home/grid changes. */
   onViewChange?: (view: PlotViewState) => void;
 };
+
+/** A curve as Plot2D draws it: its finite points only (and only positive ones on a log axis), its legend label. */
+export type Plot2DInput = PlotSeries & { x: number[]; y: number[]; label: string };
+
+/** The point under the pointer, or a pinned one: where it is, and the curve or layer point it snapped to. */
+export type HoverReadout = {
+  dataX: number;
+  dataY: number;
+  y2?: number;
+  z?: number;
+  snapX?: number;
+  snapY?: number;
+  label?: string;
+};
+
+/** The view the user has panned or zoomed to, an axis at a time; null is the axis at Home. */
+export type ViewLimitsRef = { x: [number, number] | null; y: [number, number] | null; y2: [number, number] | null };

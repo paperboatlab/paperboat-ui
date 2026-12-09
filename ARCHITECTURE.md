@@ -69,6 +69,7 @@ half (rules, geometry, words; tested without a browser), and the `.tsx` draws it
 | Running code | `Dock.tsx`, `Notch.tsx` / `notch.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
 | Values and text | `ValueTable.tsx` / `valueTable.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
 | Examples, packages, transfer | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `versions.ts`, `Transfer.tsx` / `transfer.ts`, `flowfile.ts` |
+| Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
 | Server code (Node only) | `trash-server.js`, `app-server.js`, with their `.d.ts` |
 
 ## How the pieces connect
@@ -111,6 +112,7 @@ flowchart LR
 | A whole area (editor, canvas, plot…) | `src/<area>/` | Its `index.ts` lists what it exports |
 | A new subpath | A folder with an `index.ts` | Add it to `package.json`'s `exports` and to the table above |
 | A kit toast or error's words | `KIT_MESSAGES` in `src/catalogue.ts` | `npm run docs:export` |
+| A part of `Plot2D` (its axes, curves, legend, foot, pointer, or what it draws over uPlot) | `src/plot/plot2d/`; `src/plot/Plot2D.tsx` holds the state they share and builds the uPlot | `test/plot/plot2d.test.ts` drives it in Chromium; `PLOT2D_PIXELS=<file>` hashes the canvas at each step, to compare two builds |
 | How a page knows its server stopped or was replaced, and its event stream | `src/workspace/server.ts`; what the user sees, `src/workspace/ServerGone.tsx` | `test/serverGone.test.ts` |
 | A setting every app shares | `SETTINGS` in `src/settingsSchema.ts`; Settings pages in `src/Settings.tsx` | `npm run docs:export` |
 | A command or key every app gets | `src/commands.ts`, the File menu in `src/workspace/workspace.ts`, focus mode in `src/focusMode.ts` | `npm run docs:export` |
