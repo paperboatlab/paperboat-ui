@@ -43,6 +43,7 @@ export function ReaderPage({
   next,
   onGo,
   bodyRef,
+  foot = true,
   children,
 }: {
   /** The guide's name, the chapters, the page (placeOf's `crumbs`): all but the last are links. */
@@ -57,6 +58,8 @@ export function ReaderPage({
   onGo: (id: string) => void;
   /** The scrolling body (On this page follows it). */
   bodyRef?: Ref<HTMLDivElement>;
+  /** false: no foot (the page in F1's docs panel, whose own foot says where it is). */
+  foot?: boolean;
   /** The note, as the app renders it. */
   children?: ReactNode;
 }) {
@@ -89,10 +92,12 @@ export function ReaderPage({
         <article className="pb-reader-doc">{children}</article>
         <PrevNext prev={prev} next={next} onGo={onGo} />
       </div>
-      <div className="pb-reader-foot">
-        <span>{path}</span>
-        <span>{pageWords(at, count)}</span>
-      </div>
+      {foot && (
+        <div className="pb-reader-foot">
+          <span>{path}</span>
+          <span>{pageWords(at, count)}</span>
+        </div>
+      )}
     </section>
   );
 }

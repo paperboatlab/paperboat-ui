@@ -7,3 +7,4 @@ export { ReaderContents } from "./ReaderContents.tsx";
 export { PrevNext, ReaderPage } from "./ReaderPage.tsx";
 export { OnThisPage, useActiveHeading, type ReaderHeading } from "./OnThisPage.tsx";
 export * from "./readerModel.ts";
+export { DocsKey, DocsPanel } from "./DocsPanel.tsx";

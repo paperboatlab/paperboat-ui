@@ -51,6 +51,11 @@ kit's:
   dialog or the `ConsoleWindow`), opened in
   the browser; else, or where `keep` says F1 is the app's own (a script's text), the app's Help. Only the key does
   this: Help… from a menu or Ctrl K opens Help.
+- With a docs export (`appDocs({ …, reader: "/docs/" })`, below), F1 opens the docs panel instead: the page and heading
+  of the id with the focus, looked up in the export's `reader/help.json`; an id it has no page for (or an export
+  without `help.json`) keeps the browser's page above; with no id at the focus F1 shows or hides the panel, as the
+  Docs key does. `appDocs` then returns `panel`, the panel's state, for `DocsPanel` and `DocsKey`
+  ([reader.md](reader.md#f1s-docs-panel)).
 - Learn more is a catalogue message's toast: `messageToast(spec, params, { app, version })` gives it its `help`
   link, and `failedToast` keeps the `help` of an error that carries one (a server's refusal that names its message).
 - The kit's own toasts (`kitToast`, `failedToast`, `copiedToast`) carry their message's id as `msg`; the app wraps its
@@ -71,7 +76,8 @@ kit's:
 ```
 
 - `id`: `<app>.<kind>.<name>`, kebab-case `<name>`; stable: once shipped, an id is never renamed or reused.
-- `kind`: `panel`, `dialog`, `page` (a whole view, as Start) or `message`.
+- `kind`: `panel`, `dialog`, `page` (a whole view, as Start), `block` (a block of a canvas, as Simplicial's lag:
+  `simplicial.block.lag`, documented by a note of the app's docs hub) or `message`.
 - `title`: what the app calls it, as shown.
 - `parent` (optional): the id it sits in: a panel inside a page, a tab in a dialog. Listed after its parent.
 - Order: the panels and pages in window order (left to right, top to bottom), then the dialogs, then the
@@ -83,6 +89,34 @@ has no page: a `panel`, `dialog` or `page` in the Interface reference, a `messag
 **Where F1 and Learn more go:** `https://paperboatlab.org/docs/<app>/<version>/help/<id>.html`, `<version>`
 being `next` for a build that isn't a release. The docs build writes one small page per id there, which
 redirects to the section that documents it, so the docs can move a section without the apps changing.
+
+## The docs export F1 reads: `reader/help.json` and `reader/contents.json`
+
+An app whose docs are a Malachite hub ships that hub's site export (Malachite reader, malachite#276: `paperboat hub
+site`) in its release and serves it at `/docs/`, so F1 works offline and shows the docs of the version running. The
+kit's docs panel reads two of the export's files; Malachite's export writes them.
+
+```json
+{ "schema": "malachite-reader-help/1",
+  "help": { "simplicial.block.lag": "stations/wiring#lag", "simplicial.panel.canvas": "stations/placing" } }
+```
+
+- `help`: each help id to the page that documents it, the page's path in the hub without `.md` (`index` for the start
+  note), and `#` and the heading's anchor on the exported page for a section. Gathered from the notes' front matter:
+  `help: [simplicial.block.lag#lag]`. An id no note lists isn't here.
+
+```json
+{ "schema": "malachite-reader-contents/1", "title": "Simplicial user guide", "icon": "reader/icon.png",
+  "contents": { "root": { "id": "index", "title": "Simplicial user guide", "path": "index.md", "kids": [ … ] },
+                "other": [ { "id": "glossary", "title": "Glossary", "path": "glossary.md" } ] } }
+```
+
+- `contents`: the contents as `@paperboatlab/ui/reader` takes them (`ReaderContents`, [reader.md](reader.md)): the
+  start note and its chapters in reading order, and the Other pages (left out when the hub hides them).
+- `title`, `icon`: reader.toml's, when the hub sets them. The panel's head names the guide by `title`, else the start
+  note's title.
+
+A page is `<page>.html` in the export; the panel shows it with `?embed&bare` and `#heading`.
 
 ## Key bindings: `keys.json` (`paperboat-keys/1`)
 

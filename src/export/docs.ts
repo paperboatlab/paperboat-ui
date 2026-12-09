@@ -150,7 +150,7 @@ export function helpIdProblems(app: string, ids: { id: string; parent?: string }
   const seen = new Set<string>(),
     out: string[] = [];
   for (const e of ids) {
-    if (!HELP_ID.test(e.id)) out.push(`${e.id}: not <app>.<panel|dialog|page|msg>.<kebab-name>`);
+    if (!HELP_ID.test(e.id)) out.push(`${e.id}: not <app>.<panel|dialog|page|block|msg>.<kebab-name>`);
     else if (!e.id.startsWith(`${app}.`) && !e.id.startsWith("kit.")) out.push(`${e.id}: not ${app}'s`);
     if (seen.has(e.id)) out.push(`${e.id}: twice`);
     if (e.parent && !seen.has(e.parent)) out.push(`${e.id}: its parent ${e.parent} isn't listed before it`);

@@ -45,9 +45,44 @@ Each part can also be used on its own:
 | --- | --- |
 | `ReaderBar`, `ReaderLockup` | The bar. By default it shows Malachite's mark and "Malachite reader" (in Funnel Display, with "reader" muted) and the hub's name in a read-only well. A `title` (and `icon`) replaces the lockup, and the well goes. At the right end are Search and the Contents key (Ctrl B), then the window keys. In a narrow window the kit's bar fit folds the well first, then shows the keys as icons. |
 | `ReaderContents` | The contents tree: Introduction (the start note), the chapters with their carets, the page shown tinted, and Other pages under a rule. |
-| `ReaderPage`, `PrevNext` | The page frame: the crumbs and the "read only" tag, the note, previous and next, and the foot with the path and "page 9 of 17" (or "not in the contents"). |
+| `ReaderPage`, `PrevNext` | The page frame: the crumbs and the "read only" tag, the note, previous and next, and the foot with the path and "page 9 of 17" (or "not in the contents"). `foot={false}` leaves the foot out (a page in F1's docs panel). |
 | `OnThisPage`, `useActiveHeading` | The page's headings. The one being read is in ink, and a click scrolls the page to its heading. |
-| `readerModel.ts` | The pure half: `readingOrder`, `placeOf` (previous, next, crumbs, place), `openFor`, `lockupOf`, `activeHeading`, `pageWords`, and the widths. |
+| `DocsPanel`, `DocsKey` | F1's docs panel and the Docs key (below). |
+| `readerModel.ts` | The pure half: `readingOrder`, `placeOf` (previous, next, crumbs, place), `openFor`, `lockupOf`, `activeHeading`, `pageWords`, `docsFoot`, and the widths. |
+
+## F1's docs panel
+
+An app whose docs are a Malachite hub shows them beside its work: F1 opens the docs panel at the page of what has the
+focus (the approved mockup's section 7 B). The app says where its docs export is, and the kit does the rest:
+
+```tsx
+import { DocsKey, DocsPanel } from "@paperboatlab/ui/reader";
+
+export const { f1Key, panel } = appDocs({ app: "simplicial", ids, messages, reader: "/docs/" });
+
+<header className="bar">… <DocsKey panel={panel} /></header>
+<div className="row"><div className="bay">…</div><DocsPanel panel={panel} /></div>
+```
+
+- **The panel** (`DocsPanel`) is a side panel at the window's right, 420 px. Its head says "Docs" and the guide's name,
+  with Open in reader (`window.open` of the page in the whole reader, named "Malachite reader": a Paperboat window) and
+  the hide key. In it is the export's page with `?embed&bare` in a frame, and its foot says the note's path and "page 9
+  of 17". The app lays it out as its other side panels: in the frame beside the bay.
+- **The Docs key** (`DocsKey`, in the bar, `layout-sidebar-right`, F1) shows and hides it, pressed while it shows.
+- **F1** (`appDocs`' `f1`, `helpAtFocus`): the help id with the focus is looked up in the export's `reader/help.json`
+  ([export.md](export.md)), and the panel opens at its page and heading. An id with no page there, or an export
+  without `help.json`, opens the docs' page on paperboatlab.org, as an app without `reader` does. With no id at the
+  focus, F1 shows or hides the panel.
+- **What the export's page does in it.** `?embed&bare` draws the page frame without the reader's bar, contents, On this
+  page or foot (the panel's own head and foot say where it is), and on every page it shows it posts
+  `{ type: "malachite-reader:page", page }` (`READER_PAGE`) to the window around it, so the panel's foot follows a link
+  followed inside. Showing a page again after F1 sends the frame to it; a link followed inside only moves the foot.
+- The panel's state is `panel` (`docsPanel(reader)`, `help/docsPanelModel.ts`): `show(place)`, `hide()`, `toggle()`,
+  `place(id)`, `contents()`. `reader` is the export's URL, or `{ base, load, url }` to read its files and address its
+  pages another way (the demo).
+
+`npm run demo`, then `demo/docs.html`, shows it in a window on a fixture
+export (`test/fixtures/docsExport.ts`): F1 on the lag block, on the canvas, and on the Scope, which no note documents.
 
 ## The narrow fit
 
