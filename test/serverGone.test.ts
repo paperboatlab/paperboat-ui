@@ -33,13 +33,16 @@ let answer: () => Response = () => { throw new TypeError("Failed to fetch"); };
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: string, init?: RequestInit) => (String(input).startsWith("/events") ? answer() : realFetch(input, init))) as typeof fetch;
 const settle = () => new Promise((r) => setTimeout(r, 0));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Past the second a broken stream's address is asked what answers there before the page decides (N3b). */
+const decided = () => sleep(1300);
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/server-gone-test.mjs");
 await build({
-  stdin: { contents: 'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts"; export { useShortcuts, commandsHeld } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts"; export { useShortcuts, useFocusMode, commandsHeld } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
 });
-const { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer, useShortcuts, commandsHeld } = await import(pathToFileURL(out).href);
+const { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer, useShortcuts, useFocusMode, commandsHeld } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -96,6 +99,8 @@ test("a stream that ends for good after its server said who it was: another serv
   answer = () => new Response("<html>", { headers: { "content-type": "text/html" } });
   src.fail(true);   // what answers now has no event stream there (another app's server)
   await settle();
+  assert.equal(told, 0, "not yet: asked again for a second");
+  await decided();
   assert.equal(told, 1);
   assert.equal(serverStopped("/events-d"), false, "another answers: replaced, not stopped");
   assert.equal(src.closed, true);
@@ -103,7 +108,7 @@ test("a stream that ends for good after its server said who it was: another serv
   stop();
 });
 
-test("a server that stopped with nothing in its place: said at once, not when another comes (QA N2)", async () => {
+test("a server that stopped with nothing in its place: said within the second, not when another comes (QA N2)", async () => {
   FakeSource.made = [];
   let told = 0;
   const stop = eventStream("/events-g")(() => {});
@@ -112,8 +117,8 @@ test("a server that stopped with nothing in its place: said at once, not when an
   src.send('{"type":"server","id":"one"}');
   answer = () => { throw new TypeError("Failed to fetch"); };   // connection refused
   src.fail(false);   // the browser would try again, and again
-  await settle();
-  assert.equal(told, 1, "the window is told at once");
+  await decided();
+  assert.equal(told, 1, "the window is told within the second");
   assert.equal(serverStopped("/events-g"), true);
   assert.equal(serverReplaced("/events-g"), true, "gone: what answers next is another");
   assert.equal(src.closed, true, "no more tries");
@@ -141,6 +146,45 @@ test("a stream that broke while its server still answers is no other server (QA 
   assert.equal(told, 0);
   FakeSource.made[1].send('{"type":"server","id":"two"}');   // its hello says whose it is
   assert.equal(told, 1);
+  unwatch();
+  stop();
+});
+
+test("a refusal of half a second is the same server coming back, not one that stopped (QA N3b)", async () => {
+  FakeSource.made = [];
+  let told = 0;
+  const stop = eventStream("/events-n")(() => {});
+  const unwatch = onServerReplaced(() => told++, "/events-n");
+  const src = FakeSource.made[0];
+  src.send('{"type":"server","id":"one"}');
+  answer = () => { throw new TypeError("Failed to fetch"); };   // refused for half a second
+  src.fail(false);
+  await sleep(500);
+  answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
+  await decided();
+  assert.equal(told, 0, "no card");
+  assert.equal(serverStopped("/events-n"), false);
+  assert.equal(src.closed, false, "it reconnects by itself");
+  src.send('{"type":"server","id":"one"}');   // the same server
+  assert.equal(serverReplaced("/events-n"), false);
+  unwatch();
+  stop();
+});
+
+test("two answers in a row that aren't an event stream (a 502 on the reconnect and on the probe) are no other server (QA N3b)", async () => {
+  FakeSource.made = [];
+  let told = 0, asked = 0;
+  const stop = eventStream("/events-o")(() => {});
+  const unwatch = onServerReplaced(() => told++, "/events-o");
+  FakeSource.made[0].send('{"type":"server","id":"one"}');
+  answer = () => (++asked === 1 ? new Response("Bad Gateway", { status: 502 }) : new Response("", { headers: { "content-type": "text/event-stream" } }));
+  FakeSource.made[0].fail(true);   // dropped, and a 502 on the browser's reconnect: closed for good
+  await decided();
+  assert.equal(told, 0, "no card");
+  assert.ok(asked >= 2, "asked again");
+  assert.equal(FakeSource.made.length, 2, "opened again");
+  FakeSource.made[1].send('{"type":"server","id":"one"}');
+  assert.equal(serverReplaced("/events-o"), false);
   unwatch();
   stop();
 });
@@ -225,6 +269,33 @@ test("ServerGone holds the window: no shortcut, press or typing of the page, onl
   stop();
 });
 
+test("ServerGone holds keys heard on the window ahead of it too: focus mode's Ctrl Shift F, an app's own (paperboat-ui#261)", async () => {
+  FakeSource.made = [];
+  const host = document.getElementById("r")!, root = createRoot(host);
+  const page: string[] = [];
+  // listeners in the capture phase on the window, added before the card shows, as an app's are
+  const own = (e: KeyboardEvent) => page.push(`app ${e.key}`);
+  window.addEventListener("keydown", own, true);
+  let hidden = { files: false, console: false };
+  const Panels = () => { useFocusMode({ hidden, onHidden: (next: typeof hidden) => { hidden = next; page.push("focus"); }, remember: "test.focus" }); return null; };
+  const key = (k: string, init: Record<string, unknown> = {}) => document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+  const stop = eventStream("/events-m")(() => {});
+  await act(async () => root.render(h("div", null, h(Panels), h(ServerGone, { app: "Julix", url: "/events-m" }))));
+  key("F", { ctrlKey: true, shiftKey: true });
+  assert.deepEqual(page, ["app F", "focus"], "before: the page hears its keys, Ctrl Shift F is focus mode");
+  await act(async () => root.render(h("div", null, h(Panels), h(ServerGone, { app: "Julix", url: "/events-m" }))));
+  page.length = 0;
+  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); FakeSource.made[0].send('{"type":"server","id":"two"}'); });
+  assert.ok(host.querySelector(".dialog"));
+  assert.equal(key("F", { ctrlKey: true, shiftKey: true }), false, "Ctrl Shift F: stopped");
+  key("x");
+  assert.deepEqual(page, [], "neither focus mode nor the app's own heard them");
+  assert.deepEqual(hidden, { files: true, console: true }, "the panels as they were");
+  await act(async () => root.unmount());
+  window.removeEventListener("keydown", own, true);
+  stop();
+});
+
 test("ServerGone for a server that stopped with nothing in its place says so (QA N2)", async () => {
   FakeSource.made = [];
   const host = document.getElementById("r")!, root = createRoot(host);
@@ -232,9 +303,9 @@ test("ServerGone for a server that stopped with nothing in its place says so (QA
   await act(async () => root.render(h(ServerGone, { app: "Malachite", url: "/events-k" })));
   await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); });
   answer = () => { throw new TypeError("Failed to fetch"); };
-  await act(async () => { FakeSource.made[0].fail(false); await settle(); });
+  await act(async () => { FakeSource.made[0].fail(false); await decided(); });
   const dialog = host.querySelector(".dialog");
-  assert.ok(dialog, "at once");
+  assert.ok(dialog, "within the second");
   assert.match(dialog.textContent!, /Malachite stopped.*nothing answers at its address/);
   await act(async () => root.unmount());
   stop();

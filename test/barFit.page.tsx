@@ -2,19 +2,22 @@
 // its mark a tile of the same size as AppMark wants an ES module; the menu bar, the hub's well with its Files key, New
 // note as a split key, Check named by its title alone as Articula's, the runtimes, notifications and panels keys, the
 // window keys), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
-// `?theme=dark`; `?folds=1`: an app's own folds first, as Simplicial's (no runtimes key, and 560 px its least width), the well shrinking (barFold 1), then a view
+// `?theme=dark`; `?scale=0.75` (or 1.25) the interface scale in a browser tab; `?folds=1`: an app's own folds first, as Simplicial's (no runtimes key, and 560 px its least width), the well shrinking (barFold 1), then a view
 // switch to its pictures (data-bar-fold 2). window.ran names the last command run from a menu.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Key, MenuBar, Segmented, WindowKeys, Notifications, PanelsKey, RuntimesKey, SplitKey, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
+import { Key, MenuBar, Segmented, WindowKeys, Notifications, PanelsKey, RuntimesKey, SplitKey, applyScale, isScale, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
 import { WorkspaceWell } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
 // a Paperboat window: WindowKeys draws its keys over the room it keeps at the bar's end
 (window as unknown as { paperboatWindow: unknown }).paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn: (m: boolean) => void) { fn(false); return () => {}; } };
 const fitOn = q.get("fit") !== "0";
+// `?scale=0.75`: the interface scale as a browser tab shows it, a CSS zoom on <html>
+const scale = Number(q.get("scale"));
+if (isScale(scale)) applyScale(scale, document.documentElement, {});
 const w = window as unknown as { ran: string };
 const run = (id: string) => () => { w.ran = id; };
 const MENUS: CommandMenu[] = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "help", label: "Help" }];

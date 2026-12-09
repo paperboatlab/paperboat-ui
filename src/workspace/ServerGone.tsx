@@ -1,7 +1,8 @@
 // The window whose server is gone (QA of paperboat 0.5.0, U2 and Julix N1): its session stopped, and nothing answers on
 // its port (QA of Malachite 0.3.0, N2), or another server does now (the app started again, or another Paperboat's).
-// Neither knows anything of the folder this window shows, so the window doesn't carry on with it: it says so at once,
-// and offers Reload (the page as the server then serves it, Recent at hand) and, in a Paperboat window, Close window.
+// Neither knows anything of the folder this window shows, so the window doesn't carry on with it: it says so within a
+// second (a moment's refusal or bad answer is the same server coming back, N3b: eventStream asks again first), and
+// offers Reload (the page as the server then serves it, Recent at hand) and, in a Paperboat window, Close window.
 // Meanwhile the window takes nothing else (holdWindow, QA K1): no shortcut, menu, search or press of the app's runs,
 // so nothing of the old folder is shown or sent to another server. Put it once in the page.
 import { useEffect, useState } from "react";

@@ -1,15 +1,17 @@
 // Keys and presses the window holds back, in two cases:
 // - `holdWindow`: a window that can't carry on (ServerGone, QA K1): no command runs, by key, menu, search or press,
 //   except the dialog's own keys. Shortcuts the app wrote itself are stopped too: the window's keys are caught before
-//   anything of the page hears them.
+//   anything of the page hears them, the kit's listeners on the window coming first (added as the kit loads).
 // - `holdKeys`: a moment the keys have nowhere right to go yet (Malachite's New note, QA N1: the name asked, the note on
 //   its way, the old note's editor taking the focus back meanwhile). What is typed is kept, and given to whatever has
 //   the focus once the app says it's ready (the new note), never to what had it before.
 
-let held = 0;
+type Hold = { key(e: Event): void; press(e: Event): void };
+/** The window's holds (`holdWindow`), the first in charge. */
+const holds: Hold[] = [];
 
 /** True while the window takes no command (`holdWindow`): useShortcuts, the menus and the search run none. */
-export const commandsHeld = (): boolean => held > 0;
+export const commandsHeld = (): boolean => holds.length > 0;
 
 const MODIFIERS = new Set(["Control", "Meta", "Shift", "Alt", "AltGraph", "CapsLock"]);
 /** The keys a dialog's own keys answer to: moving between them, pressing one, Esc. */
@@ -20,14 +22,26 @@ const PRESS_EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click
 const stop = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation(); };
 const isReload = (e: KeyboardEvent) => e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r");
 
+/** The kit's own listeners on the window, in the capture phase, added once as the kit is first loaded: so they come
+ *  before any the page adds later, even in the capture phase on the window too (useFocusMode's Ctrl Shift F, an app's
+ *  own; paperboat-ui#261), which a hold's listeners added as it starts would come after. */
+let guarded = false;
+function guard() {
+  if (guarded || typeof window === "undefined") return;
+  guarded = true;
+  for (const t of KEY_EVENTS) window.addEventListener(t, (e) => holds[0]?.key(e), true);
+  for (const t of PRESS_EVENTS) window.addEventListener(t, (e) => holds[0]?.press(e), true);
+}
+guard();
+
 /**
  * The window takes nothing but `within`'s own keys (a dialog's Reload and Close window) until the returned function
  * is called: every key and press elsewhere is stopped before the page hears it (the app's shortcuts, Ctrl K, the
  * Menu key's Alt, a toast's Undo, typing into an editor behind), and so is any chord in `within`. F5 and Ctrl R run
- * `reload`. Capture listeners on the window, so they come before the page's own.
+ * `reload`. Heard by the kit's capture listeners on the window, added as it loaded, so before any of the page's own.
  */
 export function holdWindow(within: () => Element | null | undefined, { reload }: { reload?: () => void } = {}): () => void {
-  held++;
+  guard();
   const inside = (t: EventTarget | null) => !!t && t instanceof Node && !!within()?.contains(t);
   const onKey = (e: Event) => {
     const k = e as KeyboardEvent;
@@ -44,15 +58,13 @@ export function holdWindow(within: () => Element | null | undefined, { reload }:
     stop(e);
   };
   const onPress = (e: Event) => { if (!inside(e.target)) stop(e); };
-  for (const t of KEY_EVENTS) window.addEventListener(t, onKey, true);
-  for (const t of PRESS_EVENTS) window.addEventListener(t, onPress, true);
+  const hold: Hold = { key: onKey, press: onPress };
+  holds.push(hold);
   let done = false;
   return () => {
     if (done) return;
     done = true;
-    held--;
-    for (const t of KEY_EVENTS) window.removeEventListener(t, onKey, true);
-    for (const t of PRESS_EVENTS) window.removeEventListener(t, onPress, true);
+    holds.splice(holds.indexOf(hold), 1);
   };
 }
 
