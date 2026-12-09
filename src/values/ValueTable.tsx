@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
-import { cellNumber, gridOf, valueOfGrid, type ValueGridValue } from "./valueTable.ts";
+import { cellNumber, gridOf, valueOfGrid, type ValueGridValue } from "./valueTableModel.ts";
 
 export { cellNumber, gridOf, valueOfGrid, type ValueGridValue };
 

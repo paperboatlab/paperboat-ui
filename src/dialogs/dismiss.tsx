@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { dismissOnEscape, dismissOnPress, type DismissLayer, type DismissOptions } from "./dismiss.ts";
+import { dismissOnEscape, dismissOnPress, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
 
 const layers: DismissLayer[] = [];
 let listening = false;

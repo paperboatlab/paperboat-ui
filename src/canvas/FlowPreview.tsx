@@ -1,6 +1,6 @@
 // A flow drawn read-only, without React Flow (paperboat-ui#163): a flow file's graph, or one part of it, as plates
 // with their ports, the wires between them, frames round their groups and stubs to the rest of the flow
-// (flowPreview.ts). Opened fitted to its box; drag to pan, the keys under it to zoom. For a flow shown inside a
+// (flowPreviewModel.ts). Opened fitted to its box; drag to pan, the keys under it to zoom. For a flow shown inside a
 // document, where it is read, not edited. SubsystemPlate is a subsystem or story from outside: its name and its
 // ports by name. `@paperboatlab/ui/flowpreview` brings it without React Flow in the bundle.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -13,7 +13,7 @@ import {
   previewLayout,
   previewWirePath,
   type PreviewPlate,
-} from "./flowPreview.ts";
+} from "./flowPreviewModel.ts";
 
 const CAPTION = 14;
 

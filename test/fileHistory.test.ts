@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FileHistory, fileStepMenu, stepLabel, type FileOps, type FileStep } from "../src/files/history.ts";
-import type { ToastNews } from "../src/feedback/toast.ts";
+import type { ToastNews } from "../src/feedback/toastModel.ts";
 
 /** A folder in memory: path → content; the trash by id. Each file's stamp is its content. */
 function disk(files: Record<string, string>) {

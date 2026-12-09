@@ -5,7 +5,7 @@
 // in-page functions (`resolveInPage`, `candidatesInPage`) use nothing from outside themselves, so a driver such as
 // Shots can hand them to `page.evaluate` whole.
 
-import type { Point, Rect } from "./marks.ts";
+import type { Point, Rect } from "./marksModel.ts";
 
 export type { Point, Rect };
 

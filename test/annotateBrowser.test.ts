@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { marksSvg } from "../src/annotate/marks.ts";
+import { marksSvg } from "../src/annotate/marksModel.ts";
 import { NO_CHROMIUM, openChromium } from "./browser.ts";
 
 // The marks take the screenshot's app and theme, never the page's, in Chromium: a page that is Simplicial, light and

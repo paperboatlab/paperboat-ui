@@ -80,7 +80,7 @@ test("the Graph's caption: one value with its unit, or each channel's", () => {
 });
 
 test("the instruments' faces use only design tokens", () => {
-  const css = fs.readFileSync(fileURLToPath(new URL("../../src/plot/instruments.css", import.meta.url)), "utf8");
+  const css = fs.readFileSync(fileURLToPath(new URL("../../src/plot/instrumentFaces.css", import.meta.url)), "utf8");
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, "no raw hex");
   assert.doesNotMatch(css, /var\(--signal\)/, "the accent, never the retired --signal");
   assert.match(css, /var\(--accent\)/);

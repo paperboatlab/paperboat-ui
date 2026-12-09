@@ -10,7 +10,7 @@ import { Menu } from "../src/menus/Menu.tsx";
 import { SettingRow, SettingsSection } from "../src/settings/Settings.tsx";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import { TransferDialog, TransferPreview } from "../src/transfer/Transfer.tsx";
-import { shellLine, transferMenu, type TransferKind, type TransferMode } from "../src/transfer/transfer.ts";
+import { shellLine, transferMenu, type TransferKind, type TransferMode } from "../src/transfer/transferModel.ts";
 
 const q = new URLSearchParams(location.search);
 const app = q.get("app") === "articula" ? "articula" : "malachite";

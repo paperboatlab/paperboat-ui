@@ -22,7 +22,7 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/trash-list-test.mjs");
 await build({
   stdin: {
-    contents: 'export { Trash } from "./src/files/index.ts"; export { ago } from "./src/feedback/toast.ts";',
+    contents: 'export { Trash } from "./src/files/index.ts"; export { ago } from "./src/feedback/toastModel.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

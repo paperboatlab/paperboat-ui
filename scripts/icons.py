@@ -1,4 +1,4 @@
-"""Write src/icons/icons.ts from the icon registry (the design hub's "UI rules for every app": one registry for icons).
+"""Write src/icons/iconSet.ts from the icon registry (the design hub's "UI rules for every app": one registry for icons).
 
 Every icon of the design hub's UI kit and design system/files/rebrand/icons.toml that is in use, free for its meaning or in conflict (not
 retired) goes in: Codicons from rebrand/refs/codicons (classic v0.0.36), rail icons from
@@ -53,5 +53,5 @@ for k, (box, body, line) in out.items():
     lines.append(f"  /** {meaning[k]} */")
     lines.append(f"  {json.dumps(k)}: [{json.dumps(box)}, {json.dumps(body)}{', true' if line else ''}],")
 lines += ["} as const satisfies Record<string, readonly [string, string] | readonly [string, string, true]>;", "", "export type IconName = keyof typeof ICONS;", ""]
-(pathlib.Path(__file__).resolve().parent.parent / "src" / "icons" / "icons.ts").write_text("\n".join(lines))
-print(f"src/icons/icons.ts: {len(out)} icons")
+(pathlib.Path(__file__).resolve().parent.parent / "src" / "icons" / "iconSet.ts").write_text("\n".join(lines))
+print(f"src/icons/iconSet.ts: {len(out)} icons")

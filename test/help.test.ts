@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chordMatches } from "../src/commands/commands.ts";
-import { HELP_CHORD, helpCommand, matches } from "../src/help/help.ts";
+import { HELP_CHORD, helpCommand, matches } from "../src/help/helpModel.ts";
 
 test("help items match every word of the query", () => {
   const item = { id: "svd", title: "svd", kind: "function", summary: "singular value decomposition" };

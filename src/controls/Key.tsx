@@ -2,7 +2,7 @@
 // the spinner takes the icon's place and the label says what is happening.
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 import { Spinner } from "../icons/Spinner.tsx";
 
 export type KeyProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {

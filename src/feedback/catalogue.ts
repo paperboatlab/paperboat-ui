@@ -1,8 +1,8 @@
 // A message catalogue: every toast, notice and error an app shows, once, with what it means and what to do. The app
 // shows its words from here (so the text lives in one place) and the docs' Messages page is made from it
 // (docs/export.md, `messages.json`). Pure data and functions: an app's server can use the same shape.
-import { helpUrl } from "../help/help.ts";
-import type { ToastNews, ToastState } from "./toast.ts";
+import { helpUrl } from "../help/helpModel.ts";
+import type { ToastNews, ToastState } from "./toastModel.ts";
 
 export type CatalogueLevel = "error" | "warning" | "info" | "done";
 

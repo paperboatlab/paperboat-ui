@@ -9,7 +9,7 @@ import { build } from "esbuild";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FlowFileGraph } from "../../src/flowfile.ts";
-import { plateScale, portFromMiddle, previewLayout, previewWirePath } from "../../src/canvas/flowPreview.ts";
+import { plateScale, portFromMiddle, previewLayout, previewWirePath } from "../../src/canvas/flowPreviewModel.ts";
 import { PORT_PITCH } from "../../src/canvas/ports.ts";
 
 // a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor

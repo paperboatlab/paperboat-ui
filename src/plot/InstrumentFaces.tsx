@@ -1,7 +1,7 @@
 // The Board's instruments as faces in the kit's Instrument frame (ui-example §14): graph, display, lamp, switch,
 // choice, speaker, image. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
 // and hands them in, so any app's dashboard draws the same instruments. The Scope is the one to study (scope/).
-// Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instruments.css.
+// Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instrumentFaces.css.
 import { useEffect, useRef, useState } from "react";
 import { Switch } from "../controls/controls.tsx";
 import { minus } from "../values/format.ts";

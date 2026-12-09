@@ -5,7 +5,7 @@
 // the marks stay on parts (Retake). Then the marked image as PNG or WebP: the kit's marks (marksSvg) over the frame,
 // painted with the page's own tokens and fonts, cut to the crop. Browser only; Screenshot.tsx drives it.
 import { anchorKey, suggestInPage, type Anchor, type Rect, type Suggestion } from "./anchor.ts";
-import { marksSvg, type Mark as KitMark } from "./marks.ts";
+import { marksSvg, type Mark as KitMark } from "./marksModel.ts";
 import { cropRect, type Drawn } from "./resolve.ts";
 import { findParts } from "./runner.ts";
 import type { Theme } from "./scene.ts";

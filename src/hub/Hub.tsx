@@ -21,7 +21,7 @@ import {
   saveName,
   type Hub,
   type Opening,
-} from "./hub.ts";
+} from "./hubModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
 /** Malachite's mark in line (the registry's mark-malachite: a hub), in its file colour. */

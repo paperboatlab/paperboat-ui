@@ -22,7 +22,7 @@ import { fuzzy } from "./fuzzy.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { pageZoom } from "../theme/scale.ts";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 
 export type SearchItem = {
   id: string;

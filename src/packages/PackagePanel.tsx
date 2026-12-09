@@ -5,7 +5,7 @@
 // the environment/registry switch, search and the detail card.
 import { useEffect, useState } from "react";
 import { Select } from "../controls/Select.tsx";
-import { searchRegistry } from "./page.ts";
+import { searchRegistry } from "./pageModel.ts";
 
 export type RuntimeChannel = {
   name: string;

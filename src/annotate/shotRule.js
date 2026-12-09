@@ -1,4 +1,4 @@
-// What a server accepts from Screenshot and annotate's Save (screenshot.ts names the files): plain JavaScript with no
+// What a server accepts from Screenshot and annotate's Save (screenshotModel.ts names the files): plain JavaScript with no
 // imports (its types are shotRule.d.ts), so a page, a Node server (`writeShots` in app-server.js) and the C++ servers'
 // copies follow one rule. A file is `screenshots/<name>.webp`, `.png` or `.scene.toml` in the open folder: the name of
 // letters, digits, _ . - (not starting with a dot), bytes of that kind (PNG's or WebP's signature; a scene is text with

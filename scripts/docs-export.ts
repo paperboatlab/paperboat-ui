@@ -3,14 +3,14 @@
 // file differs from what the code makes now, is missing or is left over (CI), and writes nothing (src/export/files.js).
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { fileMenu } from "../src/workspace/workspace.ts";
+import { fileMenu } from "../src/workspace/workspaceModel.ts";
 import { hubCommands } from "../src/workspace/switch.ts";
 import { focusCommand } from "../src/layout/focusMode.ts";
 import { keepCommand } from "../src/editor/tabs.ts";
 import { editorKeyCommands } from "../src/editor/settings.ts";
-import { helpCommand } from "../src/help/help.ts";
+import { helpCommand } from "../src/help/helpModel.ts";
 import { searchCommand } from "../src/commands/commands.ts";
-import { screenshotCommands } from "../src/annotate/screenshot.ts";
+import { screenshotCommands } from "../src/annotate/screenshotModel.ts";
 import { KIT_MESSAGES } from "../src/feedback/catalogue.ts";
 import { docsExport } from "../src/export/docs.ts";
 import { writeExport } from "../src/export/files.js";

@@ -13,7 +13,7 @@
 @import "./graph/graph.css";
 @import "./media/media.css";
 @import "./plot/plot.css";
-@import "./plot/instruments.css";
+@import "./plot/instrumentFaces.css";
 @import "./scope/scope.css";
 @import "./stage/stage.css";
 @import "./packages/packages.css";
@@ -23,7 +23,7 @@
 @import "./workspace/workspace.css";
 @import "./annotate/annotate.css";
 @import "./theme/parts.css";
-@import "./theme/theme-transition.css";
+@import "./theme/themeTransition.css";
 @import "./layout/split.css";
 
 @font-face {

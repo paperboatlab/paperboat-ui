@@ -1,6 +1,6 @@
 // A file's icon and colour by its type (brand.html §11): classic Codicons, our formats and languages in
 // their app's muted accent, the rest a muted type colour (--file-* tokens).
-import type { IconName } from "./icons.ts";
+import type { IconName } from "./iconSet.ts";
 
 export type FileTone =
   | "simplicial"

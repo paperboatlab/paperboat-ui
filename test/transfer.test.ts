@@ -8,7 +8,7 @@ import {
   transferMenu,
   typesText,
   type TransferKind,
-} from "../src/transfer/transfer.ts";
+} from "../src/transfer/transferModel.ts";
 
 const NOTE: TransferKind[] = [
   { id: "pdf", group: "Documents", name: "PDF", types: ["pdf"], line: "To print or send" },

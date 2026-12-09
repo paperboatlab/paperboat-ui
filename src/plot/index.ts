@@ -42,7 +42,7 @@ export {
   ChoiceInstrument,
   SpeakerInstrument,
   ImageInstrument,
-} from "./instruments.tsx";
+} from "./InstrumentFaces.tsx";
 export type {
   GraphInstrumentProps,
   DisplayInstrumentProps,
@@ -51,6 +51,6 @@ export type {
   ChoiceInstrumentProps,
   SpeakerInstrumentProps,
   ImageInstrumentProps,
-} from "./instruments.tsx";
+} from "./InstrumentFaces.tsx";
 export { readout, graphValue, isPicture, SHOWN, GRID_BY_SIZE } from "./readout.ts";
 export type { Readout, Grid } from "./readout.ts";

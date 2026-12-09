@@ -1,7 +1,7 @@
 // Morph mode (paperboat-ui#116, mockup agent-docs/rebrand/apps/morph): opening a file another app owns turns
 // this window into that app. The page navigates in place and the kit animates both halves around one shared
 // geometry, the window less a margin: leaving, the app's focus panel grows to it; arriving, the next app's card
-// starts there and shrinks into its own focus panel. Here the pure parts; Morph.tsx draws.
+// starts there and shrinks into its own focus panel. Here the pure parts; MorphView.tsx draws.
 import type { MenuItem } from "../menus/Menu.tsx";
 import { isKeepMinutes, KEEP_MINUTES, KEEP_MINUTES_MAX } from "../settings/settingsSchema.ts";
 

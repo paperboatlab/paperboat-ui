@@ -13,4 +13,4 @@ export {
   saveName,
   type Hub,
   type HubPlace,
-} from "./hub.ts";
+} from "./hubModel.ts";

@@ -13,7 +13,7 @@ import {
   SWITCH_CHORD,
   type AppSession,
 } from "../src/workspace/switch.ts";
-import { fileMenu, type RecentEntry } from "../src/workspace/workspace.ts";
+import { fileMenu, type RecentEntry } from "../src/workspace/workspaceModel.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const R = "/home/u/hubs/tank";
@@ -125,7 +125,7 @@ test("the well's glyph is a key of its own only with onFiles, and the flyout tel
   assert.match(read("workspace/HubFiles.tsx"), /bay\.dispatchEvent\(new Event\("pb:avoid"\)\)/);
   assert.match(read("runtimes/Notch.tsx"), /bay\.addEventListener\("pb:avoid", again\)/);
   // Back: the leaving page is marked, the arriving one keeps where it came from, a page in an editor keeps Alt Left
-  const m = read("workspace/Morph.tsx");
+  const m = read("workspace/MorphView.tsx");
   assert.match(m, /\[LEFT\]: true/);
   assert.match(m, /\[BACK\]: backOf\(location\.search, location\.href\)/);
   assert.match(m, /!editable\(e\.target\)/);

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { copiedToast, failedToast } from "../src/feedback/toast.ts";
+import { copiedToast, failedToast } from "../src/feedback/toastModel.ts";
 import type { useToasts as UseToasts } from "../src/feedback/Toasts.tsx";
 const dom = new JSDOM("<!doctype html><div id=r></div>");
 Object.assign(globalThis, {

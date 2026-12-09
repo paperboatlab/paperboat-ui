@@ -20,7 +20,7 @@ export function PageRail({
   onPage,
   aside,
 }: {
-  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  /** Its help id: F1 with the focus in it opens its page in the docs (helpModel.ts helpIdAt). */
   help?: string;
   label: string;
   pages: PageRailItem[];

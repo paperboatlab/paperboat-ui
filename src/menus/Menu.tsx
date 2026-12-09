@@ -8,7 +8,7 @@ import { commandsHeld } from "./holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, type KeyProps } from "../controls/Key.tsx";
 import { Popover, type FloatAlign, type FloatSide } from "../dialogs/Popover.tsx";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 
 export type MenuItem = {
   id: string;

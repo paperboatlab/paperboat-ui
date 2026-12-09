@@ -181,7 +181,7 @@ test("a disabled key says why; the kit exports what apps need", () => {
 });
 
 test("toasts: done leaves after --toast-stay, working and failed stay", async () => {
-  const { ms, leaves } = await import("../src/feedback/toast.ts");
+  const { ms, leaves } = await import("../src/feedback/toastModel.ts");
   assert.equal(ms("5s", 1), 5000);
   assert.equal(ms(" 1200ms", 1), 1200);
   assert.equal(ms("", 4000), 4000);
@@ -193,7 +193,7 @@ test("toasts: done leaves after --toast-stay, working and failed stay", async ()
 });
 
 test("toasts: a warning, and one that offers a key, wait for the user; the warning is ink", async () => {
-  const { leaves, record } = await import("../src/feedback/toast.ts");
+  const { leaves, record } = await import("../src/feedback/toastModel.ts");
   const save = [{ label: "Save", run: () => {} }];
   assert.deepEqual([leaves("warning"), leaves("done", save), leaves("done", [])], [false, false, true]);
   const log = record([], { id: 1, title: "Opened", state: "done", actions: save, at: 1 });
@@ -209,7 +209,7 @@ test("toasts: never wider than the window, a long word wraps (paperboat#63)", ()
 });
 
 test("notifications: newest first, an update moves its entry up, at most LOG_MAX", async () => {
-  const { record, ago, LOG_MAX } = await import("../src/feedback/toast.ts");
+  const { record, ago, LOG_MAX } = await import("../src/feedback/toastModel.ts");
   let log = record([], { id: 1, title: "Pulling", state: "working", at: 1 });
   log = record(log, { id: 2, title: "Saved", state: "done", at: 2 });
   log = record(log, { id: 1, title: "Pulled", state: "done", at: 3 });
@@ -230,7 +230,7 @@ test("the history's styles are scoped to its own popover, never a bare class an 
 });
 
 test("about: the app's credits first, the kit's after without repeats; one line of version info", async () => {
-  const { builtOn, versionInfo, KIT_CREDITS } = await import("../src/help/about.ts");
+  const { builtOn, versionInfo, KIT_CREDITS } = await import("../src/help/aboutModel.ts");
   const own: [string, string, string, string][] = [
     ["three.js", "3D", "MIT", "https://threejs.org"],
     ["React", "the interface", "MIT", "https://react.dev"],

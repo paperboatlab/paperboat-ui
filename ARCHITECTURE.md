@@ -53,28 +53,28 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 
 ## The base, by folder
 
-The shared components and helpers that every area builds on, a folder a subject. A lower-case `name.ts` beside an
-upper-case `Name.tsx` is the pair's pure half (rules, geometry, words; tested without a browser), and the `.tsx` draws
-it.
+The shared components and helpers that every area builds on, a folder a subject. A component `Name.tsx` draws; its
+pure half (rules, geometry, words; tested without a browser) is `nameModel.ts` beside it, in every folder. No two
+modules' names differ only by case or one letter.
 
 | Folder | What | Files |
 | --- | --- | --- |
-| `theme/` | Styles and theme | `theme.tsx`, `themeTransition.ts` and `theme-transition.css`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`), `parts.css` (the shared components' styles). `tokens.css` and `ui.css` stay at the top of `src/` (subpaths) |
-| `icons/` | Icons, marks, motion | `Icon.tsx`, `icons.ts` (generated), `fileTypes.ts` (a file's icon by its type), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`. `glyphs.ts` and `palette.ts` stay at the top (subpaths) |
+| `theme/` | Styles and theme | `theme.tsx`, `themeTransition.ts` and `themeTransition.css`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`), `parts.css` (the shared components' styles). `tokens.css` and `ui.css` stay at the top of `src/` (subpaths) |
+| `icons/` | Icons, marks, motion | `Icon.tsx`, `iconSet.ts` (generated: every icon), `fileTypes.ts` (a file's icon by its type), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`. `glyphs.ts` and `palette.ts` stay at the top (subpaths) |
 | `controls/` | Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `Select.tsx`, `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx` |
-| `layout/` | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `split.ts` / `split.css`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
-| `menus/` | The bar and its menus | `Menus.tsx` (the menu bar), `barFit.ts`, `Menu.tsx`, `SplitKey.tsx`, `holdKeys.ts` |
-| `dialogs/` | Floating surfaces | `Popover.tsx`, `dismiss.ts` / `dismiss.tsx`, `Dialog.tsx`, `AskDialog.tsx` |
+| `layout/` | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `splitModel.ts` / `split.css`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
+| `menus/` | The bar and its menus | `MenuBar.tsx`, `barFit.ts`, `Menu.tsx` (one menu), `SplitKey.tsx`, `holdKeys.ts` |
+| `dialogs/` | Floating surfaces | `Popover.tsx`, `dismissModel.ts` / `dismiss.tsx`, `Dialog.tsx`, `AskDialog.tsx` |
 | `commands/` | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
 | `settings/` | Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
-| `feedback/` | Toasts and messages | `Toasts.tsx` / `toast.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messages.ts` (compiler messages), `Console.tsx` |
-| `help/` | Help and docs | `Help.tsx` / `help.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `about.ts` |
-| `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notch.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
-| `values/` | Values and text | `ValueTable.tsx` / `valueTable.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
+| `feedback/` | Toasts and messages | `Toasts.tsx` / `toastModel.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messagesModel.ts` (compiler messages), `Console.tsx` |
+| `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `aboutModel.ts` |
+| `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notchModel.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
+| `values/` | Values and text | `ValueTable.tsx` / `valueTableModel.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
 | `offers/` | What an app offers the user to open or install | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `PackageOffer.tsx`, `versions.ts`, `WebPageBar.tsx` / `webPage.ts` |
-| `transfer/` | Export and import | `Transfer.tsx` / `transfer.ts` |
+| `transfer/` | Export and import | `Transfer.tsx` / `transferModel.ts` |
 | `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
-| `widgets/` | A shared widget's public mark | `widget.ts` (`WidgetMeta`) |
+| `widgets/` | A shared widget's public mark | `widgetMeta.ts` (`WidgetMeta`) |
 | `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`; Node only: `trash-server.js`, `app-server.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts` |
 
 ## How the pieces connect
@@ -86,7 +86,7 @@ flowchart LR
   page -- "loadWebParts" --> parts["toolkits' web parts"]
   server["an app's server"] -- "trash-server, app-server, messages-server" --> page
   app["the app's commands, menus, messages"] -- "export/docs.ts" --> json["docs/export/*.json"] --> site["docs on paperboatlab.org"]
-  registry["icon registry"] -- "npm run icons" --> icons["src/icons/icons.ts"]
+  registry["icon registry"] -- "npm run icons" --> icons["src/icons/iconSet.ts"]
   marks["src/marks/"] -- "npm run marks" --> marksts["src/icons/marks.ts"]
 ```
 
@@ -112,7 +112,7 @@ flowchart LR
 | To change | Edit | Then |
 | --- | --- | --- |
 | A colour, size, space or other token | `src/tokens.css` (the one source) | `ui-example.html` is regenerated from it in the design documents repository |
-| An icon | The icon registry (`icons.toml`) in the design documents repository | `npm run icons` (`REBRAND=<folder>` points at another checkout); never edit `src/icons/icons.ts` |
+| An icon | The icon registry (`icons.toml`) in the design documents repository | `npm run icons` (`REBRAND=<folder>` points at another checkout); never edit `src/icons/iconSet.ts` |
 | An app's mark or idle fold | `src/marks/<app>/` | `npm run marks`; CI checks `src/icons/marks.ts` |
 | A shared component | Its file in the base folder of its subject (above), its pure half beside it | Export it in `src/index.ts`; show it in a `demo/` page; test the pure half |
 | A whole area (editor, canvas, plot…) | `src/<area>/` | Its `index.ts` lists what it exports |
@@ -123,7 +123,7 @@ flowchart LR
 | A part of `Plot2D` (its axes, curves, legend, foot, pointer, or what it draws over uPlot) | `src/plot/plot2d/`; `src/plot/Plot2D.tsx` holds the state they share and builds the uPlot | `test/plot/plot2d.test.ts` drives it in Chromium; `PLOT2D_PIXELS=<file>` hashes the canvas at each step, to compare two builds |
 | How a page knows its server stopped or was replaced, and its event stream | `src/workspace/server.ts`; what the user sees, `src/workspace/ServerGone.tsx` | `test/serverGone.test.ts` |
 | A setting every app shares | `SETTINGS` in `src/settings/settingsSchema.ts`; Settings pages in `src/settings/Settings.tsx` | `npm run docs:export` |
-| A command or key every app gets | `src/commands/commands.ts`, the File menu in `src/workspace/workspace.ts`, focus mode in `src/layout/focusMode.ts` | `npm run docs:export` |
+| A command or key every app gets | `src/commands/commands.ts`, the File menu in `src/workspace/workspaceModel.ts`, focus mode in `src/layout/focusMode.ts` | `npm run docs:export` |
 | The docs export's shape | `src/export/docs.ts`, `src/export/files.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 

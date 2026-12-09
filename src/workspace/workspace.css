@@ -144,7 +144,7 @@
 }
 .open-prev .open-warn { display: inline-flex; gap: 6px; align-items: center; }
 
-/* Morph mode (Morph.tsx): the card that carries the window from one app to the next, over everything */
+/* Morph mode (MorphView.tsx): the card that carries the window from one app to the next, over everything */
 .morph { position: fixed; inset: 0; z-index: var(--z-morph); pointer-events: none; }
 .morph.whole { background: var(--surface-panel); }  /* the window's frame, as round the bay */
 /* the card grows from and lands in the bay the run notch (Notch.tsx) sits in: the notch hides till it is done */

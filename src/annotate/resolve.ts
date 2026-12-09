@@ -16,7 +16,7 @@ import {
   type Point,
   type Rect,
 } from "./anchor.ts";
-import { markMetrics, type Mark as KitMark } from "./marks.ts";
+import { markMetrics, type Mark as KitMark } from "./marksModel.ts";
 import type { Mark, Scene, Target } from "./scene.ts";
 
 /** A mark as drawn, in pixels: the kit's mark (what `marksSvg` draws), or the crop the export cuts to. */

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "../src/packages/needs.ts";
 import { defaultLicence, makeTitle, packageNameWhy } from "../src/packages/make.ts";
-import { packageGroups, rowEnd } from "../src/packages/page.ts";
+import { packageGroups, rowEnd } from "../src/packages/pageModel.ts";
 
 const row = (more: Partial<NeedRow>): NeedRow => ({
   kind: "toolkit",

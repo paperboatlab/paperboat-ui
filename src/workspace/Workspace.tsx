@@ -9,8 +9,17 @@ import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
-import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hub.ts";
-import { baseName, recentFor, shell, tilde, untilde, when, type RecentEntry, type Workspace } from "./workspace.ts";
+import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
+import {
+  baseName,
+  recentFor,
+  shell,
+  tilde,
+  untilde,
+  when,
+  type RecentEntry,
+  type Workspace,
+} from "./workspaceModel.ts";
 
 function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
   const { icon, tone } = fileIconFor(path, kind);

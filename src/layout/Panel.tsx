@@ -10,7 +10,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { pageZoom } from "../theme/scale.ts";
-import type { IconName } from "../icons/icons.ts";
+import type { IconName } from "../icons/iconSet.ts";
 
 export function Panel({
   help,
@@ -31,9 +31,9 @@ export function Panel({
   children,
 }: {
   name: string;
-  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  /** Its help id: F1 with the focus in it opens its page in the docs (helpModel.ts helpIdAt). */
   help?: string;
-  /** The app's one main panel, the one a morph grows from and lands in (Morph.tsx; `data-focus` on any element does the same). */
+  /** The app's one main panel, the one a morph grows from and lands in (MorphView.tsx; `data-focus` on any element does the same). */
   focus?: boolean;
   /** false: the view already says the name (the rail names the page), so the head opens on its count;
    *  the name still labels the panel and its slim bar. REBRAND "A name once". */

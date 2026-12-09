@@ -18,9 +18,9 @@ import {
   waitingWhy,
   type Tool,
 } from "./editor.ts";
-import { marksSvg, type Mark as KitMark } from "./marks.ts";
+import { marksSvg, type Mark as KitMark } from "./marksModel.ts";
 import { arrowGap, cropRect, placeMarks, type Drawn } from "./resolve.ts";
-import { partName } from "./screenshot.ts";
+import { partName } from "./screenshotModel.ts";
 import type { App, Mark, Scene, Target } from "./scene.ts";
 
 /** A box of the stage, in image pixels, drawn over the shot at its scale. */
