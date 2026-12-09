@@ -1,4 +1,4 @@
-import type { Connectors, IconDef } from "../../src/protocol.ts";
+import type { Connectors, IconDef } from "../../../src/canvas/types.ts";
 
 /** Hand-written §3 icons, as the importer will emit them. */
 export const Resistor: IconDef = {

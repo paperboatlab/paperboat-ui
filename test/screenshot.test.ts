@@ -268,7 +268,8 @@ test("another tab, a window or the screen shared: the track stopped, nothing cap
         words.includes(fillMessage(spec.title, { surface: what })),
         `${what}: the catalogue's title (${words})`,
       );
-      if (spec.detail) assert.ok(words.includes(fillMessage(spec.detail, { surface: what })), `${what}: its detail`);
+      if ("detail" in spec)
+        assert.ok(words.includes(fillMessage(spec.detail, { surface: what })), `${what}: its detail`);
       assert.equal(stopped, 1, `${what}: its track is stopped`);
       assert.equal(a.host.querySelector(".shot-window"), null, `${what}: nothing captured`);
       assert.ok(a.byText("Try again"), "Try again");
