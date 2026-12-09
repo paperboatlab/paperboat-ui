@@ -474,6 +474,55 @@ test("serverFetch: sends the id it heard, hears the answer's, and asks another s
   }
 });
 
+test("serverFetch: a server with no event stream that stopped (nothing answers, for a second) is said so (Simplicial QA B4)", async () => {
+  let up = true;
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    if (!up) throw new TypeError("Failed to fetch"); // its session stopped: nothing listens on the port
+    return new Response("{}", { headers: { [SERVER_HEADER]: "one" } });
+  }) as typeof fetch;
+  let told = 0;
+  const unwatch = onServerReplaced(() => told++, "page-b4");
+  try {
+    await serverFetch("/api/poll", {}, "page-b4");
+    up = false;
+    await assert.rejects(serverFetch("/api/poll", {}, "page-b4"));
+    await sleep(500);
+    assert.equal(told, 0, "not at the first refusal: it asks again for a second first");
+    await decided();
+    assert.equal(told, 1, "the window is told");
+    assert.equal(serverStopped("page-b4"), true, "it stopped, nobody took its place");
+  } finally {
+    globalThis.fetch = real;
+    unwatch();
+  }
+});
+
+test("serverFetch: a refusal of half a second is the same server coming back, not one that stopped", async () => {
+  let up = true;
+  const real = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    if (!up) throw new TypeError("Failed to fetch");
+    return new Response("{}", { headers: { [SERVER_HEADER]: "one" } });
+  }) as typeof fetch;
+  let told = 0;
+  const unwatch = onServerReplaced(() => told++, "page-b4b");
+  try {
+    await serverFetch("/api/poll", {}, "page-b4b");
+    up = false;
+    await assert.rejects(serverFetch("/api/poll", {}, "page-b4b"));
+    await sleep(400);
+    up = true;
+    await decided();
+    assert.equal(told, 0);
+    assert.equal(serverReplaced("page-b4b"), false);
+    await serverFetch("/api/poll", {}, "page-b4b");
+  } finally {
+    globalThis.fetch = real;
+    unwatch();
+  }
+});
+
 test("watchServer: after its own socket ended, who answers the port, until it is another", async () => {
   class FakeSocket {
     static made: FakeSocket[] = [];
