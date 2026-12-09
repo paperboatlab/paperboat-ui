@@ -97,6 +97,16 @@ test("ResultsPlot: ⋯ › Export (Results, CSV, MAT, PNG, SVG), Copy picture an
       e = await last(++n);
       assert.equal(e.head.slice(1, 4), "PNG");
       assert.equal(e.type, "image/png");
+      c.save(
+        "RESULTS_SHOTS",
+        `${theme}-picture`,
+        await ev<string>(`(() => {
+          const b = window.results.exported[${n - 1}].bytes;
+          let s = "";
+          for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+          return btoa(s);
+        })()`),
+      );
 
       // Copy picture: Ctrl Shift C with the plot focused puts a PNG on the clipboard.
       await ev(`(() => {
