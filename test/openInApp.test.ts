@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { openInItem } from "../src/workspace/morph.ts";
+import { openInItem, resultsOwner } from "../src/workspace/morph.ts";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true, url: "http://127.0.0.1:30473/" });
 const opened: [string, string][] = [];
@@ -199,4 +199,53 @@ test("a page a morph brought here, loaded at another address of its own, keeps B
   } finally {
     Object.assign(globalThis, was);
   }
+});
+
+test("a .pbr opens in the app that wrote it (its manifest's origin.app), else here: no app owns it (stage 9)", async () => {
+  const all = [...apps, { name: "simplicial", label: "Simplicial", opens: ["psf", "pst"], views: ["pbr"] }];
+  assert.equal(resultsOwner("simplicial", all, "malachite")?.name, "simplicial");
+  assert.equal(resultsOwner("simplicial", all, "simplicial"), undefined, "its own: here");
+  assert.equal(resultsOwner("articula", all, "malachite"), undefined, "an app not installed: here");
+  assert.equal(resultsOwner("script", all, "malachite"), undefined);
+  assert.equal(resultsOwner(undefined, all, "malachite"), undefined);
+
+  // Files' double click: the manifest read, then the app that wrote it, once for a double click
+  opened.length = 0;
+  const asked: string[] = [],
+    read: string[] = [],
+    here: string[] = [];
+  const o = {
+    apps: all,
+    self: "malachite",
+    here: (p: string) => here.push(p),
+    openIn: async (app: string, p: string) => (asked.push(app), { url: `http://127.0.0.1:30471/?open=${p}` }),
+    mode: "window",
+    originOf: async (p: string) => (
+      read.push(p), p.includes("julix") ? "julix" : p.includes("bad") ? Promise.reject(new Error("gone")) : "simplicial"
+    ),
+  };
+  await Promise.all([openAnywhere("runs/step.pbr", o), openAnywhere("runs/step.pbr", o)]);
+  assert.deepEqual(asked, ["simplicial"], "one opening for a double click");
+  assert.deepEqual(opened, [["http://127.0.0.1:30471/?open=runs/step.pbr", "Simplicial"]]);
+  await openAnywhere("runs/fit-julix.pbr", o);
+  assert.deepEqual(asked, ["simplicial", "julix"]);
+  await openAnywhere("runs/bad.pbr", o);
+  assert.deepEqual(here, ["runs/bad.pbr"], "a manifest that can't be read: here");
+  // without a reader, or a CSV: here, never by `opens`
+  await openAnywhere("runs/step.pbr", { ...o, originOf: undefined });
+  await openAnywhere("runs/step.csv", o);
+  assert.deepEqual(here, ["runs/bad.pbr", "runs/step.pbr", "runs/step.csv"]);
+  assert.equal(read.length, 4, "only a .pbr's manifest is read");
+
+  // a file menu's Open in: the app that wrote it, once its manifest is read
+  assert.equal(openInItem("runs/step.pbr", all, "malachite", () => {}, "simplicial")?.label, "Open in Simplicial");
+  assert.equal(
+    openInItem("runs/step.pbr", all, "malachite", () => {}),
+    null,
+    "unread: no Open in",
+  );
+  assert.equal(
+    openInItem("runs/step.pbr", all, "simplicial", () => {}, "simplicial"),
+    null,
+  );
 });

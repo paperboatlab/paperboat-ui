@@ -58,6 +58,24 @@ export async function readPbr(from: PbrInput, options: ReadPbrOptions = {}): Pro
   return openZip(src, options);
 }
 
+/** What a `.pbr`'s icon and app come from (container.md 6.1): its manifest's `kind` and `origin.app`, read from the
+ * first entry (the directory and the manifest, never a part). Null when it isn't a container this reader opens (not one,
+ * damaged, or a newer container major); another failure (the network) throws. */
+export async function pbrHead(
+  from: PbrInput,
+  options: Pick<ReadPbrOptions, "fetch"> = {},
+): Promise<{ kind: string; app?: string } | null> {
+  try {
+    const { kind, manifest } = await readPbr(from, options);
+    const origin = manifest.origin;
+    const app = isTable(origin) && typeof origin.app === "string" && origin.app ? origin.app : undefined;
+    return app ? { kind, app } : { kind };
+  } catch (e) {
+    if (e instanceof PbrError && e.reason !== "io") return null;
+    throw e;
+  }
+}
+
 async function openZip(src: PbrBytes, options: ReadPbrOptions): Promise<Pbr> {
   const all = await readZipDirectory(src);
   if (all[0]?.name !== "manifest.toml")

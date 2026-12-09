@@ -175,6 +175,27 @@ const blob = await new Response(done.zip()).blob(); // or pipe done.zip() to a f
 - **Conformance.** `test/fixtures/pbr/` is paperboat's fixture set at the commit in its `PIN`; `npm test` reads and
   writes every case, and CI checks the copy. To take newer fixtures, see ARCHITECTURE.md's "Where to change".
 
+### Its icon and the app it opens in
+
+No app owns `.pbr`: every app views it (paperboat's apps.toml `views`), and it opens in the app that wrote it. Its
+manifest, the zip's first entry, says what it is and who made it; `pbrHead` reads only that (the zip's directory and
+the manifest, by Range for a URL):
+
+```ts
+import { pbrHead } from "@paperboatlab/ui/pbr";
+import { openAnywhere, openInItem } from "@paperboatlab/ui/workspace";
+
+const head = await pbrHead(urlOf(path)); // { kind: "results", app: "simplicial" }, or null: not a container
+entry.container = head?.kind; // the file tree's icon: file-results for results, a Paperboat file for a kind not known
+openAnywhere(path, { apps, self, here, openIn, originOf: async (p) => (await pbrHead(urlOf(p)))?.app });
+openInItem(path, apps, self, run, head?.app); // Open in <the app that wrote it>, when it isn't this one
+```
+
+- **The icon.** `fileIconFor(name, "file", false, kind)`: `file-results` for results and for a `.pbr` not read yet
+  (results is the container's one kind in 1.0), the Paperboat mark for any other kind. `table` stays the plain CSV's.
+- **The app.** `resultsOwner(origin, apps, self)`: the app the manifest's `origin.app` names, when it is installed and
+  isn't this one; else it opens here, in the app the user is in. A file whose manifest can't be read opens here too.
+
 ### Plotting a results file
 
 `ResultsPlot` (`@paperboatlab/ui/plot`) draws a finished results file: each signal on its own time base, `hold`

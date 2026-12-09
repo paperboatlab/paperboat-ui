@@ -33,7 +33,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/editor` | `src/editor/` | The CodeMirror editor: languages (`lang/`), themes (`themes/`), tabs, settings pane, per-file undo. |
 | `/files` | `src/files/` | The file tree and file rail, file types and icons, undo in Files, the trash list. |
 | `/workspace` | `src/workspace/` | The one-file workflow: Start page, File menu, workspace well, settings file, the app's server connection, `ServerGone`. |
-| `/morph` | `src/workspace/morph.ts` | Opening a file another app owns: this window becomes that app. |
+| `/morph` | `src/workspace/morph.ts` | Opening a file another app owns, or a `.pbr` in the app that wrote it (`resultsOwner`): this window becomes that app. |
 | `/hub` | `src/hub/` | Connect to a hub, its Settings pane, the hub picker. |
 | `/packages` | `src/packages/` | The package panel and window, the Packages page's parts, what a file needs, Make a package. |
 | `/toolkits` | `src/toolkits/` | Toolkits and their blocks, as lists and cards. |
@@ -45,7 +45,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
 | `/media` | `src/media/` | The video and sound player, and the image editor (crop, rotate). |
 | `/reader` | `src/reader/` | Malachite reader's frame and parts: the bar's lockup, the contents, On this page, the page frame, previous and next, the narrow fit; the docs site's guides and version keys, the Unreleased line and search across guides; F1's docs panel and the Docs key ([docs/reader.md](docs/reader.md)). |
-| `/pbr` | `src/pbr/` | No React: the Paperboat container (`.pbr`, paperboat's `docs/pbr/container.md`): the canonical number spelling, the CSV dialect read row by row, the manifest read by smol-toml and written by its own canonical writer, SHA-256 in chunks; `readPbr`, the zip (Zip64, stored and deflated) or the folder form from a `Blob`, a URL by Range or a folder's listing, each part read as a stream or row by row with its hash checked; `PbrWriter` (the folder form into a store while it runs, then the canonical manifest and the zip as a stream) and `rewritePbr` (every part and key it doesn't change kept as it was); held to the conformance fixtures in `test/fixtures/pbr/`. |
+| `/pbr` | `src/pbr/` | No React: the Paperboat container (`.pbr`, paperboat's `docs/pbr/container.md`): the canonical number spelling, the CSV dialect read row by row, the manifest read by smol-toml and written by its own canonical writer, SHA-256 in chunks; `readPbr` (and `pbrHead`: only the kind and the app that wrote it, for a file's icon and app), the zip (Zip64, stored and deflated) or the folder form from a `Blob`, a URL by Range or a folder's listing, each part read as a stream or row by row with its hash checked; `PbrWriter` (the folder form into a store while it runs, then the canonical manifest and the zip as a stream) and `rewritePbr` (every part and key it doesn't change kept as it was); held to the conformance fixtures in `test/fixtures/pbr/`. |
 | `/results` | `src/results/` | No React: the results kind on `/pbr` (paperboat's `docs/pbr/results.md`): `readResults` (tables row by row or whole, events, parameters, log, what it doesn't know counted) and `ResultsWriter`; the kind's layout and words in `resultsLayout.ts`. [docs/using.md](docs/using.md#results-files-pbr) |
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
@@ -63,7 +63,7 @@ modules' names differ only by case or one letter.
 | Folder | What | Files |
 | --- | --- | --- |
 | `theme/` | Styles and theme | `theme.tsx`, `themeTransition.ts` and `themeTransition.css`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`), `parts.css` (the shared components' styles). `tokens.css` and `ui.css` stay at the top of `src/` (subpaths) |
-| `icons/` | Icons, marks, motion | `Icon.tsx`, `iconSet.ts` (generated: every icon), `fileTypes.ts` (a file's icon by its type), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`. `glyphs.ts` and `palette.ts` stay at the top (subpaths) |
+| `icons/` | Icons, marks, motion | `Icon.tsx`, `iconSet.ts` (generated: every icon), `fileTypes.ts` (a file's icon by its type; a `.pbr`'s by its manifest's kind), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`. `glyphs.ts` and `palette.ts` stay at the top (subpaths) |
 | `controls/` | Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `Select.tsx`, `PickKey.tsx` (a key that picks among named things with marks and side notes: guides, versions), `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx` |
 | `layout/` | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `splitModel.ts` / `split.css`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
 | `menus/` | The bar and its menus | `MenuBar.tsx`, `barFit.ts`, `Menu.tsx` (one menu), `SplitKey.tsx`, `holdKeys.ts` |

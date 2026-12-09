@@ -56,9 +56,25 @@ const BY_EXT: Record<string, [IconName, FileTone]> = {
   zip: ["file-zip", "slate"],
 };
 
-/** The icon and colour for a file or folder. */
-export function fileIconFor(name: string, kind: "file" | "folder", open = false): { icon: IconName; tone: FileTone } {
+/** A Paperboat container's icon by its manifest's `kind` (paperboat docs/pbr/container.md 6.1: every new kind is `.pbr`,
+ *  and the manifest, the zip's first entry, says which). A kind not listed here is a Paperboat file. */
+const BY_CONTAINER: Record<string, [IconName, FileTone]> = {
+  results: ["file-results", "steel"],
+};
+
+/** The icon and colour for a file or folder. A `.pbr` takes its icon from `container`, its manifest's `kind` as the
+ *  host read it (`pbrHead` in @paperboatlab/ui/pbr); unread, it is results, the container's one kind in 1.0. */
+export function fileIconFor(
+  name: string,
+  kind: "file" | "folder",
+  open = false,
+  container?: string,
+): { icon: IconName; tone: FileTone } {
   if (kind === "folder") return { icon: open ? "folder-opened" : "folder", tone: "folder" };
-  const [icon, tone] = BY_EXT[extOf(name)] ?? ["file", "slate"];
+  const ext = extOf(name);
+  const [icon, tone] =
+    ext === "pbr"
+      ? (BY_CONTAINER[container ?? "results"] ?? ["mark-paperboat", "slate"])
+      : (BY_EXT[ext] ?? ["file", "slate"]);
   return { icon, tone };
 }

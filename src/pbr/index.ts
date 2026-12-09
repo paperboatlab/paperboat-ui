@@ -31,6 +31,7 @@ export {
   CONTAINER_VERSION,
   Pbr,
   parseVersion,
+  pbrHead,
   readPbr,
   sourceState,
   type PbrHash,

@@ -106,8 +106,9 @@ export function withoutMorph(search: string): string {
   return s ? `?${s}` : "";
 }
 
-/** An app as `paperboat app list` gives it: `opens`, the extensions it owns (its apps.toml entry). */
-export type AppEntry = { name: string; label: string; opens?: readonly string[] };
+/** An app as `paperboat app list` gives it: `opens`, the extensions it owns, and `views`, those it opens but doesn't own
+ *  (its apps.toml entry: every app views `pbr`). */
+export type AppEntry = { name: string; label: string; opens?: readonly string[]; views?: readonly string[] };
 /** The app that owns a file by its extension (the manifests say), unless it is `self` or none does. */
 export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], self?: string): A | undefined {
   const m = /\.([^./\\]+)$/.exec(path),
@@ -117,15 +118,41 @@ export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], se
   return app && app.name !== self ? app : undefined;
 }
 
+/** Whether a path is a Paperboat container (`.pbr`): no app owns it, every app views it, and the app it opens in
+ *  is the one that wrote it (`resultsOwner`). */
+export const isPbr = (path: string) => /\.pbr$/i.test(path);
+
+/** The app a results file opens in (Results format, stage 9): the one its manifest's `origin.app` names (`pbrHead`),
+ *  else the app the user is in; undefined when that is `self` (it opens here), as `ownerOf`. */
+export function resultsOwner<A extends AppEntry>(
+  origin: string | undefined,
+  apps: readonly A[],
+  self?: string,
+): A | undefined {
+  const app = origin ? apps.find((a) => a.name === origin) : undefined;
+  return app && app.name !== self ? app : undefined;
+}
+
+/** The app a file opens in, if not here: a `.pbr`'s by `origin` (`resultsOwner`, its manifest read), any other by the
+ *  manifests' `opens` (`ownerOf`). */
+export const ownerFor = <A extends AppEntry>(
+  path: string,
+  apps: readonly A[],
+  self?: string,
+  origin?: string,
+): A | undefined => (isPbr(path) ? resultsOwner(origin, apps, self) : ownerOf(path, apps, self));
+
 /** A file menu's Open in <app> (Malachite's file menu, any tree's): the app the manifests say owns the file, when it
- *  isn't this one; `run` opens it there (`openAnywhere`, `openInApp`). None when no other app owns it. One entry for
- *  every app, from `paperboat app list`'s `opens` (QA of Morph mode, B2: Malachite's was always greyed). */
+ *  isn't this one, or for a `.pbr` the app that wrote it (`origin`, its manifest's `origin.app`); `run` opens it there
+ *  (`openAnywhere`, `openInApp`). None when no other app owns it. One entry for every app, from `paperboat app list`'s
+ *  `opens` (QA of Morph mode, B2: Malachite's was always greyed). */
 export function openInItem<A extends AppEntry>(
   path: string,
   apps: readonly A[],
   self: string,
   run: (app: A) => void,
+  origin?: string,
 ): MenuItem | null {
-  const owner = ownerOf(path, apps, self);
+  const owner = ownerFor(path, apps, self, origin);
   return owner ? { id: "in", label: `Open in ${owner.label}`, icon: "link-external", run: () => run(owner) } : null;
 }
