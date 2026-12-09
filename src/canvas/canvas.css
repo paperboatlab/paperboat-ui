@@ -40,7 +40,17 @@
 .react-flow__edge.selected .wire-arrow { fill: var(--accent); }
 /* a selected or focused wire takes the accent, 2 px, its arrow too (React Flow's own is #555, grey on the dark
    canvas); its --xy-x wins over --xy-x-default */
-.react-flow { --xy-edge-stroke-selected: var(--accent); --xy-minimap-background-color: var(--surface-sunken); }
+.react-flow {
+  --xy-edge-stroke-selected: var(--accent); --xy-minimap-background-color: var(--surface-sunken);
+  --xy-selection-border: 1px solid var(--accent-select);
+  --xy-selection-background-color: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+/* The one selection look for every app's canvas (owner, 2026-12-09; simplicial-selection-a4b7, option A): the
+   marquee only while dragging, thin and in the accent; once the drag ends no box round what it picked, each block its
+   own --select-outline. React Flow's box stays, unseen and click-through, so its keys still move the selection. An app
+   adds no selection rules of its own. */
+.react-flow__selection { border-radius: var(--radius-sm); }
+.react-flow__nodesselection-rect { border: 0; background: none; box-shadow: none; outline: none; pointer-events: none; }
 .react-flow__edge-path { transition: stroke-width var(--glide); }
 .wire-drawing { fill: none; stroke: var(--line-ink); stroke-width: 1.2px; }  /* ConnectionLine: the wire being drawn, as it will be placed */
 
@@ -159,6 +169,10 @@
   background: var(--surface-raised);
   pointer-events: all;
 }
+/* A selected wire's remove key (the kit's RemoveKey in a .wire-remove, placed on the wire): edged in the accent too. */
+.wire-remove { position: absolute; pointer-events: all; }
+.wire-remove .remove { border: 1.5px solid var(--accent); color: var(--text); }
+.wire-remove .remove:hover { background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); }
 .wire-bend.ns { cursor: ns-resize; }
 .wire-bend.ew { cursor: ew-resize; }
 .wire-bend:hover { border-color: var(--text); }

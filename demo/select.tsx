@@ -1,11 +1,13 @@
 // A selection on the canvas, light and dark (?theme=dark), in any app's accent (?app=julix): `npm run demo`, then
 // open demo/select.html. Two plates and a card selected, one plate not, a selected step wire with its handles and an
 // unselected wire. Each selected block takes --select-outline (a thin accent line set off it), the selected wire the
-// accent at 2 px, its arrow and handles too; hover is ink. Click, Shift-click and drag to try it.
+// accent at 2 px, its arrow, handles and remove key too; hover is ink. Shift-drag draws the marquee, and once it ends
+// no box is left round the selection. Click, Shift-click and Shift-drag to try it.
 import {
   applyEdgeChanges,
   applyNodeChanges,
   BaseEdge,
+  EdgeLabelRenderer,
   type Edge,
   type EdgeChange,
   type EdgeProps,
@@ -13,6 +15,7 @@ import {
   type NodeChange,
   type NodeProps,
   ReactFlow,
+  useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { StrictMode, useState } from "react";
@@ -23,8 +26,9 @@ import "../src/canvas/canvas.css";
 import { BlockCard } from "../src/canvas/BlockCard.tsx";
 import { CompactBlock } from "../src/canvas/Compact.tsx";
 import type { BlockDef } from "../src/canvas/types.ts";
-import { orthoPoints, roundedPolyline, stepArrow } from "../src/canvas/wireRouting.ts";
+import { middleOf, orthoPoints, roundedPolyline, stepArrow } from "../src/canvas/wireRouting.ts";
 import { useWireBends } from "../src/canvas/wireBends.tsx";
+import { RemoveKey } from "../src/controls/Key.tsx";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
 const q = new URLSearchParams(location.search);
@@ -58,13 +62,25 @@ function Card({ selected }: NodeProps) {
 function Wire({ id, selected, data, ...g }: EdgeProps<Edge<{ step?: boolean }>>) {
   const routed = orthoPoints([g.sourceX, g.sourceY], "right", [g.targetX, g.targetY], "left");
   const { points, handles } = useWireBends(routed, !!selected, () => {});
+  const { deleteElements } = useReactFlow();
   const arrow = data?.step ? stepArrow(points) : null;
   const path = roundedPolyline(points, 8);
+  const [x, y] = middleOf(points);
   return (
     <>
       <path d={path} className="wire-casing" />
       <BaseEdge id={id} path={path} className={data?.step ? "wire-step" : undefined} />
       {arrow && <polygon className="wire-arrow" points={arrow} />}
+      {selected && (
+        <EdgeLabelRenderer>
+          <span
+            className="wire-remove nodrag nopan"
+            style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y - 16}px)` }}
+          >
+            <RemoveKey label="Delete the wire" onClick={() => void deleteElements({ edges: [{ id }] })} />
+          </span>
+        </EdgeLabelRenderer>
+      )}
       {handles}
     </>
   );
@@ -89,7 +105,6 @@ function Demo() {
   return (
     <div style={{ width: "100vw", height: "100vh", background: "var(--surface-panel)" }}>
       <ReactFlow
-        className="flow-canvas"
         nodes={nodes}
         edges={edges}
         nodeTypes={{ plate: Plate, card: Card }}

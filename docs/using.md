@@ -30,6 +30,10 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
 - A part of a page shown in the other theme, whatever the page's (a light and a dark preview side by side), takes
   `.theme-light` or `.theme-dark` from `tokens.css`: every token that theme changes, at its value there, with the
   app's accent. Never copy a theme's tokens into an app.
+- A selection on a node canvas is the kit's alone (`canvas.css`), the one look for every app: the marquee only while
+  dragging, 1 px of `--accent-select`; no box round the selection once the drag ends; each picked block, frame or pill
+  outlined with `--select-outline` set `--select-offset` off it; a picked wire the accent at 2 px, its arrow, handles
+  (`.wire-bend`) and remove key (a `RemoveKey` in a `.wire-remove`) too. An app adds no selection rules of its own.
 - A list with one item shown in detail (the Launcher's pages, a block library) uses `ui.css`'s `.item-list`,
   `.item-row`, `.item-mark`, `.detail-head` and `.detail-card`.
 
