@@ -63,6 +63,16 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
       assert.ok(c, `${sel} ${text} is there`);
       await clickAt(c[0], c[1]);
     };
+    // a choice in the capture dialog, pressed once the dialog has settled and waited on until it is the one checked:
+    // a click while the dialog still moves in can land beside its button
+    const choose = async (text: string) => {
+      await chrome.settle();
+      await press(".shot-ask button", text);
+      await until(
+        `${text} checked`,
+        `[...document.querySelectorAll(".shot-ask [aria-checked=true]")].some((b) => b.textContent.trim().startsWith(${JSON.stringify(text)}))`,
+      );
+    };
     // SHOT_UI=<dir>: the states as PNGs, to look at (the PR's screenshots)
     const snap = async (name: string) => {
       if (!process.env.SHOT_UI) return;
@@ -81,7 +91,7 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     // Alt S: the dialog; Light and dark; Capture
     await key("s", ALT);
     await until("the capture dialog", `!!document.querySelector('[role=dialog][aria-label="Screenshot"]')`);
-    await press(".shot-ask button", "Light and dark");
+    await choose("Light and dark");
     await snap("1-capture-dialog");
     await press(".shot-ask button", "Capture");
     await until("the annotate window", `!!${win}`);
@@ -183,8 +193,8 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
       `[...document.querySelectorAll(".shot-window .dialog-actions button")].find((b) => b.textContent === "New…").click()`,
     );
     await until("the capture dialog again", `!!document.querySelector('[role=dialog][aria-label="Screenshot"]')`);
-    await press(".shot-ask button", "A panel");
-    await press(".shot-ask button", "Light (as it is)");
+    await choose("A panel");
+    await choose("Light (as it is)");
     await press(".shot-ask button", "Capture");
     await until("the picker", `!!document.querySelector(".shot-picker")`);
     const panel = await ev<[number, number, number, number]>(
