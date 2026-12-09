@@ -1,0 +1,165 @@
+// The canvas's automatic layout (src/canvas/graphLayout.ts): blocks in columns left to right along their wires, a
+// cycle laid out without looping, no two blocks on top of each other, and wires uncrossed where they can be.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  countCrossings,
+  type LayoutEdge,
+  type LayoutNode,
+  type LayoutPoint,
+  layoutGraph,
+} from "../../src/canvas/graphLayout.ts";
+
+const W = 220,
+  H = 130, // a block's size when none is given
+  COLUMN = W + 80, // and the gaps between them
+  ROW = H + 40;
+
+const nodes = (...ids: string[]): LayoutNode[] => ids.map((id) => ({ id }));
+const wires = (...pairs: string[]): LayoutEdge[] =>
+  pairs.map((p) => {
+    const [source, target] = p.split(">");
+    return { source, target };
+  });
+const plain = (at: Map<string, LayoutPoint>) => Object.fromEntries(at);
+
+/** The blocks whose boxes overlap, as "a/b". */
+function overlaps(at: Map<string, LayoutPoint>, size = (_id: string) => ({ w: W, h: H })): string[] {
+  const out: string[] = [];
+  const ids = [...at.keys()];
+  for (const [i, a] of ids.entries())
+    for (const b of ids.slice(i + 1)) {
+      const p = at.get(a) as LayoutPoint,
+        q = at.get(b) as LayoutPoint;
+      if (p.x < q.x + size(b).w && q.x < p.x + size(a).w && p.y < q.y + size(b).h && q.y < p.y + size(a).h)
+        out.push(`${a}/${b}`);
+    }
+  return out;
+}
+
+/** The layout's columns (blocks by x, each column top to bottom) and its wire crossings, as countCrossings counts them. */
+function crossings(at: Map<string, LayoutPoint>, edges: LayoutEdge[]): number {
+  const xs = [...new Set([...at.values()].map((p) => p.x))].sort((a, b) => a - b);
+  const columns = xs.map((x) =>
+    [...at.entries()]
+      .filter(([, p]) => p.x === x)
+      .sort(([, p], [, q]) => p.y - q.y)
+      .map(([id]) => id),
+  );
+  const y = new Map([...at.entries()].map(([id, p]) => [id, p.y]));
+  const sizes = new Map([...at.keys()].map((id) => [id, { width: W, height: H }]));
+  return countCrossings(columns, edges, y, sizes);
+}
+
+test("a chain is one row, a column per block, a block's width and the gap apart", () => {
+  assert.deepEqual(plain(layoutGraph(nodes("a", "b", "c"), wires("a>b", "b>c"))), {
+    a: { x: 0, y: 0 },
+    b: { x: COLUMN, y: 0 },
+    c: { x: 2 * COLUMN, y: 0 },
+  });
+});
+
+test("a diamond: the two branches share a column, and the join sits level between them", () => {
+  const at = layoutGraph(nodes("a", "b", "c", "d"), wires("a>b", "a>c", "b>d", "c>d"));
+  assert.deepEqual(plain(at), {
+    a: { x: 0, y: 0 },
+    b: { x: COLUMN, y: 0 },
+    c: { x: COLUMN, y: ROW },
+    d: { x: 2 * COLUMN, y: ROW / 2 },
+  });
+  assert.deepEqual(overlaps(at), []);
+});
+
+test("a wire that skips a column leaves the block in it where it was, the long wire going round", () => {
+  const at = layoutGraph(nodes("a", "b", "c", "d"), wires("a>b", "b>c", "a>c", "c>d"));
+  assert.deepEqual(
+    [...at.values()].map((p) => p.x),
+    [0, COLUMN, 2 * COLUMN, 3 * COLUMN],
+  );
+});
+
+test("a loop is laid out once, its wire back ignored for the columns", () => {
+  const at = layoutGraph(nodes("a", "b", "c"), wires("a>b", "b>c", "c>a"));
+  assert.deepEqual(plain(at), { a: { x: 0, y: 0 }, b: { x: COLUMN, y: 0 }, c: { x: 2 * COLUMN, y: 0 } });
+  assert.deepEqual(plain(layoutGraph(nodes("a"), wires("a>a"))), { a: { x: 0, y: 0 } }, "a wire to itself");
+});
+
+test("three wires given crossed are laid out uncrossed", () => {
+  const edges = wires("a1>t3", "a2>t2", "a3>t1");
+  const at = layoutGraph(nodes("a1", "a2", "a3", "t1", "t2", "t3"), edges);
+  assert.equal(crossings(at, edges), 0);
+  assert.deepEqual(overlaps(at), []);
+  for (const { source, target } of edges)
+    assert.equal(at.get(source)?.y, at.get(target)?.y, `${source} level with ${target}: its wire straight`);
+});
+
+test("a wider graph: no block over another, every wire forward, none crossed", () => {
+  const edges = wires("in>f1", "in>f2", "in>f3", "f1>m1", "f2>m1", "f2>m2", "f3>m2", "f1>out", "m1>out", "m2>out");
+  const at = layoutGraph(nodes("out", "m2", "m1", "f3", "f2", "f1", "in"), edges);
+  assert.deepEqual(overlaps(at), []);
+  for (const { source, target } of edges)
+    assert.ok((at.get(source)?.x ?? 0) < (at.get(target)?.x ?? 0), `${source} left of ${target}`);
+  assert.equal(crossings(at, edges), 0, "no wires crossed");
+  for (const p of at.values()) assert.ok(Number.isInteger(p.x) && Number.isInteger(p.y), "whole pixels");
+});
+
+test("the same graph in any order gives the same layout", () => {
+  const edges = wires("a>b", "a>c", "b>d", "c>d", "d>e");
+  const once = plain(layoutGraph(nodes("a", "b", "c", "d", "e"), edges));
+  assert.deepEqual(plain(layoutGraph(nodes("e", "c", "a", "d", "b"), [...edges].reverse())), once);
+});
+
+test("sizes, gaps and the origin are the caller's; a block given twice takes the larger size", () => {
+  const at = layoutGraph(
+    [{ id: "a", width: 100, height: 50 }, { id: "a", width: 60, height: 90 }, { id: "b" }],
+    wires("a>b"),
+    { origin: { x: 10, y: 20 }, columnGap: 5, rowGap: 0 },
+  );
+  assert.deepEqual(at.get("a")?.x, 10);
+  assert.equal((at.get("b")?.x ?? 0) - (at.get("a")?.x ?? 0), 100 + 5, "a's width (the larger) and the gap");
+  const unwired = layoutGraph(nodes("a", "b"), [], { rowGap: 0 });
+  assert.deepEqual(plain(unwired), { a: { x: 0, y: 0 }, b: { x: 0, y: H } }, "unwired blocks stack, rowGap apart");
+});
+
+test("a block pinned first or last sits in the first or the last column", () => {
+  const at = layoutGraph([{ id: "a" }, { id: "b" }, { id: "c" }, { id: "x", pin: "last" }], wires("a>b", "b>c"));
+  assert.equal(at.get("x")?.x, Math.max(...[...at.values()].map((p) => p.x)));
+  const first = layoutGraph([{ id: "a" }, { id: "b" }, { id: "y", pin: "first" }], wires("a>b", "b>y"));
+  assert.equal(first.get("y")?.x, 0);
+});
+
+test("nothing to lay out, and wires to blocks that aren't there, are ignored", () => {
+  assert.equal(layoutGraph([], wires("a>b")).size, 0);
+  assert.deepEqual(plain(layoutGraph(nodes("a"), wires("a>ghost", "ghost>a"))), { a: { x: 0, y: 0 } });
+});
+
+test("countCrossings counts each pair of wires that cross between two columns, at their ports", () => {
+  const y = new Map([
+    ["a", 0],
+    ["b", 100],
+    ["c", 0],
+    ["d", 100],
+  ]);
+  const sizes = new Map(["a", "b", "c", "d"].map((id) => [id, { width: W, height: 50 }]));
+  const columns = [
+    ["a", "b"],
+    ["c", "d"],
+  ];
+  assert.equal(countCrossings(columns, wires("a>c", "b>d"), y, sizes), 0);
+  assert.equal(countCrossings(columns, wires("a>d", "b>c"), y, sizes), 1);
+  // at the ports, not the blocks' middles: a to d and b to c cross by the blocks, but a's port is high on it (10) and
+  // c's low on it (120, under d's at 100), so the wires don't
+  assert.equal(
+    countCrossings(
+      columns,
+      [
+        { source: "a", target: "d", sourceOffset: 10, targetOffset: 0 },
+        { source: "b", target: "c", sourceOffset: 0, targetOffset: 120 },
+      ],
+      y,
+      sizes,
+    ),
+    0,
+  );
+  assert.equal(countCrossings([["a"], ["c"]], wires("c>a"), y, sizes), 0, "a wire back isn't between the two");
+});
