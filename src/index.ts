@@ -121,6 +121,8 @@ export { commandsHeld, holdKeys, holdWindow } from "./holdKeys.ts";
 export type { Menu as CommandMenu } from "./commands.ts";
 export { NumberField, parseNumber } from "./NumberField.tsx";
 export { ExampleBanner } from "./ExampleBanner.tsx";
+export { WebPageBar } from "./WebPageBar.tsx";
+export { PAGE_ROUTE, isWebPage, openInBrowser, pageUrl, webPageItem } from "./webPage.ts";
 export { ExampleOffer } from "./ExampleOffer.tsx";
 export { OfferAdds, PackageOffer, type OfferRow } from "./PackageOffer.tsx";
 export { fuzzy } from "./fuzzy.ts";

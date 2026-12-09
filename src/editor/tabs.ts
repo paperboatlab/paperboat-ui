@@ -153,7 +153,9 @@ export type TabActions = {
   /** Keep the preview (keepTab): with it, the preview's menu starts with Keep open, and Pin keeps it too. */
   keep?: (path: string) => void;
   pin?: (path: string, on: boolean) => void;
-  /** Show the file in the tree. */
+  /** Reveal in Files: show the Files panel through the app's panel fit (`fit.set(id, false)`, so a folded panel opens
+   *  too, not only a hidden one) and pass the tree a new `reveal` ({ path }): FileTree opens the folders down to the
+   *  file, chooses it, scrolls to it and focuses it. */
   reveal?: (path: string) => void;
   /** The app's file menu for this file (REBRAND "File menu", as the tree shows it), without its Open group:
    *  the owning app's group, Rename · Duplicate · Move, Copy link · Copy path, …, Move to trash last. */

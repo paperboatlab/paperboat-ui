@@ -101,9 +101,13 @@ export const FileTree = forwardRef<
     onSelect?: (chosen: FileEntry[]) => void;
     /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
     closed?: boolean;
+    /** Reveal in Files (a tab's menu, a link): a new object for each request. The tree opens the folders down to
+     *  `path` (those the user shut too), chooses its row, scrolls it into view and gives it the focus; a path it
+     *  doesn't list yet waits for the entries that hold it. Showing the panel is the app's (its panel fit's `set`). */
+    reveal?: { path: string };
   }
 >(function FileTree(
-  { entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, onSelect, closed = false },
+  { entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, onSelect, closed = false, reveal },
   ref,
 ) {
   // the folders turned from how they start (open, or closed with `closed`)
@@ -152,6 +156,35 @@ export const FileTree = forwardRef<
     if (at && at !== document.body && at.isConnected) return;
     if (rows.length) focusRow(Math.min(r.index, rows.length - 1));
   }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reveal in Files: open the folders holding the path, choose it, then (once its row is drawn) scroll to it and focus it
+  const revealed = useRef<{ path: string } | undefined>(undefined);
+  const showing = useRef<string | null>(null);
+  useEffect(() => {
+    if (!reveal || revealed.current === reveal || !entries.some((e) => e.path === reveal.path)) return;
+    revealed.current = reveal;
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      for (const f of holdersOf(reveal.path))
+        if (isShut(f, closed, holding, next)) {
+          if (next.has(f)) next.delete(f);
+          else next.add(f);
+        }
+      return next;
+    });
+    anchor.current = reveal.path;
+    setPicked([reveal.path]);
+    showing.current = reveal.path;
+  });
+  useEffect(() => {
+    const p = showing.current;
+    const i = p === null ? -1 : rows.findIndex((r) => r.path === p);
+    if (i < 0) return;
+    showing.current = null;
+    const row = box.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i];
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: "nearest" });
+  });
 
   useImperativeHandle(
     ref,

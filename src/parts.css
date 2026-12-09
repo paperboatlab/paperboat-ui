@@ -280,6 +280,8 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .offer-adds.boxed code { font: var(--size-3xs) var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .example-banner .key { flex: none; max-width: 100%; margin-left: auto; }
 .example-banner .key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* WebPageBar: the same line above a web page's source, without the lock */
+.web-page-bar p { padding-left: 0; text-indent: 0; }
 
 /* a dialog's foot (Dialog foot): a muted line at the keys' left, what they will do */
 .dialog-foot { margin-right: auto; align-self: center; color: var(--text-muted); }

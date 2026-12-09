@@ -28,3 +28,23 @@ export declare class ShotError extends Error {}
  *  through a link, each written whole (to a temporary name, then renamed). Where the folder may not be written (an
  *  example) is the caller's to refuse first. Returns the paths written; throws ShotError on a refused file. */
 export declare function writeShots(root: string, files: readonly { path: string; bytes: Uint8Array }[]): string[];
+
+/** Where a server serves its folder's or hub's files to the browser: `/page/<path>` (webPage.ts's PAGE_ROUTE). */
+export declare const PAGE_ROUTE: "/page/";
+
+/** The file `pathname` (`/page/<path>`) names under `root`, or null: never a hidden name (`.malachite`, `.git`), never
+ *  out of `root` (through a link neither), only a file. */
+export declare function pageFile(root: string, pathname: string): string | null;
+
+/** The headers a page file goes with: its type, a CSP `sandbox` (its scripts can't call the app's API as the app),
+ *  nosniff, no-store; and `Access-Control-Allow-Origin: null` for a module script or fetch from one of this server's
+ *  own pages. */
+export declare function pageHeaders(abs: string, req: import("node:http").IncomingMessage): Record<string, string>;
+
+/** Answer a GET (or HEAD) for `/page/<path>` from `root`, the open folder or hub (none: 404). */
+export declare function servePage(
+  req: import("node:http").IncomingMessage,
+  res: import("node:http").ServerResponse,
+  root: string | null | undefined,
+  pathname: string,
+): void;

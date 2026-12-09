@@ -81,3 +81,97 @@ export function writeShots(root, files) {
   }
   return files.map((f) => f.path);
 }
+
+// ── a web page in the open folder or hub, for the user's browser (webPage.ts) ──
+
+/** Where a server serves its folder's or hub's files to the browser: `/page/<path>`, so a page's relative links,
+ *  pictures and scripts resolve beside it. webPage.ts's PAGE_ROUTE is the same. */
+export const PAGE_ROUTE = "/page/";
+
+const PAGE_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".xml": "application/xml",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".wasm": "application/wasm",
+  ".pdf": "application/pdf",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+};
+
+/** The file `pathname` (`/page/<path>`, as the request has it) names under `root`, or null: never a hidden name (a
+ *  segment starting with a dot: `.malachite`, `.git`), never out of `root`, through a link neither, only a file. */
+export function pageFile(root, pathname) {
+  if (!pathname.startsWith(PAGE_ROUTE)) return null;
+  let parts;
+  try {
+    parts = pathname.slice(PAGE_ROUTE.length).split("/").map(decodeURIComponent);
+  } catch {
+    return null;
+  }
+  if (!parts.length || parts.some((p) => !p || p.startsWith(".") || p.includes("\\") || p.includes("\0"))) return null;
+  try {
+    const real = fs.realpathSync(root),
+      abs = fs.realpathSync(path.join(real, ...parts));
+    return abs.startsWith(real + path.sep) && fs.statSync(abs).isFile() ? abs : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The headers a page file goes with. The page is sandboxed (CSP `sandbox` without allow-same-origin): its scripts run
+ *  in an origin of their own, so they can't call the app's API as the app; the files beside it still load. Its module
+ *  scripts and fetches are CORS requests from that origin (`Origin: null`): they are let in when the request comes from
+ *  one of this server's own pages (its Referer on this host), never from another site's. */
+export function pageHeaders(abs, req) {
+  const h = {
+    "content-type": PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
+    "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+    "x-content-type-options": "nosniff",
+    "cache-control": "no-store",
+  };
+  let from = "";
+  try {
+    from = new URL(req.headers.referer ?? "").host;
+  } catch {}
+  if (req.headers.origin === "null" && from && from === req.headers.host) h["access-control-allow-origin"] = "null";
+  return h;
+}
+
+/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders, or 404. */
+export function servePage(req, res, root, pathname) {
+  const abs = root ? pageFile(root, pathname) : null;
+  if (!abs) {
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    res.end("Not found");
+    return;
+  }
+  res.writeHead(200, { ...pageHeaders(abs, req), "content-length": fs.statSync(abs).size });
+  if (req.method === "HEAD") res.end();
+  else
+    fs.createReadStream(abs)
+      .on("error", () => res.destroy())
+      .pipe(res);
+}
