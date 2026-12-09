@@ -83,6 +83,7 @@ test("layers2d computes bounds and hover/cursor readouts across inline and typed
       ny: 2,
       z: new Float32Array([10, 20, 30, 40]),
       colormap: "viridis",
+      colorrange: [10, 40],
     },
     { kind: "lines", label: "off", hidden: true, x: [-100, 100], y: [-100, 100] },
   ];

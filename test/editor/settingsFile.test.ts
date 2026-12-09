@@ -60,6 +60,8 @@ test("the schema's editor defaults are the editor's, and a change is the keys th
     ["editor.fontSize", FONT_SIZES],
     ["editor.lineHeight", LINE_HEIGHTS],
     ["editor.tabSize", TAB_SIZES],
-  ] as const)
-    assert.deepEqual(SETTINGS.find((s) => s.key === key)?.values, list, key);
+  ] as const) {
+    const setting = SETTINGS.find((s) => s.key === key);
+    assert.deepEqual(setting && "values" in setting ? setting.values : undefined, list, key);
+  }
 });

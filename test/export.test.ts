@@ -107,6 +107,7 @@ test("commands: what Ctrl K lists, its menu path, keys and when; the quiet ones 
       noun: "script",
       workspace: null,
       file: false,
+      hubs: false,
       recent: [],
       onNew: none,
       onOpenFile: none,

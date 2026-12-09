@@ -50,8 +50,8 @@ test("geometry: rotateIcon rotates graphics and ports", () => {
       },
     ],
     ports: [
-      { id: "p", side: "left", at: 50 },
-      { id: "n", side: "right", at: 50 },
+      { id: "p", class: "Pin", side: "left", at: 50 },
+      { id: "n", class: "Pin", side: "right", at: 50 },
     ],
   };
 
@@ -86,8 +86,8 @@ test("geometry: rotateIcon rotates graphics and ports", () => {
       },
     ],
     ports: [
-      { id: "top_p", side: "top", at: 50 },
-      { id: "bot_n", side: "bottom", at: 50 },
+      { id: "top_p", class: "Pin", side: "top", at: 50 },
+      { id: "bot_n", class: "Pin", side: "bottom", at: 50 },
     ],
   };
   const vertFlipped = rotateIcon(verticalIcon, { mirror: true, rotation: 180 });

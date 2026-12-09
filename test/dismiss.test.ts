@@ -8,12 +8,13 @@ const inside =
   (t: EventTarget | null) =>
     ids.includes((t as unknown as { id: string })?.id);
 
-const layer = (id: string, contains: DismissLayer["contains"], extra: Partial<DismissLayer> = {}): DismissLayer => ({
+// a layer named for the reader, its defaults those of a popover
+const layer = (_name: string, contains: DismissLayer["contains"], extra: Partial<DismissLayer> = {}): DismissLayer => ({
   contains,
   outside: true,
   escape: true,
   close: () => undefined,
-  ...(extra as Omit<DismissLayer, "contains">),
+  ...extra,
 });
 
 test("dismissOnPress closes every layer above the surface that was pressed", () => {

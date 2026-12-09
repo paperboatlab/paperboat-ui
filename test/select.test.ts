@@ -29,16 +29,5 @@ test("letters typed pick by name, as a native select's: the next match, a repeat
   assert.equal(typeAhead(o, "vv", 3), 1, "a repeated letter goes round");
   assert.equal(typeAhead(o, "ve", 0), 3);
   assert.equal(typeAhead(o, "x", 0), -1);
-  assert.equal(
-    typeAhead(
-      [
-        { value: 1, label: "Vim", disabled: true },
-        { value: 2, label: "Vi" },
-      ],
-      "v",
-      1,
-    ),
-    1,
-    "never a disabled one",
-  );
+  assert.equal(typeAhead([{ label: "Vim", disabled: true }, { label: "Vi" }], "v", 1), 1, "never a disabled one");
 });

@@ -3,7 +3,7 @@
 // arrow takes two clicks, Ctrl Z undoes, and Retake's ways on for a mark whose part is gone.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Rect, SceneMark as Mark, Suggestion } from "../src/annotate/index.ts";
+import type { SceneMark as Mark, Suggestion } from "../src/annotate/index.ts";
 import {
   commit,
   history,
