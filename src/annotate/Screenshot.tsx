@@ -9,10 +9,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Command } from "../commands.ts";
 import { Segmented, Switch } from "../controls.tsx";
 import { Dialog } from "../Dialog.tsx";
+import { kitToast } from "../catalogue.ts";
 import type { ToastNews } from "../toast.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import {
+  CaptureNotThisTab,
   CaptureRefused,
   captureFrames,
   copyImage,
@@ -393,7 +395,13 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
   const [shot, setShot] = useState<Shot | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [trouble, setTrouble] = useState<{ refused: boolean; why: string; options: ShotOptions } | null>(null);
+  // `other`: what the browser shared instead of this tab (paperboat-ui#274), in the catalogue's words
+  const [trouble, setTrouble] = useState<{
+    refused: boolean;
+    why: string;
+    options: ShotOptions;
+    other?: ToastNews;
+  } | null>(null);
   const shotRef = useRef(shot);
   shotRef.current = shot;
 
@@ -422,7 +430,9 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       });
     } catch (e) {
       const refused = e instanceof CaptureRefused || ["NotAllowedError", "AbortError"].includes((e as Error).name);
-      setTrouble({ refused, why: (e as Error).message, options });
+      const other =
+        e instanceof CaptureNotThisTab ? kitToast("kit.msg.capture-not-this-tab", { surface: e.surface }) : undefined;
+      setTrouble({ refused, why: (e as Error).message, options, other });
       return null;
     } finally {
       source?.stop();
@@ -662,12 +672,19 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
             </>
           }
         >
-          <p className="shot-trouble">
-            <b>{trouble.refused ? "The browser didn't share the window" : "Nothing was captured"}</b>
-            {trouble.refused
-              ? "Nothing was captured. Try again: the browser will ask again, and a page can see itself only after you say yes."
-              : trouble.why}
-          </p>
+          {trouble.other ? (
+            <p className="shot-trouble" data-msg={trouble.other.msg}>
+              <b>{trouble.other.title}</b>
+              {trouble.other.detail}
+            </p>
+          ) : (
+            <p className="shot-trouble">
+              <b>{trouble.refused ? "The browser didn't share the window" : "Nothing was captured"}</b>
+              {trouble.refused
+                ? "Nothing was captured. Try again: the browser will ask again, and a page can see itself only after you say yes."
+                : trouble.why}
+            </p>
+          )}
         </Dialog>
       )}
       {shot && open && frame && !capturing && (
