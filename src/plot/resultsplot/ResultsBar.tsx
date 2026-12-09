@@ -1,6 +1,6 @@
 // ResultsPlot's bar (the mockup's): the mode (time, x–y, fft), the cursors, the zoom and pan tools and Home, then at
-// the right the signals (the picker), + compare and ⋯ (axes or lanes, the grid, the file's saved views, Save view;
-// the Export items join it in stage 8). Keys from shortcuts.toml's plot rows: C, Z, G, A or Home. A live run adds
+// the right the signals (the picker), + compare and ⋯ (axes or lanes, the grid, the file's saved views, Save view,
+// then Export › and Import ›, ResultsExport.tsx). Keys from shortcuts.toml's plot rows: C, Z, G, A or Home. A live run adds
 // its status, freeze (F) and the trigger (T) after Home, and its window (the last seconds, or the whole run) in ⋯.
 import { useRef, useState } from "react";
 import { Segmented } from "../../controls/controls.tsx";
@@ -49,6 +49,8 @@ export type ResultsBarProps = {
   onSaveView?: () => void;
   onCompare?: () => void;
   live?: LiveBar;
+  /** ⋯ › Export and Import (ResultsExport.tsx). */
+  exports?: readonly MenuEntry[];
 };
 
 export function ResultsBar(p: ResultsBarProps) {
@@ -88,6 +90,7 @@ export function ResultsBar(p: ResultsBarProps) {
     });
   });
   if (p.onSaveView) more.push({ id: "save-view", label: "Save view", run: p.onSaveView });
+  if (p.exports?.length) more.push("-", ...p.exports);
   return (
     <div className="pb-results-bar" onPointerDown={(e) => e.stopPropagation()}>
       <Segmented

@@ -22,3 +22,12 @@ export function plotKey(e: {
   const keys: Record<string, PlotKey> = { z: "zoom", c: "cursors", g: "grid", a: "home", f: "freeze", t: "trigger" };
   return keys[k] ?? null;
 }
+
+/** Copy picture (Ctrl Shift C, shortcuts.toml): the plot's picture to the clipboard. */
+export const isCopyPicture = (e: {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
+  altKey?: boolean;
+}) => !!(e.ctrlKey || e.metaKey) && !!e.shiftKey && !e.altKey && e.key.toLowerCase() === "c";
