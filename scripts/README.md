@@ -7,3 +7,5 @@
 | `check-marks.sh` | fails when `src/marks.ts` is not what `marks.py` writes (pixels compared) | CI, on every pull request |
 | `icons.py` | writes `src/icons.ts` from the icon registry | `npm run icons` |
 | `fonts.py <SchibstedGrotesk[wght].ttf>` | writes `src/fonts/schibsted-grotesk.woff2`: the Latin subset, and a `tnum` that keeps only the digits (fontTools) | after a new Schibsted Grotesk release; `test/fonts.test.ts` checks the result |
+| `graph-record.ts [--before <ref>] [--sizes 200,1000,3000] [--themes light,dark] [--out <dir>]` | films the note graph on generated hubs frame by frame in headless Chromium (`demo/graph.html?frames`): the opening breath, a drag, the rest; with `--before`, that ref's force layout too | before and after a change to `src/graph/` (malachite#253) |
+| `graph-gif.py <films dir> [scale]` | makes a GIF per film from `graph-record.ts`'s frames, before and after side by side (Pillow) | after `graph-record.ts` |

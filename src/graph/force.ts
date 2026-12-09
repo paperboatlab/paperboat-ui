@@ -3,7 +3,7 @@
 // dots overlap. Linked notes gather into clusters and the clusters push apart. The motion cools until it
 // rests. Notes start on a spiral in link order (a note's neighbours beside it), so the layout has little to undo
 // and a graph always opens the same way; a node kept from the last layout keeps its place, and a new one starts
-// beside a known neighbour. A big hub takes fewer, coarser steps: 3000 notes lay out in about a second.
+// beside a known neighbour. A big hub takes fewer, coarser steps unseen: 3000 notes lay out in about a second.
 // Given its labels' sizes, each note's footprint (its dot and the label under it) keeps clear of the others',
 // so a long label never runs under a neighbour.
 import {
@@ -24,13 +24,32 @@ const REPEL = -220; // how hard two notes push apart (d3: falls off with distanc
 const REACH = 1200; // repulsion stops past this: far clusters don't fling each other off
 const LENGTH = 46; // a link's rest length
 const GRAVITY = 0.015; // the pull to the middle, so islands and unlinked notes stay in view
+// the motion as it shows (malachite#253; Logseq's graph was the model): one step a frame, damped heavily enough
+// that a note glides in without overshooting (less damped, the footprints' push and the links' pull made dense
+// clusters shake); a drag warms only the notes near the held one; the end eases to a stop, not a freeze mid-glide
+const DAMP = 0.6; // velocityDecay: the share of a note's speed lost each step (d3's default 0.4; Logseq 0.5)
+const THETA = 0.9; // Barnes–Hut on the frames shown (coarser, the repulsion flickers as notes cross the tree)
+const HEAT = 0.05; // how warm a drag keeps the notes near it
+const HOPS = 3; // a drag moves the notes this many links from the held one, each link 0.6 as much
+const CALM = 90; // steps from letting go of a drag to cooled (1.5 s at 60 frames)
+const GRACE = 45; // once cooled, steps at the usual damping (the footprints finish freeing overlaps)...
+const EASE = 0.9; // ...then each step keeps this share less of its speed...
+const STILL = 0.05; // ...until no note moves more than this a step (or 120 steps on): at rest
 
 export class Force {
   nodes: SimNode[];
   /** Each link's two ends, resolved: what the picture draws. */
   pairs: [SimNode, SimNode][];
   private sim: Simulation<SimNode, undefined>;
+  private repel;
   private decay: number;
+  /** Each note's neighbours (indices into `nodes`). */
+  private near: number[][];
+  /** From a drag until rest: how freely each note moves (by its links from the held one), and which was held. */
+  private weight: Float64Array | null = null;
+  private held = -1;
+  /** Steps since the layout cooled. */
+  private easing = 0;
 
   /** `label`: the size of a note's label, drawn centred under its dot (layout units). */
   constructor(
@@ -46,19 +65,25 @@ export class Force {
       .filter((l) => l.source !== l.target && by.has(l.source) && by.has(l.target))
       .map((l) => ({ source: l.source, target: l.target }));
     place(this.nodes, known, by);
+    const index = new Map(this.nodes.map((m, i) => [m.id, i]));
+    this.near = this.nodes.map(() => []);
+    for (const l of known) {
+      this.near[index.get(l.source)!].push(index.get(l.target)!);
+      this.near[index.get(l.target)!].push(index.get(l.source)!);
+    }
     const n = this.nodes.length,
       steps = n < 1000 ? 300 : n < 3000 ? 200 : 120;
     this.decay = 1 - Math.pow(0.001, 1 / steps);
+    // unseen, a big hub lays out on a coarser tree (faster); the frames shown use THETA
+    this.repel = forceManyBody<SimNode>()
+      .strength(REPEL)
+      .distanceMax(REACH)
+      .theta(n > 1000 ? 1.2 : THETA);
     this.sim = forceSimulation(this.nodes)
       .stop()
       .alphaDecay(this.decay)
-      .force(
-        "repel",
-        forceManyBody<SimNode>()
-          .strength(REPEL)
-          .distanceMax(REACH)
-          .theta(n > 1000 ? 1.2 : 0.9),
-      )
+      .velocityDecay(DAMP)
+      .force("repel", this.repel)
       .force(
         "link",
         forceLink<SimNode, { source: string | SimNode; target: string | SimNode }>(known)
@@ -72,15 +97,33 @@ export class Force {
         "apart",
         n > 2000 ? null : label ? footprints(radius, label) : forceCollide<SimNode>((m) => radius(m.id) + 3),
       );
+    // last: in a drag, each note's step weighed by how near it is to the held one (the far ones keep still)
+    this.sim.force("near", () => {
+      const w = this.weight;
+      if (w)
+        for (let i = 0; i < w.length; i++) {
+          this.nodes[i].vx! *= w[i];
+          this.nodes[i].vy! *= w[i];
+        }
+    });
     this.pairs = known.map((l) => [l.source as unknown as SimNode, l.target as unknown as SimNode]);
     if (from && ids.length && ids.every((id) => from.has(id))) this.sim.alpha(0); // a known layout shows as it was left
   }
 
-  /** One step; false once the layout has come to rest. */
+  /** One step; false once the layout has come to rest: cooled, and then eased to a stop (no note moving more
+   *  than STILL a step), not frozen mid-glide. */
   step(): boolean {
+    if (this.sim.alpha() <= this.sim.alphaMin())
+      this.sim.velocityDecay(1 - (1 - DAMP) * EASE ** Math.max(0, ++this.easing - GRACE));
     this.sim.tick();
     if (this.sim.alpha() > this.sim.alphaMin()) return true;
-    this.sim.alphaDecay(this.decay); // after a breath, the usual cooling
+    let most = 0;
+    for (const m of this.nodes) if (m.fx == null) most = Math.max(most, Math.hypot(m.vx!, m.vy!)); // this step's move
+    if (most > STILL && this.easing < GRACE + 75) return true;
+    for (const m of this.nodes) m.vx = m.vy = 0;
+    this.easing = 0;
+    this.weight = null;
+    this.sim.velocityDecay(DAMP).alphaDecay(this.decay); // after a breath or a drag, the usual cooling
     return false;
   }
 
@@ -96,6 +139,7 @@ export class Force {
       n.y -= (n.y - cy) * by;
     }
     const a = 0.1;
+    this.repel.theta(THETA);
     this.sim.alpha(a).alphaDecay(1 - Math.pow(this.sim.alphaMin() / a, 1 / steps));
   }
 
@@ -106,18 +150,44 @@ export class Force {
     return false;
   }
 
-  /** Moves a node by hand (a drag): it stays where it is put while held, and the rest follows. */
+  /** Moves a node by hand (a drag): it stays where it is put while held, and the notes near it follow, those
+   *  further along its links less; the rest of the graph keeps still. */
   hold(id: string, x: number, y: number) {
-    const n = this.nodes.find((m) => m.id === id);
-    if (!n) return;
+    const i = this.nodes.findIndex((m) => m.id === id);
+    if (i < 0) return;
+    const n = this.nodes[i];
     n.fx = n.x = x;
     n.fy = n.y = y;
-    this.sim.alphaDecay(this.decay).alphaTarget(0.25).alpha(Math.max(this.sim.alpha(), 0.25));
+    if (!this.weight || this.held !== i) this.weight = this.around((this.held = i));
+    this.repel.theta(THETA);
+    this.easing = 0;
+    this.sim.velocityDecay(DAMP).alphaTarget(HEAT).alpha(Math.max(this.sim.alpha(), HEAT));
   }
+  /** Lets go of a held node: the notes near it settle, at rest in about CALM steps. */
   release(id: string) {
     const n = this.nodes.find((m) => m.id === id);
     if (n) n.fx = n.fy = null;
-    this.sim.alphaTarget(0);
+    this.sim.alphaTarget(0).alphaDecay(1 - Math.pow(this.sim.alphaMin() / Math.max(this.sim.alpha(), HEAT), 1 / CALM));
+  }
+
+  /** How freely each note moves while note `i` is dragged: 1 for it and its neighbours, 0.6 less each link
+   *  further, nothing past HOPS links (the layout cools as Logseq drags: the near ones move, the far ones not). */
+  private around(i: number) {
+    const w = new Float64Array(this.nodes.length),
+      depth = new Int32Array(this.nodes.length).fill(-1),
+      queue = [i];
+    depth[i] = 0;
+    for (let q = 0; q < queue.length; q++) {
+      const a = queue[q];
+      w[a] = 0.6 ** Math.max(0, depth[a] - 1);
+      if (depth[a] < HOPS)
+        for (const b of this.near[a])
+          if (depth[b] < 0) {
+            depth[b] = depth[a] + 1;
+            queue.push(b);
+          }
+    }
+    return w;
   }
 }
 
