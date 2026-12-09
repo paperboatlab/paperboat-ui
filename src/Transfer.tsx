@@ -6,7 +6,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Segmented } from "./controls.tsx";
 import { Dialog } from "./Dialog.tsx";
-import { fileIconFor } from "./files/types.ts";
+import { fileIconFor } from "./fileTypes.ts";
 import { Icon } from "./Icon.tsx";
 import { Key } from "./Key.tsx";
 import { SettingRow, SettingsSection } from "./Settings.tsx";

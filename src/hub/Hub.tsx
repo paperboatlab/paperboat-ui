@@ -8,10 +8,21 @@ import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
 import { Segmented, Switch } from "../controls.tsx";
 import { SPIN_AFTER, Spinner, useAfter } from "../Spinner.tsx";
-import { isOpening, type Opening } from "../workspace/workspace.ts";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
-import { byParent, folderOf, hubStatus, hubWhere, opens, pickable, PLACE_NAMES, saveName, type Hub } from "./hub.ts";
-import { fileIconFor } from "../files/types.ts";
+import {
+  byParent,
+  folderOf,
+  hubStatus,
+  hubWhere,
+  isOpening,
+  opens,
+  pickable,
+  PLACE_NAMES,
+  saveName,
+  type Hub,
+  type Opening,
+} from "./hub.ts";
+import { fileIconFor } from "../fileTypes.ts";
 
 /** Malachite's mark in line (the registry's mark-malachite: a hub), in its file colour. */
 export function HubMark({ size = 16 }: { size?: number }) {

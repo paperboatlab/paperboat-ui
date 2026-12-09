@@ -10,37 +10,31 @@ import {
   useRef,
   useState,
   type DragEvent,
-  type ReactNode,
 } from "react";
 
 import { Icon } from "../Icon.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
 import { pageZoom } from "../scale.ts";
-import { fileIconFor } from "./types.ts";
-import { choose, dropTarget, holdersOf, isShut, parentsOf, visible, within, type ChooseHow } from "./tree.ts";
+import { fileIconFor } from "../fileTypes.ts";
+import {
+  type ChooseHow,
+  choose,
+  dropTarget,
+  type FileEntry,
+  holdersOf,
+  isShut,
+  parentsOf,
+  visible,
+  within,
+} from "./tree.ts";
+
+export type { FileEntry };
 
 /** A menu at the pointer (screen pixels), kept on screen; `w`, `h` its room in the page's pixels. */
 const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) => ({
   left: Math.min(x / z, innerWidth / z - w),
   top: Math.min(y / z, innerHeight / z - h),
 });
-
-export type FileEntry = {
-  path: string;
-  name: string;
-  /** 0 for a root row, +1 per folder level. */
-  depth: number;
-  kind: "folder" | "file";
-  /** A host-drawn glyph that replaces the file type's icon (Articula's class kinds, a language mark). */
-  glyph?: ReactNode;
-  /** A short right-hand label ("jl", "package", …). */
-  badge?: string;
-  /** The entry it belongs under (a flow's station, by path): the picker's "By station" view. `null`: it
-   *  should have one, but it wasn't found (it shows under the orphans' group). */
-  parent?: string | null;
-  /** A short warning on the row ("pump-rig 0.1.0 not found"), with the warning icon; never red. */
-  warn?: string;
-};
 
 export type FileLabels = {
   newFile?: string;

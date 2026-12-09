@@ -5,8 +5,8 @@ import { Switch } from "../controls.tsx";
 import { Select } from "../Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { KEYMAPS } from "./settings.ts";
-import { SETTINGS } from "../workspace/settings.ts";
-import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "./sizes.ts";
+import { SETTINGS } from "../settingsSchema.ts";
+import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "../editorChoices.ts";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
 
@@ -25,7 +25,7 @@ export function EditorSettingsPane({
 }) {
   const set = <K extends keyof EditorSettings>(key: K, value: EditorSettings[K]) =>
     onSettings({ ...settings, [key]: value });
-  // the choices settings.json takes (sizes.ts), the same list the docs' export shows
+  // the choices settings.json takes (editorChoices.ts), the same list the docs' export shows
   const choose = <K extends "fontSize" | "lineHeight" | "tabSize">(
     key: K,
     label: string,

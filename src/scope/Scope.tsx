@@ -13,7 +13,7 @@
 import { useDismiss } from "../dismiss.tsx";
 import { Icon } from "../Icon.tsx";
 import { Select } from "../Select.tsx";
-import { seriesColor, token } from "../plot/tokens.ts";
+import { seriesColor, token } from "../drawTokens.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";

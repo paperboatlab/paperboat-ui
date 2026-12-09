@@ -57,6 +57,9 @@ export const HELP_DOCS = "https://paperboatlab.org/docs/";
 export const HELP_ID = /^[a-z][a-z0-9-]*\.(panel|dialog|page|msg)\.[a-z0-9]+(-[a-z0-9]+)*$/;
 export type HelpKind = "panel" | "dialog" | "page" | "message";
 
+/** One help id of the app's interface: `parent`, a panel inside a page or a tab in a dialog. In window order. */
+export type HelpEntry = { id: string; kind: Exclude<HelpKind, "message">; title: string; parent?: string };
+
 /** The docs' page for a help id: `version` is the app's release, or "next" for a build that isn't one. */
 export function helpUrl(app: string, version: string, id: string, base = HELP_DOCS): string {
   return `${base}${encodeURIComponent(app)}/${encodeURIComponent(version || "next")}/help/${encodeURIComponent(id)}.html`;

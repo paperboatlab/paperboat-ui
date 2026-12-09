@@ -2,7 +2,7 @@
 // from the same lists the file icons use, so an app's "show it as media" and its icon never disagree.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AUDIO_EXTS, extOf, fileIconFor, IMAGE_EXTS, mediaOf, VIDEO_EXTS } from "../src/files/types.ts";
+import { AUDIO_EXTS, extOf, fileIconFor, IMAGE_EXTS, mediaOf, VIDEO_EXTS } from "../src/fileTypes.ts";
 
 test("a path's extension: the last name's, lower case; none for a folder's dot or a dotfile", () => {
   assert.equal(extOf("notes/Plot.PNG"), "png");

@@ -83,7 +83,7 @@ test("the scope imports only React, uPlot and the kit's own token reader, dismis
         from.startsWith("uplot/") ||
         (from === "../widget.ts" && type) ||
         (from === "@paperboat/host" && type) ||
-        ["../plot/tokens.ts", "../dismiss.tsx", "../Icon.tsx", "../Select.tsx", "../format.ts"].includes(from);
+        ["../drawTokens.ts", "../dismiss.tsx", "../Icon.tsx", "../Select.tsx", "../format.ts"].includes(from);
       assert.ok(ok, `${file} imports ${from}`);
     }
   }

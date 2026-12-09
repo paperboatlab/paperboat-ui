@@ -63,12 +63,12 @@
       "default": "./src/palette.ts"
     },
     "./export": {
-      "types": "./src/export.ts",
-      "default": "./src/export.ts"
+      "types": "./src/export/docs.ts",
+      "default": "./src/export/docs.ts"
     },
     "./export/files": {
-      "types": "./src/exportFiles.d.ts",
-      "default": "./src/exportFiles.js"
+      "types": "./src/export/files.d.ts",
+      "default": "./src/export/files.js"
     },
     "./flowfile": {
       "types": "./src/flowfile.ts",

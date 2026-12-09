@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_EDITOR_SETTINGS } from "../../src/editor/settings.ts";
 import { editorFromToml, editorOf, editorPatch } from "../../src/editor/useEditorSettings.ts";
-import { parseSettings, SETTINGS } from "../../src/workspace/settings.ts";
-import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES } from "../../src/editor/sizes.ts";
+import { SETTINGS } from "../../src/settingsSchema.ts";
+import { parseSettings } from "../../src/workspace/settings.ts";
+import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES } from "../../src/editorChoices.ts";
 
 const TOML = `[ui]
 theme = "dark"
@@ -53,7 +54,7 @@ test("the schema's editor defaults are the editor's, and a change is the keys th
   // a theme no longer built in, and not the user's: the default
   assert.equal(editorOf(parseSettings({ "editor.theme": "ink" })).theme, DEFAULT_EDITOR_SETTINGS.theme);
   assert.equal(editorOf(parseSettings({ "editor.keymap": "emacs", "editor.fontSize": 99 })).keymap, "standard");
-  // the sizes the file takes are the ones Settings › Editor offers (editor/sizes.ts)
+  // the sizes the file takes are the ones Settings › Editor offers (editorChoices.ts)
   assert.equal(editorOf(parseSettings({ "editor.fontSize": 14 })).fontSize, 14);
   assert.equal(editorOf(parseSettings({ "editor.fontSize": 32 })).fontSize, DEFAULT_EDITOR_SETTINGS.fontSize);
   for (const [key, list] of [

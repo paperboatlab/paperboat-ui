@@ -2,7 +2,7 @@
 export { FileRail } from "./FileRail.tsx";
 export { FileTree } from "./FileTree.tsx";
 export type { FileActions, FileEntry, FileLabels, FileTreeHandle, OpenWay } from "./FileTree.tsx";
-export { extOf, fileIconFor, mediaOf, AUDIO_EXTS, IMAGE_EXTS, VIDEO_EXTS, type FileTone } from "./types.ts";
+export { extOf, fileIconFor, mediaOf, AUDIO_EXTS, IMAGE_EXTS, VIDEO_EXTS, type FileTone } from "../fileTypes.ts";
 export { choose, dropTarget, parentsOf, type ChooseHow } from "./tree.ts";
 export {
   FileHistory,

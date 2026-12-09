@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Icon } from "../Icon.tsx";
 import { RemoveKey } from "../Key.tsx";
 import type { MenuEntry } from "../Menu.tsx";
-import { fileIconFor } from "../files/types.ts";
+import { fileIconFor } from "../fileTypes.ts";
 import { TabMenu } from "./TabMenu.tsx";
 import { revealDelta } from "./tabs.ts";
 

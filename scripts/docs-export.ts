@@ -1,6 +1,6 @@
 // npm run docs:export [-- --check]: the kit's own export for the platform's docs (docs/export.md): the commands and keys
 // every app gets from the kit, every app's settings, and the kit's messages, in docs/export/. --check: fails when a
-// file differs from what the code makes now, is missing or is left over (CI), and writes nothing (src/exportFiles.js).
+// file differs from what the code makes now, is missing or is left over (CI), and writes nothing (src/export/files.js).
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fileMenu } from "../src/workspace/workspace.ts";
@@ -12,8 +12,8 @@ import { helpCommand } from "../src/help.ts";
 import { searchCommand } from "../src/commands.ts";
 import { screenshotCommands } from "../src/annotate/screenshot.ts";
 import { KIT_MESSAGES } from "../src/catalogue.ts";
-import { docsExport } from "../src/export.ts";
-import { writeExport } from "../src/exportFiles.js";
+import { docsExport } from "../src/export/docs.ts";
+import { writeExport } from "../src/export/files.js";
 
 const none = () => {};
 const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };

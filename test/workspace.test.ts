@@ -4,7 +4,6 @@ import { keyAction, type Command } from "../src/commands.ts";
 import {
   addRecent,
   fileMenu,
-  isOpening,
   parseRecent,
   recentFor,
   recentMenu,
@@ -20,9 +19,10 @@ import {
   parseSettings,
   settingPatch,
   takes,
-  SETTINGS,
   type SettingsIO,
 } from "../src/workspace/settings.ts";
+import { isOpening } from "../src/hub/hub.ts";
+import { SETTINGS } from "../src/settingsSchema.ts";
 
 const R = (kind: RecentEntry["kind"], path: string, at: number, app?: string): RecentEntry => ({ kind, path, at, app });
 const store = {

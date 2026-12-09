@@ -1,5 +1,5 @@
 // An app's way into its docs (appDocs.ts), its catalogue's lookups (messages-server.js, the server's too), the docs
-// version a build opens and a C++ server's messages header (exportFiles.js): the behaviour every app shares, once.
+// version a build opens and a C++ server's messages header (export/files.js): the behaviour every app shares, once.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { appDocs } from "../src/appDocs.ts";
 import { catalogue } from "../src/messages-server.js";
-import { cppMessages, docsVersion, runDocsExport } from "../src/exportFiles.js";
+import { cppMessages, docsVersion, runDocsExport } from "../src/export/files.js";
 import type { MessageSpec } from "../src/catalogue.ts";
 
 const MESSAGES = [

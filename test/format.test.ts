@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { formatBytes, formatNumber, minus, MINUS } from "../src/format.ts";
 import { runtimeLine } from "../src/runtimes.ts";
 import { valueText } from "../src/variables.ts";
-import { matrixPeek } from "../src/canvas/bindings.ts";
+import { matrixPeek } from "../src/matrix.ts";
 import { graphValue } from "../src/plot/readout.ts";
 
 test("a number's minus becomes the true minus (U+2212), the exponent's too; other hyphens stay", () => {
