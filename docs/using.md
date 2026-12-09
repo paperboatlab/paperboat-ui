@@ -64,6 +64,30 @@ Toolkits installed beside an app can bring UI of their own (a Board face, a pane
    entry per shared module (`shared/<specifier>.js`, built with `splitting: true` so the page and its parts share one
    copy) and the `<script type="importmap">` for its `index.html`.
 
+## Screenshot and annotate
+
+The kit holds the whole of Screenshot and annotate (Alt S): the capture dialog, the browser's capture, the annotate
+window with marks anchored on the app's parts, Copy, Retake, and Save into the open folder's `screenshots/` with a
+scene file Shots reads. An app only wires it in:
+
+```tsx
+import { useScreenshot } from "@paperboatlab/ui/annotate";
+
+const shot = useScreenshot({
+  app: "julix",
+  folder: folderName,
+  save: folder ? (files) => writeFiles(files) : null, // each { path, data: Blob }, relative to the open folder
+  setup: () => ({ open: { file: openFile } }),         // what Shots needs to open the same view
+  notify: toasts.show,
+});
+// shot.commands go into the app's command list; {shot.element} into its tree.
+```
+
+Marks find their parts by help id first (`data-help`), then by role and label, so Retake keeps them on their parts.
+The scene format is Shots' version 1; `@paperboatlab/ui/annotate/core` is its parser and runner without React, and
+`installSceneRunner()` puts the runner on `window.paperboatScenes` for Shots to call. In Electron, the window's
+session needs a `setDisplayMediaRequestHandler` that grants the window's own frame.
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the

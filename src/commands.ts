@@ -290,6 +290,11 @@ export function ownKeys(target: EventTarget | null): boolean {
   return !!(target as HTMLElement | null)?.closest?.("[data-own-keys]");
 }
 
+/** An Alt key (no Ctrl) a code editor already took for itself: Helix's Alt S and its other selection keys stay the
+ *  editor's while the focus is in it (shortcuts.toml), and the command with the same key is in Ctrl K. */
+export const editorTook = (e: Pick<KeyboardEvent, "defaultPrevented" | "altKey" | "ctrlKey" | "metaKey" | "target">) =>
+  e.defaultPrevented && e.altKey && !e.ctrlKey && !e.metaKey && !!(e.target as Element | null)?.closest?.(".cm-editor");
+
 /**
  * The registry's own shortcuts: every command with a `chord` that is enabled. They work even
  * while typing in a field (a chord with Ctrl or Alt isn't text) and are then not a key for the page.
@@ -306,6 +311,7 @@ export function useShortcuts(commands: Command[]) {
     const go = (c?: Command) => c && !commandsHeld() && isEnabled(c) && c.run(); // none while the window is held (ServerGone)
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ["Control", "Meta", "Shift", "Alt"].includes(e.key)) return;
+      if (editorTook(e)) return;
       clearTimeout(timer);
       const a = keyAction(latest.current, e, first);
       first = undefined;

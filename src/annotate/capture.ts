@@ -1,0 +1,314 @@
+// The capture, in the browser: the window as the user sees it, through the browser's own screen capture of this tab
+// (getDisplayMedia, preferring the current tab; the browser asks every time and no page can skip that). One stream
+// gives every theme: the window flips its theme for a frame, then back. For the docs' size the window is resized
+// for the capture, then back. Each frame keeps the boxes of the parts its marks name and the parts it offers, so
+// the marks stay on parts (Retake). Then the marked image as PNG or WebP: the kit's marks (marksSvg) over the frame,
+// painted with the page's own tokens and fonts, cut to the crop. Browser only; Screenshot.tsx drives it.
+import { anchorKey, suggestInPage, type Anchor, type Rect, type Suggestion } from "./anchor.ts";
+import { marksSvg, type Mark as KitMark } from "./marks.ts";
+import { cropRect, type Drawn } from "./resolve.ts";
+import { findParts } from "./runner.ts";
+import type { Theme } from "./scene.ts";
+
+/** One theme's capture: the frame (a PNG data URL, in CSS pixels), its parts' boxes by anchorKey, what it offers. */
+export type ShotFrame = { theme: Theme; image: string; boxes: Record<string, Rect>; parts: Suggestion[] };
+/** A capture: its size in CSS pixels and a frame per theme, the theme first taken first. */
+export type Captured = { size: [number, number]; frames: ShotFrame[] };
+
+/** Every box a frame knows, by anchorKey: the parts it offers (where a new mark goes) and the ones its marks named. */
+export function frameBoxes(f: Pick<ShotFrame, "boxes" | "parts">): Map<string, Rect> {
+  const m = new Map<string, Rect>(f.parts.map((p) => [anchorKey(p.anchor), p.rect]));
+  for (const [k, r] of Object.entries(f.boxes)) m.set(k, r);
+  return m;
+}
+
+/** The browser's prompt was refused or closed: nothing was captured. */
+export class CaptureRefused extends Error {
+  constructor(message = "The browser didn't share the window") {
+    super(message);
+    this.name = "CaptureRefused";
+  }
+}
+
+/** Where a frame comes from: the tab's stream, or an app's own (Electron's capturePage) or a test's. */
+export type FrameSource = {
+  /** The window now, as a PNG data URL `size` CSS pixels big. */
+  frame: (size: [number, number]) => Promise<string>;
+  stop: () => void;
+};
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** The browser's capture of this tab: asks the user (every time), then gives frames until stopped. */
+export async function tabSource({ pointer = false }: { pointer?: boolean } = {}): Promise<FrameSource> {
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      // the page at its own device pixels (a tab's capture is scaled down to a small default otherwise)
+      video: {
+        displaySurface: "browser",
+        cursor: pointer ? "always" : "never",
+        width: { ideal: Math.round(screen.width * devicePixelRatio) },
+        height: { ideal: Math.round(screen.height * devicePixelRatio) },
+        frameRate: { ideal: 30 },
+      } as MediaTrackConstraints,
+      audio: false,
+      preferCurrentTab: true,
+      selfBrowserSurface: "include",
+      surfaceSwitching: "exclude",
+    } as DisplayMediaStreamOptions);
+  } catch (e) {
+    const name = (e as Error).name;
+    if (name === "NotAllowedError" || name === "AbortError") throw new CaptureRefused();
+    throw e;
+  }
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = stream;
+  await video.play();
+  const one = () =>
+    new Promise<void>((r) => {
+      const v = video as HTMLVideoElement & { requestVideoFrameCallback?: (f: () => void) => number };
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => r());
+      else requestAnimationFrame(() => r());
+      setTimeout(r, 300); // a still window sends no new frame: the last one is the window as it is
+    });
+  // two new frames: the first can be one the browser took before the window changed (a theme, a toast hidden)
+  const fresh = async () => {
+    await one();
+    await one();
+  };
+  // Sharing a tab makes the browser show its own bar ("Sharing this tab"), which resizes the page as it comes: wait
+  // until the page's size holds still and the frames are of that size, so the parts' boxes and the frame agree.
+  const agree = () =>
+    video.videoHeight > 0 &&
+    Math.abs(video.videoWidth / video.videoHeight - innerWidth / (innerHeight || 1)) < 4 / video.videoHeight;
+  for (let i = 0, still = 0, last = ""; i < 30 && still < 3; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const now = `${innerWidth}x${innerHeight}`;
+    still = now === last && agree() ? still + 1 : 0;
+    last = now;
+  }
+  return {
+    frame: async ([w, h]) => {
+      await fresh();
+      for (let i = 0; i < 20 && !agree(); i++) await new Promise((r) => setTimeout(r, 50));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      c.getContext("2d")?.drawImage(video, 0, 0, w, h);
+      return c.toDataURL("image/png");
+    },
+    stop: () => {
+      for (const t of stream.getTracks()) t.stop();
+      video.srcObject = null;
+    },
+  };
+}
+
+/** The theme the window shows: `<html data-theme>`, else the system's. */
+export function showingTheme(): Theme {
+  const t = document.documentElement.dataset.theme;
+  if (t === "light" || t === "dark") return t;
+  return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** The class on `<html>` while a capture runs: toasts hidden (when asked), no transition or caret blinking. */
+export const SHOOTING = "pb-shooting";
+
+/** Resizes the window to `size` (CSS pixels of its page) and gives back the way to its own size; throws if it can't. */
+export type Resize = (size: [number, number]) => Promise<() => Promise<void>>;
+
+/** The window resized from the page (window.resizeTo, which a window the page opened, or an app window, allows). */
+export const resizeWindow: Resize = async ([w, h]) => {
+  const before: [number, number] = [outerWidth, outerHeight];
+  const settled = async () => {
+    for (let i = 0; i < 20; i++) {
+      await wait(50);
+      if (innerWidth === w && innerHeight === h) return true;
+    }
+    return false;
+  };
+  if (innerWidth !== w || innerHeight !== h) {
+    window.resizeTo(w + (outerWidth - innerWidth), h + (outerHeight - innerHeight));
+    if (!(await settled()))
+      throw new Error(
+        `This window can't be resized to ${w} × ${h} (it is ${innerWidth} × ${innerHeight}); take the window's own size, or use Shots for the docs`,
+      );
+  }
+  return async () => {
+    window.resizeTo(...before);
+    await wait(100);
+  };
+};
+
+/**
+ * Captures the window in each theme from `source`: hides what it is asked to (`leaveOut`: toasts), resizes the window
+ * when `size` is given (`resize`), flips the theme for the other one, and keeps, for each frame, the boxes of
+ * `anchors` and the parts on offer. The window comes back as it was, whatever happens.
+ */
+export async function captureFrames({
+  source,
+  themes,
+  anchors = [],
+  size,
+  resize = resizeWindow,
+  leaveOut = true,
+}: {
+  source: FrameSource;
+  themes: Theme[];
+  anchors?: Anchor[];
+  size?: [number, number];
+  resize?: Resize;
+  leaveOut?: boolean;
+}): Promise<Captured> {
+  const root = document.documentElement;
+  const before = root.dataset.theme;
+  root.classList.add(SHOOTING);
+  root.classList.toggle(`${SHOOTING}-quiet`, leaveOut);
+  let restore: (() => Promise<void>) | null = null;
+  try {
+    if (size) restore = await resize(size);
+    const at: [number, number] = [innerWidth, innerHeight];
+    const frames: ShotFrame[] = [];
+    for (const theme of themes) {
+      if (showingTheme() !== theme) root.dataset.theme = theme;
+      await nextFrame();
+      await wait(60); // canvases (plots, the editor) redraw on the theme's change
+      await nextFrame();
+      const { boxes } = findParts(anchors);
+      const parts = suggestInPage();
+      frames.push({ theme, image: await source.frame(at), boxes: Object.fromEntries(boxes), parts });
+    }
+    return { size: at, frames };
+  } finally {
+    if (before === undefined) delete root.dataset.theme;
+    else root.dataset.theme = before;
+    root.classList.remove(SHOOTING, `${SHOOTING}-quiet`);
+    if (restore) await restore();
+  }
+}
+
+// ---- the marked image ----
+
+let cssMemo: Promise<string> | null = null;
+
+const toDataUrl = (blob: Blob) =>
+  new Promise<string>((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(blob);
+  });
+
+/**
+ * The page's CSS a marked image needs, as one text: the tokens and the marks' paint (every rule of the page's
+ * stylesheets that sets :root, a theme or .pb-marks and .mark), and the fonts the marks use, inlined, since an image
+ * loads nothing. Read once.
+ */
+export function marksCss(): Promise<string> {
+  cssMemo ??= (async () => {
+    const out: string[] = [];
+    const fonts: CSSFontFaceRule[] = [];
+    const walk = (rules: CSSRuleList) => {
+      for (const r of Array.from(rules)) {
+        if (r instanceof CSSImportRule) {
+          if (r.styleSheet) walk(r.styleSheet.cssRules);
+        } else if (r instanceof CSSFontFaceRule) fonts.push(r);
+        else if (r instanceof CSSStyleRule) {
+          if (/:root|\.pb-marks|\.mark|\.theme-|\[data-theme|\[data-app/.test(r.selectorText)) out.push(r.cssText);
+        } else if (r instanceof CSSMediaRule || r instanceof CSSSupportsRule) {
+          if (/:root|\.pb-marks|\.mark|\.theme-/.test(r.cssText)) out.push(r.cssText);
+        }
+      }
+    };
+    for (const sheet of Array.from(document.styleSheets)) {
+      try {
+        walk(sheet.cssRules);
+      } catch {
+        /* another origin's stylesheet: nothing of the kit's */
+      }
+    }
+    const style = getComputedStyle(document.documentElement);
+    const families = new Set(
+      [style.getPropertyValue("--font-sans"), style.getPropertyValue("--font-mono")]
+        .flatMap((f) => f.split(","))
+        .map((f) => f.trim().replace(/^["']|["']$/g, ""))
+        .filter(Boolean),
+    );
+    for (const f of fonts) {
+      const family = f.style
+        .getPropertyValue("font-family")
+        .trim()
+        .replace(/^["']|["']$/g, "");
+      if (!families.has(family)) continue;
+      const base = f.parentStyleSheet?.href ?? location.href;
+      let text = f.cssText;
+      for (const m of text.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
+        if (m[1].startsWith("data:")) continue;
+        try {
+          const blob = await (await fetch(new URL(m[1], base))).blob();
+          text = text.replace(m[0], `url("${await toDataUrl(blob)}")`);
+        } catch {
+          /* a font that won't load: the image falls back to the next face */
+        }
+      }
+      out.unshift(text);
+    }
+    return out.join("\n");
+  })();
+  return cssMemo;
+}
+
+/**
+ * The marked image as one standalone SVG: the frame with the kit's marks over it, in `app`'s accent and `theme`,
+ * painted by `css` (marksCss), cut to the crop (the last crop mark, else the whole frame).
+ */
+export function markedSvg(
+  size: [number, number],
+  drawn: readonly Drawn[],
+  image: string,
+  { app, theme, css }: { app: string; theme: Theme; css: string },
+): { svg: string; crop: Rect } {
+  const crop = cropRect(drawn, size);
+  const marks = drawn.filter((m): m is KitMark => m.kind !== "crop");
+  const inner = marksSvg(size, marks, { app, theme, image, id: `shot-${theme}` });
+  const esc = (s: string) => s.replace(/]]>/g, "]]]]><![CDATA[>");
+  return {
+    crop,
+    svg:
+      `<svg xmlns="http://www.w3.org/2000/svg" data-app="${app}" data-theme="${theme}" width="${crop[2]}" height="${crop[3]}" ` +
+      `viewBox="${crop.join(" ")}"><style><![CDATA[${esc(css)}]]></style>${inner}</svg>`,
+  };
+}
+
+/** The marked image as PNG or WebP, at 1:1 CSS pixels: the standalone SVG drawn onto a canvas. */
+export async function rasterize(
+  size: [number, number],
+  drawn: readonly Drawn[],
+  image: string,
+  o: { app: string; theme: Theme; type?: "image/png" | "image/webp"; quality?: number; css?: string },
+): Promise<Blob> {
+  const { svg, crop } = markedSvg(size, drawn, image, { app: o.app, theme: o.theme, css: o.css ?? (await marksCss()) });
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = crop[2];
+  c.height = crop[3];
+  c.getContext("2d")?.drawImage(img, 0, 0);
+  return new Promise<Blob>((ok, no) =>
+    c.toBlob(
+      (b) => (b ? ok(b) : no(new Error("The image could not be made"))),
+      o.type ?? "image/png",
+      o.quality ?? 0.9,
+    ),
+  );
+}
+
+/** A PNG on the clipboard. */
+export async function copyImage(png: Blob): Promise<void> {
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+}
