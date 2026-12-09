@@ -18,3 +18,25 @@ export {
   type TomlValue,
 } from "./manifest.ts";
 export { Sha256, sha256Hex } from "./sha256.ts";
+export {
+  blobBytes,
+  memoryBytes,
+  rangeStream,
+  urlBytes,
+  type PbrBytes,
+  type PbrFolder,
+  type PbrFolderEntry,
+} from "./bytes.ts";
+export {
+  CONTAINER_VERSION,
+  Pbr,
+  parseVersion,
+  readPbr,
+  sourceState,
+  type PbrHash,
+  type PbrInput,
+  type PbrPart,
+  type ReadPbrOptions,
+} from "./container.ts";
+export { checkClashes, checkPath, pathProblem } from "./paths.ts";
+export { readZipDirectory, zipEntryStream, type ZipEntry } from "./zip.ts";
