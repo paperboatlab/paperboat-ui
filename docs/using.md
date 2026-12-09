@@ -159,6 +159,20 @@ const done = await w.finish();
 const blob = await new Response(done.zip()).blob(); // or pipe done.zip() to a file
 ```
 
+A run that is still going has the same shape: `LiveResults` takes the manifest a writer would, and the run feeds
+it. A plot reads it as it reads a file and follows it as it grows.
+
+```ts
+import { LiveResults } from "@paperboatlab/ui/results";
+
+const live = new LiveResults({ title: "Motor", results: { table: [{ id: "main", kind: "variable" }],
+  signal: [{ id: "motor.w", table: "main", unit: "rad/s" }] } });
+live.append("main", [[t, w]]); // rows as a writer's: t, then each column; or appendColumns("main", { t, "motor.w": w })
+live.event({ t: 1, kind: "mode", name: "load on" });
+live.cut(playhead); // a replay: only what is at or before the playhead shows (null: all)
+live.finish(); // the run ended
+```
+
 - **Where it is written while it runs.** `PbrWriter` and `ResultsWriter` write the folder form into a `PbrStore`
   (`write`, `append`, `open`); `memoryStore()` keeps it in memory. A server that writes a long run gives a store on disk
   rooted at `.<name>.writing/` beside the target, calls `flush` now and then, and after `finish` pipes `zip()` into

@@ -2,7 +2,11 @@
 // bases in one plot"). A signal's table gives its `t`; a `hold` signal (and every signal of a `changes` table) keeps
 // its value until the next row and is drawn as stairs; `none` is samples only. A vector or matrix signal is a trace
 // per element. Numbers, integers and booleans plot; text does not. Each trace keeps its samples whole and a `MinMax`
-// to thin them for the screen.
+// to thin them for the screen. A live source's traces are its growing columns, made current by `refresh`.
+
+/** What a plot draws: a results file as read, or a live source with its shape. */
+export type ResultsInput = Results | LiveResults;
+import { isLive, type LiveResults } from "../../results/resultsLive.ts";
 import type { Results, ResultsColumn, ResultsSignal } from "../../results/resultsRead.ts";
 import { MinMax, upperBound } from "../core/thin.ts";
 
@@ -57,7 +61,7 @@ export function labelOf(s: ResultsSignal, column: string): string {
 
 /** The traces of these signals (every one that plots, when none is named), read from the file in the order asked.
  * `file` is the file's place among the plot's results. */
-export function loadTraces(results: Results, file = 0, ids?: readonly string[]): Promise<Trace[]> {
+export function loadTraces(results: ResultsInput, file = 0, ids?: readonly string[]): Promise<Trace[]> {
   return new TraceSource(results, file).traces(ids ?? results.signals.map((s) => s.id));
 }
 
@@ -95,12 +99,12 @@ export function timeSpan(traces: readonly Trace[]): [number, number] | null {
 /** A file's traces, read on demand and kept: each table read once (the first time a signal on it is asked for), each
  * column's pyramid built once. What a plot holds for each file it shows. */
 export class TraceSource {
-  readonly results: Results;
+  readonly results: ResultsInput;
   readonly file: number;
   readonly #tables = new Map<string, Promise<Record<string, ResultsColumn>>>();
   readonly #traces = new Map<string, Trace[]>();
 
-  constructor(results: Results, file = 0) {
+  constructor(results: ResultsInput, file = 0) {
     this.results = results;
     this.file = file;
   }
@@ -112,6 +116,16 @@ export class TraceSource {
       const s = this.results.signal(id);
       if (!s || !plots(s)) continue;
       let mine = this.#traces.get(id);
+      const r = this.results;
+      if (!mine && isLive(r)) {
+        const table = r.table(s.table);
+        if (!table) continue;
+        mine = s.columns.flatMap((column) => {
+          const col = r.doubles(table.id, column);
+          return col ? [this.#trace(s, column, table, new MinMax(col.t, col.v, col.n))] : [];
+        });
+        this.#traces.set(id, mine);
+      }
       if (!mine) {
         const table = this.results.table(s.table);
         if (!table) continue;
@@ -119,21 +133,43 @@ export class TraceSource {
         if (!cols) this.#tables.set(table.id, (cols = this.results.readTable(table.id)));
         const c = await cols;
         const t = c.t.values as Float64Array;
-        mine = s.columns.map((column) => ({
-          key: `${this.file}:${column}`,
-          file: this.file,
-          column,
-          signal: s,
-          label: labelOf(s, column),
-          unit: s.unit ?? "",
-          style: styleOf(s, table.kind),
-          table: table.id,
-          minmax: new MinMax(t, asDoubles(c[column])),
-        }));
+        mine = s.columns.map((column) => this.#trace(s, column, table, new MinMax(t, asDoubles(c[column]))));
         this.#traces.set(id, mine);
       }
       out.push(...mine);
     }
     return out;
+  }
+
+  /** A live source's traces made current: each one's samples as the source has them now (grown, or cut at the
+   * playhead). True when any changed. A file's traces never do. */
+  refresh(): boolean {
+    const r = this.results;
+    if (!isLive(r)) return false;
+    let changed = false;
+    for (const list of this.#traces.values())
+      for (const tr of list) {
+        const col = r.doubles(tr.table, tr.column);
+        if (!col) continue;
+        const m = tr.minmax;
+        if (col.n === m.n && col.t === m.t && col.v === m.v) continue;
+        m.update(col.t, col.v, col.n);
+        changed = true;
+      }
+    return changed;
+  }
+
+  #trace(s: ResultsSignal, column: string, table: { id: string; kind: string }, minmax: MinMax): Trace {
+    return {
+      key: `${this.file}:${column}`,
+      file: this.file,
+      column,
+      signal: s,
+      label: labelOf(s, column),
+      unit: s.unit ?? "",
+      style: styleOf(s, table.kind),
+      table: table.id,
+      minmax,
+    };
   }
 }
