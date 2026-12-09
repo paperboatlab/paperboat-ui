@@ -1,0 +1,54 @@
+# Debug a script: stopped at a breakpoint in gauss_newton, the Debug tab beside it.
+version = 1
+app = "julix"
+name = "julix-debug-a-script-paused"
+about = "A debug run paused at line 27 of main.jl, the Debug tab with the call stack and the locals"
+
+[open]
+launch = "julix"
+folder = "02-notebook"
+wait = { css = ".filesp" }
+
+[[step]]
+click = { text = "main.jl", in = { css = ".filesp" } }
+
+[[step]]
+wait = { css = ".cm-editor" }
+
+[[step]]
+# Files, the Figure and the Console folded: kept in the page's storage, read as it loads
+eval = "localStorage.setItem('julix.panels', JSON.stringify({ l: true, f: true, b: true, r: false })); setTimeout(() => location.reload(), 200)"
+
+[[step]]
+sleep = 2
+
+[[step]]
+wait = { css = ".cm-editor" }
+
+[[step]]
+scroll = { lines = 27 }
+
+[[step]]
+click = { lines = 27 }
+
+[[step]]
+press = "F9"
+
+[[step]]
+press = "Control+F5"
+
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const r = await (await fetch('/api/debug')).json(); if (r.paused) { clearInterval(t); setTimeout(ok, 2000); } }, 1000); })"
+
+[[step]]
+eval = "document.querySelectorAll('button[aria-label=Dismiss]').forEach((b) => b.click())"
+
+[[step]]
+hover = { label = "Run controls (Ctrl .)" }
+
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "crop"
+rect = [0, 56, 1440, 844]

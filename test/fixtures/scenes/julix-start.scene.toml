@@ -1,0 +1,16 @@
+# The Start page: Julix with no folder open.
+version = 1
+app = "julix"
+name = "julix-interface-start"
+about = "The Start page, with no folder open"
+
+[open]
+launch = "julix"
+wait = { css = ".start-card" }
+
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "crop"
+on = { css = ".start-card div:has(> h2)", pad = 24 }

@@ -1,0 +1,32 @@
+# Look at a variable: the Variables tab, one vector open to its plot.
+version = 1
+app = "julix"
+name = "julix-inspect-a-variable-open"
+about = "The Workspace's Variables after a run, the vector h open to its plot"
+
+[open]
+launch = "julix"
+folder = "02-notebook"
+wait = { css = ".filesp" }
+
+[[step]]
+click = { text = "main.jl", in = { css = ".filesp" } }
+
+[[step]]
+press = "F5"
+
+[[step]]
+eval = "new Promise((ok) => { const t = setInterval(async () => { const rs = await (await fetch('/api/runs')).json(); if (rs.length >= 1 && rs.every((r) => r.state === 'done' || r.state === 'failed')) { clearInterval(t); setTimeout(ok, 1500); } }, 1000); })"
+
+[[step]]
+eval = "document.querySelectorAll('button[aria-label=Dismiss]').forEach((b) => b.click())"
+
+[[step]]
+click = { text = "h", in = { label = "Variables" } }
+
+[[step]]
+sleep = 1
+
+[[mark]]
+kind = "crop"
+on = { label = "Workspace" }
