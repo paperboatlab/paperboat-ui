@@ -159,16 +159,18 @@ try {
   await page.close();
 }
 
-/** A plot's frame: its height as drawn; a narrow one its width too. */
-const frame = (name: string, narrow = false) =>
-  `<div class="rpx" style="height:${Math.round(sizes[name][1]) + 2}px${narrow ? `;width:${Math.round(sizes[name][0]) + 2}px;max-width:100%` : ""}">${shots[name]}</div>`;
+/** A plot's frame, the size it was drawn at (its canvases are images, which can't reflow): in a narrower page it
+ * scrolls sideways, as a wide figure does. */
+const frame = (name: string) =>
+  `<div class="rpx-scroll"><div class="rpx" style="width:${Math.round(sizes[name][0]) + 2}px;height:${Math.round(sizes[name][1]) + 2}px">${shots[name]}</div></div>`;
 
 const css = [
-  ".rpx { position: relative; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-2); background: var(--surface-panel); font: 13px var(--font-sans); color: var(--text); }",
+  ".rpx { position: relative; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-panel); font: 13px var(--font-sans); color: var(--text); }",
   ".rpx *, .rpx *::before, .rpx *::after { box-sizing: border-box; }",
   "/* the example page's own section styles stay out of the frame */",
   ".rpx section { padding: 0; max-width: none; margin: 0; scroll-margin-top: 0; }",
-  ".rpx-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }",
+  ".rpx-scroll { max-width: 100%; overflow-x: auto; padding: 0 0 12px; }",
+  ".rpx-row { display: flex; flex-wrap: wrap; gap: 0 16px; }",
   "/* a canvas drawn in each theme: the page's theme shows one */",
   ".rpx img.rpx-d { display: none !important; }",
   ':root[data-theme="dark"] .rpx img.rpx-l { display: none !important; }',
@@ -197,7 +199,7 @@ ${frame("picker")}
 <div class="rpx-row">${frame("xy")}${frame("fft")}</div>
 <p class="tn">x–y draws each signal against its own file's first one. fft draws the spectrum of the span shown, in dB against frequency.</p>
 <h3 class="sub">A narrow window (480 px)</h3>
-${frame("narrow", true)}
+${frame("narrow")}
 <p class="tn">The bar and the legend wrap. A plot draws the least and the greatest value in each pixel, so a run of fifty million points zooms and pans as smoothly as this one. Nothing here is a new colour, radius or shadow: the series are the kit's <code>--series-1</code> to <code>--series-6</code>, and the bar is the kit's keys and segmented control.</p>
 </div></section>
 `;
