@@ -5,8 +5,8 @@ import { Switch } from "../controls.tsx";
 import { Select } from "../Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { KEYMAPS } from "./settings.ts";
-import { SETTINGS } from "../workspace/settings.ts";
-import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "./sizes.ts";
+import { SETTINGS } from "../settingsSchema.ts";
+import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "../editorChoices.ts";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
 

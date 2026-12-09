@@ -11,8 +11,14 @@ import { Segmented, Switch } from "./controls.tsx";
 import { NumberField } from "./NumberField.tsx";
 import { SCALES, type Scale } from "./scale.ts";
 import { THEMES, ThemePreview, type Theme } from "./theme.tsx";
-import { isKeepMinutes, KEEP_MINUTES_MAX, type OpenMode } from "./workspace/morph.ts";
-import { SETTINGS, type SettingSpec, type SharedSettings } from "./workspace/settings.ts";
+import {
+  isKeepMinutes,
+  KEEP_MINUTES_MAX,
+  type OpenMode,
+  SETTINGS,
+  type SettingSpec,
+  type SharedSettings,
+} from "./settingsSchema.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 

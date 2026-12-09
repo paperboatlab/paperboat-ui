@@ -18,7 +18,7 @@ import {
   sampleSeriesAtX,
   zoomRangeAround,
 } from "../scope/interact.ts";
-import { seriesColor, token } from "./tokens.ts";
+import { seriesColor, token } from "../drawTokens.ts";
 import { useThemeVersion } from "../theme.tsx";
 import { drawPlotLayers, layersBounds, sampleLayersAtX, sampleLayersHover, type Plot2DLayer } from "./layers2d.ts";
 import { niceTicks } from "./ticks.ts";

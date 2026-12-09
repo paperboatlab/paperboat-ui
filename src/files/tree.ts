@@ -2,7 +2,24 @@
 // that holds it: a folder row is its own target, a row inside an expanded folder lands in that folder, a
 // root-level row lands at the root. Parents come from the tree's order and depths, not from path syntax
 // (hosts name their entries their own way: Modelica classes, files).
-import type { FileEntry } from "./FileTree.tsx";
+import type { ReactNode } from "react";
+
+export type FileEntry = {
+  path: string;
+  name: string;
+  /** 0 for a root row, +1 per folder level. */
+  depth: number;
+  kind: "folder" | "file";
+  /** A host-drawn glyph that replaces the file type's icon (Articula's class kinds, a language mark). */
+  glyph?: ReactNode;
+  /** A short right-hand label ("jl", "package", …). */
+  badge?: string;
+  /** The entry it belongs under (a flow's station, by path): the picker's "By station" view. `null`: it
+   *  should have one, but it wasn't found (it shows under the orphans' group). */
+  parent?: string | null;
+  /** A short warning on the row ("pump-rig 0.1.0 not found"), with the warning icon; never red. */
+  warn?: string;
+};
 
 /** Each entry's folder (undefined at the root), for entries in tree order. */
 export function parentsOf(entries: readonly FileEntry[]): Map<string, FileEntry | undefined> {

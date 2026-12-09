@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_EDITOR_SETTINGS } from "../../src/editor/settings.ts";
 import { editorFromToml, editorOf, editorPatch } from "../../src/editor/useEditorSettings.ts";
-import { parseSettings, SETTINGS } from "../../src/workspace/settings.ts";
-import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES } from "../../src/editor/sizes.ts";
+import { SETTINGS } from "../../src/settingsSchema.ts";
+import { parseSettings } from "../../src/workspace/settings.ts";
+import { FONT_SIZES, LINE_HEIGHTS, TAB_SIZES } from "../../src/editorChoices.ts";
 
 const TOML = `[ui]
 theme = "dark"

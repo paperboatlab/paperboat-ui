@@ -18,7 +18,6 @@ export {
   dropRecent,
   fileMenu,
   hasShell,
-  isOpening,
   parseRecent,
   recentFor,
   recentMenu,
@@ -28,7 +27,6 @@ export {
   when,
   RECENT_MAX,
   type FileMenuOptions,
-  type Opening,
   type RecentEntry,
   type RecentKind,
   type RecentStore,
@@ -73,11 +71,8 @@ export {
   settingPatch,
   takes,
   useSettings,
-  SETTINGS,
   type LoadedSettings,
-  type SettingSpec,
   type SettingsIO,
-  type SharedSettings,
 } from "./settings.ts";
 export {
   eventStream,
@@ -92,3 +87,5 @@ export {
   type ServerHello,
 } from "./server.ts";
 export { ServerGone } from "./ServerGone.tsx";
+export { isOpening, type Opening } from "../hub/hub.ts";
+export { SETTINGS, type SettingSpec, type SharedSettings } from "../settingsSchema.ts";

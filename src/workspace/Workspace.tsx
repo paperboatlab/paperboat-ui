@@ -7,21 +7,10 @@ import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
 import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../Spinner.tsx";
-import { fileIconFor } from "../files/types.ts";
+import { fileIconFor } from "../fileTypes.ts";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
-import { hubStatus, hubWhere, type Hub } from "../hub/hub.ts";
-import {
-  baseName,
-  isOpening,
-  recentFor,
-  shell,
-  tilde,
-  untilde,
-  when,
-  type Opening,
-  type RecentEntry,
-  type Workspace,
-} from "./workspace.ts";
+import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hub.ts";
+import { baseName, recentFor, shell, tilde, untilde, when, type RecentEntry, type Workspace } from "./workspace.ts";
 
 function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
   const { icon, tone } = fileIconFor(path, kind);

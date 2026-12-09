@@ -2,7 +2,7 @@
 // the menu (a preview's name in italic, "· preview" after it). The items come from tabMenu (tabs.ts); the host keeps the tab tinted while the menu is open.
 import { Icon } from "../Icon.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
-import { fileIconFor } from "../files/types.ts";
+import { fileIconFor } from "../fileTypes.ts";
 import { pageZoom } from "../scale.ts";
 
 export function TabMenu({

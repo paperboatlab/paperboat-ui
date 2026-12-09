@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { appDocs } from "../src/appDocs.ts";
 import { catalogue } from "../src/messages-server.js";
-import { cppMessages, docsVersion, runDocsExport } from "../src/exportFiles.js";
+import { cppMessages, docsVersion, runDocsExport } from "../src/export/files.js";
 import type { MessageSpec } from "../src/catalogue.ts";
 
 const MESSAGES = [

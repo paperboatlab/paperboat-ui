@@ -5,7 +5,7 @@
 import type { Command } from "../commands.ts";
 import type { MenuEntry } from "../Menu.tsx";
 import { ago } from "../toast.ts";
-import { fileIconFor } from "../files/types.ts";
+import { fileIconFor } from "../fileTypes.ts";
 
 /** What an app works in: a folder, a hub (`hub`: its id), or nothing (the Start page). */
 export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hub?: string };
@@ -16,25 +16,6 @@ export type RecentKind = "folder" | "hub" | "file";
 /** One thing opened: `at` in seconds since 1970; `app` that opened it; `hub` the id of a hub (or of the hub a file lies in). */
 export type RecentEntry = { kind: RecentKind; path: string; hub?: string; app?: string; at: number };
 export type RecentStore = { version: 1; recent: RecentEntry[] };
-
-/** A workspace on its way (`useOpening`): what was chosen (a recent entry's path or a hub's id, so that entry
- *  shows it), and for a long open what is happening (`detail`, "Indexing 4 812 files") and how to stop it. A
- *  failure ends it: `error`, said where the open was asked. */
-export type Opening = {
-  name: string;
-  path?: string;
-  hub?: string;
-  detail?: string;
-  onCancel?: () => void;
-  error?: string;
-};
-
-/** Whether `o` is the open of this entry (a recent row, a hub of the list). */
-export const isOpening = (
-  o: Opening | null | undefined,
-  e: { kind?: RecentKind; path?: string; hub?: string; id?: string },
-): boolean =>
-  !!o && ((!!o.hub && (o.hub === e.id || (e.kind === "hub" && o.hub === e.hub))) || (!!o.path && o.path === e.path));
 
 /** One entry per (kind, path), newest first, this many at most. */
 export const RECENT_MAX = 40;

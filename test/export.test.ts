@@ -20,12 +20,12 @@ import {
   macKeys,
   messagesExport,
   settingsExport,
-} from "../src/export.ts";
+} from "../src/export/docs.ts";
 import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help.ts";
-import { runDocsExport, staleExport, writeExport } from "../src/exportFiles.js";
+import { runDocsExport, staleExport, writeExport } from "../src/export/files.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
 import { copiedToast, failedToast } from "../src/toast.ts";
-import { FONT_SIZES } from "../src/editor/sizes.ts";
+import { FONT_SIZES } from "../src/editorChoices.ts";
 import { searchCommand, type Command } from "../src/commands.ts";
 import { fileMenu } from "../src/workspace/workspace.ts";
 

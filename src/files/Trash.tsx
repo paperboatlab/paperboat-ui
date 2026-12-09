@@ -10,7 +10,7 @@ import { Icon } from "../Icon.tsx";
 import { Key, RemoveKey } from "../Key.tsx";
 import { MenuKey, type MenuEntry } from "../Menu.tsx";
 import { ago } from "../toast.ts";
-import { fileIconFor } from "./types.ts";
+import { fileIconFor } from "../fileTypes.ts";
 
 /** An entry of the trash, as each app's server lists it (`trashed.json`). */
 export type TrashItem = { id: string; path: string; kind: "file" | "folder"; time: string; actor?: string };

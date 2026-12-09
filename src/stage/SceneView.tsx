@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { token } from "../plot/tokens.ts";
+import { token } from "../drawTokens.ts";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Entity, View } from "./types.ts";

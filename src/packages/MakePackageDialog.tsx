@@ -9,10 +9,10 @@ import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
 import { Select } from "../Select.tsx";
 import { Switch } from "../controls.tsx";
-import { LICENCES, makeTitle, packageNameWhy } from "./make.ts";
+import { LICENCES, type MakeFile, makeTitle, packageNameWhy } from "./make.ts";
 
-/** A file to make it from: `takes`, what takes it ("Subsystems"), none when nothing does (greyed, never chosen). */
-export type MakeFile = { path: string; takes: string | null; chosen: boolean };
+export type { MakeFile };
+
 /** One add-on it becomes: where it goes ("Subsystems · Simplicial"), its name, and from which files. */
 export type MakeBecomes = { goesTo: string; name: string; from: string };
 

@@ -1,6 +1,7 @@
 import { Position, useUpdateNodeInternals } from "@xyflow/react";
 import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { isRef, matrixOf, matrixPeek } from "./bindings.ts";
+import { matrixOf, matrixPeek } from "../matrix.ts";
+import { isRef } from "./bindings.ts";
 import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";

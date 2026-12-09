@@ -12,8 +12,8 @@ import { helpCommand } from "../src/help.ts";
 import { searchCommand } from "../src/commands.ts";
 import { screenshotCommands } from "../src/annotate/screenshot.ts";
 import { KIT_MESSAGES } from "../src/catalogue.ts";
-import { docsExport } from "../src/export.ts";
-import { writeExport } from "../src/exportFiles.js";
+import { docsExport } from "../src/export/docs.ts";
+import { writeExport } from "../src/export/files.js";
 
 const none = () => {};
 const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
