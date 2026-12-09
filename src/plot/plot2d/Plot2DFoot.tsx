@@ -1,7 +1,7 @@
 // Plot2D's foot: the tools (pan, box zoom, the A/B cursors, the grid, Home), and the readout beside them: the cursors
 // and each curve's values at them, else the pinned or hovered point, else a "?" over the controls' help.
 import { Icon } from "../../icons/Icon.tsx";
-import { formatCoord } from "../../scope/interact.ts";
+import { formatCoord } from "../core/interact.ts";
 import type { HoverReadout } from "./types.ts";
 
 /** A curve's or layer's values at cursors A and B. */

@@ -1,7 +1,7 @@
 // Canvas rendering and hit/cursor sampling for generalized 2D plot layers inside Plot2D (uPlot).
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import type uPlot from "uplot";
-import { nearestSample, sampleSeriesAtX } from "../scope/interact.ts";
+import { nearestSample, sampleSeriesAtX } from "./core/interact.ts";
 import { sampleColormap } from "./colormaps.ts";
 
 export type NumericArray = ArrayLike<number>;

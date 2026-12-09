@@ -2,7 +2,7 @@
 // the point it snapped to, and a pinned point with its x, y (and z) label.
 import type uPlot from "uplot";
 import { token } from "../../theme/drawTokens.ts";
-import { drawCrosshair, formatCoord } from "../../scope/interact.ts";
+import { drawCrosshair, formatCoord } from "../core/interact.ts";
 import type { HoverReadout, PlotAxes } from "./types.ts";
 
 /** The colours the figure draws in, from its paper. */
