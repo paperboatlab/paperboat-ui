@@ -128,3 +128,104 @@ test("the hub's own bar, and Other pages hidden", options, async () => {
   assert.ok(await box(".pb-reader-bar .wm"), "the hub's name stays in the narrow bar");
   await shoot("reader-480-hub-dark");
 });
+
+// the docs site (paperboat-ui#330; the approved mockup malachite-reader-docs-3fa5, option B): the guides' key (the
+// lockup) and the version key in the reader's own bar, the Unreleased line on a next build, search across guides
+const text = (sel: string) => ev<string>(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ""`);
+const typeIn = async (s: string) => {
+  for (const c of s) await page.key(c);
+  await page.settle();
+};
+for (const theme of ["light", "dark"]) {
+  test(
+    `the docs site, wide, ${theme}: versions, the Unreleased line, guides, search across guides`,
+    options,
+    async () => {
+      await open(1280, `docs&version=next&theme=${theme}`);
+      assert.equal(await text(".pb-reader-bar .pb-reader-version .pick-label"), "next");
+      assert.match(await text(".pb-reader-unreleased"), /Unreleased\. These docs follow Simplicial's main branch/);
+      assert.match(await text(".pb-reader-foot"), /next · page 9 of 17/);
+      const bar = (await box(".pb-reader-bar"))!,
+        line = (await box(".pb-reader-unreleased"))!,
+        row = (await box(".pb-reader-row"))!;
+      assert.ok(line.y >= bar.y + bar.h && line.y + line.h <= row.y, "under the bar, over the row");
+      // the line is an opened example's: the same surface, line and radius
+      const look = (sel: string) =>
+        ev<string>(
+          `(() => { const s = getComputedStyle(document.querySelector(${JSON.stringify(sel)})); return [s.backgroundColor, s.borderTopColor, s.borderTopLeftRadius, s.fontSize].join(" "); })()`,
+        );
+      await ev(
+        `(() => { const d = document.createElement("div"); d.className = "example-banner"; d.id = "ex"; document.body.appendChild(d); return true; })()`,
+      );
+      assert.equal(await look(".pb-reader-unreleased"), await look("#ex"));
+      await ev('(document.getElementById("ex").remove(), true)');
+      await fitsWidth(1280);
+      await shoot(`docs-1280-${theme}-next`);
+      // the versions: next, the releases, an older site; picking the newest leaves the Unreleased line
+      await clickOn(".pb-reader-version");
+      const items = await ev<string[]>(
+        '[...document.querySelectorAll(".pick-menu .menu-item")].map((e) => e.textContent)',
+      );
+      assert.deepEqual(items, ["nextunreleased", "0.4.0newest", "0.3.2", "0.3.1older site"]);
+      assert.match(await text(".pick-menu .menu-group"), /Simplicial docs/i);
+      await shoot(`docs-1280-${theme}-versions`);
+      await clickOn(".pick-menu .menu-item", "0.4.0newest");
+      assert.equal(await ev<string>("window.reader.version"), "0.4.0");
+      assert.equal(await box(".pb-reader-unreleased"), null);
+      // the guides: the lockup opens them, each with its mark and version
+      await clickOn(".pb-reader-guides");
+      const guides = await ev<string[]>(
+        '[...document.querySelectorAll(".pick-menu .menu-item")].map((e) => e.textContent)',
+      );
+      assert.deepEqual(guides.slice(0, 6), [
+        "Paperboat0.3.0",
+        "Malachite1.0.0",
+        "Julix0.3.0",
+        "Articula0.2.1",
+        "Simplicial0.4.0",
+        "Developers' guidenext",
+      ]);
+      assert.equal(await ev<number>('document.querySelectorAll(".pick-menu .menu-item .app-mark").length'), 6);
+      await shoot(`docs-1280-${theme}-guides`);
+      await clickOn(".pick-menu .menu-item", "Julix0.3.0");
+      assert.equal(await ev<string>("window.reader.guide"), "julix");
+      // search across guides: this guide's results first, then the others' by guide
+      await clickOn(".pb-reader-search");
+      await typeIn("wir");
+      const heads = await ev<string[]>('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
+      assert.deepEqual(heads, [
+        "Simplicial · Pages0.4.0",
+        "Simplicial · In the text0.4.0",
+        "Paperboat0.3.0",
+        "Malachite1.0.0",
+        "Julix0.3.0",
+        "Developers' guidenext",
+      ]);
+      await shoot(`docs-1280-${theme}-search`);
+      await page.key("Tab");
+      await page.settle();
+      const mine = await ev<string[]>('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
+      assert.deepEqual(mine, ["Simplicial · Pages0.4.0", "Simplicial · In the text0.4.0"]);
+      await shoot(`docs-1280-${theme}-search-this`);
+      await page.key("Escape");
+    },
+  );
+
+  test(`the docs site, 480 px, ${theme}: the lockup, the version key and the line fit`, options, async () => {
+    await open(480, `docs&version=next&theme=${theme}`);
+    await fitsWidth(480);
+    assert.ok(await box(".pb-reader-bar .pb-reader-version"), "the version key stays");
+    assert.ok(await box(".pb-reader-unreleased"));
+    await shoot(`docs-480-${theme}-next`);
+    await clickOn(".pb-reader-guides");
+    const menu = (await box(".pick-menu"))!;
+    assert.ok(menu.x >= 0 && menu.x + menu.w <= 480, "the menu inside the window");
+    await shoot(`docs-480-${theme}-guides`);
+    await page.key("Escape");
+    await clickOn(".pb-reader-search");
+    await typeIn("wir");
+    const sb = (await box(".search-box"))!;
+    assert.ok(sb.x >= 0 && sb.x + sb.w <= 480, "the search inside the window");
+    await shoot(`docs-480-${theme}-search`);
+  });
+}

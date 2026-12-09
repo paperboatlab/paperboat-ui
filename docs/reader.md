@@ -7,7 +7,8 @@ the pages (malachite#276, stages 1, 2 and 5).
 
 The design is the approved mockup `malachite-reader-4ed7` in the design documents hub (`Malachite/Malachite reader.md`),
 and [ui-example.html](../ui-example.html) draws it in its Reader section. `npm run demo`, then `demo/reader.html`, shows
-it on the mockup's guide (`?theme=dark`, `?bar=hub`, `?other=hidden`, `?page=glossary`).
+it on the mockup's guide (`?theme=dark`, `?bar=hub`, `?other=hidden`, `?page=glossary`, and `?docs` for the docs site,
+with `&version=next` for a next build).
 
 ## The frame
 
@@ -49,7 +50,66 @@ Each part can also be used on its own:
 | `ReaderPage`, `PrevNext` | The page frame: the crumbs and the "read only" tag, the note, previous and next, and the foot with the path and "page 9 of 17" (or "not in the contents"). `foot={false}` leaves the foot out (a page in F1's docs panel). |
 | `OnThisPage`, `useActiveHeading` | The page's headings. The one being read is in ink, and a click scrolls the page to its heading. |
 | `DocsPanel`, `DocsKey` | F1's docs panel and the Docs key (below). |
-| `readerModel.ts` | The pure half: `readingOrder`, `placeOf` (previous, next, crumbs, place), `openFor`, `lockupOf`, `activeHeading`, `pageWords`, `docsFoot`, and the widths. |
+| `GuidesKey`, `VersionKey`, `GuideMark` | The docs site's guides (the lockup, a plain `PickKey`) and version key, and a guide's mark (below). |
+| `UnreleasedBanner` | A next build's line under the bar (below). |
+| `ReaderSearch` | Search across guides (below). |
+| `readerModel.ts` | The pure half: `readingOrder`, `placeOf` (previous, next, crumbs, place), `openFor`, `lockupOf`, `activeHeading`, `pageWords`, `docsFoot`, the widths, and the docs site's `versionOf`, `unreleasedOf`, `guideName` and `guideSearch`. |
+
+## The docs site: guides, versions and search across guides
+
+On paperboatlab.org every app's docs are a hub's site export read in the reader, framed by the reader's own bar (the
+approved mockup `malachite-reader-docs-3fa5`, option B; paperboat-ui#330). The export gives the reader `docs`, and the
+bar gains the guides and the version:
+
+```tsx
+<Reader
+  …
+  title="Simplicial" icon="assets/simplicial.png"   // reader.toml's: the guide's own lockup
+  docs={{
+    guides,                     // [{ id: "simplicial", name: "Simplicial", version: "0.4.0" }, …]: every guide, in order
+    guide: "simplicial",        // the one shown
+    onGuide: (id) => go(id),    // the app goes to that guide's start page, in its version
+    versions,                   // [{ id: "next", unreleased: true }, { id: "0.4.0", note: "newest" }, { id: "0.3.1", note: "older site" }, …]
+    version: "next",            // the one shown
+    onVersion: (id) => go(id),  // the same page in that version (its start page when it has no such page)
+    more: [{ id: "site", label: "paperboatlab.org", run: home }],  // under the guides, after a rule
+  }}
+/>
+```
+
+- **One dropdown control, `PickKey`** (`@paperboatlab/ui`, `src/controls/PickKey.tsx`): a key showing the one chosen
+  and a chevron, opening the kit's Menu with each item's mark, its name and a side note at the right (a guide's
+  version, a version's "newest"), the chosen one checked. It is for this kind of choice: moving somewhere among a few
+  named things. A form's value is `Select`'s.
+- **The guides** are the lockup itself: with `docs.guides` and `onGuide`, the guide's mark and name open the guides'
+  menu (`GuidesKey`, a plain `PickKey`), each guide with its mark (`GuideMark`: its app's, its own `icon`, else
+  Paperboat's) and the version it links to. `more` ends the menu.
+- **The version key** (`VersionKey`) follows the lockup, in mono: the version read, opening "Simplicial docs": next
+  (`unreleased`, its note in the accent's text), the releases newest first, and older sites, with a line saying what an
+  older site is when one is listed. The page's foot names the version too: "0.4.0 · page 13 of 24".
+- **The Unreleased line** (`UnreleasedBanner`): when the version shown is `unreleased`, a line under the bar says
+  "Unreleased. These docs follow Simplicial's main branch, ahead of its next release.", with a key to the released docs
+  (the first version that isn't unreleased). It is drawn on the token of the line an opened example shows when it
+  offers Copy to workspace (`ExampleBanner`'s `.example-banner`: the raised surface, line, radius and type, the key at
+  the right), not a colour of its own. A bare page (`bar={false}`) shows it too.
+- Either half may be left out. A release's own docs (F1, offline) give their version alone, or nothing.
+
+**Search across guides** (`ReaderSearch`) is the kit's Search as one list: this guide's results first, in their groups
+("Simplicial · Pages", "· Headings", "· In the text"), then each other guide's, grouped by guide in the guides' order,
+each group's head with the guide's mark and version. The scopes are the kit's own (All guides, This guide; Tab steps);
+This guide leaves the others out. The app gives this guide's pages and headings (`items`, matched as typed), the pages
+whose text holds what is typed (`inText`), and other guides' results (`others`, from the site's merged `search.json`,
+stage 11.9). Without `others` it is this guide's search alone, with no scopes.
+
+```tsx
+{searching && (
+  <ReaderSearch docs={docs} name="Simplicial" items={items} inText={inText} others={others}
+    onClose={() => setSearching(false)} />
+)}
+```
+
+It stands on two things the kit's `Search` gained: `grouped` (the groups keep their order and their heads while
+typing, the best match first in each) and a group head's `groupGlyph` and `groupMeta`; `extra` is given the scope.
 
 ## F1's docs panel
 

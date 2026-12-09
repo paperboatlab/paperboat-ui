@@ -57,7 +57,14 @@ const inline = (text: string) =>
     document.head.appendChild(st); document.querySelector("link[rel=stylesheet]").remove(); return true; })()`);
 const cssOf = (entry: string) => fs.readFileSync(path.join(page.dir, `${entry}.css`), "utf8");
 const shots: Record<string, string> = {};
-async function draw(name: string, width: number, query: string, over = false) {
+async function draw(
+  name: string,
+  width: number,
+  query: string,
+  over = false,
+  /** What to open before drawing (a key's menu, Search), and the floating part it opens, drawn with the frame. */
+  open?: { act: () => Promise<void>; float: string },
+) {
   await page.resize(width, 600);
   await page.navigate(`${url}?${query}`);
   await page.until('!!document.querySelector(".pb-reader-page")');
@@ -68,13 +75,20 @@ async function draw(name: string, width: number, query: string, over = false) {
     await page.key("b", CTRL);
     await page.settle();
   }
+  if (open) await open.act();
   for (const r of await page.ev<string[]>(COLLECT())) rules.add(tidy(r));
-  shots[name] = (await page.ev<string>(`document.querySelector(".pb-reader").outerHTML`))
+  if (open) for (const r of await page.ev<string[]>(COLLECT(open.float))) rules.add(tidy(r));
+  const float = open
+    ? `<div class="rdx-over">${await page.ev<string>(`document.querySelector(${JSON.stringify(open.float)}).outerHTML`)}</div>`
+    : "";
+  shots[name] = ((await page.ev<string>(`document.querySelector(".pb-reader").outerHTML`)) + float)
     // the marks as the example page draws them (its embedded icons), and the headings' ids its own
-    .replace(
-      /<img class="app-mark"[^>]*>/g,
-      "<i class='ic malachite' style='width:26px;height:26px;border-radius:22%'></i>",
-    )
+    // every mark (the lockup's, a guide's in a menu or a group's head) as the example page draws marks: its icon, its size
+    .replace(/<img class="app-mark"[^>]*>/g, (img) => {
+      const app = img.match(/marks\/(\w+)\//)?.[1] ?? "malachite",
+        size = img.match(/width="(\d+)"/)?.[1] ?? "26";
+      return `<i class='ic ${app}' style='width:${size}px;height:${size}px;border-radius:22%'></i>`;
+    })
     .replace(/<img class="pb-reader-icon"[^>]*>/g, "<i class='ic simplicial pb-reader-icon'></i>")
     .replace(/id="(ports|lag|check|see)"/g, `id="rdx-$1-${name}"`);
 }
@@ -113,6 +127,21 @@ try {
   await draw("narrow", 480, "bar=hub");
   await draw("over", 480, "bar=hub", true);
   await draw("other", 1180, "page=stations/old-wiring-notes");
+  // the docs site (paperboat-ui#330): a next build, the versions open; the guides at 480 px; search across guides
+  const press = (sel: string) => async () => {
+    await page.ev(`(document.querySelector(${JSON.stringify(sel)}).click(), true)`);
+    await page.settle();
+  };
+  await draw("docs", 1180, "docs&version=next", false, { act: press(".pb-reader-version"), float: ".pop-float" });
+  await draw("docsNarrow", 480, "docs&version=next", false, { act: press(".pb-reader-guides"), float: ".pop-float" });
+  await draw("docsSearch", 1180, "docs", false, {
+    act: async () => {
+      await press(".pb-reader-search")();
+      for (const c of "wir") await page.key(c);
+      await page.settle();
+    },
+    float: ".search",
+  });
   await drawDocs();
 } finally {
   await page.close();
@@ -128,6 +157,11 @@ const css = [
   ".rdx-narrow > figure { margin: 0; }",
   ".rdx-narrow figcaption { font: 11px var(--font-mono); color: var(--text-muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }",
   ".rdx-narrow .rdx { width: 480px; }",
+  "/* a key's menu and Search, floating over the frame they were opened in (in the app, over the window) */",
+  ".rdx-over { position: absolute; inset: 0; z-index: 40; pointer-events: none; }",
+  "div.rdx-over > :is(.pop-float, .search) { position: absolute; }",
+  "/* the example page's own .search (its Search key) stays out */",
+  "div.rdx-over > .search { all: unset; position: absolute; inset: 0; display: block; }",
   "/* the docs panel's frame: the export's page drawn in the iframe's place */",
   ".rdx-frame { overflow: hidden; display: flex; }",
   ".rdx .rdx-frame > .demo-bare { height: auto; flex: 1; min-width: 0; }",
@@ -148,6 +182,13 @@ ${css}
 <h3 class="sub">An Other page <small class="mu">a note in no toctree</small></h3>
 <div class="rdx">${shots.other}</div>
 <p class="tn">An Other page has no previous or next, its crumbs are its own title, and its foot says "not in the contents". With <code>other_pages = "hidden"</code> the group is left out. Nothing here is a new colour, radius or shadow: the reader is the kit's frame, panels, file tree, well, keys and tags.</p>
+<h3 class="sub">The docs site <small class="mu">a next build · the versions open</small></h3>
+<div class="rdx">${shots.docs}</div>
+<p class="tn">On paperboatlab.org the reader frames each guide with its own bar (the approved mockup malachite-reader-docs-3fa5, option B; paperboat-ui#330). The guide's lockup (<code>reader.toml</code>'s title and icon) opens the guides, and the version key after it opens the versions. Both are the kit's one dropdown control for this kind of choice, <code>PickKey</code>: the one chosen with a chevron, and a menu where each item has its mark, its name and a side note at the right. The versions are <b>next</b> (unreleased, in the accent's text), the releases newest first, and older sites. On a next build, a line under the bar says <b>Unreleased</b>, with a key to the released docs. It uses the token of the line an opened example shows when it offers Copy to workspace (<code>.example-banner</code>), not a colour of its own. The foot names the version.</p>
+<h3 class="sub">The guides, 480 px · search across guides</h3>
+<div class="rdx-narrow"><figure><figcaption>The guides (the lockup)</figcaption><div class="rdx">${shots.docsNarrow}</div></figure></div>
+<div class="rdx" style="margin-top:16px">${shots.docsSearch}</div>
+<p class="tn">Each guide is listed with its mark and the version it links to, then paperboatlab.org. Search (<code>ReaderSearch</code>) is the kit's Search as one list. This guide's results come first, in their groups (pages, headings, in the text). Each other guide's results follow, grouped by guide, with its mark and version in the group's head. They come from the site's merged search. The scopes are the kit's own: All guides, and This guide (Tab steps between them).</p>
 <h3 class="sub">F1's docs panel <small class="mu">in an app · F1 on the lag block</small></h3>
 <div class="rdx">${shots.docs}</div>
 <p class="tn">An app whose docs are a Malachite hub ships the hub's site export and says where it is (<code>appDocs({ reader })</code>). F1 looks up the help id that has the focus in the export's <code>help.json</code> and opens <code>DocsPanel</code> at its page and heading: <code>simplicial.block.lag</code> opens "Wiring a station" at "The first-order lag". The panel is a side panel of the frame, 420 px wide. Its head says <b>Docs</b> and the guide's name, with Open in reader (a Paperboat window on the whole guide) and the hide key. In it is the export's page without the reader's bar (<code>?embed&amp;bare</code>): its crumbs, the read only tag and the note. Its foot says the note's path and "page 9 of 17", and follows a link followed inside. The Docs key in the bar (<code>DocsKey</code>, F1) shows and hides the panel. An id no note documents, or an app with no export, opens the page on paperboatlab.org, as before.</p>

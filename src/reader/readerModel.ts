@@ -4,6 +4,8 @@
 // the contents", which chapters are open on arrival, the lockup the bar shows (Malachite reader, or the hub's own title
 // and icon), the heading On this page marks, and the widths the narrow fit works with. No app logic: the kit draws, the
 // app says what there is.
+import type { SearchItem } from "../commands/Search.tsx";
+import type { MenuEntry } from "../menus/Menu.tsx";
 import type { ReaderContentsFile } from "../help/docsPanelModel.ts";
 
 /** A page of the contents: a note, named by its title (never its file name), with its pages if it is a chapter or a
@@ -129,3 +131,118 @@ export const READER_FIXED = 2 + 2 * 14 + 14;
  *  goes (at 480 px only the contents' slim bar and the note are left, as the mockup draws it). */
 export const outlineFits = (width: number) =>
   width - READER_FIXED >= READER_WIDTHS.contents + READER_WIDTHS.main + READER_WIDTHS.outline;
+
+// ── the docs site (stage 11.8, paperboat-ui#330; the approved mockup malachite-reader-docs-3fa5, option B) ──
+// The reader's own bar holds the guides and the version, each a PickKey; a next build says Unreleased under the bar;
+// search goes over every guide, this guide's results first, then the others' grouped by guide.
+
+/** A guide on the docs site: an app's (its mark), the platform's, the developers'. `version` is the one this build
+ *  links to (its newest release, or next from a next build), the side note in the guides' menu. */
+export interface ReaderGuide {
+  id: string;
+  name: string;
+  /** The app whose mark it shows (AppMark: Paperboat's for one the kit has no mark for); `id` when left out. */
+  app?: string;
+  /** Its own mark (a URL), for a guide the kit has no mark for. */
+  icon?: string;
+  version?: string;
+}
+
+/** A version of this guide's docs: next (the app's main branch, `unreleased`), the releases newest first, and older
+ *  ones whose site is still a Sphinx build. `note` is its side note ("newest", "older site"; "unreleased" when an
+ *  unreleased one has none). */
+export interface ReaderVersion {
+  id: string;
+  label?: string;
+  note?: string;
+  unreleased?: boolean;
+}
+
+/** What the docs site adds to the reader: the guides and the one shown, the versions and the one shown, and where
+ *  each goes (the app moves there: another guide's or version's page). `more` ends the guides' menu (paperboatlab.org).
+ *  Either half may be left out: a release's own docs (F1, offline) show their version with no guides. */
+export interface ReaderDocs {
+  guides?: readonly ReaderGuide[];
+  guide?: string;
+  onGuide?: (id: string) => void;
+  versions?: readonly ReaderVersion[];
+  version?: string;
+  onVersion?: (id: string) => void;
+  /** Entries ending the guides' menu, after a rule (paperboatlab.org). */
+  more?: MenuEntry[];
+}
+
+/** The guide shown's name; `fallback` (the hub's title or name) without guides. */
+export const guideName = (docs: ReaderDocs | undefined, fallback: string) =>
+  docs?.guides?.find((g) => g.id === docs.guide)?.name ?? fallback;
+
+/** The version shown, by id (undefined when there are no versions). */
+export const versionOf = (docs: ReaderDocs | undefined) => docs?.versions?.find((v) => v.id === docs.version);
+
+/** The version's words: its label, else its id. */
+export const versionWords = (v: ReaderVersion) => v.label ?? v.id;
+
+/** The Unreleased banner, when the version shown is unreleased: the guide's name and the newest release to go to
+ *  (the first version that isn't unreleased), if there is one. Null for a release. */
+export function unreleasedOf(docs: ReaderDocs | undefined, fallback: string) {
+  const v = versionOf(docs);
+  if (!v?.unreleased) return null;
+  return { name: guideName(docs, fallback), released: docs?.versions?.find((r) => !r.unreleased) };
+}
+
+/** A result from another guide (the site's merged search): its page's title, where it is, and going there. */
+export interface GuideHit {
+  guide: string;
+  id: string;
+  label: string;
+  detail?: string;
+  run: () => void;
+}
+
+/** The scopes of search across guides: the first shows every guide's results, the second only this guide's. */
+export const GUIDE_SCOPES = ["All guides", "This guide"] as const;
+
+/** Search across guides, as one list: this guide's results first, in their groups ("Simplicial · Pages", "· Headings",
+ *  "· In the text"), then each other guide's, grouped by guide in the guides' order (one not listed last), each group's
+ *  head with the guide's version (`groupMeta`) and the guide (`guide`, for its mark). This guide's are in the scope
+ *  "This guide"; the others' in none, so "This guide" leaves them out. */
+export function guideSearch(
+  own: readonly SearchItem[],
+  others: readonly GuideHit[],
+  {
+    guides = [],
+    guide,
+    name,
+    version,
+  }: { guides?: readonly ReaderGuide[]; guide?: string; name: string; version?: string },
+): (SearchItem & { guide?: string })[] {
+  const mine = own.map((it) => ({
+    ...it,
+    group: `${name} · ${it.group}`,
+    groupMeta: version,
+    scope: GUIDE_SCOPES[1],
+    guide,
+  }));
+  const rank = (g: string) => {
+    const i = guides.findIndex((x) => x.id === g);
+    return i < 0 ? guides.length : i;
+  };
+  const theirs = others
+    .filter((h) => h.guide !== guide)
+    .map((h, order) => ({ h, order, at: rank(h.guide) }))
+    .sort((a, b) => a.at - b.at || a.order - b.order)
+    .map(({ h }) => {
+      const g = guides.find((x) => x.id === h.guide);
+      return {
+        id: `${h.guide}:${h.id}`,
+        label: h.label,
+        detail: h.detail,
+        icon: "file" as const,
+        group: g?.name ?? h.guide,
+        groupMeta: g?.version,
+        guide: h.guide,
+        run: h.run,
+      };
+    });
+  return [...mine, ...theirs];
+}

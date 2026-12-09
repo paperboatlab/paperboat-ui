@@ -9,6 +9,15 @@
 .pb-reader-row > .bay { flex: 1; display: flex; min-width: 0; }
 .pb-reader-row > .panel.side { flex: none; }
 
+/* the docs site (paperboat-ui#330): a next build's Unreleased line under the bar, on ExampleBanner's token (an opened
+   example's line); the guides' key is the lockup (PickKey, plain); the version key after it, in mono */
+.pb-reader.has-banner { grid-template-rows: var(--bar-height) auto minmax(0, 1fr); }
+.pb-reader.pb-reader-bare.has-banner { grid-template-rows: auto minmax(0, 1fr); }
+.pb-reader-unreleased { margin: 0 var(--gutter) var(--gutter); }
+.example-banner.pb-reader-unreleased p { padding-left: 0; text-indent: 0; }
+.pb-reader-bar .pb-reader-guides { margin-left: -2px; }
+.pb-reader-bar .pb-reader-version { font-family: var(--font-mono); font-size: var(--size-xs); font-weight: 400; margin-left: var(--space-2); }
+
 /* the bar's lockup: "Malachite" semibold, "reader" regular in muted ink (both in the wordmark's face); the hub's own title */
 .pb-reader-bar .wm small { font: 400 var(--size-lg) var(--font-brand); color: var(--text-muted); margin-left: var(--space-1); }
 .pb-reader-icon { width: 26px; height: 26px; border-radius: var(--radius-sm); object-fit: cover; flex: none; }
