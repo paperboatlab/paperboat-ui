@@ -14,7 +14,10 @@ test("AppMark's frames resolve beside the page, not beside the chunk that holds 
   const entry = (name: string) => {
     const f = path.join(out, "src", `${name}.ts`);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, `export { markUrl } from ${JSON.stringify(path.resolve("src/icons/AppMark.tsx"))};\n`);
+    fs.writeFileSync(
+      f,
+      `export { markUrl, setMarkBase } from ${JSON.stringify(path.resolve("src/icons/AppMark.tsx"))};\n`,
+    );
     return f;
   };
   // two entries that both take AppMark: esbuild puts it in a shared chunk, as in an app's page
@@ -36,6 +39,12 @@ test("AppMark's frames resolve beside the page, not beside the chunk that holds 
     const { markUrl } = await import(pathToFileURL(path.join(out, "dist/main.js")).href);
     assert.equal(markUrl("simplicial", 99), `${page}marks/simplicial/rest.webp`);
     assert.equal(markUrl("julix", 1), `${page}marks/julix/01.webp`);
+    // a script on another site's page says where its marks are
+    const { setMarkBase } = await import(pathToFileURL(path.join(out, "dist/main.js")).href);
+    setMarkBase("https://docs.example.org/guide/reader/");
+    assert.equal(markUrl("malachite", 99), "https://docs.example.org/guide/reader/marks/malachite/rest.webp");
+    setMarkBase(null);
+    assert.equal(markUrl("malachite", 99), `${page}marks/malachite/rest.webp`);
   } finally {
     delete (globalThis as { document?: unknown }).document;
     fs.rmSync(out, { recursive: true, force: true });

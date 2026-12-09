@@ -298,6 +298,20 @@ test("wide: Ctrl B hides the contents to their slim bar and shows them again", a
   await r.close();
 });
 
+test('keysOn "frame": Ctrl B only from inside the reader (an element on another site\'s page)', async () => {
+  const r = await open(1280, { keysOn: "frame" });
+  const panel = () => r.$(".pb-reader-contents")!;
+  await r.ctrlB(); // from the page around it: not the reader's
+  assert.ok(!panel().classList.contains("hidden"));
+  await act(async () => {
+    r.$(".pb-reader-body")!.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "b", ctrlKey: true, bubbles: true }),
+    );
+  });
+  assert.ok(panel().classList.contains("hidden"));
+  await r.close();
+});
+
 test("480 px: the contents fold to their slim bar; Ctrl B lays them over the page, a page chosen folds them", async () => {
   const r = await open(480);
   const panel = () => r.$(".pb-reader-contents")!;
