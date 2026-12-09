@@ -35,7 +35,8 @@ import { Reader } from "@paperboatlab/ui/reader";
 - `contents.other` holds the notes that are in no toctree. They are listed apart under Other pages in muted ink and have
   no previous or next. Leave it out when the hub sets `other_pages = "hidden"`.
 - `bar={false}` draws the reader without its bar, for F1's docs panel. `windowKeys={false}` leaves out the window keys,
-  for an embed.
+  for an embed. `keysOn="frame"` hears Ctrl B only while the focus is inside the reader, for an element on another
+  site's page, where two readers may sit side by side and the page has keys of its own.
 
 ## The parts
 

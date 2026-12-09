@@ -36,6 +36,7 @@ export function Reader({
   onSearch,
   bar = true,
   windowKeys = true,
+  keysOn = "window",
   intro,
   width,
   help,
@@ -60,6 +61,9 @@ export function Reader({
   bar?: boolean;
   /** false: no window keys (an embed). */
   windowKeys?: boolean;
+  /** Where Ctrl B is heard: the whole window, or only while the focus is in the reader ("frame": an element on another
+   *  site's page, where two readers may sit side by side and the page has keys of its own). */
+  keysOn?: "window" | "frame";
   /** The start note's row in the contents ("Introduction"). */
   intro?: string;
   /** The window's width; measured when left out (tests and stories pass one). */
@@ -99,6 +103,7 @@ export function Reader({
   }, []);
 
   // Ctrl B (Cmd B on macOS): the contents, the kit's left panel key
+  const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b" || e.defaultPrevented)
@@ -106,9 +111,11 @@ export function Reader({
       e.preventDefault();
       latest.current.fit.toggle("contents");
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
+    const on: Pick<HTMLElement, "addEventListener" | "removeEventListener"> | null =
+      keysOn === "frame" ? frame.current : window;
+    on?.addEventListener("keydown", key as EventListener);
+    return () => on?.removeEventListener("keydown", key as EventListener);
+  }, [keysOn]);
 
   // a new page opens at its top
   const body = useRef<HTMLDivElement>(null);
@@ -121,7 +128,7 @@ export function Reader({
 
   const place = placeOf(contents, current);
   return (
-    <div className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}`} data-help={help}>
+    <div ref={frame} className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}`} data-help={help}>
       {bar && (
         <ReaderBar
           hub={hub}
