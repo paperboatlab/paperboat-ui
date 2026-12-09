@@ -5,6 +5,7 @@ import {
   connectorHint,
   hasIconPorts,
   iconEnd,
+  iconPortPoint,
   inForm,
   netWireType,
   placeIconPorts,
@@ -205,4 +206,13 @@ test("ports sit 16px apart, centred, on a side as long as they need", () => {
   assert.equal(portOffset(1, 0, 54), 27);
   const L = sideLength(10, 54);
   assert.deepEqual([portOffset(10, 0, L), portOffset(10, 9, L)], [12, 156]);
+});
+
+test("iconPortPoint: a port's centre on its plate, from the plate's outer corner, on the inner edge of its 1 px border", () => {
+  const plate = { w: 64, h: 56 }; // inside the border: 66 × 58 on screen
+  assert.deepEqual(iconPortPoint(plate, "left", 50), { x: 1, y: 29 });
+  assert.deepEqual(iconPortPoint(plate, "right", 50), { x: 65, y: 29 });
+  assert.deepEqual(iconPortPoint(plate, "top", 25), { x: 17, y: 1 });
+  assert.deepEqual(iconPortPoint(plate, "bottom", 100), { x: 65, y: 57 });
+  assert.deepEqual(iconPortPoint({ w: 128, h: 56 }, "top", 0), { x: 1, y: 1 });
 });
