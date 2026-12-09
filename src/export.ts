@@ -4,6 +4,7 @@
 import type { Command, Menu } from "./commands.ts";
 import type { MessageSpec } from "./catalogue.ts";
 import { HELP_ID, type HelpKind } from "./help.ts";
+import { screenshotCommands } from "./annotate/screenshot.ts";
 import { SETTINGS, type SettingSpec } from "./workspace/settings.ts";
 
 /** Each file's head. */
@@ -159,7 +160,21 @@ export function helpIdProblems(app: string, ids: { id: string; parent?: string }
   return out;
 }
 
-/** Everything an app exports, by file name: `docs/export/<name>` in the app's repository. Throws on a bad id. */
+/** Where the kit's own commands sit in an app's menus (Screenshot and annotate's: View by default; the Launcher's is
+ *  `launcher`), or `false` for an export with no window (the platform's CLI messages). */
+export type KitCommandsAt = { menu?: string; group?: string } | false;
+
+const none = () => {};
+/** The commands the kit adds to every app's window, as the app's page gets them, for its docs: Screenshot and
+ *  annotate's three (paperboat-ui#281). One the app already lists (by id) isn't added twice. */
+export function kitCommands(at: KitCommandsAt = {}, listed: readonly Command[] = []): Command[] {
+  if (at === false) return [];
+  const has = new Set(listed.map((c) => c.id));
+  return screenshotCommands({ ...at, onAnnotate: none, onCopy: none, onRetake: none }).filter((c) => !has.has(c.id));
+}
+
+/** Everything an app exports, by file name: `docs/export/<name>` in the app's repository. Throws on a bad id. The
+ *  kit's own commands (`kitCommands`) follow the app's, so an app lists only its own. */
 export function docsExport(o: {
   app: string;
   version: string;
@@ -168,16 +183,18 @@ export function docsExport(o: {
   ids: HelpEntry[];
   messages: readonly MessageSpec[];
   kitMessages?: readonly MessageSpec[];
+  kitCommands?: KitCommandsAt;
   pages?: Record<string, string | false>;
   settings?: readonly SettingSpec[];
 }): Record<string, string> {
   const all = [...o.ids, ...o.messages, ...(o.kitMessages ?? [])];
   const problems = helpIdProblems(o.app, all);
   if (problems.length) throw new Error(`help ids:\n${problems.join("\n")}`);
+  const commands = [...o.commands, ...kitCommands(o.kitCommands, o.commands)];
   const files = {
     "help-ids.json": helpIdsExport(o.app, o.version, o.ids, [...o.messages, ...(o.kitMessages ?? [])]),
-    "keys.json": keysExport(o.app, o.version, o.commands, o.menus),
-    "commands.json": commandsExport(o.app, o.version, o.commands, o.menus),
+    "keys.json": keysExport(o.app, o.version, commands, o.menus),
+    "commands.json": commandsExport(o.app, o.version, commands, o.menus),
     "settings.json": settingsExport(o.app, o.version, o.pages, o.settings),
     "messages.json": messagesExport(o.app, o.version, o.messages, o.kitMessages),
   };
