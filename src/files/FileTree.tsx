@@ -19,11 +19,14 @@ import { fileIconFor } from "../icons/fileTypes.ts";
 import {
   type ChooseHow,
   choose,
+  type DropSpot,
+  dropSpot,
   dropTarget,
   type FileEntry,
   holdersOf,
   isShut,
   parentsOf,
+  reorderOk,
   visible,
   within,
 } from "./tree.ts";
@@ -64,6 +67,10 @@ export type FileActions = {
   onCopyPath?: (entry: FileEntry) => void;
   /** Move `source` into `target`; no target means the workspace root. */
   onMove?: (source: FileEntry, target?: FileEntry) => void;
+  /** A drop between rows: put `source` on the line `before` or `after` `row` (the host's own order, Malachite's
+   *  toctree). Given it, a row's edges take a drop as a line between rows (a folder's middle still takes the file
+   *  into it, through `onMove`); without it, a drop only moves into folders, as before. */
+  onReorder?: (source: FileEntry, row: FileEntry, side: "before" | "after") => void;
   /** Ctrl Z with the focus in the tree: the last file step back (`useFileHistory`). */
   onUndo?: () => void;
   /** Ctrl Shift Z with the focus in the tree: the file step again. */
@@ -115,9 +122,11 @@ export const FileTree = forwardRef<
   const [holding] = useState(() => holdersOf(active));
   const shut = (path: string) => isShut(path, closed, holding, turned);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
-  // the folder a drag would land in ("" = the root) and the path being dragged
+  // the folder a drag would land in ("" = the root), the line between rows it would land on, and the path dragged
   const [drop, setDrop] = useState<string | null>(null);
+  const [line, setLine] = useState<{ path: string; side: Exclude<DropSpot, "into"> } | null>(null);
   const dragged = useRef<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const parents = useMemo(() => parentsOf(entries), [entries]);
   const rows = visible(entries, shut);
   const DND = "application/x-paperboat-file";
@@ -221,11 +230,27 @@ export const FileTree = forwardRef<
     if (from) actions.onMove(from, target);
   };
 
-  // over a row: the folder that holds it takes the drop (the row itself when it is a folder)
+  // over a row: on its edges (with onReorder) the line before or after it, else the folder that holds it takes the
+  // drop (the row itself when it is a folder)
+  const spotOf = (e: DragEvent, row: FileEntry | undefined, source: string): DropSpot => {
+    if (!row || !actions.onReorder) return "into";
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const spot = dropSpot(row, e.clientY - r.top, r.height, true);
+    return spot !== "into" && !reorderOk(entries, parents, row, source) ? "into" : spot;
+  };
   const over = (e: DragEvent, row: FileEntry | undefined) => {
     if (!dragged.current || !e.dataTransfer.types.includes(DND)) return;
-    const t = dropTarget(entries, parents, row, dragged.current);
     e.stopPropagation();
+    const spot = spotOf(e, row, dragged.current);
+    if (row && spot !== "into") {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setDrop(null);
+      if (line?.path !== row.path || line.side !== spot) setLine({ path: row.path, side: spot });
+      return;
+    }
+    setLine(null);
+    const t = dropTarget(entries, parents, row, dragged.current);
     if (!t.ok) {
       setDrop(null);
       return;
@@ -240,13 +265,27 @@ export const FileTree = forwardRef<
     const source = dragged.current ?? e.dataTransfer.getData(DND);
     dragged.current = null;
     setDrop(null);
+    setLine(null);
+    setDragging(null);
     if (!source) return;
+    const spot = spotOf(e, row, source);
+    if (row && spot !== "into") {
+      const from = entries.find((x) => x.path === source);
+      if (from) actions.onReorder?.(from, row, spot);
+      return;
+    }
     const t = dropTarget(entries, parents, row, source);
     if (t.ok) move(source, t.folder);
   };
 
   const parentOf = (entry?: FileEntry) => (entry?.kind === "folder" ? entry : undefined);
   const menuAt = (entry: FileEntry | undefined, x: number, y: number) => setMenu({ entry, x, y });
+  // a ghost's press: its menu, under the row (a ghost has nothing to open)
+  const ghostMenu = (entry: FileEntry, el: HTMLElement) => {
+    if (!menuFor) return;
+    const r = el.getBoundingClientRect();
+    menuAt(entry, r.left + 8 + entry.depth * 14, r.bottom);
+  };
 
   const item = (label: string, run: () => void, danger = false) => (
     <button
@@ -271,9 +310,18 @@ export const FileTree = forwardRef<
       aria-multiselectable={multi || undefined}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
+      onDragLeave={(e) => {
+        // out of the tree: no line stays drawn where the drop would no longer land
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setLine(null);
+          setDrop(null);
+        }
+      }}
       onDragEnd={() => {
         dragged.current = null;
         setDrop(null);
+        setLine(null);
+        setDragging(null);
       }}
     >
       {rows.length === 0 && <p className="files-empty">{labels.empty ?? "No files here yet."}</p>}
@@ -287,19 +335,25 @@ export const FileTree = forwardRef<
             role="treeitem"
             aria-expanded={entry.kind === "folder" ? open : undefined}
             aria-selected={here}
-            className={`file-row${here ? " on" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
+            className={`file-row${here ? " on" : ""}${entry.ghost ? " ghost" : ""}${dragging === entry.path ? " dragged" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
             style={{ paddingLeft: 8 + entry.depth * 14 }}
             title={entry.path}
-            draggable={!!actions.onMove}
+            draggable={!entry.ghost && !!(actions.onMove || actions.onReorder)}
             onDragStart={(e) => {
-              if (!actions.onMove) return;
+              if (entry.ghost || !(actions.onMove || actions.onReorder)) return;
               dragged.current = entry.path;
+              setDragging(entry.path);
               e.dataTransfer.setData(DND, entry.path);
               e.dataTransfer.effectAllowed = "move";
             }}
             onDragOver={(e) => over(e, entry)}
             onDrop={(e) => land(e, entry)}
             onClick={(e) => {
+              if (entry.ghost) {
+                pick(entry.path, "one");
+                ghostMenu(entry, e.currentTarget);
+                return;
+              }
               if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) {
                 pick(entry.path, e.shiftKey ? "range" : "toggle");
                 return;
@@ -311,7 +365,9 @@ export const FileTree = forwardRef<
               } else actions.onOpen?.(entry, { keep: false });
             }}
             onDoubleClick={
-              entry.kind === "file" && actions.onOpen ? () => actions.onOpen!(entry, { keep: true }) : undefined
+              entry.kind === "file" && !entry.ghost && actions.onOpen
+                ? () => actions.onOpen!(entry, { keep: true })
+                : undefined
             }
             onKeyDown={(e) => {
               const mod = e.ctrlKey || e.metaKey,
@@ -347,14 +403,15 @@ export const FileTree = forwardRef<
                 e.preventDefault();
                 e.stopPropagation(); // the tree's undo, not a canvas's or the window's
                 run();
-              } else if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete) {
+              } else if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete && !entry.ghost) {
                 e.preventDefault();
                 deleting(entry);
               } else if (e.key === "Enter") {
                 e.preventDefault();
-                if (entry.kind === "folder") toggle(entry.path);
+                if (entry.ghost) ghostMenu(entry, e.currentTarget);
+                else if (entry.kind === "folder") toggle(entry.path);
                 else actions.onOpen?.(entry, { keep: false });
-              } else if (e.key === "F2" && actions.onRename) {
+              } else if (e.key === "F2" && actions.onRename && !entry.ghost) {
                 e.preventDefault();
                 actions.onRename(entry);
               } else if (e.key === "ArrowRight" && entry.kind === "folder" && shut(entry.path)) {
@@ -367,10 +424,21 @@ export const FileTree = forwardRef<
             }}
             onContextMenu={(e) => {
               e.preventDefault();
+              if (entry.ghost) {
+                ghostMenu(entry, e.currentTarget);
+                return;
+              }
               if (!picked.has(entry.path)) pick(entry.path, "one");
               menuAt(entry, e.clientX, e.clientY);
             }}
           >
+            {line?.path === entry.path && (
+              <span
+                className={`file-drop-line ${line.side}`}
+                style={{ left: 28 + entry.depth * 14 }}
+                aria-hidden="true"
+              />
+            )}
             <span className="caret">
               {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
             </span>
@@ -394,7 +462,7 @@ export const FileTree = forwardRef<
         <div className="file-menu own" style={placed(menu, 290, 460)} onPointerDown={(e) => e.stopPropagation()}>
           {menu.entry && (
             <div className="file-menu-head">
-              <TypeIcon entry={menu.entry} open={false} />
+              {menu.entry.glyph ?? <TypeIcon entry={menu.entry} open={false} />}
               {menu.entry.name}
             </div>
           )}

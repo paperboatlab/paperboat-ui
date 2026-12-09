@@ -217,6 +217,79 @@ for (const e of LOOK)
   if (e.kind === "file" && !TEXTS[e.path])
     TEXTS[e.path] = `# ${e.name}\nfunction step(x, u; k = 0.8)\n    x .+ k .* u\nend\n`;
 
+// Files in contents order (Malachite's hub): the host's order, a dashed row where a line names no file (its menu on a
+// press), and a drop between rows (onReorder) moving the row in that order.
+const NOTE_GLYPH = (
+  <span style={{ color: "var(--file-steel)", display: "inline-flex" }}>
+    <Icon name="markdown" />
+  </span>
+);
+const GUIDE: FileEntry[] = [
+  { path: "index.md", name: "index.md", depth: 0, kind: "file" },
+  { path: "stations", name: "stations", depth: 0, kind: "folder" },
+  { path: "stations/index.md", name: "index.md", depth: 1, kind: "file" },
+  { path: "stations/what-a-station-is.md", name: "what-a-station-is.md", depth: 1, kind: "file" },
+  { path: "stations/placing-blocks.md", name: "placing-blocks.md", depth: 1, kind: "file" },
+  { path: "stations/wiring", name: "wiring", depth: 1, kind: "file", ghost: true, warn: "renamed", glyph: NOTE_GLYPH },
+  {
+    path: "stations/calibration",
+    name: "calibration",
+    depth: 1,
+    kind: "file",
+    ghost: true,
+    warn: "no such note",
+    glyph: NOTE_GLYPH,
+  },
+  { path: "stations/wiring-a-station.md", name: "wiring-a-station.md", depth: 1, kind: "file", badge: "other page" },
+  { path: "stations/rig.jl", name: "rig.jl", depth: 1, kind: "file" },
+  { path: "todo.md", name: "todo.md", depth: 0, kind: "file", badge: "other page" },
+];
+
+function DemoContentsOrder() {
+  const [rows, setRows] = useState(GUIDE);
+  const [said, setSaid] = useState("Drag a note between rows; press a dashed row");
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: 300 }}>
+      <FileTree
+        entries={rows}
+        active="stations/index.md"
+        ariaLabel="Guide"
+        actions={{
+          onOpen: (e) => setSaid(`Opened ${e.path}`),
+          onMove: (e, to) => setSaid(`Moved ${e.name} to ${to?.path ?? "the top"}/`),
+          onReorder: (source, row, side) => {
+            // within the row's folder only: the demo's order is a flat list per folder
+            if (source.depth !== row.depth || source.path.split("/")[0] !== row.path.split("/")[0]) return;
+            const rest = rows.filter((r) => r.path !== source.path);
+            const at = rest.findIndex((r) => r.path === row.path) + (side === "after" ? 1 : 0);
+            setRows([...rest.slice(0, at), source, ...rest.slice(at)]);
+            setSaid(`Moved ${source.name} ${side} ${row.name}`);
+          },
+        }}
+        menu={(e) =>
+          e?.ghost
+            ? [
+                { note: `[[${e.name}]] in stations/index.md names no note` },
+                {
+                  id: "fix",
+                  label: e.warn === "renamed" ? "Change the line" : `Create ${e.name}.md here`,
+                  run: () => setSaid("A fix: the host edits its line"),
+                },
+                { id: "pick", label: "Pick the note it meant…", run: () => setSaid("Pick: the host's picker") },
+                {
+                  id: "remove",
+                  label: "Remove the line",
+                  run: () => setRows((r) => r.filter((x) => x.path !== e.path)),
+                },
+              ]
+            : [{ id: "open", label: "Open", run: () => setSaid(`Opened ${e?.path ?? ""}`) }]
+        }
+      />
+      <p className="files-foot">{said}</p>
+    </div>
+  );
+}
+
 function DemoPreview({ settings, appTheme }: { settings: EditorSettings; appTheme: "light" | "dark" }) {
   const [strip, setStrip] = useState<TabStrip>({
     tabs: ["src/main.jl", "src/plots.jl", "src/model.jl"],
@@ -528,6 +601,9 @@ function Demo() {
         </Panel>
         <Panel name="Preview tabs" count="click: look · double-click or type: keep">
           <DemoPreview settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown} />
+        </Panel>
+        <Panel name="Files in contents order" count="ghost rows · drop between rows">
+          <DemoContentsOrder />
         </Panel>
         <Panel name="Julia 1.11.6" count="podman · ready">
           <Tabs
