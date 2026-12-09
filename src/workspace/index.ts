@@ -1,6 +1,17 @@
 // The one file workflow (plans/2026-11-26_11-05_one_file_workflow.md): the Start page, the File menu, the
 // workspace well, the dialogs, the shell client and the shared store's shapes.
-export { AskOpen, isAbsolute, NotAHub, Start, TypedPath, Unsaved, useOpening, WorkspaceWell } from "./Workspace.tsx";
+export {
+  AskOpen,
+  isAbsolute,
+  NotAHub,
+  Start,
+  TypedPath,
+  Unsaved,
+  useOpening,
+  usePickSave,
+  WorkspaceWell,
+  type PickSave,
+} from "./Workspace.tsx";
 export {
   addRecent,
   baseName,
@@ -13,6 +24,7 @@ export {
   recentMenu,
   shell,
   tilde,
+  untilde,
   when,
   RECENT_MAX,
   type FileMenuOptions,

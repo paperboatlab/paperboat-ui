@@ -103,6 +103,10 @@ export const baseName = (path: string) =>
 export const tilde = (path: string, home?: string) =>
   home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path;
 
+/** A path as typed, with ~ as the home folder: `tilde`'s inverse ("~/a" → "/home/me/a"). Unchanged without `home`. */
+export const untilde = (path: string, home?: string) =>
+  home && /^~(\/|$)/.test(path) ? `${home.replace(/\/+$/, "")}${path.slice(1)}` : path;
+
 // ── the File menu: the same items in the same order in every app ──
 
 export type FileMenuOptions = {

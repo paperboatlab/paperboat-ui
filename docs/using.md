@@ -69,6 +69,13 @@ Toolkits installed beside an app can bring UI of their own (a Board face, a pane
    tried yet, so none is imported or registered twice; loads made meanwhile wait their turn. What draws with the
    parts reads `useWebPartsVersion(loader)` and draws again when one registers.
 
+## Where to save a file
+
+`usePickSave()` (`@paperboatlab/ui/workspace`) gives `pick({ name, types, title, home })` and an `element` to put in
+the tree. In a Paperboat window `pick` is the system's save dialog (`shell().pickSave`); in a browser tab it is
+`TypedPath` in save mode, a whole path typed, starting at `name` with the home folder as `~` and giving it back with
+`~` expanded (`untilde`, the inverse of `tilde`). Cancelled, it is null.
+
 ## Screenshot and annotate
 
 The kit holds the whole of Screenshot and annotate (Alt S): the capture dialog, the browser's capture, the annotate

@@ -1,7 +1,7 @@
 // The one file workflow's parts (mockup agent-docs/rebrand/apps/files): the Start page, the bar's
 // workspace well and its menu, and the dialogs (Open asks, not a hub, unsaved changes, a typed path).
 // They only draw and report: the app's server opens, saves and switches the workspace.
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
 import { Icon } from "../Icon.tsx";
 import { Key } from "../Key.tsx";
@@ -16,6 +16,7 @@ import {
   recentFor,
   shell,
   tilde,
+  untilde,
   when,
   type Opening,
   type RecentEntry,
@@ -611,39 +612,50 @@ export function Unsaved({
 export const isAbsolute = (p: string) => /^(\/|~(\/|$)|[A-Za-z]:[\\/])/.test(p.trim());
 
 /**
- * The browser's fallback for Open folder… and Open a local file… (no Paperboat window, so no system dialog
- * and no real paths): the path, typed. The app's server opens it.
+ * The browser's fallback for Open folder…, Open a local file… and a save (no Paperboat window, so no system dialog
+ * and no real paths): the path, typed. The app's server opens it, or writes there (`save`).
  */
 export function TypedPath({
   title,
   what = "folder",
+  save = false,
+  ok = save ? "Save" : "Open",
+  help,
   initial = "",
   onOpen,
   onClose,
 }: {
-  /** "Open folder", "Open a local file". */
+  /** "Open folder", "Open a local file", "Save the figure". */
   title: string;
   what?: "folder" | "file";
+  /** Where to save a file, not one to open: its words and its key ("Save", or `ok`). */
+  save?: boolean;
+  /** The primary key's label: "Open", or "Save" when saving ("Create"…). */
+  ok?: string;
+  /** Its help id (F1). */
+  help?: string;
   initial?: string;
   onOpen: (path: string) => void;
   onClose: () => void;
 }) {
   const [path, setPath] = useState(initial);
   const [tried, setTried] = useState(false);
-  const ok = isAbsolute(path);
+  const whole = isAbsolute(path);
   const go = () => {
     setTried(true);
-    if (ok) onOpen(path.trim());
+    if (whole) onOpen(path.trim());
   };
+  const thing = save ? "where to save the file" : `the ${what}'s path`;
   return (
     <Dialog
       title={title}
       className="ws-ask"
+      help={help}
       onClose={onClose}
       actions={
         <>
           <Key kind="primary" disabled={!path.trim()} onClick={go}>
-            Open
+            {ok}
           </Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
@@ -652,16 +664,18 @@ export function TypedPath({
       }
     >
       <p>
-        In a browser the page can't open your system's dialog: type the {what}'s path. In a Paperboat window it opens
-        the dialog instead.
+        In a browser the page can't open your system's dialog: type {thing}. In a Paperboat window it opens the dialog
+        instead.
       </p>
-      <label className={`well ws-path${tried && !ok ? " error" : ""}`}>
-        <Icon name={what === "folder" ? "folder" : "file"} size={14} />
+      <label className={`well ws-path${tried && !whole ? " error" : ""}`}>
+        <Icon name={what === "folder" && !save ? "folder" : "file"} size={14} />
         <input
-          aria-label={`The ${what}'s path`}
+          aria-label={save ? "Where to save, a whole path" : `The ${what}'s path`}
           autoFocus
           spellCheck={false}
-          placeholder={what === "folder" ? "~/projects/tank-level" : "~/projects/tank-level/…"}
+          placeholder={
+            save ? "~/projects/tank-level/…" : what === "folder" ? "~/projects/tank-level" : "~/projects/tank-level/…"
+          }
           value={path}
           onChange={(e) => setPath(e.target.value)}
           onKeyDown={(e) => {
@@ -672,7 +686,57 @@ export function TypedPath({
           }}
         />
       </label>
-      {tried && !ok && <small className="field-error">A whole path: from / or ~ (C:\ on Windows)</small>}
+      {tried && !whole && <small className="field-error">A whole path: from / or ~ (C:\ on Windows)</small>}
     </Dialog>
   );
+}
+
+/** What `usePickSave`'s `pick` asks: the system's save dialog's suggestion, its types and title, and the typed
+ *  fallback's start (`typed`: `name` with the home folder as ~ when not given). */
+export type PickSave = {
+  /** The suggested file: a name, or a whole path. */
+  name?: string;
+  /** Extensions without the dot (["png", "svg"]). */
+  types?: string[];
+  title: string;
+  /** The home folder: a typed ~ is it, and the typed path starts with it as ~. */
+  home?: string;
+  /** The typed path to start from (default `name`, with the home folder as ~). */
+  typed?: string;
+  /** The typed path's key ("Save"). */
+  ok?: string;
+  /** The typed path's help id (F1). */
+  help?: string;
+};
+
+/**
+ * Where to save a file (paperboat-ui#280): `pick(o)` is the system's save dialog in a Paperboat window
+ * (`shell().pickSave`), else the path typed (`TypedPath` in save mode, ~ as the home folder), or null when cancelled.
+ * Put `element` in the tree.
+ */
+export function usePickSave(): { pick: (o: PickSave) => Promise<string | null>; element: ReactNode } {
+  const [asking, setAsking] = useState<{ o: PickSave; done: (p: string | null) => void } | null>(null);
+  const pick = useCallback((o: PickSave): Promise<string | null> => {
+    const sh = shell();
+    if (sh) return sh.pickSave(o.name, o.types, o.title);
+    return new Promise((done) => setAsking({ o, done }));
+  }, []);
+  const element = asking && (
+    <TypedPath
+      save
+      title={asking.o.title}
+      ok={asking.o.ok}
+      help={asking.o.help}
+      initial={asking.o.typed ?? (asking.o.name ? tilde(asking.o.name, asking.o.home) : "")}
+      onOpen={(p) => {
+        setAsking(null);
+        asking.done(untilde(p, asking.o.home));
+      }}
+      onClose={() => {
+        setAsking(null);
+        asking.done(null);
+      }}
+    />
+  );
+  return { pick, element };
 }
