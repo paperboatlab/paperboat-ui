@@ -7,10 +7,11 @@ where to make the common changes. Every source file starts with a comment that s
 
 | Path | What it holds |
 | --- | --- |
-| `src/` | The kit. Shared components and their pure logic sit flat at the top; larger areas have a folder each. |
+| `src/` | The kit. At the top, only what a subpath points at: `index.ts`, the CSS, the Node server modules, and `glyphs.ts`, `palette.ts`, `flowfile.ts`. |
+| `src/<group>/` | The base: the shared components and their pure logic, a folder a subject (table below), all listed by `src/index.ts`. |
 | `src/<area>/` | One area per folder, each published as its own subpath (table below), with an `index.ts` that lists its exports. |
 | `src/fonts/`, `src/marks/` | Font files, and each app's mark (`marks/<app>/`: the fold frames, `rest.webp`, `icon.png`). |
-| `test/` | `node --test` files. Flat for the top of `src/`; `canvas/`, `editor/`, `plot/` and `stage/` mirror their folders. |
+| `test/` | `node --test` files. Flat for the base; `canvas/`, `editor/`, `plot/` and `stage/` mirror their folders. |
 | `demo/` | Pages that draw the components in light and dark: one `.html` with one `.tsx` each, built by `npm run demo` into `demo/out/` (and the marks into `demo/marks/`, beside the pages, where AppMark looks for them as in an app). |
 | `scripts/` | Generators and CI checks; [scripts/README.md](scripts/README.md) says what each does and when to run it. |
 | `docs/` | [export.md](docs/export.md): what every app exports for its docs; `export/`: the kit's own export (generated). [using.md](docs/using.md): wiring the kit into an app. |
@@ -23,7 +24,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 
 | Import | Source | What |
 | --- | --- | --- |
-| `@paperboatlab/ui` | `src/index.ts` | The shared components and helpers at the top of `src/` (groups below). |
+| `@paperboatlab/ui` | `src/index.ts` | The shared components and helpers of the base folders (below). |
 | `/tokens.css`, `/ui.css` | `src/` | The design tokens, and the components' styles (`ui.css` imports the area styles). |
 | `/fonts/*`, `/marks/*` | `src/fonts/`, `src/marks/` | Font files and app marks, by path. |
 | `/canvas` | `src/canvas/` | The node canvas on React Flow: wire routing, graph layout, ports, snapping, clipboard, undo, block faces. |
@@ -50,27 +51,31 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |
 | `/trash-server`, `/app-server` | `src/trash-server.js`, `src/app-server.js` | Node only, for the apps' servers: the trash and disk checks; the server hello, `reveal`, `writeShots` and `servePage` (a web page at `/page/<path>` for the browser). |
 
-## The top of `src/`, by purpose
+## The base, by folder
 
-The files are flat; this is how they group. A lower-case `name.ts` beside an upper-case `Name.tsx` is the pair's pure
-half (rules, geometry, words; tested without a browser), and the `.tsx` draws it.
+The shared components and helpers that every area builds on, a folder a subject. A lower-case `name.ts` beside an
+upper-case `Name.tsx` is the pair's pure half (rules, geometry, words; tested without a browser), and the `.tsx` draws
+it.
 
-| Group | Files |
-| --- | --- |
-| Styles and theme | `tokens.css`, `ui.css`, `parts.css`, `split.css`, `theme-transition.css`, `theme.tsx`, `themeTransition.ts`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`) |
-| Icons, marks, motion | `Icon.tsx`, `icons.ts` (generated), `fileTypes.ts` (a file's icon by its type), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`, `glyphs.ts`, `palette.ts` |
-| Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `Select.tsx`, `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx` |
-| Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `split.ts`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
-| Bar, menus, floating surfaces | `Menus.tsx` (the menu bar), `barFit.ts`, `Menu.tsx`, `SplitKey.tsx`, `Popover.tsx`, `dismiss.ts` / `dismiss.tsx`, `holdKeys.ts`, `Dialog.tsx`, `AskDialog.tsx` |
-| Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
-| Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
-| Feedback | `Toasts.tsx` / `toast.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messages.ts` (compiler messages), `Console.tsx` |
-| Help and docs | `Help.tsx` / `help.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `about.ts`, `messages-server.js` |
-| Running code | `Dock.tsx`, `Notch.tsx` / `notch.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
-| Values and text | `ValueTable.tsx` / `valueTable.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
-| Examples, packages, transfer | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `versions.ts`, `Transfer.tsx` / `transfer.ts`, `flowfile.ts` |
-| Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
-| Server code (Node only) | `trash-server.js`, `app-server.js`, with their `.d.ts` |
+| Folder | What | Files |
+| --- | --- | --- |
+| `theme/` | Styles and theme | `theme.tsx`, `themeTransition.ts` and `theme-transition.css`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`), `parts.css` (the shared components' styles). `tokens.css` and `ui.css` stay at the top of `src/` (subpaths) |
+| `icons/` | Icons, marks, motion | `Icon.tsx`, `icons.ts` (generated), `fileTypes.ts` (a file's icon by its type), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`. `glyphs.ts` and `palette.ts` stay at the top (subpaths) |
+| `controls/` | Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `Select.tsx`, `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx` |
+| `layout/` | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `split.ts` / `split.css`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
+| `menus/` | The bar and its menus | `Menus.tsx` (the menu bar), `barFit.ts`, `Menu.tsx`, `SplitKey.tsx`, `holdKeys.ts` |
+| `dialogs/` | Floating surfaces | `Popover.tsx`, `dismiss.ts` / `dismiss.tsx`, `Dialog.tsx`, `AskDialog.tsx` |
+| `commands/` | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
+| `settings/` | Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
+| `feedback/` | Toasts and messages | `Toasts.tsx` / `toast.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messages.ts` (compiler messages), `Console.tsx` |
+| `help/` | Help and docs | `Help.tsx` / `help.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `About.tsx` / `about.ts` |
+| `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notch.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
+| `values/` | Values and text | `ValueTable.tsx` / `valueTable.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
+| `offers/` | What an app offers the user to open or install | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `PackageOffer.tsx`, `versions.ts`, `WebPageBar.tsx` / `webPage.ts` |
+| `transfer/` | Export and import | `Transfer.tsx` / `transfer.ts` |
+| `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
+| `widgets/` | A shared widget's public mark | `widget.ts` (`WidgetMeta`) |
+| `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`; Node only: `trash-server.js`, `app-server.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts` |
 
 ## How the pieces connect
 
@@ -81,17 +86,18 @@ flowchart LR
   page -- "loadWebParts" --> parts["toolkits' web parts"]
   server["an app's server"] -- "trash-server, app-server, messages-server" --> page
   app["the app's commands, menus, messages"] -- "export/docs.ts" --> json["docs/export/*.json"] --> site["docs on paperboatlab.org"]
-  registry["icon registry"] -- "npm run icons" --> icons["src/icons.ts"]
-  marks["src/marks/"] -- "npm run marks" --> marksts["src/marks.ts"]
+  registry["icon registry"] -- "npm run icons" --> icons["src/icons/icons.ts"]
+  marks["src/marks/"] -- "npm run marks" --> marksts["src/icons/marks.ts"]
 ```
 
-- **Layers.** The top of `src/` is the base: keys, icons, menus, dialogs, toasts, the setting list, and the data they
-  share (file icons, matrix text, the tokens for drawing). It imports no folder; only `index.ts`, which lists the public
-  names, and the Node server modules (`app-server.js` takes `annotate/shotRule.js`) do. Area folders build on the base
+- **Layers.** The base folders (`theme/` to `widgets/`, with `glyphs.ts`, `palette.ts` and `flowfile.ts`) hold keys,
+  icons, menus, dialogs, toasts, the setting list, and the data they share (file icons, matrix text, the tokens for
+  drawing). They import each other but no area folder; only `index.ts`, which lists the public names, and the Node
+  server modules (`app-server.js` takes `annotate/shotRule.js`) do. Area folders build on the base
   and on each other in one direction, never in a loop: `plot` uses `scope`'s sample maths (and re-exports it), `stage`
   uses `plot`'s colour maps, `annotate` the canvas's wire routing, `canvas` the editor's undo states, `hub` and
   `workspace` the file tree, `workspace` the hub picker, and `export` the screenshot commands. What two areas both need
-  goes down into the base (`settingsSchema.ts`, `drawTokens.ts`, `fileTypes.ts`, `matrix.ts`), and inside a folder the
+  goes down into the base (`settings/settingsSchema.ts`, `theme/drawTokens.ts`, `icons/fileTypes.ts`, `values/matrix.ts`), and inside a folder the
   pure file holds the types its component uses (`files/tree.ts`'s `FileEntry`), never the other way round.
 - **Styles.** Components use semantic and component tokens from `tokens.css`, never a raw value. `data-app` on
   `<html>` picks the app's accent.
@@ -106,18 +112,18 @@ flowchart LR
 | To change | Edit | Then |
 | --- | --- | --- |
 | A colour, size, space or other token | `src/tokens.css` (the one source) | `ui-example.html` is regenerated from it in the design documents repository |
-| An icon | The icon registry (`icons.toml`) in the design documents repository | `npm run icons` (`REBRAND=<folder>` points at another checkout); never edit `src/icons.ts` |
-| An app's mark or idle fold | `src/marks/<app>/` | `npm run marks`; CI checks `src/marks.ts` |
-| A shared component | Its file at the top of `src/`, its pure half beside it | Export it in `src/index.ts`; show it in a `demo/` page; test the pure half |
+| An icon | The icon registry (`icons.toml`) in the design documents repository | `npm run icons` (`REBRAND=<folder>` points at another checkout); never edit `src/icons/icons.ts` |
+| An app's mark or idle fold | `src/marks/<app>/` | `npm run marks`; CI checks `src/icons/marks.ts` |
+| A shared component | Its file in the base folder of its subject (above), its pure half beside it | Export it in `src/index.ts`; show it in a `demo/` page; test the pure half |
 | A whole area (editor, canvas, plot…) | `src/<area>/` | Its `index.ts` lists what it exports |
 | A new subpath | A folder with an `index.ts` | Add it to `package.json`'s `exports` and to the table above |
-| A kit toast or error's words | `KIT_MESSAGES` in `src/catalogue.ts` | `npm run docs:export` |
+| A kit toast or error's words | `KIT_MESSAGES` in `src/feedback/catalogue.ts` | `npm run docs:export` |
 | A part of the Scope (its window and data, traces, drawing, legend and readout, caption keys and menus, pointer, saves) | `src/scope/`, a file a part (named in `Scope.tsx`'s header); `Scope.tsx` holds the state they share and builds the uPlot. A scope file imports only React, uPlot, its siblings and a few kit files (`test/plot/scope.test.ts` lists them) | `test/plot/scopeBrowser.test.ts` drives it in Chromium; `SCOPE_PIXELS=<file>` hashes the canvas at each step |
 | A part of `SceneView` (its entities, plot layers, labels, camera, or picking) | `src/stage/scene/`, a file a part (named in `SceneView.tsx`'s header); `src/stage/SceneView.tsx` builds the scene and fills it | `test/stage/sceneView.test.ts` drives it in Chromium; `SCENE_PIXELS=<file>` hashes the frame at each step, to compare two builds. `test/stage/sceneParts.test.ts` tests picking and the camera's report |
 | A part of `Plot2D` (its axes, curves, legend, foot, pointer, or what it draws over uPlot) | `src/plot/plot2d/`; `src/plot/Plot2D.tsx` holds the state they share and builds the uPlot | `test/plot/plot2d.test.ts` drives it in Chromium; `PLOT2D_PIXELS=<file>` hashes the canvas at each step, to compare two builds |
 | How a page knows its server stopped or was replaced, and its event stream | `src/workspace/server.ts`; what the user sees, `src/workspace/ServerGone.tsx` | `test/serverGone.test.ts` |
-| A setting every app shares | `SETTINGS` in `src/settingsSchema.ts`; Settings pages in `src/Settings.tsx` | `npm run docs:export` |
-| A command or key every app gets | `src/commands.ts`, the File menu in `src/workspace/workspace.ts`, focus mode in `src/focusMode.ts` | `npm run docs:export` |
+| A setting every app shares | `SETTINGS` in `src/settings/settingsSchema.ts`; Settings pages in `src/settings/Settings.tsx` | `npm run docs:export` |
+| A command or key every app gets | `src/commands/commands.ts`, the File menu in `src/workspace/workspace.ts`, focus mode in `src/layout/focusMode.ts` | `npm run docs:export` |
 | The docs export's shape | `src/export/docs.ts`, `src/export/files.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 
