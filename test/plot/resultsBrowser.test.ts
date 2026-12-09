@@ -11,7 +11,7 @@ type Box = { x: number; y: number; w: number; h: number };
 async function page(c: Chromium, theme: string) {
   const url = await c.bundle("demo/results.tsx", { body: "margin:0" });
   await c.navigate(`${url}?theme=${theme}`);
-  assert.ok(await c.until("window.results?.ready && document.querySelectorAll('.pb-results canvas').length === 5"));
+  assert.ok(await c.until("window.results?.ready && document.querySelectorAll('.pb-results canvas').length === 6"));
   await sleep(300);
 }
 

@@ -1,5 +1,5 @@
 // A live run (stage 7): the live source with a reader's shape (src/results/resultsLive.ts), its traces growing as it
-// is fed (MinMax.update, TraceSource.refresh), and the window a live plot shows (src/plot/resultsplot/live.ts):
+// is fed or written anew (MinMax.update, TraceSource.refresh), and the window a live plot shows (src/plot/resultsplot/live.ts):
 // tracking and squishing, the trigger, a replay's playhead.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -153,6 +153,33 @@ test("a live source's traces grow on refresh, and stop at a replay's playhead", 
     2001,
     "the reader's shape shows what the cut shows, and all again after",
   );
+});
+
+test("replace writes a table anew and its traces read it all again; resume runs a finished source again", async () => {
+  const r = new LiveResults(manifest());
+  r.appendColumns("main", { t: [0, 1, 2, 3], w: [0, 10, 20, 30], i: [1, 1, 1, 1] });
+  const src = new TraceSource(r);
+  const [w] = await src.traces(["w"]);
+  assert.deepEqual(w.minmax.extent(0, 3), [0, 30]);
+  // fewer rows, other values: what was there goes, the pyramid is made again from its first sample
+  r.replace("main", { t: [0, 2], w: [-5, 5], i: [2, 2] });
+  assert.equal(r.table("main")?.rows, 2);
+  assert.equal(r.doubles("main", "w")?.writes, 1);
+  assert.equal(src.refresh(), true);
+  assert.deepEqual(w.minmax.extent(0, 3), [-5, 5]);
+  assert.equal(valueAt(w, 1), 0);
+  assert.equal(src.refresh(), false, "read once");
+  // the same rows written anew with the same length: still read again
+  r.replace("main", { t: [0, 2], w: [7, 9], i: [2, 2] });
+  assert.equal(src.refresh(), true);
+  assert.deepEqual(w.minmax.extent(0, 3), [7, 9]);
+  r.finish();
+  assert.equal(r.running, false);
+  const v = r.version;
+  r.resume();
+  assert.deepEqual([r.running, r.version], [true, v + 1]);
+  r.resume();
+  assert.equal(r.version, v + 1, "running already: no change");
 });
 
 test("windows: tracking follows a live run and a replay's playhead, squishing shows it whole, a finished run whole", () => {

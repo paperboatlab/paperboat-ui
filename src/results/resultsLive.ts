@@ -2,7 +2,8 @@
 // simulation's results as it makes them, read through the same members a results file has (the manifest, its
 // tables, signals and views, `table`, `signal`, `columns`, `rows`, `readTable`, `events`), so a plot draws a live
 // run and a finished file alike. The run feeds it: `append` adds a table's rows, `event` an event, `finish` says it
-// ended; `cut` hides what is past a replay's playhead. `subscribe` is told of each change. Each column is kept as
+// ended; `cut` hides what is past a replay's playhead; `replace` writes a table's rows anew (a host that thins what it
+// keeps). `subscribe` is told of each change. Each column is kept as
 // doubles that grow in place, and `doubles` lends them out unread, for a plot that redraws as they come.
 import { PbrError } from "../pbr/error.ts";
 import type { TomlTable, TomlValue } from "../pbr/manifest.ts";
@@ -22,13 +23,15 @@ const isTable = (v: TomlValue | undefined): v is TomlTable =>
 /** A table's columns as they grow: `t` and each column's doubles, `n` rows filled; `missing` marks missing cells. */
 type Store = {
   n: number;
+  /** Counts the times its rows were written anew (`replace`): a plot then reads them all again. */
+  writes: number;
   t: Float64Array;
   cols: Map<string, { type: SignalType; v: Float64Array; missing?: Uint8Array }>;
 };
 
 /** A live table's samples for a plot: times and one column's doubles (a missing cell, an integer or a boolean read
  * as a double; NaN where missing), the first `n` of them shown (fewer than filled when the playhead cuts). */
-export type LiveColumn = { t: Float64Array; v: Float64Array; n: number };
+export type LiveColumn = { t: Float64Array; v: Float64Array; n: number; writes: number };
 
 export class LiveResults {
   readonly manifest: TomlTable;
@@ -55,7 +58,7 @@ export class LiveResults {
     for (const t of this.tables) {
       const cols = new Map<string, { type: SignalType; v: Float64Array }>();
       for (const s of t.signals) for (const c of s.columns) cols.set(c, { type: s.type, v: new Float64Array(1024) });
-      this.#stores.set(t.id, { n: 0, t: new Float64Array(1024), cols });
+      this.#stores.set(t.id, { n: 0, writes: 0, t: new Float64Array(1024), cols });
       t.rows = 0;
     }
   }
@@ -142,6 +145,17 @@ export class LiveResults {
     this.append(id, rows);
   }
 
+  /** A table's rows written anew, by column (as `appendColumns`): what was there goes. */
+  replace(id: string, columns: Record<string, ArrayLike<number>>) {
+    const store = this.#store(id);
+    store.n = 0;
+    store.writes++;
+    for (const col of store.cols.values()) col.missing = undefined;
+    this.#table(id).rows = 0;
+    if (columns.t?.length) this.appendColumns(id, columns);
+    else this.#changed();
+  }
+
   /** An event (`t, kind, name, value, note`), drawn as a marker. */
   event(e: ResultsRecord) {
     this.#events.push(e);
@@ -151,6 +165,13 @@ export class LiveResults {
   /** The run ended: a plot shows it whole, as a finished result. */
   finish() {
     this.#running = false;
+    this.#changed();
+  }
+
+  /** The run goes again after `finish` (a host that keeps one source for its next run). */
+  resume() {
+    if (this.#running) return;
+    this.#running = true;
     this.#changed();
   }
 
@@ -173,7 +194,7 @@ export class LiveResults {
     const store = this.#stores.get(table);
     const col = store?.cols.get(column);
     if (!store || !col) return undefined;
-    return { t: store.t, v: col.v, n: this.#shown(store) };
+    return { t: store.t, v: col.v, n: this.#shown(store), writes: store.writes };
   }
 
   /** A table's rows as shown, in the order of `columns`. */

@@ -368,3 +368,11 @@
 .pb-results-picker .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-results-picker .id, .pb-results-picker .unit, .pb-results-picker .size { font-family: var(--font-mono); color: var(--text-muted); }
 .pb-results-picker .size { text-align: right; min-width: 5ch; }
+/* An instrument's screen (the Scope on ResultsPlot): the plot alone, on the instrument's screen, its select box the
+   screen's. */
+.pb-results.pb-screen { background: transparent; color: inherit; }
+.pb-results.pb-screen .pb-results-plot { min-height: 0; cursor: inherit; }
+.pb-results.pb-screen .pb-results-plot.tool-zoom { cursor: crosshair; }
+.pb-results.pb-screen .pb-results-canvas .u-select[style]:not([style*="width: 0px"]) {
+  background: var(--screen-line); border: 0; box-shadow: inset 0 0 0 1px var(--text-on-screen-muted);
+}
