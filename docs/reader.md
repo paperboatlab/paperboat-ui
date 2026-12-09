@@ -43,7 +43,7 @@ Each part can also be used on its own:
 
 | Part | What it draws |
 | --- | --- |
-| `ReaderBar`, `ReaderLockup` | The bar. By default it shows Malachite's mark and "Malachite reader" (in Funnel Display, with "reader" muted) and the hub's name in a read-only well. A `title` (and `icon`) replaces the lockup, and the well goes. At the right end are Search and the Contents key (Ctrl B), then the window keys. In a narrow window the kit's bar fit folds the well first, then shows the keys as icons. |
+| `ReaderBar`, `ReaderLockup` | The bar. By default it shows Malachite's mark and "Malachite reader" (in Funnel Display, with "reader" muted) and the hub's name in a read-only well. A `title` (and `icon`) replaces the lockup, and the well goes. At the right end are Search and the Contents key (Ctrl B), then the window keys. In a narrow window the kit's bar fit folds the well first, then shows the keys as icons. The mark loads from `marks/malachite/` beside the page; a script that draws the reader on another site's page (Malachite's `<malachite-reader>` element) calls `setMarkBase(url)` to load it from beside itself. |
 | `ReaderContents` | The contents tree: Introduction (the start note), the chapters with their carets, the page shown tinted, and Other pages under a rule. |
 | `ReaderPage`, `PrevNext` | The page frame: the crumbs and the "read only" tag, the note, previous and next, and the foot with the path and "page 9 of 17" (or "not in the contents"). `foot={false}` leaves the foot out (a page in F1's docs panel). |
 | `OnThisPage`, `useActiveHeading` | The page's headings. The one being read is in ink, and a click scrolls the page to its heading. |

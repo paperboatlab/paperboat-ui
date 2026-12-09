@@ -12,10 +12,21 @@ import { APPS, FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
 /** Whether the kit has a mark (and a fold) for this app. */
 export const hasMark = (app: string): app is App => (APPS as readonly string[]).includes(app);
 
+let markBaseSet: string | null = null;
+
+/** Says where `marks/<app>/` is when it isn't beside the page: a script that draws on another site's page (Malachite
+ *  reader's `<malachite-reader>` element, an exported site's pages in their folders) ships the marks beside itself. A
+ *  URL ending in `/`; null goes back to the page's. */
+export function setMarkBase(url: string | null) {
+  markBaseSet = url;
+}
+
 /** Where the marks are: beside the page, as every app copies `marks/<app>/` next to its index.html (as its icon
- *  link does). Not beside this module: an app's bundle splits the kit into `chunks/`, where `import.meta.url` points
- *  (Simplicial QA B5, Julix J1). Outside a page (tests, about:blank) the kit's own `src/marks/`. */
+ *  link does), unless `setMarkBase` says otherwise. Not beside this module: an app's bundle splits the kit into
+ *  `chunks/`, where `import.meta.url` points (Simplicial QA B5, Julix J1). Outside a page (tests, about:blank) the
+ *  kit's own `src/marks/`. */
 const markBase = () => {
+  if (markBaseSet) return markBaseSet;
   const page = typeof document !== "undefined" ? document.baseURI : "";
   return page && !page.startsWith("about:") ? page : import.meta.url;
 };
