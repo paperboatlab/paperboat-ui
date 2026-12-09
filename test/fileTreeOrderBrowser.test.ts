@@ -12,7 +12,7 @@ let page: Chromium, url: string;
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
 before(async () => {
   if (NO_CHROMIUM) return;
-  page = await openChromium("file-tree-order", { width: 600, height: 440 });
+  page = await openChromium("file-tree-order", { width: 600, height: 900 });
   url = await page.bundle("test/fileTreeOrder.page.tsx");
 });
 after(() => page?.close());
