@@ -2,8 +2,8 @@
 // this window into that app. The page navigates in place and the kit animates both halves around one shared
 // geometry, the window less a margin: leaving, the app's focus panel grows to it; arriving, the next app's card
 // starts there and shrinks into its own focus panel. Here the pure parts; Morph.tsx draws.
-import type { MenuItem } from "../Menu.tsx";
-import { isKeepMinutes, KEEP_MINUTES, KEEP_MINUTES_MAX } from "../settingsSchema.ts";
+import type { MenuItem } from "../menus/Menu.tsx";
+import { isKeepMinutes, KEEP_MINUTES, KEEP_MINUTES_MAX } from "../settings/settingsSchema.ts";
 
 export {
   isKeepMinutes,
@@ -12,7 +12,7 @@ export {
   KEEP_MINUTES_MAX,
   OPEN_MODES,
   type OpenMode,
-} from "../settingsSchema.ts";
+} from "../settings/settingsSchema.ts";
 
 export const keepMinutesOf = (settings: unknown): number => {
   const k = (settings as { keepMinutes?: unknown } | null)?.keepMinutes;

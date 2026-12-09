@@ -7,8 +7,8 @@
 // Compact, it is the local graph beside a note: labels only for the focus and what the pointer is on, no wheel
 // zoom, no keys. One quiet key fits it to view.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ICONS, type IconName } from "../icons.ts";
-import { Key } from "../Key.tsx";
+import { ICONS, type IconName } from "../icons/icons.ts";
+import { Key } from "../controls/Key.tsx";
 import { Force, type SimNode } from "./force.ts";
 
 /** A note or file: its label, and its type as the file tree shows it (`fileIconFor`: the icon and its tone,

@@ -1,7 +1,7 @@
 // What Plot2D draws over uPlot's own plot, in its draw hook: the box's spines, the hover's crosshair and the dot on
 // the point it snapped to, and a pinned point with its x, y (and z) label.
 import type uPlot from "uplot";
-import { token } from "../../drawTokens.ts";
+import { token } from "../../theme/drawTokens.ts";
 import { drawCrosshair, formatCoord } from "../../scope/interact.ts";
 import type { HoverReadout, PlotAxes } from "./types.ts";
 

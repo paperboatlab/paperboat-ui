@@ -12,10 +12,10 @@ import {
   type DragEvent,
 } from "react";
 
-import { Icon } from "../Icon.tsx";
-import { Menu, type MenuEntry } from "../Menu.tsx";
-import { pageZoom } from "../scale.ts";
-import { fileIconFor } from "../fileTypes.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { Menu, type MenuEntry } from "../menus/Menu.tsx";
+import { pageZoom } from "../theme/scale.ts";
+import { fileIconFor } from "../icons/fileTypes.ts";
 import {
   type ChooseHow,
   choose,

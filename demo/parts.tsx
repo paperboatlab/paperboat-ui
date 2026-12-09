@@ -3,14 +3,14 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { MenuBar } from "../src/Menus.tsx";
-import { MessageList } from "../src/Messages.tsx";
-import { DebugDock, Dock } from "../src/Dock.tsx";
-import { Key } from "../src/Key.tsx";
-import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
-import { Search, type SearchItem } from "../src/Search.tsx";
-import { Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
-import type { NotchPeek } from "../src/notch.ts";
+import { MenuBar } from "../src/menus/Menus.tsx";
+import { MessageList } from "../src/feedback/Messages.tsx";
+import { DebugDock, Dock } from "../src/runtimes/Dock.tsx";
+import { Key } from "../src/controls/Key.tsx";
+import { MenuKey, type MenuEntry } from "../src/menus/Menu.tsx";
+import { Search, type SearchItem } from "../src/commands/Search.tsx";
+import { Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker } from "../src/runtimes/Notch.tsx";
+import type { NotchPeek } from "../src/runtimes/notch.ts";
 import {
   FileRail,
   FileTree,
@@ -24,13 +24,13 @@ import {
   type FileOps,
   type TrashItem,
 } from "../src/files/index.ts";
-import { Toasts, useToasts } from "../src/Toasts.tsx";
+import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import { ImageInstrument, Instrument, Plot2D, Scope } from "../src/plot/index.ts";
-import { useTheme, type Theme } from "../src/theme.tsx";
-import { VariableGroup, VariableList, VariableRow } from "../src/VariableList.tsx";
-import { typeLine, valueText } from "../src/variables.ts";
+import { useTheme, type Theme } from "../src/theme/theme.tsx";
+import { VariableGroup, VariableList, VariableRow } from "../src/values/VariableList.tsx";
+import { typeLine, valueText } from "../src/values/variables.ts";
 import type { Variable } from "../src/canvas/types.ts";
-import type { Command } from "../src/commands.ts";
+import type { Command } from "../src/commands/commands.ts";
 
 /** The run notch's parts (paperboat-ui#157): the key at rest as data, a clock that ticks while it runs, a hairline, the
  *  time with its muted unit, a quiet mono text key, and what a narrow room drops (the chip, then the keys' words). With

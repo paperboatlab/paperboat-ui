@@ -4,8 +4,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Panel } from "../src/Panel.tsx";
-import { Split } from "../src/Split.tsx";
+import { Panel } from "../src/layout/Panel.tsx";
+import { Split } from "../src/layout/Split.tsx";
 
 function Page() {
   const [hidden, setHidden] = useState(false);

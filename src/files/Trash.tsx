@@ -4,13 +4,13 @@
 // TrashList. The app reads the list from its server and passes it in, with the three actions. TrashDialog is the list
 // as Files › ⋯ › Trash (n)… opens it (paperboat-ui#220), with FilesMoreKey and trashMenuItem for the ⋯ that opens it.
 import { useState } from "react";
-import { AskDialog, type Ask } from "../AskDialog.tsx";
-import { Dialog } from "../Dialog.tsx";
-import { Icon } from "../Icon.tsx";
-import { Key, RemoveKey } from "../Key.tsx";
-import { MenuKey, type MenuEntry } from "../Menu.tsx";
-import { ago } from "../toast.ts";
-import { fileIconFor } from "../fileTypes.ts";
+import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key, RemoveKey } from "../controls/Key.tsx";
+import { MenuKey, type MenuEntry } from "../menus/Menu.tsx";
+import { ago } from "../feedback/toast.ts";
+import { fileIconFor } from "../icons/fileTypes.ts";
 
 /** An entry of the trash, as each app's server lists it (`trashed.json`). */
 export type TrashItem = { id: string; path: string; kind: "file" | "folder"; time: string; actor?: string };

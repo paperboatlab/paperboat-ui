@@ -8,8 +8,8 @@
 // to the card at full size and in from it, no movement. Dialogs stay above it.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MARK_DATA } from "../marks.ts";
-import { Spinner } from "../Spinner.tsx";
+import { MARK_DATA } from "../icons/marks.ts";
+import { Spinner } from "../icons/Spinner.tsx";
 import {
   arrival,
   backOf,

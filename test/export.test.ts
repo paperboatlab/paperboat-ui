@@ -21,12 +21,12 @@ import {
   messagesExport,
   settingsExport,
 } from "../src/export/docs.ts";
-import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help.ts";
+import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help/help.ts";
 import { runDocsExport, staleExport, writeExport } from "../src/export/files.js";
-import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/catalogue.ts";
-import { copiedToast, failedToast } from "../src/toast.ts";
-import { FONT_SIZES } from "../src/editorChoices.ts";
-import { searchCommand, type Command } from "../src/commands.ts";
+import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/feedback/catalogue.ts";
+import { copiedToast, failedToast } from "../src/feedback/toast.ts";
+import { FONT_SIZES } from "../src/settings/editorChoices.ts";
+import { searchCommand, type Command } from "../src/commands/commands.ts";
 import { fileMenu } from "../src/workspace/workspace.ts";
 
 const none = () => {};
@@ -201,7 +201,7 @@ test("the kit shows its toasts from its catalogue: no words of their own in the 
   const src = path.join(import.meta.dirname, "../src");
   const files = fs
     .readdirSync(src, { recursive: true, encoding: "utf8" })
-    .filter((f) => /\.tsx?$/.test(f) && f !== "catalogue.ts");
+    .filter((f) => /\.tsx?$/.test(f) && f !== "feedback/catalogue.ts");
   const used = new Set<string>();
   for (const f of files) {
     const text = fs.readFileSync(path.join(src, f), "utf8");

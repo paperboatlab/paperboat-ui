@@ -24,7 +24,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/app-icon-test
 await build({
   stdin: {
     contents:
-      'export { AppMark } from "./src/AppMark.tsx"; export { AppIcon, PackageRow } from "./src/packages/index.ts";',
+      'export { AppMark } from "./src/icons/AppMark.tsx"; export { AppIcon, PackageRow } from "./src/packages/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

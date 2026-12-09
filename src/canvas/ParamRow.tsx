@@ -8,9 +8,9 @@
 import type { ReactNode } from "react";
 import { hintsFor, isRef, type VarHint } from "./bindings.ts";
 import { ParamField } from "./ParamField.tsx";
-import { NumberField } from "../NumberField.tsx";
-import { Switch } from "../controls.tsx";
-import { Select } from "../Select.tsx";
+import { NumberField } from "../controls/NumberField.tsx";
+import { Switch } from "../controls/controls.tsx";
+import { Select } from "../controls/Select.tsx";
 import type { ParamDef, ParamValue } from "./types.ts";
 
 export function ParamRow({

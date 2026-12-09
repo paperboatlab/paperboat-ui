@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyOf, fits, inlineLive } from "../../src/canvas/bindings.ts";
-import { matrixLiteral, parseMatrix, parseMatrixCells } from "../../src/matrix.ts";
+import { matrixLiteral, parseMatrix, parseMatrixCells } from "../../src/values/matrix.ts";
 import type { ParamDef, Variable } from "../../src/canvas/types.ts";
 
 test("matrixLiteral turns JSON rows into MATLAB-style text and keeps a literal", () => {
@@ -71,7 +71,7 @@ test("inlineLive refuses a matrix MX could not send, with its reason", () => {
 });
 
 test("a matrix param is its rows; a caption shows its shape, its hover at most 8×8 short numbers", async () => {
-  const { matrixOf, matrixPeek } = await import("../../src/matrix.ts");
+  const { matrixOf, matrixPeek } = await import("../../src/values/matrix.ts");
   assert.deepEqual(matrixOf("[1 2; 3 4]"), [
     [1, 2],
     [3, 4],

@@ -4,6 +4,6 @@
 import { scopeWidget } from "./widget.ts";
 
 export { scopeWidget };
-export type { WidgetMeta } from "../widget.ts";
+export type { WidgetMeta } from "../widgets/widget.ts";
 
 export const widgets = [scopeWidget] as const;

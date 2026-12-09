@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { isOwnHost, PAGE_ROUTE as SERVER_ROUTE, pageFile, servePage } from "../src/app-server.js";
-import { isWebPage, PAGE_ROUTE, pageUrl, webPageItem } from "../src/webPage.ts";
+import { isWebPage, PAGE_ROUTE, pageUrl, webPageItem } from "../src/offers/webPage.ts";
 
 test("Open in browser is offered on a web page only, at the server's /page/ URL", () => {
   assert.equal(PAGE_ROUTE, SERVER_ROUTE);

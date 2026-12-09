@@ -295,7 +295,7 @@ export type Form = {
   outputs: PortDef[];
 };
 
-export type { Variable, Variables } from "../variables.ts";
+export type { Variable, Variables } from "../values/variables.ts";
 
 /** Where a block's ports sit on the Flow canvas: the port ids on each side, in order. A port not listed keeps its place (inputs on the left, outputs on the right, after the listed ones). Stations ignore it. */
 export type PortSides = {

@@ -6,10 +6,10 @@
 // A preview tab (openTab) shows its name in italic and ", preview" to a screen reader; a double click on it, or
 // Enter while it shows, keeps it (onKeep).
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Icon } from "../Icon.tsx";
-import { RemoveKey } from "../Key.tsx";
-import type { MenuEntry } from "../Menu.tsx";
-import { fileIconFor } from "../fileTypes.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { RemoveKey } from "../controls/Key.tsx";
+import type { MenuEntry } from "../menus/Menu.tsx";
+import { fileIconFor } from "../icons/fileTypes.ts";
 import { TabMenu } from "./TabMenu.tsx";
 import { revealDelta } from "./tabs.ts";
 

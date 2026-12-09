@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { typeLine, valueText } from "../src/variables.ts";
+import { typeLine, valueText } from "../src/values/variables.ts";
 
 test("the type line: the type, then what qualifies it", () => {
   assert.equal(typeLine({ type: "number", value: 0.4, unit: "N·s/rad" }), "number · N·s/rad");

@@ -87,7 +87,7 @@ test("General › Other apps: both choices, and a hint under each row that says 
   await build({
     stdin: {
       contents:
-        'export { OpenSetting } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+        'export { OpenSetting } from "./src/settings/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
       resolveDir: path.join(import.meta.dirname, ".."),
       loader: "ts",
     },
@@ -127,7 +127,7 @@ test("the card's mark comes from the next app's own server, so the page leaving 
 
 test("every app's mark is drawn in the card's first frame: a data URI for each marks/<app>/rest.webp (npm run marks)", async () => {
   const fs = await import("node:fs");
-  const { MARK_DATA } = await import("../src/marks.ts");
+  const { MARK_DATA } = await import("../src/icons/marks.ts");
   const dir = new URL("../src/marks/", import.meta.url);
   const apps = fs
     .readdirSync(dir)

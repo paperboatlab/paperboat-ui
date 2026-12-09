@@ -1,7 +1,7 @@
 // How a Plot2D curve is drawn: points to pixels, a colour or "none", a line style as a canvas dash, and the uPlot
 // series for each curve (a line, its markers, or a scatter's).
 import uPlot from "uplot";
-import { seriesColor } from "../../drawTokens.ts";
+import { seriesColor } from "../../theme/drawTokens.ts";
 import { markerPaths } from "./markers.ts";
 import type { Plot2DInput, PlotSeries } from "./types.ts";
 

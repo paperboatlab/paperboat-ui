@@ -2,7 +2,7 @@
 // commands, and the `latex` interpreter's `$…$` maths. KaTeX draws the maths; plain words stay
 // in the axes font, as MATLAB's default TeX interpreter does.
 import { createElement, Fragment, useEffect, useMemo, useState } from "react";
-import { loadMath, mathLoaded } from "../math.ts";
+import { loadMath, mathLoaded } from "../values/math.ts";
 import { texParts, type Interpreter } from "./tex.ts";
 
 export type { Interpreter } from "./tex.ts";

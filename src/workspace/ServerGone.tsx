@@ -6,10 +6,10 @@
 // Meanwhile the window takes nothing else (holdWindow, QA K1): no shortcut, menu, search or press of the app's runs,
 // so nothing of the old folder is shown or sent to another server. Put it once in the page.
 import { useEffect, useState } from "react";
-import { Dialog } from "../Dialog.tsx";
-import { holdWindow } from "../holdKeys.ts";
-import { Key } from "../Key.tsx";
-import { windowControls } from "../WindowKeys.tsx";
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { holdWindow } from "../menus/holdKeys.ts";
+import { Key } from "../controls/Key.tsx";
+import { windowControls } from "../layout/WindowKeys.tsx";
 import { onServerReplaced, serverStopped } from "./server.ts";
 
 export function ServerGone({

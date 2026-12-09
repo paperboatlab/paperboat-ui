@@ -8,7 +8,7 @@ import {
   runtimesLabel,
   runtimesSummary,
   type Runtime,
-} from "../src/runtimes.ts";
+} from "../src/runtimes/runtimes.ts";
 
 const rt = (state: Runtime["state"], extra: Partial<Runtime> = {}): Runtime => ({
   id: state,
@@ -57,7 +57,7 @@ test("the key's badge counts the sessions up, ! when one failed; it runs while o
 });
 
 test("the runtimes key: the kit's popover, a positioned anchor, the kit's live light and the registry's icon", () => {
-  const src = fs.readFileSync(new URL("../src/RuntimesKey.tsx", import.meta.url), "utf8");
+  const src = fs.readFileSync(new URL("../src/runtimes/RuntimesKey.tsx", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/ui.css", import.meta.url), "utf8");
   assert.match(src, /useDismiss\(pop, onClose, \{ triggerRef: trigger \}\)/);
   assert.match(src, /useFocusReturn\(\)/);

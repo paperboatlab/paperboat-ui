@@ -1,5 +1,5 @@
 // The types of messages-server.js (`@paperboatlab/ui/messages-server`): the page and an app's server alike.
-import type { MessageParams, MessageSpec } from "./catalogue.ts";
+import type { MessageParams, MessageSpec } from "./feedback/catalogue.ts";
 
 /** A message said: its id and its words, filled in. */
 export type Said<Id extends string = string> = { id: Id; title: string; detail?: string };

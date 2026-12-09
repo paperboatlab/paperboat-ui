@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyScale } from "../src/scale.ts";
+import { applyScale } from "../src/theme/scale.ts";
 import { parseSettings } from "../src/workspace/settings.ts";
 
 test("settings.json: the scale, 1 when unset or unknown", () => {

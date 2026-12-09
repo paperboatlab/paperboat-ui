@@ -3,7 +3,7 @@
 // through the app's server (httpSettingsIO) or the host's own, and kept live in useSettings.
 // The app's server, which reads and writes the file for the page, is reached through server.ts.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SETTINGS, type SettingSpec, type SharedSettings, type Value } from "../settingsSchema.ts";
+import { SETTINGS, type SettingSpec, type SharedSettings, type Value } from "../settings/settingsSchema.ts";
 import { type Listen, serverFetch } from "./server.ts";
 
 const spec = (key: string): SettingSpec | undefined => (SETTINGS as readonly SettingSpec[]).find((s) => s.key === key);

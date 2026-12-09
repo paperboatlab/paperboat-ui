@@ -5,8 +5,8 @@
     "includes": [
       "**",
       // generated: rewritten by scripts/icons.py, scripts/marks.py, julia and npm run docs:export, and checked as written
-      "!src/icons.ts",
-      "!src/marks.ts",
+      "!src/icons/icons.ts",
+      "!src/icons/marks.ts",
       "!src/editor/lang/julia/symbols.ts",
       "!docs/export",
       // a 5 MB snapshot page with its assets inlined

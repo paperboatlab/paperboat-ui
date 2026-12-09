@@ -5,8 +5,8 @@
 // it for me now is on. One toast says how it went, with Show in Packages and Save as .pbpkg… (`package pack`); a refusal
 // is make's own words, and nothing is written. The app gives its words (the lead, Needs) and its server's calls.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Toast } from "../Toasts.tsx";
-import { kitToast } from "../catalogue.ts";
+import type { Toast } from "../feedback/Toasts.tsx";
+import { kitToast } from "../feedback/catalogue.ts";
 import { MakePackageDialog, type MakeFile } from "./MakePackageDialog.tsx";
 import {
   defaultLicence,

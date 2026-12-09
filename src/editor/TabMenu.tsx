@@ -1,9 +1,9 @@
 // A tab's right-click menu, drawn like the file tree's (REBRAND "File menu"): a head naming the file over
 // the menu (a preview's name in italic, "· preview" after it). The items come from tabMenu (tabs.ts); the host keeps the tab tinted while the menu is open.
-import { Icon } from "../Icon.tsx";
-import { Menu, type MenuEntry } from "../Menu.tsx";
-import { fileIconFor } from "../fileTypes.ts";
-import { pageZoom } from "../scale.ts";
+import { Icon } from "../icons/Icon.tsx";
+import { Menu, type MenuEntry } from "../menus/Menu.tsx";
+import { fileIconFor } from "../icons/fileTypes.ts";
+import { pageZoom } from "../theme/scale.ts";
 
 export function TabMenu({
   path,

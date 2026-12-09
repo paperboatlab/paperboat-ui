@@ -3,12 +3,12 @@
 // and gathers the name, licence, where and whether to install it now; the app runs the command. Paperboat knows no
 // file types: what takes a file comes from the app (`package make --dry-run`, each kind's declared `make` endings).
 import { useEffect, useRef, type ReactNode } from "react";
-import { ChoiceList } from "../ChoiceList.tsx";
-import { Dialog } from "../Dialog.tsx";
-import { Icon } from "../Icon.tsx";
-import { Key } from "../Key.tsx";
-import { Select } from "../Select.tsx";
-import { Switch } from "../controls.tsx";
+import { ChoiceList } from "../controls/ChoiceList.tsx";
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key } from "../controls/Key.tsx";
+import { Select } from "../controls/Select.tsx";
+import { Switch } from "../controls/controls.tsx";
 import { LICENCES, type MakeFile, makeTitle, packageNameWhy } from "./make.ts";
 
 export type { MakeFile };

@@ -3,9 +3,9 @@
 // met or it is hidden (until the file opens again: the app's to remember). The installs are the app's: it runs
 // `paperboat package install` and sets each row's work (installing, done, refused with its Details).
 import type { ReactNode } from "react";
-import { Icon } from "../Icon.tsx";
-import { Key, RemoveKey } from "../Key.tsx";
-import { Spinner } from "../Spinner.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key, RemoveKey } from "../controls/Key.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
 import { kindLabel } from "./page.ts";
 import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "./needs.ts";
 

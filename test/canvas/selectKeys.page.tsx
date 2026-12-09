@@ -8,7 +8,7 @@ import "../../src/tokens.css";
 import "../../src/ui.css";
 import "../../src/canvas/canvas.css";
 import { ParamRow } from "../../src/canvas/ParamRow.tsx";
-import { Select } from "../../src/Select.tsx";
+import { Select } from "../../src/controls/Select.tsx";
 import { useCanvasHotkeys } from "../../src/canvas/canvasHotkeys.ts";
 
 const log = ((window as unknown as { log: { deleted: number; rotated: number; picked: string } }).log = {

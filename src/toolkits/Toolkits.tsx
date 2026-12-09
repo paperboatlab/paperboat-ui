@@ -2,10 +2,10 @@
 // their install state, one toolkit's head (its version, repository, licence, kind), its cards (About, Blocks, the
 // README). What a toolkit's keys do is the app's: the Launcher installs, Simplicial opens its Toolkits….
 import { Fragment, useMemo, type KeyboardEvent, type ReactNode } from "react";
-import { sanitizeHtml } from "../Help.tsx";
-import { Icon } from "../Icon.tsx";
-import type { IconName } from "../icons.ts";
-import { Pill, Tag } from "../Pill.tsx";
+import { sanitizeHtml } from "../help/Help.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import type { IconName } from "../icons/icons.ts";
+import { Pill, Tag } from "../controls/Pill.tsx";
 import { shortRepo, toolkitGroups, toolkitState, type Toolkit } from "./toolkits.ts";
 
 /** The toolkit's mark: a registered icon (the open box by default) in a tile, dashed while it isn't installed; `art`, the

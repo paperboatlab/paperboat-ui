@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { customText, parseCustom, stepCustom } from "../src/customValue.ts";
+import { customText, parseCustom, stepCustom } from "../src/controls/customValue.ts";
 
 const SPEED = { min: 0.1, max: 100, step: 0.1, unit: "×" };
 
@@ -44,7 +44,7 @@ dom.window.HTMLElement.prototype.scrollIntoView = () => {}; // jsdom lays nothin
 const out = path.join(import.meta.dirname, "../node_modules/.cache/select-custom-test.mjs");
 await build({
   stdin: {
-    contents: 'export { Select } from "./src/Select.tsx";',
+    contents: 'export { Select } from "./src/controls/Select.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

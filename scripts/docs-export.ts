@@ -5,13 +5,13 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { fileMenu } from "../src/workspace/workspace.ts";
 import { hubCommands } from "../src/workspace/switch.ts";
-import { focusCommand } from "../src/focusMode.ts";
+import { focusCommand } from "../src/layout/focusMode.ts";
 import { keepCommand } from "../src/editor/tabs.ts";
 import { editorKeyCommands } from "../src/editor/settings.ts";
-import { helpCommand } from "../src/help.ts";
-import { searchCommand } from "../src/commands.ts";
+import { helpCommand } from "../src/help/help.ts";
+import { searchCommand } from "../src/commands/commands.ts";
 import { screenshotCommands } from "../src/annotate/screenshot.ts";
-import { KIT_MESSAGES } from "../src/catalogue.ts";
+import { KIT_MESSAGES } from "../src/feedback/catalogue.ts";
 import { docsExport } from "../src/export/docs.ts";
 import { writeExport } from "../src/export/files.js";
 

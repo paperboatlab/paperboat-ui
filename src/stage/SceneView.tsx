@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Entity, View } from "./types.ts";
 import { viewCube } from "./viewCube.ts";
 import { viewAxes } from "./viewAxes.ts";
-import { useThemeVersion } from "../theme.tsx"; // the scene reads CSS tokens only when it is built
+import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
 import { applyEntity, createObject, dispose, lookOf } from "./scene/entities.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";

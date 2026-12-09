@@ -17,7 +17,7 @@ Object.assign(globalThis, {
   InputEvent: w.InputEvent,
   Node: w.Node,
 });
-const { holdKeys } = await import("../src/holdKeys.ts");
+const { holdKeys } = await import("../src/menus/holdKeys.ts");
 
 const key = (at: EventTarget, k: string, init: Record<string, unknown> = {}) =>
   at.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));

@@ -14,7 +14,7 @@ test("AppMark's frames resolve beside the page, not beside the chunk that holds 
   const entry = (name: string) => {
     const f = path.join(out, "src", `${name}.ts`);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, `export { markUrl } from ${JSON.stringify(path.resolve("src/AppMark.tsx"))};\n`);
+    fs.writeFileSync(f, `export { markUrl } from ${JSON.stringify(path.resolve("src/icons/AppMark.tsx"))};\n`);
     return f;
   };
   // two entries that both take AppMark: esbuild puts it in a shared chunk, as in an app's page

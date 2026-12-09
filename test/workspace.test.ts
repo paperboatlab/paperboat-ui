@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keyAction, type Command } from "../src/commands.ts";
+import { keyAction, type Command } from "../src/commands/commands.ts";
 import {
   addRecent,
   fileMenu,
@@ -22,7 +22,7 @@ import {
   type SettingsIO,
 } from "../src/workspace/settings.ts";
 import { isOpening } from "../src/hub/hub.ts";
-import { SETTINGS } from "../src/settingsSchema.ts";
+import { SETTINGS } from "../src/settings/settingsSchema.ts";
 
 const R = (kind: RecentEntry["kind"], path: string, at: number, app?: string): RecentEntry => ({ kind, path, at, app });
 const store = {
@@ -268,7 +268,7 @@ test("Settings: General is the same everywhere; an app's page draws its schema s
   await build({
     stdin: {
       contents:
-        'export { AppSettings, GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+        'export { AppSettings, GeneralSettings } from "./src/settings/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
       resolveDir: path.join(import.meta.dirname, ".."),
       loader: "ts",
     },
@@ -301,7 +301,7 @@ test("General is drawn from the schema: every general setting has its row, under
   await build({
     stdin: {
       contents:
-        'export { GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+        'export { GeneralSettings } from "./src/settings/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
       resolveDir: path.join(import.meta.dirname, ".."),
       loader: "ts",
     },

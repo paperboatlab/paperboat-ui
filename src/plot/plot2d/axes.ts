@@ -2,7 +2,7 @@
 // limits, else the data and layers), its ticks (the figure's own at Home, else nice or log ones) and their labels, and
 // how wide the y axis's gutter is for them.
 import type uPlot from "uplot";
-import { token } from "../../drawTokens.ts";
+import { token } from "../../theme/drawTokens.ts";
 import { niceTicks } from "../ticks.ts";
 import type { PlotAxes, ViewLimitsRef } from "./types.ts";
 

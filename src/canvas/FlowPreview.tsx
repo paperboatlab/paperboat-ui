@@ -5,7 +5,7 @@
 // ports by name. `@paperboatlab/ui/flowpreview` brings it without React Flow in the bundle.
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
-import { Key } from "../Key.tsx";
+import { Key } from "../controls/Key.tsx";
 import {
   GROUP_KIND,
   plateScale,

@@ -4,9 +4,9 @@
 // actions are the app's: the Launcher runs `paperboat package …`. Beside PackagePanel (one runtime's package manager
 // inside an app), sharing the toolkits' card styles.
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { AppMark } from "../AppMark.tsx";
-import { Icon } from "../Icon.tsx";
-import { Spinner } from "../Spinner.tsx";
+import { AppMark } from "../icons/AppMark.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
 import {
   appOf,
   goesTo,

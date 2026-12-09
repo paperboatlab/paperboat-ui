@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { KIT_MESSAGES, fillMessage } from "../src/catalogue.ts";
+import { KIT_MESSAGES, fillMessage } from "../src/feedback/catalogue.ts";
 
 const dom = new JSDOM("<!doctype html><html data-theme=light><body><div id=r></div></body></html>", {
   pretendToBeVisual: true,
@@ -38,7 +38,7 @@ await build({
   stdin: {
     contents: [
       'export { useScreenshot, screenshotCommands, shotScene, shotSceneToml, shotFiles, resizeWindow, SCREENSHOT_CHORD } from "./src/annotate/index.ts";',
-      'export { useShortcuts, chordMatches, describe, isEnabled } from "./src/commands.ts";',
+      'export { useShortcuts, chordMatches, describe, isEnabled } from "./src/commands/commands.ts";',
       'export { sceneFromText } from "./src/annotate/core.ts";',
     ].join("\n"),
     resolveDir: path.join(import.meta.dirname, ".."),

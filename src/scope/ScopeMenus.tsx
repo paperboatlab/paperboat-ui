@@ -1,7 +1,7 @@
 // The Scope's caption menus: ⋯ (fit, the span, tool and draw style, window, grid, log y, what a folded caption hides,
 // and the saves), the trigger (edge, source, level, position, auto or single), and + tap (an output to wire in).
 import type { RefObject } from "react";
-import { Select } from "../Select.tsx";
+import { Select } from "../controls/Select.tsx";
 import type { Shown } from "./data.ts";
 import { DRAWS, MODES } from "./traces.ts";
 import type { ScopeChannel, ScopeMode, ScopeSettings, ScopeTool, TapPort, TimeSpanMode } from "./types.ts";

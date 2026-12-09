@@ -14,7 +14,7 @@ import {
   type Text,
 } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { INLINE_MATH, loadMath, mathHtml, mathLoaded } from "../math.ts";
+import { INLINE_MATH, loadMath, mathHtml, mathLoaded } from "../values/math.ts";
 
 export type LivePreviewOptions = {
   /** A click on a link ([[note]] or [text](url)) with Ctrl/Cmd held, or on a link outside the caret's lines. */

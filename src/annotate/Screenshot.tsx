@@ -6,11 +6,11 @@
 // it in with `useScreenshot`: its commands go in the app's registry and its element in the tree; the app only says how
 // to write files (`save`) and, if it can, how Shots would open the same view (`setup`). screenshot.ts is its pure half.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Command } from "../commands.ts";
-import { Segmented, Switch } from "../controls.tsx";
-import { Dialog } from "../Dialog.tsx";
-import { kitToast } from "../catalogue.ts";
-import type { ToastNews } from "../toast.ts";
+import type { Command } from "../commands/commands.ts";
+import { Segmented, Switch } from "../controls/controls.tsx";
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { kitToast } from "../feedback/catalogue.ts";
+import type { ToastNews } from "../feedback/toast.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import {

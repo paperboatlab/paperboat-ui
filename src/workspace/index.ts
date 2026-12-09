@@ -88,4 +88,4 @@ export {
 } from "./server.ts";
 export { ServerGone } from "./ServerGone.tsx";
 export { isOpening, type Opening } from "../hub/hub.ts";
-export { SETTINGS, type SettingSpec, type SharedSettings } from "../settingsSchema.ts";
+export { SETTINGS, type SettingSpec, type SharedSettings } from "../settings/settingsSchema.ts";

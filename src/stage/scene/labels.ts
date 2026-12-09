@@ -1,6 +1,6 @@
 // A text label as a sprite that always faces the camera.
 import * as THREE from "three";
-import { token } from "../../drawTokens.ts";
+import { token } from "../../theme/drawTokens.ts";
 import type { SceneLabel } from "./types.ts";
 
 export function textSprite(label: SceneLabel): THREE.Sprite {

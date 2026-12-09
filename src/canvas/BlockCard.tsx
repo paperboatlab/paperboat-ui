@@ -6,8 +6,8 @@
 // for a block with a plate its fold key, and any `keys` the app adds; `under` it, the note's well while edited.
 // A running block shows its outline and the spinner, never a progress bar; selection is a soft outline.
 import type { ReactNode } from "react";
-import { Icon } from "../Icon.tsx";
-import { Spinner } from "../Spinner.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
 import { blockClasses, blockTag, type TagInput } from "./faces.ts";
 
 export function BlockCard({

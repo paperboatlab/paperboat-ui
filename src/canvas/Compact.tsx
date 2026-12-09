@@ -1,9 +1,9 @@
 import { Position, useUpdateNodeInternals } from "@xyflow/react";
 import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { matrixOf, matrixPeek } from "../matrix.ts";
+import { matrixOf, matrixPeek } from "../values/matrix.ts";
 import { isRef } from "./bindings.ts";
 import { polynomial } from "./poly.ts";
-import { useDismiss } from "../dismiss.tsx";
+import { useDismiss } from "../dialogs/dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { iconValid, isOn, plateSize } from "./icon.ts";
 import {
@@ -24,8 +24,8 @@ import {
 } from "./ports.ts";
 import type { BlockDef, Connectors, IconDef, ParamValue } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
-import { Spinner } from "../Spinner.tsx";
-import { minus } from "../format.ts";
+import { Spinner } from "../icons/Spinner.tsx";
+import { minus } from "../values/format.ts";
 
 export function Glyph({ name }: { name: string }) {
   return (

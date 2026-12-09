@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { GLYPH_FALLBACK, GLYPH_FRAMES, glyphFrame } from "../src/glyphs.ts";
-import { APPS } from "../src/fold.ts";
+import { APPS } from "../src/icons/fold.ts";
 import { TERMINAL, TERMINAL_ACCENTS, TERMINAL_TOKENS } from "../src/palette.ts";
 
 const css = fs.readFileSync(new URL("../src/tokens.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

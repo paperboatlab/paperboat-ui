@@ -6,7 +6,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import { FlowPreview, SubsystemPlate } from "../src/canvas/index.ts";
 import type { FlowFileGraph } from "../src/flowfile.ts";
-import { useTheme, type Theme } from "../src/theme.tsx";
+import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
 const q = new URLSearchParams(location.search);
 // a recipe as a Step flow: a frame of pours, a subsystem of two blocks, a story; a monitor beside it

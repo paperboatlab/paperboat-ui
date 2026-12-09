@@ -3,7 +3,7 @@
 // resolves and checks them (variables.values); nothing here evaluates a formula.
 
 import type { ParamDef, ParamValue, Station, Variable, Variables } from "./types.ts";
-import { matrixLiteral } from "../matrix.ts";
+import { matrixLiteral } from "../values/matrix.ts";
 
 export type Ref = { var: string } | { expr: string };
 export const isRef = (v: unknown): v is Ref => typeof v === "object" && v !== null && ("var" in v || "expr" in v);

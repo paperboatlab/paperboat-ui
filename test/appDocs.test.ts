@@ -6,10 +6,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { appDocs } from "../src/appDocs.ts";
+import { appDocs } from "../src/help/appDocs.ts";
 import { catalogue } from "../src/messages-server.js";
 import { cppMessages, docsVersion, runDocsExport } from "../src/export/files.js";
-import type { MessageSpec } from "../src/catalogue.ts";
+import type { MessageSpec } from "../src/feedback/catalogue.ts";
 
 const MESSAGES = [
   {
@@ -129,7 +129,7 @@ test("docsVersion: the package's version at its release's tag, else next", () =>
 });
 
 test("a C++ server's header: its server messages and say(); runDocsExport writes it and --check fails when it is stale", async () => {
-  const text = cppMessages({ namespace: "demo", source: "src/messages.ts", messages: MESSAGES });
+  const text = cppMessages({ namespace: "demo", source: "src/feedback/messages.ts", messages: MESSAGES });
   assert.match(text, /namespace demo \{/);
   assert.match(text, /\{"demo\.msg\.no-file", "no file \{path\}"\},/);
   assert.doesNotMatch(text, /demo\.msg\.saved/, "the page's own messages stay out");
@@ -137,7 +137,7 @@ test("a C++ server's header: its server messages and say(); runDocsExport writes
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "docs-export-cpp-"));
   try {
     const entry = `export const files = { "messages.json": ${JSON.stringify(JSON.stringify({ messages: MESSAGES }))} };`;
-    const cpp = { file: "server/said.hpp", namespace: "demo", source: "src/messages.ts" };
+    const cpp = { file: "server/said.hpp", namespace: "demo", source: "src/feedback/messages.ts" };
     assert.equal(await runDocsExport({ root, entry, cpp, check: true }), 1, "missing");
     assert.equal(await runDocsExport({ root, entry, cpp, check: false }), 0);
     assert.equal(fs.readFileSync(path.join(root, cpp.file), "utf8"), text);

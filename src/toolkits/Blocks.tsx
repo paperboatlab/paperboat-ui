@@ -2,8 +2,8 @@
 // them, a section per toolkit, a grid of cards. A card says the block's name, kind, what it does and its ports, with
 // its plate (the app draws it). What a card does (add, drag onto a canvas) is the app's, through its props.
 import type { HTMLAttributes, ReactNode } from "react";
-import { Icon } from "../Icon.tsx";
-import { Tag } from "../Pill.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Tag } from "../controls/Pill.tsx";
 
 /** One block: `plate` its picture, then its name, kind, what it does, its ports and a note at the end (how many a flow
  *  has). Every other prop (onClick, draggable, onDragStart, data-…) goes to the card. */

@@ -27,7 +27,7 @@ differs from what the code makes now, is missing, or is left over (a `.json` the
 What an app writes is data: its help ids, its command list and menus, its message catalogue. The behaviour is the
 kit's:
 
-- The app's own module is its data and one call: `appDocs({ app, version, ids, messages, keep })` (`appDocs.ts`)
+- The app's own module is its data and one call: `appDocs({ app, version, ids, messages, keep })` (`help/appDocs.ts`)
   gives `HELP` (the ids by their last part: `HELP.files`), `docsAt()`, `docsUrl(id)`, `home()` and `openDocs()` (its
   docs at this version), `setVersion(v)` (a version learned at run time), `toast(id, values)`, `news(said)` (words a
   server filled in), `heard(id, words)` (a server's message by its id), `failed(id, error, values)` (Learn more is the
@@ -142,7 +142,7 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `type`: `string`, `number`, `boolean` or `object`.
 - `default`; and what it takes: `values` (one of them, with their `labels` as Settings shows them when it
   has them) or `range` (a number from, to); neither: any value of its type. What Settings offers and what the file
-  takes are one list (the editor's sizes: `src/editorChoices.ts`), so the two never disagree.
+  takes are one list (the editor's sizes: `src/settings/editorChoices.ts`), so the two never disagree.
 - `app`: the app that owns it, `all` for every app's (General, Editor).
 - `page`, `section`, `label`, `hint`: where Settings shows it and its words.
 - `applies` (optional): when a change takes effect: `now`, `next run` or `restart`.

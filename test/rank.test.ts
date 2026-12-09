@@ -2,7 +2,7 @@
 // it, containing it; then the other fields containing it. Articula's library and Simplicial's block library rank so.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rank } from "../src/rank.ts";
+import { rank } from "../src/commands/rank.ts";
 
 type Block = { name: string; group: string; note?: string; ports: string[] };
 const blocks: Block[] = [

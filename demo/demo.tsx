@@ -1,9 +1,9 @@
 // A page with every component, light and dark: `npm run demo`, then open demo/index.html.
 import { StrictMode, useRef, useState } from "react";
-import { sessionRuntime, type Runtime } from "../src/runtimes.ts";
-import { useRuntimesPeek } from "../src/runtimesPeek.ts";
+import { sessionRuntime, type Runtime } from "../src/runtimes/runtimes.ts";
+import { useRuntimesPeek } from "../src/runtimes/runtimesPeek.ts";
 import { ImageEditor } from "../src/media/index.ts";
-import type { Ask } from "../src/AskDialog.tsx";
+import type { Ask } from "../src/dialogs/AskDialog.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";

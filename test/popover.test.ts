@@ -26,7 +26,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/popover-test.
 await build({
   stdin: {
     contents:
-      'export { Popover, placeFloat } from "./src/Popover.tsx"; export { Popover as RootPopover } from "./src/index.ts";',
+      'export { Popover, placeFloat } from "./src/dialogs/Popover.tsx"; export { Popover as RootPopover } from "./src/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

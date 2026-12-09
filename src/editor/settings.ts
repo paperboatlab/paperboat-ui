@@ -4,9 +4,9 @@ import { Facet, type Extension } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 import { vim, Vim } from "@replit/codemirror-vim";
 import { helix, commands as helixCommands } from "codemirror-helix";
-import type { Command as AppCommand } from "../commands.ts";
+import type { Command as AppCommand } from "../commands/commands.ts";
 import type { ThemeSpec } from "./themes/index.ts";
-import { KEYMAP_CHOICES } from "../editorChoices.ts";
+import { KEYMAP_CHOICES } from "../settings/editorChoices.ts";
 
 export type EditorSettings = {
   /** A theme of the collection (fleet, paperboat) or one of the user's `themes`. */

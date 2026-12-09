@@ -10,7 +10,7 @@ import {
   notchGeometry,
   notchPath,
   notchTimer,
-} from "../src/notch.ts";
+} from "../src/runtimes/notch.ts";
 
 const f = NOTCH_SIZE.fillet,
   side = NOTCH_SIDE + NOTCH_CLEAR;

@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { FOLD_MS, FRAMES, frameAt, REST_MIN_MS, restMs, splashFrame, APPS } from "../src/fold.ts";
-import { fuzzy } from "../src/fuzzy.ts";
+import { FOLD_MS, FRAMES, frameAt, REST_MIN_MS, restMs, splashFrame, APPS } from "../src/icons/fold.ts";
+import { fuzzy } from "../src/commands/fuzzy.ts";
 import { GLYPH_FRAMES } from "../src/glyphs.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
 const STYLES = [
   "ui.css",
-  "split.css",
-  "parts.css",
+  "layout/split.css",
+  "theme/parts.css",
   "canvas/canvas.css",
   "files/files.css",
   "plot/plot.css",
@@ -24,7 +24,7 @@ const css = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
 test("every token the components use is defined", () => {
   const all = STYLES.map(read).join("\n");
   const defined = new Set([...(read("tokens.css") + all).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
-  const used = new Set([...(all + read("theme.tsx")).matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
+  const used = new Set([...(all + read("theme/theme.tsx")).matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
   // set by the component that uses them (inline style), each with its fallback
   const own = new Set([
     "--s",
@@ -107,7 +107,7 @@ test("the TUI spinner: the designed sequence", () => {
 
 test("the Console is a floating window, exported from the kit", () => {
   assert.match(read("index.ts"), /ConsoleWindow/);
-  const c = read("Console.tsx");
+  const c = read("feedback/Console.tsx");
   assert.match(c, /<RemoveKey label="Close the Console/, "closed by the round ×, not a text key");
   assert.doesNotMatch(c, /key small/, "the rebrand's key sizes (sm), not the legacy kit's");
 });
@@ -116,7 +116,7 @@ test("the page rail, quick add and the run dock follow the rebrand", () => {
   const index = read("index.ts");
   assert.match(index, /PageRail/);
   assert.match(index, /\bDock\b/);
-  const rail = read("PageRail.tsx");
+  const rail = read("layout/PageRail.tsx");
   assert.match(rail, /aria-current=\{p\.id === page/, "the current page is raised, said by aria-current");
   assert.match(rail, /p\.why/, "a page that can't open says why");
   assert.match(
@@ -124,15 +124,19 @@ test("the page rail, quick add and the run dock follow the rebrand", () => {
     /\.page-rail-item:hover \.page-rail-chip/,
     "hovering a page, its chip grows to say what it is",
   );
-  assert.match(read("Search.tsx"), /\{!floats && <div className="search-scrim"/, "quick add and a line have no scrim");
-  const dock = read("Dock.tsx");
+  assert.match(
+    read("commands/Search.tsx"),
+    /\{!floats && <div className="search-scrim"/,
+    "quick add and a line have no scrim",
+  );
+  const dock = read("runtimes/Dock.tsx");
   assert.match(dock, /<Key kind="primary" icon="play"/, "Run is the one tinted key");
   assert.doesNotMatch(dock, /[▶■]/, "icons from the registry, not text glyphs");
 });
 
 test("the debug dock: Continue swaps with Pause, the steps grey out and say why, Stop isn't red", () => {
   assert.match(read("index.ts"), /\bDebugDock\b/);
-  const d = read("Dock.tsx");
+  const d = read("runtimes/Dock.tsx");
   const fn = d.slice(d.indexOf("export function DebugDock"), d.indexOf("export type StationInfo"));
   assert.match(
     fn,
@@ -159,7 +163,7 @@ test("the splash: the parcel to the rest pose, shown late, failed in red with Re
   const index = read("index.ts");
   assert.match(index, /\bSplash\b/);
   assert.match(index, /\bMenuBar\b/);
-  const s = read("Splash.tsx");
+  const s = read("icons/Splash.tsx");
   assert.match(s, /SHOW_MS = 350/, "a fast start never flashes");
   assert.match(s, /<Key kind="primary" onClick=\{onRetry\}>\s*Retry/, "Retry is the one tinted key");
   assert.match(css("ui.css"), /\.splash-stage\.failed \.splash-say \{ color: var\(--danger-text\)/);
@@ -177,7 +181,7 @@ test("a disabled key says why; the kit exports what apps need", () => {
 });
 
 test("toasts: done leaves after --toast-stay, working and failed stay", async () => {
-  const { ms, leaves } = await import("../src/toast.ts");
+  const { ms, leaves } = await import("../src/feedback/toast.ts");
   assert.equal(ms("5s", 1), 5000);
   assert.equal(ms(" 1200ms", 1), 1200);
   assert.equal(ms("", 4000), 4000);
@@ -189,13 +193,13 @@ test("toasts: done leaves after --toast-stay, working and failed stay", async ()
 });
 
 test("toasts: a warning, and one that offers a key, wait for the user; the warning is ink", async () => {
-  const { leaves, record } = await import("../src/toast.ts");
+  const { leaves, record } = await import("../src/feedback/toast.ts");
   const save = [{ label: "Save", run: () => {} }];
   assert.deepEqual([leaves("warning"), leaves("done", save), leaves("done", [])], [false, false, true]);
   const log = record([], { id: 1, title: "Opened", state: "done", actions: save, at: 1 });
   assert.equal(log[0].actions?.[0].label, "Save"); // the bell keeps the keys
   assert.match(read("ui.css"), /\.toast-mark\.warn[^{]*\{ color: var\(--text\)/);
-  assert.match(read("Toasts.tsx"), /name="warning"/);
+  assert.match(read("feedback/Toasts.tsx"), /name="warning"/);
 });
 
 test("toasts: never wider than the window, a long word wraps (paperboat#63)", () => {
@@ -205,7 +209,7 @@ test("toasts: never wider than the window, a long word wraps (paperboat#63)", ()
 });
 
 test("notifications: newest first, an update moves its entry up, at most LOG_MAX", async () => {
-  const { record, ago, LOG_MAX } = await import("../src/toast.ts");
+  const { record, ago, LOG_MAX } = await import("../src/feedback/toast.ts");
   let log = record([], { id: 1, title: "Pulling", state: "working", at: 1 });
   log = record(log, { id: 2, title: "Saved", state: "done", at: 2 });
   log = record(log, { id: 1, title: "Pulled", state: "done", at: 3 });
@@ -226,7 +230,7 @@ test("the history's styles are scoped to its own popover, never a bare class an 
 });
 
 test("about: the app's credits first, the kit's after without repeats; one line of version info", async () => {
-  const { builtOn, versionInfo, KIT_CREDITS } = await import("../src/about.ts");
+  const { builtOn, versionInfo, KIT_CREDITS } = await import("../src/help/about.ts");
   const own: [string, string, string, string][] = [
     ["three.js", "3D", "MIT", "https://threejs.org"],
     ["React", "the interface", "MIT", "https://react.dev"],
@@ -247,11 +251,11 @@ test("about: the app's credits first, the kit's after without repeats; one line 
 });
 
 test("an example's banner: it is read-only, Copy is a key, and it sits in the bay like a toast or a panel", () => {
-  const b = read("ExampleBanner.tsx");
+  const b = read("offers/ExampleBanner.tsx");
   assert.match(b, /This example is read-only\. Copy it to make changes\./);
   assert.match(b, /<Key\s+size="sm"\s+icon="copy"/, "Copy is a key beside the words, not a link inside them");
   assert.doesNotMatch(b, /aren't kept/, "an example opened in place is read-only, not a scratch copy");
-  const rule = css("parts.css").match(/\.example-banner \{([^}]*)\}/)?.[1] ?? "";
+  const rule = css("theme/parts.css").match(/\.example-banner \{([^}]*)\}/)?.[1] ?? "";
   assert.match(rule, /border: 1px solid var\(--line\)/, "the line all round, as a toast");
   assert.match(rule, /border-radius: var\(--radius-lg\)/, "the panels' and toasts' radius, never square");
   assert.match(rule, /background: var\(--surface-raised\)/, "the toasts' and pills' surface");
@@ -259,14 +263,14 @@ test("an example's banner: it is read-only, Copy is a key, and it sits in the ba
 });
 
 test("the shared fields take readOnly: the value shows, nothing changes it", () => {
-  const ctl = read("controls.tsx");
+  const ctl = read("controls/controls.tsx");
   for (const fn of ["Segmented", "Switch"]) {
     const body = ctl.slice(ctl.indexOf(`export function ${fn}`));
     assert.match(body, /readOnly\?: boolean/, `${fn} takes readOnly`);
     assert.match(body, /aria-readonly=\{readOnly \|\| undefined\}/, `${fn} says it is read-only`);
   }
   assert.match(ctl, /if \(!fixed\) step\(/, "read-only, the arrows don't move the choice");
-  assert.match(read("NumberField.tsx"), /if \(readOnly\) return;/);
+  assert.match(read("controls/NumberField.tsx"), /if \(readOnly\) return;/);
   assert.match(read("canvas/ParamField.tsx"), /readOnly=\{readOnly\}/);
   const row = read("canvas/ParamRow.tsx");
   assert.equal(
@@ -279,7 +283,10 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
     2,
     "a variable or an enum param: the kit Select, which takes readOnly itself",
   );
-  assert.match(read("Key.tsx"), /export function RemoveKey\(\{\s*label,\s*onClick,\s*disabled,\s*title,?\s*\}/);
+  assert.match(
+    read("controls/Key.tsx"),
+    /export function RemoveKey\(\{\s*label,\s*onClick,\s*disabled,\s*title,?\s*\}/,
+  );
   const ui = css("ui.css");
   assert.match(ui, /input\.read-only[^{]*\{[^}]*background: transparent/, "a read-only field is out of its well");
   assert.match(ui, /\.seg\.read-only button \{ cursor: default; \}/);

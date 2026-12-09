@@ -1,0 +1,535 @@
+// The notch (paperboat-ui#119): a control that lives in a .bay's edge and takes no room until it is used. It is the frame
+// itself: the frame's surface rising through the bay's edge, the bay's border carried round it (notch.ts draws the
+// outline and decides what it does). At rest a small stadium with a key visual (`peek`, often a NotchKey); open, the
+// full content (`children`), as wide as it needs within the room the bay leaves it, scrolling inside rather than ever
+// running past it. It opens on hover, on focus, on its key (Enter, Space, a click), on its shortcut, or when
+// `openOn` changes; it closes `idleMs` after the pointer and focus have left, unless a menu in it is open, or at once on
+// Esc when it is the topmost layer (the kit's dismiss layers: the page doesn't hear that Esc) or a press outside. Opening, it rises, then widens; with reduced motion it
+// switches. It never covers what `avoid` names, nor the cards' rounded feet: it fits between them, and one that may
+// yield steps aside while it is open. Place it inside the bay (anywhere: it finds the bay round it); its layer is
+// fixed, so the bay's overflow doesn't clip it and it can cover the bay's border. The content's container (for
+// container queries) is its room. It sets --notch-rise on the bay: how far it rises open, for the bay's panels to keep
+// clear at their foot. A narrow room drops the content's parts named in `drops`, in turn, till it fits (notch.ts
+// `notchDrops`).
+//
+// The parts a run notch is made of (paperboat-ui#157): the key at rest as data (`NotchPeek`, which `peek` takes as it
+// takes a NotchKey), `NotchSep` between groups of keys, `NotchTime` (a mono readout, its unit muted), `NotchChip` (a
+// quiet mono text key: a solver, a runtime) and `useTicker` (a clock that ticks while a run goes).
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { chordMatches, describe, type Chord } from "../commands/commands.ts";
+import { useDismiss } from "../dialogs/dismiss.tsx";
+import { pageZoom } from "../theme/scale.ts";
+import { Icon } from "../icons/Icon.tsx";
+import {
+  NOTCH_IDLE_MS,
+  NOTCH_SIDE,
+  NOTCH_SIZE,
+  NOTCH_SPIN_RING,
+  NOTCH_STEP_MS,
+  notchControl,
+  notchDrops,
+  notchGeometry,
+  notchPath,
+  notchTimer,
+  type Avoided,
+  type NotchEdge,
+  type NotchGeometry,
+  type NotchPeek,
+  type NotchSize,
+  type Shape,
+} from "./notch.ts";
+
+export type NotchAvoid = string | { selector: string; yieldTo?: boolean };
+
+/** For an app whose own command (a menu item, its registry's key) opens the notch: as its shortcut does. */
+export type NotchHandle = { toggle: () => void };
+
+export type NotchProps = {
+  /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
+  help?: string;
+  /** The bay's edge it lives in. */
+  edge?: NotchEdge;
+  /** Its name, for the key at rest and the group open ("Run controls"). */
+  label: string;
+  /** The key that opens and closes it (Ctrl . by default); null: none of its own (an app's command calls `handle`). */
+  shortcut?: Chord | null;
+  /** The keys shown for it when they are an app's command's ("Ctrl ."): its key's title and aria-keyshortcuts. */
+  keys?: string;
+  idleMs?: number;
+  /** Controlled: open or not; else it keeps its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** It opens when this changes (not on the first render), then closes as usual: a run's start, say. */
+  openOn?: unknown;
+  /** What it must not cover, by selector inside the bay. */
+  avoid?: NotchAvoid[];
+  size?: NotchSize;
+  /** The key visual at rest: a NotchPeek (drawn as a NotchKey), or any node. */
+  peek: ReactNode | NotchPeek;
+  /** The full content, open. */
+  children: ReactNode;
+  /**
+   * What a narrow room drops, the least needed first: as few as let the content fit go, set on `.notch-content` as
+   * `data-drop` (the app's CSS hides each: `.notch-content[data-drop~="solver"] .run-solver`). An element marked
+   * `data-notch-fit` (a part that shrinks) must show whole too.
+   */
+  drops?: readonly string[];
+  handle?: Ref<NotchHandle>;
+};
+
+const CTRL_DOT: Chord = { key: ".", ctrl: true };
+const FOCUSABLE =
+  "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])";
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A box on the page in CSS px: a browser tab's interface scale is CSS zoom on <html>, which a fixed box's place is multiplied by. */
+const css = (r: DOMRect, z = pageZoom()) => ({
+  left: r.left / z,
+  top: r.top / z,
+  width: r.width / z,
+  height: r.height / z,
+  bottom: r.bottom / z,
+});
+
+/** The bay's box on the page, its border and corner, and the boxes of what to avoid in its frame, in CSS px. */
+function measure(bay: HTMLElement, avoid: NotchAvoid[]) {
+  const rect = css(bay.getBoundingClientRect()),
+    cs = getComputedStyle(bay);
+  const border = parseFloat(cs.borderBottomWidth) || 0;
+  const side = parseFloat(cs.borderBottomLeftRadius) || NOTCH_SIDE;
+  const els: HTMLElement[] = [],
+    boxes: Avoided[] = [];
+  for (const a of avoid) {
+    const el = bay.querySelector<HTMLElement>(typeof a === "string" ? a : a.selector);
+    if (!el || !el.getClientRects().length) continue;
+    const r = css(el.getBoundingClientRect());
+    els.push(el);
+    boxes.push({
+      x: r.left - rect.left,
+      y: r.top - rect.top,
+      w: r.width,
+      h: r.height,
+      yieldTo: typeof a !== "string" && !!a.yieldTo,
+    });
+  }
+  return { rect, border, side, boxes, els };
+}
+
+/** A NotchPeek, not a node: a plain object (a node is a string, a number, an element, a portal, a list or a promise). */
+const isPeek = (p: ReactNode | NotchPeek): p is NotchPeek =>
+  typeof p === "object" && p !== null && !("$$typeof" in p) && !(Symbol.iterator in p) && !("then" in p);
+
+export function Notch({
+  help,
+  edge = "bottom",
+  label,
+  shortcut = CTRL_DOT,
+  keys: shown,
+  idleMs = NOTCH_IDLE_MS,
+  open: controlled,
+  onOpenChange,
+  openOn,
+  avoid = [],
+  size = NOTCH_SIZE,
+  peek,
+  children,
+  drops,
+  handle,
+}: NotchProps) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const layer = useRef<HTMLDivElement>(null),
+    mark = useRef<HTMLSpanElement>(null),
+    peekKey = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ rect: ReturnType<typeof css>; g: NotchGeometry; els: HTMLElement[] } | null>(
+    null,
+  );
+  const [box, setBox] = useState<[number, number] | undefined>();
+  // the shape drawn: rest, open, or the step between (the rest's width at the open height)
+  const [shape, setShape] = useState<"rest" | "tall" | "open">("rest");
+
+  const set = useCallback(
+    (o: boolean) => {
+      if (controlled === undefined) setOwn(o);
+      onOpenChange?.(o);
+    },
+    [controlled, onOpenChange],
+  );
+  const latest = useRef({ open, set });
+  latest.current = { open, set };
+
+  const busy = () => {
+    const l = layer.current;
+    return (
+      !!l &&
+      (l.matches(":hover") ||
+        l.contains(document.activeElement) ||
+        !!content.current?.querySelector('[aria-expanded="true"]'))
+    );
+  };
+  const timer = useRef<ReturnType<typeof notchTimer>>(null);
+  const ctl = useRef<ReturnType<typeof notchControl<Element>>>(null);
+  if (!ctl.current) {
+    timer.current = notchTimer(idleMs, () => latest.current.set(false), busy);
+    ctl.current = notchControl<Element>({
+      set: (o) => latest.current.set(o),
+      isOpen: () => latest.current.open,
+      timer: timer.current,
+      focus: {
+        inside: () => !!layer.current?.contains(document.activeElement),
+        // the next frame: once the content is no longer inert
+        toContent: () => requestAnimationFrame(() => content.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()),
+        toKey: () => peekKey.current?.focus(),
+        to: (el) => {
+          if (!(el instanceof HTMLElement) || !el.isConnected || el === document.body) return false;
+          el.focus();
+          return document.activeElement === el;
+        },
+      },
+    });
+  }
+  useEffect(() => () => timer.current?.cancel(), []);
+  useImperativeHandle(handle, () => ({ toggle: () => ctl.current!.shortcut() }), []);
+
+  // where it sits: the bay's box, what it avoids and its content's box, again when any of them changes
+  const avoidKey = JSON.stringify(avoid);
+  useLayoutEffect(() => {
+    const bay = mark.current?.closest<HTMLElement>(".bay");
+    if (!bay) return;
+    const again = () => {
+      const m = measure(bay, avoid);
+      const g = notchGeometry({
+        width: m.rect.width,
+        height: m.rect.height,
+        avoid: m.boxes,
+        size,
+        edge,
+        border: m.border,
+        side: m.side,
+        content: box,
+      });
+      // how far it rises open, for the bay's panels to keep clear at their foot (a list's end, say: padding-bottom)
+      bay.style.setProperty("--notch-rise", `${g.open.h}px`);
+      setPlace({ rect: m.rect, els: m.els, g });
+    };
+    again();
+    const ro = new ResizeObserver(again);
+    ro.observe(bay);
+    addEventListener("resize", again);
+    bay.addEventListener("pb:avoid", again); // something it avoids came or went (HubFiles)
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", again);
+      bay.removeEventListener("pb:avoid", again);
+      bay.style.removeProperty("--notch-rise");
+    };
+  }, [avoidKey, size, edge, open, box]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the content's own box, wrapped to its room
+  const placed = !!place;
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!el) return;
+    const read = () =>
+      setBox((b) => (b && b[0] === el.offsetWidth && b[1] === el.offsetHeight ? b : [el.offsetWidth, el.offsetHeight]));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [placed]);
+
+  // a narrow room: drop the content's parts in turn till it fits (and every part that shrinks shows whole); after every
+  // render, when its room changes, and when its content does (a part an app draws through a portal, a clock's text)
+  const fit = useRef(() => {});
+  fit.current = () => {
+    const el = content.current;
+    if (!el) return;
+    const set = (d: string[]) => {
+      const v = d.join(" ");
+      if ((el.dataset.drop ?? "") !== v) el.dataset.drop = v;
+    };
+    if (!drops?.length) return void delete el.dataset.drop;
+    const whole = () =>
+      [el, ...el.querySelectorAll<HTMLElement>("[data-notch-fit]")].every((x) => x.scrollWidth <= x.clientWidth + 1);
+    // measured against the whole room: the content never shrinks for its centring margin (parts.css, flex: none)
+    set(notchDrops(drops, (d) => (set(d), whole())));
+  };
+  useLayoutEffect(() => fit.current());
+  const dropsKey = drops?.join(" ") ?? "";
+  useLayoutEffect(() => {
+    const el = content.current,
+      room = el?.parentElement;
+    if (!el || !room || !dropsKey) return;
+    const ro = new ResizeObserver(() => fit.current());
+    ro.observe(room);
+    const mo = new MutationObserver(() => fit.current());
+    mo.observe(el, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["class", "hidden"],
+    });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [placed, dropsKey]);
+
+  // what it avoids steps aside while it is open, when it would be covered
+  useEffect(() => {
+    if (!place || !open) return;
+    const out = place.g.yields.map((i) => place.els[i]).filter(Boolean);
+    out.forEach((el) => el.setAttribute("data-notch-yield", ""));
+    return () => out.forEach((el) => el.removeAttribute("data-notch-yield"));
+  }, [place, open]);
+
+  // every opening arms the idle timer, a close hands focus back; the motion: rise, then widen; narrow, then sink
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (open) ctl.current!.opened();
+    else ctl.current!.closed();
+    if (reduced()) return setShape(open ? "open" : "rest");
+    setShape("tall");
+    const id = setTimeout(() => setShape(open ? "open" : "rest"), NOTCH_STEP_MS);
+    return () => clearTimeout(id);
+  }, [open]);
+
+  // open, it is one of the kit's dismissable layers: Esc closes the topmost one only (a dialog over it, a menu in it,
+  // else it), and the page doesn't hear that Esc (a run's Esc stops the run only once it is closed); a press outside
+  // closes it too
+  useDismiss(layer, (why) => (why === "escape" ? ctl.current!.escape() : latest.current.set(false)), { enabled: open });
+
+  // its own shortcut (an app with a command registry gives none and calls `handle`): a Ctrl chord isn't text, so it
+  // works in a field too, as the registry's do
+  useEffect(() => {
+    if (!shortcut) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!chordMatches(shortcut, e) || e.repeat) return;
+      e.preventDefault();
+      ctl.current!.shortcut();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [shortcut]);
+
+  // a change of openOn opens it for a while
+  const seen = useRef(openOn);
+  useEffect(() => {
+    if (Object.is(seen.current, openOn)) return; // not on mount (twice under StrictMode)
+    seen.current = openOn;
+    if (!latest.current.open) latest.current.set(true);
+    timer.current?.arm();
+  }, [openOn]);
+
+  const g = place?.g,
+    drawn: Shape | undefined = g && g[shape],
+    r = place?.rect;
+  const style: CSSProperties =
+    r && g
+      ? { left: r.left, width: r.width, height: g.height, top: edge === "bottom" ? r.bottom - g.height : r.top }
+      : { display: "none" };
+  // a box in the layer, from the bay's inner edge (the layer's last px is the bay's border)
+  const at = (x: number, w: number, h: number): CSSProperties => ({ left: x, width: w, height: h, [edge]: 1 });
+  const keys = shortcut ? describe(shortcut) : shown;
+  return (
+    <span ref={mark} className="notch-mark">
+      <div
+        ref={layer}
+        className="notch"
+        data-help={help}
+        data-edge={edge}
+        data-open={open || undefined}
+        style={style}
+        onPointerEnter={() => {
+          if (!latest.current.open) set(true);
+          timer.current?.arm();
+        }}
+        onPointerLeave={() => timer.current?.arm()}
+        onFocus={(e) => {
+          if (!layer.current?.contains(e.relatedTarget as Node))
+            ctl.current!.focusIn(e.relatedTarget, (e.target as Element) === peekKey.current);
+        }}
+        onBlur={(e) => {
+          if (!layer.current?.contains(e.relatedTarget as Node)) {
+            ctl.current!.focusOut();
+            timer.current?.arm();
+          }
+        }}
+      >
+        {g && drawn && (
+          <svg aria-hidden="true">
+            <path
+              className="notch-fill"
+              style={{ d: `path("${notchPath(g.height, drawn, size.fillet, true)}")` } as CSSProperties}
+            />
+            <path
+              className="notch-edge"
+              style={{ d: `path("${notchPath(g.height, drawn, size.fillet, false)}")` } as CSSProperties}
+            />
+          </svg>
+        )}
+        {g && (
+          <>
+            <button
+              ref={peekKey}
+              type="button"
+              className="notch-peek"
+              style={at(g.rest.x, g.rest.w, g.rest.h)}
+              tabIndex={open ? -1 : 0}
+              aria-expanded={open}
+              aria-keyshortcuts={keys?.replace("Ctrl", "Control").replace(" ", "+")}
+              aria-label={label}
+              title={keys ? `${label} (${keys})` : label}
+              onClick={() => ctl.current!.key()}
+            >
+              {isPeek(peek) ? <NotchKey {...peek} /> : peek}
+            </button>
+            <div
+              className="notch-full"
+              role="group"
+              aria-label={label}
+              style={at(g.room.x, g.room.w, g.open.h)}
+              inert={!open}
+            >
+              <div ref={content} className="notch-content" style={{ marginLeft: g.open.x - g.room.x }}>
+                {children}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </span>
+  );
+}
+
+/**
+ * The key visual at rest: the state as a glyph (or a ring that fills, with `ring`; that turns, with `spin`), a grabber
+ * that fills with `progress`, and its words (the time: `text` and a muted `unit`, or `children`). `tone` danger: a fault.
+ */
+export function NotchKey({
+  icon,
+  ring,
+  spin,
+  progress,
+  tone = "accent",
+  text,
+  unit,
+  children,
+}: NotchPeek & { children?: ReactNode }) {
+  const p = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 1000) / 10}%`;
+  const turn = ring ?? (spin ? NOTCH_SPIN_RING : undefined);
+  const words = children ?? text;
+  return (
+    <span className={`notch-key${tone === "danger" ? " danger" : ""}${spin ? " spin" : ""}`}>
+      {turn !== undefined ? (
+        <span className="notch-ring" style={{ "--notch-p": p(turn) } as CSSProperties} />
+      ) : (
+        icon && <Icon name={icon} />
+      )}
+      {progress !== undefined && progress !== null && (
+        <span className="notch-grab">
+          <i style={{ width: p(progress) }} />
+        </span>
+      )}
+      {(words !== undefined || unit) && (
+        <span className="notch-text">
+          {words}
+          {unit && <i> {unit}</i>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const cls = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
+
+/** A hairline between groups of keys in the open notch (the kit's `.sep`). */
+export function NotchSep({ className }: { className?: string }) {
+  return <i className={cls("sep", className)} aria-hidden="true" />;
+}
+
+/**
+ * A time or a place in the open notch, in mono with tabular figures: `value` and its muted `unit` ("2.4", "/ 10 s"), then
+ * `children` (any `<i>` in them muted too: "· fit.jl").
+ */
+export function NotchTime({
+  value,
+  unit,
+  className,
+  title,
+  children,
+}: {
+  value?: ReactNode;
+  unit?: ReactNode;
+  className?: string;
+  title?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <span className={cls("notch-time", className)} title={title}>
+      {value}
+      {unit !== undefined && unit !== "" && (
+        <>
+          {" "}
+          <i>{unit}</i>
+        </>
+      )}
+      {children}
+    </span>
+  );
+}
+
+/** A quiet text key in mono in the open notch: what a run runs with (a solver, a runtime), opening where it is set. */
+export function NotchChip({ className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type={type} className={cls("notch-chip", className)} {...rest} />;
+}
+
+/**
+ * A run's failure in the open notch, in mono in the danger's text colour, cut short with its whole on hover (`title`).
+ * It keeps 16 characters (or all of a shorter one) while the notch's other drops go, and gives way only at the last,
+ * `tight` (paperboat-ui#225: Julix's and Simplicial's own rule). With `onClick` it is a key (Julix's: to the line that
+ * failed); without, words.
+ */
+export function NotchError({ className, type = "button", onClick, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  if (!onClick) {
+    const { title, children, id, "aria-label": label } = rest;
+    return (
+      <span className={cls("notch-error", className)} title={title} id={id} aria-label={label}>
+        {children}
+      </span>
+    );
+  }
+  return <button type={type} className={cls("notch-error", className)} onClick={onClick} {...rest} />;
+}
+
+/**
+ * The time now (Date.now()), drawn again every `ms` while `on` (a run's clock, so it moves without the page redrawing);
+ * off, the time of each render. Put it in the smallest part that shows the time (the key at rest), so the rest isn't
+ * drawn again.
+ */
+export function useTicker(on: boolean, ms = 100): number {
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(tick, ms);
+    return () => clearInterval(t);
+  }, [on, ms]);
+  return Date.now();
+}

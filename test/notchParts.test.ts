@@ -6,13 +6,13 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { NOTCH_SPIN_RING, notchDrops } from "../src/notch.ts";
+import { NOTCH_SPIN_RING, notchDrops } from "../src/runtimes/notch.ts";
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/notch-parts-test.mjs");
 await build({
   stdin: {
     contents:
-      'export { NotchChip, NotchKey, NotchSep, NotchTime } from "./src/Notch.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+      'export { NotchChip, NotchKey, NotchSep, NotchTime } from "./src/runtimes/Notch.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -78,7 +78,7 @@ test("a key that is busy with no known end turns its ring: a part of it, or its 
     html(h(NotchKey, { spin: true, ring: 1, icon: "check", text: "3.1", unit: "s" })),
     /^<span class="notch-key spin"><span class="notch-ring" style="--notch-p:100%"><\/span>/,
   );
-  const css = readFileSync(new URL("../src/parts.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/theme/parts.css", import.meta.url), "utf8");
   assert.match(css, /\.notch-key\.spin \.notch-ring \{ animation: notch-spin 1s linear infinite; \}/);
   // still with reduced motion
   assert.match(css, /prefers-reduced-motion: reduce\) \{[^\n]*\.notch-key\.spin \.notch-ring \{ animation: none; \}/);
@@ -107,7 +107,7 @@ test("the open notch's parts: a hairline, a time with its muted unit, a quiet mo
     html(h(NotchChip, { className: "rn-rt", disabled: true }, "julia")),
     '<button type="button" class="notch-chip rn-rt" disabled="">julia</button>',
   );
-  const css = readFileSync(new URL("../src/parts.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/theme/parts.css", import.meta.url), "utf8");
   for (const rule of [
     ".notch-time {",
     ".notch-time i {",
@@ -119,13 +119,13 @@ test("the open notch's parts: a hairline, a time with its muted unit, a quiet mo
 });
 
 test("Notch takes the key at rest as data, drops a narrow room's parts in turn, and the kit exports the parts", () => {
-  const src = readFileSync(new URL("../src/Notch.tsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../src/runtimes/Notch.tsx", import.meta.url), "utf8");
   assert.match(src, /isPeek\(peek\) \? <NotchKey \{\.\.\.peek\} \/> : peek/);
   assert.match(src, /notchDrops\(drops,/);
   // a room that narrows (960 px at 125 %): the centring margin of the wider shape before must not squeeze the content,
   // or its squeezed box would set the next shape and it would never come back (julix's notch e2e)
   assert.match(
-    readFileSync(new URL("../src/parts.css", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/theme/parts.css", import.meta.url), "utf8"),
     /\.notch-content \{ box-sizing: border-box; flex: none;/,
   );
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
