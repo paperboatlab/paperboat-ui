@@ -16,8 +16,14 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) to find where a change goes. Issue
   beside them; change both together.
 - **Issue references** name the repository: `paperboat-ui#119`, `paperboat#258`.
 
+## Checks
+
+Run `npm run check` before every commit. It checks the format, lints and type checks in a couple of seconds, offline,
+and CI runs the same command. `npm run format` rewrites the files into the format; `npm run lint:fix` applies the
+safe lint fixes. The rules are in `biome.jsonc`: a lint error fails, a warning is the baseline still to fix.
+
 ## Before a pull request
 
-Run `npm run typecheck`, `npm test` and `npm run docs:export -- --check`. A new component or state gets a place on a
+Run `npm run check`, `npm test` and `npm run docs:export -- --check`. A new component or state gets a place on a
 `demo/` page. A change to a subpath or to how the code is laid out updates [ARCHITECTURE.md](ARCHITECTURE.md) in the
 same pull request.
