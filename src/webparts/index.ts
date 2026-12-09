@@ -121,3 +121,5 @@ export async function loadWebParts<Host>(o: WebPartOptions<Host>): Promise<WebPa
   }
   return out;
 }
+
+export { webPartsLoader, useWebPartsVersion, type WebPartsLoader } from "./loader.ts";

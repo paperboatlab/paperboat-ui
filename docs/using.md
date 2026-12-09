@@ -64,6 +64,10 @@ Toolkits installed beside an app can bring UI of their own (a Board face, a pane
    through an import map: `sharedModules` from `@paperboatlab/ui/webparts/build` gives the page's esbuild build one
    entry per shared module (`shared/<specifier>.js`, built with `splitting: true` so the page and its parts share one
    copy) and the `<script type="importmap">` for its `index.html`.
+4. Parts can come after the page opened (a station's module built and placed its toolkits' parts, a toolkit
+   installed). `webPartsLoader({ list, host })` loads them again on each `load()`, taking only the parts it hasn't
+   tried yet, so none is imported or registered twice; loads made meanwhile wait their turn. What draws with the
+   parts reads `useWebPartsVersion(loader)` and draws again when one registers.
 
 ## Screenshot and annotate
 
