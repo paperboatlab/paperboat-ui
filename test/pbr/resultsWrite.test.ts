@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { TomlTable } from "../../src/pbr/manifest.ts";
 import { memoryStore } from "../../src/pbr/write.ts";
 import { readResults } from "../../src/results/resultsRead.ts";
-import { signalColumns } from "../../src/results/resultsLayout.ts";
+import { signalColumns, textTypeOf } from "../../src/results/resultsLayout.ts";
 import { ResultsWriter } from "../../src/results/resultsWrite.ts";
 import { FIXTURES, fromBits, fromInput } from "./fixtures.ts";
 import { sameAsExpected } from "./written.ts";
@@ -96,4 +96,24 @@ test("a source past the copy limit, or binary, is listed by its hash only", asyn
   );
   assert.match(done.manifest, /path = "flows\/b.psf"\nsha256 = "sha256:[0-9a-f]{64}"\nbytes = 4\n/);
   assert.match(done.manifest, /path = "stations\/s.wasm"\nsha256 = "sha256:[0-9a-f]{64}"\nbytes = 4\n/);
+});
+
+test("a copy's media type is by its extension, as container.md 4.1 says", () => {
+  assert.deepEqual(
+    ["a.csv", "b.TOML", "c.json", "d.ndjson", "e.svg", "f.md", "g.psf", "main.cpp", "Makefile", "dir.x/file"].map(
+      textTypeOf,
+    ),
+    [
+      "text/csv",
+      "application/toml",
+      "application/json",
+      "application/x-ndjson",
+      "image/svg+xml",
+      "text/plain",
+      "text/plain",
+      "text/plain",
+      "text/plain",
+      "text/plain",
+    ],
+  );
 });
