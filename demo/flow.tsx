@@ -1,10 +1,11 @@
 // FlowPreview, light and dark (?theme=dark): `npm run demo`, then open demo/flow.html. A flow drawn read-only, without
-// React Flow: the whole flow, one part of it with stubs to the rest, and a subsystem from outside.
+// React Flow: the whole flow, one part of it with stubs to the rest, the whole flow as one SVG, and a subsystem from
+// outside.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { FlowPreview, SubsystemPlate } from "../src/canvas/index.ts";
+import { FlowPreview, flowPreviewSvg, SubsystemPlate } from "../src/canvas/index.ts";
 import type { FlowFileGraph } from "../src/flowfile.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
@@ -70,6 +71,13 @@ function Flow() {
       <div style={card}>
         <div style={head}>a part: Shake &amp; Chill, dashed stubs to the rest</div>
         <FlowPreview graph={MIX} scope={MIX.groups![1]} />
+      </div>
+      <div style={card}>
+        <div style={head}>the whole flow as one SVG (flowPreviewSvg: a page made without the browser)</div>
+        <div
+          style={{ padding: "0 8px 8px" }}
+          dangerouslySetInnerHTML={{ __html: flowPreviewSvg(MIX, { label: "mix" }) }}
+        />
       </div>
       <div style={card}>
         <div style={head}>a subsystem from outside</div>

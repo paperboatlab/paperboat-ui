@@ -44,7 +44,10 @@ export { useWireBends } from "./wireBends.tsx";
 export { ConnectionLine } from "./ConnectionLine.tsx";
 export {
   GROUP_KIND,
+  previewDrawing,
   previewLayout,
+  type PlacedPlate,
+  type PreviewDrawing,
   type PreviewFrame,
   type PreviewLayout,
   type PreviewPlate,
@@ -52,3 +55,4 @@ export {
   type PreviewWire,
 } from "./flowPreviewModel.ts";
 export { FlowPreview, SubsystemPlate, type FlowPreviewProps } from "./FlowPreview.tsx";
+export { flowPreviewSvg, type FlowPreviewSvgOptions } from "./flowPreviewSvg.ts";

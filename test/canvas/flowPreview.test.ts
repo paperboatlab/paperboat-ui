@@ -9,7 +9,14 @@ import { build } from "esbuild";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FlowFileGraph } from "../../src/flowfile.ts";
-import { plateScale, portFromMiddle, previewLayout, previewWirePath } from "../../src/canvas/flowPreviewModel.ts";
+import {
+  plateScale,
+  portFromMiddle,
+  previewDrawing,
+  previewLayout,
+  previewWirePath,
+} from "../../src/canvas/flowPreviewModel.ts";
+import { flowPreviewSvg } from "../../src/canvas/flowPreviewSvg.ts";
 import { PORT_PITCH } from "../../src/canvas/ports.ts";
 
 // a recipe as a Step flow: start → a frame of two pours → a Shake subsystem (its two blocks inside) → a story; a monitor
@@ -209,6 +216,55 @@ test("the drawing: plates by id and type, ports, step wires with arrows, a frame
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("as one SVG (no DOM): the same plates, ports, wires, frame and stubs at FlowPreview's places; names escaped", async () => {
+  const svg = flowPreviewSvg(g, { label: "mix.psf" });
+  assert.match(
+    svg,
+    /^<svg class="fp-svg" xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 640 \d+"[^>]*aria-label="mix.psf">/,
+  );
+  assert.equal(svg.match(/class="fp-svg-block/g)?.length, 7);
+  assert.equal(svg.match(/class="fp-svg-wire fp-step"/g)?.length, 4);
+  assert.equal(svg.match(/class="fp-arrow"/g)?.length, 4);
+  assert.equal(svg.match(/class="fp-svg-port fp-in"/g)?.length, 5);
+  assert.equal(svg.match(/class="fp-svg-port fp-out"/g)?.length, 5);
+  assert.match(svg, /<tspan[^>]*>cup_<\/tspan><tspan[^>]*>sensor<\/tspan>/, "a long type breaks after its underscores");
+  assert.match(svg, /aria-label="Shake &amp; Chill: subsystem"/);
+  assert.match(svg, /<text[^>]*>Pour Base<\/text>/);
+  assert.doesNotMatch(svg, /#[0-9a-f]{3,8}\b|rgb\(/i, "currentColor and the kit's classes, never a raw colour");
+  // where FlowPreview puts each plate, the SVG puts its rectangle
+  const d = previewDrawing(previewLayout(g), 640, 360)!;
+  const r = (v: number) => String(Math.round(v * 100) / 100);
+  for (const p of d.plates)
+    assert.ok(svg.includes(`x="${r(p.left)}" y="${r(p.top)}" width="${r(p.w)}" height="${r(p.h)}"`), p.plate.id);
+  mkdirSync("node_modules/.cache", { recursive: true });
+  const dir = mkdtempSync(resolve("node_modules/.cache/flow-preview-svg-"));
+  try {
+    await build({
+      entryPoints: ["src/canvas/FlowPreview.tsx"],
+      bundle: true,
+      format: "esm",
+      outdir: dir,
+      jsx: "automatic",
+      logLevel: "silent",
+      packages: "external",
+    });
+    const { FlowPreview } = await import(pathToFileURL(join(dir, "FlowPreview.js")).href);
+    const html = renderToStaticMarkup(createElement(FlowPreview, { graph: g }));
+    for (const p of d.plates) assert.ok(html.includes(`left:${p.left}px;top:${p.top}px;width:${p.w}px`), p.plate.id);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  // a part: dashed stubs named; a name from the file can't make markup
+  const part = flowPreviewSvg(g, { scope: g.groups![1] });
+  assert.deepEqual(
+    [...part.matchAll(/text-anchor="(start|end)"[^>]*>([^<]+)</g)].map((m) => `${m[1]} ${m[2]}`),
+    ["end pour-2.next", "start Story.in"],
+  );
+  const evil = flowPreviewSvg({ nodes: [{ id: "<script>", type: 'a"b' }], edges: [] });
+  assert.doesNotMatch(evil, /<script>|a"b/);
+  assert.equal(flowPreviewSvg({ nodes: [], edges: [] }), "");
 });
 
 test("./flowpreview draws without React Flow in the bundle", async () => {
