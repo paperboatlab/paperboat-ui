@@ -2,8 +2,8 @@
 // whole run), and uPlot's data for time (one table a channel, joined), xy (the first channel is x) and fft (each
 // channel's spectrum over the window, its peak kept for the legend).
 import uPlot from "uplot";
-import { timeSpan } from "./interact.ts";
-import { findTrigger, spectrum } from "./math.ts";
+import { timeSpan } from "../../scope/interact.ts";
+import { findTrigger, spectrum } from "../../scope/math.ts";
 import type { ScopeChannel, ScopeMode, TimeSpanMode, Trigger } from "./types.ts";
 
 /** A channel shown, and k, its place in the Scope's channels (its colour and dash). */

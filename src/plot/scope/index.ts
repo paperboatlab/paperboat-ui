@@ -4,4 +4,4 @@ export { Scope } from "./Scope.tsx";
 export { scopeWidget } from "./scopeWidget.ts";
 export type { ScopeMode, TimeSpanMode, ScopeTool, DrawStyle, Trigger, ScopeSettings } from "./Scope.tsx";
 export type { ScopeChannel, ScopeSamples, TapPort } from "./types.ts";
-export { findTrigger, spectrum, stats, toCsv, valueAt } from "./math.ts";
+export { findTrigger, spectrum, stats, toCsv, valueAt } from "../../scope/math.ts";

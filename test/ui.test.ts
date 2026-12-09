@@ -14,7 +14,7 @@ const STYLES = [
   "canvas/canvas.css",
   "files/files.css",
   "plot/plot.css",
-  "scope/scope.css",
+  "plot/scope/scope.css",
   "packages/packages.css",
   "toolkits/toolkits.css",
   "annotate/annotate.css",

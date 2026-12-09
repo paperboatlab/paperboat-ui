@@ -1,7 +1,8 @@
 // What the Scope draws on its canvas besides the traces: each lane's grid, ticks and unit (lanes have no axis of
 // their own), and over the traces the cursors, the trigger's level and point, and the newest point of an xy trail.
 import type uPlot from "uplot";
-import { drawXCursors, laneTicks } from "./interact.ts";
+import { laneTicks } from "../../scope/interact.ts";
+import { drawXCursors } from "../core/interact.ts";
 import { tick } from "./traces.ts";
 import type { ScopeChannel, ScopeMode, Trigger } from "./types.ts";
 

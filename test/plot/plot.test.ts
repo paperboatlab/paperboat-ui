@@ -7,7 +7,7 @@ import {
   zoomRangeAround,
   sampleSeriesAtX,
   nearestSample,
-} from "../../src/scope/interact.ts";
+} from "../../src/plot/core/interact.ts";
 import { colormapStops, sampleColormap } from "../../src/plot/colormaps.ts";
 import { layersBounds, sampleLayersAtX, sampleLayersHover, type Plot2DLayer } from "../../src/plot/layers2d.ts";
 

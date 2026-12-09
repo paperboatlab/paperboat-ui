@@ -17,11 +17,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
-import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useDismiss } from "../../dialogs/dismiss.tsx";
 import { scopeData, scopeXRange } from "./data.ts";
 import { decorate, drawLanes, type ScopeDraws } from "./draw.ts";
-import { applyBoxZoom, cursorBind, formatCoord as fmt, laneRange, yScaleRange } from "./interact.ts";
-import { valueAt } from "./math.ts";
+import { laneRange, yScaleRange } from "../../scope/interact.ts";
+import { applyBoxZoom, cursorBind, formatCoord as fmt } from "../core/interact.ts";
+import { valueAt } from "../../scope/math.ts";
 import { cursorLines, saveCsv, savePng } from "./save.ts";
 import { ScopeKeys } from "./ScopeKeys.tsx";
 import { ScopeMoreMenu, ScopeTapMenu, ScopeTriggerMenu } from "./ScopeMenus.tsx";

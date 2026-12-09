@@ -1,9 +1,12 @@
-// The Scope's pure parts (src/scope/data.ts, save.ts): the window it shows, the data it gives uPlot in each mode, and
+// The Scope's pure parts (src/plot/scope/data.ts, save.ts): the window it shows, the data it gives uPlot in each mode, and
 // the cursors' values as text, apart from the component.
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
-import { channelBounds, scopeData, scopeXRange, type Shown, type XRangeInput } from "../../src/scope/data.ts";
-import { cursorLines } from "../../src/scope/save.ts";
+import { fileURLToPath } from "node:url";
+import { channelBounds, scopeData, scopeXRange, type Shown, type XRangeInput } from "../../src/plot/scope/data.ts";
+import { cursorLines } from "../../src/plot/scope/save.ts";
 
 const t = Array.from({ length: 101 }, (_, i) => i / 10); // 0 to 10 s
 const ch = (id: string, values: number[], unit?: string): Shown["c"] => ({
@@ -110,4 +113,39 @@ test("the cursors' values as text: their times, Δt, 1/Δt, and each channel's c
     "Δu -0.700 V",
     "Δi 0.200 A",
   ]);
+});
+
+// The Scope's component, beside ResultsPlot since stage 7 (paperboat-ui#307): what its folder may import, and its
+// caption's choices in ink. scope.test.ts checks the same of src/scope/, where its maths stays.
+const scopeDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/plot/scope");
+const scopeFiles = fs.readdirSync(scopeDir).filter((f) => /\.(tsx?|css)$/.test(f));
+
+test("the Scope's component imports only React, uPlot, the plot's own files, the Scope's maths and a few kit files", () => {
+  for (const file of scopeFiles) {
+    const src = fs.readFileSync(path.join(scopeDir, file), "utf8");
+    for (const m of src.matchAll(/^(import|export)\s+(type\s+)?[^;]*?from\s+"([^"]+)"/gms)) {
+      const [, , type, from] = m;
+      const ok =
+        from.startsWith("./") ||
+        ["react", "react/jsx-runtime", "uplot"].includes(from) ||
+        (from.startsWith("../") && !from.startsWith("../../")) || // the plot's own files: its core, ResultsPlot
+        from.startsWith("../../scope/") ||
+        (from === "../../widgets/widgetMeta.ts" && type) ||
+        [
+          "../../theme/drawTokens.ts",
+          "../../dialogs/dismiss.tsx",
+          "../../icons/Icon.tsx",
+          "../../controls/Select.tsx",
+          "../../values/format.ts",
+        ].includes(from);
+      assert.ok(ok, `${file} imports ${from}`);
+    }
+  }
+});
+
+test("the Scope's caption chooses by weight, never brackets", () => {
+  for (const file of scopeFiles.filter((f) => f.endsWith(".tsx"))) {
+    const tsx = fs.readFileSync(path.join(scopeDir, file), "utf8");
+    assert.doesNotMatch(tsx, /`\[ \$\{/, `${file}: a chosen word is in ink, not [ bracketed ]`);
+  }
 });
