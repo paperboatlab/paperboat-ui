@@ -14,7 +14,9 @@ const NAME: Record<Theme, string> = { light: "Light", dark: "Dark", system: "Sys
 /** Applies the theme to <html data-theme> (system: from prefers-color-scheme, live); returns what shows. */
 export function useTheme(theme: Theme): "light" | "dark" {
   const query = "(prefers-color-scheme: dark)";
-  const [os, setOs] = useState<"light" | "dark">(() => (typeof matchMedia === "function" && matchMedia(query).matches ? "dark" : "light"));
+  const [os, setOs] = useState<"light" | "dark">(() =>
+    typeof matchMedia === "function" && matchMedia(query).matches ? "dark" : "light",
+  );
   useEffect(() => {
     const m = typeof matchMedia === "function" ? matchMedia(query) : undefined;
     if (!m) return;
@@ -23,7 +25,7 @@ export function useTheme(theme: Theme): "light" | "dark" {
     return () => m.removeEventListener("change", on);
   }, []);
   const shown = theme === "system" ? os : theme;
-  useEffect(() => applyTheme(shown), [shown]);  // a cross-fade on a change (themeTransition.ts)
+  useEffect(() => applyTheme(shown), [shown]); // a cross-fade on a change (themeTransition.ts)
   return shown;
 }
 
@@ -40,9 +42,24 @@ export function useThemeVersion(): number {
 
 /* a miniature window in each theme, drawn with that theme's own greys (primitives: it is a picture of the theme) */
 function Thumb({ theme }: { theme: "light" | "dark" }) {
-  const c = theme === "light"
-    ? { g: "var(--grey-100)", p: "var(--grey-50)", r: "var(--white)", t: "var(--grey-900)", m: "var(--grey-500)", l: "var(--grey-200)" }
-    : { g: "var(--night-200)", p: "var(--night-100)", r: "var(--night-50)", t: "var(--night-850)", m: "var(--night-500)", l: "var(--night-50)" };
+  const c =
+    theme === "light"
+      ? {
+          g: "var(--grey-100)",
+          p: "var(--grey-50)",
+          r: "var(--white)",
+          t: "var(--grey-900)",
+          m: "var(--grey-500)",
+          l: "var(--grey-200)",
+        }
+      : {
+          g: "var(--night-200)",
+          p: "var(--night-100)",
+          r: "var(--night-50)",
+          t: "var(--night-850)",
+          m: "var(--night-500)",
+          l: "var(--night-50)",
+        };
   return (
     <g>
       <rect width="64" height="44" fill={c.g} />
@@ -63,11 +80,19 @@ export function ThemePreview({ theme, width = 64 }: { theme: Theme; width?: numb
     <svg className="thumb" viewBox="0 0 64 44" width={width} height={(width * 44) / 64} aria-hidden="true">
       {theme === "system" ? (
         <>
-          <defs><clipPath id="pb-thumb-half"><path d="M64 0V44H0z" /></clipPath></defs>
+          <defs>
+            <clipPath id="pb-thumb-half">
+              <path d="M64 0V44H0z" />
+            </clipPath>
+          </defs>
           <Thumb theme="light" />
-          <g clipPath="url(#pb-thumb-half)"><Thumb theme="dark" /></g>
+          <g clipPath="url(#pb-thumb-half)">
+            <Thumb theme="dark" />
+          </g>
         </>
-      ) : <Thumb theme={theme} />}
+      ) : (
+        <Thumb theme={theme} />
+      )}
     </svg>
   );
 }
@@ -80,11 +105,27 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
   const pop = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
-  const pick = (t: Theme) => { if (t !== theme) { setTurns((n) => n + 1); onChange(t); } setOpen(false); };
+  const pick = (t: Theme) => {
+    if (t !== theme) {
+      setTurns((n) => n + 1);
+      onChange(t);
+    }
+    setOpen(false);
+  };
   return (
     <span className="theme-picker">
-      <button ref={key} type="button" className="key round" aria-label={`Theme: ${NAME[theme]}`} title={`Theme: ${NAME[theme]}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="disc" style={{ transform: `rotate(${turns * 180}deg)` }}><Icon name="theme-system" /></span>
+      <button
+        ref={key}
+        type="button"
+        className="key round"
+        aria-label={`Theme: ${NAME[theme]}`}
+        title={`Theme: ${NAME[theme]}`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="disc" style={{ transform: `rotate(${turns * 180}deg)` }}>
+          <Icon name="theme-system" />
+        </span>
       </button>
       {open && (
         <div ref={pop} className="popover" role="dialog" aria-label="Theme">

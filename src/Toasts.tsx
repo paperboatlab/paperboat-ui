@@ -15,9 +15,27 @@ import { useLearnMore } from "./HelpScope.tsx";
 import { Icon } from "./Icon.tsx";
 import { Key, RemoveKey } from "./Key.tsx";
 import { Spinner } from "./Spinner.tsx";
-import { ago, copiedToast, failedToast, leaves, ms, record, type Note, type NoteAction, type ToastState } from "./toast.ts";
+import {
+  ago,
+  copiedToast,
+  failedToast,
+  leaves,
+  ms,
+  record,
+  type Note,
+  type NoteAction,
+  type ToastState,
+} from "./toast.ts";
 
-export type Toast = { id: number; title: string; detail?: string; state?: ToastState; actions?: NoteAction[]; help?: string; msg?: string };
+export type Toast = {
+  id: number;
+  title: string;
+  detail?: string;
+  state?: ToastState;
+  actions?: NoteAction[];
+  help?: string;
+  msg?: string;
+};
 export type { Note, NoteAction };
 const OUT_MS = 450; // fade on --motion (150), then close up on --glide (300)
 
@@ -29,7 +47,9 @@ export function useToasts() {
   /** Shows a toast, or updates the one with the same id, and keeps it in the history. Returns its id. */
   const show = useCallback((t: Omit<Toast, "id"> & { id?: number }) => {
     const id = t.id ?? Date.now() + Math.random();
-    setToasts((all) => (all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? { ...t, id } : x)) : [...all, { ...t, id }]));
+    setToasts((all) =>
+      all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? { ...t, id } : x)) : [...all, { ...t, id }],
+    );
     setLog((l) => record(l, { ...t, id, at: Date.now() }));
     return id;
   }, []);
@@ -40,7 +60,20 @@ export function useToasts() {
   const fail = useCallback((e: unknown, title?: string) => show(failedToast(e, title)), [show]);
   /** Put `text` on the clipboard and say so ("Path copied"), or fail if the clipboard refuses or there is none (a page
    *  served over plain http has no navigator.clipboard). */
-  const copy = useCallback((text: string, what: string) => Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => { show(copiedToast(text, what)); }, (e) => { fail(e); }), [show, fail]);
+  const copy = useCallback(
+    (text: string, what: string) =>
+      Promise.resolve()
+        .then(() => navigator.clipboard.writeText(text))
+        .then(
+          () => {
+            show(copiedToast(text, what));
+          },
+          (e) => {
+            fail(e);
+          },
+        ),
+    [show, fail],
+  );
   return { toasts, show, dismiss, log, seenAt, markSeen, clearLog, fail, copy };
 }
 
@@ -55,14 +88,30 @@ function Mark({ state }: { state?: ToastState }) {
 /** Learn more: the message's page in the docs, in the browser (its `help`, or its `msg` in the DocsScope's docs). */
 function More({ note }: { note: { help?: string; msg?: string } }) {
   const help = useLearnMore(note);
-  return help ? <a className="toast-more" href={help} target="_blank" rel="noopener noreferrer">Learn more</a> : null;
+  return help ? (
+    <a className="toast-more" href={help} target="_blank" rel="noopener noreferrer">
+      Learn more
+    </a>
+  ) : null;
 }
 
 function Actions({ actions, after }: { actions?: NoteAction[]; after?: () => void }) {
   if (!actions?.length) return null;
   return (
     <span className="toast-acts">
-      {actions.map((a) => <Key key={a.label} size="sm" kind={a.primary ? "primary" : undefined} onClick={() => { a.run(); after?.(); }}>{a.label}</Key>)}
+      {actions.map((a) => (
+        <Key
+          key={a.label}
+          size="sm"
+          kind={a.primary ? "primary" : undefined}
+          onClick={() => {
+            a.run();
+            after?.();
+          }}
+        >
+          {a.label}
+        </Key>
+      ))}
     </span>
   );
 }
@@ -70,62 +119,120 @@ function Actions({ actions, after }: { actions?: NoteAction[]; after?: () => voi
 function ToastView({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
   const [out, setOut] = useState(false);
   const [held, setHeld] = useState(false);
-  const leave = useCallback(() => { setOut(true); setTimeout(onDismiss, OUT_MS); }, [onDismiss]);
+  const leave = useCallback(() => {
+    setOut(true);
+    setTimeout(onDismiss, OUT_MS);
+  }, [onDismiss]);
   useEffect(() => {
     if (held || !leaves(toast.state, toast.actions)) return;
     const t = setTimeout(leave, ms(getComputedStyle(document.documentElement).getPropertyValue("--toast-stay"), 5000));
     return () => clearTimeout(t);
   }, [toast.state, toast.actions, held, leave]);
-  const hold = { onMouseEnter: () => setHeld(true), onMouseLeave: () => setHeld(false), onFocus: () => setHeld(true), onBlur: () => setHeld(false) };
+  const hold = {
+    onMouseEnter: () => setHeld(true),
+    onMouseLeave: () => setHeld(false),
+    onFocus: () => setHeld(true),
+    onBlur: () => setHeld(false),
+  };
   return (
-    <div className={`toast-slot${out ? " out" : ""}`}><div>
-      <div className={`toast${toast.state === "failed" ? " failed" : ""}`} role={toast.state === "failed" ? "alert" : "status"} {...hold}>
-        <Mark state={toast.state} />
-        <div><b>{toast.title}</b>{toast.detail && <small>{toast.detail}</small>}<More note={toast} /><Actions actions={toast.actions} after={leave} /></div>
-        <RemoveKey label="Dismiss" onClick={leave} />
+    <div className={`toast-slot${out ? " out" : ""}`}>
+      <div>
+        <div
+          className={`toast${toast.state === "failed" ? " failed" : ""}`}
+          role={toast.state === "failed" ? "alert" : "status"}
+          {...hold}
+        >
+          <Mark state={toast.state} />
+          <div>
+            <b>{toast.title}</b>
+            {toast.detail && <small>{toast.detail}</small>}
+            <More note={toast} />
+            <Actions actions={toast.actions} after={leave} />
+          </div>
+          <RemoveKey label="Dismiss" onClick={leave} />
+        </div>
       </div>
-    </div></div>
+    </div>
   );
 }
 
 export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   return (
     <div className="toasts">
-      {toasts.map((t) => <ToastView key={t.id} toast={t} onDismiss={() => onDismiss(t.id)} />)}
+      {toasts.map((t) => (
+        <ToastView key={t.id} toast={t} onDismiss={() => onDismiss(t.id)} />
+      ))}
     </div>
   );
 }
 
 /** The bar's Notifications key and its history: give it what useToasts returns. */
-export function Notifications({ log, seenAt, markSeen, clearLog }: { log: Note[]; seenAt: number; markSeen: () => void; clearLog: () => void }) {
+export function Notifications({
+  log,
+  seenAt,
+  markSeen,
+  clearLog,
+}: {
+  log: Note[];
+  seenAt: number;
+  markSeen: () => void;
+  clearLog: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const pop = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
   const unseen = open ? [] : log.filter((n) => n.at > seenAt);
   const failed = unseen.some((n) => n.state === "failed");
-  const label = unseen.length ? `Notifications: ${unseen.length} unseen${failed ? ", one failed" : ""}` : "Notifications";
-  const toggle = () => { setOpen((o) => !o); markSeen(); };
+  const label = unseen.length
+    ? `Notifications: ${unseen.length} unseen${failed ? ", one failed" : ""}`
+    : "Notifications";
+  const toggle = () => {
+    setOpen((o) => !o);
+    markSeen();
+  };
   const now = Date.now();
   return (
     <span className="notes-anchor">
-      <button ref={key} type="button" className={`key round${failed ? " failed" : ""}`} aria-label={label} title={label} aria-expanded={open} onClick={toggle}>
+      <button
+        ref={key}
+        type="button"
+        className={`key round${failed ? " failed" : ""}`}
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        onClick={toggle}
+      >
         <Icon name={unseen.length ? "bell-dot" : "bell"} />
       </button>
       {open && (
         <div ref={pop} className="popover notifications" role="dialog" aria-label="Notifications">
-          <h3>Notifications{log.length > 0 && <Key size="sm" kind="quiet" onClick={clearLog}>Clear</Key>}</h3>
+          <h3>
+            Notifications
+            {log.length > 0 && (
+              <Key size="sm" kind="quiet" onClick={clearLog}>
+                Clear
+              </Key>
+            )}
+          </h3>
           {log.length ? (
             <ul>
               {log.map((n) => (
                 <li key={n.id} className={n.state === "failed" ? "failed" : ""}>
                   <Mark state={n.state} />
-                  <div><b>{n.title}</b>{n.detail && <small>{n.detail}</small>}<More note={n} /><Actions actions={n.actions} after={() => setOpen(false)} /></div>
+                  <div>
+                    <b>{n.title}</b>
+                    {n.detail && <small>{n.detail}</small>}
+                    <More note={n} />
+                    <Actions actions={n.actions} after={() => setOpen(false)} />
+                  </div>
                   <time dateTime={new Date(n.at).toISOString()}>{ago(n.at, now)}</time>
                 </li>
               ))}
             </ul>
-          ) : <div className="menu-note">Nothing yet: background work and its end show here.</div>}
+          ) : (
+            <div className="menu-note">Nothing yet: background work and its end show here.</div>
+          )}
         </div>
       )}
     </span>

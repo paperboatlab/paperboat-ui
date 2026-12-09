@@ -9,7 +9,19 @@ import { Key, type KeyProps } from "./Key.tsx";
 import { Menu, type MenuEntry } from "./Menu.tsx";
 import { Popover, type FloatAlign, type FloatSide } from "./Popover.tsx";
 
-export function SplitKey({ menu, items, head, side, align = "end", gap, caretLabel, menuClassName, className = "", onKeyDown, ...key }: KeyProps & {
+export function SplitKey({
+  menu,
+  items,
+  head,
+  side,
+  align = "end",
+  gap,
+  caretLabel,
+  menuClassName,
+  className = "",
+  onKeyDown,
+  ...key
+}: KeyProps & {
   /** The menu's name (its aria-label). */
   menu: string;
   /** The other ways, the usual one among them (Blank note, beside From a template…). */
@@ -30,7 +42,7 @@ export function SplitKey({ menu, items, head, side, align = "end", gap, caretLab
   const close = () => {
     const inside = document.activeElement?.closest(".pop-float");
     setOpen(false);
-    if (inside) wrap.current?.querySelector<HTMLButtonElement>("button")?.focus();   // the key, never the caret: one Tab stop
+    if (inside) wrap.current?.querySelector<HTMLButtonElement>("button")?.focus(); // the key, never the caret: one Tab stop
   };
   const keys = (e: KeyboardEvent<HTMLButtonElement>) => {
     onKeyDown?.(e);
@@ -42,17 +54,33 @@ export function SplitKey({ menu, items, head, side, align = "end", gap, caretLab
   return (
     <span ref={wrap} className={`split-key${className ? ` ${className}` : ""}`}>
       <Key {...key} aria-keyshortcuts="Alt+ArrowDown" onKeyDown={keys} />
-      <button type="button" className={`key split-caret${look ? ` ${look}` : ""}${open ? " open" : ""}`} tabIndex={-1} disabled={key.disabled}
-        aria-label={caretLabel ?? `${menu}: more`} title={caretLabel ?? `${menu}: more`} aria-haspopup="menu" aria-expanded={!!open}
-        onClick={() => setOpen(open ? false : "pointer")}>
+      <button
+        type="button"
+        className={`key split-caret${look ? ` ${look}` : ""}${open ? " open" : ""}`}
+        tabIndex={-1}
+        disabled={key.disabled}
+        aria-label={caretLabel ?? `${menu}: more`}
+        title={caretLabel ?? `${menu}: more`}
+        aria-haspopup="menu"
+        aria-expanded={!!open}
+        onClick={() => setOpen(open ? false : "pointer")}
+      >
         <Icon name="chevron-down" size={key.size === "sm" ? 12 : 14} />
       </button>
       {open && (
-        <Popover anchor={wrap} label={menu} side={side} align={align} gap={gap} bare autoFocus={open === "keys"} onClose={close}>
+        <Popover
+          anchor={wrap}
+          label={menu}
+          side={side}
+          align={align}
+          gap={gap}
+          bare
+          autoFocus={open === "keys"}
+          onClose={close}
+        >
           <Menu label={menu} items={items} head={head} className={menuClassName} triggerRef={wrap} onClose={close} />
         </Popover>
       )}
     </span>
   );
 }
-

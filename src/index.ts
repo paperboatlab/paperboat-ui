@@ -17,19 +17,63 @@ export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./Menu.tsx";
 export { SplitKey } from "./SplitKey.tsx";
 export { MenuBar, menuEntries } from "./Menus.tsx";
 export { ariaKeys, BAR_FITS, fitBar, iconsOnly, splitTitle, tipOf, useBarFit } from "./barFit.ts";
-export { Popover, placeFloat, useFloat, type FloatAlign, type FloatOptions, type FloatPlace, type FloatSide } from "./Popover.tsx";
+export {
+  Popover,
+  placeFloat,
+  useFloat,
+  type FloatAlign,
+  type FloatOptions,
+  type FloatPlace,
+  type FloatSide,
+} from "./Popover.tsx";
 export { Panel } from "./Panel.tsx";
 export { Split } from "./Split.tsx";
 export { resolveSize, keySize, maxSize, SPLIT_SNAP, SPLIT_STEP, SPLIT_STEP_BIG, type SplitLimits } from "./split.ts";
 export { PanelsKey, type PaneRect, type PanelChoice } from "./PanelsKey.tsx";
-export { focusCollapse, focusCommand, focusHeld, focusRestore, isFocusKey, useFocusMode, FOCUS_CHORD, FOCUS_KEYS, type PanelsHidden } from "./focusMode.ts";
+export {
+  focusCollapse,
+  focusCommand,
+  focusHeld,
+  focusRestore,
+  isFocusKey,
+  useFocusMode,
+  FOCUS_CHORD,
+  FOCUS_KEYS,
+  type PanelsHidden,
+} from "./focusMode.ts";
 export { fitPanels, openedOrder, panelOverlayOpen, usePanelFit, RAIL_BREAK, SLIM_WIDTH } from "./panelFit.ts";
 export { Pill, Tag, type PillState } from "./Pill.tsx";
 export { Rail, type RailItem } from "./Rail.tsx";
 export { PageRail, type PageRailItem } from "./PageRail.tsx";
 export { Dock, DebugDock, DEBUG_KEYS, type DockProps, type DebugDockProps } from "./Dock.tsx";
-export { Notch, NotchChip, NotchError, NotchKey, NotchSep, NotchTime, useTicker, type NotchProps, type NotchAvoid, type NotchHandle } from "./Notch.tsx";
-export { NOTCH_SIZE, NOTCH_IDLE_MS, NOTCH_SIDE, NOTCH_SPIN_RING, notchControl, notchDrops, notchGeometry, notchPath, notchTimer, type NotchSize, type NotchEdge, type NotchGeometry, type NotchPeek, type NotchPlace } from "./notch.ts";
+export {
+  Notch,
+  NotchChip,
+  NotchError,
+  NotchKey,
+  NotchSep,
+  NotchTime,
+  useTicker,
+  type NotchProps,
+  type NotchAvoid,
+  type NotchHandle,
+} from "./Notch.tsx";
+export {
+  NOTCH_SIZE,
+  NOTCH_IDLE_MS,
+  NOTCH_SIDE,
+  NOTCH_SPIN_RING,
+  notchControl,
+  notchDrops,
+  notchGeometry,
+  notchPath,
+  notchTimer,
+  type NotchSize,
+  type NotchEdge,
+  type NotchGeometry,
+  type NotchPeek,
+  type NotchPlace,
+} from "./notch.ts";
 export { Search, type SearchItem } from "./Search.tsx";
 export { Spinner } from "./Spinner.tsx";
 export { Splash } from "./Splash.tsx";
@@ -38,12 +82,35 @@ export { Segmented, Tabs, Switch } from "./controls.tsx";
 export { Select, type SelectOption } from "./Select.tsx";
 export { Notifications, Toasts, useToasts, type Note, type Toast } from "./Toasts.tsx";
 export { RuntimeMark, RuntimesKey, type RuntimesKeyProps } from "./RuntimesKey.tsx";
-export { runtimeIcon, runtimeLine, runtimeLogo, runtimesLabel, runtimesSummary, sessionRuntime, STATE_WORDS, type Runtime, type RuntimeSession, type RuntimeState, type RuntimesSummary } from "./runtimes.ts";
+export {
+  runtimeIcon,
+  runtimeLine,
+  runtimeLogo,
+  runtimesLabel,
+  runtimesSummary,
+  sessionRuntime,
+  STATE_WORDS,
+  type Runtime,
+  type RuntimeSession,
+  type RuntimeState,
+  type RuntimesSummary,
+} from "./runtimes.ts";
 export { useRuntimesPeek } from "./runtimesPeek.ts";
 export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./toast.ts";
 export { applyTheme } from "./themeTransition.ts";
 export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme.tsx";
-export { AppSettings, GeneralSettings, OpenSetting, Settings, SettingRow, SettingsSection, ScaleSetting, ShortcutList, ThemeSetting, type SettingsPage } from "./Settings.tsx";
+export {
+  AppSettings,
+  GeneralSettings,
+  OpenSetting,
+  Settings,
+  SettingRow,
+  SettingsSection,
+  ScaleSetting,
+  ShortcutList,
+  ThemeSetting,
+  type SettingsPage,
+} from "./Settings.tsx";
 export { TransferDialog, TransferPreview, type TransferTarget } from "./Transfer.tsx";
 export * from "./transfer.ts";
 export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./scale.ts";

@@ -24,29 +24,42 @@ export type PortDef = {
 };
 
 /** A setting on a block, or a property of a station object. number and boolean reach the block as numbers (boolean: a checkbox, 1 or 0); text, key (a KeyboardEvent.code, picked by pressing it) and file (a path, relative to the descriptor) as text; enum (one of options, a dropdown) as its name (and to an expression, its index). */
-export type ParamDef = {
-  id: string;
-  type: "number";
-  default: number;
-  /** Its unit (kg, N/rad…), shown next to the field; a variable bound to it must be in the same unit. */
-  unit?: string;
-} | {
-  id: string;
-  type: "boolean";
-  default: boolean;
-} | {
-  id: string;
-  type: "text" | "key" | "file" | "variable" | "matrix";
-  default: string;
-} | {
-  id: string;
-  type: "enum";
-  default: string;
-  options: string[];
-};
+export type ParamDef =
+  | {
+      id: string;
+      type: "number";
+      default: number;
+      /** Its unit (kg, N/rad…), shown next to the field; a variable bound to it must be in the same unit. */
+      unit?: string;
+    }
+  | {
+      id: string;
+      type: "boolean";
+      default: boolean;
+    }
+  | {
+      id: string;
+      type: "text" | "key" | "file" | "variable" | "matrix";
+      default: string;
+    }
+  | {
+      id: string;
+      type: "enum";
+      default: string;
+      options: string[];
+    };
 
 /** ink = --text, muted = --line-strong, signal = --signal (live state only). */
-export type Stroke = "ink" | "muted" | "signal" | "electrical" | "translational" | "thermal" | "fluid" | "magnetic" | "rotational";
+export type Stroke =
+  | "ink"
+  | "muted"
+  | "signal"
+  | "electrical"
+  | "translational"
+  | "thermal"
+  | "fluid"
+  | "magnetic"
+  | "rotational";
 
 /** 1, 1.5 or 2 px. */
 export type Weight = "thin" | "normal" | "wire";
@@ -55,7 +68,19 @@ export type Weight = "thin" | "normal" | "wire";
 export type Dash = "solid" | "axis" | "dash" | "dot" | "dashdot";
 
 /** none, --text, --surface-raised, --surface-sunken, --signal, or --surface-screen (the black of a display, the same in light and dark). */
-export type Fill = "none" | "ink" | "raised" | "sunken" | "signal" | "screen" | "electrical" | "translational" | "thermal" | "fluid" | "magnetic" | "rotational";
+export type Fill =
+  | "none"
+  | "ink"
+  | "raised"
+  | "sunken"
+  | "signal"
+  | "screen"
+  | "electrical"
+  | "translational"
+  | "thermal"
+  | "fluid"
+  | "magnetic"
+  | "rotational";
 
 /** md = 5px. */
 export type Corner = "0" | "sm" | "md";
@@ -64,72 +89,78 @@ export type Corner = "0" | "sm" | "md";
 export type Pt = [number, number];
 
 /** One icon primitive (§3). Attribute values are tokens, never colours or paths. */
-export type Prim = {
-  t: "line";
-  p: Pt[];
-  stroke?: Stroke;
-  weight?: Weight;
-  dash?: Dash;
-  fill?: Fill;
-  when?: When;
-} | {
-  t: "poly";
-  p: Pt[];
-  stroke?: Stroke;
-  weight?: Weight;
-  dash?: Dash;
-  fill?: Fill;
-  when?: When;
-} | {
-  t: "rect";
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  corner?: Corner;
-  stroke?: Stroke;
-  weight?: Weight;
-  dash?: Dash;
-  fill?: Fill;
-  when?: When;
-} | {
-  t: "ellipse";
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  stroke?: Stroke;
-  weight?: Weight;
-  dash?: Dash;
-  fill?: Fill;
-  when?: When;
-} | {
-  t: "arc";
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  a0: number;
-  a1: number;
-  stroke?: Stroke;
-  weight?: Weight;
-  dash?: Dash;
-  fill?: Fill;
-  when?: When;
-} | {
-  t: "text";
-  x: number;
-  y: number;
-  /** May hold {param}, filled like the caption value. */
-  s: string;
-  font?: "sans" | "mono";
-  size?: 12 | 12.5 | 13 | 15 | 30;
-  stroke?: Stroke;
-  weight?: Weight;
-  dash?: Dash;
-  fill?: Fill;
-  when?: When;
-};
+export type Prim =
+  | {
+      t: "line";
+      p: Pt[];
+      stroke?: Stroke;
+      weight?: Weight;
+      dash?: Dash;
+      fill?: Fill;
+      when?: When;
+    }
+  | {
+      t: "poly";
+      p: Pt[];
+      stroke?: Stroke;
+      weight?: Weight;
+      dash?: Dash;
+      fill?: Fill;
+      when?: When;
+    }
+  | {
+      t: "rect";
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      corner?: Corner;
+      stroke?: Stroke;
+      weight?: Weight;
+      dash?: Dash;
+      fill?: Fill;
+      when?: When;
+    }
+  | {
+      t: "ellipse";
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      stroke?: Stroke;
+      weight?: Weight;
+      dash?: Dash;
+      fill?: Fill;
+      when?: When;
+    }
+  | {
+      t: "arc";
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      a0: number;
+      a1: number;
+      stroke?: Stroke;
+      weight?: Weight;
+      dash?: Dash;
+      fill?: Fill;
+      when?: When;
+    }
+  | {
+      t: "text";
+      x: number;
+      y: number;
+      /** May hold {param}, filled like the caption value. */
+      s: string;
+      font?: "sans" | "mono";
+      size?: 12 | 12.5 | 13 | 15 | 30;
+      stroke?: Stroke;
+      weight?: Weight;
+      dash?: Dash;
+      fill?: Fill;
+      when?: When;
+    };
 
 export type IconPort = {
   id: string;
@@ -244,13 +275,18 @@ export type Station = {
 };
 
 /** A param's value: a number, true / false (a boolean param), or text (text, key and file params). Or a reference (#36): {"var": name} takes a variable's value; {"expr": formula} (number and boolean params) a formula over variables. The station resolves references before it makes blocks and objects. */
-export type ParamValue = number | boolean | string | {
-  /** A variable's name. */
-  var: string;
-} | {
-  /** A formula over number and boolean variables: + - * / ^ %, comparisons, && || ?:, sqrt, sin, min, clamp… */
-  expr: string;
-};
+export type ParamValue =
+  | number
+  | boolean
+  | string
+  | {
+      /** A variable's name. */
+      var: string;
+    }
+  | {
+      /** A formula over number and boolean variables: + - * / ^ %, comparisons, && || ?:, sqrt, sin, min, clamp… */
+      expr: string;
+    };
 
 /** One form of a magic block: the ports it has in that form (signal: computes; step: branches on a Step flow's path). The block's form param picks one. */
 export type Form = {

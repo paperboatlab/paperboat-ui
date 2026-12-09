@@ -7,13 +7,37 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Compartment, EditorState, Prec, Transaction, type Extension, type StateEffect } from "@codemirror/state";
 import {
-  EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
-  drawSelection, dropCursor, rectangularSelection, crosshairCursor, runScopeHandlers, type KeyBinding,
+  EditorView,
+  keymap,
+  lineNumbers,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  drawSelection,
+  dropCursor,
+  rectangularSelection,
+  crosshairCursor,
+  runScopeHandlers,
+  type KeyBinding,
 } from "@codemirror/view";
-import { defaultKeymap, history, historyField, historyKeymap, indentWithTab, isolateHistory } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyField,
+  historyKeymap,
+  indentWithTab,
+  isolateHistory,
+} from "@codemirror/commands";
 import { bracketMatching, indentOnInput } from "@codemirror/language";
 import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
-import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus, type CompletionSource } from "@codemirror/autocomplete";
+import {
+  acceptCompletion,
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+  completionStatus,
+  type CompletionSource,
+} from "@codemirror/autocomplete";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { abbreviationSource, expandAbbreviation } from "./abbreviations.ts";
 import { gitGutter } from "./gitGutter.ts";
@@ -31,34 +55,49 @@ const FONTS: Record<EditorSettings["font"], string> = {
   serif: "ui-serif, Georgia, Cambria, serif",
 };
 
-const geometry = (s: EditorSettings) => EditorView.theme({
-  ".cm-scroller": { fontFamily: FONTS[s.font], fontSize: `${s.fontSize}px`, lineHeight: `${s.lineHeight}px` },
-  ".cm-content": { padding: "6px 0" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 12px" },
-});
+const geometry = (s: EditorSettings) =>
+  EditorView.theme({
+    ".cm-scroller": { fontFamily: FONTS[s.font], fontSize: `${s.fontSize}px`, lineHeight: `${s.lineHeight}px` },
+    ".cm-content": { padding: "6px 0" },
+    ".cm-lineNumbers .cm-gutterElement": { padding: "0 6px 0 12px" },
+  });
 
 /** Tab: take the completion on offer, else turn a `\name` before the cursor into its symbol; else it indents. */
 const tabKey = (language: Language): Extension => {
   const table = language.abbreviations?.();
-  return Prec.high(keymap.of([{
-    key: "Tab",
-    run: (view) => (completionStatus(view.state) === "active" && acceptCompletion(view)) || (!!table && expandAbbreviation(view, table)),
-  }]));
+  return Prec.high(
+    keymap.of([
+      {
+        key: "Tab",
+        run: (view) =>
+          (completionStatus(view.state) === "active" && acceptCompletion(view)) ||
+          (!!table && expandAbbreviation(view, table)),
+      },
+    ]),
+  );
 };
 
 /** The app's keys run first, ahead of a mode that would take them (vim's own keydown handler included). */
-const appKeysFirst = Prec.highest(EditorView.domEventHandlers({ keydown: (e, view) => runScopeHandlers(view, e, "pb-app") }));
+const appKeysFirst = Prec.highest(
+  EditorView.domEventHandlers({ keydown: (e, view) => runScopeHandlers(view, e, "pb-app") }),
+);
 
 /** The language's lint, as CodeMirror diagnostics; quiet while the code is being typed (400 ms). */
 const lintOf = (language: Language, session?: Session): Extension =>
   language.lint
-    ? [lintGutter(), linter(async (view): Promise<Diagnostic[]> => {
-        try {
-          return await language.lint!(view.state.doc.toString(), session);
-        } catch {
-          return [];  // the runtime went away mid-request: no marks rather than stale ones
-        }
-      }, { delay: 400 })]
+    ? [
+        lintGutter(),
+        linter(
+          async (view): Promise<Diagnostic[]> => {
+            try {
+              return await language.lint!(view.state.doc.toString(), session);
+            } catch {
+              return []; // the runtime went away mid-request: no marks rather than stale ones
+            }
+          },
+          { delay: 400 },
+        ),
+      ]
     : [];
 
 export type EditorPos = { line: number; col: number; selected: number };
@@ -131,28 +170,62 @@ const posOf = (state: EditorState): EditorPos => {
 /** One document; remount (`key`) for another. `value` is the initial text, then the editor owns it (a change from
  *  elsewhere while it shows goes in with `reloadText`). With `path` and `states` its history outlives the mount. */
 export function Editor({
-  value, onChange, language, session, settings, appTheme, ariaLabel, keys, completions, extra, base, readOnly, onPos, onView, path, states,
+  value,
+  onChange,
+  language,
+  session,
+  settings,
+  appTheme,
+  ariaLabel,
+  keys,
+  completions,
+  extra,
+  base,
+  readOnly,
+  onPos,
+  onView,
+  path,
+  states,
 }: EditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   // the scroll as the editor leaves: read while it is still on the page (an unmount's effects run after it is gone)
   const leftAt = useRef<StateEffect<unknown> | null>(null);
-  useLayoutEffect(() => () => { leftAt.current = view.current?.scrollSnapshot() ?? null; }, []);
+  useLayoutEffect(
+    () => () => {
+      leftAt.current = view.current?.scrollSnapshot() ?? null;
+    },
+    [],
+  );
   const change = useRef(onChange);
   change.current = onChange;
   const pos = useRef(onPos);
   pos.current = onPos;
   const c = useRef({
-    theme: new Compartment(), font: new Compartment(), wrap: new Compartment(), tab: new Compartment(),
-    auto: new Compartment(), brackets: new Compartment(), lint: new Compartment(), git: new Compartment(),
-    extra: new Compartment(), readOnly: new Compartment(), mode: new Compartment(),
+    theme: new Compartment(),
+    font: new Compartment(),
+    wrap: new Compartment(),
+    tab: new Compartment(),
+    auto: new Compartment(),
+    brackets: new Compartment(),
+    lint: new Compartment(),
+    git: new Compartment(),
+    extra: new Compartment(),
+    readOnly: new Compartment(),
+    mode: new Compartment(),
   }).current;
 
   const themeExt = () => themeExtension(paletteOf(settings.theme, appTheme, settings.themes));
   const autoExt = () => {
     const table = language.abbreviations?.();
-    const sources = [table && abbreviationSource(table), completionOf(language, session), ...(completions ?? [])].filter((s): s is CompletionSource => !!s);
-    return settings.autocomplete && sources.length ? autocompletion({ override: sources, activateOnTyping: true, icons: true }) : [];
+    const sources = [
+      table && abbreviationSource(table),
+      completionOf(language, session),
+      ...(completions ?? []),
+    ].filter((s): s is CompletionSource => !!s);
+    return settings.autocomplete && sources.length
+      ? autocompletion({ override: sources, activateOnTyping: true, icons: true })
+      : [];
   };
   const bracketExt = () => (settings.brackets ? [bracketMatching(), closeBrackets()] : []);
   const lintExt = () => (settings.lint ? lintOf(language, session) : []);
@@ -161,14 +234,30 @@ export function Editor({
 
   useEffect(() => {
     const extensions: Extension[] = [
-      c.mode.of(keymapMode(settings.keymap)),  // first: ahead of the keymaps below
+      c.mode.of(keymapMode(settings.keymap)), // first: ahead of the keymaps below
       appKeysFirst,
       keymap.of((keys ?? []).map((k) => ({ ...k, scope: "pb-app" }))),
       saveKey.of(keys?.find((k) => k.key === "Mod-s")?.run ?? (() => false)),
-      lineNumbers(), highlightActiveLineGutter(), highlightActiveLine(), history({ minDepth: DEPTH }), drawSelection(), dropCursor(),
-      rectangularSelection(), crosshairCursor(), indentOnInput(), highlightSelectionMatches(), search({ top: true }),
+      lineNumbers(),
+      highlightActiveLineGutter(),
+      highlightActiveLine(),
+      history({ minDepth: DEPTH }),
+      drawSelection(),
+      dropCursor(),
+      rectangularSelection(),
+      crosshairCursor(),
+      indentOnInput(),
+      highlightSelectionMatches(),
+      search({ top: true }),
       tabKey(language),
-      keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab, ...closeBracketsKeymap, ...completionKeymap]),
+      keymap.of([
+        ...defaultKeymap,
+        ...historyKeymap,
+        ...searchKeymap,
+        indentWithTab,
+        ...closeBracketsKeymap,
+        ...completionKeymap,
+      ]),
       language.grammar(),
       c.theme.of(themeExt()),
       c.font.of(geometry(settings)),
@@ -194,21 +283,35 @@ export function Editor({
         ? EditorState.fromJSON(kept.data.json, { extensions }, { history: historyField })
         : EditorState.create({ doc: value, extensions });
     } catch {
-      state = EditorState.create({ doc: value, extensions });   // a kept state that no longer reads: start afresh
+      state = EditorState.create({ doc: value, extensions }); // a kept state that no longer reads: start afresh
     }
-    if (kept && !kept.same) { const spec = reloadSpec(state, value); if (spec) state = state.update(spec).state; }
+    if (kept && !kept.same) {
+      const spec = reloadSpec(state, value);
+      if (spec) state = state.update(spec).state;
+    }
     const instance = new EditorView({ state, parent: host.current! });
     view.current = instance;
     // the scroll as it was left, once the view has laid out its lines (sooner, a long file's is cut short)
     // until then it is still the scroll to keep (React's StrictMode unmounts a new view at once, before it applies)
     let scroll = kept?.same ? kept.data.scroll : undefined;
-    if (scroll) requestAnimationFrame(() => { if (view.current === instance && scroll) instance.dispatch({ effects: scroll }); scroll = undefined; });
+    if (scroll)
+      requestAnimationFrame(() => {
+        if (view.current === instance && scroll) instance.dispatch({ effects: scroll });
+        scroll = undefined;
+      });
     onView?.(instance);
     pos.current?.(posOf(instance.state));
     // live in the store while it shows: a rename moves it, a trash means it keeps nothing when it unmounts
-    const detach = path && states
-      ? states.attach(path, () => ({ text: instance.state.doc.toString(), data: { json: instance.state.toJSON({ history: historyField }), scroll: scroll ?? leftAt.current ?? instance.scrollSnapshot() } satisfies KeptView }))
-      : undefined;
+    const detach =
+      path && states
+        ? states.attach(path, () => ({
+            text: instance.state.doc.toString(),
+            data: {
+              json: instance.state.toJSON({ history: historyField }),
+              scroll: scroll ?? leftAt.current ?? instance.scrollSnapshot(),
+            } satisfies KeptView,
+          }))
+        : undefined;
     return () => {
       detach?.();
       onView?.(null);
@@ -233,10 +336,18 @@ export function Editor({
   }, [settings, appTheme, session]);
 
   // its own effect: a new mode starts afresh (in normal mode), so only a change of keys rebuilds it
-  useEffect(() => { view.current?.dispatch({ effects: c.mode.reconfigure(keymapMode(settings.keymap)) }); }, [settings.keymap]);
-  useEffect(() => { view.current?.dispatch({ effects: c.git.reconfigure(gitExt()) }); }, [base]);
-  useEffect(() => { view.current?.dispatch({ effects: c.extra.reconfigure(extra ?? []) }); }, [extra]);
-  useEffect(() => { view.current?.dispatch({ effects: c.readOnly.reconfigure(readOnlyExt()) }); }, [readOnly]);
+  useEffect(() => {
+    view.current?.dispatch({ effects: c.mode.reconfigure(keymapMode(settings.keymap)) });
+  }, [settings.keymap]);
+  useEffect(() => {
+    view.current?.dispatch({ effects: c.git.reconfigure(gitExt()) });
+  }, [base]);
+  useEffect(() => {
+    view.current?.dispatch({ effects: c.extra.reconfigure(extra ?? []) });
+  }, [extra]);
+  useEffect(() => {
+    view.current?.dispatch({ effects: c.readOnly.reconfigure(readOnlyExt()) });
+  }, [readOnly]);
 
   return <div className="pb-editor" ref={host} />;
 }

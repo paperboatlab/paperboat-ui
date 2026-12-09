@@ -8,23 +8,64 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Key, MenuBar, Segmented, WindowKeys, Notifications, PanelsKey, RuntimesKey, SplitKey, applyScale, isScale, useBarFit, useTheme, type Command, type CommandMenu } from "../src/index.ts";
+import {
+  Key,
+  MenuBar,
+  Segmented,
+  WindowKeys,
+  Notifications,
+  PanelsKey,
+  RuntimesKey,
+  SplitKey,
+  applyScale,
+  isScale,
+  useBarFit,
+  useTheme,
+  type Command,
+  type CommandMenu,
+} from "../src/index.ts";
 import { WorkspaceWell } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
 // a Paperboat window: WindowKeys draws its keys over the room it keeps at the bar's end
-(window as unknown as { paperboatWindow: unknown }).paperboatWindow = { platform: "linux", minimize() {}, toggleMaximize() {}, close() {}, setZoom() {}, onMaximized(fn: (m: boolean) => void) { fn(false); return () => {}; } };
+(window as unknown as { paperboatWindow: unknown }).paperboatWindow = {
+  platform: "linux",
+  minimize() {},
+  toggleMaximize() {},
+  close() {},
+  setZoom() {},
+  onMaximized(fn: (m: boolean) => void) {
+    fn(false);
+    return () => {};
+  },
+};
 const fitOn = q.get("fit") !== "0";
 // `?scale=0.75`: the interface scale as a browser tab shows it, a CSS zoom on <html>
 const scale = Number(q.get("scale"));
 if (isScale(scale)) applyScale(scale, document.documentElement, {});
 const w = window as unknown as { ran: string };
-const run = (id: string) => () => { w.ran = id; };
-const MENUS: CommandMenu[] = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "help", label: "Help" }];
+const run = (id: string) => () => {
+  w.ran = id;
+};
+const MENUS: CommandMenu[] = [
+  { id: "file", label: "File" },
+  { id: "edit", label: "Edit" },
+  { id: "view", label: "View" },
+  { id: "help", label: "Help" },
+];
 const COMMANDS: Command[] = [
   { id: "file.new", label: "New note", menu: "file", group: "new", shortcut: "Ctrl N", run: run("file.new") },
   { id: "file.save", label: "Save", menu: "file", group: "save", shortcut: "Ctrl S", run: run("file.save") },
-  { id: "edit.undo", label: "Undo", menu: "edit", group: "undo", shortcut: "Ctrl Z", enabled: false, why: "Nothing to undo", run: run("edit.undo") },
+  {
+    id: "edit.undo",
+    label: "Undo",
+    menu: "edit",
+    group: "undo",
+    shortcut: "Ctrl Z",
+    enabled: false,
+    why: "Nothing to undo",
+    run: run("edit.undo"),
+  },
   { id: "view.files", label: "Files", menu: "view", group: "panels", checked: true, run: run("view.files") },
   { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: run("help.about") },
 ];
@@ -34,25 +75,94 @@ function Page() {
   const folds = q.get("folds") === "1";
   const fit = useBarFit(folds ? { least: 560 } : {});
   const [view, setView] = useState("one");
-  const pic = (d: string) => <svg className="bar-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={d} fill="currentColor" /></svg>;
+  const pic = (d: string) => (
+    <svg className="bar-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path d={d} fill="currentColor" />
+    </svg>
+  );
   return (
-    <div className="win frame" style={{ height: "100vh", display: "grid", gridTemplateRows: "var(--bar-height) minmax(0, 1fr)", color: "var(--text)", font: "13px var(--font-sans)" }}>
+    <div
+      className="win frame"
+      style={{
+        height: "100vh",
+        display: "grid",
+        gridTemplateRows: "var(--bar-height) minmax(0, 1fr)",
+        color: "var(--text)",
+        font: "13px var(--font-sans)",
+      }}
+    >
       <header className="bar" ref={fitOn ? fit : undefined}>
-        <span className="lk"><span role="img" aria-label="Malachite" style={{ width: 26, height: 26, borderRadius: 7, background: "var(--accent)" }} /><span className="wm">Malachite</span></span>
+        <span className="lk">
+          <span
+            role="img"
+            aria-label="Malachite"
+            style={{ width: 26, height: 26, borderRadius: 7, background: "var(--accent)" }}
+          />
+          <span className="wm">Malachite</span>
+        </span>
         <MenuBar commands={COMMANDS} menus={MENUS} />
-        <WorkspaceWell workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: "Lab notebook", hub: "h1" }} recent={[]}
-          onOpenFolder={() => {}} onClose={() => {}} onFiles={() => {}} barFold={folds ? 1 : undefined} />
+        <WorkspaceWell
+          workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: "Lab notebook", hub: "h1" }}
+          recent={[]}
+          onOpenFolder={() => {}}
+          onClose={() => {}}
+          onFiles={() => {}}
+          barFold={folds ? 1 : undefined}
+        />
         <span className="bend">
-          {folds && <span data-bar-fold="2"><Segmented size="sm" label="View" value={view} onChange={setView} options={[
-            { value: "one", label: <>{pic("M2 2h12v12H2z")}<span className="bar-label">One page</span></>, hint: "A page at a time" },
-            { value: "two", label: <>{pic("M1 2h6v12H1zM9 2h6v12H9z")}<span className="bar-label">Two pages</span></>, hint: "Two pages side by side" },
-          ]} /></span>}
-          <SplitKey kind="primary" icon="new-file" menu="New note" aria-label="New note" data-tip-keys="Ctrl N" onClick={run("new")}
-            items={[{ id: "blank", label: "Blank note", shortcut: "Ctrl N", run: run("new") }]}><span className="bar-label">New note</span></SplitKey>
-          <Key size="sm" kind="quiet" icon="check" title="Check the model (Ctrl Shift C)" onClick={run("check")}><span className="bar-label">Check</span></Key>
+          {folds && (
+            <span data-bar-fold="2">
+              <Segmented
+                size="sm"
+                label="View"
+                value={view}
+                onChange={setView}
+                options={[
+                  {
+                    value: "one",
+                    label: (
+                      <>
+                        {pic("M2 2h12v12H2z")}
+                        <span className="bar-label">One page</span>
+                      </>
+                    ),
+                    hint: "A page at a time",
+                  },
+                  {
+                    value: "two",
+                    label: (
+                      <>
+                        {pic("M1 2h6v12H1zM9 2h6v12H9z")}
+                        <span className="bar-label">Two pages</span>
+                      </>
+                    ),
+                    hint: "Two pages side by side",
+                  },
+                ]}
+              />
+            </span>
+          )}
+          <SplitKey
+            kind="primary"
+            icon="new-file"
+            menu="New note"
+            aria-label="New note"
+            data-tip-keys="Ctrl N"
+            onClick={run("new")}
+            items={[{ id: "blank", label: "Blank note", shortcut: "Ctrl N", run: run("new") }]}
+          >
+            <span className="bar-label">New note</span>
+          </SplitKey>
+          <Key size="sm" kind="quiet" icon="check" title="Check the model (Ctrl Shift C)" onClick={run("check")}>
+            <span className="bar-label">Check</span>
+          </Key>
           {!folds && <RuntimesKey runtimes={[]} />}
           <Notifications log={[]} seenAt={0} markSeen={() => {}} clearLog={() => {}} />
-          <PanelsKey layout={{ main: [0, 0, 10, 10] }} onToggle={() => {}} panels={[{ id: "l", label: "Files", keys: "Ctrl B", shown: true }]} />
+          <PanelsKey
+            layout={{ main: [0, 0, 10, 10] }}
+            onToggle={() => {}}
+            panels={[{ id: "l", label: "Files", keys: "Ctrl B", shown: true }]}
+          />
           <WindowKeys />
         </span>
       </header>

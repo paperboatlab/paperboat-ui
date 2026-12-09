@@ -7,7 +7,15 @@
 // growing down; or, with no room below, above it, the field at the bottom touching the line and the list over it,
 // read bottom to top (the best match next to the field), so a changing result count never moves the field. `footer`
 // adds a line for the selected result over the keys: what Enter will do with it (quick add's splice into a wire).
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useHelpId } from "./HelpScope.tsx";
 import { fuzzy } from "./fuzzy.ts";
@@ -52,12 +60,29 @@ export const LINE_GAP = 4;
 /** Under the line when the box fits below it; above when it doesn't and there is more room above. `room` is that
  *  side's height: a box taller than it is capped to it (its list scrolls), so it never runs past the window. All in
  *  the screen's pixels (rects, the window). */
-export function lineSide(line: SearchLine, height: number, viewport: number): { side: "below" | "above"; room: number } {
-  const below = Math.min(line.limit ?? viewport, viewport) - line.bottom - LINE_GAP - 8, above = line.top - LINE_GAP - 8;
+export function lineSide(
+  line: SearchLine,
+  height: number,
+  viewport: number,
+): { side: "below" | "above"; room: number } {
+  const below = Math.min(line.limit ?? viewport, viewport) - line.bottom - LINE_GAP - 8,
+    above = line.top - LINE_GAP - 8;
   return height <= below || below >= above ? { side: "below", room: below } : { side: "above", room: above };
 }
 
-export function Search({ items, scopes = [], placeholder = "Search commands", at, line, action = "run", extra, footer, limit, empty, onClose }: {
+export function Search({
+  items,
+  scopes = [],
+  placeholder = "Search commands",
+  at,
+  line,
+  action = "run",
+  extra,
+  footer,
+  limit,
+  empty,
+  onClose,
+}: {
   items: SearchItem[];
   /** What the list says when it has nothing at all and nothing is typed (why it is empty), for "Nothing matches". */
   empty?: ReactNode;
@@ -83,7 +108,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const [scope, setScope] = useState(scopes[0]);
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  const helpId = useHelpId();   // a HelpScope around it: F1 opens its page in the docs
+  const helpId = useHelpId(); // a HelpScope around it: F1 opens its page in the docs
   // the side is chosen once, as it opens with every result shown (its tallest): filtering never moves the field
   // measured on screen and set in the page's own px: at interface scale <html> has CSS zoom (pageZoom), which a
   // fixed box's offsets are multiplied by
@@ -91,9 +116,10 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const [place, setPlace] = useState<{ side: "below" | "above"; room?: number }>({ side: "below" });
   useLayoutEffect(() => {
     if (!line || !box.current) return;
-    const tall = box.current.scrollHeight * z, p = lineSide(line, tall, window.innerHeight);
+    const tall = box.current.scrollHeight * z,
+      p = lineSide(line, tall, window.innerHeight);
     setPlace({ side: p.side, room: tall > p.room ? p.room / z : undefined });
-  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const side = place.side;
   const up = !!line && side === "above";
   useDismiss(box, () => onClose());
@@ -106,7 +132,10 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
       return m ? [{ it, at: m.at, score: m.score + (it.disabled ? 100 : 0), order }] : [];
     });
     if (query) hits.sort((a, b) => a.score - b.score || a.order - b.order);
-    return [...(limit === undefined ? hits : hits.slice(0, limit)), ...(extra?.(query) ?? []).map((it, order) => ({ it, at: [] as number[], score: 0, order }))];
+    return [
+      ...(limit === undefined ? hits : hits.slice(0, limit)),
+      ...(extra?.(query) ?? []).map((it, order) => ({ it, at: [] as number[], score: 0, order })),
+    ];
   }, [items, query, scope, scopes, extra, limit]);
   const preview = footer?.(results[sel]?.it);
 
@@ -119,7 +148,7 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      const d = (e.key === "ArrowDown" ? 1 : -1) * (up ? -1 : 1);   // read upward: Up goes to the next result
+      const d = (e.key === "ArrowDown" ? 1 : -1) * (up ? -1 : 1); // read upward: Up goes to the next result
       setSel((s) => (results.length ? (s + d + results.length) % results.length : 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
@@ -134,9 +163,16 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
 
   let lastGroup = "";
   const floats = !!(at || line);
-  const style = line ? ({ "--search-x": `${line.left / z}px`, "--search-y": `${(line.bottom + LINE_GAP) / z}px`, "--search-b": `${(window.innerHeight - line.top + LINE_GAP) / z}px`,
-    ...(place.room !== undefined ? { "--search-room": `${place.room}px` } : {}) } as CSSProperties)
-    : at ? ({ "--search-x": `${at.x}px`, "--search-y": `${at.y}px` } as CSSProperties) : undefined;
+  const style = line
+    ? ({
+        "--search-x": `${line.left / z}px`,
+        "--search-y": `${(line.bottom + LINE_GAP) / z}px`,
+        "--search-b": `${(window.innerHeight - line.top + LINE_GAP) / z}px`,
+        ...(place.room !== undefined ? { "--search-room": `${place.room}px` } : {}),
+      } as CSSProperties)
+    : at
+      ? ({ "--search-x": `${at.x}px`, "--search-y": `${at.y}px` } as CSSProperties)
+      : undefined;
   return (
     <div className={`search${floats ? " at" : ""}${line ? ` line ${side}` : ""}`} data-own-keys style={style}>
       {!floats && <div className="search-scrim" />}
@@ -147,7 +183,10 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
             autoFocus
             value={query}
             placeholder={placeholder}
-            onChange={(e) => { setQuery(e.target.value); setSel(0); }}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSel(0);
+            }}
             onKeyDown={onKey}
             role="combobox"
             aria-expanded="true"
@@ -160,15 +199,39 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
         {scopes.length > 1 && (
           <div className="tabs" role="tablist" aria-label="Scope" style={{ height: 34 }}>
             {scopes.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={s === scope} tabIndex={-1} onClick={() => { setScope(s); setSel(0); }}>{s}</button>
+              <button
+                key={s}
+                type="button"
+                role="tab"
+                aria-selected={s === scope}
+                tabIndex={-1}
+                onClick={() => {
+                  setScope(s);
+                  setSel(0);
+                }}
+              >
+                {s}
+              </button>
             ))}
           </div>
         )}
         <div className="search-list" id="pb-search-list" role="listbox">
-          {results.length === 0 && <div className="search-empty">{empty && !query && !items.length ? empty : <>Nothing matches “{query}”</>}</div>}
+          {results.length === 0 && (
+            <div className="search-empty">
+              {empty && !query && !items.length ? empty : <>Nothing matches “{query}”</>}
+            </div>
+          )}
           {results.map((r, n) => {
             // a group's label sits over its rows as read: over the first one, or, read upward, over the last
-            const head = query ? undefined : up ? (results[n + 1]?.it.group !== r.it.group ? r.it.group : undefined) : r.it.group !== lastGroup ? (lastGroup = r.it.group) : undefined;
+            const head = query
+              ? undefined
+              : up
+                ? results[n + 1]?.it.group !== r.it.group
+                  ? r.it.group
+                  : undefined
+                : r.it.group !== lastGroup
+                  ? (lastGroup = r.it.group)
+                  : undefined;
             return (
               <div key={r.it.id}>
                 {head && <div className="search-group">{head}</div>}
@@ -183,19 +246,37 @@ export function Search({ items, scopes = [], placeholder = "Search commands", at
                   onClick={() => run(n)}
                 >
                   {r.it.glyph ?? (r.it.icon ? <Icon name={r.it.icon} /> : <span />)}
-                  <span><Marked text={r.it.label} at={r.at} />{r.it.detail && <small>{r.it.detail}</small>}</span>
+                  <span>
+                    <Marked text={r.it.label} at={r.at} />
+                    {r.it.detail && <small>{r.it.detail}</small>}
+                  </span>
                   {r.it.shortcut ? <kbd className="kbd">{r.it.shortcut}</kbd> : <span />}
                 </div>
               </div>
             );
           })}
         </div>
-        {preview !== undefined && preview !== null && preview !== false && <div className="search-preview" aria-live="polite">{preview}</div>}
+        {preview !== undefined && preview !== null && preview !== false && (
+          <div className="search-preview" aria-live="polite">
+            {preview}
+          </div>
+        )}
         <div className="search-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
-          <span><kbd>Enter</kbd> {action}</span>
-          {scopes.length > 1 && <span><kbd>Tab</kbd> scope</span>}
-          <span><kbd>Esc</kbd> close</span>
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> move
+          </span>
+          <span>
+            <kbd>Enter</kbd> {action}
+          </span>
+          {scopes.length > 1 && (
+            <span>
+              <kbd>Tab</kbd> scope
+            </span>
+          )}
+          <span>
+            <kbd>Esc</kbd> close
+          </span>
         </div>
       </div>
     </div>

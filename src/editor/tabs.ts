@@ -43,9 +43,14 @@ export type OpenHow = {
  *  A new preview takes the old one's place; with no preview, a new tab goes right of the shown one, after the pins.
  *  An unsaved or pinned preview is never replaced: it stays as a kept tab, so no work is lost.
  *  `closed`: the tabs it dropped (the replaced preview, the kept tabs past `limit`). */
-export function openTab(strip: TabStrip, path: string, { keep = false, pinned, dirty, limit }: OpenHow = {}): TabStrip & { tabs: string[]; current: string; closed: string[] } {
+export function openTab(
+  strip: TabStrip,
+  path: string,
+  { keep = false, pinned, dirty, limit }: OpenHow = {},
+): TabStrip & { tabs: string[]; current: string; closed: string[] } {
   const { tabs, current, preview } = strip;
-  if (tabs.includes(path)) return { tabs: [...tabs], current: path, preview: keep && preview === path ? null : preview, closed: [] };
+  if (tabs.includes(path))
+    return { tabs: [...tabs], current: path, preview: keep && preview === path ? null : preview, closed: [] };
   let next = [...tabs];
   const closed: string[] = [];
   // a preview is never unsaved or pinned (an edit or Pin keeps it first); if a host missed that, it stays, kept
@@ -62,7 +67,8 @@ export function openTab(strip: TabStrip, path: string, { keep = false, pinned, d
     for (const t of [...next]) {
       if (over <= 0) break;
       if (t === path || t === nowPreview || t === current || pinned?.has(t) || dirty?.(t)) continue;
-      closed.push(t); over--;
+      closed.push(t);
+      over--;
     }
     next = next.filter((t) => !closed.includes(t));
   }
@@ -76,29 +82,55 @@ export function keepTab<S extends TabStrip>(strip: S, path: string): S {
 
 /** Keep open for Ctrl K (`tab.keep`): keeps the shown preview. No key of its own: Ctrl K takes no chords, and on the
  *  strip Enter keeps the shown preview. Its menu, "tabs", is in no app's bar (as Open example), so only Ctrl K lists it. */
-export function keepCommand({ current, preview }: { current: string | null; preview: string | null }, keep: (path: string) => void, menu = "tabs", group = "tabs"): Command {
+export function keepCommand(
+  { current, preview }: { current: string | null; preview: string | null },
+  keep: (path: string) => void,
+  menu = "tabs",
+  group = "tabs",
+): Command {
   const on = preview !== null && preview === current;
-  return { from: "kit", id: "tab.keep", label: "Keep open", menu, group, enabled: on, why: "The shown tab isn't a preview", when: "the shown tab is a preview", run: () => { if (on) keep(preview); } };
+  return {
+    from: "kit",
+    id: "tab.keep",
+    label: "Keep open",
+    menu,
+    group,
+    enabled: on,
+    why: "The shown tab isn't a preview",
+    when: "the shown tab is a preview",
+    run: () => {
+      if (on) keep(preview);
+    },
+  };
 }
 
 /** The tabs a close removes, in strip order. */
 export function tabsToClose(close: TabClose, path: string, { tabs, pinned, dirty }: TabSet): string[] {
   if (close === "this") return tabs.includes(path) ? [path] : [];
   const at = tabs.indexOf(path);
-  return tabs.filter((t, i) => !pinned?.has(t) && (
-    close === "others" ? t !== path :
-    close === "right" ? i > at :
-    close === "saved" ? !dirty?.(t) :
-    true));
+  return tabs.filter(
+    (t, i) =>
+      !pinned?.has(t) &&
+      (close === "others" ? t !== path : close === "right" ? i > at : close === "saved" ? !dirty?.(t) : true),
+  );
 }
 
 /** The strip and the shown tab once `closing` is gone. */
-export function afterClose(tabs: readonly string[], current: string | null, closing: readonly string[]): { tabs: string[]; current: string | null } {
+export function afterClose(
+  tabs: readonly string[],
+  current: string | null,
+  closing: readonly string[],
+): { tabs: string[]; current: string | null } {
   const gone = new Set(closing);
   const rest = tabs.filter((t) => !gone.has(t));
   if (current === null || !gone.has(current)) return { tabs: rest, current };
   const at = tabs.indexOf(current);
-  const next = tabs.slice(at + 1).find((t) => !gone.has(t)) ?? tabs.slice(0, Math.max(at, 0)).reverse().find((t) => !gone.has(t));
+  const next =
+    tabs.slice(at + 1).find((t) => !gone.has(t)) ??
+    tabs
+      .slice(0, Math.max(at, 0))
+      .reverse()
+      .find((t) => !gone.has(t));
   return { tabs: rest, current: next ?? null };
 }
 
@@ -138,7 +170,9 @@ export function tabMenu(path: string, set: TabSet, actions: TabActions): MenuEnt
     return { id: `tab-${id}`, label, disabled: !paths.length, why, run: () => actions.close(paths) };
   };
   const out: MenuEntry[] = [
-    ...(preview ? [{ id: "tab-keep", label: "Keep open", shortcut: "Enter", run: () => actions.keep!(path) }, "-" as const] : []),
+    ...(preview
+      ? [{ id: "tab-keep", label: "Keep open", shortcut: "Enter", run: () => actions.keep!(path) }, "-" as const]
+      : []),
     closeItem("this", "Close", ""),
     closeItem("others", "Close others", set.pinned?.size ? "No other unpinned tabs" : "No other tabs"),
     closeItem("right", "Close to the right", "Nothing to the right"),
@@ -146,10 +180,16 @@ export function tabMenu(path: string, set: TabSet, actions: TabActions): MenuEnt
     closeItem("all", "Close all", "Every tab is pinned"),
   ];
   const tab: MenuEntry[] = [];
-  if (actions.pin) tab.push({ id: "tab-pin", label: pinned ? "Unpin" : "Pin", icon: "pin", run: () => {
-    if (preview) actions.keep!(path);   // a pinned tab is never a preview
-    actions.pin!(path, !pinned);
-  } });
+  if (actions.pin)
+    tab.push({
+      id: "tab-pin",
+      label: pinned ? "Unpin" : "Pin",
+      icon: "pin",
+      run: () => {
+        if (preview) actions.keep!(path); // a pinned tab is never a preview
+        actions.pin!(path, !pinned);
+      },
+    });
   if (actions.reveal) tab.push({ id: "tab-reveal", label: "Reveal in Files", run: () => actions.reveal!(path) });
   if (tab.length) out.push("-", ...tab);
   if (actions.file?.length) out.push("-", ...actions.file);

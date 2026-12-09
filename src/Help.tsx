@@ -17,7 +17,12 @@ export function sanitizeHtml(html: string): string {
     for (const attr of [...el.attributes]) {
       const name = attr.name.toLowerCase();
       const value = attr.value.trim().toLowerCase();
-      if (name.startsWith("on") || name === "style" || ((name === "href" || name === "src") && /^(javascript|data|vbscript):/.test(value))) el.removeAttribute(attr.name);
+      if (
+        name.startsWith("on") ||
+        name === "style" ||
+        ((name === "href" || name === "src") && /^(javascript|data|vbscript):/.test(value))
+      )
+        el.removeAttribute(attr.name);
     }
     if (el.tagName === "A") {
       el.setAttribute("target", "_blank");
@@ -36,7 +41,13 @@ function TextPage({ text }: { text: string }) {
         const lines = block.split("\n").filter((l) => l.trim());
         if (lines.length === 1 && lines[0].startsWith("## ")) return <h3 key={i}>{inline(lines[0].slice(3))}</h3>;
         if (lines.length && lines.every((l) => l.trimStart().startsWith("- ")))
-          return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.trimStart().slice(2))}</li>)}</ul>;
+          return (
+            <ul key={i}>
+              {lines.map((l, j) => (
+                <li key={j}>{inline(l.trimStart().slice(2))}</li>
+              ))}
+            </ul>
+          );
         return <p key={i}>{inline(lines.join(" "))}</p>;
       })}
     </>
@@ -45,14 +56,24 @@ function TextPage({ text }: { text: string }) {
 
 function shortcutsPage(commands: Command[]): HelpPage {
   const keyed = commands.filter((c) => c.shortcut);
-  return { title: "Keyboard shortcuts", kind: "guide", text: keyed.map((c) => `- \`${c.shortcut}\` ${c.label.replace(/…$/, "")}`).join("\n") || "No shortcuts." };
+  return {
+    title: "Keyboard shortcuts",
+    kind: "guide",
+    text: keyed.map((c) => `- \`${c.shortcut}\` ${c.label.replace(/…$/, "")}`).join("\n") || "No shortcuts.",
+  };
 }
 
 /**
  * The Help window: a search field, what matches on the left, the chosen page on the right.
  * `query` opens it on something (F1 on a word, a selected block); an exact title match opens that page.
  */
-export function HelpWindow({ app, provider, commands = [], query: initial = "", onClose }: {
+export function HelpWindow({
+  app,
+  provider,
+  commands = [],
+  query: initial = "",
+  onClose,
+}: {
   /** The app's name, in the head. */
   app: string;
   provider: HelpProvider;
@@ -66,7 +87,10 @@ export function HelpWindow({ app, provider, commands = [], query: initial = "", 
   const [chosen, setChosen] = useState<string | null>(null);
   const [page, setPage] = useState<HelpPage | null>(null);
   const [loading, setLoading] = useState(false);
-  const shortcuts = useMemo<HelpItem>(() => ({ id: SHORTCUTS, title: "Keyboard shortcuts", kind: "guide", summary: "every key the menus know" }), []);
+  const shortcuts = useMemo<HelpItem>(
+    () => ({ id: SHORTCUTS, title: "Keyboard shortcuts", kind: "guide", summary: "every key the menus know" }),
+    [],
+  );
 
   useEffect(() => {
     let live = true;
@@ -77,14 +101,22 @@ export function HelpWindow({ app, provider, commands = [], query: initial = "", 
       setChosen((prev) => {
         if (prev && list.some((i) => i.id === prev)) return prev;
         const q = query.trim();
-        return (list.find((i) => i.title === q) ?? list.find((i) => i.title.toLowerCase() === q.toLowerCase()) ?? list[0])?.id ?? null;
+        return (
+          (list.find((i) => i.title === q) ?? list.find((i) => i.title.toLowerCase() === q.toLowerCase()) ?? list[0])
+            ?.id ?? null
+        );
       });
     });
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [query, provider]);
 
   useEffect(() => {
-    if (!chosen) { setPage(null); return; }
+    if (!chosen) {
+      setPage(null);
+      return;
+    }
     let live = true;
     setLoading(true);
     void Promise.resolve(chosen === SHORTCUTS ? shortcutsPage(commands) : provider.page(chosen)).then((got) => {
@@ -92,7 +124,9 @@ export function HelpWindow({ app, provider, commands = [], query: initial = "", 
       setPage(got);
       setLoading(false);
     });
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [chosen, provider]);
 
   const html = useMemo(() => (page?.html ? sanitizeHtml(page.html) : ""), [page]);
@@ -107,12 +141,27 @@ export function HelpWindow({ app, provider, commands = [], query: initial = "", 
   return (
     <Dialog title="Help" tags={[app]} wide className="tall help-window" onClose={onClose}>
       <div className="help-search">
-        <input autoFocus type="search" value={query} placeholder="Search help" aria-label="Search help" spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKey} />
+        <input
+          autoFocus
+          type="search"
+          value={query}
+          placeholder="Search help"
+          aria-label="Search help"
+          spellCheck={false}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onKey}
+        />
       </div>
       <div className="help-body">
         <ul className="help-list" role="listbox" aria-label="Help topics">
           {items.map((item) => (
-            <li key={item.id} role="option" aria-selected={item.id === chosen} className={item.id === chosen ? "on" : ""} onClick={() => setChosen(item.id)}>
+            <li
+              key={item.id}
+              role="option"
+              aria-selected={item.id === chosen}
+              className={item.id === chosen ? "on" : ""}
+              onClick={() => setChosen(item.id)}
+            >
               <b>{item.title}</b>
               {item.kind && <span className="help-kind">{item.kind}</span>}
               {item.summary && <small>{item.summary}</small>}
@@ -135,14 +184,26 @@ export function HelpWindow({ app, provider, commands = [], query: initial = "", 
                   onClick={(e) => {
                     const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
                     const next = href ? provider.link?.(href) : null;
-                    if (next) { e.preventDefault(); setQuery(next); setChosen(null); }
+                    if (next) {
+                      e.preventDefault();
+                      setQuery(next);
+                      setChosen(null);
+                    }
                   }}
                 />
               )}
-              {page.link && <p><a href={page.link.href} target="_blank" rel="noopener noreferrer">{page.link.label} ↗</a></p>}
+              {page.link && (
+                <p>
+                  <a href={page.link.href} target="_blank" rel="noopener noreferrer">
+                    {page.link.label} ↗
+                  </a>
+                </p>
+              )}
             </>
           ) : (
-            <p className="help-empty">{loading ? "Loading…" : chosen ? "No documentation found." : "Type a name to look it up."}</p>
+            <p className="help-empty">
+              {loading ? "Loading…" : chosen ? "No documentation found." : "Type a name to look it up."}
+            </p>
           )}
         </article>
       </div>

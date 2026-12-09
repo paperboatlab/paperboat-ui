@@ -14,7 +14,13 @@ test("a mesh's field runs over its range, as linear colours three.js takes", () 
 });
 
 test("a mesh entity becomes indexed geometry with normals", () => {
-  const g = meshGeometry({ id: "m", shape: "mesh", pos: [0, 0, 0], vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] });
+  const g = meshGeometry({
+    id: "m",
+    shape: "mesh",
+    pos: [0, 0, 0],
+    vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0],
+    indices: [0, 1, 2],
+  });
   assert.equal(g.getAttribute("position").count, 3);
   assert.equal(g.getIndex()?.count, 3);
   assert.ok(g.getAttribute("normal"));

@@ -114,6 +114,7 @@ span.msg-source { cursor: default; }
 /* a failure (NotchError, paperboat-ui#225): it keeps 16 characters, or all of a shorter one, while the notch's other drops
    go; a length, not a percentage, so the content's own width counts it (a percentage of the content is cyclic, counted
    as 0). Only the last drop, tight, makes it give way */
+/* biome-ignore lint/suspicious/noDuplicateProperties: 16ch is the fallback where calc-size() is not supported */
 .notch-error { all: unset; min-width: 16ch; min-width: calc-size(max-content, min(size, 16ch)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono); color: var(--danger-text); }
 button.notch-error:not(:disabled) { cursor: pointer; }
 button.notch-error:not(:disabled):hover { text-decoration: underline; }

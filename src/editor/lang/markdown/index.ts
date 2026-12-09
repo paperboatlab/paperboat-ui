@@ -18,4 +18,9 @@ const fenced = [
   LanguageDescription.of({ name: "toml", support: new LanguageSupport(StreamLanguage.define(toml)) }),
 ];
 
-export const markdown: Language = { id: "markdown", label: "Markdown", extensions: ["md", "markdown"], grammar: () => yamlFrontmatter({ content: grammar({ codeLanguages: fenced }) }) };
+export const markdown: Language = {
+  id: "markdown",
+  label: "Markdown",
+  extensions: ["md", "markdown"],
+  grammar: () => yamlFrontmatter({ content: grammar({ codeLanguages: fenced }) }),
+};

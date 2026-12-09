@@ -23,9 +23,15 @@ export async function jsonProblems(code: string): Promise<Problem[]> {
     return [];
   } catch (e) {
     // the words from JSON.parse (without the document it echoes), the place from JSON's own grammar
-    const message = (e as Error).message.replace(/,\s*"[\s\S]*" is not valid JSON$/, "").replace(/\s*\(line \d+ column \d+\)|\s*in JSON at position \d+/i, "");
+    const message = (e as Error).message
+      .replace(/,\s*"[\s\S]*" is not valid JSON$/, "")
+      .replace(/\s*\(line \d+ column \d+\)|\s*in JSON at position \d+/i, "");
     let from = -1;
-    jsonLanguage.parser.parse(code).iterate({ enter: (n) => { if (from < 0 && n.type.isError) from = n.from; } });
+    jsonLanguage.parser.parse(code).iterate({
+      enter: (n) => {
+        if (from < 0 && n.type.isError) from = n.from;
+      },
+    });
     if (from < 0) from = located(code, (e as Error).message);
     return [widen(code, { from, to: from, severity: "error", message })];
   }
@@ -43,8 +49,18 @@ export async function tomlProblems(code: string): Promise<Problem[]> {
   }
 }
 
-export const json: Language = { id: "json", label: "JSON", extensions: ["json"], grammar: () => jsonGrammar(), lint: jsonProblems };
+export const json: Language = {
+  id: "json",
+  label: "JSON",
+  extensions: ["json"],
+  grammar: () => jsonGrammar(),
+  lint: jsonProblems,
+};
 export const toml: Language = {
-  id: "toml", label: "TOML", extensions: ["toml"], names: ["Project.toml", "Manifest.toml"],
-  grammar: () => StreamLanguage.define(tomlMode), lint: tomlProblems,
+  id: "toml",
+  label: "TOML",
+  extensions: ["toml"],
+  names: ["Project.toml", "Manifest.toml"],
+  grammar: () => StreamLanguage.define(tomlMode),
+  lint: tomlProblems,
 };

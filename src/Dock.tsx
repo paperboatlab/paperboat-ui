@@ -32,14 +32,27 @@ export function Dock({
 }: DockProps) {
   return (
     <div className="dock" role="group" aria-label="Run">
-      <Key kind="primary" icon="play" disabled={!canRun} title={canRun ? "Run (Ctrl R)" : whyNot} onClick={onRun}>Run</Key>
-      <Key icon="debug-stop" disabled={!running} title={running ? "Stop the run (Esc)" : "Nothing is running"} onClick={onCancel}>Cancel</Key>
+      <Key kind="primary" icon="play" disabled={!canRun} title={canRun ? "Run (Ctrl R)" : whyNot} onClick={onRun}>
+        Run
+      </Key>
+      <Key
+        icon="debug-stop"
+        disabled={!running}
+        title={running ? "Stop the run (Esc)" : "Nothing is running"}
+        onClick={onCancel}
+      >
+        Cancel
+      </Key>
       {optionsSlot}
       {controlsSlot}
       {/* Where the run is, when there is one. The slot stays mounted so its first word is announced,
           but it takes no room while it has nothing to say: a hidden placeholder left a blank patch
           beside Cancel (#341). A replay key or variable controls already widen the dock, so a run may. */}
-      <span className={`run-status${status ? ` status-${status}` : " run-status-empty"}`} aria-live="polite" aria-atomic="true">
+      <span
+        className={`run-status${status ? ` status-${status}` : " run-status-empty"}`}
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {status ? statusText : null}
       </span>
     </div>
@@ -47,7 +60,15 @@ export function Dock({
 }
 
 /** The debugger's keys, the same in every app, its menu and command search. */
-export const DEBUG_KEYS = { start: "Ctrl F5", continue: "F5", pause: "F6", over: "F10", into: "F11", out: "Shift F11", stop: "Shift F5" } as const;
+export const DEBUG_KEYS = {
+  start: "Ctrl F5",
+  continue: "F5",
+  pause: "F6",
+  over: "F10",
+  into: "F11",
+  out: "Shift F11",
+  stop: "Shift F5",
+} as const;
 
 export type DebugDockProps = {
   /** Stopped at a line (a breakpoint, a step, Pause); false while the code runs on. */
@@ -68,20 +89,46 @@ export type DebugDockProps = {
  * becomes Pause in the same place while the code runs; the steps stay, greyed, and say why; Stop is not red.
  * Where it stopped is in mono at the end.
  */
-export function DebugDock({ paused, where, onContinue, onPause, onStepOver, onStepInto, onStepOut, onStop }: DebugDockProps) {
-  const step = (label: string, icon: "debug-step-over" | "debug-step-into" | "debug-step-out", keys: string, run: () => void) => (
-    <Key icon={icon} disabled={!paused} title={paused ? `${label} (${keys})` : "Running: pause first"} onClick={run}>{label.slice(5)}</Key>
+export function DebugDock({
+  paused,
+  where,
+  onContinue,
+  onPause,
+  onStepOver,
+  onStepInto,
+  onStepOut,
+  onStop,
+}: DebugDockProps) {
+  const step = (
+    label: string,
+    icon: "debug-step-over" | "debug-step-into" | "debug-step-out",
+    keys: string,
+    run: () => void,
+  ) => (
+    <Key icon={icon} disabled={!paused} title={paused ? `${label} (${keys})` : "Running: pause first"} onClick={run}>
+      {label.slice(5)}
+    </Key>
   );
   return (
     <div className="dock debug-dock" role="toolbar" aria-label="Debugger">
-      {paused
-        ? <Key kind="primary" icon="debug-continue" title={`Continue (${DEBUG_KEYS.continue})`} onClick={onContinue}>Continue</Key>
-        : <Key kind="primary" icon="debug-pause" title={`Pause (${DEBUG_KEYS.pause})`} onClick={onPause}>Pause</Key>}
+      {paused ? (
+        <Key kind="primary" icon="debug-continue" title={`Continue (${DEBUG_KEYS.continue})`} onClick={onContinue}>
+          Continue
+        </Key>
+      ) : (
+        <Key kind="primary" icon="debug-pause" title={`Pause (${DEBUG_KEYS.pause})`} onClick={onPause}>
+          Pause
+        </Key>
+      )}
       {step("Step over", "debug-step-over", DEBUG_KEYS.over, onStepOver)}
       {step("Step into", "debug-step-into", DEBUG_KEYS.into, onStepInto)}
       {step("Step out", "debug-step-out", DEBUG_KEYS.out, onStepOut)}
-      <Key icon="debug-stop" title={`Stop debugging (${DEBUG_KEYS.stop})`} onClick={onStop}>Stop</Key>
-      <span className="run-status" aria-live="polite" aria-atomic="true">{paused ? <>paused{where ? <> · {where}</> : null}</> : "running"}</span>
+      <Key icon="debug-stop" title={`Stop debugging (${DEBUG_KEYS.stop})`} onClick={onStop}>
+        Stop
+      </Key>
+      <span className="run-status" aria-live="polite" aria-atomic="true">
+        {paused ? <>paused{where ? <> · {where}</> : null}</> : "running"}
+      </span>
     </div>
   );
 }
@@ -161,7 +208,9 @@ export function StationWindow({
     <section className="console-window station-window" role="dialog" aria-label="Station" data-own-keys ref={root}>
       <header className="console-head">
         <h2>Station</h2>
-        <span className={`lbl conn-${connection}`}>{connection === "open" ? `connected: ${engine || "ready"}` : connection}</span>
+        <span className={`lbl conn-${connection}`}>
+          {connection === "open" ? `connected: ${engine || "ready"}` : connection}
+        </span>
         <button className="key sm" title="Close (Esc)" onClick={onClose}>
           Close
         </button>
@@ -177,7 +226,14 @@ export function StationWindow({
           Address
         </label>
         <span className="well field">
-          <input id="station-address" autoFocus value={draft} spellCheck={false} onChange={(e) => setDraft(e.target.value)} size={28} />
+          <input
+            id="station-address"
+            autoFocus
+            value={draft}
+            spellCheck={false}
+            onChange={(e) => setDraft(e.target.value)}
+            size={28}
+          />
         </span>
         <button className="key">Connect</button>
       </form>
@@ -214,7 +270,11 @@ export function StationWindow({
           </ul>
         ) : (
           <span className="lbl muted">
-            {looking ? "Looking for running stations…" : listMissing ? "The CLI list is not available here; type an address below." : "No stations are running."}
+            {looking
+              ? "Looking for running stations…"
+              : listMissing
+                ? "The CLI list is not available here; type an address below."
+                : "No stations are running."}
           </span>
         )}
       </div>
@@ -239,12 +299,18 @@ export function StationWindow({
             </div>
             <div className="station-grid-item">
               <span className="lbl">Blocks catalog</span>
-              <span className="val">{info?.blocksCount !== undefined ? `${info.blocksCount} ${info.blocksCount === 1 ? "block" : "blocks"}` : "–"}</span>
+              <span className="val">
+                {info?.blocksCount !== undefined
+                  ? `${info.blocksCount} ${info.blocksCount === 1 ? "block" : "blocks"}`
+                  : "–"}
+              </span>
             </div>
             <div className="station-grid-item">
               <span className="lbl">Station</span>
               <span className="val">
-                {info?.objectsCount !== undefined ? `${info.objectsCount} ${info.objectsCount === 1 ? "object" : "objects"}` : "–"}
+                {info?.objectsCount !== undefined
+                  ? `${info.objectsCount} ${info.objectsCount === 1 ? "object" : "objects"}`
+                  : "–"}
                 {info?.stationView ? ` · ${info.stationView}` : ""}
               </span>
             </div>
@@ -252,7 +318,11 @@ export function StationWindow({
               <span className="lbl">Solver default</span>
               <span className="val">
                 {info?.solver ?? "–"}
-                {info?.dt ? ` (dt: ${info.dt}s${info.duration ? `, dur: ${info.duration}s` : ""})` : info?.duration ? ` (${info.duration}s)` : ""}
+                {info?.dt
+                  ? ` (dt: ${info.dt}s${info.duration ? `, dur: ${info.duration}s` : ""})`
+                  : info?.duration
+                    ? ` (${info.duration}s)`
+                    : ""}
               </span>
             </div>
             {info?.toolkits && info.toolkits.length > 0 && (
@@ -273,10 +343,17 @@ export function StationWindow({
         </div>
       ) : (
         <div className="station-card muted">
-          <span>{connection === "connecting" ? `Connecting to station at ${draft}…` : "Not connected. Enter address and click Connect."}</span>
+          <span>
+            {connection === "connecting"
+              ? `Connecting to station at ${draft}…`
+              : "Not connected. Enter address and click Connect."}
+          </span>
         </div>
       )}
-      <p className="muted station-note">The station runs the domain: its blocks, its scene objects and its physics. The app reconnects by itself when it restarts.</p>
+      <p className="muted station-note">
+        The station runs the domain: its blocks, its scene objects and its physics. The app reconnects by itself when it
+        restarts.
+      </p>
     </section>
   );
 }

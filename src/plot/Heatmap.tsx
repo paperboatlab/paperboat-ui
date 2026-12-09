@@ -18,8 +18,13 @@ export function Heatmap({ values, range, colormap }: HeatmapProps) {
   const host = useRef<HTMLCanvasElement>(null);
   const domain = useMemo<[number, number]>(() => {
     if (range) return [range[0], range[1]];
-    let lo = Infinity, hi = -Infinity;
-    for (const row of values) for (const v of row) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const row of values)
+      for (const v of row) {
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
     return lo === hi ? [lo, lo + 1] : [lo, hi];
   }, [values, range]);
@@ -28,7 +33,8 @@ export function Heatmap({ values, range, colormap }: HeatmapProps) {
     const canvas = host.current;
     if (!canvas) return;
     const draw = () => {
-      const width = canvas.clientWidth, height = canvas.clientHeight;
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight;
       if (width < 1 || height < 1) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(width * dpr);

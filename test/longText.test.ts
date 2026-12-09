@@ -5,12 +5,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 
-const css = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const css = (f: string) =>
+  fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 test("a search row's text never widens the row: it ends in an ellipsis (articula#208)", () => {
   const ui = css("ui.css");
   assert.match(ui, /\.search-row \{[^}]*grid-template-columns: 22px minmax\(0, 1fr\) auto;/);
-  assert.match(ui, /\.search-row > :nth-child\(2\) \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
+  assert.match(
+    ui,
+    /\.search-row > :nth-child\(2\) \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/,
+  );
 });
 
 test("a menu item's reason is whole: it wraps, never cut (articula#209)", () => {

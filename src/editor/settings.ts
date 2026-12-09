@@ -12,7 +12,7 @@ export type EditorSettings = {
   /** A theme of the collection (fleet, paperboat) or one of the user's `themes`. */
   theme: string;
   fontSize: number;
-  font: "mono" | "system" | "serif";  // "mono": the kit's code face; a value an older kit stored falls back to it
+  font: "mono" | "system" | "serif"; // "mono": the kit's code face; a value an older kit stored falls back to it
   lineHeight: number;
   tabSize: number;
   wrap: boolean;
@@ -28,20 +28,43 @@ export type EditorSettings = {
 };
 
 export const DEFAULT_EDITOR_SETTINGS: EditorSettings = {
-  theme: "fleet", fontSize: 12.5, font: "mono", lineHeight: 20,
-  tabSize: 4, wrap: false, autocomplete: true, brackets: true, lint: true, keymap: "standard", previewTabs: true,
+  theme: "fleet",
+  fontSize: 12.5,
+  font: "mono",
+  lineHeight: 20,
+  tabSize: 4,
+  wrap: false,
+  autocomplete: true,
+  brackets: true,
+  lint: true,
+  keymap: "standard",
+  previewTabs: true,
 };
 
 /** The app's Save (its Mod-s key), which `:w` runs. */
 export const saveKey = Facet.define<Command, Command | undefined>({ combine: (v) => v[0] });
 const save = (view: EditorView) => view.state.facet(saveKey)?.(view) ?? false;
-Vim.defineEx("write", "w", (cm) => { save(cm.cm6!); });  // Vim's ex commands are global: the view comes with the call
+Vim.defineEx("write", "w", (cm) => {
+  save(cm.cm6!);
+}); // Vim's ex commands are global: the view comes with the call
 
 /** The keys of `mode`: nothing for Standard, else the mode and its status line (NORMAL, INSERT…, the `:` line). */
 export const keymapMode = (mode: EditorSettings["keymap"]): Extension =>
-  mode === "vim" ? vim({ status: true })
-  : mode === "helix" ? [helix(), helixCommands.of([{ name: "write", aliases: ["w"], help: "Save the file", handler: (view) => (save(view) ? undefined : { message: "Nothing to save here", error: true }) }])]
-  : [];
+  mode === "vim"
+    ? vim({ status: true })
+    : mode === "helix"
+      ? [
+          helix(),
+          helixCommands.of([
+            {
+              name: "write",
+              aliases: ["w"],
+              help: "Save the file",
+              handler: (view) => (save(view) ? undefined : { message: "Nothing to save here", error: true }),
+            },
+          ]),
+        ]
+      : [];
 
 /** The editor's keys, as Settings › Editor › Keys and the Edit menu (editorKeyCommands) offer them. */
 export const KEYMAPS: readonly { value: EditorSettings["keymap"]; label: string; meta: string }[] = KEYMAP_CHOICES;
@@ -50,8 +73,20 @@ export const KEYMAPS: readonly { value: EditorSettings["keymap"]; label: string;
  * Keys: Standard, Vim and Helix as commands, the chosen one checked: in the app's `menu` (Edit) and in the command
  * search, where "vim" or "helix" finds them. Settings › Editor › Keys is the same choice, in the same file.
  */
-export const editorKeyCommands = (settings: EditorSettings, onSettings: (next: EditorSettings) => void, menu = "edit", group = "keys"): AppCommand[] =>
+export const editorKeyCommands = (
+  settings: EditorSettings,
+  onSettings: (next: EditorSettings) => void,
+  menu = "edit",
+  group = "keys",
+): AppCommand[] =>
   KEYMAPS.map((k) => ({
-    from: "kit" as const, id: `editor.keys.${k.value}`, label: `Editor keys: ${k.label}`, menu, group, checked: settings.keymap === k.value,
-    run: () => { if (settings.keymap !== k.value) onSettings({ ...settings, keymap: k.value }); },
+    from: "kit" as const,
+    id: `editor.keys.${k.value}`,
+    label: `Editor keys: ${k.label}`,
+    menu,
+    group,
+    checked: settings.keymap === k.value,
+    run: () => {
+      if (settings.keymap !== k.value) onSettings({ ...settings, keymap: k.value });
+    },
   }));

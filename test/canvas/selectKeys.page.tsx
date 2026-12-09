@@ -11,22 +11,42 @@ import { ParamRow } from "../../src/canvas/ParamRow.tsx";
 import { Select } from "../../src/Select.tsx";
 import { useCanvasHotkeys } from "../../src/canvas/canvasHotkeys.ts";
 
-const log = ((window as unknown as { log: { deleted: number; rotated: number; picked: string } }).log = { deleted: 0, rotated: 0, picked: "opt35" });
+const log = ((window as unknown as { log: { deleted: number; rotated: number; picked: string } }).log = {
+  deleted: 0,
+  rotated: 0,
+  picked: "opt35",
+});
 const OPTIONS = Array.from({ length: 40 }, (_, i) => `opt${String(i).padStart(2, "0")}`);
 
 function Block() {
   const [value, setValue] = useState("opt35");
   return (
-    <div className="block-card" style={{ padding: 8, width: 200, background: "var(--surface-raised)", border: "1px solid var(--line)" }}>
-      <div className="grip" style={{ height: 16 }}>block</div>
+    <div
+      className="block-card"
+      style={{ padding: 8, width: 200, background: "var(--surface-raised)", border: "1px solid var(--line)" }}
+    >
+      <div className="grip" style={{ height: 16 }}>
+        block
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 4 }}>
-        <ParamRow def={{ id: "mode", type: "enum", default: "opt00", options: OPTIONS }} value={value} onChange={(v) => { setValue(String(v)); log.picked = String(v); }} />
+        <ParamRow
+          def={{ id: "mode", type: "enum", default: "opt00", options: OPTIONS }}
+          value={value}
+          onChange={(v) => {
+            setValue(String(v));
+            log.picked = String(v);
+          }}
+        />
       </div>
     </div>
   );
 }
 function Other() {
-  return <div style={{ width: 200, height: 300, background: "var(--surface-panel)", border: "1px solid var(--line)" }}>the block below</div>;
+  return (
+    <div style={{ width: 200, height: 300, background: "var(--surface-panel)", border: "1px solid var(--line)" }}>
+      the block below
+    </div>
+  );
 }
 
 function Page() {
@@ -39,8 +59,15 @@ function Page() {
   useCanvasHotkeys({ hasSelection: true, onDelete: () => log.deleted++, onRotateCW: () => log.rotated++ });
   return (
     <div style={{ width: 900, height: 600 }}>
-      <ReactFlow nodes={nodes} nodeTypes={{ block: Block, other: Other }} onNodesChange={(c: NodeChange[]) => setNodes((ns) => applyNodeChanges(c, ns))}
-        defaultViewport={{ x: 0, y: 0, zoom }} minZoom={0.2} maxZoom={4} deleteKeyCode={null} />
+      <ReactFlow
+        nodes={nodes}
+        nodeTypes={{ block: Block, other: Other }}
+        onNodesChange={(c: NodeChange[]) => setNodes((ns) => applyNodeChanges(c, ns))}
+        defaultViewport={{ x: 0, y: 0, zoom }}
+        minZoom={0.2}
+        maxZoom={4}
+        deleteKeyCode={null}
+      />
     </div>
   );
 }
@@ -55,4 +82,6 @@ function Plain() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(new URLSearchParams(location.search).has("plain") ? <Plain /> : <Page />);
+createRoot(document.getElementById("root")!).render(
+  new URLSearchParams(location.search).has("plain") ? <Plain /> : <Page />,
+);

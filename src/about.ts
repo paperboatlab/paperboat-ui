@@ -28,5 +28,11 @@ export const builtOn = (own: Credit[]) => [...own, ...KIT_CREDITS.filter(([n]) =
 /** One line for a bug report: the app, its version, Paperboat's, and what it talks to. */
 export function versionInfo(app: App, version: string, paperboat?: string | null, info?: string) {
   const pb = paperboat === undefined ? "" : paperboat ? `Paperboat ${paperboat}` : "Paperboat not installed";
-  return [app === "paperboat" ? `Paperboat ${version}` : `${appName(app)} ${version}`, app === "paperboat" ? "" : pb, info ?? ""].filter(Boolean).join(" · ");
+  return [
+    app === "paperboat" ? `Paperboat ${version}` : `${appName(app)} ${version}`,
+    app === "paperboat" ? "" : pb,
+    info ?? "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

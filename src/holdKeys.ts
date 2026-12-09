@@ -15,12 +15,41 @@ export const commandsHeld = (): boolean => holds.length > 0;
 
 const MODIFIERS = new Set(["Control", "Meta", "Shift", "Alt", "AltGraph", "CapsLock"]);
 /** The keys a dialog's own keys answer to: moving between them, pressing one, Esc. */
-const DIALOG_KEYS = new Set(["Tab", "Enter", " ", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
+const DIALOG_KEYS = new Set([
+  "Tab",
+  "Enter",
+  " ",
+  "Escape",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+]);
 const KEY_EVENTS = ["keydown", "keyup", "keypress"] as const;
-const PRESS_EVENTS = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "dragstart", "drop", "paste", "cut", "beforeinput"] as const;
+const PRESS_EVENTS = [
+  "pointerdown",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "click",
+  "dblclick",
+  "auxclick",
+  "contextmenu",
+  "dragstart",
+  "drop",
+  "paste",
+  "cut",
+  "beforeinput",
+] as const;
 
-const stop = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation(); };
-const isReload = (e: KeyboardEvent) => e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r");
+const stop = (e: Event) => {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+};
+const isReload = (e: KeyboardEvent) =>
+  e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r");
 
 /** The kit's own listeners on the window, in the capture phase, added once as the kit is first loaded: so they come
  *  before any the page adds later, even in the capture phase on the window too (useFocusMode's Ctrl Shift F, an app's
@@ -40,7 +69,10 @@ guard();
  * Menu key's Alt, a toast's Undo, typing into an editor behind), and so is any chord in `within`. F5 and Ctrl R run
  * `reload`. Heard by the kit's capture listeners on the window, added as it loaded, so before any of the page's own.
  */
-export function holdWindow(within: () => Element | null | undefined, { reload }: { reload?: () => void } = {}): () => void {
+export function holdWindow(
+  within: () => Element | null | undefined,
+  { reload }: { reload?: () => void } = {},
+): () => void {
   guard();
   const inside = (t: EventTarget | null) => !!t && t instanceof Node && !!within()?.contains(t);
   const onKey = (e: Event) => {
@@ -50,14 +82,19 @@ export function holdWindow(within: () => Element | null | undefined, { reload }:
       if (e.type === "keydown" && !k.repeat) reload?.();
       return;
     }
-    if (inside(e.target) && (MODIFIERS.has(k.key) ? k.key === "Shift" : !k.ctrlKey && !k.metaKey && !k.altKey && DIALOG_KEYS.has(k.key))) {
+    if (
+      inside(e.target) &&
+      (MODIFIERS.has(k.key) ? k.key === "Shift" : !k.ctrlKey && !k.metaKey && !k.altKey && DIALOG_KEYS.has(k.key))
+    ) {
       // the dialog's: it does what it does there (Tab moves, Enter presses), and goes no further up to the page
       within()?.addEventListener(e.type, (up) => up.stopPropagation(), { once: true });
       return;
     }
     stop(e);
   };
-  const onPress = (e: Event) => { if (!inside(e.target)) stop(e); };
+  const onPress = (e: Event) => {
+    if (!inside(e.target)) stop(e);
+  };
   const hold: Hold = { key: onKey, press: onPress };
   holds.push(hold);
   let done = false;
@@ -82,9 +119,16 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
   const onKeyDown = (e: KeyboardEvent) => {
     if (MODIFIERS.has(e.key) || e.isComposing) return;
     stop(e);
-    keys.push({ key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey });
+    keys.push({
+      key: e.key,
+      code: e.code,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      altKey: e.altKey,
+      shiftKey: e.shiftKey,
+    });
   };
-  const onInput = (e: Event) => stop(e);   // nothing typed reaches a field meanwhile (a key the browser types itself)
+  const onInput = (e: Event) => stop(e); // nothing typed reaches a field meanwhile (a key the browser types itself)
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keypress", onInput, true);
   window.addEventListener("beforeinput", onInput, true);
@@ -116,13 +160,20 @@ function press(k: HeldKey) {
   else if (k.key === "Backspace" || k.key === "Delete") erase(el, k.key === "Delete");
 }
 
-const field = (el: Element): el is HTMLInputElement | HTMLTextAreaElement => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+const field = (el: Element): el is HTMLInputElement | HTMLTextAreaElement =>
+  el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 
 function typeInto(el: HTMLElement, text: string) {
   if (field(el)) {
     if (text === "\n" && el instanceof HTMLInputElement) return;
     el.setRangeText(text, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, "end");
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: text === "\n" ? "insertLineBreak" : "insertText" }));
+    el.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        data: text,
+        inputType: text === "\n" ? "insertLineBreak" : "insertText",
+      }),
+    );
   } else if (el.isContentEditable) {
     document.execCommand(text === "\n" ? "insertParagraph" : "insertText", false, text === "\n" ? undefined : text);
   }
@@ -130,10 +181,13 @@ function typeInto(el: HTMLElement, text: string) {
 
 function erase(el: HTMLElement, forward: boolean) {
   if (field(el)) {
-    let a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
+    let a = el.selectionStart ?? el.value.length,
+      b = el.selectionEnd ?? a;
     if (a === b) forward ? (b = Math.min(el.value.length, b + 1)) : (a = Math.max(0, a - 1));
     el.setRangeText("", a, b, "end");
-    el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: forward ? "deleteContentForward" : "deleteContentBackward" }));
+    el.dispatchEvent(
+      new InputEvent("input", { bubbles: true, inputType: forward ? "deleteContentForward" : "deleteContentBackward" }),
+    );
   } else if (el.isContentEditable) {
     document.execCommand(forward ? "forwardDelete" : "delete");
   }

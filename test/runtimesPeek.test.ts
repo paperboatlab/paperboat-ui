@@ -10,36 +10,83 @@ const { createRoot } = await import("react-dom/client");
 const { sessionRuntime } = await import("../src/runtimes.ts");
 const { useRuntimesPeek } = await import("../src/runtimesPeek.ts");
 
-const session = { id: "s1", backend: "podman", state: "ready", uptime_s: 2520, idle_s: 30, stats: { cpu_percent: 4, memory_bytes: 3 << 20 } };
+const session = {
+  id: "s1",
+  backend: "podman",
+  state: "ready",
+  uptime_s: 2520,
+  idle_s: 30,
+  stats: { cpu_percent: 4, memory_bytes: 3 << 20 },
+};
 
 test("a paperboatd session as the key's row: its id, how it runs, its times and memory", () => {
   const onInterrupt = () => {};
-  assert.deepEqual(sessionRuntime(session, { name: "Julia 1.11.6", lang: "julia", busy: true, now: "cell [4]", onInterrupt }), {
-    id: "s1", name: "Julia 1.11.6", lang: "julia", state: "busy", via: "podman", up: 2520, idle: 30, memory: 3 << 20, now: "cell [4]", onInterrupt,
-  });
+  assert.deepEqual(
+    sessionRuntime(session, { name: "Julia 1.11.6", lang: "julia", busy: true, now: "cell [4]", onInterrupt }),
+    {
+      id: "s1",
+      name: "Julia 1.11.6",
+      lang: "julia",
+      state: "busy",
+      via: "podman",
+      up: 2520,
+      idle: 30,
+      memory: 3 << 20,
+      now: "cell [4]",
+      onInterrupt,
+    },
+  );
   // no stats yet, and the app's own id for the row
-  const r = sessionRuntime({ id: "s2", backend: "local", stats: null }, { id: "jl", name: "Python 3.12", lang: "python", busy: false });
-  assert.deepEqual(r, { id: "jl", name: "Python 3.12", lang: "python", state: "idle", via: "local", up: undefined, idle: undefined, memory: undefined });
+  const r = sessionRuntime(
+    { id: "s2", backend: "local", stats: null },
+    { id: "jl", name: "Python 3.12", lang: "python", busy: false },
+  );
+  assert.deepEqual(r, {
+    id: "jl",
+    name: "Python 3.12",
+    lang: "python",
+    state: "idle",
+    via: "local",
+    up: undefined,
+    idle: undefined,
+    memory: undefined,
+  });
 });
 
 async function mount(ask: () => Promise<unknown>) {
   let last!: ReturnType<typeof useRuntimesPeek<unknown>>;
   let version = 0;
-  function Probe() { last = useRuntimesPeek(ask, version); return null; }
+  function Probe() {
+    last = useRuntimesPeek(ask, version);
+    return null;
+  }
   const root = createRoot(document.getElementById("r")!);
-  const settle = async (f: () => void = () => {}) => act(async () => { f(); await new Promise((r) => setTimeout(r, 0)); });
+  const settle = async (f: () => void = () => {}) =>
+    act(async () => {
+      f();
+      await new Promise((r) => setTimeout(r, 0));
+    });
   await settle(() => root.render(h(Probe)));
   return {
     get: () => last,
     settle,
-    bump: () => settle(() => { version++; root.render(h(Probe)); }),
+    bump: () =>
+      settle(() => {
+        version++;
+        root.render(h(Probe));
+      }),
     unmount: () => act(() => root.unmount()),
   };
 }
 
 test("the peek asks paperboatd only while open, again on news, and keeps what failed", async () => {
-  let n = 0, fail = false;
-  const ask = async () => { n++; if (fail) throw new Error("paperboatd is not running"); return { sessions: n }; };
+  let n = 0,
+    fail = false;
+  const ask = async () => {
+    n++;
+    if (fail) throw new Error("paperboatd is not running");
+    return { sessions: n };
+  };
   const m = await mount(ask);
   assert.equal(n, 0, "closed: not asked");
   assert.equal(m.get().peek, null);
@@ -67,10 +114,18 @@ test("an action (interrupt, restart) runs, then the peek asks again; a failed on
   const m = await mount(async () => ++n);
   await m.settle(() => m.get().onOpenChange(true));
   const ran: string[] = [];
-  await m.settle(() => m.get().act(async () => { ran.push("restart"); }));
+  await m.settle(() =>
+    m.get().act(async () => {
+      ran.push("restart");
+    }),
+  );
   assert.deepEqual(ran, ["restart"]);
   assert.equal(m.get().peek, 2);
-  await m.settle(() => m.get().act(async () => { throw new Error("no session"); }));
+  await m.settle(() =>
+    m.get().act(async () => {
+      throw new Error("no session");
+    }),
+  );
   assert.equal(m.get().error, "no session");
   assert.equal(m.get().peek, 3, "asked again after a failed one too");
   await m.unmount();

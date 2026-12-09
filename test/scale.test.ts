@@ -12,7 +12,14 @@ test("settings.json: the scale, 1 when unset or unknown", () => {
 
 const page = () => {
   const props = new Map<string, string>();
-  return { style: { zoom: "", setProperty: (k: string, v: string) => props.set(k, v), removeProperty: (k: string) => props.delete(k) } as unknown as CSSStyleDeclaration, props };
+  return {
+    style: {
+      zoom: "",
+      setProperty: (k: string, v: string) => props.set(k, v),
+      removeProperty: (k: string) => props.delete(k),
+    } as unknown as CSSStyleDeclaration,
+    props,
+  };
 };
 
 test("a Paperboat window zooms itself; a browser tab takes CSS zoom", () => {
@@ -27,7 +34,7 @@ test("a Paperboat window zooms itself; a browser tab takes CSS zoom", () => {
   applyScale(0.75, tab, undefined);
   assert.equal(tab.style.zoom, "0.75");
   assert.equal(tab.props.get("--page-zoom"), "0.75");
-  applyScale(1, tab, undefined);   // back to Default: nothing left on <html>
+  applyScale(1, tab, undefined); // back to Default: nothing left on <html>
   assert.equal(tab.style.zoom, "");
   assert.equal(tab.props.size, 0);
 });

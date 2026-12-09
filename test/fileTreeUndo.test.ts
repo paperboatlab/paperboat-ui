@@ -8,13 +8,33 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
-const dom = new JSDOM("<!doctype html><div id=r></div><div class=pb-editor><textarea></textarea></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
-for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+const dom = new JSDOM("<!doctype html><div id=r></div><div class=pb-editor><textarea></textarea></div>", {
+  pretendToBeVisual: true,
+});
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+for (const k of ["innerWidth", "innerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-undo-test.mjs");
 await build({
-  stdin: { contents: 'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } from "./src/files/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents:
+      'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } from "./src/files/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
@@ -22,14 +42,24 @@ const { createRoot } = await import("react-dom/client");
 
 test("Ctrl Z and Ctrl Shift Z in the tree undo and redo the file steps, and stop there", async () => {
   const said: string[] = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const entries = [{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }];
-  await act(async () => root.render(h(FileTree, { entries, actions: { onUndo: () => said.push("undo"), onRedo: () => said.push("redo") } })));
+  await act(async () =>
+    root.render(
+      h(FileTree, { entries, actions: { onUndo: () => said.push("undo"), onRedo: () => said.push("redo") } }),
+    ),
+  );
   let heard = 0;
-  const outside = () => { heard++; };
+  const outside = () => {
+    heard++;
+  };
   window.addEventListener("keydown", outside);
   const row = host.querySelector(".file-row")!;
-  const key = (init: KeyboardEventInit) => act(async () => { row.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })); });
+  const key = (init: KeyboardEventInit) =>
+    act(async () => {
+      row.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    });
   await key({ key: "z", ctrlKey: true });
   await key({ key: "Z", ctrlKey: true, shiftKey: true });
   await key({ key: "z", metaKey: true });
@@ -47,8 +77,11 @@ test("Ctrl Z and Ctrl Shift Z in the tree undo and redo the file steps, and stop
 
 test("undoFocus: where the focus was last, Files or an editor", async () => {
   const stop = trackUndoFocus();
-  const host = document.getElementById("r")!, root = createRoot(host);
-  await act(async () => root.render(h(FileTree, { entries: [{ path: "a", name: "a", depth: 0, kind: "file" }], actions: {} })));
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  await act(async () =>
+    root.render(h(FileTree, { entries: [{ path: "a", name: "a", depth: 0, kind: "file" }], actions: {} })),
+  );
   host.querySelector<HTMLElement>(".file-row")!.focus();
   assert.equal(undoFocus(), "files");
   document.querySelector<HTMLElement>(".pb-editor textarea")!.focus();
@@ -61,9 +94,16 @@ test("undoFocus: where the focus was last, Files or an editor", async () => {
 
 test("Edit › Undo's words follow the focus: the file step's name in Files, typing in an editor", async () => {
   const stop = trackUndoFocus();
-  const host = document.getElementById("r")!, root = createRoot(host);
-  await act(async () => root.render(h(FileTree, { entries: [{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }], actions: {} })));
-  const steps = new FileHistory({ move: async () => {}, trash: async () => ({ id: "1", path: "" }), restore: async () => ({ path: "" }) });
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  await act(async () =>
+    root.render(h(FileTree, { entries: [{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }], actions: {} })),
+  );
+  const steps = new FileHistory({
+    move: async () => {},
+    trash: async () => ({ id: "1", path: "" }),
+    restore: async () => ({ path: "" }),
+  });
   steps.record({ kind: "move", items: [{ from: "src/fit.jl", to: "models/fit.jl" }] });
   (host.querySelector("[role=treeitem]") as HTMLElement).focus();
   assert.deepEqual(editUndoLabels(steps), { files: true, undo: "Undo move of fit.jl", redo: "Redo" });
@@ -75,7 +115,8 @@ test("Edit › Undo's words follow the focus: the file step's name in Files, typ
 
 test("Delete on a row (paperboat-ui#232): once it is gone, the row in its place takes the focus, so Ctrl Z in the tree undoes at once", async () => {
   const said: string[] = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const file = (p: string) => ({ path: p, name: p, depth: 0, kind: "file" });
   let entries = [file("a.md"), file("b.md"), file("c.md")];
   const actions = { onDelete: (e: { path: string }) => said.push(`delete ${e.path}`), onUndo: () => said.push("undo") };
@@ -83,21 +124,35 @@ test("Delete on a row (paperboat-ui#232): once it is gone, the row in its place 
   await draw();
   const rowOf = (p: string) => host.querySelector<HTMLElement>(`.file-row[title="${p}"]`)!;
   rowOf("b.md").focus();
-  await act(async () => { rowOf("b.md").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); });
-  await draw();   // the app's trash is a round trip: the row is still there
+  await act(async () => {
+    rowOf("b.md").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }),
+    );
+  });
+  await draw(); // the app's trash is a round trip: the row is still there
   assert.equal(document.activeElement, rowOf("b.md"));
   entries = [file("a.md"), file("c.md")];
   await draw();
   assert.equal(document.activeElement, rowOf("c.md"), "the row now in its place");
-  await act(async () => { document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })); });
+  await act(async () => {
+    document.activeElement!.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+    );
+  });
   assert.deepEqual(said, ["delete b.md", "undo"]);
   // the last row: the one before it; and focus somewhere else meanwhile stays there
   rowOf("c.md").focus();
-  await act(async () => { rowOf("c.md").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true })); });
+  await act(async () => {
+    rowOf("c.md").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }),
+    );
+  });
   entries = [file("a.md")];
   await draw();
   assert.equal(document.activeElement, rowOf("a.md"));
-  rowOf("a.md").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+  rowOf("a.md").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }),
+  );
   document.querySelector<HTMLElement>(".pb-editor textarea")!.focus();
   entries = [];
   await draw();

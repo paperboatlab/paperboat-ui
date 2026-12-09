@@ -4,7 +4,12 @@ import { movePort, placePorts, portHint, resetPort, SIDES, type Placed, type Por
 import type { BlockDef, PortDef } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 
-const POSITION: Record<Side, Position> = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom };
+const POSITION: Record<Side, Position> = {
+  left: Position.Left,
+  right: Position.Right,
+  top: Position.Top,
+  bottom: Position.Bottom,
+};
 
 /**
  * A block's ports, where the user put them: a strip on top, rows (an input beside an output)
@@ -31,7 +36,14 @@ export function usePortLayout(options: {
   handles?: boolean;
 }): { top: ReactNode; rows: ReactNode; bottom: ReactNode } {
   const { id, sides: saved, save, disabled, name = (p: PortDef) => p.id, sign = () => "", handles = true } = options;
-  const def = { type: "", label: "", kind: "function", params: [], inputs: options.def.inputs, outputs: options.def.outputs } as BlockDef;
+  const def = {
+    type: "",
+    label: "",
+    kind: "function",
+    params: [],
+    inputs: options.def.inputs,
+    outputs: options.def.outputs,
+  } as BlockDef;
   const updateNodeInternals = useUpdateNodeInternals();
   const [moving, setMoving] = useState<{ id: string; sides: PortSides | undefined } | null>(null);
   const sides = moving ? moving.sides : saved;
@@ -52,7 +64,12 @@ export function usePortLayout(options: {
       live = true;
       const r = card.getBoundingClientRect();
       // The side nearest the pointer, and the place along it among the other ports there.
-      const d: Record<Side, number> = { left: ev.clientX - r.left, right: r.right - ev.clientX, top: ev.clientY - r.top, bottom: r.bottom - ev.clientY };
+      const d: Record<Side, number> = {
+        left: ev.clientX - r.left,
+        right: r.right - ev.clientX,
+        top: ev.clientY - r.top,
+        bottom: r.bottom - ev.clientY,
+      };
       const side = SIDES.reduce((a, b) => (d[b] < d[a] ? b : a));
       const across = side === "top" || side === "bottom";
       const index = [...card.querySelectorAll<HTMLElement>(`.port[data-side="${side}"]`)]
@@ -109,6 +126,8 @@ export function usePortLayout(options: {
         {placed.right[i] ? port(placed.right[i], "right") : <span />}
       </div>
     )),
-    bottom: placed.bottom.length > 0 && <div className="port-strip bottom">{placed.bottom.map((e) => port(e, "bottom"))}</div>,
+    bottom: placed.bottom.length > 0 && (
+      <div className="port-strip bottom">{placed.bottom.map((e) => port(e, "bottom"))}</div>
+    ),
   };
 }

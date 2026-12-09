@@ -34,7 +34,11 @@ export class TrashError extends Error {
  *  @param {string} abs @returns {Stamp | null} */
 export function stampOf(abs) {
   let st;
-  try { st = fs.lstatSync(abs); } catch { return null; }
+  try {
+    st = fs.lstatSync(abs);
+  } catch {
+    return null;
+  }
   if (st.isSymbolicLink()) return { link: fs.readlinkSync(abs) };
   return st.isDirectory() ? { entries: fs.readdirSync(abs).sort() } : { size: st.size, mtime: Math.round(st.mtimeMs) };
 }
@@ -45,7 +49,14 @@ export function sameStamp(a, b) {
 }
 
 /** Whether anything is at `abs`, a broken symlink included. @param {string} abs */
-const present = (abs) => { try { fs.lstatSync(abs); return true; } catch { return false; } };
+const present = (abs) => {
+  try {
+    fs.lstatSync(abs);
+    return true;
+  } catch {
+    return false;
+  }
+};
 /** `p` is `dir` or inside it (a `dir` of `/` holds every absolute path). @param {string} p @param {string} dir */
 const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
@@ -54,7 +65,11 @@ const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir
 function landing(abs) {
   const rest = [path.basename(abs)];
   for (let dir = path.dirname(abs); ; ) {
-    try { return path.join(fs.realpathSync(dir), ...rest); } catch { /* not there yet: one up */ }
+    try {
+      return path.join(fs.realpathSync(dir), ...rest);
+    } catch {
+      /* not there yet: one up */
+    }
     const up = path.dirname(dir);
     if (up === dir) return abs;
     rest.unshift(path.basename(dir));
@@ -62,12 +77,20 @@ function landing(abs) {
   }
 }
 /** A folder's real path, or where it would land while it doesn't exist. @param {string} dir */
-const real = (dir) => { try { return fs.realpathSync(dir); } catch { return landing(dir); } };
+const real = (dir) => {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return landing(dir);
+  }
+};
 
 /** `rel` inside `root`, or a refusal: never above it, never out through a symlink, never under `keepOut` (the
  *  trash itself). @param {string} root @param {string} rel @param {readonly string[]} [keepOut] */
 function inside(root, rel, keepOut = []) {
-  const abs = path.resolve(root, rel), at = landing(abs), top = real(root);
+  const abs = path.resolve(root, rel),
+    at = landing(abs),
+    top = real(root);
   if (!under(abs, root) || !under(at, top)) throw new TrashError(`${rel} is outside the folder`, "refused");
   if (keepOut.some((d) => under(at, real(d)))) throw new TrashError(`${rel} is inside the trash`, "refused");
   return abs;
@@ -75,12 +98,19 @@ function inside(root, rel, keepOut = []) {
 
 /** The same file under two names (a case-insensitive disk sees `A.jl` as `a.jl`). @param {string} a @param {string} b */
 function sameFile(a, b) {
-  try { const x = fs.lstatSync(a), y = fs.lstatSync(b); return x.ino === y.ino && x.dev === y.dev; } catch { return false; }
+  try {
+    const x = fs.lstatSync(a),
+      y = fs.lstatSync(b);
+    return x.ino === y.ino && x.dev === y.dev;
+  } catch {
+    return false;
+  }
 }
 
 /** A name and its extension, a double one kept whole ("archive" and ".tar.gz"). @param {string} p */
 function splitExt(p) {
-  const base = path.posix.basename(p), m = /\.tar\.(gz|bz2|xz|zst)$/i.exec(base);
+  const base = path.posix.basename(p),
+    m = /\.tar\.(gz|bz2|xz|zst)$/i.exec(base);
   const ext = m && m.index > 0 ? m[0] : path.posix.extname(base);
   return [p.slice(0, p.length - ext.length), ext];
 }
@@ -93,7 +123,8 @@ function splitExt(p) {
  *  @param {string} root @param {string} from @param {string} to @param {Stamp} [expect] @param {readonly string[]} [keepOut] */
 export function moveChecked(root, from, to, expect, keepOut = []) {
   root = path.resolve(root);
-  const a = inside(root, from, keepOut), b = inside(root, to, keepOut);
+  const a = inside(root, from, keepOut),
+    b = inside(root, to, keepOut);
   const now = stampOf(a);
   if (!now) throw new TrashError(`${from} isn't there now`, "missing");
   if (b !== a && under(b, a)) throw new TrashError(`${from} can't go inside itself`, "refused");
@@ -116,7 +147,7 @@ export class FolderTrash {
 
   /** @param {string} id */
   entry(id) {
-    if (!/^[\w-]+$/.test(id)) return null;   // an id is a name, never a path
+    if (!/^[\w-]+$/.test(id)) return null; // an id is a name, never a path
     const at = path.join(this.dir, id);
     return fs.existsSync(at) ? at : null;
   }
@@ -129,7 +160,11 @@ export class FolderTrash {
 
   /** `trashed.json` of an entry, or null. @param {string} at */
   meta(at) {
-    try { return JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8")); } catch { return null; }
+    try {
+      return JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
+    } catch {
+      return null;
+    }
   }
 
   /** To the trash. `expect`: the stamp the step left; when what is there differs it still goes (nothing is lost
@@ -146,12 +181,22 @@ export class FolderTrash {
     const stored = p.split("/")[0] === "trashed.json" ? `_/${p}` : undefined;
     // the time, and a random part: an id is never used twice, so an undo step's id can't reach a later entry
     let id;
-    do id = `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`; while (fs.existsSync(path.join(this.dir, id)));
+    do id = `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
+    while (fs.existsSync(path.join(this.dir, id)));
     const dest = path.join(this.dir, id, stored ?? p);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.renameSync(abs, dest);
     const kind = "entries" in st ? "folder" : "file";
-    fs.writeFileSync(path.join(this.dir, id, "trashed.json"), JSON.stringify({ path: p, kind, time: now.toISOString(), actor: actor ?? this.actor, ...(stored ? { stored } : {}) }) + "\n");
+    fs.writeFileSync(
+      path.join(this.dir, id, "trashed.json"),
+      JSON.stringify({
+        path: p,
+        kind,
+        time: now.toISOString(),
+        actor: actor ?? this.actor,
+        ...(stored ? { stored } : {}),
+      }) + "\n",
+    );
     return { id, path: p, changed: expect !== undefined && !sameStamp(expect, st) };
   }
 
@@ -159,20 +204,44 @@ export class FolderTrash {
    *  @returns {TrashEntry[]} */
   list() {
     if (!fs.existsSync(this.dir)) return [];
-    return fs.readdirSync(this.dir).filter((id) => /^[\w-]+$/.test(id)).flatMap((id) => {
-      const at = path.join(this.dir, id);
-      try {
-        const m = JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
-        return [{ id, path: m.path, kind: m.kind, time: m.time, actor: m.actor ?? "" }];
-      } catch { /* an older entry, or not one at all */ }
-      try {
-        let rel = "";
-        for (let names = fs.readdirSync(at); names.length === 1 && fs.statSync(path.join(at, rel, names[0])).isDirectory(); ) { rel = rel ? `${rel}/${names[0]}` : names[0]; names = fs.readdirSync(path.join(at, rel)); }
-        const names = fs.readdirSync(path.join(at, rel));
-        const one = names.length === 1 ? (rel ? `${rel}/${names[0]}` : names[0]) : rel;
-        return [{ id, path: one, kind: /** @type {"file" | "folder"} */ (fs.statSync(path.join(at, one)).isDirectory() ? "folder" : "file"), time: fs.statSync(at).mtime.toISOString(), actor: "" }];
-      } catch { return []; }
-    }).sort((a, b) => b.time.localeCompare(a.time));
+    return fs
+      .readdirSync(this.dir)
+      .filter((id) => /^[\w-]+$/.test(id))
+      .flatMap((id) => {
+        const at = path.join(this.dir, id);
+        try {
+          const m = JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
+          return [{ id, path: m.path, kind: m.kind, time: m.time, actor: m.actor ?? "" }];
+        } catch {
+          /* an older entry, or not one at all */
+        }
+        try {
+          let rel = "";
+          for (
+            let names = fs.readdirSync(at);
+            names.length === 1 && fs.statSync(path.join(at, rel, names[0])).isDirectory();
+          ) {
+            rel = rel ? `${rel}/${names[0]}` : names[0];
+            names = fs.readdirSync(path.join(at, rel));
+          }
+          const names = fs.readdirSync(path.join(at, rel));
+          const one = names.length === 1 ? (rel ? `${rel}/${names[0]}` : names[0]) : rel;
+          return [
+            {
+              id,
+              path: one,
+              kind: /** @type {"file" | "folder"} */ (
+                fs.statSync(path.join(at, one)).isDirectory() ? "folder" : "file"
+              ),
+              time: fs.statSync(at).mtime.toISOString(),
+              actor: "",
+            },
+          ];
+        } catch {
+          return [];
+        }
+      })
+      .sort((a, b) => b.time.localeCompare(a.time));
   }
 
   /** Back to `to` (where it was, unless asked elsewhere); if something new has that name, beside it as
@@ -184,28 +253,47 @@ export class FolderTrash {
     const t = at ? this.list().find((x) => x.id === id) : undefined;
     if (!at || !t) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     // where the entry says it is: inside the entry, never the entry's own trashed.json (a bad or hand-edited entry)
-    const m = this.meta(at), item = path.resolve(at, String(m?.stored ?? t.path));
-    if (typeof t.path !== "string" || path.isAbsolute(t.path) || item === at || !under(item, at) || (m && item === path.join(at, "trashed.json")) || !under(landing(item), real(at)))
+    const m = this.meta(at),
+      item = path.resolve(at, String(m?.stored ?? t.path));
+    if (
+      typeof t.path !== "string" ||
+      path.isAbsolute(t.path) ||
+      item === at ||
+      !under(item, at) ||
+      (m && item === path.join(at, "trashed.json")) ||
+      !under(landing(item), real(at))
+    )
       throw new TrashError(`${this.label(id)}: its trash entry names a path outside it`, "refused");
     if (!present(item)) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     let dest = to ?? t.path;
     inside(this.root, dest, [this.dir]);
     const [stem, ext] = splitExt(dest);
-    for (let n = 1; present(inside(this.root, dest, [this.dir])); n++) dest = `${stem} (restored${n > 1 ? ` ${n}` : ""})${ext}`;
+    for (let n = 1; present(inside(this.root, dest, [this.dir])); n++)
+      dest = `${stem} (restored${n > 1 ? ` ${n}` : ""})${ext}`;
     const abs = inside(this.root, dest, [this.dir]);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.renameSync(item, abs);
     fs.rmSync(path.join(at, "trashed.json"), { force: true });
-    for (let d = path.dirname(item); under(d, at); d = path.dirname(d)) { try { fs.rmdirSync(d); } catch { break; } }
+    for (let d = path.dirname(item); under(d, at); d = path.dirname(d)) {
+      try {
+        fs.rmdirSync(d);
+      } catch {
+        break;
+      }
+    }
     this.known.set(id, t.path);
     return { path: dest, expect: /** @type {Stamp} */ (stampOf(abs)) };
   }
 
   /** Gone for good: one entry, or (no id) the whole trash. Returns what went. @param {string} [id] */
   purge(id) {
-    const all = this.list(), gone = id ? all.filter((x) => x.id === id) : all;
+    const all = this.list(),
+      gone = id ? all.filter((x) => x.id === id) : all;
     if (id && !gone.length) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
-    for (const t of gone) { fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true }); this.known.set(t.id, t.path); }
+    for (const t of gone) {
+      fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true });
+      this.known.set(t.id, t.path);
+    }
     return gone;
   }
 
@@ -213,13 +301,20 @@ export class FolderTrash {
    *  @param {number} keepMs @param {Date} [now] */
   clear(keepMs, now = new Date()) {
     const old = this.list().filter((t) => now.getTime() - Date.parse(t.time) > keepMs);
-    for (const t of old) { fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true }); this.known.set(t.id, t.path); }
+    for (const t of old) {
+      fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true });
+      this.known.set(t.id, t.path);
+    }
     return old.length;
   }
 
   /** A missing entry named by what it held when its trashed.json is still known, else by its id. @param {string} id */
   label(id) {
     if (!/^[\w-]+$/.test(id)) return id;
-    try { return String(JSON.parse(fs.readFileSync(path.join(this.dir, id, "trashed.json"), "utf8")).path); } catch { return this.known.get(id) ?? id; }
+    try {
+      return String(JSON.parse(fs.readFileSync(path.join(this.dir, id, "trashed.json"), "utf8")).path);
+    } catch {
+      return this.known.get(id) ?? id;
+    }
   }
 }

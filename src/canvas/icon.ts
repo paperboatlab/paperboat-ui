@@ -44,10 +44,15 @@ export const CELL = { w: 64, h: 56 } as const;
 const PAD = 8;
 export const plateSize = (icon: Pick<IconDef, "w" | "h">) => ({ w: CELL.w * (icon.w ?? 1), h: CELL.h * (icon.h ?? 1) });
 
-export type SvgNode = { tag: "line" | "polyline" | "polygon" | "rect" | "ellipse" | "path" | "text"; attrs: Record<string, string | number>; text?: string };
+export type SvgNode = {
+  tag: "line" | "polyline" | "polygon" | "rect" | "ellipse" | "path" | "text";
+  attrs: Record<string, string | number>;
+  text?: string;
+};
 
 const own = (map: object, k: unknown): k is string => typeof k === "string" && Object.hasOwn(map, k);
-const onGrid = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100 && n % 5 === 0;
+const onGrid = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100 && n % 5 === 0;
 const warned = new Set<string>();
 
 /** The whole icon is drawable: every primitive known, every token and size in its map, every coordinate on the grid. */
@@ -68,7 +73,11 @@ function primValid(p: Prim): boolean {
   switch (p.t) {
     case "line":
     case "poly":
-      return Array.isArray(p.p) && p.p.length >= 2 && p.p.every((pt) => Array.isArray(pt) && pt.length === 2 && onGrid(pt[0]) && onGrid(pt[1]));
+      return (
+        Array.isArray(p.p) &&
+        p.p.length >= 2 &&
+        p.p.every((pt) => Array.isArray(pt) && pt.length === 2 && onGrid(pt[0]) && onGrid(pt[1]))
+      );
     case "rect":
       return [p.x, p.y, p.w, p.h].every(onGrid) && (p.corner === undefined || own(CORNER, p.corner));
     case "ellipse":
@@ -76,7 +85,13 @@ function primValid(p: Prim): boolean {
     case "arc":
       return [p.x, p.y, p.w, p.h].every(onGrid) && Number.isFinite(p.a0) && Number.isFinite(p.a1);
     case "text":
-      return onGrid(p.x) && onGrid(p.y) && typeof p.s === "string" && (p.font === undefined || own(FONT, p.font)) && (p.size === undefined || (SIZE as readonly unknown[]).includes(p.size));
+      return (
+        onGrid(p.x) &&
+        onGrid(p.y) &&
+        typeof p.s === "string" &&
+        (p.font === undefined || own(FONT, p.font)) &&
+        (p.size === undefined || (SIZE as readonly unknown[]).includes(p.size))
+      );
     default:
       return false;
   }
@@ -92,7 +107,12 @@ export const isOn = (latest: unknown) => (typeof latest === "number" ? latest > 
  * when it cannot be drawn. `fill` puts the block's params into `{param}` in text. `on` is the
  * block's live state: a primitive with `when` is drawn only while it matches (off before a run).
  */
-export function iconNodes(icon: IconDef | undefined, type = "", fill: (s: string) => string = (s) => s, on = false): SvgNode[] | null {
+export function iconNodes(
+  icon: IconDef | undefined,
+  type = "",
+  fill: (s: string) => string = (s) => s,
+  on = false,
+): SvgNode[] | null {
   if (!iconValid(icon)) {
     if (icon !== undefined && !warned.has(type)) {
       warned.add(type);
@@ -105,30 +125,73 @@ export function iconNodes(icon: IconDef | undefined, type = "", fill: (s: string
   const sy = (h - 2 * PAD) / 100;
   const X = (x: number) => r(PAD + x * sx);
   const Y = (y: number) => r(PAD + y * sy);
-  return icon.g.filter((p) => !p.when || (p.when === "on") === on).map((p): SvgNode => {
-    const line = { stroke: STROKE[p.stroke ?? "ink"], "stroke-width": WEIGHT[p.weight ?? "normal"], "stroke-dasharray": DASH[p.dash ?? "solid"], "stroke-linecap": "round", "stroke-linejoin": "round" };
-    const body = { ...line, fill: FILL[p.fill ?? "none"] };
-    switch (p.t) {
-      case "line":
-        return { tag: "polyline", attrs: { ...line, fill: "none", points: p.p.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ") } };
-      case "poly":
-        return { tag: "polygon", attrs: { ...body, points: p.p.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ") } };
-      case "rect":
-        return { tag: "rect", attrs: { ...body, x: X(p.x), y: Y(p.y), width: r(p.w * sx), height: r(p.h * sy), rx: CORNER[p.corner ?? "0"] } };
-      case "ellipse":
-        return { tag: "ellipse", attrs: { ...body, cx: X(p.x + p.w / 2), cy: Y(p.y + p.h / 2), rx: r((p.w / 2) * sx), ry: r((p.h / 2) * sy) } };
-      case "arc": {
-        const [cx, cy, rx, ry] = [p.x + p.w / 2, p.y + p.h / 2, p.w / 2, p.h / 2];
-        const at = (a: number) => `${X(cx + rx * Math.cos((a * Math.PI) / 180))},${Y(cy - ry * Math.sin((a * Math.PI) / 180))}`;
-        const sweep = (((p.a1 - p.a0) % 360) + 360) % 360;
-        return { tag: "path", attrs: { ...body, d: `M${at(p.a0)}A${r(rx * sx)},${r(ry * sy)} 0 ${sweep > 180 ? 1 : 0} 0 ${at(p.a1)}` } };
+  return icon.g
+    .filter((p) => !p.when || (p.when === "on") === on)
+    .map((p): SvgNode => {
+      const line = {
+        stroke: STROKE[p.stroke ?? "ink"],
+        "stroke-width": WEIGHT[p.weight ?? "normal"],
+        "stroke-dasharray": DASH[p.dash ?? "solid"],
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+      };
+      const body = { ...line, fill: FILL[p.fill ?? "none"] };
+      switch (p.t) {
+        case "line":
+          return {
+            tag: "polyline",
+            attrs: { ...line, fill: "none", points: p.p.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ") },
+          };
+        case "poly":
+          return { tag: "polygon", attrs: { ...body, points: p.p.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ") } };
+        case "rect":
+          return {
+            tag: "rect",
+            attrs: {
+              ...body,
+              x: X(p.x),
+              y: Y(p.y),
+              width: r(p.w * sx),
+              height: r(p.h * sy),
+              rx: CORNER[p.corner ?? "0"],
+            },
+          };
+        case "ellipse":
+          return {
+            tag: "ellipse",
+            attrs: {
+              ...body,
+              cx: X(p.x + p.w / 2),
+              cy: Y(p.y + p.h / 2),
+              rx: r((p.w / 2) * sx),
+              ry: r((p.h / 2) * sy),
+            },
+          };
+        case "arc": {
+          const [cx, cy, rx, ry] = [p.x + p.w / 2, p.y + p.h / 2, p.w / 2, p.h / 2];
+          const at = (a: number) =>
+            `${X(cx + rx * Math.cos((a * Math.PI) / 180))},${Y(cy - ry * Math.sin((a * Math.PI) / 180))}`;
+          const sweep = (((p.a1 - p.a0) % 360) + 360) % 360;
+          return {
+            tag: "path",
+            attrs: { ...body, d: `M${at(p.a0)}A${r(rx * sx)},${r(ry * sy)} 0 ${sweep > 180 ? 1 : 0} 0 ${at(p.a1)}` },
+          };
+        }
+        case "text":
+          return {
+            tag: "text",
+            attrs: {
+              x: X(p.x),
+              y: Y(p.y),
+              fill: STROKE[p.stroke ?? "ink"],
+              stroke: "none",
+              "text-anchor": "middle",
+              "dominant-baseline": "central",
+              "font-family": FONT[p.font ?? "sans"],
+              "font-size": p.size ?? 12,
+            },
+            text: fill(p.s),
+          };
       }
-      case "text":
-        return {
-          tag: "text",
-          attrs: { x: X(p.x), y: Y(p.y), fill: STROKE[p.stroke ?? "ink"], stroke: "none", "text-anchor": "middle", "dominant-baseline": "central", "font-family": FONT[p.font ?? "sans"], "font-size": p.size ?? 12 },
-          text: fill(p.s),
-        };
-    }
-  });
+    });
 }

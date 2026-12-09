@@ -15,7 +15,17 @@ export function logText(l: Log): string {
 }
 
 /** A small key that copies `text` and says so for a moment. */
-function CopyKey({ text, label = "copy", title, className = "log-copy" }: { text: () => string; label?: string; title: string; className?: string }) {
+function CopyKey({
+  text,
+  label = "copy",
+  title,
+  className = "log-copy",
+}: {
+  text: () => string;
+  label?: string;
+  title: string;
+  className?: string;
+}) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -68,9 +78,18 @@ export function Console({ logs, onBlock }: { logs: Logs; onBlock?: (id: string) 
  * One tab of the Console window (paperboat-ui#132): its label and count badge, what it shows, the words at the right of
  * the head (its line count, say), what Copy all copies (none: no Copy all) and keys of its own (Articula's Check model).
  */
-export type ConsoleWindowTab = { value: string; label: string; count?: number; content: ReactNode; meta?: string; text?: () => string; tools?: ReactNode };
+export type ConsoleWindowTab = {
+  value: string;
+  label: string;
+  count?: number;
+  content: ReactNode;
+  meta?: string;
+  text?: () => string;
+  tools?: ReactNode;
+};
 
-const lines = (n: number, errors: number) => `${n} ${n === 1 ? "line" : "lines"}${errors ? ` · ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`;
+const lines = (n: number, errors: number) =>
+  `${n} ${n === 1 ? "line" : "lines"}${errors ? ` · ${errors} ${errors === 1 ? "error" : "errors"}` : ""}`;
 
 /**
  * The Console as a window floating in the middle of the screen, never a docked panel: View › Console, the rail's
@@ -100,19 +119,36 @@ export function ConsoleWindow({
   triggerRef?: RefObject<HTMLElement | null>;
 }) {
   const root = useRef<HTMLElement>(null);
-  const help = useHelpId();   // a HelpScope around it gives its help id (F1)
+  const help = useHelpId(); // a HelpScope around it gives its help id (F1)
   useDismiss(root, onClose, { triggerRef });
   const [own, setOwn] = useState(tabs?.[0]?.value);
-  const all: ConsoleWindowTab[] = tabs ?? [{ value: "log", label: "Log", content: <Console logs={logs} onBlock={onBlock} />, meta: lines(logs.length, errors), text: logs.length ? () => logs.map(logText).join("\n") : undefined }];
+  const all: ConsoleWindowTab[] = tabs ?? [
+    {
+      value: "log",
+      label: "Log",
+      content: <Console logs={logs} onBlock={onBlock} />,
+      meta: lines(logs.length, errors),
+      text: logs.length ? () => logs.map(logText).join("\n") : undefined,
+    },
+  ];
   const shown = all.find((t) => t.value === (tab ?? own)) ?? all[0];
   return (
     <section className="console-window" role="dialog" aria-label="Console" ref={root} data-help={help}>
       <header className="console-head">
         <h2>Console</h2>
-        {tabs && <Tabs label="Console" value={shown.value} onChange={(v) => (setOwn(v), onTab?.(v))} tabs={tabs.map((t) => ({ value: t.value, label: t.label, count: t.count || undefined }))} />}
+        {tabs && (
+          <Tabs
+            label="Console"
+            value={shown.value}
+            onChange={(v) => (setOwn(v), onTab?.(v))}
+            tabs={tabs.map((t) => ({ value: t.value, label: t.label, count: t.count || undefined }))}
+          />
+        )}
         <span className="lbl">{shown.meta}</span>
         {shown.tools}
-        {shown.text && <CopyKey text={shown.text} label="Copy all" title="Copy every line as plain text" className="key quiet sm" />}
+        {shown.text && (
+          <CopyKey text={shown.text} label="Copy all" title="Copy every line as plain text" className="key quiet sm" />
+        )}
         <RemoveKey label="Close the Console (Esc)" onClick={onClose} />
       </header>
       <div className="console-body" role={tabs ? "tabpanel" : undefined}>

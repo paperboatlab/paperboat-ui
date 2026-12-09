@@ -5,7 +5,20 @@ import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { iconValid, isOn, plateSize } from "./icon.ts";
-import { connectorHint, hasIconPorts, placeIconPorts, placePorts, portHint, portLabel, portOffset, sideLength, SIDES, signOf, type PortSides, type Side } from "./ports.ts";
+import {
+  connectorHint,
+  hasIconPorts,
+  placeIconPorts,
+  placePorts,
+  portHint,
+  portLabel,
+  portOffset,
+  sideLength,
+  SIDES,
+  signOf,
+  type PortSides,
+  type Side,
+} from "./ports.ts";
 import type { BlockDef, Connectors, IconDef, ParamValue } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 import { Spinner } from "../Spinner.tsx";
@@ -23,7 +36,17 @@ export function Glyph({ name }: { name: string }) {
 
 /** A param as the caption shows it: a bound one by its variable's name or formula (#36). */
 const show = (v: ParamValue | undefined) =>
-  isRef(v) ? ("var" in v ? v.var : `ƒ ${v.expr}`) : typeof v === "number" ? minus(String(+v.toFixed(4))) : typeof v === "boolean" ? (v ? "on" : "off") : String(v ?? "");
+  isRef(v)
+    ? "var" in v
+      ? v.var
+      : `ƒ ${v.expr}`
+    : typeof v === "number"
+      ? minus(String(+v.toFixed(4)))
+      : typeof v === "boolean"
+        ? v
+          ? "on"
+          : "off"
+        : String(v ?? "");
 
 /**
  * The caption's value: `{k}` and `{min}…{max}` with the block's params filled in. `{den:poly}` reads
@@ -41,7 +64,10 @@ export function captionValue(template: string | undefined, params: Record<string
 }
 
 /** The first matrix the caption's value shows by its shape, for its hover. */
-export function captionMatrix(template: string | undefined, params: Record<string, ParamValue>): number[][] | undefined {
+export function captionMatrix(
+  template: string | undefined,
+  params: Record<string, ParamValue>,
+): number[][] | undefined {
   for (const [, id, poly] of template?.matchAll(/\{(\w+)(:poly)?\}/g) ?? []) {
     const m = !poly && matrixOf(params[id]);
     if (m) return m;
@@ -115,12 +141,24 @@ export function CompactBlock({
   const most = (a: Side, b: Side) => Math.max(placedPorts[a].length, placedPorts[b].length);
   const least = icon ? plateSize(icon) : { w: 64, h: 56 }; // an icon's own size, else the plain plate's
   // An icon with ports of its own places them itself; else the plate grows to fit its ports.
-  const size = hasIconPorts(icon) ? least : { w: sideLength(most("top", "bottom"), least.w - 2) + 2, h: sideLength(most("left", "right"), least.h - 2) + 2 };
+  const size = hasIconPorts(icon)
+    ? least
+    : { w: sideLength(most("top", "bottom"), least.w - 2) + 2, h: sideLength(most("left", "right"), least.h - 2) + 2 };
   const along = { v: size.h - 2, h: size.w - 2 };
   return (
     <div
       ref={root}
-      className={["compact-block", `kind-${def.kind}`, selected && "selected", commented && "commented", word && word, open && "open", over && "drop-on"].filter(Boolean).join(" ")}
+      className={[
+        "compact-block",
+        `kind-${def.kind}`,
+        selected && "selected",
+        commented && "commented",
+        word && word,
+        open && "open",
+        over && "drop-on",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onDoubleClick={() => card && setOpen(true)}
       onDragOver={(e) => {
         const take = dropTake?.(e);
@@ -152,7 +190,13 @@ export function CompactBlock({
           if ((e.key === "Enter" || e.key === " ") && card) setOpen(!open);
         }}
       >
-        {icon && art ? art : icon ? <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} /> : <Glyph name={glyphName} />}
+        {icon && art ? (
+          art
+        ) : icon ? (
+          <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
+        ) : (
+          <Glyph name={glyphName} />
+        )}
         {hasIconPorts(icon) ? (
           <IconPorts icon={icon!} params={params} connectors={connectors} wires={wires} />
         ) : (
@@ -166,7 +210,9 @@ export function CompactBlock({
                     const coord = `${portOffset(list.length, i, isVert ? along.v : along.h)}px`;
                     const inputIdx = e.dir === "in" ? def.inputs.findIndex((p) => p.id === e.port.id) : -1;
                     // A sign, else from 4 ports on a side, the port's short name beside its dot.
-                    const sign = (inputIdx >= 0 ? signOf(def, params, inputIdx) : "") || (isVert && list.length >= 4 ? e.port.id.slice(0, 3) : "");
+                    const sign =
+                      (inputIdx >= 0 ? signOf(def, params, inputIdx) : "") ||
+                      (isVert && list.length >= 4 ? e.port.id.slice(0, 3) : "");
                     const signStyle =
                       side === "left"
                         ? { left: 6, top: coord, transform: "translateY(-50%)" }
@@ -200,14 +246,30 @@ export function CompactBlock({
             })}
           </>
         )}
-        {word === "running" && progress !== undefined && progress < 1 && <i className="plate-prog" style={{ width: `${progress * 100}%` }} />}
+        {word === "running" && progress !== undefined && progress < 1 && (
+          <i className="plate-prog" style={{ width: `${progress * 100}%` }} />
+        )}
       </div>
       <div className="plate-cap">
-        <span className={word ? `cap-${word}` : undefined}>{word === "running" && <Spinner size={10} />}{word ?? def.label}</span>
-        {value && <span className="plate-val" aria-describedby={matrix ? peekId : undefined}>{value}{matrix && <MatrixPeek id={peekId} cells={matrix} />}</span>}
+        <span className={word ? `cap-${word}` : undefined}>
+          {word === "running" && <Spinner size={10} />}
+          {word ?? def.label}
+        </span>
+        {value && (
+          <span className="plate-val" aria-describedby={matrix ? peekId : undefined}>
+            {value}
+            {matrix && <MatrixPeek id={peekId} cells={matrix} />}
+          </span>
+        )}
       </div>
       {open && card && (
-        <div className="block-float nodrag nowheel" style={{ left: `calc(50% - ${size.w / 2}px)` }} aria-label={`${def.label} ${id}`} onDoubleClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+        <div
+          className="block-float nodrag nowheel"
+          style={{ left: `calc(50% - ${size.w / 2}px)` }}
+          aria-label={`${def.label} ${id}`}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {card}
         </div>
       )}
@@ -215,7 +277,12 @@ export function CompactBlock({
   );
 }
 
-const SIDE_POSITION = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom } as const;
+const SIDE_POSITION = {
+  left: Position.Left,
+  right: Position.Right,
+  top: Position.Top,
+  bottom: Position.Bottom,
+} as const;
 
 /**
  * An icon's connector ports (§4): a handle per port in the connector's shape and size, at `side`
@@ -223,7 +290,17 @@ const SIDE_POSITION = { left: Position.Left, right: Position.Right, top: Positio
  * place and a wire starts or ends there either way. A port hidden by its `if` keeps an invisible
  * handle so its wires stay. 3 or more wires on a port draw a 4px junction dot.
  */
-function IconPorts({ icon, params, connectors, wires }: { icon: IconDef; params: Record<string, ParamValue>; connectors?: Connectors; wires?: Record<string, number> }) {
+function IconPorts({
+  icon,
+  params,
+  connectors,
+  wires,
+}: {
+  icon: IconDef;
+  params: Record<string, ParamValue>;
+  connectors?: Connectors;
+  wires?: Record<string, number>;
+}) {
   return (
     <>
       {placeIconPorts(icon, params).map(({ port, at, hidden, count }) => {
@@ -232,18 +309,31 @@ function IconPorts({ icon, params, connectors, wires }: { icon: IconDef; params:
         const fill = (port.variant ?? c?.alt) === "filled" ? "filled" : "hollow"; // a port's own variant wins over the class's look
         const look = `ip ip-${c?.handle ?? "circle"} ip-${c?.size ?? 8} ip-${fill} k-${c?.kind ?? "output"}${hidden ? " ip-hidden" : ""}`;
         const title = connectorHint(port.id, c);
-        const kinds: ("source" | "target")[] = !c || c.kind === "acausal" ? ["source", "target"] : c.kind === "output" ? ["source"] : ["target"];
+        const kinds: ("source" | "target")[] =
+          !c || c.kind === "acausal" ? ["source", "target"] : c.kind === "output" ? ["source"] : ["target"];
         return (
           <Fragment key={port.id}>
             {kinds.map((type) => (
-              <PortHandle key={type} type={type} position={SIDE_POSITION[port.side]} id={port.id} {...along} label={hidden ? undefined : port.id} title={title} className={look} color={c?.color} />
+              <PortHandle
+                key={type}
+                type={type}
+                position={SIDE_POSITION[port.side]}
+                id={port.id}
+                {...along}
+                label={hidden ? undefined : port.id}
+                title={title}
+                className={look}
+                color={c?.color}
+              />
             ))}
             {count !== undefined && !hidden && (
               <span className={`ip-count side-${port.side}`} style={along} aria-hidden="true">
                 {count}
               </span>
             )}
-            {(wires?.[port.id] ?? 0) >= 3 && <i className="ip-junction" style={along} data-side={port.side} aria-hidden="true" />}
+            {(wires?.[port.id] ?? 0) >= 3 && (
+              <i className="ip-junction" style={along} data-side={port.side} aria-hidden="true" />
+            )}
           </Fragment>
         );
       })}
@@ -255,7 +345,12 @@ function IconPorts({ icon, params, connectors, wires }: { icon: IconDef; params:
 function MatrixPeek({ id, cells }: { id: string; cells: number[][] }) {
   const shown = matrixPeek(cells);
   return (
-    <span id={id} role="tooltip" className="plate-peek" style={{ gridTemplateColumns: `repeat(${shown[0].length}, auto)` }}>
+    <span
+      id={id}
+      role="tooltip"
+      className="plate-peek"
+      style={{ gridTemplateColumns: `repeat(${shown[0].length}, auto)` }}
+    >
       {shown.flatMap((row, i) => row.map((v, j) => <span key={`${i}-${j}`}>{v}</span>))}
     </span>
   );

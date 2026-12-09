@@ -24,7 +24,13 @@ export declare function sameStamp(a?: Stamp | null, b?: Stamp | null): boolean;
 /** Moves `from` to `to` inside `root` (folders made), checked first: a file in the way (`taken`), a file gone
  *  (`missing`), a folder into itself, a path out of `root` through a symlink or under `keepOut` (pass the trash's
  *  `dir`) (`refused`) changes nothing. A server's move route uses `FolderTrash.move`, which always passes the trash. `changed`: what moved isn't what `expect` stamped (it still moves). */
-export declare function moveChecked(root: string, from: string, to: string, expect?: Stamp, keepOut?: readonly string[]): { expect: Stamp; changed: boolean };
+export declare function moveChecked(
+  root: string,
+  from: string,
+  to: string,
+  expect?: Stamp,
+  keepOut?: readonly string[],
+): { expect: Stamp; changed: boolean };
 
 export type FolderTrashOptions = {
   /** The folder whose files go to the trash (the hub, the workspace). */
@@ -47,7 +53,10 @@ export declare class FolderTrash {
    *  out of this trash. Use it rather than `moveChecked` wherever there is a trash. */
   move(from: string, to: string, expect?: Stamp): { expect: Stamp; changed: boolean };
   /** To the trash; `changed` when what is there differs from `expect` (it still goes: nothing is lost there). */
-  put(rel: string, options?: { expect?: Stamp; actor?: string; now?: Date }): { id: string; path: string; changed: boolean };
+  put(
+    rel: string,
+    options?: { expect?: Stamp; actor?: string; now?: Date },
+  ): { id: string; path: string; changed: boolean };
   /** What is in the trash, newest first. */
   list(): TrashEntry[];
   /** Back to `to` (or where it was), beside a newcomer as "name (restored)"; missing folders made again. Only what

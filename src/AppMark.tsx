@@ -14,9 +14,19 @@ export const hasMark = (app: string): app is App => (APPS as readonly string[]).
 
 /** A frame of the app's fold (1 the parcel … FRAMES), past the last the rest pose. */
 export const markUrl = (app: App, frame: number) =>
-  frame > FRAMES[app] ? new URL(`./marks/${app}/rest.webp`, import.meta.url).href : new URL(`./marks/${app}/${String(frame).padStart(2, "0")}.webp`, import.meta.url).href;
+  frame > FRAMES[app]
+    ? new URL(`./marks/${app}/rest.webp`, import.meta.url).href
+    : new URL(`./marks/${app}/${String(frame).padStart(2, "0")}.webp`, import.meta.url).href;
 
-export function AppMark({ app: name, icon, size = 24, idle = false, loop = false, paused = false, label }: {
+export function AppMark({
+  app: name,
+  icon,
+  size = 24,
+  idle = false,
+  loop = false,
+  paused = false,
+  label,
+}: {
   /** The app's name: one the kit has a mark for, or any other. */
   app: string;
   /** The app's own icon (a URL), for an app the kit has no mark for. */
@@ -27,18 +37,19 @@ export function AppMark({ app: name, icon, size = 24, idle = false, loop = false
   paused?: boolean;
   label?: string;
 }) {
-  const [failed, setFailed] = useState<string | null>(null);  // the icon that didn't load
+  const [failed, setFailed] = useState<string | null>(null); // the icon that didn't load
   const app: App = hasMark(name) ? name : "paperboat";
   const own = !hasMark(name) && icon && failed !== icon ? icon : null;
   const [frame, setFrame] = useState(FRAMES[app] + 1);
-  const still = useRef(false);  // hover or click: no new fold; a fold under way turns back at once
-  const busy = useRef(false);   // a fold is playing (idle's or a click's)
+  const still = useRef(false); // hover or click: no new fold; a fold under way turns back at once
+  const busy = useRef(false); // a fold is playing (idle's or a click's)
   const clickRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(clickRaf.current), []);
   const fold = () => {
     if (busy.current || matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     busy.current = true;
-    const t0 = performance.now(), end = 2 * FOLD_MS[app];
+    const t0 = performance.now(),
+      end = 2 * FOLD_MS[app];
     const step = (now: number) => {
       setFrame(frameAt(app, now - t0));
       if (now - t0 < end) clickRaf.current = requestAnimationFrame(step);
@@ -50,11 +61,16 @@ export function AppMark({ app: name, icon, size = 24, idle = false, loop = false
   useEffect(() => {
     if (own || !(idle || loop) || typeof window === "undefined") return;
     if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f);  // ready before the first fold
+    for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f); // ready before the first fold
     const rest = () => (loop ? 1000 : restMs());
-    let timer = 0, raf = 0, rested = 0, last = performance.now(), wait = rest();
+    let timer = 0,
+      raf = 0,
+      rested = 0,
+      last = performance.now(),
+      wait = rest();
     const awake = () => !document.hidden && (loop || document.hasFocus()) && !paused && !still.current;
-    const tick = () => {  // count rest only while awake
+    const tick = () => {
+      // count rest only while awake
       const now = performance.now();
       if (awake()) rested += now - last;
       last = now;
@@ -67,19 +83,43 @@ export function AppMark({ app: name, icon, size = 24, idle = false, loop = false
       let t0 = performance.now();
       const step = (now: number) => {
         let t = now - t0;
-        if (still.current && t < one) { t = 2 * one - t; t0 = now - t; }  // folding: turn back, unfold from here
+        if (still.current && t < one) {
+          t = 2 * one - t;
+          t0 = now - t;
+        } // folding: turn back, unfold from here
         setFrame(frameAt(app, t));
         if (t < 2 * one) raf = requestAnimationFrame(step);
-        else { busy.current = false; rested = 0; wait = rest(); last = performance.now(); tick(); }
+        else {
+          busy.current = false;
+          rested = 0;
+          wait = rest();
+          last = performance.now();
+          tick();
+        }
       };
       raf = requestAnimationFrame(step);
     };
     tick();
-    return () => { clearTimeout(timer); cancelAnimationFrame(raf); busy.current = false; setFrame(FRAMES[app] + 1); };
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      busy.current = false;
+      setFrame(FRAMES[app] + 1);
+    };
   }, [app, own, idle, loop, paused]);
 
   if (own)
-    return <img className="app-mark own" src={own} width={size} height={size} alt={label ?? ""} draggable={false} onError={() => setFailed(own)} />;
+    return (
+      <img
+        className="app-mark own"
+        src={own}
+        width={size}
+        height={size}
+        alt={label ?? ""}
+        draggable={false}
+        onError={() => setFailed(own)}
+      />
+    );
   return (
     <img
       className="app-mark"

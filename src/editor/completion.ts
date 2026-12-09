@@ -3,7 +3,14 @@
 import type { CompletionContext, CompletionSource } from "@codemirror/autocomplete";
 import { completionText, type Language, type Session } from "./language.ts";
 
-const KIND: Record<string, string> = { function: "function", variable: "variable", keyword: "keyword", type: "type", constant: "constant", text: "text" };
+const KIND: Record<string, string> = {
+  function: "function",
+  variable: "variable",
+  keyword: "keyword",
+  type: "type",
+  constant: "constant",
+  text: "text",
+};
 
 /** The language's runtime completion, or null when it has none. */
 export const completionOf = (language: Language, session?: Session): CompletionSource | null =>
@@ -17,6 +24,13 @@ export const completionOf = (language: Language, session?: Session): CompletionS
         const { from, code } = completionText(ctx.state.doc, ctx.pos);
         const r = await language.complete!(code, ctx.pos - from, session).catch(() => null);
         // the runtime has matched them: `\alpha`'s α would never match what was typed again here
-        return r && { from: from + r.from, to: from + r.to, filter: false, options: r.options.map((o) => ({ label: o.label, detail: o.detail, type: KIND[o.kind ?? ""] })) };
+        return (
+          r && {
+            from: from + r.from,
+            to: from + r.to,
+            filter: false,
+            options: r.options.map((o) => ({ label: o.label, detail: o.detail, type: KIND[o.kind ?? ""] })),
+          }
+        );
       }
     : null;

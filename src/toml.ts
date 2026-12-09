@@ -24,7 +24,10 @@ function value(s: string): [TomlValue, number] {
     for (let i = 1; i < s.length; i++) {
       const c = s[i];
       if (c === '"') return [out, i + 1];
-      if (c !== "\\") { out += c; continue; }
+      if (c !== "\\") {
+        out += c;
+        continue;
+      }
       const e = s[++i];
       if (e === "u" || e === "U") {
         const n = e === "u" ? 4 : 8;
@@ -99,7 +102,11 @@ export function patchToml(text: string, table: string, values: Record<string, To
     if (at >= 0) {
       const m = /^(\s*[A-Za-z0-9_-]+\s*=\s*)(.*)$/.exec(lines[at])!;
       let tail = "";
-      try { tail = m[2].slice(value(m[2])[1]); } catch { /* an unreadable value is replaced whole */ }
+      try {
+        tail = m[2].slice(value(m[2])[1]);
+      } catch {
+        /* an unreadable value is replaced whole */
+      }
       lines[at] = m[1] + formatToml(v) + tail;
     } else {
       let last = end - 1;

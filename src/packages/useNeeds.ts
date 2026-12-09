@@ -15,7 +15,10 @@ export type NeedsCalls<T extends NeedRow, C> = {
    *  0.3.1: <line>"), `say` a row's words in full while it goes on (Articula's "installed 2.0 · loading IBPSA…").
    *  Returns the done row's words ("installed 0.3.1" by default), or false: nothing was installed and the row is as it
    *  was (a question asked again elsewhere). */
-  install: (row: T, work: { line: (line: string) => void; say: (text: string) => void }) => Promise<string | false | void>;
+  install: (
+    row: T,
+    work: { line: (line: string) => void; say: (text: string) => void },
+  ) => Promise<string | false | void>;
   /** After installs of which one went in: by default the key is checked again 1.5 s later (the ticks a moment, then a
    *  met row goes, and the notice once all are). Simplicial restarts its station instead. */
   after?: (key: string, ctx: C) => void;
@@ -58,58 +61,104 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
     if (!live.current.has(key)) return;
     setEntries((all) => {
       const was = all.find((e) => e.key === key);
-      return [...all.filter((e) => e.key !== key), { key, ctx, rows: keepWork(rows, was?.rows ?? []), hidden: !unhide && !!was?.hidden }];
+      return [
+        ...all.filter((e) => e.key !== key),
+        { key, ctx, rows: keepWork(rows, was?.rows ?? []), hidden: !unhide && !!was?.hidden },
+      ];
     });
   }, []);
-  const check = useCallback(async (key: string, ctx: C, unhide: boolean) => {
-    let rows: T[] | null = null;
-    try { rows = await callsNow.current.check(key, ctx); } catch { return; }
-    if (rows) hold(key, ctx, rows, unhide);
-  }, [hold]);
+  const check = useCallback(
+    async (key: string, ctx: C, unhide: boolean) => {
+      let rows: T[] | null = null;
+      try {
+        rows = await callsNow.current.check(key, ctx);
+      } catch {
+        return;
+      }
+      if (rows) hold(key, ctx, rows, unhide);
+    },
+    [hold],
+  );
 
-  const ask = useCallback((key: string, ctx: C) => { live.current.add(key); void check(key, ctx, true); }, [check]);
-  const put = useCallback((key: string, ctx: C, rows: T[]) => { live.current.add(key); hold(key, ctx, rows, false); }, [hold]);
+  const ask = useCallback(
+    (key: string, ctx: C) => {
+      live.current.add(key);
+      void check(key, ctx, true);
+    },
+    [check],
+  );
+  const put = useCallback(
+    (key: string, ctx: C, rows: T[]) => {
+      live.current.add(key);
+      hold(key, ctx, rows, false);
+    },
+    [hold],
+  );
   const keep = useCallback((keys: readonly string[]) => {
     const still = new Set(keys);
     for (const k of [...live.current]) if (!still.has(k)) live.current.delete(k);
     setEntries((all) => (all.every((e) => still.has(e.key)) ? all : all.filter((e) => still.has(e.key))));
   }, []);
-  const recheck = useCallback((key?: string) => {
-    for (const e of now.current) if ((key === undefined || e.key === key) && !e.rows.some((r) => r.work?.state === "working")) void check(e.key, e.ctx, false);
-  }, [check]);
-  const hide = useCallback((key: string) => setEntries((all) => all.map((e) => (e.key === key ? { ...e, hidden: true } : e))), []);
+  const recheck = useCallback(
+    (key?: string) => {
+      for (const e of now.current)
+        if ((key === undefined || e.key === key) && !e.rows.some((r) => r.work?.state === "working"))
+          void check(e.key, e.ctx, false);
+    },
+    [check],
+  );
+  const hide = useCallback(
+    (key: string) => setEntries((all) => all.map((e) => (e.key === key ? { ...e, hidden: true } : e))),
+    [],
+  );
 
-  const setWork = (key: string, row: T, work: NeedRow["work"]) => setEntries((all) => all.map((e) => (e.key !== key ? e
-    : { ...e, rows: e.rows.map((r) => (r.kind === row.kind && r.name === row.name ? { ...r, work } : r)) })));
-  const install = useCallback(async (key: string, rows: T[]) => {
-    let any = false;
-    for (const r of rows) {
-      const i = r.install!;
-      const before = r.work;
-      setWork(key, r, { state: "working", text: `installing ${i.package} ${i.version}…` });
-      let done: string | false | void;
-      try {
-        done = await callsNow.current.install(r, {
-          line: (line) => setWork(key, r, { state: "working", text: `installing ${i.package} ${i.version}: ${line}` }),
-          say: (text) => setWork(key, r, { state: "working", text }),
-        });
-      } catch (e) {
-        setWork(key, r, refusedWork(i.package, e instanceof Error ? e.message : String(e)));
-        continue;
+  const setWork = (key: string, row: T, work: NeedRow["work"]) =>
+    setEntries((all) =>
+      all.map((e) =>
+        e.key !== key
+          ? e
+          : { ...e, rows: e.rows.map((r) => (r.kind === row.kind && r.name === row.name ? { ...r, work } : r)) },
+      ),
+    );
+  const install = useCallback(
+    async (key: string, rows: T[]) => {
+      let any = false;
+      for (const r of rows) {
+        const i = r.install!;
+        const before = r.work;
+        setWork(key, r, { state: "working", text: `installing ${i.package} ${i.version}…` });
+        let done: string | false | void;
+        try {
+          done = await callsNow.current.install(r, {
+            line: (line) =>
+              setWork(key, r, { state: "working", text: `installing ${i.package} ${i.version}: ${line}` }),
+            say: (text) => setWork(key, r, { state: "working", text }),
+          });
+        } catch (e) {
+          setWork(key, r, refusedWork(i.package, e instanceof Error ? e.message : String(e)));
+          continue;
+        }
+        if (done === false) {
+          setWork(key, r, before);
+          continue;
+        }
+        any = true;
+        setWork(key, r, { state: "done", text: done || `installed ${i.version}` });
       }
-      if (done === false) { setWork(key, r, before); continue; }
-      any = true;
-      setWork(key, r, { state: "done", text: done || `installed ${i.version}` });
-    }
-    if (any) {
-      const e = now.current.find((x) => x.key === key);
-      const after = callsNow.current.after;
-      if (after) after(key, e?.ctx as C);
-      else setTimeout(() => recheck(key), 1500);
-    }
-    return any;
-  }, [recheck]);  // eslint-disable-line react-hooks/exhaustive-deps
+      if (any) {
+        const e = now.current.find((x) => x.key === key);
+        const after = callsNow.current.after;
+        if (after) after(key, e?.ctx as C);
+        else setTimeout(() => recheck(key), 1500);
+      }
+      return any;
+    },
+    [recheck],
+  ); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const notices = entries.filter((e) => !e.hidden).map((e) => ({ ...e, rows: needShown(e.rows) })).filter((e) => e.rows.length);
+  const notices = entries
+    .filter((e) => !e.hidden)
+    .map((e) => ({ ...e, rows: needShown(e.rows) }))
+    .filter((e) => e.rows.length);
   return { entries, notices, has: (key) => live.current.has(key), ask, put, keep, recheck, install, hide };
 }

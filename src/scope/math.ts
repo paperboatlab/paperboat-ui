@@ -10,7 +10,14 @@ type Samples = ArrayLike<number>;
  * the end), or null. Hysteresis: the signal must first be `hyst` past the level on the other
  * side, so noise around the level doesn't re-trigger.
  */
-export function findTrigger(t: Samples, v: Samples, level: number, edge: "rising" | "falling" = "rising", before = Infinity, hyst = 0): number | null {
+export function findTrigger(
+  t: Samples,
+  v: Samples,
+  level: number,
+  edge: "rising" | "falling" = "rising",
+  before = Infinity,
+  hyst = 0,
+): number | null {
   const up = edge === "rising";
   let armedAt = -1;
   let found: number | null = null;
@@ -19,7 +26,8 @@ export function findTrigger(t: Samples, v: Samples, level: number, edge: "rising
     if (below) armedAt = i;
     else if (armedAt >= 0 && i > 0 && (up ? v[i] >= level : v[i] <= level)) {
       // Interpolate where it crossed between i−1 and i.
-      const a = v[i - 1], b = v[i];
+      const a = v[i - 1],
+        b = v[i];
       const f = b === a ? 0 : (level - a) / (b - a);
       found = t[i - 1] + Math.max(0, Math.min(1, f)) * (t[i] - t[i - 1]);
       armedAt = -1;
@@ -37,7 +45,8 @@ export function spectrum(v: Samples, dt: number): { f: number[]; db: number[] } 
   let n = 1;
   while (n * 2 <= v.length) n *= 2;
   if (n < 4 || !(dt > 0)) return { f: [], db: [] };
-  const re = new Float64Array(n), im = new Float64Array(n);
+  const re = new Float64Array(n),
+    im = new Float64Array(n);
   const start = v.length - n;
   let wsum = 0;
   for (let i = 0; i < n; i++) {
@@ -46,7 +55,8 @@ export function spectrum(v: Samples, dt: number): { f: number[]; db: number[] } 
     wsum += w;
   }
   fft(re, im);
-  const f: number[] = [], db: number[] = [];
+  const f: number[] = [],
+    db: number[] = [];
   for (let k = 1; k <= n / 2; k++) {
     const mag = (2 * Math.hypot(re[k], im[k])) / wsum;
     f.push(k / (n * dt));
@@ -69,12 +79,16 @@ export function fft(re: Float64Array, im: Float64Array): void {
   }
   for (let len = 2; len <= n; len <<= 1) {
     const ang = (-2 * Math.PI) / len;
-    const wr = Math.cos(ang), wi = Math.sin(ang);
+    const wr = Math.cos(ang),
+      wi = Math.sin(ang);
     for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
+      let cr = 1,
+        ci = 0;
       for (let k = 0; k < len / 2; k++) {
-        const a = i + k, b = a + len / 2;
-        const xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        const a = i + k,
+          b = a + len / 2;
+        const xr = re[b] * cr - im[b] * ci,
+          xi = re[b] * ci + im[b] * cr;
         re[b] = re[a] - xr;
         im[b] = im[a] - xi;
         re[a] += xr;
@@ -89,7 +103,11 @@ export type Stats = { min: number; max: number; mean: number; rms: number; n: nu
 
 /** Min, max, mean and RMS of the samples whose time is in [t0, t1] (all by default). */
 export function stats(t: Samples, v: Samples, t0 = -Infinity, t1 = Infinity): Stats {
-  let min = Infinity, max = -Infinity, sum = 0, sq = 0, n = 0;
+  let min = Infinity,
+    max = -Infinity,
+    sum = 0,
+    sq = 0,
+    n = 0;
   for (let i = 0; i < v.length; i++) {
     if (t[i] < t0 || t[i] > t1) continue;
     min = Math.min(min, v[i]);
@@ -104,7 +122,8 @@ export function stats(t: Samples, v: Samples, t0 = -Infinity, t1 = Infinity): St
 /** The value of (t, v) at time `at`, linearly between samples; null outside them. */
 export function valueAt(t: Samples, v: Samples, at: number): number | null {
   if (!t.length || at < t[0] || at > t[t.length - 1]) return null;
-  let lo = 0, hi = t.length - 1;
+  let lo = 0,
+    hi = t.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
     if (t[mid] <= at) lo = mid;
@@ -114,7 +133,11 @@ export function valueAt(t: Samples, v: Samples, at: number): number | null {
 }
 
 /** Channels as CSV: a `t` column and one per channel, rows where any channel has a sample in [t0, t1]. */
-export function toCsv(channels: { label: string; unit?: string; t: Samples; v: Samples }[], t0 = -Infinity, t1 = Infinity): string {
+export function toCsv(
+  channels: { label: string; unit?: string; t: Samples; v: Samples }[],
+  t0 = -Infinity,
+  t1 = Infinity,
+): string {
   const rows = new Map<number, (number | undefined)[]>();
   channels.forEach((c, k) => {
     for (let i = 0; i < c.t.length; i++) {
@@ -126,6 +149,8 @@ export function toCsv(channels: { label: string; unit?: string; t: Samples; v: S
   });
   const quote = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const head = ["t (s)", ...channels.map((c) => quote(c.unit ? `${c.label} (${c.unit})` : c.label))].join(",");
-  const body = [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([t, row]) => [t, ...Array.from(row, (x) => x ?? "")].join(","));
+  const body = [...rows.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([t, row]) => [t, ...Array.from(row, (x) => x ?? "")].join(","));
   return [head, ...body].join("\n") + "\n";
 }

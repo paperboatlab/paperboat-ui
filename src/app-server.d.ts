@@ -6,7 +6,11 @@
 export declare function serverHello(): string;
 
 /** How `reveal` opens `dir`: the command, its arguments, and the environment without PAPERBOAT_SESSION. */
-export declare function revealCommand(dir: string, platform?: NodeJS.Platform, env?: NodeJS.ProcessEnv): {
+export declare function revealCommand(
+  dir: string,
+  platform?: NodeJS.Platform,
+  env?: NodeJS.ProcessEnv,
+): {
   command: string;
   args: string[];
   env: NodeJS.ProcessEnv;

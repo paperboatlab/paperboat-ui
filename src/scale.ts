@@ -8,7 +8,8 @@ export const SCALES: readonly Scale[] = [0.75, 1, 1.25];
 export const isScale = (v: unknown): v is Scale => SCALES.includes(v as Scale);
 
 type Zooms = { setZoom?(factor: number): void };
-const zooms = (): Zooms | undefined => (typeof window === "undefined" ? undefined : (window as { paperboatWindow?: Zooms }).paperboatWindow);
+const zooms = (): Zooms | undefined =>
+  typeof window === "undefined" ? undefined : (window as { paperboatWindow?: Zooms }).paperboatWindow;
 
 /**
  * Shows the page at `scale`. A Paperboat window zooms itself (`paperboatWindow.setZoom`): the page's layout
@@ -31,5 +32,7 @@ export const pageZoom = () => (typeof document === "undefined" ? 1 : Number(docu
 
 /** Applies the scale at start and on every change. */
 export function useScale(scale: Scale) {
-  useEffect(() => { applyScale(scale); }, [scale]);
+  useEffect(() => {
+    applyScale(scale);
+  }, [scale]);
 }

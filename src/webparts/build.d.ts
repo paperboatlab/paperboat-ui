@@ -6,8 +6,14 @@ type Esbuild = { build: (options: never) => Promise<unknown> } & Record<string, 
 
 /** The part of esbuild's PluginBuild the plugin uses. */
 interface PluginBuild {
-  onResolve(options: { filter: RegExp }, callback: (args: { path: string }) => { path: string; namespace: string }): void;
-  onLoad(options: { filter: RegExp; namespace: string }, callback: (args: { path: string }) => { contents?: string; resolveDir: string; loader: "js" }): void;
+  onResolve(
+    options: { filter: RegExp },
+    callback: (args: { path: string }) => { path: string; namespace: string },
+  ): void;
+  onLoad(
+    options: { filter: RegExp; namespace: string },
+    callback: (args: { path: string }) => { contents?: string; resolveDir: string; loader: "js" },
+  ): void;
 }
 
 export interface SharedModules {
@@ -27,4 +33,9 @@ export interface SharedModules {
  * its index.html. `specifiers` defaults to WEB_PART_SHARED. `resolveDir` is where the page's modules resolve from; `base` where its server serves `shared/`.
  * Fails, naming it, when a specifier doesn't resolve or exports nothing.
  */
-export declare function sharedModules(options: { esbuild: Esbuild; specifiers?: readonly string[]; resolveDir: string; base?: string }): Promise<SharedModules>;
+export declare function sharedModules(options: {
+  esbuild: Esbuild;
+  specifiers?: readonly string[];
+  resolveDir: string;
+  base?: string;
+}): Promise<SharedModules>;

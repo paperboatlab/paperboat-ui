@@ -59,8 +59,19 @@ export type KeyScope = "window" | "editor" | "files" | "console" | "canvas" | "d
  *  "index": one of a package you don't have, from `example search --index --json`, with no path, its `index` and the
  *  `install` command. */
 export type Example = {
-  id: string; app: string; kind: string; name: string; description: string; path: string | null;
-  root?: string | null; cache?: boolean; source?: string; package?: string | null; version?: string | null; index?: string; install?: string;
+  id: string;
+  app: string;
+  kind: string;
+  name: string;
+  description: string;
+  path: string | null;
+  root?: string | null;
+  cache?: boolean;
+  source?: string;
+  package?: string | null;
+  version?: string | null;
+  index?: string;
+  install?: string;
 };
 
 /** Ctrl+K's **Open example: <name>**, one per example of the app (paperboat#72). They sit in no menu of the bar,
@@ -68,11 +79,20 @@ export type Example = {
  *  A package's has the package as its `meta` (the P8 mockup). One of a package you don't have (`example search
  *  --index`) is in the group "examples-to-install", after the rest, its `meta` what Enter installs; Enter runs `offer`
  *  (ExampleOffer), and without `offer` it is left out. One whose id is installed too is left out. */
-export function exampleCommands(examples: Example[], open: (id: string) => void, offer?: (e: Example) => void): Command[] {
+export function exampleCommands(
+  examples: Example[],
+  open: (id: string) => void,
+  offer?: (e: Example) => void,
+): Command[] {
   const have = new Set(examples.filter((e) => !toInstall(e)).map((e) => e.id));
   const row = (e: Example, to: boolean): Command => ({
-    from: "kit", id: `example:${e.id}`, label: `Open example: ${e.name}`, menu: "examples", group: to ? EXAMPLES_TO_INSTALL : "examples",
-    meta: exampleDetail(e), run: () => (to ? offer?.(e) : open(e.id)),
+    from: "kit",
+    id: `example:${e.id}`,
+    label: `Open example: ${e.name}`,
+    menu: "examples",
+    group: to ? EXAMPLES_TO_INSTALL : "examples",
+    meta: exampleDetail(e),
+    run: () => (to ? offer?.(e) : open(e.id)),
   });
   return [
     ...examples.filter((e) => !toInstall(e)).map((e) => row(e, false)),
@@ -99,7 +119,8 @@ export const exampleLine = (e: Pick<Example, "source" | "package">) =>
   toInstall(e) ? `Installs the package ${e.package}, then opens the example` : undefined;
 
 /** The banner's package words ("optimization 0.2.0"), none for an example that came with no package. */
-export const examplePackage = (e: Pick<Example, "package" | "version">) => (e.package ? `${e.package}${e.version ? ` ${e.version}` : ""}` : undefined);
+export const examplePackage = (e: Pick<Example, "package" | "version">) =>
+  e.package ? `${e.package}${e.version ? ` ${e.version}` : ""}` : undefined;
 
 /** One thing a package adds, for ExampleOffer: its kind's words ("Simplicial toolkit", "Julia package", "Examples") and
  *  its name or a count ("optimization", "JulixOptim", "4"). */
@@ -117,10 +138,18 @@ export function offeredAddons(plan: unknown): OfferedAddon[] {
   let examples = 0;
   for (const a of list) {
     if (!a || typeof a !== "object") continue;
-    const { kind, name, state, handler } = a as { kind?: unknown; name?: unknown; state?: unknown; handler?: { label?: unknown } };
+    const { kind, name, state, handler } = a as {
+      kind?: unknown;
+      name?: unknown;
+      state?: unknown;
+      handler?: { label?: unknown };
+    };
     if (typeof kind !== "string" || typeof name !== "string") continue;
-    if (typeof state === "string" && !ADDS.has(state)) continue;  // skipped or unsupported: it wouldn't come
-    if (kind === "example") { examples++; continue; }
+    if (typeof state === "string" && !ADDS.has(state)) continue; // skipped or unsupported: it wouldn't come
+    if (kind === "example") {
+      examples++;
+      continue;
+    }
     out.push({ what: typeof handler?.label === "string" && handler.label ? handler.label : kind, name });
   }
   if (examples) out.push({ what: "Examples", name: String(examples) });
@@ -133,23 +162,34 @@ export function installOffer(extra: unknown): { package: string; version: string
   const i = extra && typeof extra === "object" ? (extra as { install?: unknown }).install : undefined;
   if (!i || typeof i !== "object") return undefined;
   const { package: pkg, version, command } = i as Record<string, unknown>;
-  return typeof pkg === "string" && typeof command === "string" ? { package: pkg, version: typeof version === "string" ? version : "", command } : undefined;
+  return typeof pkg === "string" && typeof command === "string"
+    ? { package: pkg, version: typeof version === "string" ? version : "", command }
+    : undefined;
 }
 
-export const isEnabled = (c: Command): boolean => (typeof c.enabled === "function" ? c.enabled() : c.enabled ?? true);
+export const isEnabled = (c: Command): boolean => (typeof c.enabled === "function" ? c.enabled() : (c.enabled ?? true));
 
 /** The key the command search opens with. One place to change it. */
 export const SEARCH_CHORD: Chord = { key: "k", ctrl: true };
 
 /** View › Search… (Ctrl K) for the app's registry: quiet, as Ctrl K doesn't list itself. */
 export const searchCommand = (toggle: () => void, menu = "view", group = "search"): Command => ({
-  from: "kit", id: "view.search", label: "Search…", menu, group, shortcut: "Ctrl K", chord: SEARCH_CHORD, quiet: true, run: toggle,
+  from: "kit",
+  id: "view.search",
+  label: "Search…",
+  menu,
+  group,
+  shortcut: "Ctrl K",
+  chord: SEARCH_CHORD,
+  quiet: true,
+  run: toggle,
 });
 
 type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string };
 
 /** The letter or digit a key is by its place (`KeyA` → "a", `Digit1` → "1"); null for any other key. */
-export const keyAt = (code = ""): string | null => /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code)?.slice(1).find(Boolean)?.toLowerCase() ?? null;
+export const keyAt = (code = ""): string | null =>
+  /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code)?.slice(1).find(Boolean)?.toLowerCase() ?? null;
 /** The letter or digit a key types, lower-case: its own when it is one (QWERTY, AZERTY: the key labelled A), else, with
  *  Alt, the one at its place (a Mac's Option A types "å"; AZERTY's 1 key types "&"). */
 export const keyOf = (e: { key: string; code?: string }, alt: boolean): string =>
@@ -172,7 +212,8 @@ export function describe(c: Chord): string {
 }
 
 /** The command a single stroke runs (not the first of a sequence). */
-const stroke = (commands: Command[], e: KeyLike) => commands.find((c) => c.chord && !c.chord.then && chordMatches(c.chord, e));
+const stroke = (commands: Command[], e: KeyLike) =>
+  commands.find((c) => c.chord && !c.chord.then && chordMatches(c.chord, e));
 
 /**
  * What a key does. `first` is the stroke still waiting for its second (Ctrl K of Ctrl K Ctrl O).
@@ -180,7 +221,11 @@ const stroke = (commands: Command[], e: KeyLike) => commands.find((c) => c.chord
  * command, run first when this key doesn't finish a sequence (Ctrl K then anything else: the search);
  * `wait`: this key starts a sequence, so it waits for the next one.
  */
-export function keyAction(commands: Command[], e: KeyLike, first?: KeyLike): { run?: Command; before?: Command; wait: boolean } {
+export function keyAction(
+  commands: Command[],
+  e: KeyLike,
+  first?: KeyLike,
+): { run?: Command; before?: Command; wait: boolean } {
   let before: Command | undefined;
   if (first) {
     const seq = commands.find((c) => c.chord?.then && chordMatches(c.chord, first) && chordMatches(c.chord.then, e));
@@ -222,13 +267,22 @@ export function rank(query: string, commands: Command[], menus: Menu[] = []): Co
     }
     scored.push({ c, score });
   }
-  return scored.sort((a, b) => a.score - b.score || (order.get(a.c.id) ?? 0) - (order.get(b.c.id) ?? 0)).map((s) => s.c);
+  return scored
+    .sort((a, b) => a.score - b.score || (order.get(a.c.id) ?? 0) - (order.get(b.c.id) ?? 0))
+    .map((s) => s.c);
 }
 
 /** True while the key is for a field (typing), which keeps its own keys: a kit Select's well too, as a native select. */
 export function typing(target: EventTarget | null): boolean {
   const t = target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || !!t.closest?.(".select-wrap"));
+  return (
+    !!t &&
+    (t.tagName === "INPUT" ||
+      t.tagName === "TEXTAREA" ||
+      t.tagName === "SELECT" ||
+      t.isContentEditable ||
+      !!t.closest?.(".select-wrap"))
+  );
 }
 
 /** True inside the menus and the command search, which use the keys for themselves (arrows, Enter, Space). */
@@ -249,7 +303,7 @@ export function useShortcuts(commands: Command[]) {
   useEffect(() => {
     let first: KeyLike | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const go = (c?: Command) => c && !commandsHeld() && isEnabled(c) && c.run();   // none while the window is held (ServerGone)
+    const go = (c?: Command) => c && !commandsHeld() && isEnabled(c) && c.run(); // none while the window is held (ServerGone)
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ["Control", "Meta", "Shift", "Alt"].includes(e.key)) return;
       clearTimeout(timer);
@@ -259,13 +313,26 @@ export function useShortcuts(commands: Command[]) {
       if (!a.run && !a.wait) return;
       e.preventDefault(); // not a key for the page, and not the browser's (Ctrl+K)
       if (a.wait) {
-        const held = { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey };
+        const held = {
+          key: e.key,
+          code: e.code,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          shiftKey: e.shiftKey,
+        };
         first = held;
-        timer = setTimeout(() => { first = undefined; go(stroke(latest.current, held)); }, SEQUENCE_MS);
+        timer = setTimeout(() => {
+          first = undefined;
+          go(stroke(latest.current, held));
+        }, SEQUENCE_MS);
       } else go(a.run);
     };
     window.addEventListener("keydown", onKey);
-    return () => { clearTimeout(timer); window.removeEventListener("keydown", onKey); };
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 }
 
@@ -274,7 +341,8 @@ export type OpenedExample = { id: string; name: string; to?: string; cache: bool
 
 /** The example this page opened, or null when it opened no example. */
 export function exampleFromUrl(search: string): OpenedExample | null {
-  const q = new URLSearchParams(search), id = q.get("example");
+  const q = new URLSearchParams(search),
+    id = q.get("example");
   if (!id) return null;
   const to = q.get("to");
   return { id, name: q.get("name") || id, ...(to ? { to } : {}), cache: q.get("cache") === "1" };

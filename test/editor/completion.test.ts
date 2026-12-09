@@ -9,9 +9,22 @@ import { julia, python } from "../../src/editor/lang/index.ts";
 const doc = (s: string) => Text.of(s.split("\n"));
 
 test("a completion sends the statement the cursor is in, up to the cursor", () => {
-  const src = ["using LinearAlgebra", "", "function f(x)", "    y = x + 1", "", "    # a note", "    pri", "end", "z = 1"].join("\n");
+  const src = [
+    "using LinearAlgebra",
+    "",
+    "function f(x)",
+    "    y = x + 1",
+    "",
+    "    # a note",
+    "    pri",
+    "end",
+    "z = 1",
+  ].join("\n");
   const at = src.indexOf("pri") + 3;
-  assert.deepEqual(completionText(doc(src), at), { from: src.indexOf("function"), code: src.slice(src.indexOf("function"), at) });
+  assert.deepEqual(completionText(doc(src), at), {
+    from: src.indexOf("function"),
+    code: src.slice(src.indexOf("function"), at),
+  });
   // at the margin: the line alone
   const z = src.length;
   assert.deepEqual(completionText(doc(src), z), { from: src.indexOf("z = 1"), code: "z = 1" });
@@ -33,7 +46,8 @@ function runtime() {
   const session = {
     request: async (op: string, args: Record<string, unknown>) => {
       assert.equal(op, "complete");
-      const code = args.code as string, pos = args.pos as number;
+      const code = args.code as string,
+        pos = args.pos as number;
       asked.push({ code, pos });
       const word = /[\p{L}\p{N}_]+$/u.exec(fromBytesText(code, pos))![0];
       return { matches: ["println"], start: pos - new TextEncoder().encode(word).length, end: pos };
@@ -44,9 +58,12 @@ function runtime() {
 const fromBytesText = (code: string, pos: number) => code.slice(0, fromBytes(code, pos));
 
 test("in a 4,000-line file a key sends a line, not the file, and the answer lands where it was typed", async () => {
-  const lines = Array.from({ length: 4000 }, (_, i) => (i % 10 === 0 ? `function f${i}(α)` : i % 10 === 9 ? "end" : `    y${i} = α + ${i}`));
+  const lines = Array.from({ length: 4000 }, (_, i) =>
+    i % 10 === 0 ? `function f${i}(α)` : i % 10 === 9 ? "end" : `    y${i} = α + ${i}`,
+  );
   lines.splice(2000, 0, "ψ = 1; pri");
-  const src = lines.join("\n"), at = src.indexOf("pri") + 3;
+  const src = lines.join("\n"),
+    at = src.indexOf("pri") + 3;
   for (const lang of [julia, python]) {
     const { asked, session } = runtime();
     const source = completionOf(lang, session)!;
@@ -57,7 +74,10 @@ test("in a 4,000-line file a key sends a line, not the file, and the answer land
     assert.equal(asked[0].pos, toBytes(asked[0].code, asked[0].code.length));
     assert.ok(new TextEncoder().encode(asked[0].code).length < 20, "a few bytes, not 100 KB");
     assert.equal(state.sliceDoc(r.from, r.to), "pri");
-    assert.deepEqual(r.options.map((o) => o.label), ["println"]);
+    assert.deepEqual(
+      r.options.map((o) => o.label),
+      ["println"],
+    );
   }
 });
 

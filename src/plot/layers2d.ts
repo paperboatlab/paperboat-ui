@@ -193,15 +193,19 @@ export type Plot2DLayer =
 function dashPattern(style: string | undefined, width: number, r: number): number[] {
   const w = Math.max(1, width * r);
   switch (style) {
-    case "dashed": return [6 * w, 4 * w];
-    case "dotted": return [1.5 * w, 3 * w];
-    case "dashdot": return [6 * w, 3 * w, 1.5 * w, 3 * w];
-    default: return [];
+    case "dashed":
+      return [6 * w, 4 * w];
+    case "dotted":
+      return [1.5 * w, 3 * w];
+    case "dashdot":
+      return [6 * w, 3 * w, 1.5 * w, 3 * w];
+    default:
+      return [];
   }
 }
 
 const atColor = (c: string | readonly string[] | undefined, i: number, fallback = seriesColor(0)): string =>
-  Array.isArray(c) ? (c[i % c.length] ?? fallback) : (typeof c === "string" ? c : fallback);
+  Array.isArray(c) ? (c[i % c.length] ?? fallback) : typeof c === "string" ? c : fallback;
 
 /** Draw a marker symbol at canvas coordinates `(cx, cy)`. */
 export function drawMarkerSymbol(
@@ -214,8 +218,18 @@ export function drawMarkerSymbol(
   stroke: string,
   strokeWidth: number,
 ): void {
-  const shape = marker === "square" ? "s" : marker === "diamond" ? "d" : marker === "pentagram" ? "p"
-    : marker === "hexagram" ? "h" : marker === "none" ? "" : marker;
+  const shape =
+    marker === "square"
+      ? "s"
+      : marker === "diamond"
+        ? "d"
+        : marker === "pentagram"
+          ? "p"
+          : marker === "hexagram"
+            ? "h"
+            : marker === "none"
+              ? ""
+              : marker;
   if (!shape) return;
   const r = Math.max(1, radius);
   const poly = (n: number, rot: number) => {
@@ -224,7 +238,8 @@ export function drawMarkerSymbol(
       const a = rot + (k * 2 * Math.PI) / n;
       const px = cx + Math.cos(a) * r;
       const py = cy + Math.sin(a) * r;
-      if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      if (k) ctx.lineTo(px, py);
+      else ctx.moveTo(px, py);
     }
     ctx.closePath();
   };
@@ -235,19 +250,28 @@ export function drawMarkerSymbol(
   if (strokeOnly) {
     ctx.beginPath();
     if (shape === "+") {
-      ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
-      ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
+      ctx.moveTo(cx - r, cy);
+      ctx.lineTo(cx + r, cy);
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx, cy + r);
     } else if (shape === "x") {
-      ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r);
-      ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r);
+      ctx.moveTo(cx - r, cy - r);
+      ctx.lineTo(cx + r, cy + r);
+      ctx.moveTo(cx + r, cy - r);
+      ctx.lineTo(cx - r, cy + r);
     } else if (shape === "*") {
-      ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
-      ctx.moveTo(cx - r * 0.5, cy - r * 0.87); ctx.lineTo(cx + r * 0.5, cy + r * 0.87);
-      ctx.moveTo(cx - r * 0.5, cy + r * 0.87); ctx.lineTo(cx + r * 0.5, cy - r * 0.87);
+      ctx.moveTo(cx - r, cy);
+      ctx.lineTo(cx + r, cy);
+      ctx.moveTo(cx - r * 0.5, cy - r * 0.87);
+      ctx.lineTo(cx + r * 0.5, cy + r * 0.87);
+      ctx.moveTo(cx - r * 0.5, cy + r * 0.87);
+      ctx.lineTo(cx + r * 0.5, cy - r * 0.87);
     } else if (shape === "_") {
-      ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
+      ctx.moveTo(cx - r, cy);
+      ctx.lineTo(cx + r, cy);
     } else {
-      ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx, cy + r);
     }
     ctx.stroke();
     return;
@@ -295,12 +319,22 @@ function strokePolyline(
   ctx.beginPath();
   let pen = false;
   for (let i = 0; i < n; i++) {
-    const xv = x[i], yv = y[i];
-    if (!Number.isFinite(xv) || !Number.isFinite(yv)) { pen = false; continue; }
+    const xv = x[i],
+      yv = y[i];
+    if (!Number.isFinite(xv) || !Number.isFinite(yv)) {
+      pen = false;
+      continue;
+    }
     const px = u.valToPos(xv, "x", true);
     const py = u.valToPos(yv, yScale, true);
-    if (!Number.isFinite(px) || !Number.isFinite(py)) { pen = false; continue; }
-    if (!pen) { ctx.moveTo(px, py); pen = true; } else ctx.lineTo(px, py);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) {
+      pen = false;
+      continue;
+    }
+    if (!pen) {
+      ctx.moveTo(px, py);
+      pen = true;
+    } else ctx.lineTo(px, py);
   }
   ctx.stroke();
   ctx.restore();
@@ -313,7 +347,7 @@ function isUniformGrid(edges: NumericArray): boolean {
   if (!Number.isFinite(d0) || d0 === 0) return false;
   const tol = Math.abs(d0) * 1e-3;
   for (let i = 2; i < n; i++) {
-    if (Math.abs((edges[i] - edges[i - 1]) - d0) > tol) return false;
+    if (Math.abs(edges[i] - edges[i - 1] - d0) > tol) return false;
   }
   return true;
 }
@@ -390,14 +424,16 @@ export function drawPlotLayers(
     if (layer.kind === "heatmap" || layer.kind === "image") {
       if (!layer.nx || !layer.ny || layer.xe.length < 2 || layer.ye.length < 2) return;
       if (layer.kind === "heatmap" && (xLog || yLog || !isUniformGrid(layer.xe) || !isUniformGrid(layer.ye))) {
-        const lo = layer.colorrange[0], span = layer.colorrange[1] - lo || 1;
+        const lo = layer.colorrange[0],
+          span = layer.colorrange[1] - lo || 1;
         ctx.save();
         ctx.globalAlpha = layer.alpha ?? 1;
         for (let j = 0; j < layer.ny; j++) {
           const py0 = u.valToPos(layer.ye[j], ys, true);
           const py1 = u.valToPos(layer.ye[j + 1], ys, true);
           if (!Number.isFinite(py0) || !Number.isFinite(py1)) continue;
-          const yTop = Math.min(py0, py1), yH = Math.max(1, Math.abs(py1 - py0));
+          const yTop = Math.min(py0, py1),
+            yH = Math.max(1, Math.abs(py1 - py0));
           for (let i = 0; i < layer.nx; i++) {
             const v = layer.z[j * layer.nx + i];
             if (!Number.isFinite(v)) continue;
@@ -414,9 +450,10 @@ export function drawPlotLayers(
       }
       let off = cache.get(layer);
       if (!off) {
-        off = layer.kind === "heatmap"
-          ? buildHeatmapCanvas(layer.nx, layer.ny, layer.z, layer.colormap, layer.colorrange, layer.alpha ?? 1)
-          : buildRgbaCanvas(layer.nx, layer.ny, layer.rgba);
+        off =
+          layer.kind === "heatmap"
+            ? buildHeatmapCanvas(layer.nx, layer.ny, layer.z, layer.colormap, layer.colorrange, layer.alpha ?? 1)
+            : buildRgbaCanvas(layer.nx, layer.ny, layer.rgba);
         cache.set(layer, off);
       }
       const x0 = u.valToPos(layer.xe[0], "x", true);
@@ -439,8 +476,10 @@ export function drawPlotLayers(
           if (poly.length < 6) continue;
           ctx.beginPath();
           for (let i = 0; i < poly.length; i += 2) {
-            const px = u.valToPos(poly[i], "x", true), py = u.valToPos(poly[i + 1], ys, true);
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            const px = u.valToPos(poly[i], "x", true),
+              py = u.valToPos(poly[i + 1], ys, true);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
           }
           ctx.closePath();
           ctx.fill();
@@ -492,14 +531,26 @@ export function drawPlotLayers(
       ctx.fillStyle = layer.color ?? "rgba(0, 114, 189, 0.25)";
       let start = 0;
       while (start < n) {
-        while (start < n && (!Number.isFinite(layer.x[start]) || !Number.isFinite(layer.lo[start]) || !Number.isFinite(layer.hi[start]))) start++;
+        while (
+          start < n &&
+          (!Number.isFinite(layer.x[start]) || !Number.isFinite(layer.lo[start]) || !Number.isFinite(layer.hi[start]))
+        )
+          start++;
         let end = start;
-        while (end < n && Number.isFinite(layer.x[end]) && Number.isFinite(layer.lo[end]) && Number.isFinite(layer.hi[end])) end++;
+        while (
+          end < n &&
+          Number.isFinite(layer.x[end]) &&
+          Number.isFinite(layer.lo[end]) &&
+          Number.isFinite(layer.hi[end])
+        )
+          end++;
         if (end - start >= 2) {
           ctx.beginPath();
           for (let i = start; i < end; i++) {
-            const px = u.valToPos(layer.x[i], "x", true), py = u.valToPos(layer.hi[i], ys, true);
-            if (i === start) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            const px = u.valToPos(layer.x[i], "x", true),
+              py = u.valToPos(layer.hi[i], ys, true);
+            if (i === start) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
           }
           for (let i = end - 1; i >= start; i--) {
             ctx.lineTo(u.valToPos(layer.x[i], "x", true), u.valToPos(layer.lo[i], ys, true));
@@ -525,25 +576,41 @@ export function drawPlotLayers(
           const baseY = u.valToPos(layer.baseline, ys, true);
           ctx.beginPath();
           ctx.moveTo(u.valToPos(layer.x[start], "x", true), baseY);
-          for (let i = start; i < end; i++) ctx.lineTo(u.valToPos(layer.x[i], "x", true), u.valToPos(layer.y[i], ys, true));
+          for (let i = start; i < end; i++)
+            ctx.lineTo(u.valToPos(layer.x[i], "x", true), u.valToPos(layer.y[i], ys, true));
           ctx.lineTo(u.valToPos(layer.x[end - 1], "x", true), baseY);
           ctx.closePath();
           ctx.fill();
         }
         start = end + 1;
       }
-      if ((layer.linewidth ?? 1) > 0) strokePolyline(ctx, u, layer.x, layer.y, ys, layer.color ?? seriesColor(0), layer.linewidth ?? 1.5, layer.linestyle, r);
+      if ((layer.linewidth ?? 1) > 0)
+        strokePolyline(
+          ctx,
+          u,
+          layer.x,
+          layer.y,
+          ys,
+          layer.color ?? seriesColor(0),
+          layer.linewidth ?? 1.5,
+          layer.linestyle,
+          r,
+        );
       return;
     }
 
     if (layer.kind === "barplot" || layer.kind === "hist") {
       const n = Math.min(layer.x0.length, layer.x1.length, layer.y0.length, layer.y1.length);
       for (let i = 0; i < n; i++) {
-        const px0 = u.valToPos(layer.x0[i], "x", true), px1 = u.valToPos(layer.x1[i], "x", true);
-        const py0 = u.valToPos(layer.y0[i], ys, true), py1 = u.valToPos(layer.y1[i], ys, true);
+        const px0 = u.valToPos(layer.x0[i], "x", true),
+          px1 = u.valToPos(layer.x1[i], "x", true);
+        const py0 = u.valToPos(layer.y0[i], ys, true),
+          py1 = u.valToPos(layer.y1[i], ys, true);
         if (!Number.isFinite(px0) || !Number.isFinite(px1) || !Number.isFinite(py0) || !Number.isFinite(py1)) continue;
-        const rx = Math.min(px0, px1), ry = Math.min(py0, py1);
-        const rw = Math.max(0.5, Math.abs(px1 - px0)), rh = Math.max(0.5, Math.abs(py1 - py0));
+        const rx = Math.min(px0, px1),
+          ry = Math.min(py0, py1);
+        const rw = Math.max(0.5, Math.abs(px1 - px0)),
+          rh = Math.max(0.5, Math.abs(py1 - py0));
         ctx.fillStyle = atColor(layer.color, i);
         ctx.fillRect(rx, ry, rw, rh);
         if ((layer.strokewidth ?? 0) > 0 && layer.strokecolor && layer.strokecolor !== "transparent") {
@@ -560,11 +627,16 @@ export function drawPlotLayers(
       if (n < 3) return;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
-        const px = u.valToPos(layer.x[i], "x", true), py = u.valToPos(layer.y[i], ys, true);
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        const px = u.valToPos(layer.x[i], "x", true),
+          py = u.valToPos(layer.y[i], ys, true);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
       ctx.closePath();
-      if (layer.color && layer.color !== "transparent") { ctx.fillStyle = layer.color; ctx.fill(); }
+      if (layer.color && layer.color !== "transparent") {
+        ctx.fillStyle = layer.color;
+        ctx.fill();
+      }
       if ((layer.strokewidth ?? 0) > 0 && layer.strokecolor && layer.strokecolor !== "transparent") {
         ctx.strokeStyle = layer.strokecolor;
         ctx.lineWidth = (layer.strokewidth ?? 1) * r;
@@ -584,19 +656,25 @@ export function drawPlotLayers(
           const py = u.valToPos(layer.y[i], ys, true);
           const p0 = u.valToPos(layer.x[i] - layer.low[i], "x", true);
           const p1 = u.valToPos(layer.x[i] + layer.high[i], "x", true);
-          ctx.moveTo(p0, py); ctx.lineTo(p1, py);
+          ctx.moveTo(p0, py);
+          ctx.lineTo(p1, py);
           if (halfW > 0) {
-            ctx.moveTo(p0, py - halfW); ctx.lineTo(p0, py + halfW);
-            ctx.moveTo(p1, py - halfW); ctx.lineTo(p1, py + halfW);
+            ctx.moveTo(p0, py - halfW);
+            ctx.lineTo(p0, py + halfW);
+            ctx.moveTo(p1, py - halfW);
+            ctx.lineTo(p1, py + halfW);
           }
         } else {
           const px = u.valToPos(layer.x[i], "x", true);
           const p0 = u.valToPos(layer.y[i] - layer.low[i], ys, true);
           const p1 = u.valToPos(layer.y[i] + layer.high[i], ys, true);
-          ctx.moveTo(px, p0); ctx.lineTo(px, p1);
+          ctx.moveTo(px, p0);
+          ctx.lineTo(px, p1);
           if (halfW > 0) {
-            ctx.moveTo(px - halfW, p0); ctx.lineTo(px + halfW, p0);
-            ctx.moveTo(px - halfW, p1); ctx.lineTo(px + halfW, p1);
+            ctx.moveTo(px - halfW, p0);
+            ctx.lineTo(px + halfW, p0);
+            ctx.moveTo(px - halfW, p1);
+            ctx.lineTo(px + halfW, p1);
           }
         }
         ctx.stroke();
@@ -610,8 +688,10 @@ export function drawPlotLayers(
       ctx.lineWidth = (layer.linewidth ?? 1.5) * r;
       ctx.setLineDash(dashPattern(layer.linestyle, layer.linewidth ?? 1.5, r));
       for (let i = 0; i + 1 < n; i += 2) {
-        const x0 = u.valToPos(layer.x[i], "x", true), y0 = u.valToPos(layer.y[i], ys, true);
-        const x1 = u.valToPos(layer.x[i + 1], "x", true), y1 = u.valToPos(layer.y[i + 1], ys, true);
+        const x0 = u.valToPos(layer.x[i], "x", true),
+          y0 = u.valToPos(layer.y[i], ys, true);
+        const x1 = u.valToPos(layer.x[i + 1], "x", true),
+          y1 = u.valToPos(layer.y[i + 1], ys, true);
         if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) continue;
         ctx.strokeStyle = atColor(layer.color, i);
         ctx.beginPath();
@@ -629,7 +709,8 @@ export function drawPlotLayers(
       ctx.setLineDash(dashPattern(layer.linestyle, layer.linewidth ?? 1.5, r));
       for (let i = 0; i < layer.values.length; i++) {
         ctx.strokeStyle = atColor(layer.color, i);
-        const loF = layer.min[i] ?? 0, hiF = layer.max[i] ?? 1;
+        const loF = layer.min[i] ?? 0,
+          hiF = layer.max[i] ?? 1;
         ctx.beginPath();
         if (layer.kind === "hlines") {
           const py = u.valToPos(layer.values[i], ys, true);
@@ -647,11 +728,13 @@ export function drawPlotLayers(
     }
 
     if (layer.kind === "ablines") {
-      const xMin = u.scales.x.min ?? 0, xMax = u.scales.x.max ?? 1;
+      const xMin = u.scales.x.min ?? 0,
+        xMax = u.scales.x.max ?? 1;
       ctx.save();
       ctx.lineWidth = (layer.linewidth ?? 1.5) * r;
       ctx.setLineDash(dashPattern(layer.linestyle, layer.linewidth ?? 1.5, r));
-      const px0 = u.valToPos(xMin, "x", true), px1 = u.valToPos(xMax, "x", true);
+      const px0 = u.valToPos(xMin, "x", true),
+        px1 = u.valToPos(xMax, "x", true);
       for (let i = 0; i < Math.min(layer.a.length, layer.b.length); i++) {
         ctx.strokeStyle = atColor(layer.color, i);
         ctx.beginPath();
@@ -672,8 +755,10 @@ export function drawPlotLayers(
         ctx.setLineDash(dashPattern(layer.trunklinestyle, layer.trunkwidth ?? 1, r));
         ctx.beginPath();
         for (let i = 0; i < n; i++) {
-          const px = u.valToPos(layer.x[i], "x", true), pb = u.valToPos(layer.baseline[i], ys, true);
-          if (i === 0) ctx.moveTo(px, pb); else ctx.lineTo(px, pb);
+          const px = u.valToPos(layer.x[i], "x", true),
+            pb = u.valToPos(layer.baseline[i], ys, true);
+          if (i === 0) ctx.moveTo(px, pb);
+          else ctx.lineTo(px, pb);
         }
         ctx.stroke();
         ctx.restore();
@@ -695,9 +780,19 @@ export function drawPlotLayers(
       ctx.restore();
       const mr = ((layer.markersize ?? 6) * r) / 2;
       for (let i = 0; i < n; i++) {
-        const px = u.valToPos(layer.x[i], "x", true), py = u.valToPos(layer.y[i], ys, true);
+        const px = u.valToPos(layer.x[i], "x", true),
+          py = u.valToPos(layer.y[i], ys, true);
         if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-        drawMarkerSymbol(ctx, layer.marker || "o", px, py, mr, atColor(layer.color, i), layer.strokecolor ?? token("--surface-raised", "#ffffff"), (layer.strokewidth ?? 1) * r);
+        drawMarkerSymbol(
+          ctx,
+          layer.marker || "o",
+          px,
+          py,
+          mr,
+          atColor(layer.color, i),
+          layer.strokecolor ?? token("--surface-raised", "#ffffff"),
+          (layer.strokewidth ?? 1) * r,
+        );
       }
       return;
     }
@@ -708,23 +803,32 @@ export function drawPlotLayers(
         if (layer.marker) {
           const mr = ((layer.markersize ?? 5) * r) / 2;
           for (let i = 0; i < Math.min(layer.x.length, s.y.length); i++) {
-            const px = u.valToPos(layer.x[i], "x", true), py = u.valToPos(s.y[i], ys, true);
-            if (Number.isFinite(px) && Number.isFinite(py)) drawMarkerSymbol(ctx, layer.marker, px, py, mr, s.color, "#fff", 0.75 * r);
+            const px = u.valToPos(layer.x[i], "x", true),
+              py = u.valToPos(s.y[i], ys, true);
+            if (Number.isFinite(px) && Number.isFinite(py))
+              drawMarkerSymbol(ctx, layer.marker, px, py, mr, s.color, "#fff", 0.75 * r);
           }
         }
       }
       return;
     }
 
-    if (layer.kind === "lines" || layer.kind === "stairs" || layer.kind === "scatter" || layer.kind === "scatterlines") {
+    if (
+      layer.kind === "lines" ||
+      layer.kind === "stairs" ||
+      layer.kind === "scatter" ||
+      layer.kind === "scatterlines"
+    ) {
       if (layer.kind !== "scatter") {
         if (layer.colors && layer.colors.length >= layer.x.length) {
           const n = Math.min(layer.x.length, layer.y.length);
           ctx.save();
           ctx.lineWidth = Math.max(0.75, (layer.linewidth ?? 1.5) * r);
           for (let i = 0; i + 1 < n; i++) {
-            const x0 = u.valToPos(layer.x[i], "x", true), y0 = u.valToPos(layer.y[i], ys, true);
-            const x1 = u.valToPos(layer.x[i + 1], "x", true), y1 = u.valToPos(layer.y[i + 1], ys, true);
+            const x0 = u.valToPos(layer.x[i], "x", true),
+              y0 = u.valToPos(layer.y[i], ys, true);
+            const x1 = u.valToPos(layer.x[i + 1], "x", true),
+              y1 = u.valToPos(layer.y[i + 1], ys, true);
             if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) continue;
             ctx.strokeStyle = layer.colors[i] ?? layer.color ?? seriesColor(0);
             ctx.beginPath();
@@ -734,7 +838,17 @@ export function drawPlotLayers(
           }
           ctx.restore();
         } else {
-          strokePolyline(ctx, u, layer.x, layer.y, ys, layer.color ?? seriesColor(0), layer.linewidth ?? 1.5, layer.linestyle, r);
+          strokePolyline(
+            ctx,
+            u,
+            layer.x,
+            layer.y,
+            ys,
+            layer.color ?? seriesColor(0),
+            layer.linewidth ?? 1.5,
+            layer.linestyle,
+            r,
+          );
         }
       }
       if (layer.kind === "scatter" || layer.kind === "scatterlines") {
@@ -743,9 +857,14 @@ export function drawPlotLayers(
         const sw = (layer.strokewidth ?? 0.5) * r;
         const sc = layer.strokecolor ?? "transparent";
         for (let i = 0; i < n; i++) {
-          const px = u.valToPos(layer.x[i], "x", true), py = u.valToPos(layer.y[i], ys, true);
+          const px = u.valToPos(layer.x[i], "x", true),
+            py = u.valToPos(layer.y[i], ys, true);
           if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-          const sz = Array.isArray(layer.markersize) ? (layer.markersize[i] ?? 6) : (typeof layer.markersize === "number" ? layer.markersize : 6);
+          const sz = Array.isArray(layer.markersize)
+            ? (layer.markersize[i] ?? 6)
+            : typeof layer.markersize === "number"
+              ? layer.markersize
+              : 6;
           const fill = atColor(layer.markercolor ?? layer.colors ?? layer.color, i);
           drawMarkerSymbol(ctx, marker, px, py, (sz * r) / 2, fill, sc, sw);
         }
@@ -772,8 +891,10 @@ export function drawPlotLayers(
     }
 
     if (layer.kind === "annotation") {
-      const px0 = u.valToPos(layer.xt, "x", true), py0 = u.valToPos(layer.yt, ys, true);
-      const px1 = u.valToPos(layer.x, "x", true), py1 = u.valToPos(layer.y, ys, true);
+      const px0 = u.valToPos(layer.xt, "x", true),
+        py0 = u.valToPos(layer.yt, ys, true);
+      const px1 = u.valToPos(layer.x, "x", true),
+        py1 = u.valToPos(layer.y, ys, true);
       if (!Number.isFinite(px0) || !Number.isFinite(py0) || !Number.isFinite(px1) || !Number.isFinite(py1)) return;
       const col = layer.color ?? token("--text", "#161616");
       ctx.save();
@@ -806,45 +927,90 @@ export function drawPlotLayers(
 }
 
 /** Find finite `[xMin, xMax, yMin, yMax]` bounds covered by layers (used when axes limits are absent). */
-export function layersBounds(layers: readonly Plot2DLayer[], secondaryY = false): { x: [number, number] | null; y: [number, number] | null } {
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+export function layersBounds(
+  layers: readonly Plot2DLayer[],
+  secondaryY = false,
+): { x: [number, number] | null; y: [number, number] | null } {
+  let x0 = Infinity,
+    x1 = -Infinity,
+    y0 = Infinity,
+    y1 = -Infinity;
   const eatX = (arr?: NumericArray) => {
     if (!arr) return;
-    for (let i = 0; i < arr.length; i++) { const v = arr[i]; if (Number.isFinite(v)) { if (v < x0) x0 = v; if (v > x1) x1 = v; } }
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (Number.isFinite(v)) {
+        if (v < x0) x0 = v;
+        if (v > x1) x1 = v;
+      }
+    }
   };
   const eatY = (arr?: NumericArray) => {
     if (!arr) return;
-    for (let i = 0; i < arr.length; i++) { const v = arr[i]; if (Number.isFinite(v)) { if (v < y0) y0 = v; if (v > y1) y1 = v; } }
+    for (let i = 0; i < arr.length; i++) {
+      const v = arr[i];
+      if (Number.isFinite(v)) {
+        if (v < y0) y0 = v;
+        if (v > y1) y1 = v;
+      }
+    }
   };
   for (const l of layers) {
     if (l.hidden || !!l.secondaryY !== secondaryY) continue;
-    if ("x" in l && "y" in l && l.x && l.y && typeof (l.x as NumericArray).length === "number" && typeof (l.y as NumericArray).length === "number") {
+    if (
+      "x" in l &&
+      "y" in l &&
+      l.x &&
+      l.y &&
+      typeof (l.x as NumericArray).length === "number" &&
+      typeof (l.y as NumericArray).length === "number"
+    ) {
       eatX(l.x as NumericArray);
       eatY(l.y as NumericArray);
     } else if (l.kind === "heatmap" || l.kind === "image") {
-      eatX(l.xe); eatY(l.ye);
+      eatX(l.xe);
+      eatY(l.ye);
     } else if (l.kind === "barplot" || l.kind === "hist") {
-      eatX(l.x0); eatX(l.x1); eatY(l.y0); eatY(l.y1);
+      eatX(l.x0);
+      eatX(l.x1);
+      eatY(l.y0);
+      eatY(l.y1);
     } else if (l.kind === "band") {
-      eatX(l.x); eatY(l.lo); eatY(l.hi);
+      eatX(l.x);
+      eatY(l.lo);
+      eatY(l.hi);
     } else if (l.kind === "series" || l.kind === "multiline") {
       eatX(l.x);
       for (const s of l.series) eatY(s.y);
     } else if (l.kind === "contour") {
       for (const g of l.groups) {
         for (let i = 0; i + 1 < g.coords.length; i += 2) {
-          const xv = g.coords[i], yv = g.coords[i + 1];
-          if (Number.isFinite(xv)) { if (xv < x0) x0 = xv; if (xv > x1) x1 = xv; }
-          if (Number.isFinite(yv)) { if (yv < y0) y0 = yv; if (yv > y1) y1 = yv; }
+          const xv = g.coords[i],
+            yv = g.coords[i + 1];
+          if (Number.isFinite(xv)) {
+            if (xv < x0) x0 = xv;
+            if (xv > x1) x1 = xv;
+          }
+          if (Number.isFinite(yv)) {
+            if (yv < y0) y0 = yv;
+            if (yv > y1) y1 = yv;
+          }
         }
       }
     } else if (l.kind === "contourf") {
       for (const b of l.bands) {
         for (const poly of b.polygons) {
           for (let i = 0; i + 1 < poly.length; i += 2) {
-            const xv = poly[i], yv = poly[i + 1];
-            if (Number.isFinite(xv)) { if (xv < x0) x0 = xv; if (xv > x1) x1 = xv; }
-            if (Number.isFinite(yv)) { if (yv < y0) y0 = yv; if (yv > y1) y1 = yv; }
+            const xv = poly[i],
+              yv = poly[i + 1];
+            if (Number.isFinite(xv)) {
+              if (xv < x0) x0 = xv;
+              if (xv > x1) x1 = xv;
+            }
+            if (Number.isFinite(yv)) {
+              if (yv < y0) y0 = yv;
+              if (yv > y1) y1 = yv;
+            }
           }
         }
       }
@@ -861,8 +1027,9 @@ function findCellIndex(edges: NumericArray, v: number): number {
   if (n <= 0) return -1;
   const asc = edges[n] >= edges[0];
   for (let i = 0; i < n; i++) {
-    const a = edges[i], b = edges[i + 1];
-    if (asc ? (v >= a && v <= b) : (v <= a && v >= b)) return i;
+    const a = edges[i],
+      b = edges[i + 1];
+    if (asc ? v >= a && v <= b : v <= a && v >= b) return i;
   }
   return -1;
 }
@@ -891,13 +1058,22 @@ export function sampleLayersHover(
   let best: { x: number; y: number; label?: string; dist: number } | null = null;
   layers.forEach((l, idx) => {
     if (l.hidden || hidden.has(idx)) return;
-    if (l.kind === "lines" || l.kind === "stairs" || l.kind === "scatter" || l.kind === "scatterlines" || l.kind === "area" || l.kind === "stem") {
+    if (
+      l.kind === "lines" ||
+      l.kind === "stairs" ||
+      l.kind === "scatter" ||
+      l.kind === "scatterlines" ||
+      l.kind === "area" ||
+      l.kind === "stem"
+    ) {
       const hit = nearestSample(l.x, l.y, targetX, targetY, xSpan, ySpan);
-      if (hit && (!best || hit.dist < best.dist)) best = { x: hit.x, y: hit.y, label: l.label || undefined, dist: hit.dist };
+      if (hit && (!best || hit.dist < best.dist))
+        best = { x: hit.x, y: hit.y, label: l.label || undefined, dist: hit.dist };
     } else if (l.kind === "series" || l.kind === "multiline") {
       for (const s of l.series) {
         const hit = nearestSample(l.x, s.y, targetX, targetY, xSpan, ySpan);
-        if (hit && (!best || hit.dist < best.dist)) best = { x: hit.x, y: hit.y, label: s.label || l.label || undefined, dist: hit.dist };
+        if (hit && (!best || hit.dist < best.dist))
+          best = { x: hit.x, y: hit.y, label: s.label || l.label || undefined, dist: hit.dist };
       }
     }
   });
@@ -918,7 +1094,14 @@ export function sampleLayersAtX(
   const out: { label: string; color: string; yA: number | null; yB: number | null }[] = [];
   layers.forEach((l, idx) => {
     if (l.hidden || hidden.has(idx)) return;
-    if (l.kind === "lines" || l.kind === "stairs" || l.kind === "scatter" || l.kind === "scatterlines" || l.kind === "area" || l.kind === "stem") {
+    if (
+      l.kind === "lines" ||
+      l.kind === "stairs" ||
+      l.kind === "scatter" ||
+      l.kind === "scatterlines" ||
+      l.kind === "area" ||
+      l.kind === "stem"
+    ) {
       const colors = (l as { colors?: string[] }).colors;
       out.push({
         label: l.label || `y${out.length + 1}`,

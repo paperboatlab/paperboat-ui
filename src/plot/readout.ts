@@ -39,7 +39,7 @@ function gridOf(text: string): Grid {
   let moreColumns = false;
   const rows = lines.map((line) => {
     const cells = line.split(", ");
-    if (cells[cells.length - 1] === "…") (cells.pop(), (moreColumns = true));
+    if (cells[cells.length - 1] === "…") cells.pop(), (moreColumns = true);
     return cells;
   });
   return { rows, moreColumns, moreRows };

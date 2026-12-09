@@ -48,8 +48,14 @@ export function texToMath(source: string): string {
   const styleCommand = (style: string) => (style === "bf" ? "mathbf" : style === "rm" ? "mathrm" : "mathit");
   let s = source
     .replace(/\\fontname\s*\{[^}]*\}/g, "")
-    .replace(/\{\\(bf|it|rm|sl)\s+([^{}]*)\}/g, (_m, style: string, body: string) => `\\${styleCommand(style)}{${body}}`)
-    .replace(/\\(bf|it|rm|sl)\s*\{([^{}]*)\}/g, (_m, style: string, body: string) => `\\${styleCommand(style)}{${body}}`);
+    .replace(
+      /\{\\(bf|it|rm|sl)\s+([^{}]*)\}/g,
+      (_m, style: string, body: string) => `\\${styleCommand(style)}{${body}}`,
+    )
+    .replace(
+      /\\(bf|it|rm|sl)\s*\{([^{}]*)\}/g,
+      (_m, style: string, body: string) => `\\${styleCommand(style)}{${body}}`,
+    );
   let out = "";
   let plain = "";
   const flush = () => {
@@ -67,7 +73,12 @@ export function texToMath(source: string): string {
         while (j < s.length && /[A-Za-z]/.test(s[j])) j++;
         const name = s.slice(i + 1, j);
         // \frac, \sqrt, \color, \overline and friends take one or two arguments.
-        const takes = /^(frac|dfrac|tfrac|binom|sqrt|color|textcolor|overline|underline|hat|bar|vec|dot|ddot|tilde|mathrm|mathbf|mathit|operatorname)$/.test(name) ? 3 : 1;
+        const takes =
+          /^(frac|dfrac|tfrac|binom|sqrt|color|textcolor|overline|underline|hat|bar|vec|dot|ddot|tilde|mathrm|mathbf|mathit|operatorname)$/.test(
+            name,
+          )
+            ? 3
+            : 1;
         let token = `\\${name}`;
         for (let n = 0; n < takes && (s[j] === "{" || s[j] === "["); n++) {
           const [arg, end] = argument(s, j);
@@ -124,16 +135,25 @@ function latexParts(source: string): Array<{ text: string; math: boolean }> {
 /** The math as HTML, or nothing (it shows as written) while KaTeX loads: TexText draws again once it has. */
 const katexHtml = (math: string): string | undefined => {
   const k = katexNow();
-  if (!k) { void loadKatex().catch(() => {}); return undefined; }
+  if (!k) {
+    void loadKatex().catch(() => {});
+    return undefined;
+  }
   return k.figureHtml(math);
 };
 
 /** The parts of a MATLAB string, each either plain or KaTeX HTML. A part that is math says so (`math`);
  *  its `html` is missing until KaTeX has loaded (`loadMath()`), and its text shows as written. */
-export function texParts(text: string, interpreter: Interpreter = "tex"): Array<{ text: string; html?: string; math?: true }> {
+export function texParts(
+  text: string,
+  interpreter: Interpreter = "tex",
+): Array<{ text: string; html?: string; math?: true }> {
   if (!text) return [];
   if (interpreter === "none") return [{ text }];
-  const math = (text: string, tex: string) => { const html = katexHtml(tex); return html === undefined ? { text, math: true as const } : { text, html, math: true as const }; };
+  const math = (text: string, tex: string) => {
+    const html = katexHtml(tex);
+    return html === undefined ? { text, math: true as const } : { text, html, math: true as const };
+  };
   if (interpreter === "latex") {
     const parts = latexParts(text);
     if (parts.some((p) => p.math)) return parts.map((p) => (p.math ? math(p.text, p.text) : { text: p.text }));

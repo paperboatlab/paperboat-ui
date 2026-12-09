@@ -6,7 +6,10 @@ const num = (v: number) => String(+v.toFixed(4));
 
 /** `text` (numbers split by spaces or commas) as a polynomial in `x`; the text itself when it isn't numbers. */
 export function polynomial(text: string, x = "s"): string {
-  const cs = text.trim().split(/[\s,]+/).map(Number);
+  const cs = text
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
   if (!text.trim() || cs.some((c) => !Number.isFinite(c))) return text;
   const terms: string[] = [];
   cs.forEach((c, i) => {

@@ -24,13 +24,24 @@ export function TexText({ text = "", interpreter = "tex", className, as = "span"
   useEffect(() => {
     if (!waiting) return;
     let live = true;
-    loadMath().then(() => { if (live) setLoaded(true); }, () => {});
-    return () => { live = false; };
+    loadMath().then(
+      () => {
+        if (live) setLoaded(true);
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
   }, [waiting]);
   const children = parts.map((part, index) =>
     part.html !== undefined
       ? createElement("span", { key: index, className: "pb-tex-math", dangerouslySetInnerHTML: { __html: part.html } })
       : createElement(Fragment, { key: index }, part.text),
   );
-  return createElement(as, { className: ["pb-tex", className].filter(Boolean).join(" "), "aria-label": text }, ...children);
+  return createElement(
+    as,
+    { className: ["pb-tex", className].filter(Boolean).join(" "), "aria-label": text },
+    ...children,
+  );
 }

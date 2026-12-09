@@ -3,18 +3,37 @@ import { test } from "node:test";
 import type { FileEntry } from "../src/files/FileTree.tsx";
 import { byParent, folderOf, hubStatus, hubWhere, pickable, saveName, type Hub } from "../src/hub/hub.ts";
 
-const E = (path: string, kind: "file" | "folder" = "file"): FileEntry => ({ path, name: path.split("/").pop()!, depth: path.split("/").length - 1, kind });
+const E = (path: string, kind: "file" | "folder" = "file"): FileEntry => ({
+  path,
+  name: path.split("/").pop()!,
+  depth: path.split("/").length - 1,
+  kind,
+});
 const tree = [
-  E(".malachite", "folder"), E(".malachite/hub.toml"),
-  E("notes", "folder"), E("notes/step.md"),
-  E("projects", "folder"), E("projects/pendulum", "folder"), E("projects/pendulum/pendulum.psf"), E("projects/pendulum/cart-pole.pst"), E("projects/pendulum/params.csv"),
-  E("runs", "folder"), E("runs/2026-11-25", "folder"), E("runs/2026-11-25/samples.csv"),
+  E(".malachite", "folder"),
+  E(".malachite/hub.toml"),
+  E("notes", "folder"),
+  E("notes/step.md"),
+  E("projects", "folder"),
+  E("projects/pendulum", "folder"),
+  E("projects/pendulum/pendulum.psf"),
+  E("projects/pendulum/cart-pole.pst"),
+  E("projects/pendulum/params.csv"),
+  E("runs", "folder"),
+  E("runs/2026-11-25", "folder"),
+  E("runs/2026-11-25/samples.csv"),
   E("Top.PSF"),
 ];
 const paths = (rows: FileEntry[]) => rows.map((r) => r.path);
 
 test("the picker shows only what the app opens, and the folders that hold it", () => {
-  assert.deepEqual(paths(pickable(tree, ["psf", "pst"])), ["projects", "projects/pendulum", "projects/pendulum/pendulum.psf", "projects/pendulum/cart-pole.pst", "Top.PSF"]);
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"])), [
+    "projects",
+    "projects/pendulum",
+    "projects/pendulum/pendulum.psf",
+    "projects/pendulum/cart-pole.pst",
+    "Top.PSF",
+  ]);
 });
 
 test("All files shows everything but the hub's own folder", () => {
@@ -24,15 +43,29 @@ test("All files shows everything but the hub's own folder", () => {
 });
 
 test("finding keeps the matches and the folders on their way", () => {
-  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "cart")), ["projects", "projects/pendulum", "projects/pendulum/cart-pole.pst"]);
-  assert.deepEqual(paths(pickable(tree, ["psf"], true, "samples")), ["runs", "runs/2026-11-25", "runs/2026-11-25/samples.csv"]);
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "cart")), [
+    "projects",
+    "projects/pendulum",
+    "projects/pendulum/cart-pole.pst",
+  ]);
+  assert.deepEqual(paths(pickable(tree, ["psf"], true, "samples")), [
+    "runs",
+    "runs/2026-11-25",
+    "runs/2026-11-25/samples.csv",
+  ]);
 });
 
 test("the bar says nothing when a hub is fine, and words when it is not", () => {
   const h: Hub = { id: "1", name: "pump-rig", place: "google-drive", path: "My Drive/Paperboat/pump-rig" };
   assert.equal(hubStatus({ ...h, sync: { state: "synced", text: "synced 12:01" } }), null);
-  assert.deepEqual(hubStatus({ ...h, sync: { state: "syncing", text: "syncing 3 files" } }), { text: "syncing 3 files", busy: true });
-  assert.deepEqual(hubStatus({ ...h, sync: { state: "error", text: "can't sync: sign in again" } }), { text: "can't sync", bad: true });
+  assert.deepEqual(hubStatus({ ...h, sync: { state: "syncing", text: "syncing 3 files" } }), {
+    text: "syncing 3 files",
+    busy: true,
+  });
+  assert.deepEqual(hubStatus({ ...h, sync: { state: "error", text: "can't sync: sign in again" } }), {
+    text: "can't sync",
+    bad: true,
+  });
   assert.deepEqual(hubStatus({ ...h, missing: true }), { text: "can't find the folder", bad: true });
   assert.equal(hubWhere(h), "Google Drive · My Drive/Paperboat/pump-rig");
   assert.deepEqual(hubStatus({ ...h, conflicts: 2 }), { text: "2 conflict copies", bad: true });
@@ -48,15 +81,35 @@ test("Save as adds the app's type unless the name has one of its types", () => {
 
 test("By station: each station with its flows under it, the lost ones last", () => {
   const F = (path: string, parent?: string | null, warn?: string): FileEntry => ({ ...E(path), parent, warn });
-  const entries = [E("stations", "folder"), F("stations/tank-rig.pst"), F("stations/pendulum.pst"), E("flows", "folder"),
-    F("flows/level-loop.psf", "stations/tank-rig.pst"), F("notes/limits.psf", "stations/tank-rig.pst"), F("flows/swing.psf", "stations/pendulum.pst"),
-    F("flows/old.psf", null, "pump-rig 0.1.0 not found"), F("flows/stray.psf", "stations/gone.pst"), F("data.csv")];
+  const entries = [
+    E("stations", "folder"),
+    F("stations/tank-rig.pst"),
+    F("stations/pendulum.pst"),
+    E("flows", "folder"),
+    F("flows/level-loop.psf", "stations/tank-rig.pst"),
+    F("notes/limits.psf", "stations/tank-rig.pst"),
+    F("flows/swing.psf", "stations/pendulum.pst"),
+    F("flows/old.psf", null, "pump-rig 0.1.0 not found"),
+    F("flows/stray.psf", "stations/gone.pst"),
+    F("data.csv"),
+  ];
   const g = byParent(entries, ["psf", "pst"]);
-  assert.deepEqual(g.parents.map((p) => [p.entry.name, p.children.map((c) => c.name)]),
-    [["tank-rig.pst", ["level-loop.psf", "limits.psf"]], ["pendulum.pst", ["swing.psf"]]]);
-  assert.deepEqual(g.orphans.map((e) => e.name), ["old.psf", "stray.psf"]);
+  assert.deepEqual(
+    g.parents.map((p) => [p.entry.name, p.children.map((c) => c.name)]),
+    [
+      ["tank-rig.pst", ["level-loop.psf", "limits.psf"]],
+      ["pendulum.pst", ["swing.psf"]],
+    ],
+  );
+  assert.deepEqual(
+    g.orphans.map((e) => e.name),
+    ["old.psf", "stray.psf"],
+  );
   const found = byParent(entries, ["psf", "pst"], "swing");
-  assert.deepEqual(found.parents.map((p) => [p.entry.name, p.children.map((c) => c.name)]), [["pendulum.pst", ["swing.psf"]]]);
+  assert.deepEqual(
+    found.parents.map((p) => [p.entry.name, p.children.map((c) => c.name)]),
+    [["pendulum.pst", ["swing.psf"]]],
+  );
   assert.deepEqual(found.orphans, []);
   assert.equal(folderOf("flows/a.psf"), "flows");
   assert.equal(folderOf("a.psf"), "");

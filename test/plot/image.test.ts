@@ -10,8 +10,19 @@ import { isPicture } from "../../src/plot/readout.ts";
 
 const out = path.join(import.meta.dirname, "../../node_modules/.cache/image-instrument-test.mjs");
 await build({
-  stdin: { contents: 'export { ImageInstrument } from "./src/plot/index.ts"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";', resolveDir: path.join(import.meta.dirname, "../.."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents:
+      'export { ImageInstrument } from "./src/plot/index.ts"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+    resolveDir: path.join(import.meta.dirname, "../.."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { h, html, ImageInstrument } = await import(pathToFileURL(out).href);
 
@@ -35,7 +46,10 @@ test("an Image draws its picture to fit the screen, named, and says it is an ima
   assert.match(shown, new RegExp(`<img src="${JPEG.replace(/[+/]/g, "\\$&")}" alt="view-raw" draggable="false"/>`));
   assert.match(shown, /<figcaption><b>view-raw<\/b><span class="detail">image<\/span><\/figcaption>/);
   assert.doesNotMatch(shown, /base64,[^"]*<\/output>/, "the data URL is never text on the screen");
-  assert.match(html(h(ImageInstrument, { name: "v", detail: "close-1.image", src: JPEG })), /<span class="detail">close-1.image<\/span>/);
+  assert.match(
+    html(h(ImageInstrument, { name: "v", detail: "close-1.image", src: JPEG })),
+    /<span class="detail">close-1.image<\/span>/,
+  );
 });
 
 test("before the first frame it is idle (the dashed frame); a value that isn't a picture says so, without its text", () => {
@@ -50,15 +64,26 @@ test("before the first frame it is idle (the dashed frame); a value that isn't a
 });
 
 test("any data: URL is safe: only an image's renders, in an <img> (an SVG's scripts never run there), never as markup", () => {
-  for (const bad of ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "data:text/html;base64,PHNjcmlwdD4=",
-    "data:application/xhtml+xml,<x/>", "DATA:image/png;base64,iVBO", " data:image/png;base64,iVBO", "data:image/,x", "data:image/png",
-    "data:,<svg onload=alert(1)>", "blob:https://example.org/1", "//example.org/a.png"]) {
+  for (const bad of [
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "data:text/html;base64,PHNjcmlwdD4=",
+    "data:application/xhtml+xml,<x/>",
+    "DATA:image/png;base64,iVBO",
+    " data:image/png;base64,iVBO",
+    "data:image/,x",
+    "data:image/png",
+    "data:,<svg onload=alert(1)>",
+    "blob:https://example.org/1",
+    "//example.org/a.png",
+  ]) {
     assert.equal(isPicture(bad), false, bad);
     const shown: string = html(h(ImageInstrument, { name: "v", src: bad }));
     assert.doesNotMatch(shown, /<img|<script|<svg/, bad);
   }
   // an SVG's markup or a quote in the URL stays inside the src attribute, escaped: no element of its own, no attribute
-  const svg = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script></svg>';
+  const svg =
+    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script></svg>';
   const quoted = 'data:image/png;base64,x" onerror="alert(1)"><script>alert(3)</script>';
   for (const src of [svg, quoted]) {
     assert.equal(isPicture(src), true);

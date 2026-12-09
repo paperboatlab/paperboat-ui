@@ -7,7 +7,20 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode
 import { keySize, maxSize, resolveSize, type SplitLimits } from "./split.ts";
 import { pageZoom } from "./scale.ts";
 
-export function Split({ direction = "row", sized = "end", size, defaultSize, min = 200, max, otherMin = 240, onSize, onHidden, label, children, className = "" }: {
+export function Split({
+  direction = "row",
+  sized = "end",
+  size,
+  defaultSize,
+  min = 200,
+  max,
+  otherMin = 240,
+  onSize,
+  onHidden,
+  label,
+  children,
+  className = "",
+}: {
   /** row: side by side (a vertical gutter); column: one above the other. */
   direction?: "row" | "column";
   /** The pane the size is of: the first (start) or the second (end). */
@@ -48,23 +61,28 @@ export function Split({ direction = "row", sized = "end", size, defaultSize, min
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
     if (!start.current) return;
-    const d = ((row ? e.clientX : e.clientY) - start.current.at) / pageZoom();   // screen pixels to the page's
+    const d = ((row ? e.clientX : e.clientY) - start.current.at) / pageZoom(); // screen pixels to the page's
     apply(start.current.size + (sized === "end" ? -d : d));
   };
-  const up = () => { start.current = null; setDragging(false); };
+  const up = () => {
+    start.current = null;
+    setDragging(false);
+  };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    const grows = row ? (sized === "end" ? "ArrowLeft" : "ArrowRight") : (sized === "end" ? "ArrowUp" : "ArrowDown");
+    const grows = row ? (sized === "end" ? "ArrowLeft" : "ArrowRight") : sized === "end" ? "ArrowUp" : "ArrowDown";
     const next = keySize(e.key, e.shiftKey, size, limits(), grows);
     if (next === undefined) return;
     e.preventDefault();
-    onSize(resolveSize(next, limits(), false).size);  // keys never hide: Hide is its own key
+    onSize(resolveSize(next, limits(), false).size); // keys never hide: Hide is its own key
   };
 
   const sizedStyle = row ? { width: size } : { height: size };
   const [a, b] = children;
   return (
     <div ref={box} className={`split ${direction}${dragging ? " dragging" : ""}${className ? ` ${className}` : ""}`}>
-      <div className="split-pane" style={sized === "start" ? sizedStyle : undefined}>{a}</div>
+      <div className="split-pane" style={sized === "start" ? sizedStyle : undefined}>
+        {a}
+      </div>
       <div
         className="split-handle"
         role="separator"
@@ -82,7 +100,9 @@ export function Split({ direction = "row", sized = "end", size, defaultSize, min
         onKeyDown={key}
         title={`${label}: drag, or double-click for the default`}
       />
-      <div className="split-pane" style={sized === "end" ? sizedStyle : undefined}>{b}</div>
+      <div className="split-pane" style={sized === "end" ? sizedStyle : undefined}>
+        {b}
+      </div>
     </div>
   );
 }

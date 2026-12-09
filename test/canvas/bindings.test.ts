@@ -4,7 +4,13 @@ import { emptyOf, fits, inlineLive, matrixLiteral, parseMatrix, parseMatrixCells
 import type { ParamDef, Variable } from "../../src/canvas/types.ts";
 
 test("matrixLiteral turns JSON rows into MATLAB-style text and keeps a literal", () => {
-  assert.equal(matrixLiteral([[1, 2], [3, 4]]), "1 2; 3 4");
+  assert.equal(
+    matrixLiteral([
+      [1, 2],
+      [3, 4],
+    ]),
+    "1 2; 3 4",
+  );
   assert.equal(matrixLiteral("[[1,2],[3,4]]"), "1 2; 3 4");
   assert.equal(matrixLiteral([1, 2, 3]), "1 2 3");
   assert.equal(matrixLiteral("1 0; 0 1"), "1 0; 0 1");
@@ -19,8 +25,22 @@ test("parseMatrix checks syntax and reports rows and columns", () => {
   assert.match((parseMatrix("1 2; 3") as { error: string }).error, /row 1 has 1 columns, expected 2/);
   assert.match((parseMatrix("1 x") as { error: string }).error, /"x" is not a finite number/);
   assert.match((parseMatrix("[1 2") as { error: string }).error, /unclosed "\["/);
-  assert.deepEqual(parseMatrixCells("1 2; 3 4"), { rows: 2, cols: 2, cells: [[1, 2], [3, 4]] });
-  assert.deepEqual(parseMatrixCells("[[1.5, -2], [3e1, 4]]"), { rows: 2, cols: 2, cells: [[1.5, -2], [30, 4]] });
+  assert.deepEqual(parseMatrixCells("1 2; 3 4"), {
+    rows: 2,
+    cols: 2,
+    cells: [
+      [1, 2],
+      [3, 4],
+    ],
+  });
+  assert.deepEqual(parseMatrixCells("[[1.5, -2], [3e1, 4]]"), {
+    rows: 2,
+    cols: 2,
+    cells: [
+      [1.5, -2],
+      [30, 4],
+    ],
+  });
 });
 
 const A: Variable = { name: "A", type: "matrix", value: "1 2; 3 4", source: "mx" };
@@ -37,7 +57,10 @@ test("a matrix fits a matrix param, not text, number or file; text does not fit 
 });
 
 test("inlineLive replaces live references with values and leaves the rest", () => {
-  const out = inlineLive({ values: { var: "A" }, gain: { var: "k" }, f: { expr: "2 * k" }, own: { var: "m" }, n: 3 }, [A, k]);
+  const out = inlineLive({ values: { var: "A" }, gain: { var: "k" }, f: { expr: "2 * k" }, own: { var: "m" }, n: 3 }, [
+    A,
+    k,
+  ]);
   assert.deepEqual(out, { values: "1 2; 3 4", gain: 2, f: { expr: "2 * (2)" }, own: { var: "m" }, n: 3 });
 });
 
@@ -48,15 +71,44 @@ test("inlineLive refuses a matrix MX could not send, with its reason", () => {
 
 test("a matrix param is its rows; a caption shows its shape, its hover at most 8×8 short numbers", async () => {
   const { matrixOf, matrixPeek } = await import("../../src/canvas/bindings.ts");
-  assert.deepEqual(matrixOf("[1 2; 3 4]"), [[1, 2], [3, 4]]);
-  assert.deepEqual(matrixOf([[1, 2], [3, 4]]), [[1, 2], [3, 4]]);
-  for (const one of [5, "5", "[5]", "hello", "a b", { var: "K" }]) assert.equal(matrixOf(one), undefined, JSON.stringify(one));
-  assert.deepEqual(matrixPeek([[0.123456, -2], [1234567, 1e-9]]), [["0.1235", "−2"], ["1.2e6", "1.0e−9"]]);
+  assert.deepEqual(matrixOf("[1 2; 3 4]"), [
+    [1, 2],
+    [3, 4],
+  ]);
+  assert.deepEqual(
+    matrixOf([
+      [1, 2],
+      [3, 4],
+    ]),
+    [
+      [1, 2],
+      [3, 4],
+    ],
+  );
+  for (const one of [5, "5", "[5]", "hello", "a b", { var: "K" }])
+    assert.equal(matrixOf(one), undefined, JSON.stringify(one));
+  assert.deepEqual(
+    matrixPeek([
+      [0.123456, -2],
+      [1234567, 1e-9],
+    ]),
+    [
+      ["0.1235", "−2"],
+      ["1.2e6", "1.0e−9"],
+    ],
+  );
   const big = Array.from({ length: 10 }, (_, i) => Array.from({ length: 12 }, (_, j) => i * 12 + j));
   const peek = matrixPeek(big);
   assert.equal(peek.length, 8);
   assert.ok(peek.every((r) => r.length === 8));
   assert.deepEqual(peek[0], ["0", "1", "2", "3", "4", "5", "6", "…"]);
   assert.deepEqual(peek[7], ["⋮", "⋮", "⋮", "⋮", "⋮", "⋮", "⋮", "⋱"]);
-  assert.equal(matrixPeek([[1, 2], [3, 4]]).length, 2, "a small one whole");
+  assert.equal(
+    matrixPeek([
+      [1, 2],
+      [3, 4],
+    ]).length,
+    2,
+    "a small one whole",
+  );
 });

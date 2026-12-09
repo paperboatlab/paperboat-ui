@@ -3,12 +3,24 @@ import katex from "katex";
 
 /** A note's math (`$…$`, `$$…$$`): HTML and MathML. */
 export const katexHtml = (tex: string, display = false): string =>
-  katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: "ignore", trust: false, output: "htmlAndMathml" });
+  katex.renderToString(tex, {
+    displayMode: display,
+    throwOnError: false,
+    strict: "ignore",
+    trust: false,
+    output: "htmlAndMathml",
+  });
 
 /** A figure's math (a title, a tick label): HTML only, mistakes in the danger red. */
 export const figureHtml = (math: string): string => {
   try {
-    return katex.renderToString(math, { throwOnError: false, strict: false, output: "html", trust: false, errorColor: "#b42318" });
+    return katex.renderToString(math, {
+      throwOnError: false,
+      strict: false,
+      output: "html",
+      trust: false,
+      errorColor: "#b42318",
+    });
   } catch {
     return "";
   }

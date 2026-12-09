@@ -6,7 +6,15 @@ import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./icons.ts";
 import { Key } from "./Key.tsx";
-import { runtimeIcon, runtimeLine, runtimeLogo, runtimesLabel, runtimesSummary, type Runtime, type RuntimesSummary } from "./runtimes.ts";
+import {
+  runtimeIcon,
+  runtimeLine,
+  runtimeLogo,
+  runtimesLabel,
+  runtimesSummary,
+  type Runtime,
+  type RuntimesSummary,
+} from "./runtimes.ts";
 import { pageZoom } from "./scale.ts";
 import { Spinner } from "./Spinner.tsx";
 
@@ -30,25 +38,65 @@ export type RuntimesKeyProps = {
 export function RuntimesKey({ runtimes, scope, error, footer, onOpenChange, ...key }: RuntimesKeyProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const set = (o: boolean) => { setOpen(o); onOpenChange?.(o); };
+  const set = (o: boolean) => {
+    setOpen(o);
+    onOpenChange?.(o);
+  };
   const own = runtimesSummary(runtimes ?? []);
-  const s: RuntimesSummary = { count: key.count ?? own.count, live: key.live ?? own.live, failed: key.failed ?? own.failed };
+  const s: RuntimesSummary = {
+    count: key.count ?? own.count,
+    live: key.live ?? own.live,
+    failed: key.failed ?? own.failed,
+  };
   const label = runtimesLabel(s);
   return (
     <span className="runtimes-key">
-      <button ref={button} type="button" className={`key round${s.live ? " live" : ""}`} aria-label={label} title={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => set(!open)}>
+      <button
+        ref={button}
+        type="button"
+        className={`key round${s.live ? " live" : ""}`}
+        aria-label={label}
+        title={label}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => set(!open)}
+      >
         <Icon name="a-runtimes" />
-        {s.failed ? <b className="badge bad">!</b> : s.count > 0 && <b className={`badge${s.live ? " live" : ""}`}>{s.count}</b>}
+        {s.failed ? (
+          <b className="badge bad">!</b>
+        ) : (
+          s.count > 0 && <b className={`badge${s.live ? " live" : ""}`}>{s.count}</b>
+        )}
       </button>
       {open && (
-        <Peek trigger={button} onClose={() => set(false)} scope={scope} error={error} runtimes={runtimes}
-          footer={typeof footer === "function" ? footer(() => set(false)) : footer} />
+        <Peek
+          trigger={button}
+          onClose={() => set(false)}
+          scope={scope}
+          error={error}
+          runtimes={runtimes}
+          footer={typeof footer === "function" ? footer(() => set(false)) : footer}
+        />
       )}
     </span>
   );
 }
 
-function Peek({ trigger, onClose, scope, error, runtimes, footer }: { trigger: RefObject<HTMLButtonElement | null>; onClose: () => void; scope?: string; error?: string; runtimes?: Runtime[]; footer?: ReactNode }) {
+function Peek({
+  trigger,
+  onClose,
+  scope,
+  error,
+  runtimes,
+  footer,
+}: {
+  trigger: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  scope?: string;
+  error?: string;
+  runtimes?: Runtime[];
+  footer?: ReactNode;
+}) {
   const pop = useRef<HTMLDivElement>(null);
   useDismiss(pop, onClose, { triggerRef: trigger });
   useFocusReturn();
@@ -57,22 +105,34 @@ function Peek({ trigger, onClose, scope, error, runtimes, footer }: { trigger: R
   useLayoutEffect(() => {
     const el = pop.current;
     if (!el) return;
-    const r = el.getBoundingClientRect(), m = 8;
+    const r = el.getBoundingClientRect(),
+      m = 8;
     const dx = r.left < m ? m - r.left : r.right > innerWidth - m ? innerWidth - m - r.right : 0;
     if (dx) el.style.translate = `${dx / pageZoom()}px 0`;
   }, []);
   return (
     <div ref={pop} className="popover runtimes" role="dialog" aria-label="Runtimes">
-      <div className="runtimes-head"><b>Runtimes</b><span>{scope ? `${scope} · ` : ""}paperboat-runtime/0</span></div>
+      <div className="runtimes-head">
+        <b>Runtimes</b>
+        <span>{scope ? `${scope} · ` : ""}paperboat-runtime/0</span>
+      </div>
       {error && <p className="runtimes-error">{error}</p>}
-      {!runtimes && !error && <p className="runtimes-wait"><Spinner size={12} />asking paperboatd…</p>}
-      {runtimes?.map((r) => <Row key={r.id} r={r} />)}
+      {!runtimes && !error && (
+        <p className="runtimes-wait">
+          <Spinner size={12} />
+          asking paperboatd…
+        </p>
+      )}
+      {runtimes?.map((r) => (
+        <Row key={r.id} r={r} />
+      ))}
       {footer && <div className="runtimes-foot">{footer}</div>}
     </div>
   );
 }
 
-const act = (icon: IconName, label: string, run?: () => void) => run && <Key key={icon} size="sm" kind="quiet" round icon={icon} label={label} onClick={run} />;
+const act = (icon: IconName, label: string, run?: () => void) =>
+  run && <Key key={icon} size="sm" kind="quiet" round icon={icon} label={label} onClick={run} />;
 
 /** A runtime's logo: its language's icon, or two letters for a language without one. Its square is the app's. */
 export function RuntimeMark({ lang, size }: { lang: string; size?: number }) {
@@ -85,11 +145,18 @@ function Row({ r }: { r: Runtime }) {
   const working = r.state === "busy" || r.state === "starting";
   return (
     <div className={`runtime ${r.state}`}>
-      <span className="runtime-logo" aria-hidden="true"><RuntimeMark lang={r.lang} /></span>
+      <span className="runtime-logo" aria-hidden="true">
+        <RuntimeMark lang={r.lang} />
+      </span>
       <div>
         <b>{r.name}</b>
         <small>{runtimeLine(r)}</small>
-        {working && <p className="runtime-now"><Spinner size={12} />{r.now ?? (r.state === "starting" ? "starting" : "running")}</p>}
+        {working && (
+          <p className="runtime-now">
+            <Spinner size={12} />
+            {r.now ?? (r.state === "starting" ? "starting" : "running")}
+          </p>
+        )}
         {r.note && <p>{r.note}</p>}
       </div>
       <div className="runtime-acts">

@@ -7,11 +7,32 @@ import { DEFAULT_EDITOR_THEME, EDITOR_THEMES, paletteOf, type EditorPalette } fr
 
 // WCAG 2 contrast
 const lum = (hex: string) => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  const c = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
-const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-const TEXT: (keyof EditorPalette)[] = ["foreground", "gutterText", "comment", "keyword", "string", "builtin", "escape", "number", "operator", "punctuation", "property", "function", "type", "definition", "error"];
+const ratio = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const TEXT: (keyof EditorPalette)[] = [
+  "foreground",
+  "gutterText",
+  "comment",
+  "keyword",
+  "string",
+  "builtin",
+  "escape",
+  "number",
+  "operator",
+  "punctuation",
+  "property",
+  "function",
+  "type",
+  "definition",
+  "error",
+];
 
 test("every theme of the collection reads at ≥ 4.5:1, in each app theme it follows", () => {
   for (const t of EDITOR_THEMES)
@@ -19,7 +40,10 @@ test("every theme of the collection reads at ≥ 4.5:1, in each app theme it fol
       for (const k of TEXT) {
         const c = p[k] as string;
         assert.match(c, /^#[0-9a-f]{6}$/i, `${t.id} ${k} is plain hex`);
-        assert.ok(ratio(c, p.background) >= 4.5, `${t.id} (${p.dark ? "dark" : "light"}) ${k} ${c} on ${p.background}: ${ratio(c, p.background).toFixed(2)}`);
+        assert.ok(
+          ratio(c, p.background) >= 4.5,
+          `${t.id} (${p.dark ? "dark" : "light"}) ${k} ${c} on ${p.background}: ${ratio(c, p.background).toFixed(2)}`,
+        );
       }
 });
 
@@ -34,8 +58,8 @@ test("the cursor is never the accent and red is only for errors", () => {
 test("Fleet is the default and follows light and dark; a user theme starts from its base", () => {
   assert.equal(DEFAULT_EDITOR_THEME, "fleet");
   assert.equal(paletteOf("fleet", "light").dark, false);
-  assert.equal(paletteOf("fleet", "dark").background, "#181818");  // Fleet Dark
-  assert.equal(paletteOf("ink", "dark").background, paletteOf("fleet", "dark").background);  // a retired theme falls back
+  assert.equal(paletteOf("fleet", "dark").background, "#181818"); // Fleet Dark
+  assert.equal(paletteOf("ink", "dark").background, paletteOf("fleet", "dark").background); // a retired theme falls back
   const mine = paletteOf("mine", "light", { mine: { base: "paperboat", keyword: "#123456" } });
   assert.equal(mine.keyword, "#123456");
   assert.equal(mine.background, paletteOf("paperboat", "light").background);
@@ -54,12 +78,12 @@ test("a file's language: whole names first, then the ending", () => {
 test("bytes (the runtime) and characters (the editor) convert both ways", () => {
   const code = "θ = 1 # é😀x";
   for (let i = 0; i <= code.length; i++) {
-    if (i > 0 && code.codePointAt(i - 1)! > 0xffff) continue;  // inside a surrogate pair
+    if (i > 0 && code.codePointAt(i - 1)! > 0xffff) continue; // inside a surrogate pair
     assert.equal(fromBytes(code, toBytes(code, i)), i);
   }
   assert.deepEqual(widen("ab", { from: 2, to: 2, severity: "error", message: "" }).from, 1);
   const eol = widen("version = \nx", { from: 10, to: 10, severity: "error", message: "" });
-  assert.equal("version = \nx".slice(eol.from, eol.to), "=");  // the last thing written, not the line break
+  assert.equal("version = \nx".slice(eol.from, eol.to), "="); // the last thing written, not the line break
 });
 
 test("JSON and TOML are checked here, with the place of the problem", async () => {
@@ -67,22 +91,27 @@ test("JSON and TOML are checked here, with the place of the problem", async () =
   const j = await jsonProblems('{"a": 1,\n "b": }');
   assert.equal(j.length, 1);
   assert.ok(j[0].from > 8, `json problem on line 2 (at ${j[0].from})`);
-  assert.deepEqual(await tomlProblems('name = "pendulum"\nauthors = ["a", "b"]\n[deps]\nJSON = "682c06a0"\n[[runs]]\nt = 1.5\n'), []);
+  assert.deepEqual(
+    await tomlProblems('name = "pendulum"\nauthors = ["a", "b"]\n[deps]\nJSON = "682c06a0"\n[[runs]]\nt = 1.5\n'),
+    [],
+  );
   const t = await tomlProblems('name = "x"\nversion = \n');
   assert.equal(t.length, 1);
   assert.ok(t[0].from >= 11, `toml problem on line 2 (at ${t[0].from})`);
 });
 
-
 test("Modelica: a /* comment */ reads as a comment, with token called as CodeMirror calls it (no `this`)", async () => {
   const { StringStream } = await import("@codemirror/language");
   const { modelicaParser } = await import("../../src/editor/lang/modelica/grammar.ts");
-  const token = modelicaParser.token;  // CodeMirror's readToken calls it bare
+  const token = modelicaParser.token; // CodeMirror's readToken calls it bare
   const state = modelicaParser.startState!(2);
   const kinds: (string | null)[] = [];
   for (const line of ["R = max(2*R0, 3) /* a note", "over two lines */ + 1;"]) {
     const s = new StringStream(line, 2, 2);
-    while (!s.eol()) { kinds.push(token(s, state)); s.start = s.pos; }
+    while (!s.eol()) {
+      kinds.push(token(s, state));
+      s.start = s.pos;
+    }
   }
   assert.ok(kinds.includes("comment"));
   assert.equal(kinds.at(-1), "operator", "the comment ends at */: `;` after it is code again");

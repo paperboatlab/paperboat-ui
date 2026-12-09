@@ -7,14 +7,24 @@ import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true });
 const w = dom.window;
-Object.assign(globalThis, { window: w, document: w.document, HTMLElement: w.HTMLElement, HTMLInputElement: w.HTMLInputElement,
-  HTMLTextAreaElement: w.HTMLTextAreaElement, KeyboardEvent: w.KeyboardEvent, InputEvent: w.InputEvent, Node: w.Node });
+Object.assign(globalThis, {
+  window: w,
+  document: w.document,
+  HTMLElement: w.HTMLElement,
+  HTMLInputElement: w.HTMLInputElement,
+  HTMLTextAreaElement: w.HTMLTextAreaElement,
+  KeyboardEvent: w.KeyboardEvent,
+  InputEvent: w.InputEvent,
+  Node: w.Node,
+});
 const { holdKeys } = await import("../src/holdKeys.ts");
 
-const key = (at: EventTarget, k: string, init: Record<string, unknown> = {}) => at.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+const key = (at: EventTarget, k: string, init: Record<string, unknown> = {}) =>
+  at.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 function fields() {
   document.body.replaceChildren();
-  const old = document.createElement("textarea"), made = document.createElement("textarea");
+  const old = document.createElement("textarea"),
+    made = document.createElement("textarea");
   old.value = "old note";
   document.body.append(old, made);
   const heard: string[] = [];
@@ -29,12 +39,13 @@ test("held keys reach neither the old editor nor the page, then go, in order, to
   const onPage = (e: Event) => page.push((e as KeyboardEvent).key);
   window.addEventListener("keydown", onPage);
   const release = holdKeys();
-  for (const k of ["a", "b", "Backspace", "c", " ", "D"]) assert.equal(key(old, k, k === "D" ? { shiftKey: true } : {}), false);
-  key(old, "Shift");   // a modifier alone is nothing to hold
+  for (const k of ["a", "b", "Backspace", "c", " ", "D"])
+    assert.equal(key(old, k, k === "D" ? { shiftKey: true } : {}), false);
+  key(old, "Shift"); // a modifier alone is nothing to hold
   assert.deepEqual(heard, ["Shift"]);
   assert.deepEqual(page, ["Shift"]);
   assert.equal(old.value, "old note");
-  made.focus();        // the new note took the caret
+  made.focus(); // the new note took the caret
   release();
   assert.equal(made.value, "ac D");
   assert.equal(old.value, "old note", "nothing in the old one");
@@ -49,7 +60,7 @@ test("release(false): what they were for didn't come, so they're dropped", () =>
   const release = holdKeys();
   key(old, "a");
   release(false);
-  release();   // once only
+  release(); // once only
   assert.equal(old.value, "old note");
   assert.equal(made.value, "");
 });

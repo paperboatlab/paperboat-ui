@@ -8,7 +8,11 @@ export const TAB_SIZES = [2, 4, 8] as const;
 export const px = (n: number) => `${n} px`;
 
 /** The fonts, as Settings shows them. */
-export const FONTS = [{ value: "mono", label: "IBM Plex Mono" }, { value: "system", label: "System mono" }, { value: "serif", label: "Serif" }] as const;
+export const FONTS = [
+  { value: "mono", label: "IBM Plex Mono" },
+  { value: "system", label: "System mono" },
+  { value: "serif", label: "Serif" },
+] as const;
 
 /** The keymaps, as Settings shows them, with what each is. */
 export const KEYMAP_CHOICES = [

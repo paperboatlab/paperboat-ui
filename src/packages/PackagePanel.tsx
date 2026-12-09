@@ -7,7 +7,12 @@ import { useEffect, useState } from "react";
 import { Select } from "../Select.tsx";
 import { searchRegistry } from "./page.ts";
 
-export type RuntimeChannel = { name: string; version: string; /** A newer version, if any. */ update?: string; current?: boolean };
+export type RuntimeChannel = {
+  name: string;
+  version: string /** A newer version, if any. */;
+  update?: string;
+  current?: boolean;
+};
 /** A key the app adds to a section's head or foot (Restart station, Update index). */
 export type PackageAction = { label: string; run: () => void; title?: string; disabled?: boolean };
 
@@ -99,13 +104,24 @@ type View = "environment" | "registry";
 
 const Remove = ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => (
   <button className="pk-rm" type="button" title={label} aria-label={label} disabled={disabled} onClick={onClick}>
-    <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 4l6 6M10 4l-6 6" /></svg>
+    <svg viewBox="0 0 14 14" aria-hidden="true">
+      <path d="M4 4l6 6M10 4l-6 6" />
+    </svg>
   </button>
 );
 
 const repoLabel = (repo: string) => repo.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$/, "");
 
-export function PackagePanel({ runtime, environment, registry, busy, error, output, loading, noun = "package" }: PackagePanelProps) {
+export function PackagePanel({
+  runtime,
+  environment,
+  registry,
+  busy,
+  error,
+  output,
+  loading,
+  noun = "package",
+}: PackagePanelProps) {
   const [view, setView] = useState<View>("environment");
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ results: RegistryItem[]; total: number } | null>(null);
@@ -139,7 +155,7 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
     };
   }, [text, view, local, registry.search, registry.title]);
 
-  const filtered = local && text ? searchRegistry(registry.items, text) : null;   // the exact name first
+  const filtered = local && text ? searchRegistry(registry.items, text) : null; // the exact name first
   const shown = filtered ?? found?.results ?? registry.items;
   const count = filtered ? filtered.length : found ? found.total : undefined;
 
@@ -170,7 +186,12 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
               {runtime.tag && <span className="tag">{runtime.tag}</span>}
             </div>
             {runtime.update && (
-              <button className="key sm" onClick={runtime.update.run} disabled={Boolean(busy) || runtime.update.disabled} title={runtime.update.title}>
+              <button
+                className="key sm"
+                onClick={runtime.update.run}
+                disabled={Boolean(busy) || runtime.update.disabled}
+                title={runtime.update.title}
+              >
                 {runtime.update.label}
               </button>
             )}
@@ -193,10 +214,22 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
       )}
 
       <div className="pk-subtabs seg" role="tablist" aria-label="Packages view">
-        <button type="button" role="tab" aria-selected={view === "environment"} className={`opt${view === "environment" ? " on" : ""}`} onClick={() => setView("environment")}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "environment"}
+          className={`opt${view === "environment" ? " on" : ""}`}
+          onClick={() => setView("environment")}
+        >
           {environment?.title ?? "environment"}
         </button>
-        <button type="button" role="tab" aria-selected={view === "registry"} className={`opt${view === "registry" ? " on" : ""}`} onClick={() => setView("registry")}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "registry"}
+          className={`opt${view === "registry" ? " on" : ""}`}
+          onClick={() => setView("registry")}
+        >
           registry
         </button>
       </div>
@@ -215,11 +248,17 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
                 </div>
               </div>
             )}
-            {environment.path && <div className="pk-path" title={environment.path}>{environment.path}</div>}
+            {environment.path && (
+              <div className="pk-path" title={environment.path}>
+                {environment.path}
+              </div>
+            )}
             {environment.tags && environment.tags.length > 0 && (
               <div className="pk-tags">
                 {environment.tags.map((t) => (
-                  <span className="tag" key={t}>{t}</span>
+                  <span className="tag" key={t}>
+                    {t}
+                  </span>
                 ))}
               </div>
             )}
@@ -232,18 +271,30 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
                     {!p.status && p.update && <span className="upd has"> → {p.update}</span>}
                   </span>
                   {p.update && environment.update && !p.status && (
-                    <button type="button" className="key sm" disabled={Boolean(busy)} title={`Update ${p.name} to ${p.update}`} onClick={() => environment.update!(p.name, p.update!)}>
+                    <button
+                      type="button"
+                      className="key sm"
+                      disabled={Boolean(busy)}
+                      title={`Update ${p.name} to ${p.update}`}
+                      onClick={() => environment.update!(p.name, p.update!)}
+                    >
                       Update
                     </button>
                   )}
                   {environment.remove ? (
-                    <Remove label={p.keep ?? `Remove ${p.name}`} disabled={Boolean(busy) || Boolean(p.keep)} onClick={() => environment.remove!(p.name)} />
+                    <Remove
+                      label={p.keep ?? `Remove ${p.name}`}
+                      disabled={Boolean(busy) || Boolean(p.keep)}
+                      onClick={() => environment.remove!(p.name)}
+                    />
                   ) : (
                     <span />
                   )}
                 </div>
               ))}
-              {environment.packages.length === 0 && <p className="hint">{environment.empty ?? `No ${noun}s yet. Add one from the registry.`}</p>}
+              {environment.packages.length === 0 && (
+                <p className="hint">{environment.empty ?? `No ${noun}s yet. Add one from the registry.`}</p>
+              )}
             </div>
             <div className="pk-foot">
               <button className="key sm" type="button" onClick={() => setView("registry")}>
@@ -251,7 +302,13 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
               </button>
               <span className="sp" />
               {environment.actions?.map((a) => (
-                <button key={a.label} className="key sm" onClick={a.run} disabled={Boolean(busy) || a.disabled} title={a.title}>
+                <button
+                  key={a.label}
+                  className="key sm"
+                  onClick={a.run}
+                  disabled={Boolean(busy) || a.disabled}
+                  title={a.title}
+                >
                   {a.label}
                 </button>
               ))}
@@ -262,12 +319,27 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
       ) : (
         <>
           <form className="pk-find" onSubmit={(e) => e.preventDefault()}>
-            <span className="prompt" aria-hidden>find</span>
-            <input value={query} onChange={(e) => (setQuery(e.target.value), setDetail(null))} placeholder={`search ${registry.title}`} aria-label={`Search ${registry.title}`} spellCheck={false} />
+            <span className="prompt" aria-hidden>
+              find
+            </span>
+            <input
+              value={query}
+              onChange={(e) => (setQuery(e.target.value), setDetail(null))}
+              placeholder={`search ${registry.title}`}
+              aria-label={`Search ${registry.title}`}
+              spellCheck={false}
+            />
           </form>
           <div className="pk-tags">
-            <span className="tag">{registry.title}{registry.source ? ` · ${registry.source}` : ""}</span>
-            <span className="tag">{count !== undefined ? `${count} match${count === 1 ? "" : "es"}` : registry.itemsLabel ?? `${registry.items.length}`}</span>
+            <span className="tag">
+              {registry.title}
+              {registry.source ? ` · ${registry.source}` : ""}
+            </span>
+            <span className="tag">
+              {count !== undefined
+                ? `${count} match${count === 1 ? "" : "es"}`
+                : (registry.itemsLabel ?? `${registry.items.length}`)}
+            </span>
           </div>
           {detail ? (
             <div className="pk-card">
@@ -287,7 +359,9 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
               {detail.versions && detail.versions.length > 0 && !registry.pickVersion && (
                 <div className="pk-versions">
                   {detail.versions.map((v) => (
-                    <span className="tag" key={v}>{v}</span>
+                    <span className="tag" key={v}>
+                      {v}
+                    </span>
                   ))}
                 </div>
               )}
@@ -298,12 +372,24 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
               )}
               <div className="pk-actions">
                 {registry.pickVersion && detail.versions && detail.versions.length > 0 && (
-                  <Select label="Version" value={version} onChange={setVersion} options={detail.versions.map((v) => ({ value: v, label: v }))} />
+                  <Select
+                    label="Version"
+                    value={version}
+                    onChange={setVersion}
+                    options={detail.versions.map((v) => ({ value: v, label: v }))}
+                  />
                 )}
-                {installed.has(detail.name) && (!registry.pickVersion || version === environment?.packages.find((p) => p.name === detail.name)?.version) ? (
+                {installed.has(detail.name) &&
+                (!registry.pickVersion ||
+                  version === environment?.packages.find((p) => p.name === detail.name)?.version) ? (
                   <span className="tag pk-installed">installed</span>
                 ) : (
-                  <button className="key sm" type="button" disabled={Boolean(busy)} onClick={() => registry.add(detail.name, registry.pickVersion ? version : undefined)}>
+                  <button
+                    className="key sm"
+                    type="button"
+                    disabled={Boolean(busy)}
+                    onClick={() => registry.add(detail.name, registry.pickVersion ? version : undefined)}
+                  >
                     {installed.has(detail.name) ? `Switch to ${version}` : `Add ${detail.name}`}
                   </button>
                 )}
@@ -323,7 +409,12 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
                   {installed.has(item.name) ? (
                     <span className="tag pk-installed">added</span>
                   ) : (
-                    <button className="key sm" type="button" disabled={Boolean(busy)} onClick={() => (registry.pickVersion ? open(item) : registry.add(item.name))}>
+                    <button
+                      className="key sm"
+                      type="button"
+                      disabled={Boolean(busy)}
+                      onClick={() => (registry.pickVersion ? open(item) : registry.add(item.name))}
+                    >
                       Add
                     </button>
                   )}
@@ -351,7 +442,11 @@ export function PackagePanel({ runtime, environment, registry, busy, error, outp
       {/* While nothing is known yet the loading line already says it. */}
       {busy && (environment || view === "registry") && <Busy what={busy} />}
       {error && <div className="pk-error">{error}</div>}
-      {output && <pre className="pk-log" aria-label="Last command output">{output.slice(-2400)}</pre>}
+      {output && (
+        <pre className="pk-log" aria-label="Last command output">
+          {output.slice(-2400)}
+        </pre>
+      )}
     </div>
   );
 }

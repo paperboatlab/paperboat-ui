@@ -34,7 +34,10 @@ export type ViewCubeOptions = {
 export function viewCube(
   host: HTMLElement,
   renderer: THREE.WebGLRenderer,
-  getCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera | (() => THREE.PerspectiveCamera | THREE.OrthographicCamera),
+  getCamera:
+    | THREE.PerspectiveCamera
+    | THREE.OrthographicCamera
+    | (() => THREE.PerspectiveCamera | THREE.OrthographicCamera),
   controls: OrbitControls,
   token: (name: string, fallback: string) => string,
   options?: ViewCubeOptions,
@@ -89,7 +92,7 @@ export function viewCube(
     { dir: [0, 1, 0], name: "y", color: AXIS_COLORS.y },
     { dir: [0, 0, 1], name: "z", color: AXIS_COLORS.z },
   ];
-  const shaftLen = 0.90;
+  const shaftLen = 0.9;
   const headLen = 0.16;
   const shaftGeom = new THREE.CylinderGeometry(0.022, 0.022, shaftLen, 12);
   const headGeom = new THREE.ConeGeometry(0.056, headLen, 12);
@@ -119,7 +122,12 @@ export function viewCube(
   // Where a click would turn the camera: the third of the cube it is over.
   const mark = new THREE.Mesh(
     new THREE.BoxGeometry(THIRD * 1.04, THIRD * 1.04, THIRD * 1.04),
-    new THREE.MeshBasicMaterial({ color: token("--signal", "#ff6a2b"), transparent: true, opacity: 0.55, depthTest: false }),
+    new THREE.MeshBasicMaterial({
+      color: token("--signal", "#ff6a2b"),
+      transparent: true,
+      opacity: 0.55,
+      depthTest: false,
+    }),
   );
   mark.visible = false;
   mark.renderOrder = 1;
@@ -136,12 +144,19 @@ export function viewCube(
   homeKey.className = `key sm round view-cube-home at-home${compact ? " compact" : ""}`;
   homeKey.setAttribute("aria-label", "Home");
   homeKey.title = "Home: back to the opening view";
-  homeKey.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5"/></svg>';
+  homeKey.innerHTML =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5"/></svg>';
   homeKey.style.cssText = `position:absolute;top:${margin + idleSize + 4}px;right:${margin + (idleSize - homeSize) / 2}px;${compact ? `opacity:${idleAlpha};` : ""}`;
   host.append(overlay, homeKey);
 
   // Turning the camera: the offset from the target eases to a new direction.
-  let anim: { t0: number; from: THREE.Vector3; to: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3 } | null = null;
+  let anim: {
+    t0: number;
+    from: THREE.Vector3;
+    to: THREE.Vector3;
+    fromTarget: THREE.Vector3;
+    toTarget: THREE.Vector3;
+  } | null = null;
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const DURATION = 260;
   const goTo = (position: THREE.Vector3, target: THREE.Vector3) => {
@@ -179,7 +194,10 @@ export function viewCube(
   const ray = new THREE.Raycaster();
   const direction = (e: PointerEvent): THREE.Vector3 | null => {
     const r = overlay.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1)), eye);
+    ray.setFromCamera(
+      new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1)),
+      eye,
+    );
     const hit = ray.intersectObject(cube)[0];
     if (!hit) return null;
     const side = (v: number) => (Math.abs(v) < THIRD / 2 ? 0 : Math.sign(v));
@@ -299,7 +317,9 @@ export function viewCube(
         homeKey.style.opacity = curAlpha.toFixed(2);
       }
 
-      const atHome = getCam().position.distanceToSquared(home.position) < 1e-6 && controls.target.distanceToSquared(home.target) < 1e-6;
+      const atHome =
+        getCam().position.distanceToSquared(home.position) < 1e-6 &&
+        controls.target.distanceToSquared(home.target) < 1e-6;
       if (atHome !== homeKey.classList.contains("at-home")) homeKey.classList.toggle("at-home", atHome);
       // The cube's camera looks at it from where the scene's camera looks at its target.
       eye.quaternion.copy(getCam().quaternion);

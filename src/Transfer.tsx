@@ -10,7 +10,15 @@ import { fileIconFor } from "./files/types.ts";
 import { Icon } from "./Icon.tsx";
 import { Key } from "./Key.tsx";
 import { SettingRow, SettingsSection } from "./Settings.tsx";
-import { actionLabel, groupKinds, MODE_NAME, pickKind, typesText, type TransferKind, type TransferMode } from "./transfer.ts";
+import {
+  actionLabel,
+  groupKinds,
+  MODE_NAME,
+  pickKind,
+  typesText,
+  type TransferKind,
+  type TransferMode,
+} from "./transfer.ts";
 
 export type TransferTarget = {
   /** Where the file goes, in the workspace ("stations/furuta-rig-0.1.0.pst"). */
@@ -21,7 +29,20 @@ export type TransferTarget = {
   onChange?: () => void;
 };
 
-export function TransferDialog({ kinds, mode: mode0, kind: kind0, subject, body, target, command, say, busy, onKind, onRun, onClose }: {
+export function TransferDialog({
+  kinds,
+  mode: mode0,
+  kind: kind0,
+  subject,
+  body,
+  target,
+  command,
+  say,
+  busy,
+  onKind,
+  onRun,
+  onClose,
+}: {
   /** What the app writes out and reads in. One mode alone: no switch (Malachite exports a note as PDF). */
   kinds: Partial<Record<TransferMode, readonly TransferKind[]>>;
   /** What it opens on; default export, and the first kind that can be chosen. */
@@ -45,41 +66,93 @@ export function TransferDialog({ kinds, mode: mode0, kind: kind0, subject, body,
   onClose: () => void;
 }) {
   const modes = (["export", "import"] as const).filter((m) => kinds[m]?.length);
-  const [mode, setMode] = useState<TransferMode>(modes.includes(mode0 as TransferMode) ? mode0! : modes[0] ?? "export");
+  const [mode, setMode] = useState<TransferMode>(
+    modes.includes(mode0 as TransferMode) ? mode0! : (modes[0] ?? "export"),
+  );
   const [chosen, setChosen] = useState<Partial<Record<TransferMode, string>>>(() => ({ [mode]: kind0 }));
   const list = kinds[mode] ?? [];
   const kind = pickKind(list, chosen[mode]);
   const nav = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
 
-  const choose = (m: TransferMode, id: string) => { setMode(m); setChosen((c) => ({ ...c, [m]: id })); onKind?.(m, id); };
+  const choose = (m: TransferMode, id: string) => {
+    setMode(m);
+    setChosen((c) => ({ ...c, [m]: id }));
+    onKind?.(m, id);
+  };
   const step = (e: KeyboardEvent) => {
     const d = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (!d || !kind) return;
     e.preventDefault();
-    const open = list.filter((k) => !k.why), i = open.findIndex((k) => k.id === kind.id);
+    const open = list.filter((k) => !k.why),
+      i = open.findIndex((k) => k.id === kind.id);
     const next = open[(i + d + open.length) % open.length];
     choose(mode, next.id);
     nav.current?.querySelector<HTMLElement>(`[data-kind="${next.id}"]`)?.focus();
   };
-  const to = kind && target?.(mode, kind.id), cmd = kind && command?.(mode, kind.id);
-  const copy = () => { if (cmd) void navigator.clipboard?.writeText(cmd).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
+  const to = kind && target?.(mode, kind.id),
+    cmd = kind && command?.(mode, kind.id);
+  const copy = () => {
+    if (cmd)
+      void navigator.clipboard?.writeText(cmd).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      });
+  };
 
   return (
-    <Dialog title={MODE_NAME[mode]} tags={[subject]} className="transfer" onClose={onClose} actions={<>
-      <span className="transfer-say">{kind && say?.(mode, kind.id)}</span>
-      {kind && <Key kind="primary" icon={mode === "export" ? "desktop-download" : undefined} busy={!!busy} disabled={!!busy} onClick={() => onRun(mode, kind.id)}>{busy || actionLabel(mode, kind)}</Key>}
-      <Key onClick={onClose} shortcut="Esc">Cancel</Key>
-    </>}>
+    <Dialog
+      title={MODE_NAME[mode]}
+      tags={[subject]}
+      className="transfer"
+      onClose={onClose}
+      actions={
+        <>
+          <span className="transfer-say">{kind && say?.(mode, kind.id)}</span>
+          {kind && (
+            <Key
+              kind="primary"
+              icon={mode === "export" ? "desktop-download" : undefined}
+              busy={!!busy}
+              disabled={!!busy}
+              onClick={() => onRun(mode, kind.id)}
+            >
+              {busy || actionLabel(mode, kind)}
+            </Key>
+          )}
+          <Key onClick={onClose} shortcut="Esc">
+            Cancel
+          </Key>
+        </>
+      }
+    >
       <div className="transfer-body">
         <div className="transfer-side">
-          {modes.length > 1 && <Segmented label="Export or import" options={modes.map((m) => ({ value: m, label: MODE_NAME[m] }))} value={mode}
-            onChange={(m) => { setMode(m); const k = pickKind(kinds[m] ?? [], chosen[m]); if (k) onKind?.(m, k.id); }} />}
-          <div ref={nav} className="transfer-kinds" role="listbox" aria-label={`${MODE_NAME[mode]} as`} onKeyDown={step}>
+          {modes.length > 1 && (
+            <Segmented
+              label="Export or import"
+              options={modes.map((m) => ({ value: m, label: MODE_NAME[m] }))}
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                const k = pickKind(kinds[m] ?? [], chosen[m]);
+                if (k) onKind?.(m, k.id);
+              }}
+            />
+          )}
+          <div
+            ref={nav}
+            className="transfer-kinds"
+            role="listbox"
+            aria-label={`${MODE_NAME[mode]} as`}
+            onKeyDown={step}
+          >
             {groupKinds(list).map((g) => (
               <div key={g.group} role="group" aria-label={g.group || undefined}>
                 {g.group && <div className="group-label">{g.group}</div>}
-                {g.kinds.map((k) => <KindRow key={k.id} k={k} on={k.id === kind?.id} onPick={() => choose(mode, k.id)} />)}
+                {g.kinds.map((k) => (
+                  <KindRow key={k.id} k={k} on={k.id === kind?.id} onPick={() => choose(mode, k.id)} />
+                ))}
               </div>
             ))}
           </div>
@@ -89,8 +162,14 @@ export function TransferDialog({ kinds, mode: mode0, kind: kind0, subject, body,
           {to && (
             <SettingsSection title="Where">
               <SettingRow label="Save to" hint={to.note}>
-                <span className="well transfer-path" title={to.path}>{to.path}</span>
-                {to.onChange && <Key size="sm" onClick={to.onChange}>Change…</Key>}
+                <span className="well transfer-path" title={to.path}>
+                  {to.path}
+                </span>
+                {to.onChange && (
+                  <Key size="sm" onClick={to.onChange}>
+                    Change…
+                  </Key>
+                )}
               </SettingRow>
             </SettingsSection>
           )}
@@ -98,8 +177,11 @@ export function TransferDialog({ kinds, mode: mode0, kind: kind0, subject, body,
       </div>
       {cmd && (
         <div className="transfer-cli">
-          <span>In a terminal</span><code title={cmd}>{cmd}</code>
-          <Key kind="quiet" size="sm" icon={copied ? "check" : "copy"} onClick={copy}>{copied ? "Copied" : "Copy"}</Key>
+          <span>In a terminal</span>
+          <code title={cmd}>{cmd}</code>
+          <Key kind="quiet" size="sm" icon={copied ? "check" : "copy"} onClick={copy}>
+            {copied ? "Copied" : "Copy"}
+          </Key>
         </div>
       )}
     </Dialog>
@@ -109,10 +191,23 @@ export function TransferDialog({ kinds, mode: mode0, kind: kind0, subject, body,
 function KindRow({ k, on, onPick }: { k: TransferKind; on: boolean; onPick: () => void }) {
   const file = fileIconFor(`x.${k.types[0] ?? ""}`, "file");
   return (
-    <button type="button" role="option" aria-selected={on} data-kind={k.id} tabIndex={on ? 0 : -1} aria-disabled={!!k.why || undefined}
-      title={k.why} onClick={() => !k.why && onPick()}>
-      <span className="transfer-icon" style={{ color: k.icon ? undefined : `var(--file-${file.tone})` }}><Icon name={k.icon ?? file.icon} size={20} /></span>
-      <b>{k.name}<em title={typesText(k.types)}>{typesText(k.types)}</em></b>
+    <button
+      type="button"
+      role="option"
+      aria-selected={on}
+      data-kind={k.id}
+      tabIndex={on ? 0 : -1}
+      aria-disabled={!!k.why || undefined}
+      title={k.why}
+      onClick={() => !k.why && onPick()}
+    >
+      <span className="transfer-icon" style={{ color: k.icon ? undefined : `var(--file-${file.tone})` }}>
+        <Icon name={k.icon ?? file.icon} size={20} />
+      </span>
+      <b>
+        {k.name}
+        <em title={typesText(k.types)}>{typesText(k.types)}</em>
+      </b>
       <small>{k.why ?? k.line}</small>
     </button>
   );

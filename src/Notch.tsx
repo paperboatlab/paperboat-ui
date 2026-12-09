@@ -15,12 +15,41 @@
 // The parts a run notch is made of (paperboat-ui#157): the key at rest as data (`NotchPeek`, which `peek` takes as it
 // takes a NotchKey), `NotchSep` between groups of keys, `NotchTime` (a mono readout, its unit muted), `NotchChip` (a
 // quiet mono text key: a solver, a runtime) and `useTicker` (a clock that ticks while a run goes).
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { chordMatches, describe, type Chord } from "./commands.ts";
 import { useDismiss } from "./dismiss.tsx";
 import { pageZoom } from "./scale.ts";
 import { Icon } from "./Icon.tsx";
-import { NOTCH_IDLE_MS, NOTCH_SIDE, NOTCH_SIZE, NOTCH_SPIN_RING, NOTCH_STEP_MS, notchControl, notchDrops, notchGeometry, notchPath, notchTimer, type Avoided, type NotchEdge, type NotchGeometry, type NotchPeek, type NotchSize, type Shape } from "./notch.ts";
+import {
+  NOTCH_IDLE_MS,
+  NOTCH_SIDE,
+  NOTCH_SIZE,
+  NOTCH_SPIN_RING,
+  NOTCH_STEP_MS,
+  notchControl,
+  notchDrops,
+  notchGeometry,
+  notchPath,
+  notchTimer,
+  type Avoided,
+  type NotchEdge,
+  type NotchGeometry,
+  type NotchPeek,
+  type NotchSize,
+  type Shape,
+} from "./notch.ts";
 
 export type NotchAvoid = string | { selector: string; yieldTo?: boolean };
 
@@ -61,24 +90,39 @@ export type NotchProps = {
 };
 
 const CTRL_DOT: Chord = { key: ".", ctrl: true };
-const FOCUSABLE = "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])";
+const FOCUSABLE =
+  "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])";
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A box on the page in CSS px: a browser tab's interface scale is CSS zoom on <html>, which a fixed box's place is multiplied by. */
-const css = (r: DOMRect, z = pageZoom()) => ({ left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z, bottom: r.bottom / z });
+const css = (r: DOMRect, z = pageZoom()) => ({
+  left: r.left / z,
+  top: r.top / z,
+  width: r.width / z,
+  height: r.height / z,
+  bottom: r.bottom / z,
+});
 
 /** The bay's box on the page, its border and corner, and the boxes of what to avoid in its frame, in CSS px. */
 function measure(bay: HTMLElement, avoid: NotchAvoid[]) {
-  const rect = css(bay.getBoundingClientRect()), cs = getComputedStyle(bay);
+  const rect = css(bay.getBoundingClientRect()),
+    cs = getComputedStyle(bay);
   const border = parseFloat(cs.borderBottomWidth) || 0;
   const side = parseFloat(cs.borderBottomLeftRadius) || NOTCH_SIDE;
-  const els: HTMLElement[] = [], boxes: Avoided[] = [];
+  const els: HTMLElement[] = [],
+    boxes: Avoided[] = [];
   for (const a of avoid) {
     const el = bay.querySelector<HTMLElement>(typeof a === "string" ? a : a.selector);
     if (!el || !el.getClientRects().length) continue;
     const r = css(el.getBoundingClientRect());
     els.push(el);
-    boxes.push({ x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height, yieldTo: typeof a !== "string" && !!a.yieldTo });
+    boxes.push({
+      x: r.left - rect.left,
+      y: r.top - rect.top,
+      w: r.width,
+      h: r.height,
+      yieldTo: typeof a !== "string" && !!a.yieldTo,
+    });
   }
   return { rect, border, side, boxes, els };
 }
@@ -87,39 +131,73 @@ function measure(bay: HTMLElement, avoid: NotchAvoid[]) {
 const isPeek = (p: ReactNode | NotchPeek): p is NotchPeek =>
   typeof p === "object" && p !== null && !("$$typeof" in p) && !(Symbol.iterator in p) && !("then" in p);
 
-export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys: shown, idleMs = NOTCH_IDLE_MS, open: controlled, onOpenChange, openOn, avoid = [], size = NOTCH_SIZE, peek, children, drops, handle }: NotchProps) {
+export function Notch({
+  help,
+  edge = "bottom",
+  label,
+  shortcut = CTRL_DOT,
+  keys: shown,
+  idleMs = NOTCH_IDLE_MS,
+  open: controlled,
+  onOpenChange,
+  openOn,
+  avoid = [],
+  size = NOTCH_SIZE,
+  peek,
+  children,
+  drops,
+  handle,
+}: NotchProps) {
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
-  const layer = useRef<HTMLDivElement>(null), mark = useRef<HTMLSpanElement>(null), peekKey = useRef<HTMLButtonElement>(null);
+  const layer = useRef<HTMLDivElement>(null),
+    mark = useRef<HTMLSpanElement>(null),
+    peekKey = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ rect: ReturnType<typeof css>; g: NotchGeometry; els: HTMLElement[] } | null>(null);
+  const [place, setPlace] = useState<{ rect: ReturnType<typeof css>; g: NotchGeometry; els: HTMLElement[] } | null>(
+    null,
+  );
   const [box, setBox] = useState<[number, number] | undefined>();
   // the shape drawn: rest, open, or the step between (the rest's width at the open height)
   const [shape, setShape] = useState<"rest" | "tall" | "open">("rest");
 
-  const set = useCallback((o: boolean) => {
-    if (controlled === undefined) setOwn(o);
-    onOpenChange?.(o);
-  }, [controlled, onOpenChange]);
+  const set = useCallback(
+    (o: boolean) => {
+      if (controlled === undefined) setOwn(o);
+      onOpenChange?.(o);
+    },
+    [controlled, onOpenChange],
+  );
   const latest = useRef({ open, set });
   latest.current = { open, set };
 
   const busy = () => {
     const l = layer.current;
-    return !!l && (l.matches(":hover") || l.contains(document.activeElement) || !!content.current?.querySelector('[aria-expanded="true"]'));
+    return (
+      !!l &&
+      (l.matches(":hover") ||
+        l.contains(document.activeElement) ||
+        !!content.current?.querySelector('[aria-expanded="true"]'))
+    );
   };
   const timer = useRef<ReturnType<typeof notchTimer>>(null);
   const ctl = useRef<ReturnType<typeof notchControl<Element>>>(null);
   if (!ctl.current) {
     timer.current = notchTimer(idleMs, () => latest.current.set(false), busy);
     ctl.current = notchControl<Element>({
-      set: (o) => latest.current.set(o), isOpen: () => latest.current.open, timer: timer.current,
+      set: (o) => latest.current.set(o),
+      isOpen: () => latest.current.open,
+      timer: timer.current,
       focus: {
         inside: () => !!layer.current?.contains(document.activeElement),
         // the next frame: once the content is no longer inert
         toContent: () => requestAnimationFrame(() => content.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()),
         toKey: () => peekKey.current?.focus(),
-        to: (el) => { if (!(el instanceof HTMLElement) || !el.isConnected || el === document.body) return false; el.focus(); return document.activeElement === el; },
+        to: (el) => {
+          if (!(el instanceof HTMLElement) || !el.isConnected || el === document.body) return false;
+          el.focus();
+          return document.activeElement === el;
+        },
       },
     });
   }
@@ -133,7 +211,16 @@ export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys:
     if (!bay) return;
     const again = () => {
       const m = measure(bay, avoid);
-      const g = notchGeometry({ width: m.rect.width, height: m.rect.height, avoid: m.boxes, size, edge, border: m.border, side: m.side, content: box });
+      const g = notchGeometry({
+        width: m.rect.width,
+        height: m.rect.height,
+        avoid: m.boxes,
+        size,
+        edge,
+        border: m.border,
+        side: m.side,
+        content: box,
+      });
       // how far it rises open, for the bay's panels to keep clear at their foot (a list's end, say: padding-bottom)
       bay.style.setProperty("--notch-rise", `${g.open.h}px`);
       setPlace({ rect: m.rect, els: m.els, g });
@@ -142,15 +229,21 @@ export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys:
     const ro = new ResizeObserver(again);
     ro.observe(bay);
     addEventListener("resize", again);
-    bay.addEventListener("pb:avoid", again);  // something it avoids came or went (HubFiles)
-    return () => { ro.disconnect(); removeEventListener("resize", again); bay.removeEventListener("pb:avoid", again); bay.style.removeProperty("--notch-rise"); };
+    bay.addEventListener("pb:avoid", again); // something it avoids came or went (HubFiles)
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", again);
+      bay.removeEventListener("pb:avoid", again);
+      bay.style.removeProperty("--notch-rise");
+    };
   }, [avoidKey, size, edge, open, box]); // eslint-disable-line react-hooks/exhaustive-deps
   // the content's own box, wrapped to its room
   const placed = !!place;
   useLayoutEffect(() => {
     const el = content.current;
     if (!el) return;
-    const read = () => setBox((b) => (b && b[0] === el.offsetWidth && b[1] === el.offsetHeight ? b : [el.offsetWidth, el.offsetHeight]));
+    const read = () =>
+      setBox((b) => (b && b[0] === el.offsetWidth && b[1] === el.offsetHeight ? b : [el.offsetWidth, el.offsetHeight]));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
@@ -168,20 +261,31 @@ export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys:
       if ((el.dataset.drop ?? "") !== v) el.dataset.drop = v;
     };
     if (!drops?.length) return void delete el.dataset.drop;
-    const whole = () => [el, ...el.querySelectorAll<HTMLElement>("[data-notch-fit]")].every((x) => x.scrollWidth <= x.clientWidth + 1);
+    const whole = () =>
+      [el, ...el.querySelectorAll<HTMLElement>("[data-notch-fit]")].every((x) => x.scrollWidth <= x.clientWidth + 1);
     // measured against the whole room: the content never shrinks for its centring margin (parts.css, flex: none)
     set(notchDrops(drops, (d) => (set(d), whole())));
   };
   useLayoutEffect(() => fit.current());
   const dropsKey = drops?.join(" ") ?? "";
   useLayoutEffect(() => {
-    const el = content.current, room = el?.parentElement;
+    const el = content.current,
+      room = el?.parentElement;
     if (!el || !room || !dropsKey) return;
     const ro = new ResizeObserver(() => fit.current());
     ro.observe(room);
     const mo = new MutationObserver(() => fit.current());
-    mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden"] });
-    return () => { ro.disconnect(); mo.disconnect(); };
+    mo.observe(el, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["class", "hidden"],
+    });
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [placed, dropsKey]);
 
   // what it avoids steps aside while it is open, when it would be covered
@@ -195,8 +299,12 @@ export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys:
   // every opening arms the idle timer, a close hands focus back; the motion: rise, then widen; narrow, then sink
   const first = useRef(true);
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (open) ctl.current!.opened(); else ctl.current!.closed();
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (open) ctl.current!.opened();
+    else ctl.current!.closed();
     if (reduced()) return setShape(open ? "open" : "rest");
     setShape("tall");
     const id = setTimeout(() => setShape(open ? "open" : "rest"), NOTCH_STEP_MS);
@@ -224,40 +332,85 @@ export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys:
   // a change of openOn opens it for a while
   const seen = useRef(openOn);
   useEffect(() => {
-    if (Object.is(seen.current, openOn)) return;  // not on mount (twice under StrictMode)
+    if (Object.is(seen.current, openOn)) return; // not on mount (twice under StrictMode)
     seen.current = openOn;
     if (!latest.current.open) latest.current.set(true);
     timer.current?.arm();
   }, [openOn]);
 
-  const g = place?.g, drawn: Shape | undefined = g && g[shape], r = place?.rect;
-  const style: CSSProperties = r && g
-    ? { left: r.left, width: r.width, height: g.height, top: edge === "bottom" ? r.bottom - g.height : r.top }
-    : { display: "none" };
+  const g = place?.g,
+    drawn: Shape | undefined = g && g[shape],
+    r = place?.rect;
+  const style: CSSProperties =
+    r && g
+      ? { left: r.left, width: r.width, height: g.height, top: edge === "bottom" ? r.bottom - g.height : r.top }
+      : { display: "none" };
   // a box in the layer, from the bay's inner edge (the layer's last px is the bay's border)
   const at = (x: number, w: number, h: number): CSSProperties => ({ left: x, width: w, height: h, [edge]: 1 });
   const keys = shortcut ? describe(shortcut) : shown;
   return (
     <span ref={mark} className="notch-mark">
-      <div ref={layer} className="notch" data-help={help} data-edge={edge} data-open={open || undefined} style={style}
-        onPointerEnter={() => { if (!latest.current.open) set(true); timer.current?.arm(); }} onPointerLeave={() => timer.current?.arm()}
-        onFocus={(e) => { if (!layer.current?.contains(e.relatedTarget as Node)) ctl.current!.focusIn(e.relatedTarget, (e.target as Element) === peekKey.current); }}
-        onBlur={(e) => { if (!layer.current?.contains(e.relatedTarget as Node)) { ctl.current!.focusOut(); timer.current?.arm(); } }}>
+      <div
+        ref={layer}
+        className="notch"
+        data-help={help}
+        data-edge={edge}
+        data-open={open || undefined}
+        style={style}
+        onPointerEnter={() => {
+          if (!latest.current.open) set(true);
+          timer.current?.arm();
+        }}
+        onPointerLeave={() => timer.current?.arm()}
+        onFocus={(e) => {
+          if (!layer.current?.contains(e.relatedTarget as Node))
+            ctl.current!.focusIn(e.relatedTarget, (e.target as Element) === peekKey.current);
+        }}
+        onBlur={(e) => {
+          if (!layer.current?.contains(e.relatedTarget as Node)) {
+            ctl.current!.focusOut();
+            timer.current?.arm();
+          }
+        }}
+      >
         {g && drawn && (
           <svg aria-hidden="true">
-            <path className="notch-fill" style={{ d: `path("${notchPath(g.height, drawn, size.fillet, true)}")` } as CSSProperties} />
-            <path className="notch-edge" style={{ d: `path("${notchPath(g.height, drawn, size.fillet, false)}")` } as CSSProperties} />
+            <path
+              className="notch-fill"
+              style={{ d: `path("${notchPath(g.height, drawn, size.fillet, true)}")` } as CSSProperties}
+            />
+            <path
+              className="notch-edge"
+              style={{ d: `path("${notchPath(g.height, drawn, size.fillet, false)}")` } as CSSProperties}
+            />
           </svg>
         )}
         {g && (
           <>
-            <button ref={peekKey} type="button" className="notch-peek" style={at(g.rest.x, g.rest.w, g.rest.h)} tabIndex={open ? -1 : 0}
-              aria-expanded={open} aria-keyshortcuts={keys?.replace("Ctrl", "Control").replace(" ", "+")} aria-label={label} title={keys ? `${label} (${keys})` : label}
-              onClick={() => ctl.current!.key()}>
+            <button
+              ref={peekKey}
+              type="button"
+              className="notch-peek"
+              style={at(g.rest.x, g.rest.w, g.rest.h)}
+              tabIndex={open ? -1 : 0}
+              aria-expanded={open}
+              aria-keyshortcuts={keys?.replace("Ctrl", "Control").replace(" ", "+")}
+              aria-label={label}
+              title={keys ? `${label} (${keys})` : label}
+              onClick={() => ctl.current!.key()}
+            >
               {isPeek(peek) ? <NotchKey {...peek} /> : peek}
             </button>
-            <div className="notch-full" role="group" aria-label={label} style={at(g.room.x, g.room.w, g.open.h)} inert={!open}>
-              <div ref={content} className="notch-content" style={{ marginLeft: g.open.x - g.room.x }}>{children}</div>
+            <div
+              className="notch-full"
+              role="group"
+              aria-label={label}
+              style={at(g.room.x, g.room.w, g.open.h)}
+              inert={!open}
+            >
+              <div ref={content} className="notch-content" style={{ marginLeft: g.open.x - g.room.x }}>
+                {children}
+              </div>
             </div>
           </>
         )}
@@ -270,15 +423,37 @@ export function Notch({ help, edge = "bottom", label, shortcut = CTRL_DOT, keys:
  * The key visual at rest: the state as a glyph (or a ring that fills, with `ring`; that turns, with `spin`), a grabber
  * that fills with `progress`, and its words (the time: `text` and a muted `unit`, or `children`). `tone` danger: a fault.
  */
-export function NotchKey({ icon, ring, spin, progress, tone = "accent", text, unit, children }: NotchPeek & { children?: ReactNode }) {
+export function NotchKey({
+  icon,
+  ring,
+  spin,
+  progress,
+  tone = "accent",
+  text,
+  unit,
+  children,
+}: NotchPeek & { children?: ReactNode }) {
   const p = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 1000) / 10}%`;
   const turn = ring ?? (spin ? NOTCH_SPIN_RING : undefined);
   const words = children ?? text;
   return (
     <span className={`notch-key${tone === "danger" ? " danger" : ""}${spin ? " spin" : ""}`}>
-      {turn !== undefined ? <span className="notch-ring" style={{ "--notch-p": p(turn) } as CSSProperties} /> : icon && <Icon name={icon} />}
-      {progress !== undefined && progress !== null && <span className="notch-grab"><i style={{ width: p(progress) }} /></span>}
-      {(words !== undefined || unit) && <span className="notch-text">{words}{unit && <i> {unit}</i>}</span>}
+      {turn !== undefined ? (
+        <span className="notch-ring" style={{ "--notch-p": p(turn) } as CSSProperties} />
+      ) : (
+        icon && <Icon name={icon} />
+      )}
+      {progress !== undefined && progress !== null && (
+        <span className="notch-grab">
+          <i style={{ width: p(progress) }} />
+        </span>
+      )}
+      {(words !== undefined || unit) && (
+        <span className="notch-text">
+          {words}
+          {unit && <i> {unit}</i>}
+        </span>
+      )}
     </span>
   );
 }
@@ -294,8 +469,31 @@ export function NotchSep({ className }: { className?: string }) {
  * A time or a place in the open notch, in mono with tabular figures: `value` and its muted `unit` ("2.4", "/ 10 s"), then
  * `children` (any `<i>` in them muted too: "· fit.jl").
  */
-export function NotchTime({ value, unit, className, title, children }: { value?: ReactNode; unit?: ReactNode; className?: string; title?: string; children?: ReactNode }) {
-  return <span className={cls("notch-time", className)} title={title}>{value}{unit !== undefined && unit !== "" && <> <i>{unit}</i></>}{children}</span>;
+export function NotchTime({
+  value,
+  unit,
+  className,
+  title,
+  children,
+}: {
+  value?: ReactNode;
+  unit?: ReactNode;
+  className?: string;
+  title?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <span className={cls("notch-time", className)} title={title}>
+      {value}
+      {unit !== undefined && unit !== "" && (
+        <>
+          {" "}
+          <i>{unit}</i>
+        </>
+      )}
+      {children}
+    </span>
+  );
 }
 
 /** A quiet text key in mono in the open notch: what a run runs with (a solver, a runtime), opening where it is set. */
@@ -312,7 +510,11 @@ export function NotchChip({ className, type = "button", ...rest }: ButtonHTMLAtt
 export function NotchError({ className, type = "button", onClick, ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
   if (!onClick) {
     const { title, children, id, "aria-label": label } = rest;
-    return <span className={cls("notch-error", className)} title={title} id={id} aria-label={label}>{children}</span>;
+    return (
+      <span className={cls("notch-error", className)} title={title} id={id} aria-label={label}>
+        {children}
+      </span>
+    );
   }
   return <button type={type} className={cls("notch-error", className)} onClick={onClick} {...rest} />;
 }

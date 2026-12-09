@@ -3,7 +3,6 @@ import { matrixLiteral, parseMatrix } from "./canvas/bindings.ts";
 import { formatNumber } from "./format.ts";
 import type { Variable } from "./canvas/types.ts";
 
-
 /** The matrix's shape ("2×3"), if `value` is one. */
 function shape(value: unknown): string {
   if (value === undefined) return "";

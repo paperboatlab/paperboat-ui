@@ -26,7 +26,13 @@ const at = (side: Side, a: number): Pt =>
   side === "left" ? [0, a] : side === "right" ? [100, a] : side === "top" ? [a, 0] : [a, 100];
 
 const sideOf = ([x, y]: Pt): { side: Side; at: number } =>
-  x === 0 ? { side: "left", at: y } : x === 100 ? { side: "right", at: y } : y === 0 ? { side: "top", at: x } : { side: "bottom", at: x };
+  x === 0
+    ? { side: "left", at: y }
+    : x === 100
+      ? { side: "right", at: y }
+      : y === 0
+        ? { side: "top", at: x }
+        : { side: "bottom", at: x };
 
 /**
  * Applies a placement's rotation and horizontal mirror to an icon.
@@ -49,7 +55,12 @@ export function rotateIcon(icon: IconDef, place: PlacementTransform): IconDef {
       }
       default: {
         const [a, b] = [move([prim.x, prim.y]), move([prim.x + prim.w, prim.y + prim.h])];
-        const box = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
+        const box = {
+          x: Math.min(a[0], b[0]),
+          y: Math.min(a[1], b[1]),
+          w: Math.abs(b[0] - a[0]),
+          h: Math.abs(b[1] - a[1]),
+        };
         if (prim.t !== "arc") return { ...prim, ...box };
         const a0 = (((prim.a0 + rot) % 360) + 360) % 360;
         return { ...prim, ...box, a0, a1: a0 + (prim.a1 - prim.a0) };
@@ -101,7 +112,7 @@ export function rotatePlacement(place: PlacementTransform, cw: boolean): { rotat
   const currentRot = place.rotation ?? 0;
   const currentMirror = Boolean(place.mirror);
   const step = cw ? 270 : 90;
-  const nextRot = (((currentRot + step) % 360) as RotationDeg);
+  const nextRot = ((currentRot + step) % 360) as RotationDeg;
   return { rotation: nextRot, mirror: currentMirror };
 }
 
@@ -121,4 +132,3 @@ export function flipPlacement(place: PlacementTransform, axis: "x" | "y"): { rot
     return { rotation: nextRot, mirror: !currentMirror };
   }
 }
-

@@ -59,16 +59,21 @@ export function useUndo<N extends Node, E extends Edge>(
   const keyOf = (r: unknown) => (typeof r === "string" ? `${r}#canvas` : null);
   useEffect(() => {
     const key = keyOf(reset);
-    waiting.current = key && states ? states.take<KeptCanvas<N, E>>(key, "")?.data ?? null : null;
+    waiting.current = key && states ? (states.take<KeptCanvas<N, E>>(key, "")?.data ?? null) : null;
     past.current = [];
     future.current = [];
     settled.current = null;
     sync();
     // live in the store while it shows: a rename moves it, a trash means it keeps nothing
-    const detach = key && states ? states.attach(key, () => {
-      const at = settled.current ?? current.current;
-      return past.current.length || future.current.length ? { text: at.key, data: { past: past.current, future: future.current, at } satisfies KeptCanvas<N, E> } : undefined;
-    }) : undefined;
+    const detach =
+      key && states
+        ? states.attach(key, () => {
+            const at = settled.current ?? current.current;
+            return past.current.length || future.current.length
+              ? { text: at.key, data: { past: past.current, future: future.current, at } satisfies KeptCanvas<N, E> }
+              : undefined;
+          })
+        : undefined;
     return () => {
       before.current = (settled.current ?? current.current).key;
       detach?.();
@@ -110,12 +115,12 @@ export function useUndo<N extends Node, E extends Edge>(
       sync();
     }, SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [now.key, reset, sync]);   // a new file (a rename too, the same canvas) settles: its kept history is checked
+  }, [now.key, reset, sync]); // a new file (a rename too, the same canvas) settles: its kept history is checked
 
   const step = useCallback(
     (redo: boolean) => {
       if (!on.current) return;
-      waiting.current = null;   // the history here is the one being walked now
+      waiting.current = null; // the history here is the one being walked now
       const restore = (to: Snapshot<N, E>) => {
         restoring.current = true;
         setNodes(to.nodes);
@@ -147,7 +152,8 @@ export function useUndo<N extends Node, E extends Edge>(
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))
+        return;
       const key = e.key.toLowerCase();
       const redo = (key === "z" && e.shiftKey) || key === "y";
       if (key !== "z" && !redo) return;

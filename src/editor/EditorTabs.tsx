@@ -59,12 +59,24 @@ function reveal(strip: HTMLElement, tab: Element | null | undefined) {
   if (tab) strip.scrollLeft += revealDelta(strip.getBoundingClientRect(), tab.getBoundingClientRect());
 }
 
-export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, onKeep, label = "Open files", children }: EditorTabsProps) {
+export function EditorTabs({
+  tabs,
+  current,
+  onShow,
+  onClose,
+  menu,
+  onUnpin,
+  onKeep,
+  label = "Open files",
+  children,
+}: EditorTabsProps) {
   const strip = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ id: string; x: number; y: number } | null>(null);
   const shown = () => strip.current?.querySelector('[aria-selected="true"]');
 
-  useLayoutEffect(() => { if (strip.current) reveal(strip.current, shown()); }, [current, tabs.length]);
+  useLayoutEffect(() => {
+    if (strip.current) reveal(strip.current, shown());
+  }, [current, tabs.length]);
   useEffect(() => {
     const s = strip.current;
     if (!s) return;
@@ -77,54 +89,120 @@ export function EditorTabs({ tabs, current, onShow, onClose, menu, onUnpin, onKe
       s.scrollLeft += e.deltaY;
     };
     s.addEventListener("wheel", wheel, { passive: false });
-    return () => { ro.disconnect(); s.removeEventListener("wheel", wheel); };
+    return () => {
+      ro.disconnect();
+      s.removeEventListener("wheel", wheel);
+    };
   }, []);
 
   const close = (t: EditorTab) => t.closable !== false && !t.pinned && onClose(t.id);
 
   const key = (e: KeyboardEvent<HTMLDivElement>, t: EditorTab) => {
-    if (e.target !== e.currentTarget) return;   // a key inside the tab (the ×) handles its own
-    const all = [...strip.current!.querySelectorAll<HTMLElement>('[role="tab"]')], i = all.indexOf(e.currentTarget);
-    const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : -2;
+    if (e.target !== e.currentTarget) return; // a key inside the tab (the ×) handles its own
+    const all = [...strip.current!.querySelectorAll<HTMLElement>('[role="tab"]')],
+      i = all.indexOf(e.currentTarget);
+    const to =
+      e.key === "ArrowRight"
+        ? i + 1
+        : e.key === "ArrowLeft"
+          ? i - 1
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? all.length - 1
+              : -2;
     if (to !== -2) {
       e.preventDefault();
       const next = all[(to + all.length) % all.length];
       next.focus({ preventScroll: true });
       reveal(strip.current!, next);
-    } else if (e.key === "Enter" && t.preview && t.id === current && onKeep) { e.preventDefault(); onKeep(t.id); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onShow(t.id); }
-    else if (e.key === "Delete") { e.preventDefault(); close(t); }
+    } else if (e.key === "Enter" && t.preview && t.id === current && onKeep) {
+      e.preventDefault();
+      onKeep(t.id);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onShow(t.id);
+    } else if (e.key === "Delete") {
+      e.preventDefault();
+      close(t);
+    }
   };
 
   return (
     <div className="editor-tabs">
       <div ref={strip} className="editor-tabs-strip" role="tablist" aria-label={label}>
         {tabs.map((t) => {
-          const name = t.label ?? nameOf(t.id), on = t.id === current;
+          const name = t.label ?? nameOf(t.id),
+            on = t.id === current;
           const { icon, tone } = fileIconFor(nameOf(t.id), "file");
           return (
-            <div key={t.id} role="tab" aria-selected={on} tabIndex={on || (!current && t === tabs[0]) ? 0 : -1}
-              title={t.preview ? `${t.id}\n${PREVIEW_TIP}` : t.id} aria-label={t.preview ? `${name}, preview` : undefined}
+            <div
+              key={t.id}
+              role="tab"
+              aria-selected={on}
+              tabIndex={on || (!current && t === tabs[0]) ? 0 : -1}
+              title={t.preview ? `${t.id}\n${PREVIEW_TIP}` : t.id}
+              aria-label={t.preview ? `${name}, preview` : undefined}
               className={`editor-tab${on ? " on" : ""}${t.preview ? " preview" : ""}${at?.id === t.id ? " ctx" : ""}`}
-              onClick={() => onShow(t.id)} onKeyDown={(e) => key(e, t)}
+              onClick={() => onShow(t.id)}
+              onKeyDown={(e) => key(e, t)}
               onDoubleClick={t.preview && onKeep ? () => onKeep(t.id) : undefined}
-              onMouseDown={(e) => e.button === 1 && e.preventDefault()}   // no autoscroll on a middle click
+              onMouseDown={(e) => e.button === 1 && e.preventDefault()} // no autoscroll on a middle click
               onAuxClick={(e) => e.button === 1 && close(t)}
-              onContextMenu={menu && ((e) => { e.preventDefault(); setAt({ id: t.id, x: e.clientX, y: e.clientY }); })}>
-              <span className="editor-tab-icon" style={t.icon ? undefined : { color: `var(--file-${tone})` }}>{t.icon ?? <Icon name={icon} size={14} />}</span>
+              onContextMenu={
+                menu &&
+                ((e) => {
+                  e.preventDefault();
+                  setAt({ id: t.id, x: e.clientX, y: e.clientY });
+                })
+              }
+            >
+              <span className="editor-tab-icon" style={t.icon ? undefined : { color: `var(--file-${tone})` }}>
+                {t.icon ?? <Icon name={icon} size={14} />}
+              </span>
               <span className="editor-tab-name">{name}</span>
               {t.dirty && <i className="editor-tab-dirty" title="Not saved" />}
-              {t.pinned
-                ? onUnpin
-                  ? <button type="button" className="editor-tab-pin" aria-label={`Unpin ${name}`} title="Pinned: click to unpin" onClick={(e) => { e.stopPropagation(); onUnpin(t.id); }}><Icon name="pin" size={12} /></button>
-                  : <span className="editor-tab-pin" title="Pinned"><Icon name="pin" size={12} label="Pinned" /></span>
-                : t.closable !== false && <span className="editor-tab-x" onClick={(e) => e.stopPropagation()}><RemoveKey label={`Close ${name}`} onClick={() => onClose(t.id)} /></span>}
+              {t.pinned ? (
+                onUnpin ? (
+                  <button
+                    type="button"
+                    className="editor-tab-pin"
+                    aria-label={`Unpin ${name}`}
+                    title="Pinned: click to unpin"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUnpin(t.id);
+                    }}
+                  >
+                    <Icon name="pin" size={12} />
+                  </button>
+                ) : (
+                  <span className="editor-tab-pin" title="Pinned">
+                    <Icon name="pin" size={12} label="Pinned" />
+                  </span>
+                )
+              ) : (
+                t.closable !== false && (
+                  <span className="editor-tab-x" onClick={(e) => e.stopPropagation()}>
+                    <RemoveKey label={`Close ${name}`} onClick={() => onClose(t.id)} />
+                  </span>
+                )
+              )}
             </div>
           );
         })}
       </div>
       {children && <div className="editor-tabs-end">{children}</div>}
-      {at && menu && <TabMenu path={at.id} preview={tabs.some((t) => t.id === at.id && t.preview)} x={at.x} y={at.y} items={menu(at.id)} onClose={() => setAt(null)} />}
+      {at && menu && (
+        <TabMenu
+          path={at.id}
+          preview={tabs.some((t) => t.id === at.id && t.preview)}
+          x={at.x}
+          y={at.y}
+          items={menu(at.id)}
+          onClose={() => setAt(null)}
+        />
+      )}
     </div>
   );
 }

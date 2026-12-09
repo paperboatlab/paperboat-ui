@@ -9,11 +9,26 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
 const out = path.join(import.meta.dirname, "../../node_modules/.cache/undo-states-test.mjs");
 await build({
-  stdin: { contents: 'export { useUndo } from "./src/canvas/undo.ts"; export { DocStates } from "./src/editor/history.ts";', resolveDir: path.join(import.meta.dirname, "../.."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, logLevel: "silent",
+  stdin: {
+    contents: 'export { useUndo } from "./src/canvas/undo.ts"; export { DocStates } from "./src/editor/history.ts";',
+    resolveDir: path.join(import.meta.dirname, "../.."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  logLevel: "silent",
 });
 const { useUndo, DocStates } = await import(pathToFileURL(out).href);
 const { act, createElement: h, useState } = await import("react");
@@ -21,7 +36,10 @@ const { createRoot } = await import("react-dom/client");
 
 type N = { id: string; position: { x: number; y: number }; data: object };
 const node = (id: string, x = 0): N => ({ id, position: { x, y: 0 }, data: {} });
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 350)); });
+const settle = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 350));
+  });
 
 test("back to a diagram: its undo is there, and a canvas changed while away is one more step", async () => {
   const states = new DocStates();
@@ -33,13 +51,21 @@ test("back to a diagram: its undo is there, and a canvas changed while away is o
     const [, setEdges] = useState<never[]>([]);
     set = (file, nodes) => setS({ file, nodes });
     shown = s.nodes;
-    api = useUndo(s.nodes, [], (f: N[] | ((n: N[]) => N[])) => setS((o) => ({ ...o, nodes: typeof f === "function" ? f(o.nodes) : f })), setEdges, s.file, true, states);
+    api = useUndo(
+      s.nodes,
+      [],
+      (f: N[] | ((n: N[]) => N[])) => setS((o) => ({ ...o, nodes: typeof f === "function" ? f(o.nodes) : f })),
+      setEdges,
+      s.file,
+      true,
+      states,
+    );
     return null;
   }
   const root = createRoot(document.getElementById("r")!);
   await act(async () => root.render(h(Host)));
   await settle();
-  await act(async () => set("a.excalidraw", [node("a1"), node("a2")]));   // a block added
+  await act(async () => set("a.excalidraw", [node("a1"), node("a2")])); // a block added
   await settle();
   assert.equal(api.canUndo, true);
   await act(async () => set("b.excalidraw", [node("b1")]));
@@ -52,14 +78,28 @@ test("back to a diagram: its undo is there, and a canvas changed while away is o
   await settle();
   assert.equal(api.canUndo, true, "a's history came back");
   await act(async () => api.undo());
-  assert.deepEqual(shown.map((n) => n.id), ["a1"]);
-  await act(async () => set("b.excalidraw", [node("b1", 50)]));   // b changed while away
+  assert.deepEqual(
+    shown.map((n) => n.id),
+    ["a1"],
+  );
+  await act(async () => set("b.excalidraw", [node("b1", 50)])); // b changed while away
   await settle();
   assert.equal(api.canUndo, true, "the change from elsewhere is one more step");
   await act(async () => api.undo());
-  assert.deepEqual(shown.map((n) => [n.id, n.position.x]), [["b1", 0], ["b2", 0]], "back to what was there");
+  assert.deepEqual(
+    shown.map((n) => [n.id, n.position.x]),
+    [
+      ["b1", 0],
+      ["b2", 0],
+    ],
+    "back to what was there",
+  );
   await act(async () => api.undo());
-  assert.deepEqual(shown.map((n) => n.id), ["b1"], "and further back, b's own steps");
+  assert.deepEqual(
+    shown.map((n) => n.id),
+    ["b1"],
+    "and further back, b's own steps",
+  );
   await act(async () => root.unmount());
 });
 
@@ -71,7 +111,15 @@ test("a diagram renamed or trashed while it shows: its history follows the renam
     const [s, setS] = useState({ file: "a.excalidraw", nodes: [node("a1")] });
     const [, setEdges] = useState<never[]>([]);
     set = (file, nodes) => setS({ file, nodes });
-    api = useUndo(s.nodes, [], (f: N[] | ((n: N[]) => N[])) => setS((o) => ({ ...o, nodes: typeof f === "function" ? f(o.nodes) : f })), setEdges, s.file, true, states);
+    api = useUndo(
+      s.nodes,
+      [],
+      (f: N[] | ((n: N[]) => N[])) => setS((o) => ({ ...o, nodes: typeof f === "function" ? f(o.nodes) : f })),
+      setEdges,
+      s.file,
+      true,
+      states,
+    );
     return null;
   }
   const root = createRoot(document.getElementById("r")!);

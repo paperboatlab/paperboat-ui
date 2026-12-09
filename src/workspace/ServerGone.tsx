@@ -12,7 +12,11 @@ import { Key } from "../Key.tsx";
 import { windowControls } from "../WindowKeys.tsx";
 import { onServerReplaced, serverStopped } from "./settings.ts";
 
-export function ServerGone({ app, url = "/events", reload = () => location.reload() }: {
+export function ServerGone({
+  app,
+  url = "/events",
+  reload = () => location.reload(),
+}: {
   /** The app's name, as its windows say it: "Julix". */
   app: string;
   /** The page's server, or its servers, by the URLs the page heard them at (eventStream's, heardServer's): another
@@ -21,25 +25,46 @@ export function ServerGone({ app, url = "/events", reload = () => location.reloa
   reload?: () => void;
 }) {
   const [gone, setGone] = useState<"stopped" | "replaced" | null>(null);
-  const urls = typeof url === "string" ? [url] : url, key = urls.join(" ");
+  const urls = typeof url === "string" ? [url] : url,
+    key = urls.join(" ");
   useEffect(() => {
-    const stops = urls.map((u) => onServerReplaced(() => setGone((g) => g ?? (serverStopped(u) ? "stopped" : "replaced")), u));
+    const stops = urls.map((u) =>
+      onServerReplaced(() => setGone((g) => g ?? (serverStopped(u) ? "stopped" : "replaced")), u),
+    );
     return () => stops.forEach((stop) => stop());
-  }, [key]);  // eslint-disable-line react-hooks/exhaustive-deps -- the same URLs in a new array
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the same URLs in a new array
   useEffect(() => {
     if (!gone) return;
     return holdWindow(() => document.querySelector(".dialog.server-gone"), { reload });
-  }, [!!gone]);  // eslint-disable-line react-hooks/exhaustive-deps -- held from the moment it shows, for good
+  }, [!!gone]); // eslint-disable-line react-hooks/exhaustive-deps -- held from the moment it shows, for good
   if (!gone) return null;
   const win = windowControls();
   return (
-    <Dialog title={`${app} stopped`} className="server-gone" wait onClose={() => {}}
-      actions={<><Key kind="primary" onClick={reload}>Reload</Key>{win && <Key onClick={() => win.close()}>Close window</Key>}</>}>
-      {gone === "stopped"
-        ? <p>This window's {app} stopped, and nothing answers at its address now. The window can't carry on: reload it
-          once {app} runs again, or close it.</p>
-        : <p>This window's {app} stopped, and another server answers at its address now. It knows nothing of what this
-          window shows, so the window can't carry on: reload it to open {app} again here, or close it.</p>}
+    <Dialog
+      title={`${app} stopped`}
+      className="server-gone"
+      wait
+      onClose={() => {}}
+      actions={
+        <>
+          <Key kind="primary" onClick={reload}>
+            Reload
+          </Key>
+          {win && <Key onClick={() => win.close()}>Close window</Key>}
+        </>
+      }
+    >
+      {gone === "stopped" ? (
+        <p>
+          This window's {app} stopped, and nothing answers at its address now. The window can't carry on: reload it once{" "}
+          {app} runs again, or close it.
+        </p>
+      ) : (
+        <p>
+          This window's {app} stopped, and another server answers at its address now. It knows nothing of what this
+          window shows, so the window can't carry on: reload it to open {app} again here, or close it.
+        </p>
+      )}
     </Dialog>
   );
 }

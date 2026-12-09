@@ -12,7 +12,24 @@ import { Icon } from "./Icon.tsx";
 import { pageZoom } from "./scale.ts";
 import type { IconName } from "./icons.ts";
 
-export function Panel({ help, name, showName = true, count, side, hidden = false, overlay = false, onFold, onHidden, width = 250, icon, head, tools, focus, className = "", children }: {
+export function Panel({
+  help,
+  name,
+  showName = true,
+  count,
+  side,
+  hidden = false,
+  overlay = false,
+  onFold,
+  onHidden,
+  width = 250,
+  icon,
+  head,
+  tools,
+  focus,
+  className = "",
+  children,
+}: {
   name: string;
   /** Its help id: F1 with the focus in it opens its page in the docs (help.ts helpIdAt). */
   help?: string;
@@ -51,7 +68,9 @@ export function Panel({ help, name, showName = true, count, side, hidden = false
   useEffect(() => {
     if (!over) return;
     const inMain = (t: EventTarget | null) => inMainView(t, box.current);
-    const down = (e: PointerEvent) => { if (inMain(e.target)) fold(); };
+    const down = (e: PointerEvent) => {
+      if (inMain(e.target)) fold();
+    };
     document.addEventListener("pointerdown", down, true);
     // Esc in the card, or in the main view (opened by a key there, the focus stayed), unless something took it first
     // (a menu, the editor's completions); a canvas's keys leave it to the overlay (canvasHotkeys.ts)
@@ -67,22 +86,29 @@ export function Panel({ help, name, showName = true, count, side, hidden = false
     const fitCard = () => {
       const el = box.current;
       if (!el) return;
-      const z = pageZoom(), vw = window.innerWidth / z;
-      const css = getComputedStyle(el), gutter = parseFloat(css.getPropertyValue("--gutter")) || 14;
-      const r = el.getBoundingClientRect(), right = side === "right";
+      const z = pageZoom(),
+        vw = window.innerWidth / z;
+      const css = getComputedStyle(el),
+        gutter = parseFloat(css.getPropertyValue("--gutter")) || 14;
+      const r = el.getBoundingClientRect(),
+        right = side === "right";
       // the card's edge at its slim bar: 1 px past the panel's padding box (ui.css `right: -1px`, `left: -1px`)
-      const anchor = right ? r.right / z - parseFloat(css.borderRightWidth) + 1 : r.left / z + parseFloat(css.borderLeftWidth) - 1;
+      const anchor = right
+        ? r.right / z - parseFloat(css.borderRightWidth) + 1
+        : r.left / z + parseFloat(css.borderLeftWidth) - 1;
       const main = mainViewOf(el)?.getBoundingClientRect();
       let room = right ? anchor - gutter : vw - gutter - anchor;
-      if (main && main.width > 0) room = Math.min(room, right ? anchor - (main.left / z + OVER_KEEP) : main.right / z - OVER_KEEP - anchor);
-      el.style.setProperty("--over-room", `${Math.max(OVER_MIN, Math.floor(room)) - 2}px`);   // its 1 px edges
+      if (main && main.width > 0)
+        room = Math.min(room, right ? anchor - (main.left / z + OVER_KEEP) : main.right / z - OVER_KEEP - anchor);
+      el.style.setProperty("--over-room", `${Math.max(OVER_MIN, Math.floor(room)) - 2}px`); // its 1 px edges
     };
     fitCard();
     window.addEventListener("resize", fitCard);
     // its slim bar, clicked, hides under the card: the focus goes into the card (Esc there folds it again); opened from
     // anywhere else (a key in the editor, a run showing its figure) the focus stays where the user is
     const before = document.activeElement as HTMLElement | null;
-    if (!before || before === document.body || box.current?.querySelector(".panel-slim") === before) inner.current?.focus({ preventScroll: true });
+    if (!before || before === document.body || box.current?.querySelector(".panel-slim") === before)
+      inner.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("keydown", key);
@@ -91,7 +117,14 @@ export function Panel({ help, name, showName = true, count, side, hidden = false
       // folded (or hidden) with the focus inside, now inert: back to where it was, else to the slim bar
       const now = document.activeElement;
       if (!inner.current?.inert || !(now === document.body || !now || box.current?.contains(now))) return;
-      const back = before && before !== document.body && before.isConnected && !box.current?.contains(before) && !before.closest("[inert]") ? before : box.current?.querySelector<HTMLElement>(".panel-slim");
+      const back =
+        before &&
+        before !== document.body &&
+        before.isConnected &&
+        !box.current?.contains(before) &&
+        !before.closest("[inert]")
+          ? before
+          : box.current?.querySelector<HTMLElement>(".panel-slim");
       back?.focus({ preventScroll: true });
     };
   }, [over]);
@@ -103,7 +136,13 @@ export function Panel({ help, name, showName = true, count, side, hidden = false
         {count !== undefined && <small>{count}</small>}
         {tools && <span className="tools">{tools}</span>}
         {side && onHidden && (
-          <button type="button" className="hide-key" aria-label={`${hidden && !over ? "Show" : "Hide"} ${name}`} title={`${hidden && !over ? "Show" : "Hide"} ${name}`} onClick={() => onHidden(over ? true : !hidden)}>
+          <button
+            type="button"
+            className="hide-key"
+            aria-label={`${hidden && !over ? "Show" : "Hide"} ${name}`}
+            title={`${hidden && !over ? "Show" : "Hide"} ${name}`}
+            onClick={() => onHidden(over ? true : !hidden)}
+          >
             <Icon name={`hide-${side}`} />
           </button>
         )}
@@ -111,13 +150,62 @@ export function Panel({ help, name, showName = true, count, side, hidden = false
       <div className="panel-body">{children}</div>
     </>
   );
-  if (!side) return <section className={`panel${className ? ` ${className}` : ""}`} aria-label={name} data-help={help} data-focus={focus || undefined}>{body}</section>;
-  if (side === "bottom") return <section className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`} aria-label={name} data-help={help} data-focus={focus || undefined}>{body}</section>;
+  if (!side)
+    return (
+      <section
+        className={`panel${className ? ` ${className}` : ""}`}
+        aria-label={name}
+        data-help={help}
+        data-focus={focus || undefined}
+      >
+        {body}
+      </section>
+    );
+  if (side === "bottom")
+    return (
+      <section
+        className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`}
+        aria-label={name}
+        data-help={help}
+        data-focus={focus || undefined}
+      >
+        {body}
+      </section>
+    );
   return (
-    <section ref={box} className={`panel side${hidden ? " hidden" : ""}${over ? " overlay" : ""}${className ? ` ${className}` : ""}`} style={{ width }} aria-label={name} data-help={help} data-focus={focus || undefined} data-side={side}
-      onBlur={over ? (e) => { if (inMainView(e.relatedTarget, box.current)) fold(); } : undefined}>
-      <div ref={inner} className="panel-inner" style={{ width: width - 2 }} tabIndex={over ? -1 : undefined} inert={(hidden && !over) || undefined}>{body}</div>
-      <button type="button" className="panel-slim" aria-label={`Show ${name}`} title={`Show ${name}`} tabIndex={hidden && !over ? 0 : -1} onClick={() => onHidden?.(false)}>
+    <section
+      ref={box}
+      className={`panel side${hidden ? " hidden" : ""}${over ? " overlay" : ""}${className ? ` ${className}` : ""}`}
+      style={{ width }}
+      aria-label={name}
+      data-help={help}
+      data-focus={focus || undefined}
+      data-side={side}
+      onBlur={
+        over
+          ? (e) => {
+              if (inMainView(e.relatedTarget, box.current)) fold();
+            }
+          : undefined
+      }
+    >
+      <div
+        ref={inner}
+        className="panel-inner"
+        style={{ width: width - 2 }}
+        tabIndex={over ? -1 : undefined}
+        inert={(hidden && !over) || undefined}
+      >
+        {body}
+      </div>
+      <button
+        type="button"
+        className="panel-slim"
+        aria-label={`Show ${name}`}
+        title={`Show ${name}`}
+        tabIndex={hidden && !over ? 0 : -1}
+        onClick={() => onHidden?.(false)}
+      >
         <Icon name={side === "left" ? "show-left" : "show-right"} />
         {icon && <Icon name={icon} />}
         <span className="name">{name}</span>
@@ -135,9 +223,13 @@ const OVER_MIN = 160;
  *  Board in Lookout, its drawers beside it in the bay), else the app's main panel (`data-focus`), else the bay. */
 const mainViewOf = (el: Element) => {
   const shown = (e: Element) => !el.contains(e) && (e as HTMLElement).offsetParent !== null;
-  for (const sel of ["[data-main]", "[data-focus]", ".bay"]) { const e = [...document.querySelectorAll(sel)].find(shown); if (e) return e; }
+  for (const sel of ["[data-main]", "[data-focus]", ".bay"]) {
+    const e = [...document.querySelectorAll(sel)].find(shown);
+    if (e) return e;
+  }
   return null;
 };
 
 /** Whether an element is in the main view the overlay covers (the bay, the app's main panel), not in the panel itself. */
-const inMainView = (t: EventTarget | null, box: HTMLElement | null) => t instanceof Element && !box?.contains(t) && !!t.closest(".bay, [data-focus]");
+const inMainView = (t: EventTarget | null, box: HTMLElement | null) =>
+  t instanceof Element && !box?.contains(t) && !!t.closest(".bay, [data-focus]");

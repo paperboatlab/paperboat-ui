@@ -10,7 +10,11 @@ test("the head says what is happening, else what the block is", () => {
   assert.equal(blockTag({ kind: "source" }), "source");
   assert.equal(blockTag({ kind: "function", step: true }), "step");
   assert.equal(blockTag({ kind: "function", linked: true }), "linked");
-  assert.equal(blockTag({ kind: "function", linked: true, state: "running" }), "running", "a state wins over what it is");
+  assert.equal(
+    blockTag({ kind: "function", linked: true, state: "running" }),
+    "running",
+    "a state wins over what it is",
+  );
   assert.equal(blockTag({ kind: "function", state: "failed", commented: "out" }), "// commented");
   assert.equal(blockTag({ kind: "function", commented: "through" }), "// bypass");
   assert.equal(blockTag({ kind: "function", object: "joint" }), "joint");
@@ -25,8 +29,16 @@ test("the card's look follows its state", () => {
 
 test("the faces follow the rebrand", () => {
   const css = read("canvas.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /\.block\.selected \{ outline: var\(--select-outline\); outline-offset: var\(--select-offset\)/, "selection is the selection token");
-  assert.match(fs.readFileSync(new URL("../../src/tokens.css", import.meta.url), "utf8"), /--select-outline: 2px solid var\(--accent-select\)/, "selection is a soft outline");
+  assert.match(
+    css,
+    /\.block\.selected \{ outline: var\(--select-outline\); outline-offset: var\(--select-offset\)/,
+    "selection is the selection token",
+  );
+  assert.match(
+    fs.readFileSync(new URL("../../src/tokens.css", import.meta.url), "utf8"),
+    /--select-outline: 2px solid var\(--accent-select\)/,
+    "selection is a soft outline",
+  );
   assert.match(css, /--xy-edge-stroke-selected: var\(--line-ink\)/, "a selected wire keeps the ink");
   assert.doesNotMatch(css, /\.block-progress/, "a running block has no progress bar");
   assert.match(css, /\.block\.linked \{ border-top: 3px solid var\(--line-ink\)/, "a linked block carries the ink bar");
@@ -41,5 +53,6 @@ test("a running plate is outlined; the canvas tools are round keys from the regi
   const css = read("canvas.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /\.compact-block\.running \.plate \{ border-color/, "CompactBlock's class is its word");
   const tools = read("CanvasTools.tsx");
-  for (const icon of ["question", "zoom-out", "zoom-in", "screen-full"]) assert.match(tools, new RegExp(`icon="${icon}"`));
+  for (const icon of ["question", "zoom-out", "zoom-in", "screen-full"])
+    assert.match(tools, new RegExp(`icon="${icon}"`));
 });

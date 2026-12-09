@@ -3,11 +3,26 @@
 // each to ≥ 4.5:1 on its background; chrome may use the UI's tokens (selection, panels).
 export type EditorPalette = {
   dark: boolean;
-  background: string; foreground: string; gutter: string; gutterText: string;
-  activeLine: string; selection: string; cursor: string;
-  comment: string; keyword: string; string: string; builtin: string; escape: string; number: string;
-  operator: string; punctuation: string; property: string; function: string; type: string;
-  definition: string; error: string;
+  background: string;
+  foreground: string;
+  gutter: string;
+  gutterText: string;
+  activeLine: string;
+  selection: string;
+  cursor: string;
+  comment: string;
+  keyword: string;
+  string: string;
+  builtin: string;
+  escape: string;
+  number: string;
+  operator: string;
+  punctuation: string;
+  property: string;
+  function: string;
+  type: string;
+  definition: string;
+  error: string;
 };
 
 /** A theme of the collection: a palette for each app theme it follows (one only: it always shows that one). */

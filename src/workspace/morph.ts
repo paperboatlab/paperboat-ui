@@ -17,15 +17,19 @@ export const KEEP_MINUTES_MAX = 24 * 60;
 export const isKeepMinutes = (k: unknown): k is number => typeof k === "number" && Number.isFinite(k) && k >= 0;
 export const keepMinutesOf = (settings: unknown): number => {
   const k = (settings as { keepMinutes?: unknown } | null)?.keepMinutes;
-  return isKeepMinutes(k) && k <= KEEP_MINUTES_MAX ? k : KEEP_MINUTES;   // as the settings schema reads it
+  return isKeepMinutes(k) && k <= KEEP_MINUTES_MAX ? k : KEEP_MINUTES; // as the settings schema reads it
 };
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
 /** The card at its widest: the window less two gutters (28 px) on every side, so it still reads as framed. */
 export const MARGIN = 28;
-export const fullRect = (width: number, height: number, margin = MARGIN): Rect =>
-  ({ x: margin, y: margin, w: Math.max(0, width - 2 * margin), h: Math.max(0, height - 2 * margin) });
+export const fullRect = (width: number, height: number, margin = MARGIN): Rect => ({
+  x: margin,
+  y: margin,
+  w: Math.max(0, width - 2 * margin),
+  h: Math.max(0, height - 2 * margin),
+});
 
 /** The card's place as WAAPI keyframe values. */
 export const box = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
@@ -38,7 +42,12 @@ export function wayOut(panel: Rect, focus: Rect): Way {
   return panel.x + panel.w / 2 < focus.x + focus.w / 2 ? "left" : "right";
 }
 /** The step aside itself, a short slide (the mockup's). */
-export const SHIFT: Record<Way, string> = { left: "translateX(-28px)", right: "translateX(28px)", up: "translateY(-18px)", down: "translateY(22px)" };
+export const SHIFT: Record<Way, string> = {
+  left: "translateX(-28px)",
+  right: "translateX(28px)",
+  up: "translateY(-18px)",
+  down: "translateY(22px)",
+};
 
 /** The query that says a page was opened by a morph, and by which app's name (the Launcher's window follows it). */
 export const MORPH_PARAM = "morph";
@@ -60,9 +69,19 @@ export function morphUrl(url: string, app: string, base = "http://127.0.0.1/", b
 export function backOf(search: string, here = "http://127.0.0.1/"): BackTo | null {
   try {
     const b = JSON.parse(new URLSearchParams(search).get(BACK_PARAM) ?? "null") as Partial<BackTo> | null;
-    if (!b || typeof b.app !== "string" || !/^[a-z][a-z0-9-]*$/.test(b.app) || typeof b.label !== "string" || typeof b.url !== "string") return null;
-    const u = new URL(b.url), h = new URL(here);
-    return /^https?:$/.test(u.protocol) && u.hostname === h.hostname ? { app: b.app, label: b.label, url: u.href } : null;
+    if (
+      !b ||
+      typeof b.app !== "string" ||
+      !/^[a-z][a-z0-9-]*$/.test(b.app) ||
+      typeof b.label !== "string" ||
+      typeof b.url !== "string"
+    )
+      return null;
+    const u = new URL(b.url),
+      h = new URL(here);
+    return /^https?:$/.test(u.protocol) && u.hostname === h.hostname
+      ? { app: b.app, label: b.label, url: u.href }
+      : null;
   } catch {
     return null;
   }
@@ -92,7 +111,8 @@ export function withoutMorph(search: string): string {
 export type AppEntry = { name: string; label: string; opens?: readonly string[] };
 /** The app that owns a file by its extension (the manifests say), unless it is `self` or none does. */
 export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], self?: string): A | undefined {
-  const m = /\.([^./\\]+)$/.exec(path), ext = m?.[1].toLowerCase();
+  const m = /\.([^./\\]+)$/.exec(path),
+    ext = m?.[1].toLowerCase();
   if (!ext) return undefined;
   const app = apps.find((a) => a.opens?.some((o) => o.toLowerCase() === ext));
   return app && app.name !== self ? app : undefined;
@@ -101,7 +121,12 @@ export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], se
 /** A file menu's Open in <app> (Malachite's file menu, any tree's): the app the manifests say owns the file, when it
  *  isn't this one; `run` opens it there (`openAnywhere`, `openInApp`). None when no other app owns it. One entry for
  *  every app, from `paperboat app list`'s `opens` (QA of Morph mode, B2: Malachite's was always greyed). */
-export function openInItem<A extends AppEntry>(path: string, apps: readonly A[], self: string, run: (app: A) => void): MenuItem | null {
+export function openInItem<A extends AppEntry>(
+  path: string,
+  apps: readonly A[],
+  self: string,
+  run: (app: A) => void,
+): MenuItem | null {
   const owner = ownerOf(path, apps, self);
   return owner ? { id: "in", label: `Open in ${owner.label}`, icon: "link-external", run: () => run(owner) } : null;
 }

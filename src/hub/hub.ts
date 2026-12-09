@@ -7,7 +7,11 @@ import type { FileEntry } from "../files/FileTree.tsx";
 export type HubPlace = "local" | "google-drive" | "onedrive" | "dropbox" | "icloud";
 
 export const PLACE_NAMES: Record<HubPlace, string> = {
-  local: "Local", "google-drive": "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox", icloud: "iCloud Drive",
+  local: "Local",
+  "google-drive": "Google Drive",
+  onedrive: "OneDrive",
+  dropbox: "Dropbox",
+  icloud: "iCloud Drive",
 };
 
 export type Hub = {
@@ -34,10 +38,14 @@ export function hubStatus(h: Hub): { text: string; bad?: boolean; busy?: boolean
   if (h.missing) return { text: "can't find the folder", bad: true };
   if (h.conflicts) return { text: h.conflicts === 1 ? "1 conflict copy" : `${h.conflicts} conflict copies`, bad: true };
   switch (h.sync?.state) {
-    case "syncing": return { text: h.sync.text, busy: true };
-    case "error": return { text: "can't sync", bad: true };
-    case "offline": return { text: "offline" };
-    default: return null;
+    case "syncing":
+      return { text: h.sync.text, busy: true };
+    case "error":
+      return { text: "can't sync", bad: true };
+    case "offline":
+      return { text: "offline" };
+    default:
+      return null;
   }
 }
 
@@ -90,15 +98,22 @@ export const folderOf = (path: string) => (path.includes("/") ? path.slice(0, pa
  * nothing) with the entries under it, and the orphans (`parent: null`, or a parent that isn't in the hub).
  * `find` keeps the entries whose name has it, and a parent whose children do.
  */
-export function byParent(entries: readonly FileEntry[], types: readonly string[], find = ""): { parents: { entry: FileEntry; children: FileEntry[] }[]; orphans: FileEntry[] } {
+export function byParent(
+  entries: readonly FileEntry[],
+  types: readonly string[],
+  find = "",
+): { parents: { entry: FileEntry; children: FileEntry[] }[]; orphans: FileEntry[] } {
   const files = pickable(entries, types).filter((e) => e.kind === "file");
   const needle = find.trim().toLowerCase();
   const has = (e: FileEntry) => !needle || e.name.toLowerCase().includes(needle);
   const tops = files.filter((e) => e.parent === undefined);
   const known = new Set(tops.map((e) => e.path));
   const under = (p: string) => files.filter((e) => e.parent === p);
-  const parents = tops.map((entry) => ({ entry, children: has(entry) ? under(entry.path) : under(entry.path).filter(has) }))
+  const parents = tops
+    .map((entry) => ({ entry, children: has(entry) ? under(entry.path) : under(entry.path).filter(has) }))
     .filter((g) => has(g.entry) || g.children.length > 0);
-  const orphans = files.filter((e) => (e.parent === null || (typeof e.parent === "string" && !known.has(e.parent))) && has(e));
+  const orphans = files.filter(
+    (e) => (e.parent === null || (typeof e.parent === "string" && !known.has(e.parent))) && has(e),
+  );
   return { parents, orphans };
 }

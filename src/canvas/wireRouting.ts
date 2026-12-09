@@ -70,7 +70,11 @@ export function backWireExitDistance(lane: number): number {
  * Corners use quadratic beziers (Q) connecting tangent lines at radius `r`; a corner in `sharp`
  * (a branch point, where the wire leaves a trunk it shares) stays square.
  */
-export function roundedPolyline(points: readonly [number, number][], radius = 10, sharp: readonly Point[] = []): string {
+export function roundedPolyline(
+  points: readonly [number, number][],
+  radius = 10,
+  sharp: readonly Point[] = [],
+): string {
   if (points.length === 0) return "";
   if (points.length === 1) return `M ${points[0][0]},${points[0][1]}`;
   if (points.length === 2) return `M ${points[0][0]},${points[0][1]} L ${points[1][0]},${points[1][1]}`;
@@ -82,7 +86,9 @@ export function roundedPolyline(points: readonly [number, number][], radius = 10
     const [nx, ny] = points[i + 1];
     const d1 = Math.hypot(cx - px, cy - py);
     const d2 = Math.hypot(nx - cx, ny - cy);
-    const ra = sharp.some((p) => Math.abs(p[0] - cx) < 0.5 && Math.abs(p[1] - cy) < 0.5) ? 0 : Math.min(radius, d1 / 2, d2 / 2);
+    const ra = sharp.some((p) => Math.abs(p[0] - cx) < 0.5 && Math.abs(p[1] - cy) < 0.5)
+      ? 0
+      : Math.min(radius, d1 / 2, d2 / 2);
     if (ra < 0.5) {
       d += ` L ${cx},${cy}`;
     } else {
@@ -188,12 +194,7 @@ type PlacedSegment = {
   max: number;
 };
 
-function segmentsOf(
-  points: readonly Point[],
-  wireId: string,
-  sourceKey: string,
-  targetKey: string,
-): PlacedSegment[] {
+function segmentsOf(points: readonly Point[], wireId: string, sourceKey: string, targetKey: string): PlacedSegment[] {
   const out: PlacedSegment[] = [];
   for (let i = 0; i + 1 < points.length; i++) {
     const [a, b] = [points[i], points[i + 1]];
@@ -308,7 +309,9 @@ export function simplify(points: readonly Point[]): Point[] {
     if (out.length && out[out.length - 1][0] === p[0] && out[out.length - 1][1] === p[1]) continue;
     if (out.length >= 2) {
       const [a, b] = [out[out.length - 2], out[out.length - 1]];
-      const straight = (a[0] === b[0] && b[0] === p[0] && (b[1] - a[1]) * (p[1] - b[1]) >= 0) || (a[1] === b[1] && b[1] === p[1] && (b[0] - a[0]) * (p[0] - b[0]) >= 0);
+      const straight =
+        (a[0] === b[0] && b[0] === p[0] && (b[1] - a[1]) * (p[1] - b[1]) >= 0) ||
+        (a[1] === b[1] && b[1] === p[1] && (b[0] - a[0]) * (p[0] - b[0]) >= 0);
       if (straight) out.pop();
     }
     out.push([p[0], p[1]]);
@@ -329,10 +332,30 @@ export function orthoPoints(s: Point, sSide: Side, t: Point, tSide: Side, channe
   let mid: Point[];
   if (horizontal(sSide) === horizontal(tSide)) {
     const k = horizontal(sSide) ? 0 : 1; // the axis the ports face along
-    const across = (m: number): Point[] => (k === 0 ? [[m, a[1]], [m, b[1]]] : [[a[0], m], [b[0], m]]);
-    const along = (m: number): Point[] => (k === 0 ? [[a[0], m], [b[0], m]] : [[m, a[1]], [m, b[1]]]);
-    if (sd[k] === td[k]) mid = across(sd[k] > 0 ? Math.max(a[k], b[k]) : Math.min(a[k], b[k])); // both face the same way
-    else if ((b[k] - a[k]) * sd[k] >= 0) mid = across(channel ?? (a[k] + b[k]) / 2); // facing each other
+    const across = (m: number): Point[] =>
+      k === 0
+        ? [
+            [m, a[1]],
+            [m, b[1]],
+          ]
+        : [
+            [a[0], m],
+            [b[0], m],
+          ];
+    const along = (m: number): Point[] =>
+      k === 0
+        ? [
+            [a[0], m],
+            [b[0], m],
+          ]
+        : [
+            [m, a[1]],
+            [m, b[1]],
+          ];
+    if (sd[k] === td[k])
+      mid = across(sd[k] > 0 ? Math.max(a[k], b[k]) : Math.min(a[k], b[k])); // both face the same way
+    else if ((b[k] - a[k]) * sd[k] >= 0)
+      mid = across(channel ?? (a[k] + b[k]) / 2); // facing each other
     else mid = along((a[1 - k] + b[1 - k]) / 2); // facing away: cross over between them
   } else {
     mid = [horizontal(sSide) ? [b[0], a[1]] : [a[0], b[1]]];
@@ -408,17 +431,12 @@ export function middleOf(points: readonly Point[]): Point {
  *    and nested so shorter loops sit closer to blocks without overlapping; out of a port with
  *    forward wires they drop down its trunk.
  */
-export function routeWires(
-  wires: readonly RouteInput[],
-  obstacles: readonly Obstacle[] = [],
-): Map<string, WireRoute> {
+export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
   const results = new Map<string, WireRoute>();
   if (wires.length === 0) return results;
 
   const isBack = (w: RouteInput) =>
-    (w.sourcePosition ?? "right") === "right" &&
-    (w.targetPosition ?? "left") === "left" &&
-    w.tx < w.sx + 8;
+    (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx < w.sx + 8;
 
   const backWires = wires.filter(isBack);
   const forwardWires = wires.filter((w) => !isBack(w));
@@ -447,7 +465,8 @@ export function routeWires(
   const treeOf = new Map<string, RouteInput[]>();
   for (const list of byPort(wires, "source").values()) {
     const forward = list.filter((w) => !isBack(w));
-    const wide = (w: RouteInput) => (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx - w.sx >= 2 * STUB;
+    const wide = (w: RouteInput) =>
+      (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx - w.sx >= 2 * STUB;
     if (list.length > 1 && forward.length && forward.every(wide)) for (const w of list) treeOf.set(w.id, forward);
   }
   const treeChannel = new Map<readonly RouteInput[], number>();
@@ -467,7 +486,10 @@ export function routeWires(
         const pts = orthoPoints([w.sx, w.sy], "right", [w.tx, w.ty], "left", ch);
         cost[0] += blockingObstacles(pts, w.source, w.target, obstacles, 0).length;
         cost[1] += blockingObstacles(pts, w.source, w.target, obstacles, CLEARANCE).length;
-        cost[2] += countOverlaps(segmentsOf(pts, w.id, `${w.source}:${w.sourceHandle ?? ""}`, `${w.target}:${w.targetHandle ?? ""}`), placedSegments);
+        cost[2] += countOverlaps(
+          segmentsOf(pts, w.id, `${w.source}:${w.sourceHandle ?? ""}`, `${w.target}:${w.targetHandle ?? ""}`),
+          placedSegments,
+        );
       }
       if (!bestCost || lexLess(cost, bestCost)) {
         best = ch;
@@ -508,7 +530,12 @@ export function routeWires(
 
     // 1. Direct orthogonal route + channel shifts for parallel vertical separation
     addCandidate(orthoPoints([w.sx, w.sy], sSide, [w.tx, w.ty], tSide, baseChannel));
-    if (horizontal(sSide) && horizontal(tSide) && (w.tx - w.sx) * DIR[sSide][0] >= 2 * STUB && DIR[sSide][0] === -DIR[tSide][0]) {
+    if (
+      horizontal(sSide) &&
+      horizontal(tSide) &&
+      (w.tx - w.sx) * DIR[sSide][0] >= 2 * STUB &&
+      DIR[sSide][0] === -DIR[tSide][0]
+    ) {
       const center = baseChannel ?? (w.sx + w.tx) / 2;
       const minCh = Math.min(w.sx, w.tx) + STUB;
       const maxCh = Math.max(w.sx, w.tx) - STUB;
@@ -527,7 +554,14 @@ export function routeWires(
       const x2 = w.tx - STUB;
       for (const dy of [-12, 12, -24, 24, -36, 36, -48, 48]) {
         const jy = Math.round((w.sy + w.ty) / 2) + dy;
-        addCandidate([[w.sx, w.sy], [x1, w.sy], [x1, jy], [x2, jy], [x2, w.ty], [w.tx, w.ty]]);
+        addCandidate([
+          [w.sx, w.sy],
+          [x1, w.sy],
+          [x1, jy],
+          [x2, jy],
+          [x2, w.ty],
+          [w.tx, w.ty],
+        ]);
       }
     }
 
@@ -536,7 +570,11 @@ export function routeWires(
       const spanMinX = Math.min(w.sx, w.tx) - STUB * 2;
       const spanMaxX = Math.max(w.sx, w.tx) + STUB * 2;
       const inSpan = obstacles.filter(
-        (o) => o.id !== w.source && o.id !== w.target && o.x + o.width + CLEARANCE >= spanMinX && o.x - CLEARANCE <= spanMaxX,
+        (o) =>
+          o.id !== w.source &&
+          o.id !== w.target &&
+          o.x + o.width + CLEARANCE >= spanMinX &&
+          o.x - CLEARANCE <= spanMaxX,
       );
 
       if (horizontal(sSide) && horizontal(tSide) && inSpan.length > 0) {
@@ -570,7 +608,14 @@ export function routeWires(
         for (const ex of exitXs) {
           for (const nx of entryXs) {
             for (const dy of ys) {
-              addCandidate([[w.sx, w.sy], [ex, w.sy], [ex, dy], [nx, dy], [nx, w.ty], [w.tx, w.ty]]);
+              addCandidate([
+                [w.sx, w.sy],
+                [ex, w.sy],
+                [ex, dy],
+                [nx, dy],
+                [nx, w.ty],
+                [w.tx, w.ty],
+              ]);
             }
           }
         }
@@ -578,7 +623,11 @@ export function routeWires(
         const spanMinY = Math.min(w.sy, w.ty) - STUB * 2;
         const spanMaxY = Math.max(w.sy, w.ty) + STUB * 2;
         const inSpanY = obstacles.filter(
-          (o) => o.id !== w.source && o.id !== w.target && o.y + o.height + CLEARANCE >= spanMinY && o.y - CLEARANCE <= spanMaxY,
+          (o) =>
+            o.id !== w.source &&
+            o.id !== w.target &&
+            o.y + o.height + CLEARANCE >= spanMinY &&
+            o.y - CLEARANCE <= spanMaxY,
         );
         if (inSpanY.length > 0) {
           const minLeft = Math.min(...inSpanY.map((o) => o.x));
@@ -632,11 +681,7 @@ export function routeWires(
   if (backWires.length > 0) {
     // Sort loops by horizontal span: inner (shorter) loops get lower lanes (closer to blocks).
     const sortedLoops = [...backWires].sort(
-      (a, b) =>
-        (a.sx - a.tx) - (b.sx - b.tx) ||
-        a.sx - b.sx ||
-        byText(a.source, b.source) ||
-        byText(a.id, b.id),
+      (a, b) => a.sx - a.tx - (b.sx - b.tx) || a.sx - b.sx || byText(a.source, b.source) || byText(a.id, b.id),
     );
     const loopLaneMap = new Map(sortedLoops.map((w, lane) => [w.id, lane]));
 
@@ -715,7 +760,9 @@ function divergence(a: readonly Point[], b: readonly Point[]): Point | null {
  * (a block diagram's junction dot). Each wire gets the points on it, so it can draw the dot and keep
  * that corner square; a split right at the port has none.
  */
-export function branchPoints(wires: readonly { id: string; from: string; points: readonly Point[] }[]): Map<string, Point[]> {
+export function branchPoints(
+  wires: readonly { id: string; from: string; points: readonly Point[] }[],
+): Map<string, Point[]> {
   const out = new Map<string, Point[]>();
   const add = (id: string, p: Point) => {
     const list = out.get(id) ?? [];

@@ -7,20 +7,52 @@ import { useEffect, useRef, type DragEvent, type ReactNode } from "react";
 
 /** The scroll of groups and rows. */
 export function VariableList({ label = "Variables", children }: { label?: string; children: ReactNode }) {
-  return <div className="var-list" aria-label={label}>{children}</div>;
+  return (
+    <div className="var-list" aria-label={label}>
+      {children}
+    </div>
+  );
 }
 
 /** A group's title (12 px, sentence case as given) and a detail at its right end (a file, a time). */
-export function VariableGroup({ title, detail, children }: { title?: string; detail?: ReactNode; children: ReactNode }) {
+export function VariableGroup({
+  title,
+  detail,
+  children,
+}: {
+  title?: string;
+  detail?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section className="var-group" aria-label={title || undefined}>
-      {title && <h3 className="var-group-title">{title}{detail !== undefined && <span>{detail}</span>}</h3>}
+      {title && (
+        <h3 className="var-group-title">
+          {title}
+          {detail !== undefined && <span>{detail}</span>}
+        </h3>
+      )}
       {children}
     </section>
   );
 }
 
-export function VariableRow({ name, type, value, live, selected, open, off, why, error, onOpen, onDismiss, onHover, onDragStart, children }: {
+export function VariableRow({
+  name,
+  type,
+  value,
+  live,
+  selected,
+  open,
+  off,
+  why,
+  error,
+  onOpen,
+  onDismiss,
+  onHover,
+  onDragStart,
+  children,
+}: {
   name: string;
   /** Its type line: `number · N·s/rad`, `ƒ kp / 5 · number`, `matrix 2×2` (`typeLine`). */
   type: ReactNode;
@@ -63,11 +95,25 @@ export function VariableRow({ name, type, value, live, selected, open, off, why,
     return () => document.removeEventListener("click", away, true);
   }, [open]);
   return (
-    <div ref={row} onPointerEnter={onHover && (() => onHover(true))} onPointerLeave={onHover && (() => onHover(false))}
-      className={`var-row${selected ? " on" : ""}${open ? " open" : ""}${live ? " live" : ""}${off ? " off" : ""}${error ? " bad" : ""}`}>
-      <button type="button" className="var-row-head" aria-expanded={onOpen ? !!open : undefined} title={why}
-        onClick={onOpen} draggable={!!onDragStart} onDragStart={onDragStart}>
-        <span className="var-row-name"><b>{name}</b><small>{type}</small></span>
+    <div
+      ref={row}
+      onPointerEnter={onHover && (() => onHover(true))}
+      onPointerLeave={onHover && (() => onHover(false))}
+      className={`var-row${selected ? " on" : ""}${open ? " open" : ""}${live ? " live" : ""}${off ? " off" : ""}${error ? " bad" : ""}`}
+    >
+      <button
+        type="button"
+        className="var-row-head"
+        aria-expanded={onOpen ? !!open : undefined}
+        title={why}
+        onClick={onOpen}
+        draggable={!!onDragStart}
+        onDragStart={onDragStart}
+      >
+        <span className="var-row-name">
+          <b>{name}</b>
+          <small>{type}</small>
+        </span>
         {value !== undefined && <span className="var-row-value">{value}</span>}
       </button>
       {error && <p className="var-row-error">{error}</p>}

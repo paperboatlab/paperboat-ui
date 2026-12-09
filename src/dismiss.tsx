@@ -42,6 +42,7 @@ function unlisten() {
 export function useDismiss(
   ref: RefObject<HTMLElement | null>,
   onClose: (reason: "outside" | "escape") => void,
+  // biome-ignore lint/suspicious/noShadowRestrictedNames: `escape` is the option's public name; the global is never used here
   { enabled = true, outside = true, escape = true, triggerRef }: DismissOptions = {},
 ) {
   const close = useRef(onClose);
@@ -79,7 +80,10 @@ export function useDismiss(
 export function useFocusReturn(root?: RefObject<HTMLElement | null>) {
   const opener = useRef<{ root?: RefObject<HTMLElement | null>; el: HTMLElement | null } | null>(null);
   if (!opener.current || opener.current.root !== root) {
-    opener.current = { root, el: typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null) };
+    opener.current = {
+      root,
+      el: typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+    };
   }
   useEffect(() => {
     const el = root?.current;

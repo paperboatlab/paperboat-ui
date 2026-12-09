@@ -42,7 +42,10 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   const [value, setValue] = useState(ask.value ?? "");
   const [choice, setChoice] = useState(ask.choices?.value ?? ask.choices?.options[0]?.value);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
   const empty = !!ask.label && !value.trim();
   const answer = () => {
     if (empty) return;
@@ -50,20 +53,51 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
     void ask.run(ask.label ? value.trim() : "", ask.choices ? choice : undefined);
   };
   return (
-    <Dialog help={ask.help} title={ask.title} onClose={onClose}
-      actions={<><Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>{ask.ok}</Key><Key shortcut="Esc" onClick={onClose}>Cancel</Key></>}>
+    <Dialog
+      help={ask.help}
+      title={ask.title}
+      onClose={onClose}
+      actions={
+        <>
+          <Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>
+            {ask.ok}
+          </Key>
+          <Key shortcut="Esc" onClick={onClose}>
+            Cancel
+          </Key>
+        </>
+      }
+    >
       {ask.note && typeof ask.note !== "function" && <p>{ask.note}</p>}
       {ask.label && (
         <label className="well ask">
-          <input ref={input} value={value} placeholder={ask.placeholder} aria-label={ask.label} spellCheck={false}
-            onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); answer(); } }} />
+          <input
+            ref={input}
+            value={value}
+            placeholder={ask.placeholder}
+            aria-label={ask.label}
+            spellCheck={false}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                answer();
+              }
+            }}
+          />
           <em>{ask.label}</em>
         </label>
       )}
       {ask.choices && choice !== undefined && (
-        <div className="ask-choice"><Select label={ask.choices.label} value={choice} options={ask.choices.options} onChange={setChoice} /></div>
+        <div className="ask-choice">
+          <Select label={ask.choices.label} value={choice} options={ask.choices.options} onChange={setChoice} />
+        </div>
       )}
-      {typeof ask.note === "function" && <p className="ask-live" aria-live="polite">{ask.note(value.trim(), choice)}</p>}
+      {typeof ask.note === "function" && (
+        <p className="ask-live" aria-live="polite">
+          {ask.note(value.trim(), choice)}
+        </p>
+      )}
     </Dialog>
   );
 }

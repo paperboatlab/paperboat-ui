@@ -5,12 +5,25 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { chordMatches, describe } from "../src/commands.ts";
 import { backOf, morphUrl, withoutMorph } from "../src/workspace/morph.ts";
-import { hubCommands, inRoot, switchItems, FILES_CHORD, SWITCH_CHORD, type AppSession } from "../src/workspace/switch.ts";
+import {
+  hubCommands,
+  inRoot,
+  switchItems,
+  FILES_CHORD,
+  SWITCH_CHORD,
+  type AppSession,
+} from "../src/workspace/switch.ts";
 import { fileMenu, type RecentEntry } from "../src/workspace/workspace.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const R = "/home/u/hubs/tank";
-const S = (app: string, project: string, started: number): AppSession => ({ id: `${app}-1`, app, url: `http://127.0.0.1:${30000 + started}/`, project, started });
+const S = (app: string, project: string, started: number): AppSession => ({
+  id: `${app}-1`,
+  app,
+  url: `http://127.0.0.1:${30000 + started}/`,
+  project,
+  started,
+});
 const F = (path: string, app: string, at: number): RecentEntry => ({ kind: "file", path, app, at });
 
 test("a path in the workspace, and none outside it or beside it", () => {
@@ -21,9 +34,21 @@ test("a path in the workspace, and none outside it or beside it", () => {
 });
 
 test("Switch app… lists this workspace's other running apps, newest first, then its recent files", () => {
-  const sessions = [S("simplicial", R, 2), S("julix", R, 1), S("malachite", "/elsewhere", 3), S("simplicial", `${R}/`, 1), S("articula", R, 4)];
-  const recent = [F(`${R}/cart.psf`, "simplicial", 50), F(`${R}/fit.jl`, "julix", 40), F("/elsewhere/x.md", "malachite", 60), F(`${R}/cart.psf`, "simplicial", 10),
-    { kind: "folder", path: R, at: 70 } as RecentEntry, F(`${R}/runs/a.md`, "malachite", 30)];
+  const sessions = [
+    S("simplicial", R, 2),
+    S("julix", R, 1),
+    S("malachite", "/elsewhere", 3),
+    S("simplicial", `${R}/`, 1),
+    S("articula", R, 4),
+  ];
+  const recent = [
+    F(`${R}/cart.psf`, "simplicial", 50),
+    F(`${R}/fit.jl`, "julix", 40),
+    F("/elsewhere/x.md", "malachite", 60),
+    F(`${R}/cart.psf`, "simplicial", 10),
+    { kind: "folder", path: R, at: 70 } as RecentEntry,
+    F(`${R}/runs/a.md`, "malachite", 30),
+  ];
   assert.deepEqual(switchItems(sessions, recent, R, "julix"), [
     { kind: "app", app: "articula", url: "http://127.0.0.1:30004/" },
     { kind: "app", app: "simplicial", url: "http://127.0.0.1:30002/", file: "cart.psf" },
@@ -37,10 +62,38 @@ test("Switch app… lists this workspace's other running apps, newest first, the
 
 test("Show files and Switch app… have keys of their own: not the browser's Ctrl Tab, none the File menu uses", () => {
   const cmds = hubCommands({ onFiles: () => {}, onSwitch: () => {} });
-  assert.deepEqual(cmds.map((c) => [c.label, c.shortcut, describe(c.chord!)]), [["Show files", "Ctrl Shift E", "Ctrl+Shift+E"], ["Switch app…", "Alt A", "Alt+A"]]);
-  const file = fileMenu({ noun: "x", workspace: null, file: true, hubs: true, onNew() {}, onOpenFile() {}, onOpenFolder() {}, onSave() {}, onSaveAs() {}, onCloseFile() {}, onCloseWorkspace() {}, onSettings() {}, recent: [] } as never);
-  for (const c of file) if (c.chord) for (const h of [FILES_CHORD, SWITCH_CHORD]) assert.notDeepEqual(c.chord, h, c.label);
-  const key = (key: string, m: { ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...m });
+  assert.deepEqual(
+    cmds.map((c) => [c.label, c.shortcut, describe(c.chord!)]),
+    [
+      ["Show files", "Ctrl Shift E", "Ctrl+Shift+E"],
+      ["Switch app…", "Alt A", "Alt+A"],
+    ],
+  );
+  const file = fileMenu({
+    noun: "x",
+    workspace: null,
+    file: true,
+    hubs: true,
+    onNew() {},
+    onOpenFile() {},
+    onOpenFolder() {},
+    onSave() {},
+    onSaveAs() {},
+    onCloseFile() {},
+    onCloseWorkspace() {},
+    onSettings() {},
+    recent: [],
+  } as never);
+  for (const c of file)
+    if (c.chord) for (const h of [FILES_CHORD, SWITCH_CHORD]) assert.notDeepEqual(c.chord, h, c.label);
+  const key = (key: string, m: { ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean }) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...m,
+  });
   assert.ok(chordMatches(FILES_CHORD, key("E", { ctrlKey: true, shiftKey: true })));
   assert.ok(chordMatches(SWITCH_CHORD, key("a", { altKey: true })));
   assert.ok(!chordMatches(SWITCH_CHORD, key("Tab", { ctrlKey: true })));
@@ -67,7 +120,7 @@ test("Back never probes a page elsewhere, nor takes a name that isn't an app's",
 
 test("the well's glyph is a key of its own only with onFiles, and the flyout tells the Notch to measure again", () => {
   const w = read("workspace/Workspace.tsx");
-  assert.match(w, /\{onFiles && <button type="button" className="ws-files" aria-label="Files"/);
+  assert.match(w, /\{onFiles && \(?\s*<button\s+type="button"\s+className="ws-files"\s+aria-label="Files"/);
   assert.match(w, /\{busy && slow \? <Spinner size=\{14\} \/> : !onFiles && glyph\}/);
   assert.match(read("workspace/HubFiles.tsx"), /bay\.dispatchEvent\(new Event\("pb:avoid"\)\)/);
   assert.match(read("Notch.tsx"), /bay\.addEventListener\("pb:avoid", again\)/);
@@ -81,7 +134,14 @@ test("the well's glyph is a key of its own only with onFiles, and the flyout tel
 
 test("an Alt chord is the letter the key types: QWERTY, AZERTY, and a Mac's Option by the key's place", async () => {
   const { keyAt, keyOf } = await import("../src/commands.ts");
-  const ev = (key: string, code: string) => ({ key, code, ctrlKey: false, metaKey: false, altKey: true, shiftKey: false });
+  const ev = (key: string, code: string) => ({
+    key,
+    code,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: true,
+    shiftKey: false,
+  });
   // QWERTY: A is at KeyA
   assert.ok(chordMatches(SWITCH_CHORD, ev("a", "KeyA")));
   assert.ok(!chordMatches(SWITCH_CHORD, ev("q", "KeyQ")));
@@ -99,23 +159,38 @@ test("an Alt chord is the letter the key types: QWERTY, AZERTY, and a Mac's Opti
   assert.equal(keyOf(ev("¡", "Digit1"), true), "1");
   assert.equal(keyAt("ArrowLeft"), null);
   // without Alt, the character as typed (Ctrl Shift E, Ctrl /)
-  assert.ok(chordMatches(FILES_CHORD, { key: "E", code: "KeyE", ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }));
+  assert.ok(
+    chordMatches(FILES_CHORD, { key: "E", code: "KeyE", ctrlKey: true, metaKey: false, altKey: false, shiftKey: true }),
+  );
   assert.equal(keyOf({ key: "&", code: "Digit1" }, false), "&");
 });
 
 test("a closed tree draws only what it shows: a 30 000 entry hub is its top folders, and the open file's are open", async () => {
   const { visible, isShut, holdersOf } = await import("../src/files/tree.ts");
-  const E = (path: string, kind: "file" | "folder") => ({ path, kind, name: path.split("/").pop()!, depth: path.split("/").length - 1 });
+  const E = (path: string, kind: "file" | "folder") => ({
+    path,
+    kind,
+    name: path.split("/").pop()!,
+    depth: path.split("/").length - 1,
+  });
   const entries = [];
-  for (let f = 0; f < 300; f++) { entries.push(E(`f${f}`, "folder")); for (let i = 0; i < 100; i++) entries.push(E(`f${f}/n${i}.md`, "file")); }
-  const holding = holdersOf("f7/n3.md"), none = new Set<string>();
+  for (let f = 0; f < 300; f++) {
+    entries.push(E(`f${f}`, "folder"));
+    for (let i = 0; i < 100; i++) entries.push(E(`f${f}/n${i}.md`, "file"));
+  }
+  const holding = holdersOf("f7/n3.md"),
+    none = new Set<string>();
   const t0 = performance.now();
   const rows = visible(entries, (p) => isShut(p, true, holding, none));
   assert.ok(performance.now() - t0 < 200);
   assert.equal(rows.length, 300 + 100, "the 300 folders, and the 100 files of f7");
   assert.equal(visible(entries, (p) => isShut(p, true, holding, new Set(["f7"]))).length, 300, "f7 closed by a click");
   assert.equal(visible(entries, (p) => isShut(p, true, holding, new Set(["f1"]))).length, 500, "f1 opened by a click");
-  assert.equal(visible(entries, (p) => isShut(p, false, none, none)).length, entries.length, "a tree that isn't closed: all of it, as before");
+  assert.equal(
+    visible(entries, (p) => isShut(p, false, none, none)).length,
+    entries.length,
+    "a tree that isn't closed: all of it, as before",
+  );
 });
 
 test("the flyout's slide-in leaves no transform behind: its tree's menu (position: fixed) isn't held inside the card", () => {

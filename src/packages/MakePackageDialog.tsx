@@ -16,8 +16,32 @@ export type MakeFile = { path: string; takes: string | null; chosen: boolean };
 /** One add-on it becomes: where it goes ("Subsystems · Simplicial"), its name, and from which files. */
 export type MakeBecomes = { goesTo: string; name: string; from: string };
 
-export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onName, taken, becomes, needs = [], licence, onLicence, licenceHint, hub, where,
-  onWhere, folder, onPickFolder, installNow, onInstallNow, busy, onMake, onClose, launcher, lead }: {
+export function MakePackageDialog({
+  files,
+  from,
+  onToggle,
+  onAddFiles,
+  name,
+  onName,
+  taken,
+  becomes,
+  needs = [],
+  licence,
+  onLicence,
+  licenceHint,
+  hub,
+  where,
+  onWhere,
+  folder,
+  onPickFolder,
+  installNow,
+  onInstallNow,
+  busy,
+  onMake,
+  onClose,
+  launcher,
+  lead,
+}: {
   files: MakeFile[];
   /** Where the files are picked from (the hub chooser and Choose a folder…): the Launcher's; an app passes none. */
   from?: ReactNode;
@@ -53,62 +77,183 @@ export function MakePackageDialog({ files, from, onToggle, onAddFiles, name, onN
   lead?: ReactNode;
 }) {
   const nameField = useRef<HTMLInputElement>(null);
-  useEffect(() => { nameField.current?.focus(); nameField.current?.select(); }, []);  // after the Dialog's own focus: the name first
+  useEffect(() => {
+    nameField.current?.focus();
+    nameField.current?.select();
+  }, []); // after the Dialog's own focus: the name first
   const chosen = files.filter((f) => f.chosen && f.takes);
-  const why = packageNameWhy(name), nameOk = why === null;
+  const why = packageNameWhy(name),
+    nameOk = why === null;
   const licences = [...new Set([licence, ...LICENCES])].map((l) => ({ value: l, label: l }));
   return (
-    <Dialog title={makeTitle(launcher ? 0 : files.filter((f) => f.takes && f.chosen).length)} className="make-package" onClose={onClose}
-      foot={<span className="make-cmd">paperboat package make · copies the files, never moves them</span>} actions={<>
-      <Key kind="quiet" onClick={onClose}>Cancel</Key>
-      <Key kind="primary" icon="package" busy={busy} disabled={!chosen.length || !nameOk || busy || (where === "folder" && !folder)} onClick={onMake}>Make package</Key>
-    </>}>
+    <Dialog
+      title={makeTitle(launcher ? 0 : files.filter((f) => f.takes && f.chosen).length)}
+      className="make-package"
+      onClose={onClose}
+      foot={<span className="make-cmd">paperboat package make · copies the files, never moves them</span>}
+      actions={
+        <>
+          <Key kind="quiet" onClick={onClose}>
+            Cancel
+          </Key>
+          <Key
+            kind="primary"
+            icon="package"
+            busy={busy}
+            disabled={!chosen.length || !nameOk || busy || (where === "folder" && !folder)}
+            onClick={onMake}
+          >
+            Make package
+          </Key>
+        </>
+      }
+    >
       <div className="make-body">
-        <p className="make-lead">{lead ?? (launcher ? "Pick files from a hub or a folder. Each goes to what takes it: the apps and runtimes you have say which files they take."
-          : "The files you selected. Add files of other kinds if you like.")}</p>
-        <div className="make-field"><span>Name</span>
+        <p className="make-lead">
+          {lead ??
+            (launcher
+              ? "Pick files from a hub or a folder. Each goes to what takes it: the apps and runtimes you have say which files they take."
+              : "The files you selected. Add files of other kinds if you like.")}
+        </p>
+        <div className="make-field">
+          <span>Name</span>
           <label className={`well make-name${nameOk ? "" : " error"}`}>
-            <input ref={nameField} value={name} spellCheck={false} aria-label="Name" aria-invalid={!nameOk} onChange={(e) => onName(e.target.value)} />
-          </label></div>
-        {why ? <p className="make-hint error" role="alert">{why}</p> : <p className="make-hint">0.1.0 to start; a change you share later is a new version.</p>}
-        {taken && nameOk && (
-          <div className="make-taken" role="status"><Icon name="warning" />
-            <p><b>A package named {name} is installed</b><small>from {taken} · yours would be a second {name} from another source: pick another name, or
-              Make it anyway and choose which to keep when it installs</small></p></div>
+            <input
+              ref={nameField}
+              value={name}
+              spellCheck={false}
+              aria-label="Name"
+              aria-invalid={!nameOk}
+              onChange={(e) => onName(e.target.value)}
+            />
+          </label>
+        </div>
+        {why ? (
+          <p className="make-hint error" role="alert">
+            {why}
+          </p>
+        ) : (
+          <p className="make-hint">0.1.0 to start; a change you share later is a new version.</p>
         )}
-        <div className="make-field top"><span>Files</span>
+        {taken && nameOk && (
+          <div className="make-taken" role="status">
+            <Icon name="warning" />
+            <p>
+              <b>A package named {name} is installed</b>
+              <small>
+                from {taken} · yours would be a second {name} from another source: pick another name, or Make it anyway
+                and choose which to keep when it installs
+              </small>
+            </p>
+          </div>
+        )}
+        <div className="make-field top">
+          <span>Files</span>
           <div className="make-files">
             {from && <div className="make-from">{from}</div>}
-            <ChoiceList label="Files" multiple look="line" groupIcon="folder" chosen={files.filter((f) => f.chosen && f.takes).map((f) => f.path)} onChoose={onToggle}
+            <ChoiceList
+              label="Files"
+              multiple
+              look="line"
+              groupIcon="folder"
+              chosen={files.filter((f) => f.chosen && f.takes).map((f) => f.path)}
+              onChoose={onToggle}
               rows={files.map((f) => {
                 const dir = launcher ? folderOf(f.path) : undefined;
-                return { key: f.path, head: f.path.slice(dir ? dir.length + 1 : 0), sub: f.takes ?? `nothing takes ${ext(f.path)}`, icon: "file", title: f.path, disabled: !f.takes, group: dir };
-              })} />
-            {onAddFiles && <Key size="sm" kind="quiet" icon="add" onClick={onAddFiles}>Add files…</Key>}
+                return {
+                  key: f.path,
+                  head: f.path.slice(dir ? dir.length + 1 : 0),
+                  sub: f.takes ?? `nothing takes ${ext(f.path)}`,
+                  icon: "file",
+                  title: f.path,
+                  disabled: !f.takes,
+                  group: dir,
+                };
+              })}
+            />
+            {onAddFiles && (
+              <Key size="sm" kind="quiet" icon="add" onClick={onAddFiles}>
+                Add files…
+              </Key>
+            )}
           </div>
         </div>
-        <div className="make-field top"><span>It becomes</span>
+        <div className="make-field top">
+          <span>It becomes</span>
           <table className="pp-addons make-becomes">
-            <thead><tr><th>Goes to</th><th>Name</th><th>From</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Goes to</th>
+                <th>Name</th>
+                <th>From</th>
+              </tr>
+            </thead>
             <tbody>
-              {becomes.map((b) => <tr key={`${b.goesTo}/${b.name}`}><td title={b.goesTo}>{b.goesTo}</td><td className="v name" title={b.name}>{b.name}</td><td className="v from" title={b.from}>{b.from}</td></tr>)}
-              {needs.map((n) => <tr key={n.what}><td>Needs</td><td className="v name" title={n.what}>{n.what}</td><td className="v from" title={n.from}>{n.from}</td></tr>)}
+              {becomes.map((b) => (
+                <tr key={`${b.goesTo}/${b.name}`}>
+                  <td title={b.goesTo}>{b.goesTo}</td>
+                  <td className="v name" title={b.name}>
+                    {b.name}
+                  </td>
+                  <td className="v from" title={b.from}>
+                    {b.from}
+                  </td>
+                </tr>
+              ))}
+              {needs.map((n) => (
+                <tr key={n.what}>
+                  <td>Needs</td>
+                  <td className="v name" title={n.what}>
+                    {n.what}
+                  </td>
+                  <td className="v from" title={n.from}>
+                    {n.from}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        <div className="make-field"><span>Licence</span>
-          <span className="make-licence"><Select label="Licence" size="sm" value={licence} options={licences} onChange={onLicence} />
-            <small>{licenceHint ?? "models and subsystems CC-BY-4.0, code MIT; free, always"}</small></span></div>
-        <div className="make-field top"><span>Where</span>
+        <div className="make-field">
+          <span>Licence</span>
+          <span className="make-licence">
+            <Select label="Licence" size="sm" value={licence} options={licences} onChange={onLicence} />
+            <small>{licenceHint ?? "models and subsystems CC-BY-4.0, code MIT; free, always"}</small>
+          </span>
+        </div>
+        <div className="make-field top">
+          <span>Where</span>
           <div className="make-where" role="radiogroup" aria-label="Where">
-            {hub && <label><input type="radio" name="make-where" checked={where === "hub"} onChange={() => onWhere("hub")} />
-              <span><b>In this hub: {hub}/packages/{name || "…"}</b><small>travels with the hub; everyone who opens it is offered it</small></span></label>}
-            <label><input type="radio" name="make-where" checked={where === "folder"} onChange={() => onWhere("folder")} />
-              <span><b>{folder ? `${folder}/${name || "…"}` : "In a folder…"}</b><small>to share as a file or a git repository</small></span>
-              <Key size="sm" kind="quiet" onClick={onPickFolder}>{folder ? "Change…" : "Choose…"}</Key></label>
+            {hub && (
+              <label>
+                <input type="radio" name="make-where" checked={where === "hub"} onChange={() => onWhere("hub")} />
+                <span>
+                  <b>
+                    In this hub: {hub}/packages/{name || "…"}
+                  </b>
+                  <small>travels with the hub; everyone who opens it is offered it</small>
+                </span>
+              </label>
+            )}
+            <label>
+              <input type="radio" name="make-where" checked={where === "folder"} onChange={() => onWhere("folder")} />
+              <span>
+                <b>{folder ? `${folder}/${name || "…"}` : "In a folder…"}</b>
+                <small>to share as a file or a git repository</small>
+              </span>
+              <Key size="sm" kind="quiet" onClick={onPickFolder}>
+                {folder ? "Change…" : "Choose…"}
+              </Key>
+            </label>
           </div>
         </div>
-        <div className="make-field"><span /><label className="make-install"><Switch label="Install it for me now" checked={installNow} onChange={onInstallNow} />Install it for me now</label></div>
+        <div className="make-field">
+          <span />
+          <label className="make-install">
+            <Switch label="Install it for me now" checked={installNow} onChange={onInstallNow} />
+            Install it for me now
+          </label>
+        </div>
       </div>
     </Dialog>
   );
@@ -121,6 +266,12 @@ export function byFolder<T extends { path: string }>(files: T[]): [string, T[]][
   return [...groups];
 }
 
-const folderOf = (p: string) => { const at = p.lastIndexOf("/"); return at < 0 ? "" : p.slice(0, at); };
+const folderOf = (p: string) => {
+  const at = p.lastIndexOf("/");
+  return at < 0 ? "" : p.slice(0, at);
+};
 
-const ext = (p: string) => { const m = /(\.[^./]+)$/.exec(p); return m ? m[1] : "this file"; };
+const ext = (p: string) => {
+  const m = /(\.[^./]+)$/.exec(p);
+  return m ? m[1] : "this file";
+};

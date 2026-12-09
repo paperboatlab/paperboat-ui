@@ -13,14 +13,25 @@ export type ColorbarProps = {
   interpreter?: Interpreter;
 };
 
-export function Colorbar({ range, colormap, ticks, ticklabels, label, vertical = true, interpreter = "tex" }: ColorbarProps) {
+export function Colorbar({
+  range,
+  colormap,
+  ticks,
+  ticklabels,
+  label,
+  vertical = true,
+  interpreter = "tex",
+}: ColorbarProps) {
   const [lo, hi] = range[1] > range[0] ? range : [range[0], range[0] + 1];
   const values = ticks?.length ? ticks : niceTicks(lo, hi, 5);
   const tickStrings = values.map((v, idx) => ticklabels?.[idx] ?? formatTick(v));
   const maxTickChars = tickStrings.reduce((m, s) => Math.max(m, s.length), 1);
   const plainLabel = label ? label.replace(/[$\\{}^_]/g, "") : "";
   const autoWidth = vertical
-    ? Math.max(26, Math.min(72, Math.max(15 + Math.ceil(maxTickChars * 5.4) + 2, Math.ceil(plainLabel.length * 5.4) + 3)))
+    ? Math.max(
+        26,
+        Math.min(72, Math.max(15 + Math.ceil(maxTickChars * 5.4) + 2, Math.ceil(plainLabel.length * 5.4) + 3)),
+      )
     : undefined;
   const bg = colormapCss(colormap);
   const gradient = vertical ? bg : bg.replace("to top,", "to right,");

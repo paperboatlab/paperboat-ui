@@ -10,10 +10,26 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { useTheme, type Theme } from "../src/theme.tsx";
-import { MakePackageDialog, NeedsNotice, defaultLicence, useNeeds, type MakeFile, type NeedRow } from "../src/packages/index.ts";
+import {
+  MakePackageDialog,
+  NeedsNotice,
+  defaultLicence,
+  useNeeds,
+  type MakeFile,
+  type NeedRow,
+} from "../src/packages/index.ts";
 
 const q = new URLSearchParams(location.search);
-const need = (more: Partial<NeedRow>): NeedRow => ({ kind: "toolkit", name: "control", range: "^0.3.1", state: "missing", have: null, from: null, install: null, ...more });
+const need = (more: Partial<NeedRow>): NeedRow => ({
+  kind: "toolkit",
+  name: "control",
+  range: "^0.3.1",
+  state: "missing",
+  have: null,
+  from: null,
+  install: null,
+  ...more,
+});
 const control = { package: "control", version: "0.3.1", update: false };
 
 function Notices() {
@@ -21,7 +37,10 @@ function Notices() {
   const installed = useRef(false);
   const needs = useNeeds<NeedRow>({
     check: async () => [
-      need({ ...(installed.current ? { state: "ok", have: "0.3.1" } : { install: control }), sub: "toolkit · its blocks lqr, kalman" }),
+      need({
+        ...(installed.current ? { state: "ok", have: "0.3.1" } : { install: control }),
+        sub: "toolkit · its blocks lqr, kalman",
+      }),
       need({ name: "vision", range: "^0.1.0", state: "unknown", sub: "toolkit · its block camera" }),
     ],
     install: async (_r, { line }) => {
@@ -31,64 +50,208 @@ function Notices() {
       return "installed 0.3.1 · restarting the station…";
     },
   });
-  useEffect(() => needs.ask("lift-control.pss", undefined), []);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => needs.ask("lift-control.pss", undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
   const pss = needs.notices[0]?.rows ?? [];
   const install = (n: NeedRow) => void needs.install("lift-control.pss", [n]);
   const mo: NeedRow[] = [
-    need({ kind: "modelica-library", name: "Modelica", range: "4.0.0", state: "ok", have: "4.0.0", from: "", detail: "loaded (comes with omc)", sub: "Modelica library" }),
-    need({ kind: "modelica-library", name: "Buildings", range: "10.0.0", install: { package: "buildings", version: "10.0.0", update: false }, sub: "Modelica library" }),
-    need({ kind: "modelica-library", name: "IBPSA", range: "^3.0.0", state: "old", have: "2.1.0", install: { package: "ibpsa", version: "3.0.1", update: true }, sub: "Modelica library" }),
+    need({
+      kind: "modelica-library",
+      name: "Modelica",
+      range: "4.0.0",
+      state: "ok",
+      have: "4.0.0",
+      from: "",
+      detail: "loaded (comes with omc)",
+      sub: "Modelica library",
+    }),
+    need({
+      kind: "modelica-library",
+      name: "Buildings",
+      range: "10.0.0",
+      install: { package: "buildings", version: "10.0.0", update: false },
+      sub: "Modelica library",
+    }),
+    need({
+      kind: "modelica-library",
+      name: "IBPSA",
+      range: "^3.0.0",
+      state: "old",
+      have: "2.1.0",
+      install: { package: "ibpsa", version: "3.0.1", update: true },
+      sub: "Modelica library",
+    }),
   ];
   const states: NeedRow[] = [
     need({ work: { state: "working", text: "installing control 0.3.1: checking it fits…" } }),
-    need({ name: "optimization", range: "^0.2.0", state: "ok", have: "0.2.0", work: { state: "done", text: "installed 0.2.0" } }),
-    need({ name: "mpc", range: "^0.1.0", work: { state: "failed", text: "can't be installed · ControlSystems 1.10 needs Polynomials 4; you have 3.2 (from mpc) · nothing was changed", why: "…" } }),
+    need({
+      name: "optimization",
+      range: "^0.2.0",
+      state: "ok",
+      have: "0.2.0",
+      work: { state: "done", text: "installed 0.2.0" },
+    }),
+    need({
+      name: "mpc",
+      range: "^0.1.0",
+      work: {
+        state: "failed",
+        text: "can't be installed · ControlSystems 1.10 needs Polynomials 4; you have 3.2 (from mpc) · nothing was changed",
+        why: "…",
+      },
+    }),
     need({ name: "big", range: "^0.2.0", state: "newer", have: "1.0.0" }),
-    need({ kind: "modelica-library", name: "Buildings", range: "10.0.0", state: "newer", have: "10.1.0", sub: "Modelica library" }),
-    need({ name: "meshop", range: "^0.1", state: "unreadable", why: "'^0.1' isn't a range Paperboat reads", sub: "toolkit · its block mesh" }),
+    need({
+      kind: "modelica-library",
+      name: "Buildings",
+      range: "10.0.0",
+      state: "newer",
+      have: "10.1.0",
+      sub: "Modelica library",
+    }),
+    need({
+      name: "meshop",
+      range: "^0.1",
+      state: "unreadable",
+      why: "'^0.1' isn't a range Paperboat reads",
+      sub: "toolkit · its block mesh",
+    }),
   ];
   const hub: NeedRow[] = [
-    need({ name: "optimization", range: "^0.2.0", install: { package: "optimization", version: "0.2.0", update: false }, sub: "from paperboat-index" }),
-    need({ name: "mytools", range: "0.2.0", state: "ok", have: "0.2.0", from: "hub:Pump study", sub: "from this hub · packages/mytools", detail: "installed for you, from this hub" }),
+    need({
+      name: "optimization",
+      range: "^0.2.0",
+      install: { package: "optimization", version: "0.2.0", update: false },
+      sub: "from paperboat-index",
+    }),
+    need({
+      name: "mytools",
+      range: "0.2.0",
+      state: "ok",
+      have: "0.2.0",
+      from: "hub:Pump study",
+      sub: "from this hub · packages/mytools",
+      detail: "installed for you, from this hub",
+    }),
   ];
   const nop = () => {};
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 1000 }}>
-      <NeedsNotice title="lift-control.pss needs 2 packages." text="Their blocks stay as lost blocks until they are installed; installing restarts the station to load them."
-        needs={pss} onInstall={install} onInstallAll={(all) => void needs.install("lift-control.pss", all)} onFind={nop} onHide={() => needs.hide("lift-control.pss")} />
-      <NeedsNotice title="PumpStation.mo uses 2 libraries you don't have." text="Read from its uses() annotation. The model opens; it checks once they are loaded."
-        needs={mo} onInstall={nop} onInstallAll={nop} onHide={nop} />
-      <NeedsNotice title="Pump study needs 2 packages." text="From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed."
-        needs={hub} onInstall={nop} onInstallAll={nop} allFrom={1} onHide={nop} />
+      <NeedsNotice
+        title="lift-control.pss needs 2 packages."
+        text="Their blocks stay as lost blocks until they are installed; installing restarts the station to load them."
+        needs={pss}
+        onInstall={install}
+        onInstallAll={(all) => void needs.install("lift-control.pss", all)}
+        onFind={nop}
+        onHide={() => needs.hide("lift-control.pss")}
+      />
+      <NeedsNotice
+        title="PumpStation.mo uses 2 libraries you don't have."
+        text="Read from its uses() annotation. The model opens; it checks once they are loaded."
+        needs={mo}
+        onInstall={nop}
+        onInstallAll={nop}
+        onHide={nop}
+      />
+      <NeedsNotice
+        title="Pump study needs 2 packages."
+        text="From its settings (hub.toml [packages]). Notes open; a cell that uses one runs once it is installed."
+        needs={hub}
+        onInstall={nop}
+        onInstallAll={nop}
+        allFrom={1}
+        onHide={nop}
+      />
       <NeedsNotice title="A need's states" needs={states} onInstall={nop} onDetails={nop} onHide={nop} />
-      <div style={{ width: 420 }}><NeedsNotice title="Narrow: lift-control.pss needs control." needs={[need({ install: control })]} onInstall={nop} onHide={nop} /></div>
+      <div style={{ width: 420 }}>
+        <NeedsNotice
+          title="Narrow: lift-control.pss needs control."
+          needs={[need({ install: control })]}
+          onInstall={nop}
+          onHide={nop}
+        />
+      </div>
     </div>
   );
 }
 
 function Make({ as }: { as: string }) {
   const launcher = as === "launcher";
-  const [files, setFiles] = useState<MakeFile[]>(launcher
-    ? [{ path: "lib/level-controller.pss", takes: "Subsystems", chosen: true }, { path: "lib/tank.pss", takes: "Subsystems", chosen: true },
-        { path: "src/fit.jl", takes: "Julia package", chosen: true }, { path: "models/Valve.mo", takes: "Modelica library", chosen: true },
-        { path: "data/flow.csv", takes: null, chosen: false }]
-    : [{ path: "level-controller.pss", takes: "Subsystems", chosen: true }, { path: "tank.pss", takes: "Subsystems", chosen: true }]);
+  const [files, setFiles] = useState<MakeFile[]>(
+    launcher
+      ? [
+          { path: "lib/level-controller.pss", takes: "Subsystems", chosen: true },
+          { path: "lib/tank.pss", takes: "Subsystems", chosen: true },
+          { path: "src/fit.jl", takes: "Julia package", chosen: true },
+          { path: "models/Valve.mo", takes: "Modelica library", chosen: true },
+          { path: "data/flow.csv", takes: null, chosen: false },
+        ]
+      : [
+          { path: "level-controller.pss", takes: "Subsystems", chosen: true },
+          { path: "tank.pss", takes: "Subsystems", chosen: true },
+        ],
+  );
   const [name, setName] = useState(as === "taken" ? "control" : "mytools");
   const kinds = launcher ? ["subsystem-library", "julia-package", "modelica-library"] : ["subsystem-library"];
   const [licence, setLicence] = useState(defaultLicence(kinds));
   const [where, setWhere] = useState<"hub" | "folder">("hub");
   const [now, setNow] = useState(true);
-  const subsystems = { goesTo: "Subsystems · Simplicial", name: `${name}/level-controller, ${name}/tank`, from: "2 .pss" };
+  const subsystems = {
+    goesTo: "Subsystems · Simplicial",
+    name: `${name}/level-controller, ${name}/tank`,
+    from: "2 .pss",
+  };
   return (
-    <MakePackageDialog launcher={launcher} files={files} onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
-      from={launcher ? <><Select label="Hub" size="sm" value="pump" options={[{ value: "pump", label: "Pump study" }]} onChange={() => {}} /><Key size="sm" kind="quiet">Choose a folder…</Key></> : undefined}
+    <MakePackageDialog
+      launcher={launcher}
+      files={files}
+      onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
+      from={
+        launcher ? (
+          <>
+            <Select
+              label="Hub"
+              size="sm"
+              value="pump"
+              options={[{ value: "pump", label: "Pump study" }]}
+              onChange={() => {}}
+            />
+            <Key size="sm" kind="quiet">
+              Choose a folder…
+            </Key>
+          </>
+        ) : undefined
+      }
       onAddFiles={launcher ? undefined : () => {}}
-      lead={launcher ? undefined : "From Simplicial: the subsystems you selected. Add files of other kinds if you like."}
+      lead={
+        launcher ? undefined : "From Simplicial: the subsystems you selected. Add files of other kinds if you like."
+      }
       licenceHint={launcher ? undefined : "subsystems: CC-BY-4.0; free, always"}
-      name={name} onName={setName} taken={as === "taken" && name === "control" ? "paperboat-index" : undefined}
-      licence={licence} onLicence={setLicence} hub="Pump study" where={where} onWhere={setWhere} folder="~/Packages" onPickFolder={() => {}}
-      becomes={launcher ? [subsystems, { goesTo: "Julia package · julia", name: "MyTools", from: "fit.jl" }, { goesTo: "Modelica library · omc", name: "MyTools", from: "Valve.mo" }] : [subsystems]}
-      needs={[{ what: "control ^0.3.1", from: "from level-controller.pss" }]} installNow={now} onInstallNow={setNow} onMake={() => {}} onClose={() => {}} />
+      name={name}
+      onName={setName}
+      taken={as === "taken" && name === "control" ? "paperboat-index" : undefined}
+      licence={licence}
+      onLicence={setLicence}
+      hub="Pump study"
+      where={where}
+      onWhere={setWhere}
+      folder="~/Packages"
+      onPickFolder={() => {}}
+      becomes={
+        launcher
+          ? [
+              subsystems,
+              { goesTo: "Julia package · julia", name: "MyTools", from: "fit.jl" },
+              { goesTo: "Modelica library · omc", name: "MyTools", from: "Valve.mo" },
+            ]
+          : [subsystems]
+      }
+      needs={[{ what: "control ^0.3.1", from: "from level-controller.pss" }]}
+      installNow={now}
+      onInstallNow={setNow}
+      onMake={() => {}}
+      onClose={() => {}}
+    />
   );
 }
 
@@ -96,9 +259,22 @@ function Demo() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
   useTheme(theme);
   return (
-    <div style={{ padding: 16, minHeight: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "var(--size-sm)/1.45 var(--font-sans)" }}>
+    <div
+      style={{
+        padding: 16,
+        minHeight: "100vh",
+        boxSizing: "border-box",
+        background: "var(--surface-ground)",
+        color: "var(--text)",
+        font: "var(--size-sm)/1.45 var(--font-sans)",
+      }}
+    >
       {q.get("make") ? <Make as={q.get("make")!} /> : <Notices />}
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<StrictMode><Demo /></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <Demo />
+  </StrictMode>,
+);

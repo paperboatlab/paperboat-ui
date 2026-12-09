@@ -55,5 +55,14 @@ test("a byte size in decimal SI steps: B, kB, MB, GB; one decimal under ten", ()
 test("the kit's own copies write the same", () => {
   assert.equal(runtimeLine({ id: "a", name: "a", lang: "julia", state: "idle", memory: 1.2e9 }), "session · 1.2 GB");
   assert.equal(valueText(-0.000123456789), "−0.000123457");
-  assert.deepEqual(matrixPeek([[-1, 2], [3, -4e-7]]), [["−1", "2"], ["3", "−4.0e−7"]]);
+  assert.deepEqual(
+    matrixPeek([
+      [-1, 2],
+      [3, -4e-7],
+    ]),
+    [
+      ["−1", "2"],
+      ["3", "−4.0e−7"],
+    ],
+  );
 });

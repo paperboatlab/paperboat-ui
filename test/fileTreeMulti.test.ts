@@ -11,47 +11,113 @@ import { JSDOM } from "jsdom";
 import type { FileEntry } from "../src/files/FileTree.tsx";
 import { choose } from "../src/files/tree.ts";
 
-const E = (path: string, depth: number, kind: "file" | "folder" = "file"): FileEntry => ({ path, name: path.split("/").pop()!, depth, kind });
-const rows = [E("src", 0, "folder"), E("src/a.jl", 1), E("src/b.jl", 1), E("data", 0, "folder"), E("data/x.csv", 1), E("README.md", 0)];
+const E = (path: string, depth: number, kind: "file" | "folder" = "file"): FileEntry => ({
+  path,
+  name: path.split("/").pop()!,
+  depth,
+  kind,
+});
+const rows = [
+  E("src", 0, "folder"),
+  E("src/a.jl", 1),
+  E("src/b.jl", 1),
+  E("data", 0, "folder"),
+  E("data/x.csv", 1),
+  E("README.md", 0),
+];
 
 test("choose: one press chooses nothing more, Ctrl adds and takes away, Shift takes the run from the anchor", () => {
   assert.deepEqual(choose(rows, [], undefined, "src/a.jl", "one"), { chosen: [], anchor: "src/a.jl" });
   // Ctrl after a plain press: the pressed row and this one
-  assert.deepEqual(choose(rows, [], "src/a.jl", "data/x.csv", "toggle"), { chosen: ["src/a.jl", "data/x.csv"], anchor: "data/x.csv" });
-  assert.deepEqual(choose(rows, ["src/a.jl", "data/x.csv"], "data/x.csv", "src/a.jl", "toggle"), { chosen: ["data/x.csv"], anchor: "src/a.jl" });
+  assert.deepEqual(choose(rows, [], "src/a.jl", "data/x.csv", "toggle"), {
+    chosen: ["src/a.jl", "data/x.csv"],
+    anchor: "data/x.csv",
+  });
+  assert.deepEqual(choose(rows, ["src/a.jl", "data/x.csv"], "data/x.csv", "src/a.jl", "toggle"), {
+    chosen: ["data/x.csv"],
+    anchor: "src/a.jl",
+  });
   // Shift: from the anchor to the row, either way, in the tree's order; the anchor stays
-  assert.deepEqual(choose(rows, [], "src/b.jl", "data/x.csv", "range"), { chosen: ["src/b.jl", "data", "data/x.csv"], anchor: "src/b.jl" });
-  assert.deepEqual(choose(rows, ["README.md"], "data/x.csv", "src/a.jl", "range"), { chosen: ["src/a.jl", "src/b.jl", "data", "data/x.csv"], anchor: "data/x.csv" });
-  assert.deepEqual(choose(rows, [], undefined, "data", "range"), { chosen: ["data"], anchor: "data" }, "no anchor yet: just the row");
+  assert.deepEqual(choose(rows, [], "src/b.jl", "data/x.csv", "range"), {
+    chosen: ["src/b.jl", "data", "data/x.csv"],
+    anchor: "src/b.jl",
+  });
+  assert.deepEqual(choose(rows, ["README.md"], "data/x.csv", "src/a.jl", "range"), {
+    chosen: ["src/a.jl", "src/b.jl", "data", "data/x.csv"],
+    anchor: "data/x.csv",
+  });
+  assert.deepEqual(
+    choose(rows, [], undefined, "data", "range"),
+    { chosen: ["data"], anchor: "data" },
+    "no anchor yet: just the row",
+  );
   // an anchor no longer shown (its folder shut) counts as none
   assert.deepEqual(choose(rows, [], "gone.jl", "data", "range"), { chosen: ["data"], anchor: "data" });
 });
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window) });
-for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+});
+for (const k of ["innerWidth", "innerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-multi-test.mjs");
 await build({
-  stdin: { contents: 'export { FileTree } from "./src/files/index.ts"; export { HubFiles } from "./src/workspace/HubFiles.tsx";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents:
+      'export { FileTree } from "./src/files/index.ts"; export { HubFiles } from "./src/workspace/HubFiles.tsx";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { FileTree, HubFiles } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 async function mount(extra: Record<string, unknown> = {}) {
-  const opened: string[] = [], told: string[][] = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
-  await act(async () => root.render(h(FileTree, {
-    entries: rows, active: "README.md", ariaLabel: "Files",
-    actions: { onOpen: (e: FileEntry) => opened.push(e.path) },
-    onSelect: (chosen: FileEntry[]) => told.push(chosen.map((e) => e.path)), ...extra,
-  })));
+  const opened: string[] = [],
+    told: string[][] = [];
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  await act(async () =>
+    root.render(
+      h(FileTree, {
+        entries: rows,
+        active: "README.md",
+        ariaLabel: "Files",
+        actions: { onOpen: (e: FileEntry) => opened.push(e.path) },
+        onSelect: (chosen: FileEntry[]) => told.push(chosen.map((e) => e.path)),
+        ...extra,
+      }),
+    ),
+  );
   const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][title="${p}"]`)!;
-  const click = (p: string, init: MouseEventInit = {}) => act(async () => { row(p).dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, ...init })); });
-  const key = (p: string, init: KeyboardEventInit) => act(async () => { row(p).dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })); });
-  const on = () => [...host.querySelectorAll<HTMLElement>("[role=treeitem]")].filter((r) => r.classList.contains("on")).map((r) => r.title);
-  const selected = () => [...host.querySelectorAll<HTMLElement>("[role=treeitem][aria-selected=true]")].map((r) => r.title);
+  const click = (p: string, init: MouseEventInit = {}) =>
+    act(async () => {
+      row(p).dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+    });
+  const key = (p: string, init: KeyboardEventInit) =>
+    act(async () => {
+      row(p).dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    });
+  const on = () =>
+    [...host.querySelectorAll<HTMLElement>("[role=treeitem]")]
+      .filter((r) => r.classList.contains("on"))
+      .map((r) => r.title);
+  const selected = () =>
+    [...host.querySelectorAll<HTMLElement>("[role=treeitem][aria-selected=true]")].map((r) => r.title);
   return { host, root, opened, told, row, click, key, on, selected };
 }
 
@@ -103,9 +169,14 @@ test("the keys: ↑ ↓ move, Shift ↑ ↓ take the run, Ctrl Space toggles, Ct
   await t.key("data", { key: " ", ctrlKey: true });
   assert.deepEqual(t.told.at(-1), ["src/b.jl", "data/x.csv"]);
   await t.key("data", { key: "a", ctrlKey: true });
-  assert.deepEqual(t.told.at(-1), rows.map((r) => r.path));
+  assert.deepEqual(
+    t.told.at(-1),
+    rows.map((r) => r.path),
+  );
   let heard = 0;
-  const outside = () => { heard++; };
+  const outside = () => {
+    heard++;
+  };
   window.addEventListener("keydown", outside);
   await t.key("data", { key: "Escape" });
   assert.deepEqual(t.told.at(-1), []);
@@ -123,12 +194,21 @@ test("the keys: ↑ ↓ move, Shift ↑ ↓ take the run, Ctrl Space toggles, Ct
 
 test("the app's menu hears the chosen rows; a right click outside them chooses that row alone", async () => {
   const heard: string[][] = [];
-  const t = await mount({ menu: (_e: FileEntry | undefined, chosen: FileEntry[] = []) => { heard.push(chosen.map((e) => e.path)); return [{ label: "Make a package from these…", run: () => {} }]; } });
+  const t = await mount({
+    menu: (_e: FileEntry | undefined, chosen: FileEntry[] = []) => {
+      heard.push(chosen.map((e) => e.path));
+      return [{ label: "Make a package from these…", run: () => {} }];
+    },
+  });
   await t.click("src/a.jl");
   await t.click("src/b.jl", { ctrlKey: true });
-  await act(async () => { t.row("src/b.jl").dispatchEvent(new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  await act(async () => {
+    t.row("src/b.jl").dispatchEvent(new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  });
   assert.deepEqual(heard.at(-1), ["src/a.jl", "src/b.jl"]);
-  await act(async () => { t.row("data").dispatchEvent(new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  await act(async () => {
+    t.row("data").dispatchEvent(new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  });
   assert.deepEqual(heard.at(-1), ["data"]);
   assert.deepEqual(t.told.at(-1), []);
   await act(async () => t.root.unmount());
@@ -147,18 +227,40 @@ test("a tree not given onSelect chooses one row as before: Ctrl click opens, Shi
 });
 
 test("HubFiles: ↓ moves one row (the tree's arrows, not the card's too), and the app's menu and onSelect reach its tree", async () => {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const told: string[][] = [];
-  await act(async () => root.render(h(HubFiles, { open: true, onClose: () => {}, name: "lab", load: async () => rows, onOpen: () => {},
-    onSelect: (c: FileEntry[]) => told.push(c.map((e) => e.path)), menu: () => [] })));
-  await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+  await act(async () =>
+    root.render(
+      h(HubFiles, {
+        open: true,
+        onClose: () => {},
+        name: "lab",
+        load: async () => rows,
+        onOpen: () => {},
+        onSelect: (c: FileEntry[]) => told.push(c.map((e) => e.path)),
+        menu: () => [],
+      }),
+    ),
+  );
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+  });
   const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][title="${p}"]`)!;
   assert.equal(host.querySelector("[role=tree]")!.getAttribute("aria-multiselectable"), "true");
   row("src").focus();
-  await act(async () => { row("src").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); });
+  await act(async () => {
+    row("src").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+  });
   // folders start closed in the card: src's next row is data
   assert.equal(document.activeElement, row("data"));
-  await act(async () => { row("README.md").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
+  await act(async () => {
+    row("README.md").dispatchEvent(
+      new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }),
+    );
+  });
   assert.deepEqual(told.at(-1), ["README.md"]);
   await act(async () => root.unmount());
 });

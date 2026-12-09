@@ -40,5 +40,7 @@ export function blockClasses(b: TagInput & { selected?: boolean }): string {
     b.commented && "commented",
     b.commented === "through" && "comment-through",
     b.selected && "selected",
-  ].filter(Boolean).join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

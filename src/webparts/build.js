@@ -19,8 +19,23 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
 async function esmNames(esbuild, specifier, resolveDir, contents = `export * from ${JSON.stringify(specifier)};`) {
   const r = await esbuild.build({
     stdin: { contents, resolveDir, loader: "js" },
-    bundle: true, format: "esm", write: false, metafile: true, outdir: "out", jsx: "automatic", logLevel: "silent", platform: "browser",
-    loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty", ".svg": "empty", ".png": "empty", ".webp": "empty" },
+    bundle: true,
+    format: "esm",
+    write: false,
+    metafile: true,
+    outdir: "out",
+    jsx: "automatic",
+    logLevel: "silent",
+    platform: "browser",
+    loader: {
+      ".css": "empty",
+      ".woff2": "empty",
+      ".woff": "empty",
+      ".ttf": "empty",
+      ".svg": "empty",
+      ".png": "empty",
+      ".webp": "empty",
+    },
   });
   const out = Object.values(r.metafile.outputs).find((o) => o.entryPoint);
   return out?.exports ?? [];
@@ -37,7 +52,10 @@ async function entrySource(esbuild, specifier, resolveDir) {
   }
   if (names.length) {
     // `export *` leaves the default out: re-export it too when there is one
-    const withDefault = await esmNames(esbuild, specifier, resolveDir, `export { default } from ${from};`).then(() => true, () => false);
+    const withDefault = await esmNames(esbuild, specifier, resolveDir, `export { default } from ${from};`).then(
+      () => true,
+      () => false,
+    );
     return `export * from ${from};\n` + (withDefault ? `export { default } from ${from};\n` : "");
   }
   // CommonJS: its exports, read now
@@ -58,7 +76,9 @@ async function entrySource(esbuild, specifier, resolveDir) {
  * the page's own script. `specifiers` defaults to WEB_PART_SHARED; `base` is where the page's server serves the build's `shared/` folder ("/shared/").
  */
 export async function sharedModules({ esbuild, specifiers = WEB_PART_SHARED, resolveDir, base = "/shared/" }) {
-  const entryPoints = {}, imports = {}, sources = new Map();
+  const entryPoints = {},
+    imports = {},
+    sources = new Map();
   for (const s of specifiers) {
     const file = `shared/${s.replace(/^[./]+/, "")}`;
     sources.set(s, await entrySource(esbuild, s, resolveDir));
@@ -69,7 +89,11 @@ export async function sharedModules({ esbuild, specifiers = WEB_PART_SHARED, res
     name: NS,
     setup(build) {
       build.onResolve({ filter: new RegExp(`^${NS}:`) }, (a) => ({ path: a.path.slice(NS.length + 1), namespace: NS }));
-      build.onLoad({ filter: /.*/, namespace: NS }, (a) => ({ contents: sources.get(a.path), resolveDir, loader: "js" }));
+      build.onLoad({ filter: /.*/, namespace: NS }, (a) => ({
+        contents: sources.get(a.path),
+        resolveDir,
+        loader: "js",
+      }));
     },
   };
   const importMap = { imports };

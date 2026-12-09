@@ -1,34 +1,120 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { branchPoints, dragSegment, nearestOnRoute, orthoPoints, roundedPolyline, routeWires, scoreWireRoutes, simplify, squareUp, type Obstacle, type Point, type RouteInput } from "../../src/canvas/wireRouting.ts";
+import {
+  branchPoints,
+  dragSegment,
+  nearestOnRoute,
+  orthoPoints,
+  roundedPolyline,
+  routeWires,
+  scoreWireRoutes,
+  simplify,
+  squareUp,
+  type Obstacle,
+  type Point,
+  type RouteInput,
+} from "../../src/canvas/wireRouting.ts";
 
 const square = (pts: Point[]) => pts.slice(1).every((q, i) => q[0] === pts[i][0] || q[1] === pts[i][1]);
 
 test("a wire between facing ports runs square, out and across", () => {
-  assert.deepEqual(orthoPoints([0, 0], "right", [100, 40], "left"), [[0, 0], [50, 0], [50, 40], [100, 40]]);
-  assert.deepEqual(orthoPoints([0, 0], "right", [100, 0], "left"), [[0, 0], [100, 0]]);
+  assert.deepEqual(orthoPoints([0, 0], "right", [100, 40], "left"), [
+    [0, 0],
+    [50, 0],
+    [50, 40],
+    [100, 40],
+  ]);
+  assert.deepEqual(orthoPoints([0, 0], "right", [100, 0], "left"), [
+    [0, 0],
+    [100, 0],
+  ]);
 });
 
 test("ports facing away cross over between them; mixed sides take one corner", () => {
   const back = orthoPoints([100, 0], "right", [0, 60], "left");
-  assert.deepEqual(back, [[100, 0], [116, 0], [116, 30], [-16, 30], [-16, 60], [0, 60]]);
-  assert.deepEqual(orthoPoints([0, 0], "bottom", [50, 80], "left"), [[0, 0], [0, 80], [50, 80]]);
-  for (const [s, t] of [["top", "top"], ["right", "right"], ["bottom", "top"], ["left", "bottom"]] as const)
+  assert.deepEqual(back, [
+    [100, 0],
+    [116, 0],
+    [116, 30],
+    [-16, 30],
+    [-16, 60],
+    [0, 60],
+  ]);
+  assert.deepEqual(orthoPoints([0, 0], "bottom", [50, 80], "left"), [
+    [0, 0],
+    [0, 80],
+    [50, 80],
+  ]);
+  for (const [s, t] of [
+    ["top", "top"],
+    ["right", "right"],
+    ["bottom", "top"],
+    ["left", "bottom"],
+  ] as const)
     assert.ok(square(orthoPoints([10, 20], s, [90, 70], t)), `${s} to ${t} is square`);
 });
 
 test("dragging a middle segment moves it across; one at a port keeps the port end", () => {
-  const z: Point[] = [[0, 0], [50, 0], [50, 40], [100, 40]];
-  assert.deepEqual(dragSegment(z, 1, [70, 999]), [[0, 0], [70, 0], [70, 40], [100, 40]]);
-  const straight: Point[] = [[0, 0], [100, 0]];
-  assert.deepEqual(dragSegment(straight, 0, [50, 30]), [[0, 0], [0, 30], [100, 30], [100, 0]]);
+  const z: Point[] = [
+    [0, 0],
+    [50, 0],
+    [50, 40],
+    [100, 40],
+  ];
+  assert.deepEqual(dragSegment(z, 1, [70, 999]), [
+    [0, 0],
+    [70, 0],
+    [70, 40],
+    [100, 40],
+  ]);
+  const straight: Point[] = [
+    [0, 0],
+    [100, 0],
+  ];
+  assert.deepEqual(dragSegment(straight, 0, [50, 30]), [
+    [0, 0],
+    [0, 30],
+    [100, 30],
+    [100, 0],
+  ]);
   assert.deepEqual(dragSegment(z, 5, [0, 0]), z);
 });
 
 test("saved bends square up with ports that moved", () => {
-  assert.deepEqual(squareUp([100, 103], [[140, 100], [140, 200]], [200, 197]), [[100, 103], [140, 103], [140, 197], [200, 197]]);
-  assert.deepEqual(squareUp([0, 0], [], [10, 10]), [[0, 0], [10, 10]]);
-  assert.deepEqual(simplify([[0, 0], [0, 0], [5, 0], [10, 0], [10, 5]]), [[0, 0], [10, 0], [10, 5]]);
+  assert.deepEqual(
+    squareUp(
+      [100, 103],
+      [
+        [140, 100],
+        [140, 200],
+      ],
+      [200, 197],
+    ),
+    [
+      [100, 103],
+      [140, 103],
+      [140, 197],
+      [200, 197],
+    ],
+  );
+  assert.deepEqual(squareUp([0, 0], [], [10, 10]), [
+    [0, 0],
+    [10, 10],
+  ]);
+  assert.deepEqual(
+    simplify([
+      [0, 0],
+      [0, 0],
+      [5, 0],
+      [10, 0],
+      [10, 5],
+    ]),
+    [
+      [0, 0],
+      [10, 0],
+      [10, 5],
+    ],
+  );
 });
 
 test("every routed wire is square", () => {
@@ -69,7 +155,17 @@ test("parallel forward wires between columns get distinct non-overlapping lanes"
     { id: "d2", source: "A", sourceHandle: "o2", target: "B", targetHandle: "i2", sx: 100, sy: 60, tx: 440, ty: 60 },
     // Two wires in the same vertical corridor between columns must get distinct vertical channels
     { id: "v1", source: "A", sourceHandle: "o3", target: "B", targetHandle: "i3", sx: 100, sy: 130, tx: 300, ty: 180 },
-    { id: "v2", source: "Mid", sourceHandle: "o1", target: "B", targetHandle: "i4", sx: 100, sy: 190, tx: 300, ty: 240 },
+    {
+      id: "v2",
+      source: "Mid",
+      sourceHandle: "o1",
+      target: "B",
+      targetHandle: "i4",
+      sx: 100,
+      sy: 190,
+      tx: 300,
+      ty: 240,
+    },
   ];
   const routes = routeWires(wires, obstacles);
   const score = scoreWireRoutes(routes.values(), wires, obstacles);
@@ -83,8 +179,18 @@ test("fan-out from one source port splits cleanly without losing #55 shape", () 
     { id: "w2", source: "A", sourceHandle: "out", target: "C", targetHandle: "in", sx: 100, sy: 100, tx: 300, ty: 150 },
   ];
   const routes = routeWires(wires, []);
-  assert.deepEqual(routes.get("w1")!.points, [[100, 100], [200, 100], [200, 50], [300, 50]]);
-  assert.deepEqual(routes.get("w2")!.points, [[100, 100], [200, 100], [200, 150], [300, 150]]);
+  assert.deepEqual(routes.get("w1")!.points, [
+    [100, 100],
+    [200, 100],
+    [200, 50],
+    [300, 50],
+  ]);
+  assert.deepEqual(routes.get("w2")!.points, [
+    [100, 100],
+    [200, 100],
+    [200, 150],
+    [300, 150],
+  ]);
 });
 
 test("wires out of one port share a trunk and branch off it, at a dot", () => {
@@ -97,15 +203,41 @@ test("wires out of one port share a trunk and branch off it, at a dot", () => {
   const routes = routeWires(wires, []);
   const xs = ["c", "d"].map((id) => routes.get(id)!.points[1][0]);
   assert.deepEqual(xs, [150, 150], "one channel, halfway to the nearest reader");
-  assert.deepEqual(routes.get("b")!.points, [[100, 100], [200, 100]]);
-  const dots = branchPoints(wires.map((w) => ({ id: w.id, from: `${w.source}:${w.sourceHandle}`, points: routes.get(w.id)!.points })));
+  assert.deepEqual(routes.get("b")!.points, [
+    [100, 100],
+    [200, 100],
+  ]);
+  const dots = branchPoints(
+    wires.map((w) => ({ id: w.id, from: `${w.source}:${w.sourceHandle}`, points: routes.get(w.id)!.points })),
+  );
   assert.deepEqual(dots.get("b"), [[150, 100]], "c and d leave b's line at the channel");
   assert.deepEqual(dots.get("c"), [[150, 100]]);
   // Another port's wires are another tree; a split right at the port is no branch point.
   const apart = branchPoints([
-    { id: "x", from: "A:out", points: [[0, 0], [0, 50]] },
-    { id: "y", from: "A:out", points: [[0, 0], [0, -50]] },
-    { id: "z", from: "A:two", points: [[0, 0], [0, 50]] },
+    {
+      id: "x",
+      from: "A:out",
+      points: [
+        [0, 0],
+        [0, 50],
+      ],
+    },
+    {
+      id: "y",
+      from: "A:out",
+      points: [
+        [0, 0],
+        [0, -50],
+      ],
+    },
+    {
+      id: "z",
+      from: "A:two",
+      points: [
+        [0, 0],
+        [0, 50],
+      ],
+    },
   ]);
   assert.equal(apart.size, 0);
   const score = scoreWireRoutes(routes.values(), wires, []);
@@ -115,9 +247,39 @@ test("wires out of one port share a trunk and branch off it, at a dot", () => {
 test("a port's loops drop down its trunk, so feedback branches off the same line", () => {
   // theta feeds a scope to the right and two controllers to the left (loops): one split point, one dot.
   const wires: RouteInput[] = [
-    { id: "scope", source: "P", sourceHandle: "theta", target: "S", targetHandle: "in", sx: 300, sy: 100, tx: 500, ty: 160 },
-    { id: "ctrl", source: "P", sourceHandle: "theta", target: "C", targetHandle: "in", sx: 300, sy: 100, tx: 100, ty: 100 },
-    { id: "ctrl2", source: "P", sourceHandle: "theta", target: "D", targetHandle: "in", sx: 300, sy: 100, tx: 50, ty: 40 },
+    {
+      id: "scope",
+      source: "P",
+      sourceHandle: "theta",
+      target: "S",
+      targetHandle: "in",
+      sx: 300,
+      sy: 100,
+      tx: 500,
+      ty: 160,
+    },
+    {
+      id: "ctrl",
+      source: "P",
+      sourceHandle: "theta",
+      target: "C",
+      targetHandle: "in",
+      sx: 300,
+      sy: 100,
+      tx: 100,
+      ty: 100,
+    },
+    {
+      id: "ctrl2",
+      source: "P",
+      sourceHandle: "theta",
+      target: "D",
+      targetHandle: "in",
+      sx: 300,
+      sy: 100,
+      tx: 50,
+      ty: 40,
+    },
   ];
   const obstacles: Obstacle[] = [
     { id: "P", x: 220, y: 70, width: 80, height: 60 },
@@ -126,20 +288,40 @@ test("a port's loops drop down its trunk, so feedback branches off the same line
     { id: "S", x: 500, y: 130, width: 80, height: 60 },
   ];
   const routes = routeWires(wires, obstacles);
-  assert.deepEqual(["scope", "ctrl", "ctrl2"].map((id) => routes.get(id)!.points[1]), [[400, 100], [400, 100], [400, 100]]);
+  assert.deepEqual(
+    ["scope", "ctrl", "ctrl2"].map((id) => routes.get(id)!.points[1]),
+    [
+      [400, 100],
+      [400, 100],
+      [400, 100],
+    ],
+  );
   assert.equal(routes.get("ctrl")!.kind, "back");
   const dots = branchPoints(wires.map((w) => ({ id: w.id, from: "P:theta", points: routes.get(w.id)!.points })));
-  assert.deepEqual([...dots.values()], [[[400, 158]], [[400, 158]], [[400, 158]]], "branch points 2 px apart draw as one dot");
+  assert.deepEqual(
+    [...dots.values()],
+    [[[400, 158]], [[400, 158]], [[400, 158]]],
+    "branch points 2 px apart draw as one dot",
+  );
 });
 
 test("a branch point stays a square corner", () => {
-  const pts: Point[] = [[0, 0], [50, 0], [50, 40]];
+  const pts: Point[] = [
+    [0, 0],
+    [50, 0],
+    [50, 40],
+  ];
   assert.match(roundedPolyline(pts, 8), / Q /);
   assert.doesNotMatch(roundedPolyline(pts, 8, [[50, 0]]), / Q /);
 });
 
 test("a branch is pulled out of the route where it is nearest", () => {
-  const z: Point[] = [[0, 0], [50, 0], [50, 40], [100, 40]];
+  const z: Point[] = [
+    [0, 0],
+    [50, 0],
+    [50, 40],
+    [100, 40],
+  ];
   assert.deepEqual(nearestOnRoute(z, [20, 7]), [20, 0]);
   assert.deepEqual(nearestOnRoute(z, [58.4, 21]), [50, 21]);
   assert.deepEqual(nearestOnRoute(z, [140, 60]), [100, 40]);

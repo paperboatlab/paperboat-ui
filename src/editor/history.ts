@@ -22,7 +22,10 @@ type Live = { key: string; snap: Snapshot; gone: boolean };
 export type Kept<T = unknown> = { text: string; data: T; same: boolean };
 
 /** A key's file: `notes/a.md#blocks` belongs to `notes/a.md` (one file, two views, two entries). */
-const fileOf = (key: string) => { const i = key.indexOf("#"); return i < 0 ? key : key.slice(0, i); };
+const fileOf = (key: string) => {
+  const i = key.indexOf("#");
+  return i < 0 ? key : key.slice(0, i);
+};
 const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 
 /** Kept editor states by path, in memory only, within `limits`. */
@@ -69,13 +72,21 @@ export class DocStates {
     };
   }
 
-  has(key: string) { return this.entries.has(key); }
+  has(key: string) {
+    return this.entries.has(key);
+  }
 
   /** The kept keys, the last used first. */
-  paths() { return [...this.entries.keys()].reverse(); }
+  paths() {
+    return [...this.entries.keys()].reverse();
+  }
 
   /** The kept text in all. */
-  bytes() { let n = 0; for (const e of this.entries.values()) n += e.text.length; return n; }
+  bytes() {
+    let n = 0;
+    for (const e of this.entries.values()) n += e.text.length;
+    return n;
+  }
 
   /** A file or folder renamed or moved: its entries (and those of the files inside) follow. */
   rename(from: string, to: string) {
@@ -94,7 +105,10 @@ export class DocStates {
   }
 
   /** Another folder or hub: nothing kept, and what shows now keeps nothing either. */
-  clear() { this.entries.clear(); for (const l of this.live) l.gone = true; }
+  clear() {
+    this.entries.clear();
+    for (const l of this.live) l.gone = true;
+  }
 
   private trim() {
     const files = () => new Set([...this.entries.keys()].map(fileOf));
@@ -102,7 +116,7 @@ export class DocStates {
       // the file used longest ago that may go: all its entries leave together
       const oldest = [...this.entries.keys()].map(fileOf).find((f) => !this.hold(f));
       if (oldest === undefined) return;
-      for (const k of [...this.entries.keys()]) if (fileOf(k) === oldest) this.entries.delete(k);   // kept ones only: a showing editor keeps its own
+      for (const k of [...this.entries.keys()]) if (fileOf(k) === oldest) this.entries.delete(k); // kept ones only: a showing editor keeps its own
     }
   }
 }

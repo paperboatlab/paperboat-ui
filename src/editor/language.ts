@@ -5,7 +5,11 @@
 import type { Extension, Text } from "@codemirror/state";
 
 export type Problem = { from: number; to: number; severity: "error" | "warning" | "info"; message: string };
-export type Completion = { label: string; detail?: string; kind?: "function" | "variable" | "keyword" | "type" | "constant" | "text" };
+export type Completion = {
+  label: string;
+  detail?: string;
+  kind?: "function" | "variable" | "keyword" | "type" | "constant" | "text";
+};
 export type Completions = { from: number; to: number; options: Completion[] };
 
 /** The app's runtime session for a language (a paperboat-runtime/0 client), when one is running. */
@@ -61,7 +65,11 @@ export async function runtimeLint(code: string, session?: Session): Promise<Prob
 
 export async function runtimeComplete(code: string, pos: number, session?: Session): Promise<Completions | null> {
   if (!session) return null;
-  const r = (await session.request("complete", { code, pos: toBytes(code, pos) })) as { matches: string[]; start: number; end: number };
+  const r = (await session.request("complete", { code, pos: toBytes(code, pos) })) as {
+    matches: string[];
+    start: number;
+    end: number;
+  };
   if (!r.matches.length) return null;
   return { from: fromBytes(code, r.start), to: fromBytes(code, r.end), options: r.matches.map((label) => ({ label })) };
 }
