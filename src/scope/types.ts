@@ -16,3 +16,26 @@ export type ScopeChannel = {
 
 /** An output a monitor can be wired to ("+ tap"): an id the host understands, and what to show. */
 export type TapPort = { id: string; label: string; unit?: string };
+
+export type ScopeMode = "time" | "xy" | "fft";
+export type TimeSpanMode = "tracking" | "squishing";
+export type ScopeTool = "pan" | "zoom";
+export type DrawStyle = "line" | "line+points" | "points" | "smooth";
+export type Trigger = {
+  edge?: "rising" | "falling";
+  source: string;
+  level: number;
+  position?: number;
+  single?: boolean;
+};
+export type ScopeSettings = {
+  mode?: ScopeMode;
+  timeSpanMode?: TimeSpanMode;
+  window?: number;
+  grid?: boolean;
+  tool?: ScopeTool;
+  ylog?: boolean;
+  hidden?: string[];
+  draw?: DrawStyle;
+  trigger?: Trigger;
+};
