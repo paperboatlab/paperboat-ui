@@ -2,7 +2,8 @@
 // serve them: GET and PUT /api/settings, a keepalive PUT as the page goes, `{type: "settings"}` pushed on /events.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eventStream, httpSettingsIO, SERVER_HEADER } from "../src/workspace/settings.ts";
+import { eventStream, SERVER_HEADER } from "../src/workspace/server.ts";
+import { httpSettingsIO } from "../src/workspace/settings.ts";
 
 type Call = { url: string; method?: string; body?: unknown; keepalive?: boolean; server?: string | null };
 function fakeFetch(answer: (c: Call) => { status?: number; json: unknown }) {

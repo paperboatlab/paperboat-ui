@@ -109,6 +109,7 @@ flowchart LR
 | A whole area (editor, canvas, plot…) | `src/<area>/` | Its `index.ts` lists what it exports |
 | A new subpath | A folder with an `index.ts` | Add it to `package.json`'s `exports` and to the table above |
 | A kit toast or error's words | `KIT_MESSAGES` in `src/catalogue.ts` | `npm run docs:export` |
+| How a page knows its server stopped or was replaced, and its event stream | `src/workspace/server.ts`; what the user sees, `src/workspace/ServerGone.tsx` | `test/serverGone.test.ts` |
 | A setting every app shares | `SETTINGS` in `src/workspace/settings.ts`; Settings pages in `src/Settings.tsx` | `npm run docs:export` |
 | A command or key every app gets | `src/commands.ts`, the File menu in `src/workspace/workspace.ts`, focus mode in `src/focusMode.ts` | `npm run docs:export` |
 | The docs export's shape | `src/export.ts`, `src/exportFiles.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
