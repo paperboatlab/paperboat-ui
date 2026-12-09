@@ -145,7 +145,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-trouble { display: flex; flex-direction: column; gap: var(--space-1); }
 .shot-trouble b { color: var(--text); font-weight: 600; }
 
-.shot-picker { position: fixed; inset: 0; z-index: 110; cursor: crosshair; user-select: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.shot-picker { position: fixed; inset: 0; z-index: var(--z-picker); cursor: crosshair; user-select: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .shot-picker > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .shot-picker-bar { position: absolute; top: var(--space-3); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-3); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); font-size: var(--size-2xs); white-space: nowrap; }
 .shot-picker-bar b { color: var(--accent-text); font-weight: 600; }

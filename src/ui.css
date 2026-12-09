@@ -194,7 +194,7 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .well.select .chev { flex: none; color: var(--text-muted); transition: transform var(--motion); }
 .well.select[aria-expanded="true"] .chev { transform: rotate(180deg); }
 /* the menu floats on the page (Select's portal), over dialogs (100) and toasts (150), under the floating search (200) */
-.select-float { position: fixed; z-index: 160; }
+.select-float { position: fixed; z-index: var(--z-select); }
 .select-menu { min-width: max(100%, 140px); width: max-content; max-height: min(320px, var(--float-room, 320px)); overflow: auto; box-sizing: border-box; }
 /* Custom… (Select's `custom`): the popup holds a number field, its unit, and the limits and steps */
 .select-custom { display: grid; gap: 2px; width: max-content; padding-bottom: var(--space-1); box-sizing: border-box; }
@@ -288,7 +288,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 @keyframes pb-bz4 { 0%, 30% { transform: rotate(-45deg) scaleX(1) rotate(45deg); filter: brightness(1); } 42.5% { filter: brightness(0.68); } 55%, 62% { transform: rotate(-45deg) scaleX(-1) rotate(45deg); filter: brightness(0.8); } 100% { transform: rotate(-45deg) scaleX(-1) rotate(45deg); filter: brightness(1); } }
 
 /* ── dialogs: on a scrim, raised grey, the safe choice last ── */
-.dialog-scrim { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--scrim); }
+.dialog-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; background: var(--scrim); }
 .dialog { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-2); padding: 20px 22px; width: min(420px, 92vw); max-height: 86vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .dialog.wide { width: min(720px, 92vw); }
 /* About (About.tsx): the folding mark beside the lockup and versions, then credits and attributions */
@@ -333,7 +333,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .ask-choice .select-wrap { flex: 1; }
 
 /* ── menus and toasts ── */
-.menu { min-width: 220px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); padding: 5px; z-index: 50; }
+.menu { min-width: 220px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); padding: 5px; z-index: var(--z-float); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 .menu-item { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 5px; font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer; }
 /* a menu under a title (MenuBar) sizes to its items, so they keep to one line; fixed-width menus (hub, ws, file, sub) still wrap */
@@ -398,7 +398,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 /* ── the runtimes key (RuntimesKey) and its peek: one row per runtime, a dashed logo while not started ── */
 .runtimes-key { position: relative; display: inline-block; }
 .runtimes-key > .key { border-radius: var(--radius-md); }
-.popover.runtimes { width: min(var(--runtimes-width), calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter))); padding: 0; z-index: 60; font-size: var(--size-sm); }
+.popover.runtimes { width: min(var(--runtimes-width), calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter))); padding: 0; z-index: var(--z-peek); font-size: var(--size-sm); }
 .runtimes-head { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-2); }
 .runtimes-head b { font: 600 var(--size-md) var(--font-display); }
 .runtimes-head span { margin-left: auto; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
@@ -423,9 +423,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .theme-picker { position: relative; display: inline-block; }
 .theme-picker > .key { border-radius: var(--radius-md); }
 .theme-picker .disc { display: block; transition: transform var(--glide); }
-.popover { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 10px; z-index: 30; }
+.popover { position: absolute; right: 0; top: calc(100% + 6px); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 10px; z-index: var(--z-overlay); }
 /* a Popover: hung from its key, floating out to the page (a portal, fixed); `useFloat` sets its top and left */
-.pop-float { position: fixed; z-index: 160; }
+.pop-float { position: fixed; z-index: var(--z-select); }
 .popover.pop-float { right: auto; box-sizing: border-box; max-height: var(--float-room, none); overflow: auto; }  /* its padding and border inside the room */
 .menu-key { display: inline-flex; flex: none; }  /* MenuKey: its key, which its menu hangs from */
 /* SplitKey: one key in two parts (new-note-template-p7-3a9f.html): the main key's right edge joined to the caret's */
@@ -476,7 +476,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .win > .bar[data-fit~="bare"] { gap: var(--space-2); }
 .win > .bar[data-fit~="bare"] .wm { display: none; }
 .win > .bar[data-fit~="bare"] .bend { gap: 2px; }
-.bar-tip { position: fixed; z-index: 1001; background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-1); border-radius: 6px; padding: 4px 8px; font: var(--size-2xs) var(--font-sans); color: var(--text); white-space: nowrap; pointer-events: none; animation: pb-bar-tip var(--glide); }
+.bar-tip { position: fixed; z-index: var(--z-tip); background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-1); border-radius: 6px; padding: 4px 8px; font: var(--size-2xs) var(--font-sans); color: var(--text); white-space: nowrap; pointer-events: none; animation: pb-bar-tip var(--glide); }
 .bar-tip kbd { font: var(--size-label) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
 @keyframes pb-bar-tip { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .bar-tip { animation: none; } }
@@ -517,7 +517,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .panel-slim .count { margin-top: auto; font: var(--size-3xs) var(--font-mono); writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
 /* folded for want of room and opened again (usePanelFit): the slim bar keeps its place and the card lies over the main
    view beside it, raised, at its own width while the window has it */
-.panel.side.hidden.overlay { overflow: visible; z-index: 30; }
+.panel.side.hidden.overlay { overflow: visible; z-index: var(--z-overlay); }
 .panel.side.hidden.overlay > .panel-inner { position: absolute; top: -1px; bottom: -1px; max-width: min(calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter) - 2px), var(--over-room, 100vw)); box-sizing: content-box; opacity: 1; visibility: visible; background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); overflow: hidden; animation: pb-panel-over var(--glide); transition: opacity var(--motion); }
 .panel.side.hidden.overlay[data-side="left"] > .panel-inner { left: -1px; }
 .panel.side.hidden.overlay[data-side="right"] > .panel-inner { right: -1px; }
@@ -542,7 +542,7 @@ html[data-window] .frame > .bar :is(button, a, input, select, textarea, label, [
 html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 /* the keys float over every scrim, on the room WindowKeys keeps in the bar (3 keys of 34 px, 2 px apart) */
 .window-keys-room { width: 106px; height: 30px; flex: none; }
-.window-keys { position: fixed; z-index: 1000; display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
+.window-keys { position: fixed; z-index: var(--z-window-keys); display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
 .window-keys .wk { all: unset; box-sizing: border-box; width: 34px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--text-muted); transition: background var(--motion), color var(--motion); }
 .window-keys .wk:hover { background: var(--surface-sunken); color: var(--text); }
 .window-keys .wk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -597,7 +597,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .rail.wide .rail-count { opacity: 1; }
 .rail-count.error { color: var(--danger-text); }
 .rail:not(.wide) .rail-count.attention { opacity: 1; position: absolute; top: 3px; right: 3px; font-size: 9.5px; line-height: 1; }
-.rail-tip { position: absolute; left: calc(100% + 12px); top: 50%; transform: translate(-4px, -50%); background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-1); border-radius: 6px; padding: 4px 8px; font: var(--size-2xs) var(--font-sans); color: var(--text); opacity: 0; pointer-events: none; z-index: 40; transition: opacity var(--motion), transform var(--motion); }
+.rail-tip { position: absolute; left: calc(100% + 12px); top: 50%; transform: translate(-4px, -50%); background: var(--surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow-1); border-radius: 6px; padding: 4px 8px; font: var(--size-2xs) var(--font-sans); color: var(--text); opacity: 0; pointer-events: none; z-index: var(--z-rail-tip); transition: opacity var(--motion), transform var(--motion); }
 .rail-tip kbd { font: var(--size-label) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
 .rail:not(.wide) .rail-item:hover .rail-tip, .rail-toggle:hover .rail-tip { opacity: 1; transform: translate(0, -50%); transition: opacity var(--glide) 0.3s, transform var(--glide) 0.3s; }
 .rail-toggle { all: unset; box-sizing: border-box; position: relative; align-self: center; width: 28px; height: 22px; margin-top: 6px; display: grid; place-items: center; border-radius: 6px; color: var(--text-muted); opacity: 0.7; cursor: pointer; transition: opacity var(--motion), background var(--motion); }
@@ -625,7 +625,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 }
 
 /* ── floating search: Ctrl K, top centre, over everything ── */
-.search { position: fixed; inset: 0; z-index: 200; }
+.search { position: fixed; inset: 0; z-index: var(--z-search); }
 .search-scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0.55; }
 .search.at { pointer-events: none; }  /* quick add: at the cursor, no scrim */
 .search.at .search-box { pointer-events: auto; left: min(var(--search-x), calc(100vw / var(--page-zoom, 1) - 416px)); top: min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 460px)); transform: none; width: 400px; }
