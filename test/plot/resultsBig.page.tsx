@@ -1,6 +1,7 @@
 // The page resultsBigBrowser.test.ts drives: ResultsPlot over 50 million points (five signals of ten million samples
 // on one time base, 1000 s at 10 kHz), given as a reader would give them (`readTable`'s typed arrays) without writing
-// a 600 MB file first. window.big.frames records each animation frame's length while the test zooms and pans.
+// a 600 MB file first. window.big.draws records each draw's length (the plot's data-draw-ms) while the test zooms and pans, and
+// window.big.frames each animation frame's.
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
 import "../../src/ui.css";
@@ -9,7 +10,7 @@ import type { Results, ResultsSignal } from "../../src/results/resultsRead.ts";
 
 const N = 10_000_000;
 const IDS = ["a", "b", "c", "d", "e"];
-const big = { frames: [] as number[], recording: false, built: 0, errors: [] as string[] };
+const big = { frames: [] as number[], draws: [] as number[], recording: false, built: 0, errors: [] as string[] };
 (window as unknown as { big: typeof big }).big = big;
 window.addEventListener("error", (e) => big.errors.push(String(e.message)));
 
@@ -50,6 +51,12 @@ const results = {
   readTable: async () => ({ t: { type: "f64", values: t }, ...columns }),
   events: async () => [],
 } as unknown as Results;
+
+// each draw's length, as the plot says it (data-draw-ms), while recording
+new MutationObserver(() => {
+  const ms = Number(document.querySelector(".pb-results")?.getAttribute("data-draw-ms"));
+  if (big.recording && ms >= 0) big.draws.push(ms);
+}).observe(document.body, { subtree: true, attributeFilter: ["data-draw-ms"] });
 
 let last = performance.now();
 const tick = (now: number) => {
