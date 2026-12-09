@@ -62,6 +62,9 @@ export type ScreenshotOptions = {
   setup?: () => SceneSetup;
   /** Where frames come from. Default: the browser's capture of this tab (it asks every time). */
   source?: (o: { pointer: boolean }) => Promise<FrameSource>;
+  /** Whether the capture asks first, which the capture dialog says. Default: in a browser tab it does; a Paperboat
+   *  window (`window.paperboatShell`: the Launcher, a window it opened) is given its own capture with no prompt. */
+  asks?: boolean;
   /** How the window takes the docs' size. Default: window.resizeTo. */
   resize?: Resize;
   /** Says what happened: give it the app's toasts' `show`. */
@@ -95,11 +98,13 @@ const sizeWords = ([w, h]: [number, number]) => `${w} × ${h}`;
 function CaptureDialog({
   app,
   start,
+  asks,
   onCapture,
   onClose,
 }: {
   app: App;
   start: ShotOptions;
+  asks: boolean;
   onCapture: (o: ShotOptions) => void;
   onClose: () => void;
 }) {
@@ -116,7 +121,8 @@ function CaptureDialog({
       foot="Alt S again skips this and uses these choices"
       actions={
         <>
-          <button type="button" className="key primary" onClick={() => onCapture(o)}>
+          {/* biome-ignore lint/a11y/noAutofocus: Enter captures, as its key says; the focus on × made Enter close it */}
+          <button type="button" className="key primary" autoFocus onClick={() => onCapture(o)}>
             Capture<kbd>Enter</kbd>
           </button>
           <button type="button" className="key" onClick={onClose}>
@@ -188,7 +194,9 @@ function CaptureDialog({
         </label>
       </div>
       <p className="shot-info">
-        Your browser asks first, every time: a page can see itself only after you say yes. Nothing leaves this computer.
+        {asks
+          ? "Your browser asks first, every time: a page can see itself only after you say yes. Nothing leaves this computer."
+          : "Only this window is captured, never another window or the screen. Nothing leaves this computer."}
       </p>
     </Dialog>
   );
@@ -614,6 +622,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
         <CaptureDialog
           app={app}
           start={choices ?? shotDefaults(showingTheme())}
+          asks={o.asks ?? (typeof window === "undefined" || !(window as { paperboatShell?: unknown }).paperboatShell)}
           onCapture={(c) => void begin(c)}
           onClose={() => setAsking(false)}
         />
