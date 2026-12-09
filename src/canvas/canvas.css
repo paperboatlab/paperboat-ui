@@ -47,10 +47,10 @@
 }
 /* The one selection look for every app's canvas (owner, 2026-12-09; simplicial-selection-a4b7, option A): the
    marquee only while dragging, thin and in the accent; once the drag ends no box round what it picked, each block its
-   own --select-outline. React Flow's box stays, unseen and click-through, so its keys still move the selection. An app
-   adds no selection rules of its own. */
-.react-flow__selection { border-radius: var(--radius-sm); }
-.react-flow__nodesselection-rect { border: 0; background: none; box-shadow: none; outline: none; pointer-events: none; }
+   own --select-outline. React Flow's box stays, unseen and click-through, so its keys still move the selection. Under
+   .react-flow, so these win over React Flow's own whichever loads first. An app adds no selection rules of its own. */
+.react-flow .react-flow__selection { border-radius: var(--radius-sm); }
+.react-flow .react-flow__nodesselection-rect { border: 0; background: none; box-shadow: none; outline: none; pointer-events: none; }
 .react-flow__edge-path { transition: stroke-width var(--glide); }
 .wire-drawing { fill: none; stroke: var(--line-ink); stroke-width: 1.2px; }  /* ConnectionLine: the wire being drawn, as it will be placed */
 
