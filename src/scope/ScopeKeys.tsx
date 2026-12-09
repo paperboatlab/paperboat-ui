@@ -1,7 +1,7 @@
 // The Scope caption's keys: the modes, + tap, freeze and trigger (folded into ⋯ when the caption is narrow), the
 // plot's tools as Plot2D has them (always in view), and ⋯.
 import type { RefObject } from "react";
-import { Icon } from "../Icon.tsx";
+import { Icon } from "../icons/Icon.tsx";
 import { MODES } from "./traces.ts";
 import type { ScopeMode, ScopeTool } from "./types.ts";
 

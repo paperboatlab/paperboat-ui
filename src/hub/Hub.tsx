@@ -3,11 +3,11 @@
 // the workspace's hub. They only draw and report: the app reads the hubs and does what the user picked.
 // Shown only once Malachite is installed; each app picks its own hub and can switch at any time.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Dialog } from "../Dialog.tsx";
-import { Icon } from "../Icon.tsx";
-import { Key } from "../Key.tsx";
-import { Segmented, Switch } from "../controls.tsx";
-import { SPIN_AFTER, Spinner, useAfter } from "../Spinner.tsx";
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key } from "../controls/Key.tsx";
+import { Segmented, Switch } from "../controls/controls.tsx";
+import { SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
 import {
   byParent,
@@ -22,7 +22,7 @@ import {
   type Hub,
   type Opening,
 } from "./hub.ts";
-import { fileIconFor } from "../fileTypes.ts";
+import { fileIconFor } from "../icons/fileTypes.ts";
 
 /** Malachite's mark in line (the registry's mark-malachite: a hub), in its file colour. */
 export function HubMark({ size = 16 }: { size?: number }) {

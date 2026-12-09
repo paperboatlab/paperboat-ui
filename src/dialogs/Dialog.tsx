@@ -1,0 +1,88 @@
+// A dialog, only for something that needs a word first (results and errors go to the console):
+// on a scrim, a title in the display face, the question in words, the actions with the safe choice
+// last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. `full` is
+// the same dialog over the whole window, for work that needs the room (the image editor over a note):
+// its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
+import { useRef, type ReactNode } from "react";
+import { useDismiss, useFocusReturn } from "./dismiss.tsx";
+import { useHelpId } from "../help/HelpScope.tsx";
+import { RemoveKey } from "../controls/Key.tsx";
+
+export function Dialog({
+  help,
+  title,
+  tags = [],
+  wide,
+  full,
+  icon,
+  aside,
+  wait,
+  className = "",
+  onClose,
+  actions,
+  foot,
+  children,
+}: {
+  title: string;
+  /** Its help id (F1 opens its page in the docs); else the one a HelpScope around it gives. */
+  help?: string;
+  /** Short facts beside the title: a version, a backend. */
+  tags?: (string | false | undefined | null)[];
+  wide?: boolean;
+  /** Over the whole window: its body, one child (an editor), takes the room under the head. */
+  full?: boolean;
+  /** Before the title: what it is about (a file's glyph). */
+  icon?: ReactNode;
+  /** A note at the head's right, before ×: what Save will do. */
+  aside?: ReactNode;
+  /** Sizes it for one use (help-window, a value editor). */
+  className?: string;
+  /** Must be answered: no ×, no outside press. Esc still takes the safe choice. */
+  wait?: boolean;
+  onClose: () => void;
+  /** The keys, the safe one last. */
+  actions?: ReactNode;
+  /** A muted line beside the keys, at the left: what the keys will do ("paperboat package make · copies the files"). */
+  foot?: ReactNode;
+  children?: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const scoped = useHelpId(); // always called: a hook can't hide behind `help ??`
+  const id = help ?? scoped;
+  useDismiss(box, () => onClose(), { outside: !wait });
+  useFocusReturn(box);
+  return (
+    <div className={`dialog-scrim${full ? " full" : ""}`} data-own-keys>
+      <div
+        ref={box}
+        className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-help={id}
+      >
+        <header className="dialog-head">
+          {icon}
+          <h2>{title}</h2>
+          {tags
+            .filter((t): t is string => !!t)
+            .map((t) => (
+              <span key={t} className="tag">
+                {t}
+              </span>
+            ))}
+          <span className="grow" />
+          {aside && <small className="dialog-aside">{aside}</small>}
+          {!wait && <RemoveKey label="Close" onClick={onClose} />}
+        </header>
+        {children}
+        {(actions || foot) && (
+          <div className="dialog-actions">
+            {foot && <span className="dialog-foot">{foot}</span>}
+            {actions}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

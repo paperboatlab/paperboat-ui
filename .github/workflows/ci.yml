@@ -21,7 +21,7 @@ jobs:
       - run: npm run check # format, lint (errors only) and type check: the same command as before a commit
       - run: npm test
       - run: npm run docs:export -- --check # docs/export as the code makes it (docs/export.md)
-      - run: scripts/check-marks.sh # src/marks.ts as scripts/marks.py writes it from src/marks/
+      - run: scripts/check-marks.sh # src/icons/marks.ts as scripts/marks.py writes it from src/marks/
       - run: npm run demo
 
   publish:

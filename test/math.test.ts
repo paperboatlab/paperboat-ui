@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { INLINE_MATH, loadMath, mathHtml, mathLoaded } from "../src/math.ts";
+import { INLINE_MATH, loadMath, mathHtml, mathLoaded } from "../src/values/math.ts";
 
 const found = (s: string) => [...s.matchAll(INLINE_MATH)].map((m) => m[1]);
 

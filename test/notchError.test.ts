@@ -50,7 +50,7 @@ test("without, words (Simplicial's), with the whole on hover", () => {
 });
 
 test("the CSS: 16 characters or all of a shorter one, mono, the danger's text colour; it gives way only at tight", () => {
-  const css = readFileSync(path.join(import.meta.dirname, "../src/parts.css"), "utf8");
+  const css = readFileSync(path.join(import.meta.dirname, "../src/theme/parts.css"), "utf8");
   const rule = /\n\.notch-error \{([^}]*)\}/.exec(css)![1];
   assert.match(rule, /min-width: 16ch;\s+min-width: calc-size\(max-content, min\(size, 16ch\)\);/);
   assert.match(rule, /overflow: hidden;\s+text-overflow: ellipsis;\s+white-space: nowrap;/);

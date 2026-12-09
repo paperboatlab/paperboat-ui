@@ -19,7 +19,7 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/search-line-test.mjs");
 await build({
   stdin: {
-    contents: 'export { Search, lineSide, LINE_GAP } from "./src/Search.tsx";',
+    contents: 'export { Search, lineSide, LINE_GAP } from "./src/commands/Search.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

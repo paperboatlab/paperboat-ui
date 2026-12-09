@@ -3,8 +3,8 @@
 // and hands them in, so any app's dashboard draws the same instruments. The Scope is the one to study (scope/).
 // Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instruments.css.
 import { useEffect, useRef, useState } from "react";
-import { Switch } from "../controls.tsx";
-import { minus } from "../format.ts";
+import { Switch } from "../controls/controls.tsx";
+import { minus } from "../values/format.ts";
 import { Instrument } from "./Instrument.tsx";
 import { GRID_BY_SIZE, graphValue, isPicture, readout } from "./readout.ts";
 import type { ScopeChannel } from "../scope/types.ts";

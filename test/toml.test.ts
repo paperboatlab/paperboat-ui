@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseToml, patchToml } from "../src/toml.ts";
+import { parseToml, patchToml } from "../src/settings/toml.ts";
 
 const file = `# settings
 [editor]

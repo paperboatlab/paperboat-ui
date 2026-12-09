@@ -8,7 +8,7 @@
 // `readOnly` (an example opened read-only): the text shows, selectable, out of its well, with no list and no change.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FLOATS_FROM_FIELD } from "../dismiss.ts";
+import { FLOATS_FROM_FIELD } from "../dialogs/dismiss.ts";
 import { isRef, nameAt, paramText, parseMatrixParam, parseParam, suggestVars, type VarHint } from "./bindings.ts";
 import type { ParamValue } from "./types.ts";
 

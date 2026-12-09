@@ -20,7 +20,7 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/search-footer-test.mjs");
 await build({
   stdin: {
-    contents: 'export { Search } from "./src/Search.tsx";',
+    contents: 'export { Search } from "./src/commands/Search.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

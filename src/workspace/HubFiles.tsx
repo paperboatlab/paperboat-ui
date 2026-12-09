@@ -1,13 +1,13 @@
 // The hub's files and its other apps, drawn (paperboat-ui#129): focusFiles for an app with its own Files panel, the
 // HubFiles flyout for one without (Simplicial), and AppSwitcher (Switch app…, Alt A). switch.ts has the rules (the file is HubFiles.tsx: switch.ts and Switch.tsx would be one file on a case-blind disk).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useDismiss } from "../dismiss.tsx";
+import { useDismiss } from "../dialogs/dismiss.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
-import type { MenuEntry } from "../Menu.tsx";
-import { Icon } from "../Icon.tsx";
-import { Key } from "../Key.tsx";
-import { MARK_DATA } from "../marks.ts";
-import { Search, type SearchItem } from "../Search.tsx";
+import type { MenuEntry } from "../menus/Menu.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key } from "../controls/Key.tsx";
+import { MARK_DATA } from "../icons/marks.ts";
+import { Search, type SearchItem } from "../commands/Search.tsx";
 import { markAt } from "./morph.ts";
 import type { SwitchItem } from "./switch.ts";
 

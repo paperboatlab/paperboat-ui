@@ -22,9 +22,9 @@
 @import "./hub/hub.css";
 @import "./workspace/workspace.css";
 @import "./annotate/annotate.css";
-@import "./parts.css";
-@import "./theme-transition.css";
-@import "./split.css";
+@import "./theme/parts.css";
+@import "./theme/theme-transition.css";
+@import "./layout/split.css";
 
 @font-face {
   font-family: "Paperboat Glyphs";

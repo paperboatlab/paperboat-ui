@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
-import { copiedToast, failedToast } from "../src/toast.ts";
-import type { useToasts as UseToasts } from "../src/Toasts.tsx";
+import { copiedToast, failedToast } from "../src/feedback/toast.ts";
+import type { useToasts as UseToasts } from "../src/feedback/Toasts.tsx";
 const dom = new JSDOM("<!doctype html><div id=r></div>");
 Object.assign(globalThis, {
   window: dom.window,
@@ -19,7 +19,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/toast-helpers
 await build({
   stdin: {
     contents:
-      'export { useToasts, Toasts, Notifications } from "./src/Toasts.tsx"; export { DocsScope } from "./src/HelpScope.tsx"; export { kitToast } from "./src/catalogue.ts";',
+      'export { useToasts, Toasts, Notifications } from "./src/feedback/Toasts.tsx"; export { DocsScope } from "./src/help/HelpScope.tsx"; export { kitToast } from "./src/feedback/catalogue.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

@@ -10,7 +10,7 @@ import {
   installOffer,
   offeredAddons,
   rank,
-} from "../src/commands.ts";
+} from "../src/commands/commands.ts";
 
 test("examples: Open example: <name> in the command search only, each opening its id", () => {
   const opened: string[] = [];

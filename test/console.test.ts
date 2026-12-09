@@ -9,7 +9,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/console-test.
 await build({
   stdin: {
     contents:
-      'export { ConsoleWindow } from "./src/Console.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+      'export { ConsoleWindow } from "./src/feedback/Console.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

@@ -2,8 +2,8 @@
 // box with its handles (drag inside to move it), free or held to a ratio. Save hands the app the result as
 // a Blob of the picture's own type (PNG stays PNG; JPEG and WebP at quality 0.92); the app writes it.
 import { useEffect, useRef, useState } from "react";
-import { Key } from "../Key.tsx";
-import { Segmented } from "../controls.tsx";
+import { Key } from "../controls/Key.tsx";
+import { Segmented } from "../controls/controls.tsx";
 import { FULL, drag, fitRatio, pixels, turnRect, turned, type Rect, type Turn } from "./crop.ts";
 
 type Ratio = "free" | "original" | "1:1" | "4:3" | "16:9";

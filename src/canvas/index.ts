@@ -39,7 +39,7 @@ export {
   type SvgNode,
 } from "./icon.ts";
 export * from "./bindings.ts";
-export { matrixLiteral, matrixOf, matrixPeek, PEEK_MAX, parseMatrix, parseMatrixCells } from "../matrix.ts";
+export { matrixLiteral, matrixOf, matrixPeek, PEEK_MAX, parseMatrix, parseMatrixCells } from "../values/matrix.ts";
 export { useWireBends } from "./wireBends.tsx";
 export { ConnectionLine } from "./ConnectionLine.tsx";
 export {

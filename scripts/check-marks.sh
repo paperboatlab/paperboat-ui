@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/check-marks.sh : fails when src/marks.ts is not what scripts/marks.py writes (npm run marks). Needs
+# usage: scripts/check-marks.sh : fails when src/icons/marks.ts is not what scripts/marks.py writes (npm run marks). Needs
 # Python 3; Pillow from the system's, else in a throwaway venv (CI: the runner's Python takes no pip installs).
 set -euo pipefail
 cd "$(dirname "$0")/.."

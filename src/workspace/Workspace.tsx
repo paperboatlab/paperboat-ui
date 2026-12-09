@@ -2,12 +2,12 @@
 // workspace well and its menu, and the dialogs (Open asks, not a hub, unsaved changes, a typed path).
 // They only draw and report: the app's server opens, saves and switches the workspace.
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Dialog } from "../Dialog.tsx";
-import { Icon } from "../Icon.tsx";
-import { Key } from "../Key.tsx";
-import { Menu, type MenuEntry } from "../Menu.tsx";
-import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../Spinner.tsx";
-import { fileIconFor } from "../fileTypes.ts";
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key } from "../controls/Key.tsx";
+import { Menu, type MenuEntry } from "../menus/Menu.tsx";
+import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
+import { fileIconFor } from "../icons/fileTypes.ts";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
 import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hub.ts";
 import { baseName, recentFor, shell, tilde, untilde, when, type RecentEntry, type Workspace } from "./workspace.ts";

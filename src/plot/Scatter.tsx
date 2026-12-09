@@ -1,6 +1,6 @@
 // A shared scatter plot on the Scope's uPlot renderer: x/y points, the same axes and grid, no
 // line. It lives here so an app never draws its own chart canvas.
-import { seriesColor } from "../drawTokens.ts";
+import { seriesColor } from "../theme/drawTokens.ts";
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 

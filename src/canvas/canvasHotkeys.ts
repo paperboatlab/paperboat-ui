@@ -3,8 +3,8 @@
 // side panel lying over the main view (Panel.tsx folds it).
 
 import { useEffect, useRef } from "react";
-import { keyOf, ownKeys, typing } from "../commands.ts";
-import { panelOverlayOpen } from "../panelFit.ts";
+import { keyOf, ownKeys, typing } from "../commands/commands.ts";
+import { panelOverlayOpen } from "../layout/panelFit.ts";
 
 export interface CanvasHotkeyHandlers {
   hasSelection?: boolean;

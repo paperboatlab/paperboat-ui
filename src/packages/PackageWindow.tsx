@@ -2,7 +2,7 @@
 // bootstrapped runtime's version tags. The package manager is opened rarely, so it gets no tab
 // or dock of its own.
 import type { ReactNode } from "react";
-import { Dialog } from "../Dialog.tsx";
+import { Dialog } from "../dialogs/Dialog.tsx";
 
 export function PackageWindow({
   title,

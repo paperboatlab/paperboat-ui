@@ -1,13 +1,13 @@
 // What an app exports for its docs (docs/export.md): its help ids, keys, Ctrl K commands, settings and messages, as
 // JSON made from the same command list, settings schema and message catalogue the app runs on, so the reference pages
 // can't drift from the app. Pure: the app's `npm run docs:export` writes what `docsExport` returns.
-import type { Command, Menu } from "../commands.ts";
-import type { MessageSpec } from "../catalogue.ts";
-import { HELP_ID, type HelpEntry } from "../help.ts";
+import type { Command, Menu } from "../commands/commands.ts";
+import type { MessageSpec } from "../feedback/catalogue.ts";
+import { HELP_ID, type HelpEntry } from "../help/help.ts";
 
 export type { HelpEntry };
 import { screenshotCommands } from "../annotate/screenshot.ts";
-import { SETTINGS, type SettingSpec } from "../settingsSchema.ts";
+import { SETTINGS, type SettingSpec } from "../settings/settingsSchema.ts";
 
 /** Each file's head. */
 type Head = { schema: string; app: string; version: string };

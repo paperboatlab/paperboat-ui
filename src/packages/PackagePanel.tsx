@@ -4,7 +4,7 @@
 // Articula the Modelica libraries. The app owns loading and the actions; this owns layout,
 // the environment/registry switch, search and the detail card.
 import { useEffect, useState } from "react";
-import { Select } from "../Select.tsx";
+import { Select } from "../controls/Select.tsx";
 import { searchRegistry } from "./page.ts";
 
 export type RuntimeChannel = {

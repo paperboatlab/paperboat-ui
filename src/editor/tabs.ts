@@ -11,8 +11,8 @@
 // the strip's one preview tab, its name in italic, and the next one opened that way takes its place. An edit, a
 // double click, Pin, a run or Keep open keeps it, in place. A preview is never unsaved (its first edit keeps it)
 // and never pinned, so replacing it loses nothing.
-import type { Command } from "../commands.ts";
-import type { MenuEntry } from "../Menu.tsx";
+import type { Command } from "../commands/commands.ts";
+import type { MenuEntry } from "../menus/Menu.tsx";
 
 export type TabClose = "this" | "others" | "right" | "saved" | "all";
 

@@ -2,7 +2,7 @@
 // what it names, in the corner the figure's location names.
 import type { Plot2DLayer } from "../layers2d.ts";
 import { legendCorner } from "./legend.ts";
-import { seriesColor } from "../../drawTokens.ts";
+import { seriesColor } from "../../theme/drawTokens.ts";
 import { TexText, type Interpreter } from "../TexText.tsx";
 import { dashOf, PT, resolveColor } from "./style.ts";
 import type { Plot2DInput, PlotAxes } from "./types.ts";

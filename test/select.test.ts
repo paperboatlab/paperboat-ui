@@ -22,7 +22,7 @@ test("the kit renders no native <select>: every dropdown is Select", () => {
 });
 
 test("letters typed pick by name, as a native select's: the next match, a repeated letter cycles", async () => {
-  const { typeAhead } = await import("../src/typeAhead.ts");
+  const { typeAhead } = await import("../src/controls/typeAhead.ts");
   const o = ["Standard", "Vim", "Helix", "Vertical"].map((l) => ({ value: l, label: l }));
   assert.equal(typeAhead(o, "v", 0), 1);
   assert.equal(typeAhead(o, "v", 1), 3, "the next V after the one chosen");

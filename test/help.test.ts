@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chordMatches } from "../src/commands.ts";
-import { HELP_CHORD, helpCommand, matches } from "../src/help.ts";
+import { chordMatches } from "../src/commands/commands.ts";
+import { HELP_CHORD, helpCommand, matches } from "../src/help/help.ts";
 
 test("help items match every word of the query", () => {
   const item = { id: "svd", title: "svd", kind: "function", summary: "singular value decomposition" };
@@ -19,7 +19,7 @@ test("F1 opens help in every app", () => {
   assert.equal(opened, 1);
 });
 
-import { combineHelp, docsHelp, loadDocs, type DocSite } from "../src/docs.ts";
+import { combineHelp, docsHelp, loadDocs, type DocSite } from "../src/help/docs.ts";
 
 const site: DocSite = {
   site: "paperboat",

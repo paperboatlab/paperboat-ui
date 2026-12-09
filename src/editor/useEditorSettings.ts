@@ -4,10 +4,10 @@
 // shows up on return; a change in the settings popover rewrites just the keys that changed.
 // Without a store (no server) the settings live in localStorage, as they did before the file.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readStored, writeStored } from "../storage.ts";
-import { parseToml, patchToml, type TomlTable, type TomlValue } from "../toml.ts";
+import { readStored, writeStored } from "../settings/storage.ts";
+import { parseToml, patchToml, type TomlTable, type TomlValue } from "../settings/toml.ts";
 import { DEFAULT_EDITOR_SETTINGS, type EditorSettings } from "./settings.ts";
-import type { Theme } from "../theme.tsx";
+import type { Theme } from "../theme/theme.tsx";
 import { EDITOR_THEMES, type EditorPalette, type ThemeSpec } from "./themes/index.ts";
 
 /** The config file as the app's server reaches it. `text` is null while there is no file yet. */

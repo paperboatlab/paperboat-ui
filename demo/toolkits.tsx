@@ -5,9 +5,9 @@ import { StrictMode, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Key } from "../src/Key.tsx";
-import { Tag } from "../src/Pill.tsx";
-import { useTheme, type Theme } from "../src/theme.tsx";
+import { Key } from "../src/controls/Key.tsx";
+import { Tag } from "../src/controls/Pill.tsx";
+import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import {
   BlockCard,
   BlockSearch,

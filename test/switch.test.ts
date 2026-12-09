@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { chordMatches, describe } from "../src/commands.ts";
+import { chordMatches, describe } from "../src/commands/commands.ts";
 import { backOf, morphUrl, withoutMorph } from "../src/workspace/morph.ts";
 import {
   hubCommands,
@@ -123,7 +123,7 @@ test("the well's glyph is a key of its own only with onFiles, and the flyout tel
   assert.match(w, /\{onFiles && \(?\s*<button\s+type="button"\s+className="ws-files"\s+aria-label="Files"/);
   assert.match(w, /\{busy && slow \? <Spinner size=\{14\} \/> : !onFiles && glyph\}/);
   assert.match(read("workspace/HubFiles.tsx"), /bay\.dispatchEvent\(new Event\("pb:avoid"\)\)/);
-  assert.match(read("Notch.tsx"), /bay\.addEventListener\("pb:avoid", again\)/);
+  assert.match(read("runtimes/Notch.tsx"), /bay\.addEventListener\("pb:avoid", again\)/);
   // Back: the leaving page is marked, the arriving one keeps where it came from, a page in an editor keeps Alt Left
   const m = read("workspace/Morph.tsx");
   assert.match(m, /\[LEFT\]: true/);
@@ -133,7 +133,7 @@ test("the well's glyph is a key of its own only with onFiles, and the flyout tel
 });
 
 test("an Alt chord is the letter the key types: QWERTY, AZERTY, and a Mac's Option by the key's place", async () => {
-  const { keyAt, keyOf } = await import("../src/commands.ts");
+  const { keyAt, keyOf } = await import("../src/commands/commands.ts");
   const ev = (key: string, code: string) => ({
     key,
     code,

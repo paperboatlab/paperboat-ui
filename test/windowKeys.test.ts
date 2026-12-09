@@ -33,7 +33,7 @@ Object.assign(dom.window, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/window-keys-test.mjs");
 await build({
   stdin: {
-    contents: 'export { WindowKeys } from "./src/WindowKeys.tsx";',
+    contents: 'export { WindowKeys } from "./src/layout/WindowKeys.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

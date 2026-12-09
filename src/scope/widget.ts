@@ -1,4 +1,4 @@
-import type { WidgetMeta } from "../widget.ts";
+import type { WidgetMeta } from "../widgets/widget.ts";
 
 /** The Scope's mark: Simplicial's Board instrument and Articula's Simulate pane are the same widget. */
 export const scopeWidget: WidgetMeta = {

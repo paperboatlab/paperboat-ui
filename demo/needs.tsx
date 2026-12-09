@@ -4,12 +4,12 @@
 // as an app opens it (?make=app), as the Launcher does (?make=launcher), and with a name that is taken (?make=taken).
 // &theme=dark.
 import { StrictMode, useEffect, useRef, useState } from "react";
-import { Key } from "../src/Key.tsx";
-import { Select } from "../src/Select.tsx";
+import { Key } from "../src/controls/Key.tsx";
+import { Select } from "../src/controls/Select.tsx";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { useTheme, type Theme } from "../src/theme.tsx";
+import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import {
   MakePackageDialog,
   NeedsNotice,

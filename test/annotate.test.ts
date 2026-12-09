@@ -20,7 +20,7 @@ import {
   redactSvg,
 } from "../src/annotate/marks.ts";
 import { stepArrow } from "../src/canvas/wireRouting.ts";
-import { SCALES } from "../src/scale.ts";
+import { SCALES } from "../src/theme/scale.ts";
 
 const read = (f: string) =>
   fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");

@@ -3,8 +3,8 @@
 // list (what · how) on glass above the keys; Esc or a click elsewhere closes it. Render it inside <ReactFlow>.
 import { Panel, useReactFlow, type FitViewOptions } from "@xyflow/react";
 import { Fragment, useRef, useState } from "react";
-import { useDismiss } from "../dismiss.tsx";
-import { Key } from "../Key.tsx";
+import { useDismiss } from "../dialogs/dismiss.tsx";
+import { Key } from "../controls/Key.tsx";
 
 /** What every node canvas does with a pointer and keys, one line each; `keys` between backticks. */
 export const CANVAS_GESTURES: [string, string][] = [

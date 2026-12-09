@@ -6,7 +6,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) to find where a change goes. Issue
 ## Conventions
 
 - **Pure half and component.** Logic that can be tested without a browser (rules, geometry, words) goes in a
-  lower-case `.ts` file; the upper-case `.tsx` beside it only draws (`notch.ts` and `Notch.tsx`). Test the `.ts`.
+  lower-case `.ts` file; the upper-case `.tsx` beside it only draws (`runtimes/notch.ts` and `runtimes/Notch.tsx`). Test the `.ts`.
 - **One opening comment per file** saying what it is and why, in plain words. Exported functions and props get a
   one-line comment on what they do.
 - **Tokens, not values.** Styles use the semantic and component tokens in `src/tokens.css`, never a raw colour.
@@ -18,7 +18,7 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md) to find where a change goes. Issue
   parts inside one component.
 - **Stylesheets** keep a short rule on one line; a rule longer than 160 characters takes the multi-line form, its
   declarations packed two spaces in up to 120 columns.
-- **Generated files are not edited by hand:** `src/icons.ts`, `src/marks.ts` and `docs/export/`
+- **Generated files are not edited by hand:** `src/icons/icons.ts`, `src/icons/marks.ts` and `docs/export/`
   (see [scripts/README.md](scripts/README.md) and [docs/export.md](docs/export.md)).
 - **Node-only modules** (`*-server.js`, `export/files.js`, `webparts/build.js`) are plain JavaScript with a `.d.ts`
   beside them; change both together.

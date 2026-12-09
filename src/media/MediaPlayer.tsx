@@ -3,8 +3,8 @@
 // screen. A video's bar fades while it plays and the pointer rests; keys work when the player has focus:
 // Space or K play/pause, ←/→ 5 s, M sound, F full screen.
 import { useEffect, useRef, useState } from "react";
-import { Icon } from "../Icon.tsx";
-import { Key } from "../Key.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Key } from "../controls/Key.tsx";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 const clock = (s: number) => {

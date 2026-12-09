@@ -189,14 +189,14 @@ test("each shared module is an entry that re-exports the page's own copy: a part
   try {
     const shared = await sharedModules({
       esbuild,
-      specifiers: ["react", "react/jsx-runtime", "./src/format.ts"],
+      specifiers: ["react", "react/jsx-runtime", "./src/values/format.ts"],
       resolveDir: process.cwd(),
     });
     assert.deepEqual(shared.importMap, {
       imports: {
         react: "/shared/react.js",
         "react/jsx-runtime": "/shared/react/jsx-runtime.js",
-        "./src/format.ts": "/shared/src/format.ts.js",
+        "./src/values/format.ts": "/shared/src/values/format.ts.js",
       },
     });
     assert.match(shared.importMapTag, /^<script type="importmap">\{"imports":\{"react":"\/shared\/react\.js",/);
@@ -204,7 +204,7 @@ test("each shared module is an entry that re-exports the page's own copy: a part
     await esbuild.build({
       stdin: {
         contents:
-          'import * as R from "react"; import { formatNumber } from "./src/format.ts"; globalThis.page = { R, formatNumber };',
+          'import * as R from "react"; import { formatNumber } from "./src/values/format.ts"; globalThis.page = { R, formatNumber };',
         resolveDir: process.cwd(),
         loader: "ts",
         sourcefile: "main.ts",
@@ -223,7 +223,7 @@ test("each shared module is an entry that re-exports the page's own copy: a part
     const page = (globalThis as unknown as { page: { R: typeof import("react"); formatNumber: unknown } }).page;
     const react = await import(pathToFileURL(path.join(out, "shared/react.js")).href);
     const jsx = await import(pathToFileURL(path.join(out, "shared/react/jsx-runtime.js")).href);
-    const kit = await import(pathToFileURL(path.join(out, "shared/src/format.ts.js")).href);
+    const kit = await import(pathToFileURL(path.join(out, "shared/src/values/format.ts.js")).href);
     assert.equal(react.useState, page.R.useState, "the page's React, named exports");
     assert.equal(react.default.useState, page.R.useState, 'and as the default (import React from "react")');
     assert.equal(typeof jsx.jsx, "function");

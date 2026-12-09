@@ -4,9 +4,9 @@
 // the way stops it with nothing changed, a file gone drops the step, a file changed since still goes to the trash
 // (never lost) with a warning. The kit names the steps, keeps the stack and words the toasts.
 import { useEffect, useMemo, useReducer } from "react";
-import type { MenuEntry } from "../Menu.tsx";
-import type { ToastNews } from "../toast.ts";
-import { kitToast } from "../catalogue.ts";
+import type { MenuEntry } from "../menus/Menu.tsx";
+import type { ToastNews } from "../feedback/toast.ts";
+import { kitToast } from "../feedback/catalogue.ts";
 
 /** What a step left behind, as the server stamps it (a file's size and time, a folder's entries); opaque here. */
 export type Stamp = unknown;

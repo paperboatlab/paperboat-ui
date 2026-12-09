@@ -1,7 +1,7 @@
 // MATLAB text conversion, without React: the `tex` interpreter's subscripts, superscripts and
 // Greek commands, and the `latex` interpreter's `$…$` maths. TexText renders these parts. KaTeX loads
 // the first time a figure has math (`loadMath`); until then the maths shows as written.
-import { katexNow, loadKatex } from "../math.ts";
+import { katexNow, loadKatex } from "../values/math.ts";
 
 export type Interpreter = "tex" | "latex" | "none";
 

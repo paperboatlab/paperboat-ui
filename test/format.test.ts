@@ -1,10 +1,10 @@
 // Numbers and sizes as every app writes them (paperboat-ui#166): a true minus, short numbers, byte sizes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatBytes, formatNumber, minus, MINUS } from "../src/format.ts";
-import { runtimeLine } from "../src/runtimes.ts";
-import { valueText } from "../src/variables.ts";
-import { matrixPeek } from "../src/matrix.ts";
+import { formatBytes, formatNumber, minus, MINUS } from "../src/values/format.ts";
+import { runtimeLine } from "../src/runtimes/runtimes.ts";
+import { valueText } from "../src/values/variables.ts";
+import { matrixPeek } from "../src/values/matrix.ts";
 import { graphValue } from "../src/plot/readout.ts";
 
 test("a number's minus becomes the true minus (U+2212), the exponent's too; other hyphens stay", () => {

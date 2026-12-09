@@ -7,8 +7,8 @@ const dom = new JSDOM("<!doctype html><div id=r></div>");
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { sessionRuntime } = await import("../src/runtimes.ts");
-const { useRuntimesPeek } = await import("../src/runtimesPeek.ts");
+const { sessionRuntime } = await import("../src/runtimes/runtimes.ts");
+const { useRuntimesPeek } = await import("../src/runtimes/runtimesPeek.ts");
 
 const session = {
   id: "s1",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { messageCounts, messageSource, visibleMessages, type Message } from "../src/messages.ts";
+import { messageCounts, messageSource, visibleMessages, type Message } from "../src/feedback/messages.ts";
 
 const messages: Message[] = [
   { level: "error", text: "Revolute2 not found", file: "DoublePendulum.mo", line: 18, column: 5 },

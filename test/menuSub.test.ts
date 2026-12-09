@@ -18,7 +18,7 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/menu-sub-test.mjs");
 await build({
   stdin: {
-    contents: 'export { Menu } from "./src/Menu.tsx";',
+    contents: 'export { Menu } from "./src/menus/Menu.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },

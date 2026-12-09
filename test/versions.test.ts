@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareVersions, newerRelease } from "../src/versions.ts";
+import { compareVersions, newerRelease } from "../src/offers/versions.ts";
 
 test("versions compare by number, a prerelease before its release", () => {
   assert.ok(compareVersions("0.1.1", "0.1.0") > 0);

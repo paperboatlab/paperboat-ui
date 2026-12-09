@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cellNumber, gridOf, valueOfGrid } from "../src/valueTable.ts";
+import { cellNumber, gridOf, valueOfGrid } from "../src/values/valueTable.ts";
 
 test("gridOf and valueOfGrid preserve scalar, vector, and matrix shapes", () => {
   assert.deepEqual(gridOf(5), [[5]]);

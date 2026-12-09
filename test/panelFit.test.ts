@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitPanels, openedOrder } from "../src/panelFit.ts";
+import { fitPanels, openedOrder } from "../src/layout/panelFit.ts";
 
 // Julix's row: Files 250, the Figure 320, the Workspace 300, the script at least 320
 const panels = { l: 250, f: 320, r: 300 };

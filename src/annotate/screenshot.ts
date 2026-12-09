@@ -1,7 +1,7 @@
 // Screenshot and annotate's pure half (Screenshot.tsx draws it): the kit's commands and their key (Alt S), what the
 // capture dialog asks, the files Save writes into the open folder, and the scene file it writes beside them, in Shots'
 // format (scene.ts) so `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
-import type { Chord, Command } from "../commands.ts";
+import type { Chord, Command } from "../commands/commands.ts";
 import type { Anchor } from "./anchor.ts";
 import { SHOTS_DIR } from "./shotRule.js";
 import { parseScene, sceneToml, type App, type Mark, type Open, type Scene, type Step, type Theme } from "./scene.ts";

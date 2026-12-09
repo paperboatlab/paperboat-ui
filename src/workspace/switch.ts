@@ -2,7 +2,7 @@
 // key and Show files (Ctrl Shift E), and Switch app… (Alt A): this workspace's running apps (the Launcher's
 // sessions, `paperboat session list --json`) and its recent files (the store every app shares). Pure: the app draws
 // them with WorkspaceWell's `onFiles`, HubFiles and AppSwitcher.
-import type { Chord, Command } from "../commands.ts";
+import type { Chord, Command } from "../commands/commands.ts";
 import type { RecentEntry } from "./workspace.ts";
 
 /** One running app as `paperboat session list --json` gives it: `project`, the folder or hub it works in. */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadMath } from "../../src/math.ts";
+import { loadMath } from "../../src/values/math.ts";
 import { texParts } from "../../src/plot/tex.ts";
 
 test("a figure's math shows as written until KaTeX has loaded, then as KaTeX", async () => {

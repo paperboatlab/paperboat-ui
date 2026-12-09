@@ -9,7 +9,7 @@ import {
   type EditorSettings,
 } from "../../src/editor/settings.ts";
 import { configTemplate, readConfig } from "../../src/editor/useEditorSettings.ts";
-import { patchToml } from "../../src/toml.ts";
+import { patchToml } from "../../src/settings/toml.ts";
 
 test("the keys setting: standard by default, vim or helix from the file, anything else the default", () => {
   assert.equal(DEFAULT_EDITOR_SETTINGS.keymap, "standard");

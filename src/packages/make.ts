@@ -1,6 +1,6 @@
 // Make a package's words (paperboat#259, P7): the licence it starts with and the dialog's title. Pure: the dialog is
 // MakePackageDialog.tsx, and `paperboat package make` does the work.
-import type { MenuItem } from "../Menu.tsx";
+import type { MenuItem } from "../menus/Menu.tsx";
 
 /** A file to make it from: `takes`, what takes it ("Subsystems"), none when nothing does (greyed, never chosen). */
 export type MakeFile = { path: string; takes: string | null; chosen: boolean };

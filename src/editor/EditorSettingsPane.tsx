@@ -1,12 +1,12 @@
 // Settings › Editor: what the sliders key held (theme, font, size, line height, tab, wrap, autocomplete,
 // brackets, lint, preview tabs) and the keys, as rows of the Settings window. The same EditorSettings, the same config file.
-import { SettingRow, SettingsSection } from "../Settings.tsx";
-import { Switch } from "../controls.tsx";
-import { Select } from "../Select.tsx";
+import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
+import { Switch } from "../controls/controls.tsx";
+import { Select } from "../controls/Select.tsx";
 import type { EditorSettings } from "./Editor.tsx";
 import { KEYMAPS } from "./settings.ts";
-import { SETTINGS } from "../settingsSchema.ts";
-import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "../editorChoices.ts";
+import { SETTINGS } from "../settings/settingsSchema.ts";
+import { FONTS, FONT_SIZES, LINE_HEIGHTS, TAB_SIZES, px } from "../settings/editorChoices.ts";
 import { EDITOR_THEMES } from "./themes/index.ts";
 import type { ConfigFile } from "./useEditorSettings.ts";
 
