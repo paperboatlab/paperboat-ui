@@ -121,10 +121,11 @@ flowchart LR
 
 ## Tests
 
-`npm test` runs `node --test` over `test/`, with Node's own type stripping. Pure logic is tested directly; components
-render under jsdom. The browser tests (`*Browser.test.ts`, and a few others) open a `*.page.tsx` in headless Chromium
-(found on the path, or `CHROME=<binary>`) through `test/browser.ts`, the one harness they share: `openChromium` starts
-it and bundles the page, and its `ev`, `key`, `click`, `resize`, `settle` and `shot` drive it. They skip when no
-Chromium is installed (`skip: NO_CHROMIUM`). `npm test` finds every `*.test.ts` under `test/`, so a new folder of
-tests runs without a change to the script. `npm run typecheck` (and so `npm run check`) covers `src/`, `test/`,
-`demo/` and `scripts/`; `test/css.d.ts` lets a test page or a demo import a stylesheet.
+`npm test` runs `node --test` over `test/`, with Node's own type stripping. A test file gets three minutes in all
+(`--test-timeout`): one that hangs, or leaves a handle open after its tests, fails by name instead of holding CI. Pure
+logic is tested directly; components render under jsdom. The browser tests (`*Browser.test.ts`, and a few others) open a
+`*.page.tsx` in headless Chromium (found on the path, or `CHROME=<binary>`) through `test/browser.ts`, the one harness
+they share: `openChromium` starts it and bundles the page, and its `ev`, `key`, `click`, `resize`, `settle` and `shot`
+drive it. They skip when no Chromium is installed (`skip: NO_CHROMIUM`). `npm test` finds every `*.test.ts` under
+`test/`, so a new folder of tests runs without a change to the script. `npm run typecheck` (and so `npm run check`)
+covers `src/`, `test/`, `demo/` and `scripts/`; `test/css.d.ts` lets a test page or a demo import a stylesheet.
