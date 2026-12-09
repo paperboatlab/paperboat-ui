@@ -4,15 +4,19 @@
 // across a window's plots; the signal picker; compare (several files overlaid, the older dashed, a chip each, a
 // difference trace, *bit-identical* by the tables' hashes); time, x–y and fft; a `[[results.view]]` in and out.
 // Large data: each trace is thinned for the screen (min and max per pixel) from a pyramid built once, never the data.
+// Live (stage 7): given a live source (`LiveResults`), it follows the run as it grows: the last window (tracking), the
+// whole run (squishing), or a trigger's window; F freezes it, Home follows again; at a replay's playhead the window ends
+// there. The window's rules are in resultsplot/live.ts.
 // Its parts are in resultsplot/: the traces (traces.ts), what it shows (model.ts, display units in units.ts), what it
 // draws on the canvas (draw.ts) and around it (ResultsBar.tsx, ResultsLegend.tsx, ResultsPicker.tsx). The interaction
 // is the kit's shared core (core/), with Plot2D's.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
 import { useLatest } from "../hooks/useLatest.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
-import type { Results, ResultsRecord } from "../results/resultsRead.ts";
+import { isLive, type LiveResults } from "../results/resultsLive.ts";
+import type { ResultsRecord } from "../results/resultsRead.ts";
 import { drawLanes } from "../scope/draw.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
@@ -41,23 +45,26 @@ import {
   drawCursors,
   drawEvents,
   drawHoverLine,
+  drawTrigger,
   drawUnits,
   type Inks,
   pathOf,
   strokeOnly,
   timePaths,
 } from "./resultsplot/draw.ts";
+import { DEFAULT_WINDOW, type LiveSpan, type LiveTrigger, liveRange, liveStatus } from "./resultsplot/live.ts";
 import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
 import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
-import { timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
+import { convert } from "./resultsplot/units.ts";
+import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
 import { formatTick } from "./ticks.ts";
 
-/** A file the plot shows: read results, with what its chip says. */
-export type ResultsPlotFile = { results: Results; label?: string };
+/** A file the plot shows: read results (or a live run), with what its chip says. */
+export type ResultsPlotFile = { results: ResultsInput; label?: string };
 
 export type ResultsPlotProps = {
   /** The files: the first is the run shown; each other is compared with it (overlaid, dashed). */
-  results: readonly (Results | ResultsPlotFile)[];
+  results: readonly (ResultsInput | ResultsPlotFile)[];
   /** The view to show first: a `[[results.view]]`; by default the first file's first view, else its first three
    *  signals over the whole run. */
   view?: TomlTable;
@@ -75,6 +82,14 @@ export type ResultsPlotProps = {
   layout?: PlotLayout;
   /** A thumbnail: no bar, no legend, no interaction. */
   small?: boolean;
+  /** A live run: how its window follows it (the last `window` seconds, 10 by default, or the whole run). The user
+   * changes it in ⋯; `onSpan` hears it. */
+  span?: LiveSpan;
+  window?: number;
+  onSpan?: (span: LiveSpan, window?: number) => void;
+  /** A live run's trigger; the user sets it (the trigger key, T) and drags its level; `onTrigger` hears it. */
+  trigger?: LiveTrigger;
+  onTrigger?: (trigger: LiveTrigger | undefined) => void;
   className?: string;
 };
 
@@ -82,7 +97,7 @@ export type ResultsPlotProps = {
 type Hover = { x: number; px: number; py: number };
 
 const Y_AXIS = 44;
-const fileOf = (f: Results | ResultsPlotFile): ResultsPlotFile => ("results" in f ? f : { results: f });
+const fileOf = (f: ResultsInput | ResultsPlotFile): ResultsPlotFile => ("results" in f ? f : { results: f });
 
 export function ResultsPlot({
   results,
@@ -95,18 +110,23 @@ export function ResultsPlot({
   layout: initialLayout = "axes",
   small = false,
   className,
+  span: spanProp = "tracking",
+  window: windowProp,
+  onSpan,
+  trigger: triggerProp,
+  onTrigger,
 }: ResultsPlotProps) {
   const files = results.map(fileOf);
   const main = files[0]?.results;
   // Each file's traces, read on demand and kept while the file is the same.
-  const sources = useRef(new Map<Results, TraceSource>());
-  const sourceOf = (r: Results, i: number) => {
+  const sources = useRef(new Map<ResultsInput, TraceSource>());
+  const sourceOf = (r: ResultsInput, i: number) => {
     let s = sources.current.get(r);
     if (!s || s.file !== i) sources.current.set(r, (s = new TraceSource(r, i)));
     return s;
   };
 
-  const [view, setView] = useState<PlotView>(() => viewFrom(initial ?? main?.views[0], main as Results));
+  const [view, setView] = useState<PlotView>(() => viewFrom(initial ?? main?.views[0], main as ResultsInput));
   const [layout, setLayout] = useState<PlotLayout>(initialLayout);
   const [grid, setGrid] = useState(true);
   const [tool, setTool] = useState<"pan" | "zoom">("pan");
@@ -120,6 +140,26 @@ export function ResultsPlot({
   const [loading, setLoading] = useState(true);
   const [atHome, setAtHome] = useState(!view.x);
   const theme = useThemeVersion();
+
+  // ---- A live run: the window it follows, its trigger; redrawn as it grows ----
+  const liveRun: LiveResults | null = (files.map((f) => f.results).find(isLive) as LiveResults | undefined) ?? null;
+  /** Counts the live run's changes React draws (the readouts, x–y and fft), at most ten a second. */
+  const [liveVersion, setLiveVersion] = useState(0);
+  const [liveSpan, setLiveSpan] = useState<LiveSpan>(spanProp);
+  const [liveWindow, setLiveWindow] = useState<number | undefined>(windowProp);
+  useEffect(() => {
+    setLiveSpan(spanProp);
+    setLiveWindow(windowProp);
+  }, [spanProp, windowProp]);
+  const [trigger, setTriggerState] = useState<LiveTrigger | undefined>(triggerProp);
+  const triggerKey = JSON.stringify(triggerProp ?? null);
+  useEffect(() => setTriggerState(triggerProp), [triggerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [triggered, setTriggered] = useState<number | null>(null);
+  const triggeredRef = useRef<number | null>(null);
+  /** The window the live run is followed by, as last worked out; a pan or zoom holds it (zoom.x) instead. */
+  const follow = useRef<Range | null>(null);
+  /** The trigger's level while its handle is dragged. */
+  const dragLevel = useRef<number | null>(null);
 
   // A new first file starts again from its own view.
   const first = useRef(main);
@@ -178,7 +218,7 @@ export function ResultsPlot({
       ),
     [traces, view, layout, differences, filesShown.join()], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const span = useMemo(() => timeSpan(traces), [traces]);
+  const span = useMemo(() => timeSpan(traces), [traces, liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const mode = view.mode;
   const laned = mode === "time" && axes.some((a) => a.lane > 0);
 
@@ -191,6 +231,10 @@ export function ResultsPlot({
   const cursorsRef = useLatest(cursors);
   const hoverRef = useLatest(hover);
   const toolRef = useLatest(tool);
+  const tracesRef = useLatest(traces);
+  const triggerRef = useLatest(mode === "time" ? trigger : undefined);
+  const liveRef = useLatest(liveRun);
+  const liveCfg = useLatest({ span: liveSpan, window: liveWindow });
   const viewRef = useLatest(view);
   const bands = useRef<Range[]>([]);
   // The view's y ranges (by unit) as zoom by scale, once the axes are known.
@@ -202,14 +246,14 @@ export function ResultsPlot({
   // x–y and fft data, made again when what they show or the span changes.
   const xy = useMemo(
     () => (mode === "xy" ? xyPairs(drawn).map((p) => ({ ...p, data: xyData(p.x, p.y) })) : null),
-    [mode, drawn],
+    [mode, drawn, liveVersion], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const [fftSpan, setFftSpan] = useState<Range | null>(null);
   const fft = useMemo(() => {
     if (mode !== "fft" || !span) return null;
-    const [a, b] = fftSpan ?? span;
+    const [a, b] = fftSpan ?? (liveRun ? follow.current : null) ?? span;
     return drawn.map((d) => fftData(d, a, b));
-  }, [mode, drawn, span, fftSpan]);
+  }, [mode, drawn, span, fftSpan, liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const xyRef = useLatest(xy);
   const fftRef = useLatest(fft);
 
@@ -240,8 +284,118 @@ export function ResultsPlot({
     zoom.current = { x: null, y: {} };
     yFromView.current = {};
     setFftSpan(null);
+    advance.current();
     plot.current?.redraw(true);
     moved();
+  };
+
+  /** The trigger source's trace as drawn (the first file's), for its scale, colour and unit. */
+  const triggerDrawn = (t: LiveTrigger) =>
+    drawnRef.current.find((d) => !d.diff && d.trace.file === 0 && d.trace.signal.id === t.source);
+
+  /** The live run's window worked out again from its samples now: the last window, the whole run or the trigger's;
+   * a single trigger that fired holds it. Nothing moves while the user holds a span of their own. */
+  const advance = useRef(() => {});
+  advance.current = () => {
+    const run = liveRef.current;
+    if (!run) return;
+    spanRef.current = timeSpan(tracesRef.current);
+    if (zoom.current.x) return;
+    const tr = triggerRef.current;
+    const res = liveRange({
+      bounds: spanRef.current,
+      span: liveCfg.current.span,
+      window: liveCfg.current.window,
+      running: run.running,
+      replay: run.playhead !== null,
+      fft: viewRef.current.mode === "fft",
+      trigger: tr,
+      source: tr ? (triggerDrawn(tr)?.trace.minmax ?? null) : null,
+      held: follow.current,
+    });
+    follow.current = res.x;
+    if (res.triggered !== triggeredRef.current) {
+      triggeredRef.current = res.triggered;
+      setTriggered(res.triggered);
+    }
+    if (res.triggered !== null && tr?.single && run.running && res.x) {
+      zoom.current.x = res.x;
+      moved();
+    }
+  };
+
+  // The live run's changes: its traces grown, the window moved, the plot redrawn on the next frame; what React draws
+  // (the readouts, x–y and fft, the events, the status) at most ten times a second.
+  const wake = useRef(() => {});
+  const fileIds = files.map((f) => f.results);
+  useEffect(() => {
+    const runs = fileIds.filter(isLive);
+    if (!runs.length) return;
+    let raf = 0,
+      last = 0,
+      later: ReturnType<typeof setTimeout> | 0 = 0;
+    const show = () => {
+      last = performance.now();
+      setLiveVersion((n) => n + 1);
+      void runs[0].events().then((e) => setEvents((old) => (old.length === e.length ? old : e)));
+    };
+    const tick = () => {
+      raf = 0;
+      let grew = false;
+      for (const src of sources.current.values()) grew = src.refresh() || grew;
+      advance.current();
+      plot.current?.redraw(true);
+      if (performance.now() - last > 100) show();
+      else if (!later)
+        later = setTimeout(() => {
+          later = 0;
+          show();
+        }, 100);
+      return grew;
+    };
+    wake.current = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const stops = runs.map((r) => r.subscribe(() => wake.current()));
+    wake.current();
+    return () => {
+      for (const stop of stops) stop();
+      if (raf) cancelAnimationFrame(raf);
+      if (later) clearTimeout(later);
+      wake.current = () => {};
+    };
+  }, fileIds); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  // A new window, trigger or mode, or new traces: worked out again at once.
+  useEffect(() => {
+    if (!liveRun) return;
+    follow.current = null;
+    triggeredRef.current = null;
+    setTriggered(null);
+    wake.current();
+  }, [trigger, liveSpan, liveWindow, mode, traces]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setTrigger = (t: LiveTrigger | undefined) => {
+    setTriggerState(t);
+    onTrigger?.(t);
+  };
+  /** F: hold the window where it is; again, follow the run. */
+  const toggleFreeze = () => {
+    const u = plot.current;
+    if (!liveRun || !u || mode !== "time") return;
+    if (!atHome) return home();
+    zoom.current.x = [u.scales.x.min ?? 0, u.scales.x.max ?? 1];
+    moved();
+  };
+  /** T: a rising trigger on the first shown signal, at the middle of what it shows; again, none. */
+  const toggleTrigger = () => {
+    if (!liveRun || mode !== "time") return;
+    if (trigger) return setTrigger(undefined);
+    const d = drawnRef.current.find((x) => !x.diff && x.trace.file === 0);
+    const u = plot.current;
+    if (!d) return;
+    const e = d.trace.minmax.extent(u?.scales.x.min ?? -Infinity, u?.scales.x.max ?? Infinity);
+    const level = e ? +((e[0] + e[1]) / 2).toPrecision(3) : 0;
+    setTrigger({ source: d.trace.signal.id, level, edge: "rising" });
   };
 
   // ---- The plot: made again when what it draws changes shape; redrawn as the view moves ----
@@ -282,7 +436,7 @@ export function ResultsPlot({
         const f = fftRef.current?.find((s) => s.f.length)?.f;
         return f ? [f[0], f[f.length - 1]] : [1, 10];
       }
-      return span;
+      return spanRef.current ?? span;
     };
     const yRange =
       (k: number, scale: string, unit: string): uPlot.Scale.Range =>
@@ -291,7 +445,8 @@ export function ResultsPlot({
         let lo: number | null = null,
           hi: number | null = null;
         if (mode === "time") {
-          const e = scaleExtent(drawnRef.current, scale, u.scales.x.min ?? span[0], u.scales.x.max ?? span[1]);
+          const s = spanRef.current ?? span;
+          const e = scaleExtent(drawnRef.current, scale, u.scales.x.min ?? s[0], u.scales.x.max ?? s[1]);
           if (e) [lo, hi] = e;
         } else if (mode === "xy") {
           const e = extentOf(...(xyRef.current ?? []).map((p) => p.data.y));
@@ -308,7 +463,7 @@ export function ResultsPlot({
       x: {
         time: false,
         ...(mode === "fft" ? { distr: 3 } : {}),
-        range: () => zoom.current.x ?? xr(),
+        range: () => zoom.current.x ?? (liveRef.current && mode === "time" ? follow.current : null) ?? xr(),
       },
     };
     const yAxes: uPlot.Axis[] = [];
@@ -434,6 +589,19 @@ export function ResultsPlot({
             drawUnits(u, shownAxes, x, Y_AXIS, ink);
             if (mode === "time") {
               drawEvents(u, eventsRef.current, ink);
+              const tr = triggerRef.current;
+              const src = tr && triggerDrawn(tr);
+              if (tr && src)
+                drawTrigger(
+                  u,
+                  {
+                    level: convert(dragLevel.current ?? tr.level, src.conv),
+                    scale: src.scale,
+                    at: triggeredRef.current,
+                    colour: seriesColor(src.slot, u.root),
+                  },
+                  ink,
+                );
               if (cursorsRef.current) drawCursors(u, cursorsRef.current, ink);
               if (hoverRef.current && !cursorsRef.current) drawHoverLine(u, hoverRef.current.x, ink);
             }
@@ -501,6 +669,45 @@ export function ResultsPlot({
     onView: () => moved(),
   });
 
+  // The trigger's level: a drag that starts on its handle (the plot's right edge, at the level) moves it.
+  const levelDrag = useRef(false);
+  const onLevel = (e: { clientX: number; clientY: number }) => {
+    const u = plot.current;
+    const src = trigger && mode === "time" && triggerDrawn(trigger);
+    if (!u || !src) return null;
+    const r = u.over.getBoundingClientRect();
+    return { u, src, x: e.clientX - r.left, y: e.clientY - r.top, w: r.width };
+  };
+  const onPointerDown = (e: ReactPointerEvent) => {
+    const at = e.button === 0 && !small ? onLevel(e) : null;
+    if (at && trigger) {
+      const y = at.u.valToPos(convert(trigger.level, at.src.conv), at.src.scale);
+      if (at.x > at.w - 18 && at.x <= at.w && Math.abs(y - at.y) < 9) {
+        levelDrag.current = true;
+        (e.currentTarget as Element).setPointerCapture(e.pointerId);
+        e.stopPropagation();
+        return;
+      }
+    }
+    pointer.onPointerDown(e);
+  };
+  const onPointerMove = (e: ReactPointerEvent) => {
+    const at = levelDrag.current ? onLevel(e) : null;
+    if (!at) return pointer.onPointerMove(e);
+    const shown = at.u.posToVal(at.y, at.src.scale);
+    dragLevel.current = (shown - at.src.conv.offset) / at.src.conv.scale;
+    at.u.redraw(false);
+  };
+  const onPointerUp = (e: ReactPointerEvent) => {
+    if (!levelDrag.current) return pointer.onPointerUp(e);
+    levelDrag.current = false;
+    if ((e.currentTarget as Element).hasPointerCapture(e.pointerId))
+      (e.currentTarget as Element).releasePointerCapture(e.pointerId);
+    const level = dragLevel.current;
+    dragLevel.current = null;
+    if (level !== null && trigger) setTrigger({ ...trigger, level: +level.toPrecision(4) });
+  };
+
   // ---- Commands ----
   const toggleCursors = () => {
     const u = plot.current;
@@ -522,6 +729,8 @@ export function ResultsPlot({
     else if (k === "grid") setGrid((g) => !g);
     else if (k === "home") home();
     else if (k === "escape" && tool === "zoom") setTool("pan");
+    else if (k === "freeze" && liveRun) toggleFreeze();
+    else if (k === "trigger" && liveRun) toggleTrigger();
     else return;
     e.preventDefault();
   };
@@ -548,12 +757,21 @@ export function ResultsPlot({
   const readouts = drawn
     .filter((d) => mode === "time" && (d.trace.file === 0 || d.diff || filesShown[d.trace.file]))
     .slice(0, 8);
+  const status = liveRun
+    ? liveStatus({
+        running: liveRun.running,
+        frozen: !atHome,
+        trigger: mode === "time" ? trigger : undefined,
+        triggered,
+      })
+    : undefined;
   const identical = files.map((f, i) => (i && main ? bitIdentical(main, f.results) : null));
 
   return (
     <div
       className={`pb-results${small ? " small" : ""}${className ? ` ${className}` : ""}`}
       tabIndex={small ? undefined : 0}
+      data-status={status}
       onKeyDown={onKeyDown}
       aria-label={main?.manifest.title ? `Results plot: ${String(main.manifest.title)}` : "Results plot"}
     >
@@ -578,16 +796,37 @@ export function ResultsPlot({
           onApplyView={applyView}
           onSaveView={onSaveView && (() => onSaveView(viewTable(current())))}
           onCompare={onCompare}
+          live={
+            liveRun && status
+              ? {
+                  status,
+                  frozen: !atHome && liveRun.running,
+                  onFreeze: toggleFreeze,
+                  trigger,
+                  onTrigger: setTrigger,
+                  sources: drawn
+                    .filter((d) => !d.diff && d.trace.file === 0)
+                    .map((d) => ({ id: d.trace.signal.id, label: d.trace.label })),
+                  span: liveSpan,
+                  window: liveWindow ?? DEFAULT_WINDOW,
+                  onSpan: (sp) => {
+                    setLiveSpan(sp);
+                    onSpan?.(sp, liveWindow);
+                    home();
+                  },
+                }
+              : undefined
+          }
         />
       )}
       <div className={`pb-results-plot${tool === "zoom" ? " tool-zoom" : ""}`}>
         <div
           ref={host}
           className="pb-results-canvas"
-          onPointerDown={pointer.onPointerDown}
-          onPointerMove={pointer.onPointerMove}
-          onPointerUp={pointer.onPointerUp}
-          onPointerCancel={pointer.onPointerUp}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
           onPointerLeave={pointer.onPointerLeave}
         />
         {(loading || failed || !drawn.length) && (

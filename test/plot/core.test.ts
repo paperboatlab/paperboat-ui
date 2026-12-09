@@ -12,6 +12,8 @@ test("the plot's keys: Z, C, G, A or Home, Escape; never with Ctrl, Alt or in a 
   assert.equal(plotKey({ key: "a" }), "home");
   assert.equal(plotKey({ key: "Home" }), "home");
   assert.equal(plotKey({ key: "Escape" }), "escape");
+  assert.equal(plotKey({ key: "f" }), "freeze");
+  assert.equal(plotKey({ key: "t" }), "trigger");
   assert.equal(plotKey({ key: "x" }), null);
   assert.equal(plotKey({ key: "a", ctrlKey: true }), null, "Ctrl A selects all");
   assert.equal(plotKey({ key: "c", metaKey: true }), null, "Ctrl C copies");

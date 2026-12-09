@@ -193,3 +193,56 @@ export function drawUnits(u: uPlot, axes: readonly Axis[], xUnit: string, size: 
   }
   ctx.restore();
 }
+
+/** A live plot's trigger: its level as a dashed line across the plot in the source's colour, with a handle at the
+ * right edge (T) to drag it, and a mark at the top where it last fired. */
+export function drawTrigger(
+  u: uPlot,
+  t: { level: number; scale: string; at: number | null; colour: string },
+  inks: Inks,
+) {
+  const { left, top, width, height } = u.bbox;
+  const k = r();
+  const { ctx } = u;
+  ctx.save();
+  ctx.font = `${10 * k}px ${inks.font}`;
+  const y = Math.round(u.valToPos(t.level, t.scale, true)) + 0.5;
+  if (y >= top && y <= top + height) {
+    ctx.strokeStyle = t.colour;
+    ctx.lineWidth = k;
+    ctx.setLineDash([4 * k, 4 * k]);
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(left + width, y);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    ctx.fillStyle = t.colour;
+    ctx.beginPath();
+    ctx.moveTo(left + width - 14 * k, y);
+    ctx.lineTo(left + width - 8 * k, y - 6 * k);
+    ctx.lineTo(left + width, y - 6 * k);
+    ctx.lineTo(left + width, y + 6 * k);
+    ctx.lineTo(left + width - 8 * k, y + 6 * k);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = inks.bg;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("T", left + width - 5 * k, y + 0.5 * k);
+  }
+  if (t.at !== null) {
+    const x = u.valToPos(t.at, "x", true);
+    if (x >= left && x <= left + width) {
+      ctx.fillStyle = t.colour;
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * k, top);
+      ctx.lineTo(x + 5 * k, top);
+      ctx.lineTo(x, top + 7 * k);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
