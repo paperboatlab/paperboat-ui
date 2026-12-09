@@ -9,6 +9,8 @@
       "!src/icons/marks.ts",
       "!src/editor/lang/julia/symbols.ts",
       "!docs/export",
+      // the pbr conformance fixtures: a byte-for-byte copy of paperboat's, checked against its PIN
+      "!test/fixtures/pbr",
       // a 5 MB snapshot page with its assets inlined
       "!ui-example.html"
     ]

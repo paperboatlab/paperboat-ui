@@ -1,0 +1,2 @@
+# the pbr conformance fixtures are compared byte for byte (crlf/ keeps its \r\n)
+test/fixtures/pbr/** -text
