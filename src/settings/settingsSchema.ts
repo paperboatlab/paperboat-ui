@@ -189,6 +189,17 @@ export const SETTINGS = [
     legacy: ["malachite.files"],
   },
   {
+    key: "malachite.files.order",
+    applies: "now",
+    default: "contents",
+    values: ["contents", "name"],
+    page: "malachite",
+    section: "Files",
+    label: "Files order",
+    hint: "Contents: as index.md's toctree lists the notes (by name in a hub without one); By name: folders, then files",
+    labels: ["Contents order", "By name"],
+  },
+  {
     key: "simplicial.minimap",
     applies: "now",
     default: true,
