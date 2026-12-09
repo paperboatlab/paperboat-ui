@@ -326,3 +326,59 @@ test("a branch is pulled out of the route where it is nearest", () => {
   assert.deepEqual(nearestOnRoute(z, [58.4, 21]), [50, 21]);
   assert.deepEqual(nearestOnRoute(z, [140, 60]), [100, 40]);
 });
+
+test("a wire whose port faces away from its target goes round its own blocks, not through them or along another", () => {
+  // Articula's RC circuit with C1 turned: R1.n (right) to C1.p (top), and C1.n (bottom) back to R1.p (left);
+  // the wires' own two blocks are the only ones on the canvas
+  const obstacles: Obstacle[] = [
+    { id: "R1", x: 168, y: 132, width: 64, height: 77 },
+    { id: "C1", x: 448, y: 332, width: 64, height: 77 },
+  ];
+  const wires: RouteInput[] = [
+    {
+      id: "a",
+      source: "R1",
+      sourceHandle: "n",
+      target: "C1",
+      targetHandle: "p",
+      sx: 231,
+      sy: 161,
+      tx: 481,
+      ty: 333,
+      sourcePosition: "right",
+      targetPosition: "top",
+    },
+    {
+      id: "b",
+      source: "C1",
+      sourceHandle: "n",
+      target: "R1",
+      targetHandle: "p",
+      sx: 481,
+      sy: 387,
+      tx: 169,
+      ty: 161,
+      sourcePosition: "bottom",
+      targetPosition: "left",
+    },
+  ];
+  const routes = routeWires(wires, obstacles);
+  // past its stubs (its first and last segments) a wire never enters a block, its own ones included
+  const inside = (p: Point, o: Obstacle) => p[0] > o.x && p[0] < o.x + o.width && p[1] > o.y && p[1] < o.y + o.height;
+  const along = (a: Point, b: Point, n = 20) =>
+    Array.from({ length: n + 1 }, (_, k): Point => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  const samples = (pts: Point[]) => pts.slice(1, -2).flatMap((p, i) => along(p, pts[i + 2]));
+  for (const r of routes.values()) {
+    assert.ok(square(r.points), `${r.id} is square`);
+    for (const o of obstacles)
+      assert.ok(
+        !samples(r.points).some((p) => inside(p, o)),
+        `${r.id} runs through ${o.id}: ${JSON.stringify(r.points)}`,
+      );
+  }
+  // and the two never run along each other
+  const all = (pts: Point[]) => pts.slice(0, -1).flatMap((p, i) => along(p, pts[i + 1]));
+  const [a, b] = [all(routes.get("a")!.points), all(routes.get("b")!.points)];
+  const shared = a.filter((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1));
+  assert.ok(shared.length <= 2, `a and b share a run: ${JSON.stringify(routes.get("b")!.points)}`);
+});
