@@ -6,6 +6,7 @@ dist/
 .DS_Store
 *.log
 demo/out/
+demo/marks/
 
 # Agent instruction files stay local
 AGENTS.md

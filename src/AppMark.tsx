@@ -12,11 +12,20 @@ import { APPS, FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
 /** Whether the kit has a mark (and a fold) for this app. */
 export const hasMark = (app: string): app is App => (APPS as readonly string[]).includes(app);
 
+/** Where the marks are: beside the page, as every app copies `marks/<app>/` next to its index.html (as its icon
+ *  link does). Not beside this module: an app's bundle splits the kit into `chunks/`, where `import.meta.url` points
+ *  (Simplicial QA B5, Julix J1). Outside a page (tests, about:blank) the kit's own `src/marks/`. */
+const markBase = () => {
+  const page = typeof document !== "undefined" ? document.baseURI : "";
+  return page && !page.startsWith("about:") ? page : import.meta.url;
+};
+
 /** A frame of the app's fold (1 the parcel … FRAMES), past the last the rest pose. */
 export const markUrl = (app: App, frame: number) =>
-  frame > FRAMES[app]
-    ? new URL(`./marks/${app}/rest.webp`, import.meta.url).href
-    : new URL(`./marks/${app}/${String(frame).padStart(2, "0")}.webp`, import.meta.url).href;
+  new URL(
+    frame > FRAMES[app] ? `marks/${app}/rest.webp` : `marks/${app}/${String(frame).padStart(2, "0")}.webp`,
+    markBase(),
+  ).href;
 
 export function AppMark({
   app: name,

@@ -11,7 +11,7 @@ where to make the common changes. Every source file starts with a comment that s
 | `src/<area>/` | One area per folder, each published as its own subpath (table below), with an `index.ts` that lists its exports. |
 | `src/fonts/`, `src/marks/` | Font files, and each app's mark (`marks/<app>/`: the fold frames, `rest.webp`, `icon.png`). |
 | `test/` | `node --test` files. Flat for the top of `src/`; `canvas/`, `editor/`, `plot/` and `stage/` mirror their folders. |
-| `demo/` | Pages that draw the components in light and dark: one `.html` with one `.tsx` each, built by `npm run demo` into `demo/out/`. |
+| `demo/` | Pages that draw the components in light and dark: one `.html` with one `.tsx` each, built by `npm run demo` into `demo/out/` (and the marks into `demo/marks/`, beside the pages, where AppMark looks for them as in an app). |
 | `scripts/` | Generators and CI checks; [scripts/README.md](scripts/README.md) says what each does and when to run it. |
 | `docs/` | [export.md](docs/export.md): what every app exports for its docs; `export/`: the kit's own export (generated). [using.md](docs/using.md): wiring the kit into an app. |
 | `ui-example.html` | Every token, pattern and component drawn from `src/tokens.css`. Generated outside this repository (see "Where to change"). |
