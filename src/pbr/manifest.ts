@@ -123,7 +123,9 @@ function value(v: TomlValue, layout: ManifestLayout | undefined, how: How): stri
   }
   if (v instanceof Date) return tomlDate(v);
   if (Array.isArray(v)) return v.length ? `[${v.map((x) => value(x, layout, how)).join(", ")}]` : "[]";
-  const lines = entries(v, layout).map(([k, x]) => `${tomlKey(k)} = ${value(x, layout?.sub?.[k], howOf(layout, k))}`);
+  const lines = entries(v, layout).map(
+    ([k, x]) => `${tomlKey(k)} = ${value(x, layout?.sub?.[k], howOf(layout, k) ?? how)}`,
+  );
   return lines.length ? `{ ${lines.join(", ")} }` : "{}";
 }
 

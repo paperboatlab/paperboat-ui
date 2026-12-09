@@ -119,6 +119,63 @@ before any is written, never through a link (a `screenshots/` leading out of the
 each written whole through a temporary name; a refusal is a `ShotError` whose message the server sends back. A C++
 server keeps its own copy of the same rule, by the same names.
 
+## Results files (`.pbr`)
+
+A run's results, and any later kind of Paperboat file, are a Paperboat container: a zip of plain text with a
+`manifest.toml`, or the same files in a folder. Its spec is paperboat's
+[docs/pbr/container.md](https://github.com/paperboatlab/paperboat/blob/main/docs/pbr/container.md), the results kind's
+[docs/pbr/results.md](https://github.com/paperboatlab/paperboat/blob/main/docs/pbr/results.md). Two subpaths hold it,
+with no React and no new dependency, the same in a page and in Node:
+
+- `@paperboatlab/ui/pbr`, the container: `readPbr` (the zip from a `File` or `Blob`, from a URL by HTTP Range, or the
+  folder form from your server's listing as a `PbrFolder`), each part read on its own with `open`, `text` or `rows` (CSV
+  row by row) and its hash checked as it streams; `PbrWriter`; `rewritePbr`; `formatDouble` and `parseDouble`, the one
+  spelling of a number every writer shares.
+- `@paperboatlab/ui/results`, the results kind on it: `readResults` and `ResultsWriter`.
+
+```ts
+import { readResults } from "@paperboatlab/ui/results";
+
+const r = await readResults(file); // a File, a Blob, a URL (read by Range) or a PbrFolder
+if (r.opens === "container") showAsFile(r.pbr.manifest); // a newer results major, or another kind
+for (const s of r.signals) console.log(s.id, s.unit, s.table);
+const main = await r.readTable("main"); // { t: { type: "f64", values: Float64Array }, "motor.w": … }
+for await (const row of r.rows("main")) draw(row); // or one row at a time: t first, then each signal's columns
+if (r.unknown.length) note(`made by a newer app: ${r.unknown.length} fields not shown`);
+```
+
+```ts
+import { ResultsWriter } from "@paperboatlab/ui/results";
+
+const w = new ResultsWriter({ manifest: { created: new Date(), origin: { app: "julix" }, results: {
+  run: { status: "finished", start: 0, stop: 5 },
+  table: [{ id: "main", kind: "variable" }],
+  signal: [{ id: "motor.w", table: "main", unit: "rad/s" }],
+} } });
+await w.source("flows/motor.psf", flowText); // copied under sources/, its hash in [[source]]
+const main = await w.table("main", ["t", "motor.w"]);
+for (const [t, x] of samples) await main.row([t, x]);
+const done = await w.finish();
+const blob = await new Response(done.zip()).blob(); // or pipe done.zip() to a file
+```
+
+- **Where it is written while it runs.** `PbrWriter` and `ResultsWriter` write the folder form into a `PbrStore`
+  (`write`, `append`, `open`); `memoryStore()` keeps it in memory. A server that writes a long run gives a store on disk
+  rooted at `.<name>.writing/` beside the target, calls `flush` now and then, and after `finish` pipes `zip()` into
+  `.<name>.zipping` and renames it to `<name>` (container.md 1.6). A crash leaves the folder, which `readResults` reads as
+  a run stopped at its last whole row.
+- **Numbers.** Integers in a manifest are `bigint`s and doubles `number`s, so `1` and `1.0` stay apart; a key the spec
+  gives as an integer (`bytes`, `rows`, `cores`, a seed, a `shape`) may be given as a whole `number`. Table cells: `f64`
+  a `number`, `i64` a `bigint` (or a safe whole `number`), `bool` a boolean, `text` a string; `null` is missing.
+- **Kept on rewrite.** `rewritePbr(pbr, { manifest: (m) => { m.title = "…" } })` copies every part it isn't told to
+  change byte for byte (listed or not) and writes every key as it was read.
+- **Choices the spec leaves open**, kept simple: a date and time is written in UTC with `Z`, with its milliseconds only
+  when they aren't zero (a `Date` holds nothing finer); an empty table keeps its header; a copied source's media type
+  comes from its extension (`.toml` `application/toml`, `.json`, `.ndjson`, `.csv`, `.md`, `.svg` theirs, anything else
+  `text/plain`); the log's line between its first 10 000 and last 1 000 has the wall time of the first line it leaves out.
+- **Conformance.** `test/fixtures/pbr/` is paperboat's fixture set at the commit in its `PIN`; `npm test` reads and
+  writes every case, and CI checks the copy. To take newer fixtures, see ARCHITECTURE.md's "Where to change".
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the

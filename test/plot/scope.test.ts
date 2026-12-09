@@ -33,6 +33,11 @@ test("trigger, spectrum, stats, values and CSV", () => {
     ]),
     't (s),a (m),"b,c"\n0,1,\n1,2,3\n',
   );
+  // -0, NaN and the infinities as the results format spells them, so the file reads back exactly
+  assert.equal(
+    toCsv([{ label: "a", t: [0, 0.5, 1, 2], v: [-0, NaN, Infinity, -Infinity] }]),
+    "t (s),a\n0,-0\n0.5,NaN\n1,Inf\n2,-Inf\n",
+  );
 });
 
 test("a window follows a live run and a replay's playhead and is the FFT's segment; a finished run fits whole (simplicial#206)", () => {
@@ -68,7 +73,7 @@ test("yScaleRange keeps log-y bounds strictly positive", () => {
   assert.deepEqual(yScaleRange(0, 10), [-0.8, 10.8]);
 });
 
-test("the scope imports only React, uPlot and the kit's own token reader, dismiss, icons, Select and number format, so any app can mount it", () => {
+test("the scope imports only React, uPlot and the kit's own token reader, dismiss, icons, Select, number format and the pbr number spelling, so any app can mount it", () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/scope");
   const files = fs
     .readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -89,6 +94,7 @@ test("the scope imports only React, uPlot and the kit's own token reader, dismis
           "../icons/Icon.tsx",
           "../controls/Select.tsx",
           "../values/format.ts",
+          "../pbr/numbers.ts", // the results format's number spelling, for the CSV export
         ].includes(from);
       assert.ok(ok, `${file} imports ${from}`);
     }

@@ -2,6 +2,7 @@
  * The Scope's measurements (#37), pure functions over sample arrays: trigger search, FFT,
  * stats and CSV. Imports nothing from the app.
  */
+import { formatDouble } from "../pbr/numbers.ts";
 
 type Samples = ArrayLike<number>;
 
@@ -132,7 +133,8 @@ export function valueAt(t: Samples, v: Samples, at: number): number | null {
   return t[hi] === t[lo] ? v[lo] : v[lo] + ((v[hi] - v[lo]) * (at - t[lo])) / (t[hi] - t[lo]);
 }
 
-/** Channels as CSV: a `t` column and one per channel, rows where any channel has a sample in [t0, t1]. */
+/** Channels as CSV: a `t` column and one per channel, rows where any channel has a sample in [t0, t1]. Numbers are
+ * spelt as the results format spells them (`formatDouble`: `-0`, `NaN`, `Inf`), so the file reads back exactly. */
 export function toCsv(
   channels: { label: string; unit?: string; t: Samples; v: Samples }[],
   t0 = -Infinity,
@@ -151,6 +153,8 @@ export function toCsv(
   const head = ["t (s)", ...channels.map((c) => quote(c.unit ? `${c.label} (${c.unit})` : c.label))].join(",");
   const body = [...rows.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([t, row]) => [t, ...Array.from(row, (x) => x ?? "")].join(","));
+    .map(([t, row]) =>
+      [formatDouble(t), ...Array.from(row, (x) => (x === undefined ? "" : formatDouble(x)))].join(","),
+    );
   return [head, ...body].join("\n") + "\n";
 }
