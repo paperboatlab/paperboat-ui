@@ -1,5 +1,5 @@
 // A plate turned or flipped while wired, in Chromium (turnedPorts.page.tsx): its port squares go where rotateIcon puts
-// them and its wires follow them, at all four rotations with and without a mirror. The plate keeps
+// them, at iconPortPoint, and its wires follow them, at all four rotations with and without a mirror. The plate keeps
 // its size when it turns (a square one), so React Flow sees no resize and only CompactBlock can say its ports moved.
 // Skipped where no Chromium is installed (CHROME names one).
 import assert from "node:assert/strict";
@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { rotateIcon } from "../../src/canvas/geometry.ts";
+import { iconPortPoint } from "../../src/canvas/ports.ts";
 
 const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"].find(
   (b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0,
@@ -138,6 +139,11 @@ test("a wired plate turned or flipped: its port squares go round with it and its
         for (const port of rotateIcon(base, { rotation, mirror }).ports!) {
           for (const h of seen.ports[`a.${port.id}`]) {
             assert.equal(h.side, port.side, `${what}: a.${port.id} on the ${port.side}`);
+            const want = iconPortPoint({ w: h.onPlate.w - 2, h: h.onPlate.h - 2 }, port.side, port.at); // inside its border
+            assert.ok(
+              Math.abs(h.onPlate.x - want.x) <= 0.5 && Math.abs(h.onPlate.y - want.y) <= 0.5,
+              `${what}: a.${port.id} drawn at ${JSON.stringify(h.onPlate)}, iconPortPoint says ${JSON.stringify(want)}`,
+            );
           }
         }
         for (const [id, w] of Object.entries(seen.wires)) {

@@ -1,4 +1,4 @@
-import { Position } from "@xyflow/react";
+import { Position, useUpdateNodeInternals } from "@xyflow/react";
 import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { isRef, matrixOf, matrixPeek } from "./bindings.ts";
 import { polynomial } from "./poly.ts";
@@ -8,6 +8,8 @@ import { iconValid, isOn, plateSize } from "./icon.ts";
 import {
   connectorHint,
   hasIconPorts,
+  iconPortPoint,
+  PLATE_BORDER,
   placeIconPorts,
   placePorts,
   portHint,
@@ -145,6 +147,16 @@ export function CompactBlock({
     ? least
     : { w: sideLength(most("top", "bottom"), least.w - 2) + 2, h: sideLength(most("left", "right"), least.h - 2) + 2 };
   const along = { v: size.h - 2, h: size.w - 2 };
+  // where every port is: React Flow measures the ports again only when a plate changes size, so a square plate
+  // turned or flipped in place (or a port moved to another side) must say so, or its wires and a dragged wire's
+  // snap keep the old places
+  const layout = hasIconPorts(icon)
+    ? placeIconPorts(icon!, params)
+        .map((p) => `${p.port.id}:${p.port.side}:${p.at}:${p.hidden}`)
+        .join()
+    : SIDES.map((side) => `${side}:${placedPorts[side].map((e) => e.port.id).join("+")}`).join();
+  const updateNodeInternals = useUpdateNodeInternals();
+  useEffect(() => updateNodeInternals(id), [id, layout, size.w, size.h, updateNodeInternals]);
   return (
     <div
       ref={root}
@@ -198,7 +210,7 @@ export function CompactBlock({
           <Glyph name={glyphName} />
         )}
         {hasIconPorts(icon) ? (
-          <IconPorts icon={icon!} params={params} connectors={connectors} wires={wires} />
+          <IconPorts icon={icon!} size={size} params={params} connectors={connectors} wires={wires} />
         ) : (
           <>
             {SIDES.map((side) => {
@@ -292,11 +304,13 @@ const SIDE_POSITION = {
  */
 function IconPorts({
   icon,
+  size,
   params,
   connectors,
   wires,
 }: {
   icon: IconDef;
+  size: { w: number; h: number };
   params: Record<string, ParamValue>;
   connectors?: Connectors;
   wires?: Record<string, number>;
@@ -305,7 +319,12 @@ function IconPorts({
     <>
       {placeIconPorts(icon, params).map(({ port, at, hidden, count }) => {
         const c = connectors?.[port.class];
-        const along = port.side === "left" || port.side === "right" ? { top: `${at}%` } : { left: `${at}%` };
+        // along its side at iconPortPoint; its side's class puts it on that edge (React Flow's handle-<side>)
+        const { x, y } = iconPortPoint(size, port.side, at);
+        const along =
+          port.side === "left" || port.side === "right"
+            ? { top: `${y - PLATE_BORDER}px` }
+            : { left: `${x - PLATE_BORDER}px` };
         const fill = (port.variant ?? c?.alt) === "filled" ? "filled" : "hollow"; // a port's own variant wins over the class's look
         const look = `ip ip-${c?.handle ?? "circle"} ip-${c?.size ?? 8} ip-${fill} k-${c?.kind ?? "output"}${hidden ? " ip-hidden" : ""}`;
         const title = connectorHint(port.id, c);

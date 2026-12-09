@@ -361,6 +361,27 @@ export function placeIconPorts(icon: IconDef, params: Record<string, ParamValue>
   return out;
 }
 
+/** The plate's border, px: `size` (plateSize) is inside it, and a port's square sits centred on its inner edge. */
+export const PLATE_BORDER = 1;
+
+/**
+ * Where an icon port's centre sits on a plate whose inside is `size` px (plateSize), from the plate's outer top-left
+ * corner: on the inner edge of the plate's border at `side`, `at` percent along it. The one place a port is put:
+ * CompactBlock draws its square here, and the canvas (React Flow) measures that square for the port's wires and for
+ * a dragged wire's snap.
+ */
+export function iconPortPoint(size: { w: number; h: number }, side: Side, at: number): { x: number; y: number } {
+  const b = PLATE_BORDER;
+  const along = (length: number) => b + (length * at) / 100;
+  return side === "left"
+    ? { x: b, y: along(size.h) }
+    : side === "right"
+      ? { x: b + size.w, y: along(size.h) }
+      : side === "top"
+        ? { x: along(size.w), y: b }
+        : { x: along(size.w), y: b + size.h };
+}
+
 /** A hover line for a connector port: its id, then potential / flow / stream names with units. */
 export function connectorHint(id: string, c: ConnectorDef | undefined): string {
   if (!c) return id;
