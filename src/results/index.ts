@@ -40,3 +40,16 @@ export {
   writeMat,
 } from "./mat.ts";
 export { resultsSubset, type ResultsSubsetOptions } from "./resultsExport.ts";
+export {
+  drawnFigure,
+  figureSvg,
+  padded,
+  resultsSvg,
+  type ResultsSvgOptions,
+  SVG_INKS,
+  type SvgAxis,
+  type SvgFigure,
+  type SvgInks,
+  type SvgSeries,
+  type SvgSize,
+} from "./svg.ts";
