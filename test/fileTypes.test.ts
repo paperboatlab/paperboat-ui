@@ -26,3 +26,11 @@ test("every picture, video and sound has the media icon", () => {
     assert.equal(fileIconFor(`x.${e}`, "file").icon, "file-media", e);
   assert.equal(fileIconFor(".png", "file").icon, "file", "a dotfile has no type");
 });
+
+test("a .pbr's icon comes from its manifest's kind: results by default, a kind not known is a Paperboat file", () => {
+  assert.deepEqual(fileIconFor("runs/motor-step.pbr", "file"), { icon: "file-results", tone: "steel" });
+  assert.deepEqual(fileIconFor("runs/MOTOR.PBR", "file", false, "results"), { icon: "file-results", tone: "steel" });
+  assert.deepEqual(fileIconFor("lab.pbr", "file", false, "hub"), { icon: "mark-paperboat", tone: "slate" });
+  assert.equal(fileIconFor("data.csv", "file").icon, "table", "table stays the plain CSV's");
+  assert.equal(fileIconFor("data.csv", "file", false, "results").icon, "table", "a kind is only a .pbr's");
+});

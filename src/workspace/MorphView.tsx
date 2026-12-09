@@ -17,7 +17,8 @@ import {
   fullRect,
   markAt,
   morphUrl,
-  ownerOf,
+  ownerFor,
+  isPbr,
   SHIFT,
   wayOut,
   withoutMorph,
@@ -138,7 +139,8 @@ export function openInApp(
  * app's manifest claims its type (apps.toml `opens`), else in its app (`openInApp`): `before` (settle unsaved work;
  * false stays), `openIn` (the app's server: `paperboat app open <app> <workspace> --no-open`, `?open=<file>`), then
  * a morph or a new window (`mode`). An example opens another app's file there too: the CLI starts that app on the
- * example as the example (QA of Morph mode, X1, X3).
+ * example as the example (QA of Morph mode, X1, X3). A `.pbr` opens in the app that wrote it (`resultsOwner`): `originOf`
+ * reads its manifest's `origin.app` (`pbrHead` on the file's address); without it, or when the read fails, it opens here.
  */
 export async function openAnywhere(
   path: string,
@@ -149,6 +151,7 @@ export async function openAnywhere(
     openIn,
     mode,
     before,
+    originOf,
   }: {
     apps: readonly AppEntry[];
     self: string;
@@ -156,9 +159,12 @@ export async function openAnywhere(
     openIn: (app: string, path: string) => Promise<{ url: string }>;
     mode?: OpenMode;
     before?: () => Promise<boolean>;
+    /** A `.pbr`'s `origin.app`, from its manifest (`(await pbrHead(urlOf(path)))?.app`). */
+    originOf?: (path: string) => Promise<string | undefined>;
   },
 ) {
-  const owner = ownerOf(path, apps, self);
+  const origin = isPbr(path) && originOf ? await originOf(path).catch(() => undefined) : undefined;
+  const owner = ownerFor(path, apps, self, origin);
   if (!owner) return here(path);
   return openInApp(
     { app: owner.name, label: owner.label, file: path.split(/[\\/]/).pop() },

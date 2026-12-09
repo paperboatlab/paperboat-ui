@@ -75,7 +75,7 @@ export type FileTreeHandle = { openNewMenu: (x: number, y: number) => void };
 type OpenMenu = { entry?: FileEntry; x: number; y: number };
 
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
-  const { icon, tone } = fileIconFor(entry.name, entry.kind, open);
+  const { icon, tone } = fileIconFor(entry.name, entry.kind, open, entry.container);
   return (
     <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
       <Icon name={icon} />

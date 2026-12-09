@@ -12,6 +12,8 @@ export type FileEntry = {
   kind: "folder" | "file";
   /** A host-drawn glyph that replaces the file type's icon (Articula's class kinds, a language mark). */
   glyph?: ReactNode;
+  /** A `.pbr`'s manifest `kind`, as the host read it (`pbrHead`): its icon (`fileIconFor`); unread, results. */
+  container?: string;
   /** A short right-hand label ("jl", "package", …). */
   badge?: string;
   /** The entry it belongs under (a flow's station, by path): the picker's "By station" view. `null`: it

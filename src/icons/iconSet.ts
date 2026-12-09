@@ -178,6 +178,8 @@ export const ICONS = {
   "notebook": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M2 2l1-1h9l1 1v12l-1 1H3l-1-1V2zm1 0v12h9V2H3zm1 2l1-1h5l1 1v1l-1 1H5L4 5V4zm1 0v1h5V4H5zm10 1h-1v2h1V5zm-1 3h1v2h-1V8zm1 3h-1v2h1v-2z\"/>"],
   /** A table (.csv) */
   "table": ["0 0 16 16", "<path d=\"M13.5 2h-12l-.5.5v11l.5.5h12l.5-.5v-11l-.5-.5zM2 3h11v1H2V3zm7 4H6V5h3v2zm0 1v2H6V8h3zM2 5h3v2H2V5zm0 3h3v2H2V8zm0 5v-2h3v2H2zm4 0v-2h3v2H6zm7 0h-3v-2h3v2zm0-3h-3V8h3v2zm-3-3V5h3v2h-3z\"/>"],
+  /** A results file (.pbr of the results kind): a run's signals, its tables and what made it */
+  "file-results": ["0 0 16 16", "<path d='M3.5 1.5h6l3 3v10h-9z'/><path d='M5.5 11.5l2-3 2 1.5 2-4'/>", true],
   /** A settings file (.toml) */
   "settings-gear": ["0 0 24 24", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M19.85 8.75l4.15.83v4.84l-4.15.83 2.35 3.52-3.43 3.43-3.52-2.35-.83 4.15H9.58l-.83-4.15-3.52 2.35-3.43-3.43 2.35-3.52L0 14.42V9.58l4.15-.83L1.8 5.23 5.23 1.8l3.52 2.35L9.58 0h4.84l.83 4.15 3.52-2.35 3.43 3.43-2.35 3.52zm-1.57 5.07l4-.81v-2l-4-.81-.54-1.3 2.29-3.43-1.43-1.43-3.43 2.29-1.3-.54-.81-4h-2l-.81 4-1.3.54-3.43-2.29-1.43 1.43L6.38 8.9l-.54 1.3-4 .81v2l4 .81.54 1.3-2.29 3.43 1.43 1.43 3.43-2.29 1.3.54.81 4h2l.81-4 1.3-.54 3.43 2.29 1.43-1.43-2.29-3.43.54-1.3zm-8.186-4.672A3.43 3.43 0 0 1 12 8.57 3.44 3.44 0 0 1 15.43 12a3.43 3.43 0 1 1-5.336-2.852zm.956 4.274c.281.188.612.288.95.288A1.7 1.7 0 0 0 13.71 12a1.71 1.71 0 1 0-2.66 1.422z\"/>"],
   /** Help: the docs and the keys */
@@ -216,7 +218,7 @@ export const ICONS = {
   "theme-dark": ["0 0 16 16", "<path d='M10 2.5a5.5 5.5 0 1 0 3.5 9.7A4.6 4.6 0 0 1 10 2.5z'/>", true],
   /** System (a theme that follows the OS, beside its word) */
   "theme-system": ["0 0 16 16", "<circle cx='8' cy='8' r='5.5'/><path d='M8 2.5a5.5 5.5 0 0 1 0 11z' fill='currentColor' stroke='none'/>", true],
-  /** A note's outline (the panel) */
+  /** An outline: a note's (the panel, the reader's On this page) or a hub's (the editor's Contents card for a toctree block) */
   "outline": ["0 0 16 16", "<path d='M3 4h10M5.5 8H13M5.5 12H13M3 8h.5M3 12h.5'/>", true],
   /** Go to a place (a search result) */
   "go": ["0 0 16 16", "<path d='M3 8h9M8.5 4.5 12 8l-3.5 3.5'/>", true],
