@@ -60,3 +60,28 @@ export function asExpected(v: TomlValue): unknown {
   if (typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, asExpected(x)]));
   return v;
 }
+
+/** A value of an input.json as the library takes it: an integer as a `bigint`, `{f64}` as a double, `{datetime}` as
+ * a `Date`. */
+export function fromInput(v: unknown): TomlValue {
+  if (typeof v === "number") return BigInt(v);
+  if (Array.isArray(v)) return v.map(fromInput);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    if (typeof o.f64 === "string" && Object.keys(o).length === 1) return fromBits(o.f64);
+    if (typeof o.datetime === "string" && Object.keys(o).length === 1) return new Date(o.datetime);
+    return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, fromInput(x)]));
+  }
+  return v as TomlValue;
+}
+
+/** Every file of a folder, as {path: bytes}. */
+export function filesOf(root: string, dir = ""): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>();
+  for (const d of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const path = dir ? `${dir}/${d.name}` : d.name;
+    if (d.isDirectory()) for (const [p, b] of filesOf(root, path)) out.set(p, b);
+    else out.set(path, readFileSync(join(root, path)));
+  }
+  return out;
+}
