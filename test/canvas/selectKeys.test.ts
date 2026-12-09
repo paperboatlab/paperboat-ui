@@ -5,109 +5,21 @@
 // in the well's description. At interface scale (75, 100, 125 %) the menu hangs under its well, and in a short
 // window it stays inside, scrolling. Skipped where no Chromium is installed (CHROME names one).
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
-
-const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"].find(
-  (b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0,
-);
-const CODES: Record<string, [string, number]> = {
-  ArrowDown: ["ArrowDown", 40],
-  ArrowUp: ["ArrowUp", 38],
-  ArrowLeft: ["ArrowLeft", 37],
-  ArrowRight: ["ArrowRight", 39],
-  Escape: ["Escape", 27],
-  Delete: ["Delete", 46],
-  Backspace: ["Backspace", 8],
-  Tab: ["Tab", 9],
-  Enter: ["Enter", 13],
-};
+import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 test("a param Select on the canvas keeps its keys, and its menu floats over the canvas at 100 %", {
-  skip: !browser && "no Chromium",
+  skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
-  mkdirSync("node_modules/.cache", { recursive: true }); // under node_modules, not /tmp (a shared tmpfs)
-  const dir = mkdtempSync(resolve("node_modules/.cache/select-keys-"));
-  const chrome = spawn(
-    browser!,
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${join(dir, "profile")}`,
-      "--window-size=1000,700",
-      "--no-first-run",
-      "--no-sandbox",
-      "about:blank",
-    ],
-    { stdio: "ignore", detached: true },
-  );
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let ws: WebSocket | undefined;
+  const chrome = await openChromium("select-keys", { width: 1000, height: 700 });
+  const { send, ev } = chrome;
   try {
-    await build({
-      entryPoints: ["test/canvas/selectKeys.page.tsx"],
-      bundle: true,
-      format: "iife",
-      outdir: dir,
-      jsx: "automatic",
-      logLevel: "silent",
-      loader: { ".woff2": "file", ".woff": "file", ".ttf": "file", ".svg": "file" },
-    });
-    writeFileSync(
-      join(dir, "page.html"),
-      '<!doctype html><link rel="stylesheet" href="selectKeys.page.css"><body style="margin:0"><div id="root"></div><script src="selectKeys.page.js"></script>',
-    );
-    let port = "";
-    for (let i = 0; i < 300 && !port; i++) {
-      await sleep(100);
-      const f = join(dir, "profile/DevToolsActivePort");
-      if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0];
-    }
-    assert.ok(port, "Chromium started");
-    const targets: { type: string; webSocketDebuggerUrl: string }[] = await (
-      await fetch(`http://127.0.0.1:${port}/json`)
-    ).json();
-    const sock = (ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl));
-    await new Promise((r) => (sock.onopen = r));
-    let id = 0;
-    const pending = new Map<number, (v: any) => void>();
-    sock.onmessage = (m) => {
-      const d = JSON.parse(String(m.data));
-      pending.get(d.id)?.(d);
-      pending.delete(d.id);
-    };
-    const send = (method: string, params = {}) =>
-      new Promise<any>((r) => {
-        pending.set(++id, r);
-        sock.send(JSON.stringify({ id, method, params }));
-      });
-    const ev = async <T>(expression: string): Promise<T> => {
-      const r = await send("Runtime.evaluate", { expression, returnByValue: true });
-      assert.ok(!r.result.exceptionDetails, JSON.stringify(r.result.exceptionDetails));
-      return r.result.result.value;
-    };
-    const until = async (what: string, expression: string) => {
-      for (let i = 0; i < 50; i++) {
-        if (await ev<boolean>(`!!(${expression})`)) return;
-        await sleep(100);
-      }
-      assert.fail(`waited for ${what}`);
-    };
+    const url = await chrome.bundle("test/canvas/selectKeys.page.tsx");
+    const until = async (what: string, expression: string) =>
+      assert.ok(await chrome.until(`!!(${expression})`), `waited for ${what}`);
     const press = async (key: string) => {
-      const [code, vk] = CODES[key] ?? [`Key${key.toUpperCase()}`, key.toUpperCase().charCodeAt(0)];
-      for (const type of ["keyDown", "keyUp"])
-        await send("Input.dispatchKeyEvent", {
-          type,
-          key,
-          code,
-          windowsVirtualKeyCode: vk,
-          text: type === "keyDown" && key.length === 1 ? key : undefined,
-        });
+      await chrome.key(key);
       await sleep(60);
     };
     const click = async (expression: string) => {
@@ -135,7 +47,7 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
         top: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest(".select-float") ? "menu" : "something else", bottom: r.bottom };
     })()`);
 
-    await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?zoom=1` });
+    await chrome.navigate(`${url}?zoom=1`);
     await until("the block's param", well);
     await click(`document.querySelector(".grip")`); // the block selected: React Flow moves a selected block on arrows
     await until("the block selected", `document.querySelector('.react-flow__node[data-id="a"].selected')`);
@@ -188,7 +100,7 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
     );
 
     // zoomed in 2×: the menu still at 100 %, and in the window
-    await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?zoom=2` });
+    await chrome.navigate(`${url}?zoom=2`);
     await until("the block's param", well);
     await open();
     const z2 = await look();
@@ -196,8 +108,7 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
     assert.ok(z2.bottom <= 700, `the menu inside the window (${z2.bottom})`);
 
     // at interface scale (useScale: CSS zoom on <html>) the menu still hangs right under its well, at its left
-    const page = (q: string) =>
-      send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?plain&${q}` });
+    const page = (q: string) => chrome.navigate(`${url}?plain&${q}`);
     const place = () =>
       ev<{ gap: number; left: number; top: number; bottom: number; scrolls: boolean }>(`(() => {
       const w = ${well}.getBoundingClientRect(), m = document.querySelector(".select-menu"), r = m.getBoundingClientRect();
@@ -224,15 +135,7 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
       );
       assert.ok(p.scrolls, `well at ${y} px: the menu scrolls`);
     }
-    await send("Browser.close");
   } finally {
-    ws?.close();
-    try {
-      process.kill(-chrome.pid!, "SIGKILL");
-    } catch {
-      /* gone already */
-    }
-    await sleep(300);
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await chrome.close();
   }
 });

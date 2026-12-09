@@ -117,5 +117,7 @@ flowchart LR
 ## Tests
 
 `npm test` runs `node --test` over `test/`, with Node's own type stripping. Pure logic is tested directly; components
-render under jsdom. Files named `*Browser.test.ts` open a `*.page.tsx` in headless Chromium (found on the path, or
-`CHROME=<binary>`) and skip when none is installed. `npm run typecheck` covers `src/` only.
+render under jsdom. The browser tests (`*Browser.test.ts`, and a few others) open a `*.page.tsx` in headless Chromium
+(found on the path, or `CHROME=<binary>`) through `test/browser.ts`, the one harness they share: `openChromium` starts
+it and bundles the page, and its `ev`, `key`, `click`, `resize`, `settle` and `shot` drive it. They skip when no
+Chromium is installed (`skip: NO_CHROMIUM`). `npm run typecheck` covers `src/` only.

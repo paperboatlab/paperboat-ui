@@ -1,98 +1,26 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
+import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 // Vim's and Helix's status line in Chromium (modeLine.page.tsx): one row under the code, in the editor's flow, and
 // still one row while a `:` command, a `/` search or a macro recording is typed, from 200 px down to 100.
 // Skipped where no Chromium is installed (CHROME names one).
-const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"].find(
-  (b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0,
-);
-
 test("the mode line is one row under the code, never over it", {
-  skip: !browser && "no Chromium",
+  skip: NO_CHROMIUM,
   timeout: 180_000,
 }, async () => {
-  // under node_modules, not /tmp (a shared tmpfs)
-  mkdirSync("node_modules/.cache", { recursive: true });
-  const dir = mkdtempSync(resolve("node_modules/.cache/mode-line-"));
-  const chrome = spawn(
-    browser!,
-    [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      `--user-data-dir=${join(dir, "profile")}`,
-      "--window-size=1400,600",
-      "--no-first-run",
-      "--no-sandbox",
-      "about:blank",
-    ],
-    { stdio: "ignore", detached: true },
-  );
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-  let ws: WebSocket | undefined;
+  const chrome = await openChromium("mode-line", { width: 1400, height: 600 });
+  const { ev } = chrome;
   try {
-    await build({
-      entryPoints: ["test/editor/modeLine.page.tsx"],
-      bundle: true,
-      format: "iife",
-      outdir: dir,
-      jsx: "automatic",
-      logLevel: "silent",
-      loader: { ".woff2": "file", ".woff": "file", ".ttf": "file" },
-    });
-    writeFileSync(
-      join(dir, "page.html"),
-      '<!doctype html><link rel="stylesheet" href="modeLine.page.css"><body style="margin:0"><div id="root"></div><script src="modeLine.page.js"></script>',
-    );
-
-    let port = "";
-    for (let i = 0; i < 300 && !port; i++) {
-      await sleep(100);
-      const f = join(dir, "profile/DevToolsActivePort");
-      if (existsSync(f)) port = readFileSync(f, "utf8").split("\n")[0];
-    }
-    assert.ok(port, "Chromium started");
-    const targets: { type: string; webSocketDebuggerUrl: string }[] = await (
-      await fetch(`http://127.0.0.1:${port}/json`)
-    ).json();
-    const sock = (ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl));
-    await new Promise((r) => (sock.onopen = r));
-    let id = 0;
-    const pending = new Map<number, (v: any) => void>();
-    sock.onmessage = (m) => {
-      const d = JSON.parse(String(m.data));
-      pending.get(d.id)?.(d);
-      pending.delete(d.id);
-    };
-    const send = (method: string, params = {}) =>
-      new Promise<any>((r) => {
-        pending.set(++id, r);
-        sock.send(JSON.stringify({ id, method, params }));
-      });
-    const ev = async <T>(expression: string): Promise<T> => {
-      const r = await send("Runtime.evaluate", { expression, returnByValue: true });
-      assert.ok(!r.result.exceptionDetails, JSON.stringify(r.result.exceptionDetails));
-      return r.result.result.value;
-    };
+    const url = await chrome.bundle("test/editor/modeLine.page.tsx");
     const type = async (key: string) => {
-      for (const t of ["keyDown", "keyUp"])
-        await send("Input.dispatchKeyEvent", {
-          type: t,
-          key,
-          text: t === "keyDown" && key.length === 1 ? key : undefined,
-          windowsVirtualKeyCode: key === "Escape" ? 27 : key.toUpperCase().charCodeAt(0),
-        });
+      await chrome.key(key);
       await sleep(50);
     };
 
     // each width a fresh page: 200 px (Julix), 140 px (Julix at 125 %), 120 and 100 px (the narrowest pane)
     for (const px of [200, 140, 120, 100]) {
-      await send("Page.navigate", { url: `${pathToFileURL(join(dir, "page.html")).href}?w=${px}` });
+      await chrome.navigate(`${url}?w=${px}`);
       for (let i = 0; i < 50 && !(await ev<number>('document.querySelectorAll(".cm-panels-bottom").length')); i++)
         await sleep(100);
       for (const box of ["vim-fixed", "vim-auto", "helix-fixed", "helix-auto"]) {
@@ -165,16 +93,7 @@ test("the mode line is one row under the code, never over it", {
         }
       }
     }
-    await send("Browser.close");
   } finally {
-    ws?.close();
-    // the whole group: google-chrome is a script that starts the browser
-    try {
-      process.kill(-chrome.pid!, "SIGKILL");
-    } catch {
-      /* gone already */
-    }
-    await sleep(300);
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await chrome.close();
   }
 });
