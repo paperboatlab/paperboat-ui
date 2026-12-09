@@ -8,7 +8,9 @@ import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
-const dom = new JSDOM("<!doctype html><div class=frame><div class=bar id=bar></div></div>", { pretendToBeVisual: true });
+const dom = new JSDOM("<!doctype html><div class=frame><div class=bar id=bar></div></div>", {
+  pretendToBeVisual: true,
+});
 Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
@@ -30,7 +32,11 @@ Object.assign(dom.window, {
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/window-keys-test.mjs");
 await build({
-  stdin: { contents: 'export { WindowKeys } from "./src/WindowKeys.tsx";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: {
+    contents: 'export { WindowKeys } from "./src/WindowKeys.tsx";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "node",
@@ -47,9 +53,19 @@ test("keys placed while the bar slides in (a morph's landing) are placed again w
   const bar = document.getElementById("bar")!;
   let top = 27; // where the room is: 27 at rest, 9 while the bar is 18px up
   dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
-    return { top, left: 1180, width: 96, height: 24, right: 1276, bottom: top + 24, x: 1180, y: top, toJSON() {} } as DOMRect;
+    return {
+      top,
+      left: 1180,
+      width: 96,
+      height: 24,
+      right: 1276,
+      bottom: top + 24,
+      x: 1180,
+      y: top,
+      toJSON() {},
+    } as DOMRect;
   };
-  let animations: { finished: Promise<unknown> }[] = [];
+  let animations: { finished: Promise<unknown>; playState: string }[] = [];
   (bar as unknown as { getAnimations: () => unknown[] }).getAnimations = () => animations;
   const root = createRoot(bar);
   await act(async () => root.render(h(WindowKeys)));
@@ -57,13 +73,13 @@ test("keys placed while the bar slides in (a morph's landing) are placed again w
   assert.equal(keys().style.top, "27px");
   // the morph lands: the bar slides in from 18px above, and the page draws again meanwhile
   let end!: () => void;
-  animations = [{ finished: new Promise<void>((r) => (end = r)) }];
+  animations = [{ finished: new Promise<void>((r) => (end = r)), playState: "running" }];
   top = 9;
   await act(async () => void dispatchEvent(new dom.window.Event("resize")));
   assert.equal(keys().style.top, "9px");
   // it ends at rest: the keys follow, with no resize or render of their own
   top = 27;
-  animations = [];
+  animations[0].playState = "finished"; // it fills: still listed, finished (no loop)
   await act(async () => {
     end();
     await new Promise((r) => setTimeout(r, 0));
