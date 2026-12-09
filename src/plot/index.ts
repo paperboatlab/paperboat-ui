@@ -1,5 +1,5 @@
 // Shared plot primitives. The Scope is the live instrument; Plot2D/HeatFigure are the MATLAB
-// figure; the Station owns the 3D stage, with these colour maps and colour bar.
+// figure; ResultsPlot draws a finished results file; the Station owns the 3D stage, with these colour maps and colour bar.
 export { Scope, scopeWidget, findTrigger, spectrum, stats, toCsv, valueAt } from "../scope/index.ts";
 export type { ScopeMode, TimeSpanMode, ScopeTool, DrawStyle, Trigger, ScopeSettings } from "../scope/index.ts";
 export type { ScopeChannel, ScopeSamples, TapPort } from "../scope/index.ts";
@@ -34,6 +34,13 @@ export type { Interpreter, TexTextProps } from "./TexText.tsx";
 export { MATLAB_COLORS, colormapCss, colormapStops, rgbHex, sampleColormap } from "./colormaps.ts";
 export { formatTick, niceTicks } from "./ticks.ts";
 export { formatCoord } from "./core/interact.ts";
+export { PlotLink } from "./core/link.ts";
+export { MinMax } from "./core/thin.ts";
+export { ResultsPlot } from "./ResultsPlot.tsx";
+export type { ResultsPlotFile, ResultsPlotProps } from "./ResultsPlot.tsx";
+export { bitIdentical, viewFrom, viewTable } from "./resultsplot/model.ts";
+export type { PlotLayout, PlotMode, PlotView } from "./resultsplot/model.ts";
+export { conversion, displayChoices } from "./resultsplot/units.ts";
 export {
   GraphInstrument,
   DisplayInstrument,
