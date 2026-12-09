@@ -10,7 +10,7 @@ import { Dialog } from "../Dialog.tsx";
 import { holdWindow } from "../holdKeys.ts";
 import { Key } from "../Key.tsx";
 import { windowControls } from "../WindowKeys.tsx";
-import { onServerReplaced, serverStopped } from "./settings.ts";
+import { onServerReplaced, serverStopped } from "./server.ts";
 
 export function ServerGone({
   app,

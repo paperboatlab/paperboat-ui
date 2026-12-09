@@ -66,27 +66,29 @@ export {
   type OpenMode,
 } from "./morph.ts";
 export {
-  eventStream,
-  heardServer,
   httpSettingsIO,
   legacyPatch,
   loadSettings,
-  onServerReplaced,
   parseSettings,
+  settingPatch,
+  takes,
+  useSettings,
+  SETTINGS,
+  type LoadedSettings,
+  type SettingSpec,
+  type SettingsIO,
+  type SharedSettings,
+} from "./settings.ts";
+export {
+  eventStream,
+  heardServer,
+  onServerReplaced,
   serverFetch,
   serverReplaced,
   serverStopped,
   SERVER_HEADER,
   watchServer,
-  settingPatch,
-  takes,
-  useSettings,
-  SETTINGS,
   type Listen,
-  type LoadedSettings,
   type ServerHello,
-  type SettingSpec,
-  type SettingsIO,
-  type SharedSettings,
-} from "./settings.ts";
+} from "./server.ts";
 export { ServerGone } from "./ServerGone.tsx";
