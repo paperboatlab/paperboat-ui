@@ -18,7 +18,8 @@ const id = q.get("page") || "index";
 // Malachite's note styles stand in for its renderer's (the app's own, not the kit's), as in reader.tsx
 const NOTE = `
 *, *::before, *::after { box-sizing: border-box; }
-.pb-reader-page { border: 0; border-radius: 0; height: 100vh; background: var(--surface-panel); }
+.demo-bare { height: 100vh; display: flex; }
+.demo-bare > .pb-reader-page { border: 0; border-radius: 0; background: var(--surface-panel); }
 .pb-reader-doc { font: var(--size-sm)/1.6 var(--font-sans); color: var(--text); }
 .pb-reader-doc :is(h1, h2) { font-family: var(--font-brand); font-weight: 600; line-height: 1.2; margin: 0.9em 0 0.4em; }
 .pb-reader-doc h1 { font-size: var(--size-xl); margin-top: 0; }
@@ -45,7 +46,7 @@ function Frame() {
     if (at) document.getElementById(decodeURIComponent(at))?.scrollIntoView({ block: "start" });
   }, []);
   return (
-    <>
+    <div className="demo-bare">
       <style>{NOTE}</style>
       <ReaderPage
         crumbs={place.crumbs}
@@ -71,7 +72,7 @@ function Frame() {
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </ReaderPage>
-    </>
+    </div>
   );
 }
 

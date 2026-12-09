@@ -1,7 +1,8 @@
-// Writes demo/reader-section.html, the Reader section of ui-example.html (§16, paperboat-ui#300): the kit's Reader drawn
-// from demo/reader.tsx in headless Chromium, wide and at 480 px, as its own markup, with the CSS rules that match it
-// (reader.css and the kit parts it stands on), scoped to `.rdx` so the example page's own styles stay out. The design
-// documents hub's brand.jl reads the file into ui-example.html; `--page` also puts it into this repo's copy.
+// Writes demo/reader-section.html, the Reader section of ui-example.html (§16, paperboat-ui#300 and #301): the kit's
+// Reader drawn from demo/reader.tsx in headless Chromium, wide and at 480 px, and F1's docs panel from demo/docs.tsx, as
+// its own markup, with the CSS rules that match it (reader.css and the kit parts it stands on), scoped to `.rdx` so the
+// example page's own styles stay out. The design documents hub's brand.jl reads the file into ui-example.html; `--page`
+// also puts it into this repo's copy.
 //   node scripts/reader-example.ts [--page]
 import fs from "node:fs";
 import path from "node:path";
@@ -13,8 +14,8 @@ process.chdir(ROOT);
 
 // in the page: the rules that match an element of the frame (pseudo-classes and pseudo-elements aside), each selector
 // scoped to `.rdx`; @media and @container kept round theirs; the overlay's keyframes
-const COLLECT = `(() => {
-  const root = document.querySelector(".pb-reader"), els = [root, ...root.querySelectorAll("*")];
+const COLLECT = (sel = ".pb-reader") => `(() => {
+  const root = document.querySelector(${JSON.stringify(sel)}), els = [root, ...root.querySelectorAll("*")];
   const split = (sel) => { const out = []; let d = 0, cur = ""; for (const c of sel) { if (c === "(") d++; if (c === ")") d--; if (c === "," && !d) { out.push(cur); cur = ""; } else cur += c; } out.push(cur); return out; };
   const strip = (s) => s.replace(/::?(hover|focus-visible|focus|active|before|after|placeholder)\\b/g, "");
   const hits = (sel) => { try { const s = strip(sel); return s.trim() && els.some((e) => e.matches(s)); } catch { return false; } };
@@ -50,20 +51,24 @@ const url = await page.bundle("demo/reader.tsx", { body: "margin:0;height:100vh"
 const cssFile = fs.readdirSync(page.dir).find((f) => f.endsWith(".css"))!;
 const cssText = fs.readFileSync(path.join(page.dir, cssFile), "utf8");
 const rules = new Set<string>();
+/** The page's stylesheet put inline, so its rules can be read from a file:// page. */
+const inline = (text: string) =>
+  page.ev(`(() => { const st = document.createElement("style"); st.textContent = ${JSON.stringify(text)};
+    document.head.appendChild(st); document.querySelector("link[rel=stylesheet]").remove(); return true; })()`);
+const cssOf = (entry: string) => fs.readFileSync(path.join(page.dir, `${entry}.css`), "utf8");
 const shots: Record<string, string> = {};
 async function draw(name: string, width: number, query: string, over = false) {
   await page.resize(width, 600);
   await page.navigate(`${url}?${query}`);
   await page.until('!!document.querySelector(".pb-reader-page")');
-  await page.ev(`(() => { const st = document.createElement("style"); st.textContent = ${JSON.stringify(cssText)};
-    document.head.appendChild(st); document.querySelector("link[rel=stylesheet]").remove(); return true; })()`);
+  await inline(cssText);
   await page.ev("document.fonts.ready.then(() => true)");
   await page.settle();
   if (over) {
     await page.key("b", CTRL);
     await page.settle();
   }
-  for (const r of await page.ev<string[]>(COLLECT)) rules.add(tidy(r));
+  for (const r of await page.ev<string[]>(COLLECT())) rules.add(tidy(r));
   shots[name] = (await page.ev<string>(`document.querySelector(".pb-reader").outerHTML`))
     // the marks as the example page draws them (its embedded icons), and the headings' ids its own
     .replace(
@@ -73,11 +78,42 @@ async function draw(name: string, width: number, query: string, over = false) {
     .replace(/<img class="pb-reader-icon"[^>]*>/g, "<i class='ic simplicial pb-reader-icon'></i>")
     .replace(/id="(ports|lag|check|see)"/g, `id="rdx-$1-${name}"`);
 }
+// F1's docs panel (paperboat-ui#301): demo/docs.html after F1 on the lag block, the frame's page (demo/docsFrame.tsx,
+// standing in for the export's `?embed&bare` page) drawn in the iframe's place, as markup can't hold a frame
+async function drawDocs() {
+  const frameUrl = await page.bundle("demo/docsFrame.tsx", { body: "margin:0;height:100vh" });
+  await page.resize(420, 600);
+  await page.navigate(`${frameUrl}?page=stations/wiring&embed&bare`);
+  await page.until('!!document.querySelector(".pb-reader-page")');
+  await inline(cssOf("docsFrame"));
+  await page.ev("document.fonts.ready.then(() => true)");
+  for (const r of await page.ev<string[]>(COLLECT(".demo-bare"))) rules.add(tidy(r));
+  // the demo's own <style> stays out: its rules are collected above, scoped
+  const frame = (await page.ev<string>(`document.querySelector(".demo-bare").outerHTML`))
+    .replace(/<style>.*?<\/style>/s, "")
+    .replace(/id="(ports|lag|check|see)"/g, 'id="rdx-$1-docs"');
+  const appUrl = await page.bundle("demo/docs.tsx", { body: "margin:0;height:100vh" });
+  await page.resize(1180, 600);
+  await page.navigate(`${appUrl}?test`);
+  await page.until('!!document.querySelector(".pb-docs-key")');
+  await page.ev(`(document.querySelector('[data-help="simplicial.block.lag"]').focus(), true)`);
+  await page.key("F1");
+  await page.until('(document.querySelector(".pb-docs-foot")?.textContent ?? "").includes("page 9 of 17")');
+  await inline(cssOf("docs"));
+  await page.ev("document.fonts.ready.then(() => true)");
+  await page.settle();
+  for (const r of await page.ev<string[]>(COLLECT(".win"))) rules.add(tidy(r));
+  shots.docs = (await page.ev<string>(`document.querySelector(".win").outerHTML`))
+    .replace(/<style>.*?<\/style>/s, "")
+    .replace(/ style="height: 100vh;/, ' style="height: 100%;')
+    .replace(/<iframe[^>]*><\/iframe>/, `<div class="pb-docs-frame rdx-frame">${frame}</div>`);
+}
 try {
   await draw("wide", 1180, "");
   await draw("narrow", 480, "bar=hub");
   await draw("over", 480, "bar=hub", true);
   await draw("other", 1180, "page=stations/old-wiring-notes");
+  await drawDocs();
 } finally {
   await page.close();
 }
@@ -92,6 +128,9 @@ const css = [
   ".rdx-narrow > figure { margin: 0; }",
   ".rdx-narrow figcaption { font: 11px var(--font-mono); color: var(--text-muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }",
   ".rdx-narrow .rdx { width: 480px; }",
+  "/* the docs panel's frame: the export's page drawn in the iframe's place */",
+  ".rdx-frame { overflow: hidden; display: flex; }",
+  ".rdx .rdx-frame > .demo-bare { height: auto; flex: 1; min-width: 0; }",
   ...rules,
 ].join("\n");
 
@@ -109,6 +148,9 @@ ${css}
 <h3 class="sub">An Other page <small class="mu">a note in no toctree</small></h3>
 <div class="rdx">${shots.other}</div>
 <p class="tn">An Other page has no previous or next, its crumbs are its own title, and its foot says "not in the contents". With <code>other_pages = "hidden"</code> the group is left out. Nothing here is a new colour, radius or shadow: the reader is the kit's frame, panels, file tree, well, keys and tags.</p>
+<h3 class="sub">F1's docs panel <small class="mu">in an app · F1 on the lag block</small></h3>
+<div class="rdx">${shots.docs}</div>
+<p class="tn">An app whose docs are a Malachite hub ships the hub's site export and says where it is (<code>appDocs({ reader })</code>). F1 looks up the help id that has the focus in the export's <code>help.json</code> and opens <code>DocsPanel</code> at its page and heading: <code>simplicial.block.lag</code> opens "Wiring a station" at "The first-order lag". The panel is a side panel of the frame, 420 px wide. Its head says <b>Docs</b> and the guide's name, with Open in reader (a Paperboat window on the whole guide) and the hide key. In it is the export's page without the reader's bar (<code>?embed&amp;bare</code>): its crumbs, the read only tag and the note. Its foot says the note's path and "page 9 of 17", and follows a link followed inside. The Docs key in the bar (<code>DocsKey</code>, F1) shows and hides the panel. An id no note documents, or an app with no export, opens the page on paperboatlab.org, as before.</p>
 </div></section>
 `;
 fs.writeFileSync(OUT, section);
