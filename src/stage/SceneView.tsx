@@ -726,6 +726,7 @@ export function SceneView({
     };
   }, [themeVersion, background, showFloorGrid, orientation, axes, cubeMode]); // eslint-disable-line react-hooks/exhaustive-deps -- view is read once per build
 
+  // The effects below list the build's dependencies too: each build makes a new, empty scene to put their objects in.
   useEffect(() => {
     const w = world.current;
     if (!w) return;
@@ -747,7 +748,7 @@ export function SceneView({
       }
       applyEntity(entry.obj, e);
     }
-  }, [entities, themeVersion]);
+  }, [entities, themeVersion, background, showFloorGrid, orientation, axes, cubeMode]);
 
   // The selection's outlines: a box round each selected entity, in the accent; the frame loop keeps them on it.
   useEffect(() => {
@@ -769,7 +770,7 @@ export function SceneView({
       w.scene.add(box);
       outlines.current.set(id, box);
     }
-  }, [selected, entities, themeVersion]);
+  }, [selected, entities, themeVersion, background, showFloorGrid, orientation, axes, cubeMode]);
 
   useEffect(() => {
     const scene = world.current?.scene;
@@ -790,7 +791,7 @@ export function SceneView({
       obj.userData.pickable = layer.pickable !== false;
       group.add(obj);
     }
-  }, [plots, themeVersion, background, showFloorGrid]);
+  }, [plots, themeVersion, background, showFloorGrid, orientation, axes, cubeMode]);
 
   useEffect(() => {
     const dot = pickDotRef.current;
@@ -819,7 +820,7 @@ export function SceneView({
       group.remove(sprite);
     }
     for (const label of labels ?? []) group.add(textSprite(label));
-  }, [labels, themeVersion, background, showFloorGrid]);
+  }, [labels, themeVersion, background, showFloorGrid, orientation, axes, cubeMode]);
 
   return <div className="scene" ref={host} />;
 }
