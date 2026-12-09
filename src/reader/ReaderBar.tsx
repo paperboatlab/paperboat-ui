@@ -1,11 +1,12 @@
 // The reader's bar (the approved mockup malachite-reader-4ed7, section 2): its lockup, then at the right end Search and
 // the Contents key, then the window keys. By default the lockup is Malachite's mark and "Malachite reader" (Malachite
 // semibold, "reader" regular in muted ink, both in Funnel Display as every app's wordmark), with the hub's name in a
-// read-only well beside it; a hub that names itself (`.malachite/reader.toml`'s `title` and `icon`, or an embed's
-// attributes) takes the lockup's place, its icon and its title in Funnel Display, and the well goes, as it would only
-// say the name again. Nothing on it edits. In a narrow window the kit's bar fit folds it: the well first, then the keys
-// to their icons (useBarFit).
+// read-only well beside it, after Malachite's mark as a hub (HubMark, as in every app's workspace well); a hub that
+// names itself (`.malachite/reader.toml`'s `title` and `icon`, or an embed's attributes) takes the lockup's place, its
+// icon and its title in Funnel Display, and the well goes, as it would only say the name again. Nothing on it edits.
+// In a narrow window the kit's bar fit folds it: the well first, then the keys to their icons (useBarFit).
 import type { ReactNode } from "react";
+import { HubMark } from "../hub/Hub.tsx";
 import { AppMark } from "../icons/AppMark.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { WindowKeys } from "../layout/WindowKeys.tsx";
@@ -36,7 +37,7 @@ export function ReaderLockup({ hub, title, icon }: { hub: string; title?: string
       </span>
       <span className="ws-well-wrap" data-bar-fold="1">
         <span className="ws-well" aria-disabled="true" title={`${l.hub} (read only)`}>
-          <Icon name="book" />
+          <HubMark />
           <span className="nm">{l.hub}</span>
         </span>
       </span>

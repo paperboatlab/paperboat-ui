@@ -1,5 +1,5 @@
 // The reader's contents (the approved mockup malachite-reader-4ed7, sections 1 and 5): the kit's file tree, its rows
-// naming notes by their titles in the UI face. The start note first ("Introduction", the book), then the chapters
+// naming notes by their titles in the UI face. The start note first ("Introduction", a Markdown note), then the chapters
 // (semibold) with their sections and pages, each chapter folding by its caret; the page shown is tinted (the file
 // tree's selection, never a bar beside it). Under a rule, Other pages: the notes in no toctree, in muted ink, left out
 // when the app gives none (the hub hides them). Choosing a row goes to its page and opens the chapters it is in.
@@ -77,7 +77,7 @@ export function ReaderContents({
     <nav className="files-tree pb-reader-toc" aria-label="Contents">
       <div className={`file-row${root.id === current ? " on" : ""}`} style={{ paddingLeft: 6 }}>
         <span className="caret">
-          <Icon name="book" />
+          <Icon name="markdown" />
         </span>
         <button
           type="button"
