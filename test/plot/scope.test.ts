@@ -102,6 +102,8 @@ test("lanes: each unit's data in its own band, top first, with round ticks", asy
 
 test("the scope's caption chooses by weight, never brackets", () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/scope");
-  const tsx = fs.readFileSync(path.join(dir, "Scope.tsx"), "utf8");
-  assert.doesNotMatch(tsx, /`\[ \$\{/, "a chosen word is in ink, not [ bracketed ]");
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".tsx"))) {
+    const tsx = fs.readFileSync(path.join(dir, file), "utf8");
+    assert.doesNotMatch(tsx, /`\[ \$\{/, `${file}: a chosen word is in ink, not [ bracketed ]`);
+  }
 });
