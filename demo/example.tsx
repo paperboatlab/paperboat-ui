@@ -8,6 +8,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import "../src/canvas/canvas.css";
 import { ExampleBanner } from "../src/ExampleBanner.tsx";
+import { WebPageBar } from "../src/WebPageBar.tsx";
 import { ExampleOffer } from "../src/ExampleOffer.tsx";
 import { PackageOffer } from "../src/PackageOffer.tsx";
 import { Key } from "../src/Key.tsx";
@@ -108,6 +109,7 @@ function Example() {
         <ExampleBanner name="03 Tank Loop" folder="~/Documents/paperboat" onCopy={() => {}} />
         <ExampleBanner name="02 Notebook" onCopy={() => {}} />
         <ExampleBanner name="Beam sizing" pkg="optimization 0.2.0" folder="~/work" onCopy={() => {}} />
+        <WebPageBar path="site/index.html" onOpen={() => {}} />
         <div>
           <Key size="sm" onClick={() => setOffer(true)}>
             Open LQR cart…
