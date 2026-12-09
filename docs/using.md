@@ -36,7 +36,9 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
 ## Server code
 
 Four modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
-because Node does not strip types inside a package and the servers run without a bundle.
+because Node does not strip types inside a package and the servers run without a bundle. An app that ships them in its
+tarball without the rest of the kit copies what they import too: `app-server.js` imports
+`annotate/shotRule.js` (with its `.d.ts`), the screenshot Save rule it shares with the page.
 
 - `@paperboatlab/ui/trash-server`: the trash every app writes (`<trash>/<id>/<path>` with `trashed.json`), restore,
   delete forever, clearing old entries (`FolderTrash`), and the disk check that undo in Files relies on (`stampOf`,
