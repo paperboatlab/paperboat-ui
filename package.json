@@ -129,6 +129,10 @@
     "./reader": {
       "types": "./src/reader/index.ts",
       "default": "./src/reader/index.ts"
+    },
+    "./pbr": {
+      "types": "./src/pbr/index.ts",
+      "default": "./src/pbr/index.ts"
     }
   },
   "publishConfig": {

@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - run: npm run check # format, lint (errors only) and type check: the same command as before a commit
       - run: npm test
+      # test/fixtures/pbr is byte for byte the pbr conformance fixtures at the paperboat commit in its PIN
+      - run: curl -fsSL "https://raw.githubusercontent.com/paperboatlab/paperboat/$(cat test/fixtures/pbr/PIN)/scripts/pbr-fixtures.py" | python3 - pin-check test/fixtures/pbr
       - run: npm run docs:export -- --check # docs/export as the code makes it (docs/export.md)
       - run: scripts/check-marks.sh # src/icons/marks.ts as scripts/marks.py writes it from src/marks/
       - run: npm run demo

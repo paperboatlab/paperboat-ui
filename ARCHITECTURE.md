@@ -11,7 +11,7 @@ where to make the common changes. Every source file starts with a comment that s
 | `src/<group>/` | The base: the shared components and their pure logic, a folder a subject (table below), all listed by `src/index.ts`. |
 | `src/<area>/` | One area per folder, each published as its own subpath (table below), with an `index.ts` that lists its exports. |
 | `src/fonts/`, `src/marks/` | Font files, and each app's mark (`marks/<app>/`: the fold frames, `rest.webp`, `icon.png`). |
-| `test/` | `node --test` files. Flat for the base; `canvas/`, `editor/`, `plot/` and `stage/` mirror their folders. |
+| `test/` | `node --test` files. Flat for the base; `canvas/`, `editor/`, `pbr/`, `plot/` and `stage/` mirror their folders. `fixtures/pbr/` is a copy of paperboat's pbr conformance fixtures, with the paperboat commit they came from in its `PIN` (CI checks the copy). |
 | `demo/` | Pages that draw the components in light and dark: one `.html` with one `.tsx` each, built by `npm run demo` into `demo/out/` (and the marks into `demo/marks/`, beside the pages, where AppMark looks for them as in an app). |
 | `scripts/` | Generators and CI checks; [scripts/README.md](scripts/README.md) says what each does and when to run it. |
 | `docs/` | [export.md](docs/export.md): what every app exports for its docs; `export/`: the kit's own export (generated). [using.md](docs/using.md): wiring the kit into an app. [reader.md](docs/reader.md): Malachite reader's parts. |
@@ -45,6 +45,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
 | `/media` | `src/media/` | The video and sound player, and the image editor (crop, rotate). |
 | `/reader` | `src/reader/` | Malachite reader's frame and parts: the bar's lockup, the contents, On this page, the page frame, previous and next, the narrow fit; F1's docs panel and the Docs key ([docs/reader.md](docs/reader.md)). |
+| `/pbr` | `src/pbr/` | No React: the Paperboat container (`.pbr`, paperboat's `docs/pbr/container.md`): the canonical number spelling, held to the conformance fixtures in `test/fixtures/pbr/`. |
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
@@ -126,6 +127,7 @@ flowchart LR
 | A setting every app shares | `SETTINGS` in `src/settings/settingsSchema.ts`; Settings pages in `src/settings/Settings.tsx` | `npm run docs:export` |
 | A command or key every app gets | `src/commands/commands.ts`, the File menu in `src/workspace/workspaceModel.ts`, focus mode in `src/layout/focusMode.ts` | `npm run docs:export` |
 | The docs export's shape | `src/export/docs.ts`, `src/export/files.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
+| The pbr conformance fixtures (newer ones from paperboat) | Never by hand: from a paperboat checkout, `scripts/pbr-fixtures.py pin <this repo>/test/fixtures/pbr <commit>` writes them and their `PIN` | `npm test`; CI's pin check fetches that commit and fails when the copy differs |
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 
 ## Tests
