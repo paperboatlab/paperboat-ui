@@ -28,7 +28,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/tokens.css`, `/ui.css` | `src/` | The design tokens, and the components' styles (`ui.css` imports the area styles). |
 | `/fonts/*`, `/marks/*` | `src/fonts/`, `src/marks/` | Font files and app marks, by path. |
 | `/canvas` | `src/canvas/` | The node canvas on React Flow: wire routing, graph layout, ports, snapping, clipboard, undo, block faces. |
-| `/flowpreview` | `src/canvas/preview.ts` | A flow drawn read-only, without React Flow; `flowPreviewSvg` draws it as one SVG without a DOM (Node). |
+| `/flowpreview` | `src/canvas/preview.ts` | A flow drawn read-only, without React Flow; `flowPreviewSvg` draws it as one SVG without a DOM (Node). A caller with a block catalogue gives each block its own ports (`ports`), so a block alone shows them (a toolkit's block pages). |
 | `/flowfile` | `src/flowfile.ts` | The shapes of Simplicial's flow (`.psf`) and subsystem (`.pss`) files, and their parsers. |
 | `/editor` | `src/editor/` | The CodeMirror editor: languages (`lang/`), themes (`themes/`), tabs, settings pane, per-file undo. |
 | `/files` | `src/files/` | The file tree and file rail, file types and icons, undo in Files, the trash list. |

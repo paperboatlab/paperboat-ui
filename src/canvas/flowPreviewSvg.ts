@@ -3,7 +3,7 @@
 // Pure: no DOM, so it runs in Node. Coloured by the kit's tokens through its `fp-svg` classes (canvas.css), and still
 // legible without them (each mark is drawn in currentColor). Names are escaped: they come from the file.
 import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
-import { GROUP_KIND, previewDrawing, previewLayout } from "./flowPreviewModel.ts";
+import { GROUP_KIND, previewDrawing, previewLayout, type PreviewPorts } from "./flowPreviewModel.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -20,11 +20,13 @@ export type FlowPreviewSvgOptions = {
   maxHeight?: number;
   /** Its accessible name. */
   label?: string;
+  /** Each block's own ports, from a block catalogue: drawn even with no wire on them. */
+  ports?: PreviewPorts;
 };
 
 /** The flow (or its part) as an `<svg>` element's markup, or "" when there is no block to draw. */
 export function flowPreviewSvg(graph: FlowFileGraph, o: FlowPreviewSvgOptions = {}): string {
-  const d = previewDrawing(previewLayout(graph, o.scope), o.width ?? 640, o.maxHeight ?? 360);
+  const d = previewDrawing(previewLayout(graph, o.scope, o.ports), o.width ?? 640, o.maxHeight ?? 360);
   if (!d) return "";
   const out: string[] = [];
   for (const f of d.frames)
