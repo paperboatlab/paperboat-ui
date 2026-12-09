@@ -101,6 +101,7 @@ function Page() {
   return (
     <div style={{ width: 800, height: 500, display: "grid" }}>
       <SceneView
+        key={extra.view?.mode ?? "3d"} // the parent remounts it when the view changes
         entities={entities}
         view={{ mode: "3d" }}
         grid
