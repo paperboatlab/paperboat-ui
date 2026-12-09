@@ -59,7 +59,7 @@ test("annotate.css: every mark token is a kit token or a measure a kit part alre
   assert.match(canvas, /\.wire-step \{ stroke-width: 2px/);
   assert.match(canvas, /\.wire-casing \{[^}]*stroke-width: 5px;/);
   assert.match(canvas, /\.wire-target \{[^}]*box-shadow: 0 0 0 2px var\(--surface-panel\)/);
-  assert.match(ui, /\.toast \{ display: flex; gap: 12px;[^}]*padding: 12px 14px; box-shadow: var\(--shadow-1\);/);
+  assert.match(ui, /\.toast \{\s*display: flex; gap: 12px;[^}]*padding: 12px 14px;\s*box-shadow: var\(--shadow-1\);/);
   assert.equal(marks.get("--mark-callout-pad-y"), "12px");
   assert.equal(marks.get("--mark-callout-pad-x"), "14px");
   assert.ok(SCALES.includes(Number(marks.get("--mark-scale")) as never), "the scale is an interface scale");
