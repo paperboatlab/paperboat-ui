@@ -63,7 +63,7 @@
 
 /* the workspace's files over the bay (HubFiles), for an app without a Files panel */
 .bay:has(> .hub-fly) { position: relative; }
-.bay > .hub-fly { position: absolute; height: auto; z-index: 30; left: calc(var(--gutter) - 1px); top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px; max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2); animation: hub-fly-in 180ms var(--ease) backwards; }
+.bay > .hub-fly { position: absolute; height: auto; z-index: var(--z-overlay); left: calc(var(--gutter) - 1px); top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px; max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2); animation: hub-fly-in 180ms var(--ease) backwards; }
 @keyframes hub-fly-in { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { .hub-fly { animation: hub-fly-fade 120ms linear both; } @keyframes hub-fly-fade { from { opacity: 0; } } }
 .hub-fly-head { display: flex; align-items: center; gap: 8px; height: var(--panel-head-height); padding: 0 6px 0 var(--panel-pad); flex: none; color: var(--text-muted); }
@@ -100,7 +100,7 @@
 .open-prev .open-warn { display: inline-flex; gap: 6px; align-items: center; }
 
 /* Morph mode (Morph.tsx): the card that carries the window from one app to the next, over everything */
-.morph { position: fixed; inset: 0; z-index: 90; pointer-events: none; }  /* over panels and popovers, under dialogs (100) */
+.morph { position: fixed; inset: 0; z-index: var(--z-morph); pointer-events: none; }
 .morph.whole { background: var(--surface-panel); }  /* the window's frame, as round the bay */
 /* the card grows from and lands in the bay the run notch (Notch.tsx) sits in: the notch hides till it is done */
 body:has(> .morph) .notch { visibility: hidden; }

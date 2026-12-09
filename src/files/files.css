@@ -17,9 +17,9 @@
 .file-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-row .k { margin-left: auto; font-size: var(--size-3xs); color: var(--text-muted); }
 .files-empty { margin: 0; padding: var(--space-3); font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
-.file-menu-scrim { position: fixed; inset: 0; z-index: 119; }
+.file-menu-scrim { position: fixed; inset: 0; z-index: calc(var(--z-context) - 1); }
 .file-menu {
-  position: fixed; z-index: 120; min-width: 200px; padding: 5px;
+  position: fixed; z-index: var(--z-context); min-width: 200px; padding: 5px;
   display: flex; flex-direction: column;
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
   box-shadow: var(--shadow-1);
