@@ -482,16 +482,16 @@ test("serverFetch: a server with no event stream that stopped (nothing answers, 
     return new Response("{}", { headers: { [SERVER_HEADER]: "one" } });
   }) as typeof fetch;
   let told = 0;
-  const unwatch = onServerReplaced(() => told++, "page-b4");
+  const unwatch = onServerReplaced(() => told++, "/page-b4");
   try {
-    await serverFetch("/api/poll", {}, "page-b4");
+    await serverFetch("/api/poll", {}, "/page-b4");
     up = false;
-    await assert.rejects(serverFetch("/api/poll", {}, "page-b4"));
+    await assert.rejects(serverFetch("/api/poll", {}, "/page-b4"));
     await sleep(500);
     assert.equal(told, 0, "not at the first refusal: it asks again for a second first");
     await decided();
     assert.equal(told, 1, "the window is told");
-    assert.equal(serverStopped("page-b4"), true, "it stopped, nobody took its place");
+    assert.equal(serverStopped("/page-b4"), true, "it stopped, nobody took its place");
   } finally {
     globalThis.fetch = real;
     unwatch();
@@ -506,17 +506,17 @@ test("serverFetch: a refusal of half a second is the same server coming back, no
     return new Response("{}", { headers: { [SERVER_HEADER]: "one" } });
   }) as typeof fetch;
   let told = 0;
-  const unwatch = onServerReplaced(() => told++, "page-b4b");
+  const unwatch = onServerReplaced(() => told++, "/page-b4b");
   try {
-    await serverFetch("/api/poll", {}, "page-b4b");
+    await serverFetch("/api/poll", {}, "/page-b4b");
     up = false;
-    await assert.rejects(serverFetch("/api/poll", {}, "page-b4b"));
+    await assert.rejects(serverFetch("/api/poll", {}, "/page-b4b"));
     await sleep(400);
     up = true;
     await decided();
     assert.equal(told, 0);
-    assert.equal(serverReplaced("page-b4b"), false);
-    await serverFetch("/api/poll", {}, "page-b4b");
+    assert.equal(serverReplaced("/page-b4b"), false);
+    await serverFetch("/api/poll", {}, "/page-b4b");
   } finally {
     globalThis.fetch = real;
     unwatch();

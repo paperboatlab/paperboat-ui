@@ -363,10 +363,38 @@ export async function serverFetch(input: string, init: RequestInit = {}, url = "
   if (s.replaced) throw new Error("another server answers here now");
   const headers = new Headers(init.headers);
   if (s.id !== undefined) headers.set(SERVER_HEADER, s.id);
-  const r = await fetch(input, { ...init, headers });
+  let r: Response;
+  try {
+    r = await fetch(input, { ...init, headers });
+  } catch (e) {
+    if ((e as Error)?.name !== "AbortError") askIfStopped(url);
+    throw e;
+  }
   const id = r.headers.get(SERVER_HEADER);
   if (id && !heardServer(url, id)) throw new Error("another server answers here now");
   return r;
+}
+
+/** The servers asked, now, whether they stopped (askIfStopped). */
+const asking = new Set<string>();
+
+/** A request to the page's server at `url` that nothing answered: a server with no event stream (Simplicial's page and
+ *  its station, simplicial QA B4) is otherwise never found stopped, only replaced once another answers. Its address is
+ *  asked again for a second (ASK_MS), as eventStream does: nothing all along is a server that stopped (ServerGone says
+ *  so); any answer is the same server back, or another, which the next request's SERVER_HEADER says. Only for a server
+ *  that said who it is, at an address the page can fetch (a path or http). */
+function askIfStopped(url: string) {
+  const s = serverAt(url);
+  if (s.id === undefined || s.replaced || asking.has(url) || !/^(\/|https?:)/.test(url)) return;
+  asking.add(url);
+  const until = Date.now() + ASK_MS;
+  const ask = () =>
+    void answerAt(url).then((what) => {
+      if (what === "nothing" && Date.now() < until && !s.replaced) return void setTimeout(ask, ASK_EVERY_MS);
+      asking.delete(url);
+      if (what === "nothing") replace(url, true);
+    });
+  ask();
 }
 
 /** Who answers at `url`, a server's WebSocket, once the page's own socket to it ended and won't come back (Articula's):
