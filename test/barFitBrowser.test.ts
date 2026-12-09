@@ -10,15 +10,16 @@ import { build } from "esbuild";
 // the full bar, the page is pixel for pixel the one without useBarFit; at 720, 560 and 480 px the bar without it has
 // keys past its edge (or the page scrolls sideways), and with it every key is inside the bar and nothing scrolls, loaded
 // at that width or narrowed to it, the window keys following their room. An
-// icon-only key names itself in the kit's tooltip (its name and keys, no native title); Alt or F10 opens the Menu key.
+// icon-only key names itself in the kit's tooltip (its name and keys, no native title); Alt or F10 opens the Menu key. At
+// every interface scale a window fits as a Normal one with its room does.
 // BAR_SHOTS=<dir> saves the screenshots, before (without) and after (with). Skipped where no Chromium is installed.
 const browser = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"]
   .find((b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0);
 
 /** Every key in view in the bar, and how far past the bar's inner edge the furthest ends; the page's sideways scroll. */
 const MEASURE = `(() => {
-  const bar = document.querySelector(".win > .bar"), r = bar.getBoundingClientRect(), s = getComputedStyle(bar);
-  const edge = r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight);
+  const bar = document.querySelector(".win > .bar"), r = bar.getBoundingClientRect(), s = getComputedStyle(bar), zoom = r.width / bar.offsetWidth;
+  const edge = r.right - (parseFloat(s.borderRightWidth) + parseFloat(s.paddingRight)) * zoom;
   const keys = [...bar.querySelectorAll("button, .window-keys-room"), ...document.querySelectorAll(".window-keys button")].filter((k) => k.checkVisibility());
   const past = keys.filter((k) => k.getBoundingClientRect().right > Math.min(edge, innerWidth) + 0.5).map((k) => k.getAttribute("aria-label") || k.className);
   return { past, scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth, fit: bar.dataset.fit ?? "" };
@@ -107,6 +108,27 @@ test("narrow windows: the bar's keys show their icons only so every one fits, an
       assert.deepEqual(m.past, [], `narrowed from 1440 to ${width} (${m.fit}), every key (the window keys too) is inside the bar`);
     }
     assert.equal(await ev('getComputedStyle(document.querySelector(".wm")).display'), "none");
+
+    // every interface scale (scale.ts) in a browser tab, a CSS zoom on the page: a window W px wide at Compact (0.75) has
+    // the room of a Normal one W / 0.75 px wide, so it fits as that one does (paperboat-ui#264: at 1440 px Compact
+    // showed icons only), and at Large (1.25) the room of one W / 1.25 px wide; every key inside the bar at each, down to
+    // the 480 px of room every app fits in (Large at 480 px has 384)
+    const normal = new Map<number, string>();
+    for (const width of [1920, 1440, 1280, 1152, 960, 800, 768, 720, 640, 600, 576, 480]) {
+      await open(width, true);
+      normal.set(width, (await measure()).fit);
+    }
+    for (const scale of [0.75, 1, 1.25]) {
+      for (const width of [1440, 960, 720, 600, 480].filter((w) => w / scale >= 480)) {
+        await open(width, true, "light", `&scale=${scale}`);
+        const m = await measure();
+        assert.deepEqual(m.past, [], `at scale ${scale}, ${width} px: every key is inside the bar (${m.fit})`);
+        assert.equal(m.scroll, 0, `at scale ${scale}, ${width} px: nothing scrolls sideways`);
+        assert.equal(m.fit, normal.get(width / scale), `at scale ${scale}, ${width} px fits as a Normal window ${width / scale} px wide`);
+      }
+    }
+    await open(1440, true, "light", "&scale=0.75");
+    assert.equal((await measure()).fit, "", "Compact at 1440 px: the full bar, its labels");
 
     // the tooltips: a key's name and keys, never a native title; the aria-label stays
     await open(720, true);

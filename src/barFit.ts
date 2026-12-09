@@ -22,10 +22,14 @@ import { useCallback, useEffect, useRef } from "react";
 /** The kit's steps, after an app's folds. */
 export const BAR_FITS = ["icons", "bare"] as const;
 
-/** A part of the bar in its row (not a menu or a peek hung from a key) ends past the bar's inner edge. */
+/** A part of the bar in its row (not a menu or a peek hung from a key) ends past the bar's inner edge. The rects are in
+ *  the window's pixels, its padding in the page's CSS px: at a CSS zoom (a browser tab at Compact or Large, scale.ts)
+ *  the padding is scaled by the zoom the bar is drawn at, else Compact sees too little room and Large too much. */
 function over(bar: HTMLElement): boolean {
   const s = getComputedStyle(bar);
-  const edge = bar.getBoundingClientRect().right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) + 0.5;
+  const r = bar.getBoundingClientRect();
+  const zoom = bar.offsetWidth ? r.width / bar.offsetWidth : 1;
+  const edge = r.right - (parseFloat(s.borderRightWidth) + parseFloat(s.paddingRight)) * zoom + 0.5;
   return [...bar.children].some((c) => {
     const p = getComputedStyle(c).position;
     return p !== "absolute" && p !== "fixed" && c.getBoundingClientRect().right > edge;
