@@ -5,7 +5,10 @@
 
 /* the blocks a toolkit adds, by name */
 .tk-blocks { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--space-3) var(--space-4); }
-.tk-blocks code { font: var(--size-2xs) var(--font-mono); padding: 2px 6px; border-radius: var(--radius-sm); background: var(--surface-sunken); border: 1px solid var(--line); }
+.tk-blocks code {
+  font: var(--size-2xs) var(--font-mono); padding: 2px 6px; border-radius: var(--radius-sm);
+  background: var(--surface-sunken); border: 1px solid var(--line);
+}
 
 /* its README, as GitHub renders it */
 .tk-readme { padding: var(--space-1) var(--space-4) var(--space-3); font-size: var(--size-sm); overflow-wrap: anywhere; }
@@ -15,11 +18,18 @@
 .tk-readme a { color: var(--accent-text); text-decoration: none; }
 .tk-readme a:hover { text-decoration: underline; }
 .tk-readme code { font: 0.9em var(--font-mono); }
-.tk-readme pre { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); overflow: auto; font-size: var(--size-xs); }
+.tk-readme pre {
+  background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3); overflow: auto; font-size: var(--size-xs);
+}
 .tk-readme img { max-width: 100%; }
 
 /* the blocks as cards: the search, a section per toolkit, the grid */
-.tk-search { flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-sunken); color: var(--text-muted); }
+.tk-search {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 var(--space-3);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-sunken);
+  color: var(--text-muted);
+}
 .tk-search:focus-within { border-color: var(--line-strong); }
 .tk-search input { all: unset; flex: 1; min-width: 0; font: var(--size-md) var(--font-sans); color: var(--text); }
 .tk-search input::placeholder { color: var(--text-muted); }
@@ -28,16 +38,30 @@
 .tk-section-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 10px 2px var(--space-2); font: inherit; }
 .tk-section-head small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .tk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: var(--space-2); }
-.tk-block { display: flex; gap: var(--space-3); padding: 10px var(--space-3); min-height: 76px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer; transition: background var(--motion), box-shadow var(--motion); }
-.tk-block[aria-selected="true"] { background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); box-shadow: 0 0 0 1px var(--accent-select); border-color: transparent; }
+.tk-block {
+  display: flex; gap: var(--space-3); padding: 10px var(--space-3); min-height: 76px; border: 1px solid var(--line);
+  border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer;
+  transition: background var(--motion), box-shadow var(--motion);
+}
+.tk-block[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised));
+  box-shadow: 0 0 0 1px var(--accent-select); border-color: transparent;
+}
 .tk-block[draggable="true"]:active { cursor: grabbing; }
-.tk-plate { flex: none; width: 52px; height: 46px; display: grid; place-items: center; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-panel); color: var(--text-muted); }
+.tk-plate {
+  flex: none; width: 52px; height: 46px; display: grid; place-items: center; padding: 3px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-panel);
+  color: var(--text-muted);
+}
 .tk-plate svg.icon-art { width: 100%; height: 100%; }
 .tk-plate .glyph { width: 30px; height: 30px; }
 .tk-block-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tk-block-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tk-block-name b { font-weight: 600; font-size: var(--size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-block-text p { margin: 0; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tk-block-text p {
+  margin: 0; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .tk-ports { margin-top: auto; display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .tk-ports code { min-width: 0; font: var(--size-3xs) var(--font-mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-ports small { margin-left: auto; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }

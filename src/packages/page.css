@@ -7,18 +7,27 @@
 .pp-list > [role="group"] { display: flex; flex-direction: column; gap: 2px; }
 .pp-group { padding: var(--space-3) var(--space-2) var(--space-1); font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .pp-empty { margin: 0; padding: var(--space-4) var(--space-2); color: var(--text-muted); font-size: var(--size-xs); }
-.pp-row { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: var(--space-2); border-radius: var(--radius-md); cursor: pointer; border: 1px solid transparent; }
+.pp-row {
+  display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: var(--space-2);
+  border-radius: var(--radius-md); cursor: pointer; border: 1px solid transparent;
+}
 .pp-row:hover { background: var(--row-hover); }
 .pp-row[aria-selected="true"] { background: var(--surface-raised); border-color: var(--line); }
 .pp-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pp-row-name { min-width: 0; }
 .pp-row b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp-row small { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-row small {
+  font: var(--size-2xs) var(--font-mono); color: var(--text-muted); display: block; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
 .pp-end { display: inline-flex; align-items: center; gap: 5px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
 .pp-end.update { color: var(--accent-text); }
 
 /* the icon: the package's own image, else the generic package glyph in a tile; dashed while not installed */
-.pp-icon { width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--text); background: var(--surface-sunken); border: 1px solid var(--line); flex: none; overflow: hidden; }
+.pp-icon {
+  width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--text);
+  background: var(--surface-sunken); border: 1px solid var(--line); flex: none; overflow: hidden;
+}
 .pp-icon.big { width: 44px; height: 44px; border-radius: var(--radius-lg); }
 .pp-icon.app { background: none; border: 0; border-radius: 0; }  /* an app's mark or icon: its own tile and corner */
 .pp-icon.app.absent img { opacity: 0.55; filter: grayscale(1); }  /* not installed, as a package's own icon */
@@ -46,20 +55,29 @@
 
 /* the add-ons: where each goes, its name, its version */
 .pp-addons { width: 100%; border-collapse: collapse; }
-.pp-addons th { font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); text-align: left; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pp-addons th {
+  font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); text-align: left;
+  padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); white-space: nowrap;
+}
 .pp-addons td { padding: 7px var(--space-4); border-bottom: 1px solid var(--line); white-space: nowrap; }
 .pp-addons tr:last-child td { border-bottom: 0; }
 .pp-addons .v { font: var(--size-xs) var(--font-mono); }
 .pp-addons tr.waiting td { color: var(--text-muted); }
 
 /* an example, with the icon of the app it opens in */
-.pp-example { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 9px var(--space-4); border-bottom: 1px solid var(--line); }
+.pp-example {
+  display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 9px var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
 .pp-example:last-child { border-bottom: 0; }
 .pp-example b { font-weight: 600; }
 .pp-example small { display: block; color: var(--text-muted); font-size: var(--size-2xs); }
 
 /* the facts: Needs, Source, Installed, Pinned by, Used by */
-.pp-facts { display: grid; grid-template-columns: 120px 1fr; gap: 7px var(--space-3); padding: var(--space-3) var(--space-4); margin: 0; font-size: var(--size-2xs); }
+.pp-facts {
+  display: grid; grid-template-columns: 120px 1fr; gap: 7px var(--space-3); padding: var(--space-3) var(--space-4);
+  margin: 0; font-size: var(--size-2xs);
+}
 .pp-fact { display: contents; }
 .pp-facts dt { color: var(--text-muted); }
 .pp-facts dd { margin: 0; font: var(--size-2xs) var(--font-mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -72,23 +90,36 @@
 
 /* package doctor's findings */
 .pp-doctor { display: flex; flex-direction: column; }
-.pp-finding { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
+.pp-finding {
+  display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
 .pp-finding:last-child { border-bottom: 0; }
 .pp-finding .pb-icon { width: 14px; height: 14px; margin-top: 2px; color: var(--danger-text); }
 .pp-finding.fixed .pb-icon { color: var(--text-muted); }
 .pp-finding b { display: block; font-weight: 500; font-size: var(--size-xs); }
 .pp-finding small { display: block; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
-.pp-doctor-quiet { margin: 0; padding: var(--space-3) var(--space-4); display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--size-xs); }
+.pp-doctor-quiet {
+  margin: 0; padding: var(--space-3) var(--space-4); display: flex; align-items: center; gap: var(--space-2);
+  color: var(--text-muted); font-size: var(--size-xs);
+}
 .pp-doctor-quiet .pb-icon { width: 14px; height: 14px; }
 
 /* What a file needs (NeedsNotice, paperboat#259): ExampleBanner's line (raised surface, line, --radius-lg) with a row
    per need; warnings are ink, only a refusal red (parts.css) */
-.needs-notice { flex: none; box-sizing: border-box; container-type: inline-size; min-width: 0; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--text-muted); font: var(--size-2xs) / 1.4 var(--font-sans); }
+.needs-notice {
+  flex: none; box-sizing: border-box; container-type: inline-size; min-width: 0; background: var(--surface-raised);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--text-muted);
+  font: var(--size-2xs) / 1.4 var(--font-sans);
+}
 .needs-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); flex-wrap: wrap; }
 .needs-head p { flex: 1 1 22em; min-width: 0; margin: 0; }
 .needs-head b { color: var(--text); font-weight: 600; margin-right: var(--space-1); }
 .needs-mark { width: 14px; height: 14px; color: var(--text); flex: none; }
-.needs-row { display: grid; grid-template-columns: 16px 13em 1fr auto; gap: var(--space-3); align-items: center; padding: 6px var(--space-2) 6px var(--space-3); border-top: 1px solid var(--line); }
+.needs-row {
+  display: grid; grid-template-columns: 16px 13em 1fr auto; gap: var(--space-3); align-items: center;
+  padding: 6px var(--space-2) 6px var(--space-3); border-top: 1px solid var(--line);
+}
 .needs-row > .pb-icon { width: 14px; height: 14px; color: var(--text); }
 .needs-row.ok > .pb-icon, .needs-row.done > .pb-icon { color: var(--accent-text); }
 .needs-row.failed > .pb-icon, .needs-row.failed .needs-why { color: var(--danger-text); }
@@ -101,7 +132,10 @@
 
 /* Make a package (MakePackageDialog) */
 .dialog.make-package { width: min(760px, 94vw); }
-.make-body { display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); font-size: var(--size-xs); max-height: 70vh; overflow: auto; }
+.make-body {
+  display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-4);
+  font-size: var(--size-xs); max-height: 70vh; overflow: auto;
+}
 .make-lead, .make-hint { margin: 0; color: var(--text-muted); }
 .make-hint { font-size: var(--size-2xs); margin: -6px 0 0 calc(110px + var(--space-3)); }
 .make-hint.error { color: var(--danger-text); }
@@ -110,11 +144,18 @@
 .make-field > span:first-child { color: var(--text-muted); font-size: var(--size-2xs); }
 .make-field.top > span:first-child { padding-top: 6px; }
 /* Name is the kit's .well (its focus ring, .error when the name can't be one), the field's whole width */
-.make-taken { display: flex; gap: 8px; align-items: flex-start; margin-left: calc(110px + var(--space-3)); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); font-size: var(--size-2xs); color: var(--text-muted); }
+.make-taken {
+  display: flex; gap: 8px; align-items: flex-start; margin-left: calc(110px + var(--space-3)); padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised);
+  font-size: var(--size-2xs); color: var(--text-muted);
+}
 .make-taken .pb-icon { width: 14px; height: 14px; color: var(--text); flex: none; margin-top: 1px; }  /* a warning: ink, never red */
 .make-taken p { margin: 0; }
 .make-taken b { display: block; color: var(--text); font-weight: 600; }
-.make-files { background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.make-files {
+  background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 6px;
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
 .make-from { display: flex; gap: 8px; align-items: center; padding: 2px 4px 6px; }
 .make-becomes { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
 .make-becomes th, .make-becomes td { padding-left: var(--space-3); padding-right: var(--space-3); }

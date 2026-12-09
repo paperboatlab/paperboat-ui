@@ -1,22 +1,37 @@
 /* The one file workflow (agent-docs/rebrand/apps/files): the Start page, the workspace well, the dialogs. */
 
 /* the Start page, in the bay's card while there is no workspace: what to open, and Recent */
-.start-page { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 560px); justify-content: center; align-content: safe center; gap: 56px; padding: 40px; }
+.start-page {
+  flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 560px);
+  justify-content: center; align-content: safe center; gap: 56px; padding: 40px;
+}
 .start-page.over { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
 .start-page h2 { margin: 0 0 6px; font: 600 22px var(--font-display); }
 .start-page p { margin: 0 0 20px; color: var(--text-muted); font-size: var(--size-sm); }
 .start-acts { display: flex; flex-direction: column; gap: 8px; }
 .start-acts .key { height: 36px; justify-content: flex-start; }
 .start-acts .key kbd { margin-left: auto; }
-.start-drop { margin-top: 22px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); text-align: center; color: var(--text-muted); font-size: var(--size-2xs); }
+.start-drop {
+  margin-top: 22px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg);
+  text-align: center; color: var(--text-muted); font-size: var(--size-2xs);
+}
 .start-group + .start-group { margin-top: 16px; }
-.start-glab { display: flex; gap: 8px; margin: 0 0 8px; font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.start-glab {
+  display: flex; gap: 8px; margin: 0 0 8px; font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-muted);
+}
 .start-glab span { margin-left: auto; text-transform: none; letter-spacing: 0; }
-.start-rec { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 8px; border-radius: var(--radius-md); cursor: pointer; }
+.start-rec {
+  all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 10px; align-items: center; padding: 7px 8px; border-radius: var(--radius-md); cursor: pointer;
+}
 .start-rec:hover { background: color-mix(in srgb, var(--surface-raised) 60%, transparent); }
 .start-rec:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .start-rec b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.start-rec small { display: block; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.start-rec small {
+  display: block; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
 .start-rec em { font: normal var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .start-none { color: var(--text-muted); font-size: var(--size-2xs); }
 /* an open on its way (useOpening): the chosen entry says so, the others wait; a failure is said in place */
@@ -36,7 +51,12 @@
 
 /* the workspace well: after the menu bar, a folder or a hub */
 .ws-well-wrap { position: relative; display: inline-flex; align-items: center; gap: 6px; }
-.ws-well { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 150px; max-width: 280px; padding: 0 9px 0 10px; background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md); font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer; white-space: nowrap; }
+.ws-well {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 30px;
+  min-width: 150px; max-width: 280px; padding: 0 9px 0 10px; background: var(--surface-well);
+  box-shadow: var(--well-shadow); border-radius: var(--radius-md); font: var(--size-sm) var(--font-sans);
+  color: var(--text); cursor: pointer; white-space: nowrap;
+}
 .ws-well:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ws-well[aria-expanded="true"] { box-shadow: var(--well-shadow), 0 0 0 1px var(--line-strong); }
 .ws-well .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -48,7 +68,11 @@
 .ws-menu { position: absolute; left: 0; top: calc(100% + 6px); width: 300px; }
 /* the well's glyph as its own key, Files (paperboat-ui#129): the name and chevron stay the menu */
 .ws-well-wrap:has(> .ws-files) { gap: 1px; }
-.ws-files { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 30px; background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md) 0 0 var(--radius-md); color: var(--text-muted); cursor: pointer; }
+.ws-files {
+  all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 30px;
+  background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md) 0 0 var(--radius-md);
+  color: var(--text-muted); cursor: pointer;
+}
 .ws-files:hover { color: var(--text); background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface-well)); }
 .ws-files:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
@@ -63,11 +87,22 @@
 
 /* the workspace's files over the bay (HubFiles), for an app without a Files panel */
 .bay:has(> .hub-fly) { position: relative; }
-.bay > .hub-fly { position: absolute; height: auto; z-index: var(--z-overlay); left: calc(var(--gutter) - 1px); top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px; max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2); animation: hub-fly-in 180ms var(--ease) backwards; }
+.bay > .hub-fly {
+  position: absolute; height: auto; z-index: var(--z-overlay); left: calc(var(--gutter) - 1px);
+  top: calc(var(--gutter) - 1px); bottom: calc(var(--gutter) - 1px); width: 272px;
+  max-width: calc(100% - 2 * var(--gutter)); display: flex; flex-direction: column; box-shadow: var(--shadow-2);
+  animation: hub-fly-in 180ms var(--ease) backwards;
+}
 @keyframes hub-fly-in { from { opacity: 0; transform: translateX(-12px); } }
 @media (prefers-reduced-motion: reduce) { .hub-fly { animation: hub-fly-fade 120ms linear both; } @keyframes hub-fly-fade { from { opacity: 0; } } }
-.hub-fly-head { display: flex; align-items: center; gap: 8px; height: var(--panel-head-height); padding: 0 6px 0 var(--panel-pad); flex: none; color: var(--text-muted); }
-.hub-fly-head b { font: 600 var(--size-md) var(--font-display); color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-fly-head {
+  display: flex; align-items: center; gap: 8px; height: var(--panel-head-height); padding: 0 6px 0 var(--panel-pad);
+  flex: none; color: var(--text-muted);
+}
+.hub-fly-head b {
+  font: 600 var(--size-md) var(--font-display); color: var(--text); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
 .hub-fly-head .key { margin-left: auto; }
 .hub-fly-foot { margin: 0; padding: 8px var(--panel-pad); border-top: 1px solid var(--line); font-size: var(--size-2xs); color: var(--text-muted); flex: none; }
 /* what steps past it: the canvas tools at the card's foot */
@@ -75,7 +110,11 @@
 .switch-mark { width: 16px; height: 16px; border-radius: 4px; }
 
 /* menus: a head line, a submenu (one level), why an item can't run at the right */
-.menu-head { display: flex; align-items: center; gap: 8px; margin: -5px -5px 5px; padding: 8px 15px 7px; border-bottom: 1px solid var(--line); font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+.menu-head {
+  display: flex; align-items: center; gap: 8px; margin: -5px -5px 5px; padding: 8px 15px 7px;
+  border-bottom: 1px solid var(--line); font: var(--size-2xs) var(--font-mono); color: var(--text-muted);
+  white-space: nowrap;
+}
 .menu-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menu-sub-wrap { position: relative; }
 .menu-sub-wrap > .menu-item[aria-expanded="true"] { background: var(--surface-sunken); }
@@ -83,7 +122,10 @@
 .menu-sub-chev { color: var(--text-muted); flex: none; }
 .menu-icon-slot { width: 14px; flex: none; }
 .menu-meta.why { font-style: italic; }
-.menu-item .menu-meta { display: block; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item .menu-meta {
+  display: block; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); max-width: 140px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
 /* why an item can't run is all it has to say: whole, on two lines if it must, never cut (articula#209) */
 .menu-item .menu-meta.why { max-width: 240px; overflow: visible; white-space: normal; text-align: right; line-height: 1.35; }
 .menu-item[aria-disabled="true"] .menu-meta.why { opacity: 1; }
@@ -96,7 +138,10 @@
 .ws-path .pb-icon { color: var(--text-muted); flex: none; }
 
 /* the picker: the orphans' group label, a warning in the preview */
-.files-group { padding: 10px 8px 4px; font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.files-group {
+  padding: 10px 8px 4px; font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-muted);
+}
 .open-prev .open-warn { display: inline-flex; gap: 6px; align-items: center; }
 
 /* Morph mode (Morph.tsx): the card that carries the window from one app to the next, over everything */
@@ -106,7 +151,10 @@
 body:has(> .morph) .notch { visibility: hidden; }
 .morph-card { position: absolute; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-bay); overflow: hidden; }
 .morph-fill { position: absolute; inset: 0; background: var(--surface-ground); }
-.morph-mid { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 12px; white-space: nowrap; }
+.morph-mid {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column;
+  align-items: center; gap: 12px; white-space: nowrap;
+}
 .morph-mark { width: 56px; height: 56px; flex: none; }
 .morph-mark img { width: 56px; height: 56px; border-radius: 12px; }
 /* arriving: the seam (the document's own ground) until the card comes up; with reduced motion it stays there */
