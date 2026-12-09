@@ -146,12 +146,8 @@ export function SceneView({
       () => r.camera,
       (ray) => {
         if (onPickRef.current && world.current) {
-          onPickRef.current(
-            entityAt(
-              ray,
-              [...world.current.objects.values()].map((o) => o.obj),
-            ),
-          );
+          const roots = [...world.current.objects.values()].map((o) => o.obj);
+          onPickRef.current(entityAt(ray, roots));
         }
         if (!plotGroup.current || (!onPlotPickRef.current && pickedPoint === undefined)) return;
         const hit = plotPointAt(ray, plotGroup.current);
