@@ -370,6 +370,7 @@ export function ResultsPlot({
         paths: built,
       });
     const yScaleKeys = () => (laned ? [] : yKeys.map((a) => a.scale));
+    let drawStart = 0;
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),
       height: Math.max(1, el.clientHeight),
@@ -387,6 +388,11 @@ export function ResultsPlot({
             () => home(),
           ),
       hooks: {
+        drawClear: [
+          () => {
+            drawStart = performance.now();
+          },
+        ],
         setSelect: [
           (u) => {
             const box = applyBoxZoom(u, yScaleKeys());
@@ -413,10 +419,9 @@ export function ResultsPlot({
         ],
         draw: [
           (u) => {
-            // What the plot shows, for a test or a host that asks: the span drawn.
-            u.root.parentElement
-              ?.closest(".pb-results")
-              ?.setAttribute("data-span", `${u.scales.x.min ?? ""} ${u.scales.x.max ?? ""}`);
+            // What the plot shows, for a test or a host that asks: the span drawn, and how long the draw took.
+            const el = u.root.parentElement?.closest(".pb-results");
+            el?.setAttribute("data-span", `${u.scales.x.min ?? ""} ${u.scales.x.max ?? ""}`);
             const pairs = xyRef.current ?? [];
             const units = (us: string[]) => [...new Set(us)].join(", ");
             const x = mode === "time" ? "s" : mode === "fft" ? "Hz" : units(pairs.map((p) => p.x.unit));
@@ -427,10 +432,12 @@ export function ResultsPlot({
                 ? yKeys
                 : [{ ...y0, unit: mode === "fft" ? "dB" : units(pairs.map((p) => p.y.unit)) }];
             drawUnits(u, shownAxes, x, Y_AXIS, ink);
-            if (mode !== "time") return;
-            drawEvents(u, eventsRef.current, ink);
-            if (cursorsRef.current) drawCursors(u, cursorsRef.current, ink);
-            if (hoverRef.current && !cursorsRef.current) drawHoverLine(u, hoverRef.current.x, ink);
+            if (mode === "time") {
+              drawEvents(u, eventsRef.current, ink);
+              if (cursorsRef.current) drawCursors(u, cursorsRef.current, ink);
+              if (hoverRef.current && !cursorsRef.current) drawHoverLine(u, hoverRef.current.x, ink);
+            }
+            el?.setAttribute("data-draw-ms", (performance.now() - drawStart).toFixed(1));
           },
         ],
       },

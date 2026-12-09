@@ -1,6 +1,6 @@
 // ResultsPlot over 50 million points (resultsBig.page.tsx) stays smooth: each trace is thinned for the screen from its
 // pyramid (min and max per pixel), so a zoom or a pan draws as fast at 50 million points as at five thousand. The
-// frames while the wheel zooms and a drag pans stay short. Skipped where no Chromium is installed.
+// plot's draws while the wheel zooms and a drag pans stay short. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -43,11 +43,17 @@ test("ResultsPlot: fifty million points stay smooth to zoom and pan", {
     await mouse("mouseReleased", cx - 300);
     await sleep(100);
     await c.ev("window.big.recording = false");
-    const frames = (await c.ev<number[]>("window.big.frames")).sort((a, b) => a - b);
-    const p90 = frames[Math.floor(frames.length * 0.9)];
-    console.log(`first draw ${built.toFixed(0)} ms; ${frames.length} frames, 90th percentile ${p90.toFixed(1)} ms`);
-    assert.ok(frames.length > 20, "frames were drawn");
-    assert.ok(p90 < 50, `the 90th percentile frame is ${p90.toFixed(1)} ms`);
+    const p90 = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length * 0.9)];
+    const draws = await c.ev<number[]>("window.big.draws");
+    const frames = await c.ev<number[]>("window.big.frames");
+    // The draws are the plot's own work; the frames also count what else the machine runs (on CI, other tests'
+    // browsers), so they are only logged.
+    console.log(
+      `first draw ${built.toFixed(0)} ms; ${draws.length} draws, 90th percentile ${p90(draws).toFixed(1)} ms; ` +
+        `${frames.length} frames, 90th percentile ${p90(frames).toFixed(1)} ms`,
+    );
+    assert.ok(draws.length > 10, "the plot drew while zoomed and panned");
+    assert.ok(p90(draws) < 40, `the 90th percentile draw is ${p90(draws).toFixed(1)} ms`);
     const s = await span();
     assert.ok(s[1] - s[0] < 999 && s[0] > 0, `zoomed and panned: ${s}`);
     assert.deepEqual(await c.ev("window.big.errors"), []);
