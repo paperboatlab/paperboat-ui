@@ -25,3 +25,18 @@ export {
   type ResultsTableWriter,
   type ResultsValue,
 } from "./resultsWrite.ts";
+export { type CsvSignal, csvHeader, csvResults, signalsCsv } from "./csv.ts";
+export {
+  type Dsres,
+  type DsresVariable,
+  dsresResults,
+  type MatParameter,
+  type MatSignal,
+  type MatValue,
+  matName,
+  readDsres,
+  unitOf,
+  resultsMat,
+  writeMat,
+} from "./mat.ts";
+export { resultsSubset, type ResultsSubsetOptions } from "./resultsExport.ts";

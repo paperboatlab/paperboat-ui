@@ -2,7 +2,7 @@
 // docs/pbr/container.md): one class, with a one-word reason an app can switch on and a message a person can read.
 
 /** Why a container was refused: the words the conformance fixtures use (`not-container`, `path`, `link`, `method`,
- * `version`), and the library's own for what else goes wrong. */
+ * `version`), and the library's own for what else goes wrong (`import`: a CSV or MAT file that can't become one). */
 export type PbrReason =
   | "not-container"
   | "path"
@@ -14,7 +14,8 @@ export type PbrReason =
   | "number"
   | "csv"
   | "missing"
-  | "io";
+  | "io"
+  | "import";
 
 /** An error of the pbr library: `reason` is one word, `needs` the container version a newer file names. */
 export class PbrError extends Error {
