@@ -150,7 +150,7 @@
   --gutter: 14px;                 /* between sections, and around the app */
   --panel-pad: 16px;              /* inside a section */
 
-  --select-outline: 2px solid var(--accent-select); /* a selected block, group, frame or pill (ui-example §05) */
+  --select-outline: 1.5px solid var(--accent); /* a selected block, group, frame or pill: a thin accent line (ui-example §05) */
   --select-offset: 3px;
   --row-hover: color-mix(in srgb, var(--surface-raised) 60%, transparent);  /* a list row under the pointer */
   /* A figure's paper: white unless the figure names its own (JulixPlot's dark theme), whatever the app's theme.
@@ -305,7 +305,7 @@
   --signal-text: var(--accent-text);
   --text-on-signal: var(--text-on-accent);
   --trace-1: var(--accent);
-  --accent-select: color-mix(in srgb, var(--accent) 45%, transparent);  /* selection outline, running edge */
+  --accent-select: color-mix(in srgb, var(--accent) 45%, transparent);  /* a soft accent line: a running edge, a picked row */
 
   /* Modern flat: rounder, on the 4px grid */
   --radius-sm: 4px;      /* tags, chips, the minimap view */
@@ -472,7 +472,7 @@
   --shadow-1: 0 8px 22px rgb(0 0 0 / 0.16); --shadow-2: 0 16px 40px rgb(0 0 0 / 0.18);
   --shadow-up: 0 -8px 24px rgb(0 0 0 / 0.2); --shadow-key: 0 1px 0 rgb(0 0 0 / 0.06);
   --scene-bg: #e3e3df; --scene-grid: #a9a9a3;
-  --select-outline: 2px solid var(--accent-select);
+  --select-outline: 1.5px solid var(--accent);
   --row-hover: color-mix(in srgb, var(--surface-raised) 60%, transparent);
   --trace-1: var(--accent);
   --accent: var(--slate-700); --accent-text: var(--slate-700);
@@ -509,7 +509,7 @@
   --shadow-1: 0 8px 22px rgb(0 0 0 / 0.5); --shadow-2: 0 16px 40px rgb(0 0 0 / 0.6);
   --shadow-up: 0 -8px 24px rgb(0 0 0 / 0.5); --shadow-key: 0 1px 0 rgb(0 0 0 / 0.4);
   --scene-bg: #1d1d1d; --scene-grid: #3c3c3c;
-  --select-outline: 2px solid var(--accent-select);
+  --select-outline: 1.5px solid var(--accent);
   --row-hover: color-mix(in srgb, var(--surface-raised) 60%, transparent);
   --trace-1: var(--accent);
   --accent: var(--slate-300); --accent-text: var(--slate-300);
@@ -1292,7 +1292,7 @@ A = rand(4, 4)
   <li><b>Live status</b>: the travelling border light on a pill (engine, kernel, omc, an app in the launcher).</li>
   <li><b>Running work</b>: the spinner before the word and the running block's outline.</li>
   <li><b>Where you are</b>: the current tab's underline. The rail's current page and a chosen segment rise on raised grey in ink: never a bar beside the item, never a fill.</li>
-  <li><b>What is selected</b>: a soft 2 px outline (the accent at 45 %) set 3 px off a block; a selected wire.</li>
+  <li><b>What is selected</b>: a thin 1.5 px accent outline set 3 px off each block, frame or pill, and no box round the selection once a drag ends; a selected wire in the accent, 2 px, its handle and remove key too.</li>
   <li><b>Live data</b>: Scope trace 1 and a live readout's value.</li>
   <li><b>Focus of attention</b>: the minimap's view, a drop target, a port a wire will join.</li>
   <li><b>Unsaved</b>: the dot after the project name.</li>

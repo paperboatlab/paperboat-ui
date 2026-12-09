@@ -36,10 +36,18 @@ test("the faces follow the rebrand", () => {
   );
   assert.match(
     fs.readFileSync(new URL("../../src/tokens.css", import.meta.url), "utf8"),
-    /--select-outline: 2px solid var\(--accent-select\)/,
-    "selection is a soft outline",
+    /--select-outline: 1\.5px solid var\(--accent\)/,
+    "selection is a thin accent outline",
   );
-  assert.match(css, /--xy-edge-stroke-selected: var\(--line-ink\)/, "a selected wire keeps the ink");
+  assert.match(css, /--xy-edge-stroke-selected: var\(--accent\)/, "a selected wire takes the accent");
+  assert.match(
+    css,
+    /\.react-flow__edge\.selected \.react-flow__edge-path \{ stroke-width: 2px/,
+    "a selected wire is 2 px",
+  );
+  assert.match(css, /\.react-flow__edge\.selected \.wire-arrow \{ fill: var\(--accent\)/, "its arrow takes the accent");
+  assert.match(css, /\.wire-bend \{[^}]*border: 1\.5px solid var\(--accent\)/, "its handle is in the accent");
+  assert.match(css, /\.compact-block:hover \.plate \{ border-color: var\(--line-ink\)/, "hover is ink, not the accent");
   assert.doesNotMatch(css, /\.block-progress/, "a running block has no progress bar");
   assert.match(css, /\.block\.linked \{ border-top: 3px solid var\(--line-ink\)/, "a linked block carries the ink bar");
   assert.match(css, /\.block\.missing \{ border: 1\.5px dashed var\(--danger\)/, "missing is dashed red");
