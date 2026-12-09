@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rotateIcon, rotateSideCW, rotateSideCCW, flipSideX, flipSideY, rotatePlacement, flipPlacement } from "../../src/canvas/geometry.ts";
+import {
+  rotateIcon,
+  rotateSideCW,
+  rotateSideCCW,
+  flipSideX,
+  flipSideY,
+  rotatePlacement,
+  flipPlacement,
+} from "../../src/canvas/geometry.ts";
 import type { IconDef } from "../../src/canvas/types.ts";
 
 test("geometry: rotateSideCW and CCW cycle port sides correctly", () => {
@@ -32,7 +40,15 @@ test("geometry: flipSideX and flipSideY mirror correctly", () => {
 
 test("geometry: rotateIcon rotates graphics and ports", () => {
   const icon: IconDef = {
-    g: [{ t: "line", p: [[0, 50], [100, 50]] }],
+    g: [
+      {
+        t: "line",
+        p: [
+          [0, 50],
+          [100, 50],
+        ],
+      },
+    ],
     ports: [
       { id: "p", side: "left", at: 50 },
       { id: "n", side: "right", at: 50 },
@@ -41,7 +57,15 @@ test("geometry: rotateIcon rotates graphics and ports", () => {
 
   // 90° anticlockwise: horizontal line becomes vertical
   const rot90 = rotateIcon(icon, { rotation: 90 });
-  assert.deepEqual(rot90.g, [{ t: "line", p: [[50, 100], [50, 0]] }]);
+  assert.deepEqual(rot90.g, [
+    {
+      t: "line",
+      p: [
+        [50, 100],
+        [50, 0],
+      ],
+    },
+  ]);
   assert.equal(rot90.ports?.[0].side, "bottom");
   assert.equal(rot90.ports?.[1].side, "top");
 
@@ -52,7 +76,15 @@ test("geometry: rotateIcon rotates graphics and ports", () => {
 
   // Horizontal flip + 180° rotation equals vertical flip (ports move top/bottom if they were on top/bottom)
   const verticalIcon: IconDef = {
-    g: [{ t: "line", p: [[50, 0], [50, 100]] }],
+    g: [
+      {
+        t: "line",
+        p: [
+          [50, 0],
+          [50, 100],
+        ],
+      },
+    ],
     ports: [
       { id: "top_p", side: "top", at: 50 },
       { id: "bot_n", side: "bottom", at: 50 },
@@ -86,4 +118,3 @@ test("geometry: rotatePlacement and flipPlacement maintain D4 symmetry group con
   assert.deepEqual(flipPlacement({ rotation: 90, mirror: false }, "y"), { rotation: 90, mirror: true });
   assert.deepEqual(flipPlacement({ rotation: 270, mirror: false }, "y"), { rotation: 270, mirror: true });
 });
-

@@ -11,13 +11,32 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
-for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
-for (const k of ["addEventListener", "removeEventListener"] as const) Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+for (const k of ["innerWidth", "innerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+for (const k of ["addEventListener", "removeEventListener"] as const)
+  Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/packages-dialogs-test.mjs");
 await build({
-  stdin: { contents: 'export { NeedsNotice, MakePackageDialog } from "./src/packages/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent", loader: { ".css": "empty" },
+  stdin: {
+    contents: 'export { NeedsNotice, MakePackageDialog } from "./src/packages/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
+  loader: { ".css": "empty" },
 });
 const { NeedsNotice, MakePackageDialog } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
@@ -25,22 +44,44 @@ const { createRoot } = await import("react-dom/client");
 
 type Props = Record<string, unknown>;
 async function mount(component: unknown, props: Props) {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   await act(async () => root.render(h(component as never, props as never)));
   const buttons = () => [...host.querySelectorAll<HTMLButtonElement>("button")];
   const key = (words: string) => buttons().find((b) => b.textContent?.includes(words));
-  const click = (el: Element) => act(async () => { el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  const click = (el: Element) =>
+    act(async () => {
+      el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    });
   const rerender = (more: Props) => act(async () => root.render(h(component as never, { ...props, ...more } as never)));
   return { host, root, key, click, rerender, done: () => act(async () => root.unmount()) };
 }
 
-const need = (more: Props) => ({ kind: "toolkit", name: "control", range: "^0.3.1", state: "missing", have: null, from: null, install: null, ...more });
+const need = (more: Props) => ({
+  kind: "toolkit",
+  name: "control",
+  range: "^0.3.1",
+  state: "missing",
+  have: null,
+  from: null,
+  install: null,
+  ...more,
+});
 const control = { package: "control", version: "0.3.1", update: false };
 
 test("the notice: a row per need, Install all from two, and from one where the app says (a hub's)", async () => {
   const said: string[] = [];
-  const two = [need({ install: control }), need({ name: "ibpsa", state: "old", have: "2.1.0", install: { package: "ibpsa", version: "3.0.1", update: true } })];
-  const n = await mount(NeedsNotice, { title: "lift-control.pss needs 2 packages.", needs: two, onInstall: () => {}, onInstallAll: (all: unknown[]) => said.push(`all ${all.length}`), onHide: () => {} });
+  const two = [
+    need({ install: control }),
+    need({ name: "ibpsa", state: "old", have: "2.1.0", install: { package: "ibpsa", version: "3.0.1", update: true } }),
+  ];
+  const n = await mount(NeedsNotice, {
+    title: "lift-control.pss needs 2 packages.",
+    needs: two,
+    onInstall: () => {},
+    onInstallAll: (all: unknown[]) => said.push(`all ${all.length}`),
+    onHide: () => {},
+  });
   assert.equal(n.host.querySelectorAll(".needs-row").length, 2);
   assert.equal(n.host.querySelector(".needs-notice")?.getAttribute("aria-label"), "lift-control.pss needs 2 packages.");
   await n.click(n.key("Install all (2)")!);
@@ -60,11 +101,19 @@ test("the notice: one key per state; Details only on a refusal; × hides it", as
     need({ name: "vision", state: "unknown" }),
     need({ name: "big", state: "newer", have: "1.0.0" }),
     need({ name: "mpc", work: { state: "failed", text: "can't be installed", why: "the CLI's words" } }),
-    need({ name: "opt", install: { package: "opt", version: "0.2.0", update: false }, work: { state: "working", text: "installing opt 0.2.0…" } }),
+    need({
+      name: "opt",
+      install: { package: "opt", version: "0.2.0", update: false },
+      work: { state: "working", text: "installing opt 0.2.0…" },
+    }),
   ];
   const n = await mount(NeedsNotice, {
-    title: "t", needs, onInstall: (r: { name: string }) => said.push(`install ${r.name}`), onFind: (r: { name: string }) => said.push(`find ${r.name}`),
-    onDetails: (r: { name: string }) => said.push(`details ${r.name}`), onHide: () => said.push("hide"),
+    title: "t",
+    needs,
+    onInstall: (r: { name: string }) => said.push(`install ${r.name}`),
+    onFind: (r: { name: string }) => said.push(`find ${r.name}`),
+    onDetails: (r: { name: string }) => said.push(`details ${r.name}`),
+    onHide: () => said.push("hide"),
   });
   const row = (name: string) => n.host.querySelector(`.needs-row[data-need="${name}"]`)!;
   const keys = (name: string) => [...row(name).querySelectorAll("button")].map((b) => b.textContent);
@@ -85,9 +134,16 @@ test("the notice: one key per state; Details only on a refusal; × hides it", as
 });
 
 test("the notice: nothing while every need is met, and the name column one width (the words line up)", async () => {
-  const n = await mount(NeedsNotice, { title: "t", needs: [need({ state: "ok", have: "0.3.1" })], onInstall: () => {}, onHide: () => {} });
+  const n = await mount(NeedsNotice, {
+    title: "t",
+    needs: [need({ state: "ok", have: "0.3.1" })],
+    onInstall: () => {},
+    onHide: () => {},
+  });
   assert.equal(n.host.innerHTML, "");
-  await n.rerender({ needs: [need({ install: control }), need({ name: "a-very-long-toolkit-name", range: "^10.20.30" })] });
+  await n.rerender({
+    needs: [need({ install: control }), need({ name: "a-very-long-toolkit-name", range: "^10.20.30" })],
+  });
   const what = [...n.host.querySelectorAll(".needs-what")];
   assert.equal(what.length, 2);
   assert.equal(what[1].getAttribute("title"), "a-very-long-toolkit-name ^10.20.30", "cut short, whole on hover");
@@ -98,10 +154,23 @@ const file = (p: string, takes: string | null, chosen = true) => ({ path: p, tak
 function makeProps(more: Props = {}) {
   const said: string[] = [];
   const props: Props = {
-    files: [file("level-controller.pss", "Subsystems"), file("flow.csv", null, false)], onToggle: (p: string) => said.push(`toggle ${p}`),
-    name: "mytools", onName: (v: string) => said.push(`name ${v}`), becomes: [{ goesTo: "Subsystems · Simplicial", name: "mytools/level-controller", from: "1 .pss" }],
-    licence: "CC-BY-4.0", onLicence: () => {}, hub: "Pump study", where: "hub", onWhere: (w: string) => said.push(`where ${w}`), folder: "~/Packages",
-    onPickFolder: () => {}, installNow: true, onInstallNow: (on: boolean) => said.push(`now ${on}`), onMake: () => said.push("make"), onClose: () => {}, ...more,
+    files: [file("level-controller.pss", "Subsystems"), file("flow.csv", null, false)],
+    onToggle: (p: string) => said.push(`toggle ${p}`),
+    name: "mytools",
+    onName: (v: string) => said.push(`name ${v}`),
+    becomes: [{ goesTo: "Subsystems · Simplicial", name: "mytools/level-controller", from: "1 .pss" }],
+    licence: "CC-BY-4.0",
+    onLicence: () => {},
+    hub: "Pump study",
+    where: "hub",
+    onWhere: (w: string) => said.push(`where ${w}`),
+    folder: "~/Packages",
+    onPickFolder: () => {},
+    installNow: true,
+    onInstallNow: (on: boolean) => said.push(`now ${on}`),
+    onMake: () => said.push("make"),
+    onClose: () => {},
+    ...more,
   };
   return { props, said };
 }
@@ -112,9 +181,20 @@ test("make: the name focused and selected in the kit's well; Make only with a fi
   const name = d.host.querySelector<HTMLInputElement>("label.well input")!;
   assert.equal(document.activeElement, name, "the name first, as the mockup opens");
   assert.deepEqual([name.selectionStart, name.selectionEnd], [0, "mytools".length]);
-  assert.equal(d.host.querySelector(".dialog h2")?.textContent, "Make a package from 1 file", "the files something takes");
+  assert.equal(
+    d.host.querySelector(".dialog h2")?.textContent,
+    "Make a package from 1 file",
+    "the files something takes",
+  );
   // after Add files…: the files listed that something takes but not chosen aren't counted (review of julix#125)
-  await d.rerender({ files: [file("level-controller.pss", "Subsystems"), file("tank.pss", "Subsystems", false), file("fit.jl", "Julia package", false), file("flow.csv", null, false)] });
+  await d.rerender({
+    files: [
+      file("level-controller.pss", "Subsystems"),
+      file("tank.pss", "Subsystems", false),
+      file("fit.jl", "Julia package", false),
+      file("flow.csv", null, false),
+    ],
+  });
   assert.equal(d.host.querySelector(".dialog h2")?.textContent, "Make a package from 1 file", "the chosen ones only");
   await d.rerender({ files: props.files });
   const make = () => d.key("Make package")!;
@@ -144,12 +224,24 @@ test("make: a file nothing takes is greyed and never chosen; the taken warning; 
   const { props, said } = makeProps({ taken: "paperboat-index", name: "control" });
   const d = await mount(MakePackageDialog, props);
   const boxes = [...d.host.querySelectorAll<HTMLInputElement>(".choice-row input[type=checkbox]")];
-  assert.deepEqual(boxes.map((b) => [b.checked, b.disabled]), [[true, false], [false, true]]);
+  assert.deepEqual(
+    boxes.map((b) => [b.checked, b.disabled]),
+    [
+      [true, false],
+      [false, true],
+    ],
+  );
   assert.match(d.host.querySelector(".choice-row.none")!.textContent!, /nothing takes \.csv/);
-  assert.match(d.host.querySelector(".make-taken")!.textContent!, /A package named control is installed.*from paperboat-index · yours would be a second control/);
+  assert.match(
+    d.host.querySelector(".make-taken")!.textContent!,
+    /A package named control is installed.*from paperboat-index · yours would be a second control/,
+  );
   const radios = [...d.host.querySelectorAll<HTMLInputElement>(".make-where input[type=radio]")];
   assert.equal(radios.length, 2);
-  assert.ok(radios.every((r) => r.name === "make-where"), "one name: one tab stop, the arrows between them");
+  assert.ok(
+    radios.every((r) => r.name === "make-where"),
+    "one name: one tab stop, the arrows between them",
+  );
   await d.click(radios[1]);
   const words = d.host.querySelector("label.make-install")!;
   await d.click(words);
@@ -159,13 +251,26 @@ test("make: a file nothing takes is greyed and never chosen; the taken warning; 
 
 test("make from the Launcher: no count in the title, the files under their folders, the picker above them", async () => {
   const { props } = makeProps({
-    launcher: true, from: h("span", { className: "picker" }, "Pump study"),
-    files: [file("lib/level-controller.pss", "Subsystems"), file("lib/tank.pss", "Subsystems"), file("src/fit.jl", "Julia package"), file("data/flow.csv", null, false)],
+    launcher: true,
+    from: h("span", { className: "picker" }, "Pump study"),
+    files: [
+      file("lib/level-controller.pss", "Subsystems"),
+      file("lib/tank.pss", "Subsystems"),
+      file("src/fit.jl", "Julia package"),
+      file("data/flow.csv", null, false),
+    ],
   });
   const d = await mount(MakePackageDialog, props);
   assert.equal(d.host.querySelector(".dialog h2")?.textContent, "Make a package");
   assert.ok(d.host.querySelector(".make-files > .make-from .picker"), "the hub chooser first");
-  const groups = [...d.host.querySelectorAll(".choice-set")].map((g) => [g.getAttribute("aria-label"), [...g.querySelectorAll(".choice-head")].map((p) => p.textContent)]);
-  assert.deepEqual(groups, [["lib", ["level-controller.pss", "tank.pss"]], ["src", ["fit.jl"]], ["data", ["flow.csv"]]]);
+  const groups = [...d.host.querySelectorAll(".choice-set")].map((g) => [
+    g.getAttribute("aria-label"),
+    [...g.querySelectorAll(".choice-head")].map((p) => p.textContent),
+  ]);
+  assert.deepEqual(groups, [
+    ["lib", ["level-controller.pss", "tank.pss"]],
+    ["src", ["fit.jl"]],
+    ["data", ["flow.csv"]],
+  ]);
   await d.done();
 });

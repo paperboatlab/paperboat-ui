@@ -20,11 +20,23 @@ export type ConfigStore = {
 export type ConfigFile = { path: string; error?: string };
 
 const KEYS: Record<string, keyof EditorSettings> = {
-  theme: "theme", font: "font", font_size: "fontSize", line_height: "lineHeight", tab_size: "tabSize",
-  wrap: "wrap", autocomplete: "autocomplete", brackets: "brackets", lint: "lint", keymap: "keymap", preview_tabs: "previewTabs",
+  theme: "theme",
+  font: "font",
+  font_size: "fontSize",
+  line_height: "lineHeight",
+  tab_size: "tabSize",
+  wrap: "wrap",
+  autocomplete: "autocomplete",
+  brackets: "brackets",
+  lint: "lint",
+  keymap: "keymap",
+  preview_tabs: "previewTabs",
 };
 /** The values a string setting may take; another falls back to the default. */
-const CHOICES: Partial<Record<keyof EditorSettings, string[]>> = { font: ["mono", "system", "serif"], keymap: ["standard", "vim", "helix"] };
+const CHOICES: Partial<Record<keyof EditorSettings, string[]>> = {
+  font: ["mono", "system", "serif"],
+  keymap: ["standard", "vim", "helix"],
+};
 // theme.tsx's THEMES, kept here so this file loads without JSX (the tests run it in Node)
 const THEMES: readonly Theme[] = ["light", "dark", "system"];
 const PALETTE_KEYS = Object.keys(EDITOR_THEMES[0].light!) as (keyof EditorPalette)[];
@@ -40,7 +52,8 @@ function clean(raw: Record<string, unknown>, themes: unknown = raw.themes): Edit
     (out as Record<string, unknown>)[key] = v;
   }
   // a retired built-in (ink, colour, paper, …) falls back to the default; a user theme of that name is kept
-  if (!EDITOR_THEMES.some((t) => t.id === out.theme) && !(isObject(themes) && out.theme in themes)) out.theme = DEFAULT_EDITOR_SETTINGS.theme;
+  if (!EDITOR_THEMES.some((t) => t.id === out.theme) && !(isObject(themes) && out.theme in themes))
+    out.theme = DEFAULT_EDITOR_SETTINGS.theme;
   return out;
 }
 
@@ -58,7 +71,8 @@ export function readConfig(text: string): AppConfig {
     const spec: ThemeSpec = {};
     if (typeof t.base === "string") spec.base = t.base;
     if (typeof t.dark === "boolean") spec.dark = t.dark;
-    for (const k of PALETTE_KEYS) if (k !== "dark" && typeof t[snake(k)] === "string") (spec as Record<string, unknown>)[k] = t[snake(k)];
+    for (const k of PALETTE_KEYS)
+      if (k !== "dark" && typeof t[snake(k)] === "string") (spec as Record<string, unknown>)[k] = t[snake(k)];
     themes[name] = spec;
   }
   const settings = clean(raw, themes);
@@ -95,7 +109,9 @@ keymap = ${JSON.stringify(t.keymap)}  # standard, vim or helix
 preview_tabs = ${t.preview_tabs}  # a file opened to look at it shows in one italic tab, the next one takes its place
 
 # Your own theme: start from a built-in (base) and change any colour; then set theme = "mine".
-# Colours: ${PALETTE_KEYS.filter((k) => k !== "dark").map(snake).join(", ")}.
+# Colours: ${PALETTE_KEYS.filter((k) => k !== "dark")
+    .map(snake)
+    .join(", ")}.
 # [themes.mine]
 # base = "fleet"
 # keyword = "#ff9e64"
@@ -123,7 +139,11 @@ export function useAppConfig(store: ConfigStore | undefined, legacy: { editor: s
     let live = true;
     const load = async () => {
       let got: { path: string; text: string | null };
-      try { got = await store.read(); } catch { return; } // no server: localStorage only
+      try {
+        got = await store.read();
+      } catch {
+        return;
+      } // no server: localStorage only
       if (!live) return;
       try {
         if (got.text == null) await store.write(configTemplate(current.current.editor, current.current.theme));
@@ -139,48 +159,77 @@ export function useAppConfig(store: ConfigStore | undefined, legacy: { editor: s
     };
     void load();
     window.addEventListener("focus", load);
-    return () => { live = false; window.removeEventListener("focus", load); };
+    return () => {
+      live = false;
+      window.removeEventListener("focus", load);
+    };
   }, [store]);
 
   /** Rewrite just `values` in `[table]`, reading the file first so a hand edit since is kept. */
-  const save = useCallback((table: string, values: Record<string, TomlValue>) => {
-    if (!store || !Object.keys(values).length) return;
-    void (async () => {
+  const save = useCallback(
+    (table: string, values: Record<string, TomlValue>) => {
+      if (!store || !Object.keys(values).length) return;
+      void (async () => {
+        try {
+          const { path, text } = await store.read();
+          const out = patchToml(text ?? configTemplate(current.current.editor, current.current.theme), table, values);
+          await store.write(out);
+          try {
+            readConfig(out);
+            setFile({ path });
+          } catch (e) {
+            setFile({ path, error: message(e) });
+          }
+        } catch (e) {
+          setFile((f) => (f ? { ...f, error: `not saved: ${message(e)}` } : f));
+        }
+      })();
+    },
+    [store],
+  );
+
+  const setEditor = useCallback(
+    (next: EditorSettings) => {
+      const before = tomlOf(current.current.editor);
+      setEditorState(next);
+      const { themes: _, ...own } = next;
+      writeStored(legacy.editor, own);
+      save("editor", Object.fromEntries(Object.entries(tomlOf(next)).filter(([k, v]) => before[k] !== v)));
+    },
+    [save, legacy.editor],
+  );
+
+  const setTheme = useCallback(
+    (next: Theme) => {
+      setThemeState(next);
       try {
-        const { path, text } = await store.read();
-        const out = patchToml(text ?? configTemplate(current.current.editor, current.current.theme), table, values);
-        await store.write(out);
-        try { readConfig(out); setFile({ path }); } catch (e) { setFile({ path, error: message(e) }); }
-      } catch (e) {
-        setFile((f) => (f ? { ...f, error: `not saved: ${message(e)}` } : f));
+        localStorage.setItem(legacy.theme, next);
+      } catch {
+        /* storage blocked: this session only */
       }
-    })();
-  }, [store]);
-
-  const setEditor = useCallback((next: EditorSettings) => {
-    const before = tomlOf(current.current.editor);
-    setEditorState(next);
-    const { themes: _, ...own } = next;
-    writeStored(legacy.editor, own);
-    save("editor", Object.fromEntries(Object.entries(tomlOf(next)).filter(([k, v]) => before[k] !== v)));
-  }, [save, legacy.editor]);
-
-  const setTheme = useCallback((next: Theme) => {
-    setThemeState(next);
-    try { localStorage.setItem(legacy.theme, next); } catch { /* storage blocked: this session only */ }
-    save("ui", { theme: next });
-  }, [save, legacy.theme]);
+      save("ui", { theme: next });
+    },
+    [save, legacy.theme],
+  );
 
   return { editor, setEditor, theme, setTheme, file };
 }
 
 /** The theme kept under `key` as a bare string, as useThemeChoice keeps it. */
 function storedTheme(key: string): Theme | undefined {
-  try { const v = localStorage.getItem(key); return THEMES.includes(v as Theme) ? (v as Theme) : undefined; } catch { return undefined; }
+  try {
+    const v = localStorage.getItem(key);
+    return THEMES.includes(v as Theme) ? (v as Theme) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The editor settings alone (useAppConfig without the theme), for an app that keeps its theme elsewhere. */
-export function useEditorSettings(store: ConfigStore | undefined, legacyKey: string): [EditorSettings, (next: EditorSettings) => void, ConfigFile | undefined] {
+export function useEditorSettings(
+  store: ConfigStore | undefined,
+  legacyKey: string,
+): [EditorSettings, (next: EditorSettings) => void, ConfigFile | undefined] {
   const c = useAppConfig(store, { editor: legacyKey, theme: `${legacyKey}.theme` });
   return [c.editor, c.setEditor, c.file];
 }
@@ -200,11 +249,18 @@ export function editorOf(s: Record<string, unknown>): EditorSettings {
 }
 
 /** The settings.json keys a change of the editor settings makes: those that differ from `before` (all, without it). */
-export function editorPatch(next: EditorSettings, before?: EditorSettings): Record<string, string | number | boolean | Record<string, unknown>> {
+export function editorPatch(
+  next: EditorSettings,
+  before?: EditorSettings,
+): Record<string, string | number | boolean | Record<string, unknown>> {
   const out: Record<string, string | number | boolean | Record<string, unknown>> = {};
   for (const key of EDITOR_KEYS) {
     const v = next[key] ?? (key === "themes" ? {} : undefined);
-    if (v !== undefined && (!before || JSON.stringify(v) !== JSON.stringify(before[key] ?? (key === "themes" ? {} : undefined)))) out[`editor.${key}`] = v as never;
+    if (
+      v !== undefined &&
+      (!before || JSON.stringify(v) !== JSON.stringify(before[key] ?? (key === "themes" ? {} : undefined)))
+    )
+      out[`editor.${key}`] = v as never;
   }
   return out;
 }
@@ -213,14 +269,20 @@ export function editorPatch(next: EditorSettings, before?: EditorSettings): Reco
  *  (a key its [editor] names, with a value the editor takes) and their own [themes.*]; never a default, so one app's
  *  move doesn't stand in the way of the next one's. Nothing from no file; a file outside the TOML subset throws, so
  *  it is neither moved nor marked moved (the user's Vim isn't lost: the next start tries again). */
-export function editorFromToml(text: string | null): Record<string, string | number | boolean | Record<string, unknown>> {
+export function editorFromToml(
+  text: string | null,
+): Record<string, string | number | boolean | Record<string, unknown>> {
   if (!text) return {};
   try {
-    const doc = parseToml(text), set = (typeof doc.editor === "object" ? doc.editor : {}) as TomlTable;
-    const read = readConfig(text).editor, out: Record<string, string | number | boolean | Record<string, unknown>> = {};
+    const doc = parseToml(text),
+      set = (typeof doc.editor === "object" ? doc.editor : {}) as TomlTable;
+    const read = readConfig(text).editor,
+      out: Record<string, string | number | boolean | Record<string, unknown>> = {};
     for (const [k, key] of Object.entries(KEYS))
-      if (k in set && set[k] === read[key]) out[`editor.${key}`] = read[key] as string | number | boolean;   // a value it falls back from isn't the user's
+      if (k in set && set[k] === read[key]) out[`editor.${key}`] = read[key] as string | number | boolean; // a value it falls back from isn't the user's
     if (read.themes && Object.keys(read.themes).length) out["editor.themes"] = read.themes;
     return out;
-  } catch (e) { throw new Error(`can't read it: ${e instanceof Error ? e.message : e}`); }
+  } catch (e) {
+    throw new Error(`can't read it: ${e instanceof Error ? e.message : e}`);
+  }
 }

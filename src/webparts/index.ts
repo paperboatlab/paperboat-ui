@@ -37,10 +37,20 @@ export interface WebPartOptions<Host> {
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** A part's file as an absolute URL when it is `<list>/<name>/<file>` on the page's own server; else undefined. */
-export function webPartUrl(list: string, name: string, file: "index.js" | "index.css", url: unknown, origin: string): string | undefined {
+export function webPartUrl(
+  list: string,
+  name: string,
+  file: "index.js" | "index.css",
+  url: unknown,
+  origin: string,
+): string | undefined {
   if (typeof url !== "string" || !NAME.test(name) || !list.startsWith("/") || list.startsWith("//")) return undefined;
   let u: URL;
-  try { u = new URL(url, origin); } catch { return undefined; }
+  try {
+    u = new URL(url, origin);
+  } catch {
+    return undefined;
+  }
   const want = `${list.replace(/\/+$/, "")}/${name}/${file}`;
   // the raw text too: URL folds "a/../b" away, and a listed path is the file's own, never one to resolve
   const raw = url.startsWith(origin + "/") ? url.slice(origin.length) : url;
@@ -70,11 +80,14 @@ export async function loadWebParts<Host>(o: WebPartOptions<Host>): Promise<WebPa
     return [];
   }
   if (!Array.isArray(listed)) return [];
-  const parts = listed.filter((p): p is WebPart => !!p && typeof p === "object" && typeof (p as WebPart).name === "string");
+  const parts = listed.filter(
+    (p): p is WebPart => !!p && typeof p === "object" && typeof (p as WebPart).name === "string",
+  );
   const loads = parts.map(async (p): Promise<{ register?: (host: Host) => void } | string> => {
     const js = webPartUrl(o.list, p.name, "index.js", p.js, origin);
     const css = p.css === undefined ? undefined : webPartUrl(o.list, p.name, "index.css", p.css, origin);
-    if (!js || (p.css !== undefined && !css)) return `"${p.name}": its files are not served by this page's server under ${o.list}/${p.name}/`;
+    if (!js || (p.css !== undefined && !css))
+      return `"${p.name}": its files are not served by this page's server under ${o.list}/${p.name}/`;
     if (css && doc && !doc.querySelector(`link[data-web-part="${p.name}"]`)) {
       const link = doc.createElement("link");
       link.rel = "stylesheet";
@@ -91,8 +104,14 @@ export async function loadWebParts<Host>(o: WebPartOptions<Host>): Promise<WebPa
   const out: WebPartLoad[] = [];
   for (const [i, m] of (await Promise.all(loads)).entries()) {
     const name = parts[i].name;
-    if (typeof m === "string") { out.push({ name, error: m }); continue; }
-    if (typeof m?.register !== "function") { out.push({ name, error: `"${name}": its bundle exports no register(host)` }); continue; }
+    if (typeof m === "string") {
+      out.push({ name, error: m });
+      continue;
+    }
+    if (typeof m?.register !== "function") {
+      out.push({ name, error: `"${name}": its bundle exports no register(host)` });
+      continue;
+    }
     try {
       m.register(o.host);
       out.push({ name });

@@ -16,11 +16,17 @@ export function serverHello() {
 /** How `reveal` opens `dir` on `platform`: the command, its arguments, and the environment without the session's tag. */
 export function revealCommand(dir, platform = process.platform, env = process.env) {
   const { PAPERBOAT_SESSION: _tag, ...rest } = env;
-  return { command: platform === "darwin" ? "open" : platform === "win32" ? "explorer" : "xdg-open", args: [dir], env: rest };
+  return {
+    command: platform === "darwin" ? "open" : platform === "win32" ? "explorer" : "xdg-open",
+    args: [dir],
+    env: rest,
+  };
 }
 
 /** `dir` in the OS file manager, detached; a failure to start one is ignored. */
 export function reveal(dir) {
   const { command, args, env } = revealCommand(dir);
-  spawn(command, args, { detached: true, stdio: "ignore", env }).on("error", () => {}).unref();
+  spawn(command, args, { detached: true, stdio: "ignore", env })
+    .on("error", () => {})
+    .unref();
 }

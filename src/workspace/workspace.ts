@@ -20,10 +20,20 @@ export type RecentStore = { version: 1; recent: RecentEntry[] };
 /** A workspace on its way (`useOpening`): what was chosen (a recent entry's path or a hub's id, so that entry
  *  shows it), and for a long open what is happening (`detail`, "Indexing 4 812 files") and how to stop it. A
  *  failure ends it: `error`, said where the open was asked. */
-export type Opening = { name: string; path?: string; hub?: string; detail?: string; onCancel?: () => void; error?: string };
+export type Opening = {
+  name: string;
+  path?: string;
+  hub?: string;
+  detail?: string;
+  onCancel?: () => void;
+  error?: string;
+};
 
 /** Whether `o` is the open of this entry (a recent row, a hub of the list). */
-export const isOpening = (o: Opening | null | undefined, e: { kind?: RecentKind; path?: string; hub?: string; id?: string }): boolean =>
+export const isOpening = (
+  o: Opening | null | undefined,
+  e: { kind?: RecentKind; path?: string; hub?: string; id?: string },
+): boolean =>
   !!o && ((!!o.hub && (o.hub === e.id || (e.kind === "hub" && o.hub === e.hub))) || (!!o.path && o.path === e.path));
 
 /** One entry per (kind, path), newest first, this many at most. */
@@ -32,7 +42,14 @@ export const RECENT_MAX = 40;
 const KINDS: readonly string[] = ["folder", "hub", "file"];
 const isEntry = (e: unknown): e is RecentEntry => {
   const r = e as RecentEntry;
-  return !!r && typeof r === "object" && KINDS.includes(r.kind) && typeof r.path === "string" && r.path !== "" && Number.isFinite(r.at);
+  return (
+    !!r &&
+    typeof r === "object" &&
+    KINDS.includes(r.kind) &&
+    typeof r.path === "string" &&
+    r.path !== "" &&
+    Number.isFinite(r.at)
+  );
 };
 
 /** `recent.json` as read (anything: a missing or broken file is an empty list), its entries kept in order. */
@@ -48,8 +65,10 @@ export function addRecent(store: RecentStore, entry: RecentEntry): RecentStore {
 }
 
 /** The store without one entry (a folder that is gone), or empty (Clear recent). */
-export const dropRecent = (store: RecentStore, entry?: Pick<RecentEntry, "kind" | "path">): RecentStore =>
-  ({ version: 1, recent: entry ? store.recent.filter((e) => e.kind !== entry.kind || e.path !== entry.path) : [] });
+export const dropRecent = (store: RecentStore, entry?: Pick<RecentEntry, "kind" | "path">): RecentStore => ({
+  version: 1,
+  recent: entry ? store.recent.filter((e) => e.kind !== entry.kind || e.path !== entry.path) : [],
+});
 
 /**
  * What one app shows, newest first, by group: every folder and hub, and only its own files.
@@ -74,7 +93,11 @@ export function when(at: number, now: number) {
 }
 
 /** The last part of a path: a folder's or a file's name. */
-export const baseName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+export const baseName = (path: string) =>
+  path
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .pop() || path;
 
 /** A path as the user knows it: the home folder as ~. */
 export const tilde = (path: string, home?: string) =>
@@ -115,38 +138,89 @@ export type FileMenuOptions = {
 export function fileMenu(o: FileMenuOptions): Command[] {
   const menu = o.menu ?? "file";
   const noFile = o.file ? { when: "a file is open" } : { enabled: false, why: "no file open", when: "a file is open" };
-  const c = (id: string, label: string, group: string, run: () => void, more: Partial<Command> = {}): Command =>
-    ({ from: "kit", id: `file.${id}`, label, menu, group, run, ...more });
+  const c = (id: string, label: string, group: string, run: () => void, more: Partial<Command> = {}): Command => ({
+    from: "kit",
+    id: `file.${id}`,
+    label,
+    menu,
+    group,
+    run,
+    ...more,
+  });
   return [
     c("new", `New ${o.noun}`, "open", o.onNew, { shortcut: "Ctrl N", chord: { key: "n", ctrl: true } }),
     c("open", "Open file…", "open", o.onOpenFile, { shortcut: "Ctrl O", chord: { key: "o", ctrl: true } }),
-    c("openFolder", "Open folder…", "open", o.onOpenFolder, { shortcut: "Ctrl Shift O", chord: { key: "o", ctrl: true, shift: true } }),
+    c("openFolder", "Open folder…", "open", o.onOpenFolder, {
+      shortcut: "Ctrl Shift O",
+      chord: { key: "o", ctrl: true, shift: true },
+    }),
     c("recent", "Open recent", "open", () => {}, { sub: o.recent, quiet: true }),
-    ...(o.hubs && o.onConnect ? [c("connect", o.hubOnly ? "Open a hub…" : "Connect to a hub…", "hub", o.onConnect, { icon: "mark-malachite", ...(o.hubOnly ? {} : { when: "Malachite is installed" }) })] : []),
+    ...(o.hubs && o.onConnect
+      ? [
+          c("connect", o.hubOnly ? "Open a hub…" : "Connect to a hub…", "hub", o.onConnect, {
+            icon: "mark-malachite",
+            ...(o.hubOnly ? {} : { when: "Malachite is installed" }),
+          }),
+        ]
+      : []),
     c("save", "Save", "save", o.onSave, { shortcut: "Ctrl S", chord: { key: "s", ctrl: true }, ...noFile }),
-    c("saveAs", "Save as…", "save", o.onSaveAs, { shortcut: "Ctrl Shift S", chord: { key: "s", ctrl: true, shift: true }, ...noFile }),
-    c("close", "Close file", "close", o.onCloseFile, { shortcut: "Ctrl W", chord: { key: "w", ctrl: true }, ...noFile }),
-    c("closeWorkspace", o.workspace?.kind === "hub" ? "Close hub" : "Close folder", "close", o.onCloseWorkspace,
-      o.workspace ? {} : { enabled: false, why: "no folder open" }),
-    c("settings", "Settings…", "settings", o.onSettings, { shortcut: "Ctrl ,", chord: { key: ",", ctrl: true }, icon: "settings-gear" }),
+    c("saveAs", "Save as…", "save", o.onSaveAs, {
+      shortcut: "Ctrl Shift S",
+      chord: { key: "s", ctrl: true, shift: true },
+      ...noFile,
+    }),
+    c("close", "Close file", "close", o.onCloseFile, {
+      shortcut: "Ctrl W",
+      chord: { key: "w", ctrl: true },
+      ...noFile,
+    }),
+    c(
+      "closeWorkspace",
+      o.workspace?.kind === "hub" ? "Close hub" : "Close folder",
+      "close",
+      o.onCloseWorkspace,
+      o.workspace ? {} : { enabled: false, why: "no folder open" },
+    ),
+    c("settings", "Settings…", "settings", o.onSettings, {
+      shortcut: "Ctrl ,",
+      chord: { key: ",", ctrl: true },
+      icon: "settings-gear",
+    }),
   ];
 }
 
 /** Open recent's items: folders and hubs, then the app's files (`recentFor`'s groups), and Clear recent. */
-export function recentMenu(shown: ReturnType<typeof recentFor>, onOpen: (e: RecentEntry) => void, onClear: () => void, max = 8): MenuEntry[] {
+export function recentMenu(
+  shown: ReturnType<typeof recentFor>,
+  onOpen: (e: RecentEntry) => void,
+  onClear: () => void,
+  max = 8,
+): MenuEntry[] {
   // two entries with the same name tell themselves apart by the folder they're in
   const all = [...shown.folders, ...shown.hubs, ...shown.files];
   const twice = (e: RecentEntry) => all.filter((x) => baseName(x.path) === baseName(e.path)).length > 1;
   const item = (e: RecentEntry): MenuEntry => ({
-    id: `${e.kind}:${e.path}`, label: baseName(e.path), run: () => onOpen(e),
-    ...(twice(e) ? { meta: baseName(e.path.slice(0, e.path.length - baseName(e.path).length).replace(/[\\/]+$/, "")) } : {}),
+    id: `${e.kind}:${e.path}`,
+    label: baseName(e.path),
+    run: () => onOpen(e),
+    ...(twice(e)
+      ? { meta: baseName(e.path.slice(0, e.path.length - baseName(e.path).length).replace(/[\\/]+$/, "")) }
+      : {}),
     icon: e.kind === "hub" ? "mark-malachite" : fileIconFor(e.path, e.kind === "folder" ? "folder" : "file").icon,
   });
   const places = [...shown.folders, ...shown.hubs].sort((a, b) => b.at - a.at).slice(0, max);
   const files = shown.files.slice(0, max);
   if (!places.length && !files.length) return [{ note: "Nothing opened yet" }];
   return [
-    ...(places.length ? [{ group: shown.hubs.length && shown.folders.length ? "Folders and hubs" : shown.hubs.length ? "Hubs" : "Folders" }, ...places.map(item)] : []),
+    ...(places.length
+      ? [
+          {
+            group:
+              shown.hubs.length && shown.folders.length ? "Folders and hubs" : shown.hubs.length ? "Hubs" : "Folders",
+          },
+          ...places.map(item),
+        ]
+      : []),
     ...(files.length ? [{ group: "Files" }, ...files.map(item)] : []),
     "-",
     { id: "recent.clear", label: "Clear recent", run: onClear },

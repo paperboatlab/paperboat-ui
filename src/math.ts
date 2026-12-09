@@ -11,7 +11,13 @@ let loading: Promise<Katex> | null = null;
 
 /** The kit's KaTeX module, loaded once (plot/tex.ts draws a figure's math with it too). */
 export function loadKatex(): Promise<Katex> {
-  loading ??= import("./katexHtml.ts").then((m) => (katex = m), (e) => { loading = null; throw e; });
+  loading ??= import("./katexHtml.ts").then(
+    (m) => (katex = m),
+    (e) => {
+      loading = null;
+      throw e;
+    },
+  );
   return loading;
 }
 /** The KaTeX module once it has loaded, else null. */
@@ -23,7 +29,8 @@ export const loadMath = (): Promise<MathRender> => loadKatex().then((m) => m.kat
 /** KaTeX has loaded: `mathHtml` draws the math. */
 export const mathLoaded = (): boolean => katex !== null;
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** The TeX as HTML. Before KaTeX has loaded, the TeX as written (`<code class="pb-math-pending">`) while it
  *  loads: draw again once `loadMath()` resolves. */

@@ -10,7 +10,22 @@ import { Icon } from "../Icon.tsx";
 import { Spinner } from "../Spinner.tsx";
 import { blockClasses, blockTag, type TagInput } from "./faces.ts";
 
-export function BlockCard({ name, linkedId, note, onNote, fold, onFold, keys, under, glyph, ports, params, title, selected, ...tag }: TagInput & {
+export function BlockCard({
+  name,
+  linkedId,
+  note,
+  onNote,
+  fold,
+  onFold,
+  keys,
+  under,
+  glyph,
+  ports,
+  params,
+  title,
+  selected,
+  ...tag
+}: TagInput & {
   name: string;
   /** A linked block's station object id (its head shows the station mark and the id). */
   linkedId?: string;
@@ -39,15 +54,36 @@ export function BlockCard({ name, linkedId, note, onNote, fold, onFold, keys, un
       {ports.top}
       <div className="block-title">
         <span className="block-name">{name}</span>
-        {linkedId && <span className="block-link" title={`Linked to station object ${linkedId}`}><Icon name="a-station" />{linkedId}</span>}
+        {linkedId && (
+          <span className="block-link" title={`Linked to station object ${linkedId}`}>
+            <Icon name="a-station" />
+            {linkedId}
+          </span>
+        )}
         {onNote && (
-          <button type="button" className={`block-note nodrag${note ? " has-note" : ""}`} title={note ? `Note: ${note}` : "Add a note"} aria-label={note ? `Edit the note: ${note}` : "Add a note"} onClick={onNote}>
+          <button
+            type="button"
+            className={`block-note nodrag${note ? " has-note" : ""}`}
+            title={note ? `Note: ${note}` : "Add a note"}
+            aria-label={note ? `Edit the note: ${note}` : "Add a note"}
+            onClick={onNote}
+          >
             <Icon name="comment" />
           </button>
         )}
-        <span className={`block-tag${tag.state ? ` ${tag.state}` : ""}`}>{tag.state === "running" && <Spinner size={12} />}{word}</span>
+        <span className={`block-tag${tag.state ? ` ${tag.state}` : ""}`}>
+          {tag.state === "running" && <Spinner size={12} />}
+          {word}
+        </span>
         {fold && onFold && (
-          <button type="button" className="key quiet sm block-fold nodrag" title={fold === "unfold" ? "Unfold on the canvas; what it covers moves aside" : "Fold back to a plate"} onClick={onFold}>{fold}</button>
+          <button
+            type="button"
+            className="key quiet sm block-fold nodrag"
+            title={fold === "unfold" ? "Unfold on the canvas; what it covers moves aside" : "Fold back to a plate"}
+            onClick={onFold}
+          >
+            {fold}
+          </button>
         )}
         {keys}
       </div>

@@ -72,8 +72,17 @@ export function meshGeometry(e: Entity): THREE.BufferGeometry {
 
 /** Colours the mesh by its field, when the field or its colour range is new. */
 export function paintField(geometry: THREE.BufferGeometry, e: Entity) {
-  const last = geometry.userData.field as { values?: Entity["values"]; lo?: number; hi?: number; colormap?: string } | undefined;
-  if (e.values === undefined || (last && last.values === e.values && last.lo === e.range?.[0] && last.hi === e.range?.[1] && last.colormap === e.colormap))
+  const last = geometry.userData.field as
+    | { values?: Entity["values"]; lo?: number; hi?: number; colormap?: string }
+    | undefined;
+  if (
+    e.values === undefined ||
+    (last &&
+      last.values === e.values &&
+      last.lo === e.range?.[0] &&
+      last.hi === e.range?.[1] &&
+      last.colormap === e.colormap)
+  )
     return;
   geometry.userData.field = { values: e.values, lo: e.range?.[0], hi: e.range?.[1], colormap: e.colormap };
   const values = asFloat32(e.values);

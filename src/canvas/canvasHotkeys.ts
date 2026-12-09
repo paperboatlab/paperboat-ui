@@ -90,7 +90,8 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
         }
 
         // Flip Vertical: Alt+F (or Shift+F as browser fallback)
-        if ((keyOf(e, true) === "f" && alt && !ctrl) || (key === "f" && shift && !ctrl && !alt)) {  // Alt F: a Mac's Option F types ƒ
+        if ((keyOf(e, true) === "f" && alt && !ctrl) || (key === "f" && shift && !ctrl && !alt)) {
+          // Alt F: a Mac's Option F types ƒ
           e.preventDefault();
           h.onFlipV?.();
           return;

@@ -6,7 +6,11 @@ export function isDarkColor(bg?: string): boolean {
   if (!bg || bg === "transparent") return false;
   const hex = bg.match(/^#([0-9a-f]{6})$/i);
   const rgb = bg.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-  const [r, g, b] = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) : rgb ? rgb.slice(1, 4).map(Number) : [255, 255, 255];
+  const [r, g, b] = hex
+    ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16))
+    : rgb
+      ? rgb.slice(1, 4).map(Number)
+      : [255, 255, 255];
   return 0.299 * r + 0.587 * g + 0.114 * b < 128;
 }
 

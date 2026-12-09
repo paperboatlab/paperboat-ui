@@ -7,8 +7,18 @@ import { build } from "esbuild";
 
 const out = path.join(import.meta.dirname, "../../node_modules/.cache/caption-test.mjs");
 await build({
-  stdin: { contents: 'export { captionMatrix, captionValue } from "./src/canvas/Compact.tsx";', resolveDir: path.join(import.meta.dirname, "../.."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents: 'export { captionMatrix, captionValue } from "./src/canvas/Compact.tsx";',
+    resolveDir: path.join(import.meta.dirname, "../.."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { captionMatrix, captionValue } = await import(pathToFileURL(out).href);
 
@@ -19,7 +29,11 @@ test("a matrix param shows its shape, not its numbers; others as before", () => 
   assert.equal(captionValue("{k}", { k: 2.5 }), "2.5");
   assert.equal(captionValue("{k}", { k: { var: "K" } }), "K", "a bound one by its variable's name");
   assert.equal(captionValue("{min}…{max}", { min: -1, max: 1 }), "−1…1");
-  assert.equal(captionValue("{den:poly}", { den: "1 2 1" }), captionValue("{den:poly}", { den: "1 2 1" }).replace("[1×3]", ""), "a polynomial stays one");
+  assert.equal(
+    captionValue("{den:poly}", { den: "1 2 1" }),
+    captionValue("{den:poly}", { den: "1 2 1" }).replace("[1×3]", ""),
+    "a polynomial stays one",
+  );
   assert.ok(!captionValue("{den:poly}", { den: "1 2 1" }).includes("×"));
   assert.deepEqual(captionMatrix("{k}", { k: eye4 })?.length, 4, "its hover has the values");
   assert.equal(captionMatrix("{k}", { k: 3 }), undefined);

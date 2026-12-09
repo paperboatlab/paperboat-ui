@@ -30,7 +30,10 @@ export function Instrument({ name, detail, value, idle, hint, className, label, 
   const say = idle ? (hint ?? fallback) : undefined;
   return (
     <figure className={`instrument${className ? ` ${className}` : ""}${idle ? " idle" : ""}`} aria-label={label}>
-      <div className="screen">{children}{say != null && say !== "" && <p className="instrument-hint">{say}</p>}</div>
+      <div className="screen">
+        {children}
+        {say != null && say !== "" && <p className="instrument-hint">{say}</p>}
+      </div>
       <figcaption>
         <b>{name}</b>
         {detail !== undefined && <span className="detail">{detail}</span>}

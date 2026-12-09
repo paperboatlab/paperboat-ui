@@ -74,12 +74,27 @@ export type NotchPlace = {
  * when the open shape would cover it. The open shape is as wide as its content (held to the room: the content then
  * scrolls inside), at least as wide as at rest, as high as `size.open`, centred as far as the room lets it.
  */
-export function notchGeometry({ width, height, avoid = [], size = NOTCH_SIZE, edge = "bottom", border = 1, side = NOTCH_SIDE, content }: NotchPlace): NotchGeometry {
-  const { rest: [rw, rh], open: [ow0, oh0], radius: [rr, or], fillet: f } = size;
-  const oh = oh0;  // never taller than its size: content that doesn't fit the room scrolls inside it
+export function notchGeometry({
+  width,
+  height,
+  avoid = [],
+  size = NOTCH_SIZE,
+  edge = "bottom",
+  border = 1,
+  side = NOTCH_SIDE,
+  content,
+}: NotchPlace): NotchGeometry {
+  const {
+    rest: [rw, rh],
+    open: [ow0, oh0],
+    radius: [rr, or],
+    fillet: f,
+  } = size;
+  const oh = oh0; // never taller than its size: content that doesn't fit the room scrolls inside it
   const band = oh + f + border;
   const inBand = (a: Avoided) => (edge === "bottom" ? a.y + a.h > height - band : a.y < band);
-  let lo = side + NOTCH_CLEAR + f, hi = width - side - NOTCH_CLEAR - f;
+  let lo = side + NOTCH_CLEAR + f,
+    hi = width - side - NOTCH_CLEAR - f;
   for (const a of avoid) {
     if (a.yieldTo || !inBand(a)) continue;
     if (a.x + a.w / 2 < width / 2) lo = Math.max(lo, a.x + a.w + NOTCH_CLEAR + f);
@@ -89,8 +104,17 @@ export function notchGeometry({ width, height, avoid = [], size = NOTCH_SIZE, ed
   const w = Math.min(room.w, Math.max(rw, content?.[0] ?? ow0));
   const x = Math.min(Math.max((width - w) / 2, lo), hi - w);
   const restX = Math.min(Math.max((width - rw) / 2, lo), Math.max(lo, hi - rw));
-  const yields = avoid.flatMap((a, i) => (a.yieldTo && inBand(a) && overlaps(a.x, a.x + a.w, x - f - NOTCH_CLEAR, x + w + f + NOTCH_CLEAR) ? [i] : []));
-  return { height: oh + border + 1, rest: { x: restX, w: rw, h: rh, r: rr }, open: { x, w, h: oh, r: or }, tall: { x: restX, w: rw, h: oh, r: or }, room, yields };
+  const yields = avoid.flatMap((a, i) =>
+    a.yieldTo && inBand(a) && overlaps(a.x, a.x + a.w, x - f - NOTCH_CLEAR, x + w + f + NOTCH_CLEAR) ? [i] : [],
+  );
+  return {
+    height: oh + border + 1,
+    rest: { x: restX, w: rw, h: rh, r: rr },
+    open: { x, w, h: oh, r: or },
+    tall: { x: restX, w: rw, h: oh, r: or },
+    room,
+    yields,
+  };
 }
 
 /**
@@ -99,16 +123,24 @@ export function notchGeometry({ width, height, avoid = [], size = NOTCH_SIZE, ed
  * open, for the line that carries the border round. The same commands at every size, so CSS can morph one into another.
  */
 export function notchPath(height: number, s: Shape, fillet: number, closed: boolean): string {
-  const r = Math.min(s.r, s.w / 2, s.h), f = fillet;
-  const yb = height - 0.5, t = yb - 0.5 - s.h, a = s.x, b = s.x + s.w;
+  const r = Math.min(s.r, s.w / 2, s.h),
+    f = fillet;
+  const yb = height - 0.5,
+    t = yb - 0.5 - s.h,
+    a = s.x,
+    b = s.x + s.w;
   const n = (v: number) => +v.toFixed(2);
-  const d = `M ${n(a - f)} ${n(yb)} A ${f} ${f} 0 0 0 ${n(a)} ${n(yb - f)} L ${n(a)} ${n(t + r)} A ${n(r)} ${n(r)} 0 0 1 ${n(a + r)} ${n(t)} ` +
+  const d =
+    `M ${n(a - f)} ${n(yb)} A ${f} ${f} 0 0 0 ${n(a)} ${n(yb - f)} L ${n(a)} ${n(t + r)} A ${n(r)} ${n(r)} 0 0 1 ${n(a + r)} ${n(t)} ` +
     `L ${n(b - r)} ${n(t)} A ${n(r)} ${n(r)} 0 0 1 ${n(b)} ${n(t + r)} L ${n(b)} ${n(yb - f)} A ${f} ${f} 0 0 0 ${n(b + f)} ${n(yb)}`;
   return closed ? `${d} L ${n(b + f)} ${height + 1} L ${n(a - f)} ${height + 1} Z` : d;
 }
 
 type Clock = { set: (run: () => void, ms: number) => unknown; clear: (id: unknown) => void };
-const CLOCK: Clock = { set: (run, ms) => setTimeout(run, ms), clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>) };
+const CLOCK: Clock = {
+  set: (run, ms) => setTimeout(run, ms),
+  clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+};
 
 /**
  * The notch's idle timer: `arm` starts the wait; when it ends, `close` runs unless `busy` (the pointer is in it, focus
@@ -144,8 +176,20 @@ export type NotchFocus<E> = {
  * - Focus coming in by Tab (to the key) opens it and moves on into its content; focus handed back to the key on a close
  *   doesn't open it again (`focusIn`, `focusOut`).
  */
-export function notchControl<E>({ set, isOpen, timer, focus }: { set: (open: boolean) => void; isOpen: () => boolean; timer: { arm: () => void }; focus: NotchFocus<E> }) {
-  let origin: E | null = null, quiet = false, byEsc = false;
+export function notchControl<E>({
+  set,
+  isOpen,
+  timer,
+  focus,
+}: {
+  set: (open: boolean) => void;
+  isOpen: () => boolean;
+  timer: { arm: () => void };
+  focus: NotchFocus<E>;
+}) {
+  let origin: E | null = null,
+    quiet = false,
+    byEsc = false;
   return {
     opened: () => timer.arm(),
     /** It closed: focus that was in it goes back where it came from (to its key after Esc, or when that is gone). */
@@ -184,7 +228,9 @@ export function notchControl<E>({ set, isOpen, timer, focus }: { set: (open: boo
       if (onKey) focus.toContent();
     },
     /** Focus left it. */
-    focusOut: () => { quiet = false; },
+    focusOut: () => {
+      quiet = false;
+    },
   };
 }
 
@@ -194,7 +240,15 @@ export function notchControl<E>({ set, isOpen, timer, focus }: { set: (open: boo
  * none: no grabber); its words (`text`) with a muted `unit` ("2.4 s", "line 12"). `tone` danger: a fault. Each app
  * keeps its own `peekOf`, from its state to this.
  */
-export type NotchPeek = { icon?: IconName; ring?: number; spin?: boolean; progress?: number | null; tone?: "accent" | "danger"; text?: string; unit?: string };
+export type NotchPeek = {
+  icon?: IconName;
+  ring?: number;
+  spin?: boolean;
+  progress?: number | null;
+  tone?: "accent" | "danger";
+  text?: string;
+  unit?: string;
+};
 
 /** The ring a turning key shows when it says no `ring` of its own: a part of it, so its turn is seen. */
 export const NOTCH_SPIN_RING = 0.3;

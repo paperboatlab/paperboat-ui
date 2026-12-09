@@ -12,7 +12,11 @@ test("a Display reads out numbers and text as they are", () => {
 
 test("a vector shows its size and values, with labels when it has them", () => {
   assert.deepEqual(readout([1, 2.5, 3]), { dims: "3", type: "vector", values: "1, 2.5, 3" });
-  assert.deepEqual(readout([1, 2], "x: 1.0000 m, v: 2.0000 m/s"), { dims: "2", type: "vector", values: "x: 1.0000 m, v: 2.0000 m/s" });
+  assert.deepEqual(readout([1, 2], "x: 1.0000 m, v: 2.0000 m/s"), {
+    dims: "2",
+    type: "vector",
+    values: "x: 1.0000 m, v: 2.0000 m/s",
+  });
   assert.deepEqual(readout([]), { dims: "0", type: "vector", values: "" });
 });
 
@@ -31,13 +35,29 @@ test("a bigger card lists more of a long vector", () => {
 
 test("a matrix reads its corner as rows, and a one-line preview of its first values", () => {
   assert.deepEqual(readout("2 × 2 matrix: 0, 1; -2, -3"), {
-    dims: "2 × 2", type: "matrix", values: "0, 1, -2, -3",
-    grid: { rows: [["0", "1"], ["-2", "-3"]], moreColumns: false, moreRows: false },
+    dims: "2 × 2",
+    type: "matrix",
+    values: "0, 1, -2, -3",
+    grid: {
+      rows: [
+        ["0", "1"],
+        ["-2", "-3"],
+      ],
+      moreColumns: false,
+      moreRows: false,
+    },
   });
   const big = readout("1000 × 1000 matrix: 1, 2, …; 3, 4, …; …");
   assert.equal(big.dims, "1000 × 1000");
   assert.equal(big.values, "1, 2, 3, 4, …");
-  assert.deepEqual(big.grid, { rows: [["1", "2"], ["3", "4"]], moreColumns: true, moreRows: true });
+  assert.deepEqual(big.grid, {
+    rows: [
+      ["1", "2"],
+      ["3", "4"],
+    ],
+    moreColumns: true,
+    moreRows: true,
+  });
 });
 
 test("a point list keeps its size and shown values", () => {
@@ -46,7 +66,12 @@ test("a point list keeps its size and shown values", () => {
 });
 
 test("the Graph's caption: one value with its unit, or each channel's", () => {
-  const ch = (label: string, values: number[], unit?: string) => ({ id: label, label, unit, buf: { times: values.map((_, i) => i), values } });
+  const ch = (label: string, values: number[], unit?: string) => ({
+    id: label,
+    label,
+    unit,
+    buf: { times: values.map((_, i) => i), values },
+  });
   assert.equal(graphValue([ch("x", [1, -0.25], "m")]), "−0.250 m");
   assert.equal(graphValue([ch("x", [2])], false, "s"), "2.000 s");
   assert.equal(graphValue([ch("x", [1, 2]), ch("v", [-1])]), "x 2.00  v −1.00");

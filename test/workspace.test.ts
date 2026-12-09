@@ -1,15 +1,45 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { keyAction, type Command } from "../src/commands.ts";
-import { addRecent, fileMenu, isOpening, parseRecent, recentFor, recentMenu, RECENT_MAX, tilde, when, type RecentEntry } from "../src/workspace/workspace.ts";
-import { legacyPatch, loadSettings, parseSettings, settingPatch, takes, SETTINGS, type SettingsIO } from "../src/workspace/settings.ts";
+import {
+  addRecent,
+  fileMenu,
+  isOpening,
+  parseRecent,
+  recentFor,
+  recentMenu,
+  RECENT_MAX,
+  tilde,
+  when,
+  type RecentEntry,
+} from "../src/workspace/workspace.ts";
+import {
+  legacyPatch,
+  loadSettings,
+  parseSettings,
+  settingPatch,
+  takes,
+  SETTINGS,
+  type SettingsIO,
+} from "../src/workspace/settings.ts";
 
 const R = (kind: RecentEntry["kind"], path: string, at: number, app?: string): RecentEntry => ({ kind, path, at, app });
-const store = { version: 1 as const, recent: [R("file", "/p/a.jl", 50, "julix"), R("folder", "/p", 40, "julix"), R("hub", "/h/lab", 30, "malachite"), R("file", "/p/b.psf", 20, "simplicial")] };
+const store = {
+  version: 1 as const,
+  recent: [
+    R("file", "/p/a.jl", 50, "julix"),
+    R("folder", "/p", 40, "julix"),
+    R("hub", "/h/lab", 30, "malachite"),
+    R("file", "/p/b.psf", 20, "simplicial"),
+  ],
+};
 
 test("adding puts the entry first, once per kind and path, and keeps 40", () => {
   const s = addRecent(store, R("folder", "/p", 60, "simplicial"));
-  assert.deepEqual(s.recent.map((e) => `${e.kind}:${e.path}`), ["folder:/p", "file:/p/a.jl", "hub:/h/lab", "file:/p/b.psf"]);
+  assert.deepEqual(
+    s.recent.map((e) => `${e.kind}:${e.path}`),
+    ["folder:/p", "file:/p/a.jl", "hub:/h/lab", "file:/p/b.psf"],
+  );
   assert.equal(addRecent(s, R("file", "/p", 70)).recent.length, 5); // a file and a folder at one path are two entries
   let big = parseRecent(null);
   for (let i = 0; i < 50; i++) big = addRecent(big, R("file", `/f${i}`, i));
@@ -19,24 +49,43 @@ test("adding puts the entry first, once per kind and path, and keeps 40", () => 
 
 test("a broken recent.json reads as an empty list, and bad entries drop", () => {
   assert.deepEqual(parseRecent("nonsense"), { version: 1, recent: [] });
-  assert.deepEqual(parseRecent({ recent: [{ kind: "disk", path: "/x", at: 1 }, { kind: "file", path: "", at: 1 }, R("file", "/ok", 1)] }).recent.map((e) => e.path), ["/ok"]);
+  assert.deepEqual(
+    parseRecent({
+      recent: [{ kind: "disk", path: "/x", at: 1 }, { kind: "file", path: "", at: 1 }, R("file", "/ok", 1)],
+    }).recent.map((e) => e.path),
+    ["/ok"],
+  );
   assert.equal(parseSettings({ theme: "dark" }).theme, "dark");
   assert.equal(parseSettings({}).theme, "system");
 });
 
 test("an app shows every folder and hub, and only its own files", () => {
   const j = recentFor(store, "julix");
-  assert.deepEqual(j.files.map((e) => e.path), ["/p/a.jl"]);
+  assert.deepEqual(
+    j.files.map((e) => e.path),
+    ["/p/a.jl"],
+  );
   assert.equal(j.folders.length + j.hubs.length, 2);
   assert.equal(recentFor(store, "julix", { hubs: false }).hubs.length, 0); // no Malachite, no hub
   assert.equal(recentFor(store, "malachite", { folders: false }).folders.length, 0);
 });
 
 test("Open recent: folders and hubs newest first, the app's files, Clear recent", () => {
-  const m = recentMenu(recentFor(store, "simplicial"), () => {}, () => {});
+  const m = recentMenu(
+    recentFor(store, "simplicial"),
+    () => {},
+    () => {},
+  );
   const labels = m.map((e) => (e === "-" ? "-" : "group" in e ? `#${e.group}` : "note" in e ? e.note : e.label));
   assert.deepEqual(labels, ["#Folders and hubs", "p", "lab", "#Files", "b.psf", "-", "Clear recent"]);
-  assert.deepEqual(recentMenu(recentFor(parseRecent(null), "julix"), () => {}, () => {}), [{ note: "Nothing opened yet" }]);
+  assert.deepEqual(
+    recentMenu(
+      recentFor(parseRecent(null), "julix"),
+      () => {},
+      () => {},
+    ),
+    [{ note: "Nothing opened yet" }],
+  );
 });
 
 test("how long ago, in words", () => {
@@ -50,23 +99,62 @@ test("how long ago, in words", () => {
 });
 
 const run = () => {};
-const menu = (o: Partial<Parameters<typeof fileMenu>[0]> = {}) => fileMenu({
-  noun: "script", workspace: null, file: false, hubs: true, recent: [], onNew: run, onOpenFile: run, onOpenFolder: run, onConnect: run,
-  onSave: run, onSaveAs: run, onCloseFile: run, onCloseWorkspace: run, onSettings: run, ...o,
-});
+const menu = (o: Partial<Parameters<typeof fileMenu>[0]> = {}) =>
+  fileMenu({
+    noun: "script",
+    workspace: null,
+    file: false,
+    hubs: true,
+    recent: [],
+    onNew: run,
+    onOpenFile: run,
+    onOpenFolder: run,
+    onConnect: run,
+    onSave: run,
+    onSaveAs: run,
+    onCloseFile: run,
+    onCloseWorkspace: run,
+    onSettings: run,
+    ...o,
+  });
 
 test("the File menu: the same items in the same order, greyed with why", () => {
-  assert.deepEqual(menu().map((c) => c.label), ["New script", "Open file…", "Open folder…", "Open recent", "Connect to a hub…", "Save", "Save as…", "Close file", "Close folder", "Settings…"]);
+  assert.deepEqual(
+    menu().map((c) => c.label),
+    [
+      "New script",
+      "Open file…",
+      "Open folder…",
+      "Open recent",
+      "Connect to a hub…",
+      "Save",
+      "Save as…",
+      "Close file",
+      "Close folder",
+      "Settings…",
+    ],
+  );
   const save = menu().find((c) => c.id === "file.save")!;
   assert.equal(save.enabled, false);
   assert.equal(save.why, "no file open");
   assert.equal(menu().find((c) => c.id === "file.closeWorkspace")!.why, "no folder open");
-  assert.equal(menu({ workspace: { kind: "hub", root: "/h/lab", name: "lab", hub: "1" } }).find((c) => c.id === "file.closeWorkspace")!.label, "Close hub");
+  assert.equal(
+    menu({ workspace: { kind: "hub", root: "/h/lab", name: "lab", hub: "1" } }).find(
+      (c) => c.id === "file.closeWorkspace",
+    )!.label,
+    "Close hub",
+  );
   assert.ok(!menu({ hubs: false }).some((c) => c.id === "file.connect")); // no Malachite, no hub
   assert.equal(menu({ hubOnly: true }).find((c) => c.id === "file.connect")!.label, "Open a hub…");
 });
 
-const K = (key: string, ctrl = false, shift = false) => ({ key, ctrlKey: ctrl, metaKey: false, altKey: false, shiftKey: shift });
+const K = (key: string, ctrl = false, shift = false) => ({
+  key,
+  ctrlKey: ctrl,
+  metaKey: false,
+  altKey: false,
+  shiftKey: shift,
+});
 
 test("Open folder is Ctrl Shift O; Ctrl K opens the search at once, nothing waits for a second stroke", () => {
   const cmds: Command[] = [
@@ -83,22 +171,41 @@ test("Open recent tells two files of the same name apart by their folder", () =>
   let store = parseRecent(null);
   for (const path of ["/p/tank-level/identify.jl", "/p/pendulum/identify.jl", "/p/pendulum/sweep.jl"])
     store = addRecent(store, { kind: "file", path, app: "julix", at: 1 });
-  const items = recentMenu(recentFor(store, "julix"), () => {}, () => {}).filter((e) => typeof e === "object" && "label" in e) as { label: string; meta?: string }[];
-  assert.deepEqual(items.filter((i) => i.label !== "Clear recent").map((i) => [i.label, i.meta]), [["sweep.jl", undefined], ["identify.jl", "pendulum"], ["identify.jl", "tank-level"]]);
+  const items = recentMenu(
+    recentFor(store, "julix"),
+    () => {},
+    () => {},
+  ).filter((e) => typeof e === "object" && "label" in e) as { label: string; meta?: string }[];
+  assert.deepEqual(
+    items.filter((i) => i.label !== "Clear recent").map((i) => [i.label, i.meta]),
+    [
+      ["sweep.jl", undefined],
+      ["identify.jl", "pendulum"],
+      ["identify.jl", "tank-level"],
+    ],
+  );
 });
 
 test("an open shows on its own entry: a hub by its id (not a file in it), anything by its path", () => {
-  const hub: RecentEntry = { kind: "hub", path: "/h/lab", hub: "h_1", at: 1 }, file: RecentEntry = { kind: "file", path: "/h/lab/a.md", hub: "h_1", at: 1 };
+  const hub: RecentEntry = { kind: "hub", path: "/h/lab", hub: "h_1", at: 1 },
+    file: RecentEntry = { kind: "file", path: "/h/lab/a.md", hub: "h_1", at: 1 };
   assert.equal(isOpening({ name: "lab", hub: "h_1" }, hub), true);
   assert.equal(isOpening({ name: "lab", hub: "h_1" }, file), false);
-  assert.equal(isOpening({ name: "lab", hub: "h_1" }, { id: "h_1" }), true);   // ConnectHub's rows
+  assert.equal(isOpening({ name: "lab", hub: "h_1" }, { id: "h_1" }), true); // ConnectHub's rows
   assert.equal(isOpening({ name: "a.md", path: "/h/lab/a.md" }, file), true);
   assert.equal(isOpening(null, hub), false);
   assert.equal(isOpening({ name: "p", path: "/p" }, { kind: "folder", path: "/q" }), false);
 });
 
 test("settings.json through the schema: each key's default, a value it doesn't take is the default, other keys dropped", () => {
-  const s = parseSettings({ theme: "dark", scale: 3, open: "window", "malachite.noteSize": 1.25, "simplicial.minimap": "yes", nonsense: 1 });
+  const s = parseSettings({
+    theme: "dark",
+    scale: 3,
+    open: "window",
+    "malachite.noteSize": 1.25,
+    "simplicial.minimap": "yes",
+    nonsense: 1,
+  });
   assert.equal(s.theme, "dark");
   assert.equal(s.scale, 1);
   assert.equal(s.open, "window");
@@ -122,40 +229,79 @@ test("a change is a patch of its key alone, and only a value the schema takes", 
 });
 
 test("the old copies move into the file once: only keys it doesn't hold, the first old key with a value it takes", () => {
-  const local: Record<string, unknown> = { "paperboat.theme": "dark", "articula.scale": 1.25, "malachite.noteSize": 9, "paperboat.launcher.updates": "ask" };
+  const local: Record<string, unknown> = {
+    "paperboat.theme": "dark",
+    "articula.scale": 1.25,
+    "malachite.noteSize": 9,
+    "paperboat.launcher.updates": "ask",
+  };
   const { patch, found } = legacyPatch({ scale: 0.75 }, (k) => local[k]);
-  assert.deepEqual(patch, { theme: "dark", "launcher.updates": "ask" });   // scale: the file has one; 9: not a size it takes
-  assert.deepEqual(found.sort(), ["articula.scale", "malachite.noteSize", "paperboat.launcher.updates", "paperboat.theme"]);
-  assert.deepEqual(legacyPatch(null, () => undefined), { patch: {}, found: [] });
+  assert.deepEqual(patch, { theme: "dark", "launcher.updates": "ask" }); // scale: the file has one; 9: not a size it takes
+  assert.deepEqual(found.sort(), [
+    "articula.scale",
+    "malachite.noteSize",
+    "paperboat.launcher.updates",
+    "paperboat.theme",
+  ]);
+  assert.deepEqual(
+    legacyPatch(null, () => undefined),
+    { patch: {}, found: [] },
+  );
 });
 
 // the panes, rendered as an app bundles them (esbuild; Node can't read JSX)
 test("Settings: General is the same everywhere; an app's page draws its schema section, a control per kind", async () => {
   const { build } = await import("esbuild");
-  const path = await import("node:path"), { pathToFileURL } = await import("node:url");
+  const path = await import("node:path"),
+    { pathToFileURL } = await import("node:url");
   const out = path.join(import.meta.dirname, "../node_modules/.cache/settings-test.mjs");
   await build({
-    stdin: { contents: 'export { AppSettings, GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-    bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+    stdin: {
+      contents:
+        'export { AppSettings, GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+      resolveDir: path.join(import.meta.dirname, ".."),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    packages: "external",
+    outfile: out,
+    jsx: "automatic",
+    logLevel: "silent",
   });
   const { h, html, AppSettings, GeneralSettings } = await import(pathToFileURL(out).href);
-  const s = parseSettings({ theme: "dark", "malachite.noteSize": 1.1 }), set = () => {};
+  const s = parseSettings({ theme: "dark", "malachite.noteSize": 1.1 }),
+    set = () => {};
   const general: string = html(h(GeneralSettings, { settings: s, set }));
-  for (const t of ["Theme", "Interface scale", "Open other apps&#x27; files", "Keep the previous app running"]) assert.ok(general.includes(t), t);
+  for (const t of ["Theme", "Interface scale", "Open other apps&#x27; files", "Keep the previous app running"])
+    assert.ok(general.includes(t), t);
   const mal: string = html(h(AppSettings, { app: "malachite", settings: s, set }));
   assert.match(mal, /Note text size/);
   assert.match(mal, /aria-checked="true"[^>]*>110 %/);
   assert.match(html(h(AppSettings, { app: "simplicial", settings: s, set })), /role="switch"[^>]*aria-checked="true"/);
-  assert.equal(html(h(AppSettings, { app: "julix", settings: s, set })), "");   // no section: no page part
+  assert.equal(html(h(AppSettings, { app: "julix", settings: s, set })), ""); // no section: no page part
 });
 
 test("General is drawn from the schema: every general setting has its row, under its heading", async () => {
   const { build } = await import("esbuild");
-  const path = await import("node:path"), { pathToFileURL } = await import("node:url");
+  const path = await import("node:path"),
+    { pathToFileURL } = await import("node:url");
   const out = path.join(import.meta.dirname, "../node_modules/.cache/settings-general-test.mjs");
   await build({
-    stdin: { contents: 'export { GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-    bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+    stdin: {
+      contents:
+        'export { GeneralSettings } from "./src/Settings.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+      resolveDir: path.join(import.meta.dirname, ".."),
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    packages: "external",
+    outfile: out,
+    jsx: "automatic",
+    logLevel: "silent",
   });
   const { h, html, GeneralSettings } = await import(pathToFileURL(out).href);
   const m: string = html(h(GeneralSettings, { settings: parseSettings({}), set: () => {} }));
@@ -168,7 +314,8 @@ test("General is drawn from the schema: every general setting has its row, under
 // a page's localStorage, and a server whose GET and PUT can fail
 function page(local: Record<string, string>) {
   (globalThis as { localStorage?: unknown }).localStorage = {
-    getItem: (k: string) => (k in local ? local[k] : null), removeItem: (k: string) => void delete local[k],
+    getItem: (k: string) => (k in local ? local[k] : null),
+    removeItem: (k: string) => void delete local[k],
   };
   return local;
 }
@@ -176,21 +323,29 @@ const server = (file: Record<string, unknown> | null, o: { putFails?: boolean } 
   const puts: unknown[] = [];
   let push: ((raw: unknown) => void) | undefined;
   const io: SettingsIO = {
-    get: async () => { if (!file) throw new Error("no server"); return file; },
+    get: async () => {
+      if (!file) throw new Error("no server");
+      return file;
+    },
     // as `paperboat settings set` merges: "$fill" only what the file hasn't (a table by name), else every key
     put: async (p) => {
       puts.push(p);
       if (o.putFails) throw new Error("refused");
-      const { $fill, ...rest } = p as Record<string, unknown>, next: Record<string, unknown> = { ...file };
+      const { $fill, ...rest } = p as Record<string, unknown>,
+        next: Record<string, unknown> = { ...file };
       for (const [k, v] of Object.entries(rest)) {
         const had = next[k];
         if (!$fill || had === undefined) next[k] = v;
-        else if (had && typeof had === "object" && v && typeof v === "object") next[k] = { ...(v as object), ...(had as object) };
+        else if (had && typeof had === "object" && v && typeof v === "object")
+          next[k] = { ...(v as object), ...(had as object) };
       }
       file = { ...next, rev: Number(file!.rev ?? 0) + 1 };
       return file;
     },
-    watch: (on) => { push = on; return () => {}; },
+    watch: (on) => {
+      push = on;
+      return () => {};
+    },
   };
   return { io, puts, push: (raw: unknown) => push!(raw), file: () => file };
 };
@@ -222,12 +377,18 @@ test("the old copies move only into a file that was read, and go only once it ha
 test("loadSettings listens before it reads: a change pushed meanwhile isn't lost, an older copy never wins", async () => {
   page({});
   const srv = server({ version: 1, rev: 5, theme: "light" });
-  const io = { ...srv.io, get: async () => { srv.push({ version: 1, rev: 6, theme: "dark" }); return { version: 1, rev: 5, theme: "light" }; } };
+  const io = {
+    ...srv.io,
+    get: async () => {
+      srv.push({ version: 1, rev: 6, theme: "dark" });
+      return { version: 1, rev: 5, theme: "light" };
+    },
+  };
   const got = await loadSettings(io);
-  assert.equal(got.first.theme, "dark");   // pushed while the GET was out, and newer
+  assert.equal(got.first.theme, "dark"); // pushed while the GET was out, and newer
   const seen: string[] = [];
   got.follow((s) => seen.push(s.theme));
-  srv.push({ version: 1, rev: 4, theme: "system" });   // older: ignored
+  srv.push({ version: 1, rev: 4, theme: "system" }); // older: ignored
   srv.push({ version: 1, rev: 7, theme: "light" });
   assert.deepEqual(seen, ["dark", "light"]);
 });
@@ -235,32 +396,46 @@ test("loadSettings listens before it reads: a change pushed meanwhile isn't lost
 test("an app's other old place (its TOML's editor) moves once, only for keys the file lacks", async () => {
   page({});
   const srv = server({ version: 1, rev: 1, "editor.keymap": "helix" });
-  const io = { ...srv.io, legacy: async () => ({ "editor.keymap": "vim", "editor.fontSize": 14, "editor.font": "comic" }) };
+  const io = {
+    ...srv.io,
+    legacy: async () => ({ "editor.keymap": "vim", "editor.fontSize": 14, "editor.font": "comic" }),
+  };
   const got = await loadSettings(io);
-  assert.deepEqual(srv.puts, [{ "editor.keymap": "vim", "editor.fontSize": 14, $fill: true }]);   // a font it doesn't take never goes in
-  assert.equal(srv.file()!["editor.fontSize"], 14);   // the file's own keymap stays: the CLI's fill-in
+  assert.deepEqual(srv.puts, [{ "editor.keymap": "vim", "editor.fontSize": 14, $fill: true }]); // a font it doesn't take never goes in
+  assert.equal(srv.file()!["editor.fontSize"], 14); // the file's own keymap stays: the CLI's fill-in
   assert.equal(got.first["editor.keymap"], "helix");
 });
 
 test("two apps' old TOMLs move in either order: both users' choices kept, themes merged by name, the first set wins", async () => {
   const { editorFromToml } = await import("../src/editor/useEditorSettings.ts");
   const julix = '[editor]\nkeymap = "vim"\ntheme = "mine"\n\n[themes.mine]\nbase = "fleet"\nkeyword = "#ff9e64"\n';
-  const malachite = '[editor]\nkeymap = "helix"\nline_height = 24\ntheme = "paper2"\n\n[themes.paper2]\nbase = "paperboat"\n';
-  for (const [first, second] of [[julix, malachite], [malachite, julix]]) {
+  const malachite =
+    '[editor]\nkeymap = "helix"\nline_height = 24\ntheme = "paper2"\n\n[themes.paper2]\nbase = "paperboat"\n';
+  for (const [first, second] of [
+    [julix, malachite],
+    [malachite, julix],
+  ]) {
     page({});
     const srv = server({ version: 1, rev: 0 });
-    const said: string[] = [], info = console.info;
+    const said: string[] = [],
+      info = console.info;
     console.info = (m: string) => void said.push(m);
     try {
       await loadSettings({ ...srv.io, legacy: async () => editorFromToml(first) });
       await loadSettings({ ...srv.io, legacy: async () => editorFromToml(second) });
-    } finally { console.info = info; }
-    const f = srv.file()!, firstIsJulix = first === julix;
+    } finally {
+      console.info = info;
+    }
+    const f = srv.file()!,
+      firstIsJulix = first === julix;
     assert.equal(f["editor.keymap"], firstIsJulix ? "vim" : "helix", "both set it: the first stays");
     assert.equal(f["editor.theme"], firstIsJulix ? "mine" : "paper2");
     assert.equal(f["editor.lineHeight"], 24, "only Malachite's set it: moved whichever came first");
     assert.deepEqual(Object.keys(f["editor.themes"] as object).sort(), ["mine", "paper2"], "both users' themes");
-    assert.ok(said.some((m) => m.includes("editor.keymap")), "the one that isn't moved is said");
+    assert.ok(
+      said.some((m) => m.includes("editor.keymap")),
+      "the one that isn't moved is said",
+    );
   }
 });
 
@@ -268,17 +443,26 @@ test("an app's old place is moved once: marked in the file, never read again, so
   page({});
   const srv = server({ version: 1, rev: 0 });
   let reads = 0;
-  const legacy = async () => { reads++; return { "editor.themes": { mine: { base: "fleet" } } }; };
+  const legacy = async () => {
+    reads++;
+    return { "editor.themes": { mine: { base: "fleet" } } };
+  };
   await loadSettings({ ...srv.io, legacy, legacyName: "julix.toml" });
   assert.equal(srv.file()!["moved.julix.toml"], true);
   assert.deepEqual(srv.file()!["editor.themes"], { mine: { base: "fleet" } });
-  srv.file()!["editor.themes"] = {};   // the user removes it
+  srv.file()!["editor.themes"] = {}; // the user removes it
   await loadSettings({ ...srv.io, legacy, legacyName: "julix.toml" });
   assert.equal(reads, 1, "never read again");
   assert.deepEqual(srv.file()!["editor.themes"], {});
   // an old place that couldn't be read isn't marked: the next start tries again
   const other = server({ version: 1, rev: 0 });
-  await loadSettings({ ...other.io, legacy: async () => { throw new Error("no server"); }, legacyName: "malachite.toml" });
+  await loadSettings({
+    ...other.io,
+    legacy: async () => {
+      throw new Error("no server");
+    },
+    legacyName: "malachite.toml",
+  });
   assert.equal("moved.malachite.toml" in other.file()!, false);
 });
 
@@ -286,20 +470,38 @@ test("two apps moving at once both land, in one fill-in write each; an unreadabl
   page({});
   const srv = server({ version: 1, rev: 0 });
   await Promise.all([
-    loadSettings({ ...srv.io, legacy: async () => ({ "editor.themes": { mine: { base: "fleet" } }, "editor.keymap": "vim" }), legacyName: "julix.toml" }),
-    loadSettings({ ...srv.io, legacy: async () => ({ "editor.themes": { paper2: { base: "paperboat" } }, "editor.keymap": "helix" }), legacyName: "malachite.toml" }),
+    loadSettings({
+      ...srv.io,
+      legacy: async () => ({ "editor.themes": { mine: { base: "fleet" } }, "editor.keymap": "vim" }),
+      legacyName: "julix.toml",
+    }),
+    loadSettings({
+      ...srv.io,
+      legacy: async () => ({ "editor.themes": { paper2: { base: "paperboat" } }, "editor.keymap": "helix" }),
+      legacyName: "malachite.toml",
+    }),
   ]);
   const f = srv.file()!;
   assert.deepEqual(Object.keys(f["editor.themes"] as object).sort(), ["mine", "paper2"]);
   assert.equal(f["moved.julix.toml"], true);
   assert.equal(f["moved.malachite.toml"], true);
-  for (const p of srv.puts) assert.equal((p as Record<string, unknown>).$fill, true);   // each its marker with its content
+  for (const p of srv.puts) assert.equal((p as Record<string, unknown>).$fill, true); // each its marker with its content
   // a TOML that can't be read: said, nothing moved, not marked
-  const other = server({ version: 1, rev: 0 }), said: string[] = [], warn = console.warn;
+  const other = server({ version: 1, rev: 0 }),
+    said: string[] = [],
+    warn = console.warn;
   console.warn = (m: string) => void said.push(m);
   try {
-    await loadSettings({ ...other.io, legacy: async () => { throw new Error("can't read it: line 1"); }, legacyName: "articula.toml" });
-  } finally { console.warn = warn; }
+    await loadSettings({
+      ...other.io,
+      legacy: async () => {
+        throw new Error("can't read it: line 1");
+      },
+      legacyName: "articula.toml",
+    });
+  } finally {
+    console.warn = warn;
+  }
   assert.equal("moved.articula.toml" in other.file()!, false);
   assert.match(said.join("\n"), /articula\.toml not moved: can't read it/);
 });
@@ -310,8 +512,8 @@ test("a write's answer is offered as a copy: newer than what was pushed it is ta
   const got = await loadSettings(srv.io);
   const seen: number[] = [];
   got.follow((s) => seen.push(s.scale));
-  got.offer({ version: 1, rev: 7, scale: 1.25 });   // this page's write, as written
-  srv.push({ version: 1, rev: 6, scale: 1 });        // an older change's copy, late: never undoes it
+  got.offer({ version: 1, rev: 7, scale: 1.25 }); // this page's write, as written
+  srv.push({ version: 1, rev: 6, scale: 1 }); // an older change's copy, late: never undoes it
   got.offer(undefined);
   assert.deepEqual(seen, [1, 1.25]);
 });

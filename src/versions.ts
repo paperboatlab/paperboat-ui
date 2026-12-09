@@ -7,7 +7,8 @@ const parse = (v: string) => {
 
 /** Above 0 when `a` is newer than `b`; NaN when either is not a release version ("dev", "—"). */
 export function compareVersions(a: string, b: string): number {
-  const x = parse(a), y = parse(b);
+  const x = parse(a),
+    y = parse(b);
   if (!x || !y) return NaN;
   for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return x.n[i] - y.n[i];
   if (x.pre === y.pre) return 0;

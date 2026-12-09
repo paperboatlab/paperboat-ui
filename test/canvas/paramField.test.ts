@@ -8,9 +8,16 @@ test("a param's text is a number, a variable or a formula", () => {
   assert.equal(parseParam("-1e-3", names), -0.001);
   assert.deepEqual(parseParam("kp", names), { var: "kp" });
   assert.deepEqual(parseParam("kp / 5", names), { expr: "kp / 5" });
-  assert.deepEqual(parseParam("kd", names), { expr: "kd" }, "an unknown name is a formula: the station says what is wrong");
+  assert.deepEqual(
+    parseParam("kd", names),
+    { expr: "kd" },
+    "an unknown name is a formula: the station says what is wrong",
+  );
   assert.equal(parseParam("  ", names), undefined);
-  assert.deepEqual([paramText(3), paramText({ var: "kp" }), paramText({ expr: "kp/5" }), paramText(undefined)], ["3", "kp", "kp/5", ""]);
+  assert.deepEqual(
+    [paramText(3), paramText({ var: "kp" }), paramText({ expr: "kp/5" }), paramText(undefined)],
+    ["3", "kp", "kp/5", ""],
+  );
 });
 
 test("the name before the caret is what suggestions match", () => {
@@ -23,7 +30,10 @@ test("the name before the caret is what suggestions match", () => {
 
 test("suggestions: names that start with the word first, then those containing it", () => {
   const vars = [{ name: "gain_k" }, { name: "kp" }, { name: "Kd" }, { name: "mass" }];
-  assert.deepEqual(suggestVars(vars, "k").map((v) => v.name), ["kp", "Kd", "gain_k"]);
+  assert.deepEqual(
+    suggestVars(vars, "k").map((v) => v.name),
+    ["kp", "Kd", "gain_k"],
+  );
   assert.deepEqual(suggestVars(vars, "zz"), []);
 });
 
@@ -39,9 +49,18 @@ test("a param lists the variables that fit it: numbers and booleans for a number
     { name: "on", type: "boolean", value: "true", of: "boolean" },
     { name: "A", type: "matrix 2×2", value: "1 2; 3 4", of: "matrix" },
     { name: "label", type: "text", value: "hi", of: "text" },
-    { name: "old", type: "number", value: "1" },  // an app that doesn't say: offered everywhere
+    { name: "old", type: "number", value: "1" }, // an app that doesn't say: offered everywhere
   ];
-  assert.deepEqual(hintsFor(vars, "number").map((v) => v.name), ["kp", "on", "old"]);
-  assert.deepEqual(hintsFor(vars, "matrix").map((v) => v.name), ["A", "old"]);
-  assert.deepEqual(hintsFor(vars, "variable").map((v) => v.name), ["kp", "on", "A", "label", "old"]);
+  assert.deepEqual(
+    hintsFor(vars, "number").map((v) => v.name),
+    ["kp", "on", "old"],
+  );
+  assert.deepEqual(
+    hintsFor(vars, "matrix").map((v) => v.name),
+    ["A", "old"],
+  );
+  assert.deepEqual(
+    hintsFor(vars, "variable").map((v) => v.name),
+    ["kp", "on", "A", "label", "old"],
+  );
 });

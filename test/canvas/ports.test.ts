@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { connectError, connectorHint, hasIconPorts, iconEnd, inForm, netWireType, placeIconPorts, placePorts, portOffset, sideLength, signalEnd } from "../../src/canvas/ports.ts";
+import {
+  connectError,
+  connectorHint,
+  hasIconPorts,
+  iconEnd,
+  inForm,
+  netWireType,
+  placeIconPorts,
+  placePorts,
+  portOffset,
+  sideLength,
+  signalEnd,
+} from "../../src/canvas/ports.ts";
 import type { BlockDef, IconDef } from "../../src/canvas/types.ts";
 import { connectors, Ground, Inertia, Resistor } from "./fixtures/icons.ts";
 
@@ -13,7 +25,13 @@ test("ports sit on their side and at, on every plate size", () => {
       assert.equal(p.at % 5, 0);
     }
   }
-  assert.deepEqual(placeIconPorts(Resistor, {}).map((p) => [p.port.id, p.port.side]), [["p", "left"], ["n", "right"]]);
+  assert.deepEqual(
+    placeIconPorts(Resistor, {}).map((p) => [p.port.id, p.port.side]),
+    [
+      ["p", "left"],
+      ["n", "right"],
+    ],
+  );
   assert.equal(placeIconPorts(Ground, {})[0].port.side, "top");
 });
 
@@ -49,9 +67,19 @@ test("an if port is hidden when false, the rest re-spread, and it stays listed f
     ],
   };
   const on = placeIconPorts(icon, { useB: true });
-  assert.deepEqual(on.map((p) => [p.at, p.hidden]), [[25, false], [50, false], [75, false]]);
+  assert.deepEqual(
+    on.map((p) => [p.at, p.hidden]),
+    [
+      [25, false],
+      [50, false],
+      [75, false],
+    ],
+  );
   const off = placeIconPorts(icon, { useB: false });
-  assert.deepEqual(off.map((p) => p.hidden), [false, true, false]);
+  assert.deepEqual(
+    off.map((p) => p.hidden),
+    [false, true, false],
+  );
   assert.ok(Math.abs(off[0].at - 100 / 3) < 1e-9 && Math.abs(off[2].at - 200 / 3) < 1e-9);
   assert.equal(off[1].port.id, "b", "still there, so its wires can stay as missing");
 });
@@ -69,7 +97,10 @@ test("wire look follows the connector class; thermal is dashed, never red", () =
   assert.equal(netWireType(connectors.Flange_a), "net-18");
   assert.equal(netWireType(connectors.HeatPort_a), "net-12d");
   assert.equal(netWireType(connectors.RealInput), "signal");
-  assert.match(connectorHint("p", { ...connectors.Pin, potential: [{ id: "v", unit: "V" }], flow: [{ id: "i", unit: "A" }] }), /^p\npotential: v \(V\)\nflow: i \(A\)$/);
+  assert.match(
+    connectorHint("p", { ...connectors.Pin, potential: [{ id: "v", unit: "V" }], flow: [{ id: "i", unit: "A" }] }),
+    /^p\npotential: v \(V\)\nflow: i \(A\)$/,
+  );
 });
 
 test("inForm with ports_from inputs allows 1 input port (pb#189)", () => {
@@ -77,15 +108,24 @@ test("inForm with ports_from inputs allows 1 input port (pb#189)", () => {
     type: "scope",
     label: "Scope",
     kind: "monitor",
-    inputs: [{ id: "a", type: "any" }, { id: "b", type: "any" }],
+    inputs: [
+      { id: "a", type: "any" },
+      { id: "b", type: "any" },
+    ],
     outputs: [],
     params: [{ id: "inputs", type: "number", default: 2 }],
     ports_from: "inputs",
   };
   const resolved1 = inForm(scopeDef, { inputs: 1 });
-  assert.deepEqual(resolved1.inputs.map((p) => p.id), ["a"]);
+  assert.deepEqual(
+    resolved1.inputs.map((p) => p.id),
+    ["a"],
+  );
   const resolved3 = inForm(scopeDef, { inputs: 3 });
-  assert.deepEqual(resolved3.inputs.map((p) => p.id), ["a", "b", "c"]);
+  assert.deepEqual(
+    resolved3.inputs.map((p) => p.id),
+    ["a", "b", "c"],
+  );
 });
 
 test("hasIconPorts distinguishes icons with connector ports from curve icons without ports (pb#195)", () => {
@@ -93,7 +133,17 @@ test("hasIconPorts distinguishes icons with connector ports from curve icons wit
   assert.equal(hasIconPorts(Ground), true);
   assert.equal(hasIconPorts(Inertia), true);
   const curveIcon: IconDef = {
-    g: [{ p: [[20, 50], [80, 50]], stroke: "ink", t: "line", weight: "normal" }],
+    g: [
+      {
+        p: [
+          [20, 50],
+          [80, 50],
+        ],
+        stroke: "ink",
+        t: "line",
+        weight: "normal",
+      },
+    ],
   };
   assert.equal(hasIconPorts(curveIcon), false);
   assert.equal(hasIconPorts({ g: [], ports: [] }), false);
@@ -112,24 +162,41 @@ test("placePorts respects custom PortSides for rotated and flipped compact block
 
   // Default placement
   const defPlacement = placePorts(blockDef, undefined);
-  assert.deepEqual(defPlacement.left.map((e) => e.port.id), ["in"]);
-  assert.deepEqual(defPlacement.right.map((e) => e.port.id), ["out"]);
+  assert.deepEqual(
+    defPlacement.left.map((e) => e.port.id),
+    ["in"],
+  );
+  assert.deepEqual(
+    defPlacement.right.map((e) => e.port.id),
+    ["out"],
+  );
   assert.deepEqual(defPlacement.top, []);
   assert.deepEqual(defPlacement.bottom, []);
 
   // Flipped horizontal (left and right swapped)
   const flippedH = placePorts(blockDef, { right: ["in"], left: ["out"] });
-  assert.deepEqual(flippedH.left.map((e) => e.port.id), ["out"]);
-  assert.deepEqual(flippedH.right.map((e) => e.port.id), ["in"]);
+  assert.deepEqual(
+    flippedH.left.map((e) => e.port.id),
+    ["out"],
+  );
+  assert.deepEqual(
+    flippedH.right.map((e) => e.port.id),
+    ["in"],
+  );
 
   // Rotated 90° CW (left -> top, right -> bottom)
   const rotatedCW = placePorts(blockDef, { top: ["in"], bottom: ["out"] });
-  assert.deepEqual(rotatedCW.top.map((e) => e.port.id), ["in"]);
-  assert.deepEqual(rotatedCW.bottom.map((e) => e.port.id), ["out"]);
+  assert.deepEqual(
+    rotatedCW.top.map((e) => e.port.id),
+    ["in"],
+  );
+  assert.deepEqual(
+    rotatedCW.bottom.map((e) => e.port.id),
+    ["out"],
+  );
   assert.deepEqual(rotatedCW.left, []);
   assert.deepEqual(rotatedCW.right, []);
 });
-
 
 test("ports sit 16px apart, centred, on a side as long as they need", () => {
   assert.equal(sideLength(1, 54), 54);

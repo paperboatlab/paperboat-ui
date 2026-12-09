@@ -51,12 +51,15 @@ export function usesOf(
   const out: Use[] = [];
   for (const b of blocks)
     for (const [field, v] of Object.entries(b.params))
-      if (refersTo(v, name)) out.push({ page: "flow", id: b.id, field, formula: isRef(v) && "expr" in v ? v.expr : undefined });
+      if (refersTo(v, name))
+        out.push({ page: "flow", id: b.id, field, formula: isRef(v) && "expr" in v ? v.expr : undefined });
   for (const o of station?.objects ?? [])
     for (const [field, v] of Object.entries(o.props ?? {}))
-      if (refersTo(v, name)) out.push({ page: "station", id: o.id, field, formula: isRef(v) && "expr" in v ? v.expr : undefined });
+      if (refersTo(v, name))
+        out.push({ page: "station", id: o.id, field, formula: isRef(v) && "expr" in v ? v.expr : undefined });
   for (const v of variables)
-    if (v.expr && v.name !== name && namesIn(v.expr).includes(name)) out.push({ page: "variables", id: v.name, field: "", formula: v.expr });
+    if (v.expr && v.name !== name && namesIn(v.expr).includes(name))
+      out.push({ page: "variables", id: v.name, field: "", formula: v.expr });
   return out;
 }
 
@@ -184,13 +187,14 @@ export function matrixOf(value: unknown): number[][] | undefined {
 /** The most rows and columns a matrix's hover shows. */
 export const PEEK_MAX = 8;
 const short = (n: number) => {
-  const a = Math.abs(n), far = a >= 1e5 || (a > 0 && a < 1e-3);
+  const a = Math.abs(n),
+    far = a >= 1e5 || (a > 0 && a < 1e-3);
   return far ? minus(n.toExponential(1).replace("e+", "e")) : formatNumber(n);
 };
 /** A matrix's values as its hover shows them: up to `PEEK_MAX` rows and columns, past that the first ones and an
  *  ellipsis row (⋮) and column (…); each number short (4 significant digits; past 1e5 or under 1e-3, 1.2e6). */
 export function matrixPeek(cells: number[][], max = PEEK_MAX): string[][] {
-  const cut = <X,>(xs: X[], more: X) => (xs.length > max ? [...xs.slice(0, max - 1), more] : xs);
+  const cut = <X>(xs: X[], more: X) => (xs.length > max ? [...xs.slice(0, max - 1), more] : xs);
   const cols = cells[0]?.length ?? 0;
   const rows = cells.map((r) => cut(r.map(short), "…"));
   return cut(rows, cut(Array(cols).fill("⋮"), "⋱"));
@@ -203,8 +207,36 @@ export function parseMatrix(text: string): { rows: number; cols: number } | { er
 }
 
 const NAME = /^[A-Za-z_]\w*$/;
-const RESERVED = new Set(["t", "pi", "e", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "exp", "log", "log10",
-  "sqrt", "abs", "floor", "ceil", "round", "sign", "frac", "min", "max", "clamp", "mod", "pow"]);
+const RESERVED = new Set([
+  "t",
+  "pi",
+  "e",
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "atan2",
+  "sinh",
+  "cosh",
+  "tanh",
+  "exp",
+  "log",
+  "log10",
+  "sqrt",
+  "abs",
+  "floor",
+  "ceil",
+  "round",
+  "sign",
+  "frac",
+  "min",
+  "max",
+  "clamp",
+  "mod",
+  "pow",
+]);
 
 /** Why `name` can't be a variable's name among `list` (except `self`), or "". */
 export function badName(name: string, list: Variables, self?: string): string {
@@ -237,7 +269,15 @@ export function merged(defaults: Variables, mine: Variables | undefined): Variab
 
 /** The default value of a new variable of `type`. */
 export function emptyOf(type: Variable["type"], options?: string[]): Variable["value"] {
-  return type === "number" ? 0 : type === "boolean" ? false : type === "enum" ? (options?.[0] ?? "a") : type === "matrix" ? "1 0; 0 1" : "";
+  return type === "number"
+    ? 0
+    : type === "boolean"
+      ? false
+      : type === "enum"
+        ? (options?.[0] ?? "a")
+        : type === "matrix"
+          ? "1 0; 0 1"
+          : "";
 }
 
 const tomlString = (s: string) => JSON.stringify(s);
@@ -248,7 +288,8 @@ export function toToml(list: Variables): string {
     .map((v) => {
       const lines = ["[[variables]]", `name = ${tomlString(v.name)}`, `type = ${tomlString(v.type)}`];
       if (v.expr !== undefined) lines.push(`expr = ${tomlString(v.expr)}`);
-      else if (v.value !== undefined) lines.push(`value = ${typeof v.value === "string" ? tomlString(v.value) : String(v.value)}`);
+      else if (v.value !== undefined)
+        lines.push(`value = ${typeof v.value === "string" ? tomlString(v.value) : String(v.value)}`);
       for (const k of ["unit", "note", "group"] as const) if (v[k]) lines.push(`${k} = ${tomlString(v[k]!)}`);
       for (const k of ["min", "max", "step"] as const) if (v[k] !== undefined) lines.push(`${k} = ${v[k]}`);
       if (v.whole) lines.push("whole = true");

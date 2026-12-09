@@ -10,17 +10,24 @@ const WORD = /[\s._\-/:]+/;
 
 /** `items` matching `query`, best first; an empty query keeps them all, in order. `fields(item)`: its name first,
  *  then the rest. Items in the same rank keep their order, or `tie`'s; `limit` cuts the list. */
-export function rank<T>(items: readonly T[], query: string, fields: (item: T) => readonly Field[], { limit, tie }: { limit?: number; tie?: (a: T, b: T) => number } = {}): T[] {
+export function rank<T>(
+  items: readonly T[],
+  query: string,
+  fields: (item: T) => readonly Field[],
+  { limit, tie }: { limit?: number; tie?: (a: T, b: T) => number } = {},
+): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return items.slice(0, limit);
   const score = (item: T) => {
     const [name, ...rest] = fields(item);
-    const n = (typeof name === "string" ? name : name?.join(" ") ?? "").toLowerCase();
+    const n = (typeof name === "string" ? name : (name?.join(" ") ?? "")).toLowerCase();
     if (n === q) return 0;
     if (n.startsWith(q)) return 1;
     if (n.split(WORD).some((w) => w.startsWith(q))) return 2;
     if (n.includes(q)) return 3;
-    const at = rest.findIndex((f) => (typeof f === "string" ? [f] : f ?? []).some((t) => t.toLowerCase().includes(q)));
+    const at = rest.findIndex((f) =>
+      (typeof f === "string" ? [f] : (f ?? [])).some((t) => t.toLowerCase().includes(q)),
+    );
     return at < 0 ? -1 : 4 + at;
   };
   return items

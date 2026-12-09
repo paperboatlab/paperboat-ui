@@ -19,10 +19,13 @@ import type { SwitchItem } from "./switch.ts";
 export function focusFiles(root: ParentNode = document, frames = 12, from = document.activeElement) {
   const at = document.activeElement;
   if (at === from || at === document.body || !at?.isConnected) {
-    const tree = [...root.querySelectorAll<HTMLElement>(".files-tree")].find((t) => t.offsetWidth > 0 && t.offsetHeight > 0);
-    const row = tree && (tree.querySelector<HTMLElement>(".file-row.on") ?? tree.querySelector<HTMLElement>(".file-row"));
+    const tree = [...root.querySelectorAll<HTMLElement>(".files-tree")].find(
+      (t) => t.offsetWidth > 0 && t.offsetHeight > 0,
+    );
+    const row =
+      tree && (tree.querySelector<HTMLElement>(".file-row.on") ?? tree.querySelector<HTMLElement>(".file-row"));
     row?.focus();
-    if (row && document.activeElement === row) from = row;  // a row of a panel still hidden takes no focus: try again
+    if (row && document.activeElement === row) from = row; // a row of a panel still hidden takes no focus: try again
   }
   if (frames > 0) requestAnimationFrame(() => focusFiles(root, frames - 1, from));
 }
@@ -32,7 +35,17 @@ export function focusFiles(root: ParentNode = document, frames = 12, from = docu
  * Render it inside the bay. While it is open it sets `--hub-fly-w` on the bay, so the canvas tools step past it, and
  * tells a Notch there to measure again (`pb:avoid`): put `.hub-fly` in the Notch's `avoid`. Picking a file closes it.
  */
-export function HubFiles({ open, onClose, load, name, active, onOpen, menu, onSelect, trigger = ".ws-files" }: {
+export function HubFiles({
+  open,
+  onClose,
+  load,
+  name,
+  active,
+  onOpen,
+  menu,
+  onSelect,
+  trigger = ".ws-files",
+}: {
   open: boolean;
   onClose: () => void;
   /** The workspace's files and folders, in tree order (a server's listing as FileEntry rows). */
@@ -67,10 +80,17 @@ export function HubFiles({ open, onClose, load, name, active, onOpen, menu, onSe
     if (!open) return;
     let live = true;
     setError(null);
-    load().then((r) => live && setRows(r), (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
-    return () => { live = false; };
-  }, [open]);  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open && rows) focusFiles(card.current ?? undefined); }, [open, rows]);
+    load().then(
+      (r) => live && setRows(r),
+      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (open && rows) focusFiles(card.current ?? undefined);
+  }, [open, rows]);
 
   // its room in the bay: what steps past it, and the Notch measuring again
   useLayoutEffect(() => {
@@ -94,31 +114,58 @@ export function HubFiles({ open, onClose, load, name, active, onOpen, menu, onSe
         <b>{name}</b>
         <Key size="sm" kind="quiet" round icon="hide-left" label="Close (Esc)" onClick={() => close(true)} />
       </div>
-      {error ? <p className="files-empty">Couldn't list the files: {error}</p>
-        : !rows ? <p className="files-empty">Listing the files…</p>
-        : <FileTree entries={rows} active={active} closed ariaLabel={`Files: ${name}`} menu={menu} onSelect={onSelect} actions={{ onOpen: (e) => { if (e.kind === "file") { close(true); onOpen(e.path); } } }} />}
+      {error ? (
+        <p className="files-empty">Couldn't list the files: {error}</p>
+      ) : !rows ? (
+        <p className="files-empty">Listing the files…</p>
+      ) : (
+        <FileTree
+          entries={rows}
+          active={active}
+          closed
+          ariaLabel={`Files: ${name}`}
+          menu={menu}
+          onSelect={onSelect}
+          actions={{
+            onOpen: (e) => {
+              if (e.kind === "file") {
+                close(true);
+                onOpen(e.path);
+              }
+            },
+          }}
+        />
+      )}
       <p className="hub-fly-foot">↑ ↓ · Enter opens it in its app · Esc</p>
     </aside>
   );
 }
 
 const Mark = ({ app, url }: { app?: string; url?: string }) => {
-  const src = app ? MARK_DATA[app] ?? (url ? markAt(url, app) : null) : null;
+  const src = app ? (MARK_DATA[app] ?? (url ? markAt(url, app) : null)) : null;
   return src ? <img className="switch-mark" src={src} alt="" draggable={false} /> : <Icon name="file" />;
 };
 
 /** What an empty Switch app… says: why there is nothing (no other app on this workspace yet; an example keeps no recent
  *  files) and how something comes (QA of Morph mode, E5: it said "Nothing matches “”"). */
-export const switchEmpty = (example = false) => example
-  ? "No other app is open on this example yet, and an example keeps no recent files. Open another app's file from Files: that app shows here."
-  : "No other app is open on this workspace yet, and no file of it was opened lately. Open another app's file from Files: that app shows here.";
+export const switchEmpty = (example = false) =>
+  example
+    ? "No other app is open on this example yet, and an example keeps no recent files. Open another app's file from Files: that app shows here."
+    : "No other app is open on this workspace yet, and no file of it was opened lately. Open another app's file from Files: that app shows here.";
 
 /**
  * Switch app… (Alt A, and Ctrl K): this workspace's running apps and its recent files (`switchItems`), each with its
  * app's mark, in the command search's look. Choosing one runs `onApp` (a running app: morph to its `url`) or
  * `onFile` (a file: `openAnywhere`). Empty, it says why (`example`: the workspace is an example, which keeps none).
  */
-export function AppSwitcher({ items, labels, example, onApp, onFile, onClose }: {
+export function AppSwitcher({
+  items,
+  labels,
+  example,
+  onApp,
+  onFile,
+  onClose,
+}: {
   items: readonly SwitchItem[];
   /** An app's label by its manifest name ("Julix"); the name itself when unknown. */
   labels: Readonly<Record<string, string>>;
@@ -128,9 +175,32 @@ export function AppSwitcher({ items, labels, example, onApp, onFile, onClose }: 
   onFile: (path: string) => void;
   onClose: () => void;
 }) {
-  const label = (app?: string) => (app ? labels[app] ?? app : "");
-  const rows: SearchItem[] = items.map((it) => it.kind === "app"
-    ? { id: `app:${it.app}`, group: "Running", glyph: <Mark app={it.app} url={it.url} />, label: label(it.app), detail: it.file, run: () => onApp(it) }
-    : { id: `file:${it.path}`, group: "Recent", glyph: <Mark app={it.app} />, label: it.path.split("/").pop()!, detail: [it.path.includes("/") ? it.path : "", label(it.app)].filter(Boolean).join(" · "), run: () => onFile(it.path) });
-  return <Search items={rows} placeholder="Switch to an app or a recent file" empty={switchEmpty(example)} onClose={onClose} />;
+  const label = (app?: string) => (app ? (labels[app] ?? app) : "");
+  const rows: SearchItem[] = items.map((it) =>
+    it.kind === "app"
+      ? {
+          id: `app:${it.app}`,
+          group: "Running",
+          glyph: <Mark app={it.app} url={it.url} />,
+          label: label(it.app),
+          detail: it.file,
+          run: () => onApp(it),
+        }
+      : {
+          id: `file:${it.path}`,
+          group: "Recent",
+          glyph: <Mark app={it.app} />,
+          label: it.path.split("/").pop()!,
+          detail: [it.path.includes("/") ? it.path : "", label(it.app)].filter(Boolean).join(" · "),
+          run: () => onFile(it.path),
+        },
+  );
+  return (
+    <Search
+      items={rows}
+      placeholder="Switch to an app or a recent file"
+      empty={switchEmpty(example)}
+      onClose={onClose}
+    />
+  );
 }

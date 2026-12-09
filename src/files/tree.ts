@@ -17,7 +17,11 @@ export function parentsOf(entries: readonly FileEntry[]): Map<string, FileEntry 
 }
 
 /** True when `folder` is `source` or lies inside it (a folder can't move into itself). */
-export function within(parents: Map<string, FileEntry | undefined>, folder: FileEntry | undefined, source: string): boolean {
+export function within(
+  parents: Map<string, FileEntry | undefined>,
+  folder: FileEntry | undefined,
+  source: string,
+): boolean {
   for (let f = folder; f; f = parents.get(f.path)) if (f.path === source) return true;
   return false;
 }
@@ -26,8 +30,12 @@ export function within(parents: Map<string, FileEntry | undefined>, folder: File
  * The folder a drop on `row` moves `source` into: `{ ok: true, folder }` (folder undefined = the root), or
  * `{ ok: false }` when the move makes no sense (into itself or its own subfolder, or where it already is).
  */
-export function dropTarget(entries: readonly FileEntry[], parents: Map<string, FileEntry | undefined>, row: FileEntry | undefined, source: string):
-  { ok: true; folder: FileEntry | undefined } | { ok: false } {
+export function dropTarget(
+  entries: readonly FileEntry[],
+  parents: Map<string, FileEntry | undefined>,
+  row: FileEntry | undefined,
+  source: string,
+): { ok: true; folder: FileEntry | undefined } | { ok: false } {
   const folder = row ? (row.kind === "folder" ? row : parents.get(row.path)) : undefined;
   if (within(parents, folder, source)) return { ok: false };
   const from = entries.find((e) => e.path === source);
@@ -36,9 +44,18 @@ export function dropTarget(entries: readonly FileEntry[], parents: Map<string, F
 }
 
 /** The folders that hold `path` ("a/b/c.md" → "a", "a/b"). */
-export const holdersOf = (path?: string) => new Set(path ? path.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/")) : []);
+export const holdersOf = (path?: string) =>
+  new Set(
+    path
+      ? path
+          .split("/")
+          .slice(0, -1)
+          .map((_, i, a) => a.slice(0, i + 1).join("/"))
+      : [],
+  );
 /** Whether a folder is shut: how it starts (open; with `closed`, closed but for those in `holding`), turned by a click. */
-export const isShut = (path: string, closed: boolean, holding: ReadonlySet<string>, turned: ReadonlySet<string>) => (closed && !holding.has(path)) !== turned.has(path);
+export const isShut = (path: string, closed: boolean, holding: ReadonlySet<string>, turned: ReadonlySet<string>) =>
+  (closed && !holding.has(path)) !== turned.has(path);
 
 /** The rows a tree draws: every entry but those under a shut folder. */
 export function visible(entries: readonly FileEntry[], shut: (path: string) => boolean): FileEntry[] {
@@ -61,8 +78,13 @@ export type ChooseHow = "one" | "toggle" | "range";
  * A plain press chooses nothing beyond the row it opens; Ctrl adds or takes away one row, counting the last row
  * pressed as chosen when nothing else is; Shift takes every shown row from the anchor to `path`.
  */
-export function choose(rows: readonly FileEntry[], chosen: readonly string[], anchor: string | undefined, path: string, how: ChooseHow):
-  { chosen: string[]; anchor: string } {
+export function choose(
+  rows: readonly FileEntry[],
+  chosen: readonly string[],
+  anchor: string | undefined,
+  path: string,
+  how: ChooseHow,
+): { chosen: string[]; anchor: string } {
   const order = rows.map((r) => r.path);
   const at = order.indexOf(path);
   if (how === "one") return { chosen: [], anchor: path };

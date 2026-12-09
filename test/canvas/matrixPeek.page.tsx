@@ -9,9 +9,21 @@ import "../../src/canvas/canvas.css";
 import { CompactBlock } from "../../src/canvas/Compact.tsx";
 import type { BlockDef } from "../../src/canvas/types.ts";
 
-const GAIN: BlockDef = { type: "gain", label: "Gain", kind: "function", inputs: [{ id: "u", type: "signal" }], outputs: [{ id: "y", type: "signal" }], params: [], view: { compact: true, value: "{k}" } };
-const big = Array.from({ length: 20 }, (_, i) => Array.from({ length: 30 }, (_, j) => (i === j ? 1.5 : 0)).join(" ")).join("; ");
-const Gain = ({ id, data }: { id: string; data: { k: string } }) => <CompactBlock id={id} def={GAIN} params={{ k: data.k }} selected={false} />;
+const GAIN: BlockDef = {
+  type: "gain",
+  label: "Gain",
+  kind: "function",
+  inputs: [{ id: "u", type: "signal" }],
+  outputs: [{ id: "y", type: "signal" }],
+  params: [],
+  view: { compact: true, value: "{k}" },
+};
+const big = Array.from({ length: 20 }, (_, i) =>
+  Array.from({ length: 30 }, (_, j) => (i === j ? 1.5 : 0)).join(" "),
+).join("; ");
+const Gain = ({ id, data }: { id: string; data: { k: string } }) => (
+  <CompactBlock id={id} def={GAIN} params={{ k: data.k }} selected={false} />
+);
 
 const nodes: Node[] = [
   { id: "a", type: "gain", position: { x: 200, y: 40 }, data: { k: big } },

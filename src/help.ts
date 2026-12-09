@@ -3,7 +3,13 @@ import { describe, type Chord, type Command } from "./commands.ts";
 
 export type HelpItem = { id: string; title: string; kind?: string; summary?: string };
 /** A page: `text` is plain paragraphs ("## " headings, "- " lists, `code` in backticks); `html` is sanitized before it's shown. */
-export type HelpPage = { title: string; kind?: string; text?: string; html?: string; link?: { label: string; href: string } };
+export type HelpPage = {
+  title: string;
+  kind?: string;
+  text?: string;
+  html?: string;
+  link?: { label: string; href: string };
+};
 export type HelpProvider = {
   /** What matches the query (all of it is the app's: guides, symbols, classes, blocks). */
   items: (query: string) => HelpItem[] | Promise<HelpItem[]>;
@@ -17,7 +23,15 @@ export const HELP_CHORD: Chord = { key: "f1" };
 
 /** The Help command, the same in every app's registry: F1, the View menu and the command search. */
 export const helpCommand = (open: () => void): Command => ({
-  from: "kit", id: "help", label: "Help…", menu: "view", group: "help", shortcut: describe(HELP_CHORD), chord: HELP_CHORD, run: open, keyDoes: F1_DOES,
+  from: "kit",
+  id: "help",
+  label: "Help…",
+  menu: "view",
+  group: "help",
+  shortcut: describe(HELP_CHORD),
+  chord: HELP_CHORD,
+  run: open,
+  keyDoes: F1_DOES,
 });
 
 /** What F1 does (helpAtFocus), for its entry in Settings › Shortcuts and keys.json. */
@@ -28,7 +42,11 @@ export const SHORTCUTS = "help:shortcuts";
 /** The words of a query, lower-cased; an item matches when every word is in its title or summary. */
 export function matches(item: HelpItem, query: string): boolean {
   const text = `${item.title} ${item.summary ?? ""} ${item.kind ?? ""}`.toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => text.includes(w));
 }
 
 /** Where F1 and a message's Learn more go: each docs site has one small page per help id under `help/`, which leads

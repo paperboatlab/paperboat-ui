@@ -91,7 +91,14 @@ export function PortHandle({
 }) {
   const nodeId = useNodeId();
   const drag = useContext(WireDragContext);
-  const state = !drag || !nodeId ? "" : drag.target?.nodeId === nodeId && drag.target.handleId === id ? "wire-target" : drag.accepts(nodeId, id, type) ? "" : "wire-dim";
+  const state =
+    !drag || !nodeId
+      ? ""
+      : drag.target?.nodeId === nodeId && drag.target.handleId === id
+        ? "wire-target"
+        : drag.accepts(nodeId, id, type)
+          ? ""
+          : "wire-dim";
   const why = state === "wire-dim" && drag && nodeId ? drag.why?.(nodeId, id, type) : null;
   return (
     <Handle

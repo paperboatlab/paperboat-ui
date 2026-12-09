@@ -29,31 +29,74 @@ test("↑ ↓ step by 0.1, Shift by 1, never past the limits, without float dust
 });
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node,
-  innerWidth: 1440, innerHeight: 900, IS_REACT_ACT_ENVIRONMENT: true,
-  addEventListener: dom.window.addEventListener.bind(dom.window), removeEventListener: dom.window.removeEventListener.bind(dom.window) });
-dom.window.HTMLElement.prototype.scrollIntoView = () => {};  // jsdom lays nothing out
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  innerWidth: 1440,
+  innerHeight: 900,
+  IS_REACT_ACT_ENVIRONMENT: true,
+  addEventListener: dom.window.addEventListener.bind(dom.window),
+  removeEventListener: dom.window.removeEventListener.bind(dom.window),
+});
+dom.window.HTMLElement.prototype.scrollIntoView = () => {}; // jsdom lays nothing out
 const out = path.join(import.meta.dirname, "../node_modules/.cache/select-custom-test.mjs");
 await build({
-  stdin: { contents: 'export { Select } from "./src/Select.tsx";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents: 'export { Select } from "./src/Select.tsx";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { Select } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 test("Custom…: the popup becomes the field; Enter sets the value, clamped; the well and the menu show it", async () => {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   let value = 1;
-  const render = () => act(async () => root.render(h(Select, { label: "Replay speed", value, onChange: (v: number) => { value = v; },
-    options: [0.1, 1, 10].map((x) => ({ value: x, label: `${x}×` })), custom: SPEED })));
+  const render = () =>
+    act(async () =>
+      root.render(
+        h(Select, {
+          label: "Replay speed",
+          value,
+          onChange: (v: number) => {
+            value = v;
+          },
+          options: [0.1, 1, 10].map((x) => ({ value: x, label: `${x}×` })),
+          custom: SPEED,
+        }),
+      ),
+    );
   await render();
   const well = () => host.querySelector<HTMLButtonElement>("button.select")!;
-  const click = (el: Element) => act(async () => { el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
-  const items = () => [...document.querySelectorAll(".select-menu .menu-item")].map((i) => [i.textContent, i.getAttribute("aria-checked")]);
+  const click = (el: Element) =>
+    act(async () => {
+      el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    });
+  const items = () =>
+    [...document.querySelectorAll(".select-menu .menu-item")].map((i) => [
+      i.textContent,
+      i.getAttribute("aria-checked"),
+    ]);
 
   await click(well());
-  assert.deepEqual(items(), [["0.1×", "false"], ["1×", "true"], ["10×", "false"], ["Custom…", "false"]]);
+  assert.deepEqual(items(), [
+    ["0.1×", "false"],
+    ["1×", "true"],
+    ["10×", "false"],
+    ["Custom…", "false"],
+  ]);
   assert.ok(document.querySelector(".select-menu hr"), "a line over Custom…");
   await click([...document.querySelectorAll(".select-menu .menu-item")].at(-1)!);
   const field = () => document.querySelector<HTMLInputElement>(".select-custom input")!;
@@ -61,11 +104,15 @@ test("Custom…: the popup becomes the field; Enter sets the value, clamped; the
   assert.equal(document.activeElement, field(), "focused");
   assert.equal(document.querySelector(".select-menu"), null, "instead of the menu");
 
-  const type = (text: string) => act(async () => {
-    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(field(), text);
-    field().dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-  });
-  const key = (k: string, shiftKey = false) => act(async () => { field().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true })); });
+  const type = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(field(), text);
+      field().dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+  const key = (k: string, shiftKey = false) =>
+    act(async () => {
+      field().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }));
+    });
   await type("7.4");
   await key("ArrowUp");
   assert.equal(field().value, "7.5", "↑: 0.1 more");

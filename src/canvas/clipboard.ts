@@ -13,7 +13,11 @@ const isFrame = (n: FlowNode): n is GroupNode => n.type === "frame";
 /** Where a node is on the canvas, through every group it is in. */
 function absolute(n: FlowNode, at: Map<string, FlowNode>): { x: number; y: number } {
   let { x, y } = n.position;
-  for (let p = n.parentId ? at.get(n.parentId) : undefined, guard = 0; p && guard < 64; p = p.parentId ? at.get(p.parentId) : undefined, guard++) {
+  for (
+    let p = n.parentId ? at.get(n.parentId) : undefined, guard = 0;
+    p && guard < 64;
+    p = p.parentId ? at.get(p.parentId) : undefined, guard++
+  ) {
     x += p.position.x;
     y += p.position.y;
   }
@@ -63,10 +67,19 @@ function freshId(type: string, taken: Set<string>): string {
  * the pasted blocks and groups (not what is inside a group) selected, the rest not. The wires
  * between them come along, and a group keeps its blocks.
  */
-export function pasteClip(clip: Clip, nodes: FlowNode[], edges: Wire[], shift: number): { nodes: FlowNode[]; edges: Wire[]; ids: string[] } {
+export function pasteClip(
+  clip: Clip,
+  nodes: FlowNode[],
+  edges: Wire[],
+  shift: number,
+): { nodes: FlowNode[]; edges: Wire[]; ids: string[] } {
   const taken = new Set(nodes.map((n) => n.id));
   const renamed = new Map<string, string>();
-  for (const n of clip.nodes) renamed.set(n.id, freshId(isFrame(n) ? (n.data.kind === "visual" ? "frame" : n.data.kind) : n.data.def.type, taken));
+  for (const n of clip.nodes)
+    renamed.set(
+      n.id,
+      freshId(isFrame(n) ? (n.data.kind === "visual" ? "frame" : n.data.kind) : n.data.def.type, taken),
+    );
   const pasted = clip.nodes.map((n) => {
     const inside = !!n.parentId && renamed.has(n.parentId);
     const moved = {
@@ -87,7 +100,13 @@ export function pasteClip(clip: Clip, nodes: FlowNode[], edges: Wire[], shift: n
   const wires = clip.edges.map((w) => {
     const source = renamed.get(w.source)!;
     const target = renamed.get(w.target)!;
-    return { ...w, id: `${source}.${w.sourceHandle}-${target}.${w.targetHandle}`, source, target, selected: false } as Wire;
+    return {
+      ...w,
+      id: `${source}.${w.sourceHandle}-${target}.${w.targetHandle}`,
+      source,
+      target,
+      selected: false,
+    } as Wire;
   });
   return {
     nodes: [...nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...pasted],

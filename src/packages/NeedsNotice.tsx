@@ -9,7 +9,17 @@ import { Spinner } from "../Spinner.tsx";
 import { kindLabel } from "./page.ts";
 import { installable, needKey, needMet, needShown, needWhat, needWords, type NeedRow } from "./needs.ts";
 
-export function NeedsNotice<T extends NeedRow>({ title, text, needs, onInstall, onInstallAll, allFrom = 2, onFind, onDetails, onHide }: {
+export function NeedsNotice<T extends NeedRow>({
+  title,
+  text,
+  needs,
+  onInstall,
+  onInstallAll,
+  allFrom = 2,
+  onFind,
+  onDetails,
+  onHide,
+}: {
   /** What needs what: "lift-control.pss needs 2 packages." */
   title: string;
   /** What happens meanwhile: "Their blocks stay as lost blocks until they are installed." */
@@ -33,16 +43,29 @@ export function NeedsNotice<T extends NeedRow>({ title, text, needs, onInstall, 
     <div className="needs-notice" role="note" aria-label={title}>
       <div className="needs-head">
         <Icon name="package" className="needs-mark" />
-        <p><b>{title}</b> {text}</p>
-        {onInstallAll && all.length >= Math.max(1, allFrom) && <Key size="sm" onClick={() => onInstallAll(all)}>Install all ({all.length})</Key>}
+        <p>
+          <b>{title}</b> {text}
+        </p>
+        {onInstallAll && all.length >= Math.max(1, allFrom) && (
+          <Key size="sm" onClick={() => onInstallAll(all)}>
+            Install all ({all.length})
+          </Key>
+        )}
         <RemoveKey label="Hide until the file opens again" onClick={onHide} />
       </div>
-      {rows.map((r) => <NeedLine key={`${r.kind}/${r.name}`} need={r} onInstall={onInstall} onFind={onFind} onDetails={onDetails} />)}
+      {rows.map((r) => (
+        <NeedLine key={`${r.kind}/${r.name}`} need={r} onInstall={onInstall} onFind={onFind} onDetails={onDetails} />
+      ))}
     </div>
   );
 }
 
-function NeedLine<T extends NeedRow>({ need: r, onInstall, onFind, onDetails }: {
+function NeedLine<T extends NeedRow>({
+  need: r,
+  onInstall,
+  onFind,
+  onDetails,
+}: {
   need: T;
   onInstall: (need: T) => void;
   onFind?: (need: T) => void;
@@ -53,13 +76,32 @@ function NeedLine<T extends NeedRow>({ need: r, onInstall, onFind, onDetails }: 
   const key = needKey(r);
   return (
     <div className={`needs-row ${state}`} data-need={r.name}>
-      {w?.state === "working" ? <Spinner size={14} /> : <Icon name={state === "ok" || state === "done" ? "check" : state === "failed" ? "error" : "warning"} />}
-      <span className="needs-what" title={needWhat(r)}><span>{needWhat(r)}</span><small>{r.sub ?? kindLabel(r.kind)}</small></span>
-      <span className="needs-why">{w ? w.text : r.detail ?? needWords(r)}</span>
+      {w?.state === "working" ? (
+        <Spinner size={14} />
+      ) : (
+        <Icon name={state === "ok" || state === "done" ? "check" : state === "failed" ? "error" : "warning"} />
+      )}
+      <span className="needs-what" title={needWhat(r)}>
+        <span>{needWhat(r)}</span>
+        <small>{r.sub ?? kindLabel(r.kind)}</small>
+      </span>
+      <span className="needs-why">{w ? w.text : (r.detail ?? needWords(r))}</span>
       <span className="needs-keys">
-        {w?.state === "failed" && w.why && onDetails && <Key size="sm" onClick={() => onDetails(r)}>Details</Key>}
-        {!w && key && <Key size="sm" kind="primary" icon="cloud-download" onClick={() => onInstall(r)}>{key}</Key>}
-        {!w && r.state === "unknown" && onFind && <Key size="sm" kind="quiet" onClick={() => onFind(r)}>Find in Packages…</Key>}
+        {w?.state === "failed" && w.why && onDetails && (
+          <Key size="sm" onClick={() => onDetails(r)}>
+            Details
+          </Key>
+        )}
+        {!w && key && (
+          <Key size="sm" kind="primary" icon="cloud-download" onClick={() => onInstall(r)}>
+            {key}
+          </Key>
+        )}
+        {!w && r.state === "unknown" && onFind && (
+          <Key size="sm" kind="quiet" onClick={() => onFind(r)}>
+            Find in Packages…
+          </Key>
+        )}
       </span>
     </div>
   );

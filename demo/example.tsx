@@ -38,17 +38,46 @@ function Fields({ readOnly }: { readOnly?: boolean }) {
   return (
     <Panel name={readOnly ? "Read-only" : "Editable"} count={readOnly ? "readOnly" : undefined}>
       <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
-        <Segmented<typeof w> label="Weight" readOnly={readOnly} value={w} onChange={setW} options={[{ value: "thin", label: "Thin" }, { value: "normal", label: "Normal" }, { value: "bold", label: "Bold" }]} />
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}><Switch label="Show the grid" readOnly={readOnly} checked={on} onChange={setOn} /> Show the grid</label>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>x
-          <span className="well sm" style={{ width: 90 }}><NumberField aria-label="x" readOnly={readOnly} value={x} onChange={setX} /></span>
-          <RemoveKey label="Remove x" disabled={readOnly} title={readOnly ? "Copy the example to change it" : undefined} onClick={() => {}} />
+        <Segmented<typeof w>
+          label="Weight"
+          readOnly={readOnly}
+          value={w}
+          onChange={setW}
+          options={[
+            { value: "thin", label: "Thin" },
+            { value: "normal", label: "Normal" },
+            { value: "bold", label: "Bold" },
+          ]}
+        />
+        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <Switch label="Show the grid" readOnly={readOnly} checked={on} onChange={setOn} /> Show the grid
         </label>
-        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", alignItems: "center" }} className="param-grid">
+        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          x
+          <span className="well sm" style={{ width: 90 }}>
+            <NumberField aria-label="x" readOnly={readOnly} value={x} onChange={setX} />
+          </span>
+          <RemoveKey
+            label="Remove x"
+            disabled={readOnly}
+            title={readOnly ? "Copy the example to change it" : undefined}
+            onClick={() => {}}
+          />
+        </label>
+        <div
+          style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", alignItems: "center" }}
+          className="param-grid"
+        >
           {PARAMS.map((def) => (
-            <ParamRow key={def.id} def={def} readOnly={readOnly} value={vals[def.id]} computed={def.id === "d" ? "0.1" : undefined}
+            <ParamRow
+              key={def.id}
+              def={def}
+              readOnly={readOnly}
+              value={vals[def.id]}
+              computed={def.id === "d" ? "0.1" : undefined}
               vars={def.id === "k" ? [{ name: "stiffness", type: "Float64", value: "2.5" }] : undefined}
-              onChange={(v) => setVals((s) => ({ ...s, [def.id]: v }))} />
+              onChange={(v) => setVals((s) => ({ ...s, [def.id]: v }))}
+            />
           ))}
         </div>
       </div>
@@ -61,14 +90,41 @@ function Example() {
   const width = q.get("width");
   const [offer, setOffer] = useState(q.has("offer"));
   return (
-    <div style={{ padding: 14, background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)", minHeight: "100vh", boxSizing: "border-box", width: width ? `${width}px` : undefined }}>
+    <div
+      style={{
+        padding: 14,
+        background: "var(--surface-ground)",
+        color: "var(--text)",
+        font: "13px var(--font-sans)",
+        minHeight: "100vh",
+        boxSizing: "border-box",
+        width: width ? `${width}px` : undefined,
+      }}
+    >
       <div className="bay" style={{ display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
         <ExampleBanner name="03 Tank Loop" folder="~/Documents/paperboat" onCopy={() => {}} />
         <ExampleBanner name="02 Notebook" onCopy={() => {}} />
         <ExampleBanner name="Beam sizing" pkg="optimization 0.2.0" folder="~/work" onCopy={() => {}} />
-        <div><Key size="sm" onClick={() => setOffer(true)}>Open LQR cart…</Key></div>
-        {offer && <ExampleOffer name="LQR cart" pkg="optimization" version="0.2.0" index="paperboatlab" onInstall={() => {}} onClose={() => setOffer(false)}
-          adds={[{ what: "Simplicial toolkit", name: "optimization" }, { what: "Julia package", name: "JulixOptim" }, { what: "Examples", name: "4" }]} />}
+        <div>
+          <Key size="sm" onClick={() => setOffer(true)}>
+            Open LQR cart…
+          </Key>
+        </div>
+        {offer && (
+          <ExampleOffer
+            name="LQR cart"
+            pkg="optimization"
+            version="0.2.0"
+            index="paperboatlab"
+            onInstall={() => {}}
+            onClose={() => setOffer(false)}
+            adds={[
+              { what: "Simplicial toolkit", name: "optimization" },
+              { what: "Julia package", name: "JulixOptim" },
+              { what: "Examples", name: "4" },
+            ]}
+          />
+        )}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--gutter)" }}>
           <Fields />
           <Fields readOnly />
@@ -77,4 +133,8 @@ function Example() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<StrictMode><Example /></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <Example />
+  </StrictMode>,
+);

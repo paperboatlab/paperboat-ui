@@ -11,7 +11,11 @@ const LOG_MAX_BOUND = 1e30;
  * the run is live, in replay (ending at the playhead, as Simulink's Scope does) and for the FFT (the segment it
  * analyses). A finished run, and a Scope without a window, show the whole run (simplicial#206).
  */
-export function timeSpan(b: [number, number], window: number | undefined, at: { live: boolean; replay?: boolean; fft: boolean }): [number, number] {
+export function timeSpan(
+  b: [number, number],
+  window: number | undefined,
+  at: { live: boolean; replay?: boolean; fft: boolean },
+): [number, number] {
   return window && (at.live || at.replay || at.fft) ? [b[1] - window, b[1]] : b;
 }
 
@@ -249,7 +253,8 @@ export function sampleSeriesAtX(
   let bestDist = Infinity;
   let bestY: number | null = null;
   for (let i = 0; i < n; i++) {
-    const x = xs[i], y = ys[i];
+    const x = xs[i],
+      y = ys[i];
     if (x === null || x === undefined || y === null || y === undefined) continue;
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     const d = Math.abs(x - targetX);
@@ -276,7 +281,8 @@ export function nearestSample(
   const sy = ySpan > 0 && Number.isFinite(ySpan) ? ySpan : 1;
   let best: { index: number; x: number; y: number; dist: number } | null = null;
   for (let i = 0; i < n; i++) {
-    const x = xs[i], y = ys[i];
+    const x = xs[i],
+      y = ys[i];
     if (x === null || x === undefined || y === null || y === undefined) continue;
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     const dist = Math.hypot((x - targetX) / sx, (y - targetY) / sy);
@@ -299,9 +305,12 @@ export function laneRange(lo: number, hi: number, i: number, n: number, gap = 0.
 /** A few round ticks across `[lo, hi]` (steps of 1, 2 or 5 × 10ⁿ): a lane's labels and grid. */
 export function laneTicks(lo: number, hi: number, count = 3): number[] {
   if (!(hi > lo)) return [];
-  const raw = (hi - lo) / count, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const raw = (hi - lo) / count,
+    mag = 10 ** Math.floor(Math.log10(raw)),
+    f = raw / mag;
   const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
   const out: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step)
+    out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
   return out;
 }

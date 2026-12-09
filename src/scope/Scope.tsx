@@ -17,7 +17,20 @@ import { seriesColor, token } from "../plot/tokens.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
-import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, laneRange, laneTicks, nearXCursor, panXRange, panYRange, timeSpan, yScaleRange, zoomRangeAround } from "./interact.ts";
+import {
+  applyBoxZoom,
+  cursorBind,
+  drawXCursors,
+  formatCoord,
+  laneRange,
+  laneTicks,
+  nearXCursor,
+  panXRange,
+  panYRange,
+  timeSpan,
+  yScaleRange,
+  zoomRangeAround,
+} from "./interact.ts";
 import { findTrigger, spectrum, toCsv, valueAt } from "./math.ts";
 import type { ScopeChannel as Channel, TapPort } from "./types.ts";
 import { scopeWidget } from "./widget.ts";
@@ -27,7 +40,13 @@ export type ScopeMode = "time" | "xy" | "fft";
 export type TimeSpanMode = "tracking" | "squishing";
 export type ScopeTool = "pan" | "zoom";
 export type DrawStyle = "line" | "line+points" | "points" | "smooth";
-export type Trigger = { edge?: "rising" | "falling"; source: string; level: number; position?: number; single?: boolean };
+export type Trigger = {
+  edge?: "rising" | "falling";
+  source: string;
+  level: number;
+  position?: number;
+  single?: boolean;
+};
 export type ScopeSettings = {
   mode?: ScopeMode;
   timeSpanMode?: TimeSpanMode;
@@ -65,7 +84,8 @@ const DRAWS: DrawStyle[] = ["line", "line+points", "points", "smooth"];
 /** Channel k: trace colour k mod 8 (the screen's own: trace 1 is the accent, live data), the same as its
     legend line; solid for 1–6, dashed 7–12, dotted from 13. */
 const dashOf = (k: number) => (k < 6 ? [] : k < 12 ? [6, 4] : [1.5, 3]);
-const colourOf = (k: number, _css: CSSStyleDeclaration, from?: Element | null) => token(`--trace-${(k % 8) + 1}`, seriesColor(k, from), from);
+const colourOf = (k: number, _css: CSSStyleDeclaration, from?: Element | null) =>
+  token(`--trace-${(k % 8) + 1}`, seriesColor(k, from), from);
 /** A lane's tick label: short, with a true minus. */
 const tick = (v: number) => formatNumber(v);
 const fmt = formatCoord;
@@ -81,7 +101,19 @@ const download = (name: string, href: string) => {
 type View = { x: [number, number] | null; y: [number, number] | null };
 const lastOf = (buf: { values: ArrayLike<number> }) => buf.values[buf.values.length - 1];
 
-export function Scope({ name, channels, version, live, replay = false, settings, onSettings, small = false, placeholder, taps, onTap }: Props) {
+export function Scope({
+  name,
+  channels,
+  version,
+  live,
+  replay = false,
+  settings,
+  onSettings,
+  small = false,
+  placeholder,
+  taps,
+  onTap,
+}: Props) {
   const mode = settings.mode ?? "time";
   const draw = settings.draw ?? "line";
   const hidden = useMemo(() => new Set(settings.hidden ?? []), [settings.hidden]);
@@ -120,15 +152,33 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   const timeSpanMode = settings.timeSpanMode ?? (settings.window ? "tracking" : "squishing");
   /** Each channel's highest FFT peak (Hz), as the last fft data had it: the legend reads it. */
   const peaksNow = useRef(new Map<string, number>());
-  const draws = useRef<{ cursors: [number, number] | null; triggered: number | null; trigger?: Trigger; mode: ScopeMode }>({ cursors, triggered, trigger: settings.trigger, mode });
+  const draws = useRef<{
+    cursors: [number, number] | null;
+    triggered: number | null;
+    trigger?: Trigger;
+    mode: ScopeMode;
+  }>({ cursors, triggered, trigger: settings.trigger, mode });
   draws.current = { cursors, triggered, trigger: settings.trigger, mode };
   const isFrozen = frozen || !live;
-  const status = !live ? (channels.length ? "result" : "idle") : frozen ? "frozen" : settings.trigger && mode === "time" ? (triggered === null ? "armed" : "triggered") : "live";
+  const status = !live
+    ? channels.length
+      ? "result"
+      : "idle"
+    : frozen
+      ? "frozen"
+      : settings.trigger && mode === "time"
+        ? triggered === null
+          ? "armed"
+          : "triggered"
+        : "live";
   const compact = small || folded;
 
   /** Open a caption menu on the side with room: below near the top, above near the bottom. */
   const openMenu = (name: "more" | "trigger" | "tap", element?: HTMLElement | null) => {
-    if (menu === name) { setMenu(""); return; }
+    if (menu === name) {
+      setMenu("");
+      return;
+    }
     const rect = (element ?? caption.current)?.getBoundingClientRect();
     setMenuBelow(Boolean(rect && rect.top < window.innerHeight / 2));
     setMenu(name);
@@ -165,7 +215,20 @@ export function Scope({ name, channels, version, live, replay = false, settings,
     ro.observe(figure);
     ro.observe(row);
     return () => ro.disconnect();
-  }, [small, folded, name, mode, timeSpanMode, tool, frozen, cursors, settings.trigger, onTap, channels.length, status]);
+  }, [
+    small,
+    folded,
+    name,
+    mode,
+    timeSpanMode,
+    tool,
+    frozen,
+    cursors,
+    settings.trigger,
+    onTap,
+    channels.length,
+    status,
+  ]);
 
   useEffect(() => {
     liveWindow.current = settings.window;
@@ -186,7 +249,8 @@ export function Scope({ name, channels, version, live, replay = false, settings,
 
   // ---- Data for the current mode ----
   const bounds = () => {
-    let t0 = Infinity, t1 = -Infinity;
+    let t0 = Infinity,
+      t1 = -Infinity;
     for (const { c } of shown) {
       if (!c.buf.times.length) continue;
       t0 = Math.min(t0, c.buf.times[0]);
@@ -205,7 +269,13 @@ export function Scope({ name, channels, version, live, replay = false, settings,
       const width = W ?? Math.max((b[1] - b[0]) / 4, 1e-6);
       const pos = (trig.position ?? 10) / 100;
       if (src) {
-        const T = findTrigger(src.buf.times, src.buf.values, trig.level, trig.edge ?? "rising", b[1] - (1 - pos) * width);
+        const T = findTrigger(
+          src.buf.times,
+          src.buf.values,
+          trig.level,
+          trig.edge ?? "rising",
+          b[1] - (1 - pos) * width,
+        );
         if (T !== null) {
           if (T !== draws.current.triggered) queueMicrotask(() => setTriggered(T));
           if (trig.single && live) queueMicrotask(() => setFrozen(true));
@@ -220,13 +290,18 @@ export function Scope({ name, channels, version, live, replay = false, settings,
     if (mode === "xy") {
       const [first, ...rest] = shown;
       const x = first ? Array.from(first.c.buf.values) : [];
-      return [null, ...rest.map(({ c }) => [x.slice(0, c.buf.values.length), Array.from(c.buf.values).slice(0, x.length)])] as unknown as uPlot.AlignedData;
+      return [
+        null,
+        ...rest.map(({ c }) => [x.slice(0, c.buf.values.length), Array.from(c.buf.values).slice(0, x.length)]),
+      ] as unknown as uPlot.AlignedData;
     }
     if (mode === "fft") {
       const [a, b] = xRange() ?? [-Infinity, Infinity];
       const tables = shown.map(({ c }) => {
-        const t = c.buf.times, v = c.buf.values;
-        let i0 = 0, i1 = c.buf.times.length;
+        const t = c.buf.times,
+          v = c.buf.values;
+        let i0 = 0,
+          i1 = c.buf.times.length;
         while (i0 < i1 && t[i0] < a) i0++;
         while (i1 > i0 && t[i1 - 1] > b) i1--;
         const dt = i1 - i0 > 1 ? (t[i1 - 1] - t[i0]) / (i1 - i0 - 1) : 0;
@@ -246,7 +321,17 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   // ---- The plot: made again when what it draws changes shape, fed on every version ----
   const showGrid = settings.grid !== false;
   const useLogY = mode === "time" && !!settings.ylog;
-  const shape = JSON.stringify([mode, draw, useLogY, showGrid, tool, units, shown.map(({ c, k }) => [c.id, k, c.label]), theme, small]);
+  const shape = JSON.stringify([
+    mode,
+    draw,
+    useLogY,
+    showGrid,
+    tool,
+    units,
+    shown.map(({ c, k }) => [c.id, k, c.label]),
+    theme,
+    small,
+  ]);
   const laned = lanes > 1;
   useLayoutEffect(() => {
     const el = host.current;
@@ -261,7 +346,14 @@ export function Scope({ name, channels, version, live, replay = false, settings,
       : { show: false };
     // Units are written in the screen's corners (see the JSX), not as axis titles.
     const axis = (scale: string, side: 1 | 2 | 3): uPlot.Axis => ({
-      scale, side, stroke: dim, font, grid: side === 1 ? { show: false } : grid, ticks: { show: false }, size: side === 2 ? 22 : small ? 36 : 44, gap: 4,
+      scale,
+      side,
+      stroke: dim,
+      font,
+      grid: side === 1 ? { show: false } : grid,
+      ticks: { show: false },
+      size: side === 2 ? 22 : small ? 36 : 44,
+      gap: 4,
     });
     const pathOf = (): uPlot.Series["paths"] =>
       draw === "points" ? () => null : draw === "smooth" ? uPlot.paths.spline!() : uPlot.paths.linear!();
@@ -271,7 +363,8 @@ export function Scope({ name, channels, version, live, replay = false, settings,
       const p = new Path2D();
       const scale = u.series[sidx].scale ?? "y";
       xs.forEach((x, i) => {
-        const px = u.valToPos(x, "x", true), py = u.valToPos(ys[i], scale, true);
+        const px = u.valToPos(x, "x", true),
+          py = u.valToPos(ys[i], scale, true);
         if (i) p.lineTo(px, py);
         else p.moveTo(px, py);
       });
@@ -289,17 +382,25 @@ export function Scope({ name, channels, version, live, replay = false, settings,
         scale: mode === "fft" ? "y" : scaleOf(c.unit),
         spanGaps: true,
         paths: mode === "xy" ? trail : pathOf(),
-        points: { show: draw === "points" || draw === "line+points", size: draw === "points" ? 4 : 5, width: 1, stroke, fill: draw === "points" ? stroke : screen },
+        points: {
+          show: draw === "points" || draw === "line+points",
+          size: draw === "points" ? 4 : 5,
+          width: 1,
+          stroke,
+          fill: draw === "points" ? stroke : screen,
+        },
       });
     }
     if (useLogY && view.current.y && view.current.y[0] <= 0) view.current.y = null;
     // Lanes: each unit's scale keeps its data in its own band; the lanes' ticks are drawn by hand (drawAxes).
     if (laned) view.current.y = null;
-    const laneScale = (k: number): uPlot.Scale.Range => (_u, min, max) => {
-      const [lo, hi] = yScaleRange(min, max, { log: useLogY && !laned, view: laned ? null : view.current.y });
-      bands.current[k] = [lo, hi];
-      return laneRange(lo, hi, k, lanes);
-    };
+    const laneScale =
+      (k: number): uPlot.Scale.Range =>
+      (_u, min, max) => {
+        const [lo, hi] = yScaleRange(min, max, { log: useLogY && !laned, view: laned ? null : view.current.y });
+        bands.current[k] = [lo, hi];
+        return laneRange(lo, hi, k, lanes);
+      };
     const yScales: Record<string, uPlot.Scale> = {};
     for (let k = 1; k < lanes; k++) yScales[`y${k + 1}`] = { range: laneScale(k) };
     const axes: uPlot.Axis[] = [
@@ -314,14 +415,25 @@ export function Scope({ name, channels, version, live, replay = false, settings,
       legend: { show: false },
       padding: [small ? 6 : 14, 18, 0, 0],
       scales: {
-        x: mode === "fft" ? { time: false, distr: 3 } : { time: false, ...(mode === "time" ? { range: (_u: uPlot, min: number, max: number) => view.current.x ?? [min, max] } : {}) },
+        x:
+          mode === "fft"
+            ? { time: false, distr: 3 }
+            : {
+                time: false,
+                ...(mode === "time"
+                  ? { range: (_u: uPlot, min: number, max: number) => view.current.x ?? [min, max] }
+                  : {}),
+              },
         y: useLogY && !laned ? { range: laneScale(0), distr: 3 } : { range: laneScale(0) },
         ...yScales,
       },
       axes,
       series,
       select: { show: true, left: 0, top: 0, width: 0, height: 0 },
-      cursor: cursorBind(() => tool === "zoom", () => autoscaleNow.current()),
+      cursor: cursorBind(
+        () => tool === "zoom",
+        () => autoscaleNow.current(),
+      ),
       hooks: {
         setSelect: [
           (u) => {
@@ -334,7 +446,7 @@ export function Scope({ name, channels, version, live, replay = false, settings,
             }
           },
         ],
-        drawAxes: [(u) => laned && drawLanes(u, dim, showGrid ? grid as { stroke: string } : null, font)],
+        drawAxes: [(u) => laned && drawLanes(u, dim, showGrid ? (grid as { stroke: string }) : null, font)],
         draw: [(u) => decorateNow.current(u, ink)],
       },
     };
@@ -460,7 +572,13 @@ export function Scope({ name, channels, version, live, replay = false, settings,
         if (!xs?.length) return;
         ctx.fillStyle = String(s.stroke instanceof Function ? s.stroke(u, i) : s.stroke);
         ctx.beginPath();
-        ctx.arc(u.valToPos(xs[xs.length - 1], "x", true), u.valToPos(ys[ys.length - 1], s.scale ?? "y", true), 3.5 * r, 0, 2 * Math.PI);
+        ctx.arc(
+          u.valToPos(xs[xs.length - 1], "x", true),
+          u.valToPos(ys[ys.length - 1], s.scale ?? "y", true),
+          3.5 * r,
+          0,
+          2 * Math.PI,
+        );
         ctx.fill();
       });
     }
@@ -484,7 +602,16 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   useEffect(() => {
     if (live) autoscaleNow.current();
   }, [live]);
-  const drag = useRef<null | { kind: "pan" | "cursor" | "level"; i?: number; x0: number; y0?: number; min: number; max: number; ymin?: number; ymax?: number }>(null);
+  const drag = useRef<null | {
+    kind: "pan" | "cursor" | "level";
+    i?: number;
+    x0: number;
+    y0?: number;
+    min: number;
+    max: number;
+    ymin?: number;
+    ymax?: number;
+  }>(null);
   const local = (e: { clientX: number; clientY: number }) => {
     const u = plot.current!;
     const r = u.over.getBoundingClientRect();
@@ -492,22 +619,31 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   };
   const onPointerDown = (e: ReactPointerEvent) => {
     const u = plot.current;
-    if (!u || e.button !== 0 || e.ctrlKey || e.metaKey || mode !== "time" || !(e.target as Element).closest(".u-over")) return;
+    if (!u || e.button !== 0 || e.ctrlKey || e.metaKey || mode !== "time" || !(e.target as Element).closest(".u-over"))
+      return;
     const p = local(e);
-    const min = u.scales.x.min ?? 0, max = u.scales.x.max ?? 1;
-    const ymin = u.scales.y.min ?? 0, ymax = u.scales.y.max ?? 1;
+    const min = u.scales.x.min ?? 0,
+      max = u.scales.x.max ?? 1;
+    const ymin = u.scales.y.min ?? 0,
+      ymax = u.scales.y.max ?? 1;
     const near = nearXCursor(u, cursors, p.x);
     const trig = settings.trigger;
     if (near >= 0) drag.current = { kind: "cursor", i: near, x0: p.x, min, max };
-    else if (trig && p.x > p.w - 18 && Math.abs(u.valToPos(trig.level, scaleOf(channels.find((c) => c.id === trig.source)?.unit)) - p.y) < 9)
+    else if (
+      trig &&
+      p.x > p.w - 18 &&
+      Math.abs(u.valToPos(trig.level, scaleOf(channels.find((c) => c.id === trig.source)?.unit)) - p.y) < 9
+    )
       drag.current = { kind: "level", x0: p.y, min, max };
-    else if (tool === "zoom") return; // Square cursor drag zoom: uPlot handler draws the zoom box
+    else if (tool === "zoom")
+      return; // Square cursor drag zoom: uPlot handler draws the zoom box
     else drag.current = { kind: "pan", x0: p.x, y0: p.y, min, max, ymin, ymax };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     e.stopPropagation(); // outside Arrange the Board must not start a drag of the cell
   };
   const onPointerMove = (e: ReactPointerEvent) => {
-    const u = plot.current, d = drag.current;
+    const u = plot.current,
+      d = drag.current;
     if (!u || !d) return;
     const p = local(e);
     if (d.kind === "pan") {
@@ -529,7 +665,8 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   const onPointerUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d?.kind === "level" && draws.current.trigger) set({ trigger: { ...draws.current.trigger, level: +draws.current.trigger.level.toPrecision(4) } });
+    if (d?.kind === "level" && draws.current.trigger)
+      set({ trigger: { ...draws.current.trigger, level: +draws.current.trigger.level.toPrecision(4) } });
   };
   useEffect(() => {
     const el = host.current;
@@ -541,10 +678,12 @@ export function Scope({ name, channels, version, live, replay = false, settings,
       const p = local(e);
       const f = e.deltaY > 0 ? 1.25 : 0.8;
       if (e.shiftKey && lanes < 2) {
-        const at = u.posToVal(p.y, "y"), [a, b] = [u.scales.y.min ?? 0, u.scales.y.max ?? 1];
+        const at = u.posToVal(p.y, "y"),
+          [a, b] = [u.scales.y.min ?? 0, u.scales.y.max ?? 1];
         view.current.y = zoomRangeAround(a, b, at, f, useLogY);
       } else {
-        const at = u.posToVal(p.x, "x"), [a, b] = [u.scales.x.min ?? 0, u.scales.x.max ?? 1];
+        const at = u.posToVal(p.x, "x"),
+          [a, b] = [u.scales.x.min ?? 0, u.scales.x.max ?? 1];
         view.current.x = zoomRangeAround(a, b, at, f);
         if (!isFrozen) liveWindow.current = view.current.x[1] - view.current.x[0]; // zooming while live keeps following, with the new window
       }
@@ -557,7 +696,8 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   const toggleCursors = () => {
     const u = plot.current;
     if (cursors || !u) return setCursors(null);
-    const a = u.scales.x.min ?? 0, b = u.scales.x.max ?? 1;
+    const a = u.scales.x.min ?? 0,
+      b = u.scales.x.max ?? 1;
     setCursors([a + (b - a) / 3, a + (2 * (b - a)) / 3]);
   };
   const toggleFreeze = () => {
@@ -577,15 +717,13 @@ export function Scope({ name, channels, version, live, replay = false, settings,
       const rect = caption.current?.getBoundingClientRect();
       setMenuBelow(Boolean(rect && rect.top < window.innerHeight / 2));
       setMenu((m) => (m === "trigger" ? "" : "trigger"));
-    }
-    else if (k === "a") autoscale();
+    } else if (k === "a") autoscale();
     else if (k === "g") set({ grid: settings.grid === false ? true : false });
     else if (k === "z") setTool((t) => (t === "zoom" ? "pan" : "zoom"));
     else if (k === "escape") {
       if (tool === "zoom") setTool("pan");
       setMenu("");
-    }
-    else return;
+    } else return;
     e.preventDefault();
     e.stopPropagation();
   };
@@ -594,13 +732,24 @@ export function Scope({ name, channels, version, live, replay = false, settings,
   const at = (c: Channel, t: number) => valueAt(c.buf.times, c.buf.values, t);
   const peaks = peaksNow.current;
   const legendValue = (c: Channel) =>
-    mode === "fft" ? (peaks.has(c.id) ? `${fmt(peaks.get(c.id), 2)}` : "–") : cursors && mode === "time" ? fmt(at(c, cursors[1])) : fmt(lastOf(c.buf));
+    mode === "fft"
+      ? peaks.has(c.id)
+        ? `${fmt(peaks.get(c.id), 2)}`
+        : "–"
+      : cursors && mode === "time"
+        ? fmt(at(c, cursors[1]))
+        : fmt(lastOf(c.buf));
   const legendUnit = (c: Channel) => (mode === "fft" ? "Hz" : c.unit);
 
   const exportCsv = (all: boolean) => {
     const u = plot.current;
-    const [a, b] = all || !u || mode !== "time" ? [-Infinity, Infinity] : [u.scales.x.min ?? -Infinity, u.scales.x.max ?? Infinity];
-    const text = toCsv(shown.map(({ c }) => ({ label: c.label, unit: c.unit, t: c.buf.times, v: c.buf.values })), a, b);
+    const [a, b] =
+      all || !u || mode !== "time" ? [-Infinity, Infinity] : [u.scales.x.min ?? -Infinity, u.scales.x.max ?? Infinity];
+    const text = toCsv(
+      shown.map(({ c }) => ({ label: c.label, unit: c.unit, t: c.buf.times, v: c.buf.values })),
+      a,
+      b,
+    );
     download(`${name}.csv`, URL.createObjectURL(new Blob([text], { type: "text/csv" })));
     setMenu("");
   };
@@ -632,7 +781,8 @@ export function Scope({ name, channels, version, live, replay = false, settings,
     const [t1, t2] = cursors;
     const lines = [`t1 ${fmt(t1)} s`, `t2 ${fmt(t2)} s`, `Δt ${fmt(t2 - t1)} s`, `1/Δt ${fmt(1 / (t2 - t1))} Hz`];
     for (const { c } of shown) {
-      const a = at(c, t1), b = at(c, t2);
+      const a = at(c, t1),
+        b = at(c, t2);
       lines.push(`Δ${c.label} ${a === null || b === null ? "–" : fmt(b - a)}${c.unit ? ` ${c.unit}` : ""}`);
     }
     void navigator.clipboard?.writeText(lines.join("\n"));
@@ -662,22 +812,34 @@ export function Scope({ name, channels, version, live, replay = false, settings,
                 {c.unit && <i>{c.unit}</i>}
               </span>
             ))}
-            {channels.map((c, k) => (mode === "xy" && shown[0]?.c === c ? null : (
-              <button
-                key={c.id}
-                className={`scope-entry${hidden.has(c.id) ? " off" : ""}`}
-                role="listitem"
-                title={hidden.has(c.id) ? `Show ${c.label}` : `Hide ${c.label}`}
-                onClick={() => set({ hidden: hidden.has(c.id) ? [...hidden].filter((h) => h !== c.id) : [...hidden, c.id] })}
-              >
-                <svg width="16" height="6" aria-hidden>
-                  <line x1="0" y1="3" x2="16" y2="3" style={{ stroke: `var(--trace-${(k % 8) + 1})` }} strokeWidth="1.6" strokeDasharray={dashOf(k).join(" ") || undefined} />
-                </svg>
-                {mode === "xy" && "y "}
-                {c.label} <b>{legendValue(c)}</b>
-                {legendUnit(c) && <i>{legendUnit(c)}</i>}
-              </button>
-            )))}
+            {channels.map((c, k) =>
+              mode === "xy" && shown[0]?.c === c ? null : (
+                <button
+                  key={c.id}
+                  className={`scope-entry${hidden.has(c.id) ? " off" : ""}`}
+                  role="listitem"
+                  title={hidden.has(c.id) ? `Show ${c.label}` : `Hide ${c.label}`}
+                  onClick={() =>
+                    set({ hidden: hidden.has(c.id) ? [...hidden].filter((h) => h !== c.id) : [...hidden, c.id] })
+                  }
+                >
+                  <svg width="16" height="6" aria-hidden>
+                    <line
+                      x1="0"
+                      y1="3"
+                      x2="16"
+                      y2="3"
+                      style={{ stroke: `var(--trace-${(k % 8) + 1})` }}
+                      strokeWidth="1.6"
+                      strokeDasharray={dashOf(k).join(" ") || undefined}
+                    />
+                  </svg>
+                  {mode === "xy" && "y "}
+                  {c.label} <b>{legendValue(c)}</b>
+                  {legendUnit(c) && <i>{legendUnit(c)}</i>}
+                </button>
+              ),
+            )}
           </div>
         )}
         <div
@@ -690,11 +852,15 @@ export function Scope({ name, channels, version, live, replay = false, settings,
         />
         {channels.length > 0 && (
           <>
-            {lanes < 2 && <span className="scope-unit y">{mode === "fft" ? "dB" : mode === "xy" ? shown[1]?.c.unit : units[0]}</span>}
+            {lanes < 2 && (
+              <span className="scope-unit y">
+                {mode === "fft" ? "dB" : mode === "xy" ? shown[1]?.c.unit : units[0]}
+              </span>
+            )}
             <span className="scope-unit x">{mode === "fft" ? "Hz" : mode === "xy" ? shown[0]?.c.unit : "s"}</span>
           </>
         )}
-                {!channels.length && <output className="scope-placeholder">{placeholder ?? "scope"}</output>}
+        {!channels.length && <output className="scope-placeholder">{placeholder ?? "scope"}</output>}
         {cursors && mode === "time" && channels.length > 0 && (
           <div className="scope-readout">
             <span>1 {fmt(cursors[0])} s</span>
@@ -702,11 +868,20 @@ export function Scope({ name, channels, version, live, replay = false, settings,
             <span>Δt {fmt(cursors[1] - cursors[0])} s</span>
             <span>1/Δt {fmt(1 / (cursors[1] - cursors[0]))} Hz</span>
             {shown.map(({ c, k }) => {
-              const a = at(c, cursors[0]), b = at(c, cursors[1]);
+              const a = at(c, cursors[0]),
+                b = at(c, cursors[1]);
               return (
                 <span key={c.id}>
                   <svg width="12" height="6" aria-hidden>
-                    <line x1="0" y1="3" x2="12" y2="3" style={{ stroke: `var(--trace-${(k % 8) + 1})` }} strokeWidth="1.6" strokeDasharray={dashOf(k).join(" ") || undefined} />
+                    <line
+                      x1="0"
+                      y1="3"
+                      x2="12"
+                      y2="3"
+                      style={{ stroke: `var(--trace-${(k % 8) + 1})` }}
+                      strokeWidth="1.6"
+                      strokeDasharray={dashOf(k).join(" ") || undefined}
+                    />
                   </svg>{" "}
                   Δ{c.label} {a === null || b === null ? "–" : `${b - a >= 0 ? "+" : ""}${fmt(b - a)}`}
                   {c.unit ? ` ${c.unit}` : ""}
@@ -724,7 +899,13 @@ export function Scope({ name, channels, version, live, replay = false, settings,
             <>
               <span className="scope-modes" role="radiogroup" aria-label="Mode">
                 {MODES.map((m) => (
-                  <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => set({ mode: m === "time" ? undefined : m })}>
+                  <button
+                    key={m}
+                    role="radio"
+                    aria-checked={mode === m}
+                    className={mode === m ? "on" : ""}
+                    onClick={() => set({ mode: m === "time" ? undefined : m })}
+                  >
                     {m}
                   </button>
                 ))}
@@ -735,10 +916,22 @@ export function Scope({ name, channels, version, live, replay = false, settings,
                   + tap
                 </button>
               )}
-              <button className={isFrozen && live ? "on" : ""} aria-pressed={frozen && live} disabled={!live} title="Freeze or follow (F)" onClick={toggleFreeze}>
+              <button
+                className={isFrozen && live ? "on" : ""}
+                aria-pressed={frozen && live}
+                disabled={!live}
+                title="Freeze or follow (F)"
+                onClick={toggleFreeze}
+              >
                 freeze
               </button>
-              <button className={trig ? "on" : ""} aria-pressed={!!trig} disabled={mode !== "time"} title="Trigger (T)" onClick={(e) => openMenu("trigger", e.currentTarget)}>
+              <button
+                className={trig ? "on" : ""}
+                aria-pressed={!!trig}
+                disabled={mode !== "time"}
+                title="Trigger (T)"
+                onClick={(e) => openMenu("trigger", e.currentTarget)}
+              >
                 trigger
               </button>
               <i className="scope-sep" />
@@ -746,35 +939,81 @@ export function Scope({ name, channels, version, live, replay = false, settings,
           )}
           {/* The plot's tools, as Plot2D has them (Articula, Julix): always in view, never folded. */}
           <span className="scope-tools" role="group" aria-label="Tools">
-            <button className={`pb-plot2d-btn${tool === "pan" ? " on" : ""}`} aria-pressed={tool === "pan"} title="Pan: drag to move along time and value" aria-label="Pan" onClick={() => setTool("pan")}>
+            <button
+              className={`pb-plot2d-btn${tool === "pan" ? " on" : ""}`}
+              aria-pressed={tool === "pan"}
+              title="Pan: drag to move along time and value"
+              aria-label="Pan"
+              onClick={() => setTool("pan")}
+            >
               <Icon name="move" size={13} />
             </button>
-            <button className={`pb-plot2d-btn${tool === "zoom" ? " on" : ""}`} aria-pressed={tool === "zoom"} title="Box zoom: drag a rectangle (Z)" aria-label="Box zoom" onClick={() => setTool((t) => (t === "zoom" ? "pan" : "zoom"))}>
+            <button
+              className={`pb-plot2d-btn${tool === "zoom" ? " on" : ""}`}
+              aria-pressed={tool === "zoom"}
+              title="Box zoom: drag a rectangle (Z)"
+              aria-label="Box zoom"
+              onClick={() => setTool((t) => (t === "zoom" ? "pan" : "zoom"))}
+            >
               <Icon name="zoom-in" size={13} />
             </button>
-            <button className={`pb-plot2d-btn${cursors ? " on" : ""}`} aria-pressed={!!cursors} disabled={mode !== "time" || !channels.length} title="Two cursors and their deltas (C)" onClick={toggleCursors}>
+            <button
+              className={`pb-plot2d-btn${cursors ? " on" : ""}`}
+              aria-pressed={!!cursors}
+              disabled={mode !== "time" || !channels.length}
+              title="Two cursors and their deltas (C)"
+              onClick={toggleCursors}
+            >
               A/B
             </button>
-            <button className={`pb-plot2d-btn${settings.grid !== false ? " on" : ""}`} aria-pressed={settings.grid !== false} title="Grid (G)" onClick={() => set({ grid: settings.grid === false ? true : false })}>
+            <button
+              className={`pb-plot2d-btn${settings.grid !== false ? " on" : ""}`}
+              aria-pressed={settings.grid !== false}
+              title="Grid (G)"
+              onClick={() => set({ grid: settings.grid === false ? true : false })}
+            >
               grid
             </button>
-            <button className="pb-plot2d-btn" disabled={!channels.length} title="Fit the graph (A, double-click)" aria-label="Fit the graph" onClick={autoscale}>
+            <button
+              className="pb-plot2d-btn"
+              disabled={!channels.length}
+              title="Fit the graph (A, double-click)"
+              aria-label="Fit the graph"
+              onClick={autoscale}
+            >
               <Icon name="screen-full" size={13} />
             </button>
           </span>
-          <button title="More" aria-label="More" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={(e) => openMenu("more", e.currentTarget)}>
+          <button
+            title="More"
+            aria-label="More"
+            aria-haspopup="menu"
+            aria-expanded={menu === "more"}
+            onClick={(e) => openMenu("more", e.currentTarget)}
+          >
             ⋯
           </button>
         </span>
         {menu === "more" && (
           <div ref={pop} className={`scope-pop${menuBelow ? " below" : ""}`} role="menu">
-            <button className="opt" disabled={!channels.length} onClick={() => { autoscale(); setMenu(""); }}>
+            <button
+              className="opt"
+              disabled={!channels.length}
+              onClick={() => {
+                autoscale();
+                setMenu("");
+              }}
+            >
               Fit graph <i>A, double-click</i>
             </button>
             {compact && (
               <div className="scope-row">
                 {MODES.map((m) => (
-                  <button key={m} className={`opt${mode === m ? " on" : ""}`} onClick={() => set({ mode: m === "time" ? undefined : m })}>
+                  <button
+                    key={m}
+                    className={`opt${mode === m ? " on" : ""}`}
+                    onClick={() => set({ mode: m === "time" ? undefined : m })}
+                  >
                     {m}
                   </button>
                 ))}
@@ -790,7 +1029,11 @@ export function Scope({ name, channels, version, live, replay = false, settings,
                       role="radio"
                       aria-checked={active}
                       className={`opt${active ? " on" : ""}`}
-                      title={m === "track" ? "Tracking: a window of constant length follows the run" : "Squishing: the whole run, so far"}
+                      title={
+                        m === "track"
+                          ? "Tracking: a window of constant length follows the run"
+                          : "Squishing: the whole run, so far"
+                      }
                       onClick={() => {
                         if (m === "track") {
                           const nextW = settings.window ?? liveWindow.current ?? 10;
@@ -810,15 +1053,27 @@ export function Scope({ name, channels, version, live, replay = false, settings,
             )}
             <div className="scope-row" role="radiogroup" aria-label="Tool">
               {(["pan", "zoom"] as const).map((t) => (
-                <button key={t} role="radio" aria-checked={tool === t} className={`opt${tool === t ? " on" : ""}`}
-                  title={t === "pan" ? "Pan: drag to move along time and value" : "Zoom: drag a rectangle to zoom in (Z)"} onClick={() => setTool(t)}>
+                <button
+                  key={t}
+                  role="radio"
+                  aria-checked={tool === t}
+                  className={`opt${tool === t ? " on" : ""}`}
+                  title={
+                    t === "pan" ? "Pan: drag to move along time and value" : "Zoom: drag a rectangle to zoom in (Z)"
+                  }
+                  onClick={() => setTool(t)}
+                >
                   {t}
                 </button>
               ))}
             </div>
             <div className="scope-row" aria-label="Draw">
               {DRAWS.map((d) => (
-                <button key={d} className={`opt${draw === d ? " on" : ""}`} onClick={() => set({ draw: d === "line" ? undefined : d })}>
+                <button
+                  key={d}
+                  className={`opt${draw === d ? " on" : ""}`}
+                  onClick={() => set({ draw: d === "line" ? undefined : d })}
+                >
                   {d}
                 </button>
               ))}
@@ -837,69 +1092,166 @@ export function Scope({ name, channels, version, live, replay = false, settings,
               s
             </label>
             <label className="scope-row">
-              <input type="checkbox" checked={settings.grid !== false} onChange={(e) => set({ grid: e.target.checked })} /> grid
+              <input
+                type="checkbox"
+                checked={settings.grid !== false}
+                onChange={(e) => set({ grid: e.target.checked })}
+              />{" "}
+              grid
             </label>
             <label className="scope-row">
-              <input type="checkbox" checked={!!settings.ylog} disabled={mode !== "time"} onChange={(e) => set({ ylog: e.target.checked || undefined })} /> log y
+              <input
+                type="checkbox"
+                checked={!!settings.ylog}
+                disabled={mode !== "time"}
+                onChange={(e) => set({ ylog: e.target.checked || undefined })}
+              />{" "}
+              log y
             </label>
             {compact && (
               <>
                 {onTap && (
-                  <button className="opt" onClick={() => openMenu("tap")}>+ tap</button>
+                  <button className="opt" onClick={() => openMenu("tap")}>
+                    + tap
+                  </button>
                 )}
-                <button className={`opt${frozen && live ? " on" : ""}`} disabled={!live} onClick={toggleFreeze}>freeze</button>
-                <button className={`opt${cursors ? " on" : ""}`} disabled={mode !== "time"} onClick={toggleCursors}>cursors</button>
-                <button className={`opt${trig ? " on" : ""}`} disabled={mode !== "time"} onClick={() => openMenu("trigger")}>trigger</button>
+                <button className={`opt${frozen && live ? " on" : ""}`} disabled={!live} onClick={toggleFreeze}>
+                  freeze
+                </button>
+                <button className={`opt${cursors ? " on" : ""}`} disabled={mode !== "time"} onClick={toggleCursors}>
+                  cursors
+                </button>
+                <button
+                  className={`opt${trig ? " on" : ""}`}
+                  disabled={mode !== "time"}
+                  onClick={() => openMenu("trigger")}
+                >
+                  trigger
+                </button>
               </>
             )}
             <hr />
-            <button className="opt" onClick={() => exportCsv(false)} disabled={!channels.length}>CSV, visible range</button>
-            <button className="opt" onClick={() => exportCsv(true)} disabled={!channels.length}>CSV, all</button>
-            <button className="opt" onClick={exportPng} disabled={!channels.length}>PNG</button>
-            <button className="opt" onClick={copyCursors} disabled={!cursors}>Copy cursor values</button>
+            <button className="opt" onClick={() => exportCsv(false)} disabled={!channels.length}>
+              CSV, visible range
+            </button>
+            <button className="opt" onClick={() => exportCsv(true)} disabled={!channels.length}>
+              CSV, all
+            </button>
+            <button className="opt" onClick={exportPng} disabled={!channels.length}>
+              PNG
+            </button>
+            <button className="opt" onClick={copyCursors} disabled={!cursors}>
+              Copy cursor values
+            </button>
           </div>
         )}
         {menu === "trigger" && (
           <div ref={pop} className={`scope-pop${menuBelow ? " below" : ""}`} role="dialog" aria-label="Trigger">
             <div className="scope-row">
               {(["rising", "falling"] as const).map((edge) => (
-                <button key={edge} className={`opt${(trig?.edge ?? "rising") === edge ? " on" : ""}`} onClick={() => set({ trigger: { source: trig?.source ?? shown[0]?.c.id ?? "", level: trig?.level ?? 0, ...trig, edge } })}>
+                <button
+                  key={edge}
+                  className={`opt${(trig?.edge ?? "rising") === edge ? " on" : ""}`}
+                  onClick={() =>
+                    set({
+                      trigger: { source: trig?.source ?? shown[0]?.c.id ?? "", level: trig?.level ?? 0, ...trig, edge },
+                    })
+                  }
+                >
                   {edge}
                 </button>
               ))}
             </div>
             <div className="scope-row">
               source
-              <Select label="Trigger source" size="sm" value={trig?.source ?? ""} onChange={(source) => set({ trigger: { level: 0, ...trig, source } })}
-                options={[...(!trig ? [{ value: "", label: "pick a channel", disabled: true }] : []), ...channels.map((c) => ({ value: c.id, label: c.label }))]} />
+              <Select
+                label="Trigger source"
+                size="sm"
+                value={trig?.source ?? ""}
+                onChange={(source) => set({ trigger: { level: 0, ...trig, source } })}
+                options={[
+                  ...(!trig ? [{ value: "", label: "pick a channel", disabled: true }] : []),
+                  ...channels.map((c) => ({ value: c.id, label: c.label })),
+                ]}
+              />
             </div>
             <label className="scope-row">
               level
-              <input className="well" type="number" step="any" defaultValue={trig?.level ?? 0} key={trig?.level} onBlur={(e) => trig && set({ trigger: { ...trig, level: Number(e.target.value) || 0 } })} />
+              <input
+                className="well"
+                type="number"
+                step="any"
+                defaultValue={trig?.level ?? 0}
+                key={trig?.level}
+                onBlur={(e) => trig && set({ trigger: { ...trig, level: Number(e.target.value) || 0 } })}
+              />
             </label>
             <label className="scope-row">
               position
-              <input className="well" type="number" min={0} max={100} defaultValue={trig?.position ?? 10} onBlur={(e) => trig && set({ trigger: { ...trig, position: Math.min(100, Math.max(0, Number(e.target.value) || 0)) } })} />%
+              <input
+                className="well"
+                type="number"
+                min={0}
+                max={100}
+                defaultValue={trig?.position ?? 10}
+                onBlur={(e) =>
+                  trig &&
+                  set({ trigger: { ...trig, position: Math.min(100, Math.max(0, Number(e.target.value) || 0)) } })
+                }
+              />
+              %
             </label>
             <div className="scope-row">
               {(["auto", "single"] as const).map((m) => (
-                <button key={m} className={`opt${(trig?.single ? "single" : "auto") === m ? " on" : ""}`} disabled={!trig} onClick={() => { if (trig) { set({ trigger: { ...trig, single: m === "single" || undefined } }); autoscale(); } }}>
+                <button
+                  key={m}
+                  className={`opt${(trig?.single ? "single" : "auto") === m ? " on" : ""}`}
+                  disabled={!trig}
+                  onClick={() => {
+                    if (trig) {
+                      set({ trigger: { ...trig, single: m === "single" || undefined } });
+                      autoscale();
+                    }
+                  }}
+                >
                   {m}
                 </button>
               ))}
             </div>
-            <button className="opt" disabled={!trig} onClick={() => { set({ trigger: undefined }); setMenu(""); setTriggered(null); }}>
+            <button
+              className="opt"
+              disabled={!trig}
+              onClick={() => {
+                set({ trigger: undefined });
+                setMenu("");
+                setTriggered(null);
+              }}
+            >
               No trigger
             </button>
           </div>
         )}
         {menu === "tap" && (
           <div ref={pop} className={`scope-pop${menuBelow ? " below" : ""}`} role="dialog" aria-label="Tap an output">
-            <input className="well" autoFocus placeholder="/ search outputs" value={tapQuery} onChange={(e) => setTapQuery(e.target.value)} />
+            <input
+              className="well"
+              autoFocus
+              placeholder="/ search outputs"
+              value={tapQuery}
+              onChange={(e) => setTapQuery(e.target.value)}
+            />
             <div className="scope-taps">
               {tapList.length === 0 && <span className="muted">no outputs</span>}
               {tapList.slice(0, 40).map((t) => (
-                <button key={t.id} className="opt" onClick={() => { onTap?.(t.id); setMenu(""); setTapQuery(""); }}>
+                <button
+                  key={t.id}
+                  className="opt"
+                  onClick={() => {
+                    onTap?.(t.id);
+                    setMenu("");
+                    setTapQuery("");
+                  }}
+                >
                   {t.label}
                   {t.unit && <i> {t.unit}</i>}
                 </button>

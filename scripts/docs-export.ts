@@ -17,13 +17,37 @@ import { writeExport } from "../src/exportFiles.js";
 const none = () => {};
 const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 const commands = [
-  ...fileMenu({ noun: "file", workspace: null, file: false, hubs: true, recent: [], onNew: none, onOpenFile: none, onOpenFolder: none, onConnect: none,
-    onSave: none, onSaveAs: none, onCloseFile: none, onCloseWorkspace: none, onSettings: none }),
+  ...fileMenu({
+    noun: "file",
+    workspace: null,
+    file: false,
+    hubs: true,
+    recent: [],
+    onNew: none,
+    onOpenFile: none,
+    onOpenFolder: none,
+    onConnect: none,
+    onSave: none,
+    onSaveAs: none,
+    onCloseFile: none,
+    onCloseWorkspace: none,
+    onSettings: none,
+  }),
   ...editorKeyCommands({ keymap: "standard" } as Parameters<typeof editorKeyCommands>[0], none),
-  searchCommand(none), ...hubCommands({ onFiles: none, onSwitch: none }), focusCommand({ on: false, onToggle: none }),
-  helpCommand(none), keepCommand({ current: null, preview: null }, none),
+  searchCommand(none),
+  ...hubCommands({ onFiles: none, onSwitch: none }),
+  focusCommand({ on: false, onToggle: none }),
+  helpCommand(none),
+  keepCommand({ current: null, preview: null }, none),
 ];
-const menus = [{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }, { id: "help", label: "Help" }];
+const menus = [
+  { id: "file", label: "File" },
+  { id: "edit", label: "Edit" },
+  { id: "view", label: "View" },
+  { id: "help", label: "Help" },
+];
 const files = docsExport({ app: "kit", version: pkg.version, commands, menus, ids: [], messages: KIT_MESSAGES });
 
-process.exit(writeExport(fileURLToPath(new URL("../docs/export/", import.meta.url)), files, process.argv.includes("--check")));
+process.exit(
+  writeExport(fileURLToPath(new URL("../docs/export/", import.meta.url)), files, process.argv.includes("--check")),
+);

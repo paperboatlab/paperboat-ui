@@ -9,7 +9,8 @@ import { Instrument } from "./Instrument.tsx";
 import { GRID_BY_SIZE, graphValue, isPicture, readout } from "./readout.ts";
 import type { ScopeChannel } from "../scope/types.ts";
 
-const W = 300, H = 100;
+const W = 300,
+  H = 100;
 
 export type GraphInstrumentProps = {
   name: string;
@@ -24,7 +25,10 @@ export type GraphInstrumentProps = {
 
 /** A Graph: the glance. Traces to the screen's edges with no axes, the latest value at the caption's end. */
 export function GraphInstrument({ name, detail, channels, unit, idle }: GraphInstrumentProps) {
-  let tMin = Infinity, tMax = -Infinity, vMin = Infinity, vMax = -Infinity;
+  let tMin = Infinity,
+    tMax = -Infinity,
+    vMin = Infinity,
+    vMax = -Infinity;
   for (const c of channels)
     for (let i = 0; i < c.buf.times.length; i++) {
       tMin = Math.min(tMin, c.buf.times[i]);
@@ -32,7 +36,8 @@ export function GraphInstrument({ name, detail, channels, unit, idle }: GraphIns
       vMin = Math.min(vMin, c.buf.values[i]);
       vMax = Math.max(vMax, c.buf.values[i]);
     }
-  const span = vMax - vMin || 1, width = tMax - tMin || 1;
+  const span = vMax - vMin || 1,
+    width = tMax - tMin || 1;
   const points = ({ buf }: ScopeChannel) => {
     let out = "";
     for (let i = 0; i < buf.times.length; i++)
@@ -43,7 +48,13 @@ export function GraphInstrument({ name, detail, channels, unit, idle }: GraphIns
     <Instrument name={name} detail={detail} value={graphValue(channels, idle, unit)} idle={idle} className="graph">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
         {channels.map((c, i) => (
-          <polyline key={c.id} className={`trace trace-${i % 8}`} points={points(c)} fill="none" vectorEffect="non-scaling-stroke" />
+          <polyline
+            key={c.id}
+            className={`trace trace-${i % 8}`}
+            points={points(c)}
+            fill="none"
+            vectorEffect="non-scaling-stroke"
+          />
         ))}
       </svg>
     </Instrument>
@@ -71,21 +82,36 @@ export function DisplayInstrument({ name, detail, latest, vector, unit, idle, si
   const cutColumns = !!grid && (grid.moreColumns || grid.rows.some((r) => r.length > n));
   const cutRows = !!grid && (grid.moreRows || grid.rows.length > n);
   return (
-    <Instrument name={name} detail={detail ?? "display"} value={dims ? `${dims} ${type}` : undefined} idle={idle} className="display">
+    <Instrument
+      name={name}
+      detail={detail ?? "display"}
+      value={dims ? `${dims} ${type}` : undefined}
+      idle={idle}
+      className="display"
+    >
       {type === "scalar" || idle ? (
-        <span className="rd"><output>{minus(values)}</output>{unit && <small>{unit}</small>}</span>
+        <span className="rd">
+          <output>{minus(values)}</output>
+          {unit && <small>{unit}</small>}
+        </span>
       ) : rows ? (
         <table className="matrix-grid" aria-label={`${name}: ${dims} matrix, top-left corner`}>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                {r.slice(0, n).map((v, j) => <td key={j}>{v}</td>)}
+                {r.slice(0, n).map((v, j) => (
+                  <td key={j}>{v}</td>
+                ))}
                 {cutColumns && <td className="more">⋯</td>}
               </tr>
             ))}
             {cutRows && (
               <tr>
-                {rows[0].slice(0, n).map((_, j) => <td key={j} className="more">⋮</td>)}
+                {rows[0].slice(0, n).map((_, j) => (
+                  <td key={j} className="more">
+                    ⋮
+                  </td>
+                ))}
                 {cutColumns && <td className="more">⋱</td>}
               </tr>
             )}
@@ -137,7 +163,9 @@ export function LampInstrument({ name, detail, on, word, idle, tone = "accent", 
     <Instrument name={name} detail={detail} idle={idle} className={`lamp-instrument${on ? " on" : ""} tone-${tone}`}>
       <span className="lamp">
         <i aria-hidden="true" />
-        <output aria-label={`${name}: ${idle ? "no reading yet" : word}`} title={title}>{word}</output>
+        <output aria-label={`${name}: ${idle ? "no reading yet" : word}`} title={title}>
+          {word}
+        </output>
       </span>
     </Instrument>
   );
@@ -158,15 +186,42 @@ export type SwitchInstrumentProps = {
 /** A Switch: the kit's switch (or a hold key) the user flips during a run; it shows only what the host latched. */
 export function SwitchInstrument({ name, on, live, momentary, onInput }: SwitchInstrumentProps) {
   const held = useRef(false);
-  const flip = () => { if (live) { onInput(true); onInput(false); } };
-  const release = () => { if (held.current) { held.current = false; onInput(false); } };
+  const flip = () => {
+    if (live) {
+      onInput(true);
+      onInput(false);
+    }
+  };
+  const release = () => {
+    if (held.current) {
+      held.current = false;
+      onInput(false);
+    }
+  };
   return (
-    <Instrument name={name} detail={momentary ? "hold" : "switch"} value={on ? "on (1)" : "off (0)"} idle={!live} className="switch-instrument">
+    <Instrument
+      name={name}
+      detail={momentary ? "hold" : "switch"}
+      value={on ? "on (1)" : "off (0)"}
+      idle={!live}
+      className="switch-instrument"
+    >
       <span className="switch-face" inert={!live} title={live ? undefined : "Flips during a run"}>
         {momentary ? (
-          <button type="button" className={`hold${on ? " on" : ""}`} title="Hold to switch on"
-            onPointerDown={(e) => { e.stopPropagation(); if (!live) return; e.currentTarget.setPointerCapture(e.pointerId); held.current = true; onInput(true); }}
-            onPointerUp={release} onPointerCancel={release}>
+          <button
+            type="button"
+            className={`hold${on ? " on" : ""}`}
+            title="Hold to switch on"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              if (!live) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              held.current = true;
+              onInput(true);
+            }}
+            onPointerUp={release}
+            onPointerCancel={release}
+          >
             hold
           </button>
         ) : (
@@ -192,10 +247,27 @@ export type ChoiceInstrumentProps = {
 /** A pick-one control: one key per option, the chosen one tinted; inert while not live. */
 export function ChoiceInstrument({ name, options, index, live, onChoose }: ChoiceInstrumentProps) {
   return (
-    <Instrument name={name} detail="choice" value={options[Math.max(0, Math.min(index, options.length - 1))] ?? "–"} idle={!live} className="choice-instrument">
+    <Instrument
+      name={name}
+      detail="choice"
+      value={options[Math.max(0, Math.min(index, options.length - 1))] ?? "–"}
+      idle={!live}
+      className="choice-instrument"
+    >
       <span className="choice-options" role="radiogroup" aria-label={name} inert={!live}>
         {options.map((o, i) => (
-          <button key={o} type="button" role="radio" aria-checked={i === index} onClick={(e) => { e.stopPropagation(); if (live) onChoose(i); }}>{o}</button>
+          <button
+            key={o}
+            type="button"
+            role="radio"
+            aria-checked={i === index}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (live) onChoose(i);
+            }}
+          >
+            {o}
+          </button>
         ))}
       </span>
     </Instrument>
@@ -221,7 +293,13 @@ export function SpeakerInstrument({ name, samples, live, rate = 44100, volume = 
   const context = useRef<AudioContext | null>(null);
   const nextTime = useRef(0);
   const [enabled, setEnabled] = useState(false);
-  useEffect(() => () => { void context.current?.close(); context.current = null; }, []);
+  useEffect(
+    () => () => {
+      void context.current?.close();
+      context.current = null;
+    },
+    [],
+  );
   const enable = async () => {
     context.current ??= new AudioContext({ sampleRate: rate });
     await context.current.resume();
@@ -245,11 +323,21 @@ export function SpeakerInstrument({ name, samples, live, rate = 44100, volume = 
     nextTime.current += buffer.duration;
   }, [samples, live, rate, volume]);
   return (
-    <Instrument name={name} detail="speaker" value={Array.isArray(samples) ? `${samples.length} samples` : "waiting"} idle={!live} className="speaker-instrument">
+    <Instrument
+      name={name}
+      detail="speaker"
+      value={Array.isArray(samples) ? `${samples.length} samples` : "waiting"}
+      idle={!live}
+      className="speaker-instrument"
+    >
       <span className="speaker-face">
-        <button type="button" aria-pressed={enabled} onClick={enable}>{enabled ? "Sound on" : "Sound off: press for sound"}</button>
+        <button type="button" aria-pressed={enabled} onClick={enable}>
+          {enabled ? "Sound on" : "Sound off: press for sound"}
+        </button>
         <span className={`speaker-bars${enabled && live ? " on" : ""}`} aria-hidden="true">
-          {Array.from({ length: 18 }, (_, i) => <i key={i} style={{ height: `${30 + ((i * 7) % 10) * 7}%` }} />)}
+          {Array.from({ length: 18 }, (_, i) => (
+            <i key={i} style={{ height: `${30 + ((i * 7) % 10) * 7}%` }} />
+          ))}
         </span>
       </span>
     </Instrument>

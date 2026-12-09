@@ -14,7 +14,8 @@ export type PackageAddon = {
 };
 
 /** The app a package brings (P9: an app is a package), by its `app` add-on; an app package's `icon` is its app's. */
-export const appOf = (p: Pick<PackageItem, "addons">): string | null => p.addons.find((a) => a.kind === "app")?.name ?? null;
+export const appOf = (p: Pick<PackageItem, "addons">): string | null =>
+  p.addons.find((a) => a.kind === "app")?.name ?? null;
 
 /** The app a package comes with (it pins it): `app` is the app's name, `label` how it is shown. */
 export type PinnedBy = { app: string; label: string; version?: string };
@@ -67,9 +68,14 @@ const waitingOf = (p: Pick<PackageItem, "addons">) => p.addons.filter((a) => a.s
 export function packageSummary(p: PackageItem): string {
   if (appOf(p)) {
     const more = p.addons.some((a) => a.kind !== "app" && a.kind !== "example");
-    return [p.version, "the app", ...(more ? [plural(p.addons.length, "add-on")] : p.examples ? [plural(p.examples, "example")] : [])].join(" · ");
+    return [
+      p.version,
+      "the app",
+      ...(more ? [plural(p.addons.length, "add-on")] : p.examples ? [plural(p.examples, "example")] : []),
+    ].join(" · ");
   }
-  const waiting = waitingOf(p), here = p.addons.length - waiting;
+  const waiting = waitingOf(p),
+    here = p.addons.length - waiting;
   const parts = [p.version];
   if (here) parts.push(plural(here, "add-on"));
   if (waiting) parts.push(`${plural(waiting, "add-on")} waiting`);
@@ -94,10 +100,12 @@ export type PackageGroup<T> = { label: string; packages: T[] };
 
 /** Your apps (the packages that bring one), Installed by you, From your hubs, then Comes with your apps; a group with
  *  nothing in it is left out. */
-export function packageGroups<T extends Pick<PackageItem, "pinnedBy" | "fromHub" | "addons">>(packages: T[]): PackageGroup<T>[] {
+export function packageGroups<T extends Pick<PackageItem, "pinnedBy" | "fromHub" | "addons">>(
+  packages: T[],
+): PackageGroup<T>[] {
   const app = (p: T) => !p.pinnedBy && !!appOf(p);
   return [
-    { label: "Your apps", packages: packages.filter(app) },  // the packages that bring an app, first (P9, M1)
+    { label: "Your apps", packages: packages.filter(app) }, // the packages that bring an app, first (P9, M1)
     { label: "Installed by you", packages: packages.filter((p) => !app(p) && !p.pinnedBy && !p.fromHub) },
     { label: "From your hubs", packages: packages.filter((p) => !p.pinnedBy && p.fromHub) },
     { label: "Comes with your apps", packages: packages.filter((p) => p.pinnedBy) },
@@ -107,7 +115,13 @@ export function packageGroups<T extends Pick<PackageItem, "pinnedBy" | "fromHub"
 export type PackageTab = "installed" | "available" | "updates" | "waiting" | "developer";
 
 /** The tabs, with a count where one means something. Updates leaves out what comes with an app: it updates with it. */
-export function packageTabs({ installed, waiting }: { installed: PackageItem[]; waiting: number }): { id: PackageTab; label: string; count?: number }[] {
+export function packageTabs({
+  installed,
+  waiting,
+}: {
+  installed: PackageItem[];
+  waiting: number;
+}): { id: PackageTab; label: string; count?: number }[] {
   return [
     { id: "installed", label: "Installed", count: installed.length },
     { id: "available", label: "Available" },
@@ -123,26 +137,53 @@ export function updatable<T extends Pick<PackageItem, "update" | "pinnedBy">>(pa
 }
 
 /** The index, searched: by name, description or an example's name; name matches first, else the index's order. */
-export function searchPackages<T extends Pick<PackageItem, "name" | "description" | "exampleNames">>(packages: T[], query: string): T[] {
+export function searchPackages<T extends Pick<PackageItem, "name" | "description" | "exampleNames">>(
+  packages: T[],
+  query: string,
+): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return packages;
-  const rank = (p: T) => p.name.toLowerCase().includes(q) ? 0
-    : (p.description ?? "").toLowerCase().includes(q) ? 1
-    : (p.exampleNames ?? []).some((e) => e.toLowerCase().includes(q)) ? 2 : -1;
-  return packages.map((p, i) => ({ p, i, r: rank(p) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.p);
+  const rank = (p: T) =>
+    p.name.toLowerCase().includes(q)
+      ? 0
+      : (p.description ?? "").toLowerCase().includes(q)
+        ? 1
+        : (p.exampleNames ?? []).some((e) => e.toLowerCase().includes(q))
+          ? 2
+          : -1;
+  return packages
+    .map((p, i) => ({ p, i, r: rank(p) }))
+    .filter((x) => x.r >= 0)
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.p);
 }
 
 /** A registry searched as you type (PackagePanel's own list, Articula's libraries): the name exactly first, then a name
  *  that starts with the text, then one that holds it, then a description or note that does; else the registry's order.
  *  "Modelica" lists the library named Modelica first, not among the many that say Modelica (QA on 0.3.1). */
-export function searchRegistry<T extends { name: string; description?: string; note?: string }>(items: T[], query: string): T[] {
+export function searchRegistry<T extends { name: string; description?: string; note?: string }>(
+  items: T[],
+  query: string,
+): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return items;
   const rank = (i: T) => {
     const name = i.name.toLowerCase();
-    return name === q ? 0 : name.startsWith(q) ? 1 : name.includes(q) ? 2 : `${i.description ?? ""} ${i.note ?? ""}`.toLowerCase().includes(q) ? 3 : -1;
+    return name === q
+      ? 0
+      : name.startsWith(q)
+        ? 1
+        : name.includes(q)
+          ? 2
+          : `${i.description ?? ""} ${i.note ?? ""}`.toLowerCase().includes(q)
+            ? 3
+            : -1;
   };
-  return items.map((p, i) => ({ p, i, r: rank(p) })).filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.p);
+  return items
+    .map((p, i) => ({ p, i, r: rank(p) }))
+    .filter((x) => x.r >= 0)
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.p);
 }
 
 /** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), or a paid package's "Pro" (LicenceBadge, from P10). */

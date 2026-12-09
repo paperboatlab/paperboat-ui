@@ -17,12 +17,18 @@ function grammarOf(language: Language): Grammar | null {
 
 /** `code`'s tokens, each a range and the class that colours it as the editor does (the classes' CSS mounted in the
  *  page); none for a language without a grammar. */
-export function highlightRanges(code: string, language: Language, palette: EditorPalette): { from: number; to: number; cls: string }[] {
+export function highlightRanges(
+  code: string,
+  language: Language,
+  palette: EditorPalette,
+): { from: number; to: number; cls: string }[] {
   const grammar = grammarOf(language);
   if (!grammar) return [];
-  const style = highlightStyleOf(palette), out: { from: number; to: number; cls: string }[] = [];
+  const style = highlightStyleOf(palette),
+    out: { from: number; to: number; cls: string }[] = [];
   // its CSS in the page (the style's own module class: style-mod comes with CodeMirror, never twice)
-  if (style.module && typeof document !== "undefined") (style.module.constructor as typeof StyleModule).mount(document, style.module);
+  if (style.module && typeof document !== "undefined")
+    (style.module.constructor as typeof StyleModule).mount(document, style.module);
   highlightTree(grammar.parser.parse(code), style, (from, to, cls) => out.push({ from, to, cls }));
   return out;
 }

@@ -17,7 +17,7 @@ test("KaTeX loads the first time math is drawn: the TeX as written until then", 
   assert.equal(mathHtml("a<b"), '<code class="pb-math-pending">a&lt;b</code>');
   const render = await loadMath();
   assert.equal(mathLoaded(), true);
-  assert.equal(await loadMath(), render);   // once
+  assert.equal(await loadMath(), render); // once
   assert.match(render("x^2"), /katex/);
 });
 

@@ -8,7 +8,12 @@ import { Icon } from "./Icon.tsx";
 import { Key } from "./Key.tsx";
 
 /** The line at the top of an example's bay: it is read-only; copy it to `folder` (none: `onCopy` asks where) to change it. */
-export function ExampleBanner({ name, pkg, folder, onCopy }: {
+export function ExampleBanner({
+  name,
+  pkg,
+  folder,
+  onCopy,
+}: {
   name: string;
   /** The package it came with, and its version ("optimization 0.2.0"): `example list --json`'s package and version. */
   pkg?: string;
@@ -19,8 +24,18 @@ export function ExampleBanner({ name, pkg, folder, onCopy }: {
 }) {
   return (
     <div className="example-banner" role="note" aria-label={`${name}: an example`}>
-      <p><Icon name="lock" className="example-banner-mark" /><b>{name}</b>{pkg && <small className="example-banner-pkg">{pkg}</small>} <span>This example is read-only. Copy it to make changes.</span></p>
-      <Key size="sm" icon="copy" title={folder ? `Copy ${name} to ${folder} and open the copy` : `Copy ${name} to a folder and open the copy`} onClick={onCopy}>
+      <p>
+        <Icon name="lock" className="example-banner-mark" />
+        <b>{name}</b>
+        {pkg && <small className="example-banner-pkg">{pkg}</small>}{" "}
+        <span>This example is read-only. Copy it to make changes.</span>
+      </p>
+      <Key
+        size="sm"
+        icon="copy"
+        title={folder ? `Copy ${name} to ${folder} and open the copy` : `Copy ${name} to a folder and open the copy`}
+        onClick={onCopy}
+      >
         <span>{folder ? `Copy to ${folder}` : "Copy to a folder…"}</span>
       </Key>
     </div>

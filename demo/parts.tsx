@@ -11,7 +11,19 @@ import { MenuKey, type MenuEntry } from "../src/Menu.tsx";
 import { Search, type SearchItem } from "../src/Search.tsx";
 import { Notch, NotchChip, NotchError, NotchSep, NotchTime, useTicker } from "../src/Notch.tsx";
 import type { NotchPeek } from "../src/notch.ts";
-import { FileRail, FileTree, FilesMoreKey, TrashDialog, editUndoLabels, fileStepMenu, trashMenuItem, useFileHistory, type FileEntry, type FileOps, type TrashItem } from "../src/files/index.ts";
+import {
+  FileRail,
+  FileTree,
+  FilesMoreKey,
+  TrashDialog,
+  editUndoLabels,
+  fileStepMenu,
+  trashMenuItem,
+  useFileHistory,
+  type FileEntry,
+  type FileOps,
+  type TrashItem,
+} from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/Toasts.tsx";
 import { ImageInstrument, Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme.tsx";
@@ -29,31 +41,60 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
   if (running && !since) setSince(now);
   if (!running && since) setSince(0);
   const t = running ? Math.min(6, (now - since) / 1000) : 0;
-  const peek: NotchPeek = running ? { ring: t / 6, progress: t / 6, text: t.toFixed(1), unit: "s" } : { icon: "play", progress: 0, text: "Run" };
+  const peek: NotchPeek = running
+    ? { ring: t / 6, progress: t / 6, text: t.toFixed(1), unit: "s" }
+    : { icon: "play", progress: 0, text: "Run" };
   return (
     <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]} peek={peek} drops={["chip", "words", "tight"]}>
-      <style>{'.notch-content[data-drop~="chip"] .demo-chip, .notch-content[data-drop~="words"] .demo-word { display: none; }'}</style>
-      <Key kind="primary" icon={running ? "debug-stop" : "play"} aria-label={running ? "Stop" : "Run"} onClick={onRun}><span className="demo-word">{running ? "Stop" : "Run"}</span></Key>
+      <style>
+        {
+          '.notch-content[data-drop~="chip"] .demo-chip, .notch-content[data-drop~="words"] .demo-word { display: none; }'
+        }
+      </style>
+      <Key kind="primary" icon={running ? "debug-stop" : "play"} aria-label={running ? "Stop" : "Run"} onClick={onRun}>
+        <span className="demo-word">{running ? "Stop" : "Run"}</span>
+      </Key>
       <NotchSep />
-      {q.has("failed")
-        ? <NotchError title="UndefVarError: `g` not defined in Main" onClick={() => {}}>line 12: UndefVarError: `g` not defined in Main</NotchError>
-        : <NotchTime value={t.toFixed(1)} unit="/ 6 s" />}
+      {q.has("failed") ? (
+        <NotchError title="UndefVarError: `g` not defined in Main" onClick={() => {}}>
+          line 12: UndefVarError: `g` not defined in Main
+        </NotchError>
+      ) : (
+        <NotchTime value={t.toFixed(1)} unit="/ 6 s" />
+      )}
       <NotchSep className="demo-chip" />
-      <NotchChip className="demo-chip" title="Run settings: the solver and the clock step">RK45 · dt 0.01 s</NotchChip>
+      <NotchChip className="demo-chip" title="Run settings: the solver and the clock step">
+        RK45 · dt 0.01 s
+      </NotchChip>
       <NotchSep />
       {/* ⋯ floats out of the notch: a disabled item's reason is whole, however little room the notch has (articula#209) */}
-      <MenuKey kind="quiet" round icon="kebab-vertical" label="More" menu="Station and check" items={MORE} side="above" align="end" gap={12} />
+      <MenuKey
+        kind="quiet"
+        round
+        icon="kebab-vertical"
+        label="More"
+        menu="Station and check"
+        items={MORE}
+        side="above"
+        align="end"
+        gap={12}
+      />
     </Notch>
   );
 }
 
 const q = new URLSearchParams(location.search);
 const FILES: FileEntry[] = [
-  { path: "src", name: "src", depth: 0, kind: "folder" }, { path: "src/pendulum.jl", name: "pendulum.jl", depth: 1, kind: "file", badge: "M" },
-  { path: "src/fit.py", name: "fit.py", depth: 1, kind: "file" }, { path: "data", name: "data", depth: 0, kind: "folder" },
-  { path: "data/measured.csv", name: "measured.csv", depth: 1, kind: "file", badge: "U" }, { path: "data/phase.png", name: "phase.png", depth: 1, kind: "file" },
-  { path: "Tank.mo", name: "Tank.mo", depth: 0, kind: "file" }, { path: "Project.toml", name: "Project.toml", depth: 0, kind: "file" },
-  { path: "settings.json", name: "settings.json", depth: 0, kind: "file" }, { path: "README.md", name: "README.md", depth: 0, kind: "file" },
+  { path: "src", name: "src", depth: 0, kind: "folder" },
+  { path: "src/pendulum.jl", name: "pendulum.jl", depth: 1, kind: "file", badge: "M" },
+  { path: "src/fit.py", name: "fit.py", depth: 1, kind: "file" },
+  { path: "data", name: "data", depth: 0, kind: "folder" },
+  { path: "data/measured.csv", name: "measured.csv", depth: 1, kind: "file", badge: "U" },
+  { path: "data/phase.png", name: "phase.png", depth: 1, kind: "file" },
+  { path: "Tank.mo", name: "Tank.mo", depth: 0, kind: "file" },
+  { path: "Project.toml", name: "Project.toml", depth: 0, kind: "file" },
+  { path: "settings.json", name: "settings.json", depth: 0, kind: "file" },
+  { path: "README.md", name: "README.md", depth: 0, kind: "file" },
 ];
 /** Undo in Files (paperboat-ui#205): the tree over a folder in memory. Del moves to the trash with no question, a drag
  *  moves; each says so in a toast with Undo, and Ctrl Z or Ctrl Shift Z in the tree take it back or again (the
@@ -73,18 +114,35 @@ function useDemoFiles(show: (n: Parameters<ReturnType<typeof useToasts>["show"]>
   const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
   const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
   // the rows of a path and what is inside it, put at `to` (a folder's depth follows), kept in tree order
-  const place = (rows: FileEntry[], from: string, to: string) => rows.map((e) => ({ ...e, path: to + e.path.slice(from.length),
-    name: e.path === from ? nameOf(to) : e.name, depth: e.depth - (from.split("/").length - to.split("/").length) }));
+  const place = (rows: FileEntry[], from: string, to: string) =>
+    rows.map((e) => ({
+      ...e,
+      path: to + e.path.slice(from.length),
+      name: e.path === from ? nameOf(to) : e.name,
+      depth: e.depth - (from.split("/").length - to.split("/").length),
+    }));
   const sorted = (rows: FileEntry[]) => [...rows].sort((a, b) => a.path.localeCompare(b.path));
   const ops: FileOps = {
     async move(from, to) {
       if (!entries.some((e) => e.path === from)) throw err(`${from} isn't there now`, "missing");
       if (entries.some((e) => e.path === to)) throw err(`${to} is there now`, "taken");
-      setEntries((all) => sorted([...all.filter((e) => !under(e.path, from)), ...place(all.filter((e) => under(e.path, from)), from, to)]));
+      setEntries((all) =>
+        sorted([
+          ...all.filter((e) => !under(e.path, from)),
+          ...place(
+            all.filter((e) => under(e.path, from)),
+            from,
+            to,
+          ),
+        ]),
+      );
     },
     async trash(path, expect) {
       const id = `t${trash.size + 1}${Date.now()}`;
-      trash.set(id, entries.filter((e) => under(e.path, path)));
+      trash.set(
+        id,
+        entries.filter((e) => under(e.path, path)),
+      );
       setEntries((all) => all.filter((e) => !under(e.path, path)));
       return { id, path, changed: conflict && expect !== undefined };
     },
@@ -98,16 +156,22 @@ function useDemoFiles(show: (n: Parameters<ReturnType<typeof useToasts>["show"]>
   };
   const files = useFileHistory(ops, { show });
   const actions = {
-    onDelete: (e: FileEntry) => { void ops.trash(e.path).then((r) => show(files.toast(files.record({ kind: "trash", items: [r] })))); },
+    onDelete: (e: FileEntry) => {
+      void ops.trash(e.path).then((r) => show(files.toast(files.record({ kind: "trash", items: [r] }))));
+    },
     onMove: (src: FileEntry, target?: FileEntry) => {
       const to = target ? `${target.path}/${src.name}` : src.name;
       void ops.move(src.path, to).then(() => {
         show(files.toast(files.record({ kind: "move", items: [{ from: src.path, to }] })));
-        if (conflict) setEntries((all) => sorted([...all, { ...src, badge: "A" }]));   // a newcomer with the old name
+        if (conflict) setEntries((all) => sorted([...all, { ...src, badge: "A" }])); // a newcomer with the old name
       });
     },
-    onUndo: () => { void files.undo(); },
-    onRedo: () => { void files.redo(); },
+    onUndo: () => {
+      void files.undo();
+    },
+    onRedo: () => {
+      void files.redo();
+    },
   };
   return { entries, actions, files };
 }
@@ -115,8 +179,28 @@ function useDemoFiles(show: (n: Parameters<ReturnType<typeof useToasts>["show"]>
 function editCommands(files: ReturnType<typeof useFileHistory>): Command[] {
   const l = editUndoLabels(files);
   return [
-    { id: "undo", label: l.undo, menu: "edit", group: "undo", shortcut: "Ctrl Z", ...(l.files && !files.canUndo ? { enabled: false, why: "nothing to undo in Files" } : {}), run: () => { if (l.files) void files.undo(); } },
-    { id: "redo", label: l.redo, menu: "edit", group: "undo", shortcut: "Ctrl Shift Z", ...(l.files && !files.canRedo ? { enabled: false, why: "nothing to redo in Files" } : {}), run: () => { if (l.files) void files.redo(); } },
+    {
+      id: "undo",
+      label: l.undo,
+      menu: "edit",
+      group: "undo",
+      shortcut: "Ctrl Z",
+      ...(l.files && !files.canUndo ? { enabled: false, why: "nothing to undo in Files" } : {}),
+      run: () => {
+        if (l.files) void files.undo();
+      },
+    },
+    {
+      id: "redo",
+      label: l.redo,
+      menu: "edit",
+      group: "undo",
+      shortcut: "Ctrl Shift Z",
+      ...(l.files && !files.canRedo ? { enabled: false, why: "nothing to redo in Files" } : {}),
+      run: () => {
+        if (l.files) void files.redo();
+      },
+    },
   ];
 }
 
@@ -124,12 +208,36 @@ function editCommands(files: ReturnType<typeof useFileHistory>): Command[] {
  *  parts.html?trash. */
 const TRASHED: TrashItem[] = [
   { id: "1", path: "data/data.csv", kind: "file", time: new Date(Date.now() - 20_000).toISOString(), actor: "Julix" },
-  { id: "2", path: "src/old-fit.jl", kind: "file", time: new Date(Date.now() - 2 * 3600_000).toISOString(), actor: "Julix" },
+  {
+    id: "2",
+    path: "src/old-fit.jl",
+    kind: "file",
+    time: new Date(Date.now() - 2 * 3600_000).toISOString(),
+    actor: "Julix",
+  },
   { id: "3", path: "draft.md", kind: "file", time: "2026-12-03T09:00:00Z", actor: "Malachite" },
 ];
-function DemoTrash({ list, setList, onClose }: { list: TrashItem[]; setList: (f: (l: TrashItem[]) => TrashItem[]) => void; onClose: () => void }) {
+function DemoTrash({
+  list,
+  setList,
+  onClose,
+}: {
+  list: TrashItem[];
+  setList: (f: (l: TrashItem[]) => TrashItem[]) => void;
+  onClose: () => void;
+}) {
   const drop = (t: TrashItem) => setList((l) => l.filter((x) => x.id !== t.id));
-  return <TrashDialog list={list} where="~/fitting" keep={30 * 86400_000} onRestore={drop} onDelete={drop} onEmpty={() => setList(() => [])} onClose={onClose} />;
+  return (
+    <TrashDialog
+      list={list}
+      where="~/fitting"
+      keep={30 * 86400_000}
+      onRestore={drop}
+      onDelete={drop}
+      onEmpty={() => setList(() => [])}
+      onClose={onClose}
+    />
+  );
 }
 
 const t = Array.from({ length: 401 }, (_, i) => i * 0.05);
@@ -142,14 +250,25 @@ const SCOPE = [
   { id: "b", label: "sat.y", unit: "N", buf: { times: t, values: th.map((v) => Math.max(-20, Math.min(20, 90 * v))) } },
 ];
 const VARS: Variable[] = [
-  { name: "kp_theta", type: "number", value: 40, group: "pid", tunable: true }, { name: "kd_theta", type: "number", expr: "kp_theta / 5", group: "pid" },
-  { name: "damping", type: "number", value: 0.4, unit: "N·s/rad", group: "plant" }, { name: "mode", type: "enum", value: "swing", options: ["swing", "hold"], group: "plant" },
+  { name: "kp_theta", type: "number", value: 40, group: "pid", tunable: true },
+  { name: "kd_theta", type: "number", expr: "kp_theta / 5", group: "pid" },
+  { name: "damping", type: "number", value: 0.4, unit: "N·s/rad", group: "plant" },
+  { name: "mode", type: "enum", value: "swing", options: ["swing", "hold"], group: "plant" },
   { name: "K", type: "matrix", value: "1 0; 0 1", source: "mx", group: "Julix" },
 ];
 const COMMANDS: Command[] = [
   { id: "new", label: "New file", menu: "file", group: "a", shortcut: "Ctrl N", run: () => {} },
   { id: "open", label: "Open…", menu: "file", group: "a", shortcut: "Ctrl O", run: () => {} },
-  { id: "save", label: "Save", menu: "file", group: "b", shortcut: "Ctrl S", enabled: false, why: "Nothing changed", run: () => {} },
+  {
+    id: "save",
+    label: "Save",
+    menu: "file",
+    group: "b",
+    shortcut: "Ctrl S",
+    enabled: false,
+    why: "Nothing changed",
+    run: () => {},
+  },
   { id: "light", label: "Light", menu: "view", group: "theme", checked: false, run: () => {} },
   { id: "dark", label: "Dark", menu: "view", group: "theme", checked: false, run: () => {} },
   { id: "system", label: "System", menu: "view", group: "theme", checked: true, run: () => {} },
@@ -163,8 +282,12 @@ const MORE: MenuEntry[] = [
   { id: "check", label: "Check model", shortcut: "Ctrl Shift C", run: () => {} },
 ];
 /** Quick add's rows (articula#208): a class's long package path ends in "…" inside the box. */
-const PARTS: SearchItem[] = ["Modelica.Electrical.Analog.Basic.Resistor", "Modelica.Thermal.HeatTransfer.Components.ConvectiveResistor",
-  "Modelica.Electrical.Spice3.Semiconductors.ModelcardRESISTOR", "Modelica.Electrical.QuasiStatic.SinglePhase.Basic.Resistor"].map((n) => {
+const PARTS: SearchItem[] = [
+  "Modelica.Electrical.Analog.Basic.Resistor",
+  "Modelica.Thermal.HeatTransfer.Components.ConvectiveResistor",
+  "Modelica.Electrical.Spice3.Semiconductors.ModelcardRESISTOR",
+  "Modelica.Electrical.QuasiStatic.SinglePhase.Basic.Resistor",
+].map((n) => {
   const dot = n.lastIndexOf(".");
   return { id: n, label: n.slice(dot + 1), detail: n.slice(0, dot), group: "Parts", run: () => {} };
 });
@@ -184,54 +307,189 @@ function Parts() {
   const [trashed, setTrashed] = useState(TRASHED);
   const [trashOpen, setTrashOpen] = useState(q.has("trash"));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "260px 1fr", gridTemplateRows: "44px 1fr", gap: 10, padding: 10, height: "100vh", boxSizing: "border-box", background: "var(--surface-ground)", color: "var(--text)", font: "13px var(--font-sans)" }}>
-      <header className="panel" style={{ gridColumn: "1 / -1", flexDirection: "row", alignItems: "center", padding: "0 6px", overflow: "visible", zIndex: 5 }}>
-        <MenuBar commands={[...COMMANDS, ...editCommands(demoFiles.files)]} menus={[{ id: "file", label: "File" }, { id: "edit", label: "Edit" }, { id: "view", label: "View" }]} groupTitles={{ theme: "Theme" }} />
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "260px 1fr",
+        gridTemplateRows: "44px 1fr",
+        gap: 10,
+        padding: 10,
+        height: "100vh",
+        boxSizing: "border-box",
+        background: "var(--surface-ground)",
+        color: "var(--text)",
+        font: "13px var(--font-sans)",
+      }}
+    >
+      <header
+        className="panel"
+        style={{
+          gridColumn: "1 / -1",
+          flexDirection: "row",
+          alignItems: "center",
+          padding: "0 6px",
+          overflow: "visible",
+          zIndex: 5,
+        }}
+      >
+        <MenuBar
+          commands={[...COMMANDS, ...editCommands(demoFiles.files)]}
+          menus={[
+            { id: "file", label: "File" },
+            { id: "edit", label: "Edit" },
+            { id: "view", label: "View" },
+          ]}
+          groupTitles={{ theme: "Theme" }}
+        />
       </header>
       <div className="panel">
         {trashOpen && <DemoTrash list={trashed} setList={setTrashed} onClose={() => setTrashOpen(false)} />}
-        <FileRail label="Files" tabs={["files", "outline"]} tab="files" name="pendulum" foot={<span>{chosen ? `${chosen} chosen` : `${demoFiles.entries.filter((e) => e.kind === "file").length} files`} · Del, drag, Ctrl Z, Shift or Ctrl click <FilesMoreKey items={[...fileStepMenu(demoFiles.files), "-", trashMenuItem(trashed.length, () => setTrashOpen(true))]} /></span>}
-          tree={<FileTree entries={demoFiles.entries} active={active} actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }} onSelect={(c) => setChosen(c.length)} ariaLabel="Files" />} />
+        <FileRail
+          label="Files"
+          tabs={["files", "outline"]}
+          tab="files"
+          name="pendulum"
+          foot={
+            <span>
+              {chosen ? `${chosen} chosen` : `${demoFiles.entries.filter((e) => e.kind === "file").length} files`} ·
+              Del, drag, Ctrl Z, Shift or Ctrl click{" "}
+              <FilesMoreKey
+                items={[...fileStepMenu(demoFiles.files), "-", trashMenuItem(trashed.length, () => setTrashOpen(true))]}
+              />
+            </span>
+          }
+          tree={
+            <FileTree
+              entries={demoFiles.entries}
+              active={active}
+              actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }}
+              onSelect={(c) => setChosen(c.length)}
+              ariaLabel="Files"
+            />
+          }
+        />
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
-          <Dock canRun running={running} status={running ? "running" : undefined} statusText="running 3.2 / 10 s" onRun={() => setRunning(true)} onCancel={() => setRunning(false)} />
-          <Plot2D title="θ, simulated and measured" series={[
-            { x: t, y: t.map((s) => 0.6 * Math.exp(-0.15 * s) * Math.cos(2.08 * s)), label: "θ simulated" },
-            { x: t, y: t.map((s) => 0.6 * Math.exp(-0.17 * s) * Math.cos(2.11 * s + 0.03)), label: "θ measured" },
-          ]} axes={{ xlabel: "t [s]", ylabel: "θ [rad]", grid: true } as never} />
+          <Dock
+            canRun
+            running={running}
+            status={running ? "running" : undefined}
+            statusText="running 3.2 / 10 s"
+            onRun={() => setRunning(true)}
+            onCancel={() => setRunning(false)}
+          />
+          <Plot2D
+            title="θ, simulated and measured"
+            series={[
+              { x: t, y: t.map((s) => 0.6 * Math.exp(-0.15 * s) * Math.cos(2.08 * s)), label: "θ simulated" },
+              { x: t, y: t.map((s) => 0.6 * Math.exp(-0.17 * s) * Math.cos(2.11 * s + 0.03)), label: "θ measured" },
+            ]}
+            axes={{ xlabel: "t [s]", ylabel: "θ [rad]", grid: true } as never}
+          />
         </div>
         {/* the notch: the frame (its surface round the bay) rising through the bay's edge; hover, Tab to it or Ctrl . */}
-        <div style={{ display: "flex", minHeight: 0, padding: "0 0 14px", background: "var(--surface-panel)", borderRadius: 12 }}>
+        <div
+          style={{
+            display: "flex",
+            minHeight: 0,
+            padding: "0 0 14px",
+            background: "var(--surface-panel)",
+            borderRadius: 12,
+          }}
+        >
           <div className="bay" style={{ flex: 1, display: "flex", position: "relative" }}>
             <div className="panel" style={{ flex: 1, padding: 12, position: "relative" }}>
-              <span className="canvas-tools" style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 4 }}><Key size="sm">−</Key><Key size="sm">+</Key>
-                <Key size="sm" onClick={() => setAdding(true)}>Add a part… /</Key></span>
-              {adding && <Search items={PARTS} at={{ x: 420, y: 160 }} limit={12} action="add" placeholder="Add a part…" onClose={() => setAdding(false)} />}
+              <span
+                className="canvas-tools"
+                style={{ position: "absolute", left: 12, bottom: 12, display: "flex", gap: 4 }}
+              >
+                <Key size="sm">−</Key>
+                <Key size="sm">+</Key>
+                <Key size="sm" onClick={() => setAdding(true)}>
+                  Add a part… /
+                </Key>
+              </span>
+              {adding && (
+                <Search
+                  items={PARTS}
+                  at={{ x: 420, y: 160 }}
+                  limit={12}
+                  action="add"
+                  placeholder="Add a part…"
+                  onClose={() => setAdding(false)}
+                />
+              )}
             </div>
-            <RunNotch running={running} runs={runs} onRun={() => { setRunning(!running); if (!running) setRuns(runs + 1); }} />
+            <RunNotch
+              running={running}
+              runs={runs}
+              onRun={() => {
+                setRunning(!running);
+                if (!running) setRuns(runs + 1);
+              }}
+            />
           </div>
         </div>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
-          <DebugDock paused={paused} where="fit.jl:12 · in solve" onContinue={() => setPaused(false)} onPause={() => setPaused(true)}
-            onStepOver={() => {}} onStepInto={() => {}} onStepOut={() => {}} onStop={() => setPaused(true)} />
-          <MessageList messages={[
-            { level: "error", text: "Variable g not found in scope Tank.", file: "Tank.mo", line: 12, column: 5 },
-            { level: "warning", text: "Parameter c has no value, and is fixed during initialization (fixed=true), using available start value (start=0.3).", file: "Tank.mo", line: 4 },
-            { level: "info", text: "Check of Tank completed successfully." },
-          ]} selected={null} />
+          <DebugDock
+            paused={paused}
+            where="fit.jl:12 · in solve"
+            onContinue={() => setPaused(false)}
+            onPause={() => setPaused(true)}
+            onStepOver={() => {}}
+            onStepInto={() => {}}
+            onStepOut={() => {}}
+            onStop={() => setPaused(true)}
+          />
+          <MessageList
+            messages={[
+              { level: "error", text: "Variable g not found in scope Tank.", file: "Tank.mo", line: 12, column: 5 },
+              {
+                level: "warning",
+                text: "Parameter c has no value, and is fixed during initialization (fixed=true), using available start value (start=0.3).",
+                file: "Tank.mo",
+                line: 4,
+              },
+              { level: "info", text: "Check of Tank completed successfully." },
+            ]}
+            selected={null}
+          />
         </div>
-        <div className="panel" style={{ padding: 12, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 260px", gap: 12 }}>
+        <div
+          className="panel"
+          style={{ padding: 12, display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 260px", gap: 12 }}
+        >
           <Scope name="scope" channels={SCOPE} version={0} live={false} settings={{}} />
-          <Instrument name="x" detail="cart position" value="0.470 m"><span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", font: "30px var(--font-mono)" }}>0.47</span></Instrument>
+          <Instrument name="x" detail="cart position" value="0.470 m">
+            <span
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "grid",
+                placeItems: "center",
+                font: "30px var(--font-mono)",
+              }}
+            >
+              0.47
+            </span>
+          </Instrument>
           <Instrument name="θ" detail="pole" value="–" idle hint="No run yet · Run (Ctrl R)" />
           <ImageInstrument name="view-result" detail="centroid-1.image" src={PUCK} />
           <VariableList>
             {["pid", "plant", "Julix"].map((g) => (
               <VariableGroup key={g} title={g}>
                 {VARS.filter((v) => v.group === g).map((v) => (
-                  <VariableRow key={v.name} name={v.name} type={typeLine(v)} value={valueText(v.expr ? 8 : v.value, v.type)} live={v.source === "mx"}
-                    open={openVar === v.name} onOpen={() => setOpenVar(openVar === v.name ? null : v.name)} error={v.name === "mode" ? "unknown option" : undefined}>
+                  <VariableRow
+                    key={v.name}
+                    name={v.name}
+                    type={typeLine(v)}
+                    value={valueText(v.expr ? 8 : v.value, v.type)}
+                    live={v.source === "mx"}
+                    open={openVar === v.name}
+                    onOpen={() => setOpenVar(openVar === v.name ? null : v.name)}
+                    error={v.name === "mode" ? "unknown option" : undefined}
+                  >
                     <small style={{ color: "var(--text-muted)" }}>1 use: pid.kd</small>
                   </VariableRow>
                 ))}
@@ -244,4 +502,8 @@ function Parts() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<StrictMode><Parts /></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <Parts />
+  </StrictMode>,
+);

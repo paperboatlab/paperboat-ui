@@ -9,23 +9,48 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
-Object.assign(globalThis, { requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+Object.assign(globalThis, {
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+  cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+});
 const out = path.join(import.meta.dirname, "../node_modules/.cache/app-icon-test.mjs");
 await build({
-  stdin: { contents: 'export { AppMark } from "./src/AppMark.tsx"; export { AppIcon, PackageRow } from "./src/packages/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent", loader: { ".css": "empty", ".webp": "file" },
+  stdin: {
+    contents:
+      'export { AppMark } from "./src/AppMark.tsx"; export { AppIcon, PackageRow } from "./src/packages/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
+  loader: { ".css": "empty", ".webp": "file" },
 });
 const { AppMark, AppIcon, PackageRow } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 async function mount(component: unknown, props: Record<string, unknown>) {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   await act(async () => root.render(h(component as never, props as never)));
   return { host, img: () => host.querySelector("img")!, done: () => act(async () => root.unmount()) };
 }
-const fail = (img: Element) => act(async () => { img.dispatchEvent(new dom.window.Event("error")); });
+const fail = (img: Element) =>
+  act(async () => {
+    img.dispatchEvent(new dom.window.Event("error"));
+  });
 
 test("a mark the kit has: its own, folding (a click plays it)", async () => {
   const m = await mount(AppMark, { app: "julix", size: 48, icon: "file:///icons/other.png" });
@@ -35,7 +60,12 @@ test("a mark the kit has: its own, folding (a click plays it)", async () => {
 });
 
 test("an app the kit has no mark for: its own icon at the mark's size and corner, no fold; one that fails, the Paperboat mark", async () => {
-  const m = await mount(AppMark, { app: "patio", size: 48, icon: "file:///home/u/apps/patio/icon.png", label: "patio" });
+  const m = await mount(AppMark, {
+    app: "patio",
+    size: 48,
+    icon: "file:///home/u/apps/patio/icon.png",
+    label: "patio",
+  });
   assert.equal(m.img().src, "file:///home/u/apps/patio/icon.png");
   assert.equal(m.img().className, "app-mark own");
   assert.equal(m.img().width, 48);
@@ -65,8 +95,22 @@ test("AppIcon: a known app's mark, else the app's own icon, else the Paperboat m
 });
 
 test("an app package's row: its app's mark, or the app's own icon (the package's `icon`), not the package glyph", async () => {
-  const app = (name: string, more: object = {}) => ({ name, version: "0.1.0", addons: [{ kind: "app", name, state: "installed" }], ...more });
-  let m = await mount(PackageRow, { pkg: app("julix", { version: "0.4.0", examples: 3, addons: [{ kind: "app", name: "julix" }, { kind: "example", name: "e" }] }) });
+  const app = (name: string, more: object = {}) => ({
+    name,
+    version: "0.1.0",
+    addons: [{ kind: "app", name, state: "installed" }],
+    ...more,
+  });
+  let m = await mount(PackageRow, {
+    pkg: app("julix", {
+      version: "0.4.0",
+      examples: 3,
+      addons: [
+        { kind: "app", name: "julix" },
+        { kind: "example", name: "e" },
+      ],
+    }),
+  });
   assert.match(m.img().src, /marks\/julix\/rest\.webp$/);
   assert.match(m.host.textContent!, /0\.4\.0 · the app · 3 examples/);
   await m.done();

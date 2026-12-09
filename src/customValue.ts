@@ -21,14 +21,19 @@ const round = (v: number, c: CustomValue) => {
 
 /** What was typed ("7.5", "7.5x", "7,5 ×"), between the limits; undefined when it is no number. */
 export function parseCustom(text: string, c: CustomValue): number | undefined {
-  const t = text.trim().replace(",", ".").replace(/\s*[x×]$/i, "").replace(c.unit ?? "\0", "").trim();
+  const t = text
+    .trim()
+    .replace(",", ".")
+    .replace(/\s*[x×]$/i, "")
+    .replace(c.unit ?? "\0", "")
+    .trim();
   if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) return undefined;
   return round(clamp(Number(t), c), c);
 }
 
 /** One step up (1) or down (-1) from `v`, further with Shift, kept between the limits. */
 export function stepCustom(v: number, direction: 1 | -1, big: boolean, c: CustomValue): number {
-  return round(clamp(v + direction * (big ? c.bigStep ?? c.step * 10 : c.step), c), c);
+  return round(clamp(v + direction * (big ? (c.bigStep ?? c.step * 10) : c.step), c), c);
 }
 
 /** The value as the well shows it: 7.5×. */

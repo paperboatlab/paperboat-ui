@@ -25,7 +25,10 @@ function label(text: string, color: string, font: string): THREE.Sprite {
 export function viewAxes(
   host: HTMLElement,
   renderer: THREE.WebGLRenderer,
-  getCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera | (() => THREE.PerspectiveCamera | THREE.OrthographicCamera),
+  getCamera:
+    | THREE.PerspectiveCamera
+    | THREE.OrthographicCamera
+    | (() => THREE.PerspectiveCamera | THREE.OrthographicCamera),
   token: (name: string, fallback: string) => string,
 ) {
   const getCam = () => (typeof getCamera === "function" ? getCamera() : getCamera);
@@ -63,7 +66,7 @@ export function viewAxes(
     draw(width: number, height: number) {
       const sceneCamera = getCam();
       const perspective = sceneCamera instanceof THREE.PerspectiveCamera;
-      if (perspective !== (camera instanceof THREE.PerspectiveCamera)) camera = makeCamera(perspective);
+      if (perspective !== camera instanceof THREE.PerspectiveCamera) camera = makeCamera(perspective);
       camera.quaternion.copy(sceneCamera.quaternion);
       if (camera instanceof THREE.PerspectiveCamera && sceneCamera instanceof THREE.PerspectiveCamera) {
         camera.fov = sceneCamera.fov;

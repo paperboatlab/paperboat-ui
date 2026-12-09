@@ -4,7 +4,11 @@ const SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#6250d6"
 
 export function token(name: string, fallback: string, from?: Element | null): string {
   if (typeof document === "undefined") return fallback;
-  return getComputedStyle(from ?? document.documentElement).getPropertyValue(name).trim() || fallback;
+  return (
+    getComputedStyle(from ?? document.documentElement)
+      .getPropertyValue(name)
+      .trim() || fallback
+  );
 }
 
 /** Series k (brand.html §14): six slots in a fixed order, never cycled into new hues; past six they repeat

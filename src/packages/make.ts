@@ -9,7 +9,8 @@ const CODE = new Set(["julia-package", "toolkit", "runtime", "python-package"]);
 
 /** The licence Make starts with for these add-on kinds: "CC-BY-4.0", "MIT", or "CC-BY-4.0 AND MIT" for a mix. */
 export function defaultLicence(kinds: string[]): string {
-  const code = kinds.some((k) => CODE.has(k)), other = kinds.some((k) => !CODE.has(k));
+  const code = kinds.some((k) => CODE.has(k)),
+    other = kinds.some((k) => !CODE.has(k));
   return code && other ? "CC-BY-4.0 AND MIT" : code ? "MIT" : "CC-BY-4.0";
 }
 
@@ -35,7 +36,8 @@ export function makeTitle(files: number): string {
 
 /** `package make --dry-run --json`: each file and the kind that takes it (null: nothing does), the add-ons, the folder. */
 export type MakeDry = {
-  name: string; folder: string;
+  name: string;
+  folder: string;
   files: { file: string; kind: string | null; label: string | null; by: string | null }[];
   addons: { kind: string; name: string; files: string[] }[];
   /** The make's (not the dry run's): the version it wrote (paperboat#375); an older CLI says none. */
@@ -58,8 +60,12 @@ export const makeFilesOf = (dry: MakeDry, root: string): MakeFile[] =>
   dry.files.map((f) => ({ path: inRoot(f.file, root), takes: f.label, chosen: !!f.kind }));
 
 /** Add files…: those the dry run says something takes, unticked, after the files listed; a file nothing takes isn't added. */
-export const makeAddedFiles = (files: readonly MakeFile[], dry: MakeDry, root: string): MakeFile[] =>
-  [...files, ...makeFilesOf(dry, root).filter((f) => f.takes && !files.some((g) => g.path === f.path)).map((f) => ({ ...f, chosen: false }))];
+export const makeAddedFiles = (files: readonly MakeFile[], dry: MakeDry, root: string): MakeFile[] => [
+  ...files,
+  ...makeFilesOf(dry, root)
+    .filter((f) => f.takes && !files.some((g) => g.path === f.path))
+    .map((f) => ({ ...f, chosen: false })),
+];
 
 /** The name taken (MakePackageDialog's warning, "from …"): where the package of that name you have comes from: its
  *  hub, its index, or its folder or git URL. None when you have none, or when the dry run was asked for another name. */
@@ -73,17 +79,25 @@ export function makeTakenFrom(dry: MakeDry | null, name: string): string | undef
 /** It becomes: one row per add-on, going to what takes it and who declares that ("Subsystems · Simplicial",
  *  "Modelica library · omc": `apps` gives an app's label by its manifest name). A subsystem library's names are the
  *  shelf's (`mytools/tank`); another's, the CLI's (a runtime's module, `Mytools`). From: the file, or "2 .pss". */
-export function makeBecomesOf(dry: MakeDry, files: { path: string; takes: string | null }[], root: string, apps: Readonly<Record<string, string>> = {}): { goesTo: string; name: string; from: string }[] {
+export function makeBecomesOf(
+  dry: MakeDry,
+  files: { path: string; takes: string | null }[],
+  root: string,
+  apps: Readonly<Record<string, string>> = {},
+): { goesTo: string; name: string; from: string }[] {
   return dry.addons.map((a) => {
     const of = a.files.map((f) => inRoot(f, root));
     const first = dry.files.find((f) => a.files.includes(f.file));
     const takes = files.find((f) => f.path === of[0])?.takes ?? first?.label ?? a.kind;
     const [, who] = (first?.by ?? "").split(" ");
-    const by = who ? apps[who] ?? who : "";
+    const by = who ? (apps[who] ?? who) : "";
     const endings = new Set(of.map(endingOf));
     return {
       goesTo: by ? `${takes} · ${by}` : takes,
-      name: a.kind === "subsystem-library" ? of.map((p) => `${dry.name}/${baseName(p).replace(/\.pss$/i, "")}`).join(", ") : a.name || of.map(baseName).join(", "),
+      name:
+        a.kind === "subsystem-library"
+          ? of.map((p) => `${dry.name}/${baseName(p).replace(/\.pss$/i, "")}`).join(", ")
+          : a.name || of.map(baseName).join(", "),
       from: of.length > 1 && endings.size === 1 ? `${of.length} ${[...endings][0]}` : of.map(baseName).join(", "),
     };
   });

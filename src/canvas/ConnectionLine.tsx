@@ -3,7 +3,8 @@
 import { Position, type ConnectionLineComponentProps } from "@xyflow/react";
 import { orthoPoints, roundedPolyline, type Side } from "./wireRouting.ts";
 
-const side = (p: Position): Side => (p === Position.Left ? "left" : p === Position.Top ? "top" : p === Position.Bottom ? "bottom" : "right");
+const side = (p: Position): Side =>
+  p === Position.Left ? "left" : p === Position.Top ? "top" : p === Position.Bottom ? "bottom" : "right";
 
 export function ConnectionLine({ fromX, fromY, toX, toY, fromPosition, toPosition }: ConnectionLineComponentProps) {
   const points = orthoPoints([fromX, fromY], side(fromPosition), [toX, toY], side(toPosition));

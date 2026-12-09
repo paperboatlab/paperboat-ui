@@ -23,10 +23,27 @@ export const CANVAS_GESTURES: [string, string][] = [
 
 /** Text with keys between backticks, the keys as `kbd`. */
 export function Keys({ text }: { text: string }) {
-  return <>{text.split("`").map((part, i) => (i % 2 ? <kbd key={i} className="kbd">{part}</kbd> : part))}</>;
+  return (
+    <>
+      {text.split("`").map((part, i) =>
+        i % 2 ? (
+          <kbd key={i} className="kbd">
+            {part}
+          </kbd>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
 }
 
-export function CanvasTools({ gestures = CANVAS_GESTURES, fit, open: openAt, onOpen }: {
+export function CanvasTools({
+  gestures = CANVAS_GESTURES,
+  fit,
+  open: openAt,
+  onOpen,
+}: {
   gestures?: [string, string][];
   /** How Fit frames the canvas (room for what floats over it). */
   fit?: FitViewOptions;
@@ -50,7 +67,9 @@ export function CanvasTools({ gestures = CANVAS_GESTURES, fit, open: openAt, onO
               {gestures.map(([what, how]) => (
                 <Fragment key={what}>
                   <dt>{what}</dt>
-                  <dd><Keys text={how} /></dd>
+                  <dd>
+                    <Keys text={how} />
+                  </dd>
                 </Fragment>
               ))}
             </dl>
@@ -60,7 +79,13 @@ export function CanvasTools({ gestures = CANVAS_GESTURES, fit, open: openAt, onO
       </div>
       <Key size="sm" round icon="zoom-out" label="Zoom out" onClick={() => void zoomOut({ duration: 160 })} />
       <Key size="sm" round icon="zoom-in" label="Zoom in" onClick={() => void zoomIn({ duration: 160 })} />
-      <Key size="sm" round icon="screen-full" label="Fit to view" onClick={() => void fitView({ duration: 200, ...fit })} />
+      <Key
+        size="sm"
+        round
+        icon="screen-full"
+        label="Fit to view"
+        onClick={() => void fitView({ duration: 200, ...fit })}
+      />
     </Panel>
   );
 }

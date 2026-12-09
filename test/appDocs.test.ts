@@ -12,11 +12,40 @@ import { cppMessages, docsVersion, runDocsExport } from "../src/exportFiles.js";
 import type { MessageSpec } from "../src/catalogue.ts";
 
 const MESSAGES = [
-  { id: "demo.msg.no-file", level: "error", from: "server", title: "no file {path}", meaning: "m", fix: "f", params: { path: "p" } },
-  { id: "demo.msg.saved", level: "done", from: "page", title: "Saved {name}", detail: "in {place}", meaning: "m", fix: "f", params: { name: "n", place: "p" } },
-  { id: "demo.msg.save-failed", level: "error", from: "page", title: "Couldn't save", detail: "{error}", meaning: "m", fix: "f", params: { error: "e" } },
+  {
+    id: "demo.msg.no-file",
+    level: "error",
+    from: "server",
+    title: "no file {path}",
+    meaning: "m",
+    fix: "f",
+    params: { path: "p" },
+  },
+  {
+    id: "demo.msg.saved",
+    level: "done",
+    from: "page",
+    title: "Saved {name}",
+    detail: "in {place}",
+    meaning: "m",
+    fix: "f",
+    params: { name: "n", place: "p" },
+  },
+  {
+    id: "demo.msg.save-failed",
+    level: "error",
+    from: "page",
+    title: "Couldn't save",
+    detail: "{error}",
+    meaning: "m",
+    fix: "f",
+    params: { error: "e" },
+  },
 ] as const satisfies readonly MessageSpec[];
-const IDS = [{ id: "demo.panel.files", kind: "panel", title: "Files" }, { id: "demo.dialog.rename", kind: "dialog", title: "Rename" }] as const;
+const IDS = [
+  { id: "demo.panel.files", kind: "panel", title: "Files" },
+  { id: "demo.dialog.rename", kind: "dialog", title: "Rename" },
+] as const;
 const DOCS = "https://paperboatlab.org/docs/demo/";
 
 test("catalogue: an entry by its id, and its words said with their values (a server's refusal)", () => {
@@ -24,7 +53,11 @@ test("catalogue: an entry by its id, and its words said with their values (a ser
   assert.equal(spec("demo.msg.saved")?.level, "done");
   assert.equal(spec("demo.msg.nothing"), undefined);
   assert.deepEqual(say("demo.msg.no-file", { path: "/x" }), { id: "demo.msg.no-file", title: "no file /x" });
-  assert.deepEqual(say("demo.msg.saved", { name: "a.md" }), { id: "demo.msg.saved", title: "Saved a.md", detail: "in {place}" });
+  assert.deepEqual(say("demo.msg.saved", { name: "a.md" }), {
+    id: "demo.msg.saved",
+    title: "Saved a.md",
+    detail: "in {place}",
+  });
   assert.deepEqual(say("demo.msg.saved", { name: "a.md", place: null }), { id: "demo.msg.saved", title: "Saved a.md" });
   assert.throws(() => say("demo.msg.nothing" as never), /no message demo\.msg\.nothing/);
 });
@@ -37,18 +70,33 @@ test("appDocs: the ids by name, the docs' version, toasts with Learn more, a ser
   assert.equal(d.home(), `${DOCS}next/`);
   d.setVersion("1.2.0");
   assert.equal(d.docsUrl("demo.panel.files"), `${DOCS}1.2.0/help/demo.panel.files.html`);
-  assert.deepEqual(d.toast("demo.msg.saved", { name: "a.md", place: "notes" }),
-    { title: "Saved a.md", detail: "in notes", state: "done", help: `${DOCS}1.2.0/help/demo.msg.saved.html`, msg: "demo.msg.saved" });
+  assert.deepEqual(d.toast("demo.msg.saved", { name: "a.md", place: "notes" }), {
+    title: "Saved a.md",
+    detail: "in notes",
+    state: "done",
+    help: `${DOCS}1.2.0/help/demo.msg.saved.html`,
+    msg: "demo.msg.saved",
+  });
   // the server filled in the words; the toast keeps them, Learn more from its id
-  assert.deepEqual(d.news({ id: "demo.msg.no-file", title: "no file /y" }),
-    { title: "no file /y", state: "failed", help: `${DOCS}1.2.0/help/demo.msg.no-file.html`, msg: "demo.msg.no-file" });
+  assert.deepEqual(d.news({ id: "demo.msg.no-file", title: "no file /y" }), {
+    title: "no file /y",
+    state: "failed",
+    help: `${DOCS}1.2.0/help/demo.msg.no-file.html`,
+    msg: "demo.msg.no-file",
+  });
   assert.equal(d.heard("demo.msg.no-file", "no file /z").help, `${DOCS}1.2.0/help/demo.msg.no-file.html`);
   assert.deepEqual(d.heard("demo.msg.newer", "something new"), { title: "something new", state: "failed" });
   // a failure is its own message; an error that names its message keeps that one's Learn more
   assert.equal(d.failed("demo.msg.save-failed", new Error("disk full")).detail, "disk full");
   assert.equal(d.failed("demo.msg.save-failed", new Error("x")).help, `${DOCS}1.2.0/help/demo.msg.save-failed.html`);
-  const said = Object.assign(new Error("no file /q"), { help: `${DOCS}1.2.0/help/demo.msg.no-file.html`, msg: "demo.msg.no-file" });
-  assert.deepEqual([d.failed("demo.msg.save-failed", said).help, d.failed("demo.msg.save-failed", said).msg], [said.help, said.msg]);
+  const said = Object.assign(new Error("no file /q"), {
+    help: `${DOCS}1.2.0/help/demo.msg.no-file.html`,
+    msg: "demo.msg.no-file",
+  });
+  assert.deepEqual(
+    [d.failed("demo.msg.save-failed", said).help, d.failed("demo.msg.save-failed", said).msg],
+    [said.help, said.msg],
+  );
   d.setVersion(undefined);
   assert.equal(d.docsAt().version, "next");
 });
@@ -58,9 +106,16 @@ test("docsVersion: the package's version at its release's tag, else next", () =>
   const env = { ...process.env };
   try {
     delete process.env.GITHUB_REF_TYPE;
-    const git = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...a], { cwd: root, stdio: "ignore" });
+    const git = (...a: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...a],
+        { cwd: root, stdio: "ignore" },
+      );
     fs.writeFileSync(path.join(root, "package.json"), '{ "version": "1.2.0" }');
-    git("init", "-q"); git("add", "."); git("commit", "-qm", "x");
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-qm", "x");
     assert.equal(docsVersion(root), "next");
     git("tag", "v1.2.0");
     assert.equal(docsVersion(root), "1.2.0");

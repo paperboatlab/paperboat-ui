@@ -7,7 +7,12 @@ let table: Abbreviations | undefined;
 
 /** Julia: highlighting here; lint (JuliaSyntax) and completion from the julia runtime; \alpha<Tab> → α here. */
 export const julia: Language = {
-  id: "julia", label: "Julia", extensions: ["jl"], runtime: "julia",
-  grammar: () => grammar, lint: runtimeLint, complete: runtimeComplete,
+  id: "julia",
+  label: "Julia",
+  extensions: ["jl"],
+  runtime: "julia",
+  grammar: () => grammar,
+  lint: runtimeLint,
+  complete: runtimeComplete,
   abbreviations: () => (table ??= parseAbbreviations(JULIA_SYMBOLS)),
 };

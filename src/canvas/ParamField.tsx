@@ -14,7 +14,16 @@ import type { ParamValue } from "./types.ts";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function ParamField({ value, fallback, vars, onChange, disabled, readOnly, label, matrix }: {
+export function ParamField({
+  value,
+  fallback,
+  vars,
+  onChange,
+  disabled,
+  readOnly,
+  label,
+  matrix,
+}: {
   value: ParamValue | undefined;
   /** Shown while `value` is unset: the param's default. */
   fallback: number | string;
@@ -45,13 +54,16 @@ export function ParamField({ value, fallback, vars, onChange, disabled, readOnly
   /** Set the param from the edit `typed`: a number, a variable's name or a formula; nothing when unchanged. */
   const commit = (typed: string | null) => {
     const names = vars.map((x) => x.name);
-    const v = typed === null || readOnly ? undefined : matrix ? parseMatrixParam(typed, names) : parseParam(typed, names);
+    const v =
+      typed === null || readOnly ? undefined : matrix ? parseMatrixParam(typed, names) : parseParam(typed, names);
     if (v !== undefined && !same(v, value)) onChange(v);
   };
   // A press outside a floating card closes it before the field loses focus, so no blur comes: set the param as
   // the field goes, as leaving it would have.
   const last = useRef(commit);
-  useLayoutEffect(() => { last.current = commit; });
+  useLayoutEffect(() => {
+    last.current = commit;
+  });
   useEffect(() => () => last.current(pending.current), []);
 
   const edit = (next: string, to: number) => {
@@ -117,18 +129,42 @@ export function ParamField({ value, fallback, vars, onChange, disabled, readOnly
           }
         }}
       />
-      {box && createPortal(
-        <div ref={list} className="param-hints" role="listbox" {...{ [FLOATS_FROM_FIELD]: "" }} aria-label={`Variables for ${label}`} style={box.bottom + 4 + Math.min(hits.length * 44, 320) > innerHeight ? { left: box.left, bottom: innerHeight - box.top + 4 } : { left: box.left, top: box.bottom + 4 }}>
-          {hits.map((h, i) => (
-            <div key={h.name} role="option" aria-selected={i === sel} className="param-hint" onMouseEnter={() => setPick(i)}
-              onMouseDown={(e) => { e.preventDefault(); take(h); }}>
-              <span><b>{h.name}</b><small>{h.type}</small></span>
-              <em>{h.value}</em>
-            </div>
-          ))}
-        </div>,
-        document.body,
-      )}
+      {box &&
+        createPortal(
+          <div
+            ref={list}
+            className="param-hints"
+            role="listbox"
+            {...{ [FLOATS_FROM_FIELD]: "" }}
+            aria-label={`Variables for ${label}`}
+            style={
+              box.bottom + 4 + Math.min(hits.length * 44, 320) > innerHeight
+                ? { left: box.left, bottom: innerHeight - box.top + 4 }
+                : { left: box.left, top: box.bottom + 4 }
+            }
+          >
+            {hits.map((h, i) => (
+              <div
+                key={h.name}
+                role="option"
+                aria-selected={i === sel}
+                className="param-hint"
+                onMouseEnter={() => setPick(i)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  take(h);
+                }}
+              >
+                <span>
+                  <b>{h.name}</b>
+                  <small>{h.type}</small>
+                </span>
+                <em>{h.value}</em>
+              </div>
+            ))}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

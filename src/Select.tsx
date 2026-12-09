@@ -17,9 +17,26 @@ import { Menu } from "./Menu.tsx";
 import { useFloat } from "./Popover.tsx";
 import { typeAhead } from "./typeAhead.ts";
 
-export type SelectOption<T> = { value: T; label: string; /** Small text at the menu item's right. */ meta?: string; disabled?: boolean; why?: string };
+export type SelectOption<T> = {
+  value: T;
+  label: string /** Small text at the menu item's right. */;
+  meta?: string;
+  disabled?: boolean;
+  why?: string;
+};
 
-export function Select<T extends string | number>({ label, value, options, onChange, size, readOnly, disabled, className = "", title, custom }: {
+export function Select<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  size,
+  readOnly,
+  disabled,
+  className = "",
+  title,
+  custom,
+}: {
   /** What it chooses (aria-label, the menu's name). */
   label: string;
   value: T;
@@ -35,33 +52,38 @@ export function Select<T extends string | number>({ label, value, options, onCha
   custom?: T extends number ? CustomValue : never;
 }) {
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);  // the popup holds the custom field instead of the menu
-  const toField = useRef(false);  // Custom… picked: the menu closing after it opens the field instead
+  const [editing, setEditing] = useState(false); // the popup holds the custom field instead of the menu
+  const toField = useRef(false); // Custom… picked: the menu closing after it opens the field instead
   const trigger = useRef<HTMLButtonElement>(null);
   const float = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const valueId = useId();
   const chosen = options.find((o) => o.value === value);
-  const own = !!custom && !chosen && typeof value === "number";  // a custom value is set
+  const own = !!custom && !chosen && typeof value === "number"; // a custom value is set
   const shown = chosen?.label ?? (custom && typeof value === "number" ? customText(value, custom) : String(value));
   const still = readOnly || disabled;
 
   // below the well, unless the window runs out there and above has more room; a list taller than its side's room
   // scrolls (`--float-room`). Placed as a Popover is (useFloat): in the page's own px, and closed by a wheel elsewhere,
   // a scroll that moves the well (a pane or the page scrolled) or a resize, as it would be left where it opened
-  useEffect(() => { if (!open) setEditing(false); }, [open]);
-  const at = useFloat(trigger, float, { open, minWidth: true, again: editing, onLeave: () => setOpen(false) });  // the field is smaller than the menu: placed again
+  useEffect(() => {
+    if (!open) setEditing(false);
+  }, [open]);
+  const at = useFloat(trigger, float, { open, minWidth: true, again: editing, onLeave: () => setOpen(false) }); // the field is smaller than the menu: placed again
   const placed = open && at.visibility !== "hidden";
-  useLayoutEffect(() => {  // shown (a hidden item takes no focus): the choice in view and focused
+  useLayoutEffect(() => {
+    // shown (a hidden item takes no focus): the choice in view and focused
     if (!placed) return;
-    const item = float.current?.querySelectorAll<HTMLElement>(".menu-item")[options.findIndex((o) => o.value === value)];
+    const item =
+      float.current?.querySelectorAll<HTMLElement>(".menu-item")[options.findIndex((o) => o.value === value)];
     item?.scrollIntoView({ block: "nearest" });
     item?.focus({ preventScroll: true });
-  }, [placed]);  // eslint-disable-line react-hooks/exhaustive-deps -- once placed
+  }, [placed]); // eslint-disable-line react-hooks/exhaustive-deps -- once placed
 
   /** The option index the letters typed so far pick, from `from`; -1 for none. */
   const pick = (key: string, from: number) => {
-    const t = typed.current, now = Date.now();
+    const t = typed.current,
+      now = Date.now();
     t.text = (now - t.at < 700 ? t.text : "") + key.toLowerCase();
     t.at = now;
     return typeAhead(options, t.text, from);
@@ -69,72 +91,174 @@ export function Select<T extends string | number>({ label, value, options, onCha
   const letter = (e: KeyboardEvent) => e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey;
   const keys = (e: KeyboardEvent) => {
     if (still || open) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); }
-    else if (letter(e)) {  // closed, a letter picks, as a native select's
-      const i = pick(e.key, options.findIndex((o) => o.value === value));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setOpen(true);
+    } else if (letter(e)) {
+      // closed, a letter picks, as a native select's
+      const i = pick(
+        e.key,
+        options.findIndex((o) => o.value === value),
+      );
       if (i >= 0 && options[i].value !== value) onChange(options[i].value);
     }
   };
   const menuKeys = (e: KeyboardEvent) => {
-    e.stopPropagation();  // a portal's keys still bubble up React's tree: not to a canvas node (its arrows move it)
-    if (e.key === "Tab") { close(); return; }  // out of the menu: focus back on the well, and Tab goes on from there
+    e.stopPropagation(); // a portal's keys still bubble up React's tree: not to a canvas node (its arrows move it)
+    if (e.key === "Tab") {
+      close();
+      return;
+    } // out of the menu: focus back on the well, and Tab goes on from there
     if (editing || !letter(e)) return;
     const items = [...(float.current?.querySelectorAll<HTMLElement>(".menu-item") ?? [])];
     const i = pick(e.key, Math.max(0, items.indexOf(document.activeElement as HTMLElement)));
     if (i >= 0) items[i]?.focus();
   };
-  const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
   useDismiss(float, () => close(), { enabled: editing, triggerRef: trigger });
-  const items = options.map((o) => ({ id: String(o.value), label: o.label, meta: o.meta,
-    disabled: o.disabled, why: o.why, checked: o.value === value, run: () => onChange(o.value) }));
+  const items = options.map((o) => ({
+    id: String(o.value),
+    label: o.label,
+    meta: o.meta,
+    disabled: o.disabled,
+    why: o.why,
+    checked: o.value === value,
+    run: () => onChange(o.value),
+  }));
 
   return (
     <span className={`select-wrap${className ? ` ${className}` : ""}`}>
-      <button ref={trigger} type="button" className={`well select${size ? ` ${size}` : ""}${readOnly ? " read-only" : ""}`}
-        aria-label={label} aria-describedby={valueId} aria-haspopup="menu" aria-expanded={open} aria-readonly={readOnly || undefined} disabled={disabled}
-        title={title} data-value={String(value)} onClick={() => !still && setOpen((o) => !o)} onKeyDown={keys}>
-        <span id={valueId} className="select-value">{shown}</span>
+      <button
+        ref={trigger}
+        type="button"
+        className={`well select${size ? ` ${size}` : ""}${readOnly ? " read-only" : ""}`}
+        aria-label={label}
+        aria-describedby={valueId}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-readonly={readOnly || undefined}
+        disabled={disabled}
+        title={title}
+        data-value={String(value)}
+        onClick={() => !still && setOpen((o) => !o)}
+        onKeyDown={keys}
+      >
+        <span id={valueId} className="select-value">
+          {shown}
+        </span>
         {!readOnly && <Icon name="chevron-down" size={14} className="chev" />}
       </button>
-      {open && createPortal(
-        <div ref={float} className="select-float" {...{ [FLOATS_FROM_FIELD]: "" }} style={at} onKeyDown={menuKeys}>
-          {editing && custom ? <CustomField label={label} value={typeof value === "number" ? value : custom.min} custom={custom}
-            onSet={(v) => { close(); if (v !== value) onChange(v as T); }} onCancel={close} />
-            : <Menu label={label} className="select-menu" triggerRef={trigger}
-              onClose={() => { if (toField.current) { toField.current = false; setEditing(true); } else close(); }}
-              items={custom ? [...items, "-", { id: "custom", label: own ? `${custom.label ?? "Custom"} (${shown})…` : custom.label ?? "Custom…",
-                checked: own, run: () => { toField.current = true; } }] : items} />}
-        </div>, document.body)}
+      {open &&
+        createPortal(
+          <div ref={float} className="select-float" {...{ [FLOATS_FROM_FIELD]: "" }} style={at} onKeyDown={menuKeys}>
+            {editing && custom ? (
+              <CustomField
+                label={label}
+                value={typeof value === "number" ? value : custom.min}
+                custom={custom}
+                onSet={(v) => {
+                  close();
+                  if (v !== value) onChange(v as T);
+                }}
+                onCancel={close}
+              />
+            ) : (
+              <Menu
+                label={label}
+                className="select-menu"
+                triggerRef={trigger}
+                onClose={() => {
+                  if (toField.current) {
+                    toField.current = false;
+                    setEditing(true);
+                  } else close();
+                }}
+                items={
+                  custom
+                    ? [
+                        ...items,
+                        "-",
+                        {
+                          id: "custom",
+                          label: own ? `${custom.label ?? "Custom"} (${shown})…` : (custom.label ?? "Custom…"),
+                          checked: own,
+                          run: () => {
+                            toField.current = true;
+                          },
+                        },
+                      ]
+                    : items
+                }
+              />
+            )}
+          </div>,
+          document.body,
+        )}
     </span>
   );
 }
 
 /** Custom…'s field, in the Select's popup: focused with its value selected; Enter sets it, Esc leaves it. */
-function CustomField({ label, value, custom, onSet, onCancel }: { label: string; value: number; custom: CustomValue; onSet: (v: number) => void; onCancel: () => void }) {
+function CustomField({
+  label,
+  value,
+  custom,
+  onSet,
+  onCancel,
+}: {
+  label: string;
+  value: number;
+  custom: CustomValue;
+  onSet: (v: number) => void;
+  onCancel: () => void;
+}) {
   const [text, setText] = useState(String(value));
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { input.current?.focus({ preventScroll: true }); input.current?.select(); }, []);
+  useEffect(() => {
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
   const typed = parseCustom(text, custom);
   const big = custom.bigStep ?? custom.step * 10;
   return (
     <div className="menu select-custom" role="group" aria-label={label}>
-      <label className="menu-note" htmlFor={`${label}-custom`}>{label}</label>
+      <label className="menu-note" htmlFor={`${label}-custom`}>
+        {label}
+      </label>
       <span className="select-custom-row">
         <span className={`well sm${typed === undefined ? " error" : ""}`}>
-          <input ref={input} id={`${label}-custom`} inputMode="decimal" spellCheck={false} value={text} aria-invalid={typed === undefined}
+          <input
+            ref={input}
+            id={`${label}-custom`}
+            inputMode="decimal"
+            spellCheck={false}
+            value={text}
+            aria-invalid={typed === undefined}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") { e.preventDefault(); if (typed !== undefined) onSet(typed); }
-              else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancel(); }
-              else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (typed !== undefined) onSet(typed);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                onCancel();
+              } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                 e.preventDefault();
                 setText(String(stepCustom(typed ?? value, e.key === "ArrowUp" ? 1 : -1, e.shiftKey, custom)));
               }
-            }} />
+            }}
+          />
         </span>
         {custom.unit && <span className="select-custom-unit">{custom.unit}</span>}
       </span>
-      <span className="menu-note">{customText(custom.min, custom)} to {customText(custom.max, custom)} · ↑↓ {custom.step}, Shift {big} · Enter sets</span>
+      <span className="menu-note">
+        {customText(custom.min, custom)} to {customText(custom.max, custom)} · ↑↓ {custom.step}, Shift {big} · Enter
+        sets
+      </span>
     </div>
   );
 }

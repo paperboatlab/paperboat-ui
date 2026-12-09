@@ -18,7 +18,11 @@ const names = (q: string, opts?: Parameters<typeof rank<Block>>[3]) => rank(bloc
 
 test("exact, then the start, a word's start, inside; then the other fields, in their order", () => {
   assert.deepEqual(names("gain"), ["Gain", "gain", "Pulse gain"]);
-  assert.deepEqual(names("g"), ["Gain", "gain", "Pulse gain", "Rad to deg", "Integrator", "Sine wave"], "a word's start, inside a name, then the group");
+  assert.deepEqual(
+    names("g"),
+    ["Gain", "gain", "Pulse gain", "Rad to deg", "Integrator", "Sine wave"],
+    "a word's start, inside a name, then the group",
+  );
   assert.deepEqual(names("deg"), ["Rad to deg"]);
   assert.deepEqual(names("time"), ["Sine wave"], "the note");
   assert.deepEqual(names("next"), ["Pulse gain"], "a port, from a list field");
@@ -27,12 +31,21 @@ test("exact, then the start, a word's start, inside; then the other fields, in t
 
 test("case and the query's outer spaces don't count; an empty query keeps every item in order", () => {
   assert.deepEqual(names("  SINE "), ["Sine wave"]);
-  assert.deepEqual(names("  "), blocks.map((b) => b.name));
+  assert.deepEqual(
+    names("  "),
+    blocks.map((b) => b.name),
+  );
 });
 
 test("ties keep the items' order unless told; a limit cuts the list", () => {
   assert.deepEqual(names("in"), ["Integrator", "Gain", "Sine wave", "Pulse gain", "gain"]);
-  assert.deepEqual(names("in", { tie: (a, b) => a.name.length - b.name.length }), ["Integrator", "Gain", "gain", "Sine wave", "Pulse gain"]);
+  assert.deepEqual(names("in", { tie: (a, b) => a.name.length - b.name.length }), [
+    "Integrator",
+    "Gain",
+    "gain",
+    "Sine wave",
+    "Pulse gain",
+  ]);
   assert.deepEqual(names("g", { limit: 2 }), ["Gain", "gain"]);
 });
 

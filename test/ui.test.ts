@@ -7,7 +7,18 @@ import { GLYPH_FRAMES } from "../src/glyphs.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 
-const STYLES = ["ui.css", "split.css", "parts.css", "canvas/canvas.css", "files/files.css", "plot/plot.css", "scope/scope.css", "packages/packages.css", "toolkits/toolkits.css", "annotate/annotate.css"];
+const STYLES = [
+  "ui.css",
+  "split.css",
+  "parts.css",
+  "canvas/canvas.css",
+  "files/files.css",
+  "plot/plot.css",
+  "scope/scope.css",
+  "packages/packages.css",
+  "toolkits/toolkits.css",
+  "annotate/annotate.css",
+];
 const css = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
 
 test("every token the components use is defined", () => {
@@ -15,8 +26,23 @@ test("every token the components use is defined", () => {
   const defined = new Set([...(read("tokens.css") + all).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
   const used = new Set([...(all + read("theme.tsx")).matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
   // set by the component that uses them (inline style), each with its fallback
-  const own = new Set(["--s", "--ip-color", "--lr", "--search-x", "--search-y", "--search-b", "--search-room", "--page-zoom", "--float-room", "--notch-p", "--over-room"]);
-  assert.deepEqual([...used].filter((v) => !defined.has(v) && !own.has(v)), []);
+  const own = new Set([
+    "--s",
+    "--ip-color",
+    "--lr",
+    "--search-x",
+    "--search-y",
+    "--search-b",
+    "--search-room",
+    "--page-zoom",
+    "--float-room",
+    "--notch-p",
+    "--over-room",
+  ]);
+  assert.deepEqual(
+    [...used].filter((v) => !defined.has(v) && !own.has(v)),
+    [],
+  );
 });
 
 for (const f of STYLES) {
@@ -24,26 +50,40 @@ for (const f of STYLES) {
     const c = css(f);
     assert.deepEqual(c.match(/#[0-9a-f]{3,8}\b/gi) ?? [], [], "roles, never a raw colour");
     assert.doesNotMatch(c, /--signal/, "the accent, never the retired orange (--signal)");
-    assert.doesNotMatch(c, /border-left:\s*\d+px solid var\(--(accent|signal|line-ink)|inset \d+px 0 0 /, "no bar beside a selected item");
+    assert.doesNotMatch(
+      c,
+      /border-left:\s*\d+px solid var\(--(accent|signal|line-ink)|inset \d+px 0 0 /,
+      "no bar beside a selected item",
+    );
     assert.doesNotMatch(c, /content:\s*"\s*[\[\]]/, "a choice rises or is underlined, never bracketed");
   });
 }
 
 test("the top-left icon rests at least 10 s, at random", () => {
-  assert.equal(restMs(() => 0), REST_MIN_MS);
+  assert.equal(
+    restMs(() => 0),
+    REST_MIN_MS,
+  );
   assert.ok(restMs(() => 0.999) > REST_MIN_MS);
   assert.ok(REST_MIN_MS >= 10_000);
 });
 
 test("a fold goes rest → parcel → rest in the splash's times", () => {
   for (const app of APPS) {
-    const rest = FRAMES[app] + 1, one = FOLD_MS[app];
+    const rest = FRAMES[app] + 1,
+      one = FOLD_MS[app];
     assert.equal(frameAt(app, 0), rest);
     assert.equal(frameAt(app, one), 1, `${app}: the parcel at the turn`);
     assert.equal(frameAt(app, 2 * one), rest);
-    for (let t = 0; t < one; t += 50) assert.ok(frameAt(app, t + 50) <= frameAt(app, t), `${app}: folding never unfolds`);
-    for (let t = one; t < 2 * one; t += 50) assert.equal(frameAt(app, t), frameAt(app, 2 * one - t), `${app}: unfold mirrors the fold`);
-    for (let f = 1; f <= FRAMES[app]; f++) assert.ok(fs.existsSync(new URL(`../src/marks/${app}/${String(f).padStart(2, "0")}.webp`, import.meta.url)), `${app} frame ${f}`);
+    for (let t = 0; t < one; t += 50)
+      assert.ok(frameAt(app, t + 50) <= frameAt(app, t), `${app}: folding never unfolds`);
+    for (let t = one; t < 2 * one; t += 50)
+      assert.equal(frameAt(app, t), frameAt(app, 2 * one - t), `${app}: unfold mirrors the fold`);
+    for (let f = 1; f <= FRAMES[app]; f++)
+      assert.ok(
+        fs.existsSync(new URL(`../src/marks/${app}/${String(f).padStart(2, "0")}.webp`, import.meta.url)),
+        `${app} frame ${f}`,
+      );
   }
   assert.equal(FOLD_MS.paperboat, 2000);
   assert.equal(FOLD_MS.malachite, 1200);
@@ -59,7 +99,10 @@ test("fuzzy: letters in order, word starts first", () => {
 });
 
 test("the TUI spinner: the designed sequence", () => {
-  assert.deepEqual(GLYPH_FRAMES.map((g) => g.codePointAt(0)! - 0xe000), [0, 1, 2, 3, 4, 5, 5, 6, 7]);
+  assert.deepEqual(
+    GLYPH_FRAMES.map((g) => g.codePointAt(0)! - 0xe000),
+    [0, 1, 2, 3, 4, 5, 5, 6, 7],
+  );
 });
 
 test("the Console is a floating window, exported from the kit", () => {
@@ -71,11 +114,16 @@ test("the Console is a floating window, exported from the kit", () => {
 
 test("the page rail, quick add and the run dock follow the rebrand", () => {
   const index = read("index.ts");
-  assert.match(index, /PageRail/); assert.match(index, /\bDock\b/);
+  assert.match(index, /PageRail/);
+  assert.match(index, /\bDock\b/);
   const rail = read("PageRail.tsx");
   assert.match(rail, /aria-current=\{p\.id === page/, "the current page is raised, said by aria-current");
   assert.match(rail, /p\.why/, "a page that can't open says why");
-  assert.match(css("ui.css"), /\.page-rail-item:hover \.page-rail-chip/, "hovering a page, its chip grows to say what it is");
+  assert.match(
+    css("ui.css"),
+    /\.page-rail-item:hover \.page-rail-chip/,
+    "hovering a page, its chip grows to say what it is",
+  );
   assert.match(read("Search.tsx"), /\{!floats && <div className="search-scrim"/, "quick add and a line have no scrim");
   const dock = read("Dock.tsx");
   assert.match(dock, /<Key kind="primary" icon="play"/, "Run is the one tinted key");
@@ -86,20 +134,31 @@ test("the debug dock: Continue swaps with Pause, the steps grey out and say why,
   assert.match(read("index.ts"), /\bDebugDock\b/);
   const d = read("Dock.tsx");
   const fn = d.slice(d.indexOf("export function DebugDock"), d.indexOf("export type StationInfo"));
-  assert.match(fn, /paused\s*\?\s*\(?\s*<Key kind="primary" icon="debug-continue"[^]*:\s*\(?\s*<Key kind="primary" icon="debug-pause"/, "Continue, else Pause, in one place");
-  assert.match(fn, /disabled=\{!paused\} title={paused \? .*? : "Running: pause first"}/, "a step while running stays, greyed, and says why");
+  assert.match(
+    fn,
+    /paused\s*\?\s*\(?\s*<Key kind="primary" icon="debug-continue"[^]*:\s*\(?\s*<Key kind="primary" icon="debug-pause"/,
+    "Continue, else Pause, in one place",
+  );
+  assert.match(
+    fn,
+    /disabled=\{!paused\} title={paused \? .*? : "Running: pause first"}/,
+    "a step while running stays, greyed, and says why",
+  );
   assert.doesNotMatch(fn, /kind="danger"/, "Stop is not red: red is only for errors");
-  for (const k of ["continue", "pause", "over", "into", "out", "stop"]) assert.match(fn, new RegExp(`DEBUG_KEYS\\.${k}`), `${k} shows its key`);
+  for (const k of ["continue", "pause", "over", "into", "out", "stop"])
+    assert.match(fn, new RegExp(`DEBUG_KEYS\\.${k}`), `${k} shows its key`);
 });
 
 test("the splash: the parcel to the rest pose, shown late, failed in red with Retry", () => {
   for (const app of APPS) {
     assert.equal(splashFrame(app, 0), 1, `${app}: starts on the parcel`);
     assert.equal(splashFrame(app, 1), FRAMES[app] + 1, `${app}: ends on the rest pose`);
-    for (let p = 0; p < 1; p += 0.05) assert.ok(splashFrame(app, p + 0.05) >= splashFrame(app, p), `${app}: unfolding never folds`);
+    for (let p = 0; p < 1; p += 0.05)
+      assert.ok(splashFrame(app, p + 0.05) >= splashFrame(app, p), `${app}: unfolding never folds`);
   }
   const index = read("index.ts");
-  assert.match(index, /\bSplash\b/); assert.match(index, /\bMenuBar\b/);
+  assert.match(index, /\bSplash\b/);
+  assert.match(index, /\bMenuBar\b/);
   const s = read("Splash.tsx");
   assert.match(s, /SHOW_MS = 350/, "a fast start never flashes");
   assert.match(s, /<Key kind="primary" onClick=\{onRetry\}>\s*Retry/, "Retry is the one tinted key");
@@ -107,7 +166,11 @@ test("the splash: the parcel to the rest pose, shown late, failed in red with Re
 });
 
 test("a disabled key says why; the kit exports what apps need", () => {
-  assert.doesNotMatch(css("ui.css"), /\.key:disabled[^{]*\{[^}]*pointer-events: none/, "a natively disabled key keeps its tooltip");
+  assert.doesNotMatch(
+    css("ui.css"),
+    /\.key:disabled[^{]*\{[^}]*pointer-events: none/,
+    "a natively disabled key keeps its tooltip",
+  );
   const index = read("index.ts");
   assert.match(index, /Menu as CommandMenu/);
   assert.match(index, /NumberField/);
@@ -118,7 +181,10 @@ test("toasts: done leaves after --toast-stay, working and failed stay", async ()
   assert.equal(ms("5s", 1), 5000);
   assert.equal(ms(" 1200ms", 1), 1200);
   assert.equal(ms("", 4000), 4000);
-  assert.deepEqual([leaves("done"), leaves(undefined), leaves("working"), leaves("failed")], [true, true, false, false]);
+  assert.deepEqual(
+    [leaves("done"), leaves(undefined), leaves("working"), leaves("failed")],
+    [true, true, false, false],
+  );
   assert.match(read("tokens.css"), /--toast-stay:\s*\d/);
 });
 
@@ -143,7 +209,13 @@ test("notifications: newest first, an update moves its entry up, at most LOG_MAX
   let log = record([], { id: 1, title: "Pulling", state: "working", at: 1 });
   log = record(log, { id: 2, title: "Saved", state: "done", at: 2 });
   log = record(log, { id: 1, title: "Pulled", state: "done", at: 3 });
-  assert.deepEqual(log.map((n) => [n.id, n.title]), [[1, "Pulled"], [2, "Saved"]]);
+  assert.deepEqual(
+    log.map((n) => [n.id, n.title]),
+    [
+      [1, "Pulled"],
+      [2, "Saved"],
+    ],
+  );
   for (let i = 10; i < 100; i++) log = record(log, { id: i, title: "x", at: i });
   assert.equal(log.length, LOG_MAX);
   assert.deepEqual([ago(0, 10_000), ago(0, 180_000), ago(0, 7_200_000)], ["now", "3 min ago", "2 h ago"]);
@@ -155,12 +227,21 @@ test("the history's styles are scoped to its own popover, never a bare class an 
 
 test("about: the app's credits first, the kit's after without repeats; one line of version info", async () => {
   const { builtOn, versionInfo, KIT_CREDITS } = await import("../src/about.ts");
-  const own: [string, string, string, string][] = [["three.js", "3D", "MIT", "https://threejs.org"], ["React", "the interface", "MIT", "https://react.dev"]];
+  const own: [string, string, string, string][] = [
+    ["three.js", "3D", "MIT", "https://threejs.org"],
+    ["React", "the interface", "MIT", "https://react.dev"],
+  ];
   const all = builtOn(own);
-  assert.deepEqual(all.slice(0, 2).map(([n]) => n), ["three.js", "React"]);
+  assert.deepEqual(
+    all.slice(0, 2).map(([n]) => n),
+    ["three.js", "React"],
+  );
   assert.equal(all.filter(([n]) => n === "React").length, 1);
   assert.equal(all.length, 2 + KIT_CREDITS.length - 1);
-  assert.equal(versionInfo("articula", "0.1.0", "0.1.0-alpha.3", "omc 1.24.0"), "Articula 0.1.0 · Paperboat 0.1.0-alpha.3 · omc 1.24.0");
+  assert.equal(
+    versionInfo("articula", "0.1.0", "0.1.0-alpha.3", "omc 1.24.0"),
+    "Articula 0.1.0 · Paperboat 0.1.0-alpha.3 · omc 1.24.0",
+  );
   assert.equal(versionInfo("julix", "0.2.0", null), "Julix 0.2.0 · Paperboat not installed");
   assert.equal(versionInfo("paperboat", "0.1.0-alpha.3", "x", "commit abc"), "Paperboat 0.1.0-alpha.3 · commit abc");
 });
@@ -188,8 +269,16 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
   assert.match(read("NumberField.tsx"), /if \(readOnly\) return;/);
   assert.match(read("canvas/ParamField.tsx"), /readOnly=\{readOnly\}/);
   const row = read("canvas/ParamRow.tsx");
-  assert.equal(row.match(/readOnly=\{readOnly\}/g)?.length, 6, "every kind of param: formula, variable, number, switch, enum, text");
-  assert.equal(row.match(/<Select\s/g)?.length, 2, "a variable or an enum param: the kit Select, which takes readOnly itself");
+  assert.equal(
+    row.match(/readOnly=\{readOnly\}/g)?.length,
+    6,
+    "every kind of param: formula, variable, number, switch, enum, text",
+  );
+  assert.equal(
+    row.match(/<Select\s/g)?.length,
+    2,
+    "a variable or an enum param: the kit Select, which takes readOnly itself",
+  );
   assert.match(read("Key.tsx"), /export function RemoveKey\(\{\s*label,\s*onClick,\s*disabled,\s*title,?\s*\}/);
   const ui = css("ui.css");
   assert.match(ui, /input\.read-only[^{]*\{[^}]*background: transparent/, "a read-only field is out of its well");
@@ -198,39 +287,64 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
 
 test("data tables take the kit's .table (paperboat-ui#169): muted sans head, hairlines, mono cells, a tinted selected row", () => {
   const c = css("ui.css");
-  const rule = (sel: string) => c.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.[\]()"=*>]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  const rule = (sel: string) =>
+    c.match(new RegExp(`(?:^|\\n|\\})\\s*${sel.replace(/[.[\]()"=*>]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
   assert.match(rule(".table"), /width: 100%;.*border-collapse: collapse;/);
-  assert.match(rule(".table th"), /var\(--font-sans\)/); assert.match(rule(".table th"), /color: var\(--text-muted\)/);
-  assert.match(rule(".table th"), /border-bottom: 1px solid var\(--line\)/); assert.match(rule(".table td"), /border-bottom: 1px solid var\(--line\)/);
+  assert.match(rule(".table th"), /var\(--font-sans\)/);
+  assert.match(rule(".table th"), /color: var\(--text-muted\)/);
+  assert.match(rule(".table th"), /border-bottom: 1px solid var\(--line\)/);
+  assert.match(rule(".table td"), /border-bottom: 1px solid var\(--line\)/);
   assert.match(rule(".table tr:last-child td"), /border-bottom: 0/);
   assert.match(rule(".table.mono td, .table .mono"), /var\(--font-mono\)/, "a grid of data, or one value, in mono");
-  assert.match(rule('.table tr[aria-selected="true"] td'), /color-mix\(in srgb, var\(--accent\) var\(--tint\), transparent\)/, "the selected row tinted with the accent");
+  assert.match(
+    rule('.table tr[aria-selected="true"] td'),
+    /color-mix\(in srgb, var\(--accent\) var\(--tint\), transparent\)/,
+    "the selected row tinted with the accent",
+  );
   assert.match(rule(".table.dense th, .table.dense td"), /padding: /, "a dense table for a dialog or a card");
 });
 
 test("theme scope classes: .theme-light and .theme-dark set every token the theme changes, to its value (paperboat-ui#172)", () => {
   const t = css("tokens.css");
   // the effective value of each token in a theme: the :root blocks in order, then (dark) the dark ones
-  const blocks = [...t.matchAll(/(?:^|\n)([^{}@\n][^{}]*?)\s*\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].split(",").map((s) => s.trim()), body: m[2] }));
-  const decls = (body: string) => [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const);
+  const blocks = [...t.matchAll(/(?:^|\n)([^{}@\n][^{}]*?)\s*\{([^{}]*)\}/g)].map((m) => ({
+    sel: m[1].split(",").map((s) => s.trim()),
+    body: m[2],
+  }));
+  const decls = (body: string) =>
+    [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const);
   const effective = (dark: boolean) => {
     const out = new Map<string, string>();
-    for (const b of blocks) if (b.sel.includes(":root") || (dark && b.sel.includes(':root[data-theme="dark"]'))) for (const [k, v] of decls(b.body)) out.set(k, v);
+    for (const b of blocks)
+      if (b.sel.includes(":root") || (dark && b.sel.includes(':root[data-theme="dark"]')))
+        for (const [k, v] of decls(b.body)) out.set(k, v);
     return out;
   };
-  const light = effective(false), dark = effective(true);
+  const light = effective(false),
+    dark = effective(true);
   // what a scope must set: every token whose value differs between the themes, and every token drawn from one
   // (declared at the root, a var() there resolves with the page's theme, not the scope's)
   const need = new Set([...dark.keys()].filter((k) => light.get(k) !== dark.get(k)));
-  for (let grew = true; grew;) {
+  for (let grew = true; grew; ) {
     grew = false;
-    for (const [k, v] of light) if (!need.has(k) && [...v.matchAll(/var\((--[\w-]+)/g)].some((m) => need.has(m[1]))) { need.add(k); grew = true; }
+    for (const [k, v] of light)
+      if (!need.has(k) && [...v.matchAll(/var\((--[\w-]+)/g)].some((m) => need.has(m[1]))) {
+        need.add(k);
+        grew = true;
+      }
   }
   assert.ok(need.has("--surface-panel") && need.has("--row-hover") && need.has("--accent-select"));
   const scope = (cls: string) => new Map(decls(blocks.find((b) => b.sel.includes(cls))?.body ?? ""));
-  for (const [cls, want] of [[".theme-light", light], [".theme-dark", dark]] as const) {
+  for (const [cls, want] of [
+    [".theme-light", light],
+    [".theme-dark", dark],
+  ] as const) {
     const s = scope(cls);
-    assert.deepEqual([...need].filter((k) => !s.has(k)), [], `${cls}: every token the theme changes`);
+    assert.deepEqual(
+      [...need].filter((k) => !s.has(k)),
+      [],
+      `${cls}: every token the theme changes`,
+    );
     for (const [k, v] of s) assert.equal(v, want.get(k), `${cls} ${k}: the theme's own value`);
   }
   const raw = read("tokens.css");
@@ -240,7 +354,15 @@ test("theme scope classes: .theme-light and .theme-dark set every token the them
   assert.match(t, /\.theme-light \{[^}]*color-scheme: light;[^}]*color: var\(--text\);/);
   assert.match(t, /\.theme-dark \{[^}]*color-scheme: dark;[^}]*color: var\(--text\);/);
   for (const app of ["simplicial", "articula", "julix", "malachite"]) {
-    assert.match(t, new RegExp(`:root\\[data-app="${app}"\\] \\.theme-light\\s*\\{ --accent:`), `${app}: its light accent in a light scope`);
-    assert.match(t, new RegExp(`:root\\[data-app="${app}"\\] \\.theme-dark\\s*\\{ --accent:`), `${app}: its dark accent in a dark scope`);
+    assert.match(
+      t,
+      new RegExp(`:root\\[data-app="${app}"\\] \\.theme-light\\s*\\{ --accent:`),
+      `${app}: its light accent in a light scope`,
+    );
+    assert.match(
+      t,
+      new RegExp(`:root\\[data-app="${app}"\\] \\.theme-dark\\s*\\{ --accent:`),
+      `${app}: its dark accent in a dark scope`,
+    );
   }
 });

@@ -6,8 +6,10 @@ import { fitPanels, openedOrder } from "../src/panelFit.ts";
 const panels = { l: 250, f: 320, r: 300 };
 const open = { l: false, f: false, r: false };
 // a card's footprint: its width (border-box, as in every app); a slim bar 38
-const card = (w: number) => w, SLIM = 38;
-const fit = (room: number, hidden = open, order = ["r", "l", "f"]) => [...fitPanels({ room, main: 320, panels, hidden, order })].sort();
+const card = (w: number) => w,
+  SLIM = 38;
+const fit = (room: number, hidden = open, order = ["r", "l", "f"]) =>
+  [...fitPanels({ room, main: 320, panels, hidden, order })].sort();
 
 test("a window wide enough for everything folds nothing", () => {
   assert.deepEqual(fit(320 + card(250) + card(320) + card(300)), []);
@@ -34,14 +36,29 @@ test("a panel the user hid is never folded, and its slim bar is counted", () => 
 });
 
 test("a panel not yet in the order counts as opened last; one not in `panels` is ignored", () => {
-  assert.deepEqual([...fitPanels({ room: 320 + card(300) + 2 * SLIM, main: 320, panels, hidden: open, order: ["f", "x"] })].sort(), ["f", "l"]);
+  assert.deepEqual(
+    [...fitPanels({ room: 320 + card(300) + 2 * SLIM, main: 320, panels, hidden: open, order: ["f", "x"] })].sort(),
+    ["f", "l"],
+  );
 });
 
 test("opening moves a panel to the end, those opened together keeping their order", () => {
-  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: false }, { r: false, l: false, f: false }), ["l", "f", "r"]);
-  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: true, f: true }, { r: false, l: false, f: false }), ["r", "l", "f"]);
-  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: true }, { r: false, l: false, f: false }), ["l", "r", "f"]);
-  assert.deepEqual(openedOrder(["r", "l", "f"], open, { r: true, l: false, f: false }), ["r", "l", "f"]);   // hiding moves nothing
+  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: false }, { r: false, l: false, f: false }), [
+    "l",
+    "f",
+    "r",
+  ]);
+  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: true, f: true }, { r: false, l: false, f: false }), [
+    "r",
+    "l",
+    "f",
+  ]);
+  assert.deepEqual(openedOrder(["r", "l", "f"], { r: true, l: false, f: true }, { r: false, l: false, f: false }), [
+    "l",
+    "r",
+    "f",
+  ]);
+  assert.deepEqual(openedOrder(["r", "l", "f"], open, { r: true, l: false, f: false }), ["r", "l", "f"]); // hiding moves nothing
   // a panel the app gained since (another view mode's) joins the order, and opening it moves it to the end too
   assert.deepEqual(openedOrder(["r"], { r: false, fl: true }, { r: false, fl: false }), ["r", "fl"]);
   assert.deepEqual(openedOrder(["r"], { r: true, fl: false }, { r: false, fl: false }), ["fl", "r"]);
@@ -50,8 +67,11 @@ test("opening moves a panel to the end, those opened together keeping their orde
 test("a panel floating over another needs no room while that one is docked, and its own once that one folds", () => {
   // Articula: Files 272, Simulate 420, the Variables sheet 396 over Simulate, the stage at least 420
   const ps = { l: 272, r: 420, v: 396 };
-  const f = (room: number, hidden: Record<string, boolean> = { l: false, r: false, v: false }, order = ["l", "r", "v"]) =>
-    [...fitPanels({ room, main: 420, panels: ps, hidden, order, floats: { v: "r" } })].sort();
+  const f = (
+    room: number,
+    hidden: Record<string, boolean> = { l: false, r: false, v: false },
+    order = ["l", "r", "v"],
+  ) => [...fitPanels({ room, main: 420, panels: ps, hidden, order, floats: { v: "r" } })].sort();
   // room for Files and Simulate: the sheet lies over Simulate and takes nothing more
   assert.deepEqual(f(420 + 272 + 420 + SLIM), []);
   // Simulate folds: the sheet needs its own room, here none, so it folds too

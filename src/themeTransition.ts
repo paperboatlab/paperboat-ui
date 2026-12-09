@@ -8,9 +8,14 @@ type Doc = Document & { startViewTransition?: (update: () => void) => { ready: P
 
 export function applyTheme(shown: "light" | "dark", root: HTMLElement = document.documentElement): void {
   const before = root.dataset.theme;
-  const set = () => { root.dataset.theme = shown; };
+  const set = () => {
+    root.dataset.theme = shown;
+  };
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!before || before === shown || reduce) { set(); return; }  // the first paint, no change, or no motion
+  if (!before || before === shown || reduce) {
+    set();
+    return;
+  } // the first paint, no change, or no motion
   const doc = document as Doc;
   if (doc.startViewTransition) {
     // a transition the page cuts short (the scale changing with it) only skips the fade: not an error

@@ -4,8 +4,22 @@
 import type { ReactNode } from "react";
 
 export function FileRail({
-  label, tabs = ["files"], tab = "files", onTab, onAdd, addTitle = "New file or folder",
-  name, nameTitle, badge, headKeys, foot, collapsed, onToggle, tree, children, className = "",
+  label,
+  tabs = ["files"],
+  tab = "files",
+  onTab,
+  onAdd,
+  addTitle = "New file or folder",
+  name,
+  nameTitle,
+  badge,
+  headKeys,
+  foot,
+  collapsed,
+  onToggle,
+  tree,
+  children,
+  className = "",
 }: {
   /** The rail's accessible name ("Files", "Files and library"). */
   label: string;
@@ -32,10 +46,20 @@ export function FileRail({
   className?: string;
 }) {
   return (
-    <aside className={`file-rail${collapsed ? " collapsed" : ""}${className ? ` ${className}` : ""}`} aria-label={label}>
+    <aside
+      className={`file-rail${collapsed ? " collapsed" : ""}${className ? ` ${className}` : ""}`}
+      aria-label={label}
+    >
       <div className="file-rail-tabs" role="tablist" aria-label={label}>
         {tabs.map((one) => (
-          <button key={one} type="button" role="tab" aria-selected={tab === one} className={`file-rail-tab${tab === one ? " on" : ""}`} onClick={() => onTab?.(one)}>
+          <button
+            key={one}
+            type="button"
+            role="tab"
+            aria-selected={tab === one}
+            className={`file-rail-tab${tab === one ? " on" : ""}`}
+            onClick={() => onTab?.(one)}
+          >
             {one}
           </button>
         ))}
@@ -48,18 +72,31 @@ export function FileRail({
               const rect = e.currentTarget.getBoundingClientRect();
               onAdd(rect.left, rect.bottom + 4);
             }}
-          >+</button>
+          >
+            +
+          </button>
         )}
         {onToggle && (
-          <button type="button" className="panel-toggle" onClick={onToggle} title={`Hide ${tab}`} aria-label={`Hide ${tab}`} aria-expanded={!collapsed}>
-            <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 3 5 7l4 4" /></svg>
+          <button
+            type="button"
+            className="panel-toggle"
+            onClick={onToggle}
+            title={`Hide ${tab}`}
+            aria-label={`Hide ${tab}`}
+            aria-expanded={!collapsed}
+          >
+            <svg viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M9 3 5 7l4 4" />
+            </svg>
           </button>
         )}
       </div>
       <div className="file-rail-body">
         <div className="files-panel" hidden={tab !== "files"}>
           <div className="files-head">
-            <span className="nm" title={nameTitle}>{name}</span>
+            <span className="nm" title={nameTitle}>
+              {name}
+            </span>
             {headKeys}
             <span className="lbl">{badge}</span>
           </div>
@@ -69,8 +106,16 @@ export function FileRail({
         {children}
       </div>
       {onToggle && (
-        <button type="button" className="panel-stand" onClick={onToggle} title={`Show ${tab}`} aria-label={`Show ${tab}`}>
-          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" /></svg>
+        <button
+          type="button"
+          className="panel-stand"
+          onClick={onToggle}
+          title={`Show ${tab}`}
+          aria-label={`Show ${tab}`}
+        >
+          <svg viewBox="0 0 14 14" aria-hidden="true">
+            <path d="M5 3l4 4-4 4" />
+          </svg>
           <span>{tab}</span>
         </button>
       )}

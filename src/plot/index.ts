@@ -13,7 +13,16 @@ export { Scatter } from "./Scatter.tsx";
 export type { ScatterProps } from "./Scatter.tsx";
 export { Plot2D } from "./Plot2D.tsx";
 export { isDarkColor, paperClass } from "./paper.ts";
-export type { Plot2DProps, PlotAxes, PlotSeries, PlotLegend, PlotLegendEntry, PlotText, PlotViewLimits, PlotViewState } from "./Plot2D.tsx";
+export type {
+  Plot2DProps,
+  PlotAxes,
+  PlotSeries,
+  PlotLegend,
+  PlotLegendEntry,
+  PlotText,
+  PlotViewLimits,
+  PlotViewState,
+} from "./Plot2D.tsx";
 export { drawMarkerSymbol, drawPlotLayers, layersBounds, sampleLayersAtX, sampleLayersHover } from "./layers2d.ts";
 export type { NumericArray, Plot2DLayer, Plot2DLayerBase } from "./layers2d.ts";
 export { HeatFigure } from "./HeatFigure.tsx";
@@ -25,7 +34,23 @@ export type { Interpreter, TexTextProps } from "./TexText.tsx";
 export { MATLAB_COLORS, colormapCss, colormapStops, rgbHex, sampleColormap } from "./colormaps.ts";
 export { formatTick, niceTicks } from "./ticks.ts";
 export { formatCoord } from "../scope/interact.ts";
-export { GraphInstrument, DisplayInstrument, LampInstrument, SwitchInstrument, ChoiceInstrument, SpeakerInstrument, ImageInstrument } from "./instruments.tsx";
-export type { GraphInstrumentProps, DisplayInstrumentProps, LampInstrumentProps, SwitchInstrumentProps, ChoiceInstrumentProps, SpeakerInstrumentProps, ImageInstrumentProps } from "./instruments.tsx";
+export {
+  GraphInstrument,
+  DisplayInstrument,
+  LampInstrument,
+  SwitchInstrument,
+  ChoiceInstrument,
+  SpeakerInstrument,
+  ImageInstrument,
+} from "./instruments.tsx";
+export type {
+  GraphInstrumentProps,
+  DisplayInstrumentProps,
+  LampInstrumentProps,
+  SwitchInstrumentProps,
+  ChoiceInstrumentProps,
+  SpeakerInstrumentProps,
+  ImageInstrumentProps,
+} from "./instruments.tsx";
 export { readout, graphValue, isPicture, SHOWN, GRID_BY_SIZE } from "./readout.ts";
 export type { Readout, Grid } from "./readout.ts";

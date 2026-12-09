@@ -13,7 +13,17 @@ import { Switch } from "../controls.tsx";
 import { Select } from "../Select.tsx";
 import type { ParamDef, ParamValue } from "./types.ts";
 
-export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, computed, label, vars }: {
+export function ParamRow({
+  def,
+  value,
+  onChange,
+  disabled,
+  readOnly,
+  onBound,
+  computed,
+  label,
+  vars,
+}: {
   def: ParamDef;
   value: ParamValue | undefined;
   onChange: (v: ParamValue) => void;
@@ -35,8 +45,16 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
   if (vars && (def.type === "number" || def.type === "matrix")) {
     field = (
       <>
-        <ParamField label={name} value={value} fallback={def.default} vars={hintsFor(vars, def.type)} matrix={def.type === "matrix"}
-          disabled={disabled} readOnly={readOnly} onChange={onChange} />
+        <ParamField
+          label={name}
+          value={value}
+          fallback={def.default}
+          vars={hintsFor(vars, def.type)}
+          matrix={def.type === "matrix"}
+          disabled={disabled}
+          readOnly={readOnly}
+          onChange={onChange}
+        />
         {isRef(value) && computed !== undefined && <em>{computed}</em>}
       </>
     );
@@ -44,39 +62,92 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
     const now = typeof value === "string" ? value : def.default;
     const names = vars.map((v) => v.name);
     field = (
-      <Select label={name} size="sm" className="param-select nodrag nowheel nokey" readOnly={readOnly} disabled={disabled} value={now} onChange={onChange}
+      <Select
+        label={name}
+        size="sm"
+        className="param-select nodrag nowheel nokey"
+        readOnly={readOnly}
+        disabled={disabled}
+        value={now}
+        onChange={onChange}
         options={[
           ...(!now ? [{ value: "", label: "pick a variable", disabled: true }] : []),
           ...(now && !names.includes(now) ? [{ value: now, label: `${now} (none now)` }] : []),
           ...vars.map((v) => ({ value: v.name, label: v.name, meta: v.type })),
-        ]} />
+        ]}
+      />
     );
   } else if (isRef(value)) {
     const formula = "expr" in value;
     field = (
       <>
-        <button type="button" className="param-bound nodrag" disabled={disabled} title={formula ? `ƒ ${value.expr}` : `Bound to ${value.var}`} onClick={onBound}>
+        <button
+          type="button"
+          className="param-bound nodrag"
+          disabled={disabled}
+          title={formula ? `ƒ ${value.expr}` : `Bound to ${value.var}`}
+          onClick={onBound}
+        >
           {formula ? `ƒ ${value.expr}` : value.var}
         </button>
         {computed !== undefined && <em>{computed}</em>}
       </>
     );
   } else if (def.type === "number") {
-    field = <NumberField className="param-well nodrag" aria-label={name} disabled={disabled} readOnly={readOnly} value={typeof value === "number" ? value : def.default} onChange={onChange} />;
+    field = (
+      <NumberField
+        className="param-well nodrag"
+        aria-label={name}
+        disabled={disabled}
+        readOnly={readOnly}
+        value={typeof value === "number" ? value : def.default}
+        onChange={onChange}
+      />
+    );
   } else if (def.type === "boolean") {
-    field = <Switch label={name} readOnly={readOnly} checked={typeof value === "boolean" ? value : def.default} onChange={(on) => { if (!disabled) onChange(on); }} />;
+    field = (
+      <Switch
+        label={name}
+        readOnly={readOnly}
+        checked={typeof value === "boolean" ? value : def.default}
+        onChange={(on) => {
+          if (!disabled) onChange(on);
+        }}
+      />
+    );
   } else if (def.type === "enum") {
     field = (
-      <Select label={name} size="sm" className="param-select nodrag nowheel nokey" readOnly={readOnly} disabled={disabled}
-        value={typeof value === "string" ? value : def.default} onChange={onChange} options={def.options.map((o) => ({ value: o, label: o }))} />
+      <Select
+        label={name}
+        size="sm"
+        className="param-select nodrag nowheel nokey"
+        readOnly={readOnly}
+        disabled={disabled}
+        value={typeof value === "string" ? value : def.default}
+        onChange={onChange}
+        options={def.options.map((o) => ({ value: o, label: o }))}
+      />
     );
   } else {
-    field = <input className={`param-well text nodrag${readOnly ? " read-only" : ""}`} aria-label={name} disabled={disabled} readOnly={readOnly} spellCheck={false} value={typeof value === "string" ? value : def.default} onChange={(e) => onChange(e.target.value)} />;
+    field = (
+      <input
+        className={`param-well text nodrag${readOnly ? " read-only" : ""}`}
+        aria-label={name}
+        disabled={disabled}
+        readOnly={readOnly}
+        spellCheck={false}
+        value={typeof value === "string" ? value : def.default}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
   }
   return (
     <>
       <label className="param-label">{name}</label>
-      <span className="param-field">{field}{unit}</span>
+      <span className="param-field">
+        {field}
+        {unit}
+      </span>
     </>
   );
 }

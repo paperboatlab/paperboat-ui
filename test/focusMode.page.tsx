@@ -9,59 +9,197 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { DEFAULT_EDITOR_SETTINGS, Editor, languageFor } from "../src/editor/index.ts";
-import { focusCommand, MenuBar, Panel, Rail, Split, useFocusMode, useShortcuts, useTheme, type Command } from "../src/index.ts";
+import {
+  focusCommand,
+  MenuBar,
+  Panel,
+  Rail,
+  Split,
+  useFocusMode,
+  useShortcuts,
+  useTheme,
+  type Command,
+} from "../src/index.ts";
 
 const q = new URLSearchParams(location.search);
 const keys = (q.get("keys") ?? "standard") as "standard" | "vim" | "helix";
 const dark = q.get("theme") === "dark";
 const w = window as unknown as { swallowed: string[]; focusOn: boolean };
 w.swallowed = [];
-const text = "# fit the tank's level to a first-order step\nusing JulixPlot\n\nτ, k = 4.2, 0.8\nt = 0:0.1:20\ny = k .* (1 .- exp.(-t ./ τ))\n\nfigure()\nplot(t, y; label = \"level\")\n";
+const text =
+  '# fit the tank\'s level to a first-order step\nusing JulixPlot\n\nτ, k = 4.2, 0.8\nt = 0:0.1:20\ny = k .* (1 .- exp.(-t ./ τ))\n\nfigure()\nplot(t, y; label = "level")\n';
 type Side = "l" | "f" | "b" | "r";
 
 function Page() {
   useTheme(dark ? "dark" : "light");
   const [hidden, setHidden] = useState<Record<Side, boolean>>({ l: false, f: false, b: false, r: true });
-  const focus = useFocusMode({ hidden, onHidden: (h) => setHidden(h as Record<Side, boolean>), remember: "page.focus" });
+  const focus = useFocusMode({
+    hidden,
+    onHidden: (h) => setHidden(h as Record<Side, boolean>),
+    remember: "page.focus",
+  });
   w.focusOn = focus.on;
   const [wide, setWide] = useState(false);
   const [figW, setFigW] = useState(333);
   const toggle = (s: Side, h?: boolean) => setHidden((x) => ({ ...x, [s]: h ?? !x[s] }));
   const commands: Command[] = [
-    { id: "view.files", label: "Files", menu: "view", group: "panels", shortcut: "Ctrl B", chord: { key: "b", ctrl: true }, checked: !hidden.l, run: () => toggle("l") },
-    { id: "view.console", label: "Console", menu: "view", group: "panels", shortcut: "Ctrl J", chord: { key: "j", ctrl: true }, checked: !hidden.b, run: () => toggle("b") },
+    {
+      id: "view.files",
+      label: "Files",
+      menu: "view",
+      group: "panels",
+      shortcut: "Ctrl B",
+      chord: { key: "b", ctrl: true },
+      checked: !hidden.l,
+      run: () => toggle("l"),
+    },
+    {
+      id: "view.console",
+      label: "Console",
+      menu: "view",
+      group: "panels",
+      shortcut: "Ctrl J",
+      chord: { key: "j", ctrl: true },
+      checked: !hidden.b,
+      run: () => toggle("b"),
+    },
     focusCommand({ on: focus.on, onToggle: focus.toggle }),
-    { id: "edit.find", label: "Find", menu: "edit", group: "find", shortcut: "Ctrl F", chord: { key: "f", ctrl: true }, run: () => w.swallowed.push("command: Find") },
-    { id: "model.flat", label: "Flat model", menu: "model", group: "model", shortcut: "Ctrl Shift F", chord: { key: "f", ctrl: true, shift: true }, run: () => w.swallowed.push("command: Flat model") },
+    {
+      id: "edit.find",
+      label: "Find",
+      menu: "edit",
+      group: "find",
+      shortcut: "Ctrl F",
+      chord: { key: "f", ctrl: true },
+      run: () => w.swallowed.push("command: Find"),
+    },
+    {
+      id: "model.flat",
+      label: "Flat model",
+      menu: "model",
+      group: "model",
+      shortcut: "Ctrl Shift F",
+      chord: { key: "f", ctrl: true, shift: true },
+      run: () => w.swallowed.push("command: Flat model"),
+    },
   ];
   useShortcuts(commands);
   return (
-    <div className="win frame" style={{ height: "100vh", display: "grid", gridTemplateRows: "var(--bar-height) minmax(0, 1fr)", color: "var(--text)", font: "13px var(--font-sans)" }}>
-      <style>{".con { height: 151px; } #script { flex: 1; display: flex; flex-direction: column; } #script .pb-editor { flex: 1; min-height: 0; } #script .pb-editor .cm-editor { height: 100%; } .fig { padding: 12px; color: var(--text-muted); }"}</style>
+    <div
+      className="win frame"
+      style={{
+        height: "100vh",
+        display: "grid",
+        gridTemplateRows: "var(--bar-height) minmax(0, 1fr)",
+        color: "var(--text)",
+        font: "13px var(--font-sans)",
+      }}
+    >
+      <style>
+        {
+          ".con { height: 151px; } #script { flex: 1; display: flex; flex-direction: column; } #script .pb-editor { flex: 1; min-height: 0; } #script .pb-editor .cm-editor { height: 100%; } .fig { padding: 12px; color: var(--text-muted); }"
+        }
+      </style>
       <header className="bar">
-        <span className="lk"><span className="wm">Julix</span></span>
+        <span className="lk">
+          <span className="wm">Julix</span>
+        </span>
         <MenuBar commands={commands} menus={[{ id: "view", label: "View" }]} />
       </header>
       <main style={{ display: "flex", gap: "var(--gutter)", minHeight: 0, padding: "0 var(--gutter) var(--gutter) 0" }}>
-        <Rail label="Pages" page="script" onPage={() => {}} wide={wide} onWide={setWide}
-          pages={[{ id: "script", label: "Script", icon: "file-code" }, { id: "runs", label: "Runs", icon: "play" }]} />
-        <Panel name="Files" side="left" width={231} hidden={hidden.l} onHidden={(h) => toggle("l", h)} icon="folder"><p className="fig">fit.jl<br />data.csv</p></Panel>
+        <Rail
+          label="Pages"
+          page="script"
+          onPage={() => {}}
+          wide={wide}
+          onWide={setWide}
+          pages={[
+            { id: "script", label: "Script", icon: "file-code" },
+            { id: "runs", label: "Runs", icon: "play" },
+          ]}
+        />
+        <Panel name="Files" side="left" width={231} hidden={hidden.l} onHidden={(h) => toggle("l", h)} icon="folder">
+          <p className="fig">
+            fit.jl
+            <br />
+            data.csv
+          </p>
+        </Panel>
         <div className="bay" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
-          <Split sized="end" size={hidden.f ? 38 : figW} defaultSize={300} min={200} otherMin={240} onSize={setFigW} onHidden={() => toggle("f", true)} label="Figure width">
+          <Split
+            sized="end"
+            size={hidden.f ? 38 : figW}
+            defaultSize={300}
+            min={200}
+            otherMin={240}
+            onSize={setFigW}
+            onHidden={() => toggle("f", true)}
+            label="Figure width"
+          >
             <section id="script" className="panel" aria-label="Script" data-focus>
-              <Editor ariaLabel="Script" language={languageFor("fit.jl")} settings={{ ...DEFAULT_EDITOR_SETTINGS, keymap: keys }} appTheme={dark ? "dark" : "light"} value={text}
+              <Editor
+                ariaLabel="Script"
+                language={languageFor("fit.jl")}
+                settings={{ ...DEFAULT_EDITOR_SETTINGS, keymap: keys }}
+                appTheme={dark ? "dark" : "light"}
+                value={text}
                 keys={[
-                  { key: "Mod-Shift-f", run: () => { w.swallowed.push("Ctrl Shift F"); return true; } },
-                  { key: "Mod-Shift-Enter", run: () => { w.swallowed.push("Ctrl Shift Enter"); return true; } },
-                  { key: "Mod-Enter", run: () => { w.swallowed.push("Ctrl Enter"); return true; } },
-                  { key: "Shift-Enter", run: () => { w.swallowed.push("Shift Enter"); return true; } },
-                ]} />
+                  {
+                    key: "Mod-Shift-f",
+                    run: () => {
+                      w.swallowed.push("Ctrl Shift F");
+                      return true;
+                    },
+                  },
+                  {
+                    key: "Mod-Shift-Enter",
+                    run: () => {
+                      w.swallowed.push("Ctrl Shift Enter");
+                      return true;
+                    },
+                  },
+                  {
+                    key: "Mod-Enter",
+                    run: () => {
+                      w.swallowed.push("Ctrl Enter");
+                      return true;
+                    },
+                  },
+                  {
+                    key: "Shift-Enter",
+                    run: () => {
+                      w.swallowed.push("Shift Enter");
+                      return true;
+                    },
+                  },
+                ]}
+              />
             </section>
-            <Panel name="Figure 1" side="right" width={figW} hidden={hidden.f} onHidden={(h) => toggle("f", h)} icon="file-media"><p className="fig">level against time</p></Panel>
+            <Panel
+              name="Figure 1"
+              side="right"
+              width={figW}
+              hidden={hidden.f}
+              onHidden={(h) => toggle("f", h)}
+              icon="file-media"
+            >
+              <p className="fig">level against time</p>
+            </Panel>
           </Split>
-          <Panel name="Console" side="bottom" hidden={hidden.b} onHidden={(h) => toggle("b", h)} className="con"><p className="fig">julia&gt; include("fit.jl")</p></Panel>
+          <Panel name="Console" side="bottom" hidden={hidden.b} onHidden={(h) => toggle("b", h)} className="con">
+            <p className="fig">julia&gt; include("fit.jl")</p>
+          </Panel>
         </div>
-        <Panel name="Workspace" side="right" width={300} hidden={hidden.r} onHidden={(h) => toggle("r", h)} icon="a-variables"><p className="fig">τ = 4.2</p></Panel>
+        <Panel
+          name="Workspace"
+          side="right"
+          width={300}
+          hidden={hidden.r}
+          onHidden={(h) => toggle("r", h)}
+          icon="a-variables"
+        >
+          <p className="fig">τ = 4.2</p>
+        </Panel>
       </main>
     </div>
   );

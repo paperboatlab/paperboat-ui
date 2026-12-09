@@ -34,7 +34,11 @@ test("a row: tinted when picked, outlined when open, live in the accent, never a
   const css = fs.readFileSync(new URL("../src/ui.css", import.meta.url), "utf8");
   assert.match(css, /\.var-row\.live \.var-row-value \{ color: var\(--accent-text\)/);
   assert.match(css, /\.var-row\.open \{[^}]*box-shadow: 0 0 0 1px var\(--accent-select\)/);
-  assert.match(css, /\.var-group-title \{[^}]*font: 600 var\(--size-2xs\)/, "group titles at a label size (12 px), not 10.5 px capitals");
+  assert.match(
+    css,
+    /\.var-group-title \{[^}]*font: 600 var\(--size-2xs\)/,
+    "group titles at a label size (12 px), not 10.5 px capitals",
+  );
   assert.doesNotMatch(css.slice(css.indexOf(".var-list")), /text-transform: uppercase/);
 });
 

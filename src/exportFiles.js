@@ -10,7 +10,15 @@ import { pathToFileURL } from "node:url";
 
 /** The files that differ from `dir`'s: changed, missing, or there but no longer made (a .json only). */
 export function staleExport(dir, files) {
-  const changed = Object.entries(files).filter(([name, text]) => { try { return fs.readFileSync(path.join(dir, name), "utf8") !== text; } catch { return true; } }).map(([n]) => n);
+  const changed = Object.entries(files)
+    .filter(([name, text]) => {
+      try {
+        return fs.readFileSync(path.join(dir, name), "utf8") !== text;
+      } catch {
+        return true;
+      }
+    })
+    .map(([n]) => n);
   const extra = fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => n.endsWith(".json") && !(n in files)) : [];
   return [...changed, ...extra];
 }
@@ -20,7 +28,10 @@ export function staleExport(dir, files) {
 export function writeExport(dir, files, check) {
   const stale = staleExport(dir, files);
   if (check) {
-    if (stale.length) { console.error(`docs/export is stale (${stale.join(", ")}): run npm run docs:export and commit it`); return 1; }
+    if (stale.length) {
+      console.error(`docs/export is stale (${stale.join(", ")}): run npm run docs:export and commit it`);
+      return 1;
+    }
     console.log("docs/export is as the code makes it");
     return 0;
   }
@@ -34,27 +45,69 @@ export function writeExport(dir, files, check) {
 /** An app's `npm run docs:export`: bundles `entry` (TypeScript that exports `files`, docsExport's result, made from the
  *  page's own modules) with esbuild as the browser gets them (CSS, fonts and images left out), runs it, and writes or
  *  checks `<root>/docs/export/`, or `dir` (a repository with two apps' exports: paperboat's CLI and its Launcher). */
-export async function runDocsExport({ root, entry, dir = path.join(root, "docs", "export"), cpp, check = process.argv.includes("--check") }) {
+export async function runDocsExport({
+  root,
+  entry,
+  dir = path.join(root, "docs", "export"),
+  cpp,
+  check = process.argv.includes("--check"),
+}) {
   const { build } = await import("esbuild");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "docs-export-"));
   let files;
   try {
     const out = path.join(tmp, "export.mjs");
     await build({
-      stdin: { contents: entry, resolveDir: root, loader: "ts" }, bundle: true, platform: "node", format: "esm", outfile: out, jsx: "automatic",
-      loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty", ".png": "empty", ".svg": "empty" }, logLevel: "error",
+      stdin: { contents: entry, resolveDir: root, loader: "ts" },
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      outfile: out,
+      jsx: "automatic",
+      loader: {
+        ".css": "empty",
+        ".woff2": "empty",
+        ".woff": "empty",
+        ".ttf": "empty",
+        ".png": "empty",
+        ".svg": "empty",
+      },
+      logLevel: "error",
     });
     ({ files } = await import(pathToFileURL(out).href));
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
   const code = writeExport(dir, files, check);
-  return cpp ? Math.max(code, writeHeader(path.join(root, cpp.file), cppMessages({ ...cpp, messages: JSON.parse(files["messages.json"]).messages }), check)) : code;
+  return cpp
+    ? Math.max(
+        code,
+        writeHeader(
+          path.join(root, cpp.file),
+          cppMessages({ ...cpp, messages: JSON.parse(files["messages.json"]).messages }),
+          check,
+        ),
+      )
+    : code;
 }
 
 /** The docs version a build opens (F1, Learn more): the package's version when the commit is that release's tag (CI's
  *  tag build, or `git describe` here), else "next", main's docs. */
-export function docsVersion(root, version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version) {
-  let tag = process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME ?? "" : "";
-  if (!tag) try { tag = execFileSync("git", ["describe", "--exact-match", "--tags", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* no tag here */ }
+export function docsVersion(
+  root,
+  version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version,
+) {
+  let tag = process.env.GITHUB_REF_TYPE === "tag" ? (process.env.GITHUB_REF_NAME ?? "") : "";
+  if (!tag)
+    try {
+      tag = execFileSync("git", ["describe", "--exact-match", "--tags", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      /* no tag here */
+    }
   const v = tag.replace(/^v/, "");
   return v === version || v.replace(/-.*$/, "") === version ? version : "next";
 }
@@ -129,9 +182,16 @@ inline Said say(std::string_view id, SaidValues values = {}) { return Said(std::
 /** Writes the header, or with `check` fails when it differs. Returns the exit code. */
 function writeHeader(file, text, check) {
   let now = null;
-  try { now = fs.readFileSync(file, "utf8"); } catch { /* none yet */ }
+  try {
+    now = fs.readFileSync(file, "utf8");
+  } catch {
+    /* none yet */
+  }
   if (now === text) return 0;
-  if (check) { console.error(`${file} is stale: run npm run docs:export and commit it`); return 1; }
+  if (check) {
+    console.error(`${file} is stale: run npm run docs:export and commit it`);
+    return 1;
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
   console.log(`docs:export: ${file}`);

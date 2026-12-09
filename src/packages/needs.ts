@@ -39,13 +39,22 @@ const offer = (r: NeedCheck) => {
 /** The row's words: what is wrong and the one install known to fit, else why nothing is offered. */
 export function needWords(r: NeedCheck): string {
   switch (r.state) {
-    case "ok": return `you have ${r.have ?? ""}`.trim();
-    case "missing": return r.install ? `isn't installed: ${offer(r)}` : "isn't installed, and no version known fits";
-    case "old": return r.install ? `you have ${r.have}, older: ${offer(r)}` : `you have ${r.have}, older, and no version known fits`;
-    case "newer": return newerWords(r.have ?? "", r.range);
-    case "unlicensed": return "isn't available to you";
-    case "unreadable": return "its range isn't one Paperboat reads, so it can't be checked";
-    default: return "isn't in any index you have, so nothing is offered";
+    case "ok":
+      return `you have ${r.have ?? ""}`.trim();
+    case "missing":
+      return r.install ? `isn't installed: ${offer(r)}` : "isn't installed, and no version known fits";
+    case "old":
+      return r.install
+        ? `you have ${r.have}, older: ${offer(r)}`
+        : `you have ${r.have}, older, and no version known fits`;
+    case "newer":
+      return newerWords(r.have ?? "", r.range);
+    case "unlicensed":
+      return "isn't available to you";
+    case "unreadable":
+      return "its range isn't one Paperboat reads, so it can't be checked";
+    default:
+      return "isn't in any index you have, so nothing is offered";
   }
 }
 
@@ -62,7 +71,11 @@ const before = (a: Version, b: Version) => a[0] - b[0] || a[1] - b[1] || a[2] - 
 export function pastOf(have: string, range: string): { base: string; breaks: boolean } | null {
   const h = version(have);
   let base: Version | null = null;
-  for (const part of range.replace(/(\^|>=|<=|<|=)\s+/g, "$1").split(/[\s,]+/).filter(Boolean)) {  // "^ 1.0.0" is "^1.0.0"
+  for (const part of range
+    .replace(/(\^|>=|<=|<|=)\s+/g, "$1")
+    .split(/[\s,]+/)
+    .filter(Boolean)) {
+    // "^ 1.0.0" is "^1.0.0"
     const m = /^(\^|>=|=)?\s*(.+)$/.exec(part);
     if (!m || part.startsWith("<")) continue;
     const v = version(m[2]);
@@ -75,7 +88,9 @@ export function pastOf(have: string, range: string): { base: string; breaks: boo
 // a newer row: a break warns (the approved words); within a compatible version it only says so (the owner, 2026-12-06)
 function newerWords(have: string, range: string): string {
   const p = pastOf(have, range);
-  return p && !p.breaks ? `you have ${have}, newer than the ${p.base} it was made with` : `you have ${have}, a newer major version: it may not open as made`;
+  return p && !p.breaks
+    ? `you have ${have}, newer than the ${p.base} it was made with`
+    : `you have ${have}, a newer major version: it may not open as made`;
 }
 
 /** Its key: "Install control 0.3.1", "Update ibpsa to 3.0.1"; none when nothing is known to fit. */
@@ -113,10 +128,18 @@ const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  *  (paperboat-ui#221: Articula's, Simplicial's and Malachite's words, once). */
 export function refusedWork(name: string, why: string): NeedWork {
   const lead = new RegExp(`^${escapeRegExp(name)}(\\s+\\S+)? can't be installed[:;]\\s*`);
-  let lines = why.split("\n").map((l) => l.trim().replace(/^paperboat( package \w+)?:\s*/, "")).filter(Boolean);
+  let lines = why
+    .split("\n")
+    .map((l) => l.trim().replace(/^paperboat( package \w+)?:\s*/, ""))
+    .filter(Boolean);
   const at = lines.findIndex((l) => /nothing was changed[:.]?$/.test(l));
   lines = at >= 0 && lines.length > at + 1 ? lines.slice(at + 1, at + 3) : lines.slice(0, 2);
-  const reason = lines.map((l) => l.replace(lead, "")).join("; ").replace(/[;:,]?\s*nothing was changed[:.]?$/, "").replace(/:$/, "").trim();
+  const reason = lines
+    .map((l) => l.replace(lead, ""))
+    .join("; ")
+    .replace(/[;:,]?\s*nothing was changed[:.]?$/, "")
+    .replace(/:$/, "")
+    .trim();
   return { state: "failed", text: `can't be installed${reason ? ` · ${reason}` : ""} · nothing was changed`, why };
 }
 

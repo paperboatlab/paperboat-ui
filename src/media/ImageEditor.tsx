@@ -8,15 +8,21 @@ import { FULL, drag, fitRatio, pixels, turnRect, turned, type Rect, type Turn } 
 
 type Ratio = "free" | "original" | "1:1" | "4:3" | "16:9";
 const RATIOS: { value: Ratio; label: string }[] = [
-  { value: "free", label: "Free" }, { value: "original", label: "Original" }, { value: "1:1", label: "1:1" }, { value: "4:3", label: "4:3" }, { value: "16:9", label: "16:9" },
+  { value: "free", label: "Free" },
+  { value: "original", label: "Original" },
+  { value: "1:1", label: "1:1" },
+  { value: "4:3", label: "4:3" },
+  { value: "16:9", label: "16:9" },
 ];
 const HANDLES = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 
 /** The picture turned and cropped, as a canvas (the editor's Save, and anyone's). */
 export function render(img: HTMLImageElement, turn: Turn, crop: Rect): HTMLCanvasElement {
-  const { w: W, h: H } = turned(img.naturalWidth, img.naturalHeight, turn), px = pixels(crop, W, H);
+  const { w: W, h: H } = turned(img.naturalWidth, img.naturalHeight, turn),
+    px = pixels(crop, W, H);
   const c = document.createElement("canvas");
-  c.width = px.w; c.height = px.h;
+  c.width = px.w;
+  c.height = px.h;
   const g = c.getContext("2d")!;
   g.translate(-px.x, -px.y);
   g.translate(W / 2, H / 2);
@@ -25,12 +31,27 @@ export function render(img: HTMLImageElement, turn: Turn, crop: Rect): HTMLCanva
   return c;
 }
 
-export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }: {
-  src: string; type?: string; name: string; onSave: (blob: Blob) => void | Promise<void>; onCancel: () => void;
+export function ImageEditor({
+  src,
+  type = "image/png",
+  name,
+  onSave,
+  onCancel,
+}: {
+  src: string;
+  type?: string;
+  name: string;
+  onSave: (blob: Blob) => void | Promise<void>;
+  onCancel: () => void;
 }) {
-  const [img, setImg] = useState<HTMLImageElement | null>(null), [error, setError] = useState<string | null>(null);
-  const [turn, setTurn] = useState<Turn>(0), [crop, setCrop] = useState<Rect>(FULL), [ratio, setRatio] = useState<Ratio>("free"), [busy, setBusy] = useState(false);
-  const stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+  const [img, setImg] = useState<HTMLImageElement | null>(null),
+    [error, setError] = useState<string | null>(null);
+  const [turn, setTurn] = useState<Turn>(0),
+    [crop, setCrop] = useState<Rect>(FULL),
+    [ratio, setRatio] = useState<Ratio>("free"),
+    [busy, setBusy] = useState(false);
+  const stage = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
@@ -41,16 +62,23 @@ export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }:
   }, [src]);
 
   const size = img ? turned(img.naturalWidth, img.naturalHeight, turn) : { w: 1, h: 1 };
-  const ratioOf = (r: Ratio) => (r === "free" ? null : r === "original" ? size.w / size.h : (([a, b]) => a / b)(r.split(":").map(Number)));
+  const ratioOf = (r: Ratio) =>
+    r === "free" ? null : r === "original" ? size.w / size.h : (([a, b]) => a / b)(r.split(":").map(Number));
   const ratioPx = ratioOf(ratio);
 
   // the turned picture drawn to fit the stage; the crop box sits over it in the same pixels
   useEffect(() => {
     if (!img || !stage.current || !canvas.current) return;
     const fit = () => {
-      const s = stage.current!, k = Math.min((s.clientWidth - 48) / size.w, (s.clientHeight - 48) / size.h, 1);
-      const w = Math.max(1, Math.round(size.w * k)), h = Math.max(1, Math.round(size.h * k)), c = canvas.current!;
-      c.width = w * devicePixelRatio; c.height = h * devicePixelRatio; c.style.width = `${w}px`; c.style.height = `${h}px`;
+      const s = stage.current!,
+        k = Math.min((s.clientWidth - 48) / size.w, (s.clientHeight - 48) / size.h, 1);
+      const w = Math.max(1, Math.round(size.w * k)),
+        h = Math.max(1, Math.round(size.h * k)),
+        c = canvas.current!;
+      c.width = w * devicePixelRatio;
+      c.height = h * devicePixelRatio;
+      c.style.width = `${w}px`;
+      c.style.height = `${h}px`;
       const g = c.getContext("2d")!;
       g.setTransform(devicePixelRatio * k, 0, 0, devicePixelRatio * k, 0, 0);
       g.translate(size.w / 2, size.h / 2);
@@ -64,7 +92,10 @@ export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }:
     return () => ro.disconnect();
   }, [img, turn, size.w, size.h]);
 
-  const rotate = (by: 90 | -90) => { setTurn((t) => (((t + by + 360) % 360) as Turn)); setCrop((r) => turnRect(r, by)); };
+  const rotate = (by: 90 | -90) => {
+    setTurn((t) => ((t + by + 360) % 360) as Turn);
+    setCrop((r) => turnRect(r, by));
+  };
   const pickRatio = (r: Ratio) => {
     setRatio(r);
     if (r === "free" || !img) return;
@@ -73,15 +104,23 @@ export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }:
 
   // a drag on the box (move) or a handle (resize), in fractions of the picture
   const start = (edge: string) => (e: React.PointerEvent) => {
-    e.preventDefault(); e.stopPropagation();
-    const from = crop, x0 = e.clientX, y0 = e.clientY;
-    const move = (m: PointerEvent) => setCrop(drag(from, edge, (m.clientX - x0) / view.w, (m.clientY - y0) / view.h, ratioPx, size.w, size.h));
-    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    e.preventDefault();
+    e.stopPropagation();
+    const from = crop,
+      x0 = e.clientX,
+      y0 = e.clientY;
+    const move = (m: PointerEvent) =>
+      setCrop(drag(from, edge, (m.clientX - x0) / view.w, (m.clientY - y0) / view.h, ratioPx, size.w, size.h));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
   const nudge = (e: React.KeyboardEvent) => {
-    const step = e.shiftKey ? 0.05 : 0.01, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    const step = e.shiftKey ? 0.05 : 0.01,
+      d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!d) return;
     e.preventDefault();
     setCrop((r) => drag(r, "", d[0], d[1], null, size.w, size.h));
@@ -95,7 +134,11 @@ export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }:
       const blob = await new Promise<Blob | null>((res) => render(img, turn, crop).toBlob(res, out, 0.92));
       if (!blob) throw new Error("the picture couldn't be made");
       await onSave(blob);
-    } catch (e) { setError(String((e as Error).message ?? e)); } finally { setBusy(false); }
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const px = img ? pixels(crop, size.w, size.h) : null;
@@ -109,9 +152,24 @@ export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }:
         <Segmented label="Crop ratio" value={ratio} onChange={pickRatio} options={RATIOS} />
         <span className="pb-imgedit-size">{px ? `${px.w} × ${px.h}` : ""}</span>
         <span className="pb-imgedit-end">
-          <Key size="sm" kind="quiet" onClick={() => { setTurn(0); setCrop(FULL); setRatio("free"); }} disabled={!changed}>Reset</Key>
-          <Key size="sm" onClick={onCancel}>Cancel</Key>
-          <Key size="sm" kind="primary" onClick={save} busy={busy} disabled={!img || !changed}>Save</Key>
+          <Key
+            size="sm"
+            kind="quiet"
+            onClick={() => {
+              setTurn(0);
+              setCrop(FULL);
+              setRatio("free");
+            }}
+            disabled={!changed}
+          >
+            Reset
+          </Key>
+          <Key size="sm" onClick={onCancel}>
+            Cancel
+          </Key>
+          <Key size="sm" kind="primary" onClick={save} busy={busy} disabled={!img || !changed}>
+            Save
+          </Key>
         </span>
       </div>
       <div ref={stage} className="pb-imgedit-stage">
@@ -119,11 +177,19 @@ export function ImageEditor({ src, type = "image/png", name, onSave, onCancel }:
         <div className="pb-imgedit-pic" style={{ width: view.w || undefined, height: view.h || undefined }}>
           <canvas ref={canvas} />
           {img && view.w > 0 && (
-            <div className="pb-imgedit-crop" tabIndex={0} role="group" aria-label="Crop: drag to move, the handles to resize, arrows to nudge"
+            <div
+              className="pb-imgedit-crop"
+              tabIndex={0}
+              role="group"
+              aria-label="Crop: drag to move, the handles to resize, arrows to nudge"
               style={{ left: crop.x * view.w, top: crop.y * view.h, width: crop.w * view.w, height: crop.h * view.h }}
-              onPointerDown={start("")} onKeyDown={nudge}>
+              onPointerDown={start("")}
+              onKeyDown={nudge}
+            >
               <i className="grid" />
-              {HANDLES.map((h) => <i key={h} className={`h ${h}`} onPointerDown={start(h)} />)}
+              {HANDLES.map((h) => (
+                <i key={h} className={`h ${h}`} onPointerDown={start(h)} />
+              ))}
             </div>
           )}
         </div>

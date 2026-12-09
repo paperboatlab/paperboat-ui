@@ -59,7 +59,11 @@ export function WindowKeys() {
     const bar = el.closest(".bar");
     if (bar) fit.observe(bar, { attributes: true, attributeFilter: ["data-fit"] });
     addEventListener("resize", place);
-    return () => { ro.disconnect(); fit.disconnect(); removeEventListener("resize", place); };
+    return () => {
+      ro.disconnect();
+      fit.disconnect();
+      removeEventListener("resize", place);
+    };
   }, [w]);
   useEffect(() => {
     if (!w) return;
@@ -72,21 +76,43 @@ export function WindowKeys() {
       if (t?.closest(".frame > .bar") && !t.closest(ACTS)) w.toggleMaximize();
     };
     addEventListener("dblclick", dbl);
-    return () => { stop(); removeEventListener("dblclick", dbl); delete root.dataset.window; };
+    return () => {
+      stop();
+      removeEventListener("dblclick", dbl);
+      delete root.dataset.window;
+    };
   }, [w]);
   if (!w || w.platform === "darwin") return null;
   return (
     <>
       <span className="sep" />
       <span className="window-keys-room" ref={room} aria-hidden="true" />
-      {at && createPortal(
-      <span className="window-keys" role="group" aria-label="Window" style={{ top: at.top / pageZoom(), left: at.left / pageZoom() }}>
-        <button type="button" className="wk" title="Minimize" aria-label="Minimize" onClick={() => w.minimize()}><Icon name="chrome-minimize" /></button>
-        <button type="button" className="wk" title={max ? "Restore" : "Maximize"} aria-label={max ? "Restore" : "Maximize"} onClick={() => w.toggleMaximize()}>
-          <Icon name={max ? "chrome-restore" : "chrome-maximize"} />
-        </button>
-        <button type="button" className="wk" title="Close" aria-label="Close" onClick={() => w.close()}><Icon name="chrome-close" /></button>
-      </span>, document.body)}
+      {at &&
+        createPortal(
+          <span
+            className="window-keys"
+            role="group"
+            aria-label="Window"
+            style={{ top: at.top / pageZoom(), left: at.left / pageZoom() }}
+          >
+            <button type="button" className="wk" title="Minimize" aria-label="Minimize" onClick={() => w.minimize()}>
+              <Icon name="chrome-minimize" />
+            </button>
+            <button
+              type="button"
+              className="wk"
+              title={max ? "Restore" : "Maximize"}
+              aria-label={max ? "Restore" : "Maximize"}
+              onClick={() => w.toggleMaximize()}
+            >
+              <Icon name={max ? "chrome-restore" : "chrome-maximize"} />
+            </button>
+            <button type="button" className="wk" title="Close" aria-label="Close" onClick={() => w.close()}>
+              <Icon name="chrome-close" />
+            </button>
+          </span>,
+          document.body,
+        )}
     </>
   );
 }

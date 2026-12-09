@@ -14,5 +14,7 @@ export const LANGUAGES: readonly Language[] = [julia, python, modelica, json, to
 export function languageFor(file: string): Language {
   const name = file.split(/[\\/]/).pop() ?? file;
   const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
-  return LANGUAGES.find((l) => l.names?.includes(name)) ?? LANGUAGES.find((l) => l.extensions.includes(ext)) ?? plaintext;
+  return (
+    LANGUAGES.find((l) => l.names?.includes(name)) ?? LANGUAGES.find((l) => l.extensions.includes(ext)) ?? plaintext
+  );
 }

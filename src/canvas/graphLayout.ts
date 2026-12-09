@@ -327,7 +327,10 @@ export function layoutGraph(
           let weightSum = 0;
           for (const e of inEdges) {
             const nSize = sizes.get(e.source)!;
-            const targetY = (y.get(e.source) ?? 0) + (e.sourceOffset ?? nSize.height / 2) - (e.targetOffset ?? sizes.get(id)!.height / 2);
+            const targetY =
+              (y.get(e.source) ?? 0) +
+              (e.sourceOffset ?? nSize.height / 2) -
+              (e.targetOffset ?? sizes.get(id)!.height / 2);
             const w = e.isDummy ? 1 : 4;
             sum += targetY * w;
             weightSum += w;
@@ -338,7 +341,10 @@ export function layoutGraph(
           let weightSum = 0;
           for (const e of outEdges) {
             const nSize = sizes.get(e.target)!;
-            const targetY = (y.get(e.target) ?? 0) + (e.targetOffset ?? nSize.height / 2) - (e.sourceOffset ?? sizes.get(id)!.height / 2);
+            const targetY =
+              (y.get(e.target) ?? 0) +
+              (e.targetOffset ?? nSize.height / 2) -
+              (e.sourceOffset ?? sizes.get(id)!.height / 2);
             const w = e.isDummy ? 1 : 4;
             sum += targetY * w;
             weightSum += w;
@@ -386,9 +392,7 @@ export function layoutGraph(
         }
       }
       const actualGap =
-        options.columnGap !== undefined
-          ? columnGap
-          : Math.max(columnGap, 40 + Math.min(80, 8 * bendingWires));
+        options.columnGap !== undefined ? columnGap : Math.max(columnGap, 40 + Math.min(80, 8 * bendingWires));
       left += Math.ceil(width + actualGap);
     }
   }

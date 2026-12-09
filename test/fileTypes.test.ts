@@ -22,6 +22,7 @@ test("pictures, videos and sounds, by extension", () => {
 });
 
 test("every picture, video and sound has the media icon", () => {
-  for (const e of [...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS]) assert.equal(fileIconFor(`x.${e}`, "file").icon, "file-media", e);
+  for (const e of [...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS])
+    assert.equal(fileIconFor(`x.${e}`, "file").icon, "file-media", e);
   assert.equal(fileIconFor(".png", "file").icon, "file", "a dotfile has no type");
 });

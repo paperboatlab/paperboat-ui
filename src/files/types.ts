@@ -2,7 +2,17 @@
 // their app's muted accent, the rest a muted type colour (--file-* tokens).
 import type { IconName } from "../icons.ts";
 
-export type FileTone = "simplicial" | "articula" | "julix" | "malachite" | "folder" | "amber" | "green" | "steel" | "rose" | "slate";
+export type FileTone =
+  | "simplicial"
+  | "articula"
+  | "julix"
+  | "malachite"
+  | "folder"
+  | "amber"
+  | "green"
+  | "steel"
+  | "rose"
+  | "slate";
 
 /** Pictures, videos and sounds by extension: what an app shows as media, and what has the media icon. */
 export const IMAGE_EXTS: ReadonlySet<string> = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "bmp"]);
@@ -23,13 +33,26 @@ export function mediaOf(path: string): "image" | "video" | "audio" | null {
 }
 
 const BY_EXT: Record<string, [IconName, FileTone]> = {
-  psf: ["mark-simplicial", "simplicial"], pst: ["mark-simplicial", "simplicial"], mnb: ["mark-malachite", "malachite"],  // our formats: their mark
-  mo: ["file-code", "articula"], fmu: ["file-zip", "articula"],
-  jl: ["file-code", "julix"], mx: ["notebook", "julix"], py: ["file-code", "steel"],
-  toml: ["settings-gear", "slate"], json: ["json", "amber"], csv: ["table", "green"],
-  md: ["markdown", "steel"], pdf: ["file-pdf", "rose"], html: ["file-code", "steel"],
-  ...Object.fromEntries([...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS]
-    .map((e): [string, [IconName, FileTone]] => [e, ["file-media", "rose"]])),   // pictures, videos, sounds
+  psf: ["mark-simplicial", "simplicial"],
+  pst: ["mark-simplicial", "simplicial"],
+  mnb: ["mark-malachite", "malachite"], // our formats: their mark
+  mo: ["file-code", "articula"],
+  fmu: ["file-zip", "articula"],
+  jl: ["file-code", "julix"],
+  mx: ["notebook", "julix"],
+  py: ["file-code", "steel"],
+  toml: ["settings-gear", "slate"],
+  json: ["json", "amber"],
+  csv: ["table", "green"],
+  md: ["markdown", "steel"],
+  pdf: ["file-pdf", "rose"],
+  html: ["file-code", "steel"],
+  ...Object.fromEntries(
+    [...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS].map((e): [string, [IconName, FileTone]] => [
+      e,
+      ["file-media", "rose"],
+    ]),
+  ), // pictures, videos, sounds
   zip: ["file-zip", "slate"],
 };
 

@@ -19,7 +19,10 @@ function server(file: Raw) {
     io: {
       get: async () => ({ ...file }),
       put: (patch: Raw) => new Promise<unknown>((ok, no) => writes.push({ patch, ok, no })),
-      watch: (on: (r: unknown) => void) => { watchers.add(on); return () => watchers.delete(on); },
+      watch: (on: (r: unknown) => void) => {
+        watchers.add(on);
+        return () => watchers.delete(on);
+      },
     },
     writes,
     // the CLI applies write i (in the order given): rev+1, then pushes the file and answers
@@ -31,8 +34,12 @@ function server(file: Raw) {
       if (answer) w.ok(copy);
       return copy;
     },
-    fail(i: number) { writes[i].no(new Error("no CLI")); },
-    push(raw: Raw) { for (const on of watchers) on(raw); },
+    fail(i: number) {
+      writes[i].no(new Error("no CLI"));
+    },
+    push(raw: Raw) {
+      for (const on of watchers) on(raw);
+    },
   };
 }
 
@@ -40,21 +47,41 @@ async function mount(srv: ReturnType<typeof server>) {
   const loaded = await loadSettings(srv.io as never);
   const seen: unknown[] = [];
   let set!: (k: string, v: never) => void;
-  function Probe() { const [s, put] = useSettings(srv.io as never, loaded); set = put as never; seen.push(s.scale); return null; }
+  function Probe() {
+    const [s, put] = useSettings(srv.io as never, loaded);
+    set = put as never;
+    seen.push(s.scale);
+    return null;
+  }
   const root = createRoot(document.getElementById("r")!);
   await act(async () => root.render(h(Probe)));
   const now = () => seen.at(-1);
-  return { set: async (k: string, v: unknown) => act(async () => set(k, v as never)), now, seen, root, step: async (f: () => void) => act(async () => { f(); await new Promise((r) => setTimeout(r, 0)); }) };
+  return {
+    set: async (k: string, v: unknown) => act(async () => set(k, v as never)),
+    now,
+    seen,
+    root,
+    step: async (f: () => void) =>
+      act(async () => {
+        f();
+        await new Promise((r) => setTimeout(r, 0));
+      }),
+  };
 }
 
 test("one key, A then B then A: one write in flight, then the newest pick; the screen never shows B after the last pick", async () => {
   const srv = server({ version: 1, rev: 1, scale: 1 });
   const p = await mount(srv);
-  await p.set("scale", 1.25); await p.set("scale", 0.75); await p.set("scale", 1.25);
+  await p.set("scale", 1.25);
+  await p.set("scale", 0.75);
+  await p.set("scale", 1.25);
   assert.equal(srv.writes.length, 1, "one write in flight for the key");
   const before = p.seen.length;
-  await p.step(() => srv.apply(0));   // the first write (1.25) lands and answers: the newest pick goes next
-  assert.deepEqual(srv.writes.map((w) => w.patch.scale), [1.25, 1.25]);
+  await p.step(() => srv.apply(0)); // the first write (1.25) lands and answers: the newest pick goes next
+  assert.deepEqual(
+    srv.writes.map((w) => w.patch.scale),
+    [1.25, 1.25],
+  );
   await p.step(() => srv.apply(1));
   const shown = p.seen.slice(before);
   assert.equal(p.now(), 1.25);
@@ -75,9 +102,12 @@ test("another app changes the same key while ours is pending, and writes after u
   const srv = server({ version: 1, rev: 1, scale: 1 });
   const p = await mount(srv);
   await p.set("scale", 1.25);
-  const ours = srv.apply(0, { answer: false });              // ours lands first (rev 2), answer still on its way
-  await p.step(() => { Object.assign(srv.file, { scale: 0.75, rev: 3 }); srv.push({ ...srv.file }); });   // the other app's, after
-  await p.step(() => srv.writes[0].ok(ours));                 // our answer (rev 2) arrives late
+  const ours = srv.apply(0, { answer: false }); // ours lands first (rev 2), answer still on its way
+  await p.step(() => {
+    Object.assign(srv.file, { scale: 0.75, rev: 3 });
+    srv.push({ ...srv.file });
+  }); // the other app's, after
+  await p.step(() => srv.writes[0].ok(ours)); // our answer (rev 2) arrives late
   assert.equal(p.now(), 0.75, "the file's newer value, not our late answer");
   p.root.unmount();
 });
@@ -85,9 +115,10 @@ test("another app changes the same key while ours is pending, and writes after u
 test("different keys never wait on each other; each keeps its pick while another's push comes", async () => {
   const srv = server({ version: 1, rev: 1, scale: 1, theme: "light" });
   const p = await mount(srv);
-  await p.set("theme", "dark"); await p.set("scale", 1.25);
+  await p.set("theme", "dark");
+  await p.set("scale", 1.25);
   assert.equal(srv.writes.length, 2, "both out at once");
-  await p.step(() => srv.apply(0));   // theme's lands, its push has the old scale
+  await p.step(() => srv.apply(0)); // theme's lands, its push has the old scale
   assert.equal(p.now(), 1.25, "scale keeps its pick while its write waits");
   await p.step(() => srv.apply(1));
   assert.equal(p.now(), 1.25);
@@ -100,7 +131,9 @@ test("a write that never answers fails after its timeout: back to the file's val
   const p = await mount(srv);
   await p.set("scale", 1.25);
   await p.step(() => {});
-  await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 80));
+  });
   assert.equal(p.now(), 1, "never written: the file's value");
   await p.set("scale", 0.75);
   assert.equal(srv.writes.length, 2, "the key's next pick goes out");
@@ -112,8 +145,12 @@ test("the page going: picks not yet in the file are flushed in a way that outliv
   const flushed: Raw[] = [];
   (srv.io as { flush?: (p: Raw) => void }).flush = (patch) => flushed.push(patch);
   const p = await mount(srv);
-  await p.set("scale", 1.25); await p.set("scale", 0.75); await p.set("theme", "dark");
-  await act(async () => { window.dispatchEvent(new window.Event("pagehide")); });
+  await p.set("scale", 1.25);
+  await p.set("scale", 0.75);
+  await p.set("theme", "dark");
+  await act(async () => {
+    window.dispatchEvent(new window.Event("pagehide"));
+  });
   assert.deepEqual(flushed, [{ scale: 0.75, theme: "dark" }], "the newest pick of each key not yet written");
   p.root.unmount();
 });

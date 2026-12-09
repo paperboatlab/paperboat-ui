@@ -11,9 +11,17 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
-for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
-for (const k of ["addEventListener", "removeEventListener"] as const) Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+for (const k of ["innerWidth", "innerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+for (const k of ["addEventListener", "removeEventListener"] as const)
+  Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
 
 class FakeSource {
   static made: FakeSource[] = [];
@@ -22,16 +30,29 @@ class FakeSource {
   readyState = 1;
   closed = false;
   url: string;
-  constructor(url: string) { this.url = url; FakeSource.made.push(this); }
-  close() { this.closed = true; }
-  send(data: string) { this.onmessage?.({ data }); }
-  fail(forGood: boolean) { this.readyState = forGood ? 2 : 0; this.onerror?.(); }
+  constructor(url: string) {
+    this.url = url;
+    FakeSource.made.push(this);
+  }
+  close() {
+    this.closed = true;
+  }
+  send(data: string) {
+    this.onmessage?.({ data });
+  }
+  fail(forGood: boolean) {
+    this.readyState = forGood ? 2 : 0;
+    this.onerror?.();
+  }
 }
 Object.assign(globalThis, { EventSource: FakeSource });
 /** What answers an event stream's URL when the kit asks (eventStream's answerAt); a throw is a refused connection. */
-let answer: () => Response = () => { throw new TypeError("Failed to fetch"); };
+let answer: () => Response = () => {
+  throw new TypeError("Failed to fetch");
+};
 const realFetch = globalThis.fetch;
-globalThis.fetch = (async (input: string, init?: RequestInit) => (String(input).startsWith("/events") ? answer() : realFetch(input, init))) as typeof fetch;
+globalThis.fetch = (async (input: string, init?: RequestInit) =>
+  String(input).startsWith("/events") ? answer() : realFetch(input, init)) as typeof fetch;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Past the second a broken stream's address is asked what answers there before the page decides (N3b). */
@@ -39,10 +60,34 @@ const decided = () => sleep(1300);
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/server-gone-test.mjs");
 await build({
-  stdin: { contents: 'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts"; export { useShortcuts, useFocusMode, commandsHeld } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents:
+      'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts"; export { useShortcuts, useFocusMode, commandsHeld } from "./src/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
-const { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer, useShortcuts, useFocusMode, commandsHeld } = await import(pathToFileURL(out).href);
+const {
+  eventStream,
+  heardServer,
+  onServerReplaced,
+  serverFetch,
+  serverReplaced,
+  serverStopped,
+  SERVER_HEADER,
+  ServerGone,
+  watchServer,
+  useShortcuts,
+  useFocusMode,
+  commandsHeld,
+} = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -55,10 +100,10 @@ test("the stream of another server is taken no further, and those watching are t
   const src = FakeSource.made[0];
   src.send('{"type":"server","id":"one"}');
   src.send('{"type":"files"}');
-  src.send('{"type":"server","id":"one"}');  // the same server after a blip: it carries on
+  src.send('{"type":"server","id":"one"}'); // the same server after a blip: it carries on
   assert.equal(told, 0);
   assert.equal(src.closed, false);
-  src.send('{"type":"server","id":"two"}');  // another server on the port
+  src.send('{"type":"server","id":"two"}'); // another server on the port
   assert.equal(told, 1);
   assert.equal(src.closed, true, "it doesn't reconnect to that one");
   src.send('{"type":"files"}');
@@ -88,16 +133,16 @@ test("a stream that ends for good after its server said who it was: another serv
   const stop = eventStream("/events-d")(() => {});
   const unwatch = onServerReplaced(() => told++, "/events-d");
   const src = FakeSource.made[0];
-  src.fail(true);  // before any hello: nothing known of the server, nothing said
+  src.fail(true); // before any hello: nothing known of the server, nothing said
   assert.equal(told, 0);
   src.send('{"type":"server","id":"one"}');
   answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
-  src.fail(false);  // the connection broke: the browser tries again, and the server answers
+  src.fail(false); // the connection broke: the browser tries again, and the server answers
   await settle();
   assert.equal(told, 0);
-  await settle();   // the server answered on reconnecting
+  await settle(); // the server answered on reconnecting
   answer = () => new Response("<html>", { headers: { "content-type": "text/html" } });
-  src.fail(true);   // what answers now has no event stream there (another app's server)
+  src.fail(true); // what answers now has no event stream there (another app's server)
   await settle();
   assert.equal(told, 0, "not yet: asked again for a second");
   await decided();
@@ -115,8 +160,10 @@ test("a server that stopped with nothing in its place: said within the second, n
   const unwatch = onServerReplaced(() => told++, "/events-g");
   const src = FakeSource.made[0];
   src.send('{"type":"server","id":"one"}');
-  answer = () => { throw new TypeError("Failed to fetch"); };   // connection refused
-  src.fail(false);   // the browser would try again, and again
+  answer = () => {
+    throw new TypeError("Failed to fetch");
+  }; // connection refused
+  src.fail(false); // the browser would try again, and again
   await decided();
   assert.equal(told, 1, "the window is told within the second");
   assert.equal(serverStopped("/events-g"), true);
@@ -133,18 +180,18 @@ test("a stream that broke while its server still answers is no other server (QA 
   const unwatch = onServerReplaced(() => told++, "/events-h");
   FakeSource.made[0].send('{"type":"server","id":"one"}');
   answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
-  FakeSource.made[0].fail(false);   // a blip: the browser reconnects by itself
+  FakeSource.made[0].fail(false); // a blip: the browser reconnects by itself
   await settle();
   assert.equal(told, 0);
   assert.equal(FakeSource.made.length, 1);
-  FakeSource.made[0].fail(true);    // one reconnect failed (a busy machine), but an event stream answers there
+  FakeSource.made[0].fail(true); // one reconnect failed (a busy machine), but an event stream answers there
   await settle();
   assert.equal(told, 0, "not taken for another");
   assert.equal(FakeSource.made.length, 2, "opened again");
   assert.equal(FakeSource.made[0].closed, true);
-  FakeSource.made[1].send('{"type":"server","id":"one"}');   // the same server
+  FakeSource.made[1].send('{"type":"server","id":"one"}'); // the same server
   assert.equal(told, 0);
-  FakeSource.made[1].send('{"type":"server","id":"two"}');   // its hello says whose it is
+  FakeSource.made[1].send('{"type":"server","id":"two"}'); // its hello says whose it is
   assert.equal(told, 1);
   unwatch();
   stop();
@@ -157,7 +204,9 @@ test("a refusal of half a second is the same server coming back, not one that st
   const unwatch = onServerReplaced(() => told++, "/events-n");
   const src = FakeSource.made[0];
   src.send('{"type":"server","id":"one"}');
-  answer = () => { throw new TypeError("Failed to fetch"); };   // refused for half a second
+  answer = () => {
+    throw new TypeError("Failed to fetch");
+  }; // refused for half a second
   src.fail(false);
   await sleep(500);
   answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
@@ -165,7 +214,7 @@ test("a refusal of half a second is the same server coming back, not one that st
   assert.equal(told, 0, "no card");
   assert.equal(serverStopped("/events-n"), false);
   assert.equal(src.closed, false, "it reconnects by itself");
-  src.send('{"type":"server","id":"one"}');   // the same server
+  src.send('{"type":"server","id":"one"}'); // the same server
   assert.equal(serverReplaced("/events-n"), false);
   unwatch();
   stop();
@@ -173,12 +222,16 @@ test("a refusal of half a second is the same server coming back, not one that st
 
 test("two answers in a row that aren't an event stream (a 502 on the reconnect and on the probe) are no other server (QA N3b)", async () => {
   FakeSource.made = [];
-  let told = 0, asked = 0;
+  let told = 0,
+    asked = 0;
   const stop = eventStream("/events-o")(() => {});
   const unwatch = onServerReplaced(() => told++, "/events-o");
   FakeSource.made[0].send('{"type":"server","id":"one"}');
-  answer = () => (++asked === 1 ? new Response("Bad Gateway", { status: 502 }) : new Response("", { headers: { "content-type": "text/event-stream" } }));
-  FakeSource.made[0].fail(true);   // dropped, and a 502 on the browser's reconnect: closed for good
+  answer = () =>
+    ++asked === 1
+      ? new Response("Bad Gateway", { status: 502 })
+      : new Response("", { headers: { "content-type": "text/event-stream" } });
+  FakeSource.made[0].fail(true); // dropped, and a 502 on the browser's reconnect: closed for good
   await decided();
   assert.equal(told, 0, "no card");
   assert.ok(asked >= 2, "asked again");
@@ -196,7 +249,10 @@ test("a stream that never stays open where an event stream answers is, in the en
   const unwatch = onServerReplaced(() => told++, "/events-i");
   FakeSource.made[0].send('{"type":"server","id":"one"}');
   answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
-  for (let i = 0; i < 4; i++) { FakeSource.made.at(-1)!.fail(true); await settle(); }
+  for (let i = 0; i < 4; i++) {
+    FakeSource.made.at(-1)!.fail(true);
+    await settle();
+  }
   assert.equal(told, 1);
   assert.equal(FakeSource.made.length, 4, "opened again three times, no more");
   unwatch();
@@ -205,24 +261,46 @@ test("a stream that never stays open where an event stream answers is, in the en
 
 test("ServerGone: nothing until the server is another, then Reload and Close window", async () => {
   FakeSource.made = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const did: string[] = [];
-  (dom.window as unknown as { paperboatWindow: unknown }).paperboatWindow = { platform: "linux", close: () => did.push("close"), minimize() {}, toggleMaximize() {}, onMaximized: () => () => {} };
-  Object.assign(globalThis, { paperboatWindow: (dom.window as unknown as { paperboatWindow: unknown }).paperboatWindow });
+  (dom.window as unknown as { paperboatWindow: unknown }).paperboatWindow = {
+    platform: "linux",
+    close: () => did.push("close"),
+    minimize() {},
+    toggleMaximize() {},
+    onMaximized: () => () => {},
+  };
+  Object.assign(globalThis, {
+    paperboatWindow: (dom.window as unknown as { paperboatWindow: unknown }).paperboatWindow,
+  });
   const stop = eventStream("/events-c")(() => {});
-  await act(async () => root.render(h(ServerGone, { app: "Julix", url: "/events-c", reload: () => did.push("reload") })));
+  await act(async () =>
+    root.render(h(ServerGone, { app: "Julix", url: "/events-c", reload: () => did.push("reload") })),
+  );
   assert.equal(host.querySelector(".dialog"), null);
-  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); });
+  await act(async () => {
+    FakeSource.made[0].send('{"type":"server","id":"one"}');
+  });
   assert.equal(host.querySelector(".dialog"), null);
-  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"two"}'); });
+  await act(async () => {
+    FakeSource.made[0].send('{"type":"server","id":"two"}');
+  });
   const dialog = host.querySelector(".dialog");
   assert.ok(dialog, "it says so");
   assert.match(dialog.querySelector("h2")!.textContent!, /Julix/);
   assert.equal(dialog.querySelector(".dialog-head button"), null, "no ×: it can't be waved away");
   const keys = [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
-  assert.deepEqual(keys.map((k) => k.textContent), ["Reload", "Close window"]);
-  await act(async () => { keys[0].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
-  await act(async () => { keys[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); });
+  assert.deepEqual(
+    keys.map((k) => k.textContent),
+    ["Reload", "Close window"],
+  );
+  await act(async () => {
+    keys[0].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => {
+    keys[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  });
   assert.deepEqual(did, ["reload", "close"]);
   await act(async () => root.unmount());
   stop();
@@ -230,30 +308,53 @@ test("ServerGone: nothing until the server is another, then Reload and Close win
 
 test("ServerGone holds the window: no shortcut, press or typing of the page, only its own keys (QA K1)", async () => {
   FakeSource.made = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
-  const did: string[] = [], page: string[] = [];
-  const editor = document.createElement("textarea"), toast = document.createElement("button");
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const did: string[] = [],
+    page: string[] = [];
+  const editor = document.createElement("textarea"),
+    toast = document.createElement("button");
   document.body.append(editor, toast);
   editor.addEventListener("keydown", (e) => page.push(`editor ${e.key}`));
   toast.addEventListener("click", () => page.push("undo"));
-  const own = (e: KeyboardEvent) => page.push(`app ${e.key}`);   // a shortcut the app wrote itself
+  const own = (e: KeyboardEvent) => page.push(`app ${e.key}`); // a shortcut the app wrote itself
   window.addEventListener("keydown", own);
-  const commands = [{ id: "view.search", label: "Search…", menu: "view", group: "g", chord: { key: "k", ctrl: true }, run: () => page.push("search") }];
-  const Shortcuts = () => { useShortcuts(commands); return null; };
-  const key = (at: EventTarget, k: string, init: Record<string, unknown> = {}) => at.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+  const commands = [
+    {
+      id: "view.search",
+      label: "Search…",
+      menu: "view",
+      group: "g",
+      chord: { key: "k", ctrl: true },
+      run: () => page.push("search"),
+    },
+  ];
+  const Shortcuts = () => {
+    useShortcuts(commands);
+    return null;
+  };
+  const key = (at: EventTarget, k: string, init: Record<string, unknown> = {}) =>
+    at.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
   const stop = eventStream("/events-j")(() => {});
-  await act(async () => root.render(h("div", null, h(Shortcuts), h(ServerGone, { app: "Julix", url: "/events-j", reload: () => did.push("reload") }))));
+  await act(async () =>
+    root.render(
+      h("div", null, h(Shortcuts), h(ServerGone, { app: "Julix", url: "/events-j", reload: () => did.push("reload") })),
+    ),
+  );
   key(editor, "k", { ctrlKey: true });
   assert.deepEqual(page, ["editor k", "app k", "search"], "before: the page's keys as ever");
   page.length = 0;
-  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); FakeSource.made[0].send('{"type":"server","id":"two"}'); });
+  await act(async () => {
+    FakeSource.made[0].send('{"type":"server","id":"one"}');
+    FakeSource.made[0].send('{"type":"server","id":"two"}');
+  });
   assert.ok(host.querySelector(".dialog"));
   assert.equal(commandsHeld(), true, "the menus and the search run nothing");
   assert.equal(key(editor, "k", { ctrlKey: true }), false, "Ctrl K: stopped");
   key(editor, "n", { ctrlKey: true });
   key(editor, "x");
   key(document.body, "Alt");
-  toast.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));   // a toast's Undo over the scrim
+  toast.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })); // a toast's Undo over the scrim
   assert.deepEqual(page, [], "nothing of the page heard them");
   const reload = host.querySelector<HTMLButtonElement>(".dialog-actions button")!;
   assert.equal(key(reload, "Tab"), true, "the dialog's own keys work");
@@ -265,27 +366,45 @@ test("ServerGone holds the window: no shortcut, press or typing of the page, onl
   key(editor, "x");
   assert.deepEqual(page, ["editor x", "app x"], "let go once it's gone");
   window.removeEventListener("keydown", own);
-  editor.remove(); toast.remove();
+  editor.remove();
+  toast.remove();
   stop();
 });
 
 test("ServerGone holds keys heard on the window ahead of it too: focus mode's Ctrl Shift F, an app's own (paperboat-ui#261)", async () => {
   FakeSource.made = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const page: string[] = [];
   // listeners in the capture phase on the window, added before the card shows, as an app's are
   const own = (e: KeyboardEvent) => page.push(`app ${e.key}`);
   window.addEventListener("keydown", own, true);
   let hidden = { files: false, console: false };
-  const Panels = () => { useFocusMode({ hidden, onHidden: (next: typeof hidden) => { hidden = next; page.push("focus"); }, remember: "test.focus" }); return null; };
-  const key = (k: string, init: Record<string, unknown> = {}) => document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+  const Panels = () => {
+    useFocusMode({
+      hidden,
+      onHidden: (next: typeof hidden) => {
+        hidden = next;
+        page.push("focus");
+      },
+      remember: "test.focus",
+    });
+    return null;
+  };
+  const key = (k: string, init: Record<string, unknown> = {}) =>
+    document.body.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }),
+    );
   const stop = eventStream("/events-m")(() => {});
   await act(async () => root.render(h("div", null, h(Panels), h(ServerGone, { app: "Julix", url: "/events-m" }))));
   key("F", { ctrlKey: true, shiftKey: true });
   assert.deepEqual(page, ["app F", "focus"], "before: the page hears its keys, Ctrl Shift F is focus mode");
   await act(async () => root.render(h("div", null, h(Panels), h(ServerGone, { app: "Julix", url: "/events-m" }))));
   page.length = 0;
-  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); FakeSource.made[0].send('{"type":"server","id":"two"}'); });
+  await act(async () => {
+    FakeSource.made[0].send('{"type":"server","id":"one"}');
+    FakeSource.made[0].send('{"type":"server","id":"two"}');
+  });
   assert.ok(host.querySelector(".dialog"));
   assert.equal(key("F", { ctrlKey: true, shiftKey: true }), false, "Ctrl Shift F: stopped");
   key("x");
@@ -298,12 +417,20 @@ test("ServerGone holds keys heard on the window ahead of it too: focus mode's Ct
 
 test("ServerGone for a server that stopped with nothing in its place says so (QA N2)", async () => {
   FakeSource.made = [];
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const stop = eventStream("/events-k")(() => {});
   await act(async () => root.render(h(ServerGone, { app: "Malachite", url: "/events-k" })));
-  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); });
-  answer = () => { throw new TypeError("Failed to fetch"); };
-  await act(async () => { FakeSource.made[0].fail(false); await decided(); });
+  await act(async () => {
+    FakeSource.made[0].send('{"type":"server","id":"one"}');
+  });
+  answer = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  await act(async () => {
+    FakeSource.made[0].fail(false);
+    await decided();
+  });
   const dialog = host.querySelector(".dialog");
   assert.ok(dialog, "within the second");
   assert.match(dialog.textContent!, /Malachite stopped.*nothing answers at its address/);
@@ -355,17 +482,25 @@ test("watchServer: after its own socket ended, who answers the port, until it is
     readyState = 0;
     sent: string[] = [];
     url: string;
-    constructor(url: string) { this.url = url; FakeSocket.made.push(this); }
-    send(d: string) { this.sent.push(d); }
-    close() { this.readyState = 3; this.onclose?.(); }
+    constructor(url: string) {
+      this.url = url;
+      FakeSocket.made.push(this);
+    }
+    send(d: string) {
+      this.sent.push(d);
+    }
+    close() {
+      this.readyState = 3;
+      this.onclose?.();
+    }
   }
   const real = (globalThis as { WebSocket?: unknown }).WebSocket;
   Object.assign(globalThis, { WebSocket: FakeSocket });
   try {
     const url = "ws://localhost:30472/f";
-    assert.equal(heardServer(url, "one"), true);   // the page's own socket heard its server
+    assert.equal(heardServer(url, "one"), true); // the page's own socket heard its server
     const stop = watchServer(url, 5);
-    FakeSocket.made[0].close();                       // nothing answers: it looks again
+    FakeSocket.made[0].close(); // nothing answers: it looks again
     await new Promise((r) => setTimeout(r, 20));
     assert.ok(FakeSocket.made.length >= 2);
     FakeSocket.made.at(-1)!.onmessage?.({ data: '{"type":"server","id":"one"}' });
@@ -376,7 +511,11 @@ test("watchServer: after its own socket ended, who answers the port, until it is
     assert.equal(serverReplaced(url), true);
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(FakeSocket.made.length, n, "it stops once another answers");
-    assert.deepEqual(FakeSocket.made.flatMap((s) => s.sent), [], "it sends nothing");
+    assert.deepEqual(
+      FakeSocket.made.flatMap((s) => s.sent),
+      [],
+      "it sends nothing",
+    );
     stop();
   } finally {
     Object.assign(globalThis, { WebSocket: real });
@@ -384,20 +523,24 @@ test("watchServer: after its own socket ended, who answers the port, until it is
 });
 
 test("ServerGone over two servers: another in the place of either is enough", async () => {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   await act(async () => root.render(h(ServerGone, { app: "Simplicial", url: ["page-f", "ws://localhost:51399"] })));
   heardServer("page-f", "p");
   heardServer("ws://localhost:51399", "s");
   await act(async () => {});
   assert.equal(host.querySelector(".dialog"), null);
-  await act(async () => { heardServer("ws://localhost:51399", "s2"); });
+  await act(async () => {
+    heardServer("ws://localhost:51399", "s2");
+  });
   assert.ok(host.querySelector(".dialog"), "the station's place was taken");
   await act(async () => root.unmount());
 });
 
 test("app-server: a hello per start, and reveal without the session's tag", async () => {
   const { serverHello, revealCommand } = await import("../src/app-server.js");
-  const a = serverHello(), b = serverHello();
+  const a = serverHello(),
+    b = serverHello();
   assert.match(a, /^data: .*\n\n$/);
   const hello = JSON.parse(a.slice("data: ".length));
   assert.equal(hello.type, "server");

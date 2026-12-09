@@ -11,34 +11,80 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true,
-  requestAnimationFrame: (f: () => void) => setTimeout(f, 0), cancelAnimationFrame: (n: number) => clearTimeout(n) });
-for (const k of ["innerWidth", "innerHeight"] as const) Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
-for (const k of ["addEventListener", "removeEventListener"] as const) Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+  requestAnimationFrame: (f: () => void) => setTimeout(f, 0),
+  cancelAnimationFrame: (n: number) => clearTimeout(n),
+});
+for (const k of ["innerWidth", "innerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+for (const k of ["addEventListener", "removeEventListener"] as const)
+  Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/split-key-test.mjs");
 await build({
-  stdin: { contents: 'export { SplitKey } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents: 'export { SplitKey } from "./src/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { SplitKey } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+const tick = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 5));
+  });
 
 async function open(props: Record<string, unknown> = {}) {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   const ran: string[] = [];
   const items = [
     { id: "blank", label: "Blank note", shortcut: "Ctrl N", run: () => ran.push("blank") },
-    { id: "template", label: "From a template…", disabled: true, why: "no templates: Make a package from these… makes some", run: () => ran.push("template") },
+    {
+      id: "template",
+      label: "From a template…",
+      disabled: true,
+      why: "no templates: Make a package from these… makes some",
+      run: () => ran.push("template"),
+    },
     { id: "other", label: "Other", run: () => ran.push("other") },
   ];
-  await act(async () => root.render(h(SplitKey, { menu: "New note", items, kind: "primary", icon: "new-file", onClick: () => ran.push("press"), children: "New note", ...props })));
+  await act(async () =>
+    root.render(
+      h(SplitKey, {
+        menu: "New note",
+        items,
+        kind: "primary",
+        icon: "new-file",
+        onClick: () => ran.push("press"),
+        children: "New note",
+        ...props,
+      }),
+    ),
+  );
   const [key, caret] = [...host.querySelectorAll<HTMLButtonElement>("button")];
   const menu = () => document.body.querySelector<HTMLElement>('[role="menu"]');
-  const click = (el: Element, detail = 1) => act(async () => { el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail })); });
+  const click = (el: Element, detail = 1) =>
+    act(async () => {
+      el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail }));
+    });
   const keydown = (el: Element, key: string, more: Record<string, boolean> = {}) =>
-    act(async () => { el.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more })); });
+    act(async () => {
+      el.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+    });
   return { root, host, key, caret, menu, click, keydown, ran };
 }
 
@@ -47,7 +93,11 @@ test("one key in two parts: the main key and its caret, Key's kind and size on b
   const wrap = host.querySelector(".split-key")!;
   assert.ok(wrap, "one wrapper, one look");
   assert.equal(host.querySelectorAll("button").length, 2);
-  for (const b of [key, caret]) { assert.match(b.className, /\bkey\b/); assert.match(b.className, /\bprimary\b/); assert.match(b.className, /\bsm\b/); }
+  for (const b of [key, caret]) {
+    assert.match(b.className, /\bkey\b/);
+    assert.match(b.className, /\bprimary\b/);
+    assert.match(b.className, /\bsm\b/);
+  }
   assert.equal(key.textContent, "New note");
   assert.equal(key.tabIndex, 0);
   assert.equal(caret.tabIndex, -1, "the caret is for a pointer: one Tab stop");

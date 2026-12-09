@@ -12,7 +12,11 @@ import type { ToastNews } from "./toast.ts";
 
 type Name<A extends string, T extends string> = T extends `${A}.${string}.${infer N}` ? N : never;
 
-export function appDocs<const A extends string, const I extends readonly HelpEntry[], const M extends readonly MessageSpec[]>(o: {
+export function appDocs<
+  const A extends string,
+  const I extends readonly HelpEntry[],
+  const M extends readonly MessageSpec[],
+>(o: {
   /** The app's name in the docs' URLs (its manifest name). */
   app: A;
   /** The docs' version it opens: a release's own version, else (empty or none) "next"; `setVersion` changes it. */
@@ -31,16 +35,21 @@ export function appDocs<const A extends string, const I extends readonly HelpEnt
   /** A catalogue message as a toast, its words filled in and Learn more on its page. */
   const toast = (id: Id, params: MessageParams = {}): ToastNews => messageToast(spec(id), params, docsAt());
   /** F1 (helpAtFocus): the docs' page of the panel, page or dialog with the focus; else `fallback` (the app's Help). */
-  const f1 = (fallback: () => void = () => void window.open(home(), "_blank", "noopener")) => helpAtFocus(docsAt(), fallback, o.keep);
+  const f1 = (fallback: () => void = () => void window.open(home(), "_blank", "noopener")) =>
+    helpAtFocus(docsAt(), fallback, o.keep);
   /** The app's docs, their first page, at this version. */
   const home = () => `${HELP_DOCS}${o.app}/${version}/`;
   return {
     /** The ids by their last part: `HELP.files` is "<app>.panel.files". */
-    HELP: Object.fromEntries(o.ids.map((e) => [e.id.split(".")[2], e.id])) as { [E in I[number] as Name<A, E["id"]>]: E["id"] },
+    HELP: Object.fromEntries(o.ids.map((e) => [e.id.split(".")[2], e.id])) as {
+      [E in I[number] as Name<A, E["id"]>]: E["id"];
+    },
     /** The app's docs at this version: what F1, Learn more and the DocsScope around the window use. */
     docsAt,
     /** The version the app learned at run time (Julix: its server's `docs`). */
-    setVersion: (v: string | undefined) => { version = v || "next"; },
+    setVersion: (v: string | undefined) => {
+      version = v || "next";
+    },
     /** The docs' page of a help id, at this version. */
     docsUrl: (id: string) => helpUrl(o.app, version, id),
     home,
@@ -52,7 +61,11 @@ export function appDocs<const A extends string, const I extends readonly HelpEnt
     /** A message said elsewhere (the server filled in its words), as a toast with Learn more. */
     news: (s: Said): ToastNews => {
       const m = spec(s.id);
-      return { ...(m ? messageToast(m, {}, docsAt()) : {}), title: s.title, ...(s.detail !== undefined ? { detail: s.detail } : {}) };
+      return {
+        ...(m ? messageToast(m, {}, docsAt()) : {}),
+        title: s.title,
+        ...(s.detail !== undefined ? { detail: s.detail } : {}),
+      };
     },
     /** A message the server sent by its id with its words; an id the catalogue lacks (an older or newer server) is the
      *  words alone, as a failure. */
@@ -64,7 +77,10 @@ export function appDocs<const A extends string, const I extends readonly HelpEnt
      *  error carries one (its `help`, and its `msg`), else this one's. */
     failed: (id: Id, e: unknown, params: MessageParams = {}): ToastNews => {
       const err = e as (Error & { help?: string; msg?: string }) | undefined;
-      return { ...toast(id, { ...params, error: err?.message ?? String(e) }), ...(err?.help ? { help: err.help, ...(err.msg ? { msg: err.msg } : {}) } : {}) };
+      return {
+        ...toast(id, { ...params, error: err?.message ?? String(e) }),
+        ...(err?.help ? { help: err.help, ...(err.msg ? { msg: err.msg } : {}) } : {}),
+      };
     },
     f1,
     /** F1 as a window's keydown listener (F1 alone; Help… from a menu or Ctrl K is the app's Help). */

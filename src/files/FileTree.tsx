@@ -1,7 +1,17 @@
 // The file tree (brand.html §14), shared by every app with files: Articula's Modelica packages and
 // classes, Julix's and Malachite's scripts and folders. It owns only the interaction state (collapse,
 // menu, drop); the host owns the entries and the mutations. Icons by file type (§11), from the registry.
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 
 import { Icon } from "../Icon.tsx";
 import { Menu, type MenuEntry } from "../Menu.tsx";
@@ -10,8 +20,10 @@ import { fileIconFor } from "./types.ts";
 import { choose, dropTarget, holdersOf, isShut, parentsOf, visible, within, type ChooseHow } from "./tree.ts";
 
 /** A menu at the pointer (screen pixels), kept on screen; `w`, `h` its room in the page's pixels. */
-const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) =>
-  ({ left: Math.min(x / z, innerWidth / z - w), top: Math.min(y / z, innerHeight / z - h) });
+const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) => ({
+  left: Math.min(x / z, innerWidth / z - w),
+  top: Math.min(y / z, innerHeight / z - h),
+});
 
 export type FileEntry = {
   path: string;
@@ -70,26 +82,36 @@ type OpenMenu = { entry?: FileEntry; x: number; y: number };
 
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
   const { icon, tone } = fileIconFor(entry.name, entry.kind, open);
-  return <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}><Icon name={icon} /></span>;
+  return (
+    <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
+      <Icon name={icon} />
+    </span>
+  );
 }
 
-export const FileTree = forwardRef<FileTreeHandle, {
-  entries: readonly FileEntry[];
-  active?: string;
-  actions: FileActions;
-  labels?: FileLabels;
-  ariaLabel?: string;
-  /** The app's own file menu (REBRAND "File menu": the shared groups, its own group under its name, an
-   *  unavailable item greyed with why); without it the tree offers the actions it was given. `chosen`: the rows
-   *  it acts on, the chosen ones when the press was on one of them, else the row pressed. */
-  menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
-  /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Ctrl Space, Ctrl A; a plain press or Escape
-   *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
-   *  a file as before and chooses nothing more. */
-  onSelect?: (chosen: FileEntry[]) => void;
-  /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
-  closed?: boolean;
-}>(function FileTree({ entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, onSelect, closed = false }, ref) {
+export const FileTree = forwardRef<
+  FileTreeHandle,
+  {
+    entries: readonly FileEntry[];
+    active?: string;
+    actions: FileActions;
+    labels?: FileLabels;
+    ariaLabel?: string;
+    /** The app's own file menu (REBRAND "File menu": the shared groups, its own group under its name, an
+     *  unavailable item greyed with why); without it the tree offers the actions it was given. `chosen`: the rows
+     *  it acts on, the chosen ones when the press was on one of them, else the row pressed. */
+    menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
+    /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Ctrl Space, Ctrl A; a plain press or Escape
+     *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
+     *  a file as before and chooses nothing more. */
+    onSelect?: (chosen: FileEntry[]) => void;
+    /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
+    closed?: boolean;
+  }
+>(function FileTree(
+  { entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, onSelect, closed = false },
+  ref,
+) {
   // the folders turned from how they start (open, or closed with `closed`)
   const [turned, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [holding] = useState(() => holdersOf(active));
@@ -106,7 +128,8 @@ export const FileTree = forwardRef<FileTreeHandle, {
   const anchor = useRef<string | undefined>(undefined);
   const box = useRef<HTMLDivElement>(null);
   const picked = useMemo(() => new Set(chosen), [chosen]);
-  const entriesOf = (paths: readonly string[]) => paths.map((p) => entries.find((e) => e.path === p)).filter((e): e is FileEntry => !!e);
+  const entriesOf = (paths: readonly string[]) =>
+    paths.map((p) => entries.find((e) => e.path === p)).filter((e): e is FileEntry => !!e);
   const setPicked = (next: readonly string[]) => {
     if (next.length === chosen.length && next.every((p, i) => p === chosen[i])) return;
     setChosen(next);
@@ -129,16 +152,20 @@ export const FileTree = forwardRef<FileTreeHandle, {
   };
   useLayoutEffect(() => {
     const r = refocus.current;
-    if (!r || rows.some((x) => x.path === r.path)) return;   // not gone (yet: the app's trash is a round trip)
+    if (!r || rows.some((x) => x.path === r.path)) return; // not gone (yet: the app's trash is a round trip)
     refocus.current = null;
     const at = document.activeElement;
     if (at && at !== document.body && at.isConnected) return;
     if (rows.length) focusRow(Math.min(r.index, rows.length - 1));
   }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useImperativeHandle(ref, () => ({
-    openNewMenu: (x, y) => setMenu({ x, y }),
-  }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      openNewMenu: (x, y) => setMenu({ x, y }),
+    }),
+    [],
+  );
 
   useEffect(() => {
     if (!menu) return;
@@ -172,7 +199,10 @@ export const FileTree = forwardRef<FileTreeHandle, {
     if (!dragged.current || !e.dataTransfer.types.includes(DND)) return;
     const t = dropTarget(entries, parents, row, dragged.current);
     e.stopPropagation();
-    if (!t.ok) { setDrop(null); return; }
+    if (!t.ok) {
+      setDrop(null);
+      return;
+    }
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     setDrop(t.folder?.path ?? "");
@@ -192,7 +222,17 @@ export const FileTree = forwardRef<FileTreeHandle, {
   const menuAt = (entry: FileEntry | undefined, x: number, y: number) => setMenu({ entry, x, y });
 
   const item = (label: string, run: () => void, danger = false) => (
-    <button type="button" role="menuitem" className={danger ? "danger" : ""} onClick={() => { run(); close(); }}>{label}</button>
+    <button
+      type="button"
+      role="menuitem"
+      className={danger ? "danger" : ""}
+      onClick={() => {
+        run();
+        close();
+      }}
+    >
+      {label}
+    </button>
   );
 
   return (
@@ -204,7 +244,10 @@ export const FileTree = forwardRef<FileTreeHandle, {
       aria-multiselectable={multi || undefined}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
-      onDragEnd={() => { dragged.current = null; setDrop(null); }}
+      onDragEnd={() => {
+        dragged.current = null;
+        setDrop(null);
+      }}
     >
       {rows.length === 0 && <p className="files-empty">{labels.empty ?? "No files here yet."}</p>}
       {rows.map((entry) => {
@@ -230,17 +273,28 @@ export const FileTree = forwardRef<FileTreeHandle, {
             onDragOver={(e) => over(e, entry)}
             onDrop={(e) => land(e, entry)}
             onClick={(e) => {
-              if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) { pick(entry.path, e.shiftKey ? "range" : "toggle"); return; }
+              if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+                pick(entry.path, e.shiftKey ? "range" : "toggle");
+                return;
+              }
               pick(entry.path, "one");
-              if (entry.kind === "folder") { toggle(entry.path); actions.onFolder?.(entry); } else actions.onOpen?.(entry, { keep: false }); }}
-            onDoubleClick={entry.kind === "file" && actions.onOpen ? () => actions.onOpen!(entry, { keep: true }) : undefined}
+              if (entry.kind === "folder") {
+                toggle(entry.path);
+                actions.onFolder?.(entry);
+              } else actions.onOpen?.(entry, { keep: false });
+            }}
+            onDoubleClick={
+              entry.kind === "file" && actions.onOpen ? () => actions.onOpen!(entry, { keep: true }) : undefined
+            }
             onKeyDown={(e) => {
-              const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), i = rows.indexOf(entry);
+              const mod = e.ctrlKey || e.metaKey,
+                k = e.key.toLowerCase(),
+                i = rows.indexOf(entry);
               if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
                 const to = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
                 if (!to) return;
                 e.preventDefault();
-                e.stopPropagation();   // the tree moved: a card's own arrows (HubFiles before) would move again
+                e.stopPropagation(); // the tree moved: a card's own arrows (HubFiles before) would move again
                 // a plain arrow only moves; Shift with nothing chosen yet runs from the row it starts on
                 if (e.shiftKey && multi) {
                   if (!chosen.length || !rows.some((r) => r.path === anchor.current)) anchor.current = entry.path;
@@ -252,18 +306,19 @@ export const FileTree = forwardRef<FileTreeHandle, {
                 pick(entry.path, "toggle");
               } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
                 e.preventDefault();
-                e.stopPropagation();   // the tree's rows, not the page's text
+                e.stopPropagation(); // the tree's rows, not the page's text
                 setPicked(rows.map((r) => r.path));
               } else if (e.key === "Escape" && chosen.length) {
                 e.preventDefault();
-                e.stopPropagation();   // letting go of the rows is all it does
-                anchor.current = undefined;   // and of the run's start: a Ctrl press next starts afresh
+                e.stopPropagation(); // letting go of the rows is all it does
+                anchor.current = undefined; // and of the run's start: a Ctrl press next starts afresh
                 setPicked([]);
-              } else if (mod && !e.altKey && k === "z") {   // never Ctrl Y (the shortcut registry)
+              } else if (mod && !e.altKey && k === "z") {
+                // never Ctrl Y (the shortcut registry)
                 const run = e.shiftKey ? actions.onRedo : actions.onUndo;
                 if (!run) return;
                 e.preventDefault();
-                e.stopPropagation();   // the tree's undo, not a canvas's or the window's
+                e.stopPropagation(); // the tree's undo, not a canvas's or the window's
                 run();
               } else if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete) {
                 e.preventDefault();
@@ -289,10 +344,19 @@ export const FileTree = forwardRef<FileTreeHandle, {
               menuAt(entry, e.clientX, e.clientY);
             }}
           >
-            <span className="caret">{entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}</span>
+            <span className="caret">
+              {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
+            </span>
             <span className="file-icon">{entry.glyph ?? <TypeIcon entry={entry} open={open} />}</span>
             <span className="nm">{entry.name}</span>
-            {entry.warn ? <span className="file-warn" title={entry.warn}><Icon name="warning" size={12} />{entry.warn}</span> : <span className="k">{entry.badge ?? ""}</span>}
+            {entry.warn ? (
+              <span className="file-warn" title={entry.warn}>
+                <Icon name="warning" size={12} />
+                {entry.warn}
+              </span>
+            ) : (
+              <span className="k">{entry.badge ?? ""}</span>
+            )}
           </button>
         );
       })}
@@ -301,8 +365,22 @@ export const FileTree = forwardRef<FileTreeHandle, {
         // its presses stay in it: the tree closes the menu on a press anywhere in the document, which would take the item
         // away before its click (as the tree's own menu below does)
         <div className="file-menu own" style={placed(menu, 290, 460)} onPointerDown={(e) => e.stopPropagation()}>
-          {menu.entry && <div className="file-menu-head"><TypeIcon entry={menu.entry} open={false} />{menu.entry.name}</div>}
-          <Menu label={menu.entry ? `${menu.entry.name}: actions` : "New"} items={menuFor(menu.entry, menu.entry && !picked.has(menu.entry.path) ? [menu.entry] : entriesOf(chosen.length ? chosen : menu.entry ? [menu.entry.path] : []))} onClose={close} />
+          {menu.entry && (
+            <div className="file-menu-head">
+              <TypeIcon entry={menu.entry} open={false} />
+              {menu.entry.name}
+            </div>
+          )}
+          <Menu
+            label={menu.entry ? `${menu.entry.name}: actions` : "New"}
+            items={menuFor(
+              menu.entry,
+              menu.entry && !picked.has(menu.entry.path)
+                ? [menu.entry]
+                : entriesOf(chosen.length ? chosen : menu.entry ? [menu.entry.path] : []),
+            )}
+            onClose={close}
+          />
         </div>
       )}
       {menu && !menuFor && (
@@ -316,15 +394,24 @@ export const FileTree = forwardRef<FileTreeHandle, {
             onPointerDown={(e) => e.stopPropagation()}
           >
             {actions.onNewFile && item(labels.newFile ?? "New file…", () => actions.onNewFile?.(parentOf(menu.entry)))}
-            {actions.onNewFolder && item(labels.newFolder ?? "New folder…", () => actions.onNewFolder?.(parentOf(menu.entry)))}
-            {menu.entry && actions.onOpen && menu.entry.kind === "file" && item(labels.open ?? "Open", () => actions.onOpen?.(menu.entry!, { keep: false }))}
+            {actions.onNewFolder &&
+              item(labels.newFolder ?? "New folder…", () => actions.onNewFolder?.(parentOf(menu.entry)))}
+            {menu.entry &&
+              actions.onOpen &&
+              menu.entry.kind === "file" &&
+              item(labels.open ?? "Open", () => actions.onOpen?.(menu.entry!, { keep: false }))}
             {menu.entry && actions.onRename && <hr />}
             {menu.entry && actions.onRename && item(labels.rename ?? "Rename…", () => actions.onRename?.(menu.entry!))}
-            {menu.entry && actions.onDuplicate && menu.entry.kind === "file" && item(labels.duplicate ?? "Duplicate…", () => actions.onDuplicate?.(menu.entry!))}
+            {menu.entry &&
+              actions.onDuplicate &&
+              menu.entry.kind === "file" &&
+              item(labels.duplicate ?? "Duplicate…", () => actions.onDuplicate?.(menu.entry!))}
             {menu.entry && actions.onDelete && <hr />}
             {menu.entry && actions.onDelete && item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true)}
             {menu.entry && actions.onCopyPath && <hr />}
-            {menu.entry && actions.onCopyPath && item(labels.copyPath ?? "Copy path", () => actions.onCopyPath?.(menu.entry!))}
+            {menu.entry &&
+              actions.onCopyPath &&
+              item(labels.copyPath ?? "Copy path", () => actions.onCopyPath?.(menu.entry!))}
           </div>
         </>
       )}

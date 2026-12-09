@@ -3,13 +3,59 @@
 import { StreamLanguage, type StreamParser } from "@codemirror/language";
 
 const KEYWORDS = new Set([
-  "model", "block", "connector", "package", "end", "parameter", "constant",
-  "input", "output", "equation", "algorithm", "connect", "annotation",
-  "extends", "import", "der", "initial", "record", "function", "type",
-  "class", "pure", "impure", "within", "final", "encapsulated", "partial",
-  "replaceable", "redeclare", "each", "flow", "stream", "discrete",
-  "when", "elsewhen", "if", "then", "else", "elseif", "for", "in", "loop", "while",
-  "break", "return", "external", "and", "or", "not", "protected", "public", "inner", "outer",
+  "model",
+  "block",
+  "connector",
+  "package",
+  "end",
+  "parameter",
+  "constant",
+  "input",
+  "output",
+  "equation",
+  "algorithm",
+  "connect",
+  "annotation",
+  "extends",
+  "import",
+  "der",
+  "initial",
+  "record",
+  "function",
+  "type",
+  "class",
+  "pure",
+  "impure",
+  "within",
+  "final",
+  "encapsulated",
+  "partial",
+  "replaceable",
+  "redeclare",
+  "each",
+  "flow",
+  "stream",
+  "discrete",
+  "when",
+  "elsewhen",
+  "if",
+  "then",
+  "else",
+  "elseif",
+  "for",
+  "in",
+  "loop",
+  "while",
+  "break",
+  "return",
+  "external",
+  "and",
+  "or",
+  "not",
+  "protected",
+  "public",
+  "inner",
+  "outer",
 ]);
 const TYPES = new Set(["Real", "Integer", "Boolean", "String"]);
 
@@ -20,13 +66,22 @@ const parser: StreamParser<State> = {
   startState: () => ({ comment: false }),
   token(stream, state) {
     if (state.comment) {
-      if (stream.skipTo("*/")) { stream.pos += 2; state.comment = false; } else stream.skipToEnd();
+      if (stream.skipTo("*/")) {
+        stream.pos += 2;
+        state.comment = false;
+      } else stream.skipToEnd();
       return "comment";
     }
     if (stream.eatSpace()) return null;
-    if (stream.match("//")) { stream.skipToEnd(); return "comment"; }
+    if (stream.match("//")) {
+      stream.skipToEnd();
+      return "comment";
+    }
     // CodeMirror calls token bare (no `this`): go on inside the comment through the parser itself
-    if (stream.match("/*")) { state.comment = true; return parser.token(stream, state); }
+    if (stream.match("/*")) {
+      state.comment = true;
+      return parser.token(stream, state);
+    }
     if (stream.peek() === '"') {
       stream.next();
       let escaped = false;

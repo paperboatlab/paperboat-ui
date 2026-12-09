@@ -14,12 +14,18 @@ function Sketch({ layout, me }: { layout: Record<string, PaneRect>; me: string }
   return (
     <svg className="thumb panels-thumb" viewBox="0 0 64 44" width="64" height="44" aria-hidden="true">
       <rect className="bg" width="64" height="44" />
-      {Object.entries(layout).map(([id, [x, y, w, h]]) => <rect key={id} className={id === me ? "me" : "pane"} x={x} y={y} width={w} height={h} rx="1.5" />)}
+      {Object.entries(layout).map(([id, [x, y, w, h]]) => (
+        <rect key={id} className={id === me ? "me" : "pane"} x={x} y={y} width={w} height={h} rx="1.5" />
+      ))}
     </svg>
   );
 }
 
-export function PanelsKey({ panels, layout, onToggle }: {
+export function PanelsKey({
+  panels,
+  layout,
+  onToggle,
+}: {
   /** The panels that can hide, in screen order (left, bottom, right). */
   panels: PanelChoice[];
   /** Every area of the window (the main one too), keyed by id: the sketch each preview draws. */
@@ -32,7 +38,15 @@ export function PanelsKey({ panels, layout, onToggle }: {
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
   return (
     <span className="theme-picker panels-key">
-      <button ref={key} type="button" className="key round" aria-label="Panels: show or hide" title="Panels: show or hide" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button
+        ref={key}
+        type="button"
+        className="key round"
+        aria-label="Panels: show or hide"
+        title="Panels: show or hide"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         <Icon name="layout-panels" />
       </button>
       {open && (
@@ -40,7 +54,13 @@ export function PanelsKey({ panels, layout, onToggle }: {
           <h3>Panels</h3>
           <div className="theme-choices" role="group" aria-label="Panels">
             {panels.map((p) => (
-              <button key={p.id} type="button" aria-pressed={p.shown} title={`${p.shown ? "Hide" : "Show"} ${p.label}${p.keys ? ` (${p.keys})` : ""}`} onClick={() => onToggle(p.id)}>
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={p.shown}
+                title={`${p.shown ? "Hide" : "Show"} ${p.label}${p.keys ? ` (${p.keys})` : ""}`}
+                onClick={() => onToggle(p.id)}
+              >
                 <Sketch layout={layout} me={p.id} />
                 {p.label}
                 {p.keys && <kbd>{p.keys}</kbd>}

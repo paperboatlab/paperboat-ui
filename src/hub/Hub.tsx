@@ -18,7 +18,8 @@ export function HubMark({ size = 16 }: { size?: number }) {
   return <Icon name="mark-malachite" size={size} className="hub-mark" />;
 }
 
-const glyph = (h: Hub, size = 16) => (h.place === "local" ? <HubMark size={size} /> : <Icon name="cloud" size={size} />);
+const glyph = (h: Hub, size = 16) =>
+  h.place === "local" ? <HubMark size={size} /> : <Icon name="cloud" size={size} />;
 
 /** Arrow keys between a list's enabled buttons (a menu, the picker's rows). */
 export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
@@ -30,13 +31,32 @@ export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
 }
 
 /** A row to pick in a short dialog (Open asks, Connect to a hub): a glyph, a name over a line, a fact, a chevron. */
-export function PickRow({ glyph, name, line, fact, bad, onPick, disabled, title }: {
-  glyph: ReactNode; name: string; line: string; fact?: string; bad?: boolean; onPick: () => void; disabled?: boolean; title?: string;
+export function PickRow({
+  glyph,
+  name,
+  line,
+  fact,
+  bad,
+  onPick,
+  disabled,
+  title,
+}: {
+  glyph: ReactNode;
+  name: string;
+  line: string;
+  fact?: string;
+  bad?: boolean;
+  onPick: () => void;
+  disabled?: boolean;
+  title?: string;
 }) {
   return (
     <button type="button" className="hub-pick" disabled={disabled} onClick={onPick} title={title}>
       {glyph}
-      <span className="hub-pick-text"><b>{name}</b><small>{line}</small></span>
+      <span className="hub-pick-text">
+        <b>{name}</b>
+        <small>{line}</small>
+      </span>
       <em className={bad ? "bad" : ""}>{fact ?? ""}</em>
       <Icon name="chevron-right" size={12} />
     </button>
@@ -48,7 +68,15 @@ export function PickRow({ glyph, name, line, fact, bad, onPick, disabled, title 
  * app's files it holds (`Hub.holds`), and New hub…. Choosing one makes it the app's workspace; the other
  * apps stay where they are. A hub-only app (Malachite) calls it Open a hub.
  */
-export function ConnectHub({ app, hubs, hubOnly, opening, onConnect, onNew, onClose }: {
+export function ConnectHub({
+  app,
+  hubs,
+  hubOnly,
+  opening,
+  onConnect,
+  onNew,
+  onClose,
+}: {
   app: string;
   hubs: readonly Hub[];
   hubOnly?: boolean;
@@ -58,18 +86,55 @@ export function ConnectHub({ app, hubs, hubOnly, opening, onConnect, onNew, onCl
   onNew: () => void;
   onClose: () => void;
 }) {
-  const busy = !!opening && !opening.error, slow = useAfter(busy, SPIN_AFTER);
+  const busy = !!opening && !opening.error,
+    slow = useAfter(busy, SPIN_AFTER);
   return (
-    <Dialog title={hubOnly ? "Open a hub" : "Connect to a hub"} tags={["the hubs Malachite knows"]} className="ws-ask" onClose={onClose}
-      actions={<><span className="ws-hint">The hub becomes {app}'s workspace; the other apps stay where they are</span><span className="grow" /><Key shortcut="Esc" onClick={onClose}>Cancel</Key></>}>
+    <Dialog
+      title={hubOnly ? "Open a hub" : "Connect to a hub"}
+      tags={["the hubs Malachite knows"]}
+      className="ws-ask"
+      onClose={onClose}
+      actions={
+        <>
+          <span className="ws-hint">The hub becomes {app}'s workspace; the other apps stay where they are</span>
+          <span className="grow" />
+          <Key shortcut="Esc" onClick={onClose}>
+            Cancel
+          </Key>
+        </>
+      }
+    >
       <div className="hub-picks" onKeyDown={(e) => arrows(e, ".hub-pick:not(:disabled)")}>
         {hubs.map((h) => {
-          const s = hubStatus(h), mine = isOpening(opening, h);
-          return <PickRow key={h.id} glyph={mine && slow ? <Spinner size={20} /> : glyph(h, 20)} name={h.name} disabled={h.missing || busy} title={hubWhere(h)}
-            line={mine && opening?.error ? opening.error : mine && slow ? (opening?.detail ?? `Opening ${h.name}…`) : hubWhere(h)}
-            fact={mine && opening?.error ? "couldn't open" : h.missing || s?.bad ? s?.text : h.holds} bad={(mine && !!opening?.error) || s?.bad} onPick={() => onConnect(h.id)} />;
+          const s = hubStatus(h),
+            mine = isOpening(opening, h);
+          return (
+            <PickRow
+              key={h.id}
+              glyph={mine && slow ? <Spinner size={20} /> : glyph(h, 20)}
+              name={h.name}
+              disabled={h.missing || busy}
+              title={hubWhere(h)}
+              line={
+                mine && opening?.error
+                  ? opening.error
+                  : mine && slow
+                    ? (opening?.detail ?? `Opening ${h.name}…`)
+                    : hubWhere(h)
+              }
+              fact={mine && opening?.error ? "couldn't open" : h.missing || s?.bad ? s?.text : h.holds}
+              bad={(mine && !!opening?.error) || s?.bad}
+              onPick={() => onConnect(h.id)}
+            />
+          );
         })}
-        <PickRow glyph={<Icon name="add" size={20} />} name="New hub…" line="In a folder on this computer, or one a sync app keeps" disabled={busy} onPick={onNew} />
+        <PickRow
+          glyph={<Icon name="add" size={20} />}
+          name="New hub…"
+          line="In a folder on this computer, or one a sync app keeps"
+          disabled={busy}
+          onPick={onNew}
+        />
       </div>
     </Dialog>
   );
@@ -82,7 +147,16 @@ export type HubSettingsValues = { author: string; keep: "90d" | "1y" | "always";
  * A hub's Settings pane (the Launcher's Hubs page, Malachite's Settings › Hub): `hub.toml` is never
  * shown as a file; it is set here. `commands` shows the `paperboat hub …` command under each row.
  */
-export function HubSettings({ hub, values, account, commands, onSet, onRename, onMove, onRemove }: {
+export function HubSettings({
+  hub,
+  values,
+  account,
+  commands,
+  onSet,
+  onRename,
+  onMove,
+  onRemove,
+}: {
   hub: Hub;
   values: HubSettingsValues;
   /** A cloud hub's account ("you@example.com"). */
@@ -95,40 +169,117 @@ export function HubSettings({ hub, values, account, commands, onSet, onRename, o
 }) {
   const [author, setAuthor] = useState(values.author);
   const [ignore, setIgnore] = useState(values.ignore);
-  useEffect(() => { setAuthor(values.author); setIgnore(values.ignore); }, [values.author, values.ignore]);
+  useEffect(() => {
+    setAuthor(values.author);
+    setIgnore(values.ignore);
+  }, [values.author, values.ignore]);
   const cloud = hub.place !== "local";
   const row = (label: string, hint: string, control: ReactNode, cmd: string) => (
     <div className="set-row">
-      <div className="sl"><b>{label}</b><small>{hint}</small>{commands && <code className="hub-cmd">paperboat {cmd}</code>}</div>
+      <div className="sl">
+        <b>{label}</b>
+        <small>{hint}</small>
+        {commands && <code className="hub-cmd">paperboat {cmd}</code>}
+      </div>
       <div className="sctl">{control}</div>
     </div>
   );
   const text = (value: string, set: (v: string) => void, key: "author" | "ignore", label: string, wide = false) => (
     <label className={`well${wide ? " wide" : ""}`}>
-      <input aria-label={label} value={value} onChange={(e) => set(e.target.value)}
-        onBlur={() => value !== values[key] && onSet(key, value)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} />
+      <input
+        aria-label={label}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        onBlur={() => value !== values[key] && onSet(key, value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+      />
     </label>
   );
   return (
     <div className="hub-settings">
-      <section className="settings-section"><h3>The hub</h3>
-        {row("Name", "The folder keeps its name; apps show this one", <><span className="well">{hub.name}</span><Key size="sm" onClick={onRename}>Rename</Key></>, `hub rename ${hub.name} <name>`)}
-        {row("Author", "Written on every note, run and version made here", text(author, setAuthor, "author", "Author"), `hub config ${hub.name} author "${values.author}"`)}
+      <section className="settings-section">
+        <h3>The hub</h3>
+        {row(
+          "Name",
+          "The folder keeps its name; apps show this one",
+          <>
+            <span className="well">{hub.name}</span>
+            <Key size="sm" onClick={onRename}>
+              Rename
+            </Key>
+          </>,
+          `hub rename ${hub.name} <name>`,
+        )}
+        {row(
+          "Author",
+          "Written on every note, run and version made here",
+          text(author, setAuthor, "author", "Author"),
+          `hub config ${hub.name} author "${values.author}"`,
+        )}
       </section>
-      <section className="settings-section"><h3>Where it lives</h3>
-        {row("Folder", cloud ? (values.sync === undefined ? `In ${PLACE_NAMES[hub.place]}: its app on this computer keeps it in sync` : `In ${PLACE_NAMES[hub.place]}${account ? `, as ${account}` : ""}`) : "On this computer",
-          <><span className="well wide" title={hub.path}>{cloud ? <Icon name="cloud" size={14} /> : <Icon name="folder" size={14} />}<span>{`\u200e${hub.path}`}</span></span><Key size="sm" onClick={onMove}>Move…</Key></>,
-          `hub move ${hub.name} <folder>`)}
-        {cloud && values.sync !== undefined && row("Sync", hub.sync ? `Now: ${hub.sync.text}` : "", <Switch label="Sync" checked={values.sync ?? true} onChange={(on) => onSet("sync", on)} />, `hub sync ${hub.name} ${values.sync === false ? "--resume" : "--pause"}`)}
+      <section className="settings-section">
+        <h3>Where it lives</h3>
+        {row(
+          "Folder",
+          cloud
+            ? values.sync === undefined
+              ? `In ${PLACE_NAMES[hub.place]}: its app on this computer keeps it in sync`
+              : `In ${PLACE_NAMES[hub.place]}${account ? `, as ${account}` : ""}`
+            : "On this computer",
+          <>
+            <span className="well wide" title={hub.path}>
+              {cloud ? <Icon name="cloud" size={14} /> : <Icon name="folder" size={14} />}
+              <span>{`\u200e${hub.path}`}</span>
+            </span>
+            <Key size="sm" onClick={onMove}>
+              Move…
+            </Key>
+          </>,
+          `hub move ${hub.name} <folder>`,
+        )}
+        {cloud &&
+          values.sync !== undefined &&
+          row(
+            "Sync",
+            hub.sync ? `Now: ${hub.sync.text}` : "",
+            <Switch label="Sync" checked={values.sync ?? true} onChange={(on) => onSet("sync", on)} />,
+            `hub sync ${hub.name} ${values.sync === false ? "--resume" : "--pause"}`,
+          )}
       </section>
-      <section className="settings-section"><h3>History</h3>
-        {row("Keep versions", "Every save is a version; restoring one keeps the current one too",
-          <Segmented label="Keep versions" value={values.keep} onChange={(v) => onSet("keep", v)} options={[{ value: "90d", label: "90 days" }, { value: "1y", label: "1 year" }, { value: "always", label: "Always" }]} />,
-          `hub config ${hub.name} keep ${values.keep}`)}
-        {row("Leave out", "Never versioned or synced: scratch files, caches", text(ignore, setIgnore, "ignore", "Leave out", true), `hub config ${hub.name} ignore "${values.ignore}"`)}
+      <section className="settings-section">
+        <h3>History</h3>
+        {row(
+          "Keep versions",
+          "Every save is a version; restoring one keeps the current one too",
+          <Segmented
+            label="Keep versions"
+            value={values.keep}
+            onChange={(v) => onSet("keep", v)}
+            options={[
+              { value: "90d", label: "90 days" },
+              { value: "1y", label: "1 year" },
+              { value: "always", label: "Always" },
+            ]}
+          />,
+          `hub config ${hub.name} keep ${values.keep}`,
+        )}
+        {row(
+          "Leave out",
+          "Never versioned or synced: scratch files, caches",
+          text(ignore, setIgnore, "ignore", "Leave out", true),
+          `hub config ${hub.name} ignore "${values.ignore}"`,
+        )}
       </section>
-      <section className="settings-section"><h3>Remove</h3>
-        {row("Remove from the list", "Paperboat forgets the hub; the folder and its files stay where they are", <Key size="sm" kind="danger" onClick={onRemove}>Remove from the list</Key>, `hub remove ${hub.name}`)}
+      <section className="settings-section">
+        <h3>Remove</h3>
+        {row(
+          "Remove from the list",
+          "Paperboat forgets the hub; the folder and its files stay where they are",
+          <Key size="sm" kind="danger" onClick={onRemove}>
+            Remove from the list
+          </Key>,
+          `hub remove ${hub.name}`,
+        )}
       </section>
     </div>
   );
@@ -154,12 +305,14 @@ type PickProps = {
  * switch: each parent entry with its children under it, the entries whose parent wasn't found under
  * `orphans` (FileEntry `parent`, `warn`).
  */
-export function OpenFile(props: PickProps & {
-  /** The preview of a picked file: what it holds, when it was saved. */
-  describe?: (entry: FileEntry) => ReactNode;
-  byParent?: { label: string; orphans: string };
-  onOpen: (path: string) => void;
-}) {
+export function OpenFile(
+  props: PickProps & {
+    /** The preview of a picked file: what it holds, when it was saved. */
+    describe?: (entry: FileEntry) => ReactNode;
+    byParent?: { label: string; orphans: string };
+    onOpen: (path: string) => void;
+  },
+) {
   return <Pick {...props} mode="open" />;
 }
 
@@ -172,7 +325,16 @@ export function SaveFile(props: PickProps & { name: string; onSave: (path: strin
   return <Pick {...props} mode="save" />;
 }
 
-function Pick({ mode, what, types, hub, list, kinds, onClose, ...rest }: PickProps & {
+function Pick({
+  mode,
+  what,
+  types,
+  hub,
+  list,
+  kinds,
+  onClose,
+  ...rest
+}: PickProps & {
   mode: "open" | "save";
   describe?: (entry: FileEntry) => ReactNode;
   byParent?: { label: string; orphans: string };
@@ -196,9 +358,17 @@ function Pick({ mode, what, types, hub, list, kinds, onClose, ...rest }: PickPro
   lister.current = list;
   useEffect(() => {
     let live = true;
-    setEntries(null); setFailed(""); setSel(null); setFolder("");
-    lister.current().then((e) => live && setEntries(e), (err: unknown) => live && setFailed(String((err as Error)?.message ?? err)));
-    return () => { live = false; };
+    setEntries(null);
+    setFailed("");
+    setSel(null);
+    setFolder("");
+    lister.current().then(
+      (e) => live && setEntries(e),
+      (err: unknown) => live && setFailed(String((err as Error)?.message ?? err)),
+    );
+    return () => {
+      live = false;
+    };
   }, [hub.id]);
 
   const ext = types.map((t) => `.${t}`).join(" · ");
@@ -215,51 +385,169 @@ function Pick({ mode, what, types, hub, list, kinds, onClose, ...rest }: PickPro
   };
   const pickRow = (e: FileEntry) => {
     setSel(e);
-    if (save) { setFolder(folderOf(e.path)); setName(e.name); }
+    if (save) {
+      setFolder(folderOf(e.path));
+      setName(e.name);
+    }
   };
   const where = save ? folder : sel ? folderOf(sel.path) : "";
-  const empty = find ? "Nothing matches." : save ? `${hub.name} is empty: it saves at the top.` : `No ${ext} files in ${hub.name}.`;
+  const empty = find
+    ? "Nothing matches."
+    : save
+      ? `${hub.name} is empty: it saves at the top.`
+      : `No ${ext} files in ${hub.name}.`;
 
   return (
-    <Dialog title={save ? `Save ${what} as` : `Open ${what}`} tags={[ext]} className="tall open-file" onClose={onClose}
-      actions={<>
-        <span className="open-file-hint">{save ? (taken ? `${fileName} is there: saving replaces it (the old one stays in the history)` : `Saves into ${hub.name}; Malachite keeps the history`) : "Enter opens · Esc closes"}</span>
-        <span className="grow" />
-        <Key kind={save && taken ? "danger" : "primary"} disabled={!ok} onClick={done}>{save ? (taken ? "Replace" : "Save") : "Open"}</Key>
-        <Key shortcut="Esc" onClick={onClose}>Cancel</Key>
-      </>}>
-      <div className="open-hub" onKeyDown={(e) => {
-        const typing = (e.target as HTMLElement).tagName === "INPUT";
-        if (e.key === "Enter" && ok && (!typing || save)) { e.preventDefault(); done(); }
-      }}>
+    <Dialog
+      title={save ? `Save ${what} as` : `Open ${what}`}
+      tags={[ext]}
+      className="tall open-file"
+      onClose={onClose}
+      actions={
+        <>
+          <span className="open-file-hint">
+            {save
+              ? taken
+                ? `${fileName} is there: saving replaces it (the old one stays in the history)`
+                : `Saves into ${hub.name}; Malachite keeps the history`
+              : "Enter opens · Esc closes"}
+          </span>
+          <span className="grow" />
+          <Key kind={save && taken ? "danger" : "primary"} disabled={!ok} onClick={done}>
+            {save ? (taken ? "Replace" : "Save") : "Open"}
+          </Key>
+          <Key shortcut="Esc" onClick={onClose}>
+            Cancel
+          </Key>
+        </>
+      }
+    >
+      <div
+        className="open-hub"
+        onKeyDown={(e) => {
+          const typing = (e.target as HTMLElement).tagName === "INPUT";
+          if (e.key === "Enter" && ok && (!typing || save)) {
+            e.preventDefault();
+            done();
+          }
+        }}
+      >
         <div className="open-bar">
-          <span className="open-crumb"><HubMark size={14} /><b>{hub.name}</b>{` / ${where ? `${where.split("/").join(" / ")} /` : ""}`}</span>
-          <label className="well find"><Icon name="search" size={14} /><input aria-label="Find a file" placeholder="Find…" value={find} onChange={(e) => setFind(e.target.value)} /></label>
-          {nest ? <Segmented label="Show" value={view} onChange={setView} options={[{ value: "parent", label: nest.label }, { value: "folders", label: "Folders" }]} />
-            : !save && <Segmented label="Which files" value={all} onChange={setAll} options={[{ value: "opens", label: kinds ?? types.map((t) => `.${t}`).join(" "), hint: "Only what this app opens" }, { value: "all", label: "All files" }]} />}
+          <span className="open-crumb">
+            <HubMark size={14} />
+            <b>{hub.name}</b>
+            {` / ${where ? `${where.split("/").join(" / ")} /` : ""}`}
+          </span>
+          <label className="well find">
+            <Icon name="search" size={14} />
+            <input
+              aria-label="Find a file"
+              placeholder="Find…"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+          </label>
+          {nest ? (
+            <Segmented
+              label="Show"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "parent", label: nest.label },
+                { value: "folders", label: "Folders" },
+              ]}
+            />
+          ) : (
+            !save && (
+              <Segmented
+                label="Which files"
+                value={all}
+                onChange={setAll}
+                options={[
+                  {
+                    value: "opens",
+                    label: kinds ?? types.map((t) => `.${t}`).join(" "),
+                    hint: "Only what this app opens",
+                  },
+                  { value: "all", label: "All files" },
+                ]}
+              />
+            )
+          )}
         </div>
         <div className="open-body">
           <div className="open-tree" onDoubleClick={done}>
-            {failed ? <p className="files-empty bad">Can't read {hub.name}: {failed}</p>
-              : !entries ? <p className="files-empty"><Spinner size={14} /> Reading {hub.name}</p>
-              : nest && view === "parent" ? <Nested entries={entries} types={types} find={find} orphans={nest.orphans} active={sel?.path} empty={empty} onPick={pickRow} />
-              : <FileTree entries={save && !find ? pickable(entries, types, true).filter((e) => e.kind === "folder" || opens(e.name, types)) : rows}
-                  active={sel?.path} ariaLabel={`Files in ${hub.name}`} menu={() => []} labels={{ empty }}
-                  actions={{ onOpen: pickRow, onFolder: save ? (e) => { setFolder(e.path); setSel(null); } : undefined }} />}
+            {failed ? (
+              <p className="files-empty bad">
+                Can't read {hub.name}: {failed}
+              </p>
+            ) : !entries ? (
+              <p className="files-empty">
+                <Spinner size={14} /> Reading {hub.name}
+              </p>
+            ) : nest && view === "parent" ? (
+              <Nested
+                entries={entries}
+                types={types}
+                find={find}
+                orphans={nest.orphans}
+                active={sel?.path}
+                empty={empty}
+                onPick={pickRow}
+              />
+            ) : (
+              <FileTree
+                entries={
+                  save && !find
+                    ? pickable(entries, types, true).filter((e) => e.kind === "folder" || opens(e.name, types))
+                    : rows
+                }
+                active={sel?.path}
+                ariaLabel={`Files in ${hub.name}`}
+                menu={() => []}
+                labels={{ empty }}
+                actions={{
+                  onOpen: pickRow,
+                  onFolder: save
+                    ? (e) => {
+                        setFolder(e.path);
+                        setSel(null);
+                      }
+                    : undefined,
+                }}
+              />
+            )}
           </div>
           <aside className="open-prev">
-            {save ? <>
-              <b>Save in</b>
-              <small>{hub.name}/{folder}</small>
-              <label className="well save-name"><input aria-label="File name" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
-              {fileName && fileName !== name.trim() && <small>saves as {fileName}</small>}
-              {/[\\/]/.test(name) && <small className="bad">A name can't hold / or \: pick the folder in the tree</small>}
-            </> : sel ? <>
-              <b>{sel.name}</b>
-              {ok && rest.describe?.(sel)}
-              {sel.warn && <small className="open-warn"><Icon name="warning" size={12} />{sel.warn}</small>}
-              <small>{ok ? `in ${hub.name}/${where}` : `Not ${what}: this opens ${ext} only`}</small>
-            </> : <p className="muted">Pick {what}</p>}
+            {save ? (
+              <>
+                <b>Save in</b>
+                <small>
+                  {hub.name}/{folder}
+                </small>
+                <label className="well save-name">
+                  <input aria-label="File name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+                </label>
+                {fileName && fileName !== name.trim() && <small>saves as {fileName}</small>}
+                {/[\\/]/.test(name) && (
+                  <small className="bad">A name can't hold / or \: pick the folder in the tree</small>
+                )}
+              </>
+            ) : sel ? (
+              <>
+                <b>{sel.name}</b>
+                {ok && rest.describe?.(sel)}
+                {sel.warn && (
+                  <small className="open-warn">
+                    <Icon name="warning" size={12} />
+                    {sel.warn}
+                  </small>
+                )}
+                <small>{ok ? `in ${hub.name}/${where}` : `Not ${what}: this opens ${ext} only`}</small>
+              </>
+            ) : (
+              <p className="muted">Pick {what}</p>
+            )}
           </aside>
         </div>
       </div>
@@ -268,8 +556,22 @@ function Pick({ mode, what, types, hub, list, kinds, onClose, ...rest }: PickPro
 }
 
 /** The "By station" view: each parent with its children under it (their folder at the right), then the orphans. */
-function Nested({ entries, types, find, orphans, active, empty, onPick }: {
-  entries: readonly FileEntry[]; types: readonly string[]; find: string; orphans: string; active?: string; empty: string; onPick: (e: FileEntry) => void;
+function Nested({
+  entries,
+  types,
+  find,
+  orphans,
+  active,
+  empty,
+  onPick,
+}: {
+  entries: readonly FileEntry[];
+  types: readonly string[];
+  find: string;
+  orphans: string;
+  active?: string;
+  empty: string;
+  onPick: (e: FileEntry) => void;
 }) {
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
   const g = byParent(entries, types, find);
@@ -278,28 +580,80 @@ function Nested({ entries, types, find, orphans, active, empty, onPick }: {
     const side = [e.badge, folderOf(e.path) && `${folderOf(e.path)}/`].filter(Boolean).join(" · ");
     const { icon, tone } = fileIconFor(e.name, "file");
     return (
-      <button key={e.path} type="button" role="treeitem" aria-selected={e.path === active} aria-expanded={kids ? open : undefined}
-        className={`file-row${e.path === active ? " on" : ""}`} style={{ paddingLeft: 8 + depth * 14 }} title={e.path}
-        onClick={() => onPick(e)} onKeyDown={(k) => {
+      <button
+        key={e.path}
+        type="button"
+        role="treeitem"
+        aria-selected={e.path === active}
+        aria-expanded={kids ? open : undefined}
+        className={`file-row${e.path === active ? " on" : ""}`}
+        style={{ paddingLeft: 8 + depth * 14 }}
+        title={e.path}
+        onClick={() => onPick(e)}
+        onKeyDown={(k) => {
           if (kids && (k.key === "ArrowRight" || k.key === "ArrowLeft")) {
             k.preventDefault();
-            setShut((s) => { const n = new Set(s); if (k.key === "ArrowLeft") n.add(e.path); else n.delete(e.path); return n; });
+            setShut((s) => {
+              const n = new Set(s);
+              if (k.key === "ArrowLeft") n.add(e.path);
+              else n.delete(e.path);
+              return n;
+            });
           }
-        }}>
-        <span className="caret" onClick={kids ? (c) => { c.stopPropagation(); setShut((s) => { const n = new Set(s); if (open) n.add(e.path); else n.delete(e.path); return n; }); } : undefined}>
+        }}
+      >
+        <span
+          className="caret"
+          onClick={
+            kids
+              ? (c) => {
+                  c.stopPropagation();
+                  setShut((s) => {
+                    const n = new Set(s);
+                    if (open) n.add(e.path);
+                    else n.delete(e.path);
+                    return n;
+                  });
+                }
+              : undefined
+          }
+        >
           {!!kids && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
         </span>
-        <span className="file-icon">{e.glyph ?? <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}><Icon name={icon} /></span>}</span>
+        <span className="file-icon">
+          {e.glyph ?? (
+            <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
+              <Icon name={icon} />
+            </span>
+          )}
+        </span>
         <span className="nm">{e.name}</span>
-        {e.warn ? <span className="file-warn" title={e.warn}><Icon name="warning" size={12} />{e.warn}</span> : <span className="k">{side}</span>}
+        {e.warn ? (
+          <span className="file-warn" title={e.warn}>
+            <Icon name="warning" size={12} />
+            {e.warn}
+          </span>
+        ) : (
+          <span className="k">{side}</span>
+        )}
       </button>
     );
   };
   return (
     <div className="files-tree" role="tree" aria-label="By parent">
       {!g.parents.length && !g.orphans.length && <p className="files-empty">{empty}</p>}
-      {g.parents.map(({ entry, children }) => [row(entry, 0, children.length), ...(shut.has(entry.path) ? [] : children.map((c) => row(c, 1)))])}
-      {g.orphans.length > 0 && <><div className="files-group" role="presentation">{orphans}</div>{g.orphans.map((e) => row(e, 1))}</>}
+      {g.parents.map(({ entry, children }) => [
+        row(entry, 0, children.length),
+        ...(shut.has(entry.path) ? [] : children.map((c) => row(c, 1))),
+      ])}
+      {g.orphans.length > 0 && (
+        <>
+          <div className="files-group" role="presentation">
+            {orphans}
+          </div>
+          {g.orphans.map((e) => row(e, 1))}
+        </>
+      )}
     </div>
   );
 }

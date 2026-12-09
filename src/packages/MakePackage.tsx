@@ -8,7 +8,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Toast } from "../Toasts.tsx";
 import { kitToast } from "../catalogue.ts";
 import { MakePackageDialog, type MakeFile } from "./MakePackageDialog.tsx";
-import { defaultLicence, makeAddedFiles, makeBecomesOf, makeFilesOf, makeTakenFrom, packageNameWhy, type MakeDry } from "./make.ts";
+import {
+  defaultLicence,
+  makeAddedFiles,
+  makeBecomesOf,
+  makeFilesOf,
+  makeTakenFrom,
+  packageNameWhy,
+  type MakeDry,
+} from "./make.ts";
 
 /** What the flow asks of the app's server: each runs the CLI on this computer. */
 export type MakeCalls = {
@@ -32,10 +40,37 @@ type Show = (t: Omit<Toast, "id"> & { id?: number }) => number;
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** A name the CLI takes: what the dry run is asked with until yours is one. */
 const askName = (n: string) => (packageNameWhy(n) === null ? n : "package");
-const recall = (key: string) => { try { return localStorage.getItem(key) || undefined; } catch { return undefined; } };
-const keep = (key: string, folder: string) => { try { localStorage.setItem(key, folder); } catch { /* a private window */ } };
+const recall = (key: string) => {
+  try {
+    return localStorage.getItem(key) || undefined;
+  } catch {
+    return undefined;
+  }
+};
+const keep = (key: string, folder: string) => {
+  try {
+    localStorage.setItem(key, folder);
+  } catch {
+    /* a private window */
+  }
+};
 
-export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, licenceHint, needs = [], calls, show, pickFolder, folderKey, onMade, onClose }: {
+export function MakePackage({
+  paths,
+  root,
+  hub,
+  pick = false,
+  apps = {},
+  lead,
+  licenceHint,
+  needs = [],
+  calls,
+  show,
+  pickFolder,
+  folderKey,
+  onMade,
+  onClose,
+}: {
   /** The chosen files, as the app's server takes them (paths in the folder or hub). */
   paths: string[];
   /** The folder or hub's folder on this computer: the dry run's paths are under it. */
@@ -68,7 +103,7 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
   const [name, setName] = useState("");
   const [dry, setDry] = useState<MakeDry | null>(null);
   const [files, setFiles] = useState<MakeFile[]>(paths.map((p) => ({ path: p, takes: null, chosen: false })));
-  const [licence, setLicence] = useState<string | null>(null);  // null: what the kinds start with
+  const [licence, setLicence] = useState<string | null>(null); // null: what the kinds start with
   const [where, setWhere] = useState<"hub" | "folder">(hub ? "hub" : "folder");
   const [folder, setFolder] = useState(() => recall(folderKey));
   const [installNow, setInstallNow] = useState(true);
@@ -79,28 +114,45 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
   // opens empty with Add files… (Malachite QA N4: not "Can't read the files" over make's "no files to make it from")
   useEffect(() => {
     if (!paths.length) return;
-    calls.make({ name: "package", files: paths, dry: true }).then((d) => setFiles(makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f))),
-      (e) => show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })));
-  }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+    calls.make({ name: "package", files: paths, dry: true }).then(
+      (d) => setFiles(makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f))),
+      (e) => show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })),
+    );
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // what it becomes, named as make names it: asked again as the name and the files change; only the latest answer counts
   const asked = useRef(0);
   useEffect(() => {
     const n = ++asked.current;
     if (!chosen.length) return void setDry(null);
-    const t = setTimeout(() => void calls.make({ name: askName(name), files: chosen, dry: true }).then((d) => { if (n === asked.current) setDry(d); }, () => {}), 250);
+    const t = setTimeout(
+      () =>
+        void calls.make({ name: askName(name), files: chosen, dry: true }).then(
+          (d) => {
+            if (n === asked.current) setDry(d);
+          },
+          () => {},
+        ),
+      250,
+    );
     return () => clearTimeout(t);
-  }, [name, chosen.join("\n")]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [name, chosen.join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
   // Add files…: the folder's other files something takes, unticked, after the files listed
   const others = calls.others;
   const addFiles = async () => {
     try {
       const ask = (await others!()).filter((p) => !files.some((f) => f.path === p)).slice(0, 500);
-      if (ask.length) { const more = await calls.make({ name: "package", files: ask, dry: true }); setFiles((fs) => makeAddedFiles(fs, more, root)); }
+      if (ask.length) {
+        const more = await calls.make({ name: "package", files: ask, dry: true });
+        setFiles((fs) => makeAddedFiles(fs, more, root));
+      }
     } catch (e) {
       show(kitToast("kit.msg.make-files-unreadable", { error: words(e) }));
     }
   };
-  const becomes = useMemo(() => (dry ? makeBecomesOf({ ...dry, name: askName(name) }, files, root, apps) : []), [dry, files, name, root, apps]);
+  const becomes = useMemo(
+    () => (dry ? makeBecomesOf({ ...dry, name: askName(name) }, files, root, apps) : []),
+    [dry, files, name, root, apps],
+  );
   const kinds = [...new Set((dry?.addons ?? []).map((a) => a.kind))];
   const lic = licence ?? defaultLicence(kinds);
   const inHub = where === "hub" && !!hub;
@@ -120,18 +172,26 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
     const addons = made.addons ?? dry?.addons ?? [];
     const place = inHub ? `${hub}/packages/${name}` : made.folder;
     const addOns = (n: number) => `${n} add-on${n === 1 ? "" : "s"}`;
-    const n = addons.length || kinds.length, count = addOns(n);
+    const n = addons.length || kinds.length,
+      count = addOns(n);
     // the version make wrote, as its answer says (paperboat#375); an older CLI's says none, and none is assumed
-    const named = `${name}${made.version ? ` ${made.version}` : ""}`, pbpkg = `${name}${made.version ? `-${made.version}` : ""}.pbpkg`;
+    const named = `${name}${made.version ? ` ${made.version}` : ""}`,
+      pbpkg = `${name}${made.version ? `-${made.version}` : ""}.pbpkg`;
     const save = async () => {
       const to = await pickFolder(`Save ${pbpkg} in`);
       if (!to) return;
       const id = show({ ...kitToast("kit.msg.package-saving", { file: pbpkg }), state: "working" });
-      calls.pack(made.folder, to).then((line) => show({ id, ...kitToast("kit.msg.package-saved", { file: pbpkg, line }) }),
-        (e) => show({ id, ...kitToast("kit.msg.package-not-saved", { file: pbpkg, error: words(e) }) }));
+      calls.pack(made.folder, to).then(
+        (line) => show({ id, ...kitToast("kit.msg.package-saved", { file: pbpkg, line }) }),
+        (e) => show({ id, ...kitToast("kit.msg.package-not-saved", { file: pbpkg, error: words(e) }) }),
+      );
     };
     const actions = [
-      { label: "Show in Packages", run: () => void calls.openPackages().catch((e) => show(kitToast("kit.msg.launcher-not-opened", { error: words(e) }))) },
+      {
+        label: "Show in Packages",
+        run: () =>
+          void calls.openPackages().catch((e) => show(kitToast("kit.msg.launcher-not-opened", { error: words(e) }))),
+      },
       { label: "Save as .pbpkg…", run: () => void save() },
     ];
     if (!installNow) {
@@ -141,23 +201,65 @@ export function MakePackage({ paths, root, hub, pick = false, apps = {}, lead, l
     const id = show({ ...kitToast("kit.msg.package-making", { name, place }), state: "working" });
     let put: number | void;
     try {
-      put = await calls.install(made.folder, (line) => show({ id, ...kitToast("kit.msg.package-installing", { name, place, line }), state: "working" }));
+      put = await calls.install(made.folder, (line) =>
+        show({ id, ...kitToast("kit.msg.package-installing", { name, place, line }), state: "working" }),
+      );
     } catch (e) {
-      show({ id, ...kitToast("kit.msg.package-not-installed", { name: named, place, error: words(e).split("\n")[0] }), actions });
+      show({
+        id,
+        ...kitToast("kit.msg.package-not-installed", { name: named, place, error: words(e).split("\n")[0] }),
+        actions,
+      });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
     // what install says it put in, never the dry run's count: an add-on it skipped or left waiting isn't in (QA on 0.3.1)
-    if (put === 0) show({ id, ...kitToast("kit.msg.package-no-addon", { name: named, place, package: name }), actions });
-    else show({ id, ...kitToast("kit.msg.package-installed", { name: named, place, count: typeof put === "number" ? addOns(put) : count }), actions });
+    if (put === 0)
+      show({ id, ...kitToast("kit.msg.package-no-addon", { name: named, place, package: name }), actions });
+    else
+      show({
+        id,
+        ...kitToast("kit.msg.package-installed", {
+          name: named,
+          place,
+          count: typeof put === "number" ? addOns(put) : count,
+        }),
+        actions,
+      });
     onMade?.({ name, folder: made.folder, addons, installed: put !== 0 });
   };
 
   return (
-    <MakePackageDialog files={files} onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
-      onAddFiles={others ? () => void addFiles() : undefined} launcher={pick}
-      lead={lead} name={name} onName={setName} taken={makeTakenFrom(dry, askName(name) === name ? name : "")} becomes={becomes} needs={needs} licence={lic} onLicence={setLicence}
-      licenceHint={licenceHint?.(kinds)} hub={hub} where={inHub ? "hub" : "folder"} onWhere={setWhere} folder={folder}
-      onPickFolder={() => void pickFolder("Where to make the package").then((f) => { if (f) { setFolder(f); setWhere("folder"); } })}
-      installNow={installNow} onInstallNow={setInstallNow} busy={busy} onMake={() => void make()} onClose={onClose} />
+    <MakePackageDialog
+      files={files}
+      onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
+      onAddFiles={others ? () => void addFiles() : undefined}
+      launcher={pick}
+      lead={lead}
+      name={name}
+      onName={setName}
+      taken={makeTakenFrom(dry, askName(name) === name ? name : "")}
+      becomes={becomes}
+      needs={needs}
+      licence={lic}
+      onLicence={setLicence}
+      licenceHint={licenceHint?.(kinds)}
+      hub={hub}
+      where={inHub ? "hub" : "folder"}
+      onWhere={setWhere}
+      folder={folder}
+      onPickFolder={() =>
+        void pickFolder("Where to make the package").then((f) => {
+          if (f) {
+            setFolder(f);
+            setWhere("folder");
+          }
+        })
+      }
+      installNow={installNow}
+      onInstallNow={setInstallNow}
+      busy={busy}
+      onMake={() => void make()}
+      onClose={onClose}
+    />
   );
 }

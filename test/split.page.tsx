@@ -12,9 +12,28 @@ function Page() {
   const [size, setSize] = useState(400);
   return (
     <div style={{ display: "flex", height: "100vh" }}>
-      <Split sized="end" size={hidden ? 38 : size} defaultSize={400} min={320} otherMin={320} onSize={setSize} onHidden={() => setHidden(true)} label="Figure width">
+      <Split
+        sized="end"
+        size={hidden ? 38 : size}
+        defaultSize={400}
+        min={320}
+        otherMin={320}
+        onSize={setSize}
+        onHidden={() => setHidden(true)}
+        label="Figure width"
+      >
         <section className="panel ed">the editor</section>
-        <Panel name="Figure" side="right" hidden={hidden} onHidden={setHidden} icon="file-media" width={size} className="figp">a figure</Panel>
+        <Panel
+          name="Figure"
+          side="right"
+          hidden={hidden}
+          onHidden={setHidden}
+          icon="file-media"
+          width={size}
+          className="figp"
+        >
+          a figure
+        </Panel>
       </Split>
     </div>
   );

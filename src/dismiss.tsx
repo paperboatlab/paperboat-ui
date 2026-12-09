@@ -80,7 +80,10 @@ export function useDismiss(
 export function useFocusReturn(root?: RefObject<HTMLElement | null>) {
   const opener = useRef<{ root?: RefObject<HTMLElement | null>; el: HTMLElement | null } | null>(null);
   if (!opener.current || opener.current.root !== root) {
-    opener.current = { root, el: typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null) };
+    opener.current = {
+      root,
+      el: typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+    };
   }
   useEffect(() => {
     const el = root?.current;

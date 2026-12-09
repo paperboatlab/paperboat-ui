@@ -10,11 +10,27 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 
 const dom = new JSDOM("<!doctype html><button id=opener>Edit</button><div id=r></div>", { pretendToBeVisual: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
 const out = path.join(import.meta.dirname, "../node_modules/.cache/dialog-full-test.mjs");
 await build({
-  stdin: { contents: 'export { Dialog } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents: 'export { Dialog } from "./src/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const { Dialog } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
@@ -24,26 +40,53 @@ const css = (await import("node:fs")).readFileSync(path.join(import.meta.dirname
 test("full: the whole window, the same modal dialog with its head; Esc and × close it, the focus comes back", async () => {
   const opener = document.getElementById("opener") as HTMLButtonElement;
   opener.focus();
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   let closed = 0;
-  const draw = (open: boolean) => root.render(open ? h(Dialog, {
-    title: "Edit phase.png", full: true, icon: h("svg", { className: "glyph" }), aside: "Save writes over the file; the original goes to the trash.",
-    onClose: () => { closed++; },
-  }, h("div", { className: "editor" }, h("button", { type: "button" }, "Save"))) : null);
+  const draw = (open: boolean) =>
+    root.render(
+      open
+        ? h(
+            Dialog,
+            {
+              title: "Edit phase.png",
+              full: true,
+              icon: h("svg", { className: "glyph" }),
+              aside: "Save writes over the file; the original goes to the trash.",
+              onClose: () => {
+                closed++;
+              },
+            },
+            h("div", { className: "editor" }, h("button", { type: "button" }, "Save")),
+          )
+        : null,
+    );
   await act(async () => draw(true));
-  const scrim = host.querySelector(".dialog-scrim")!, box = host.querySelector<HTMLElement>(".dialog")!;
+  const scrim = host.querySelector(".dialog-scrim")!,
+    box = host.querySelector<HTMLElement>(".dialog")!;
   assert.match(scrim.className, /\bfull\b/);
   assert.match(box.className, /\bdialog full\b/);
   assert.equal(box.getAttribute("role"), "dialog");
   assert.equal(box.getAttribute("aria-modal"), "true");
   assert.equal(box.getAttribute("aria-label"), "Edit phase.png");
   const head = box.querySelector(".dialog-head")!;
-  assert.deepEqual([...head.children].map((c) => c.getAttribute("class") || c.tagName.toLowerCase()), ["glyph", "h2", "grow", "dialog-aside", "remove"], "icon, title, then the note and × at the right");
-  assert.equal(head.querySelector(".dialog-aside")?.textContent, "Save writes over the file; the original goes to the trash.");
+  assert.deepEqual(
+    [...head.children].map((c) => c.getAttribute("class") || c.tagName.toLowerCase()),
+    ["glyph", "h2", "grow", "dialog-aside", "remove"],
+    "icon, title, then the note and × at the right",
+  );
+  assert.equal(
+    head.querySelector(".dialog-aside")?.textContent,
+    "Save writes over the file; the original goes to the trash.",
+  );
   assert.ok(box.contains(document.activeElement), "the focus goes in");
-  await act(async () => { document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await act(async () => {
+    document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
   assert.equal(closed, 1, "Esc");
-  await act(async () => { head.querySelector<HTMLElement>(".remove")!.click(); });
+  await act(async () => {
+    head.querySelector<HTMLElement>(".remove")!.click();
+  });
   assert.equal(closed, 2, "×");
   await act(async () => draw(false));
   assert.equal(document.activeElement, opener, "back on what opened it");
@@ -51,7 +94,8 @@ test("full: the whole window, the same modal dialog with its head; Esc and × cl
 });
 
 test("a plain dialog has no full class, icon or note", async () => {
-  const host = document.getElementById("r")!, root = createRoot(host);
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
   await act(async () => root.render(h(Dialog, { title: "Remove?", onClose: () => {} }, h("p", null, "Sure?"))));
   assert.doesNotMatch(host.querySelector(".dialog-scrim")!.className, /full/);
   assert.equal(host.querySelector(".dialog-aside"), null);

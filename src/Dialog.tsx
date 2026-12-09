@@ -8,7 +8,21 @@ import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useHelpId } from "./HelpScope.tsx";
 import { RemoveKey } from "./Key.tsx";
 
-export function Dialog({ help, title, tags = [], wide, full, icon, aside, wait, className = "", onClose, actions, foot, children }: {
+export function Dialog({
+  help,
+  title,
+  tags = [],
+  wide,
+  full,
+  icon,
+  aside,
+  wait,
+  className = "",
+  onClose,
+  actions,
+  foot,
+  children,
+}: {
   title: string;
   /** Its help id (F1 opens its page in the docs); else the one a HelpScope around it gives. */
   help?: string;
@@ -33,23 +47,41 @@ export function Dialog({ help, title, tags = [], wide, full, icon, aside, wait, 
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const scoped = useHelpId();   // always called: a hook can't hide behind `help ??`
+  const scoped = useHelpId(); // always called: a hook can't hide behind `help ??`
   const id = help ?? scoped;
   useDismiss(box, () => onClose(), { outside: !wait });
   useFocusReturn(box);
   return (
     <div className={`dialog-scrim${full ? " full" : ""}`} data-own-keys>
-      <div ref={box} className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={title} data-help={id}>
+      <div
+        ref={box}
+        className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-help={id}
+      >
         <header className="dialog-head">
           {icon}
           <h2>{title}</h2>
-          {tags.filter((t): t is string => !!t).map((t) => <span key={t} className="tag">{t}</span>)}
+          {tags
+            .filter((t): t is string => !!t)
+            .map((t) => (
+              <span key={t} className="tag">
+                {t}
+              </span>
+            ))}
           <span className="grow" />
           {aside && <small className="dialog-aside">{aside}</small>}
           {!wait && <RemoveKey label="Close" onClick={onClose} />}
         </header>
         {children}
-        {(actions || foot) && <div className="dialog-actions">{foot && <span className="dialog-foot">{foot}</span>}{actions}</div>}
+        {(actions || foot) && (
+          <div className="dialog-actions">
+            {foot && <span className="dialog-foot">{foot}</span>}
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   );

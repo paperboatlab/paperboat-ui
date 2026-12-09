@@ -8,8 +8,13 @@ export type GitKind = "add" | "mod" | "del";
 
 class GitMark extends GutterMarker {
   readonly kind: GitKind;
-  constructor(kind: GitKind) { super(); this.kind = kind; }
-  eq(other: GitMark) { return other.kind === this.kind; }
+  constructor(kind: GitKind) {
+    super();
+    this.kind = kind;
+  }
+  eq(other: GitMark) {
+    return other.kind === this.kind;
+  }
   toDOM() {
     const el = document.createElement("span");
     el.className = `cm-git-${this.kind}`;
@@ -48,7 +53,13 @@ export function gitGutter(base: string) {
     markers(view: EditorView) {
       const doc = view.state.doc;
       if (cache?.doc !== doc) {
-        cache = { doc, set: RangeSet.of(gitMarks(a, doc).map(([n, kind]) => MARKS[kind].range(doc.line(n).from)), true) };
+        cache = {
+          doc,
+          set: RangeSet.of(
+            gitMarks(a, doc).map(([n, kind]) => MARKS[kind].range(doc.line(n).from)),
+            true,
+          ),
+        };
       }
       return cache.set;
     },

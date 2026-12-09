@@ -27,7 +27,8 @@ export function wireMismatch(from: PortDef, to: PortDef): string | null {
     for (let i = 0; i < count; i++) {
       const fromUnit = from.components?.[i]?.unit || from.unit;
       const toUnit = to.components?.[i]?.unit || to.unit;
-      if (fromUnit && toUnit && fromUnit !== toUnit) return `carries vector component ${i} in ${fromUnit} into a port in ${toUnit}`;
+      if (fromUnit && toUnit && fromUnit !== toUnit)
+        return `carries vector component ${i} in ${fromUnit} into a port in ${toUnit}`;
     }
   } else if (from.unit && to.unit && from.unit !== to.unit) return `carries ${from.unit} into a port in ${to.unit}`;
   return null;
@@ -65,7 +66,10 @@ export type Placed = { port: PortDef; dir: "in" | "out" };
  * names no port is skipped, so a layout survives its block type losing a port.
  */
 export function placePorts(def: BlockDef, sides: PortSides | undefined): Record<Side, Placed[]> {
-  const all: Placed[] = [...def.inputs.map((port) => ({ port, dir: "in" as const })), ...def.outputs.map((port) => ({ port, dir: "out" as const }))];
+  const all: Placed[] = [
+    ...def.inputs.map((port) => ({ port, dir: "in" as const })),
+    ...def.outputs.map((port) => ({ port, dir: "out" as const })),
+  ];
   const out: Record<Side, Placed[]> = { left: [], right: [], top: [], bottom: [] };
   const placed = new Set<Placed>();
   for (const side of SIDES)
@@ -93,7 +97,13 @@ export const portOffset = (n: number, i: number, length: number) => length / 2 +
  * The layout with port `id` moved to `side`, `index`th among the other ports there.
  * undefined when that is the default layout, so a block whose ports are all home saves no `ports`.
  */
-export function movePort(def: BlockDef, sides: PortSides | undefined, id: string, side: Side, index: number): PortSides | undefined {
+export function movePort(
+  def: BlockDef,
+  sides: PortSides | undefined,
+  id: string,
+  side: Side,
+  index: number,
+): PortSides | undefined {
   const lists = without(placePorts(def, sides), id);
   lists[side].splice(Math.max(0, Math.min(index, lists[side].length)), 0, id);
   return tidy(def, lists);
@@ -107,7 +117,10 @@ export function resetPort(def: BlockDef, sides: PortSides | undefined, id: strin
 }
 
 const without = (placed: Record<Side, Placed[]>, id: string) =>
-  Object.fromEntries(SIDES.map((s) => [s, placed[s].map((e) => e.port.id).filter((x) => x !== id)])) as Record<Side, string[]>;
+  Object.fromEntries(SIDES.map((s) => [s, placed[s].map((e) => e.port.id).filter((x) => x !== id)])) as Record<
+    Side,
+    string[]
+  >;
 
 function tidy(def: BlockDef, lists: Record<Side, string[]>): PortSides | undefined {
   const home = without(placePorts(def, undefined), "");
@@ -117,7 +130,9 @@ function tidy(def: BlockDef, lists: Record<Side, string[]>): PortSides | undefin
 
 /** The signs in a `signs` param, one per input: + is 1, - (or −) is −1, else skipped; at most 26; none reads as "++". Mirrors the engine's parse_signs. */
 export function parseSigns(text: ParamValue | undefined): number[] {
-  const signs = [...String(text ?? "")].flatMap((c) => (c === "+" ? [1] : c === "-" || c === "\u2212" ? [-1] : [])).slice(0, 26);
+  const signs = [...String(text ?? "")]
+    .flatMap((c) => (c === "+" ? [1] : c === "-" || c === "\u2212" ? [-1] : []))
+    .slice(0, 26);
   return signs.length ? signs : [1, 1];
 }
 
@@ -147,9 +162,33 @@ export function signOf(def: BlockDef, params: Record<string, ParamValue>, i: num
 }
 
 const BUILTINS = new Set([
-  "pi", "e", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
-  "sinh", "cosh", "tanh", "exp", "log", "log10", "sqrt", "abs",
-  "floor", "ceil", "round", "sign", "frac", "min", "max", "clamp", "mod", "pow",
+  "pi",
+  "e",
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "atan2",
+  "sinh",
+  "cosh",
+  "tanh",
+  "exp",
+  "log",
+  "log10",
+  "sqrt",
+  "abs",
+  "floor",
+  "ceil",
+  "round",
+  "sign",
+  "frac",
+  "min",
+  "max",
+  "clamp",
+  "mod",
+  "pow",
 ]);
 
 /**
@@ -177,17 +216,31 @@ export function parseInputs(text: ParamValue | undefined): string[] {
 export function parseNames(text: ParamValue | undefined, reserved: string[] = []): string[] {
   const out: string[] = [];
   for (const name of String(text ?? "").split(/[\s,]+/))
-    if (/^[A-Za-z_]\w*$/.test(name) && !out.includes(name) && !reserved.includes(name) && out.length < 64) out.push(name);
+    if (/^[A-Za-z_]\w*$/.test(name) && !out.includes(name) && !reserved.includes(name) && out.length < 64)
+      out.push(name);
   return out;
 }
 
 /** `names` as the ports of one side (units by position from `units`; "-" is none), and the first vector port of the other side with one component per name. */
-function namePorts(side: PortDef[], other: PortDef[], text: ParamValue | undefined, unitText: ParamValue | undefined): [PortDef[], PortDef[]] {
-  const names = parseNames(text, other.map((p) => p.id));
-  const units = String(unitText ?? "").split(/[\s,]+/).filter(Boolean);
+function namePorts(
+  side: PortDef[],
+  other: PortDef[],
+  text: ParamValue | undefined,
+  unitText: ParamValue | undefined,
+): [PortDef[], PortDef[]] {
+  const names = parseNames(
+    text,
+    other.map((p) => p.id),
+  );
+  const units = String(unitText ?? "")
+    .split(/[\s,]+/)
+    .filter(Boolean);
   const proto = side[0] ?? { id: "a" };
   const unitOf = (i: number) => (units[i] && units[i] !== "-" ? units[i] : undefined);
-  const ports = names.map((id, i) => { const { unit: _, ...rest } = proto; return unitOf(i) ? { ...rest, id, unit: unitOf(i) } : { ...rest, id }; });
+  const ports = names.map((id, i) => {
+    const { unit: _, ...rest } = proto;
+    return unitOf(i) ? { ...rest, id, unit: unitOf(i) } : { ...rest, id };
+  });
   const v = other.findIndex((p) => p.type === "vector" || p.type === "numbers");
   if (v < 0) return [ports, other];
   const components = names.map((id, i) => (unitOf(i) ? { id, unit: unitOf(i) } : { id }));
@@ -216,10 +269,16 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
       const countVal = typeof raw === "number" ? Number(raw) : 2;
       const count = Math.max(1, Math.min(26, Math.floor(countVal)));
       const proto = def.inputs[0] ?? { id: "a" };
-      out = { ...out, inputs: Array.from({ length: count }, (_, i) => ({ ...proto, id: String.fromCharCode(97 + i) })) };
+      out = {
+        ...out,
+        inputs: Array.from({ length: count }, (_, i) => ({ ...proto, id: String.fromCharCode(97 + i) })),
+      };
     } else {
       const proto = def.inputs[0] ?? { id: "a" };
-      out = { ...out, inputs: parseSigns(params[def.ports_from]).map((_, i) => ({ ...proto, id: String.fromCharCode(97 + i) })) };
+      out = {
+        ...out,
+        inputs: parseSigns(params[def.ports_from]).map((_, i) => ({ ...proto, id: String.fromCharCode(97 + i) })),
+      };
     }
   }
   if (def.inputs_from) {
@@ -228,8 +287,6 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
   }
   return out;
 }
-
-
 
 /** One end of a wire, for `connectError`: a connector port of an icon, or a legacy signal port. */
 export type WireEnd = { kind: ConnectorDef["kind"]; cls: string; inside?: boolean };
@@ -252,7 +309,8 @@ const family = (c: string) => (/^(Positive|Negative)Pin$/.test(c) ? "Pin" : c.re
  * join output to input, never input to input; an inside connector of a composite connects through.
  */
 export function connectError(from: WireEnd, to: WireEnd): string | null {
-  const name = (e: WireEnd) => (e.kind === "acausal" ? `a ${e.cls}` : e.kind === "input" || e.kind === "output" ? `an ${e.kind}` : `a ${e.cls}`);
+  const name = (e: WireEnd) =>
+    e.kind === "acausal" ? `a ${e.cls}` : e.kind === "input" || e.kind === "output" ? `an ${e.kind}` : `a ${e.cls}`;
   if (from.kind === "expandable" || to.kind === "expandable") return "an expandable connector cannot be wired yet";
   if (from.kind === "acausal" || to.kind === "acausal") {
     if (from.kind !== to.kind) {
@@ -275,8 +333,7 @@ export type PlacedIconPort = { port: IconPort; at: number; hidden: boolean; coun
 const truthy = (v: ParamValue | undefined) => v !== undefined && v !== false && v !== 0 && v !== "" && v !== "false";
 
 /** Whether a block's view.icon declares explicit connector ports; if absent, compact plates use signal ports. */
-export const hasIconPorts = (icon: IconDef | undefined): boolean =>
-  Boolean(icon?.ports && icon.ports.length > 0);
+export const hasIconPorts = (icon: IconDef | undefined): boolean => Boolean(icon?.ports && icon.ports.length > 0);
 
 /**
  * An icon's ports as its params make them. A port whose `if` param is false is hidden and the
@@ -288,7 +345,12 @@ export function placeIconPorts(icon: IconDef, params: Record<string, ParamValue>
   const hidden = (p: IconPort) => p.if !== undefined && !truthy(params[p.if]);
   const out: PlacedIconPort[] = ports.map((port) => {
     const n = port.array === undefined ? undefined : Number(params[port.array]);
-    return { port, at: port.at, hidden: hidden(port), ...(n !== undefined && Number.isFinite(n) ? { count: Math.max(0, Math.floor(n)) } : {}) };
+    return {
+      port,
+      at: port.at,
+      hidden: hidden(port),
+      ...(n !== undefined && Number.isFinite(n) ? { count: Math.max(0, Math.floor(n)) } : {}),
+    };
   });
   for (const side of SIDES) {
     const here = out.filter((e) => e.port.side === side);
@@ -303,9 +365,14 @@ export function placeIconPorts(icon: IconDef, params: Record<string, ParamValue>
 export function connectorHint(id: string, c: ConnectorDef | undefined): string {
   if (!c) return id;
   const names = (l?: { id: string; unit: string }[]) => (l ?? []).map((x) => `${x.id} (${x.unit})`).join(", ");
-  const parts = [["potential", c.potential], ["flow", c.flow], ["stream", c.stream]].flatMap(([k, l]) => (names(l as never) ? [`${k}: ${names(l as never)}`] : []));
+  const parts = [
+    ["potential", c.potential],
+    ["flow", c.flow],
+    ["stream", c.stream],
+  ].flatMap(([k, l]) => (names(l as never) ? [`${k}: ${names(l as never)}`] : []));
   return [id, ...parts].join("\n");
 }
 
 /** A wire's look class from its connector: weight in tenths, `d` when dashed. Causal wires are "signal". */
-export const netWireType = (c: ConnectorDef | undefined): string => (!c || c.kind !== "acausal" ? "signal" : `net-${Math.round(c.weight * 10)}${c.dash === "dashed" ? "d" : ""}`);
+export const netWireType = (c: ConnectorDef | undefined): string =>
+  !c || c.kind !== "acausal" ? "signal" : `net-${Math.round(c.weight * 10)}${c.dash === "dashed" ? "d" : ""}`;

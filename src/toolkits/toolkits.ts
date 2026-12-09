@@ -27,7 +27,12 @@ export interface Toolkit {
 }
 
 /** A repository's URL as a tag says it: no scheme, no `.git`. */
-export const shortRepo = (url: string) => url.replace(/^[a-z+]+:\/\//, "").replace(/^git@([^:]+):/, "$1/").replace(/\.git$/, "").replace(/\/$/, "");
+export const shortRepo = (url: string) =>
+  url
+    .replace(/^[a-z+]+:\/\//, "")
+    .replace(/^git@([^:]+):/, "$1/")
+    .replace(/\.git$/, "")
+    .replace(/\/$/, "");
 
 /** The repository's page: its URL without `.git`. */
 export const repoPage = (url: string) => url.replace(/\.git$/, "");
@@ -44,7 +49,8 @@ export function toolkitGroups<T extends Pick<Toolkit, "group">>(toolkits: T[]): 
 }
 
 /** What the pill says: the work going on, else installed or available. */
-export const toolkitState = (t: Pick<Toolkit, "installed" | "busy">) => t.busy ?? (t.installed ? "installed" : "available");
+export const toolkitState = (t: Pick<Toolkit, "installed" | "busy">) =>
+  t.busy ?? (t.installed ? "installed" : "available");
 
 export type CardBox = { left: number; top: number; right: number; bottom: number };
 

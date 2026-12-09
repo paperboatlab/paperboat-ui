@@ -9,11 +9,27 @@ import { JSDOM } from "jsdom";
 import { copiedToast, failedToast } from "../src/toast.ts";
 import type { useToasts as UseToasts } from "../src/Toasts.tsx";
 const dom = new JSDOM("<!doctype html><div id=r></div>");
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, getComputedStyle: dom.window.getComputedStyle, IS_REACT_ACT_ENVIRONMENT: true });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  getComputedStyle: dom.window.getComputedStyle,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
 const out = path.join(import.meta.dirname, "../node_modules/.cache/toast-helpers-test.mjs");
 await build({
-  stdin: { contents: 'export { useToasts, Toasts, Notifications } from "./src/Toasts.tsx"; export { DocsScope } from "./src/HelpScope.tsx"; export { kitToast } from "./src/catalogue.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
-  bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
+  stdin: {
+    contents:
+      'export { useToasts, Toasts, Notifications } from "./src/Toasts.tsx"; export { DocsScope } from "./src/HelpScope.tsx"; export { kitToast } from "./src/catalogue.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
 });
 const kit = await import(pathToFileURL(out).href);
 const { useToasts }: { useToasts: typeof UseToasts } = kit;
@@ -21,30 +37,78 @@ const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 test("a failure says what failed in the error's words; a copy says what was copied, cut at 80", () => {
-  assert.deepEqual(failedToast(new Error("no such file")), { title: "Couldn't do that", detail: "no such file", state: "failed", msg: "kit.msg.failed" });
-  assert.deepEqual(failedToast("offline", "Couldn't save"), { title: "Couldn't save", detail: "offline", state: "failed" });
-  assert.deepEqual(failedToast({ message: "from a server" }), { title: "Couldn't do that", detail: "from a server", state: "failed", msg: "kit.msg.failed" });
-  assert.deepEqual(copiedToast("notes/a.md", "Path"), { title: "Path copied", detail: "notes/a.md", state: "done", msg: "kit.msg.copied" });
+  assert.deepEqual(failedToast(new Error("no such file")), {
+    title: "Couldn't do that",
+    detail: "no such file",
+    state: "failed",
+    msg: "kit.msg.failed",
+  });
+  assert.deepEqual(failedToast("offline", "Couldn't save"), {
+    title: "Couldn't save",
+    detail: "offline",
+    state: "failed",
+  });
+  assert.deepEqual(failedToast({ message: "from a server" }), {
+    title: "Couldn't do that",
+    detail: "from a server",
+    state: "failed",
+    msg: "kit.msg.failed",
+  });
+  assert.deepEqual(copiedToast("notes/a.md", "Path"), {
+    title: "Path copied",
+    detail: "notes/a.md",
+    state: "done",
+    msg: "kit.msg.copied",
+  });
   assert.equal(copiedToast("x".repeat(100), "Link").detail, `${"x".repeat(80)}…`);
 });
 
 test("useToasts' fail and copy show those toasts; a clipboard that refuses fails", async () => {
   let toasts!: ReturnType<typeof useToasts>;
-  function Probe() { toasts = useToasts(); return null; }
+  function Probe() {
+    toasts = useToasts();
+    return null;
+  }
   const root = createRoot(document.getElementById("r")!);
   await act(async () => root.render(h(Probe)));
   const written: string[] = [];
   let refuse = false;
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: async (t: string) => { if (refuse) throw new Error("not allowed"); written.push(t); } } } });
-  await act(async () => { toasts.fail(new Error("boom")); });
-  await act(async () => { await toasts.copy("~/lab/a.psf", "Path"); });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: {
+        writeText: async (t: string) => {
+          if (refuse) throw new Error("not allowed");
+          written.push(t);
+        },
+      },
+    },
+  });
+  await act(async () => {
+    toasts.fail(new Error("boom"));
+  });
+  await act(async () => {
+    await toasts.copy("~/lab/a.psf", "Path");
+  });
   refuse = true;
-  await act(async () => { await toasts.copy("x", "Link"); });
+  await act(async () => {
+    await toasts.copy("x", "Link");
+  });
   // outside a secure context there is no clipboard: a failed toast, never a throw
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
-  await act(async () => { await toasts.copy("y", "Link"); });
+  await act(async () => {
+    await toasts.copy("y", "Link");
+  });
   assert.deepEqual(written, ["~/lab/a.psf"]);
-  assert.deepEqual(toasts.toasts.map((t) => [t.title, t.detail, t.state]), [["Couldn't do that", "boom", "failed"], ["Path copied", "~/lab/a.psf", "done"], ["Couldn't do that", "not allowed", "failed"], ["Couldn't do that", "Cannot read properties of undefined (reading 'writeText')", "failed"]]);
+  assert.deepEqual(
+    toasts.toasts.map((t) => [t.title, t.detail, t.state]),
+    [
+      ["Couldn't do that", "boom", "failed"],
+      ["Path copied", "~/lab/a.psf", "done"],
+      ["Couldn't do that", "not allowed", "failed"],
+      ["Couldn't do that", "Cannot read properties of undefined (reading 'writeText')", "failed"],
+    ],
+  );
   await act(async () => root.unmount());
 });
 
@@ -60,13 +124,34 @@ test("under the app's DocsScope a kit toast links Learn more to its entry in the
   const log = toasts.map((t) => ({ ...t, at: Date.now() }));
   const el = document.getElementById("r")!;
   const root = createRoot(el);
-  const links = () => [...el.querySelectorAll(".toasts .toast")].map((t) => t.querySelector(".toast-more")?.getAttribute("href") ?? null);
-  await act(async () => root.render(h(DocsScope, { docs: { app: "julix", version: "next" } },
-    h(Toasts, { toasts, onDismiss: () => {} }), h(Notifications, { log, seenAt: 0, markSeen: () => {}, clearLog: () => {} }))));
-  assert.deepEqual(links(), [`${at}kit.msg.renamed.html`, `${at}kit.msg.failed.html`, `${at}julix.msg.outside-folder.html`, null]);
+  const links = () =>
+    [...el.querySelectorAll(".toasts .toast")].map((t) => t.querySelector(".toast-more")?.getAttribute("href") ?? null);
+  await act(async () =>
+    root.render(
+      h(
+        DocsScope,
+        { docs: { app: "julix", version: "next" } },
+        h(Toasts, { toasts, onDismiss: () => {} }),
+        h(Notifications, { log, seenAt: 0, markSeen: () => {}, clearLog: () => {} }),
+      ),
+    ),
+  );
+  assert.deepEqual(links(), [
+    `${at}kit.msg.renamed.html`,
+    `${at}kit.msg.failed.html`,
+    `${at}julix.msg.outside-folder.html`,
+    null,
+  ]);
   // the bell's entries too
-  await act(async () => { (el.querySelector(".notes-anchor button") as HTMLButtonElement).click(); });
-  assert.deepEqual([...el.querySelectorAll(".notifications li")].map((li) => li.querySelector(".toast-more")?.getAttribute("href") ?? null), links());
+  await act(async () => {
+    (el.querySelector(".notes-anchor button") as HTMLButtonElement).click();
+  });
+  assert.deepEqual(
+    [...el.querySelectorAll(".notifications li")].map(
+      (li) => li.querySelector(".toast-more")?.getAttribute("href") ?? null,
+    ),
+    links(),
+  );
   await act(async () => root.render(h(Toasts, { toasts, onDismiss: () => {} })));
   assert.deepEqual(links(), [null, null, `${at}julix.msg.outside-folder.html`, null]);
   await act(async () => root.unmount());

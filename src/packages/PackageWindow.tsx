@@ -4,12 +4,21 @@
 import type { ReactNode } from "react";
 import { Dialog } from "../Dialog.tsx";
 
-export function PackageWindow({ title, tags = [], onClose, children }: {
+export function PackageWindow({
+  title,
+  tags = [],
+  onClose,
+  children,
+}: {
   title: string;
   /** Short facts in the head: the runtime and its version, say. */
   tags?: (string | false | undefined | null)[];
   onClose: () => void;
   children: ReactNode;
 }) {
-  return <Dialog title={title} tags={tags} wide className="tall" onClose={onClose}>{children}</Dialog>;
+  return (
+    <Dialog title={title} tags={tags} wide className="tall" onClose={onClose}>
+      {children}
+    </Dialog>
+  );
 }

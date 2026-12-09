@@ -6,7 +6,14 @@ import { Spinner } from "./Spinner.tsx";
 
 export type PillState = "live" | "working" | "idle" | "failed" | "progress" | "plain";
 
-export function Pill({ state = "plain", label, labels = [], progress, title, className = "" }: {
+export function Pill({
+  state = "plain",
+  label,
+  labels = [],
+  progress,
+  title,
+  className = "",
+}: {
   state?: PillState;
   label: string;
   labels?: string[];
@@ -19,14 +26,28 @@ export function Pill({ state = "plain", label, labels = [], progress, title, cla
     <span className={`pill ${state}${className ? ` ${className}` : ""}`} role="status" title={title}>
       {state === "working" && <Spinner size={12} />}
       <span className="pill-room">
-        {labels.filter((l) => l !== label).map((l) => <span key={l} aria-hidden="true">{l}</span>)}
+        {labels
+          .filter((l) => l !== label)
+          .map((l) => (
+            <span key={l} aria-hidden="true">
+              {l}
+            </span>
+          ))}
         <span>{label}</span>
       </span>
-      {state === "progress" && <span className="bar"><i style={{ width: `${Math.round(Math.min(1, Math.max(0, progress ?? 0)) * 100)}%` }} /></span>}
+      {state === "progress" && (
+        <span className="bar">
+          <i style={{ width: `${Math.round(Math.min(1, Math.max(0, progress ?? 0)) * 100)}%` }} />
+        </span>
+      )}
     </span>
   );
 }
 
 export function Tag({ children, ask, title }: { children: ReactNode; ask?: boolean; title?: string }) {
-  return <span className={`tag${ask ? " ask" : ""}`} title={title}>{children}</span>;
+  return (
+    <span className={`tag${ask ? " ask" : ""}`} title={title}>
+      {children}
+    </span>
+  );
 }

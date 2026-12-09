@@ -35,7 +35,19 @@ export type ChoiceFind = {
   onEnter?: () => void;
 };
 
-export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "stack", groupIcon, find, onPick, onEnter, className }: {
+export function ChoiceList({
+  label,
+  rows,
+  chosen,
+  onChoose,
+  multiple,
+  look = "stack",
+  groupIcon,
+  find,
+  onPick,
+  onEnter,
+  className,
+}: {
   /** The list's name (its aria-label). */
   label: string;
   rows: Choice[];
@@ -62,24 +74,83 @@ export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "st
   const cls = `choice-list ${look}${className ? ` ${className}` : ""}`;
   const role = multiple ? undefined : "radiogroup";
   const row = (c: Choice) => {
-    const input = <input type={multiple ? "checkbox" : "radio"} name={multiple ? undefined : name} checked={on(c.key) && !c.disabled} disabled={c.disabled} onChange={() => onChoose(c.key)}
-      onKeyDown={onEnter && !multiple && !c.disabled ? (e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(c.key); } } : undefined} />;
+    const input = (
+      <input
+        type={multiple ? "checkbox" : "radio"}
+        name={multiple ? undefined : name}
+        checked={on(c.key) && !c.disabled}
+        disabled={c.disabled}
+        onChange={() => onChoose(c.key)}
+        onKeyDown={
+          onEnter && !multiple && !c.disabled
+            ? (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onEnter(c.key);
+                }
+              }
+            : undefined
+        }
+      />
+    );
     const more = { title: c.title, onDoubleClick: onPick && !c.disabled ? () => onPick(c.key) : undefined };
     const rowCls = `choice-row${c.disabled ? " none" : ""}${on(c.key) && !c.disabled ? " on" : ""}`;
-    return look === "stack"
-      ? <li key={c.key}><label className={rowCls} {...more}>{input}{c.icon && <Icon name={c.icon} />}<span><b className="choice-head">{c.head}</b>{c.sub !== undefined && <small>{c.sub}</small>}</span></label>
-          {c.note && <p className="choice-note">{c.note}</p>}</li>
-      : <Fragment key={c.key}><label className={rowCls} {...more}>{input}{c.icon && <Icon name={c.icon} />}<b className="choice-head">{c.head}</b>{c.sub !== undefined && <small>{c.sub}</small>}</label>
-          {c.note && <p className="choice-note">{c.note}</p>}</Fragment>;
+    return look === "stack" ? (
+      <li key={c.key}>
+        <label className={rowCls} {...more}>
+          {input}
+          {c.icon && <Icon name={c.icon} />}
+          <span>
+            <b className="choice-head">{c.head}</b>
+            {c.sub !== undefined && <small>{c.sub}</small>}
+          </span>
+        </label>
+        {c.note && <p className="choice-note">{c.note}</p>}
+      </li>
+    ) : (
+      <Fragment key={c.key}>
+        <label className={rowCls} {...more}>
+          {input}
+          {c.icon && <Icon name={c.icon} />}
+          <b className="choice-head">{c.head}</b>
+          {c.sub !== undefined && <small>{c.sub}</small>}
+        </label>
+        {c.note && <p className="choice-note">{c.note}</p>}
+      </Fragment>
+    );
   };
   const well = find && (
     <label className="well ask">
       <Icon name="search" />
-      <input value={find.value} placeholder={find.label} aria-label={find.label} spellCheck={false} autoFocus={find.autoFocus}
-        onChange={(e) => find.onChange(e.target.value)} onKeyDown={find.onEnter ? (e) => { if (e.key === "Enter") { e.preventDefault(); find.onEnter!(); } } : undefined} />
+      <input
+        value={find.value}
+        placeholder={find.label}
+        aria-label={find.label}
+        spellCheck={false}
+        autoFocus={find.autoFocus}
+        onChange={(e) => find.onChange(e.target.value)}
+        onKeyDown={
+          find.onEnter
+            ? (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  find.onEnter!();
+                }
+              }
+            : undefined
+        }
+      />
     </label>
   );
-  if (look === "stack") return <>{well}<ul className={cls} role={role} aria-label={label}>{rows.map(row)}</ul></>;
+  if (look === "stack")
+    return (
+      <>
+        {well}
+        <ul className={cls} role={role} aria-label={label}>
+          {rows.map(row)}
+        </ul>
+      </>
+    );
   // the rows by group, in the order they first come; a group "" has no head
   const groups = rows.some((r) => r.group !== undefined) ? [...new Set(rows.map((r) => r.group ?? ""))] : null;
   return (
@@ -89,7 +160,12 @@ export function ChoiceList({ label, rows, chosen, onChoose, multiple, look = "st
         {groups
           ? groups.map((g) => (
               <div key={g} className="choice-set" role="group" aria-label={g || label}>
-                {g && <div className="choice-group">{groupIcon && <Icon name={groupIcon} />}{g}</div>}
+                {g && (
+                  <div className="choice-group">
+                    {groupIcon && <Icon name={groupIcon} />}
+                    {g}
+                  </div>
+                )}
                 {rows.filter((r) => (r.group ?? "") === g).map(row)}
               </div>
             ))

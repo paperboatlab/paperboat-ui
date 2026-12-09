@@ -48,17 +48,35 @@ export function groupKinds(kinds: readonly TransferKind[]): { group: string; kin
 }
 
 /** The kind the dialog opens on: the one asked for, else the one used last, else the first that can be chosen. */
-export function pickKind(kinds: readonly TransferKind[], ...wanted: (string | null | undefined)[]): TransferKind | undefined {
+export function pickKind(
+  kinds: readonly TransferKind[],
+  ...wanted: (string | null | undefined)[]
+): TransferKind | undefined {
   const ok = (id?: string | null) => kinds.find((k) => k.id === id && !k.why);
-  for (const id of wanted) { const k = ok(id); if (k) return k; }
+  for (const id of wanted) {
+    const k = ok(id);
+    if (k) return k;
+  }
   return kinds.find((k) => !k.why);
 }
 
 /** "Export as ▸" or "Import ▸": one submenu item per kind, each opening the dialog on it. */
-export function transferMenu(mode: TransferMode, kinds: readonly TransferKind[], open: (mode: TransferMode, id: string) => void): MenuItem {
+export function transferMenu(
+  mode: TransferMode,
+  kinds: readonly TransferKind[],
+  open: (mode: TransferMode, id: string) => void,
+): MenuItem {
   return {
-    id: `${mode}-as`, label: mode === "export" ? "Export as" : "Import",
-    sub: kinds.map((k) => ({ id: `${mode}-${k.id}`, label: `${k.name}…`, meta: typesText(k.types), disabled: !!k.why, why: k.why, run: () => open(mode, k.id) })),
+    id: `${mode}-as`,
+    label: mode === "export" ? "Export as" : "Import",
+    sub: kinds.map((k) => ({
+      id: `${mode}-${k.id}`,
+      label: `${k.name}…`,
+      meta: typesText(k.types),
+      disabled: !!k.why,
+      why: k.why,
+      run: () => open(mode, k.id),
+    })),
     run: () => {},
   };
 }
