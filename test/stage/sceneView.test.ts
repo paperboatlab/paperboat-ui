@@ -1,14 +1,14 @@
 // SceneView in Chromium (sceneView.page.tsx): a click picks the entity under it, a plot layer's point, or nothing; the
 // selection's outline, the floor grid, a picked point and the projection change the frame; a drag orbits and tells
 // the camera; a rebuild (a new background, the axes triad) keeps the camera where the user left it and every entity,
-// plot layer and label. SCENE_PIXELS=<file> writes a hash of the frame at each step, to compare two builds. Skipped
-// where no Chromium is installed.
+// plot layer and label; a 2D view picks too. SCENE_PIXELS=<file> writes a hash of the frame at each step, to compare
+// two builds. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
-test("SceneView: picks, outline, grid, picked point, projection, orbit, and a rebuild that keeps the scene", {
+test("SceneView: picks, outline, grid, picked point, projection, orbit, a rebuild that keeps the scene, and 2D", {
   skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
@@ -130,6 +130,16 @@ test("SceneView: picks, outline, grid, picked point, projection, orbit, and a re
     await same("rebuilt again", "orbited");
     const now = await last<{ eye: number[] }>("cameras");
     for (const [i, v] of now.eye.entries()) assert.ok(Math.abs(v - orbited.eye[i]!) < 1e-9, `eye ${now.eye}`);
+
+    // a 2D view looks straight down z, 4 high: 125 px a unit, so the box (centred at y 0.5) is 62 px above the middle
+    await set(`{ view: { mode: "2d", center: [0, 0], height: 4 } }`);
+    assert.ok(await chrome.until(`!!document.querySelector(".scene canvas")`), "the 2D scene");
+    await snap("2d");
+    await differ("2d", "start");
+    await click(at(400, 188));
+    assert.equal(await last("picks"), "box");
+    await click(at(700, 60));
+    assert.equal(await last("picks"), null);
     await noErrors();
   } finally {
     await chrome.close();
