@@ -36,10 +36,10 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 const out = path.join(import.meta.dirname, "../node_modules/.cache/server-gone-test.mjs");
 await build({
-  stdin: { contents: 'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts"; export { useShortcuts, commandsHeld } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
+  stdin: { contents: 'export { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer } from "./src/workspace/index.ts"; export { useShortcuts, useFocusMode, commandsHeld } from "./src/index.ts";', resolveDir: path.join(import.meta.dirname, ".."), loader: "ts" },
   bundle: true, format: "esm", platform: "node", packages: "external", outfile: out, jsx: "automatic", logLevel: "silent",
 });
-const { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer, useShortcuts, commandsHeld } = await import(pathToFileURL(out).href);
+const { eventStream, heardServer, onServerReplaced, serverFetch, serverReplaced, serverStopped, SERVER_HEADER, ServerGone, watchServer, useShortcuts, useFocusMode, commandsHeld } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -222,6 +222,33 @@ test("ServerGone holds the window: no shortcut, press or typing of the page, onl
   assert.deepEqual(page, ["editor x", "app x"], "let go once it's gone");
   window.removeEventListener("keydown", own);
   editor.remove(); toast.remove();
+  stop();
+});
+
+test("ServerGone holds keys heard on the window ahead of it too: focus mode's Ctrl Shift F, an app's own (paperboat-ui#261)", async () => {
+  FakeSource.made = [];
+  const host = document.getElementById("r")!, root = createRoot(host);
+  const page: string[] = [];
+  // listeners in the capture phase on the window, added before the card shows, as an app's are
+  const own = (e: KeyboardEvent) => page.push(`app ${e.key}`);
+  window.addEventListener("keydown", own, true);
+  let hidden = { files: false, console: false };
+  const Panels = () => { useFocusMode({ hidden, onHidden: (next: typeof hidden) => { hidden = next; page.push("focus"); }, remember: "test.focus" }); return null; };
+  const key = (k: string, init: Record<string, unknown> = {}) => document.body.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
+  const stop = eventStream("/events-m")(() => {});
+  await act(async () => root.render(h("div", null, h(Panels), h(ServerGone, { app: "Julix", url: "/events-m" }))));
+  key("F", { ctrlKey: true, shiftKey: true });
+  assert.deepEqual(page, ["app F", "focus"], "before: the page hears its keys, Ctrl Shift F is focus mode");
+  await act(async () => root.render(h("div", null, h(Panels), h(ServerGone, { app: "Julix", url: "/events-m" }))));
+  page.length = 0;
+  await act(async () => { FakeSource.made[0].send('{"type":"server","id":"one"}'); FakeSource.made[0].send('{"type":"server","id":"two"}'); });
+  assert.ok(host.querySelector(".dialog"));
+  assert.equal(key("F", { ctrlKey: true, shiftKey: true }), false, "Ctrl Shift F: stopped");
+  key("x");
+  assert.deepEqual(page, [], "neither focus mode nor the app's own heard them");
+  assert.deepEqual(hidden, { files: true, console: true }, "the panels as they were");
+  await act(async () => root.unmount());
+  window.removeEventListener("keydown", own, true);
   stop();
 });
 
