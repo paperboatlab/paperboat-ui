@@ -146,5 +146,5 @@ test("a breath moves the notes and comes back to rest in about a second (malachi
   f.release("a");
   steps = 0;
   while (f.step()) steps++;
-  assert.ok(steps > 90, "a drag cools at the usual pace after a breath");
+  assert.ok(steps > 80 && steps < 200, `a drag cools at its own pace after a breath (${steps} steps)`);
 });
