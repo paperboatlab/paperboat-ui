@@ -45,7 +45,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
 | `/media` | `src/media/` | The video and sound player, and the image editor (crop, rotate). |
 | `/reader` | `src/reader/` | Malachite reader's frame and parts: the bar's lockup, the contents, On this page, the page frame, previous and next, the narrow fit ([docs/reader.md](docs/reader.md)). |
-| `/pbr` | `src/pbr/` | No React: the Paperboat container (`.pbr`, paperboat's `docs/pbr/container.md`): the canonical number spelling, held to the conformance fixtures in `test/fixtures/pbr/`. |
+| `/pbr` | `src/pbr/` | No React: the Paperboat container (`.pbr`, paperboat's `docs/pbr/container.md`): the canonical number spelling, the CSV dialect read row by row, the manifest read by smol-toml and written by its own canonical writer, SHA-256 in chunks; held to the conformance fixtures in `test/fixtures/pbr/`. |
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
