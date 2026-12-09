@@ -13,7 +13,6 @@
 import { useDismiss } from "../dismiss.tsx";
 import { Icon } from "../Icon.tsx";
 import { Select } from "../Select.tsx";
-import { seriesColor, token } from "../drawTokens.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
@@ -32,32 +31,15 @@ import {
   zoomRangeAround,
 } from "./interact.ts";
 import { findTrigger, spectrum, toCsv, valueAt } from "./math.ts";
-import type { ScopeChannel as Channel, TapPort } from "./types.ts";
-import { scopeWidget } from "./widget.ts";
-import { formatNumber } from "../format.ts";
+import type { ScopeChannel as Channel, ScopeMode, ScopeSettings, ScopeTool, TapPort, Trigger } from "./types.ts";
+import { colourOf, dashOf, DRAWS, lastOf, MODES, tick } from "./traces.ts";
+import { download } from "./save.ts";
 
-export type ScopeMode = "time" | "xy" | "fft";
-export type TimeSpanMode = "tracking" | "squishing";
-export type ScopeTool = "pan" | "zoom";
-export type DrawStyle = "line" | "line+points" | "points" | "smooth";
-export type Trigger = {
-  edge?: "rising" | "falling";
-  source: string;
-  level: number;
-  position?: number;
-  single?: boolean;
-};
-export type ScopeSettings = {
-  mode?: ScopeMode;
-  timeSpanMode?: TimeSpanMode;
-  window?: number;
-  grid?: boolean;
-  tool?: ScopeTool;
-  ylog?: boolean;
-  hidden?: string[];
-  draw?: DrawStyle;
-  trigger?: Trigger;
-};
+export type { DrawStyle, ScopeMode, ScopeSettings, ScopeTool, TimeSpanMode, Trigger } from "./types.ts";
+
+import { scopeWidget } from "./widget.ts";
+
+const fmt = formatCoord;
 
 type Props = {
   name: string;
@@ -79,27 +61,7 @@ type Props = {
   onTap?: (id: string) => void;
 };
 
-const MODES: ScopeMode[] = ["time", "xy", "fft"];
-const DRAWS: DrawStyle[] = ["line", "line+points", "points", "smooth"];
-/** Channel k: trace colour k mod 8 (the screen's own: trace 1 is the accent, live data), the same as its
-    legend line; solid for 1–6, dashed 7–12, dotted from 13. */
-const dashOf = (k: number) => (k < 6 ? [] : k < 12 ? [6, 4] : [1.5, 3]);
-const colourOf = (k: number, _css: CSSStyleDeclaration, from?: Element | null) =>
-  token(`--trace-${(k % 8) + 1}`, seriesColor(k, from), from);
-/** A lane's tick label: short, with a true minus. */
-const tick = (v: number) => formatNumber(v);
-const fmt = formatCoord;
-const download = (name: string, href: string) => {
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-};
-
 type View = { x: [number, number] | null; y: [number, number] | null };
-const lastOf = (buf: { values: ArrayLike<number> }) => buf.values[buf.values.length - 1];
 
 export function Scope({
   name,
