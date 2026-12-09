@@ -14,7 +14,7 @@ where to make the common changes. Every source file starts with a comment that s
 | `test/` | `node --test` files. Flat for the base; `canvas/`, `editor/`, `plot/` and `stage/` mirror their folders. |
 | `demo/` | Pages that draw the components in light and dark: one `.html` with one `.tsx` each, built by `npm run demo` into `demo/out/` (and the marks into `demo/marks/`, beside the pages, where AppMark looks for them as in an app). |
 | `scripts/` | Generators and CI checks; [scripts/README.md](scripts/README.md) says what each does and when to run it. |
-| `docs/` | [export.md](docs/export.md): what every app exports for its docs; `export/`: the kit's own export (generated). [using.md](docs/using.md): wiring the kit into an app. |
+| `docs/` | [export.md](docs/export.md): what every app exports for its docs; `export/`: the kit's own export (generated). [using.md](docs/using.md): wiring the kit into an app. [reader.md](docs/reader.md): Malachite reader's parts. |
 | `ui-example.html` | Every token, pattern and component drawn from `src/tokens.css`. Generated outside this repository (see "Where to change"). |
 
 ## Subpaths
@@ -44,6 +44,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/stage` | `src/stage/` | The 3D stage on three.js: scene entities, view cube, axes, floor grid. |
 | `/graph` | `src/graph/` | The note graph: a force layout on a canvas. |
 | `/media` | `src/media/` | The video and sound player, and the image editor (crop, rotate). |
+| `/reader` | `src/reader/` | Malachite reader's frame and parts: the bar's lockup, the contents, On this page, the page frame, previous and next, the narrow fit ([docs/reader.md](docs/reader.md)). |
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |

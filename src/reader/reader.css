@@ -1,0 +1,97 @@
+/* Malachite reader's frame and parts (src/reader/, paperboat-ui#300; the approved mockup malachite-reader-4ed7). The
+   kit's frame, bar, panels, well, tags and file tree, with what the reader adds: the lockup's muted "reader", the
+   contents' rows by title, On this page, the page's crumbs and foot, previous and next. Tokens only. */
+
+/* the frame: the bar, then a row of the contents, the bay with the page, and On this page */
+.pb-reader { height: 100%; display: grid; grid-template-rows: var(--bar-height) minmax(0, 1fr); min-width: 0; }
+.pb-reader.pb-reader-bare { grid-template-rows: minmax(0, 1fr); padding-top: var(--gutter); }
+.pb-reader-row { display: flex; min-width: 0; min-height: 0; padding: 0 var(--gutter) var(--gutter) 0; }
+.pb-reader-row > .bay { flex: 1; display: flex; min-width: 0; }
+.pb-reader-row > .panel.side { flex: none; }
+
+/* the bar's lockup: "Malachite" semibold, "reader" regular in muted ink (Funnel Display both); the hub's own title */
+.pb-reader-bar .wm small { font: 400 var(--size-lg) var(--font-brand); color: var(--text-muted); margin-left: var(--space-1); }
+.pb-reader-icon { width: 26px; height: 26px; border-radius: var(--radius-sm); object-fit: cover; flex: none; }
+.pb-reader-bar .ws-well .pb-icon { color: var(--text-muted); }
+.pb-reader-bar .pb-reader-search {
+  min-width: 220px; justify-content: flex-start; color: var(--text-muted); font-weight: 400;
+  background: var(--surface-well); box-shadow: var(--well-shadow); border-color: transparent;
+}
+.pb-reader-bar .pb-reader-search kbd { margin-left: auto; }
+.win > .bar[data-fit~="icons"] .pb-reader-search { min-width: 0; }
+.win > .bar[data-fit~="icons"] .pb-reader-search kbd { display: none; }
+
+/* the contents: the file tree's rows, named by title in the UI face; a chapter semibold, an Other page muted */
+.pb-reader-toc { padding: 0 6px var(--space-2); }
+.pb-reader-toc .file-row { font-family: var(--font-sans); font-size: var(--size-xs); height: 28px; padding-right: 8px; cursor: default; }
+.pb-reader-toc .file-row.ch { font-weight: 600; }
+.pb-reader-toc .file-row.off { color: var(--text-muted); }
+.pb-reader-toc .file-row .caret { all: unset; width: 14px; height: 14px; flex: none; display: inline-flex; color: var(--text-muted); }
+.pb-reader-toc .file-row button.caret { cursor: pointer; border-radius: var(--radius-sm); }
+.pb-reader-toc .file-row .caret .pb-icon { width: 14px; height: 14px; }
+.pb-reader-toc .file-row .nm {
+  all: unset; flex: 1; min-width: 0; line-height: 28px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer;
+}
+.pb-reader-toc .file-row :is(.caret, .nm):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pb-reader-num { margin-left: auto; font: var(--size-3xs) var(--font-mono); color: var(--accent-text); }
+.pb-reader-other { margin: 10px 0 0; padding-top: 4px; border-top: 1px solid var(--line); }
+.pb-reader-other > .group-label { padding: 10px 8px 4px; }
+
+/* On this page: the headings, the one being read in ink */
+.pb-reader-onpage .panel-head .tools { color: var(--text-muted); display: inline-flex; }
+.pb-reader-outline { display: flex; flex-direction: column; padding: var(--space-2) 6px; }
+.pb-reader-outline button {
+  all: unset; box-sizing: border-box; padding: 5px 6px; border-radius: var(--radius-sm); cursor: pointer;
+  font: var(--size-xs) var(--font-sans); color: var(--text-muted);
+}
+.pb-reader-outline button.sub { padding-left: 18px; }
+.pb-reader-outline button:hover { color: var(--text); background: var(--surface-sunken); }
+.pb-reader-outline button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-reader-outline button[aria-current] { color: var(--text); font-weight: 500; }
+
+/* the page: crumbs and the read only tag, the note, previous and next, the foot */
+.pb-reader-page { flex: 1; min-width: 0; }
+.pb-reader-crumbs {
+  display: flex; align-items: center; gap: var(--space-2); height: var(--panel-head-height); flex: none;
+  padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); font: var(--size-meta) var(--font-mono);
+  color: var(--text-muted); white-space: nowrap; overflow: hidden;
+}
+.pb-reader-trail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pb-reader-trail b { font-weight: 500; color: var(--text); }
+.pb-reader-trail button { all: unset; cursor: pointer; border-radius: var(--radius-sm); }
+.pb-reader-trail button:hover { color: var(--text); }
+.pb-reader-trail button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pb-reader-crumbs .tag { flex: none; }
+.pb-reader-crumbs .tag .pb-icon { width: 12px; height: 12px; }
+.pb-reader-body { flex: 1; min-height: 0; overflow: auto; }
+.pb-reader-body:focus { outline: none; }
+.pb-reader-doc { max-width: 760px; margin: 0 auto; padding: 30px 40px 40px; box-sizing: border-box; }
+.pb-reader-pn {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto;
+  padding: 0 40px 40px; box-sizing: border-box;
+}
+.pb-reader-pn button {
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); cursor: pointer;
+  transition: border-color var(--motion);
+}
+.pb-reader-pn button:hover { border-color: var(--line-ink); }
+.pb-reader-pn button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pb-reader-pn small { display: flex; align-items: center; gap: var(--space-1); font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.pb-reader-pn b { font: 500 var(--size-sm) var(--font-sans); color: var(--accent-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-reader-pn .nx { grid-column: 2; align-items: flex-end; text-align: right; }
+.pb-reader-pn .pv .pb-icon { transform: scaleX(-1); }
+.pb-reader-pn .pb-icon { width: 12px; height: 12px; }
+.pb-reader-foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); flex: none; padding: 6px 16px;
+  border-top: 1px solid var(--line); font: var(--size-meta) var(--font-mono); color: var(--text-muted);
+}
+
+/* a narrow page (the note's own width, not the window's: an embed, F1's panel): one column, less margin */
+@container pb-reader-page (max-width: 520px) {
+  .pb-reader-doc { padding: 22px 18px 32px; }
+  .pb-reader-pn { grid-template-columns: 1fr; padding: 0 18px 28px; }
+  .pb-reader-pn .nx { grid-column: 1; }
+}
+.pb-reader-page { container: pb-reader-page / inline-size; }

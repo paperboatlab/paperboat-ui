@@ -18,6 +18,7 @@ const STYLES = [
   "packages/packages.css",
   "toolkits/toolkits.css",
   "annotate/annotate.css",
+  "reader/reader.css",
 ];
 const css = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
 
