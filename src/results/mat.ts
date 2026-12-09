@@ -117,11 +117,15 @@ export async function writeMat(vars: readonly [string, MatValue][], created = ne
   return out.done();
 }
 
-/** A MATLAB name from any text: letters, digits and _, a letter first, at most 63 characters; `taken` keeps them
- * apart (`_2`, `_3`…) and gets the name. */
+/** A MATLAB name from any text, as MATLAB's `matlab.lang.makeValidName` makes one: whitespace dropped (the letter
+ * after it capitalized), every other character not a letter, digit or _ an `_`, an `x` before a name that does not
+ * start with a letter, at most 63 characters; `taken` keeps them apart (`_2`, `_3`…) and gets the name. */
 export function matName(text: string, taken: Set<string>): string {
-  let base = text.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
-  if (!/^[A-Za-z]/.test(base)) base = `x${base ? `_${base}` : ""}`;
+  let base = text
+    .trim()
+    .replace(/\s+(\S?)/g, (_, c: string) => c.toUpperCase())
+    .replace(/[^A-Za-z0-9_]/g, "_");
+  if (!/^[A-Za-z]/.test(base)) base = `x${base}`;
   base = base.slice(0, 63);
   let name = base;
   for (let k = 2; taken.has(name); k++) name = `${base.slice(0, 63 - String(k).length - 1)}_${k}`;

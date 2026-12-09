@@ -53,11 +53,14 @@ test("Export › Results, all: only the tables and signals not shown are left ou
   );
   assert.equal(r.manifest.title, run.manifest.title);
   assert.deepEqual(r.manifest.origin, run.manifest.origin);
-  assert.deepEqual(r.manifest.results && (r.manifest.results as Record<string, unknown>).run, {
-    status: "finished",
-    start: 0,
-    stop: 5,
-  });
+  assert.deepEqual(
+    { ...((r.manifest.results as Record<string, object> | undefined)?.run ?? {}) },
+    {
+      status: "finished",
+      start: 0,
+      stop: 5,
+    },
+  );
 });
 
 test("Export › Results, the visible range: its rows, a changes table's value at its start, its events", async () => {
@@ -113,7 +116,7 @@ function matVariables(bytes: Uint8Array) {
       ? new TextDecoder().decode(m.subarray(nameAt + 4, nameAt + 4 + small))
       : new TextDecoder().decode(m.subarray(nameAt + 8, nameAt + 8 + v.getUint32(nameAt + 4, true)));
     out.push({ name, class: cls });
-    at += 8 + n + (n % 8 ? 8 - (n % 8) : 0);
+    at += 8 + n; // a compressed element is not padded (as MATLAB writes it)
   }
   return out;
 }
@@ -170,13 +173,16 @@ def num(x):
 def arr(a):
     import numpy
     return [num(v) for v in numpy.atleast_1d(a)]
+def text(x):
+    # an empty char matrix ('' in MATLAB, 0 by 0) reads back as an empty array
+    return x if isinstance(x, str) else "".join(str(c) for c in x.ravel())
 out = {}
 for k, v in m.items():
     if k.startswith("__"): continue
     if k == "parameters":
         out[k] = {f: (getattr(v, f) if isinstance(getattr(v, f), str) else num(getattr(v, f))) for f in v._fieldnames}
     else:
-        out[k] = {"fields": list(v._fieldnames), "time": arr(v.time), "values": arr(v.values), "unit": str(v.unit)}
+        out[k] = {"fields": list(v._fieldnames), "time": arr(v.time), "values": arr(v.values), "unit": text(v.unit)}
 print(json.dumps(out))
 `;
     const r = spawnSync(PY as string, ["-I", "-c", script, file], { encoding: "utf8" });
