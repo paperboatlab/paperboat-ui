@@ -86,7 +86,7 @@ test("the debug dock: Continue swaps with Pause, the steps grey out and say why,
   assert.match(read("index.ts"), /\bDebugDock\b/);
   const d = read("Dock.tsx");
   const fn = d.slice(d.indexOf("export function DebugDock"), d.indexOf("export type StationInfo"));
-  assert.match(fn, /paused\s*\? <Key kind="primary" icon="debug-continue"[^]*: <Key kind="primary" icon="debug-pause"/, "Continue, else Pause, in one place");
+  assert.match(fn, /paused\s*\?\s*\(?\s*<Key kind="primary" icon="debug-continue"[^]*:\s*\(?\s*<Key kind="primary" icon="debug-pause"/, "Continue, else Pause, in one place");
   assert.match(fn, /disabled=\{!paused\} title={paused \? .*? : "Running: pause first"}/, "a step while running stays, greyed, and says why");
   assert.doesNotMatch(fn, /kind="danger"/, "Stop is not red: red is only for errors");
   for (const k of ["continue", "pause", "over", "into", "out", "stop"]) assert.match(fn, new RegExp(`DEBUG_KEYS\\.${k}`), `${k} shows its key`);
@@ -102,7 +102,7 @@ test("the splash: the parcel to the rest pose, shown late, failed in red with Re
   assert.match(index, /\bSplash\b/); assert.match(index, /\bMenuBar\b/);
   const s = read("Splash.tsx");
   assert.match(s, /SHOW_MS = 350/, "a fast start never flashes");
-  assert.match(s, /<Key kind="primary" onClick=\{onRetry\}>Retry/, "Retry is the one tinted key");
+  assert.match(s, /<Key kind="primary" onClick=\{onRetry\}>\s*Retry/, "Retry is the one tinted key");
   assert.match(css("ui.css"), /\.splash-stage\.failed \.splash-say \{ color: var\(--danger-text\)/);
 });
 
@@ -168,7 +168,7 @@ test("about: the app's credits first, the kit's after without repeats; one line 
 test("an example's banner: it is read-only, Copy is a key, and it sits in the bay like a toast or a panel", () => {
   const b = read("ExampleBanner.tsx");
   assert.match(b, /This example is read-only\. Copy it to make changes\./);
-  assert.match(b, /<Key size="sm" icon="copy"/, "Copy is a key beside the words, not a link inside them");
+  assert.match(b, /<Key\s+size="sm"\s+icon="copy"/, "Copy is a key beside the words, not a link inside them");
   assert.doesNotMatch(b, /aren't kept/, "an example opened in place is read-only, not a scratch copy");
   const rule = css("parts.css").match(/\.example-banner \{([^}]*)\}/)?.[1] ?? "";
   assert.match(rule, /border: 1px solid var\(--line\)/, "the line all round, as a toast");
@@ -189,8 +189,8 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
   assert.match(read("canvas/ParamField.tsx"), /readOnly=\{readOnly\}/);
   const row = read("canvas/ParamRow.tsx");
   assert.equal(row.match(/readOnly=\{readOnly\}/g)?.length, 6, "every kind of param: formula, variable, number, switch, enum, text");
-  assert.equal(row.match(/<Select /g)?.length, 2, "a variable or an enum param: the kit Select, which takes readOnly itself");
-  assert.match(read("Key.tsx"), /export function RemoveKey\(\{ label, onClick, disabled, title \}/);
+  assert.equal(row.match(/<Select\s/g)?.length, 2, "a variable or an enum param: the kit Select, which takes readOnly itself");
+  assert.match(read("Key.tsx"), /export function RemoveKey\(\{\s*label,\s*onClick,\s*disabled,\s*title,?\s*\}/);
   const ui = css("ui.css");
   assert.match(ui, /input\.read-only[^{]*\{[^}]*background: transparent/, "a read-only field is out of its well");
   assert.match(ui, /\.seg\.read-only button \{ cursor: default; \}/);

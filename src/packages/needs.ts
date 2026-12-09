@@ -105,14 +105,14 @@ export function installable<T extends NeedRow>(rows: T[]): T[] {
 /** A row's work: installing, done, or refused (`why`: the whole of what the CLI said, for Details). */
 export type NeedWork = NonNullable<NeedRow["work"]>;
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A refused install on its row, as the mockup words it: "can't be installed · <the reason> · nothing was changed",
  *  and the whole of what the CLI said for Details. The reason is what follows the CLI's "…; nothing was changed:" (two
  *  lines at most), else its first two lines, each without "paperboat:" and the "<name> can't be installed:" lead-in
  *  (paperboat-ui#221: Articula's, Simplicial's and Malachite's words, once). */
 export function refusedWork(name: string, why: string): NeedWork {
-  const lead = new RegExp(`^${escape(name)}(\\s+\\S+)? can't be installed[:;]\\s*`);
+  const lead = new RegExp(`^${escapeRegExp(name)}(\\s+\\S+)? can't be installed[:;]\\s*`);
   let lines = why.split("\n").map((l) => l.trim().replace(/^paperboat( package \w+)?:\s*/, "")).filter(Boolean);
   const at = lines.findIndex((l) => /nothing was changed[:.]?$/.test(l));
   lines = at >= 0 && lines.length > at + 1 ? lines.slice(at + 1, at + 3) : lines.slice(0, 2);

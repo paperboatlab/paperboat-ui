@@ -67,7 +67,7 @@ test("Back never probes a page elsewhere, nor takes a name that isn't an app's",
 
 test("the well's glyph is a key of its own only with onFiles, and the flyout tells the Notch to measure again", () => {
   const w = read("workspace/Workspace.tsx");
-  assert.match(w, /\{onFiles && <button type="button" className="ws-files" aria-label="Files"/);
+  assert.match(w, /\{onFiles && \(?\s*<button\s+type="button"\s+className="ws-files"\s+aria-label="Files"/);
   assert.match(w, /\{busy && slow \? <Spinner size=\{14\} \/> : !onFiles && glyph\}/);
   assert.match(read("workspace/HubFiles.tsx"), /bay\.dispatchEvent\(new Event\("pb:avoid"\)\)/);
   assert.match(read("Notch.tsx"), /bay\.addEventListener\("pb:avoid", again\)/);

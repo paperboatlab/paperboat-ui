@@ -128,6 +128,11 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "lint": "biome lint",
+    "lint:fix": "biome lint --write",
+    "check": "biome check --diagnostic-level=error && tsc --noEmit",
     "test": "node --test test/*.test.ts test/canvas/*.test.ts test/editor/*.test.ts test/plot/*.test.ts test/stage/*.test.ts",
     "marks": "python3 scripts/marks.py",
     "icons": "python3 scripts/icons.py \"${REBRAND:-../paperboat_design_documents/UI kit and design system/files/rebrand}\"",
@@ -166,6 +171,7 @@
     "uplot": "^1.6.32"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",

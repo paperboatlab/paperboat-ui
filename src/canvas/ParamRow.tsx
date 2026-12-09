@@ -5,6 +5,7 @@
 // a variable's name or a formula, with the number variables suggested as you type (↓ lists them); a matrix param
 // likewise takes its rows or a matrix variable's name; a variable param (the Variable block's) is a list of them all. `readOnly` (an example opened
 // read-only): every kind shows its value out of its well and can't change; a bound value still opens (`onBound`).
+import type { ReactNode } from "react";
 import { hintsFor, isRef, type VarHint } from "./bindings.ts";
 import { ParamField } from "./ParamField.tsx";
 import { NumberField } from "../NumberField.tsx";
@@ -30,7 +31,7 @@ export function ParamRow({ def, value, onChange, disabled, readOnly, onBound, co
 }) {
   const name = label ?? def.id;
   const unit = "unit" in def && def.unit ? <span className="unit">{def.unit}</span> : null;
-  let field;
+  let field: ReactNode;
   if (vars && (def.type === "number" || def.type === "matrix")) {
     field = (
       <>

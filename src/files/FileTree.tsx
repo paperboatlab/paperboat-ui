@@ -66,7 +66,7 @@ export type FileActions = {
 
 export type FileTreeHandle = { openNewMenu: (x: number, y: number) => void };
 
-type Menu = { entry?: FileEntry; x: number; y: number };
+type OpenMenu = { entry?: FileEntry; x: number; y: number };
 
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
   const { icon, tone } = fileIconFor(entry.name, entry.kind, open);
@@ -94,7 +94,7 @@ export const FileTree = forwardRef<FileTreeHandle, {
   const [turned, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [holding] = useState(() => holdersOf(active));
   const shut = (path: string) => isShut(path, closed, holding, turned);
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
   // the folder a drag would land in ("" = the root) and the path being dragged
   const [drop, setDrop] = useState<string | null>(null);
   const dragged = useRef<string | null>(null);

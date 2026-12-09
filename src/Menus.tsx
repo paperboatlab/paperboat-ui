@@ -132,7 +132,7 @@ export function MenuBar({ commands, menus: own, groupTitles = {}, menuLabels }: 
                 const icon = c.icon ? <Icon name={c.icon} size={14} /> : m.items.some((x) => x.icon) && <span className="menu-icon-slot" />;
                 return (
                   <div key={c.id} role="none">
-                    {first && j > 0 && <hr role="separator" />}
+                    {first && j > 0 && <hr />}
                     {first && groupTitles[c.group] && <div className="menu-note" role="presentation">{groupTitles[c.group]}</div>}
                     {c.sub ? <SubMenu label={c.label} icon={icon} slot={slot} items={c.sub} onPick={pick} /> : <button
                       className="menu-item"

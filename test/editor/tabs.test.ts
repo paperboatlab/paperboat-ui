@@ -49,7 +49,7 @@ test("EditorTabs: a tablist that scrolls, closed by the round ×, its menu the k
   const src = fs.readFileSync(new URL("../../src/editor/EditorTabs.tsx", import.meta.url), "utf8");
   assert.match(src, /role="tablist"/);
   assert.match(src, /<RemoveKey label=\{`Close/);
-  assert.match(src, /<TabMenu /);
+  assert.match(src, /<TabMenu\s/);
   const css = fs.readFileSync(new URL("../../src/ui.css", import.meta.url), "utf8");
   assert.match(css, /\.editor-tabs-strip \{[^}]*overflow-x: auto[^}]*scrollbar-width: none/, "scrolls, no scrollbar");
   assert.match(css, /\.editor-tabs \{[^}]*height: var\(--panel-head-height\)/, "lines up with panel heads");

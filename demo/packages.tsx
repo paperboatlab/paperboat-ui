@@ -65,8 +65,8 @@ function Page() {
                 ["Needs", p.name === "control" && "optimization ^0.2 ✓ 0.2.0"],
                 ["Source", p.fromHub ? `hub:${p.fromHub.name} packages/${p.name}` : `index:paperboatlab ${p.name}@${p.version}`],  // a hub's: its folder, nobody checked it
                 ["Installed", p.fromHub ? "2026-12-06, when the hub opened" : "2026-12-02"],
-                ["Licence", <LicenceBadge pkg={p} />],
-                ["Used by", <UsedBy apps={p.pinnedBy ? [{ app: "julix", label: "Julix" }] : [{ app: "julix", label: "Julix" }, { app: "simplicial", label: "Simplicial" }, { app: "articula", label: "Articula" }]} />],
+                ["Licence", <LicenceBadge key="licence" pkg={p} />],
+                ["Used by", <UsedBy key="used-by" apps={p.pinnedBy ? [{ app: "julix", label: "Julix" }] : [{ app: "julix", label: "Julix" }, { app: "simplicial", label: "Simplicial" }, { app: "articula", label: "Articula" }]} />],
               ]} />
             </ToolkitCard>
           </div>

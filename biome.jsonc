@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "**",
+      // generated: rewritten by scripts/icons.py, scripts/marks.py, julia and npm run docs:export, and checked as written
+      "!src/icons.ts",
+      "!src/marks.ts",
+      "!src/editor/lang/julia/symbols.ts",
+      "!docs/export",
+      // a 5 MB snapshot page with its assets inlined
+      "!ui-example.html"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
+  // the stylesheets keep one rule per line on purpose; formatting them would turn 19 files into 4 times as many lines
+  "css": { "formatter": { "enabled": false } },
+  // prose is wrapped and laid out by hand
+  "markdown": { "formatter": { "enabled": false } },
+  // sorting imports is left for later: it would move lines in most files on top of the reformat
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      // Baseline: rules the code breaks today are warnings, not errors, until they are fixed (paperboatlab/paperboat#475).
+      // Recommended rules that already warn by default (noNonNullAssertion, noDescendingSpecificity, ...) stay as they are.
+      "correctness": {
+        "useExhaustiveDependencies": "warn",
+        "noComponentHookFactories": "warn",
+        // `[^]*` (any character, newlines too) is used on purpose in tests
+        "noEmptyCharacterClassInRegex": "off"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "warn",
+        "noAssignInExpressions": "warn",
+        "useIterableCallbackReturn": "warn"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "warn"
+      },
+      "a11y": {
+        "useButtonType": "warn",
+        "useSemanticElements": "warn",
+        "useAriaPropsSupportedByRole": "warn",
+        "noStaticElementInteractions": "warn",
+        "noLabelWithoutControl": "warn",
+        "useKeyWithClickEvents": "warn",
+        "noAutofocus": "warn",
+        "useFocusableInteractive": "warn",
+        "noNoninteractiveTabindex": "warn",
+        "noInteractiveElementToNoninteractiveRole": "warn",
+        "noNoninteractiveElementToInteractiveRole": "warn",
+        "noSvgWithoutTitle": "warn",
+        "noAmbiguousAnchorText": "warn",
+        "useValidAriaRole": "warn"
+      }
+    }
+  }
+}

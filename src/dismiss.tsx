@@ -42,6 +42,7 @@ function unlisten() {
 export function useDismiss(
   ref: RefObject<HTMLElement | null>,
   onClose: (reason: "outside" | "escape") => void,
+  // biome-ignore lint/suspicious/noShadowRestrictedNames: `escape` is the option's public name; the global is never used here
   { enabled = true, outside = true, escape = true, triggerRef }: DismissOptions = {},
 ) {
   const close = useRef(onClose);
