@@ -97,58 +97,10 @@ export class Results {
     this.#unknownKeys(results);
     for (const p of pbr.parts)
       if (p.listed && !(RESULTS_ROLES as readonly string[]).includes(p.role ?? "")) this.unknown.push(`part ${p.path}`);
-    for (const e of tables(results.table)) {
-      const id = str(e.id) ?? "";
-      const kind = str(e.kind) ?? "";
-      if (!(TABLE_KINDS as readonly string[]).includes(kind)) this.unknown.push(`table ${id}`);
-      const t: ResultsTable = {
-        id,
-        part: str(e.part) ?? `tables/${id}.csv`,
-        kind,
-        unit: str(e.unit) ?? "s",
-        signals: [],
-        entry: e,
-      };
-      const dt = num(e.dt);
-      if (dt !== undefined) t.dt = dt;
-      const rows = num(e.rows);
-      if (rows !== undefined) t.rows = rows;
-      this.tables.push(t);
-    }
-    for (const e of tables(results.signal)) {
-      const id = str(e.id) ?? "";
-      const type = (str(e.type) ?? "f64") as SignalType;
-      if (!SIGNAL_TYPES.includes(type)) {
-        this.unknown.push(`signal ${id}`);
-        continue;
-      }
-      const shape = Array.isArray(e.shape) ? e.shape.map((n) => Number(n)) : undefined;
-      const s: ResultsSignal = {
-        id,
-        table: str(e.table) ?? "",
-        type,
-        interpolation: str(e.interpolation) ?? "linear",
-        columns: signalColumns(id, shape),
-        entry: e,
-      };
-      if (shape) s.shape = shape;
-      for (const [key, k] of [
-        ["name", "name"],
-        ["unit", "unit"],
-        ["displayUnit", "display_unit"],
-        ["path", "path"],
-        ["description", "description"],
-      ] as const) {
-        const v = str(e[k]);
-        if (v !== undefined) s[key] = v;
-      }
-      const table = this.tables.find((t) => t.id === s.table);
-      if (!table)
-        throw new PbrError("manifest", `the signal ${id} names a table, ${s.table}, the manifest doesn't have`);
-      table.signals.push(s);
-      this.signals.push(s);
-    }
-    this.views.push(...tables(results.view));
+    const d = describeResults(results, this.unknown);
+    this.tables.push(...d.tables);
+    this.signals.push(...d.signals);
+    this.views.push(...d.views);
   }
 
   get manifest(): TomlTable {
@@ -284,6 +236,67 @@ export class Results {
         for (const k of Object.keys(e))
           if (!layout.sub?.[name].keys?.includes(k)) this.unknown.push(`key results.${name}[${i}].${k}`);
   }
+}
+
+/** The tables, signals and views a `[results]` section describes, the defaults filled in; what a results 1.0 reader
+ * doesn't know of them goes into `unknown`. A reader and a live source (resultsLive.ts) both describe a run by it. */
+export function describeResults(
+  results: TomlTable,
+  unknown: string[] = [],
+): { tables: ResultsTable[]; signals: ResultsSignal[]; views: TomlTable[] } {
+  const out = { tables: [] as ResultsTable[], signals: [] as ResultsSignal[], views: [] as TomlTable[] };
+  for (const e of tables(results.table)) {
+    const id = str(e.id) ?? "";
+    const kind = str(e.kind) ?? "";
+    if (!(TABLE_KINDS as readonly string[]).includes(kind)) unknown.push(`table ${id}`);
+    const t: ResultsTable = {
+      id,
+      part: str(e.part) ?? `tables/${id}.csv`,
+      kind,
+      unit: str(e.unit) ?? "s",
+      signals: [],
+      entry: e,
+    };
+    const dt = num(e.dt);
+    if (dt !== undefined) t.dt = dt;
+    const rows = num(e.rows);
+    if (rows !== undefined) t.rows = rows;
+    out.tables.push(t);
+  }
+  for (const e of tables(results.signal)) {
+    const id = str(e.id) ?? "";
+    const type = (str(e.type) ?? "f64") as SignalType;
+    if (!SIGNAL_TYPES.includes(type)) {
+      unknown.push(`signal ${id}`);
+      continue;
+    }
+    const shape = Array.isArray(e.shape) ? e.shape.map((n) => Number(n)) : undefined;
+    const s: ResultsSignal = {
+      id,
+      table: str(e.table) ?? "",
+      type,
+      interpolation: str(e.interpolation) ?? "linear",
+      columns: signalColumns(id, shape),
+      entry: e,
+    };
+    if (shape) s.shape = shape;
+    for (const [key, k] of [
+      ["name", "name"],
+      ["unit", "unit"],
+      ["displayUnit", "display_unit"],
+      ["path", "path"],
+      ["description", "description"],
+    ] as const) {
+      const v = str(e[k]);
+      if (v !== undefined) s[key] = v;
+    }
+    const table = out.tables.find((t) => t.id === s.table);
+    if (!table) throw new PbrError("manifest", `the signal ${id} names a table, ${s.table}, the manifest doesn't have`);
+    table.signals.push(s);
+    out.signals.push(s);
+  }
+  out.views.push(...tables(results.view));
+  return out;
 }
 
 /** Where each decoded column is in the header; a column the manifest names but the header lacks is refused. */

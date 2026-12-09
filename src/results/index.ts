@@ -1,8 +1,11 @@
 // @paperboatlab/ui/results: the results kind of the Paperboat container (paperboat docs/pbr/results.md), on
-// @paperboatlab/ui/pbr: `readResults` (tables row by row or whole, events, parameters, the log) and `ResultsWriter`.
+// @paperboatlab/ui/pbr: `readResults` (tables row by row or whole, events, parameters, the log), `ResultsWriter`, and
+// `LiveResults`, a running simulation's results with a reader's shape.
 // No React; runs in a page and in Node alike. Held to the conformance fixtures in test/fixtures/pbr.
 export * from "./resultsLayout.ts";
+export { isLive, type LiveColumn, LiveResults } from "./resultsLive.ts";
 export {
+  describeResults,
   readResults,
   Results,
   type ResultsCell,

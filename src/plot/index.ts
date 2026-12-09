@@ -41,6 +41,9 @@ export type { ResultsPlotFile, ResultsPlotProps } from "./ResultsPlot.tsx";
 export { bitIdentical, viewFrom, viewTable } from "./resultsplot/model.ts";
 export type { PlotLayout, PlotMode, PlotView } from "./resultsplot/model.ts";
 export { conversion, displayChoices } from "./resultsplot/units.ts";
+export { DEFAULT_WINDOW, liveRange, liveStatus, windowOf } from "./resultsplot/live.ts";
+export type { LiveSpan, LiveStatus, LiveTrigger } from "./resultsplot/live.ts";
+export type { ResultsInput } from "./resultsplot/traces.ts";
 export {
   GraphInstrument,
   DisplayInstrument,
