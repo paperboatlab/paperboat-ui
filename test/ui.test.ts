@@ -13,6 +13,7 @@ const STYLES = [
   "theme/parts.css",
   "canvas/canvas.css",
   "files/files.css",
+  "diff/diff.css",
   "plot/plot.css",
   "plot/scope/scope.css",
   "packages/packages.css",
