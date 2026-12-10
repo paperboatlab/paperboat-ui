@@ -37,7 +37,8 @@ import { Reader } from "@paperboatlab/ui/reader";
   no previous or next. Leave it out when the hub sets `other_pages = "hidden"`.
 - `bar={false}` draws the reader without its bar, for F1's docs panel. `windowKeys={false}` leaves out the window keys,
   for an embed. `keysOn="frame"` hears Ctrl B only while the focus is inside the reader, for an element on another
-  site's page, where two readers may sit side by side and the page has keys of its own.
+  site's page, where two readers may sit side by side and the page has keys of its own. `margin` picks the note
+  column's measure (below).
 
 ## The parts
 
@@ -53,7 +54,7 @@ Each part can also be used on its own:
 | `GuidesKey`, `VersionKey`, `GuideMark` | The docs site's guides (the lockup, a plain `PickKey`) and version key, and a guide's mark (below). |
 | `UnreleasedBanner` | A next build's line under the bar (below). |
 | `ReaderSearch` | Search across guides (below). |
-| `readerModel.ts` | The pure half: `readingOrder`, `placeOf` (previous, next, crumbs, place), `openFor`, `lockupOf`, `activeHeading`, `pageWords`, `docsFoot`, the widths, and the docs site's `versionOf`, `unreleasedOf`, `guideName` and `guideSearch`. |
+| `readerModel.ts` | The pure half: `readingOrder`, `placeOf` (previous, next, crumbs, place), `openFor`, `lockupOf`, `activeHeading`, `pageWords`, `docsFoot`, the widths, the margin presets (`READER_MARGINS`, `normalizeReaderMargin`, `readerMarginStyle`), and the docs site's `versionOf`, `unreleasedOf`, `guideName` and `guideSearch`. |
 
 ## The docs site: guides, versions and search across guides
 
@@ -145,6 +146,26 @@ export const { f1Key, panel } = appDocs({ app: "simplicial", ids, messages, read
 `npm run demo`, then `demo/docs.html`, shows it in a window on a fixture
 export (`test/fixtures/docsExport.ts`): F1 on the lag block, on the canvas, and on the Scope, which no note documents.
 
+## The margins
+
+The note column's measure is a preset (paperboat-ui#348; the approved mockup `malachite-m6-m7`): `Zen` (a narrow,
+calm column, 580 px), `Normal` (today's column, 760 px) and `Fill` (the column takes the pane). The gutter beside the
+column is 24 px on the desktop web docs — smaller than the editor's — and a page of 520 px or less has an 8 px floor
+beside the text, so a phone shows practically no margin.
+
+```tsx
+import { Reader, type ReaderMargin } from "@paperboatlab/ui/reader";
+
+<Reader margin="zen" {...props} />
+```
+
+- `margin` takes `"zen" | "normal" | "fill"` and defaults to `"normal"`. The reader's root takes the column's width
+  and the gutter as CSS custom properties (`--reader-doc-max`, `--reader-doc-pad-x`); the stylesheet reads them.
+- `READER_MARGINS` is the one list of presets (their value, their word and their width), `normalizeReaderMargin(value)`
+  the one that reads a value from a file (anything else is the default), and `readerMarginStyle(margin)` the style a
+  margin gives the root. They are the shared source of the `malachite.margin` setting, so the app's Settings and the
+  reader cannot drift apart.
+
 ## The narrow fit
 
 The note keeps Malachite's 360 px (the kit's `usePanelFit`). When the window has no room for the contents (272 px)
@@ -157,4 +178,5 @@ only the slim bar and the note are left, and the bar shows its icons only.
 
 `src/reader/reader.css` is part of `ui.css` and uses tokens only. The note's own styles (Funnel Display headings, math,
 tables, embeds) belong to Malachite's renderer, not to the kit. The kit lays out the note's column (`.pb-reader-doc`, up
-to 760 px wide) and goes to one column of previous and next on a page narrower than 520 px.
+to the margin's width, 760 px by default) and goes to one column of previous and next on a page narrower than 520 px,
+where the text keeps an 8 px floor beside it.

@@ -8,7 +8,7 @@
 // page, and choosing a page there (or Esc, a click on the page, Ctrl B again) folds them again. On this page goes
 // first, when the window has no room for it beside the open contents. Hidden by the user (its hide key, Ctrl B), the
 // contents stay a slim bar at any width.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Panel } from "../layout/Panel.tsx";
 import { usePanelFit } from "../layout/panelFit.ts";
@@ -19,14 +19,17 @@ import { UnreleasedBanner } from "./ReaderDocs.tsx";
 import { ReaderPage } from "./ReaderPage.tsx";
 import {
   countWords,
+  normalizeReaderMargin,
   outlineFits,
   placeOf,
+  readerMarginStyle,
   READER_FIXED,
   READER_WIDTHS,
   versionOf,
   versionWords,
   type ReaderContents as Contents,
   type ReaderDocs,
+  type ReaderMargin,
 } from "./readerModel.ts";
 
 export function Reader({
@@ -45,6 +48,7 @@ export function Reader({
   width,
   help,
   docs,
+  margin = "normal",
   children,
 }: {
   /** The contents: the start note and its chapters, and the Other pages (none when the hub hides them). */
@@ -78,6 +82,8 @@ export function Reader({
   /** The docs site (paperboat-ui#330): the guides and the version in the bar, the Unreleased banner on a next build,
    *  the version in the foot. */
   docs?: ReaderDocs;
+  /** The note column's margin (paperboat-ui#348): "zen", "normal" (the default) or "fill". */
+  margin?: ReaderMargin;
   /** The note, as the app renders it. */
   children?: ReactNode;
 }) {
@@ -142,6 +148,7 @@ export function Reader({
       ref={frame}
       className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}${banner ? " has-banner" : ""}`}
       data-help={help}
+      style={readerMarginStyle(normalizeReaderMargin(margin)) as CSSProperties}
     >
       {bar && (
         <ReaderBar

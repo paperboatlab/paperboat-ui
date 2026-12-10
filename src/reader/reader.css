@@ -2,8 +2,12 @@
    kit's frame, bar, panels, well, tags and file tree, with what the reader adds: the lockup's muted "reader", the
    contents' rows by title, On this page, the page's crumbs and foot, previous and next. Tokens only. */
 
-/* the frame: the bar, then a row of the contents, the bay with the page, and On this page */
-.pb-reader { height: 100%; display: grid; grid-template-rows: var(--bar-height) minmax(0, 1fr); min-width: 0; }
+/* the frame: the bar, then a row of the contents, the bay with the page, and On this page. The note column's width and
+   the gutter beside it (paperboat-ui#348): the margin presets set them on the root, and these are their defaults */
+.pb-reader {
+  height: 100%; display: grid; grid-template-rows: var(--bar-height) minmax(0, 1fr); min-width: 0;
+  --reader-doc-max: 760px; --reader-doc-pad-x: 24px;
+}
 .pb-reader.pb-reader-bare { grid-template-rows: minmax(0, 1fr); padding-top: var(--gutter); }
 .pb-reader-row { display: flex; min-width: 0; min-height: 0; padding: 0 var(--gutter) var(--gutter) 0; }
 .pb-reader-row > .bay { flex: 1; display: flex; min-width: 0; }
@@ -74,10 +78,10 @@
 .pb-reader-crumbs .tag .pb-icon { width: 12px; height: 12px; }
 .pb-reader-body { flex: 1; min-height: 0; overflow: auto; }
 .pb-reader-body:focus { outline: none; }
-.pb-reader-doc { max-width: 760px; margin: 0 auto; padding: 30px 40px 40px; box-sizing: border-box; }
+.pb-reader-doc { max-width: var(--reader-doc-max, 760px); margin: 0 auto; padding: 30px var(--reader-doc-pad-x, 24px) 40px; box-sizing: border-box; }
 .pb-reader-pn {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto;
-  padding: 0 40px 40px; box-sizing: border-box;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: var(--reader-doc-max, 760px); width: 100%; margin: 0 auto;
+  padding: 0 var(--reader-doc-pad-x, 24px) 40px; box-sizing: border-box;
 }
 .pb-reader-pn button {
   all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px;
@@ -96,10 +100,11 @@
   border-top: 1px solid var(--line); font: var(--size-meta) var(--font-mono); color: var(--text-muted);
 }
 
-/* a narrow page (the note's own width, not the window's: an embed, F1's panel): one column, less margin */
+/* a narrow page (the note's own width, not the window's: an embed, F1's panel): one column, and the 8 px floor
+   beside the text (paperboat-ui#348: on a phone the margin is practically none) */
 @container pb-reader-page (max-width: 520px) {
-  .pb-reader-doc { padding: 22px 18px 32px; }
-  .pb-reader-pn { grid-template-columns: 1fr; padding: 0 18px 28px; }
+  .pb-reader-doc { padding: 18px 8px 28px; }
+  .pb-reader-pn { grid-template-columns: 1fr; padding: 0 8px 24px; }
   .pb-reader-pn .nx { grid-column: 1; }
 }
 .pb-reader-page { container: pb-reader-page / inline-size; }
