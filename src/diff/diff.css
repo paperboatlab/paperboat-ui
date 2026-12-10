@@ -1,0 +1,65 @@
+/* The shared diff viewer (src/diff/, paperboat-ui#349). The approved mockup malachite-m6-m7: rows in mono on the
+   ground, line numbers in muted ink, an added line on teal and a removed one on amber (the kit's diff roles, never
+   red: red means failed), and a folded run of unchanged lines as a quiet band you click to open. Tokens only. */
+
+.pb-diff {
+  font: var(--size-xs)/1.5 var(--font-mono); color: var(--text); background: var(--surface-ground);
+  border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden;
+}
+
+/* the head: the view's switch, what the two sides are called, the counts */
+.pb-diff-head {
+  display: flex; align-items: center; gap: var(--space-2); padding: 6px 10px;
+  background: var(--surface-raised); border-bottom: 1px solid var(--line);
+}
+.pb-diff-caption { color: var(--text-muted); font-size: var(--size-3xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-diff-stats { margin-left: auto; font-size: var(--size-3xs); white-space: nowrap; }
+.pb-diff-stats .add { color: var(--diff-add-ink); }
+.pb-diff-stats .del { color: var(--diff-del-ink); }
+
+/* nothing changed: one quiet line, no switch to make */
+.pb-diff-empty { margin: 0; padding: var(--space-4); text-align: center; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+
+/* Unified: the line's number in each text, then the line */
+.pb-diff-body { overflow-x: auto; }
+.pb-diff-row { display: grid; grid-template-columns: 4ch 4ch minmax(0, 1fr); align-items: start; }
+.pb-diff-num {
+  box-sizing: border-box; padding-right: var(--space-2); text-align: right; color: var(--text-muted);
+  font-size: var(--size-3xs); user-select: none;
+}
+.pb-diff-text { padding-right: var(--space-3); white-space: pre; }
+.pb-diff-body.wrap .pb-diff-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pb-diff-row.add .pb-diff-text::before { content: "+ "; color: var(--text-muted); }
+.pb-diff-row.del .pb-diff-text::before { content: "- "; color: var(--text-muted); }
+.pb-diff-row.same .pb-diff-text::before { content: "  "; }
+.pb-diff-row.add { background: var(--diff-add-bg); }
+.pb-diff-row.add .pb-diff-text { color: var(--diff-add-ink); }
+.pb-diff-row.del { background: var(--diff-del-bg); }
+.pb-diff-row.del .pb-diff-text { color: var(--diff-del-ink); }
+
+/* a folded run of unchanged lines: the band between two hairline rules */
+.pb-diff-fold {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 4px 10px; text-align: left;
+  font: inherit; font-size: var(--size-3xs); color: var(--text-muted); background: var(--surface-sunken);
+  border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.pb-diff-fold:hover { color: var(--text); }
+.pb-diff-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-diff-dots { letter-spacing: 0.12em; }
+
+/* Split: the two sides beside each other, a hairline between them; a band runs across both */
+.pb-diff-body.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pb-diff-body.split:not(.wrap) { grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 1fr); }
+.pb-diff-body.split .pb-diff-fold { grid-column: 1 / -1; }
+.pb-diff-cell { display: grid; grid-template-columns: 4ch minmax(0, 1fr); align-items: start; min-width: 0; }
+.pb-diff-cell + .pb-diff-cell { border-left: 1px solid var(--line); }
+.pb-diff-cell.add { background: var(--diff-add-bg); }
+.pb-diff-cell.add .pb-diff-text { color: var(--diff-add-ink); }
+.pb-diff-cell.del { background: var(--diff-del-bg); }
+.pb-diff-cell.del .pb-diff-text { color: var(--diff-del-ink); }
+.pb-diff-cell.add .pb-diff-text::before { content: "+ "; color: var(--text-muted); }
+.pb-diff-cell.del .pb-diff-text::before { content: "- "; color: var(--text-muted); }
+
+/* without line numbers the margin is gone, not blank */
+.pb-diff-body.no-numbers .pb-diff-row { grid-template-columns: minmax(0, 1fr); }
+.pb-diff-body.no-numbers .pb-diff-cell { grid-template-columns: minmax(0, 1fr); }

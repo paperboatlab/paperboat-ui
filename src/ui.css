@@ -10,6 +10,7 @@
 @import "katex/dist/katex.min.css";
 @import "./canvas/canvas.css";
 @import "./files/files.css";
+@import "./diff/diff.css";
 @import "./graph/graph.css";
 @import "./media/media.css";
 @import "./plot/plot.css";

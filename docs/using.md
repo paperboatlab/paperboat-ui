@@ -296,6 +296,24 @@ import { readResults, resultsSvg } from "@paperboatlab/ui/results";
 const svg = await resultsSvg(await readResults(bytes), { theme: "dark", width: 720, height: 360 });
 ```
 
+## The diff viewer
+
+`@paperboatlab/ui/diff` shows what changed between two texts (a saved copy beside the current one). `DiffView` takes
+`before` and `after`, or `rows` an app made itself, and draws them in `Unified` or `Split` view, with line numbers and
+long runs of unchanged lines folded into a band that opens where it stands. It carries no app's words: `labels` names
+the two sides, `emptyText` says what an unchanged pair reads.
+
+```tsx
+import { DiffView } from "@paperboatlab/ui/diff";
+
+<DiffView before={saved} after={current} labels={{ before: "Saved", after: "Now" }} defaultMode="split" />;
+```
+
+`diffLines`, `diffStats`, `splitRows` and `collapseSame` (the same subpath, no React) are its pure half: the rows for
+two texts, their counts, Split's pairs, and the rows with the folded runs, for an app that wants the data without the
+picture. An added line is teal and a removed one amber (`--diff-add-*`, `--diff-del-*` in `tokens.css`); red stays for
+what failed.
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the
