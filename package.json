@@ -1,6 +1,6 @@
 {
   "name": "@paperboatlab/ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The Paperboat look as React components: tokens, keys, pills, the spinner, the rail, panels, dialogs, menus, toasts, the theme picker, the floating search, app marks, and the node canvas (React Flow): wire routing, layout, ports, snapping, undo. No app logic.",
   "license": "GPL-3.0-only",
   "repository": {
