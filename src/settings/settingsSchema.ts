@@ -5,6 +5,7 @@
 import { FONTS, FONT_SIZES, KEYMAP_CHOICES, LINE_HEIGHTS, TAB_SIZES, px } from "./editorChoices.ts";
 import { SCALES, type Scale } from "../theme/scale.ts";
 import type { Theme } from "../theme/theme.tsx";
+import { READER_MARGINS } from "../reader/readerModel.ts";
 
 /** What the morph setting says: switch this window ("morph") or open the app in a new one (today's way). */
 export type OpenMode = "morph" | "window";
@@ -198,6 +199,19 @@ export const SETTINGS = [
     label: "Files order",
     hint: "Contents: as index.md's toctree lists the notes (by name in a hub without one); By name: folders, then files",
     labels: ["Contents order", "By name"],
+  },
+  // the note column's margin (paperboat-ui#348): the same presets the reader draws (READER_MARGINS), so the two
+  // places show the same Segmented control and the same words
+  {
+    key: "malachite.margin",
+    applies: "now",
+    default: "normal",
+    values: READER_MARGINS.map((m) => m.value),
+    labels: READER_MARGINS.map((m) => m.label),
+    page: "malachite",
+    section: "Note text",
+    label: "Margin",
+    hint: "Zen: a narrow, calm column; Normal: today's column; Fill: the column takes the pane",
   },
   {
     key: "simplicial.minimap",

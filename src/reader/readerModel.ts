@@ -2,8 +2,8 @@
 // by the app (Malachite builds them from the hub's toctree blocks), and what the frame works out from them without a
 // browser: the reading order (depth first from the start note), previous and next, the crumbs, "page 9 of 17" or "not in
 // the contents", which chapters are open on arrival, the lockup the bar shows (Malachite reader, or the hub's own title
-// and icon), the heading On this page marks, and the widths the narrow fit works with. No app logic: the kit draws, the
-// app says what there is.
+// and icon), the heading On this page marks, the widths the narrow fit works with, and the margin presets (the note
+// column's measure and the gutter beside it). No app logic: the kit draws, the app says what there is.
 import type { SearchItem } from "../commands/Search.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import type { ReaderContentsFile } from "../help/docsPanelModel.ts";
@@ -131,6 +131,39 @@ export const READER_FIXED = 2 + 2 * 14 + 14;
  *  goes (at 480 px only the contents' slim bar and the note are left, as the mockup draws it). */
 export const outlineFits = (width: number) =>
   width - READER_FIXED >= READER_WIDTHS.contents + READER_WIDTHS.main + READER_WIDTHS.outline;
+
+// ── the margins (paperboat-ui#348; the approved mockup malachite-m6-m7) ──
+// The note column's measure and the gutter beside it, as three simple presets the user picks: Zen (a narrow, calm
+// column), Normal (today's column) and Fill (the column takes the pane). The same presets are a setting
+// (`malachite.margin`) and a reader's prop, so the two places cannot drift apart.
+
+/** A margin preset: which column the reader draws. */
+export type ReaderMargin = "zen" | "normal" | "fill";
+
+/** The presets, in the order they are offered: the column's width (`max`) and the gutter beside it (`padX`, the
+ *  desktop web docs' smaller one). */
+export const READER_MARGINS: readonly {
+  value: ReaderMargin;
+  label: string;
+  max: string;
+  padX: string;
+}[] = [
+  { value: "zen", label: "Zen", max: "580px", padX: "24px" },
+  { value: "normal", label: "Normal", max: "760px", padX: "24px" },
+  { value: "fill", label: "Fill", max: "100%", padX: "24px" },
+];
+
+/** The margin a value stands for: the preset it names, or the default (`normal`) for anything else. */
+export function normalizeReaderMargin(value: unknown): ReaderMargin {
+  return READER_MARGINS.some((m) => m.value === value) ? (value as ReaderMargin) : "normal";
+}
+
+/** The style a margin gives the reader's root: the column's width and the gutter beside it, as CSS custom
+ *  properties (the stylesheet reads them, with the same defaults). */
+export function readerMarginStyle(margin: ReaderMargin): Record<string, string> {
+  const m = READER_MARGINS.find((x) => x.value === margin) ?? READER_MARGINS[1];
+  return { "--reader-doc-max": m.max, "--reader-doc-pad-x": m.padX };
+}
 
 // ── the docs site (stage 11.8, paperboat-ui#330; the approved mockup malachite-reader-docs-3fa5, option B) ──
 // The reader's own bar holds the guides and the version, each a PickKey; a next build says Unreleased under the bar;
