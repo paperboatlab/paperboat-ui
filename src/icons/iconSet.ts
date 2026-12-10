@@ -268,6 +268,8 @@ export const ICONS = {
   "rotate-right": ["0 0 16 16", "<path d='M11.2 5.3a4.5 4.5 0 1 0 1.3 3.2M8.2 5.3h3v-3'/>", true],
   /** Edit a picture (opens the image editor) */
   "edit": ["0 0 16 16", "<path d='M10.5 2.5l3 3-8 8h-3v-3zM9 4l3 3'/>", true],
+  /** Rename a note or file (distinct from edit, which opens the image editor) */
+  "rename": ["0 0 16 16", "<path d='M10.5 2.5l3 3-7 7h-3v-3zM9 4l3 3M2.5 14h11'/>", true],
   /** The Julia runtime: a runtime's logo (Launcher › Runtimes, the Runtimes key's rows) */
   "lang-julia": ["0 0 16 16", "<path d='M8 2l2.5 2.5L8 7 5.5 4.5zM4.5 8.5 7 11l-2.5 2.5L2 11zM11.5 8.5 14 11l-2.5 2.5L9 11z'/>", true],
   /** The Python runtime: a runtime's logo (Launcher › Runtimes, the Runtimes key's rows) */

@@ -14,6 +14,13 @@ export { ICONS, type IconName } from "./icons/iconSet.ts";
 export { Key, RemoveKey, type KeyProps } from "./controls/Key.tsx";
 export { WindowKeys, windowControls, type WindowControls } from "./layout/WindowKeys.tsx";
 export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./menus/Menu.tsx";
+export {
+  ActionMenu,
+  ActionKey,
+  type ActionKeyProps,
+  type ActionMenuProps,
+  type ActionPoint,
+} from "./menus/ActionMenu.tsx";
 export { SplitKey } from "./menus/SplitKey.tsx";
 export { MenuBar, menuEntries } from "./menus/MenuBar.tsx";
 export { ariaKeys, BAR_FITS, fitBar, iconsOnly, splitTitle, tipOf, useBarFit } from "./menus/barFit.ts";
