@@ -263,5 +263,15 @@ test("HubFiles: ↓ moves one row (the tree's arrows, not the card's too), and t
     );
   });
   assert.deepEqual(told.at(-1), ["README.md"]);
+  // the card's head: Collapse all closes the folders opened in it
+  row("src").focus();
+  await act(async () => {
+    row("src").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+  });
+  assert.equal(row("src").getAttribute("aria-expanded"), "true");
+  await act(async () => host.querySelector<HTMLElement>(".hub-fly-head .files-collapse")!.click());
+  assert.equal(row("src").getAttribute("aria-expanded"), "false");
   await act(async () => root.unmount());
 });

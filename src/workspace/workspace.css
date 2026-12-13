@@ -103,7 +103,7 @@
   font: 600 var(--size-md) var(--font-display); color: var(--text); min-width: 0; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
 }
-.hub-fly-head .key { margin-left: auto; }
+.hub-fly-head b + .key { margin-left: auto; }
 .hub-fly-foot { margin: 0; padding: 8px var(--panel-pad); border-top: 1px solid var(--line); font-size: var(--size-2xs); color: var(--text-muted); flex: none; }
 /* what steps past it: the canvas tools at the card's foot */
 .bay[data-hub-fly] .react-flow__panel.canvas-tools { margin-left: calc(12px + var(--hub-fly-w, 0px)); }

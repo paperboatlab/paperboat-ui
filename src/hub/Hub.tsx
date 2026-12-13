@@ -514,6 +514,7 @@ function Pick({
                     : rows
                 }
                 active={sel?.path}
+                rootName={hub.name}
                 ariaLabel={`Files in ${hub.name}`}
                 menu={() => []}
                 labels={{ empty }}

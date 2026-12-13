@@ -2,7 +2,7 @@
 // HubFiles flyout for one without (Simplicial), and AppSwitcher (Switch app…, Alt A). switch.ts has the rules (the file is HubFiles.tsx: switch.ts and Switch.tsx would be one file on a case-blind disk).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
-import { FileTree, type FileEntry } from "../files/FileTree.tsx";
+import { CollapseAllKey, FileTree, type FileEntry, type FileTreeHandle } from "../files/FileTree.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
@@ -44,6 +44,7 @@ export function HubFiles({
   onOpen,
   menu,
   onSelect,
+  keep,
   trigger = ".ws-files",
 }: {
   open: boolean;
@@ -60,10 +61,13 @@ export function HubFiles({
   menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
   /** Several rows chosen (FileTree's `onSelect`): given, the card chooses them with Shift and Ctrl or Cmd. */
   onSelect?: (chosen: FileEntry[]) => void;
+  /** Keeps which folders are open on this machine (FileTree's `keep`): the workspace's id. */
+  keep?: string;
   /** The key that opens it (the well's Files key): a press there toggles, and the focus goes back to it. */
   trigger?: string;
 }) {
   const card = useRef<HTMLElement>(null);
+  const tree = useRef<FileTreeHandle>(null);
   const key = useRef<HTMLElement | null>(null);
   key.current = typeof document === "undefined" ? null : document.querySelector<HTMLElement>(trigger);
   // the last listing shows at once on the next open, while the server lists again
@@ -112,6 +116,7 @@ export function HubFiles({
       <div className="hub-fly-head">
         <Icon name="folder" size={14} />
         <b>{name}</b>
+        {rows && !error && <CollapseAllKey onClick={() => tree.current?.collapseAll()} />}
         <Key size="sm" kind="quiet" round icon="hide-left" label="Close (Esc)" onClick={() => close(true)} />
       </div>
       {error ? (
@@ -120,9 +125,12 @@ export function HubFiles({
         <p className="files-empty">Listing the files…</p>
       ) : (
         <FileTree
+          ref={tree}
           entries={rows}
           active={active}
           closed
+          keep={keep}
+          rootName={name}
           ariaLabel={`Files: ${name}`}
           menu={menu}
           onSelect={onSelect}

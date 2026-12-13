@@ -315,6 +315,7 @@ the tree keeps only how it is shown. What it does for every app, with nothing to
 - **Keys:** ↑ ↓ move, → and Enter open, ← closes an open folder and otherwise goes up a level, Backspace goes up a
   level, and only Del moves to the trash (`onDelete`).
 - **Collapse all:** `FileTreeHandle.collapseAll()`; `CollapseAllKey` is the key for the Files head.
+  `HubFiles` (the flyout of an app with no Files panel) has it in its head; give it `keep` too.
 - **A folder's own icon** (hubs only): an emoji in `FileEntry.icon`, drawn where the folder icon goes. With
   `actions.onSetIcon` the tree's menu has Set icon… (an emoji picker from the kit's own set, with search and the
   recent ones) and Reset icon; an app's own `menu` adds them with `folderIconItems(entry, tree, onSetIcon)`. The app
