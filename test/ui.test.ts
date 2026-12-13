@@ -219,14 +219,38 @@ test("toasts: none stays over 10 s; with more on screen each stays shorter (pape
   assert.equal(stayFor("done", undefined, 50, 1000), 1000);
 });
 
-test("toasts: at most SHOWN_MAX show; past that the oldest go, the working last", async () => {
-  const { overflow, SHOWN_MAX } = await import("../src/feedback/toastModel.ts");
+test("toasts: at most SHOWN_MAX show; the rest wait their turn, none dropped", async () => {
+  const { onScreen, SHOWN_MAX } = await import("../src/feedback/toastModel.ts");
   assert.equal(SHOWN_MAX, 4);
   const t = (id: number, state?: "working" | "done" | "failed") => ({ id, state });
-  assert.deepEqual(overflow([t(1), t(2), t(3), t(4)]), []);
-  assert.deepEqual(overflow([t(1), t(2), t(3), t(4), t(5)]), [1]);
-  assert.deepEqual(overflow([t(1, "working"), t(2, "failed"), t(3), t(4), t(5), t(6)]), [2, 3]);
-  assert.deepEqual(overflow([t(1, "working"), t(2, "working"), t(3, "working")], 2), [1]);
+  const ids = (r: { shown: { id: number }[]; waiting: number }) => [r.shown.map((x) => x.id), r.waiting];
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3), t(4)])), [[1, 2, 3, 4], 0]);
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3), t(4), t(5), t(6)])), [[1, 2, 3, 4], 2]);
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3)], 2)), [[1, 2], 1]);
+  // four working hold every place only while nothing else waits; a failure takes the newest one's place
+  const w = [1, 2, 3, 4].map((i) => t(i, "working"));
+  assert.deepEqual(ids(onScreen(w)), [[1, 2, 3, 4], 0]);
+  assert.deepEqual(ids(onScreen([...w, t(5, "failed")])), [[1, 2, 3, 5], 1]);
+  assert.deepEqual(ids(onScreen([...w, t(5, "working"), t(6, "done"), t(7)])), [[1, 2, 3, 6], 3]);
+});
+
+test("toasts: a toast's time includes its fade, and a hold stops it without starting it again", async () => {
+  const { timeLeft } = await import("../src/feedback/toastModel.ts");
+  // 10 s, a 150 ms fade: it starts to fade at 9.85 s, so it is gone at 10 s
+  assert.equal(timeLeft(10_000, 150, 0, 0, 0), 9850);
+  // held at 1 s, let go at 8 s: 1 s was spent, 8.85 s are left from the let-go (gone at 17 s, 10 s of its own time)
+  assert.equal(timeLeft(10_000, 150, 1000, 8000, 8000), 8850);
+  assert.equal(timeLeft(5000, 150, 4000, 0, 2000), 0);
+});
+
+test("toasts: the glide's easing is --ease's curve", async () => {
+  const { easing } = await import("../src/feedback/toastModel.ts");
+  const e = easing("cubic-bezier(.65, 0, .25, 1)");
+  assert.equal(e(0), 0);
+  assert.equal(e(1), 1);
+  assert.ok(e(0.25) < 0.25 && e(0.75) > 0.75, "slow in, slow out");
+  for (let x = 0; x < 1; x += 0.05) assert.ok(e(x + 0.05) >= e(x), "never back");
+  assert.equal(easing("linear")(0.3), 0.3);
 });
 
 test("toasts: a warning and one that offers a key stay longer and the bell keeps its keys; the warning is ink", async () => {
