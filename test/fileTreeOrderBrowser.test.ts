@@ -25,7 +25,7 @@ const open = async (theme = "light") => {
   await sleep(200);
 };
 const told = () => ev<string[]>("window.told.splice(0)");
-const row = (p: string) => `document.querySelector('[role=treeitem][title="${p}"]')`;
+const row = (p: string) => `document.querySelector('[role=treeitem][data-path="${p}"]')`;
 // a drag of `from` over `to` at `frac` of its height (0 its top, 1 its bottom), dropped there unless `hold`
 const drag = async (from: string, to: string, frac: number, hold = false) => {
   await ev(`(() => {
@@ -48,7 +48,7 @@ const drop = async () => {
 const line = () =>
   ev<{ side: string; row: string } | null>(`(() => {
     const l = document.querySelector(".file-drop-line");
-    return l && { side: l.classList.contains("before") ? "before" : "after", row: l.closest("[role=treeitem]").title };
+    return l && { side: l.classList.contains("before") ? "before" : "after", row: l.closest("[role=treeitem]").dataset.path };
   })()`);
 
 test(

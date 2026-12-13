@@ -25,6 +25,9 @@ export type FileEntry = {
    *  drawn where the line stands. Its name dashed and its icon faint; it is never dragged, takes no file, and a
    *  press (or Enter) opens the host's menu for it (`menu`) instead of opening it. */
   ghost?: boolean;
+  /** A folder's own icon, an emoji the host keeps (a hub's `.malachite/icons.toml`): drawn in place of the folder
+   *  icon, open or closed. Only folders take one; `glyph` still wins. */
+  icon?: string;
 };
 
 /** Each entry's folder (undefined at the root), for entries in tree order. */
@@ -92,6 +95,91 @@ export function reorderOk(
   return !within(parents, parents.get(row.path), source);
 }
 
+/** A row's indent in pixels before its caret: 14 a level for the first three levels (depth 0 to 2, as before), then
+ *  6 a level, so a deep row keeps its name in a narrow panel (paperboat-ui#359). */
+export const indentOf = (depth: number) => 14 * Math.min(depth, 2) + 6 * Math.max(0, depth - 2);
+
+/** The depth from which rows take the narrow indent and the tree draws its guide lines: the fourth level. */
+export const DEEP = 3;
+
+/** The depth from which a folder whose row scrolled away is named in the band at the tree's top: the third level. */
+export const BAND_DEPTH = 2;
+
+/**
+ * A name split for a cut in the middle: the head, which the row shortens with "…" when the name doesn't fit, and the
+ * tail it always keeps, the extension with a little of what comes before it (`thermocou…nal.csv`). A short name, or
+ * one with nothing worth keeping at its end, is all head.
+ */
+export function splitName(name: string): [string, string] {
+  if (name.length <= 12) return [name, ""];
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 && name.length - dot <= 8 ? name.length - dot : 0;
+  const tail = Math.min(ext + (ext ? 3 : 5), Math.floor(name.length / 2));
+  return [name.slice(0, name.length - tail), name.slice(name.length - tail)];
+}
+
+/** A name cut in the middle to at most `n` characters, its end and extension kept (`th….csv`). */
+export function midCut(name: string, n: number): string {
+  if (name.length <= n) return name;
+  if (n < 5) return `${name.slice(0, Math.max(1, n - 1))}…`;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.length - dot : 0;
+  const tail = Math.min(n - 3, Math.max(Math.floor((n - 1) * 0.45), Math.min(ext, n - 3)));
+  return `${name.slice(0, n - 1 - tail)}…${name.slice(name.length - tail)}`;
+}
+
+/**
+ * Compact folders (as VS Code's explorer): a folder whose one entry is a folder is drawn with it as one row, named
+ * `a/b/c`, standing for the last folder of the chain, and what that folder holds moves up by the levels joined. A
+ * folder holding nothing yet (a host that lists lazily) is not joined. Entries in tree order.
+ */
+export function compactFolders(entries: readonly FileEntry[]): FileEntry[] {
+  const out: FileEntry[] = [];
+  // the levels joined above each depth of the input, and the row each chain is drawn as
+  let shift: number[] = [];
+  let chain: { row: FileEntry; depth: number } | null = null;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    shift = shift.slice(0, e.depth + 1);
+    const up = e.depth > 0 ? (shift[e.depth - 1] ?? 0) : 0;
+    if (chain && e.depth === chain.depth + 1 && e.kind === "folder" && only(entries, i - 1)) {
+      // the folder joins the row above it
+      const row = chain.row;
+      out[out.length - 1] = { ...e, depth: row.depth, name: `${row.name}/${e.name}` };
+      chain = { row: out[out.length - 1], depth: e.depth };
+      shift[e.depth] = up + 1;
+      continue;
+    }
+    const row = up ? { ...e, depth: e.depth - up } : e;
+    out.push(row);
+    shift[e.depth] = up;
+    chain = e.kind === "folder" && !e.ghost && !e.icon ? { row, depth: e.depth } : null;
+  }
+  return out;
+}
+
+/** Whether the folder at `i` holds exactly one entry, a folder (with no icon of its own, which a joined row would hide). */
+function only(entries: readonly FileEntry[], i: number): boolean {
+  const f = entries[i];
+  const next = entries[i + 1];
+  if (f.kind !== "folder" || !next || next.depth !== f.depth + 1 || next.kind !== "folder" || next.ghost || next.icon)
+    return false;
+  for (let j = i + 2; j < entries.length && entries[j].depth > f.depth; j++)
+    if (entries[j].depth === f.depth + 1) return false;
+  return true;
+}
+
+/**
+ * The band over a scrolled tree: the folders holding `top` (the first row in view under the band), outermost first,
+ * when the innermost of them is at `BAND_DEPTH` or deeper; else none, and no band shows. A folder row on top is its
+ * own last crumb only once it has scrolled away, so the chain is of its holders.
+ */
+export function bandChain(parents: Map<string, FileEntry | undefined>, top: FileEntry | undefined): FileEntry[] {
+  const chain: FileEntry[] = [];
+  for (let f = top && parents.get(top.path); f; f = parents.get(f.path)) chain.unshift(f);
+  return chain.length && chain[chain.length - 1].depth >= BAND_DEPTH ? chain : [];
+}
+
 /** The folders that hold `path` ("a/b/c.md" → "a", "a/b"). */
 export const holdersOf = (path?: string) =>
   new Set(
@@ -105,6 +193,27 @@ export const holdersOf = (path?: string) =>
 /** Whether a folder is shut: how it starts (open; with `closed`, closed but for those in `holding`), turned by a click. */
 export const isShut = (path: string, closed: boolean, holding: ReadonlySet<string>, turned: ReadonlySet<string>) =>
   (closed && !holding.has(path)) !== turned.has(path);
+
+/** The folders a closed tree keeps open on this machine, by its `keep` key (paperboat-ui#359): read. */
+export function keptOpen(key: string | undefined): Set<string> | null {
+  if (!key) return null;
+  try {
+    const v = JSON.parse(localStorage.getItem(`pb-tree-open:${key}`) ?? "null");
+    return Array.isArray(v) ? new Set(v.filter((p): p is string => typeof p === "string")) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The folders a closed tree keeps open on this machine: written. */
+export function keepOpen(key: string | undefined, open: ReadonlySet<string>) {
+  if (!key) return;
+  try {
+    localStorage.setItem(`pb-tree-open:${key}`, JSON.stringify([...open].sort()));
+  } catch {
+    // no storage (a private window): the folders are kept for this visit only
+  }
+}
 
 /** The rows a tree draws: every entry but those under a shut folder. */
 export function visible(entries: readonly FileEntry[], shut: (path: string) => boolean): FileEntry[] {

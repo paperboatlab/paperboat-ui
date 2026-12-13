@@ -122,7 +122,7 @@ test("Delete on a row (paperboat-ui#232): once it is gone, the row in its place 
   const actions = { onDelete: (e: { path: string }) => said.push(`delete ${e.path}`), onUndo: () => said.push("undo") };
   const draw = () => act(async () => root.render(h(FileTree, { entries, actions })));
   await draw();
-  const rowOf = (p: string) => host.querySelector<HTMLElement>(`.file-row[title="${p}"]`)!;
+  const rowOf = (p: string) => host.querySelector<HTMLElement>(`.file-row[data-path="${p}"]`)!;
   rowOf("b.md").focus();
   await act(async () => {
     rowOf("b.md").dispatchEvent(

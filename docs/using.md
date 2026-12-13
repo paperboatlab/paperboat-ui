@@ -296,6 +296,44 @@ import { readResults, resultsSvg } from "@paperboatlab/ui/results";
 const svg = await resultsSvg(await readResults(bytes), { theme: "dark", width: 720, height: 360 });
 ```
 
+## The file tree
+
+`FileTree` (`@paperboatlab/ui/files`) is every app's Files tree: the host gives it the entries and does the changes,
+the tree keeps only how it is shown. What it does for every app, with nothing to set (paperboat-ui#358, #359):
+
+- **Folders start closed**, but those holding the open file (`active`), whose row is scrolled into view. Give `keep`
+  a key for the hub or plain folder (its id, its path) and the tree keeps its open folders on this machine
+  (`localStorage`, never in the hub). `closed={false}` starts every folder open, as before.
+- **Compact folders:** a folder whose one entry is a folder is drawn with it as one row (`a/b/c`), as VS Code does;
+  `compact={false}` draws each.
+- **Deep folders:** the first three levels keep 14 px a level, deeper levels take 6 px with a guide line a level.
+  Once the rows in view are in a folder on the third level or deeper, a band over the tree names the folders above:
+  `rootName` (the hub's or folder's name, going back to the top), `…` for those with no room, then a crumb each,
+  and the folder you are in. A crumb goes up to its folder and chooses it; the rows never move sideways.
+- **Names** that don't fit are cut in the middle, keeping the extension; a row's tooltip (the kit's, after a rest)
+  has its name and path, and its whole name stays its accessible name.
+- **Keys:** ↑ ↓ move, → and Enter open, ← closes an open folder and otherwise goes up a level, Backspace goes up a
+  level, and only Del moves to the trash (`onDelete`).
+- **Collapse all:** `FileTreeHandle.collapseAll()`; `CollapseAllKey` is the key for the Files head.
+  `HubFiles` (the flyout of an app with no Files panel) has it in its head; give it `keep` too.
+- **A folder's own icon** (hubs only): an emoji in `FileEntry.icon`, drawn where the folder icon goes. With
+  `actions.onSetIcon` the tree's menu has Set icon… (an emoji picker from the kit's own set, with search and the
+  recent ones) and Reset icon; an app's own `menu` adds them with `folderIconItems(entry, tree, onSetIcon)`. The app
+  keeps the choice (Malachite: `.malachite/icons.toml`, one folder path from the hub's root to its emoji).
+
+```tsx
+import { CollapseAllKey, FileTree, folderIconItems, type FileTreeHandle } from "@paperboatlab/ui/files";
+
+const tree = useRef<FileTreeHandle>(null);
+<FileRail name={hub.name} headKeys={<CollapseAllKey onClick={() => tree.current?.collapseAll()} />} tree={
+  <FileTree ref={tree} entries={entries} active={open} keep={hub.id} rootName={hub.name}
+    actions={{ ...actions, onSetIcon: (folder, emoji) => saveIcon(folder.path, emoji) }} />
+} />;
+```
+
+A row carries its path in `data-path` (no native `title`): tests and hosts find a row with
+`[role=treeitem][data-path="…"]`.
+
 ## The diff viewer
 
 `@paperboatlab/ui/diff` shows what changed between two texts (a saved copy beside the current one). `DiffView` takes
