@@ -108,6 +108,28 @@ test("a working toast past the four waits, and its failure shows when its turn c
   assert.deepEqual(await titles(), ["Pulling 2", "Pulling 3", "Pulling 4", "Pull 5 failed"]);
 });
 
+test(
+  "four working toasts don't hold the queue: a waiting failure takes the newest one's place, which comes back",
+  options,
+  async () => {
+    await open();
+    for (let i = 1; i <= 4; i++) await show(i, `Pulling ${i}`, "working");
+    await sleep(300);
+    await show(5, "Pull 5 failed", "failed");
+    await sleep(900);
+    assert.deepEqual(await titles(), ["Pulling 1", "Pulling 2", "Pulling 3", "Pull 5 failed"]);
+    assert.equal(await ev<number>('document.querySelectorAll(".toast-slot").length'), 4);
+    // the failure goes: the working one is back, spinner and all
+    await ev('[...document.querySelectorAll(".toast-slot")].at(-1).querySelector(".remove").click()');
+    await sleep(1200);
+    assert.deepEqual(await titles(), ["Pulling 1", "Pulling 2", "Pulling 3", "Pulling 4"]);
+    // its end arrived while it stood aside would show the same way: news on its id
+    await show(4, "Pulled 4", "done");
+    await sleep(300);
+    assert.deepEqual(await titles(), ["Pulling 1", "Pulling 2", "Pulling 3", "Pulled 4"]);
+  },
+);
+
 test("a hold stops a toast's time, and letting go goes on from there", options, async () => {
   await open();
   await ev('document.documentElement.style.setProperty("--toast-stay", "1.2s")');

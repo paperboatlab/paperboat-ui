@@ -39,11 +39,24 @@ export function stayFor(
   return Math.round(Math.max(Math.min(base, STAY_MIN), base * Math.min(1, 2 / Math.max(1, shown))));
 }
 
-/** Which toasts are on screen: the oldest `max`, the ones on their way out included until they are gone; the rest
- *  wait, unseen and unannounced, and come in as those go. Nothing is sent away early, so a failure, a warning or a
- *  working toast's end is always shown (news on a waiting toast's id changes it where it waits). */
-export function onScreen<T>(toasts: readonly T[], max = SHOWN_MAX): { shown: T[]; waiting: number } {
-  return { shown: toasts.slice(0, max), waiting: Math.max(0, toasts.length - max) };
+/** Which toasts are on screen: the oldest `max`, in their order; the rest wait, unseen and unannounced, and come in
+ *  as those go. Nothing is sent away early, so a failure, a warning or a working toast's end is always shown (news on
+ *  a waiting toast's id changes it where it waits). Working toasts never leave on their own, so while any toast that
+ *  does is on screen or waiting they take at most `max - 1` places: the newest working ones step aside (the bell keeps
+ *  their spinner) and come back as places free, and the queue never waits on them for good. */
+export function onScreen<T extends { state?: ToastState }>(
+  toasts: readonly T[],
+  max = SHOWN_MAX,
+): { shown: T[]; waiting: number } {
+  const working = max - (toasts.some((t) => leaves(t.state)) ? 1 : 0);
+  const shown: T[] = [];
+  let busy = 0;
+  for (const t of toasts) {
+    if (shown.length >= max) break;
+    if (leaves(t.state)) shown.push(t);
+    else if (busy < working) busy++, shown.push(t);
+  }
+  return { shown, waiting: toasts.length - shown.length };
 }
 
 /** What is left of a toast's time (ms) before it starts to fade, so that it has faded out at `stay`: `spent` is the

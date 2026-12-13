@@ -9,7 +9,8 @@
 //   with one leaves after --toast-stay-long, using it dismisses the toast, and its entry in the bell keeps them;
 // - none stays more than 10 s of its own time, the fade included (held, its time stops), and with more than two on
 //   screen or waiting each stays shorter; at most four show, and the ones past that wait their turn, unseen and
-//   unannounced until they show: none is dropped unseen (toastModel.ts stayFor and onScreen; paperboat-ui user issues,
+//   unannounced until they show: none is dropped unseen. Working toasts take at most three places while another waits
+//   or shows, so they never hold the queue up: the newest steps aside (fades, glides) and comes back (toastModel.ts stayFor and onScreen; paperboat-ui user issues,
 //   2026-12-13, and their QA);
 // - they stack bottom right and rise in on --glide; the ones above a new one glide up to make room, never jump, and it
 //   rises in once the room is there; one
@@ -33,6 +34,7 @@ import {
   ms,
   onScreen,
   record,
+  SHOWN_MAX,
   stayFor,
   timeLeft,
   type Note,
@@ -224,6 +226,8 @@ type Glide = { start: number; moves: Map<HTMLDivElement, { from: number; by: num
 export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
   const [out, setOut] = useState<ReadonlySet<number>>(new Set());
   const leaving = useRef(new Set<number>());
+  const aside = useRef(new Set<number>()); // working toasts stepping aside for one that waits: not dismissed
+  const back = useRef(new Map<number, number>()); // how often each stepped aside: it comes back as a new element
   const slots = useRef(new Map<number, HTMLDivElement>());
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss; // an app's new function on every render must not start every toast's time again
@@ -263,7 +267,10 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       el.style.transform = y ? `translateY(${y}px)` : "";
     }
     if (over.length) {
-      for (const g of over) for (const id of g.gone ?? []) dismiss.current(id);
+      for (const g of over)
+        for (const id of g.gone ?? [])
+          if (aside.current.delete(id)) back.current.set(id, (back.current.get(id) ?? 0) + 1);
+          else dismiss.current(id);
       setOut(new Set(leaving.current));
     }
     if (glides.current.length) frame.current = requestAnimationFrame(draw);
@@ -318,8 +325,23 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
   }, [toasts]);
 
   // at most SHOWN_MAX on screen; the rest wait, not rendered (so not announced) until one goes
-  const { shown, waiting } = onScreen(toasts);
+  const want = onScreen(toasts);
+  const wanted = new Set(want.shown.map((t) => t.id));
+  // on screen: what onScreen wants, and those on their way out until they are gone; one that would come in waits
+  // while that makes more than four
+  const shown: Toast[] = [];
+  for (const t of toasts)
+    if (out.has(t.id) || (wanted.has(t.id) && (slots.current.has(t.id) || shown.length < SHOWN_MAX))) shown.push(t);
+  const waiting = toasts.length - shown.length;
   const staying = shown.filter((t) => !out.has(t.id));
+  // a working toast onScreen no longer wants steps aside, as one that leaves does, but isn't dismissed
+  useEffect(() => {
+    for (const id of slots.current.keys())
+      if (!wanted.has(id) && !leaving.current.has(id) && toasts.some((t) => t.id === id)) {
+        aside.current.add(id);
+        leave(id);
+      }
+  });
 
   // a toast that came in at the bottom: the ones above it are laid out higher by its room now, so they start where
   // they were and glide up, before this frame is painted
@@ -351,7 +373,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
     <div className="toasts">
       {shown.map((t) => (
         <ToastView
-          key={t.id}
+          key={`${t.id}:${back.current.get(t.id) ?? 0}`}
           toast={t}
           shown={staying.length + waiting}
           out={out.has(t.id)}

@@ -222,9 +222,16 @@ test("toasts: none stays over 10 s; with more on screen each stays shorter (pape
 test("toasts: at most SHOWN_MAX show; the rest wait their turn, none dropped", async () => {
   const { onScreen, SHOWN_MAX } = await import("../src/feedback/toastModel.ts");
   assert.equal(SHOWN_MAX, 4);
-  assert.deepEqual(onScreen([1, 2, 3, 4]), { shown: [1, 2, 3, 4], waiting: 0 });
-  assert.deepEqual(onScreen([1, 2, 3, 4, 5, 6]), { shown: [1, 2, 3, 4], waiting: 2 });
-  assert.deepEqual(onScreen([1, 2, 3], 2), { shown: [1, 2], waiting: 1 });
+  const t = (id: number, state?: "working" | "done" | "failed") => ({ id, state });
+  const ids = (r: { shown: { id: number }[]; waiting: number }) => [r.shown.map((x) => x.id), r.waiting];
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3), t(4)])), [[1, 2, 3, 4], 0]);
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3), t(4), t(5), t(6)])), [[1, 2, 3, 4], 2]);
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3)], 2)), [[1, 2], 1]);
+  // four working hold every place only while nothing else waits; a failure takes the newest one's place
+  const w = [1, 2, 3, 4].map((i) => t(i, "working"));
+  assert.deepEqual(ids(onScreen(w)), [[1, 2, 3, 4], 0]);
+  assert.deepEqual(ids(onScreen([...w, t(5, "failed")])), [[1, 2, 3, 5], 1]);
+  assert.deepEqual(ids(onScreen([...w, t(5, "working"), t(6, "done"), t(7)])), [[1, 2, 3, 6], 3]);
 });
 
 test("toasts: a toast's time includes its fade, and a hold stops it without starting it again", async () => {
