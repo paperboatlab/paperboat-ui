@@ -1,15 +1,51 @@
 // The toast rules that are logic, not looks (Toasts.tsx draws them).
 
-/** A duration token (`5s`, `5000ms`) in ms; `fallback` when it isn't set. */
+/** A duration token (`5s`, `5000ms`, `150ms cubic-bezier(…)` as --motion computes) in ms; `fallback` when it isn't
+ *  set. Only its first word counts: an easing after it is no part of the time. */
 export function ms(v: string, fallback: number) {
-  const n = parseFloat(v);
-  return Number.isFinite(n) ? (/ms\s*$/.test(v) ? n : n * 1000) : fallback;
+  const m = /^\s*(-?[\d.]+)\s*(ms|s)?/.exec(v);
+  const n = m ? parseFloat(m[1]) : Number.NaN;
+  return Number.isFinite(n) ? (m?.[2] === "ms" ? n : n * 1000) : fallback;
 }
 
-/** Whether a toast leaves on its own: working waits for its end; a failure, a warning or one that offers a key
- *  waits for the user. */
-export const leaves = (state?: ToastState, actions?: readonly NoteAction[]) =>
-  state !== "working" && state !== "failed" && state !== "warning" && !actions?.length;
+/** Whether a toast leaves on its own: every one does but working, which waits for its end (the same id shown again
+ *  as done or failed). A failure, a warning or one that offers a key stays longer (`stayFor`), never for good: the
+ *  bell keeps them (paperboat-ui user issues, 2026-12-13: a toast that stays hides what is under it). */
+export const leaves = (state?: ToastState) => state !== "working";
+
+/** The longest any toast stays on screen, whatever the tokens say: 10 s. */
+export const STAY_MAX = 10_000;
+/** The shortest a toast stays, however many are on screen: time to see it came. */
+export const STAY_MIN = 2_000;
+/** The most toasts on screen at once: a new one past it sends the oldest away (`overflow`). */
+export const SHOWN_MAX = 4;
+
+/** How long a toast stays on screen (ms), or null for one that doesn't leave on its own (working). `stay` is
+ *  --toast-stay (done, and news with no state); `long` is --toast-stay-long, for one the user has to read or act on (a
+ *  failure, a warning, one with a key). Both are capped at STAY_MAX. With more than two on screen (`shown`) each
+ *  stays shorter, two in `shown`'s share of its time, never under STAY_MIN. */
+export function stayFor(
+  state: ToastState | undefined,
+  actions: readonly NoteAction[] | undefined,
+  shown: number,
+  stay = 5_000,
+  long = STAY_MAX,
+): number | null {
+  if (!leaves(state)) return null;
+  const read = state === "failed" || state === "warning" || Boolean(actions?.length);
+  const base = Math.min(STAY_MAX, read ? long : stay);
+  return Math.round(Math.max(Math.min(base, STAY_MIN), base * Math.min(1, 2 / Math.max(1, shown))));
+}
+
+/** The toasts to send away so that at most `max` show: the oldest first, the ones that leave on their own before
+ *  any that is working (whose end would otherwise come with no toast still showing its start). */
+export function overflow(toasts: readonly { id: number; state?: ToastState }[], max = SHOWN_MAX): number[] {
+  const extra = toasts.length - max;
+  if (extra <= 0) return [];
+  return [...toasts.filter((t) => leaves(t.state)), ...toasts.filter((t) => !leaves(t.state))]
+    .slice(0, extra)
+    .map((t) => t.id);
+}
 
 /** warning: something to look at that didn't stop the work (the warning mark in ink, never red). */
 export type ToastState = "working" | "done" | "warning" | "failed";

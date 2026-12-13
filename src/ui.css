@@ -476,11 +476,10 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-1); animation: pb-toast-in var(--glide);
 }
 /* leaving: fade on --motion, then the slot closes up on --glide so the stack slides down */
-.toast-slot { display: grid; grid-template-rows: 1fr; margin-top: var(--toast-gap); }
+/* one that leaves fades on --motion, then those above slide down on --glide (a transform Toasts.tsx sets) */
+.toast-slot { margin-top: var(--toast-gap); }
 .toast-slot:first-child { margin-top: 0; }
-.toast-slot > div { min-height: 0; }
-.toast-slot.out { grid-template-rows: 0fr; margin-top: 0; transition: grid-template-rows var(--glide) 150ms, margin-top var(--glide) 150ms; }
-.toast-slot.out > div { overflow: hidden; }
+.toast-slot.out { pointer-events: none; }
 .toast-slot.out .toast { opacity: 0; transition: opacity var(--motion); }
 @keyframes pb-toast-in { from { opacity: 0; transform: translateY(var(--toast-rise)); } }
 .toast > div { flex: 1; min-width: 0; }
@@ -961,7 +960,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 
 @media (prefers-reduced-motion: reduce) {
   .spinner i, .spinner em, .pill.live, .search-box, .splash, .toast { animation: none; }
-  .toast-slot.out, .toast-slot.out .toast { transition: none; }
+  .toast-slot.out .toast { transition: none; }
 }
 
 /* ── the code editor (brand.html §14): Editor in editor/ ── */

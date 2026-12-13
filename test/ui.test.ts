@@ -182,22 +182,58 @@ test("a disabled key says why; the kit exports what apps need", () => {
   assert.match(index, /NumberField/);
 });
 
-test("toasts: done leaves after --toast-stay, working and failed stay", async () => {
+test("toasts: every one but working leaves; the tokens give their times", async () => {
   const { ms, leaves } = await import("../src/feedback/toastModel.ts");
   assert.equal(ms("5s", 1), 5000);
   assert.equal(ms(" 1200ms", 1), 1200);
   assert.equal(ms("", 4000), 4000);
+  assert.equal(ms("150ms cubic-bezier(0.2, 0, 0, 1)", 1), 150); // --motion as it computes: the easing is no time
+  assert.equal(ms("0ms linear", 1), 0);
   assert.deepEqual(
-    [leaves("done"), leaves(undefined), leaves("working"), leaves("failed")],
-    [true, true, false, false],
+    [leaves("done"), leaves(undefined), leaves("warning"), leaves("failed"), leaves("working")],
+    [true, true, true, true, false],
   );
   assert.match(read("tokens.css"), /--toast-stay:\s*\d/);
+  assert.match(read("tokens.css"), /--toast-stay-long:\s*10s/);
 });
 
-test("toasts: a warning, and one that offers a key, wait for the user; the warning is ink", async () => {
-  const { leaves, record } = await import("../src/feedback/toastModel.ts");
+test("toasts: none stays over 10 s; with more on screen each stays shorter (paperboat-ui user issues)", async () => {
+  const { stayFor, STAY_MAX, STAY_MIN } = await import("../src/feedback/toastModel.ts");
   const save = [{ label: "Save", run: () => {} }];
-  assert.deepEqual([leaves("warning"), leaves("done", save), leaves("done", [])], [false, false, true]);
+  // alone or with one other: done --toast-stay, one to read (failed, warning, a key) --toast-stay-long
+  assert.equal(stayFor("done", undefined, 1), 5000);
+  assert.equal(stayFor(undefined, undefined, 2), 5000);
+  assert.equal(stayFor("failed", undefined, 1), 10000);
+  assert.equal(stayFor("warning", undefined, 2), 10000);
+  assert.equal(stayFor("done", save, 1), 10000);
+  assert.equal(stayFor("working", undefined, 1), null);
+  // a token set longer is held to 10 s
+  assert.equal(stayFor("done", undefined, 1, 60_000, 60_000), STAY_MAX);
+  assert.equal(stayFor("failed", undefined, 1, 5000, 60_000), STAY_MAX);
+  // more on screen, each shorter: three share two's time, four half of it
+  assert.equal(stayFor("done", undefined, 3), 3333);
+  assert.equal(stayFor("failed", undefined, 4), 5000);
+  assert.ok((stayFor("done", undefined, 4) ?? 0) < (stayFor("done", undefined, 3) ?? 0));
+  // never under STAY_MIN, nor longer than its own time
+  assert.equal(stayFor("done", undefined, 50), STAY_MIN);
+  assert.equal(stayFor("done", undefined, 50, 1000), 1000);
+});
+
+test("toasts: at most SHOWN_MAX show; past that the oldest go, the working last", async () => {
+  const { overflow, SHOWN_MAX } = await import("../src/feedback/toastModel.ts");
+  assert.equal(SHOWN_MAX, 4);
+  const t = (id: number, state?: "working" | "done" | "failed") => ({ id, state });
+  assert.deepEqual(overflow([t(1), t(2), t(3), t(4)]), []);
+  assert.deepEqual(overflow([t(1), t(2), t(3), t(4), t(5)]), [1]);
+  assert.deepEqual(overflow([t(1, "working"), t(2, "failed"), t(3), t(4), t(5), t(6)]), [2, 3]);
+  assert.deepEqual(overflow([t(1, "working"), t(2, "working"), t(3, "working")], 2), [1]);
+});
+
+test("toasts: a warning and one that offers a key stay longer and the bell keeps its keys; the warning is ink", async () => {
+  const { stayFor, record } = await import("../src/feedback/toastModel.ts");
+  const save = [{ label: "Save", run: () => {} }];
+  assert.ok((stayFor("warning", undefined, 1) ?? 0) > (stayFor("done", [], 1) ?? 0));
+  assert.ok((stayFor("done", save, 1) ?? 0) > (stayFor("done", [], 1) ?? 0));
   const log = record([], { id: 1, title: "Opened", state: "done", actions: save, at: 1 });
   assert.equal(log[0].actions?.[0].label, "Save"); // the bell keeps the keys
   assert.match(read("ui.css"), /\.toast-mark\.warn[^{]*\{ color: var\(--text\)/);
