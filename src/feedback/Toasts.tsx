@@ -2,11 +2,15 @@
 // --toast-*). The rules, so every app tells news the same way:
 // - working: a spinner, stays until the same id is shown again as done or failed;
 // - done: a check, leaves on its own after --toast-stay, held while the pointer or focus is on it;
-// - warning: the warning mark in ink (never red: nothing failed), stays until dismissed;
-// - failed: the error mark in red, a red border, stays until dismissed, read out as an alert;
+// - warning: the warning mark in ink (never red: nothing failed), leaves after --toast-stay-long;
+// - failed: the error mark in red, a red border, read out as an alert, leaves after --toast-stay-long;
 // - actions: up to two keys under the words (E2's Save, E3's Review), a follow-up, never a question; a toast
-//   with one stays until used or dismissed, using it dismisses the toast, and its entry in the bell keeps them;
-// - they stack bottom right, rise in on --glide, fade out on --motion, and the stack closes up on --glide;
+//   with one leaves after --toast-stay-long, using it dismisses the toast, and its entry in the bell keeps them;
+// - none stays more than 10 s, and with more than two on screen each stays shorter; at most four show, and a new one
+//   past that sends the oldest away (toastModel.ts stayFor and overflow; paperboat-ui user issues, 2026-12-13);
+// - they stack bottom right and rise in on --glide; one that leaves fades out on --motion, then the ones above it
+//   slide down on --glide, a transform, so nothing is laid out again until the slide ends (a height that shrinks
+//   moves every toast above it by part of a pixel each frame, and their text and borders shimmer);
 // - every toast is kept in the history, the bar's Notifications key (a bell; a dot while some are unseen,
 //   red while an unseen one failed), so one that left unread can be found again.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,9 +23,10 @@ import {
   ago,
   copiedToast,
   failedToast,
-  leaves,
   ms,
+  overflow,
   record,
+  stayFor,
   type Note,
   type NoteAction,
   type ToastState,
@@ -37,7 +42,6 @@ export type Toast = {
   msg?: string;
 };
 export type { Note, NoteAction };
-const OUT_MS = 450; // fade on --motion (150), then close up on --glide (300)
 
 export function useToasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -116,18 +120,46 @@ function Actions({ actions, after }: { actions?: NoteAction[]; after?: () => voi
   );
 }
 
-function ToastView({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
-  const [out, setOut] = useState(false);
+// a token's time in ms, read when it is needed: reduced motion sets --motion and --glide to 0
+const token = (name: string, fallback: number) =>
+  ms(getComputedStyle(document.documentElement).getPropertyValue(name), fallback);
+
+function ToastView({
+  toast,
+  shown,
+  out,
+  slot,
+  onLeave,
+}: {
+  toast: Toast;
+  /** How many toasts are on screen: with more, each stays shorter. */
+  shown: number;
+  /** It is on its way out: fading, then the ones above slide into its place. */
+  out: boolean;
+  slot: (el: HTMLDivElement | null) => void;
+  onLeave: () => void;
+}) {
   const [held, setHeld] = useState(false);
-  const leave = useCallback(() => {
-    setOut(true);
-    setTimeout(onDismiss, OUT_MS);
-  }, [onDismiss]);
+  // when its time started: shown, shown again with news, or let go by the pointer; more toasts on screen shorten
+  // what is left of it, and never start it again
+  const since = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: news (its state or keys) or a let-go starts the time again
   useEffect(() => {
-    if (held || !leaves(toast.state, toast.actions)) return;
-    const t = setTimeout(leave, ms(getComputedStyle(document.documentElement).getPropertyValue("--toast-stay"), 5000));
+    since.current = Date.now();
+  }, [toast.state, toast.actions, held]);
+  const stay = stayFor(
+    toast.state,
+    toast.actions,
+    shown,
+    token("--toast-stay", 5000),
+    token("--toast-stay-long", 10000),
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: news restarts the wait (since, above)
+  useEffect(() => {
+    if (held || out || stay === null) return;
+    const t = setTimeout(onLeave, Math.max(0, stay - (Date.now() - since.current)));
     return () => clearTimeout(t);
-  }, [toast.state, toast.actions, held, leave]);
+  }, [stay, held, out, onLeave, toast.state, toast.actions]);
   const hold = {
     onMouseEnter: () => setHeld(true),
     onMouseLeave: () => setHeld(false),
@@ -135,32 +167,132 @@ function ToastView({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
     onBlur: () => setHeld(false),
   };
   return (
-    <div className={`toast-slot${out ? " out" : ""}`}>
-      <div>
-        <div
-          className={`toast${toast.state === "failed" ? " failed" : ""}`}
-          role={toast.state === "failed" ? "alert" : "status"}
-          {...hold}
-        >
-          <Mark state={toast.state} />
-          <div>
-            <b>{toast.title}</b>
-            {toast.detail && <small>{toast.detail}</small>}
-            <More note={toast} />
-            <Actions actions={toast.actions} after={leave} />
-          </div>
-          <RemoveKey label="Dismiss" onClick={leave} />
+    <div ref={slot} className={`toast-slot${out ? " out" : ""}`}>
+      <div
+        className={`toast${toast.state === "failed" ? " failed" : ""}`}
+        role={toast.state === "failed" ? "alert" : "status"}
+        {...hold}
+      >
+        <Mark state={toast.state} />
+        <div>
+          <b>{toast.title}</b>
+          {toast.detail && <small>{toast.detail}</small>}
+          <More note={toast} />
+          <Actions actions={toast.actions} after={onLeave} />
         </div>
+        <RemoveKey label="Dismiss" onClick={onLeave} />
       </div>
     </div>
   );
 }
 
+/** The toasts, bottom right: give it what useToasts returns. A toast that leaves (its time is up, it was dismissed or
+ *  used, or a newer one pushed it out) fades, then the ones above it slide down into its place, and only then is it
+ *  dismissed. Toasts that finish fading while a slide runs slide together after it. */
 export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
+  const [out, setOut] = useState<ReadonlySet<number>>(new Set());
+  const leaving = useRef(new Set<number>());
+  const slots = useRef(new Map<number, HTMLDivElement>());
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss; // an app's new function on every render must not start every toast's time again
+  const faded = useRef<number[]>([]); // faded out, waiting for their slide
+  const sliding = useRef(false);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const later = useCallback((run: () => void, after: number) => {
+    const t = setTimeout(() => {
+      timers.current.delete(t);
+      run();
+    }, after);
+    timers.current.add(t);
+  }, []);
+  useEffect(() => {
+    const all = timers.current;
+    return () => all.forEach(clearTimeout);
+  }, []);
+
+  // the faded ones go: each toast above them slides down by their heights and the gaps above them, then they are
+  // dismissed, and in the same frame the slide's transforms come off, so nothing moves when the layout closes up
+  const slide = useCallback(() => {
+    if (sliding.current || !faded.current.length) return;
+    sliding.current = true;
+    const going = new Set(faded.current.splice(0));
+    const order = [...slots.current.entries()].sort(([, a], [, b]) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    );
+    let down = 0;
+    const moved: HTMLDivElement[] = [];
+    for (const [id, el] of order.reverse()) {
+      if (going.has(id)) down += el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0);
+      else if (down) {
+        el.style.transition = "transform var(--glide)";
+        el.style.transform = `translateY(${down}px)`;
+        moved.push(el);
+      }
+    }
+    const done = () => {
+      for (const id of going) {
+        const el = slots.current.get(id);
+        if (el) el.style.display = "none";
+        leaving.current.delete(id);
+      }
+      for (const el of moved) {
+        el.style.transition = "none";
+        el.style.transform = "";
+      }
+      void moved[0]?.offsetHeight; // laid out without the transforms before they may move again
+      for (const el of moved) el.style.transition = "";
+      for (const id of going) dismiss.current(id);
+      setOut(new Set(leaving.current));
+      sliding.current = false;
+      slide();
+    };
+    if (moved.length) later(done, token("--glide", 300));
+    else done();
+  }, [later]);
+
+  const leave = useCallback(
+    (id: number) => {
+      if (leaving.current.has(id)) return;
+      leaving.current.add(id);
+      setOut(new Set(leaving.current));
+      later(
+        () => {
+          faded.current.push(id);
+          slide();
+        },
+        token("--motion", 150),
+      );
+    },
+    [later, slide],
+  );
+  // one function per toast, kept, so its timer isn't started again by a render
+  const leaveOf = useRef(new Map<number, () => void>());
+  const onLeave = (id: number) => {
+    let f = leaveOf.current.get(id);
+    if (!f) leaveOf.current.set(id, (f = () => leave(id)));
+    return f;
+  };
+  useEffect(() => {
+    for (const id of leaveOf.current.keys()) if (!toasts.some((t) => t.id === id)) leaveOf.current.delete(id);
+  }, [toasts]);
+
+  // at most SHOWN_MAX on screen: a new one past that sends the oldest away
+  const staying = toasts.filter((t) => !out.has(t.id));
+  useEffect(() => {
+    for (const id of overflow(toasts.filter((t) => !leaving.current.has(t.id)))) leave(id);
+  }, [toasts, leave]);
+
   return (
     <div className="toasts">
       {toasts.map((t) => (
-        <ToastView key={t.id} toast={t} onDismiss={() => onDismiss(t.id)} />
+        <ToastView
+          key={t.id}
+          toast={t}
+          shown={staying.length}
+          out={out.has(t.id)}
+          slot={(el) => void (el ? slots.current.set(t.id, el) : slots.current.delete(t.id))}
+          onLeave={onLeave(t.id)}
+        />
       ))}
     </div>
   );
