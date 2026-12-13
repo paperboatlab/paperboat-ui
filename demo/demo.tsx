@@ -24,6 +24,7 @@ import {
   type TabStrip,
 } from "../src/editor/index.ts";
 import { FileTree, type FileEntry } from "../src/files/index.ts";
+import { DemoDeepFolders } from "./deepFolders.tsx";
 import {
   About,
   AppMark,
@@ -604,6 +605,11 @@ function Demo() {
         </Panel>
         <Panel name="Files in contents order" count="ghost rows · drop between rows">
           <DemoContentsOrder />
+        </Panel>
+        <Panel name="Deep folders" count="the band · ← and Backspace go up · a folder's emoji">
+          <div style={{ padding: 8 }}>
+            <DemoDeepFolders />
+          </div>
         </Panel>
         <Panel name="Julia 1.11.6" count="podman · ready">
           <Tabs

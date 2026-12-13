@@ -1,5 +1,5 @@
 /* The Files tree and the rail around it (FileRail), shared by every app with files (§14). */
-.files-tree { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px; }
+.files-tree { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 4px 6px; }
 .file-row {
   display: flex; align-items: center; gap: 6px;
   width: 100%; height: 26px; padding: 0 8px; margin: 1px 0;
@@ -17,7 +17,12 @@
 .file-row.drop-inside { background: var(--surface-sunken); }  /* and what it already holds: dropping on any of these lands there too */
 .file-row .caret { width: 14px; flex: none; display: inline-flex; color: var(--text-muted); }
 .file-row .file-icon { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; }
-.file-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row .nm { flex: 1; min-width: 0; display: flex; overflow: hidden; white-space: nowrap; }
+/* a name cut in the middle (paperboat-ui#359): the head shortens with "…", the tail with the extension stays */
+.nm-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-tail { flex: none; white-space: pre; }
+/* a folder's own icon (FileEntry.icon, paperboat-ui#358): an emoji where the folder icon goes, at 16 px */
+.file-emoji { font: 14px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
 .file-row { position: relative; }
 /* a row that is no file (FileEntry.ghost): a line of the host's list naming none, its name dashed, its icon faint */
 .file-row.ghost .nm {
@@ -25,6 +30,73 @@
 }
 .file-row.ghost .file-icon { opacity: .55; }
 .file-row.dragged { opacity: .4; }  /* the row being dragged */
+/* a deep tree's guide lines (paperboat-ui#359): a hairline a level, the focused row's own folder a shade darker */
+.file-guide { position: absolute; top: -1px; bottom: -1px; width: 0; border-left: 1px solid var(--line); pointer-events: none; }
+.file-guide.here { border-left-color: var(--line-strong); }
+
+/* The band over a deep tree (paperboat-ui#359): the folders holding the rows in view, once the innermost is on the third
+   level. It lies over the rows (sticky, no height of its own), so they never move for it. Each crumb is a small key. */
+.file-band-dock { position: sticky; top: -4px; z-index: 3; height: 0; margin: -4px -6px 4px; }
+.file-band {
+  position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
+  padding: 4px 8px; background: var(--surface-panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-1);
+}
+.file-band-line { display: flex; align-items: center; gap: 3px; height: 22px; min-width: 0; overflow: hidden; }
+.file-band-line.in { padding-left: 10px; }  /* the folder the rows are in: a line of its own, a step in */
+.file-crumb-at { display: contents; }
+.file-crumb {
+  box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 132px;
+  height: 22px; margin: 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface-raised);
+  font: var(--size-2xs) var(--font-mono); color: var(--text); white-space: nowrap; cursor: pointer;
+  transition: background var(--motion), border-color var(--motion);
+}
+.file-crumb.here { max-width: 100%; font-weight: 500; }
+.file-crumb.here .pb-icon { flex: none; color: var(--file-folder); }
+.file-crumb-nm { display: flex; min-width: 0; overflow: hidden; }
+.file-crumb:hover { background: var(--surface-sunken); border-color: var(--line-strong); }
+.file-crumb:hover .file-crumb-nm { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.file-crumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.file-crumb:active {
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised));
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.file-crumb.root .file-crumb-nm { display: block; text-overflow: ellipsis; font: 600 var(--size-2xs) var(--font-sans); }
+.file-crumb.more { padding: 0 7px; letter-spacing: 1px; }
+.file-crumb.more[aria-expanded="true"] { background: var(--surface-sunken); border-color: var(--line-strong); }
+.file-crumb-sep { flex: none; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); user-select: none; padding: 0 1px; }
+/* the folders the band has no room for, under "…" */
+.file-band .file-crumb-menu { position: absolute; z-index: 4; top: 30px; left: 8px; right: 8px; min-width: 0; box-sizing: border-box; }
+.file-crumb-menu .menu-item { font: var(--size-xs) var(--font-mono); white-space: nowrap; }
+.file-crumb-menu .menu-item .pb-icon { color: var(--file-folder); }
+/* a row's tooltip: the kit's (.bar-tip), its name and its path, wrapped when long */
+.bar-tip.file-tip { display: flex; flex-direction: column; gap: 1px; max-width: 360px; white-space: normal; overflow-wrap: anywhere; }
+.file-tip b { font: 500 var(--size-2xs) var(--font-mono); }
+.file-tip span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.key.files-collapse { flex: none; }
+
+/* The emoji picker under a folder's row (Set icon…, paperboat-ui#358): search, the recent ones, the set in groups. */
+.pb-emoji-picker {
+  position: fixed; z-index: var(--z-context); width: 300px; max-height: 380px; box-sizing: border-box; display: flex;
+  flex-direction: column; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
+}
+.pb-emoji-search {
+  margin: 8px 8px 4px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-panel);
+  color: var(--text); font: var(--size-xs) var(--font-sans);
+}
+.pb-emoji-search:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.pb-emoji-body { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
+.pb-emoji-body h4 { margin: 8px 2px 4px; font: 500 var(--size-3xs) var(--font-mono); color: var(--text-muted); text-transform: uppercase; }
+.pb-emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.pb-emoji-cell {
+  height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer;
+  font: 18px/1 "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+.pb-emoji-cell:hover { background: var(--surface-sunken); }
+.pb-emoji-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-emoji-cell.on { outline: var(--select-outline); outline-offset: -2px; }
+.pb-emoji-none { margin: 10px 2px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.pb-emoji-foot { display: flex; justify-content: flex-end; padding: 6px 8px; border-top: 1px solid var(--line); }
 /* a drop between rows (FileActions.onReorder): a 1 px ink line from the icon, a ring at its start (§14) */
 .file-drop-line {
   position: absolute; right: 6px; height: 0; border-top: 1px solid var(--line-ink); pointer-events: none;

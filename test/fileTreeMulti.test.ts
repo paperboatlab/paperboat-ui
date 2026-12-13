@@ -97,13 +97,14 @@ async function mount(extra: Record<string, unknown> = {}) {
         entries: rows,
         active: "README.md",
         ariaLabel: "Files",
+        closed: false, // every folder open, as these rows were written for
         actions: { onOpen: (e: FileEntry) => opened.push(e.path) },
         onSelect: (chosen: FileEntry[]) => told.push(chosen.map((e) => e.path)),
         ...extra,
       }),
     ),
   );
-  const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][title="${p}"]`)!;
+  const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][data-path="${p}"]`)!;
   const click = (p: string, init: MouseEventInit = {}) =>
     act(async () => {
       row(p).dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
@@ -115,9 +116,9 @@ async function mount(extra: Record<string, unknown> = {}) {
   const on = () =>
     [...host.querySelectorAll<HTMLElement>("[role=treeitem]")]
       .filter((r) => r.classList.contains("on"))
-      .map((r) => r.title);
+      .map((r) => r.dataset.path);
   const selected = () =>
-    [...host.querySelectorAll<HTMLElement>("[role=treeitem][aria-selected=true]")].map((r) => r.title);
+    [...host.querySelectorAll<HTMLElement>("[role=treeitem][aria-selected=true]")].map((r) => r.dataset.path);
   return { host, root, opened, told, row, click, key, on, selected };
 }
 
@@ -246,7 +247,7 @@ test("HubFiles: ↓ moves one row (the tree's arrows, not the card's too), and t
   await act(async () => {
     await new Promise((r) => setTimeout(r, 10));
   });
-  const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][title="${p}"]`)!;
+  const row = (p: string) => host.querySelector<HTMLElement>(`[role=treeitem][data-path="${p}"]`)!;
   assert.equal(host.querySelector("[role=tree]")!.getAttribute("aria-multiselectable"), "true");
   row("src").focus();
   await act(async () => {

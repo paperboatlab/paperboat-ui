@@ -20,7 +20,7 @@ for (const k of ["innerWidth", "innerHeight"] as const)
   Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
 const scrolled: string[] = [];
 dom.window.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-  scrolled.push(this.title);
+  scrolled.push(this.dataset.path ?? "");
 };
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-reveal-test.mjs");
 await build({
@@ -47,8 +47,8 @@ const entries = [
   { path: "docs/site/index.html", name: "index.html", depth: 2, kind: "file" },
   { path: "main.jl", name: "main.jl", depth: 0, kind: "file" },
 ];
-const rows = () => [...document.querySelectorAll<HTMLElement>("#r .file-row")].map((r) => r.title);
-const chosen = () => [...document.querySelectorAll<HTMLElement>("#r .file-row.on")].map((r) => r.title);
+const rows = () => [...document.querySelectorAll<HTMLElement>("#r .file-row")].map((r) => r.dataset.path);
+const chosen = () => [...document.querySelectorAll<HTMLElement>("#r .file-row.on")].map((r) => r.dataset.path);
 
 test("Reveal opens a closed tree's folders down to the file, chooses it, scrolls to it and focuses it", async () => {
   const host = document.getElementById("r")!,
@@ -61,6 +61,7 @@ test("Reveal opens a closed tree's folders down to the file, chooses it, scrolls
           entries,
           active: "main.jl",
           closed: true,
+          compact: false, // docs/site stays two rows
           reveal,
           actions: {},
           onSelect: (c: { path: string }[]) => picks.push(c.map((e) => e.path)),
@@ -75,7 +76,7 @@ test("Reveal opens a closed tree's folders down to the file, chooses it, scrolls
   assert.deepEqual(chosen(), ["docs/site/index.html", "main.jl"], "the revealed row is chosen (the shown file stays)");
   assert.deepEqual(picks.at(-1), ["docs/site/index.html"]);
   assert.deepEqual(scrolled, ["docs/site/index.html"]);
-  assert.equal((document.activeElement as HTMLElement).title, "docs/site/index.html");
+  assert.equal((document.activeElement as HTMLElement).dataset.path, "docs/site/index.html");
   await act(async () => root.unmount());
 });
 
@@ -83,17 +84,17 @@ test("Reveal opens a folder the user shut, again for the same path, and waits fo
   const host = document.getElementById("r")!,
     root = createRoot(host);
   const draw = (list: typeof entries, reveal?: { path: string }) =>
-    act(async () => root.render(h(FileTree, { entries: list, reveal, actions: {} })));
+    act(async () => root.render(h(FileTree, { entries: list, reveal, closed: false, compact: false, actions: {} })));
   await draw(entries);
   assert.equal(rows().length, 4, "an open tree shows everything");
-  const docs = document.querySelector<HTMLElement>('#r .file-row[title="docs"]')!;
+  const docs = document.querySelector<HTMLElement>('#r .file-row[data-path="docs"]')!;
   await act(async () => docs.click()); // shut it
   assert.deepEqual(rows(), ["docs", "main.jl"]);
   scrolled.length = 0;
   const once = { path: "docs/site/index.html" };
   await draw(entries, once);
   assert.deepEqual(rows(), ["docs", "docs/site", "docs/site/index.html", "main.jl"]);
-  await act(async () => document.querySelector<HTMLElement>('#r .file-row[title="docs"]')!.click()); // shut again
+  await act(async () => document.querySelector<HTMLElement>('#r .file-row[data-path="docs"]')!.click()); // shut again
   await draw(entries, once); // the same request isn't done twice
   assert.deepEqual(rows(), ["docs", "main.jl"]);
   await draw(entries, { path: "docs/site/index.html" }); // a new one is
@@ -111,6 +112,6 @@ test("Reveal opens a folder the user shut, again for the same path, and waits fo
   ];
   await draw(more, late);
   assert.deepEqual(scrolled, ["notes/new.md"]);
-  assert.equal((document.activeElement as HTMLElement).title, "notes/new.md");
+  assert.equal((document.activeElement as HTMLElement).dataset.path, "notes/new.md");
   await act(async () => root.unmount());
 });

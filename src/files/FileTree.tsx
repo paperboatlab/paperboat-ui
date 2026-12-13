@@ -1,6 +1,10 @@
 // The file tree (brand.html §14), shared by every app with files: Articula's Modelica packages and
 // classes, Julix's and Malachite's scripts and folders. It owns only the interaction state (collapse,
 // menu, drop); the host owns the entries and the mutations. Icons by file type (§11), from the registry.
+// Deep folders (paperboat-ui#359): the indent narrows past the third level, with guide lines; a band at the top
+// names the folders a deep row's holders scrolled away (its crumbs go back up); names are cut in the middle, and a
+// row's tooltip has its path. Folders start closed but for the open file's, kept open per `keep` on this machine,
+// and single-folder chains are one row. A folder may show an emoji of its own (`FileEntry.icon`, paperboat-ui#358).
 import {
   forwardRef,
   useEffect,
@@ -13,20 +17,29 @@ import {
 } from "react";
 
 import { Icon } from "../icons/Icon.tsx";
-import { Menu, type MenuEntry } from "../menus/Menu.tsx";
+import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
+import { EmojiPicker } from "./EmojiPicker.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import {
   type ChooseHow,
+  bandChain,
   choose,
+  compactFolders,
+  DEEP,
   type DropSpot,
   dropSpot,
   dropTarget,
   type FileEntry,
   holdersOf,
+  indentOf,
   isShut,
+  keepOpen,
+  keptOpen,
   parentsOf,
   reorderOk,
+  midCut,
+  splitName,
   visible,
   within,
 } from "./tree.ts";
@@ -47,6 +60,9 @@ export type FileLabels = {
   duplicate?: string;
   delete?: string;
   copyPath?: string;
+  setIcon?: string;
+  resetIcon?: string;
+  collapseAll?: string;
   empty?: string;
 };
 
@@ -75,13 +91,223 @@ export type FileActions = {
   onUndo?: () => void;
   /** Ctrl Shift Z with the focus in the tree: the file step again. */
   onRedo?: () => void;
+  /** A folder's own icon was picked (an emoji), or reset (undefined): the host keeps it (a hub's
+   *  `.malachite/icons.toml`) and passes it back as `FileEntry.icon`. Given it, the tree's own menu has Set icon… and
+   *  Reset icon; an app's own `menu` adds them with `folderIconItems`. */
+  onSetIcon?: (entry: FileEntry, icon: string | undefined) => void;
 };
 
-export type FileTreeHandle = { openNewMenu: (x: number, y: number) => void };
+export type FileTreeHandle = {
+  openNewMenu: (x: number, y: number) => void;
+  /** Close every folder (the head's Collapse all). */
+  collapseAll: () => void;
+  /** Open the emoji picker under a folder's row (its menu's Set icon…). */
+  pickIcon: (entry: FileEntry) => void;
+};
+
+/** A folder's Set icon… and, once it has one, Reset icon, for an app's own tree menu (`menu`): next to Rename. */
+export function folderIconItems(
+  entry: FileEntry | undefined,
+  tree: FileTreeHandle | null | undefined,
+  onSetIcon: ((entry: FileEntry, icon: string | undefined) => void) | undefined,
+  labels: FileLabels = {},
+): MenuItem[] {
+  if (!entry || entry.kind !== "folder" || entry.ghost || !onSetIcon || !tree) return [];
+  const items: MenuItem[] = [{ id: "set-icon", label: labels.setIcon ?? "Set icon…", run: () => tree.pickIcon(entry) }];
+  if (entry.icon)
+    items.push({ id: "reset-icon", label: labels.resetIcon ?? "Reset icon", run: () => onSetIcon(entry, undefined) });
+  return items;
+}
+
+/** The head's Collapse all key, for a tree's `FileTreeHandle.collapseAll`. */
+export function CollapseAllKey({ onClick, label = "Collapse all" }: { onClick: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      className="key sm quiet round files-collapse"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon name="collapse-all" size={14} />
+    </button>
+  );
+}
 
 type OpenMenu = { entry?: FileEntry; x: number; y: number };
+const NONE: ReadonlySet<string> = new Set();
+const TIP_MS = 400; // a pointer resting on a row: its tooltip
+
+/**
+ * The band over a deep tree (paperboat-ui#359): its first line the root's name, `…` for the folders it has no room for
+ * (a menu of them), then the folders above; its second line the folder the rows in view are in. Each crumb is a button
+ * that goes up to its folder; the root's goes back to the top. It lies over the rows, which never move for it.
+ */
+const Band = forwardRef<
+  HTMLElement,
+  {
+    chain: readonly FileEntry[];
+    rootName: string;
+    onCrumb: (folder: FileEntry) => void;
+    onTop: () => void;
+  }
+>(function Band({ chain, rootName, onCrumb, onTop }, ref) {
+  const inner = chain[chain.length - 1];
+  const above = chain.slice(0, -1);
+  // how many of the folders above go under `…`, from the outermost: as few as leave the first line room
+  const [hidden, setHidden] = useState(0);
+  // and, with one folder left beside it, how many characters that one keeps
+  const [lastN, setLastN] = useState(14);
+  const [more, setMore] = useState(false);
+  const line = useRef<HTMLDivElement>(null);
+  const inLine = useRef<HTMLDivElement>(null);
+  const moreKey = useRef<HTMLButtonElement>(null);
+  // the folder you're in, cut to its line: the line less its step in, the crumb's padding, border, icon and gap
+  const [innerCut, setInnerCut] = useState<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const l = line.current;
+    if (l && l.scrollWidth > l.clientWidth + 1) {
+      if (hidden < above.length - 1) setHidden(hidden + 1);
+      else if (lastN > 6) setLastN(lastN - 1);
+    }
+    const i = inLine.current;
+    const cut =
+      (i && fitIn(inner.name, i.clientWidth - 10 - 12 - 2 - 14 - 4, i.querySelector(".file-crumb"))) || undefined;
+    if (cut !== innerCut) setInnerCut(cut);
+  });
+  const sep = (
+    <span className="file-crumb-sep" aria-hidden="true">
+      /
+    </span>
+  );
+  const crumb = (f: FileEntry, here = false, cut?: string) => (
+    <button
+      type="button"
+      className={`file-crumb${here ? " here" : ""}`}
+      aria-label={here ? `${f.name} (the folder you are in)` : `Up to ${f.name}`}
+      onClick={() => onCrumb(f)}
+    >
+      {here && <Icon name="folder-opened" size={14} />}
+      <CutName name={f.name} cut={cut} className="file-crumb-nm" />
+    </button>
+  );
+  return (
+    <nav ref={ref} className="file-band" aria-label="Where you are">
+      <div ref={line} className="file-band-line">
+        <button type="button" className="file-crumb root" aria-label={`Back to the top of ${rootName}`} onClick={onTop}>
+          <span className="file-crumb-nm">{rootName}</span>
+        </button>
+        {sep}
+        {hidden > 0 && (
+          <>
+            <button
+              ref={moreKey}
+              type="button"
+              className="file-crumb more"
+              aria-haspopup="menu"
+              aria-expanded={more}
+              aria-label={`${hidden} more folder${hidden > 1 ? "s" : ""}`}
+              onClick={() => setMore(!more)}
+            >
+              …
+            </button>
+            {sep}
+          </>
+        )}
+        {above.slice(hidden).map((f, i, shown) => (
+          <span key={f.path} className="file-crumb-at">
+            {crumb(
+              f,
+              false,
+              ((n) => (f.name.length > n ? midCut(f.name, n) : undefined))(i === shown.length - 1 ? lastN : 14),
+            )}
+            {sep}
+          </span>
+        ))}
+      </div>
+      <div ref={inLine} className="file-band-line in">
+        {crumb(inner, true, innerCut)}
+      </div>
+      {more && hidden > 0 && (
+        <Menu
+          className="file-crumb-menu"
+          label="Folders above"
+          triggerRef={moreKey}
+          head="Folders above"
+          items={above.slice(0, hidden).map((f) => ({
+            id: f.path,
+            label: midCut(f.name, 26),
+            icon: "folder-opened" as const,
+            run: () => onCrumb(f),
+          }))}
+          onClose={() => {
+            setMore(false);
+            // Esc or a press outside: back to `…`; a pick has put the focus on its folder's row
+            const at = document.activeElement;
+            if (!at || at === document.body || moreKey.current?.closest("nav")?.contains(at)) moreKey.current?.focus();
+          }}
+        />
+      )}
+    </nav>
+  );
+});
+
+/**
+ * A name drawn to be cut in the middle. Measured (`cut`, from `midCut`): the cut name, the whole one its accessible
+ * name. Not yet measured: the head shortens with "…" in CSS and the tail (the extension) stays.
+ */
+function CutName({ name, cut, className = "nm" }: { name: string; cut?: string; className?: string }) {
+  if (cut)
+    return (
+      <span className={className} aria-label={name}>
+        <span className="nm-head">{cut}</span>
+      </span>
+    );
+  const [head, tail] = splitName(name);
+  return (
+    <span className={className}>
+      <span className="nm-head">{head}</span>
+      {tail && <span className="nm-tail">{tail}</span>}
+    </span>
+  );
+}
+
+// one character's width in a monospace font, by font, once the fonts have loaded
+const charWidths = new Map<string, number>();
+/** The width of one character of `el`'s (monospace) font, in CSS pixels; 0 where nothing is laid out (jsdom). */
+function charWidth(el: Element | null | undefined): number {
+  const doc = el?.ownerDocument;
+  const view = doc?.defaultView;
+  if (!el || !doc || !view) return 0;
+  const font = view.getComputedStyle(el).font;
+  const known = charWidths.get(font);
+  if (known) return known;
+  const m = doc.createElement("span");
+  m.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:0;top:0";
+  m.style.font = font;
+  m.textContent = "m".repeat(40);
+  el.append(m);
+  const w = m.offsetWidth / 40;
+  m.remove();
+  if (w && (doc.fonts?.status ?? "loaded") === "loaded") charWidths.set(font, w);
+  return w;
+}
+
+/** The name as it fits in `room` pixels of `el`'s font: cut in the middle, or undefined when it fits whole. */
+function fitIn(name: string, room: number, el: Element | null | undefined): string | undefined {
+  const ch = charWidth(el);
+  if (!ch || room <= 0) return undefined;
+  const n = Math.floor((room + 0.5) / ch);
+  return name.length > n ? midCut(name, Math.max(2, n)) : undefined;
+}
 
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
+  if (entry.kind === "folder" && entry.icon)
+    return (
+      <span className="file-emoji" aria-hidden="true">
+        {entry.icon}
+      </span>
+    );
   const { icon, tone } = fileIconFor(entry.name, entry.kind, open, entry.container);
   return (
     <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
@@ -106,22 +332,60 @@ export const FileTree = forwardRef<
      *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
      *  a file as before and chooses nothing more. */
     onSelect?: (chosen: FileEntry[]) => void;
-    /** Folders start closed, but those holding `active`: a tree of a big hub draws only what it shows (paperboat-ui#129). */
+    /** Folders start closed (the default), but those holding `active`, whose row is scrolled into view: a tree of a big
+     *  hub draws only what it shows (paperboat-ui#129, #359). False: every folder starts open, as before. */
     closed?: boolean;
+    /** Where the tree keeps its open folders on this machine, never in the hub: one key a hub or plain folder (its
+     *  id, its path). Without it they are kept for the visit only. */
+    keep?: string;
+    /** The hub's or folder's name: the first crumb of the band, which goes back to the top. */
+    rootName?: string;
+    /** Join a chain of folders that each hold only the next into one row (`a/b/c`), as VS Code's compact folders.
+     *  On by default. */
+    compact?: boolean;
     /** Reveal in Files (a tab's menu, a link): a new object for each request. The tree opens the folders down to
      *  `path` (those the user shut too), chooses its row, scrolls it into view and gives it the focus; a path it
      *  doesn't list yet waits for the entries that hold it. Showing the panel is the app's (its panel fit's `set`). */
     reveal?: { path: string };
   }
 >(function FileTree(
-  { entries, active, actions, labels = {}, ariaLabel = "Workspace", menu: menuFor, onSelect, closed = false, reveal },
+  {
+    entries: all,
+    active,
+    actions,
+    labels = {},
+    ariaLabel = "Workspace",
+    menu: menuFor,
+    onSelect,
+    closed = true,
+    reveal,
+    keep,
+    rootName,
+    compact = true,
+  },
   ref,
 ) {
-  // the folders turned from how they start (open, or closed with `closed`)
-  const [turned, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [holding] = useState(() => holdersOf(active));
-  const shut = (path: string) => isShut(path, closed, holding, turned);
+  // the rows as drawn: single-folder chains joined into one row
+  const entries = useMemo(() => (compact ? compactFolders(all) : all), [all, compact]);
+  // the folders turned from how they start: in a closed tree the open ones (those kept on this machine and those
+  // holding the open file), else the shut ones
+  const [turned, setCollapsed] = useState<ReadonlySet<string>>(() =>
+    closed ? new Set([...(keptOpen(keep) ?? []), ...holdersOf(active)]) : new Set(),
+  );
+  const shut = (path: string) => isShut(path, closed, NONE, turned);
+  // kept on this machine as they turn; another hub or folder (a new `keep`) starts from what it kept
+  const keptFor = useRef(keep);
+  useEffect(() => {
+    if (closed && keptFor.current === keep) keepOpen(keep, turned);
+  }, [turned, closed, keep]);
+  useEffect(() => {
+    if (keptFor.current === keep) return;
+    keptFor.current = keep;
+    setCollapsed(closed ? new Set([...(keptOpen(keep) ?? []), ...holdersOf(active)]) : new Set());
+  }, [keep]); // eslint-disable-line react-hooks/exhaustive-deps
   const [menu, setMenu] = useState<OpenMenu | null>(null);
+  // the folder whose emoji picker is open, under its row
+  const [picking, setPicking] = useState<{ entry: FileEntry; x: number; y: number } | null>(null);
   // the folder a drag would land in ("" = the root), the line between rows it would land on, and the path dragged
   const [drop, setDrop] = useState<string | null>(null);
   const [line, setLine] = useState<{ path: string; side: Exclude<DropSpot, "into"> } | null>(null);
@@ -129,11 +393,15 @@ export const FileTree = forwardRef<
   const [dragging, setDragging] = useState<string | null>(null);
   const parents = useMemo(() => parentsOf(entries), [entries]);
   const rows = visible(entries, shut);
+  // a row in view past the third level: the narrow indent's guide lines show
+  const deep = rows.some((r) => r.depth >= DEEP);
   const DND = "application/x-paperboat-file";
   // the rows chosen (paths, in the tree's order) and the one the next Shift press runs from
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const anchor = useRef<string | undefined>(undefined);
   const box = useRef<HTMLDivElement>(null);
+  // the row with the focus: its folder's guide line is drawn a shade darker
+  const [focused, setFocused] = useState<string | null>(null);
   const picked = useMemo(() => new Set(chosen), [chosen]);
   const entriesOf = (paths: readonly string[]) =>
     paths.map((p) => entries.find((e) => e.path === p)).filter((e): e is FileEntry => !!e);
@@ -148,7 +416,9 @@ export const FileTree = forwardRef<
     setPicked(r.chosen);
   };
   const multi = !!onSelect;
-  const focusRow = (i: number) => box.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i]?.focus();
+  const rowEls = () =>
+    box.current?.querySelectorAll<HTMLElement>("[role=treeitem]") ?? ([] as unknown as NodeListOf<HTMLElement>);
+  const focusRow = (i: number) => rowEls()[i]?.focus();
   // A row Delete took (or the menu's Delete…) leaves the tree with nowhere to put the focus: once it is gone, the row
   // now in its place (else the last) takes it, so Ctrl Z in the tree brings it back at once (paperboat-ui#232).
   // Only while nothing else took the focus meanwhile (a question the app asked, a click elsewhere).
@@ -168,14 +438,16 @@ export const FileTree = forwardRef<
 
   // Reveal in Files: open the folders holding the path, choose it, then (once its row is drawn) scroll to it and focus it
   const revealed = useRef<{ path: string } | undefined>(undefined);
-  const showing = useRef<string | null>(null);
+  // the row to scroll into view once it is drawn: at first the open file's (it is revealed, its folders open)
+  const showing = useRef<string | null>(active ?? null);
+  const focusShown = useRef(false);
   useEffect(() => {
     if (!reveal || revealed.current === reveal || !entries.some((e) => e.path === reveal.path)) return;
     revealed.current = reveal;
     setCollapsed((prev) => {
       const next = new Set(prev);
       for (const f of holdersOf(reveal.path))
-        if (isShut(f, closed, holding, next)) {
+        if (isShut(f, closed, NONE, next)) {
           if (next.has(f)) next.delete(f);
           else next.add(f);
         }
@@ -184,14 +456,16 @@ export const FileTree = forwardRef<
     anchor.current = reveal.path;
     setPicked([reveal.path]);
     showing.current = reveal.path;
+    focusShown.current = true;
   });
   useEffect(() => {
     const p = showing.current;
     const i = p === null ? -1 : rows.findIndex((r) => r.path === p);
     if (i < 0) return;
     showing.current = null;
-    const row = box.current?.querySelectorAll<HTMLElement>("[role=treeitem]")[i];
-    row?.focus({ preventScroll: true });
+    const row = rowEls()[i];
+    if (focusShown.current) row?.focus({ preventScroll: true });
+    focusShown.current = false;
     row?.scrollIntoView?.({ block: "nearest" });
   });
 
@@ -199,9 +473,27 @@ export const FileTree = forwardRef<
     ref,
     () => ({
       openNewMenu: (x, y) => setMenu({ x, y }),
+      collapseAll: () => collapseRef.current(),
+      pickIcon: (entry) => pickIconRef.current(entry),
     }),
     [],
   );
+  const collapseAll = () => {
+    setCollapsed(closed ? new Set() : new Set(entries.filter((e) => e.kind === "folder").map((e) => e.path)));
+    if (box.current) box.current.scrollTop = 0;
+  };
+  const pickIcon = (entry: FileEntry) => {
+    const i = rows.findIndex((r) => r.path === entry.path);
+    const r = rowEls()[i]?.getBoundingClientRect();
+    if (!r) return;
+    setMenu(null);
+    const at = placed({ x: r.left + 8 + indentOf(entry.depth), y: r.bottom }, 300, 380);
+    setPicking({ entry, x: at.left, y: at.top });
+  };
+  const collapseRef = useRef(collapseAll);
+  collapseRef.current = collapseAll;
+  const pickIconRef = useRef(pickIcon);
+  pickIconRef.current = pickIcon;
 
   useEffect(() => {
     if (!menu) return;
@@ -284,7 +576,141 @@ export const FileTree = forwardRef<
   const ghostMenu = (entry: FileEntry, el: HTMLElement) => {
     if (!menuFor) return;
     const r = el.getBoundingClientRect();
-    menuAt(entry, r.left + 8 + entry.depth * 14, r.bottom);
+    menuAt(entry, r.left + 8 + indentOf(entry.depth), r.bottom);
+  };
+
+  // ── the band: the folders holding the first row in view, once the innermost is on the third level or deeper ──
+  const [band, setBand] = useState<readonly FileEntry[]>([]);
+  const bandBox = useRef<HTMLElement>(null);
+  const [bandH, setBandH] = useState(0);
+  const measure = () => {
+    const el = box.current;
+    if (!el) return;
+    const els = rowEls();
+    const topRow = (below: number) => {
+      // the first row whose bottom is under `below` (rows are in order: a binary search)
+      let lo = 0,
+        hi = els.length - 1,
+        at = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (els[mid].offsetTop + els[mid].offsetHeight > below) {
+          at = mid;
+          hi = mid - 1;
+        } else lo = mid + 1;
+      }
+      return at < 0 ? undefined : rows[at];
+    };
+    const shown = bandBox.current?.offsetHeight ?? 0;
+    let chain = bandChain(parents, topRow(el.scrollTop + shown));
+    if (!chain.length && shown) chain = bandChain(parents, topRow(el.scrollTop));
+    setBand((was) => (was.length === chain.length && was.every((f, i) => f.path === chain[i].path) ? was : chain));
+  };
+  const frame = useRef(0);
+  const onScroll = () => {
+    setTip(null);
+    clearTimeout(frame.current);
+    frame.current = window.setTimeout(measure, 16); // a frame's time: once a frame at most while scrolling
+  };
+  useEffect(() => () => clearTimeout(frame.current), []);
+  // rows came or went (a folder opened, the host's entries): the band again
+  useLayoutEffect(measure, [rows.length, entries]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the band came or went: its own height changes which row is first in view, so once more
+  useLayoutEffect(() => {
+    const h = band.length ? (bandBox.current?.offsetHeight ?? 0) : 0;
+    if (h !== bandH) {
+      setBandH(h);
+      measure();
+    }
+  }, [band]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── names cut in the middle to the room their row has (the tree's width, the row's indent and badge) ──
+  const [fit, setFit] = useState<ReadonlyMap<string, string>>(new Map());
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let gone = false;
+    document.fonts?.ready.then(() => !gone && setWidth(-1)); // measured again in the fonts it draws with
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => {
+      gone = true;
+      ro.disconnect();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const els = rowEls();
+    const next = new Map<string, string>();
+    els.forEach((r, i) => {
+      const e = rows[i];
+      const nm = r.querySelector(".nm");
+      const cut = e && nm ? fitIn(e.name, nm.clientWidth, nm) : undefined;
+      if (cut) next.set(e.path, cut);
+    });
+    setFit((was) => (was.size === next.size && [...next].every(([p, c]) => was.get(p) === c) ? was : next));
+  }, [rows.length, entries, width, deep]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Up to a folder: its row just under the band, chosen and with the focus (a crumb, the hidden folders' menu). */
+  const goTo = (f: FileEntry) => {
+    const el = box.current;
+    const i = rows.findIndex((r) => r.path === f.path);
+    const row = rowEls()[i];
+    if (!el || !row) return;
+    // the band the folder would show under: its own holders', when the innermost is deep enough
+    const under = bandChain(parents, f).length ? (bandBox.current?.offsetHeight ?? 0) : 0;
+    el.scrollTop = Math.max(0, row.offsetTop - under - 2);
+    anchor.current = f.path;
+    setPicked([f.path]);
+    row.focus({ preventScroll: true });
+    measure();
+  };
+  const toTop = () => {
+    const el = box.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    focusRow(0);
+    measure();
+  };
+
+  // ── the tooltip: a row's name and path, after the pointer rests on it (the kit's tooltip, never the native title) ──
+  const [tip, setTip] = useState<{ entry: FileEntry; left: number; top: number } | null>(null);
+  const tipTimer = useRef(0);
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
+  const tipOn = (entry: FileEntry, el: HTMLElement) => {
+    clearTimeout(tipTimer.current);
+    tipTimer.current = window.setTimeout(() => {
+      if (!el.isConnected || dragged.current) return;
+      const r = el.getBoundingClientRect(),
+        z = pageZoom();
+      setTip({ entry, left: Math.max(8, (r.left + 8 + indentOf(entry.depth)) / z), top: r.bottom / z + 4 });
+    }, TIP_MS);
+  };
+  const tipOff = () => {
+    clearTimeout(tipTimer.current);
+    setTip(null);
+  };
+
+  // guide lines, once a row in view is deep: one a level, the focused row's own folder a shade darker
+  const focusedEntry = focused ? rows.find((r) => r.path === focused) : undefined;
+  const hereFolder =
+    focusedEntry &&
+    (focusedEntry.kind === "folder" && !shut(focusedEntry.path)
+      ? focusedEntry.path
+      : parents.get(focusedEntry.path)?.path);
+  const guides = (entry: FileEntry) => {
+    if (!deep || entry.depth === 0) return null;
+    const out = [];
+    for (let f = parents.get(entry.path); f; f = parents.get(f.path))
+      out.push(
+        <span
+          key={f.path}
+          className={`file-guide${f.path === hereFolder ? " here" : ""}`}
+          style={{ left: 8 + indentOf(f.depth) + 7 }}
+          aria-hidden="true"
+        />,
+      );
+    return out;
   };
 
   const item = (label: string, run: () => void, danger = false) => (
@@ -304,10 +730,12 @@ export const FileTree = forwardRef<
   return (
     <div
       ref={box}
-      className="files-tree"
-      role="tree"
-      aria-label={ariaLabel}
-      aria-multiselectable={multi || undefined}
+      className={`files-tree${deep ? " deep" : ""}`}
+      style={bandH ? { scrollPaddingTop: bandH + 4 } : undefined}
+      onScroll={onScroll}
+      onPointerLeave={tipOff}
+      onPointerDown={tipOff}
+      onKeyDown={tipOff}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
       onDragLeave={(e) => {
@@ -324,137 +752,180 @@ export const FileTree = forwardRef<
         setDragging(null);
       }}
     >
+      <div className="file-band-dock">
+        {band.length > 0 && (
+          <Band
+            ref={bandBox}
+            chain={band}
+            rootName={rootName ?? ariaLabel}
+            onCrumb={goTo}
+            onTop={toTop}
+            key={band.map((f) => f.path).join("\n")}
+          />
+        )}
+      </div>
       {rows.length === 0 && <p className="files-empty">{labels.empty ?? "No files here yet."}</p>}
-      {rows.map((entry) => {
-        const here = entry.path === active || picked.has(entry.path);
-        const open = entry.kind === "folder" && !shut(entry.path);
-        return (
-          <button
-            key={entry.path}
-            type="button"
-            role="treeitem"
-            aria-expanded={entry.kind === "folder" ? open : undefined}
-            aria-selected={here}
-            className={`file-row${here ? " on" : ""}${entry.ghost ? " ghost" : ""}${dragging === entry.path ? " dragged" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
-            style={{ paddingLeft: 8 + entry.depth * 14 }}
-            title={entry.path}
-            draggable={!entry.ghost && !!(actions.onMove || actions.onReorder)}
-            onDragStart={(e) => {
-              if (entry.ghost || !(actions.onMove || actions.onReorder)) return;
-              dragged.current = entry.path;
-              setDragging(entry.path);
-              e.dataTransfer.setData(DND, entry.path);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            onDragOver={(e) => over(e, entry)}
-            onDrop={(e) => land(e, entry)}
-            onClick={(e) => {
-              if (entry.ghost) {
-                pick(entry.path, "one");
-                ghostMenu(entry, e.currentTarget);
-                return;
-              }
-              if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) {
-                pick(entry.path, e.shiftKey ? "range" : "toggle");
-                return;
-              }
-              pick(entry.path, "one");
-              if (entry.kind === "folder") {
-                toggle(entry.path);
-                actions.onFolder?.(entry);
-              } else actions.onOpen?.(entry, { keep: false });
-            }}
-            onDoubleClick={
-              entry.kind === "file" && !entry.ghost && actions.onOpen
-                ? () => actions.onOpen!(entry, { keep: true })
-                : undefined
-            }
-            onKeyDown={(e) => {
-              const mod = e.ctrlKey || e.metaKey,
-                k = e.key.toLowerCase(),
-                i = rows.indexOf(entry);
-              if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
-                const to = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
-                if (!to) return;
-                e.preventDefault();
-                e.stopPropagation(); // the tree moved: a card's own arrows (HubFiles before) would move again
-                // a plain arrow only moves; Shift with nothing chosen yet runs from the row it starts on
-                if (e.shiftKey && multi) {
-                  if (!chosen.length || !rows.some((r) => r.path === anchor.current)) anchor.current = entry.path;
-                  pick(to.path, "range");
+      <div role="tree" className="files-rows" aria-label={ariaLabel} aria-multiselectable={multi || undefined}>
+        {rows.map((entry) => {
+          const here = entry.path === active || picked.has(entry.path);
+          const open = entry.kind === "folder" && !shut(entry.path);
+          return (
+            <button
+              key={entry.path}
+              type="button"
+              role="treeitem"
+              aria-expanded={entry.kind === "folder" ? open : undefined}
+              aria-selected={here}
+              data-path={entry.path}
+              className={`file-row${here ? " on" : ""}${entry.ghost ? " ghost" : ""}${dragging === entry.path ? " dragged" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
+              style={{ paddingLeft: 8 + indentOf(entry.depth) }}
+              aria-description={entry.path === entry.name ? undefined : entry.path}
+              onPointerEnter={(e) => tipOn(entry, e.currentTarget)}
+              onPointerLeave={tipOff}
+              onFocus={() => setFocused(entry.path)}
+              draggable={!entry.ghost && !!(actions.onMove || actions.onReorder)}
+              onDragStart={(e) => {
+                if (entry.ghost || !(actions.onMove || actions.onReorder)) return;
+                tipOff();
+                dragged.current = entry.path;
+                setDragging(entry.path);
+                e.dataTransfer.setData(DND, entry.path);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragOver={(e) => over(e, entry)}
+              onDrop={(e) => land(e, entry)}
+              onClick={(e) => {
+                if (entry.ghost) {
+                  pick(entry.path, "one");
+                  ghostMenu(entry, e.currentTarget);
+                  return;
                 }
-                focusRow(i + (e.key === "ArrowDown" ? 1 : -1));
-              } else if (multi && mod && !e.altKey && !e.shiftKey && e.key === " ") {
-                e.preventDefault();
-                pick(entry.path, "toggle");
-              } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
-                e.preventDefault();
-                e.stopPropagation(); // the tree's rows, not the page's text
-                setPicked(rows.map((r) => r.path));
-              } else if (e.key === "Escape" && chosen.length) {
-                e.preventDefault();
-                e.stopPropagation(); // letting go of the rows is all it does
-                anchor.current = undefined; // and of the run's start: a Ctrl press next starts afresh
-                setPicked([]);
-              } else if (mod && !e.altKey && k === "z") {
-                // never Ctrl Y (the shortcut registry)
-                const run = e.shiftKey ? actions.onRedo : actions.onUndo;
-                if (!run) return;
-                e.preventDefault();
-                e.stopPropagation(); // the tree's undo, not a canvas's or the window's
-                run();
-              } else if ((e.key === "Delete" || e.key === "Backspace") && actions.onDelete && !entry.ghost) {
-                e.preventDefault();
-                deleting(entry);
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                if (entry.ghost) ghostMenu(entry, e.currentTarget);
-                else if (entry.kind === "folder") toggle(entry.path);
-                else actions.onOpen?.(entry, { keep: false });
-              } else if (e.key === "F2" && actions.onRename && !entry.ghost) {
-                e.preventDefault();
-                actions.onRename(entry);
-              } else if (e.key === "ArrowRight" && entry.kind === "folder" && shut(entry.path)) {
-                e.preventDefault();
-                toggle(entry.path);
-              } else if (e.key === "ArrowLeft" && entry.kind === "folder" && !shut(entry.path)) {
-                e.preventDefault();
-                toggle(entry.path);
+                if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+                  pick(entry.path, e.shiftKey ? "range" : "toggle");
+                  return;
+                }
+                pick(entry.path, "one");
+                if (entry.kind === "folder") {
+                  toggle(entry.path);
+                  actions.onFolder?.(entry);
+                } else actions.onOpen?.(entry, { keep: false });
+              }}
+              onDoubleClick={
+                entry.kind === "file" && !entry.ghost && actions.onOpen
+                  ? () => actions.onOpen!(entry, { keep: true })
+                  : undefined
               }
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              if (entry.ghost) {
-                ghostMenu(entry, e.currentTarget);
-                return;
-              }
-              if (!picked.has(entry.path)) pick(entry.path, "one");
-              menuAt(entry, e.clientX, e.clientY);
-            }}
-          >
-            {line?.path === entry.path && (
-              <span
-                className={`file-drop-line ${line.side}`}
-                style={{ left: 28 + entry.depth * 14 }}
-                aria-hidden="true"
-              />
-            )}
-            <span className="caret">
-              {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
-            </span>
-            <span className="file-icon">{entry.glyph ?? <TypeIcon entry={entry} open={open} />}</span>
-            <span className="nm">{entry.name}</span>
-            {entry.warn ? (
-              <span className="file-warn" title={entry.warn}>
-                <Icon name="warning" size={12} />
-                {entry.warn}
+              onKeyDown={(e) => {
+                const mod = e.ctrlKey || e.metaKey,
+                  k = e.key.toLowerCase(),
+                  i = rows.indexOf(entry);
+                if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
+                  const to = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
+                  if (!to) return;
+                  e.preventDefault();
+                  e.stopPropagation(); // the tree moved: a card's own arrows (HubFiles before) would move again
+                  // a plain arrow only moves; Shift with nothing chosen yet runs from the row it starts on
+                  if (e.shiftKey && multi) {
+                    if (!chosen.length || !rows.some((r) => r.path === anchor.current)) anchor.current = entry.path;
+                    pick(to.path, "range");
+                  }
+                  focusRow(i + (e.key === "ArrowDown" ? 1 : -1));
+                } else if (multi && mod && !e.altKey && !e.shiftKey && e.key === " ") {
+                  e.preventDefault();
+                  pick(entry.path, "toggle");
+                } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
+                  e.preventDefault();
+                  e.stopPropagation(); // the tree's rows, not the page's text
+                  setPicked(rows.map((r) => r.path));
+                } else if (e.key === "Escape" && chosen.length) {
+                  e.preventDefault();
+                  e.stopPropagation(); // letting go of the rows is all it does
+                  anchor.current = undefined; // and of the run's start: a Ctrl press next starts afresh
+                  setPicked([]);
+                } else if (mod && !e.altKey && k === "z") {
+                  // never Ctrl Y (the shortcut registry)
+                  const run = e.shiftKey ? actions.onRedo : actions.onUndo;
+                  if (!run) return;
+                  e.preventDefault();
+                  e.stopPropagation(); // the tree's undo, not a canvas's or the window's
+                  run();
+                } else if (e.key === "Delete" && !mod && !e.altKey && actions.onDelete && !entry.ghost) {
+                  // only Del: Backspace goes up a level (paperboat-ui#359)
+                  e.preventDefault();
+                  deleting(entry);
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (entry.ghost) ghostMenu(entry, e.currentTarget);
+                  else if (entry.kind === "folder") toggle(entry.path);
+                  else actions.onOpen?.(entry, { keep: false });
+                } else if (e.key === "F2" && actions.onRename && !entry.ghost) {
+                  e.preventDefault();
+                  actions.onRename(entry);
+                } else if (e.key === "ArrowRight" && entry.kind === "folder" && shut(entry.path)) {
+                  e.preventDefault();
+                  toggle(entry.path);
+                } else if (e.key === "ArrowLeft" && !mod && !e.altKey && entry.kind === "folder" && !shut(entry.path)) {
+                  e.preventDefault();
+                  toggle(entry.path);
+                } else if ((e.key === "ArrowLeft" || e.key === "Backspace") && !mod && !e.altKey && !e.shiftKey) {
+                  // up to the folder that holds the row (Left closes an open folder first)
+                  const up = parents.get(entry.path);
+                  if (!up) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  focusRow(rows.indexOf(up));
+                }
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                if (entry.ghost) {
+                  ghostMenu(entry, e.currentTarget);
+                  return;
+                }
+                if (!picked.has(entry.path)) pick(entry.path, "one");
+                menuAt(entry, e.clientX, e.clientY);
+              }}
+            >
+              {guides(entry)}
+              {line?.path === entry.path && (
+                <span
+                  className={`file-drop-line ${line.side}`}
+                  style={{ left: 28 + indentOf(entry.depth) }}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="caret">
+                {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
               </span>
-            ) : (
-              <span className="k">{entry.badge ?? ""}</span>
-            )}
-          </button>
-        );
-      })}
+              <span className="file-icon">{entry.glyph ?? <TypeIcon entry={entry} open={open} />}</span>
+              <CutName name={entry.name} cut={fit.get(entry.path)} />
+              {entry.warn ? (
+                <span className="file-warn" title={entry.warn}>
+                  <Icon name="warning" size={12} />
+                  {entry.warn}
+                </span>
+              ) : (
+                <span className="k">{entry.badge ?? ""}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {tip && (
+        <div className="bar-tip file-tip" role="tooltip" style={{ left: tip.left, top: tip.top }}>
+          <b>{tip.entry.name}</b>
+          {tip.entry.path !== tip.entry.name && <span>{tip.entry.path}</span>}
+        </div>
+      )}
+      {picking && actions.onSetIcon && (
+        <EmojiPicker
+          current={picking.entry.icon}
+          style={{ left: picking.x, top: picking.y }}
+          onPick={(emoji) => actions.onSetIcon?.(picking.entry, emoji)}
+          onReset={picking.entry.icon ? () => actions.onSetIcon?.(picking.entry, undefined) : undefined}
+          onClose={() => setPicking(null)}
+        />
+      )}
 
       {menu && menuFor && (
         // its presses stay in it: the tree closes the menu on a press anywhere in the document, which would take the item
@@ -497,6 +968,18 @@ export const FileTree = forwardRef<
               item(labels.open ?? "Open", () => actions.onOpen?.(menu.entry!, { keep: false }))}
             {menu.entry && actions.onRename && <hr />}
             {menu.entry && actions.onRename && item(labels.rename ?? "Rename…", () => actions.onRename?.(menu.entry!))}
+            {menu.entry?.kind === "folder" &&
+              !menu.entry.ghost &&
+              actions.onSetIcon &&
+              item(labels.setIcon ?? "Set icon…", () => {
+                const entry = menu.entry!;
+                // after the menu has closed: its own close would take the picker with it
+                setTimeout(() => pickIcon(entry));
+              })}
+            {menu.entry?.kind === "folder" &&
+              menu.entry.icon &&
+              actions.onSetIcon &&
+              item(labels.resetIcon ?? "Reset icon", () => actions.onSetIcon?.(menu.entry!, undefined))}
             {menu.entry &&
               actions.onDuplicate &&
               menu.entry.kind === "file" &&

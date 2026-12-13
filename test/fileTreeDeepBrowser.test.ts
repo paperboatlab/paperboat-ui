@@ -1,0 +1,320 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+
+// Deep folders in Chromium (fileTreeDeep.page.tsx, paperboat-ui#358, #359): a hub eight levels deep in a 240 px panel.
+// It starts with its top level and the open file's folders, revealed; the open folders are kept per `keep`; Collapse
+// all; a single-folder chain is one row. Past the third level the indent narrows, with guide lines; the band names
+// the folders above once the innermost is on the third level, and its crumbs, the root and `…` go back up; Left and
+// Backspace go up a level and only Del deletes; names are cut in the middle, and a row's tooltip has its path. A
+// folder's own emoji is set from its menu. FILES_SHOTS=<dir> saves the screenshots, light and dark.
+// Skipped where no Chromium is installed.
+
+let page: Chromium, url: string;
+const options = { skip: NO_CHROMIUM, timeout: 120_000 };
+before(async () => {
+  if (NO_CHROMIUM) return;
+  page = await openChromium("file-tree-deep", { width: 300, height: 540 });
+  url = await page.bundle("test/fileTreeDeep.page.tsx");
+});
+after(() => page?.close());
+
+const ev = <T>(expression: string) => page.ev<T>(expression);
+const open = async (keep: string, theme = "light") => {
+  await page.navigate(`${url}?theme=${theme}&keep=${keep}`);
+  await page.until('document.querySelectorAll("[role=treeitem]").length');
+  await ev("document.fonts.ready.then(() => true)");
+  await sleep(250);
+};
+const told = () => ev<string[]>("window.told.splice(0)");
+const row = (p: string) => `document.querySelector('[role=treeitem][data-path="${p}"]')`;
+const shown = () => ev<string[]>(`[...document.querySelectorAll("[role=treeitem]")].map((r) => r.dataset.path)`);
+const band = () =>
+  ev<{ crumbs: string[]; inner: string } | null>(`(() => {
+    const b = document.querySelector(".file-band");
+    return b && {
+      crumbs: [...b.querySelectorAll(".file-band-line:not(.in) .file-crumb")].map((c) => c.textContent),
+      inner: ((n) => n.getAttribute("aria-label") ?? n.textContent)(b.querySelector(".file-band-line.in .file-crumb-nm")),
+    };
+  })()`);
+// the folder holding the first row in view under the band (its name), which the band's second line names
+const under = () =>
+  ev<string>(`(() => {
+    const b = document.querySelector(".file-band").getBoundingClientRect().bottom;
+    const r = [...document.querySelectorAll("[role=treeitem]")].find((r) => r.getBoundingClientRect().bottom > b + 1);
+    return r.dataset.path.split("/").slice(-2)[0];
+  })()`);
+const scrollTo = async (y: number) => {
+  await ev(`(document.querySelector(".files-tree").scrollTop = ${y}, true)`);
+  await sleep(120);
+};
+const focused = () => ev<string | undefined>("document.activeElement?.dataset?.path");
+const P = "projects/heat-exchanger-redesign/2026-q4-experiments/counterflow-configuration/batch-07-overnight-runs";
+const CAL = `${P}/raw-measurements/thermocouple-array-north/calibration-2026-12-11`;
+const FILE = `${CAL}/thermocouple-calibration-results-final.csv`;
+
+test(
+  "it starts with its top level and the open file's folders, the file in view; the band names the folders above",
+  options,
+  async () => {
+    await open("start");
+    const rows = await shown();
+    // the top level, a chain joined into one row, and the open file's folders down to it
+    assert.ok(rows.includes("Literature") && rows.includes("Figures") && rows.includes("README.md"));
+    assert.ok(rows.includes("archive/2025/q3"), "archive › 2025 › q3 is one row");
+    assert.equal(await ev(`${row("archive/2025/q3")}.querySelector(".nm").textContent`), "archive/2025/q3");
+    assert.ok(!rows.includes("Literature/counterflow-papers.md"), "Literature starts closed");
+    assert.ok(!rows.includes("projects/pump-sizing-study/pump-curve.csv"), "a folder off the path stays closed");
+    assert.ok(rows.includes(FILE), "the open file's folders are open");
+    assert.ok(!rows.includes(`${P}/raw-measurements/processed`), "its folder's other folders stay closed");
+    // revealed: its row is in view
+    const r = await ev<{ top: number; bottom: number; view: [number, number] }>(`(() => {
+    const r = ${row(FILE)}.getBoundingClientRect(), t = document.querySelector(".files-tree").getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, view: [t.top, t.bottom] };
+  })()`);
+    // (the panel's foot may take a pixel or two once the fonts have loaded, after the scroll)
+    assert.ok(r.top >= r.view[0] - 1 && r.bottom <= r.view[1] + 4, `the open file in view: ${JSON.stringify(r)}`);
+    // scrolled on, the band names the folders above the rows in view
+    await scrollTo(await ev<number>(`${row(`${P}/raw-measurements`)}.offsetTop`));
+    const b = await band();
+    assert.ok(b, "the band shows");
+    assert.equal(b.inner, await under(), "the folder of the first row under the band");
+    assert.equal(b.crumbs[0], "thermal-lab", "the root first");
+    assert.ok(b.crumbs.includes("…"), "the folders with no room are under …");
+  },
+);
+
+test(
+  "shallow rows keep 14 px a level, deeper rows 6 px with guide lines; names are cut in the middle",
+  options,
+  async () => {
+    await open("indent");
+    const pad = (p: string) => ev<number>(`parseFloat(${row(p)}.style.paddingLeft)`);
+    assert.equal(await pad("projects"), 8);
+    assert.equal(await pad("projects/heat-exchanger-redesign"), 22);
+    assert.equal(await pad("projects/heat-exchanger-redesign/2026-q4-experiments"), 36);
+    assert.equal(await pad("projects/heat-exchanger-redesign/2026-q4-experiments/counterflow-configuration"), 42);
+    assert.equal(await pad(FILE), 72, "level 9: 8 + 28 + 6 × 6");
+    assert.equal(
+      await ev<number>(`${row(FILE)}.querySelectorAll(".file-guide").length`),
+      8,
+      "a guide line a level above it",
+    );
+    // the long name is cut in the middle to its room, keeping its end and extension; its whole name is its label
+    const cut = await ev<{ text: string; fits: boolean; label: string }>(`(() => {
+      const nm = ${row(FILE)}.querySelector(".nm");
+      return { text: nm.textContent, fits: nm.scrollWidth <= nm.clientWidth, label: nm.getAttribute("aria-label") };
+    })()`);
+    assert.match(cut.text, /^therm[a-z-]*….csv$/, cut.text);
+    assert.ok(cut.fits, "it fits");
+    assert.equal(cut.label, "thermocouple-calibration-results-final.csv");
+    // a name that fits is whole
+    assert.equal(
+      await ev<boolean>(
+        `(() => { const h = ${row("README.md")}.querySelector(".nm-head"); return h.scrollWidth <= h.clientWidth; })()`,
+      ),
+      true,
+    );
+    // a shallow tree: no guide lines
+    await ev(`(${row("projects")}.click(), true)`); // shut projects: nothing deeper than the top shows
+    await sleep(100);
+    assert.equal(await ev<number>(`document.querySelectorAll(".file-guide").length`), 0);
+  },
+);
+
+test(
+  "the band: only for a folder on the third level or deeper; a crumb, the root and … go back up, rows never move sideways",
+  options,
+  async () => {
+    await open("band");
+    await scrollTo(0);
+    assert.equal(await band(), null, "at the top, no band");
+    // the first rows of projects' second level: the innermost folder is on the second level, so no band
+    const y = (p: string) => ev<number>(`${row(p)}.offsetTop`);
+    await scrollTo((await y("projects/heat-exchanger-redesign/2026-q4-experiments")) + 2);
+    assert.equal(await band(), null, "two levels: nothing new");
+    await scrollTo((await y(`${P}/raw-measurements`)) + 2);
+    const b = await band();
+    assert.equal(b?.inner, await under(), "the folder holding the first row in view under the band");
+    const left = await ev<number>(`${row(FILE)}.getBoundingClientRect().left`);
+    // a crumb: up to its folder, chosen, its row under the band
+    const name = await ev<string>(`(() => {
+      const c = [...document.querySelectorAll(".file-band-line:not(.in) .file-crumb:not(.root):not(.more)")].at(-1);
+      c.click();
+      return c.getAttribute("aria-label").replace("Up to ", "");
+    })()`);
+    await sleep(150);
+    const to = (await focused()) ?? "";
+    assert.ok(to.endsWith(`/${name}`) && FILE.startsWith(`${to}/`), `up to ${name}: ${to}`);
+    assert.equal(await ev(`${row(to)}.classList.contains("on")`), true, "chosen");
+    const where = await ev<{ row: number; band: number }>(`(() => ({
+    row: ${row(to)}.getBoundingClientRect().top,
+    band: document.querySelector(".file-band")?.getBoundingClientRect().bottom ?? document.querySelector(".files-tree").getBoundingClientRect().top,
+  }))()`);
+    assert.ok(where.row >= where.band - 1, `its row under the band: ${JSON.stringify(where)}`);
+    assert.equal(await ev<number>(`${row(FILE)}.getBoundingClientRect().left`), left, "rows keep their indent");
+    // … lists the folders with no room; one goes up to it
+    await scrollTo((await y(FILE)) - 60);
+    await ev(`(document.querySelector(".file-band .file-crumb.more").click(), true)`);
+    await sleep(100);
+    const hidden = await ev<string[]>(
+      `[...document.querySelectorAll(".file-crumb-menu .menu-item")].map((m) => m.textContent.trim())`,
+    );
+    assert.ok(hidden[0] === "projects", `the outermost first: ${hidden}`);
+    await ev(`([...document.querySelectorAll(".file-crumb-menu .menu-item")][0].click(), true)`);
+    await sleep(150);
+    assert.equal(await focused(), "projects");
+    // the root goes back to the top
+    await scrollTo((await y(FILE)) - 60);
+    await ev(`(document.querySelector(".file-band .file-crumb.root").click(), true)`);
+    await sleep(150);
+    assert.equal(await ev<number>(`document.querySelector(".files-tree").scrollTop`), 0);
+    assert.equal(await band(), null);
+  },
+);
+
+test("keys: Left closes an open folder, else goes up; Backspace goes up; only Del deletes", options, async () => {
+  await open("keys");
+  await ev(`(${row(FILE)}.focus(), true)`);
+  await page.key("ArrowLeft");
+  assert.equal(await focused(), CAL, "Left on a file: up to its folder");
+  await page.key("ArrowLeft");
+  assert.equal(await focused(), CAL, "Left on an open folder closes it");
+  assert.equal(await ev(`${row(CAL)}.getAttribute("aria-expanded")`), "false");
+  await page.key("ArrowLeft");
+  assert.equal(await focused(), `${P}/raw-measurements/thermocouple-array-north`, "then up");
+  await page.key("Backspace");
+  assert.equal(await focused(), `${P}/raw-measurements`, "Backspace goes up");
+  assert.deepEqual(await told(), [], "Backspace never deletes");
+  await page.key("Delete");
+  assert.deepEqual(await told(), [`Delete ${P}/raw-measurements`]);
+  await ev(`(${row("README.md")}.focus(), true)`);
+  await page.key("Backspace");
+  assert.equal(await focused(), "README.md", "nothing above the top level");
+});
+
+test("the open folders are kept per key; Collapse all closes them all", options, async () => {
+  await open("kept");
+  await ev(`(${row("Figures")}.click(), true)`);
+  await sleep(100);
+  assert.ok((await shown()).includes("Figures/drift.svg"));
+  await open("kept");
+  assert.ok((await shown()).includes("Figures/drift.svg"), "Figures still open after a reload");
+  await open("other-hub");
+  assert.ok(!(await shown()).includes("Figures/drift.svg"), "another hub keeps its own");
+  await open("kept");
+  await ev(`(document.querySelector(".files-collapse").click(), true)`);
+  await sleep(100);
+  assert.deepEqual(await shown(), ["Literature", "projects", "Figures", "archive/2025/q3", "README.md"]);
+  await open("kept");
+  const rows = await shown();
+  assert.ok(!rows.includes("Figures/drift.svg"), "collapsed stays collapsed");
+  assert.ok(rows.includes(FILE), "but the open file's folders open again");
+});
+
+test("a row's tooltip has its name and path, after a rest; rows have no native title", options, async () => {
+  await open("tip");
+  assert.equal(await ev(`document.querySelectorAll("[role=treeitem][title]").length`), 0);
+  const at = await ev<{ x: number; y: number }>(
+    `(() => { const r = ${row(FILE)}.getBoundingClientRect(); return { x: r.left + 60, y: r.top + 8 }; })()`,
+  );
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, pointerType: "mouse" });
+  await sleep(150);
+  assert.equal(await ev(`!!document.querySelector(".file-tip")`), false, "not at once");
+  await sleep(450);
+  assert.deepEqual(await ev(`[...document.querySelector(".file-tip").children].map((c) => c.textContent)`), [
+    "thermocouple-calibration-results-final.csv",
+    FILE,
+  ]);
+  assert.equal(
+    await ev(`document.querySelector(".file-tip").classList.contains("bar-tip")`),
+    true,
+    "the kit's tooltip",
+  );
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 290, y: 530, pointerType: "mouse" });
+  await sleep(100);
+  assert.equal(await ev(`!!document.querySelector(".file-tip")`), false);
+});
+
+test("a folder's own emoji: Set icon… from its menu, a search, a pick; Reset icon", options, async () => {
+  await open("icons");
+  assert.equal(await ev(`${row("Literature")}.querySelector(".file-emoji")?.textContent`), "📚");
+  const menu = async (p: string) => {
+    await ev(`(() => { const r = ${row(p)}.getBoundingClientRect();
+      ${row(p)}.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.bottom - 4 })); return true; })()`);
+    await sleep(100);
+    return ev<string[]>(`[...document.querySelectorAll(".file-menu .menu-item")].map((m) => m.textContent.trim())`);
+  };
+  assert.deepEqual(await menu("Figures"), ["Rename…", "Set icon…", "Move to trashDel"]);
+  const items = await menu("Literature");
+  assert.ok(items.includes("Set icon…") && items.includes("Reset icon"));
+  await ev(
+    `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Set icon…").click(), true)`,
+  );
+  await page.until(`!!document.querySelector(".pb-emoji-picker")`);
+  assert.equal(
+    await ev(`document.activeElement.classList.contains("pb-emoji-search")`),
+    true,
+    "the search has the focus",
+  );
+  assert.equal(await ev(`document.querySelector(".pb-emoji-cell.on")?.textContent`), "📚", "its icon is marked");
+  await page.send("Input.insertText", { text: "rocket" });
+  await sleep(100);
+  assert.deepEqual(await ev(`[...document.querySelectorAll(".pb-emoji-cell")].map((c) => c.textContent)`), ["🚀"]);
+  await page.key("Enter");
+  await sleep(100);
+  assert.deepEqual(await told(), ["Icon of Literature: 🚀"]);
+  assert.equal(await ev(`!!document.querySelector(".pb-emoji-picker")`), false);
+  assert.equal(await ev(`${row("Literature")}.querySelector(".file-emoji")?.textContent`), "🚀");
+  // Esc closes it; Reset icon in its foot
+  await menu("Literature");
+  await ev(
+    `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Set icon…").click(), true)`,
+  );
+  await page.until(`!!document.querySelector(".pb-emoji-picker")`);
+  assert.equal(await ev(`document.querySelector(".pb-emoji-picker").textContent.includes("Recent")`), true);
+  await page.key("Escape");
+  await sleep(100);
+  assert.equal(await ev(`!!document.querySelector(".pb-emoji-picker")`), false);
+  await menu("Literature");
+  await ev(
+    `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Reset icon").click(), true)`,
+  );
+  await sleep(100);
+  assert.deepEqual(await told(), ["Icon of Literature reset"]);
+  assert.equal(await ev(`!!${row("Literature")}.querySelector(".file-emoji")`), false);
+  assert.equal(await ev(`!!${row("Literature")}.querySelector(".pb-icon")`), true, "the folder icon again");
+});
+
+test("the screenshots, light and dark: the band, …, the top, a tooltip, the picker", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(`shots-${theme}`, theme);
+    await scrollTo(await ev<number>(`${row(`${P}/raw-measurements`)}.offsetTop`));
+    page.save("FILES_SHOTS", `band-${theme}`, await page.shot());
+    await ev(`(document.querySelector(".file-band .file-crumb.more").click(), true)`);
+    await sleep(100);
+    page.save("FILES_SHOTS", `more-${theme}`, await page.shot());
+    await page.key("Escape");
+    await scrollTo(0);
+    await sleep(100);
+    page.save("FILES_SHOTS", `top-${theme}`, await page.shot());
+    const at = await ev<{ x: number; y: number }>(
+      `(() => { const r = ${row(FILE)}.getBoundingClientRect(); return { x: r.left + 60, y: r.top + 8 }; })()`,
+    );
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, pointerType: "mouse" });
+    await sleep(600);
+    page.save("FILES_SHOTS", `tip-${theme}`, await page.shot());
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 290, y: 530, pointerType: "mouse" });
+    await ev(`(() => { const r = ${row("Figures")}.getBoundingClientRect();
+      ${row("Figures")}.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.bottom - 4 })); return true; })()`);
+    await sleep(100);
+    page.save("FILES_SHOTS", `menu-${theme}`, await page.shot());
+    await ev(
+      `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Set icon…").click(), true)`,
+    );
+    await page.until(`!!document.querySelector(".pb-emoji-picker")`);
+    await sleep(100);
+    page.save("FILES_SHOTS", `picker-${theme}`, await page.shot());
+    await page.key("Escape");
+  }
+});
