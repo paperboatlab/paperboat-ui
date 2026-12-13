@@ -5,7 +5,10 @@ import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 // The kit's toasts in Chromium (toasts.page.tsx, paperboat-ui user issues 2026-12-13): a toast that leaves fades, then
 // the ones above it slide down with a transform, every frame a whole number of pixels from where it was laid out and
 // never back up, and land where the layout puts them once it is gone; a failure leaves on its own; at most four show;
-// an app that re-renders all the time doesn't hold a toast up. TOAST_SHOTS=<dir> saves the light and dark screenshots.
+// an app that re-renders all the time doesn't hold a toast up; a toast on screen keeps its place whatever news comes on
+// an older id; a working toast that steps aside fades and glides like any that leaves; a failure never shows under 5 s
+// and goes ahead of the waiting done ones; with nothing above a toast that leaves, nothing glides.
+// TOAST_SHOTS=<dir> saves the light and dark screenshots and the filmstrips.
 
 let page: Chromium, url: string;
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
@@ -205,4 +208,169 @@ test("a failure leaves on its own, and an app's re-renders don't hold it up", op
   assert.ok((await ev<number>("window.ticks")) > 0, "the app re-rendered meanwhile");
   await sleep(1400);
   assert.equal(await ev<number>('document.querySelectorAll(".toast-slot").length'), 0);
+});
+
+// what is in the page each frame for `ms`, after `act`: every slot's title, whether it is leaving, its opacity and
+// whether it is hidden
+type Look = { t: number; slots: { title: string; out: boolean; opacity: number; hidden: boolean }[] };
+const watch = (act: string, ms: number) =>
+  ev<Look[]>(`new Promise((done) => {
+    const out = [], t0 = performance.now();
+    ${act};
+    const frame = () => {
+      out.push({ t: performance.now() - t0, slots: [...document.querySelectorAll(".toast-slot")].map((s) => ({
+        title: s.querySelector(".toast > div > b")?.textContent ?? "", out: s.classList.contains("out"),
+        opacity: +getComputedStyle(s.firstElementChild).opacity, hidden: s.style.display === "none" })) });
+      if (performance.now() - t0 < ${ms}) requestAnimationFrame(frame); else done(out);
+    };
+    requestAnimationFrame(frame);
+  })`);
+const present = (f: Look, title: string) => f.slots.some((s) => s.title === title && !s.hidden);
+
+test(
+  "news on an older id never pushes a toast on screen back: it stays until its own time ends or it is closed",
+  options,
+  async () => {
+    await open();
+    for (let i = 1; i <= 4; i++) await show(i, `W${i}`, "working");
+    await sleep(300);
+    await show(10, "D10", "done");
+    await sleep(900);
+    assert.deepEqual(await titles(), ["W1", "W2", "W3", "D10"]);
+    // 1.5 s later the first one fails: it changes where it is; D10 and the others stay, W4 keeps waiting
+    const frames = await watch('window.show({ id: 1, title: "W1 failed", state: "failed" })', 1800);
+    for (const [i, f] of frames.entries()) {
+      assert.ok(present(f, "D10"), `D10 never leaves while it shows (frame ${i}, ${f.t | 0} ms)`);
+      assert.ok(!f.slots.some((s) => s.title === "W4" && !s.hidden), `W4 keeps waiting (frame ${i})`);
+    }
+    assert.deepEqual(await titles(), ["W1 failed", "W2", "W3", "D10"]);
+    // 8 working, their ends come newest first: a failure that shows is never cut away for an older toast's news
+    await open();
+    for (let i = 1; i <= 8; i++) await show(i, `W${i}`, "working");
+    await sleep(900);
+    const seen = new Set<string>();
+    const run = await watch(
+      `(async () => { for (const i of [8, 7, 6, 5]) {
+        window.show({ id: i, title: "E" + i, state: i % 2 ? "done" : "failed" });
+        await new Promise((r) => setTimeout(r, 300));
+      } })()`,
+      2200,
+    );
+    // every end that showed stayed to the end of the run (no `out`, nothing hidden) but for the working ones that step aside
+    for (const f of run) {
+      for (const s of f.slots) if (s.title.startsWith("E") && !s.hidden) seen.add(s.title);
+      for (const title of seen) assert.ok(present(run.at(-1) as Look, title), `${title} stayed (frame ${f.t | 0} ms)`);
+    }
+    assert.ok(seen.size > 0);
+  },
+);
+
+test("a working toast that steps aside fades and glides out; nothing swaps in one frame", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(`?theme=${theme}`);
+    for (let i = 1; i <= 4; i++) await show(i, `W${i}`, "working");
+    await page.settle();
+    const frames = await watch('window.show({ id: 10, title: "D10", state: "done" })', 1000);
+    // W4 is seen to leave: some frame has it fading (.out, opacity between), before it is hidden
+    const fading = frames.filter((f) =>
+      f.slots.some((s) => s.title === "W4" && s.out && s.opacity > 0.05 && s.opacity < 0.95),
+    );
+    assert.ok(fading.length >= 1, `${theme}: W4 fades`);
+    // never W4 and D10 swapped in one frame: D10 is not on screen while W4 still is
+    for (const [i, f] of frames.entries()) {
+      const w4 = f.slots.some((s) => s.title === "W4" && !s.hidden && s.opacity > 0.05);
+      assert.ok(!(w4 && present(f, "D10") && f.slots.length > 4), `${theme}: five on screen in frame ${i}`);
+    }
+    const gone = frames.findIndex((f) => !present(f, "W4"));
+    const arrives = frames.findIndex((f) => present(f, "D10"));
+    assert.ok(
+      gone > 0 && arrives >= 0 && arrives >= gone - 1,
+      `${theme}: D10 comes in as W4 goes (${arrives}, ${gone})`,
+    );
+    assert.ok(
+      frames.slice(0, gone).some((f) => f.slots.some((s) => s.title === "W4" && s.out)),
+      `${theme}: W4 left with a fade first`,
+    );
+    await page.settle();
+  }
+});
+
+test("a failure never stays under 5 s, however many are queued; a done toast keeps 2 s", options, async () => {
+  await open();
+  await ev('document.documentElement.style.setProperty("--toast-stay", "5s")');
+  await ev('document.documentElement.style.setProperty("--toast-stay-long", "10s")');
+  for (let i = 1; i <= 8; i++) await show(i, `Pull ${i} failed`, "failed");
+  await sleep(4600);
+  assert.deepEqual(
+    await titles(),
+    ["Pull 1 failed", "Pull 2 failed", "Pull 3 failed", "Pull 4 failed"],
+    "all four still there",
+  );
+  await sleep(900);
+  assert.equal(await ev<string>('document.querySelector(".toast-slot b").textContent'), "Pull 5 failed");
+  // done toasts go sooner: the 2 s floor
+  await open();
+  await ev('document.documentElement.style.setProperty("--toast-stay", "5s")');
+  for (let i = 1; i <= 8; i++) await show(i, `Saved ${i}`);
+  await sleep(2400);
+  assert.ok(!(await titles()).includes("Saved 1"), "a done toast of a long queue is gone by 2.4 s");
+});
+
+test("a waiting failure comes in ahead of the waiting done toasts", options, async () => {
+  await open();
+  for (let i = 1; i <= 6; i++) await show(i, `News ${i}`);
+  await show(7, "Pull failed", "failed");
+  await show(8, "Careful", "warning");
+  await sleep(300);
+  assert.deepEqual(await titles(), ["News 1", "News 2", "News 3", "News 4"]);
+  await ev('document.querySelectorAll(".toast-slot")[0].querySelector(".remove").click()');
+  await sleep(900);
+  assert.deepEqual(await titles(), ["News 2", "News 3", "News 4", "Pull failed"]);
+  await ev('document.querySelectorAll(".toast-slot")[0].querySelector(".remove").click()');
+  await sleep(900);
+  assert.deepEqual(await titles(), ["News 3", "News 4", "Pull failed", "Careful"]);
+  await ev('document.querySelectorAll(".toast-slot")[0].querySelector(".remove").click()');
+  await sleep(900);
+  assert.deepEqual(await titles(), ["News 4", "News 5", "Pull failed", "Careful"]);
+});
+
+test("nothing above a toast that leaves: no close-up glide, it is gone when it has faded", options, async () => {
+  await open();
+  await show(1, "Saved");
+  await show(2, "Copied");
+  await page.settle();
+  // the top one leaves with nothing above it: gone with its fade (--motion, 150 ms), not 300 ms later
+  const frames = await watch('document.querySelectorAll(".toast-slot")[0].querySelector(".remove").click()', 500);
+  const gone = frames.findIndex((f) => f.slots.length === 1);
+  assert.ok(gone > 0 && frames[gone].t < 260, `the top one was gone at ${frames[gone]?.t | 0} ms`);
+  // the one below did not move
+  const tops = await ev<number[]>(
+    '[...document.querySelectorAll(".toast-slot")].map((s) => s.getBoundingClientRect().top)',
+  );
+  assert.equal(tops.length, 1);
+  // one with another above it still glides: that one comes down
+  await show(3, "More");
+  await show(4, "Last");
+  await page.settle();
+  const slide = await film('slots[1].querySelector(".remove").click()', 700);
+  assert.ok((slide.at(-1)?.tops[0] ?? 0) > slide[0].tops[0] + 20, "the one above glided down");
+});
+
+test("two close-ups within one glide: the stack's speed has no dip between them", options, async () => {
+  await open();
+  for (let i = 1; i <= 4; i++) await show(i, `News ${i}`);
+  await page.settle();
+  const frames = await film(
+    'slots[2].querySelector(".remove").click(); setTimeout(() => slots[1].querySelector(".remove").click(), 100)',
+    1100,
+  );
+  const tops = frames.map((f) => f.tops[0]);
+  const speed = tops.map((y, i) => (i ? y - tops[i - 1] : 0));
+  const peak = Math.max(...speed);
+  const hi = speed.map((v, i) => (v >= 0.8 * peak ? i : -1)).filter((i) => i >= 0);
+  assert.ok(peak > 6 && hi.length > 3);
+  // from its first fast frame to its last, it never slows below 3/4 of the peak: one bell, no pulse
+  for (let i = hi[0]; i <= (hi.at(-1) ?? 0); i++)
+    assert.ok(speed[i] >= 0.75 * peak, `slowed to ${speed[i]} of ${peak} px/frame (frame ${i})`);
+  assert.ok((tops.at(-1) ?? 0) > tops[0] + 100, "the top one came down by both rooms");
 });

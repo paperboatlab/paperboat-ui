@@ -16,8 +16,10 @@ export const leaves = (state?: ToastState) => state !== "working";
 /** The longest any toast stays on screen of its own time, its fade included, whatever the tokens say: 10 s. Time
  *  stops while the pointer or focus is on it, and goes on from where it stopped when they leave. */
 export const STAY_MAX = 10_000;
-/** The shortest a toast stays, however many are on screen or waiting: time to see it came. */
+/** The shortest a done toast (or news) stays, however many are on screen or waiting: time to see it came. */
 export const STAY_MIN = 2_000;
+/** The shortest a failed or warning toast stays: five seconds to read what went wrong, queue or no queue. */
+export const STAY_MIN_READ = 5_000;
 /** The most toasts on screen at once: the ones past it wait their turn (`onScreen`), never dropped unseen. */
 export const SHOWN_MAX = 4;
 
@@ -25,7 +27,7 @@ export const SHOWN_MAX = 4;
  *  leave on its own (working). `stay` is --toast-stay (done, and news with no state); `long` is --toast-stay-long, for
  *  one the user has to read or act on (a failure, a warning, one with a key). Both are capped at STAY_MAX. With more
  *  than two on screen or waiting (`shown`) each stays shorter, two in `shown`'s share of its time, never under
- *  STAY_MIN. */
+ *  STAY_MIN (2 s), and a failed or warning toast never under STAY_MIN_READ (5 s). */
 export function stayFor(
   state: ToastState | undefined,
   actions: readonly NoteAction[] | undefined,
@@ -36,27 +38,43 @@ export function stayFor(
   if (!leaves(state)) return null;
   const read = state === "failed" || state === "warning" || Boolean(actions?.length);
   const base = Math.min(STAY_MAX, read ? long : stay);
-  return Math.round(Math.max(Math.min(base, STAY_MIN), base * Math.min(1, 2 / Math.max(1, shown))));
+  const floor = state === "failed" || state === "warning" ? STAY_MIN_READ : STAY_MIN;
+  return Math.round(Math.max(Math.min(base, floor), base * Math.min(1, 2 / Math.max(1, shown))));
 }
 
-/** Which toasts are on screen: the oldest `max`, in their order; the rest wait, unseen and unannounced, and come in
- *  as those go. Nothing is sent away early, so a failure, a warning or a working toast's end is always shown (news on
- *  a waiting toast's id changes it where it waits). Working toasts never leave on their own, so while any toast that
- *  does is on screen or waiting they take at most `max - 1` places: the newest working ones step aside (the bell keeps
- *  their spinner) and come back as places free, and the queue never waits on them for good. */
-export function onScreen<T extends { state?: ToastState }>(
+/** Whether a toast is one to read: a failure or a warning goes ahead of the others in the queue. */
+const urgent = (state?: ToastState) => state === "failed" || state === "warning";
+
+/** Which toasts are on screen. `on` are the ones that are now: they keep their place until their own time ends or
+ *  they are dismissed, whatever news comes on an older id, and the free places (`max`, less `held` by toasts still
+ *  fading out) are filled from the queue, a waiting failure or warning before the waiting others, each in their own
+ *  order. The rest wait, unseen and unannounced, and come in as places free. Nothing is sent away early, so a
+ *  failure, a warning or a working toast's end is always shown (news on a waiting toast's id changes it where it
+ *  waits). Working toasts never leave on their own, so while any toast that does is on screen or waiting they take at
+ *  most `max - 1` places: the newest working one on screen steps aside (`aside`: it fades and glides out, the bell
+ *  keeps its spinner) and comes back as places free, and the queue never waits on them for good. `shown` is in the
+ *  toasts' order, `entering` the new ones among them in the order they come in. */
+export function onScreen<T extends { id: number; state?: ToastState }>(
   toasts: readonly T[],
+  on: ReadonlySet<number> = new Set(),
   max = SHOWN_MAX,
-): { shown: T[]; waiting: number } {
+  held = 0,
+): { shown: T[]; entering: T[]; aside: T[]; waiting: number } {
   const working = max - (toasts.some((t) => leaves(t.state)) ? 1 : 0);
-  const shown: T[] = [];
-  let busy = 0;
-  for (const t of toasts) {
-    if (shown.length >= max) break;
-    if (leaves(t.state)) shown.push(t);
-    else if (busy < working) busy++, shown.push(t);
+  const kept = toasts.filter((t) => on.has(t.id)).slice(0, max);
+  const aside: T[] = [];
+  let busy = kept.filter((t) => !leaves(t.state)).length;
+  for (let i = kept.length - 1; i >= 0 && busy > working; i--)
+    if (!leaves(kept[i].state)) busy--, aside.push(...kept.splice(i, 1));
+  const queue = toasts.filter((t) => !kept.includes(t));
+  const entering: T[] = [];
+  for (const t of [...queue.filter((t) => urgent(t.state)), ...queue.filter((t) => !urgent(t.state))]) {
+    if (kept.length + entering.length + held >= max) break;
+    if (leaves(t.state)) entering.push(t);
+    else if (busy < working) busy++, entering.push(t);
   }
-  return { shown, waiting: toasts.length - shown.length };
+  const shown = toasts.filter((t) => kept.includes(t) || entering.includes(t));
+  return { shown, entering, aside, waiting: toasts.length - shown.length };
 }
 
 /** What is left of a toast's time (ms) before it starts to fade, so that it has faded out at `stay`: `spent` is the

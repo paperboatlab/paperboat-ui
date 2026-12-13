@@ -198,7 +198,7 @@ test("toasts: every one but working leaves; the tokens give their times", async 
 });
 
 test("toasts: none stays over 10 s; with more on screen each stays shorter (paperboat-ui user issues)", async () => {
-  const { stayFor, STAY_MAX, STAY_MIN } = await import("../src/feedback/toastModel.ts");
+  const { stayFor, STAY_MAX, STAY_MIN, STAY_MIN_READ } = await import("../src/feedback/toastModel.ts");
   const save = [{ label: "Save", run: () => {} }];
   // alone or with one other: done --toast-stay, one to read (failed, warning, a key) --toast-stay-long
   assert.equal(stayFor("done", undefined, 1), 5000);
@@ -217,6 +217,13 @@ test("toasts: none stays over 10 s; with more on screen each stays shorter (pape
   // never under STAY_MIN, nor longer than its own time
   assert.equal(stayFor("done", undefined, 50), STAY_MIN);
   assert.equal(stayFor("done", undefined, 50, 1000), 1000);
+  // a failed or warning toast is never under STAY_MIN_READ, however many are queued; a done one with a key keeps STAY_MIN
+  assert.equal(stayFor("failed", undefined, 50), STAY_MIN_READ);
+  assert.equal(stayFor("warning", undefined, 10), STAY_MIN_READ);
+  assert.equal(stayFor("failed", undefined, 5), STAY_MIN_READ);
+  assert.equal(stayFor("failed", undefined, 3), 6667);
+  assert.equal(stayFor("done", save, 50), STAY_MIN);
+  assert.equal(stayFor("failed", undefined, 50, 5000, 3000), 3000); // a shorter token is still its own time
 });
 
 test("toasts: at most SHOWN_MAX show; the rest wait their turn, none dropped", async () => {
@@ -226,12 +233,65 @@ test("toasts: at most SHOWN_MAX show; the rest wait their turn, none dropped", a
   const ids = (r: { shown: { id: number }[]; waiting: number }) => [r.shown.map((x) => x.id), r.waiting];
   assert.deepEqual(ids(onScreen([t(1), t(2), t(3), t(4)])), [[1, 2, 3, 4], 0]);
   assert.deepEqual(ids(onScreen([t(1), t(2), t(3), t(4), t(5), t(6)])), [[1, 2, 3, 4], 2]);
-  assert.deepEqual(ids(onScreen([t(1), t(2), t(3)], 2)), [[1, 2], 1]);
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3)], new Set(), 2)), [[1, 2], 1]);
   // four working hold every place only while nothing else waits; a failure takes the newest one's place
   const w = [1, 2, 3, 4].map((i) => t(i, "working"));
   assert.deepEqual(ids(onScreen(w)), [[1, 2, 3, 4], 0]);
   assert.deepEqual(ids(onScreen([...w, t(5, "failed")])), [[1, 2, 3, 5], 1]);
   assert.deepEqual(ids(onScreen([...w, t(5, "working"), t(6, "done"), t(7)])), [[1, 2, 3, 6], 3]);
+});
+
+test("toasts: one on screen keeps its place; only the free places are filled from the queue", async () => {
+  const { onScreen } = await import("../src/feedback/toastModel.ts");
+  type S = "working" | "done" | "failed" | "warning";
+  const t = (id: number, state?: S) => ({ id, state });
+  const ids = (xs: { id: number }[]) => xs.map((x) => x.id);
+  // QA's repro: four working (1-4), a done one (10) comes in, then news on id 1 (failed): 10 stays, 4 stays aside
+  const first = onScreen(
+    [t(1, "working"), t(2, "working"), t(3, "working"), t(4, "working"), t(10, "done")],
+    new Set([1, 2, 3, 4]),
+  );
+  assert.deepEqual([ids(first.shown), ids(first.aside), ids(first.entering)], [[1, 2, 3, 10], [4], [10]]);
+  const on = new Set([1, 2, 3, 10]);
+  const news = onScreen([t(1, "failed"), t(2, "working"), t(3, "working"), t(4, "working"), t(10, "done")], on);
+  assert.deepEqual([ids(news.shown), ids(news.aside), news.waiting], [[1, 2, 3, 10], [], 1]);
+  // eight working, their ends arrive newest first: a failure that shows is never taken off for an older toast's news
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => t(i, "working"));
+  let at = new Set([1, 2, 3, 4]);
+  for (const id of [8, 7, 6, 5]) {
+    const list = eight.map((x) => (x.id === id ? t(id, id % 2 ? "done" : "failed") : x));
+    const r = onScreen(list, at);
+    for (const kept of at)
+      assert.ok(ids(r.shown).includes(kept) || r.aside.some((a) => a.id === kept && a.state === "working"));
+    at = new Set(ids(r.shown));
+  }
+  // a toast that left (not in `on`) makes room, filled from the queue in order; `shown` is in the toasts' order
+  {
+    const six = [1, 2, 3, 4, 5, 6].map((i) => t(i, "done"));
+    const r = onScreen(six, new Set([2, 3, 4]));
+    assert.deepEqual([ids(r.shown), ids(r.entering)], [[1, 2, 3, 4], [1]]);
+  }
+  // places held by toasts still fading out are not given away
+  assert.deepEqual(ids(onScreen([t(2), t(3), t(4), t(5)], new Set([2, 3, 4]), 4, 1).shown), [2, 3, 4]);
+  assert.deepEqual(ids(onScreen([t(2), t(3), t(4), t(5)], new Set([2, 3]), 4, 1).shown), [2, 3, 4]);
+});
+
+test("toasts: a waiting failure or warning goes ahead of the waiting done ones", async () => {
+  const { onScreen } = await import("../src/feedback/toastModel.ts");
+  type S = "working" | "done" | "failed" | "warning";
+  const t = (id: number, state?: S) => ({ id, state });
+  const ids = (xs: { id: number }[]) => xs.map((x) => x.id);
+  const queue = [t(1), t(2), t(3), t(4), t(5), t(6), t(7, "failed"), t(8, "warning"), t(9, "failed")];
+  const on = new Set([1, 2, 3]);
+  // one place is free: the first failure, not the first done toast
+  assert.deepEqual(ids(onScreen(queue, on).entering), [7]);
+  // two: the failures keep their order, then warnings alike; the done ones after them
+  assert.deepEqual(ids(onScreen(queue, new Set([1, 2])).entering), [7, 8]);
+  assert.deepEqual(ids(onScreen(queue, new Set()).entering), [7, 8, 9, 1]);
+  // done ones keep their own order
+  assert.deepEqual(ids(onScreen([t(1), t(2), t(3)], new Set(), 2).entering), [1, 2]);
+  // working ones never go ahead of them, and keep their cap
+  assert.deepEqual(ids(onScreen([t(1, "working"), t(2, "failed")], new Set()).entering), [2, 1]);
 });
 
 test("toasts: a toast's time includes its fade, and a hold stops it without starting it again", async () => {
