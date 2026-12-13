@@ -266,7 +266,10 @@ function CutName({ name, cut, className = "nm" }: { name: string; cut?: string; 
   const [head, tail] = splitName(name);
   return (
     <span className={className}>
-      <span className="nm-head">{head}</span>
+      {/* the head gives way to the tail (monospace: its length in ch) */}
+      <span className="nm-head" style={tail ? { maxWidth: `calc(100% - ${tail.length}ch)` } : undefined}>
+        {head}
+      </span>
       {tail && <span className="nm-tail">{tail}</span>}
     </span>
   );

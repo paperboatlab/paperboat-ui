@@ -17,10 +17,11 @@
 .file-row.drop-inside { background: var(--surface-sunken); }  /* and what it already holds: dropping on any of these lands there too */
 .file-row .caret { width: 14px; flex: none; display: inline-flex; color: var(--text-muted); }
 .file-row .file-icon { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; }
-.file-row .nm { flex: 1; min-width: 0; display: flex; overflow: hidden; white-space: nowrap; }
+.file-row .nm { flex: 1; min-width: 0; display: block; overflow: hidden; white-space: nowrap; }
 /* a name cut in the middle (paperboat-ui#359): the head shortens with "…", the tail with the extension stays */
-.nm-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nm-tail { flex: none; white-space: pre; }
+/* inline blocks, not flex items: the name reads as one line (innerText, its accessible name) */
+.nm-head { display: inline-block; vertical-align: top; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-tail { display: inline-block; vertical-align: top; white-space: pre; }
 /* a folder's own icon (FileEntry.icon, paperboat-ui#358): an emoji where the folder icon goes, at 16 px */
 .file-emoji { font: 14px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
 .file-row { position: relative; }
@@ -52,7 +53,7 @@
 }
 .file-crumb.here { max-width: 100%; font-weight: 500; }
 .file-crumb.here .pb-icon { flex: none; color: var(--file-folder); }
-.file-crumb-nm { display: flex; min-width: 0; overflow: hidden; }
+.file-crumb-nm { display: block; min-width: 0; overflow: hidden; white-space: nowrap; }
 .file-crumb:hover { background: var(--surface-sunken); border-color: var(--line-strong); }
 .file-crumb:hover .file-crumb-nm { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
 .file-crumb:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

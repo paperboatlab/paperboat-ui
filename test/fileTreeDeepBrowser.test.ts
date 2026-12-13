@@ -173,6 +173,21 @@ test(
   },
 );
 
+test(
+  "a row's name reads as one line, whole or cut (innerText: what a host's tests and copy read)",
+  options,
+  async () => {
+    await open("lines");
+    const names = await ev<string[]>(`[...document.querySelectorAll(".file-row .nm")].map((n) => n.innerText)`);
+    assert.ok(names.length > 3);
+    for (const n of names) assert.ok(!n.includes("\n"), JSON.stringify(n));
+    assert.ok(
+      names.some((n) => n.length > 12 && !n.includes("…")),
+      "a long name that fits is whole",
+    );
+  },
+);
+
 test("keys: Left closes an open folder, else goes up; Backspace goes up; only Del deletes", options, async () => {
   await open("keys");
   await ev(`(${row(FILE)}.focus(), true)`);
