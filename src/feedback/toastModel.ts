@@ -13,17 +13,19 @@ export function ms(v: string, fallback: number) {
  *  bell keeps them (paperboat-ui user issues, 2026-12-13: a toast that stays hides what is under it). */
 export const leaves = (state?: ToastState) => state !== "working";
 
-/** The longest any toast stays on screen, whatever the tokens say: 10 s. */
+/** The longest any toast stays on screen of its own time, its fade included, whatever the tokens say: 10 s. Time
+ *  stops while the pointer or focus is on it, and goes on from where it stopped when they leave. */
 export const STAY_MAX = 10_000;
-/** The shortest a toast stays, however many are on screen: time to see it came. */
+/** The shortest a toast stays, however many are on screen or waiting: time to see it came. */
 export const STAY_MIN = 2_000;
-/** The most toasts on screen at once: a new one past it sends the oldest away (`overflow`). */
+/** The most toasts on screen at once: the ones past it wait their turn (`onScreen`), never dropped unseen. */
 export const SHOWN_MAX = 4;
 
-/** How long a toast stays on screen (ms), or null for one that doesn't leave on its own (working). `stay` is
- *  --toast-stay (done, and news with no state); `long` is --toast-stay-long, for one the user has to read or act on (a
- *  failure, a warning, one with a key). Both are capped at STAY_MAX. With more than two on screen (`shown`) each
- *  stays shorter, two in `shown`'s share of its time, never under STAY_MIN. */
+/** How long a toast stays on screen (ms), from when it shows until it has faded out, or null for one that doesn't
+ *  leave on its own (working). `stay` is --toast-stay (done, and news with no state); `long` is --toast-stay-long, for
+ *  one the user has to read or act on (a failure, a warning, one with a key). Both are capped at STAY_MAX. With more
+ *  than two on screen or waiting (`shown`) each stays shorter, two in `shown`'s share of its time, never under
+ *  STAY_MIN. */
 export function stayFor(
   state: ToastState | undefined,
   actions: readonly NoteAction[] | undefined,
@@ -37,14 +39,38 @@ export function stayFor(
   return Math.round(Math.max(Math.min(base, STAY_MIN), base * Math.min(1, 2 / Math.max(1, shown))));
 }
 
-/** The toasts to send away so that at most `max` show: the oldest first, the ones that leave on their own before
- *  any that is working (whose end would otherwise come with no toast still showing its start). */
-export function overflow(toasts: readonly { id: number; state?: ToastState }[], max = SHOWN_MAX): number[] {
-  const extra = toasts.length - max;
-  if (extra <= 0) return [];
-  return [...toasts.filter((t) => leaves(t.state)), ...toasts.filter((t) => !leaves(t.state))]
-    .slice(0, extra)
-    .map((t) => t.id);
+/** Which toasts are on screen: the oldest `max`, the ones on their way out included until they are gone; the rest
+ *  wait, unseen and unannounced, and come in as those go. Nothing is sent away early, so a failure, a warning or a
+ *  working toast's end is always shown (news on a waiting toast's id changes it where it waits). */
+export function onScreen<T>(toasts: readonly T[], max = SHOWN_MAX): { shown: T[]; waiting: number } {
+  return { shown: toasts.slice(0, max), waiting: Math.max(0, toasts.length - max) };
+}
+
+/** What is left of a toast's time (ms) before it starts to fade, so that it has faded out at `stay`: `spent` is the
+ *  time it already showed before it was last held, `since` when it was last shown or let go. */
+export const timeLeft = (stay: number, fade: number, spent: number, since: number, now: number) =>
+  Math.max(0, stay - fade - spent - (now - since));
+
+/** An easing token (`cubic-bezier(.65, 0, .25, 1)`, as --ease is) as a function of 0..1, for a slide drawn frame by
+ *  frame; linear for anything else. */
+export function easing(v: string): (x: number) => number {
+  const m = /cubic-bezier\(\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\)/.exec(v);
+  if (!m) return (x) => Math.min(1, Math.max(0, x));
+  const [x1, y1, x2, y2] = m.slice(1).map(Number);
+  const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0,
+      hi = 1,
+      t = x;
+    for (let i = 0; i < 30; i++) {
+      t = (lo + hi) / 2;
+      if (at(x1, x2, t) < x) lo = t;
+      else hi = t;
+    }
+    return at(y1, y2, t);
+  };
 }
 
 /** warning: something to look at that didn't stop the work (the warning mark in ink, never red). */
