@@ -2,6 +2,7 @@
 // the + key (the tree's new-item menu), the folder head, the tree, a foot, and an optional collapse
 // to a standing tab. The app owns the tree and every mutation; this is only the frame.
 import type { ReactNode } from "react";
+import { FilesChip, FilesHeadKeys, type FilesHeadProps } from "./FilesHead.tsx";
 
 export function FileRail({
   label,
@@ -14,13 +15,16 @@ export function FileRail({
   nameTitle,
   badge,
   headKeys,
+  actions,
+  filter,
+  collapseAll,
   foot,
   collapsed,
   onToggle,
   tree,
   children,
   className = "",
-}: {
+}: FilesHeadProps & {
   /** The rail's accessible name ("Files", "Files and library"). */
   label: string;
   tabs?: readonly string[];
@@ -33,7 +37,8 @@ export function FileRail({
   name: ReactNode;
   nameTitle?: string;
   badge?: ReactNode;
-  /** Small keys between the name and the badge (open folder, say). */
+  /** Small keys between the name and the badge (open folder, say). The head's own keys, and ⋯, come after the badge
+   *  (`actions`, `filter`, `collapseAll`: see `FilesHeadProps`). */
   headKeys?: ReactNode;
   foot?: ReactNode;
   /** With onToggle: a chevron in the tab strip folds the rail to a standing tab. */
@@ -99,7 +104,9 @@ export function FileRail({
             </span>
             {headKeys}
             <span className="lbl">{badge}</span>
+            <FilesHeadKeys actions={actions} filter={filter} collapseAll={collapseAll} />
           </div>
+          <FilesChip filter={filter} />
           {tree}
           {foot != null && <p className="files-foot">{foot}</p>}
         </div>

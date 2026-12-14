@@ -26,6 +26,16 @@ const open = async (keep: string, theme = "light", more = "") => {
   await ev("document.fonts.ready.then(() => true)");
   await sleep(250);
 };
+// the head's Collapse all, in ⋯ (paperboat-ui#381)
+const collapseAll = async () => {
+  await ev(`(document.querySelector(".files-more-key").click(), true)`);
+  await page.until(
+    `!![...document.querySelectorAll('[role^="menuitem"]')].find((i) => /Collapse all/.test(i.textContent))`,
+  );
+  await ev(
+    `([...document.querySelectorAll('[role^="menuitem"]')].find((i) => /Collapse all/.test(i.textContent)).click(), true)`,
+  );
+};
 const told = () => ev<string[]>("window.told.splice(0)");
 const row = (p: string) => `document.querySelector('[role=treeitem][data-path="${p}"]')`;
 const shown = () => ev<string[]>(`[...document.querySelectorAll("[role=treeitem]")].map((r) => r.dataset.path)`);
@@ -257,7 +267,7 @@ test(
   options,
   async () => {
     await open("auto", "light", "&outer=1");
-    await ev(`(document.querySelector(".files-collapse").click(), true)`);
+    await collapseAll();
     await sleep(100);
     assert.deepEqual(await shown(), ["Literature", "projects", "Figures", "archive/2025/q3", "README.md"]);
     // another file opened by the host (a link, search, back): its folders open and it comes into view
@@ -272,7 +282,7 @@ test(
     assert.ok(r.top >= r.outTop && r.bottom <= r.outBottom, `in view: ${JSON.stringify(r)}`);
     assert.equal(await ev(`document.activeElement?.getAttribute("role")`), null, "the focus stays where it was");
     // shut by the user afterwards: it stays shut
-    await ev(`(document.querySelector(".files-collapse").click(), true)`);
+    await collapseAll();
     await sleep(150);
     assert.ok(!(await shown()).includes(other));
     // a renamed open folder stays open, and the kept state follows it
@@ -343,7 +353,7 @@ test("the open folders are kept per key; Collapse all closes them all", options,
   await open("other-hub");
   assert.ok(!(await shown()).includes("Figures/drift.svg"), "another hub keeps its own");
   await open("kept");
-  await ev(`(document.querySelector(".files-collapse").click(), true)`);
+  await collapseAll();
   await sleep(100);
   assert.deepEqual(await shown(), ["Literature", "projects", "Figures", "archive/2025/q3", "README.md"]);
   await open("kept");

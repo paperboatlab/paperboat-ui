@@ -2,13 +2,13 @@
 // any app, newest first, with where it was, when and who. Restore puts it back (the server puts it beside a newcomer
 // that took its name); Delete forever and Empty trash ask first, since they can't be taken back. From Malachite's
 // TrashList. The app reads the list from its server and passes it in, with the three actions. TrashDialog is the list
-// as Files › ⋯ › Trash (n)… opens it (paperboat-ui#220), with FilesMoreKey and trashMenuItem for the ⋯ that opens it.
+// as Files › ⋯ › Trash (n)… opens it (paperboat-ui#220), with trashMenuItem for the item that opens it.
 import { useState } from "react";
 import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
-import { MenuKey, type MenuEntry } from "../menus/Menu.tsx";
+import type { MenuEntry } from "../menus/Menu.tsx";
 import { ago } from "../feedback/toastModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
@@ -135,23 +135,6 @@ export const trashMenuItem = (n: number, open: () => void): MenuEntry => ({
   icon: "trash",
   run: open,
 });
-
-/** Files › ⋯: the panel's More key and its menu (`fileStepMenu`, then `trashMenuItem`), floating under the key. */
-export function FilesMoreKey({ items }: { items: MenuEntry[] }) {
-  return (
-    <MenuKey
-      size="sm"
-      kind="quiet"
-      round
-      icon="kebab-vertical"
-      label="More in Files"
-      menu="Files"
-      items={items}
-      gap={4}
-      menuClassName="files-more"
-    />
-  );
-}
 
 /** The Trash, as Files › ⋯ › Trash (n)… opens it: the list in a dialog of its width, the folder or hub and how long it
  *  keeps beside the title (the list's own head isn't shown). */

@@ -77,7 +77,20 @@
 .bar-tip.file-tip { display: flex; flex-direction: column; gap: 1px; max-width: 360px; white-space: normal; overflow-wrap: anywhere; }
 .file-tip b { font: 500 var(--size-2xs) var(--font-mono); }
 .file-tip span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
-.key.files-collapse { flex: none; }
+/* The Files head's keys (FilesHead.tsx, paperboat-ui#381): one size and one shape, the hide key's: 24 px, a 6 px corner,
+   no ring. A filter that is on marks ⋯ with a dot of the accent, never a pressed ring on a key of its own. */
+.key.round.sm.files-key { flex: none; border-radius: 6px; }
+.key.files-key:focus-visible { outline-offset: -2px; }
+.files-more-key[data-marked]::after {
+  content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+}
+/* the chip under the head while a filter is on: its name and a key that clears it */
+.files-chip {
+  flex: none; align-self: flex-start; display: flex; align-items: center; gap: var(--space-2); box-sizing: border-box;
+  max-width: calc(100% - 16px); margin: 6px 8px 2px; padding: 2px 4px 2px 8px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm); background: var(--surface-raised); font: 500 var(--size-2xs) var(--font-sans); color: var(--text);
+}
+.files-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The emoji picker under a folder's row (Set icon…, paperboat-ui#358): search, the recent ones, the set in groups. */
 .pb-emoji-picker {
@@ -227,5 +240,5 @@
 .dialog.trash-dialog { width: min(520px, calc(100vw / var(--page-zoom, 1) - 32px)); }
 .trash-dialog .dialog-aside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trash-dialog .trash-list { max-height: 60vh; padding-bottom: 6px; }
-/* Files › ⋯ (FilesMoreKey): the file steps and Trash (n)…, a menu of the files menu's width */
+/* Files › ⋯ (FilesHeadKeys): the file steps and Trash (n)…, a menu of the files menu's width */
 .menu.files-more { width: 280px; box-sizing: border-box; }

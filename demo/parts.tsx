@@ -1,5 +1,5 @@
 // The ported parts on one page, light and dark: `npm run demo`, then open demo/parts.html.
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -14,7 +14,6 @@ import type { NotchPeek } from "../src/runtimes/notchModel.ts";
 import {
   FileRail,
   FileTree,
-  FilesMoreKey,
   TrashDialog,
   editUndoLabels,
   fileStepMenu,
@@ -22,6 +21,7 @@ import {
   useFileHistory,
   type FileEntry,
   type FileOps,
+  type FileTreeHandle,
   type TrashItem,
 } from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
@@ -304,8 +304,14 @@ function Parts() {
   const [openVar, setOpenVar] = useState<string | null>("kd_theta");
   const [adding, setAdding] = useState(q.get("add") !== null);
   const [chosen, setChosen] = useState(0);
+  const tree = useRef<FileTreeHandle>(null);
   const [trashed, setTrashed] = useState(TRASHED);
   const [trashOpen, setTrashOpen] = useState(q.has("trash"));
+  // the filter (Important files only): ?filter opens with it on, to see the mark on ⋯ and the chip
+  const [important, setImportant] = useState(q.has("filter"));
+  const shownFiles = important
+    ? demoFiles.entries.filter((e) => e.kind === "folder" || /\.(jl|md)$/.test(e.path))
+    : demoFiles.entries;
   return (
     <div
       style={{
@@ -349,18 +355,25 @@ function Parts() {
           tabs={["files", "outline"]}
           tab="files"
           name="pendulum"
+          actions={[
+            { id: "new-file", label: "New file", shortcut: "Ctrl N", run: () => show({ title: "New file" }) },
+            { id: "new-folder", label: "New folder", run: () => show({ title: "New folder" }) },
+            ...fileStepMenu(demoFiles.files),
+            "-",
+            trashMenuItem(trashed.length, () => setTrashOpen(true)),
+          ]}
+          filter={{ label: "Important files only", on: important, toggle: () => setImportant((on) => !on) }}
+          collapseAll={() => tree.current?.collapseAll()}
           foot={
             <span>
-              {chosen ? `${chosen} chosen` : `${demoFiles.entries.filter((e) => e.kind === "file").length} files`} ·
-              Del, drag, Ctrl Z, Shift or Ctrl click{" "}
-              <FilesMoreKey
-                items={[...fileStepMenu(demoFiles.files), "-", trashMenuItem(trashed.length, () => setTrashOpen(true))]}
-              />
+              {chosen ? `${chosen} chosen` : `${shownFiles.filter((e) => e.kind === "file").length} files`} · Del, drag,
+              Ctrl Z, Shift or Ctrl click
             </span>
           }
           tree={
             <FileTree
-              entries={demoFiles.entries}
+              ref={tree}
+              entries={shownFiles}
               active={active}
               actions={{ onOpen: (e) => setActive(e.path), ...demoFiles.actions }}
               onSelect={(c) => setChosen(c.length)}

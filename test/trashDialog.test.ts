@@ -1,6 +1,6 @@
 // The Trash as Files › ⋯ › Trash (n)… opens it (paperboat-ui#220), once for every app: TrashDialog (the list in a
-// dialog, the folder and how long it keeps beside the title), keptWords, trashMenuItem and FilesMoreKey (the ⋯ and
-// its menu). Articula and Julix each wrote these, and Malachite the words. Driven in jsdom.
+// dialog, the folder and how long it keeps beside the title), keptWords and trashMenuItem (the item in Files' ⋯, which
+// test/filesHead.test.ts drives). Articula and Julix each wrote these, and Malachite the words. Driven in jsdom.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,7 +26,7 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/trash-dialog-test.mjs");
 await build({
   stdin: {
-    contents: 'export { FilesMoreKey, TrashDialog, keptWords, trashMenuItem } from "./src/files/index.ts";',
+    contents: 'export { TrashDialog, keptWords, trashMenuItem } from "./src/files/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -38,7 +38,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { FilesMoreKey, TrashDialog, keptWords, trashMenuItem } = await import(pathToFileURL(out).href);
+const { TrashDialog, keptWords, trashMenuItem } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const DAY = 86400_000;
@@ -120,42 +120,6 @@ test("TrashDialog: the list's actions and × reach the app", async () => {
   await click([...box.querySelectorAll("button")].find((b) => b.textContent === "Restore")!);
   await click(box.querySelector('.dialog-head button[aria-label="Close"]')!);
   assert.deepEqual(said, ["restore data/data.csv", "close"]);
-  await act(async () => root.unmount());
-});
-
-test("FilesMoreKey: the panel's ⋯, More in Files, opening the Files menu of the file menu's width under it", async () => {
-  const host = document.getElementById("r")!,
-    root = createRoot(host);
-  let opened = 0;
-  await act(async () =>
-    root.render(
-      h(FilesMoreKey, {
-        items: [{ id: "undo", label: "Undo Move to trash", run: () => {} }, "-", trashMenuItem(2, () => opened++)],
-      }),
-    ),
-  );
-  const key = host.querySelector("button")!;
-  assert.equal(key.getAttribute("aria-label"), "More in Files");
-  assert.equal(key.getAttribute("aria-haspopup"), "menu");
-  assert.match(key.className, /\bkey\b.*\bsm\b|\bsm\b.*\bkey\b/);
-  assert.match(key.className, /\bquiet\b/);
-  assert.match(key.className, /\bround\b/);
-  await act(async () => {
-    key.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail: 1 }));
-  });
-  const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
-  assert.equal(menu.getAttribute("aria-label"), "Files");
-  assert.match(menu.className, /\bfiles-more\b/);
-  const items = [...menu.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent);
-  assert.ok(items.some((t) => t?.includes("Undo Move to trash")));
-  const trash = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) =>
-    b.textContent?.includes("Trash (2)…"),
-  )!;
-  await act(async () => {
-    trash.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail: 1 }));
-  });
-  assert.equal(opened, 1);
-  assert.equal(document.body.querySelector('[role="menu"]'), null, "an item runs and closes it");
   await act(async () => root.unmount());
 });
 
