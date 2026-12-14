@@ -308,6 +308,8 @@ test(
     assert.equal(new Set(labels).size, labels.length, `siblings read differently: ${labels}`);
     const fam = names.find((n) => n.path.includes("family"))!;
     assert.ok(fam.label.startsWith("👨‍👩‍👧‍👦"), `the joined emoji kept whole: ${fam.label}`);
+    // a space where the name is cut into its head and tail is shown, not dropped ("script(2).jl", QA of Open in Julix)
+    assert.equal(names.find((n) => n.path === "Literature/script (2).jl")?.label, "script (2).jl");
   },
 );
 

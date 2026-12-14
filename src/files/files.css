@@ -19,8 +19,9 @@
 .file-row .file-icon { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; }
 .file-row .nm { flex: 1; min-width: 0; display: block; overflow: hidden; white-space: nowrap; }
 /* a name cut in the middle (paperboat-ui#359): the head shortens with "…", the tail with the extension stays */
-/* inline blocks, not flex items: the name reads as one line (innerText, its accessible name) */
-.nm-head { display: inline-block; vertical-align: top; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* inline blocks, not flex items: the name reads as one line (innerText, its accessible name); pre, not nowrap: a
+   space at the cut ends the head and would be dropped ("script (2).jl" read "script(2).jl") */
+.nm-head { display: inline-block; vertical-align: top; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .nm-tail { display: inline-block; vertical-align: top; white-space: pre; }
 /* a folder's own icon (FileEntry.icon, paperboat-ui#358): an emoji where the folder icon goes, at 16 px */
 .file-emoji { font: 16px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; width: 16px; height: 16px; display: inline-grid; place-items: center; overflow: visible; }
