@@ -31,7 +31,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/flowpreview` | `src/canvas/preview.ts` | A flow drawn read-only, without React Flow; `flowPreviewSvg` draws it as one SVG without a DOM (Node). A caller with a block catalogue gives each block its own ports (`ports`), so a block alone shows them (a toolkit's block pages). |
 | `/flowfile` | `src/flowfile.ts` | The shapes of Simplicial's flow (`.psf`) and subsystem (`.pss`) files, and their parsers. |
 | `/editor` | `src/editor/` | The CodeMirror editor: languages (`lang/`), themes (`themes/`), tabs, settings pane, per-file undo, read-only (`readOnly.ts`: Vim's and Helix's keys move and select, the edits are stopped with a hint). |
-| `/files` | `src/files/` | The file tree and file rail (deep folders, compact folders, the open folders kept), file types and icons, a folder's emoji and its picker (`emoji.ts`, the kit's set), undo in Files, the trash list. |
+| `/files` | `src/files/` | The file tree and file rail (deep folders, compact folders, the open folders kept), the Files head (`FilesPanel`: New file, New folder and ⋯, `filesHead.ts`), file types and icons, a folder's emoji and its picker (`emoji.ts`, the kit's set), undo in Files, the trash list. |
 | `/workspace` | `src/workspace/` | The one-file workflow: Start page, File menu, workspace well, settings file, the app's server connection, `ServerGone`. |
 | `/morph` | `src/workspace/morph.ts` | Opening a file another app owns, or a `.pbr` in the app that wrote it (`resultsOwner`): this window becomes that app. |
 | `/hub` | `src/hub/` | Connect to a hub, its Settings pane, the hub picker. |

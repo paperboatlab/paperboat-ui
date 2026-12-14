@@ -1,6 +1,17 @@
 // The file tree (§14) and the rail around it, for every app with files.
 export { FileRail } from "./FileRail.tsx";
-export { CollapseAllKey, FileTree, folderIconItems } from "./FileTree.tsx";
+export { FileTree, folderIconItems } from "./FileTree.tsx";
+export { FilesChip, FilesHeadKeys, FilesPanel, type FilesHeadProps } from "./FilesHead.tsx";
+export {
+  FILES_SHOWN,
+  filesHead,
+  keyTitle,
+  tidy,
+  type FilesFilter,
+  type FilesHeadModel,
+  type FilesShown,
+  type HeadKey,
+} from "./filesHead.ts";
 export type { FileActions, FileEntry, FileLabels, FileTreeHandle, OpenWay } from "./FileTree.tsx";
 export { EmojiPicker, recentEmoji, rememberEmoji } from "./EmojiPicker.tsx";
 export { EMOJI, EMOJI_GROUPS, findEmoji, type Emoji, type EmojiGroup } from "./emoji.ts";
@@ -38,4 +49,4 @@ export {
   type Stamp,
   type Trashed,
 } from "./history.ts";
-export { FilesMoreKey, Trash, TrashDialog, keptWords, trashMenuItem, type TrashItem } from "./Trash.tsx";
+export { Trash, TrashDialog, keptWords, trashMenuItem, type TrashItem } from "./Trash.tsx";

@@ -66,6 +66,9 @@ Object.assign(globalThis, {
 });
 for (const k of ["innerWidth", "innerHeight"] as const)
   Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+// the menu under ⋯ listens on the window (useDismiss)
+for (const k of ["addEventListener", "removeEventListener"] as const)
+  Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-multi-test.mjs");
 await build({
   stdin: {
@@ -271,7 +274,13 @@ test("HubFiles: ↓ moves one row (the tree's arrows, not the card's too), and t
     );
   });
   assert.equal(row("src").getAttribute("aria-expanded"), "true");
-  await act(async () => host.querySelector<HTMLElement>(".hub-fly-head .files-collapse")!.click());
+  // Collapse all is in the head's ⋯ (paperboat-ui#381)
+  await act(async () => host.querySelector<HTMLElement>(".hub-fly-head .files-more-key")!.click());
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+      .find((i) => /Collapse all/.test(i.textContent ?? ""))!
+      .click(),
+  );
   assert.equal(row("src").getAttribute("aria-expanded"), "false");
   await act(async () => root.unmount());
 });

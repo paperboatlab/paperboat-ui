@@ -124,21 +124,6 @@ export function folderIconItems(
   return items;
 }
 
-/** The head's Collapse all key, for a tree's `FileTreeHandle.collapseAll`. */
-export function CollapseAllKey({ onClick, label = "Collapse all" }: { onClick: () => void; label?: string }) {
-  return (
-    <button
-      type="button"
-      className="key sm quiet round files-collapse"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      <Icon name="collapse-all" size={14} />
-    </button>
-  );
-}
-
 type OpenMenu = { entry?: FileEntry; x: number; y: number };
 const NONE: ReadonlySet<string> = new Set();
 const TIP_MS = 400; // a pointer resting on a row: its tooltip

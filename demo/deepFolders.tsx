@@ -2,7 +2,7 @@
 // indent and its guide lines, names cut in the middle, compact folders, Collapse all and a folder's own emoji. The
 // demo's Files panel and the browser test's page (test/fileTreeDeep.page.tsx) both draw it.
 import { useRef, useState } from "react";
-import { CollapseAllKey, FileTree, folderIconItems, type FileEntry, type FileTreeHandle } from "../src/files/index.ts";
+import { FileTree, FilesHeadKeys, folderIconItems, type FileEntry, type FileTreeHandle } from "../src/files/index.ts";
 
 // [depth, name, folder]
 const RAW: [number, string, boolean?][] = [
@@ -144,7 +144,7 @@ export function DemoDeepFolders({
       <div className="files-head">
         <span className="nm">thermal-lab</span>
         <span style={{ marginLeft: "auto" }} />
-        <CollapseAllKey onClick={() => tree.current?.collapseAll()} />
+        <FilesHeadKeys collapseAll={() => tree.current?.collapseAll()} />
       </div>
       {outer ? (
         <div className="deep-demo-outer" style={{ flex: 1, minHeight: 0, overflow: "auto" }}>

@@ -2,7 +2,8 @@
 // HubFiles flyout for one without (Simplicial), and AppSwitcher (Switch app…, Alt A). switch.ts has the rules (the file is HubFiles.tsx: switch.ts and Switch.tsx would be one file on a case-blind disk).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
-import { CollapseAllKey, FileTree, type FileEntry, type FileTreeHandle } from "../files/FileTree.tsx";
+import { FileTree, type FileEntry, type FileTreeHandle } from "../files/FileTree.tsx";
+import { FilesHeadKeys } from "../files/FilesHead.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
@@ -116,8 +117,16 @@ export function HubFiles({
       <div className="hub-fly-head">
         <Icon name="folder" size={14} />
         <b>{name}</b>
-        {rows && !error && <CollapseAllKey onClick={() => tree.current?.collapseAll()} />}
-        <Key size="sm" kind="quiet" round icon="hide-left" label="Close (Esc)" onClick={() => close(true)} />
+        {rows && !error && <FilesHeadKeys collapseAll={() => tree.current?.collapseAll()} />}
+        <Key
+          size="sm"
+          kind="quiet"
+          round
+          className="files-key"
+          icon="hide-left"
+          label="Close (Esc)"
+          onClick={() => close(true)}
+        />
       </div>
       {error ? (
         <p className="files-empty">Couldn't list the files: {error}</p>

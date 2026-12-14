@@ -323,18 +323,21 @@ the tree keeps only how it is shown. What it does for every app, with nothing to
   has its name and path, and its whole name stays its accessible name.
 - **Keys:** ↑ ↓ move, → and Enter open, ← closes an open folder and otherwise goes up a level, Backspace goes up a
   level, and only Del moves to the trash (`onDelete`).
-- **Collapse all:** `FileTreeHandle.collapseAll()`; `CollapseAllKey` is the key for the Files head.
-  `HubFiles` (the flyout of an app with no Files panel) has it in its head; give it `keep` too.
+- **The head** (`FilesPanel`, or `FileRail`): the app declares its `actions`, and the kit decides which show. New file and
+  New folder (`id` "new-file", "new-folder") get a key; everything else goes in ⋯, the kit's Filter (`filter`) and Collapse
+  all (`collapseAll`, the tree's `FileTreeHandle.collapseAll()`) first, then the app's own in the order given, each keeping
+  its `shortcut`. A filter that is on marks ⋯ and shows a chip under the head that clears it. `HubFiles` (the flyout of an
+  app with no Files panel) has Collapse all in its ⋯; give it `keep` too.
 - **A folder's own icon** (hubs only): an emoji in `FileEntry.icon`, drawn where the folder icon goes. With
   `actions.onSetIcon` the tree's menu has Set icon… (an emoji picker from the kit's own set, with search and the
   recent ones) and Reset icon; an app's own `menu` adds them with `folderIconItems(entry, tree, onSetIcon)`. The app
   keeps the choice (Malachite: `.malachite/icons.toml`, one folder path from the hub's root to its emoji).
 
 ```tsx
-import { CollapseAllKey, FileTree, folderIconItems, type FileTreeHandle } from "@paperboatlab/ui/files";
+import { FileRail, FileTree, folderIconItems, type FileTreeHandle } from "@paperboatlab/ui/files";
 
 const tree = useRef<FileTreeHandle>(null);
-<FileRail name={hub.name} headKeys={<CollapseAllKey onClick={() => tree.current?.collapseAll()} />} tree={
+<FileRail name={hub.name} collapseAll={() => tree.current?.collapseAll()} tree={
   <FileTree ref={tree} entries={entries} active={open} keep={hub.id} rootName={hub.name}
     actions={{ ...actions, onSetIcon: (folder, emoji) => saveIcon(folder.path, emoji) }} />
 } />;
