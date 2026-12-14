@@ -16,6 +16,7 @@ const STYLES = [
   "diff/diff.css",
   "plot/plot.css",
   "plot/scope/scope.css",
+  "board/board.css",
   "packages/packages.css",
   "toolkits/toolkits.css",
   "annotate/annotate.css",

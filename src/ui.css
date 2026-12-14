@@ -16,6 +16,7 @@
 @import "./plot/plot.css";
 @import "./plot/instrumentFaces.css";
 @import "./plot/scope/scope.css";
+@import "./board/board.css";
 @import "./stage/stage.css";
 @import "./packages/packages.css";
 @import "./packages/page.css";
