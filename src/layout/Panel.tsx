@@ -28,6 +28,7 @@ export function Panel({
   tools,
   focus,
   className = "",
+  fill = false,
   children,
 }: {
   name: string;
@@ -56,6 +57,9 @@ export function Panel({
   /** Keys at the head's right end, before the hide key (the count then follows the name). */
   tools?: ReactNode;
   className?: string;
+  /** The body a flex column that holds its children to its height: a Files tree (flex: 1) then fills what a foot leaves and
+   *  scrolls itself. Default: a block that scrolls as a whole. */
+  fill?: boolean;
   children?: ReactNode;
 }) {
   const box = useRef<HTMLElement>(null);
@@ -147,7 +151,7 @@ export function Panel({
           </button>
         )}
       </div>
-      <div className="panel-body">{children}</div>
+      <div className={fill ? "panel-body fill" : "panel-body"}>{children}</div>
     </>
   );
   if (!side)
