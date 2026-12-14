@@ -82,6 +82,40 @@ test("wide enough for the full bar, the page is pixel for pixel the one without 
   }
 });
 
+/** The keys of the bar's right end (not the window keys, nor keys in a popover): each one's height and middle. */
+const BEND_KEYS = `[...document.querySelectorAll(".win > .bar .bend > .key, .win > .bar .bend > :not(.popover) > .key")]
+  .filter((k) => k.checkVisibility()).map((k) => { const r = k.getBoundingClientRect();
+    return { key: k.getAttribute("aria-label") || k.textContent.trim() || k.className, h: r.height, mid: r.top + r.height / 2 }; })`;
+
+test(
+  "the bar's keys are one height and line up: a labelled small key (Check) as tall as the round ones",
+  options,
+  async () => {
+    for (const [width, fit] of [
+      [1440, ""],
+      [560, "icons"],
+    ] as const) {
+      await open(width, true);
+      const keys = await ev<{ key: string; h: number; mid: number }[]>(BEND_KEYS);
+      assert.ok(
+        keys.length >= 5,
+        `the split key, Check, runtimes, notifications and panels (${keys.map((k) => k.key)})`,
+      );
+      assert.ok(
+        keys.some((k) => k.key.includes("Check")),
+        "Check, a key the app asked to be small, is among them",
+      );
+      for (const k of keys) {
+        assert.equal(k.h, 30, `at ${width}${fit && ` (${fit})`}: ${k.key} is a plain key's 30 px, not ${k.h}`);
+        assert.ok(
+          Math.abs(k.mid - keys[0].mid) < 0.5,
+          `at ${width}: ${k.key} lines up (${k.mid} against ${keys[0].mid})`,
+        );
+      }
+    }
+  },
+);
+
 test("narrow windows: the bar's keys show their icons only so every one fits", options, async () => {
   for (const width of [720, 560, 480]) {
     await open(width, false);
