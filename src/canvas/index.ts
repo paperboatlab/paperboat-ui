@@ -7,6 +7,7 @@
 // (a linked flow in a note), and SubsystemPlate, a subsystem or story from outside.
 export * from "./types.ts";
 export * from "./wireRouting.ts";
+export * from "./nodeLookupRoutes.ts";
 export * from "./graphLayout.ts";
 export * from "./ports.ts";
 export * from "./geometry.ts";

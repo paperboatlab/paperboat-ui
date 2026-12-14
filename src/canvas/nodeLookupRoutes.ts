@@ -1,0 +1,117 @@
+// React Flow's node lookup read into the kit's wire routing: where each part and its ports are, and every wire routed
+// from port centre to port centre round the other parts (routeWires). Both canvas apps drew the same adapter.
+
+import type { ReactFlowState } from "@xyflow/react";
+import { routeWires, type Obstacle, type RouteInput, type Side, type WireRoute } from "./wireRouting.ts";
+
+type NodeLookup = ReactFlowState["nodeLookup"];
+
+/** A wire as routed: its id and its ends, source first; `step` draws it as a step wire. */
+export type LookupWire = {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+  step?: boolean;
+};
+
+export type LookupRouteOptions = {
+  /**
+   * What stands in for what React Flow has not measured: a part's size, and a part's side when its port is not
+   * measured; a port id not found takes the part's first port. Left out, a wire whose port is not measured is not
+   * routed (React Flow's own ends are drawn until it is), and an unmeasured part is 0 × 0.
+   */
+  unmeasured?: { width: number; height: number };
+  /** A port is a source and a target square in one place (an acausal one): a wire's end may use either. */
+  acausal?: boolean;
+};
+
+/**
+ * Where the parts and their ports are, as one string: React Flow changes its node lookup in place (the same Map),
+ * so the routes are worked out again when this changes, not when the lookup does.
+ */
+export const nodeGeometry = (nodeLookup: NodeLookup) =>
+  [...nodeLookup.values()]
+    .map((n) => {
+      const { positionAbsolute: at, handleBounds: h } = n.internals;
+      const ports = [...(h?.source ?? []), ...(h?.target ?? [])]
+        .map((p) => `${p.id}${p.position}@${p.x},${p.y}`)
+        .join(" ");
+      return `${n.id}@${at.x},${at.y},${n.measured?.width},${n.measured?.height}[${ports}]`;
+    })
+    .join(";");
+
+const SIDES: readonly string[] = ["left", "right", "top", "bottom"];
+const sideOf = (position: string | undefined, none: Side): Side =>
+  SIDES.includes(position ?? "") ? (position as Side) : none;
+
+/** Every wire's route, from port centre to port centre, round the other parts and off the other wires. */
+export function routeFromNodeLookup(
+  nodeLookup: NodeLookup,
+  wires: readonly LookupWire[],
+  { unmeasured, acausal = false }: LookupRouteOptions = {},
+): Map<string, WireRoute> {
+  const obstacles: Obstacle[] = [...nodeLookup.values()].map((n) => ({
+    id: n.id,
+    x: n.internals.positionAbsolute.x,
+    y: n.internals.positionAbsolute.y,
+    width: n.measured?.width ?? (unmeasured ? (n.width ?? unmeasured.width) : 0),
+    height: n.measured?.height ?? (unmeasured ? (n.height ?? unmeasured.height) : 0),
+  }));
+  const inputs: RouteInput[] = [];
+  for (const w of wires) {
+    const s = end(nodeLookup, w.source, w.sourceHandle, "source", acausal, unmeasured);
+    const t = end(nodeLookup, w.target, w.targetHandle, "target", acausal, unmeasured);
+    if (!s || !t) continue;
+    // whole pixels: a port measured a hair off another (zoom) would put a jog in a straight wire
+    inputs.push({
+      id: w.id,
+      source: w.source,
+      sourceHandle: w.sourceHandle,
+      target: w.target,
+      targetHandle: w.targetHandle,
+      sx: Math.round(s.x),
+      sy: Math.round(s.y),
+      tx: Math.round(t.x),
+      ty: Math.round(t.y),
+      sourcePosition: s.side,
+      targetPosition: t.side,
+      ...(w.step !== undefined && { step: w.step }),
+    });
+  }
+  return routeWires(inputs, obstacles);
+}
+
+/** A port's centre on the canvas and its side, as measured. */
+function end(
+  nodeLookup: NodeLookup,
+  node: string,
+  handle: string | null | undefined,
+  kind: "source" | "target",
+  acausal: boolean,
+  unmeasured: LookupRouteOptions["unmeasured"],
+): { x: number; y: number; side: Side } | null {
+  const n = nodeLookup.get(node);
+  if (!n) return null;
+  const { x: ax, y: ay } = n.internals.positionAbsolute;
+  const own = n.internals.handleBounds?.[kind] ?? [];
+  const named = (list: typeof own) => list.find((b) => (b.id ?? null) === (handle ?? null));
+  const h =
+    named(own) ??
+    (acausal ? named(n.internals.handleBounds?.[kind === "source" ? "target" : "source"] ?? []) : undefined) ??
+    (unmeasured ? own[0] : undefined);
+  if (h)
+    return {
+      x: ax + h.x + h.width / 2,
+      y: ay + h.y + h.height / 2,
+      side: sideOf(h.position, kind === "source" ? "right" : "left"),
+    };
+  if (!unmeasured) return null;
+  // no port measured: the part's own edge, its output on the right and its input on the left
+  const { width: w, height: ht } = {
+    width: n.measured?.width ?? unmeasured.width,
+    height: n.measured?.height ?? unmeasured.height,
+  };
+  return { x: kind === "source" ? ax + w : ax, y: ay + ht / 2, side: kind === "source" ? "right" : "left" };
+}
