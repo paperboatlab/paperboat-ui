@@ -5,7 +5,8 @@
 // - #figures, as Julix will show figures and variables: cards removable (× with the card's own keys on hover or focus
 //   and in Arrange, Delete, then a note with Undo) and resizable (sizes, and the corner to any span); a drop target
 //   for the rows beside it (the cells the card will take light up; a note with Show and Undo after the drop, Show
-//   playing the landing); two Boards as tabs that a drag passing over switches;
+//   playing the landing); two Boards as tabs that a drag passing over switches, the second with a card whose figure
+//   is gone (BoardGone); its keys at least 32 px across (`touch`, off with ?touch=0);
 // - #switch, the Board in place of a view and back (the Board key): a cross-fade, the leaving view to 98.5%;
 // - #empty, an empty Board.
 // boardBrowser.test.ts and scripts/board-example.ts open this page: window.board says what the Boards did and drives
@@ -20,6 +21,7 @@ import {
   Board,
   type BoardCard,
   type BoardLayout,
+  BoardGone,
   BoardSwitch,
   BoardTabs,
   boardTabs,
@@ -37,7 +39,7 @@ const q = new URLSearchParams(location.search);
 // the app's accent: Julix's unless ?app= says (the tests' page has none of its own)
 document.documentElement.dataset.app = q.get("app") ?? document.documentElement.dataset.app ?? "julix";
 
-type Card = BoardCard & { kind: "number" | "plot" | "lamp"; detail: string; series?: number };
+type Card = BoardCard & { kind: "number" | "plot" | "lamp" | "gone"; detail: string; series?: number };
 
 /** A run's samples: a damped pendulum's angle, at damping `c`. */
 const run = (c: number, n = 160) => {
@@ -54,6 +56,7 @@ const RUNS = [run(0.25), run(0.1), run(0.5)];
 
 function face(p: Placed, c: Card) {
   const name = c.name ?? p.block;
+  if (c.kind === "gone") return <BoardGone name={name} detail={c.detail} why={`${name} is no longer in pendulum.jl`} />;
   if (c.kind === "lamp") return <LampInstrument name={name} detail={c.detail} on word="on" />;
   if (c.kind === "plot")
     return (
@@ -147,7 +150,10 @@ const BOARDS: Boards = {
     layout: undefined,
   },
   Energy: {
-    cards: { "energy(t)": { kind: "plot", detail: "Figure 2", resizable: true, series: 2 } },
+    cards: {
+      "energy(t)": { kind: "plot", detail: "Figure 2", resizable: true, series: 2 },
+      "Figure 4": { kind: "gone", detail: "pendulum.jl · run 3" },
+    },
     layout: undefined,
   },
 };
@@ -295,6 +301,7 @@ function Figures() {
           onTab={() => undefined}
           add={[]}
           removable
+          touch={q.get("touch") !== "0"}
           onRemove={onRemove}
           drop={drop}
           landed={landed}

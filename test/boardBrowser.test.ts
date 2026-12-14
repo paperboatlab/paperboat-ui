@@ -86,6 +86,33 @@ test("off unless an app turns it on: no ×, no drop target, cards out of the tab
   );
 });
 
+test(
+  "touch: the keys are 32 px across when an app asks for it, and as they were when it does not",
+  options,
+  async () => {
+    const size = (el: string) =>
+      ev<[number, number]>(`(() => { const r = (${el}).getBoundingClientRect(); return [r.width, r.height]; })()`);
+    const remove = `${card("figures", "θ(t)")}.querySelector(".board-cell-keys .remove")`;
+    const more = `${card("figures", "θ(t)")}.querySelector(".board-cell-keys .key.round")`;
+    await open();
+    assert.deepEqual(await size(remove), [32, 32]);
+    assert.deepEqual(await size(more), [32, 32]);
+    await open("?touch=0");
+    assert.deepEqual(await size(remove), [22, 22], "off: the kit's ×");
+  },
+);
+
+test("a card whose source is gone: its frame greyed, saying why, its × still there", options, async () => {
+  await open();
+  await ev(`window.board.figures.setOpen("Energy")`);
+  await page.until(`!!${card("figures", "Figure 4")}`);
+  const gone = `${card("figures", "Figure 4")}`;
+  assert.equal(await ev<string>(`getComputedStyle(${gone}.querySelector(".instrument")).filter`), "grayscale(1)");
+  assert.equal(await ev<string>(`getComputedStyle(${gone}.querySelector(".instrument-hint")).position`), "static");
+  assert.match(await ev<string>(`${gone}.querySelector(".instrument-hint").textContent`), /no longer in pendulum\.jl/);
+  assert.ok(await ev<boolean>(`!!${gone}.querySelector(".board-cell-keys .remove")`));
+});
+
 test("a card's × shows on hover and on focus, and removes it; Undo puts it back", options, async () => {
   await open();
   const theta = card("figures", "θ(t)");
@@ -255,6 +282,7 @@ test(
     await page.settle();
     const energy = card("figures", "energy(t)");
     await ev(`${energy}.querySelector(".remove").click()`);
+    await ev(`${card("figures", "Figure 4")}.querySelector(".remove").click()`); // the card whose figure is gone
     assert.ok(await page.until(`!!document.querySelector("#figures .board-empty")`));
     const e = await dragRow("energy", `document.querySelector("#figures .board")`, 0.1, 0.3, false);
     assert.equal(e.prevented, true);
