@@ -418,48 +418,52 @@ test("a folder's own emoji: Set icon… from its menu, a search, a pick; Reset i
   assert.equal(await ev(`!!${row("Literature")}.querySelector(".pb-icon")`), true, "the folder icon again");
 });
 
-test("the screenshots, light and dark: the band, …, the top, a tooltip, the picker, an unbound host, cuts", options, async () => {
-  for (const theme of ["light", "dark"]) {
-    await open(`shots-${theme}`, theme);
-    await scrollTo(await ev<number>(`${row(`${P}/raw-measurements`)}.offsetTop`));
-    page.save("FILES_SHOTS", `band-${theme}`, await page.shot());
-    await ev(`(document.querySelector(".file-band .file-crumb.more").click(), true)`);
-    await sleep(100);
-    page.save("FILES_SHOTS", `more-${theme}`, await page.shot());
-    await page.key("Escape");
-    await scrollTo(0);
-    await sleep(100);
-    page.save("FILES_SHOTS", `top-${theme}`, await page.shot());
-    const at = await ev<{ x: number; y: number }>(
-      `(() => { const r = ${row(FILE)}.getBoundingClientRect(); return { x: r.left + 60, y: r.top + 8 }; })()`,
-    );
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, pointerType: "mouse" });
-    await sleep(600);
-    page.save("FILES_SHOTS", `tip-${theme}`, await page.shot());
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 290, y: 530, pointerType: "mouse" });
-    await ev(`(() => { const r = ${row("Figures")}.getBoundingClientRect();
+test(
+  "the screenshots, light and dark: the band, …, the top, a tooltip, the picker, an unbound host, cuts",
+  options,
+  async () => {
+    for (const theme of ["light", "dark"]) {
+      await open(`shots-${theme}`, theme);
+      await scrollTo(await ev<number>(`${row(`${P}/raw-measurements`)}.offsetTop`));
+      page.save("FILES_SHOTS", `band-${theme}`, await page.shot());
+      await ev(`(document.querySelector(".file-band .file-crumb.more").click(), true)`);
+      await sleep(100);
+      page.save("FILES_SHOTS", `more-${theme}`, await page.shot());
+      await page.key("Escape");
+      await scrollTo(0);
+      await sleep(100);
+      page.save("FILES_SHOTS", `top-${theme}`, await page.shot());
+      const at = await ev<{ x: number; y: number }>(
+        `(() => { const r = ${row(FILE)}.getBoundingClientRect(); return { x: r.left + 60, y: r.top + 8 }; })()`,
+      );
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, pointerType: "mouse" });
+      await sleep(600);
+      page.save("FILES_SHOTS", `tip-${theme}`, await page.shot());
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 290, y: 530, pointerType: "mouse" });
+      await ev(`(() => { const r = ${row("Figures")}.getBoundingClientRect();
       ${row("Figures")}.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.bottom - 4 })); return true; })()`);
-    await sleep(100);
-    page.save("FILES_SHOTS", `menu-${theme}`, await page.shot());
-    await ev(
-      `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Set icon…").click(), true)`,
-    );
-    await page.until(`!!document.querySelector(".pb-emoji-picker")`);
-    await sleep(100);
-    page.save("FILES_SHOTS", `picker-${theme}`, await page.shot());
-    await page.key("Escape");
-    // a host that doesn't bound the tree: the band over the block that scrolls it; cuts of CJK, emoji and siblings
-    await open(`shots-outer-${theme}`, theme, "&outer=1&names=1");
-    await ev(`(() => {
+      await sleep(100);
+      page.save("FILES_SHOTS", `menu-${theme}`, await page.shot());
+      await ev(
+        `([...document.querySelectorAll(".file-menu .menu-item")].find((m) => m.textContent.trim() === "Set icon…").click(), true)`,
+      );
+      await page.until(`!!document.querySelector(".pb-emoji-picker")`);
+      await sleep(100);
+      page.save("FILES_SHOTS", `picker-${theme}`, await page.shot());
+      await page.key("Escape");
+      // a host that doesn't bound the tree: the band over the block that scrolls it; cuts of CJK, emoji and siblings
+      await open(`shots-outer-${theme}`, theme, "&outer=1&names=1");
+      await ev(`(() => {
       const o = document.querySelector(".deep-demo-outer");
       o.scrollTop += ${row(`${P}/raw-measurements`)}.getBoundingClientRect().top - o.getBoundingClientRect().top + 2;
       return true;
     })()`);
-    await sleep(200);
-    page.save("FILES_SHOTS", `outer-band-${theme}`, await page.shot());
-    await ev(`(document.querySelector(".deep-demo-outer").scrollTop = 0, true)`);
-    await ev(`(${row("Literature")}.click(), true)`);
-    await sleep(200);
-    page.save("FILES_SHOTS", `cuts-${theme}`, await page.shot());
-  }
-});
+      await sleep(200);
+      page.save("FILES_SHOTS", `outer-band-${theme}`, await page.shot());
+      await ev(`(document.querySelector(".deep-demo-outer").scrollTop = 0, true)`);
+      await ev(`(${row("Literature")}.click(), true)`);
+      await sleep(200);
+      page.save("FILES_SHOTS", `cuts-${theme}`, await page.shot());
+    }
+  },
+);
