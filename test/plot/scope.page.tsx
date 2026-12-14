@@ -1,6 +1,6 @@
 // The page scope.test.ts drives: a Scope over three channels in two units (so two lanes), its settings kept here as
 // a Board would keep them. window.settings is the last onSettings, window.live() runs it as a live source,
-// window.downloads and window.copied are what its exports gave, window.pixels() hashes what the canvas drew, and an
+// window.downloads, window.copied and window.pictures are what its exports gave, window.saved each Save results…'s range, window.pixels() hashes what the canvas drew, and an
 // error the page throws lands in window.errors (the test opens Chromium with file access, so its message is kept).
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,6 +15,8 @@ declare global {
     live: (on: boolean) => void;
     downloads: { name: string; text?: string }[];
     copied: string[];
+    pictures: number;
+    saved: ([number, number] | null)[];
     taps: string[];
     pixels: () => string;
     errors: string[];
@@ -31,6 +33,8 @@ window.pixels = () => {
 };
 window.downloads = [];
 window.copied = [];
+window.pictures = 0;
+window.saved = [];
 window.taps = [];
 const blobs = new Map<string, Blob>();
 URL.createObjectURL = (b: Blob) => {
@@ -47,7 +51,13 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
     .then((t) => (entry.text = t));
 };
 Object.defineProperty(navigator, "clipboard", {
-  value: { writeText: async (t: string) => void window.copied.push(t) },
+  value: {
+    writeText: async (t: string) => void window.copied.push(t),
+    write: async (items: ClipboardItem[]) => {
+      await items[0].getType("image/png");
+      window.pictures++;
+    },
+  },
 });
 
 const t = Array.from({ length: 401 }, (_, i) => i / 40);
@@ -76,6 +86,7 @@ function Page() {
           { id: "sum.y", label: "sum.y" },
         ]}
         onTap={(id) => window.taps.push(id)}
+        saveResults={{ shortcut: "Ctrl Alt S", run: (range) => void window.saved.push(range) }}
       />
     </div>
   );

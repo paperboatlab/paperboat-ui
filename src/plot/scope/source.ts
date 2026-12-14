@@ -11,9 +11,11 @@ import type { ScopeChannel } from "./types.ts";
 /** A channel's table: `c` and its place among the Scope's channels. */
 export const tableOf = (k: number) => `c${k}`;
 
-/** The manifest of a source for these channels: a table and a signal each, its id the channel's. */
-export function scopeManifest(channels: readonly ScopeChannel[]): TomlTable {
+/** The manifest of a source for these channels: a table and a signal each, its id the channel's; the scope's name its
+ * title (what the plot's exports are named for). */
+export function scopeManifest(channels: readonly ScopeChannel[], name?: string): TomlTable {
   return {
+    ...(name ? { title: name } : {}),
     results: {
       run: { status: "running" },
       table: channels.map((_, k) => ({ id: tableOf(k), kind: "variable" })),
@@ -36,10 +38,10 @@ export class ScopeSource {
   #read: Read[] = [];
 
   /** The source with the channels' samples as they are now. */
-  sync(channels: readonly ScopeChannel[], live: boolean, replay: boolean): LiveResults {
-    const shape = JSON.stringify(channels.map((c) => [c.id, c.label, c.unit ?? ""]));
+  sync(channels: readonly ScopeChannel[], live: boolean, replay: boolean, name?: string): LiveResults {
+    const shape = JSON.stringify([name ?? "", ...channels.map((c) => [c.id, c.label, c.unit ?? ""])]);
     if (!this.#results || shape !== this.#shape) {
-      this.#results = new LiveResults(scopeManifest(channels));
+      this.#results = new LiveResults(scopeManifest(channels, name));
       this.#shape = shape;
       this.#read = [];
     }

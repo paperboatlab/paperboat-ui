@@ -1,7 +1,8 @@
 // The Scope's caption menus: ⋯ (fit, the span, tool and draw style, window, grid, log y, what a folded caption hides,
-// and the saves), the trigger (edge, source, level, position, auto or single), and + tap (an output to wire in).
+// and the plot's Export), the trigger (edge, source, level, position, auto or single), and + tap (an output to wire in).
 import type { RefObject } from "react";
 import { Select } from "../../controls/Select.tsx";
+import type { MenuEntry, MenuItem } from "../../menus/Menu.tsx";
 import type { Shown } from "./data.ts";
 import { DRAWS, MODES } from "./traces.ts";
 import type { ScopeChannel, ScopeMode, ScopeSettings, ScopeTool, TapPort, TimeSpanMode } from "./types.ts";
@@ -30,10 +31,23 @@ export type ScopeMoreMenuProps = Pop & {
   onFreeze: () => void;
   onCursors: () => void;
   onTrigger: () => void;
-  onCsv: (all: boolean) => void;
-  onPng: () => void;
+  /** The plot's ⋯ › Export items (ResultsExport.tsx). Its Results items are left out: a live source isn't a file. */
+  exports: readonly MenuEntry[];
+  /** Save results… in their place, when the app keeps the run's results whole. */
+  saveResults?: { shortcut?: string; disabled?: boolean; why?: string };
+  onSaveResults: () => void;
+  /** An Export item ran: the menu closes. */
+  onExport: () => void;
   onCopyCursors: () => void;
 };
+
+const isItem = (e: MenuEntry): e is MenuItem => typeof e === "object" && "id" in e;
+/** The plot's Export items the Scope shows: not its Results ones, nor its Import. */
+const exportItems = (entries: readonly MenuEntry[]) =>
+  entries
+    .filter(isItem)
+    .filter((e) => e.id.startsWith("export-") || e.id === "copy-picture")
+    .filter((e) => !e.id.startsWith("export-results"));
 
 export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
   const { settings, set, mode, tool, compact } = p;
@@ -149,15 +163,34 @@ export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
         </>
       )}
       <hr />
-      <button className="opt" onClick={() => p.onCsv(false)} disabled={!p.hasChannels}>
-        CSV, visible range
-      </button>
-      <button className="opt" onClick={() => p.onCsv(true)} disabled={!p.hasChannels}>
-        CSV, all
-      </button>
-      <button className="opt" onClick={p.onPng} disabled={!p.hasChannels}>
-        PNG
-      </button>
+      <div className="scope-group" aria-hidden>
+        Export
+      </div>
+      {p.saveResults && (
+        <button
+          className="opt"
+          onClick={p.onSaveResults}
+          disabled={!p.hasChannels || p.saveResults.disabled}
+          title={p.saveResults.disabled ? p.saveResults.why : "The run's results, every sample, as a .pbr"}
+        >
+          Save results…{p.saveResults.shortcut && <i> {p.saveResults.shortcut}</i>}
+        </button>
+      )}
+      {exportItems(p.exports).map((e) => (
+        <button
+          key={e.id}
+          className="opt"
+          disabled={!p.hasChannels || e.disabled}
+          title={e.disabled ? e.why : undefined}
+          onClick={() => {
+            p.onExport();
+            e.run();
+          }}
+        >
+          {e.label}
+          {e.shortcut && <i> {e.shortcut}</i>}
+        </button>
+      ))}
       <button className="opt" onClick={p.onCopyCursors} disabled={!p.cursors}>
         Copy cursor values
       </button>
