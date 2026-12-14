@@ -146,6 +146,7 @@ test("the Scope's component imports only React, uPlot, the plot's own files, the
         from.startsWith("../../scope/") ||
         (from === "../../widgets/widgetMeta.ts" && type) ||
         (from === "../../pbr/manifest.ts" && type) ||
+        (from === "../../menus/Menu.tsx" && type) || // the plot's Export items, as ResultsPlot gives them
         from === "../../results/resultsLive.ts" || // the channels as a live source
         [
           "../../theme/drawTokens.ts",

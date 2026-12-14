@@ -127,11 +127,29 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     assert.equal((await settings()).trigger, undefined);
     assert.equal(await has(".scope-pop"), false);
 
-    // ⋯: CSV of the whole run and a PNG, each named for the scope
+    // ⋯ › Export: the plot's (Results format stage 11), with the app's Save results… in place of its Results items
+    await clickText(".scope-keys button", "⋯");
+    assert.deepEqual((await texts(".scope-pop .opt")).slice(-8), [
+      "Save results… Ctrl Alt S",
+      "CSV, visible range",
+      "CSV, all",
+      "MAT…",
+      "Picture, PNG",
+      "Picture, SVG",
+      "Copy picture Ctrl Shift C",
+      "Copy cursor values",
+    ]);
+    await clickText(".scope-pop .opt", "Save results…");
+    assert.equal(await has(".scope-pop"), false, "the menu closes");
+    const saved = await ev<([number, number] | null)[]>("window.saved");
+    assert.equal(saved.length, 1);
+    assert.ok(saved[0] && saved[0][0] <= 0.001 && saved[0][1] >= 9.99, `the time shown (${JSON.stringify(saved)})`);
+
+    // CSV of the whole run and a PNG, each named for the scope
     await clickText(".scope-keys button", "⋯");
     await clickText(".scope-pop .opt", "CSV, all");
     await clickText(".scope-keys button", "⋯");
-    await clickText(".scope-pop .opt", "PNG");
+    await clickText(".scope-pop .opt", "Picture, PNG");
     assert.ok(await chrome.until("window.downloads.length === 2 && window.downloads[0].text !== undefined"));
     const downloads = await ev<{ name: string; text?: string }[]>("window.downloads");
     assert.deepEqual(
@@ -139,6 +157,11 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
       ["scope1.csv", "scope1.png"],
     );
     assert.equal(downloads[0].text!.split("\n").length > 400, true, "every sample");
+
+    // Ctrl Shift C: the picture to the clipboard, the cursors left as they were
+    await press("c", 2 | 8);
+    assert.ok(await chrome.until("window.pictures === 1"), "the picture copied");
+    assert.equal(await has(".scope-readout"), false);
 
     // the modes: fft (peaks in Hz, the x axis in Hz), xy (the first channel is x), and back to time
     await clickText(".scope-modes button", "fft");

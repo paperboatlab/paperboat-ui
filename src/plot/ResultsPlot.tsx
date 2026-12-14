@@ -910,7 +910,14 @@ export function ResultsPlot({
   useEffect(() => {
     if (status) onStatus?.(status);
   }, [status, onStatus]);
-  if (screen?.handle) screen.handle.current = { plot: () => plot.current, home, toggleFreeze };
+  if (screen?.handle)
+    screen.handle.current = {
+      plot: () => plot.current,
+      home,
+      toggleFreeze,
+      exports: () => exports.items,
+      copyPicture: exports.copyPicture,
+    };
   // The instrument's mode changed: x–y and fft fit their own data, every mode its own y.
   const lastMode = useRef(mode);
   useEffect(() => {
@@ -934,6 +941,7 @@ export function ResultsPlot({
             onPointerCancel={onPointerUp}
           />
         </div>
+        {exports.element}
       </div>
     );
 

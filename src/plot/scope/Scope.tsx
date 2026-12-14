@@ -1,6 +1,6 @@
 /**
  * The Scope (#37): the study instrument. Several channels over time, one lane per unit, zoom and pan, live or frozen,
- * two cursors with deltas, an edge trigger, xy and fft modes, four draw styles, CSV and PNG export.
+ * two cursors with deltas, an edge trigger, xy and fft modes, four draw styles, and the plot's Export.
  *
  * The screen is output only; every control sits in the grey caption under it. Settings (mode, window, trigger, draw,
  * hidden, ylog) are the caller's to keep (the Board layout); zoom, cursors and freeze are this view's own and are not
@@ -10,18 +10,24 @@
  * (source.ts) that grows as their version ticks, and ResultsPlot follows it (the window, the trigger, a replay's
  * playhead), draws it and takes the pointer. The Scope keeps its props (`ScopeChannel`, `ScopeSettings`) and its chrome:
  * the legend and cursor readout (ScopeReadouts.tsx), the caption's keys and menus (ScopeKeys.tsx, ScopeMenus.tsx), the
- * caption's fold (useCaptionFold.ts) and the saves (save.ts).
+ * caption's fold (useCaptionFold.ts) and the cursors' copy (save.ts).
+ *
+ * Its ⋯ › Export is the plot's (stage 11 of the Results format: ResultsExport.tsx, the same in every app): CSV, MAT, the
+ * picture as PNG or SVG, and Copy picture (Ctrl Shift C). A live source isn't a results file, so the plot's Results
+ * items aren't there: an app that keeps the run's results whole offers Save results… in their place (`saveResults`).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useDismiss } from "../../dialogs/dismiss.tsx";
 import { valueAt } from "../../scope/math.ts";
 import { formatCoord as fmt } from "../core/interact.ts";
+import { isCopyPicture } from "../core/keys.ts";
+import type { ResultsSave } from "../ResultsExport.tsx";
 import type { LiveStatus } from "../resultsplot/live.ts";
 import type { ScreenHandle } from "../resultsplot/screen.ts";
 import { ResultsPlot } from "../ResultsPlot.tsx";
 import { scopePeaks, type Shown } from "./data.ts";
-import { cursorLines, saveCsv, savePng } from "./save.ts";
+import { cursorLines } from "./save.ts";
 import { ScopeKeys } from "./ScopeKeys.tsx";
 import { ScopeMoreMenu, ScopeTapMenu, ScopeTriggerMenu } from "./ScopeMenus.tsx";
 import { ScopeCursorReadout, ScopeLegend } from "./ScopeReadouts.tsx";
@@ -32,6 +38,15 @@ import { useCaptionFold } from "./useCaptionFold.ts";
 import { scopeWidget } from "./scopeWidget.ts";
 
 export type { DrawStyle, ScopeMode, ScopeSettings, ScopeTool, TimeSpanMode, Trigger } from "./types.ts";
+
+/** ⋯ › Export › Save results…: the app writes the run's results whole (Simplicial's engine, from what it kept), of this
+ * scope's signals; `range` is the time span shown, null in xy and fft. */
+export type ScopeSaveResults = {
+  shortcut?: string;
+  disabled?: boolean;
+  why?: string;
+  run: (range: [number, number] | null) => void;
+};
 
 type Props = {
   name: string;
@@ -51,6 +66,12 @@ type Props = {
   placeholder?: string;
   taps?: readonly TapPort[];
   onTap?: (id: string) => void;
+  /** ⋯ › Export: each file written by the app where the user says (the plot's `save`); without it, a download. */
+  save?: ResultsSave;
+  home?: string;
+  /** What an export did, or why it failed: for the app's toast. */
+  onNotice?: (text: string, failed?: boolean) => void;
+  saveResults?: ScopeSaveResults;
 };
 
 export function Scope({
@@ -65,6 +86,10 @@ export function Scope({
   placeholder,
   taps,
   onTap,
+  save,
+  home,
+  onNotice,
+  saveResults,
 }: Props) {
   const mode = settings.mode ?? "time";
   const hidden = useMemo(() => new Set(settings.hidden ?? []), [settings.hidden]);
@@ -92,7 +117,7 @@ export function Scope({
   // The channels as a live source, made current on each render (their version ticks one).
   const source = useRef<ScopeSource | null>(null);
   source.current ??= new ScopeSource();
-  const results = source.current.sync(channels, live, replay);
+  const results = source.current.sync(channels, live, replay, name);
 
   const frozen = live && plotStatus === "frozen";
   const isFrozen = frozen || !live;
@@ -144,6 +169,12 @@ export function Scope({
   const toggleZoom = () => setTool((t) => (t === "zoom" ? "pan" : "zoom"));
   const onKey = (e: ReactKeyboardEvent) => {
     if ((e.target as Element).closest("input, select, button")) return;
+    if (isCopyPicture(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      screen.current?.copyPicture();
+      return;
+    }
     const k = e.key.toLowerCase();
     if (k === "f") toggleFreeze();
     else if (k === "c") toggleCursors();
@@ -181,16 +212,10 @@ export function Scope({
         : fmt(lastOf(c.buf));
   const legendUnit = (c: Channel) => (mode === "fft" ? "Hz" : c.unit);
 
-  const exportCsv = (all: boolean) => {
-    saveCsv(name, screen.current?.plot() ?? null, mode, shown, all);
-    setMenu("");
-  };
-  const exportPng = () => {
-    const u = screen.current?.plot();
-    if (!u) return;
-    // The screen, with the legend written along its top.
-    savePng(name, u, shown, ({ c }) => `${c.label} ${legendValue(c)}${legendUnit(c) ? ` ${legendUnit(c)}` : ""}`);
-    setMenu("");
+  /** The time span shown, for Save results…'s visible range: null outside time. */
+  const shownSpan = (): [number, number] | null => {
+    const x = screen.current?.plot()?.scales.x;
+    return mode === "time" && x && x.min != null && x.max != null && x.min < x.max ? [x.min, x.max] : null;
   };
   const copyCursors = () => {
     if (!cursors) return;
@@ -244,6 +269,9 @@ export function Scope({
                 onStatus: setPlotStatus,
                 handle: screen,
               }}
+              save={save}
+              home={home}
+              onNotice={onNotice}
             />
           )}
         </div>
@@ -317,8 +345,13 @@ export function Scope({
             onFreeze={toggleFreeze}
             onCursors={toggleCursors}
             onTrigger={() => openMenu("trigger")}
-            onCsv={exportCsv}
-            onPng={exportPng}
+            exports={screen.current?.exports() ?? []}
+            saveResults={saveResults}
+            onSaveResults={() => {
+              setMenu("");
+              saveResults?.run(shownSpan());
+            }}
+            onExport={() => setMenu("")}
             onCopyCursors={copyCursors}
           />
         )}

@@ -4,6 +4,7 @@
 // tool, the cursors), and a handle for the instrument's keys (Fit, freeze) and saves (the uPlot drawn).
 import type { RefObject } from "react";
 import type uPlot from "uplot";
+import type { MenuEntry } from "../../menus/Menu.tsx";
 import { seriesColor, token } from "../../theme/drawTokens.ts";
 import type { Inks } from "./draw.ts";
 import type { LiveStatus } from "./live.ts";
@@ -12,12 +13,15 @@ import type { PlotMode } from "./model.ts";
 /** How a screen draws its traces: lines, lines with a ring at each sample, dots, or a smooth curve through them. */
 export type ScreenDraw = "line" | "line+points" | "points" | "smooth";
 
-/** What the instrument does to the plot: fit it (Home: follow the run again), hold it or follow again, and its uPlot
- * (the instrument's saves and cursors read its scales and canvas). */
+/** What the instrument does to the plot: fit it (Home: follow the run again), hold it or follow again, its uPlot (the
+ * instrument's cursors read its scales), and the plot's ⋯ › Export (stage 8: the same items in every app) and Copy
+ * picture, for the instrument's own menu and keys. */
 export type ScreenHandle = {
   plot: () => uPlot | null;
   home: () => void;
   toggleFreeze: () => void;
+  exports: () => MenuEntry[];
+  copyPicture: () => void;
 };
 
 export type ResultsScreen = {
