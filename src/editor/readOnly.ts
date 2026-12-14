@@ -4,12 +4,15 @@
 // the editor says so in a short hint (READ_ONLY_HINT) in its corner.
 //
 // It isn't CodeMirror's `editable(false)`: that takes the focus, so no key reaches the editor at all (julix#234).
-// `EditorState.readOnly` is set in Standard (the apps read it) but not for Vim and Helix: Vim honours it by changing
-// nothing, silently, and Helix's `f`, `t` and `r` take their letter through an input handler that CodeMirror doesn't
-// run in a read-only state. So the text is guarded where it changes, whichever key asks:
+// `EditorState.readOnly` is set in every mode (the apps read it), but alone it isn't enough: Vim would honour it by
+// changing nothing, silently, and by stopping half way through a command, Helix ignores it, and CodeMirror drops the
+// browser's typing in a read-only state, which Helix's `f`, `t` and `r` take their letter from. So the text is guarded
+// where it changes, whichever key asks:
 // - a transaction that changes the text goes on without the change (the app's own `reload` apart: the file read
 //   again from disk);
 // - Vim's insert and replace modes are left at once, and Helix's insert mode never starts;
+// - Vim is not told the editor is read-only (it sees the same view, with the flag off), so its commands run to the end
+//   and the filter says the hint; Helix's `f`, `t` and `r` get their letter from the editor, as CodeMirror would give it;
 // - the browser's own typing, pasting and cutting, and undo and redo (there is nothing to undo) are named in the hint.
 import { EditorState, type Extension, Prec, type StateEffect, type Transaction } from "@codemirror/state";
 import { EditorView, type KeyBinding, keymap, runScopeHandlers, ViewPlugin } from "@codemirror/view";
@@ -88,6 +91,9 @@ const vimPending = (view: EditorView) => {
   return !!i && (!!i.operator || !!i.motion || i.keyBuffer.length > 0 || i.prefixRepeat.length > 0);
 };
 
+/** Helix's keys that indent: the commands they run turn themselves away in a read-only state, and say nothing. */
+const HELIX_INDENT_KEYS = [">", "<", "="];
+
 /** The undo and redo keys of `mode`; they say the hint (there is nothing for them to undo). */
 const undoKeys = (mode: keyof typeof UNDO_KEYS, hint: () => void): readonly KeyBinding[] =>
   UNDO_KEYS[mode].map((key) => ({
@@ -99,6 +105,33 @@ const undoKeys = (mode: keyof typeof UNDO_KEYS, hint: () => void): readonly KeyB
       return true;
     },
   }));
+
+/** Helix's indent keys: they say the hint, and the mode never sees them. */
+const indentKeys = (mode: keyof typeof UNDO_KEYS, hint: () => void): readonly KeyBinding[] =>
+  (mode === "helix" ? HELIX_INDENT_KEYS : []).map((key) => ({
+    key,
+    scope: SCOPE,
+    run: () => {
+      hint();
+      return true;
+    },
+  }));
+
+/** `view` as Vim is shown it: the same, its state without the read-only flag. */
+function hideReadOnly(view: EditorView): EditorView {
+  const forward = <T extends object>(target: T, own: (key: string | symbol) => unknown): T =>
+    new Proxy(target, {
+      get(t, key) {
+        const mine = own(key);
+        if (mine !== undefined) return mine;
+        const value = Reflect.get(t, key, t);
+        return typeof value === "function" ? value.bind(t) : value;
+      },
+    });
+  return forward(view, (key) =>
+    key === "state" ? forward(view.state, (k) => (k === "readOnly" ? false : undefined)) : undefined,
+  );
+}
 
 const SCOPE = "pb-readonly";
 
@@ -122,12 +155,22 @@ export function readOnlyKeys(mode: keyof typeof UNDO_KEYS): Extension {
       say();
     });
   };
+  // vim is shown the view without the flag (the adapter keeps the view it was made with in `cm6`)
+  const adapter = (c: object) => c as unknown as { cm6: EditorView };
+  let real: EditorView | undefined;
   const attach = () => {
     const now = view && mode === "vim" ? getCM(view) : null;
     if (now === cm) return;
-    cm?.off("vim-mode-change", onMode);
+    if (cm && real) {
+      cm.off("vim-mode-change", onMode);
+      adapter(cm).cm6 = real;
+    }
     cm = now;
-    cm?.on("vim-mode-change", onMode);
+    if (cm) {
+      cm.on("vim-mode-change", onMode);
+      real = adapter(cm).cm6;
+      adapter(cm).cm6 = hideReadOnly(real);
+    }
   };
   return [
     // the guard is a filter: it sees every transaction, from a key, a paste, a drop or the browser's own typing
@@ -143,18 +186,31 @@ export function readOnlyKeys(mode: keyof typeof UNDO_KEYS): Extension {
         scrollIntoView: tr.scrollIntoView,
       };
     }),
-    // Vim and Helix go without the flag: Vim honours it by changing nothing and saying nothing, and Helix takes the
-    // letter of its `f`, `t` and `r` through an input handler, which CodeMirror doesn't run in a read-only state
-    mode === "standard" ? EditorState.readOnly.of(true) : [],
+    EditorState.readOnly.of(true),
     EditorView.contentAttributes.of({ "aria-readonly": "true" }),
     // standard keys: typing, pasting, cutting and dropping reach the text through the browser, which CodeMirror turns
-    // away. (Vim and Helix don't type in their normal modes, and Helix's `f` takes its letter through the same event.)
+    // away. (Vim and Helix don't type in their normal modes.)
     mode === "standard"
       ? EditorView.domEventHandlers({
           beforeinput: () => void say(),
           paste: () => void say(),
           cut: () => void say(),
           drop: () => void say(),
+        })
+      : [],
+    // Helix's `f`, `t` and `r` take their letter as typed text, which CodeMirror drops in a read-only state: the
+    // letter goes to the input handlers as CodeMirror would give it (what they would insert is stopped by the filter)
+    mode === "helix"
+      ? EditorView.domEventHandlers({
+          beforeinput: (e, v) => {
+            if (e.inputType !== "insertText" || !e.data) return false;
+            e.preventDefault();
+            const text = e.data;
+            const { from, to } = v.state.selection.main;
+            const insert = () => v.state.update({ changes: { from, to, insert: text }, userEvent: "input.type" });
+            v.state.facet(EditorView.inputHandler).some((h) => h(v, from, to, text, insert));
+            return true;
+          },
         })
       : [],
     hintStyle,
@@ -165,13 +221,16 @@ export function readOnlyKeys(mode: keyof typeof UNDO_KEYS): Extension {
       return {
         update: attach, // Vim may be chosen after the editor opens
         destroy() {
-          cm?.off("vim-mode-change", onMode);
+          if (cm && real) {
+            cm.off("vim-mode-change", onMode);
+            adapter(cm).cm6 = real;
+          }
           hint?.destroy();
           view = hint = undefined;
         },
       };
     }),
-    keymap.of(undoKeys(mode, say)),
+    keymap.of([...undoKeys(mode, say), ...indentKeys(mode, say)]),
     // ahead of the mode's own keys, as the app's are
     Prec.highest(EditorView.domEventHandlers({ keydown: (e, v) => runScopeHandlers(v, e, SCOPE) })),
   ];
