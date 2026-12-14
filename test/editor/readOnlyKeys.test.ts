@@ -116,7 +116,11 @@ for (const keys of ["vim", "helix"] as const) {
       // a selection: visual mode (Vim's v and V, Helix's v), the selection grows with a motion and is yanked
       await e.start();
       await e.type(["v", "e"]);
-      assert.match(await e.selected(), /^line1/, "the selection grows with the motion");
+      assert.match(
+        await e.selected(),
+        /^line1/,
+        `the selection grows with the motion: ${JSON.stringify(await e.seen()).slice(0, 60)} ${await e.mode()}`,
+      );
       assert.notEqual(await e.mode(), "", "the mode shows");
       await e.type(["y"]); // yank: copies, changes nothing
       assert.equal((await e.seen()).text, TEXT);
@@ -163,6 +167,10 @@ for (const keys of ["vim", "helix"] as const) {
       );
       const e = editor(chrome, `${keys}-ro`);
       const rw = editor(chrome, `${keys}-rw`);
+
+      // the apps read the flag (Malachite hides its table bar by it): set in every mode, and not on an editor to edit
+      assert.equal(await chrome.ev<boolean>(`window.views["${keys}-ro"].state.readOnly`), true, "state.readOnly");
+      assert.equal(await chrome.ev<boolean>(`window.views["${keys}-rw"].state.readOnly`), false);
 
       // insert, delete, change, paste, undo and redo: each stopped, each with the hint, the text and the mode as they were
       const edits: [string, string[], number?][] =
@@ -253,6 +261,7 @@ test("standard keys: a read-only file moves and selects with the arrows, and ref
       await chrome.until("Object.keys(window.views).length >= 5 && Object.values(window.views).every(Boolean)"),
     );
     const e = editor(chrome, "standard-ro");
+    assert.equal(await chrome.ev<boolean>(`window.views["standard-ro"].state.readOnly`), true, "state.readOnly");
     // the hint is read out politely and is not a `status` region: an app's own ones stay the only ones in the editor
     assert.equal(
       await chrome.ev<string>(`document.querySelector("#standard-ro .pb-readonly-hint").getAttribute("aria-live")`),
