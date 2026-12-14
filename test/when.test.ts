@@ -17,10 +17,6 @@ test("today is its time; with a word, 'today' before it", () => {
   assert.equal(shortWhen(today.getTime(), { now, word: true }), "today 14:02");
 });
 
-test("today's time may be the ISO string's, in UTC", () => {
-  assert.equal(shortWhen(today, { now, utc: true }), "07:02");
-});
-
 test("another day: the day and month, with the time if asked", () => {
   assert.equal(shortWhen(before, { now }), "12 Dec");
   assert.equal(shortWhen(before, { now, time: true }), "12 Dec 09:05");

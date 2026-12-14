@@ -13,8 +13,6 @@ export type ShortWhenOptions = {
   date?: WhenDate;
   /** The time after a date: "12 Dec 14:02". An "iso" date takes the ISO string's (UTC) time. */
   time?: boolean;
-  /** Today's time in UTC (the ISO string's), not the local one. */
-  utc?: boolean;
 };
 
 /** A time as "14:02" (local); "" for what is no time (a run not made yet, an empty string). */
@@ -30,7 +28,7 @@ export function shortWhen(at: Date | number | string, o: ShortWhenOptions = {}):
   if (Number.isNaN(d.getTime())) return "";
   const iso = d.toISOString();
   if (d.toDateString() === (o.now ?? new Date()).toDateString()) {
-    const t = o.utc ? iso.slice(11, 16) : clockTime(d);
+    const t = clockTime(d);
     return o.word ? `today ${t}` : t;
   }
   const date = o.date ?? "day-month";
