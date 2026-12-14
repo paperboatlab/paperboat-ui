@@ -144,7 +144,7 @@ export function HubFiles({
           }}
         />
       )}
-      <p className="hub-fly-foot">↑ ↓ · Enter opens it in its app · Esc</p>
+      <p className="hub-fly-foot">↑ ↓ · ← up · Enter opens it in its app · Esc</p>
     </aside>
   );
 }

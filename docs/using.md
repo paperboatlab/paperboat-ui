@@ -304,13 +304,22 @@ the tree keeps only how it is shown. What it does for every app, with nothing to
 - **Folders start closed**, but those holding the open file (`active`), whose row is scrolled into view. Give `keep`
   a key for the hub or plain folder (its id, its path) and the tree keeps its open folders on this machine
   (`localStorage`, never in the hub). `closed={false}` starts every folder open, as before.
+- **The open file is revealed** whenever `active` changes, however it was opened (a link, search, back and forward,
+  a file loaded after the tree): its folders open and its row comes into view, without the focus (VS Code's
+  autoReveal). Once a file: a folder shut afterwards stays shut. `reveal` still also gives the row the focus.
+- **Renames keep folders open:** tell the tree with `FileTreeHandle.moved(from, to)` (a rename, a move, their undo)
+  and the open folders at or under `from` stay open at `to`. Folders gone from the entries leave the kept state.
 - **Compact folders:** a folder whose one entry is a folder is drawn with it as one row (`a/b/c`), as VS Code does;
   `compact={false}` draws each.
 - **Deep folders:** the first three levels keep 14 px a level, deeper levels take 6 px with a guide line a level.
   Once the rows in view are in a folder on the third level or deeper, a band over the tree names the folders above:
   `rootName` (the hub's or folder's name, going back to the top), `…` for those with no room, then a crumb each,
   and the folder you are in. A crumb goes up to its folder and chooses it; the rows never move sideways.
-- **Names** that don't fit are cut in the middle, keeping the extension; a row's tooltip (the kit's, after a rest)
+  Bound the tree's height (a flex column with the tree `flex: 1; min-height: 0`) so it scrolls itself; in a host that
+  doesn't (a panel body that scrolls), the band, its scroll padding and the crumbs follow that ancestor instead.
+- **Names** that don't fit are cut in the middle, measured in the row's own font (CJK and emoji too), never inside a
+  character (a joined emoji, a flag), keeping the extension; two rows of one folder never read the same (each keeps
+  more of its end). A row's tooltip (the kit's, after a rest)
   has its name and path, and its whole name stays its accessible name.
 - **Keys:** ↑ ↓ move, → and Enter open, ← closes an open folder and otherwise goes up a level, Backspace goes up a
   level, and only Del moves to the trash (`onDelete`).
@@ -332,7 +341,7 @@ const tree = useRef<FileTreeHandle>(null);
 ```
 
 A row carries its path in `data-path` (no native `title`): tests and hosts find a row with
-`[role=treeitem][data-path="…"]`.
+`[role=treeitem][data-path="…"]`. Rows also carry `aria-level`, `aria-setsize` and `aria-posinset`.
 
 ## The diff viewer
 

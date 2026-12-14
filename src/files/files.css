@@ -23,7 +23,7 @@
 .nm-head { display: inline-block; vertical-align: top; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nm-tail { display: inline-block; vertical-align: top; white-space: pre; }
 /* a folder's own icon (FileEntry.icon, paperboat-ui#358): an emoji where the folder icon goes, at 16 px */
-.file-emoji { font: 14px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.file-emoji { font: 16px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; width: 16px; height: 16px; display: inline-grid; place-items: center; overflow: visible; }
 .file-row { position: relative; }
 /* a row that is no file (FileEntry.ghost): a line of the host's list naming none, its name dashed, its icon faint */
 .file-row.ghost .nm {
@@ -38,6 +38,9 @@
 /* The band over a deep tree (paperboat-ui#359): the folders holding the rows in view, once the innermost is on the third
    level. It lies over the rows (sticky, no height of its own), so they never move for it. Each crumb is a small key. */
 .file-band-dock { position: sticky; top: -4px; z-index: 3; height: 0; margin: -4px -6px 4px; }
+/* a tree its host doesn't bound, scrolled by an ancestor (a panel body): the band sticks to that one's top */
+.files-tree.outer { overflow: visible; }
+.files-tree.outer .file-band-dock { top: 0; }
 .file-band {
   position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px;
   padding: 4px 8px; background: var(--surface-panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-1);

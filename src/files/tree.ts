@@ -111,21 +111,38 @@ export const BAND_DEPTH = 2;
  * one with nothing worth keeping at its end, is all head.
  */
 export function splitName(name: string): [string, string] {
-  if (name.length <= 12) return [name, ""];
+  const g = graphemes(name);
+  if (g.length <= 12) return [name, ""];
   const dot = name.lastIndexOf(".");
-  const ext = dot > 0 && name.length - dot <= 8 ? name.length - dot : 0;
-  const tail = Math.min(ext + (ext ? 3 : 5), Math.floor(name.length / 2));
-  return [name.slice(0, name.length - tail), name.slice(name.length - tail)];
+  const e = dot > 0 ? graphemes(name.slice(dot)).length : 0;
+  const ext = e <= 8 ? e : 0;
+  const tail = Math.min(ext + (ext ? 3 : 5), Math.floor(g.length / 2));
+  return [g.slice(0, g.length - tail).join(""), g.slice(g.length - tail).join("")];
 }
 
-/** A name cut in the middle to at most `n` characters, its end and extension kept (`th….csv`). */
-export function midCut(name: string, n: number): string {
-  if (name.length <= n) return name;
-  if (n < 5) return `${name.slice(0, Math.max(1, n - 1))}…`;
+/** A string's user-perceived characters (an emoji with its joiners, a flag, a letter with its marks: one each), so a cut
+ *  never splits one. */
+export function graphemes(s: string): string[] {
+  const Seg = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
+  if (Seg) return Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(s), (x) => x.segment);
+  return Array.from(s);
+}
+
+/**
+ * A name cut in the middle to at most `n` characters (graphemes), its end and extension kept (`th….csv`). `more`
+ * gives the tail that many more characters, from the head: what tells two siblings apart that cut the same
+ * (`…draft.csv`, `…final.csv`).
+ */
+export function midCut(name: string, n: number, more = 0): string {
+  const g = graphemes(name);
+  if (g.length <= n) return name;
   const dot = name.lastIndexOf(".");
-  const ext = dot > 0 ? name.length - dot : 0;
-  const tail = Math.min(n - 3, Math.max(Math.floor((n - 1) * 0.45), Math.min(ext, n - 3)));
-  return `${name.slice(0, n - 1 - tail)}…${name.slice(name.length - tail)}`;
+  const ext = dot > 0 ? graphemes(name.slice(dot)).length : 0;
+  // too short for the extension and a character before it: the start
+  if (n < 5 && !(ext && ext <= n - 2)) return `${g.slice(0, Math.max(1, n - 1)).join("")}…`;
+  const most = n - 2; // one character of the head at least
+  const tail = Math.min(most, Math.max(Math.floor((n - 1) * 0.45), Math.min(ext, most)) + more);
+  return `${g.slice(0, n - 1 - tail).join("")}…${g.slice(g.length - tail).join("")}`;
 }
 
 /**
@@ -213,6 +230,38 @@ export function keepOpen(key: string | undefined, open: ReadonlySet<string>) {
   } catch {
     // no storage (a private window): the folders are kept for this visit only
   }
+}
+
+/** A move or rename from `from` to `to`: the turned folders at or under it, moved with it (paperboat-ui#361). The
+ *  same set when none were. */
+export function movedTurned(turned: ReadonlySet<string>, from: string, to: string): ReadonlySet<string> {
+  if (!from || from === to) return turned;
+  let changed = false;
+  const next = new Set<string>();
+  for (const p of turned) {
+    if (p === from || p.startsWith(`${from}/`)) {
+      next.add(to + p.slice(from.length));
+      changed = true;
+    } else next.add(p);
+  }
+  return changed ? next : turned;
+}
+
+/** The turned folders the entries no longer hold: gone where the folder that would hold them is listed (its other
+ *  entries are there), so a host that lists lazily keeps what it hasn't listed yet. None while there are no entries. */
+export function staleTurned(turned: ReadonlySet<string>, entries: readonly { path: string }[]): string[] {
+  if (!entries.length) return [];
+  const paths = new Set(entries.map((e) => e.path));
+  const listed = new Set<string>([""]);
+  for (const e of entries) {
+    const i = e.path.lastIndexOf("/");
+    listed.add(i < 0 ? "" : e.path.slice(0, i));
+  }
+  return [...turned].filter((p) => {
+    if (paths.has(p)) return false;
+    const i = p.lastIndexOf("/");
+    return listed.has(i < 0 ? "" : p.slice(0, i));
+  });
 }
 
 /** The rows a tree draws: every entry but those under a shut folder. */
