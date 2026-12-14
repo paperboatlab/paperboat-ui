@@ -146,6 +146,8 @@ export type BoardProps<C extends BoardCard = BoardCard> = {
   /** The user's own layout exists: Reset layout goes back to the given one. Default: a layout is given. */
   custom?: boolean;
   words?: Partial<BoardWords>;
+  /** Its keys at least 32 px across, for a finger: a card's own keys, its ×, the sizes and Arrange's bar. Off by default. */
+  touch?: boolean;
   /** Cards can be removed: an × with their own keys on hover or focus and in Arrange, and Delete. Off by default. */
   removable?: boolean;
   /** A card removed: its id, the card and the layouts before and after, for Undo. */
@@ -260,6 +262,7 @@ export function Board<C extends BoardCard>({
   custom = layout !== undefined,
   words: ownWords,
   removable = false,
+  touch = false,
   onRemove,
   drop,
   landed,
@@ -474,7 +477,7 @@ export function Board<C extends BoardCard>({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the same is Escape-free: picking is a pointer's convenience
     <div
       ref={root}
-      className={`board${over ? " drop-over" : ""}`}
+      className={`board${over ? " drop-over" : ""}${touch ? " pb-board-touch" : ""}`}
       onClick={() => setPicked(null)}
       onDragEnter={drop ? outside : undefined}
       onDragOver={drop ? outside : undefined}

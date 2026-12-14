@@ -4,6 +4,7 @@
 // app's, in the kit's Instrument frame (@paperboatlab/ui/plot). Styles: board.css, in ui.css.
 export { ArrangeKey, Board, BoardText, fitColumns, GAP, ROW } from "./Board.tsx";
 export type { BoardDrop, BoardProps, BoardWords, Removed } from "./Board.tsx";
+export { BoardGone } from "./BoardGone.tsx";
 export { BoardSwitch, BoardTabs, boardTabs } from "./BoardTabs.tsx";
 export {
   CELLS,

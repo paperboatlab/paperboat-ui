@@ -696,6 +696,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .panel-head:has(> .tools) > small { margin-left: 0; }
 .panel-head > .tools ~ .hide-key { margin-left: 0; }
 .panel-body { flex: 1; min-height: 0; overflow: auto; }
+/* fill (Panel): a column the Files tree (flex: 1; min-height: 0) takes the room of, a foot after it keeping its height */
+.panel-body.fill { display: flex; flex-direction: column; overflow: hidden; }
+:where(.panel-body.fill > :not(.files-tree)) { flex: none; }
 /* beside a side panel, a main panel takes the rest */
 .panel.side ~ .panel:not(.side), .panel:not(.side):has(~ .panel.side) { flex: 1; }
 .hide-key {

@@ -50,6 +50,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/diff` | `src/diff/` | The shared diff viewer (paperboat-ui#349): `DiffView` takes two texts or rows an app made, and draws them Unified or Split with line numbers, the counts, and long runs of unchanged lines folded into a band that opens where it stands; no app's words in it. Its pure half `diffModel.ts` (`diffLines` on `@codemirror/merge`'s `Chunk.build`, `diffStats`, `splitRows`, `collapseSame`) has no React. The teal add and amber remove roles are in `tokens.css`. |
 | `/annotate` | `src/annotate/` | The marks drawn over a screenshot, and Screenshot and annotate (Alt S): capture, the annotate window, Save with a scene. |
 | `/annotate/core` | `src/annotate/core.ts` | No React, Node-safe: the scene format, anchors, placing marks and the scene runner Shots calls in the page. |
+| `/versions` | `src/offers/versions.ts` | No React: `compareVersions` (SemVer's order, a nightly above its betas) and `newerRelease`, for a plain Node test or server as much as a page. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
 | `/export`, `/export/files` | `src/export/docs.ts`, `src/export/files.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |

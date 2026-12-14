@@ -27,6 +27,22 @@
 .board-cell-tools .seg { box-shadow: var(--shadow-1); }
 .board-cell-keys .remove, .board-cell-tools .remove { width: 22px; height: 22px; box-shadow: var(--shadow-1); }
 .board-deco-grip, .board-cell-grip { position: absolute; right: -6px; bottom: -6px; z-index: 4; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-raised); box-shadow: 0 0 0 1.5px var(--accent-select); cursor: nwse-resize; touch-action: none; }
+/* touch (Board's `touch`): the card's own keys beside its × as raised as the × on any face, light or dark, and each key
+   at least 32 px across, for a finger; the sizes (S, M, L, XL) in Arrange and Arrange's bar the same */
+.pb-board-touch .board-cell-keys .key.round.sm, .pb-board-touch .board-cell-keys .remove, .pb-board-touch .board-cell-tools .remove {
+  width: 32px; height: 32px; min-height: 0; padding: 0; background: var(--surface-raised); box-shadow: var(--shadow-1);
+}
+.pb-board-touch .board-cell-tools .seg button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 32px; min-height: 32px; }
+.pb-board-touch .board-arrange .key, .pb-board-touch .board-arrange button { min-width: 32px; min-height: 32px; }
+
+/* a card with nothing to show now (BoardGone: its variable or figure gone, its pinned copy missing): greyed (its dashed,
+   empty frame), saying why in words as readable as any muted text (never faded), whole: in a small card they scroll */
+.board-cell > .instrument.pb-board-gone { filter: grayscale(1); }
+.board-cell > .instrument.pb-board-gone > .screen { display: flex; align-items: safe center; justify-content: center; overflow-y: auto; }
+.board-cell > .instrument.pb-board-gone .instrument-hint {
+  position: static; transform: none; margin: auto 0; padding: 4px 8px; white-space: normal; overflow: visible;
+  overflow-wrap: anywhere; text-align: center; color: var(--text-muted);
+}
 
 /* the cells to drop on (Arrange, a drag from elsewhere), and where a drag lands */
 .board-slot { border: 1px dashed var(--line); border-radius: var(--radius-md); pointer-events: none; }
