@@ -637,6 +637,14 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .win > .bar .proj u { text-decoration: none; color: var(--text); }
 .win > .bar .proj .dirty { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .win > .bar .bend { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+/* the right end's keys are one size, a plain key's (30 px), whatever size an app asked for: a key with a label (Julix's
+   Board, Articula's Check) is as tall as the round keys beside it, and lines up with them. Keys in their popovers keep
+   their own size */
+.win > .bar .bend > .key.sm, .win > .bar .bend > :not(.popover) > .key.sm {
+  height: 30px; padding: 0 12px; font-size: var(--size-sm); gap: 8px;
+}
+.win > .bar .bend > .key.sm .pb-icon, .win > .bar .bend > :not(.popover) > .key.sm .pb-icon { width: 16px; height: 16px; }
+.win > .bar .bend > .key.round.sm, .win > .bar .bend > :not(.popover) > .key.round.sm { width: 30px; padding: 0; }
 /* a bar too narrow for its keys (useBarFit, measured): icons only. The menus fold into one Menu key, a key's label
    (.bar-label) goes and the key keeps its icon; "bare", still short of room: the wordmark goes and the gaps tighten (the
    mark stays). A key that shows only its icon names itself in the kit's tooltip (.bar-tip), its name and its keys */
@@ -652,6 +660,11 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 }
 .win > .bar[data-fit~="icons"] .key:has(> .bar-label) { padding: 0 7px; }
 .win > .bar[data-fit~="icons"] .key.sm:has(> .bar-label) { padding: 0 4px; }
+.win > .bar[data-fit~="icons"] .bend > .key.sm:has(> .bar-label),
+.win > .bar[data-fit~="icons"] .bend > :not(.popover) > .key.sm:has(> .bar-label) { width: 30px; padding: 0; justify-content: center; }
+/* still short of room ("bare"): such a key keeps the bar's height and the width it had as a small key */
+.win > .bar[data-fit~="bare"] .bend > .key.sm:has(> .bar-label),
+.win > .bar[data-fit~="bare"] .bend > :not(.popover) > .key.sm:has(> .bar-label) { width: 24px; }
 .win > .bar[data-fit~="bare"] { gap: var(--space-2); }
 .win > .bar[data-fit~="bare"] .wm { display: none; }
 .win > .bar[data-fit~="bare"] .bend { gap: 2px; }

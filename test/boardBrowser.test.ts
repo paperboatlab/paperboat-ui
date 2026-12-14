@@ -277,6 +277,26 @@ test("a drag passing over a Board's tab shows that Board", options, async () => 
   assert.equal(await ev<string>(`${tab("Energy")}.getAttribute("aria-selected")`), "true");
 });
 
+test(
+  "the switch never scrolls the page: a fixed part of the scaled view out of sight is clipped",
+  options,
+  async () => {
+    await open();
+    // a part fixed below the window in the view the Board replaces, as Julix's run notch is when it is parked
+    await ev(`(() => { const n = document.createElement("div"); n.id = "parked"; n.style.cssText = "position:fixed;left:0;top:calc(100vh + 400px);width:40px;height:40px";
+    document.querySelector("#switch .board-layer-work .panel").append(n); })()`);
+    const tall = () => ev<number>("document.documentElement.scrollHeight");
+    const before = await tall();
+    await ev("window.board.switch.set(true)");
+    await page.settle();
+    assert.equal(await tall(), before, "on the Board, the page is no taller: the scaled view's fixed part is clipped");
+    await ev("window.board.switch.set(false)");
+    await page.settle();
+    assert.equal(await tall(), before, "back again, the same");
+    await ev('document.getElementById("parked").remove()');
+  },
+);
+
 test("motion on the kit's tokens: glides, the fade, the switch's cross-fade at 98.5%", options, async () => {
   await open();
   const s = await ev<{ p: string; d: string; f: string }>(`(() => { const s = getComputedStyle(${card("figures", "c")});
