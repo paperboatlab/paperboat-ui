@@ -418,7 +418,7 @@ test("a folder's own emoji: Set icon… from its menu, a search, a pick; Reset i
   assert.equal(await ev(`!!${row("Literature")}.querySelector(".pb-icon")`), true, "the folder icon again");
 });
 
-test("the screenshots, light and dark: the band, …, the top, a tooltip, the picker", options, async () => {
+test("the screenshots, light and dark: the band, …, the top, a tooltip, the picker, an unbound host, cuts", options, async () => {
   for (const theme of ["light", "dark"]) {
     await open(`shots-${theme}`, theme);
     await scrollTo(await ev<number>(`${row(`${P}/raw-measurements`)}.offsetTop`));
@@ -448,5 +448,18 @@ test("the screenshots, light and dark: the band, …, the top, a tooltip, the pi
     await sleep(100);
     page.save("FILES_SHOTS", `picker-${theme}`, await page.shot());
     await page.key("Escape");
+    // a host that doesn't bound the tree: the band over the block that scrolls it; cuts of CJK, emoji and siblings
+    await open(`shots-outer-${theme}`, theme, "&outer=1&names=1");
+    await ev(`(() => {
+      const o = document.querySelector(".deep-demo-outer");
+      o.scrollTop += ${row(`${P}/raw-measurements`)}.getBoundingClientRect().top - o.getBoundingClientRect().top + 2;
+      return true;
+    })()`);
+    await sleep(200);
+    page.save("FILES_SHOTS", `outer-band-${theme}`, await page.shot());
+    await ev(`(document.querySelector(".deep-demo-outer").scrollTop = 0, true)`);
+    await ev(`(${row("Literature")}.click(), true)`);
+    await sleep(200);
+    page.save("FILES_SHOTS", `cuts-${theme}`, await page.shot());
   }
 });

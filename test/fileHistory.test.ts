@@ -350,6 +350,28 @@ test("a step of the app's own (Articula's class rename) runs its functions and i
   assert.deepEqual(ran, ["undo", "redo"]);
 });
 
+test("a step of the app's own can word its toasts (Set the icon of Literature)", async () => {
+  const { h } = history(disk({}).ops);
+  const step = {
+    kind: "custom",
+    label: "icon of Literature",
+    done: "Set the icon of Literature",
+    undone: "Took the icon off Literature",
+    undo: async () => {},
+    redo: async () => {},
+  } satisfies FileStep;
+  h.record(step);
+  assert.equal(h.toast(step).title, "Set the icon of Literature");
+  assert.equal(h.label().undo, "Undo icon of Literature");
+  const plain = {
+    kind: "custom",
+    label: "rename of Tank",
+    undo: async () => {},
+    redo: async () => {},
+  } satisfies FileStep;
+  assert.equal(h.toast(plain).title, "Done: rename of Tank");
+});
+
 test("the Files menu's Undo and Redo, named, greyed with why", () => {
   const { h } = history(disk({}).ops);
   const [u, r] = fileStepMenu(h);
