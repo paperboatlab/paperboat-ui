@@ -1,0 +1,17 @@
+/* demo/board.tsx's page: the frames round the Boards (the Boards themselves are the kit's board.css) */
+body { margin: 0; background: var(--surface-ground); color: var(--text); font: var(--size-sm) var(--font-sans); }
+.demo-board { display: grid; gap: 28px; padding: 24px; max-width: 1180px; margin: 0 auto; }
+.demo-board h2 { margin: 0 0 10px; font: 600 var(--size-md) var(--font-display); }
+.demo-board .panel { height: 560px; }
+#instruments .panel { height: 600px; }
+#empty .panel { height: 260px; }
+.demo-figures { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: var(--gutter); }
+.demo-rows { list-style: none; margin: 0; padding: 8px; display: grid; gap: 4px; }
+.demo-rows li { display: grid; padding: 6px 10px; border-radius: var(--radius-md); cursor: grab; user-select: none; }
+.demo-rows li:hover { background: var(--row-hover); }
+.demo-rows small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.demo-switch { display: grid; grid-template-rows: auto 480px; gap: 8px; }
+.demo-switch .panel { height: 100%; }
+.demo-bar { display: flex; justify-content: flex-end; }
+.demo-script { margin: 0; padding: 12px 16px; font: var(--size-xs)/1.6 var(--font-mono); }
+@media (max-width: 640px) { .demo-figures { grid-template-columns: minmax(0, 1fr); } .demo-figures .demo-sources { height: auto; } }

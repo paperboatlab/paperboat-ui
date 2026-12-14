@@ -107,11 +107,14 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  onDragOverTab,
 }: {
   label: string;
   tabs: { value: T; label: ReactNode; count?: string | number }[];
   value: T;
   onChange: (v: T) => void;
+  /** A drag passing over a tab (the Board's tabs while a card is dragged): off unless given. */
+  onDragOverTab?: (v: T) => void;
 }) {
   const { box, mark } = useGlide();
   return (
@@ -125,6 +128,7 @@ export function Tabs<T extends string>({
           aria-selected={t.value === value}
           tabIndex={t.value === value ? 0 : -1}
           onClick={() => onChange(t.value)}
+          onDragEnter={onDragOverTab && (() => onDragOverTab(t.value))}
         >
           {t.label}
           {t.count !== undefined && <small>{t.count}</small>}
