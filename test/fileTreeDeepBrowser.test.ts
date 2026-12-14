@@ -116,6 +116,12 @@ test(
       ),
       true,
     );
+    // a name drawn as a head and a tail reads as two words ("start-h ere.md"): its whole name is its label
+    const split = await ev<[string, string | null][]>(
+      `[...document.querySelectorAll(".nm:has(.nm-tail)")].map((n) => [n.textContent, n.getAttribute("aria-label")])`,
+    );
+    assert.ok(split.length > 0, "a name that fits is drawn as a head and a tail");
+    for (const [text, label] of split) assert.equal(label, text, "the whole name is the label");
     // a shallow tree: no guide lines
     await ev(`(${row("projects")}.click(), true)`); // shut projects: nothing deeper than the top shows
     await sleep(100);
