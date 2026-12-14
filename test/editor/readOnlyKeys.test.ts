@@ -253,6 +253,12 @@ test("standard keys: a read-only file moves and selects with the arrows, and ref
       await chrome.until("Object.keys(window.views).length >= 5 && Object.values(window.views).every(Boolean)"),
     );
     const e = editor(chrome, "standard-ro");
+    // the hint is read out politely and is not a `status` region: an app's own ones stay the only ones in the editor
+    assert.equal(
+      await chrome.ev<string>(`document.querySelector("#standard-ro .pb-readonly-hint").getAttribute("aria-live")`),
+      "polite",
+    );
+    assert.equal(await chrome.ev<number>(`document.querySelectorAll("#standard-ro [role=status]").length`), 0);
     await e.start();
     await e.type(["ArrowRight", "ArrowRight", "ArrowDown"]);
     assert.deepEqual([(await e.seen()).line, (await e.seen()).col], [2, 2]);

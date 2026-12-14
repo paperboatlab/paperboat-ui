@@ -45,7 +45,8 @@ class Hint {
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(view: EditorView) {
     this.chip.className = "pb-readonly-hint";
-    this.chip.setAttribute("role", "status");
+    // read out when it comes on, but no `status` role: an app's own status regions (its tests too) stay the only ones
+    this.chip.setAttribute("aria-live", "polite");
     view.dom.append(this.chip);
   }
   show() {
