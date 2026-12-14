@@ -599,6 +599,18 @@ function Demo() {
               value={'name = "pendulum"\nversion = \n[deps]\nJulixPlot = "6f2a"\n'}
             />
           </div>
+          <div style={{ height: 120, borderTop: "1px solid var(--line)" }}>
+            {/* read-only (an opened example): the keys above move and select in it, the ones that edit say why not */}
+            <Editor
+              key={`readonly-${edKeys}`}
+              ariaLabel="Project.toml, read-only"
+              language={languageFor("Project.toml")}
+              settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }}
+              appTheme={shown}
+              readOnly
+              value={'name = "pendulum"\nversion = "0.1.0"\n[deps]\nJulixPlot = "6f2a"\n'}
+            />
+          </div>
         </Panel>
         <Panel name="Preview tabs" count="click: look · double-click or type: keep">
           <DemoPreview settings={{ ...DEFAULT_EDITOR_SETTINGS, theme: edTheme, keymap: edKeys }} appTheme={shown} />
