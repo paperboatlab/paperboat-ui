@@ -296,7 +296,8 @@ function CutName({ name, cut, className = "nm" }: { name: string; cut?: string; 
     );
   const [head, tail] = splitName(name);
   return (
-    <span className={className}>
+    // two spans read as two words ("start-h ere.md"): the whole name is its label
+    <span className={className} aria-label={tail ? name : undefined}>
       {/* the head gives way to the tail (monospace: its length in ch) */}
       <span className="nm-head" style={tail ? { maxWidth: `calc(100% - ${tail.length}ch)` } : undefined}>
         {head}
