@@ -10,12 +10,14 @@ import type { FileEntry } from "../src/files/index.ts";
 
 const q = new URLSearchParams(location.search);
 
-// `?names=1`: Literature also holds names that measure wide or join (CJK, emoji) and two siblings alike to their end
+// `?names=1`: Literature also holds names that measure wide or join (CJK, emoji), two siblings alike to their end and
+// one with a space where it is cut
 const NAMES: FileEntry[] = [
   "日本語のとても長い名前のノートファイル.md",
   "👨‍👩‍👧‍👦 family 🇫🇷",
   "thermocouple-readings-north-wing-draft.csv",
   "thermocouple-readings-north-wing-final.csv",
+  "script (2).jl", // a space where the name is cut: kept
 ].map((name) => ({ path: `Literature/${name}`, name, depth: 1, kind: "file" }));
 const rows = q.get("names") === "1" ? [DEEP_ROWS[0], ...NAMES, ...DEEP_ROWS.slice(1)] : DEEP_ROWS;
 
