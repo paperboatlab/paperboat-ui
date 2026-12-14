@@ -44,6 +44,7 @@ import { gitGutter } from "./gitGutter.ts";
 import { completionOf } from "./completion.ts";
 import type { Language, Session } from "./language.ts";
 import { paletteOf, themeExtension } from "./themes/index.ts";
+import { readOnlyKeys } from "./readOnly.ts";
 import { keymapMode, saveKey, type EditorSettings } from "./settings.ts";
 import type { DocStates } from "./history.ts";
 
@@ -120,6 +121,8 @@ export type EditorProps = {
   extra?: Extension;
   /** HEAD's copy of this file for the git gutter; null when untracked or outside a repository. */
   base?: string | null;
+  /** The text can be looked at and moved through, never changed: every key that doesn't edit works in each of the keys'
+   *  modes (motions, selections, search, yank, scrolling), the ones that do are stopped with a hint (readOnly.ts). */
   readOnly?: boolean;
   onPos?: (pos: EditorPos) => void;
   onView?: (view: EditorView | null) => void;
@@ -230,7 +233,7 @@ export function Editor({
   const bracketExt = () => (settings.brackets ? [bracketMatching(), closeBrackets()] : []);
   const lintExt = () => (settings.lint ? lintOf(language, session) : []);
   const gitExt = () => (base != null ? gitGutter(base) : []);
-  const readOnlyExt = () => (readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []);
+  const readOnlyExt = () => (readOnly ? readOnlyKeys(settings.keymap) : []);
 
   useEffect(() => {
     const extensions: Extension[] = [
@@ -347,7 +350,7 @@ export function Editor({
   }, [extra]);
   useEffect(() => {
     view.current?.dispatch({ effects: c.readOnly.reconfigure(readOnlyExt()) });
-  }, [readOnly]);
+  }, [readOnly, settings.keymap]); // which keys undo and redo is the mode's
 
   return <div className="pb-editor" ref={host} />;
 }
