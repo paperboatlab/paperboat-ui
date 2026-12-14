@@ -20,8 +20,8 @@ before(async () => {
 after(() => page?.close());
 
 const ev = <T>(expression: string) => page.ev<T>(expression);
-const open = async (keep: string, theme = "light") => {
-  await page.navigate(`${url}?theme=${theme}&keep=${keep}`);
+const open = async (keep: string, theme = "light", more = "") => {
+  await page.navigate(`${url}?theme=${theme}&keep=${keep}${more}`);
   await page.until('document.querySelectorAll("[role=treeitem]").length');
   await ev("document.fonts.ready.then(() => true)");
   await sleep(250);
@@ -105,7 +105,8 @@ test(
       const nm = ${row(FILE)}.querySelector(".nm");
       return { text: nm.textContent, fits: nm.scrollWidth <= nm.clientWidth, label: nm.getAttribute("aria-label") };
     })()`);
-    assert.match(cut.text, /^therm[a-z-]*….csv$/, cut.text);
+    // (its sibling …-raw.csv cuts alike to ther….csv: each keeps a little more of its end, so they read apart)
+    assert.match(cut.text, /^ther[a-z-]*…[a-z-]*\.csv$/, cut.text);
     assert.ok(cut.fits, "it fits");
     assert.equal(cut.label, "thermocouple-calibration-results-final.csv");
     // a name that fits is whole
@@ -185,6 +186,122 @@ test(
       names.some((n) => n.length > 12 && !n.includes("…")),
       "a long name that fits is whole",
     );
+  },
+);
+
+test(
+  "a host that doesn't bound the tree (its panel body scrolls): the band, its padding and Up to follow that",
+  options,
+  async () => {
+    await open("outer", "light", "&outer=1");
+    const sizes = await ev<{ tree: number; rows: number; outer: number }>(`(() => {
+    const t = document.querySelector(".files-tree");
+    return { tree: t.clientHeight, rows: t.scrollHeight, outer: document.querySelector(".deep-demo-outer").clientHeight };
+  })()`);
+    assert.ok(
+      sizes.tree >= sizes.rows && sizes.tree > sizes.outer,
+      `the tree as tall as its rows: ${JSON.stringify(sizes)}`,
+    );
+    assert.equal(await ev(`document.querySelector(".files-tree").classList.contains("outer")`), true);
+    // the block scrolled to the deep rows: the band, at that block's top
+    const scrollOuter = (expr: string) =>
+      ev(`(() => {
+      const o = document.querySelector(".deep-demo-outer");
+      o.scrollTop += (${expr}) - o.getBoundingClientRect().top;
+      return true;
+    })()`);
+    await scrollOuter(`${row(`${P}/raw-measurements`)}.getBoundingClientRect().top + 2`);
+    await sleep(150);
+    const b = await band();
+    assert.ok(b, "the band shows");
+    assert.equal(b?.inner, await under(), "it names the folder of the first row in view under it");
+    const at = await ev<{ band: number; outer: number; pad: string }>(`(() => {
+    const o = document.querySelector(".deep-demo-outer");
+    return { band: document.querySelector(".file-band").getBoundingClientRect().top, outer: o.getBoundingClientRect().top, pad: o.style.scrollPaddingTop };
+  })()`);
+    assert.ok(Math.abs(at.band - at.outer) <= 1, `stuck to the block's top: ${JSON.stringify(at)}`);
+    assert.match(at.pad, /px$/, "the block's scroll padding keeps a revealed row out from under the band");
+    // a crumb: up to its folder, its row just under the band
+    await ev(
+      `([...document.querySelectorAll(".file-band-line:not(.in) .file-crumb:not(.root):not(.more)")].at(-1).click(), true)`,
+    );
+    await sleep(150);
+    const to = (await focused()) ?? "";
+    const where = await ev<{ row: number; band: number; outer: number }>(`(() => ({
+    row: ${row(to)}.getBoundingClientRect().top,
+    band: document.querySelector(".file-band")?.getBoundingClientRect().bottom ?? 0,
+    outer: document.querySelector(".deep-demo-outer").getBoundingClientRect().bottom,
+  }))()`);
+    assert.ok(
+      where.row >= where.band - 1 && where.row < where.outer,
+      `its row under the band, in view: ${JSON.stringify(where)}`,
+    );
+    // the root: back to the top of the tree
+    await scrollOuter(`${row(FILE)}.getBoundingClientRect().top - 60`);
+    await sleep(150);
+    await ev(`(document.querySelector(".file-band .file-crumb.root").click(), true)`);
+    await sleep(150);
+    assert.equal(await ev<number>(`document.querySelector(".deep-demo-outer").scrollTop`), 0);
+    assert.equal(await band(), null);
+  },
+);
+
+test(
+  "the open file is revealed however it was opened: its folders open, its row in view; renames keep folders open",
+  options,
+  async () => {
+    await open("auto", "light", "&outer=1");
+    await ev(`(document.querySelector(".files-collapse").click(), true)`);
+    await sleep(100);
+    assert.deepEqual(await shown(), ["Literature", "projects", "Figures", "archive/2025/q3", "README.md"]);
+    // another file opened by the host (a link, search, back): its folders open and it comes into view
+    const other = `${P}/raw-measurements/thermocouple-array-north/calibration-2026-11-27/fit_drift_model.jl`;
+    await ev(`(window.host.open(${JSON.stringify(other)}), true)`);
+    await sleep(200);
+    assert.ok((await shown()).includes(other), "its row shows");
+    const r = await ev<{ top: number; bottom: number; outTop: number; outBottom: number }>(`(() => {
+    const r = ${row(other)}.getBoundingClientRect(), o = document.querySelector(".deep-demo-outer").getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, outTop: o.top, outBottom: o.bottom };
+  })()`);
+    assert.ok(r.top >= r.outTop && r.bottom <= r.outBottom, `in view: ${JSON.stringify(r)}`);
+    assert.equal(await ev(`document.activeElement?.getAttribute("role")`), null, "the focus stays where it was");
+    // shut by the user afterwards: it stays shut
+    await ev(`(document.querySelector(".files-collapse").click(), true)`);
+    await sleep(150);
+    assert.ok(!(await shown()).includes(other));
+    // a renamed open folder stays open, and the kept state follows it
+    await ev(`(${row("Figures")}.click(), true)`);
+    await sleep(50);
+    await ev(`(window.host.rename("Figures", "Figs"), true)`);
+    await sleep(150);
+    assert.equal(await ev(`${row("Figs")}.getAttribute("aria-expanded")`), "true");
+    const kept = await ev<string[]>(`JSON.parse(localStorage.getItem("pb-tree-open:auto"))`);
+    assert.ok(kept.includes("Figs") && !kept.includes("Figures"), `kept: ${kept}`);
+  },
+);
+
+test(
+  "cuts: the extension kept, siblings told apart, CJK and emoji measured, nothing past the row",
+  options,
+  async () => {
+    await open("names", "light", "&names=1");
+    await ev(`(${row("Literature")}.click(), true)`);
+    await sleep(200);
+    const names = await ev<
+      { path: string; label: string; over: boolean }[]
+    >(`[...document.querySelectorAll("[role=treeitem][data-path^='Literature/']")].map((r) => {
+    const nm = r.querySelector(".nm");
+    return { path: r.dataset.path, label: nm.innerText, over: nm.scrollWidth > nm.clientWidth + 1 };
+  })`);
+    for (const n of names) {
+      assert.ok(!n.over, `${n.label}: within its row`);
+      const ext = n.path.match(/\.[a-z]{1,4}$/)?.[0];
+      if (ext) assert.ok(n.label.endsWith(ext), `${n.label} keeps ${ext}`);
+    }
+    const labels = names.map((n) => n.label);
+    assert.equal(new Set(labels).size, labels.length, `siblings read differently: ${labels}`);
+    const fam = names.find((n) => n.path.includes("family"))!;
+    assert.ok(fam.label.startsWith("👨‍👩‍👧‍👦"), `the joined emoji kept whole: ${fam.label}`);
   },
 );
 

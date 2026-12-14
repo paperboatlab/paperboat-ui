@@ -161,3 +161,32 @@ test("the emoji set: a few hundred, each named, in groups; search by any words o
   assert.equal(findEmoji("").length, EMOJI.length);
   assert.deepEqual(findEmoji("no such thing"), []);
 });
+
+test("cuts by grapheme: a joined emoji or a flag is never split; `more` tells siblings apart", async () => {
+  const { graphemes } = await import("../src/files/tree.ts");
+  assert.deepEqual(graphemes("👨‍👩‍👧‍👦a🇫🇷"), ["👨‍👩‍👧‍👦", "a", "🇫🇷"]);
+  const fam = midCut("👨‍👩‍👧‍👦 family 🇫🇷", 6);
+  assert.ok(fam.startsWith("👨‍👩‍👧‍👦") && fam.endsWith("🇫🇷") && graphemes(fam).length <= 6, fam);
+  for (const n of [3, 4, 6, 9])
+    for (const g of graphemes(midCut("👨‍👩‍👧‍👦 family reunion 🇫🇷 photos", n)))
+      assert.ok(!g.startsWith("‍") && !g.endsWith("‍"), `n ${n}: ${g}`);
+  const a = midCut("thermocouple-readings-north-wing-draft.csv", 9),
+    b = midCut("thermocouple-readings-north-wing-final.csv", 9);
+  assert.equal(a, b, "alike at 9");
+  assert.notEqual(
+    midCut("thermocouple-readings-north-wing-draft.csv", 9, 1),
+    midCut("thermocouple-readings-north-wing-final.csv", 9, 1),
+  );
+  assert.ok(midCut("thermocouple-readings-north-wing-draft.csv", 9, 1).endsWith("t.csv"));
+  assert.equal(midCut("a-long-name.md", 5), "a….md", "the extension kept while a character fits before it");
+});
+
+test("the open folders follow a rename; those gone from the entries are stale, unless their folder isn't listed", async () => {
+  const { movedTurned, staleTurned } = await import("../src/files/tree.ts");
+  const t = new Set(["Research", "Research/Projects", "Other"]);
+  assert.deepEqual([...movedTurned(t, "Research", "R2")].sort(), ["Other", "R2", "R2/Projects"]);
+  assert.equal(movedTurned(t, "None", "X"), t, "the same set when nothing moved");
+  const entries = [{ path: "R2" }, { path: "R2/Projects" }, { path: "Other" }, { path: "Lazy" }];
+  assert.deepEqual(staleTurned(new Set(["Research", "R2", "Lazy/inner", "Other/gone"]), entries), ["Research"]);
+  assert.deepEqual(staleTurned(new Set(["Research"]), []), [], "no entries yet: nothing is stale");
+});

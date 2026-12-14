@@ -32,12 +32,15 @@ import {
   dropTarget,
   type FileEntry,
   holdersOf,
+  movedTurned,
+  staleTurned,
   indentOf,
   isShut,
   keepOpen,
   keptOpen,
   parentsOf,
   reorderOk,
+  graphemes,
   midCut,
   splitName,
   visible,
@@ -103,6 +106,8 @@ export type FileTreeHandle = {
   collapseAll: () => void;
   /** Open the emoji picker under a folder's row (its menu's Set icon…). */
   pickIcon: (entry: FileEntry) => void;
+  /** A rename or move the host made (its undo too): the open folders at or under `from` stay open at `to`. */
+  moved: (from: string, to: string) => void;
 };
 
 /** A folder's Set icon… and, once it has one, Reset icon, for an app's own tree menu (`menu`): next to Rename. */
@@ -256,6 +261,32 @@ const Band = forwardRef<
  * A name drawn to be cut in the middle. Measured (`cut`, from `midCut`): the cut name, the whole one its accessible
  * name. Not yet measured: the head shortens with "…" in CSS and the tail (the extension) stays.
  */
+/** The element that scrolls the tree: the tree itself when its host bounds it, else the nearest ancestor that
+ *  scrolls (a panel body), else the tree. */
+function scrollerOf(el: HTMLElement): HTMLElement {
+  if (el.scrollHeight > el.clientHeight + 1) return el;
+  const view = el.ownerDocument.defaultView;
+  for (let p = el.parentElement; p && view; p = p.parentElement) {
+    const o = view.getComputedStyle(p).overflowY;
+    if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight + 1) return p;
+  }
+  return el;
+}
+
+/** Where the view starts in the tree's own content (its rows' offsetTop): its scrollTop when it scrolls itself, else
+ *  how far its top has scrolled out of the ancestor that scrolls it (0 while it is all below that one's top). */
+function viewTop(el: HTMLElement): number {
+  const s = scrollerOf(el);
+  if (s === el) return el.scrollTop;
+  return Math.max(0, s.getBoundingClientRect().top - el.getBoundingClientRect().top);
+}
+
+/** Scroll the tree's view by `dy` CSS pixels, in whichever element scrolls it. */
+function scrollBy(el: HTMLElement, dy: number) {
+  const s = scrollerOf(el);
+  s.scrollTop = Math.max(0, s.scrollTop + dy);
+}
+
 function CutName({ name, cut, className = "nm" }: { name: string; cut?: string; className?: string }) {
   if (cut)
     return (
@@ -275,33 +306,50 @@ function CutName({ name, cut, className = "nm" }: { name: string; cut?: string; 
   );
 }
 
-// one character's width in a monospace font, by font, once the fonts have loaded
-const charWidths = new Map<string, number>();
-/** The width of one character of `el`'s (monospace) font, in CSS pixels; 0 where nothing is laid out (jsdom). */
-function charWidth(el: Element | null | undefined): number {
-  const doc = el?.ownerDocument;
-  const view = doc?.defaultView;
-  if (!el || !doc || !view) return 0;
+// text widths in the row's own font (CJK, emoji and accents included), by a canvas; 0 where nothing is laid out (jsdom)
+let pen: CanvasRenderingContext2D | null | undefined;
+/** The width of `text` in `el`'s font, in CSS pixels. */
+function textWidth(text: string, el: Element): number {
+  const doc = el.ownerDocument;
+  const view = doc.defaultView;
+  if (!view) return 0;
+  if (pen === undefined) pen = doc.createElement("canvas").getContext?.("2d") ?? null;
   const font = view.getComputedStyle(el).font;
-  const known = charWidths.get(font);
-  if (known) return known;
+  if (pen) {
+    pen.font = font;
+    return pen.measureText(text).width;
+  }
   const m = doc.createElement("span");
   m.style.cssText = "position:absolute;visibility:hidden;white-space:pre;left:0;top:0";
   m.style.font = font;
-  m.textContent = "m".repeat(40);
+  m.textContent = text;
   el.append(m);
-  const w = m.offsetWidth / 40;
+  const w = m.getBoundingClientRect().width;
   m.remove();
-  if (w && (doc.fonts?.status ?? "loaded") === "loaded") charWidths.set(font, w);
   return w;
 }
 
-/** The name as it fits in `room` pixels of `el`'s font: cut in the middle, or undefined when it fits whole. */
-function fitIn(name: string, room: number, el: Element | null | undefined): string | undefined {
-  const ch = charWidth(el);
-  if (!ch || room <= 0) return undefined;
-  const n = Math.floor((room + 0.5) / ch);
-  return name.length > n ? midCut(name, Math.max(2, n)) : undefined;
+/**
+ * The name as it fits in `room` pixels of `el`'s font: cut in the middle (graphemes whole, the extension kept), or
+ * undefined when it fits whole. `more`: the tail longer by that many characters (two siblings told apart).
+ */
+function fitIn(name: string, room: number, el: Element | null | undefined, more = 0): string | undefined {
+  if (!el || room <= 0) return undefined;
+  const fits = (t: string) => textWidth(t, el) <= room - 0.5;
+  if (!more && fits(name)) return undefined;
+  // the longest cut that fits: binary search on its length in characters
+  let lo = 2,
+    hi = graphemes(name).length - (more ? 0 : 1),
+    best = midCut(name, 2, more);
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const t = midCut(name, mid, more);
+    if (fits(t)) {
+      best = t;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  return best === name ? undefined : best;
 }
 
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
@@ -386,6 +434,28 @@ export const FileTree = forwardRef<
     keptFor.current = keep;
     setCollapsed(closed ? new Set([...(keptOpen(keep) ?? []), ...holdersOf(active)]) : new Set());
   }, [keep]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Folders gone from the entries (renamed or deleted elsewhere) leave the turned set, so the kept state and the tree
+  // agree; the last ones dropped are remembered, so a rename the host reports late (`moved`) still carries them.
+  const dropped = useRef<ReadonlySet<string>>(NONE);
+  useEffect(() => {
+    const gone = staleTurned(turned, all);
+    if (!gone.length) return;
+    dropped.current = new Set(gone);
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      for (const p of gone) next.delete(p);
+      return next;
+    });
+  }, [all]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moved = (from: string, to: string) => {
+    const back = movedTurned(dropped.current, from, to);
+    setCollapsed((prev) => {
+      const next = movedTurned(prev, from, to);
+      return back === dropped.current ? next : new Set([...next, ...[...back].filter((p) => !dropped.current.has(p))]);
+    });
+  };
+  const movedRef = useRef(moved);
+  movedRef.current = moved;
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   // the folder whose emoji picker is open, under its row
   const [picking, setPicking] = useState<{ entry: FileEntry; x: number; y: number } | null>(null);
@@ -395,6 +465,17 @@ export const FileTree = forwardRef<
   const dragged = useRef<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const parents = useMemo(() => parentsOf(entries), [entries]);
+  // each row's place among its folder's rows (aria-level, aria-setsize, aria-posinset: the depth is announced)
+  const places = useMemo(() => {
+    const kids = new Map<string, FileEntry[]>();
+    for (const e of entries) {
+      const k = parents.get(e.path)?.path ?? "";
+      kids.set(k, [...(kids.get(k) ?? []), e]);
+    }
+    const out = new Map<string, { at: number; of: number }>();
+    for (const list of kids.values()) list.forEach((e, i) => out.set(e.path, { at: i + 1, of: list.length }));
+    return out;
+  }, [entries, parents]);
   const rows = visible(entries, shut);
   // a row in view past the third level: the narrow indent's guide lines show
   const deep = rows.some((r) => r.depth >= DEEP);
@@ -444,18 +525,36 @@ export const FileTree = forwardRef<
   // the row to scroll into view once it is drawn: at first the open file's (it is revealed, its folders open)
   const showing = useRef<string | null>(active ?? null);
   const focusShown = useRef(false);
-  useEffect(() => {
-    if (!reveal || revealed.current === reveal || !entries.some((e) => e.path === reveal.path)) return;
-    revealed.current = reveal;
+  /** Open the folders down to `path` (those the user shut too). */
+  const openHolders = (path: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
-      for (const f of holdersOf(reveal.path))
+      let changed = false;
+      // the rows holding it (a compact row is one), up from its own folder
+      const holders: string[] = [];
+      for (let f = parents.get(path); f; f = parents.get(f.path)) holders.push(f.path);
+      for (const f of holders)
         if (isShut(f, closed, NONE, next)) {
           if (next.has(f)) next.delete(f);
           else next.add(f);
+          changed = true;
         }
-      return next;
+      return changed ? next : prev;
     });
+  // The open file, however it was opened (a link, search, the graph, back and forward, a new file, a class loaded
+  // after the tree): its folders open and its row comes into view, without the focus, as VS Code's autoReveal
+  // (paperboat-ui#361). Once for each file: a folder the user shuts afterwards stays shut.
+  const autoShown = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!active || autoShown.current === active || !entries.some((e) => e.path === active)) return;
+    autoShown.current = active;
+    openHolders(active);
+    if (showing.current === null) showing.current = active;
+  });
+  useEffect(() => {
+    if (!reveal || revealed.current === reveal || !entries.some((e) => e.path === reveal.path)) return;
+    revealed.current = reveal;
+    openHolders(reveal.path);
     anchor.current = reveal.path;
     setPicked([reveal.path]);
     showing.current = reveal.path;
@@ -478,12 +577,13 @@ export const FileTree = forwardRef<
       openNewMenu: (x, y) => setMenu({ x, y }),
       collapseAll: () => collapseRef.current(),
       pickIcon: (entry) => pickIconRef.current(entry),
+      moved: (from, to) => movedRef.current(from, to),
     }),
     [],
   );
   const collapseAll = () => {
     setCollapsed(closed ? new Set() : new Set(entries.filter((e) => e.kind === "folder").map((e) => e.path)));
-    if (box.current) box.current.scrollTop = 0;
+    if (box.current) scrollBy(box.current, -viewTop(box.current));
   };
   const pickIcon = (entry: FileEntry) => {
     const i = rows.findIndex((r) => r.path === entry.path);
@@ -590,6 +690,7 @@ export const FileTree = forwardRef<
     const el = box.current;
     if (!el) return;
     const els = rowEls();
+    const top = viewTop(el);
     const topRow = (below: number) => {
       // the first row whose bottom is under `below` (rows are in order: a binary search)
       let lo = 0,
@@ -605,8 +706,8 @@ export const FileTree = forwardRef<
       return at < 0 ? undefined : rows[at];
     };
     const shown = bandBox.current?.offsetHeight ?? 0;
-    let chain = bandChain(parents, topRow(el.scrollTop + shown));
-    if (!chain.length && shown) chain = bandChain(parents, topRow(el.scrollTop));
+    let chain = bandChain(parents, topRow(top + shown));
+    if (!chain.length && shown) chain = bandChain(parents, topRow(top));
     setBand((was) => (was.length === chain.length && was.every((f, i) => f.path === chain[i].path) ? was : chain));
   };
   const frame = useRef(0);
@@ -616,6 +717,32 @@ export const FileTree = forwardRef<
     frame.current = window.setTimeout(measure, 16); // a frame's time: once a frame at most while scrolling
   };
   useEffect(() => () => clearTimeout(frame.current), []);
+  // The tree scrolls itself when its host bounds its height; a host that doesn't (the tree as tall as its rows, in a
+  // panel body that scrolls) has an ancestor scroll it. The band, its scroll padding and Up to a folder follow
+  // whichever scrolls (paperboat-ui#361: Malachite's and Julix's Files never showed the band).
+  const [outer, setOuter] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const s = el ? scrollerOf(el) : null;
+    const o = s && s !== el ? s : null;
+    if (o !== outer) setOuter(o);
+  });
+  const onScrollRef = useRef(onScroll);
+  onScrollRef.current = onScroll;
+  useEffect(() => {
+    if (!outer) return;
+    const on = () => onScrollRef.current();
+    outer.addEventListener("scroll", on, { passive: true });
+    return () => outer.removeEventListener("scroll", on);
+  }, [outer]);
+  useEffect(() => {
+    if (!outer) return;
+    const was = outer.style.scrollPaddingTop;
+    outer.style.scrollPaddingTop = bandH ? `${bandH + 4}px` : was;
+    return () => {
+      outer.style.scrollPaddingTop = was;
+    };
+  }, [outer, bandH]);
   // rows came or went (a folder opened, the host's entries): the band again
   useLayoutEffect(measure, [rows.length, entries]); // eslint-disable-line react-hooks/exhaustive-deps
   // the band came or went: its own height changes which row is first in view, so once more
@@ -646,12 +773,35 @@ export const FileTree = forwardRef<
   useLayoutEffect(() => {
     const els = rowEls();
     const next = new Map<string, string>();
+    const room = new Map<string, { nm: Element; w: number }>();
     els.forEach((r, i) => {
       const e = rows[i];
       const nm = r.querySelector(".nm");
-      const cut = e && nm ? fitIn(e.name, nm.clientWidth, nm) : undefined;
+      if (!e || !nm) return;
+      room.set(e.path, { nm, w: nm.clientWidth });
+      const cut = fitIn(e.name, nm.clientWidth, nm);
       if (cut) next.set(e.path, cut);
     });
+    // two rows of one folder never read the same: a longer tail (less head) until they differ, while it fits
+    const byLabel = new Map<string, FileEntry[]>();
+    for (const e of rows) {
+      if (!next.has(e.path)) continue;
+      const k = `${parents.get(e.path)?.path ?? ""}\n${next.get(e.path)}`;
+      byLabel.set(k, [...(byLabel.get(k) ?? []), e]);
+    }
+    for (const same of byLabel.values()) {
+      if (same.length < 2) continue;
+      for (let more = 1; more <= 24; more++) {
+        const cuts = same.map((e) => {
+          const r = room.get(e.path)!;
+          return fitIn(e.name, r.w, r.nm, more) ?? e.name;
+        });
+        if (new Set(cuts).size === cuts.length) {
+          same.forEach((e, i) => next.set(e.path, cuts[i]));
+          break;
+        }
+      }
+    }
     setFit((was) => (was.size === next.size && [...next].every(([p, c]) => was.get(p) === c) ? was : next));
   }, [rows.length, entries, width, deep]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Up to a folder: its row just under the band, chosen and with the focus (a crumb, the hidden folders' menu). */
@@ -662,7 +812,7 @@ export const FileTree = forwardRef<
     if (!el || !row) return;
     // the band the folder would show under: its own holders', when the innermost is deep enough
     const under = bandChain(parents, f).length ? (bandBox.current?.offsetHeight ?? 0) : 0;
-    el.scrollTop = Math.max(0, row.offsetTop - under - 2);
+    scrollBy(el, row.offsetTop - viewTop(el) - under - 2);
     anchor.current = f.path;
     setPicked([f.path]);
     row.focus({ preventScroll: true });
@@ -671,7 +821,7 @@ export const FileTree = forwardRef<
   const toTop = () => {
     const el = box.current;
     if (!el) return;
-    el.scrollTop = 0;
+    scrollBy(el, -viewTop(el));
     focusRow(0);
     measure();
   };
@@ -733,8 +883,8 @@ export const FileTree = forwardRef<
   return (
     <div
       ref={box}
-      className={`files-tree${deep ? " deep" : ""}`}
-      style={bandH ? { scrollPaddingTop: bandH + 4 } : undefined}
+      className={`files-tree${deep ? " deep" : ""}${outer ? " outer" : ""}`}
+      style={bandH && !outer ? { scrollPaddingTop: bandH + 4 } : undefined}
       onScroll={onScroll}
       onPointerLeave={tipOff}
       onPointerDown={tipOff}
@@ -778,6 +928,9 @@ export const FileTree = forwardRef<
               type="button"
               role="treeitem"
               aria-expanded={entry.kind === "folder" ? open : undefined}
+              aria-level={entry.depth + 1}
+              aria-setsize={places.get(entry.path)?.of}
+              aria-posinset={places.get(entry.path)?.at}
               aria-selected={here}
               data-path={entry.path}
               className={`file-row${here ? " on" : ""}${entry.ghost ? " ghost" : ""}${dragging === entry.path ? " dragged" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
@@ -987,12 +1140,13 @@ export const FileTree = forwardRef<
               actions.onDuplicate &&
               menu.entry.kind === "file" &&
               item(labels.duplicate ?? "Duplicate…", () => actions.onDuplicate?.(menu.entry!))}
-            {menu.entry && actions.onDelete && <hr />}
-            {menu.entry && actions.onDelete && item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true)}
             {menu.entry && actions.onCopyPath && <hr />}
             {menu.entry &&
               actions.onCopyPath &&
               item(labels.copyPath ?? "Copy path", () => actions.onCopyPath?.(menu.entry!))}
+            {/* Move to trash last, as in every app's menu */}
+            {menu.entry && actions.onDelete && <hr />}
+            {menu.entry && actions.onDelete && item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true)}
           </div>
         </>
       )}

@@ -78,13 +78,36 @@ export function DemoDeepFolders({
   keep = "demo-deep-folders",
   told,
   height = 420,
+  outer = false,
+  host,
+  entries = DEEP_ROWS,
 }: {
   keep?: string;
   told?: (said: string) => void;
   height?: number;
+  /** The tree in a block that scrolls it (a panel body that doesn't bound it): the band follows that one. */
+  outer?: boolean;
+  /** The hub's rows (the deep hub by default). */
+  entries?: FileEntry[];
+  /** What a host does to the tree: open another file, rename a folder (its rows and `moved`). */
+  host?: (api: { open: (path: string) => void; rename: (from: string, to: string) => void }) => void;
 }) {
   const tree = useRef<FileTreeHandle>(null);
-  const [rows, setRows] = useState(DEEP_ROWS);
+  const [rows, setRows] = useState(entries);
+  const [active, setActive] = useState(DEEP_OPEN);
+  host?.({
+    open: setActive,
+    rename: (from, to) => {
+      setRows((r) =>
+        r.map((e) =>
+          e.path === from || e.path.startsWith(`${from}/`)
+            ? { ...e, path: to + e.path.slice(from.length), ...(e.path === from ? { name: to.split("/").pop()! } : {}) }
+            : e,
+        ),
+      );
+      tree.current?.moved(from, to);
+    },
+  });
   const [said, setSaid] = useState("Scroll, or ← and Backspace");
   const say = (s: string) => {
     setSaid(s);
@@ -94,6 +117,28 @@ export function DemoDeepFolders({
     setRows((r) => r.map((e) => (e.path === entry.path ? { ...e, icon } : e)));
     say(icon ? `Icon of ${entry.path}: ${icon}` : `Icon of ${entry.path} reset`);
   };
+  const treeEl = (
+    <FileTree
+      ref={tree}
+      entries={rows}
+      active={active}
+      keep={keep}
+      rootName="thermal-lab"
+      ariaLabel="Files in thermal-lab"
+      actions={{
+        onOpen: (e) => say(`Opened ${e.path}`),
+        onDelete: (e) => say(`Delete ${e.path}`),
+        onRename: (e) => say(`Rename ${e.path}`),
+        onSetIcon: setIcon,
+      }}
+      menu={(e) => [
+        { id: "rename", label: "Rename…", run: () => say(`Rename ${e?.path}`) },
+        ...folderIconItems(e, tree.current, setIcon),
+        "-",
+        { id: "trash", label: "Move to trash", shortcut: "Del", run: () => say(`Delete ${e?.path}`) },
+      ]}
+    />
+  );
   return (
     <div className="files-panel deep-demo" style={{ width: 240, height, flex: "none" }}>
       <div className="files-head">
@@ -101,26 +146,13 @@ export function DemoDeepFolders({
         <span style={{ marginLeft: "auto" }} />
         <CollapseAllKey onClick={() => tree.current?.collapseAll()} />
       </div>
-      <FileTree
-        ref={tree}
-        entries={rows}
-        active={DEEP_OPEN}
-        keep={keep}
-        rootName="thermal-lab"
-        ariaLabel="Files in thermal-lab"
-        actions={{
-          onOpen: (e) => say(`Opened ${e.path}`),
-          onDelete: (e) => say(`Delete ${e.path}`),
-          onRename: (e) => say(`Rename ${e.path}`),
-          onSetIcon: setIcon,
-        }}
-        menu={(e) => [
-          { id: "rename", label: "Rename…", run: () => say(`Rename ${e?.path}`) },
-          ...folderIconItems(e, tree.current, setIcon),
-          "-",
-          { id: "trash", label: "Move to trash", shortcut: "Del", run: () => say(`Delete ${e?.path}`) },
-        ]}
-      />
+      {outer ? (
+        <div className="deep-demo-outer" style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+          <div>{treeEl}</div>
+        </div>
+      ) : (
+        treeEl
+      )}
       <p className="files-foot">{said}</p>
     </div>
   );

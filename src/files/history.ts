@@ -25,7 +25,15 @@ export type FileStep =
   | { kind: "move"; items: Moved[]; carried?: { moved?: Moved[]; copied?: Made[] } }
   | { kind: "trash"; items: Trashed[] }
   /** A step the app runs itself (Articula's class rename: not a file move), named by `label` ("rename of Tank"). */
-  | { kind: "custom"; label: string; undo: () => Promise<void>; redo: () => Promise<void> };
+  | {
+      kind: "custom";
+      label: string;
+      undo: () => Promise<void>;
+      redo: () => Promise<void>;
+      /** Its toasts' own words, done and undone ("Set the icon of Literature"); else "Done: <label>". */
+      done?: string;
+      undone?: string;
+    };
 
 /** Why the server refused: something is in the way (the step stays, to try again), the file or its trash entry is
  *  gone (the step is dropped), or the server's usual refusal (a read-only folder, inside `.malachite/`). */
@@ -100,7 +108,7 @@ export function stepLabel(step: FileStep): string {
 function doneNews(step: FileStep, changed = false): ToastNews {
   switch (step.kind) {
     case "custom":
-      return kitToast("kit.msg.step-done", { step: step.label });
+      return { ...kitToast("kit.msg.step-done", { step: step.label }), ...(step.done ? { title: step.done } : {}) };
     case "trash":
       if (changed) return kitToast("kit.msg.trashed-changed", { what: subject(step), since: "the undo" });
       return kitToast("kit.msg.trashed", {
@@ -134,7 +142,10 @@ function doneNews(step: FileStep, changed = false): ToastNews {
 function undoneNews(step: FileStep, changed: boolean): ToastNews {
   switch (step.kind) {
     case "custom":
-      return kitToast("kit.msg.step-undone", { step: step.label });
+      return {
+        ...kitToast("kit.msg.step-undone", { step: step.label }),
+        ...(step.undone ? { title: step.undone } : {}),
+      };
     case "trash":
       return kitToast("kit.msg.restored", {
         what: subject(step),
