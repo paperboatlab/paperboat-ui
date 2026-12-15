@@ -60,13 +60,18 @@ const present = (abs) => {
 /** `p` is `dir` or inside it (a `dir` of `/` holds every absolute path). @param {string} p @param {string} dir */
 const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
+/** A path as the disk holds it: links followed and, on a case-insensitive disk (macOS's, Windows'), each name in the
+ *  case it has there, so `.JULIX/trash` is `.julix/trash` and can't slip past a check for the trash. Node's own
+ *  `realpathSync` keeps the case it was given. @param {string} p */
+const onDisk = (p) => fs.realpathSync.native(p);
+
 /** Where a write at `abs` lands: the real path of its deepest existing parent, with the rest after it (the last part
  *  itself isn't followed: a symlink there is moved as the link). @param {string} abs */
 function landing(abs) {
   const rest = [path.basename(abs)];
   for (let dir = path.dirname(abs); ; ) {
     try {
-      return path.join(fs.realpathSync(dir), ...rest);
+      return path.join(onDisk(dir), ...rest);
     } catch {
       /* not there yet: one up */
     }
@@ -79,7 +84,7 @@ function landing(abs) {
 /** A folder's real path, or where it would land while it doesn't exist. @param {string} dir */
 const real = (dir) => {
   try {
-    return fs.realpathSync(dir);
+    return onDisk(dir);
   } catch {
     return landing(dir);
   }

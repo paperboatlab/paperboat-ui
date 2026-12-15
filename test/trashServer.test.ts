@@ -24,6 +24,13 @@ function folder(files: Record<string, string>) {
     done: () => fs.rmSync(root, { recursive: true, force: true }),
   };
 }
+/** Whether the disk the tests write to is case-insensitive (macOS's, by default): A.jl is a.jl there. */
+const caseInsensitive = (() => {
+  const f = folder({ "case.jl": "" });
+  const yes = f.has("CASE.jl");
+  f.done();
+  return yes;
+})();
 const reason = (f: () => unknown) => {
   try {
     f();
@@ -248,11 +255,40 @@ test("a move: a broken symlink in the way is taken, a folder into itself is refu
   assert.equal(reason(() => moveChecked(f.root, "a.jl", "b.jl"))?.[0], "taken");
   assert.equal(reason(() => moveChecked(f.root, "d", "d/e/d"))?.[0], "refused");
   fs.rmSync(path.join(f.root, "b.jl"));
-  fs.linkSync(path.join(f.root, "a.jl"), path.join(f.root, "A.jl")); // the same file, as a case-insensitive disk sees A.jl
+  // the same file under two names: a case-insensitive disk (macOS's) sees A.jl as a.jl already, another is shown it
+  if (!caseInsensitive) fs.linkSync(path.join(f.root, "a.jl"), path.join(f.root, "A.jl"));
   assert.equal(
     reason(() => moveChecked(f.root, "a.jl", "A.jl")),
     null,
   );
+  f.done();
+});
+
+test("a case-insensitive disk: the trash in another case is still the trash, so nothing goes into it and emptying it loses nothing", {
+  skip: !caseInsensitive && "the disk here tells A.jl from a.jl (it runs on macOS's)",
+}, () => {
+  const f = folder({ "a.jl": "a", "b.jl": "b", "c.jl": "c" });
+  const r = f.trash.put("a.jl");
+  // a move into an entry, named in another case: it would sit in that entry and go when the trash is emptied
+  assert.equal(reason(() => f.trash.move("b.jl", `.JULIX/trash/${r.id}/b.jl`))?.[0], "refused");
+  assert.equal(reason(() => f.trash.move("b.jl", `.julix/TRASH/${r.id}/b.jl`))?.[0], "refused");
+  assert.equal(
+    reason(() => moveChecked(f.root, "b.jl", ".Julix/Trash/b.jl", undefined, [f.trash.dir]))?.[0],
+    "refused",
+  );
+  const c = f.trash.put("c.jl");
+  assert.equal(reason(() => f.trash.restore(c.id, `.JULIX/trash/${r.id}/c.jl`))?.[0], "refused");
+  assert.equal(reason(() => f.trash.put(".JULIX/trash"))?.[0], "refused");
+  assert.equal(reason(() => f.trash.put(`.JULIX/trash/${r.id}/a.jl`))?.[0], "refused");
+  f.trash.purge();
+  assert.equal(f.read("b.jl"), "b", "b.jl never went into the trash");
+  assert.deepEqual(fs.readdirSync(path.join(f.root, ".julix/trash")), []);
+  // a newcomer in another case is still a newcomer: the restored file goes beside it, neither is overwritten
+  const b = f.trash.put("b.jl");
+  fs.writeFileSync(path.join(f.root, "B.jl"), "new");
+  assert.equal(f.trash.restore(b.id).path, "b (restored).jl");
+  assert.equal(f.read("B.jl"), "new");
+  assert.equal(f.read("b (restored).jl"), "b");
   f.done();
 });
 
