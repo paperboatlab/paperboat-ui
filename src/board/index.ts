@@ -9,6 +9,8 @@ export { BoardSwitch, BoardTabs, boardTabs } from "./BoardTabs.tsx";
 export {
   CELLS,
   DEFAULT_COLUMNS,
+  MAX_COLUMNS,
+  MAX_ROW,
   SIZES,
   SIZE_LABEL,
   addDecoration,
@@ -20,6 +22,7 @@ export {
   dropCell,
   editDecoration,
   freshTabName,
+  gridColumns,
   layoutOf,
   moveDecoration,
   moveInstrument,

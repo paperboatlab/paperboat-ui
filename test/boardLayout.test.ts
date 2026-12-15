@@ -2,7 +2,7 @@
 // settings, the automatic order, tabs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrange, layoutOf, readLayout, setSettings } from "../src/board/layout.ts";
+import { arrange, gridColumns, layoutOf, MAX_COLUMNS, MAX_ROW, readLayout, setSettings } from "../src/board/layout.ts";
 
 test("an instrument's settings live in the layout and survive arrange → layoutOf", () => {
   const monitors = { sc: { kind: "x", size: "large" as const, x: 0, y: 0 }, g: { kind: "y", x: 0, y: 100 } };
@@ -165,6 +165,13 @@ test("readLayout (#397): a saved layout reads as it is; what the grid can't plac
   };
   assert.deepEqual(readLayout(ok), ok, "what it doesn't know is left be");
   assert.deepEqual(readLayout({}), {}, "an empty layout is the automatic one");
+  // a place off the grid (a ghost's) or a count of columns is a number, whatever its value: flows saved so read
+  for (const odd of [
+    { instruments: [{ block: "ghost", at: [-5, 999] }], later: true },
+    { columns: 0 },
+    { columns: 2.5 },
+  ])
+    assert.deepEqual(readLayout(odd), odd);
   for (const bad of [
     undefined,
     null,
@@ -179,12 +186,8 @@ test("readLayout (#397): a saved layout reads as it is; what the grid can't plac
     { instruments: [{ block: "time", span: [1.5, 1] }] },
     { instruments: [{ block: "time", at: "0,0" }] },
     { instruments: [{ block: "time", at: [0] }] },
-    { instruments: [{ block: "time", at: [1.5, 0] }] },
-    { instruments: [{ block: "time", at: [-1, 0] }] },
     { instruments: [{ block: "time", settings: [] }] },
     { columns: "6" },
-    { columns: 0 },
-    { columns: 2.5 },
     { tabs: [1] },
     { decorations: [null] },
     { decorations: [{ kind: "blob", at: [0, 0] }] },
@@ -193,4 +196,79 @@ test("readLayout (#397): a saved layout reads as it is; what the grid can't plac
     { decorations: "x" },
   ])
     assert.equal(readLayout(bad), null, JSON.stringify(bad));
+});
+
+test("a saved place off the grid is held to it where it is used: whole cells, inside the columns, a row from 0 to a limit", () => {
+  const cards = {
+    a: { kind: "x", size: "compact" as const, x: 0, y: 0 },
+    b: { kind: "x", size: "compact" as const, x: 1, y: 0 },
+  };
+  const at = (layout: unknown, block = "a") => {
+    const l = arrange(cards, layout as never, 6);
+    const p = l.instruments.find((i) => i.block === block)!;
+    return [p.col, p.row];
+  };
+  const one = (a: [number, number]) => ({ instruments: [{ block: "a", at: a }] });
+  assert.deepEqual(at(one([-5, 999])), [0, MAX_ROW], "left of the grid, and a row past the limit");
+  assert.deepEqual(at(one([1.5, 0])), [1, 0], "a cell is whole");
+  assert.deepEqual(at(one([0, 1.9])), [0, 1]);
+  assert.deepEqual(at(one([99, 0])), [5, 0], "inside the columns");
+  assert.deepEqual(at(one([0, 1e15])), [0, MAX_ROW], "a huge row is no endless search or giant grid");
+  assert.deepEqual(at(one([0, -3])), [0, 0], "a row is 0 or more");
+  // the layout itself stays as it was saved until it is edited
+  const saved = one([-5, 999]);
+  arrange(cards, saved as never, 6);
+  assert.deepEqual(saved.instruments[0].at, [-5, 999]);
+  // a card it displaces still finds a free spot
+  const two = {
+    instruments: [
+      { block: "a", at: [-5, 999] },
+      { block: "b", at: [-5, 999] },
+    ],
+  };
+  const placed = arrange(cards, two as never, 6).instruments;
+  assert.equal(new Set(placed.map((p) => `${p.col},${p.row}`)).size, 2, "two cards, two places");
+  // a label
+  const deco = (a: [number, number]) =>
+    arrange(cards, { decorations: [{ kind: "label", text: "t", at: a, span: [2, 1] }] } as never, 6).decorations[0];
+  for (const [place, want] of [
+    [
+      [-5, 999],
+      [0, MAX_ROW],
+    ],
+    [
+      [1.5, 0],
+      [1, 0],
+    ],
+    [
+      [99, 0],
+      [4, 0],
+    ],
+    [
+      [0, 1e15],
+      [0, MAX_ROW],
+    ],
+  ] as const)
+    assert.deepEqual([deco([...place]).col, deco([...place]).row], want, `a label at ${place}`);
+  // a section and a rule too
+  const rule = arrange(cards, { decorations: [{ kind: "hline", at: [-3, 1.5], span: 6 }] } as never, 6).decorations[0];
+  assert.deepEqual([rule.col, rule.row], [0, 1]);
+});
+
+test("a saved count of columns that is no count (0, less, not whole, huge) never reaches the grid", () => {
+  const cards = { a: { kind: "x", size: "compact" as const, x: 0, y: 0 } };
+  assert.equal(gridColumns(0), 6, "0 is no count: the default");
+  assert.equal(gridColumns(-4), 6);
+  assert.equal(gridColumns(Number.NaN), 6);
+  assert.equal(gridColumns(undefined), 6);
+  assert.equal(gridColumns(2.5), 2);
+  assert.equal(gridColumns(1e9), MAX_COLUMNS);
+  for (const columns of [0, -2, 2.5, 1e9, Number.NaN]) {
+    const a = arrange(cards, { columns } as never, columns);
+    assert.ok(
+      Number.isInteger(a.columns) && a.columns >= 1 && a.columns <= MAX_COLUMNS,
+      `columns ${columns} -> ${a.columns}`,
+    );
+    assert.ok(a.instruments.every((p) => p.col + p.w <= a.columns && p.col >= 0));
+  }
 });

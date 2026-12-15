@@ -24,7 +24,7 @@ import { Key, RemoveKey } from "../controls/Key.tsx";
 import { Segmented } from "../controls/controls.tsx";
 import {
   CELLS,
-  DEFAULT_COLUMNS,
+  gridColumns,
   SIZES,
   SIZE_LABEL,
   addDecoration,
@@ -241,7 +241,8 @@ function EditText({
 
 /** The columns a Board of `width` px shows of a layout made for `configured`: fewer when its cells would be narrower
  *  than 96 px. */
-export function fitColumns(width: number, configured: number, padding = 32): number {
+export function fitColumns(width: number, asked: number, padding = 32): number {
+  const configured = gridColumns(asked);
   return width ? Math.max(1, Math.min(configured, Math.floor((width - padding + GAP) / (MIN_CELL + GAP)))) : configured;
 }
 
@@ -278,7 +279,7 @@ export function Board<C extends BoardCard>({
     setWidth(el.clientWidth);
     return () => watch.disconnect();
   }, []);
-  const configured = layout?.columns ?? DEFAULT_COLUMNS;
+  const configured = gridColumns(layout?.columns);
   const columns = fitColumns(width, configured);
   const arranged = useMemo(() => arrangeLayout(cards, layout, columns), [cards, layout, columns]);
   const { tabs } = arranged;
