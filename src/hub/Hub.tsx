@@ -601,6 +601,7 @@ function Nested({
         className={`file-row${e.path === active ? " on" : ""}`}
         style={{ paddingLeft: 8 + depth * 14 }}
         title={e.path}
+        data-path={e.path}
         onClick={() => onPick(e)}
         onKeyDown={(k) => {
           if (kids && (k.key === "ArrowRight" || k.key === "ArrowLeft")) {
@@ -651,8 +652,24 @@ function Nested({
       </button>
     );
   };
+  // the rows as drawn, for ↑ ↓ Home End: the focus goes there and picks it, so Enter opens what it is on (FileTree's way)
+  const drawn = [
+    ...g.parents.flatMap(({ entry, children }) => [entry, ...(shut.has(entry.path) ? [] : children)]),
+    ...g.orphans,
+  ];
+  const go = (k: KeyboardEvent<HTMLElement>) => {
+    const to = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[k.key];
+    if (to === undefined || k.altKey || k.ctrlKey || k.metaKey || k.shiftKey || !drawn.length) return;
+    k.preventDefault();
+    const at = drawn.findIndex((e) => e.path === (document.activeElement as HTMLElement | null)?.dataset.path);
+    const next = drawn[Math.max(0, Math.min(drawn.length - 1, at < 0 ? (to > 0 ? 0 : drawn.length - 1) : at + to))];
+    onPick(next);
+    for (const b of k.currentTarget.querySelectorAll<HTMLElement>("[data-path]"))
+      if (b.dataset.path === next.path) b.focus();
+  };
   return (
-    <div className="files-tree" role="tree" aria-label="By parent">
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the rows are buttons; this only carries the arrow keys between them
+    <div className="files-tree" role="tree" aria-label="By parent" onKeyDown={go}>
       {!g.parents.length && !g.orphans.length && <p className="files-empty">{empty}</p>}
       {g.parents.map(({ entry, children }) => [
         row(entry, 0, children.length),
