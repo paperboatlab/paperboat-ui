@@ -247,3 +247,41 @@ test("Ctrl ` (the Console) takes Control on a Mac, where ⌘ ` is the system's n
   assert.equal(ariaShortcut("Ctrl Shift K", true), "Meta+Shift+K");
   assert.equal(describe("Ctrl ,", true), "⌘ ,");
 });
+
+test("the Console key is the physical backtick key too: a dead key (U.S. International, Linux compose) still opens it", async () => {
+  const { chordMatches, keyAction } = await import("../src/commands/commands.ts");
+  const ev = (m: Record<string, unknown>) => ({
+    key: "`",
+    code: "Backquote",
+    ctrlKey: true,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...m,
+  });
+  const CONSOLE = { key: "`", ctrl: true };
+  for (const mac of [true, false]) {
+    const where = mac ? "on a Mac" : "on Linux and Windows";
+    assert.equal(chordMatches(CONSOLE, ev({ key: "Dead" }), mac), true, `a dead backtick ${where}`);
+    assert.equal(chordMatches(CONSOLE, ev({ key: "`" }), mac), true, `the character ${where}`);
+    // a layout with no backtick: the key at that place types something else (or Process under an input method)
+    for (const key of ["ù", "<", "ё", "²", "Process"])
+      assert.equal(chordMatches(CONSOLE, ev({ key }), mac), true, `${key} at the Backquote place ${where}`);
+    assert.equal(chordMatches(CONSOLE, ev({ key: "1", code: "Digit1" }), mac), false, `another key ${where}`);
+    assert.equal(chordMatches(CONSOLE, ev({ key: "Dead", code: "Quote" }), mac), false, `another dead key ${where}`);
+    assert.equal(chordMatches(CONSOLE, ev({ key: "Dead", shiftKey: true }), mac), false, `Shift ${where}`);
+  }
+  assert.equal(
+    chordMatches(CONSOLE, ev({ key: "Dead", ctrlKey: false, metaKey: true }), true),
+    false,
+    "⌘ ` stays the system's",
+  );
+  assert.equal(chordMatches(CONSOLE, ev({ key: "Dead", ctrlKey: false }), false), false, "no Ctrl, no Console");
+  // an event with no `code` (an old test, a synthetic one) still goes by its character
+  assert.equal(
+    chordMatches(CONSOLE, { key: "`", ctrlKey: true, metaKey: false, altKey: false, shiftKey: false }, true),
+    true,
+  );
+  const run = { id: "console", label: "Console", chord: CONSOLE, run() {} } as never;
+  assert.equal(keyAction([run], ev({ key: "Dead" })).run, run);
+});
