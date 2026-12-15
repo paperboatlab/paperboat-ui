@@ -6,7 +6,7 @@
 // it in with `useScreenshot`: its commands go in the app's registry and its element in the tree; the app only says how
 // to write files (`save`) and, if it can, how Shots would open the same view (`setup`). screenshotModel.ts is its pure half.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { describe as describeKeys, type Command } from "../commands/commands.ts";
+import { commandKey, describe as describeKeys, type Command } from "../commands/commands.ts";
 import { Segmented, Switch } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
@@ -584,7 +584,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
   useEffect(() => {
     if (!open || saving) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+      if (!commandKey(e) || e.altKey || e.shiftKey) return;
       const k = e.key.toLowerCase();
       const t = e.target as HTMLElement | null;
       const field = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA");

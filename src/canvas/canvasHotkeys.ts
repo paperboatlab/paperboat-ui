@@ -3,7 +3,7 @@
 // side panel lying over the main view (Panel.tsx folds it).
 
 import { useEffect, useRef } from "react";
-import { keyOf, ownKeys, typing } from "../commands/commands.ts";
+import { commandKey, keyOf, ownKeys, typing } from "../commands/commands.ts";
 import { panelOverlayOpen } from "../layout/panelFit.ts";
 
 export interface CanvasHotkeyHandlers {
@@ -33,7 +33,7 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
       const t = e.target as HTMLElement | null;
       if (typing(t) || ownKeys(t)) return;
 
-      const ctrl = e.ctrlKey || e.metaKey;
+      const ctrl = commandKey(e);
       const alt = e.altKey;
       const shift = e.shiftKey;
       const key = e.key.toLowerCase();

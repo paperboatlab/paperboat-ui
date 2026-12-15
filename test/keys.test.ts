@@ -185,3 +185,39 @@ test("no key label in the kit spells Ctrl itself: each goes through describe", (
   }
   assert.deepEqual(found, []);
 });
+
+test("a command chord takes ⌘ on a Mac, never Control: Control A, E, K, D stay the text field's (paperboat-ui#243)", async () => {
+  const { chordMatches, commandKey, SEARCH_CHORD } = await import("../src/commands/commands.ts");
+  const ev = (key: string, m: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {}) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...m,
+  });
+  // a Mac: ⌘ K opens the search; Control K deletes to the line's end instead, and ⌘ with Control is neither
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { metaKey: true }), true), true);
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }), true), false);
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true, metaKey: true }), true), false);
+  for (const k of ["a", "e", "d", "f", "b", "n", "p", "t"])
+    assert.equal(chordMatches({ key: k, ctrl: true }, ev(k, { ctrlKey: true }), true), false, `Control ${k}`);
+  // a chord without the command key takes neither Control nor ⌘ held with it
+  assert.equal(chordMatches({ key: "s", alt: true }, ev("s", { altKey: true, ctrlKey: true }), true), false);
+  assert.equal(chordMatches({ key: "f5" }, ev("f5"), true), true);
+  // Linux and Windows as they were: Ctrl, and ⌘ (the Super key) too
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }), false), true);
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { metaKey: true }), false), true);
+  assert.equal(commandKey({ ctrlKey: true }, true), false);
+  assert.equal(commandKey({ metaKey: true }, true), true);
+  assert.equal(commandKey({ ctrlKey: true }, false), true);
+  // the page's own Mac: what a Paperboat window says
+  assert.equal(
+    inWindow("darwin", () => chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }))),
+    false,
+  );
+  assert.equal(
+    inWindow("linux", () => chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }))),
+    true,
+  );
+});

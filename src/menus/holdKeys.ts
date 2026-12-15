@@ -5,6 +5,7 @@
 // - `holdKeys`: a moment the keys have nowhere right to go yet (Malachite's New note, QA N1: the name asked, the note on
 //   its way, the old note's editor taking the focus back meanwhile). What is typed is kept, and given to whatever has
 //   the focus once the app says it's ready (the new note), never to what had it before.
+import { commandKey } from "../commands/keys.ts";
 
 type Hold = { key(e: Event): void; press(e: Event): void };
 /** The window's holds (`holdWindow`), the first in charge. */
@@ -48,8 +49,7 @@ const stop = (e: Event) => {
   e.preventDefault();
   e.stopImmediatePropagation();
 };
-const isReload = (e: KeyboardEvent) =>
-  e.key === "F5" || ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "r");
+const isReload = (e: KeyboardEvent) => e.key === "F5" || (commandKey(e) && !e.altKey && e.key.toLowerCase() === "r");
 
 /** The kit's own listeners on the window, in the capture phase, added once as the kit is first loaded: so they come
  *  before any the page adds later, even in the capture phase on the window too (useFocusMode's Ctrl Shift F, an app's

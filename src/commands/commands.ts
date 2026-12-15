@@ -6,12 +6,12 @@ import { useEffect, useRef } from "react";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import type { IconName } from "../icons/iconSet.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import type { Chord } from "./keys.ts";
+import { commandKey, onMac, type Chord } from "./keys.ts";
 
 /** A menu: an app names its own (`{ id: "file", label: "File" }`), in the order they appear. */
 export type Menu = { id: string; label: string };
 
-export { ariaShortcut, describe, macKeys, onMac, type Chord } from "./keys.ts";
+export { ariaShortcut, commandKey, describe, macKeys, onMac, type Chord } from "./keys.ts";
 
 export type Command = {
   id: string;
@@ -196,10 +196,12 @@ export const keyAt = (code = ""): string | null =>
 export const keyOf = (e: { key: string; code?: string }, alt: boolean): string =>
   /^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : (alt && keyAt(e.code)) || e.key.toLowerCase();
 
-export function chordMatches(c: Chord, e: KeyLike): boolean {
+/** Whether a key is the chord: its `ctrl` is the command key (`commandKey`: ⌘ on a Mac, where Control is the text
+ *  fields' own), and a chord without it takes neither Ctrl nor ⌘. */
+export function chordMatches(c: Chord, e: KeyLike, mac = onMac()): boolean {
   return (
     keyOf(e, !!c.alt) === c.key &&
-    (e.ctrlKey || e.metaKey) === !!c.ctrl &&
+    (c.ctrl ? commandKey(e, mac) : !e.ctrlKey && !e.metaKey) &&
     e.altKey === !!c.alt &&
     e.shiftKey === !!c.shift
   );

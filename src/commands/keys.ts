@@ -16,6 +16,11 @@ export function onMac(): boolean {
   return /mac|iphone|ipad/i.test(n?.userAgentData?.platform || n?.platform || "");
 }
 
+/** Whether a key event holds the command key: Ctrl, or ⌘ on a Mac (paperboat-ui#243). On a Mac Control is the
+ *  text fields' own (Control A, E, K, D, F, B…), so it never runs a command there, and ⌘ with Control isn't one either. */
+export const commandKey = (e: { ctrlKey?: boolean; metaKey?: boolean }, mac = onMac()): boolean =>
+  mac ? !!e.metaKey && !e.ctrlKey : !!(e.ctrlKey || e.metaKey);
+
 /** The same key on a Mac: Ctrl is ⌘, Alt is Option ("Ctrl Shift Z" → "⌘ Shift Z"). */
 export const macKeys = (keys: string): string =>
   keys

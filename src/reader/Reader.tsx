@@ -31,6 +31,7 @@ import {
   type ReaderDocs,
   type ReaderMargin,
 } from "./readerModel.ts";
+import { commandKey } from "../commands/keys.ts";
 
 export function Reader({
   contents,
@@ -120,8 +121,7 @@ export function Reader({
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b" || e.defaultPrevented)
-        return;
+      if (!commandKey(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b" || e.defaultPrevented) return;
       e.preventDefault();
       latest.current.fit.toggle("contents");
     };
