@@ -79,9 +79,11 @@ export function ImageEditor({
 
   const frame = useMemo<ShotFrame>(() => ({ theme: showingTheme(), image: shown, boxes: {}, parts: [] }), [shown]);
   const drawn = (m: Mark[]) =>
-    placeMarks({ version: 1, app: who, name: "picture", size: dim, themes: [], out: ".", steps: [], marks: m } as Scene, new Map(), arrowGap()).flatMap(
-      (p) => (p.drawn ? [p.drawn] : []),
-    );
+    placeMarks(
+      { version: 1, app: who, name: "picture", size: dim, themes: [], out: ".", steps: [], marks: m } as Scene,
+      new Map(),
+      arrowGap(),
+    ).flatMap((p) => (p.drawn ? [p.drawn] : []));
 
   const rotate = (by: 90 | -90) =>
     setH((x) =>

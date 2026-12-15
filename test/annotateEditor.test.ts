@@ -29,7 +29,7 @@ const parts: Suggestion[] = [
 test("the tool strip: Shots' tools and keys, in order", () => {
   assert.deepEqual(
     TOOLS.map((t) => `${t.label} ${t.key}`),
-    ["Select V", "Focus F", "Number N", "Letter L", "Arrow A", "Box B", "Text T", "Redact R", "Crop C"],
+    ["Select V", "Focus F", "Number N", "Letter L", "Arrow A", "Box B", "Text T", "Redact R", "Crop C", "Pen P"],
   );
   assert.equal(toolForKey("n"), "number");
   assert.equal(toolForKey("z"), undefined);

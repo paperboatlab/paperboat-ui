@@ -22,7 +22,8 @@ import {
   markScaleFor,
   markWhere,
   moveMark,
-  partUnder,
+  partAt,
+  hoversParts,
   PEN,
   place,
   putOnPart,
@@ -239,7 +240,7 @@ export function AnnotateEditor({
       if (m) setLive(m.base.map((x, j) => (j === m.i ? moveMark(x, p[0] - path[0][0], p[1] - path[0][1]) : x)));
       else if (rehome < 0 && dragged(next)) setLive(place(mode, marks, tool, next, gesture).marks);
     }
-    setHover(tool === "select" && rehome < 0 ? null : partUnder(mode, frame.parts, p));
+    setHover(hoversParts(mode, tool) || rehome >= 0 ? partAt(frame.parts, p) : null);
   };
   const up = (e: ReactPointerEvent) => {
     if (!path) return;
@@ -258,7 +259,7 @@ export function AnnotateEditor({
       return;
     }
     if (rehome >= 0) {
-      const part = partUnder(mode, frame.parts, all[0]);
+      const part = partAt(frame.parts, all[0]);
       if (!part) return setHint("Click a part to put the mark on it");
       onChange(marks.map((m, i) => (i === rehome ? putOnPart(m, part) : m)));
       setSel(rehome);
@@ -346,23 +347,38 @@ export function AnnotateEditor({
               <kbd>{t.key}</kbd>
             </button>
           ))}
-          <span className="shot-tools-sep" />
-          {onRotate && (
-            <>
-              <Key size="sm" kind="quiet" round icon="rotate-left" label="Rotate left" onClick={() => onRotate(-90)} />
-              <Key size="sm" kind="quiet" round icon="rotate-right" label="Rotate right" onClick={() => onRotate(90)} />
-              <span className="shot-tools-sep" />
-            </>
-          )}
-          <button
-            type="button"
-            className="key sm"
-            disabled={!canUndo}
-            onClick={onUndo}
-            title={`Undo (${describeKeys("Ctrl Z")})`}
-          >
-            Undo<kbd>{describeKeys("Ctrl Z")}</kbd>
-          </button>
+          <span className="shot-tools-end">
+            {onRotate && (
+              <>
+                <Key
+                  size="sm"
+                  kind="quiet"
+                  round
+                  icon="rotate-left"
+                  label="Rotate left"
+                  onClick={() => onRotate(-90)}
+                />
+                <Key
+                  size="sm"
+                  kind="quiet"
+                  round
+                  icon="rotate-right"
+                  label="Rotate right"
+                  onClick={() => onRotate(90)}
+                />
+                <span className="shot-tools-sep" />
+              </>
+            )}
+            <button
+              type="button"
+              className="key sm"
+              disabled={!canUndo}
+              onClick={onUndo}
+              title={`Undo (${describeKeys("Ctrl Z")})`}
+            >
+              Undo<kbd>{describeKeys("Ctrl Z")}</kbd>
+            </button>
+          </span>
         </div>
         {(tool === "pen" || selected?.kind === "pen") && (
           <div className="shot-pen" role="toolbar" aria-label="Pen">
@@ -390,7 +406,7 @@ export function AnnotateEditor({
                 className="key sm round shot-pen-color"
                 data-color={c}
                 aria-pressed={penShown.color === c}
-                aria-label={`${c === "accent" ? "Accent" : `${c[0].toUpperCase()}${c.slice(1)}`} ink`}
+                aria-label={`${c[0].toUpperCase()}${c.slice(1)} colour`}
                 title={`${c[0].toUpperCase()}${c.slice(1)}`}
                 onClick={() => setPenStyle({ color: c })}
               >

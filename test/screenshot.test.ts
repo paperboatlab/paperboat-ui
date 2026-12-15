@@ -174,7 +174,18 @@ test("Alt S asks what to capture; Capture takes both themes from one stream, the
       new RegExp(`Julix.*${innerWidth} × ${innerHeight}`),
     );
     const tools = [...(win?.querySelectorAll(".shot-tool") ?? [])].map((b) => b.textContent);
-    assert.deepEqual(tools, ["SelectV", "FocusF", "NumberN", "LetterL", "ArrowA", "BoxB", "TextT", "RedactR", "CropC"]);
+    assert.deepEqual(tools, [
+      "SelectV",
+      "FocusF",
+      "NumberN",
+      "LetterL",
+      "ArrowA",
+      "BoxB",
+      "TextT",
+      "RedactR",
+      "CropC",
+      "PenP",
+    ]);
     assert.ok(a.byText("Undo")?.hasAttribute("disabled"), "nothing to undo yet");
     assert.match(win?.textContent ?? "", /No marks yet/);
     const save = a.byText("Save…") as HTMLButtonElement;

@@ -221,6 +221,44 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
       "cut to the panel",
     );
     await snap("7-panel-window");
+
+    // P, a drag over the panel: a pen stroke, one mark more, drawn by the kit; the parts mode still shows its parts
+    await key("p");
+    const box = await ev<[number, number, number, number]>(
+      `(() => { const r = ${win}.querySelector(".shot-image").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`,
+    );
+    const from = [box[0] + box[2] * 0.2, box[1] + box[3] * 0.5];
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: from[0], y: from[1] });
+    await send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x: from[0],
+      y: from[1],
+      button: "left",
+      clickCount: 1,
+    });
+    for (let i = 1; i <= 12; i++)
+      await send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: from[0] + i * box[2] * 0.05,
+        y: from[1] + Math.sin(i / 2) * 20,
+        button: "left",
+        buttons: 1,
+      });
+    await send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: from[0] + box[2] * 0.6,
+      y: from[1] + Math.sin(6) * 20,
+      button: "left",
+      clickCount: 1,
+    });
+    await until("the stroke in the list", `${win}.querySelectorAll(".shot-mark").length === 2`);
+    assert.equal(await ev<string>(`${win}.querySelectorAll(".shot-mark b")[1].textContent`), "Pen");
+    assert.ok(await ev<boolean>(`!!${win}.querySelector(".shot-image svg .mark-pen")`), "drawn by the kit");
+    await snap("8-pen");
+    if (process.env.SHOT_UI) {
+      await ev(`document.documentElement.dataset.theme = "dark"`);
+      await snap("9-pen-dark");
+    }
   } finally {
     server.close();
     await chrome.close();

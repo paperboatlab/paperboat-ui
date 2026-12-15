@@ -84,13 +84,13 @@ export const emptyNote = (mode: Mode) =>
     ? "No marks yet. Pick a tool, then click a part of the screenshot: its name shows under the pointer."
     : "No marks yet. Pick a tool, then draw on the picture.";
 
-/** What shows under the pointer for the mode: a screenshot's part (its ring and name), a picture's nothing. */
-export const partUnder = (mode: Mode, parts: readonly Suggestion[], p: Point): Suggestion | null =>
-  mode === "parts" ? partAt(parts, p) : null;
+/** Whether the part under the pointer shows (its ring and name) and a click is put on it: over a screenshot, for the tools
+ *  that mark a part; never on a picture, and never for the pen, which is by hand. */
+export const hoversParts = (mode: Mode, tool: Tool) => mode === "parts" && tool !== "select" && tool !== "pen";
 
 /** A picture's marks are drawn at the Large scale, and larger when the picture is, so they keep their size against it. */
 export const markScaleFor = (mode: Mode, size: readonly [number, number]) =>
-  mode === "parts" ? MARK_SCALE : MARK_SCALE * Math.max(1, Math.max(size[0], size[1]) / 1440);
+  mode === "parts" ? MARK_SCALE : MARK_SCALE * Math.max(1, Math.max(size[0], size[1]) / 1000);
 
 /** The tool a key picks (V, F, N…), or none. */
 export const toolForKey = (key: string): Tool | undefined => TOOLS.find((t) => t.key === key.toUpperCase())?.id;
@@ -257,8 +257,9 @@ function placeFree(marks: readonly Mark[], tool: Tool, path: readonly Point[], g
     }
     case "arrow": {
       if (!drag) return none("Drag to draw an arrow");
-      const points = simplify(strokePoints(path, 0.5), 6 * g.px);
-      return add({ kind: "arrow", points });
+      // within a hand's wobble of the straight line: straight; else the path's turns, which the arrow's rounded bends smooth
+      const line = simplify(path, 8 * g.px);
+      return add({ kind: "arrow", points: line.length < 3 ? line : strokePoints(path, 2.5 * g.px) });
     }
     default:
       return { marks: [...marks], select: -1, arrowFrom: null };

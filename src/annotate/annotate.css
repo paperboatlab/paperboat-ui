@@ -233,6 +233,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised));
   border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
 }
+.shot-tools-end { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
 .shot-tools-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
 .shot-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .shot-frame { position: relative; box-shadow: 0 0 0 1px var(--line), var(--shadow-1); }
