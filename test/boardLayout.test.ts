@@ -2,7 +2,7 @@
 // settings, the automatic order, tabs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrange, layoutOf, setSettings } from "../src/board/layout.ts";
+import { arrange, layoutOf, readLayout, setSettings } from "../src/board/layout.ts";
 
 test("an instrument's settings live in the layout and survive arrange → layoutOf", () => {
   const monitors = { sc: { kind: "x", size: "large" as const, x: 0, y: 0 }, g: { kind: "y", x: 0, y: 100 } };
@@ -147,4 +147,50 @@ test("a resizable instrument takes a custom span, up to the grid's columns each 
     (p) => p.block === "d",
   )!;
   assert.deepEqual([d.w, d.h], [2, 1]);
+});
+
+test("readLayout (#397): a saved layout reads as it is; what the grid can't place is none", () => {
+  const ok = {
+    columns: 6,
+    tabs: ["Main", "Tab 2"],
+    instruments: [
+      { block: "position", at: [0, 1], size: "compact" },
+      { block: "scope", span: [3, 2], at: [2, 1], tab: "Tab 2", settings: { window: 2 }, note: "an app's own field" },
+    ],
+    decorations: [
+      { kind: "label", text: "Position {position:.2f}", at: [0, 0], span: [2, 1], style: "heading" },
+      { kind: "hline", at: [0, 3], span: 6 },
+      { kind: "section", at: [2, 1], span: [2, 2], tab: "Tab 2" },
+    ],
+  };
+  assert.deepEqual(readLayout(ok), ok, "what it doesn't know is left be");
+  assert.deepEqual(readLayout({}), {}, "an empty layout is the automatic one");
+  for (const bad of [
+    undefined,
+    null,
+    "x",
+    5,
+    [],
+    { instruments: "nope" },
+    { instruments: [null] },
+    { instruments: [{ block: 5 }] },
+    { instruments: [{ block: "time", size: "huge" }] },
+    { instruments: [{ block: "time", span: [0, -1] }] },
+    { instruments: [{ block: "time", span: [1.5, 1] }] },
+    { instruments: [{ block: "time", at: "0,0" }] },
+    { instruments: [{ block: "time", at: [0] }] },
+    { instruments: [{ block: "time", at: [1.5, 0] }] },
+    { instruments: [{ block: "time", at: [-1, 0] }] },
+    { instruments: [{ block: "time", settings: [] }] },
+    { columns: "6" },
+    { columns: 0 },
+    { columns: 2.5 },
+    { tabs: [1] },
+    { decorations: [null] },
+    { decorations: [{ kind: "blob", at: [0, 0] }] },
+    { decorations: [{ kind: "label", at: [0, 0], span: [0, 1] }] },
+    { decorations: [{ kind: "label", at: [0] }] },
+    { decorations: "x" },
+  ])
+    assert.equal(readLayout(bad), null, JSON.stringify(bad));
 });

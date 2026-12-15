@@ -57,6 +57,50 @@ export type BoardLayout = {
   }[];
 };
 
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+/** A whole number of at least `min`. */
+const isWhole =
+  (min: number) =>
+  (v: unknown): v is number =>
+    typeof v === "number" && Number.isInteger(v) && v >= min;
+const isPair = (v: unknown, one: (n: unknown) => boolean) => Array.isArray(v) && v.length === 2 && v.every(one);
+const optional = (v: unknown, ok: (x: unknown) => boolean) => v === undefined || ok(v);
+const DECO_KINDS: readonly string[] = ["section", "hline", "vline", "label", "console", "station", "controls"];
+
+/**
+ * The layout `raw` holds (a `board` key read from a file, or what a browser kept), or null when it is not one: a Board
+ * must not draw from a shape the grid can't place (a span of 0, a place of 1.5, a decoration that is null, an
+ * instrument that is text). The one guard for every app (moved from Simplicial's readLayout and Julix's card checks,
+ * paperboat-ui#397). What it doesn't know (a field a later app version added, a Julix card's own) it leaves be, so an
+ * app checks its own fields after this one.
+ */
+export function readLayout(raw: unknown): BoardLayout | null {
+  if (!isObject(raw)) return null;
+  const { columns, instruments, tabs, decorations } = raw;
+  if (!optional(columns, isWhole(1))) return null;
+  if (!optional(tabs, (t) => Array.isArray(t) && t.every((x) => typeof x === "string"))) return null;
+  const instrument = (i: unknown) =>
+    isObject(i) &&
+    typeof i.block === "string" &&
+    optional(i.size, (x) => typeof x === "string" && (SIZES as string[]).includes(x)) &&
+    optional(i.at, (x) => isPair(x, isWhole(0))) &&
+    optional(i.span, (x) => isPair(x, isWhole(1))) &&
+    optional(i.tab, (x) => typeof x === "string") &&
+    optional(i.settings, isObject);
+  if (!optional(instruments, (l) => Array.isArray(l) && l.every(instrument))) return null;
+  const decoration = (d: unknown) =>
+    isObject(d) &&
+    typeof d.kind === "string" &&
+    DECO_KINDS.includes(d.kind) &&
+    isPair(d.at, isWhole(0)) &&
+    optional(d.text, (x) => typeof x === "string") &&
+    optional(d.span, (x) => isWhole(1)(x) || isPair(x, isWhole(1))) &&
+    optional(d.style, (x) => x === "heading" || x === "note") &&
+    optional(d.tab, (x) => typeof x === "string");
+  if (!optional(decorations, (l) => Array.isArray(l) && l.every(decoration))) return null;
+  return raw as BoardLayout;
+}
+
 /** What the grid needs of a card to place it. */
 export type BoardCard = {
   /** The size it opens at. Absent: normal (M). */
