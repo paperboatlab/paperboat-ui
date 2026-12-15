@@ -14,6 +14,8 @@
  *   focus                 the dialog scrim (--scrim), cutouts of --radius-lg at --select-offset, the ring in --accent-select
  *   callout               .toast: --surface-raised, 1 px --line, --radius-lg, 12/14 px, --shadow-1
  *   redact                a well (--surface-well, --well-shadow, --radius-sm), or glass (--surface-float over --float-blur)
+ *   pen                   one brush in three widths (--mark-pen-*), round caps; its colours are the accent and kit tokens
+ *                         (danger, two scope channels, the text's ink): the --pen-* roles
  *   size                  over a screenshot, the Large interface scale (scale.ts SCALES: 1.25): the docs show a 1440 px
  *                         shot at about 60 %. A legend in HTML (.mark) is drawn at 1.
  *
@@ -43,6 +45,9 @@
   --mark-head-length: 9px;
   --mark-head-half: 4px;
   --mark-bend: 8px;
+  --mark-pen-small: 2px;
+  --mark-pen-medium: 4px;
+  --mark-pen-large: 8px;
   --mark-letter-radius: var(--radius-md);
   --mark-box-radius: var(--radius-md);
   --mark-area-radius: var(--radius-lg);
@@ -65,6 +70,14 @@
   --mark-glass-blur: var(--float-blur);
 }
 
+/* The pen's colours, on the scope (they follow its theme and accent) and at :root (the pen's keys in the editor). */
+:root, .pb-marks {
+  --pen-accent: var(--accent);
+  --pen-red: var(--danger);
+  --pen-gold: var(--trace-5);
+  --pen-teal: var(--trace-2);
+  --pen-ink: var(--text);
+}
 /* The screenshot's app: its accent in light, then in dark (a .theme-dark scope, or a dark page the scope leaves be).
    :root and :not() outrank tokens.css's `:root[data-app] .theme-light`, so the page's app never shows through. */
 :root .pb-marks[data-app="paperboat"]:not(.theme-dark)  { --accent: var(--slate-700);     --accent-text: var(--slate-700); }
@@ -117,6 +130,11 @@
 .pb-marks .mark-box-casing { fill: none; stroke: var(--mark-casing); }
 .pb-marks .mark-outline { fill: none; stroke: var(--mark); }
 .pb-marks .mark-area .mark-outline, .pb-marks .mark-focus .mark-outline { stroke: var(--mark-area); }
+.pb-marks .mark-pen { fill: none; stroke: var(--pen-accent); stroke-linecap: round; stroke-linejoin: round; }
+.pb-marks .mark-pen[data-color="red"] { stroke: var(--pen-red); }
+.pb-marks .mark-pen[data-color="gold"] { stroke: var(--pen-gold); }
+.pb-marks .mark-pen[data-color="teal"] { stroke: var(--pen-teal); }
+.pb-marks .mark-pen[data-color="ink"] { stroke: var(--pen-ink); }
 .pb-marks .mark-dim { fill: var(--mark-dim); }
 .pb-marks .mark-glass { fill: var(--mark-glass); }
 .pb-marks .mark-blur { filter: var(--mark-glass-blur); }
@@ -197,18 +215,58 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised)); color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
 }
+.shot-pen { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.shot-pen .shot-label { margin-right: 2px; }
+.shot-size { font: var(--size-meta) var(--font-mono); color: var(--text-muted); margin: 0 var(--space-2); }
+.shot-pen-size i { width: 2px; height: 2px; border-radius: 50%; background: var(--text); }
+.shot-pen-size[data-size="small"] i { width: 4px; height: 4px; }
+.shot-pen-size[data-size="medium"] i { width: 8px; height: 8px; }
+.shot-pen-size[data-size="large"] i { width: 14px; height: 14px; }
+.shot-pen-color i, .shot-pen-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pen-accent); }
+.shot-pen-dot { display: block; }
+[data-color="red"] > i, i.shot-pen-dot[data-color="red"] { background: var(--pen-red); }
+[data-color="gold"] > i, i.shot-pen-dot[data-color="gold"] { background: var(--pen-gold); }
+[data-color="teal"] > i, i.shot-pen-dot[data-color="teal"] { background: var(--pen-teal); }
+[data-color="ink"] > i, i.shot-pen-dot[data-color="ink"] { background: var(--pen-ink); }
+.shot-pen-size, .shot-pen-color { display: inline-grid; place-items: center; }
+.shot-pen-size[aria-pressed="true"], .shot-pen-color[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
+}
 .shot-tools-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
 .shot-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .shot-frame { position: relative; box-shadow: 0 0 0 1px var(--line), var(--shadow-1); }
 .shot-image { position: absolute; inset: 0; }
 .shot-image svg { display: block; }
 .shot-image.placing { cursor: crosshair; }
+.shot-image.placing { touch-action: none; }
 .shot-over { position: absolute; inset: 0; pointer-events: none; }
+.shot-over > * { pointer-events: auto; }
+.shot-over > .shot-hover, .shot-over > .shot-waiting, .shot-over > .shot-hover-name { pointer-events: none; }
 .shot-hint {
   position: absolute; bottom: var(--space-2); left: 50%; transform: translateX(-50%); padding: 4px var(--space-3);
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1); font-size: var(--size-2xs); color: var(--text-muted); white-space: nowrap;
 }
+/* the crop box (CropBox.tsx): the picture's crop with its handles, the rest of it dimmed */
+.shot-crop {
+  position: absolute; box-sizing: border-box; border: 1px solid var(--white); box-shadow: 0 0 0 9999px var(--scrim);
+  cursor: move; outline: none; touch-action: none;
+}
+.shot-crop.whole { pointer-events: none; box-shadow: none; }
+.shot-crop:focus-visible { border-color: var(--accent-select); }
+.shot-crop .grid { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to right, transparent calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+              linear-gradient(to bottom, transparent calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)); }
+.shot-crop .h { position: absolute; width: 12px; height: 12px; background: var(--white); border: 1px solid var(--line-strong); box-sizing: border-box; pointer-events: auto; }
+.shot-crop .h.n, .shot-crop .h.s { left: 50%; margin-left: -6px; cursor: ns-resize; }
+.shot-crop .h.e, .shot-crop .h.w { top: 50%; margin-top: -6px; cursor: ew-resize; }
+.shot-crop .h.n, .shot-crop .h.ne, .shot-crop .h.nw { top: -6px; }
+.shot-crop .h.s, .shot-crop .h.se, .shot-crop .h.sw { bottom: -6px; }
+.shot-crop .h.e, .shot-crop .h.ne, .shot-crop .h.se { right: -6px; }
+.shot-crop .h.w, .shot-crop .h.nw, .shot-crop .h.sw { left: -6px; }
+.shot-crop .h.ne, .shot-crop .h.sw { cursor: nesw-resize; }
+.shot-crop .h.nw, .shot-crop .h.se { cursor: nwse-resize; }
 .shot-marks {
   min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-2);
   padding: var(--space-2) var(--space-3); background: var(--surface-panel); border: 1px solid var(--line);

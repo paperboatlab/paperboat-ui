@@ -103,6 +103,14 @@ export function resolveMarks(s: Scene, boxes: Boxes, opt: { gap: number }): Draw
         });
         break;
       }
+      case "pen":
+        out.push({
+          kind: "pen",
+          points: m.points!.map(r1),
+          ...(m.color && { color: m.color }),
+          ...(m.size && { size: m.size }),
+        });
+        break;
       case "arrow":
         out.push({
           kind: "arrow",

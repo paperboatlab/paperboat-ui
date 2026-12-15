@@ -10,6 +10,8 @@ export * from "./anchor.ts";
 export {
   APPS,
   KINDS,
+  PEN_COLORS,
+  PEN_SIZES,
   SIDES,
   STEP_KEYS,
   SceneError,
@@ -24,6 +26,8 @@ export {
   type Kind,
   type Mark as SceneMark,
   type Open,
+  type PenColor,
+  type PenSize,
   type Scene,
   type Side,
   type Step,

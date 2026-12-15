@@ -75,7 +75,7 @@ test("focus gathers parts in one mark; an arrow waits for its end", () => {
 });
 
 test("undo goes back one change at a time", () => {
-  let h = history([]);
+  let h = history<Mark[]>([]);
   h = commit(h, [{ kind: "number", n: 1, at: [1, 1] }]);
   h = commit(h, [...h.now, { kind: "box", rect: [0, 0, 5, 5] }]);
   assert.equal(h.now.length, 2);

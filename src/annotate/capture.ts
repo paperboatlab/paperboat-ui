@@ -324,12 +324,12 @@ export function marksCss(): Promise<string> {
 export function markedSvg(
   size: [number, number],
   drawn: readonly Drawn[],
-  image: string,
-  { app, theme, css }: { app: string; theme: Theme; css: string },
+  image: string | undefined,
+  { app, theme, css, scale }: { app: string; theme: Theme; css: string; scale?: number },
 ): { svg: string; crop: Rect } {
   const crop = cropRect(drawn, size);
   const marks = drawn.filter((m): m is KitMark => m.kind !== "crop");
-  const inner = marksSvg(size, marks, { app, theme, image, id: `shot-${theme}` });
+  const inner = marksSvg(size, marks, { app, theme, image, id: `shot-${theme}`, scale });
   const esc = (s: string) => s.replace(/]]>/g, "]]]]><![CDATA[>");
   return {
     crop,
@@ -339,21 +339,40 @@ export function markedSvg(
   };
 }
 
-/** The marked image as PNG or WebP, at 1:1 CSS pixels: the standalone SVG drawn onto a canvas. */
+/**
+ * The marked image as PNG, WebP or JPEG, at 1:1 pixels: the standalone SVG drawn onto a canvas. `image` is the frame
+ * (a URL or data URI); a picture is not embedded in it but painted by `under` onto the canvas first (`crop`: the
+ * region it is cut to), at its own resolution; `scale` is the marks' size (editor.ts markScaleFor).
+ */
 export async function rasterize(
   size: [number, number],
   drawn: readonly Drawn[],
-  image: string,
-  o: { app: string; theme: Theme; type?: "image/png" | "image/webp"; quality?: number; css?: string },
+  image: string | undefined,
+  o: {
+    app: string;
+    theme: Theme;
+    type?: "image/png" | "image/webp" | "image/jpeg";
+    quality?: number;
+    css?: string;
+    scale?: number;
+    under?: (g: CanvasRenderingContext2D, crop: Rect) => void;
+  },
 ): Promise<Blob> {
-  const { svg, crop } = markedSvg(size, drawn, image, { app: o.app, theme: o.theme, css: o.css ?? (await marksCss()) });
+  const { svg, crop } = markedSvg(size, drawn, image, {
+    app: o.app,
+    theme: o.theme,
+    css: o.css ?? (await marksCss()),
+    scale: o.scale,
+  });
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
   const c = document.createElement("canvas");
   c.width = crop[2];
   c.height = crop[3];
-  c.getContext("2d")?.drawImage(img, 0, 0);
+  const g = c.getContext("2d")!;
+  o.under?.(g, crop);
+  g.drawImage(img, 0, 0);
   return new Promise<Blob>((ok, no) =>
     c.toBlob(
       (b) => (b ? ok(b) : no(new Error("The image could not be made"))),

@@ -3,6 +3,7 @@
 // the lengths here are the same tokens' values, times the scale (the Large interface scale over a screenshot).
 // Marks.tsx draws these as React; `marksSvg` writes a whole marked screenshot as one SVG string (the docs' tool).
 import { roundedPolyline, stepArrow, type Point } from "../canvas/wireRouting.ts";
+import type { PenColor, PenSize } from "./scene.ts";
 
 export type { Point };
 /** x, y, width, height in the screenshot's pixels. */
@@ -30,6 +31,9 @@ export const MARK_METRICS = {
   areaRadius: 12,
   cutoutRadius: 12,
   redactRadius: 4,
+  penSmall: 2,
+  penMedium: 4,
+  penLarge: 8,
 } as const;
 export type MarkMetrics = { -readonly [K in keyof typeof MARK_METRICS]: number };
 
@@ -100,6 +104,27 @@ export function arrowPath(
     line[line.length - 1] = [b[0] - ux * back, b[1] - uy * back];
   }
   return { d: roundedPolyline(line, m.bend), head: tri, casing: m.casing, line: m.line, headCasing: m.casing - m.line };
+}
+
+/**
+ * A pen stroke: the points joined by curves through the midpoints between them (the points are the curve's
+ * controls), one point a dot. `width` is the size's, times the scale.
+ */
+export function penPath(
+  points: readonly Point[],
+  { size = "medium", scale = MARK_SCALE }: { size?: PenSize; scale?: number } = {},
+): { d: string; width: number } {
+  const m = markMetrics(scale),
+    width = size === "small" ? m.penSmall : size === "large" ? m.penLarge : m.penMedium;
+  const f = (p: Point) => `${n2(p[0])} ${n2(p[1])}`;
+  if (points.length < 2) return { d: points.length ? `M${f(points[0])}L${f(points[0])}` : "", width };
+  let d = `M${f(points[0])}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i],
+      b = points[i + 1];
+    d += `Q${f(a)} ${f([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])}`;
+  }
+  return { d: `${d}L${f(points[points.length - 1])}`, width };
 }
 
 export type BoxGeometry = RoundBox & { line: number; casing: number };
@@ -199,6 +224,11 @@ export function arrowSvg(points: readonly Point[], o: { head?: boolean } & Scale
   );
 }
 
+export function penSvg(points: readonly Point[], o: { color?: PenColor; size?: PenSize } & Scaled = {}): string {
+  const g = penPath(points, o);
+  return `<path class="mark-pen" data-color="${o.color ?? "accent"}" d="${g.d}" stroke-width="${n2(g.width)}"/>`;
+}
+
 export function boxSvg(r: Rect, o: { area?: boolean } & Scaled = {}): string {
   const b = boxRect(r, o);
   return (
@@ -276,6 +306,7 @@ export function redactSvg(r: Rect, o: { glass?: string; id?: string } & Scaled =
 export type Mark =
   | { kind: "number" | "letter"; at: Point; n: string; tint?: boolean }
   | { kind: "arrow"; points: Point[]; head?: boolean }
+  | { kind: "pen"; points: Point[]; color?: PenColor; size?: PenSize }
   | { kind: "box"; rect: Rect; area?: boolean }
   | { kind: "focus"; regions: Rect[]; ring?: boolean }
   | { kind: "text"; at: Point; text: string; side?: CalloutSide; meta?: string; n?: string; tint?: boolean }
@@ -306,6 +337,8 @@ export function marksSvg(
         return markerSvg(m.at, m.n, { kind: m.kind, tint: m.tint, scale });
       case "arrow":
         return arrowSvg(m.points, { head: m.head, scale });
+      case "pen":
+        return penSvg(m.points, { color: m.color, size: m.size, scale });
       case "box":
         return boxSvg(m.rect, { area: m.area, scale });
       case "focus":
