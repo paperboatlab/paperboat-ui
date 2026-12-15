@@ -111,16 +111,40 @@ test("Restore at once; Delete forever and Empty trash ask first, red, and Cancel
   await act(async () => root.unmount());
 });
 
-test("empty, it says what the trash is for; read-only (an example) offers no keys", async () => {
+test("empty, it says so and no more; read-only (an example) offers no keys", async () => {
   const { root, host } = await open({ list: [] });
-  assert.match(
-    host.textContent!,
-    /The trash is empty\. A file or folder moved to the trash waits here until you delete it for good\./,
-  );
+  assert.equal(host.querySelector(".files-empty")?.textContent, "The trash is empty.");
+  assert.doesNotMatch(host.textContent!, /until|kept|for good/);
   assert.equal(host.querySelector(".trash-foot"), null);
   await act(async () =>
     root.render(h(Trash, { list: LIST, now: NOW, readOnly: true, onRestore() {}, onDelete() {}, onEmpty() {} })),
   );
   assert.equal(host.querySelectorAll(".trash-row button").length, 0);
+  await act(async () => root.unmount());
+});
+
+test("as a view of Files: a key in its head leads back to the files, and so does Esc from inside it", async () => {
+  const said: string[] = [];
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const render = (extra: Record<string, unknown>) =>
+    act(async () =>
+      root.render(h(Trash, { list: LIST, now: NOW, onRestore() {}, onDelete() {}, onEmpty() {}, ...extra })),
+    );
+  await render({});
+  assert.equal(host.querySelector(".trash-head"), null, "a dialog's list has no head and no way back of its own");
+  await render({ onBack: () => said.push("back") });
+  const key = host.querySelector<HTMLButtonElement>(".trash-head button")!;
+  assert.equal(key.textContent?.replace(/\s+/g, " ").trim(), "FilesEsc");
+  assert.equal(key.title, "Back to the files");
+  await act(async () => {
+    key.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  });
+  await act(async () => {
+    host
+      .querySelector(".trash-row button")!
+      .dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  assert.deepEqual(said, ["back", "back"]);
   await act(async () => root.unmount());
 });

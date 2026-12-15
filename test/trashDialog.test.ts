@@ -53,7 +53,7 @@ test("keptWords: the words every app's Trash said, from the server's keep in ms"
   assert.equal(keptWords(90 * DAY), "kept 90 days");
   assert.equal(keptWords(365 * DAY), "kept a year");
   assert.equal(keptWords(400 * DAY), "kept a year");
-  assert.equal(keptWords(null), "kept until emptied");
+  assert.equal(keptWords(null), "", "a trash that keeps everything says nothing of it");
 });
 
 test("trashMenuItem: Trash (n)… with the trash icon, opening the dialog", () => {
@@ -99,9 +99,9 @@ test("TrashDialog: titled Trash, the folder and how long it keeps beside the tit
   await act(async () => root.unmount());
 });
 
-test("TrashDialog: keep null is until emptied; unknown keep or no folder leaves only what is known", async () => {
+test("TrashDialog: keep null says nothing of it; unknown keep or no folder leaves only what is known", async () => {
   let d = await dialog({ where: "~/fitting", keep: null });
-  assert.equal(d.box.querySelector(".dialog-aside")?.textContent, "~/fitting · kept until emptied");
+  assert.equal(d.box.querySelector(".dialog-aside")?.textContent, "~/fitting");
   await act(async () => d.root.unmount());
   d = await dialog({ where: "~/fitting" });
   assert.equal(d.box.querySelector(".dialog-aside")?.textContent, "~/fitting");

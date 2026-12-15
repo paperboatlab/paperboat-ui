@@ -24,6 +24,7 @@ export function Trash({
   keep,
   readOnly,
   now,
+  onBack,
   onRestore,
   onDelete,
   onEmpty,
@@ -38,6 +39,9 @@ export function Trash({
   readOnly?: boolean;
   /** The time "2 h ago" counts from (tests); now by default. */
   now?: number;
+  /** Where the trash is a view of the Files panel (not a dialog): the way back to the files, a key in its head, and Esc
+   *  from inside it. Without it, no key (the dialog has its own ×). */
+  onBack?: () => void;
   onRestore: (item: TrashItem) => void;
   onDelete: (item: TrashItem) => void;
   onEmpty: () => void;
@@ -47,18 +51,28 @@ export function Trash({
   const t = now ?? Date.now();
   const sub = [where, keep].filter(Boolean).join(" · ");
   return (
-    <div className="trash">
-      {(where || keep) && (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Esc from inside the trash leaves it; the keys are the buttons
+    <div
+      className="trash"
+      onKeyDown={(e) => {
+        if (onBack && e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          onBack();
+        }
+      }}
+    >
+      {(where || keep || onBack) && (
         <div className="trash-head">
-          <b>Trash</b>
+          {onBack && (
+            <Key size="sm" icon="folder" shortcut="Esc" title="Back to the files" onClick={onBack}>
+              Files
+            </Key>
+          )}
+          {!onBack && <b>Trash</b>}
           <small>{sub}</small>
         </div>
       )}
-      {list.length === 0 && (
-        <p className="files-empty">
-          The trash is empty. A file or folder moved to the trash waits here until you delete it for good.
-        </p>
-      )}
+      {list.length === 0 && <p className="files-empty">The trash is empty.</p>}
       <div className="trash-list" role="list" aria-label="Trash">
         {list.map((item) => {
           const { icon, tone } = fileIconFor(item.path, item.kind);
@@ -123,10 +137,10 @@ export function Trash({
 
 const DAY = 86400_000;
 
-/** How long the trash keeps things, in words: "kept 30 days", "kept a year", "kept until emptied" (null). The same in
- *  every app's Trash, from the `keep` its server lists. */
+/** How long the trash keeps things, in words: "kept 30 days", "kept a year"; nothing (an empty string) for a trash that
+ *  keeps everything, which needs no words. The same in every app's Trash, from the `keep` its server lists. */
 export const keptWords = (ms: number | null) =>
-  ms === null ? "kept until emptied" : ms >= 365 * DAY ? "kept a year" : `kept ${Math.round(ms / DAY)} days`;
+  ms === null ? "" : ms >= 365 * DAY ? "kept a year" : `kept ${Math.round(ms / DAY)} days`;
 
 /** Files › ⋯ › Trash (n)…: the item that opens the Trash dialog, after the file steps (`fileStepMenu`). */
 export const trashMenuItem = (n: number, open: () => void): MenuEntry => ({
@@ -146,7 +160,7 @@ export function TrashDialog({
 }: Omit<Parameters<typeof Trash>[0], "where" | "keep"> & {
   /** The folder or hub, as it is shown ("~/fitting"). */
   where?: string;
-  /** How long it keeps things, in ms; null until emptied; undefined while it isn't known. */
+  /** How long it keeps things, in ms; null: for good (nothing is said); undefined while it isn't known. */
   keep?: number | null;
   onClose: () => void;
 }) {
