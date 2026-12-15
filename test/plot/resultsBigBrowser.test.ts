@@ -20,30 +20,40 @@ test("ResultsPlot: fifty million points stay smooth to zoom and pan", {
     const span = async () =>
       (await c.ev<string>(`document.querySelector(".pb-results").dataset.span`)).split(" ").map(Number);
     assert.deepEqual(await span(), [0, 999.9999]);
-    await c.ev("window.big.recording = true");
+    // the wheel zooms in and part way out, then a drag pans
+    const gesture = async (record: boolean) => {
+      await c.ev(`window.big.recording = ${record}`);
+      for (let k = 0; k < 12; k++) {
+        await c.send("Input.dispatchMouseEvent", {
+          type: "mouseWheel",
+          x: cx,
+          y: cy,
+          deltaX: 0,
+          deltaY: k < 8 ? -200 : 200,
+        });
+        await sleep(30);
+      }
+      const mouse = (type: string, x: number) =>
+        c.send("Input.dispatchMouseEvent", { type, x, y: cy, button: "left", buttons: 1, clickCount: 1 });
+      await mouse("mousePressed", cx);
+      for (let k = 1; k <= 20; k++) {
+        await mouse("mouseMoved", cx - k * 15);
+        await sleep(16);
+      }
+      await mouse("mouseReleased", cx - 300);
+      await sleep(100);
+      await c.ev("window.big.recording = false");
+    };
     const cx = r.x + r.w / 2,
       cy = r.y + r.h / 2;
-    for (let k = 0; k < 12; k++) {
-      await c.send("Input.dispatchMouseEvent", {
-        type: "mouseWheel",
-        x: cx,
-        y: cy,
-        deltaX: 0,
-        deltaY: k < 8 ? -200 : 200,
-      });
-      await sleep(30);
-    }
-    const mouse = (type: string, x: number) =>
-      c.send("Input.dispatchMouseEvent", { type, x, y: cy, button: "left", buttons: 1, clickCount: 1 });
-    await mouse("mousePressed", cx);
-    for (let k = 1; k <= 20; k++) {
-      await mouse("mouseMoved", cx - k * 15);
-      await sleep(16);
-    }
-    await mouse("mouseReleased", cx - 300);
-    await sleep(100);
-    await c.ev("window.big.recording = false");
-    const p90 = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length * 0.9)];
+    // The first draws pay for the JIT and the caches (and, on a busy runner, whoever else is running): a warm-up pass
+    // goes unmeasured, then two recorded passes give a median and a 90th percentile over twice the draws (#346).
+    await gesture(false);
+    await c.ev("window.big.draws.length = 0; window.big.frames.length = 0");
+    await gesture(true);
+    await gesture(true);
+    const at = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length * q)];
+    const p90 = (xs: number[]) => at(xs, 0.9);
     const draws = await c.ev<number[]>("window.big.draws");
     const frames = await c.ev<number[]>("window.big.frames");
     // The draws are the plot's own work; the frames also count what else the machine runs (on CI, other tests'
@@ -53,7 +63,14 @@ test("ResultsPlot: fifty million points stay smooth to zoom and pan", {
         `${frames.length} frames, 90th percentile ${p90(frames).toFixed(1)} ms`,
     );
     assert.ok(draws.length > 10, "the plot drew while zoomed and panned");
-    assert.ok(p90(draws) < 40, `the 90th percentile draw is ${p90(draws).toFixed(1)} ms`);
+    // What it guards: a draw thins from the pyramid, so it costs the screen's pixels, never the 50 million points
+    // (drawing them all takes seconds). The median is the draw itself and is steady even when the runner is busy; the
+    // 90th percentile keeps its 40 ms where the machine is quiet, and on CI (shared runners stall a few draws) gets
+    // 100 ms, still far under what drawing the points would take.
+    const med = at(draws, 0.5);
+    assert.ok(med < 20, `the median draw is ${med.toFixed(1)} ms`);
+    const limit = process.env.CI ? 100 : 40;
+    assert.ok(p90(draws) < limit, `the 90th percentile draw is ${p90(draws).toFixed(1)} ms (limit ${limit})`);
     const s = await span();
     assert.ok(s[1] - s[0] < 999 && s[0] > 0, `zoomed and panned: ${s}`);
     assert.deepEqual(await c.ev("window.big.errors"), []);
