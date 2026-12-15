@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "node:test";
-import { NO_CHROMIUM, openChromium, sleep, shownKeys } from "../browser.ts";
+import { MOD, NO_CHROMIUM, openChromium, SHIFT, shownKeys, sleep } from "../browser.ts";
 
 test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, modes, tap and freeze", {
   skip: NO_CHROMIUM,
@@ -160,7 +160,7 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     assert.equal(downloads[0].text!.split("\n").length > 400, true, "every sample");
 
     // Ctrl Shift C: the picture to the clipboard, the cursors left as they were
-    await press("c", 2 | 8);
+    await press("c", MOD | SHIFT);
     assert.ok(await chrome.until("window.pictures === 1"), "the picture copied");
     assert.equal(await has(".scope-readout"), false);
 
