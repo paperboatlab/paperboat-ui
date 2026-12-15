@@ -37,10 +37,10 @@ export function Panel({
   onHidden,
   width = 250,
   onWidth,
-  minWidth = 200,
-  maxWidth = 640,
+  minWidth = WIDTH_RANGE.minWidth,
+  maxWidth = WIDTH_RANGE.maxWidth,
   defaultWidth = 250,
-  mainMin = 320,
+  mainMin = WIDTH_RANGE.mainMin,
   icon,
   head,
   tools,
@@ -301,6 +301,7 @@ export function Panel({
 }
 
 type WidthRange = { minWidth: number; maxWidth: number; mainMin: number };
+const WIDTH_RANGE: WidthRange = { minWidth: 200, maxWidth: 640, mainMin: 320 };
 const panelLimits = ({ minWidth, maxWidth, mainMin }: WidthRange, windowWidth: number): SplitLimits => ({
   min: minWidth,
   max: maxWidth,
@@ -331,14 +332,22 @@ const inMainView = (t: EventTarget | null, box: HTMLElement | null) =>
   t instanceof Element && !box?.contains(t) && !!t.closest(".bay, [data-focus]");
 
 /** A side panel's width, kept in the browser under `key` (`paperboat.width:<key>`): `[width, setWidth]` for Panel's
- *  `width` and `onWidth`. A stored width that isn't a sensible number is ignored. */
-export function usePanelWidth(key: string, initial: number): [number, (width: number) => void] {
+ *  `width` and `onWidth`, and for the app's `usePanelFit` widths. The width is held to the limits (`range`, Panel's
+ *  `minWidth`, `maxWidth` and `mainMin`; the defaults are Panel's) of the window it is read in, so a width kept from a
+ *  wide window never overfills a narrow one; what is kept stays as it was, and comes back when the window widens. A
+ *  stored width that isn't a sensible number is ignored. */
+export function usePanelWidth(
+  key: string,
+  initial: number,
+  range: Partial<WidthRange> = {},
+): [number, (width: number) => void] {
   const stored = `paperboat.width:${key}`;
-  const [width, set] = useState(
+  const [kept, set] = useState(
     () => readStored(stored, (v): v is number => typeof v === "number" && v >= 100 && v <= 4000) ?? initial,
   );
+  const windowWidth = useWindowWidth();
   return [
-    width,
+    clampWidth(kept, { ...WIDTH_RANGE, ...range }, windowWidth),
     (w) => {
       set(w);
       writeStored(stored, w);

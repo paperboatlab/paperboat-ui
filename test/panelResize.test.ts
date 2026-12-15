@@ -50,9 +50,10 @@ const { createRoot } = await import("react-dom/client");
 function Host({ side, hidden, resizable = true }: { side: "left" | "right"; hidden?: boolean; resizable?: boolean }) {
   const [w, setW] = usePanelWidth(`test-${side}`, 250);
   return h(
-    Panel,
-    { name: "Files", side, hidden, width: w, onWidth: resizable ? setW : undefined, onHidden() {} },
-    "body",
+    "div",
+    null,
+    h(Panel, { name: "Files", side, hidden, width: w, onWidth: resizable ? setW : undefined, onHidden() {} }, "body"),
+    h("i", { className: "hookw" }, String(w)),
   );
 }
 const mount = async (props: Parameters<typeof Host>[0]) => {
@@ -71,7 +72,8 @@ const mount = async (props: Parameters<typeof Host>[0]) => {
         new dom.window.KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true, cancelable: true }),
       );
     });
-  return { root, handle, width, fire, key };
+  const hookWidth = () => Number(host.querySelector(".hookw")!.textContent);
+  return { root, handle, width, hookWidth, fire, key };
 };
 
 test("a left panel grows as its edge is dragged right, within its limits, and the width is kept", async () => {
@@ -165,6 +167,7 @@ test("a width kept from a wide window is held to the limits of a narrower one, a
   win.innerWidth = 700;
   const m = await mount({ side: "left" });
   assert.equal(m.width(), 380, "opened in a narrow window");
+  assert.equal(m.hookWidth(), 380, "the hook gives the same to the app's panel fit");
   assert.equal(store.get("paperboat.width:test-left"), "500", "the kept width is not lost");
   assert.equal(m.handle()!.getAttribute("aria-valuenow"), "380");
   await act(async () => {
