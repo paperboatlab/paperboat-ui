@@ -102,8 +102,8 @@ test("a plain dialog has no full class, icon or note", async () => {
   await act(async () => root.unmount());
 });
 
-test("its styles: the whole window, no radius, its body taking the rest", () => {
-  assert.match(css, /\.dialog-scrim\.full\s*\{[^}]*padding:\s*0/);
-  assert.match(css, /\.dialog\.full\s*\{[^}]*width:\s*100%[^}]*height:\s*100%[^}]*border-radius:\s*0/);
+test("its styles: the window under its bar (the window keys stay clear), its body taking the rest", () => {
+  assert.match(css, /\.dialog-scrim\.full\s*\{[^}]*padding:\s*var\(--bar-height\)/);
+  assert.match(css, /\.dialog\.full\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/);
   assert.match(css, /\.dialog\.full > :not\(\.dialog-head, \.dialog-actions\)\s*\{[^}]*flex:\s*1/);
 });
