@@ -179,7 +179,7 @@ export function viewCube(
   const step = () => {
     if (!anim) return;
     const p = Math.min((performance.now() - anim.t0) / DURATION, 1);
-    const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
     const q = new THREE.Quaternion().setFromUnitVectors(anim.from.clone().normalize(), anim.to.clone().normalize());
     const turn = new THREE.Quaternion().slerp(q, e);
     const length = THREE.MathUtils.lerp(anim.from.length(), anim.to.length(), e);

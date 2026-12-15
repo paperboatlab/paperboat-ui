@@ -1,4 +1,4 @@
-import { Handle, Position, useNodeId, type Connection, type ReactFlowState } from "@xyflow/react";
+import { Handle, type Position, useNodeId, type Connection, type ReactFlowState } from "@xyflow/react";
 import { createContext, useContext, type CSSProperties } from "react";
 
 /**

@@ -5,6 +5,7 @@
 // the environment/registry switch, search and the detail card.
 import { useEffect, useState } from "react";
 import { Select } from "../controls/Select.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
 import { searchRegistry } from "./pageModel.ts";
 
 export type RuntimeChannel = {
@@ -110,6 +111,13 @@ const Remove = ({ label, onClick, disabled }: { label: string; onClick: () => vo
   </button>
 );
 
+/** A wait on this panel (reading, searching, adding, removing): the spinner beside its words. */
+const Busy = ({ what }: { what: string }) => (
+  <div className="pk-busy">
+    <Spinner size={12} /> {what}…
+  </div>
+);
+
 const repoLabel = (repo: string) => repo.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$/, "");
 
 export function PackagePanel({
@@ -174,8 +182,6 @@ export function PackagePanel({
       .finally(() => setSearching(""));
   };
 
-  const Busy = ({ what }: { what: string }) => <div className="pk-busy">{what}…</div>;
-
   return (
     <div className="pk">
       {runtime && (
@@ -236,7 +242,15 @@ export function PackagePanel({
 
       {view === "environment" ? (
         !environment ? (
-          <div className="pk-loading">{loading ? `${loading}…` : "Nothing reported yet."}</div>
+          <div className="pk-loading">
+            {loading ? (
+              <>
+                <Spinner size={12} /> {loading}…
+              </>
+            ) : (
+              "Nothing reported yet."
+            )}
+          </div>
         ) : (
           <>
             {/* The subtab already names the section: a head only when there's a tag to show. */}

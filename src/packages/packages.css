@@ -55,8 +55,8 @@
 .pk-rm:disabled { opacity: 0.4; cursor: default; }
 .pk-foot { display: flex; align-items: center; gap: 8px; margin-top: 2px; flex-wrap: wrap; }
 .pk-foot .tag { margin-left: auto; }
-.pk-busy { color: var(--text-muted); font: 400 var(--size-2xs) var(--font-mono); }
-.pk-loading { padding: 16px 2px; color: var(--text-muted); font: 400 var(--size-2xs) / 1.55 var(--font-mono); }
+.pk-busy { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font: 400 var(--size-2xs) var(--font-mono); }
+.pk-loading { display: flex; align-items: center; gap: 8px; padding: 16px 2px; color: var(--text-muted); font: 400 var(--size-2xs) / 1.55 var(--font-mono); }
 .pk-error { color: var(--danger-text); font: 400 var(--size-2xs) / 1.45 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
 .pk-error .plain {
   margin-left: 8px; border: 0; background: none; padding: 0; color: var(--text); font: inherit;

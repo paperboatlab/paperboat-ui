@@ -1,6 +1,8 @@
 // The Packages page's words and order (the Launcher's page, the TUI's view): what a package row says, how the list
 // groups, the tabs and their counts, the search. Pure: the components in Page.tsx draw them, and the TUI uses the same.
 
+import { appPackageTarget } from "./appPackages.ts";
+
 /** Who takes an add-on's kind: the declarer (`runtime julia`, `app simplicial`) and its label. */
 export type Declarer = { by: string; label: string };
 
@@ -13,7 +15,7 @@ export type PackageAddon = {
   goesTo?: Declarer | null;
 };
 
-/** The app a package brings (P9: an app is a package), by its `app` add-on; an app package's `icon` is its app's. */
+/** The app a package brings (P9: an app is a package), by its `app` add-on; the `icon` of a package with an app is its app's. */
 export const appOf = (p: Pick<PackageItem, "addons">): string | null =>
   p.addons.find((a) => a.kind === "app")?.name ?? null;
 
@@ -55,30 +57,40 @@ export function declarerName(d: Declarer): string {
   return d.by.startsWith("runtime ") ? d.by.slice("runtime ".length) : d.label;
 }
 
-/** "Julia package · julia": where an add-on goes, naming no app but by the declarer's label. */
-export function goesTo(a: Pick<PackageAddon, "kind" | "goesTo">): string {
+/** The words of an app package's target, as the page says them after the app's mark: "Julia packages", "Julia packages
+ *  · waiting" while nothing takes it yet. A kind not in the owner's list has no mark and keeps its words: "Template ·
+ *  Malachite", by the declarer's label, "Ros2 node · waiting". `goesTo` is the same in one line, the mark as its letter. */
+export function targetWords(a: Pick<PackageAddon, "kind" | "goesTo">): string {
+  const t = appPackageTarget(a.kind);
+  if (t) return a.goesTo ? t.packages : `${t.packages} · waiting`;
   return `${kindLabel(a.kind)} · ${a.goesTo ? declarerName(a.goesTo) : "waiting"}`;
+}
+
+/** An app package's target in one line (a title, a test): "[J] Julia packages", else `targetWords`. */
+export function goesTo(a: Pick<PackageAddon, "kind" | "goesTo">): string {
+  const t = appPackageTarget(a.kind);
+  return t ? `[${t.letter}] ${targetWords(a)}` : targetWords(a);
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const waitingOf = (p: Pick<PackageItem, "addons">) => p.addons.filter((a) => a.state === "pending").length;
 
-/** "0.3.0 · 4 add-ons · 3 examples", or "0.1.0 · 1 add-on waiting". An app's package: "0.4.0 · the app · 3 examples",
- *  or its add-ons when it brings more than its app and examples ("0.1.0 · the app · 7 add-ons"). */
+/** "0.3.0 · 4 app packages · 3 examples", or "0.1.0 · 1 app package waiting". A package with an app: "0.4.0 · the app · 3
+ *  examples", or its app packages when it brings more than its app and examples ("0.1.0 · the app · 7 app packages"). */
 export function packageSummary(p: PackageItem): string {
   if (appOf(p)) {
     const more = p.addons.some((a) => a.kind !== "app" && a.kind !== "example");
     return [
       p.version,
       "the app",
-      ...(more ? [plural(p.addons.length, "add-on")] : p.examples ? [plural(p.examples, "example")] : []),
+      ...(more ? [plural(p.addons.length, "app package")] : p.examples ? [plural(p.examples, "example")] : []),
     ].join(" · ");
   }
   const waiting = waitingOf(p),
     here = p.addons.length - waiting;
   const parts = [p.version];
-  if (here) parts.push(plural(here, "add-on"));
-  if (waiting) parts.push(`${plural(waiting, "add-on")} waiting`);
+  if (here) parts.push(plural(here, "app package"));
+  if (waiting) parts.push(`${plural(waiting, "app package")} waiting`);
   if (p.examples) parts.push(plural(p.examples, "example"));
   return parts.join(" · ");
 }

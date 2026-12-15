@@ -58,7 +58,7 @@ for (const f of STYLES) {
       /border-left:\s*\d+px solid var\(--(accent|signal|line-ink)|inset \d+px 0 0 /,
       "no bar beside a selected item",
     );
-    assert.doesNotMatch(c, /content:\s*"\s*[\[\]]/, "a choice rises or is underlined, never bracketed");
+    assert.doesNotMatch(c, /content:\s*"\s*[[\]]/, "a choice rises or is underlined, never bracketed");
   });
 }
 

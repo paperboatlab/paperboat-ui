@@ -58,6 +58,10 @@
       "types": "./src/offers/versions.ts",
       "default": "./src/offers/versions.ts"
     },
+    "./app-packages": {
+      "types": "./src/packages/appPackages.ts",
+      "default": "./src/packages/appPackages.ts"
+    },
     "./glyphs": {
       "types": "./src/glyphs.ts",
       "default": "./src/glyphs.ts"

@@ -183,7 +183,7 @@ export function MakePackageDialog({
           <table className="pp-addons make-becomes">
             <thead>
               <tr>
-                <th>Goes to</th>
+                <th>Targets</th>
                 <th>Name</th>
                 <th>From</th>
               </tr>

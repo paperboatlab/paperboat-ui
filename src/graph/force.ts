@@ -73,7 +73,7 @@ export class Force {
     }
     const n = this.nodes.length,
       steps = n < 1000 ? 300 : n < 3000 ? 200 : 120;
-    this.decay = 1 - Math.pow(0.001, 1 / steps);
+    this.decay = 1 - 0.001 ** (1 / steps);
     // unseen, a big hub lays out on a coarser tree (faster); the frames shown use THETA
     this.repel = forceManyBody<SimNode>()
       .strength(REPEL)
@@ -140,7 +140,7 @@ export class Force {
     }
     const a = 0.1;
     this.repel.theta(THETA);
-    this.sim.alpha(a).alphaDecay(1 - Math.pow(this.sim.alphaMin() / a, 1 / steps));
+    this.sim.alpha(a).alphaDecay(1 - (this.sim.alphaMin() / a) ** (1 / steps));
   }
 
   /** Runs to rest, or for `ms` at most (then false: call again); for a still picture, or a frame's share. */
@@ -167,7 +167,7 @@ export class Force {
   release(id: string) {
     const n = this.nodes.find((m) => m.id === id);
     if (n) n.fx = n.fy = null;
-    this.sim.alphaTarget(0).alphaDecay(1 - Math.pow(this.sim.alphaMin() / Math.max(this.sim.alpha(), HEAT), 1 / CALM));
+    this.sim.alphaTarget(0).alphaDecay(1 - (this.sim.alphaMin() / Math.max(this.sim.alpha(), HEAT)) ** (1 / CALM));
   }
 
   /** How freely each note moves while note `i` is dragged: 1 for it and its neighbours, 0.6 less each link
