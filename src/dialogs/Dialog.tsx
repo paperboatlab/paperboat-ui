@@ -2,7 +2,8 @@
 // on a scrim, a title in the display face, the question in words, the actions with the safe choice
 // last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays inside
 // the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `full` is
-// the same dialog over the whole window, for work that needs the room (the image editor over a note):
+// the same dialog over the window under its bar (as the screenshot's window sits; the window keys stay clear), for work
+// that needs the room (the image editor over a note):
 // its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
 import { useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
@@ -32,7 +33,7 @@ export function Dialog({
   /** Short facts beside the title: a version, a backend. */
   tags?: (string | false | undefined | null)[];
   wide?: boolean;
-  /** Over the whole window: its body, one child (an editor), takes the room under the head. */
+  /** Over the window under its bar: its body, one child (an editor), takes the room under the head. */
   full?: boolean;
   /** Before the title: what it is about (a file's glyph). */
   icon?: ReactNode;
