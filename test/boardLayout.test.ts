@@ -165,6 +165,13 @@ test("readLayout (#397): a saved layout reads as it is; what the grid can't plac
   };
   assert.deepEqual(readLayout(ok), ok, "what it doesn't know is left be");
   assert.deepEqual(readLayout({}), {}, "an empty layout is the automatic one");
+  // a place off the grid (a ghost's) or a count of columns is a number, whatever its value: flows saved so read
+  for (const odd of [
+    { instruments: [{ block: "ghost", at: [-5, 999] }], later: true },
+    { columns: 0 },
+    { columns: 2.5 },
+  ])
+    assert.deepEqual(readLayout(odd), odd);
   for (const bad of [
     undefined,
     null,
@@ -179,12 +186,8 @@ test("readLayout (#397): a saved layout reads as it is; what the grid can't plac
     { instruments: [{ block: "time", span: [1.5, 1] }] },
     { instruments: [{ block: "time", at: "0,0" }] },
     { instruments: [{ block: "time", at: [0] }] },
-    { instruments: [{ block: "time", at: [1.5, 0] }] },
-    { instruments: [{ block: "time", at: [-1, 0] }] },
     { instruments: [{ block: "time", settings: [] }] },
     { columns: "6" },
-    { columns: 0 },
-    { columns: 2.5 },
     { tabs: [1] },
     { decorations: [null] },
     { decorations: [{ kind: "blob", at: [0, 0] }] },

@@ -58,6 +58,7 @@ export type BoardLayout = {
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 /** A whole number of at least `min`. */
 const isWhole =
   (min: number) =>
@@ -69,21 +70,22 @@ const DECO_KINDS: readonly string[] = ["section", "hline", "vline", "label", "co
 
 /**
  * The layout `raw` holds (a `board` key read from a file, or what a browser kept), or null when it is not one: a Board
- * must not draw from a shape the grid can't place (a span of 0, a place of 1.5, a decoration that is null, an
- * instrument that is text). The one guard for every app (moved from Simplicial's readLayout and Julix's card checks,
+ * must not draw from a shape the grid can't place (a span of 0, a decoration that is null, an instrument that is
+ * text). A place or a column count is any number: a saved flow may hold a place off the grid (a ghost's), and the grid
+ * copes; a span is a whole number of cells. The one guard for every app (moved from Simplicial's readLayout and Julix's card checks,
  * paperboat-ui#397). What it doesn't know (a field a later app version added, a Julix card's own) it leaves be, so an
  * app checks its own fields after this one.
  */
 export function readLayout(raw: unknown): BoardLayout | null {
   if (!isObject(raw)) return null;
   const { columns, instruments, tabs, decorations } = raw;
-  if (!optional(columns, isWhole(1))) return null;
+  if (!optional(columns, isNumber)) return null;
   if (!optional(tabs, (t) => Array.isArray(t) && t.every((x) => typeof x === "string"))) return null;
   const instrument = (i: unknown) =>
     isObject(i) &&
     typeof i.block === "string" &&
     optional(i.size, (x) => typeof x === "string" && (SIZES as string[]).includes(x)) &&
-    optional(i.at, (x) => isPair(x, isWhole(0))) &&
+    optional(i.at, (x) => isPair(x, isNumber)) &&
     optional(i.span, (x) => isPair(x, isWhole(1))) &&
     optional(i.tab, (x) => typeof x === "string") &&
     optional(i.settings, isObject);
@@ -92,7 +94,7 @@ export function readLayout(raw: unknown): BoardLayout | null {
     isObject(d) &&
     typeof d.kind === "string" &&
     DECO_KINDS.includes(d.kind) &&
-    isPair(d.at, isWhole(0)) &&
+    isPair(d.at, isNumber) &&
     optional(d.text, (x) => typeof x === "string") &&
     optional(d.span, (x) => isWhole(1)(x) || isPair(x, isWhole(1))) &&
     optional(d.style, (x) => x === "heading" || x === "note") &&
