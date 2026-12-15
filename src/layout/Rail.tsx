@@ -4,7 +4,7 @@
 // The current page is a raised chip that glides on --slide; an open tool is pressed; counts are grey at
 // the row's end, and narrow, only errors (red) and live work (the spinner) show on the icon.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { keyOf } from "../commands/commands.ts";
+import { describe, keyOf } from "../commands/commands.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -55,7 +55,7 @@ function Row({
       <Count count={item.count} />
       <span className="rail-tip">
         {item.label}
-        {item.keys && <kbd>{item.keys}</kbd>}
+        {item.keys && <kbd>{describe(item.keys)}</kbd>}
       </span>
     </button>
   );
@@ -156,7 +156,7 @@ export function Rail({
           <Icon name="hide-left" size={14} />
           <span className="rail-tip">
             {wide ? "Narrow" : "Widen"}
-            <kbd>Ctrl+\</kbd>
+            <kbd>{describe("Ctrl \\")}</kbd>
           </span>
         </button>
       </div>

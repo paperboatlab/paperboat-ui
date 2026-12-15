@@ -18,6 +18,7 @@ import {
 } from "react";
 import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useHelpId } from "../help/HelpScope.tsx";
+import { describe } from "./keys.ts";
 import { fuzzy } from "./fuzzy.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -276,7 +277,7 @@ export function Search({
                     <Marked text={r.it.label} at={r.at} />
                     {r.it.detail && <small>{r.it.detail}</small>}
                   </span>
-                  {r.it.shortcut ? <kbd className="kbd">{r.it.shortcut}</kbd> : <span />}
+                  {r.it.shortcut ? <kbd className="kbd">{describe(r.it.shortcut)}</kbd> : <span />}
                 </div>
               </div>
             );

@@ -3,7 +3,7 @@
 // where the app has an editor pane, Hub where the app uses hubs, Shortcuts. Rows: name and hint left, the
 // control right, applied as changed (no Save).
 import { useState, type ReactNode } from "react";
-import type { Command } from "../commands/commands.ts";
+import { describe, type Command } from "../commands/commands.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
@@ -265,7 +265,7 @@ export function ShortcutList({ commands, menus }: { commands: Command[]; menus?:
                     {c.label.replace(/…$/, "")}
                     {c.keyDoes && <small>{c.keyDoes}</small>}
                   </span>
-                  <kbd>{c.shortcut}</kbd>
+                  <kbd>{describe(c.shortcut ?? "")}</kbd>
                 </div>
               ))}
           </SettingsSection>

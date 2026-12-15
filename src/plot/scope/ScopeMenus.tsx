@@ -1,6 +1,7 @@
 // The Scope's caption menus: ⋯ (fit, the span, tool and draw style, window, grid, log y, what a folded caption hides,
 // and the plot's Export), the trigger (edge, source, level, position, auto or single), and + tap (an output to wire in).
 import type { RefObject } from "react";
+import { describe } from "../../commands/keys.ts";
 import { Select } from "../../controls/Select.tsx";
 import type { MenuEntry, MenuItem } from "../../menus/Menu.tsx";
 import type { Shown } from "./data.ts";
@@ -173,7 +174,7 @@ export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
           disabled={!p.hasChannels || p.saveResults.disabled}
           title={p.saveResults.disabled ? p.saveResults.why : "The run's results, every sample, as a .pbr"}
         >
-          Save results…{p.saveResults.shortcut && <i> {p.saveResults.shortcut}</i>}
+          Save results…{p.saveResults.shortcut && <i> {describe(p.saveResults.shortcut)}</i>}
         </button>
       )}
       {exportItems(p.exports).map((e) => (
@@ -188,7 +189,7 @@ export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
           }}
         >
           {e.label}
-          {e.shortcut && <i> {e.shortcut}</i>}
+          {e.shortcut && <i> {describe(e.shortcut)}</i>}
         </button>
       ))}
       <button className="opt" onClick={p.onCopyCursors} disabled={!p.cursors}>

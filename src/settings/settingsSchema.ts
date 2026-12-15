@@ -4,6 +4,7 @@
 // the areas (the editor's pane, workspace/settings.ts, which reads and writes the file) all take it from here.
 import { FONTS, FONT_SIZES, KEYMAP_CHOICES, LINE_HEIGHTS, TAB_SIZES, px } from "./editorChoices.ts";
 import { SCALES, type Scale } from "../theme/scale.ts";
+import { describe } from "../commands/keys.ts";
 import type { Theme } from "../theme/theme.tsx";
 import { READER_MARGINS } from "../reader/readerModel.ts";
 
@@ -173,7 +174,7 @@ export const SETTINGS = [
     page: "malachite",
     section: "Note text",
     label: "Note text size",
-    hint: "Ctrl = and Ctrl - in a note, or the size in its foot",
+    hint: `${describe("Ctrl =")} and ${describe("Ctrl -")} in a note, or the size in its foot`,
     labels: ["80 %", "90 %", "100 %", "110 %", "125 %", "140 %", "160 %"],
     legacy: ["malachite.noteSize"],
   },

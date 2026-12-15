@@ -6,13 +6,12 @@ import { useEffect, useRef } from "react";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import type { IconName } from "../icons/iconSet.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
+import type { Chord } from "./keys.ts";
 
 /** A menu: an app names its own (`{ id: "file", label: "File" }`), in the order they appear. */
 export type Menu = { id: string; label: string };
 
-/** A key combination. `ctrl` also means ⌘ on a Mac. `key` is `KeyboardEvent.key`, lower-case.
- *  `then`: a second stroke, as VS Code's Ctrl K Ctrl O (the first waits for it; see `keyAction`). */
-export type Chord = { key: string; ctrl?: boolean; alt?: boolean; shift?: boolean; then?: Chord };
+export { ariaShortcut, describe, macKeys, onMac, type Chord } from "./keys.ts";
 
 export type Command = {
   id: string;
@@ -21,7 +20,8 @@ export type Command = {
   menu: string;
   /** Commands of one group sit together; the next group is set off by a rule. */
   group: string;
-  /** Shown beside the label. Only a `chord` makes the registry handle the key; the rest are
+  /** Shown beside the label, written the registry's way ("Ctrl Shift O"); the kit shows it through `describe`, so a Mac
+   *  reads "⌘ Shift O". Only a `chord` makes the registry handle the key; the rest are
    *  handled where the thing lives (undo, copy and paste on the canvas) and shown here. */
   shortcut?: string;
   chord?: Chord;
@@ -172,7 +172,8 @@ export const isEnabled = (c: Command): boolean => (typeof c.enabled === "functio
 /** The key the command search opens with. One place to change it. */
 export const SEARCH_CHORD: Chord = { key: "k", ctrl: true };
 
-/** View › Search… (Ctrl K) for the app's registry: quiet, as Ctrl K doesn't list itself. */
+/** View › Search… (Ctrl K) for the app's registry: quiet, as Ctrl K doesn't list itself. Its `shortcut`, as every
+ *  command's, is written the registry's way and shown through `describe`. */
 export const searchCommand = (toggle: () => void, menu = "view", group = "search"): Command => ({
   from: "kit",
   id: "view.search",
@@ -202,13 +203,6 @@ export function chordMatches(c: Chord, e: KeyLike): boolean {
     e.altKey === !!c.alt &&
     e.shiftKey === !!c.shift
   );
-}
-
-/** "Ctrl+Shift+K", "Ctrl+K Ctrl+O". */
-export function describe(c: Chord): string {
-  const key = c.key.charAt(0).toUpperCase() + c.key.slice(1); // "K", "F1", "Enter"
-  const one = [c.ctrl && "Ctrl", c.alt && "Alt", c.shift && "Shift", key].filter(Boolean).join("+");
-  return c.then ? `${one} ${describe(c.then)}` : one;
 }
 
 /** The command a single stroke runs (not the first of a sequence). */

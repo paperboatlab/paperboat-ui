@@ -1,5 +1,6 @@
 // Plot2D's foot: the tools (pan, box zoom, the A/B cursors, the grid, Home), and the readout beside them: the cursors
 // and each curve's values at them, else the pinned or hovered point, else a "?" over the controls' help.
+import { describe } from "../../commands/keys.ts";
 import { Icon } from "../../icons/Icon.tsx";
 import { formatCoord } from "../core/interact.ts";
 import type { HoverReadout } from "./types.ts";
@@ -42,7 +43,7 @@ export function Plot2DFoot(p: Plot2DFootProps) {
         <button
           type="button"
           className={`pb-plot2d-btn${tool === "zoom" ? " on" : ""}`}
-          title="Box zoom (drag a rectangle, or Ctrl+drag) [Z]"
+          title={`Box zoom (drag a rectangle, or ${describe("Ctrl")} drag) [Z]`}
           aria-label="Box zoom"
           onClick={p.onZoom}
         >

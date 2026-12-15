@@ -18,6 +18,7 @@
 // matches one with `[data-fit~="icons"]`. It is worked out before the browser paints, from the full bar down: whenever
 // the bar's width or its content changes, the bar is laid out at each step in turn and keeps the first that fits.
 import { useCallback, useEffect, useRef } from "react";
+import { describe } from "../commands/keys.ts";
 
 /** The kit's steps, after an app's folds. */
 export const BAR_FITS = ["icons", "bare"] as const;
@@ -61,13 +62,15 @@ export function fitBar(bar: HTMLElement): string {
 /** The bar shows its keys' icons only (the kit's steps have begun). */
 export const iconsOnly = (bar: HTMLElement) => (bar.dataset.fit ?? "").split(" ").includes("icons");
 
-/** "Files (Ctrl Shift E)" → its name and its keys; a title with no keys in brackets is all name. */
+/** "Files (Ctrl Shift E)" (on a Mac "Files (⌘ Shift E)") → its name and its keys; a title with no keys in brackets is
+ *  all name. */
 export function splitTitle(title: string): { name: string; keys?: string } {
-  const m = /^(.*\S)\s*\(((?:Ctrl|Cmd|Alt|Shift|Esc|F\d{1,2})\b[^()]*)\)$/.exec(title.trim());
+  const m = /^(.*\S)\s*\(((?:(?:Ctrl|Cmd|Option|Alt|Shift|Esc|F\d{1,2})\b|⌘)[^()]*)\)$/.exec(title.trim());
   return m ? { name: m[1], keys: m[2] } : { name: title.trim() };
 }
 
-/** `aria-keyshortcuts` as the apps write keys: "Control+Shift+E" → "Ctrl Shift E". The first of several. */
+/** `aria-keyshortcuts` as the apps write keys: "Control+Shift+E" → "Ctrl Shift E" ("Meta+Shift+E" → "⌘ Shift E"). The
+ *  first of several. Shown through `describe`, as the other keys. */
 export const ariaKeys = (k: string | null | undefined) =>
   k
     ? k
@@ -77,7 +80,7 @@ export const ariaKeys = (k: string | null | undefined) =>
           p === "Control"
             ? "Ctrl"
             : p === "Meta"
-              ? "Cmd"
+              ? "⌘"
               : p === "ArrowDown"
                 ? "↓"
                 : p.length === 1
@@ -88,6 +91,7 @@ export const ariaKeys = (k: string | null | undefined) =>
     : undefined;
 
 const KEYS = "button, [role='button'], a[href]";
+const shownKeys = (k: string | undefined) => (k ? describe(k) : undefined);
 const TIP_MS = 500; // a pointer resting on a key
 const STASH = "data-bar-title";
 const NAMED = "data-bar-named"; // the aria-label the kit gave it from its title
@@ -112,7 +116,7 @@ export function tipOf(el: HTMLElement): { name: string; keys?: string } | null {
   if (!t) return null;
   return {
     name: t.name,
-    keys: el.getAttribute("data-tip-keys") ?? t.keys ?? ariaKeys(el.getAttribute("aria-keyshortcuts")),
+    keys: shownKeys(el.getAttribute("data-tip-keys") ?? t.keys ?? ariaKeys(el.getAttribute("aria-keyshortcuts"))),
   };
 }
 

@@ -3,7 +3,7 @@
 // docstrings in MX, Modelica class docs in OM, block references in Paperboat. The keyboard
 // shortcuts page is built here from the app's command registry, so it can't drift from the menus.
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import type { Command } from "../commands/commands.ts";
+import { describe, type Command } from "../commands/commands.ts";
 import { matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 
@@ -59,7 +59,9 @@ function shortcutsPage(commands: Command[]): HelpPage {
   return {
     title: "Keyboard shortcuts",
     kind: "guide",
-    text: keyed.map((c) => `- \`${c.shortcut}\` ${c.label.replace(/…$/, "")}`).join("\n") || "No shortcuts.",
+    text:
+      keyed.map((c) => `- \`${describe(c.shortcut ?? "")}\` ${c.label.replace(/…$/, "")}`).join("\n") ||
+      "No shortcuts.",
   };
 }
 

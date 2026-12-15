@@ -2,6 +2,7 @@
 // JSON made from the same command list, settings schema and message catalogue the app runs on, so the reference pages
 // can't drift from the app. Pure: the app's `npm run docs:export` writes what `docsExport` returns.
 import type { Command, Menu } from "../commands/commands.ts";
+import { macKeys } from "../commands/keys.ts";
 import type { MessageSpec } from "../feedback/catalogue.ts";
 import { HELP_ID, type HelpEntry } from "../help/helpModel.ts";
 
@@ -47,12 +48,8 @@ export const keysOf = (c: Pick<Command, "shortcut">): string[] =>
     .map((k) => k.trim())
     .filter(Boolean);
 
-/** The same key on a Mac: Ctrl is ⌘, Alt is Option ("Ctrl Shift Z" → "⌘ Shift Z"). */
-export const macKeys = (keys: string): string =>
-  keys
-    .split(" ")
-    .map((w) => (w === "Ctrl" ? "⌘" : w === "Alt" ? "Option" : w))
-    .join(" ");
+/** The same key on a Mac (`describe`'s): Ctrl is ⌘, Alt is Option ("Ctrl Shift Z" → "⌘ Shift Z"). */
+export { macKeys };
 
 const menuLabel = (menus: Menu[], id: string) => menus.find((m) => m.id === id)?.label ?? null;
 const kit = (c: { from?: "kit" }) => (c.from === "kit" ? { from: "kit" as const } : {});

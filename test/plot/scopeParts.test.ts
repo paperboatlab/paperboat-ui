@@ -154,6 +154,7 @@ test("the Scope's component imports only React, uPlot, the plot's own files, the
           "../../icons/Icon.tsx",
           "../../controls/Select.tsx",
           "../../values/format.ts",
+          "../../commands/keys.ts", // its menus' keys as the machine shows them (describe), pure
         ].includes(from);
       assert.ok(ok, `${file} imports ${from}`);
     }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { describe } from "../commands/keys.ts";
 import { Key } from "../controls/Key.tsx";
 // RunOptions and VarControls are passed or slotted if needed
 export type DockProps = {
@@ -14,6 +15,8 @@ export type DockProps = {
   onRun: () => void;
   onCancel: () => void;
 };
+
+const runTip = () => `Run (${describe("Ctrl R")})`;
 
 /**
  * The run dock (#78): Run (the one tinted key), Cancel, the next run's length and speed, and where the run is.
@@ -32,7 +35,7 @@ export function Dock({
 }: DockProps) {
   return (
     <div className="dock" role="group" aria-label="Run">
-      <Key kind="primary" icon="play" disabled={!canRun} title={canRun ? "Run (Ctrl R)" : whyNot} onClick={onRun}>
+      <Key kind="primary" icon="play" disabled={!canRun} title={canRun ? runTip() : whyNot} onClick={onRun}>
         Run
       </Key>
       <Key
@@ -59,7 +62,8 @@ export function Dock({
   );
 }
 
-/** The debugger's keys, the same in every app, its menu and command search. */
+/** The debugger's keys, the same in every app, its menu and command search; written the registry's way and shown
+ *  through `describe`. */
 export const DEBUG_KEYS = {
   start: "Ctrl F5",
   continue: "F5",

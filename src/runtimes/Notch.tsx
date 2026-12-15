@@ -28,7 +28,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { chordMatches, describe, type Chord } from "../commands/commands.ts";
+import { ariaShortcut, chordMatches, describe, type Chord } from "../commands/commands.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -347,7 +347,7 @@ export function Notch({
       : { display: "none" };
   // a box in the layer, from the bay's inner edge (the layer's last px is the bay's border)
   const at = (x: number, w: number, h: number): CSSProperties => ({ left: x, width: w, height: h, [edge]: 1 });
-  const keys = shortcut ? describe(shortcut) : shown;
+  const keys = shortcut ? describe(shortcut) : shown && describe(shown);
   return (
     <span ref={mark} className="notch-mark">
       <div
@@ -394,7 +394,7 @@ export function Notch({
               style={at(g.rest.x, g.rest.w, g.rest.h)}
               tabIndex={open ? -1 : 0}
               aria-expanded={open}
-              aria-keyshortcuts={keys?.replace("Ctrl", "Control").replace(" ", "+")}
+              aria-keyshortcuts={(shortcut ?? shown) ? ariaShortcut(shortcut ?? shown!) : undefined}
               aria-label={label}
               title={keys ? `${label} (${keys})` : label}
               onClick={() => ctl.current!.key()}

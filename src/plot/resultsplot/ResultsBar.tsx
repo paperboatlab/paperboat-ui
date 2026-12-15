@@ -3,6 +3,7 @@
 // then Export › and Import ›, ResultsExport.tsx). Keys from shortcuts.toml's plot rows: C, Z, G, A or Home. A live run adds
 // its status, freeze (F) and the trigger (T) after Home, and its window (the last seconds, or the whole run) in ⋯.
 import { useRef, useState } from "react";
+import { describe } from "../../commands/keys.ts";
 import { Segmented } from "../../controls/controls.tsx";
 import { Key } from "../../controls/Key.tsx";
 import { Popover } from "../../dialogs/Popover.tsx";
@@ -122,7 +123,7 @@ export function ResultsBar(p: ResultsBarProps) {
         kind="quiet"
         icon="zoom-in"
         aria-pressed={p.tool === "zoom"}
-        title="Box zoom: drag a box, or Ctrl drag (Z)"
+        title={`Box zoom: drag a box, or ${describe("Ctrl")} drag (Z)`}
         onClick={() => p.onTool(p.tool === "zoom" ? "pan" : "zoom")}
       >
         zoom

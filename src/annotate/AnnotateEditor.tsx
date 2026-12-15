@@ -4,6 +4,7 @@
 // part is gone (after Retake) waits, dashed, where it was; the list says why and offers a way on. Controlled: the
 // marks come in and every change goes out through `onChange`, so the caller keeps undo, Save and Retake.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { describe as describeKeys } from "../commands/commands.ts";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import { frameBoxes, type ShotFrame } from "./capture.ts";
 import {
@@ -231,8 +232,14 @@ export function AnnotateEditor({
             </button>
           ))}
           <span className="shot-tools-sep" />
-          <button type="button" className="key sm" disabled={!canUndo} onClick={onUndo} title="Undo (Ctrl Z)">
-            Undo<kbd>Ctrl Z</kbd>
+          <button
+            type="button"
+            className="key sm"
+            disabled={!canUndo}
+            onClick={onUndo}
+            title={`Undo (${describeKeys("Ctrl Z")})`}
+          >
+            Undo<kbd>{describeKeys("Ctrl Z")}</kbd>
           </button>
         </div>
         <div className="shot-stage" ref={stage}>

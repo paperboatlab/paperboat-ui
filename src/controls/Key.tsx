@@ -1,6 +1,7 @@
 // A key (button). One primary per view: a tint of the accent, never a fill. Busy keeps the key's width:
 // the spinner takes the icon's place and the label says what is happening.
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { describe } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -44,7 +45,7 @@ export function Key({
     >
       {busy ? <Spinner size={size === "sm" ? 12 : 14} /> : icon && <Icon name={icon} />}
       {!round && (children ?? label)}
-      {shortcut && <kbd>{shortcut}</kbd>}
+      {shortcut && <kbd>{describe(shortcut)}</kbd>}
     </button>
   );
 }

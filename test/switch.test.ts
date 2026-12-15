@@ -65,8 +65,8 @@ test("Show files and Switch app… have keys of their own: not the browser's Ctr
   assert.deepEqual(
     cmds.map((c) => [c.label, c.shortcut, describe(c.chord!)]),
     [
-      ["Show files", "Ctrl Shift E", "Ctrl+Shift+E"],
-      ["Switch app…", "Alt A", "Alt+A"],
+      ["Show files", "Ctrl Shift E", "Ctrl Shift E"],
+      ["Switch app…", "Alt A", "Alt A"],
     ],
   );
   const file = fileMenu({
