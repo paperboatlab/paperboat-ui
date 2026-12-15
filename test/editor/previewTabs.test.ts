@@ -269,6 +269,42 @@ test("EditorTabs: the preview's name in italic, ', preview' for a screen reader,
   await act(async () => root.unmount());
 });
 
+test("TabMenu (#211): the head names the tab as the tab shows it, with its own icon, on one line", async () => {
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const lock = h("span", { "data-lock": "" }, "L");
+  const tabs = [{ id: "lib:Modelica.Blocks.Math.Add", label: "Add", icon: lock, preview: true }, { id: "src/main.jl" }];
+  await act(async () =>
+    root.render(h(EditorTabs, { tabs, current: "src/main.jl", onShow() {}, onClose() {}, menu: () => [] })),
+  );
+  const open = async (tab: HTMLElement) => {
+    await act(async () => {
+      tab.dispatchEvent(
+        new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }),
+      );
+    });
+    return host.querySelector<HTMLElement>(".file-menu-head")!;
+  };
+  const [lib, main] = [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const head = await open(lib);
+  assert.equal(
+    head.textContent,
+    "LAdd · preview",
+    "its label and its lock, not `lib:Modelica.Blocks.Math.Add` and the file icon",
+  );
+  assert.ok(head.querySelector("[data-lock]"));
+  assert.equal(head.querySelector("svg"), null, "no file-type icon beside the lock");
+  assert.equal(host.querySelector(".menu")?.getAttribute("aria-label"), "Add: tab actions");
+  await act(async () =>
+    document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  // a tab without a label or icon: as before, the file's name and its type's icon
+  const plain = await open(main);
+  assert.equal(plain.textContent, "main.jl");
+  assert.ok(plain.querySelector("svg"));
+  await act(async () => root.unmount());
+});
+
 test("FileTree: a click or Enter opens as a preview, a double click keeps", async () => {
   const said: string[] = [];
   const host = document.getElementById("r")!,

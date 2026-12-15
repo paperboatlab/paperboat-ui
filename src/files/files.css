@@ -153,6 +153,8 @@
   border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0;
   font: var(--size-meta) var(--font-mono); color: var(--text-muted); box-shadow: var(--shadow-1);
 }
+.file-menu-icon { display: inline-flex; flex: none; }
+.file-menu-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The rail: tab strip, body (the files panel and any other tab), and a standing tab when folded.
    The app places the rail and sizes it; folded, it should give the rail ~30px. */
