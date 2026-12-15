@@ -365,12 +365,16 @@ test("two close-ups within one glide: the stack's speed has no dip between them"
     1100,
   );
   const tops = frames.map((f) => f.tops[0]);
-  const speed = tops.map((y, i) => (i ? y - tops[i - 1] : 0));
+  // px per ms over the frames on either side: a Mac's Chrome places the toast on whole pixels, so one frame's step
+  // alone is a pixel or two off, a quarter of the speed (paperboat-ui#389)
+  const speed = tops.map((_, i) =>
+    i > 0 && i < tops.length - 1 ? (tops[i + 1] - tops[i - 1]) / (frames[i + 1].t - frames[i - 1].t) : 0,
+  );
   const peak = Math.max(...speed);
   const hi = speed.map((v, i) => (v >= 0.8 * peak ? i : -1)).filter((i) => i >= 0);
-  assert.ok(peak > 6 && hi.length > 3);
+  assert.ok(peak > 0.35 && hi.length > 3, `peak ${peak} px/ms`);
   // from its first fast frame to its last, it never slows below 3/4 of the peak: one bell, no pulse
   for (let i = hi[0]; i <= (hi.at(-1) ?? 0); i++)
-    assert.ok(speed[i] >= 0.75 * peak, `slowed to ${speed[i]} of ${peak} px/frame (frame ${i})`);
+    assert.ok(speed[i] >= 0.75 * peak, `slowed to ${speed[i].toFixed(2)} of ${peak.toFixed(2)} px/ms (frame ${i})`);
   assert.ok((tops.at(-1) ?? 0) > tops[0] + 100, "the top one came down by both rooms");
 });
