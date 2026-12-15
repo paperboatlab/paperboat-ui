@@ -25,6 +25,7 @@ export {
   moveInstrument,
   moveToTab,
   placeCard,
+  readLayout,
   removeDecoration,
   removeTab,
   renameTab,
