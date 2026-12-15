@@ -75,6 +75,8 @@ export async function readZipDirectory(src: PbrBytes): Promise<ZipEntry[]> {
     const commentLen = dv.getUint16(p + 32, true);
     const attrs = dv.getUint32(p + 38, true);
     let offset = dv.getUint32(p + 42, true);
+    // its name, extra field and comment in the directory: never read past it (paperboat#618)
+    if (p + 46 + nameLen + extraLen + commentLen > dir.length) bad("a damaged central directory");
     let name: string;
     try {
       name = names.decode(dir.subarray(p + 46, p + 46 + nameLen));
@@ -87,17 +89,21 @@ export async function readZipDirectory(src: PbrBytes): Promise<ZipEntry[]> {
     while (x + 4 <= xEnd) {
       const id = dv.getUint16(x, true);
       const len = dv.getUint16(x + 2, true);
+      // a field that runs past the extra field's end: a damaged directory, as Python's zipfile says too (paperboat#618);
+      // fewer than 4 bytes left over (zipalign's padding) are no field and are passed over
+      if (x + 4 + len > xEnd) bad("a damaged central directory");
       if (id === 1) {
         let f = x + 4;
-        if (size === MAX32) {
+        const fEnd = f + len;
+        if (size === MAX32 && f + 8 <= fEnd) {
           size = u64(dv, f);
           f += 8;
         }
-        if (compressed === MAX32) {
+        if (compressed === MAX32 && f + 8 <= fEnd) {
           compressed = u64(dv, f);
           f += 8;
         }
-        if (offset === MAX32) offset = u64(dv, f);
+        if (offset === MAX32 && f + 8 <= fEnd) offset = u64(dv, f);
       }
       x += 4 + len;
     }
