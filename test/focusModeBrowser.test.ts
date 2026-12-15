@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { type Chromium, CTRL, NO_CHROMIUM, openChromium, SHIFT } from "./browser.ts";
+import { type Chromium, MOD, NO_CHROMIUM, openChromium, SHIFT } from "./browser.ts";
 
 // Focus mode in Chromium (focusMode.page.tsx, paperboat-ui#67): with the focus in the kit's real editor, in Standard,
 // Vim (normal and insert) and Helix keys, and the app's own keys binding Ctrl Shift F, Ctrl Shift Enter, Ctrl Enter and
@@ -54,7 +54,7 @@ test(
         before = await boxes();
       if (keys === "standard") await shot(`before-${theme}`);
 
-      await key("F", CTRL | SHIFT);
+      await key("F", MOD | SHIFT);
       await settle();
       assert.equal(await ev<boolean>("window.focusOn"), true, `${what}: on`);
       assert.deepEqual(
@@ -100,7 +100,7 @@ test(
       await key("Escape");
       await settle();
       assert.equal(await ev<boolean>("window.focusOn"), true, `${what}: Esc doesn't leave`);
-      await key("F", CTRL | SHIFT);
+      await key("F", MOD | SHIFT);
       await settle();
       assert.equal(await ev<boolean>("window.focusOn"), false, `${what}: off`);
       const after = await boxes();
@@ -125,8 +125,8 @@ test(
 test("the editor's own keys still reach the app's bindings, and focus mode stays off", options, async () => {
   // the editor's own keys still work: Ctrl Shift Enter (Run all cells), Ctrl Enter and Shift Enter reach the app's
   // bindings, and focus mode stays off
-  await key("Enter", CTRL | SHIFT);
-  await key("Enter", CTRL);
+  await key("Enter", MOD | SHIFT);
+  await key("Enter", MOD);
   await key("Enter", SHIFT);
   assert.deepEqual(await ev<string[]>("window.swallowed"), ["Ctrl Shift Enter", "Ctrl Enter", "Shift Enter"]);
   assert.equal(await ev<boolean>("window.focusOn"), false);

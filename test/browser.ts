@@ -8,15 +8,32 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { describe } from "../src/commands/keys.ts";
 
-/** The Chromium binary the browser tests use: `CHROME`, else the first one on the path. */
-export const CHROMIUM = [
-  process.env.CHROME,
+/** Where a browser may be: `CHROME`, the names on the path, and on a Mac the apps in /Applications (paperboat-ui#245). */
+export const chromiumCandidates = (platform: NodeJS.Platform = process.platform, chrome = process.env.CHROME) => [
+  chrome,
   "chromium-browser",
   "chromium",
   "google-chrome",
   "google-chrome-stable",
-].find((b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0);
+  ...(platform === "darwin"
+    ? [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      ]
+    : []),
+];
+
+/** The Chromium binary the browser tests use: the first of `chromiumCandidates` that runs. */
+export const CHROMIUM = chromiumCandidates().find(
+  (b) => b && spawnSync(b, ["--version"], { stdio: "ignore" }).status === 0,
+);
+
+/** A Mac: the kit shows ⌘ and Option there, and its command keys take ⌘. */
+export const MAC = process.platform === "darwin";
+/** A key as the page shows it here: "Ctrl Shift C", "⌘ Shift C" on a Mac (the kit's describe). */
+export const shownKeys = (keys: string) => describe(keys, MAC);
 
 /** A browser test's `skip`: the reason it skips when no Chromium is installed, else false. */
 export const NO_CHROMIUM = !CHROMIUM && "no Chromium";
@@ -26,7 +43,10 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 /** The DevTools protocol's modifier bits, for `key`. */
 export const ALT = 1,
   CTRL = 2,
+  META = 4,
   SHIFT = 8;
+/** The command key: Ctrl, ⌘ on a Mac (a chord's `ctrl`, CodeMirror's Mod). Ctrl itself stays Ctrl (Vim's Ctrl-r). */
+export const MOD = MAC ? META : CTRL;
 
 // The code and Windows key code of the named keys the tests press; a letter or digit is worked out, other characters
 // go without a code.
@@ -57,7 +77,7 @@ function keyEvent(key: string, modifiers: number) {
     modifiers,
     windowsVirtualKeyCode: named?.[1] ?? key.toUpperCase().charCodeAt(0),
     // what the key types: nothing with Ctrl or Alt held, as in a real window
-    text: modifiers & (ALT | CTRL) ? undefined : text,
+    text: modifiers & (ALT | CTRL | META) ? undefined : text,
     unmodifiedText: text,
   };
 }
@@ -126,6 +146,8 @@ export async function openChromium(name: string, options: ChromiumOptions = {}):
       ...size,
       "--no-first-run",
       "--no-sandbox",
+      // a Mac's GPU canvas draws the same frame a pixel apart from one time to the next: the pixel checks need the CPU's
+      ...(MAC ? ["--disable-accelerated-2d-canvas"] : []),
       ...(options.args ?? []),
       "about:blank",
     ],

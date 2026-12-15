@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { test } from "node:test";
 import { sceneFromText } from "../src/annotate/core.ts";
-import { ALT, CTRL, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { ALT, MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 // Screenshot and annotate in Chromium, end to end (demo/screenshot.tsx): Alt S, Light and dark, Capture (the browser's
 // own tab capture, granted here by --auto-select-tab-capture-source-by-title as a user's Allow would), then in the
@@ -119,7 +119,7 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     assert.ok(await ev<boolean>(`!!${win}.querySelector(".shot-image svg .mark-number")`), "drawn by the kit");
 
     // Ctrl S: the name, Enter
-    await key("s", CTRL);
+    await key("s", MOD);
     await until("the Save dialog", `!!document.querySelector('[role=dialog][aria-label="Save into the open folder"]')`);
     await send("Input.insertText", { text: "run-a-cell" });
     await snap("3-save");
