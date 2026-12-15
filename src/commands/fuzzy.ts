@@ -43,3 +43,11 @@ export function fuzzy(query: string, text: string): { score: number; at: number[
   }
   return { score, at };
 }
+
+/** The order of search hits: the better score first; among equal scores the match that starts earlier (a label that
+ *  begins with the query before one that only mentions it: a command's own row before an example's); then the order
+ *  the items were given in (paperboat-ui#238). */
+export const byMatch = (
+  a: { score: number; at: readonly number[]; order: number },
+  b: { score: number; at: readonly number[]; order: number },
+) => a.score - b.score || (a.at[0] ?? 0) - (b.at[0] ?? 0) || a.order - b.order;
