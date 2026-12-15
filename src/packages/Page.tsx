@@ -9,7 +9,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import {
   appOf,
-  goesTo,
+  targetWords,
   licenceWords,
   packageGroups,
   packageSummary,
@@ -19,6 +19,7 @@ import {
   type PackageItem,
   type PinnedBy,
 } from "./pageModel.ts";
+import { appPackageTarget } from "./appPackages.ts";
 
 /** An app's mark; for an app the kit has no mark for, its own `icon`, else the Paperboat mark (AppMark, P9). */
 export function AppIcon({
@@ -246,7 +247,23 @@ export function PackageHead({
   );
 }
 
-/** The add-ons: where each goes (by the declarer's label, so nothing names an app), its name and its version. `third`:
+/** Where an app package goes: the app's mark as the file tree draws it (its small mark in the app's tone), then what
+ *  they are ("toolkits"); a kind not in the owner's list has no mark, only its words. */
+function Target({ a }: { a: PackageAddon }) {
+  const t = appPackageTarget(a.kind);
+  return t ? (
+    <span className="pp-target" title={`${t.app}: ${t.packages}`}>
+      <span className="pp-target-mark" style={{ color: `var(--file-${t.tone})` }} aria-label={t.app} role="img">
+        <Icon name={t.icon} />
+      </span>
+      {targetWords(a)}
+    </span>
+  ) : (
+    <>{targetWords(a)}</>
+  );
+}
+
+/** The app packages: where each goes (the app's mark and what they are), its name and its version. `third`:
  *  the last column's heading ("Version"; "" in Available, where it says what is new). */
 export function AddonTable({
   addons,
@@ -261,7 +278,7 @@ export function AddonTable({
     <table className="pp-addons">
       <thead>
         <tr>
-          <th>Goes to</th>
+          <th>Targets</th>
           <th>Name</th>
           <th>{third}</th>
         </tr>
@@ -269,7 +286,9 @@ export function AddonTable({
       <tbody>
         {addons.map((a) => (
           <tr key={`${a.kind}/${a.name}`} className={a.state === "pending" ? "waiting" : undefined}>
-            <td>{goesTo(a)}</td>
+            <td>
+              <Target a={a} />
+            </td>
             <td className="v">{a.name}</td>
             <td className="v">{value ? value(a) : a.state === "pending" ? "waiting" : a.version}</td>
           </tr>

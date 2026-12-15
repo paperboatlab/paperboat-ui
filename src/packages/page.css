@@ -63,6 +63,8 @@
 .pp-addons tr:last-child td { border-bottom: 0; }
 .pp-addons .v { font: var(--size-xs) var(--font-mono); }
 .pp-addons tr.waiting td { color: var(--text-muted); }
+.pp-target { display: inline-flex; align-items: center; gap: 8px; }
+.pp-target-mark { display: inline-flex; }
 
 /* an example, with the icon of the app it opens in */
 .pp-example {
@@ -160,7 +162,7 @@
 .make-becomes { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
 .make-becomes th, .make-becomes td { padding-left: var(--space-3); padding-right: var(--space-3); }
 .make-becomes td.v { font-size: var(--size-2xs); }
-.make-becomes td { white-space: nowrap; }  /* one line each: Goes to and From as wide as they are, Name the rest */
+.make-becomes td { white-space: nowrap; }  /* one line each: Targets and From as wide as they are, Name the rest */
 .make-becomes td.from { max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
 .make-becomes td.name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* cut short, the whole on hover */
 .make-licence { display: flex; align-items: center; gap: 10px; }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appPackageName } from "../src/packages/appPackages.ts";
+import { appPackageName, appPackageTarget } from "../src/packages/appPackages.ts";
 import {
   goesTo,
   kindLabel,
@@ -11,6 +11,7 @@ import {
   rowEnd,
   searchPackages,
   searchRegistry,
+  targetWords,
 } from "../src/packages/pageModel.ts";
 
 const pkg = (name: string, more: object = {}) => ({ name, version: "0.1.0", addons: [], ...more });
@@ -21,21 +22,25 @@ test("a kind in words: the first word capitalised, the dashes spaces", () => {
   assert.equal(kindLabel("toolkit"), "Toolkit");
 });
 
-test("where an app package goes: under its app with the owner's names; a kind not in his list keeps its own words", () => {
+test("where an app package targets: the app's letter and the owner's words; a kind not in his list keeps its own words", () => {
   assert.equal(
     goesTo({ kind: "julia-package", goesTo: { by: "runtime julia", label: "julia 1.11 runtime" } }),
-    "Julix: Julia packages",
+    "[J] Julia packages",
   );
-  assert.equal(
-    goesTo({ kind: "toolkit", goesTo: { by: "app simplicial", label: "Simplicial" } }),
-    "Simplicial: toolkits",
-  );
+  assert.equal(goesTo({ kind: "toolkit", goesTo: { by: "app simplicial", label: "Simplicial" } }), "[S] toolkits");
   assert.equal(
     goesTo({ kind: "modelica-library", goesTo: { by: "runtime omc", label: "omc 1.25 runtime" } }),
-    "Articula: Modelica packages",
+    "[A] Modelica packages",
   );
   assert.ok(!goesTo({ kind: "modelica-library" }).includes("librar"), "never the Modelica libraries again");
-  assert.equal(goesTo({ kind: "toolkit" }), "Simplicial: toolkits · waiting", "nothing takes it yet");
+  assert.equal(goesTo({ kind: "toolkit" }), "[S] toolkits · waiting", "nothing takes it yet");
+  assert.equal(
+    targetWords({ kind: "julia-package", goesTo: { by: "runtime julia", label: "julia" } }),
+    "Julia packages",
+  );
+  assert.equal(targetWords({ kind: "toolkit" }), "toolkits · waiting");
+  assert.equal(appPackageTarget("modelica-library")?.icon, "mark-articula", "the file tree's mark, not the app's icon");
+  assert.equal(appPackageName("modelica-library"), "[A] Modelica packages");
   assert.equal(appPackageName("template"), null, "Malachite's are not decided: its words stay");
   assert.equal(
     goesTo({ kind: "python-package", goesTo: { by: "runtime python", label: "python 3.12 runtime" } }),

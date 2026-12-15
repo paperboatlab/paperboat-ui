@@ -1,7 +1,7 @@
 // The Packages page's words and order (the Launcher's page, the TUI's view): what a package row says, how the list
 // groups, the tabs and their counts, the search. Pure: the components in Page.tsx draw them, and the TUI uses the same.
 
-import { appPackageName } from "./appPackages.ts";
+import { appPackageTarget } from "./appPackages.ts";
 
 /** Who takes an add-on's kind: the declarer (`runtime julia`, `app simplicial`) and its label. */
 export type Declarer = { by: string; label: string };
@@ -57,12 +57,19 @@ export function declarerName(d: Declarer): string {
   return d.by.startsWith("runtime ") ? d.by.slice("runtime ".length) : d.label;
 }
 
-/** Where an app package goes, as the page says it: "Julix: Julia packages", or "Julix: Julia packages · waiting" while
- *  nothing takes it yet. A kind not in the list: "Template · Malachite", by the declarer's label, "Ros2 node · waiting". */
-export function goesTo(a: Pick<PackageAddon, "kind" | "goesTo">): string {
-  const named = appPackageName(a.kind);
-  if (named) return a.goesTo ? named : `${named} · waiting`;
+/** The words of an app package's target, as the page says them after the app's mark: "Julia packages", "Julia packages
+ *  · waiting" while nothing takes it yet. A kind not in the owner's list has no mark and keeps its words: "Template ·
+ *  Malachite", by the declarer's label, "Ros2 node · waiting". `goesTo` is the same in one line, the mark as its letter. */
+export function targetWords(a: Pick<PackageAddon, "kind" | "goesTo">): string {
+  const t = appPackageTarget(a.kind);
+  if (t) return a.goesTo ? t.packages : `${t.packages} · waiting`;
   return `${kindLabel(a.kind)} · ${a.goesTo ? declarerName(a.goesTo) : "waiting"}`;
+}
+
+/** An app package's target in one line (a title, a test): "[J] Julia packages", else `targetWords`. */
+export function goesTo(a: Pick<PackageAddon, "kind" | "goesTo">): string {
+  const t = appPackageTarget(a.kind);
+  return t ? `[${t.letter}] ${targetWords(a)}` : targetWords(a);
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

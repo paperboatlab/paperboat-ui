@@ -3,7 +3,7 @@ export * from "./PackagePanel.tsx";
 export * from "./PackageWindow.tsx";
 export * from "./Page.tsx";
 export * from "./pageModel.ts";
-export { appPackageName } from "./appPackages.ts";
+export { appPackageName, appPackageTarget } from "./appPackages.ts";
 // What a file needs, and Make a package (paperboat#259)
 export * from "./NeedsNotice.tsx";
 export * from "./needs.ts";
