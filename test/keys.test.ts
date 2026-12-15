@@ -221,3 +221,29 @@ test("a command chord takes ⌘ on a Mac, never Control: Control A, E, K, D stay
     true,
   );
 });
+
+test("Ctrl ` (the Console) takes Control on a Mac, where ⌘ ` is the system's next window; its label and aria agree", async () => {
+  const { chordMatches } = await import("../src/commands/commands.ts");
+  const ev = (m: { ctrlKey?: boolean; metaKey?: boolean }) => ({
+    key: "`",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...m,
+  });
+  const CONSOLE = { key: "`", ctrl: true };
+  assert.equal(chordMatches(CONSOLE, ev({ ctrlKey: true }), true), true, "Control ` on a Mac");
+  assert.equal(chordMatches(CONSOLE, ev({ metaKey: true }), true), false, "⌘ ` stays the system's");
+  assert.equal(chordMatches(CONSOLE, ev({ ctrlKey: true }), false), true, "Ctrl ` elsewhere");
+  assert.equal(describe(CONSOLE, true), "Control `");
+  assert.equal(describe("Ctrl `", true), "Control `");
+  assert.equal(describe("Ctrl `", false), "Ctrl `");
+  assert.equal(describe("Ctrl Shift `", true), "Control Shift `");
+  assert.equal(ariaShortcut(CONSOLE, true), "Control+`");
+  assert.equal(ariaShortcut("Ctrl `", false), "Control+`");
+  // only that key: the others keep ⌘, in a sequence too
+  assert.equal(describe("Ctrl K Ctrl `", true), "⌘ K Control `");
+  assert.equal(ariaShortcut("Ctrl Shift K", true), "Meta+Shift+K");
+  assert.equal(describe("Ctrl ,", true), "⌘ ,");
+});

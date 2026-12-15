@@ -21,11 +21,29 @@ export function onMac(): boolean {
 export const commandKey = (e: { ctrlKey?: boolean; metaKey?: boolean }, mac = onMac()): boolean =>
   mac ? !!e.metaKey && !e.ctrlKey : !!(e.ctrlKey || e.metaKey);
 
-/** The same key on a Mac: Ctrl is ⌘, Alt is Option ("Ctrl Shift Z" → "⌘ Shift Z"). */
+/** The keys whose Ctrl stays Control on a Mac: there ⌘ ` is the system's (the app's next window: it never reaches the
+ *  page), so Control ` opens the Console, as VS Code has it. The one list `chordMatches`, `describe` and
+ *  `ariaShortcut` read, so the key, its label and what a screen reader says agree. */
+export const MAC_CONTROL_KEYS: ReadonlySet<string> = new Set(["`"]);
+const macControl = (key: string) => MAC_CONTROL_KEYS.has(key.toLowerCase());
+
+/** Whether `e` holds what a chord's `ctrl` asks for, with `key`: the command key (`commandKey`), or on a Mac Control
+ *  alone for a key in MAC_CONTROL_KEYS. */
+export const ctrlHeld = (key: string, e: { ctrlKey?: boolean; metaKey?: boolean }, mac = onMac()): boolean =>
+  mac && macControl(key) ? !!e.ctrlKey && !e.metaKey : commandKey(e, mac);
+
+const MODIFIERS = new Set(["Ctrl", "Alt", "Shift"]);
+/** Each word of `keys` with the key of its stroke: the first word after it that isn't a modifier. */
+const withStrokeKey = (keys: string) => {
+  const words = keys.split(" ");
+  return words.map((w, i) => ({ w, key: words.slice(i).find((x) => !MODIFIERS.has(x)) ?? "" }));
+};
+
+/** The same key on a Mac: Ctrl is ⌘ (Control for a key in MAC_CONTROL_KEYS), Alt is Option ("Ctrl Shift Z" →
+ *  "⌘ Shift Z", "Ctrl `" → "Control `"). */
 export const macKeys = (keys: string): string =>
-  keys
-    .split(" ")
-    .map((w) => (w === "Ctrl" ? "⌘" : w === "Alt" ? "Option" : w))
+  withStrokeKey(keys)
+    .map(({ w, key }) => (w === "Ctrl" ? (macControl(key) ? "Control" : "⌘") : w === "Alt" ? "Option" : w))
     .join(" ");
 
 /**
@@ -41,8 +59,9 @@ export function describe(c: Chord | string, mac = onMac()): string {
 }
 
 /** `aria-keyshortcuts` for one stroke, a chord or written the registry's way: "Ctrl Shift K" → "Control+Shift+K"
- *  ("Meta+Shift+K" on a Mac). */
+ *  ("Meta+Shift+K" on a Mac, where a key in MAC_CONTROL_KEYS keeps Control). */
 export function ariaShortcut(c: Chord | string, mac = onMac()): string {
-  const words = (typeof c === "string" ? c : describe(c, false)).split(" ");
-  return words.map((w) => (w === "Ctrl" ? (mac ? "Meta" : "Control") : w)).join("+");
+  return withStrokeKey(typeof c === "string" ? c : describe(c, false))
+    .map(({ w, key }) => (w === "Ctrl" ? (mac && !macControl(key) ? "Meta" : "Control") : w))
+    .join("+");
 }
