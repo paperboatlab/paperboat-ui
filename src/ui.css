@@ -714,7 +714,10 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .panel.side:not(.hidden) > .panel-inner { transition: opacity var(--motion); }
 .panel.side.hidden { width: 38px !important; }
 /* the inner edge of a resizable side panel (Panel `onWidth`): quiet until pointed at, then the Split's grip */
-.panel-handle { position: absolute; top: 0; bottom: 0; width: 10px; z-index: 2; cursor: col-resize; touch-action: none; outline: none; }
+/* a strip of its own along the body's edge, beside the scroll bar and under the head's keys: the body leaves it free */
+.panel-handle { position: absolute; top: var(--panel-head-height); bottom: 0; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; outline: none; }
+.panel.resizable[data-side="left"] > .panel-inner > .panel-body { margin-right: 8px; }
+.panel.resizable[data-side="right"] > .panel-inner > .panel-body { margin-left: 8px; }
 .panel[data-side="left"] > .panel-handle { right: 0; }
 .panel[data-side="right"] > .panel-handle { left: 0; }
 .panel-handle::after {

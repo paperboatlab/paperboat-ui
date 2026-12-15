@@ -85,7 +85,7 @@ export const openedOrder = (order: readonly string[], was: PanelsHidden, now: Pa
 };
 
 /** The window's width in the page's pixels (the interface scale is a zoom on the page). */
-function useWindowWidth() {
+export function useWindowWidth() {
   const read = () => (typeof window === "undefined" ? Infinity : window.innerWidth / pageZoom());
   const [width, setWidth] = useState(read);
   useEffect(() => {

@@ -20,6 +20,7 @@ import {
 } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { readStored, writeStored } from "../settings/storage.ts";
+import { useWindowWidth } from "./panelFit.ts";
 import { keySize, resolveSize, type SplitLimits } from "./splitModel.ts";
 import { pageZoom } from "../theme/scale.ts";
 import type { IconName } from "../icons/iconSet.ts";
@@ -94,16 +95,15 @@ export function Panel({
   const over = overlay && hidden && (side === "left" || side === "right");
   const [resizing, setResizing] = useState(false);
   const drag = useRef<{ at: number; width: number } | null>(null);
-  const limits = (): SplitLimits => ({
-    min: minWidth,
-    max: maxWidth,
-    otherMin: mainMin,
-    total: Math.min(maxWidth + mainMin, window.innerWidth / pageZoom()),
-  });
+  const windowWidth = useWindowWidth();
+  const limits = (): SplitLimits => panelLimits({ minWidth, maxWidth, mainMin }, window.innerWidth / pageZoom());
+  // a width kept from a wide window is held to the limits of this one too, not only while it is dragged; the kept
+  // width stays, so a wide window gets it back
+  const shown = onWidth ? clampWidth(width, { minWidth, maxWidth, mainMin }, windowWidth) : width;
   const grows = side === "right" ? "ArrowLeft" : "ArrowRight";
   const apply = (wanted: number) => {
     const w = resolveSize(wanted, limits(), false).size;
-    if (w !== width) onWidth?.(w);
+    if (w !== shown) onWidth?.(w);
   };
   const handle = side && side !== "bottom" && onWidth && !hidden && (
     // biome-ignore lint/a11y/useSemanticElements: a draggable separator, as the Split's
@@ -112,7 +112,7 @@ export function Panel({
       role="separator"
       aria-orientation="vertical"
       aria-label={`${name} width`}
-      aria-valuenow={width}
+      aria-valuenow={shown}
       aria-valuemin={minWidth}
       aria-valuemax={maxWidth}
       tabIndex={0}
@@ -120,7 +120,7 @@ export function Panel({
       onPointerDown={(e: ReactPointer<HTMLDivElement>) => {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { at: e.clientX, width };
+        drag.current = { at: e.clientX, width: shown };
         setResizing(true);
       }}
       onPointerMove={(e: ReactPointer<HTMLDivElement>) => {
@@ -138,7 +138,7 @@ export function Panel({
       }}
       onDoubleClick={() => apply(defaultWidth)}
       onKeyDown={(e: ReactKey<HTMLDivElement>) => {
-        const next = keySize(e.key, e.shiftKey, width, limits(), grows);
+        const next = keySize(e.key, e.shiftKey, shown, limits(), grows);
         if (next === undefined) return;
         e.preventDefault();
         apply(next);
@@ -259,8 +259,8 @@ export function Panel({
   return (
     <section
       ref={box}
-      className={`panel side${hidden ? " hidden" : ""}${over ? " overlay" : ""}${resizing ? " resizing" : ""}${className ? ` ${className}` : ""}`}
-      style={{ width }}
+      className={`panel side${onWidth && !hidden ? " resizable" : ""}${hidden ? " hidden" : ""}${over ? " overlay" : ""}${resizing ? " resizing" : ""}${className ? ` ${className}` : ""}`}
+      style={{ width: shown }}
       aria-label={name}
       data-help={help}
       data-focus={focus || undefined}
@@ -276,7 +276,7 @@ export function Panel({
       <div
         ref={inner}
         className="panel-inner"
-        style={{ width: width - 2 }}
+        style={{ width: shown - 2 }}
         tabIndex={over ? -1 : undefined}
         inert={(hidden && !over) || undefined}
       >
@@ -299,6 +299,17 @@ export function Panel({
     </section>
   );
 }
+
+type WidthRange = { minWidth: number; maxWidth: number; mainMin: number };
+const panelLimits = ({ minWidth, maxWidth, mainMin }: WidthRange, windowWidth: number): SplitLimits => ({
+  min: minWidth,
+  max: maxWidth,
+  otherMin: mainMin,
+  total: Math.min(maxWidth + mainMin, windowWidth),
+});
+/** A panel's width held between its limits in a window `windowWidth` wide (the window less the main view's minimum, at most). */
+export const clampWidth = (width: number, range: WidthRange, windowWidth: number) =>
+  resolveSize(width, panelLimits(range, windowWidth), false).size;
 
 /** How much of the main view an overlay leaves showing (a place to click it away), and the narrowest it gets. */
 export const OVER_KEEP = 48;

@@ -30,7 +30,8 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/panel-resize-test.mjs");
 await build({
   stdin: {
-    contents: 'export { Panel, usePanelWidth } from "./src/index.ts";',
+    contents:
+      'export { Panel, usePanelWidth } from "./src/index.ts"; export { clampWidth } from "./src/layout/Panel.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -42,7 +43,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { Panel, usePanelWidth } = await import(pathToFileURL(out).href);
+const { Panel, usePanelWidth, clampWidth } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -149,4 +150,27 @@ test("usePanelWidth: a stored width opens the panel at it; nonsense is ignored",
   m = await mount({ side: "left" });
   assert.equal(m.width(), 250);
   await act(async () => m.root.unmount());
+});
+
+test("a width kept from a wide window is held to the limits of a narrower one, and comes back when it widens", async () => {
+  const range = { minWidth: 200, maxWidth: 640, mainMin: 320 };
+  assert.equal(clampWidth(500, range, 1400), 500);
+  assert.equal(clampWidth(500, range, 700), 380, "the window less the main view's minimum");
+  assert.equal(clampWidth(500, range, 400), 200, "never under its minimum");
+  assert.equal(clampWidth(900, range, 1400), 640);
+  store.clear();
+  store.set("paperboat.width:test-left", "500");
+  const before = dom.window.innerWidth;
+  dom.window.innerWidth = 700;
+  const m = await mount({ side: "left" });
+  assert.equal(m.width(), 380, "opened in a narrow window");
+  assert.equal(store.get("paperboat.width:test-left"), "500", "the kept width is not lost");
+  assert.equal(m.handle()!.getAttribute("aria-valuenow"), "380");
+  await act(async () => {
+    dom.window.innerWidth = 1400;
+    dom.window.dispatchEvent(new dom.window.Event("resize"));
+  });
+  assert.equal(m.width(), 500, "back in a wide window");
+  await act(async () => m.root.unmount());
+  dom.window.innerWidth = before;
 });
