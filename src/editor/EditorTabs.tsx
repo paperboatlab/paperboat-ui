@@ -196,6 +196,8 @@ export function EditorTabs({
       {at && menu && (
         <TabMenu
           path={at.id}
+          label={tabs.find((t) => t.id === at.id)?.label}
+          icon={tabs.find((t) => t.id === at.id)?.icon}
           preview={tabs.some((t) => t.id === at.id && t.preview)}
           x={at.x}
           y={at.y}
