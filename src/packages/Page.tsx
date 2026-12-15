@@ -40,7 +40,7 @@ export function AppIcon({
 }
 
 /** A package's own icon (`src`, an image: no script in an SVG ever runs), else the generic `package` icon, also when the
- *  image fails to load. Dashed while it isn't installed. `big` in a head. An app's package (`app`, P9) shows its app's
+ *  image fails to load. Dashed while it isn't installed. `big` in a head. A package with an app (`app`, P9) shows its app's
  *  mark, or for an app the kit has no mark for its own icon (`src`, the app's), else the Paperboat mark. */
 export function PackageIcon({
   src,
@@ -357,7 +357,7 @@ export function DoctorList({
   if (checking)
     return (
       <p className="pp-doctor-quiet">
-        <Spinner size={12} /> checking every add-on against its record…
+        <Spinner size={12} /> checking every app package against its record…
       </p>
     );
   return (
@@ -379,7 +379,7 @@ export function DoctorList({
       ))}
       {!findings.length && !fixed.length && (
         <p className="pp-doctor-quiet">
-          <Icon name="check" /> Nothing to fix: every add-on is where its record says.
+          <Icon name="check" /> Nothing to fix: every app package is where its record says.
         </p>
       )}
     </div>

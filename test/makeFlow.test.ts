@@ -268,7 +268,7 @@ test("the flow: what takes each file, then made into the folder chosen last time
   assert.equal(last.title, "mytools 0.1.0 made", "the version make's answer says");
   assert.equal(
     last.detail,
-    "in /out/mytools · installed for you · 2 add-ons",
+    "in /out/mytools · installed for you · 2 app packages",
     "what install says it put in, not the dry run's 1",
   );
   assert.deepEqual(
@@ -397,10 +397,10 @@ test("installed for you says what install put in: none is a warning; no version 
       0,
       "0.2.0",
       "mytools 0.2.0 made",
-      "in /out/mytools · installed, but no add-on went in · paperboat package status mytools",
+      "in /out/mytools · installed, but no app package went in · paperboat package status mytools",
       "warning",
     ],
-    [undefined, undefined, "mytools made", "in /out/mytools · installed for you · 1 add-on", "done"], // an app's install that says no count: the dry run's
+    [undefined, undefined, "mytools made", "in /out/mytools · installed for you · 1 app package", "done"], // an app's install that says no count: the dry run's
   ] as const) {
     localStorage.setItem("app.make.folder", "/out");
     const s = stand(false, null, 0, { put, version });

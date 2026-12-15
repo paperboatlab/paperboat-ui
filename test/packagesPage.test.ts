@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  appPackageName,
   goesTo,
   kindLabel,
   licenceWords,
@@ -20,14 +21,30 @@ test("a kind in words: the first word capitalised, the dashes spaces", () => {
   assert.equal(kindLabel("toolkit"), "Toolkit");
 });
 
-test("where an add-on goes: its kind and who takes it, by the declarer's label; waiting when none does", () => {
+test("where an app package goes: under its app with the owner's names; a kind not in his list keeps its own words", () => {
   assert.equal(
     goesTo({ kind: "julia-package", goesTo: { by: "runtime julia", label: "julia 1.11 runtime" } }),
-    "Julia package · julia",
+    "Julix: Julia packages",
   );
   assert.equal(
     goesTo({ kind: "toolkit", goesTo: { by: "app simplicial", label: "Simplicial" } }),
-    "Toolkit · Simplicial",
+    "Simplicial: toolkits",
+  );
+  assert.equal(
+    goesTo({ kind: "modelica-library", goesTo: { by: "runtime omc", label: "omc 1.25 runtime" } }),
+    "Articula: Modelica packages",
+  );
+  assert.ok(!goesTo({ kind: "modelica-library" }).includes("librar"), "never the Modelica libraries again");
+  assert.equal(goesTo({ kind: "toolkit" }), "Simplicial: toolkits · waiting", "nothing takes it yet");
+  assert.equal(appPackageName("template"), null, "Malachite's are not decided: its words stay");
+  assert.equal(
+    goesTo({ kind: "python-package", goesTo: { by: "runtime python", label: "python 3.12 runtime" } }),
+    "Python package · python",
+    "not in the list: as it was",
+  );
+  assert.equal(
+    goesTo({ kind: "template", goesTo: { by: "app malachite", label: "Malachite" } }),
+    "Template · Malachite",
   );
   assert.equal(goesTo({ kind: "example", goesTo: { by: "paperboat", label: "Paperboat" } }), "Example · Paperboat");
   assert.equal(goesTo({ kind: "ros2-node" }), "Ros2 node · waiting");
@@ -70,7 +87,7 @@ test("an app's package (it brings an app, P9): first, under Your apps; the other
   );
 });
 
-test("an app package's second line: the app, then its examples, or its add-ons when it brings more than examples", () => {
+test("an app package's second line: the app, then its examples, or its app packages when it brings more than examples", () => {
   const app = (name: string, more: object = {}) => pkg(name, { addons: [{ kind: "app", name }], ...more });
   assert.equal(
     packageSummary(
@@ -89,19 +106,19 @@ test("an app package's second line: the app, then its examples, or its add-ons w
     { kind: "app", name: "patio" },
     ...Array.from({ length: 6 }, (_, i) => ({ kind: "toolkit", name: `t${i}` })),
   ];
-  assert.equal(packageSummary(app("patio", { addons: seven })), "0.1.0 · the app · 7 add-ons");
+  assert.equal(packageSummary(app("patio", { addons: seven })), "0.1.0 · the app · 7 app packages");
   assert.equal(packageSummary(app("tidepool", { version: "0.2.0" })), "0.2.0 · the app");
 });
 
-test("a row's second line: version, add-ons, examples; waiting ones say so", () => {
+test("a row's second line: version, app packages, examples; waiting ones say so", () => {
   const addons = (n: number, state = "installed") =>
     Array.from({ length: n }, (_, i) => ({ kind: "toolkit", name: `t${i}`, state }));
   assert.equal(
     packageSummary(pkg("control", { version: "0.3.0", addons: addons(4), examples: 3 })),
-    "0.3.0 · 4 add-ons · 3 examples",
+    "0.3.0 · 4 app packages · 3 examples",
   );
-  assert.equal(packageSummary(pkg("julixplot", { version: "0.4.1", addons: addons(1) })), "0.4.1 · 1 add-on");
-  assert.equal(packageSummary(pkg("patio", { addons: [...addons(1, "pending")] })), "0.1.0 · 1 add-on waiting");
+  assert.equal(packageSummary(pkg("julixplot", { version: "0.4.1", addons: addons(1) })), "0.4.1 · 1 app package");
+  assert.equal(packageSummary(pkg("patio", { addons: [...addons(1, "pending")] })), "0.1.0 · 1 app package waiting");
   assert.equal(packageSummary(pkg("x", { examples: 1 })), "0.1.0 · 1 example");
 });
 

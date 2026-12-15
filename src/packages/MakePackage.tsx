@@ -171,7 +171,7 @@ export function MakePackage({
     onClose();
     const addons = made.addons ?? dry?.addons ?? [];
     const place = inHub ? `${hub}/packages/${name}` : made.folder;
-    const addOns = (n: number) => `${n} add-on${n === 1 ? "" : "s"}`;
+    const addOns = (n: number) => `${n} app package${n === 1 ? "" : "s"}`;
     const n = addons.length || kinds.length,
       count = addOns(n);
     // the version make wrote, as its answer says (paperboat#375); an older CLI's says none, and none is assumed
@@ -212,7 +212,7 @@ export function MakePackage({
       });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
-    // what install says it put in, never the dry run's count: an add-on it skipped or left waiting isn't in (QA on 0.3.1)
+    // what install says it put in, never the dry run's count: an app package it skipped or left waiting isn't in (QA on 0.3.1)
     if (put === 0)
       show({ id, ...kitToast("kit.msg.package-no-addon", { name: named, place, package: name }), actions });
     else
