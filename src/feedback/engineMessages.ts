@@ -123,7 +123,7 @@ export const ENGINE_MESSAGES = [
       why: "why no engine could run it, as Paperboat says",
     },
     meaning:
-      "A container engine comes first, but none could run this, so this computer's own program does, without the container's isolation. It shows once for each reason, as the app starts.",
+      "A container engine comes first, but none could run this, so this computer's own program does, without the container's isolation. It is said on a Mac only (on Linux, no engine is normal), once for each reason, as the app starts.",
     fix: "Read the reason: it says what to start or install (Podman, or Docker Desktop). Then start it again.",
   },
   {

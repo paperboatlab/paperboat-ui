@@ -5,6 +5,7 @@
 // `createEngineNotices` takes the toasts' `show` and `dismiss`, so `useEngineNotices.ts` is a hook over it and a test
 // drives it with a list. The words are the kit's messages (feedback/engineMessages.ts); the news builders (`engineNews`)
 // are what the Launcher's Runtimes page draws too, so the two never differ.
+import { onMac } from "../commands/keys.ts";
 import { kitToast, type KitMessageId, type MessageParams } from "../feedback/catalogue.ts";
 import type { NoteAction, ToastNews, ToastState } from "../feedback/toastModel.ts";
 
@@ -19,7 +20,13 @@ export function engineEventOf(msg: unknown): EngineEvent | undefined {
 }
 
 const ENGINES: Record<string, string> = { podman: "Podman", docker: "Docker", colima: "Colima" };
-const RUNTIMES: Record<string, string> = { julia: "Julia", python: "Python", openmodelica: "OpenModelica" };
+// the runtimes' ids as paperboat names them (runtimes/<name>/runtime.toml): OpenModelica's is omc
+const RUNTIMES: Record<string, string> = {
+  julia: "Julia",
+  python: "Python",
+  omc: "OpenModelica",
+  openmodelica: "OpenModelica",
+};
 
 /** An engine as the words call it: "Podman". */
 export const engineName = (engine: unknown): string => {
@@ -104,6 +111,9 @@ export type EngineNoticeOptions = {
   /** Makes the engine's machine (paperboatd's `machine.init`; its `machine.progress` events come to `handle`). Without
    *  it, the toast for a missing machine gives the command to run in a terminal and has no key. */
   makeMachine?: () => Promise<unknown>;
+  /** Whether this is a Mac, where a lease that runs natively is said (`why_native`): on Linux running without Podman is
+   *  normal and a toast at each app start would nag. The page's own platform by default. */
+  mac?: boolean;
   /** Progress lines show at most this often (ms): the engine prints many a second. 250 by default. */
   progressMs?: number;
 };
@@ -192,7 +202,7 @@ export function createEngineNotices(o: EngineNoticeOptions, told: Told = pageTol
           break;
         case "runtime.started": {
           const why = str(e, "why_native");
-          if (!why) break;
+          if (!why || !(o.mac ?? onMac())) break;
           const owner = str(e, "owner");
           if (o.app && owner !== o.app && !owner.startsWith(`${o.app}:`)) break;
           if (once(`native ${str(e, "runtime")} ${why}`))

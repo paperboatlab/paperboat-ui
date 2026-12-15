@@ -68,7 +68,7 @@ const SCRIPT: Record<string, EngineEvent[]> = {
   emulated: [
     {
       event: "runtime.emulated",
-      runtime: "openmodelica@1.27.1",
+      runtime: "omc@1.27.1",
       emulated: "amd64 on arm64",
       message: "OpenModelica runs emulated",
     },
@@ -99,6 +99,7 @@ function Demo() {
     show: notes.show,
     dismiss: notes.dismiss,
     app: "malachite",
+    mac: true,
     progressMs: 100,
     makeMachine:
       state === "not-made"

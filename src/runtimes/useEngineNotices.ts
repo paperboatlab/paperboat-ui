@@ -26,6 +26,9 @@ export function useEngineNotices(
         get makeMachine() {
           return latest.current.makeMachine;
         },
+        get mac() {
+          return latest.current.mac;
+        },
         get progressMs() {
           return latest.current.progressMs;
         },

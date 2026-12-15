@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ENGINE_MESSAGES } from "../src/feedback/engineMessages.ts";
 import { KIT_MESSAGES } from "../src/feedback/catalogue.ts";
-import { createEngineNotices, engineEventOf, type EngineEvent } from "../src/runtimes/engineNotices.ts";
+import { createEngineNotices, engineEventOf, runtimeTitle, type EngineEvent } from "../src/runtimes/engineNotices.ts";
 import type { ToastNews } from "../src/feedback/toastModel.ts";
 
 type Shown = ToastNews & { id: number };
-function rig(options: { app?: string; make?: () => Promise<unknown> } = {}) {
+function rig(options: { app?: string; mac?: boolean; make?: () => Promise<unknown> } = {}) {
   const shown: Shown[] = [];
   const dismissed: number[] = [];
   const notices = createEngineNotices(
@@ -17,6 +17,7 @@ function rig(options: { app?: string; make?: () => Promise<unknown> } = {}) {
       dismiss: (id) => void dismissed.push(id),
       makeMachine: options.make,
       app: options.app,
+      mac: options.mac ?? true,
       progressMs: 0,
     },
     new Set(),
@@ -156,4 +157,25 @@ test("a server's message is paperboatd's event when it is typed runtime", () => 
   assert.deepEqual(engineEventOf({ type: "runtime", event: e }), e);
   assert.equal(engineEventOf({ type: "session" }), undefined);
   assert.equal(engineEventOf(null), undefined);
+});
+
+test("the reason a lease runs natively is said on a Mac only", () => {
+  const why = "no podman or docker is installed: install podman (podman.io)";
+  const linux = rig({ mac: false });
+  linux.say("runtime.started", { runtime: "python@3.12", owner: "x:y", why_native: why });
+  assert.equal(linux.shown.length, 0);
+  linux.say("runtime.pull_failed", { runtime: "python@3.12", error: "no network" });
+  linux.say("runtime.emulated", { runtime: "python@3.12", emulated: "amd64 on arm64" });
+  linux.say("packages.native_only", { runtime: "python@3.12", project: "/p", message: "m" });
+  assert.equal(linux.shown.length, 3);
+  const mac = rig({ mac: true });
+  mac.say("runtime.started", { runtime: "python@3.12", owner: "x:y", why_native: why });
+  assert.equal(mac.shown.length, 1);
+});
+
+test("a runtime's id is named as its runtime.toml names it: julia, python, omc", () => {
+  assert.equal(runtimeTitle("julia@1.11.9"), "Julia 1.11.9");
+  assert.equal(runtimeTitle("python@3.12"), "Python 3.12");
+  assert.equal(runtimeTitle("omc@1.27.1"), "OpenModelica 1.27.1");
+  assert.equal(runtimeTitle("omc"), "OpenModelica");
 });
