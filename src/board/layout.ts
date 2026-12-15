@@ -19,6 +19,21 @@ export const SIZE_LABEL: Record<Size, string> = { compact: "S", normal: "M", lar
 
 /** Columns of the grid when a layout does not say. */
 export const DEFAULT_COLUMNS = 6;
+/** The most columns a grid has, and the lowest row a saved place may name: a file can hold any number, and a grid
+ *  drawn from a huge one (or searched for a free spot) would never end. */
+export const MAX_COLUMNS = 24;
+export const MAX_ROW = 200;
+
+/** The columns a layout asks for, as a grid has them: a whole number from 1 to MAX_COLUMNS. What isn't a count (no
+ *  number, 0, less) is the default. A saved file may hold anything; this is what reaches the grid. */
+export function gridColumns(asked: number | undefined): number {
+  if (asked === undefined || !Number.isFinite(asked) || asked < 1) return DEFAULT_COLUMNS;
+  return Math.min(MAX_COLUMNS, Math.floor(asked));
+}
+
+/** A saved place's cell held to the grid: whole, from `lo` to `hi`. The layout itself stays as it was saved until the
+ *  user edits it; only where it is used is it held. */
+const held = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? Math.floor(v) : lo));
 
 /** A card's own settings (a Scope's mode, say), kept with its place. */
 export type CardSettings = Record<string, unknown>;
@@ -204,10 +219,11 @@ function decoCells(d: Deco, columns: number): [number, number] {
  * and cards keep their reading order (saved row, then column) and flow into the fewer columns, and sections and rules
  * are hidden.
  */
-export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | undefined, columns: number): Arranged {
+export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | undefined, asked: number): Arranged {
+  const columns = gridColumns(asked);
   const tabs = [...new Set(layout?.tabs ?? [])];
   const tabOf = (t: string | undefined) => (tabs.length === 0 ? "" : t !== undefined && tabs.includes(t) ? t : tabs[0]);
-  const narrowed = columns < (layout?.columns ?? DEFAULT_COLUMNS);
+  const narrowed = columns < gridColumns(layout?.columns);
   const saved = new Map((layout?.instruments ?? []).filter((i) => cards[i.block]).map((i) => [i.block, i]));
   const decorations: PlacedDeco[] = (layout?.decorations ?? []).map((d, index) => {
     const [w, h] = decoCells(d, columns);
@@ -216,8 +232,8 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
       kind: d.kind,
       text: d.text ?? "",
       style: d.style ?? "heading",
-      col: Math.min(d.at[0], columns - w),
-      row: d.at[1],
+      col: held(d.at[0], 0, columns - w),
+      row: held(d.at[1], 0, MAX_ROW),
       w,
       h,
       tab: tabOf(d.tab),
@@ -237,10 +253,11 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
       for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) taken.add(`${c + i},${r + j}`);
     };
     // The first free spot for w x h from (c, r): wanted cell first, then the rest of the row, then the rows below.
-    const spot = (c: number, r: number, w: number, h: number): [number, number] => {
+    const spot = (wantedCol: number, wantedRow: number, w: number, h: number): [number, number] => {
+      const r = held(wantedRow, 0, MAX_ROW),
+        c = held(wantedCol, 0, columns - w); // a saved place off the grid is held to it
       for (let row = r; ; row++) {
-        for (let col = row === r ? Math.min(c, columns - w) : 0; col + w <= columns; col++)
-          if (free(col, row, w, h)) return [col, row];
+        for (let col = row === r ? c : 0; col + w <= columns; col++) if (free(col, row, w, h)) return [col, row];
       }
     };
     const labels = decorations.filter((d) => d.tab === tab && takesCells(d.kind));
