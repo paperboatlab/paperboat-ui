@@ -3,6 +3,7 @@
 // (docs/export.md, `messages.json`). Pure data and functions: an app's server can use the same shape.
 import { describe } from "../commands/keys.ts";
 import { helpUrl } from "../help/helpModel.ts";
+import { ENGINE_MESSAGES } from "./engineMessages.ts";
 import type { ToastNews, ToastState } from "./toastModel.ts";
 
 export type CatalogueLevel = "error" | "warning" | "info" | "done";
@@ -58,7 +59,7 @@ export function messageToast(
 }
 
 /** The kit's own messages, shown the same in every app: failedToast and copiedToast, Files' undo history
- *  (files/history.ts) and Make a package (packages/MakePackage.tsx). */
+ *  (files/history.ts), Make a package (packages/MakePackage.tsx) and the container engine's (engineMessages.ts). */
 export const KIT_MESSAGES = [
   {
     id: "kit.msg.failed",
@@ -354,6 +355,9 @@ export const KIT_MESSAGES = [
       "Screenshot and annotate captures only the tab it runs in, since its marks name this window's parts. In the browser's prompt another tab, a window or the whole screen was chosen, so the kit stopped sharing it at once and kept nothing.",
     fix: "Try again, and in the browser's prompt choose this tab (the one named after the app).",
   },
+
+  // ── The container engine (engineMessages.ts; runtimes/engineNotices.ts says when each shows) ──
+  ...ENGINE_MESSAGES,
 ] as const satisfies readonly MessageSpec[];
 
 export type KitMessageId = (typeof KIT_MESSAGES)[number]["id"];
