@@ -125,25 +125,28 @@ test("a confirm: the question in words, a danger key; Cancel and Esc are the saf
   await act(async () => root.unmount());
 });
 
-test("a safe confirm: Cancel is the default, so the focus starts on it and Enter keeps things as they are (#396)", async () => {
-  const plain = await open({ title: "Delete the figure?", ok: "Delete", danger: true });
-  assert.ok(
-    document.activeElement === plain.keys()[0],
-    `an ordinary confirm: its answer is the default, not ${document.activeElement?.outerHTML}`,
-  );
-  await act(async () => plain.root.unmount());
-  const safe = await open({ title: "Delete the figure?", ok: "Delete", danger: true, safe: true });
+test("a window never opens on a red key: a danger confirm starts on Cancel, so Enter deletes nothing (#396)", async () => {
+  const sees = (el: Element | null, keys: HTMLButtonElement[], i: number) => el === keys[i];
+  const danger = await open({ title: "Delete the figure?", ok: "Delete", danger: true });
   assert.deepEqual(
-    safe.keys().map((k) => k.firstChild?.textContent),
+    danger.keys().map((k) => k.firstChild?.textContent),
     ["Delete", "Cancel"],
+    "the answer's key first, Cancel last",
   );
-  assert.ok(
-    document.activeElement === safe.keys()[1],
-    `the focus starts on Cancel, not ${document.activeElement?.outerHTML}`,
-  );
-  assert.match(safe.keys()[0].className, /\bdanger\b/);
+  assert.ok(sees(document.activeElement, danger.keys(), 1), `on Cancel, not ${document.activeElement?.outerHTML}`);
+  // Enter on a focused button presses it: it keeps the figure
+  await danger.click(document.activeElement!);
+  assert.deepEqual(danger.said, ["close"], "nothing was run");
+  await act(async () => danger.root.unmount());
+  // `safe` does the same for a confirm that isn't red
+  const safe = await open({ title: "Keep the changes?", ok: "Keep", safe: true });
+  assert.ok(sees(document.activeElement, safe.keys(), 1), "the focus starts on Cancel");
   await act(async () => safe.root.unmount());
-  const field = await open({ title: "Rename", label: "Name", ok: "Rename", safe: true });
+  // an ordinary confirm opens on its answer, never on the head's ×
+  const plain = await open({ title: "Rename?", ok: "Rename" });
+  assert.ok(sees(document.activeElement, plain.keys(), 0), `its answer, not ${document.activeElement?.outerHTML}`);
+  await act(async () => plain.root.unmount());
+  const field = await open({ title: "Rename", label: "Name", ok: "Rename", danger: true });
   assert.ok(document.activeElement === field.input(), "a field keeps the focus");
   await act(async () => field.root.unmount());
 });

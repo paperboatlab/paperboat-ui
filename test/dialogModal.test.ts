@@ -161,3 +161,21 @@ test("tabTarget: the ends wrap, the middle is the browser's", () => {
   assert.equal(tabTarget(["a", "b", "c"], "x", true), "c");
   assert.equal(tabTarget([], "x", false), undefined);
 });
+
+test("a Dialog whose only action before Cancel is red opens on Cancel, not on the red key or the ×", async () => {
+  await act(async () =>
+    root.render(
+      h(Dialog, {
+        title: "Replace the file?",
+        onClose: () => undefined,
+        actions: h("span", null, h(Key, { kind: "danger" }, "Replace"), h(Key, { shortcut: "Esc" }, "Cancel")),
+      }),
+    ),
+  );
+  assert.equal(
+    document.activeElement?.textContent?.startsWith("Cancel"),
+    true,
+    `on ${document.activeElement?.outerHTML}`,
+  );
+  await act(async () => root.render(null));
+});

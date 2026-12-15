@@ -71,11 +71,13 @@ export function useDismiss(
   }, [enabled, ref, triggerRef, outside, escape]);
 }
 
-/** The key a window opens on: the primary one, else its first action (a confirm's red key), else any button; never
- *  the head's × before the actions (querySelector with a list takes the first in the document, so it did). */
+/** The key a window opens on: the primary one, else its first action that isn't red (a confirm of a danger key opens
+ *  on Cancel, so Enter never deletes), else any button that isn't; never the head's × before the actions, and never a
+ *  red key (querySelector with a list takes the first in the document, which the × was). */
 const firstKey = (root: HTMLElement) =>
   root.querySelector<HTMLElement>("button.primary:not(:disabled)") ??
-  root.querySelector<HTMLElement>(".dialog-actions button:not(:disabled)") ??
+  root.querySelector<HTMLElement>(".dialog-actions button:not(:disabled, .danger)") ??
+  root.querySelector<HTMLElement>("button:not(:disabled, .danger)") ??
   root.querySelector<HTMLElement>("button");
 
 /**

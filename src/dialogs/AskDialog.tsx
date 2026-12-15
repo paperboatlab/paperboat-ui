@@ -1,7 +1,7 @@
 // The small dialog that asks for a word or a yes (New folder, Rename, Move to the trash?), one for every app: the kit
 // Dialog with the answer's key first and Cancel, the safe choice, last (it shows Esc, which takes it). With a `label` it asks for a value in a well
 // (named at its right, the value selected so typing replaces it; Enter answers; OK only with something in it). Without
-// one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back, `safe` makes Cancel the key the focus starts on. `choices`
+// one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back, a confirm with a `danger` key opens with the focus on Cancel (never on a red key, so Enter deletes nothing), and `safe` does the same for one that isn't red. `choices`
 // adds a pick under the field (New file's type). A `note` that is a function is said under the field, again as the
 // value (or the pick) changes: where the answer goes ("In runs/ as pump-3-at-40.md"). It closes before it answers, so an answer that asks again stays open,
 // with its own value.
@@ -23,9 +23,10 @@ export type Ask = {
   placeholder?: string;
   /** The answer's key: Create, Rename, Move to trash. */
   ok: string;
+  /** The answer can't be taken back: its key is red, and the focus starts on Cancel (never on a red key), so Enter and
+   *  Space keep things as they are. */
   danger?: boolean;
-  /** A confirm where Cancel is the default (Delete the figure?, Replace the file?): the focus starts on Cancel, so Enter
-   *  and Space keep things as they are; the answer's key is pressed on purpose. Ignored with a field, which has the focus. */
+  /** The same for a confirm that isn't red (Keep the changes?): Cancel is the default. A field has the focus either way. */
   safe?: boolean;
   /** A pick under the field, its first option chosen unless `value` says. */
   choices?: { label: string; options: readonly SelectOption<string>[]; value?: string };
@@ -65,7 +66,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
           <Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>
             {ask.ok}
           </Key>
-          <Key shortcut="Esc" autoFocus={!!ask.safe && !ask.label} onClick={onClose}>
+          <Key shortcut="Esc" autoFocus={!!(ask.safe || ask.danger) && !ask.label} onClick={onClose}>
             Cancel
           </Key>
         </>
