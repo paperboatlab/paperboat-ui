@@ -206,13 +206,18 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
       `document.querySelector(".shot-picker .shot-hover-name")?.textContent.startsWith("console")`,
     );
     await snap("6-panel-picker");
-    await clickAt(panel[0] + 30, panel[1] + 30);
+    // the panel as the capture has it: the picker draws the frozen window, and the box it lights is the part's there. The
+    // page itself may have moved since (a Mac's "sharing this tab" bar slides in for the capture and out after it)
+    const captured = await ev<[number, number, number, number]>(
+      `(() => { const s = document.querySelector(".shot-picker .shot-hover").style; return [s.left, s.top, s.width, s.height].map(parseFloat); })()`,
+    );
+    await clickAt(captured[0] + 30, captured[1] + 30);
     await until("the window, the panel only", `!!${win} && ${win}.querySelectorAll(".shot-mark").length === 1`);
     assert.equal(await ev<string>(`${win}.querySelector(".shot-mark code").textContent`), 'help "console"');
     const view = await ev<string>(`${win}.querySelector(".shot-image svg").getAttribute("viewBox")`);
     assert.deepEqual(
       view.split(" ").map((v) => Math.round(Number(v))),
-      panel.map(Math.round),
+      captured.map(Math.round),
       "cut to the panel",
     );
     await snap("7-panel-window");
