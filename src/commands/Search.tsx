@@ -19,7 +19,7 @@ import {
 import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
-import { fuzzy } from "./fuzzy.ts";
+import { byMatch, fuzzy } from "./fuzzy.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { pageZoom } from "../theme/scale.ts";
@@ -141,7 +141,7 @@ export function Search({
       const m = fuzzy(query, it.label);
       return m ? [{ it, at: m.at, score: m.score + (it.disabled ? 100 : 0), order }] : [];
     });
-    if (query) hits.sort((a, b) => a.score - b.score || a.order - b.order);
+    if (query) hits.sort(byMatch);
     const more = (extra?.(query, scope) ?? []).map((it, order) => ({
       it,
       at: grouped ? (fuzzy(query, it.label)?.at ?? []) : ([] as number[]),

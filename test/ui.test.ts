@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
 import { FOLD_MS, FRAMES, frameAt, REST_MIN_MS, restMs, splashFrame, APPS } from "../src/icons/fold.ts";
-import { fuzzy } from "../src/commands/fuzzy.ts";
+import { byMatch, fuzzy } from "../src/commands/fuzzy.ts";
 import { GLYPH_FRAMES } from "../src/glyphs.ts";
 
 const read = (f: string) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
@@ -90,6 +90,31 @@ test("a fold goes rest → parcel → rest in the splash's times", () => {
   }
   assert.equal(FOLD_MS.paperboat, 2000);
   assert.equal(FOLD_MS.malachite, 1200);
+});
+
+test("fuzzy ties (#238): equal scores go by the earlier match, then by the order given", () => {
+  const rank = (query: string, labels: string[]) =>
+    labels
+      .flatMap((label, order) => {
+        const m = fuzzy(query, label);
+        return m ? [{ label, order, ...m }] : [];
+      })
+      .sort(byMatch)
+      .map((h) => h.label);
+  // the query found whole at a word start scores 0 wherever it is: the command's own row still comes first
+  assert.deepEqual(rank("package", ["Open example: package demo", "Package install"]), [
+    "Package install",
+    "Open example: package demo",
+  ]);
+  // the same among letters in order
+  assert.deepEqual(rank("pkg", ["Open example: package add", "Package add"]), [
+    "Package add",
+    "Open example: package add",
+  ]);
+  // a better score still wins over an earlier start
+  assert.deepEqual(rank("run", ["prune volumes", "runtime list"]), ["runtime list", "prune volumes"]);
+  // the same score from the same place: the order given
+  assert.deepEqual(rank("pack", ["Package b", "Package a"]), ["Package b", "Package a"]);
 });
 
 test("fuzzy: letters in order, word starts first", () => {
