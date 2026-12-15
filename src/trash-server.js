@@ -2,7 +2,7 @@
 // bundle; its types are trash-server.d.ts): no UI, never imported by a page (`@paperboatlab/ui/trash-server`). The trash and the disk
 // check, written once for Malachite's and Julix's servers (paperboat-ui#205, the hub's Undo history note); Articula's
 // C++ server writes the same format. A trashed file or folder sits at `<trash>/<id>/<path>` with `trashed.json`
-// `{ path, kind, time, actor }` beside it (when `<path>` itself starts with a `trashed.json`, the item sits at
+// `{ path, kind, time, actor, seq }` beside it (`seq`: the order put in, for a tie in the time; optional) (when `<path>` itself starts with a `trashed.json`, the item sits at
 // `<trash>/<id>/<stored>` and `trashed.json` says `stored`, so the two never meet): in a hub the hub's `.malachite/trash/` whichever app trashed it, in a
 // plain folder the app's own (`.julix/trash/`, `.articula/trash/`). Undo and redo in Files hand back the stamp an
 // action left (a file's size and time, a folder's entries); a step that no longer fits the disk is refused with a
@@ -139,6 +139,10 @@ export function moveChecked(root, from, to, expect, keepOut = []) {
   return { expect: /** @type {Stamp} */ (stampOf(b)), changed: expect !== undefined && !sameStamp(expect, now) };
 }
 
+/** The order entries are put in within this process: two trashed in the same millisecond (a multi-file Move to trash)
+ *  share a time, and the random part of their ids says nothing about which came first (paperboat-ui#212). */
+let putCount = 0;
+
 /** One folder's trash. Keep one per folder: it remembers what it removed, to name it in a later refusal. */
 export class FolderTrash {
   /** @param {{ root: string; dir: string; actor?: string }} options */
@@ -199,13 +203,14 @@ export class FolderTrash {
         kind,
         time: now.toISOString(),
         actor: actor ?? this.actor,
+        seq: ++putCount,
         ...(stored ? { stored } : {}),
       }) + "\n",
     );
     return { id, path: p, changed: expect !== undefined && !sameStamp(expect, st) };
   }
 
-  /** What is in the trash, newest first. An entry from before trashed.json is read from its folders.
+  /** What is in the trash, newest first (the same millisecond: the one put last, by `seq`). An entry from before trashed.json is read from its folders.
    *  @returns {TrashEntry[]} */
   list() {
     if (!fs.existsSync(this.dir)) return [];
@@ -216,7 +221,16 @@ export class FolderTrash {
         const at = path.join(this.dir, id);
         try {
           const m = JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
-          return [{ id, path: m.path, kind: m.kind, time: m.time, actor: m.actor ?? "" }];
+          return [
+            {
+              id,
+              path: m.path,
+              kind: m.kind,
+              time: m.time,
+              actor: m.actor ?? "",
+              seq: Number.isFinite(m.seq) ? m.seq : 0,
+            },
+          ];
         } catch {
           /* an older entry, or not one at all */
         }
@@ -240,13 +254,14 @@ export class FolderTrash {
               ),
               time: fs.statSync(at).mtime.toISOString(),
               actor: "",
+              seq: 0,
             },
           ];
         } catch {
           return [];
         }
       })
-      .sort((a, b) => b.time.localeCompare(a.time));
+      .sort((a, b) => b.time.localeCompare(a.time) || b.seq - a.seq || b.id.localeCompare(a.id));
   }
 
   /** Back to `to` (where it was, unless asked elsewhere); if something new has that name, beside it as

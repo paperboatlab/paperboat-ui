@@ -1,7 +1,15 @@
 // The types of trash-server.js (`@paperboatlab/ui/trash-server`): server code, Node only, in plain JavaScript.
 /// <reference types="node" />
 
-export type TrashEntry = { id: string; path: string; kind: "file" | "folder"; time: string; actor: string };
+export type TrashEntry = {
+  id: string;
+  path: string;
+  kind: "file" | "folder";
+  time: string;
+  actor: string;
+  /** The order it was put in, among entries of the same millisecond (`trashed.json`'s `seq`); 0 for an entry without one. */
+  seq: number;
+};
 
 /** What an action left behind: a file's size and modification time, a folder's entries, a symlink's target. */
 export type Stamp = { size: number; mtime: number } | { entries: string[] } | { link: string };
