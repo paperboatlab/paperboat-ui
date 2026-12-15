@@ -4,6 +4,8 @@
 // the choice shows, focusable and read out, but can't change (no hover, no click, no arrows); `disabled`: greyed.
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
+/** An arrow key moves the choice to the next option (round at the ends) and the focus with it: the chosen one is
+ *  the only stop of the Tab order, so the focus left behind would be on a button the Tab key no longer reaches. */
 function step<T>(e: KeyboardEvent, options: { value: T }[], value: T, onChange: (v: T) => void) {
   const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
   if (!d) return;
@@ -12,7 +14,9 @@ function step<T>(e: KeyboardEvent, options: { value: T }[], value: T, onChange: 
     0,
     options.findIndex((o) => o.value === value),
   );
-  onChange(options[(i + d + options.length) % options.length].value);
+  const to = (i + d + options.length) % options.length;
+  onChange(options[to].value);
+  e.currentTarget.querySelectorAll<HTMLElement>(':scope > [role="radio"], :scope > [role="tab"]')[to]?.focus();
 }
 
 /** Keeps `mark` over the chosen child of `box` (its left and width), gliding after the first time. */
