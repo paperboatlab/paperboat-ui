@@ -48,6 +48,8 @@ test("Move to trash: <trash>/<id>/<path> and trashed.json; the list newest first
   assert.equal(f.has("data/data.csv"), false);
   assert.equal(fs.readFileSync(path.join(f.root, ".julix/trash", a.id, "data/data.csv"), "utf8"), "x,y");
   const meta = JSON.parse(fs.readFileSync(path.join(f.root, ".julix/trash", a.id, "trashed.json"), "utf8"));
+  assert.equal(typeof meta.seq, "number", "the order it was put in, for a tie in the time");
+  delete meta.seq;
   assert.deepEqual(meta, { path: "data/data.csv", kind: "file", time: "2026-12-06T10:00:00.000Z", actor: "Julix" });
   assert.deepEqual(
     f.trash.list().map((t) => t.path),
@@ -358,4 +360,37 @@ test("plain JavaScript, so an app's server (run without a bundle) loads it from 
     types: "./src/trash-server.d.ts",
     default: "./src/trash-server.js",
   });
+});
+
+test("the list breaks a same-millisecond tie by the order put in, newest first, whatever the ids' random part says (#212)", () => {
+  const f = folder(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`f${i}.jl`, String(i)])));
+  const now = new Date("2026-12-06T10:00:00.123Z"); // a multi-file Move to trash: every put in one millisecond
+  const order = Array.from({ length: 12 }, (_, i) => f.trash.put(`f${i}.jl`, { now }).path);
+  assert.deepEqual(
+    f.trash.list().map((e) => e.path),
+    order.reverse(),
+    "the last one put first",
+  );
+  f.done();
+});
+
+test("an entry without a seq stays readable, and ties between such entries are still the same every time", () => {
+  const f = folder({ "a.jl": "a", "b.jl": "b" });
+  const now = new Date("2026-12-06T10:00:00.000Z");
+  const a = f.trash.put("a.jl", { now }),
+    b = f.trash.put("b.jl", { now });
+  for (const e of [a, b]) {
+    const file = path.join(f.root, ".julix/trash", e.id, "trashed.json");
+    const m = JSON.parse(fs.readFileSync(file, "utf8"));
+    delete m.seq;
+    fs.writeFileSync(file, JSON.stringify(m));
+  }
+  const first = f.trash.list().map((e) => e.id);
+  assert.equal(first.length, 2);
+  assert.deepEqual(
+    f.trash.list().map((e) => e.id),
+    first,
+  );
+  assert.ok(f.trash.list().every((e) => e.seq === 0));
+  f.done();
 });
