@@ -1,10 +1,12 @@
 // A dialog, only for something that needs a word first (results and errors go to the console):
 // on a scrim, a title in the display face, the question in words, the actions with the safe choice
-// last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. `full` is
+// last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays inside
+// the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `full` is
 // the same dialog over the whole window, for work that needs the room (the image editor over a note):
 // its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
 import { useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
+import { useModal } from "./modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 
@@ -17,6 +19,7 @@ export function Dialog({
   icon,
   aside,
   wait,
+  focus,
   className = "",
   onClose,
   actions,
@@ -39,6 +42,8 @@ export function Dialog({
   className?: string;
   /** Must be answered: no ×, no outside press. Esc still takes the safe choice. */
   wait?: boolean;
+  /** The field that gets the focus first (a CSS selector inside the dialog: `input[name=file]`); else the first button. */
+  focus?: string;
   onClose: () => void;
   /** The keys, the safe one last. */
   actions?: ReactNode;
@@ -46,15 +51,18 @@ export function Dialog({
   foot?: ReactNode;
   children?: ReactNode;
 }) {
+  const scrim = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const scoped = useHelpId(); // always called: a hook can't hide behind `help ??`
   const id = help ?? scoped;
   useDismiss(box, () => onClose(), { outside: !wait });
-  useFocusReturn(box);
+  useFocusReturn(box, focus);
+  useModal(scrim);
   return (
-    <div className={`dialog-scrim${full ? " full" : ""}`} data-own-keys>
+    <div ref={scrim} className={`dialog-scrim${full ? " full" : ""}`} data-own-keys>
       <div
         ref={box}
+        tabIndex={-1} // a press on its own text focuses it, not the page: Tab still starts inside
         className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"

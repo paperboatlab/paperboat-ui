@@ -71,13 +71,20 @@ export function useDismiss(
   }, [enabled, ref, triggerRef, outside, escape]);
 }
 
+/** The key a window opens on: the primary one, else its first action (a confirm's red key), else any button; never
+ *  the head's × before the actions (querySelector with a list takes the first in the document, so it did). */
+const firstKey = (root: HTMLElement) =>
+  root.querySelector<HTMLElement>("button.primary:not(:disabled)") ??
+  root.querySelector<HTMLElement>(".dialog-actions button:not(:disabled)") ??
+  root.querySelector<HTMLElement>("button");
+
 /**
  * Focus for a window floating over the page: on open, its first button (the primary
  * `button.primary` before the rest) when `root` is given, unless the window already put focus inside
- * itself (an input it selects); on close, back to what had focus when it opened. The opener is
+ * itself (an input it selects), or the element `first` (a selector) names; on close, back to what had focus when it opened. The opener is
  * read while rendering, before the window's own effects move focus.
  */
-export function useFocusReturn(root?: RefObject<HTMLElement | null>) {
+export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: string) {
   const opener = useRef<{ root?: RefObject<HTMLElement | null>; el: HTMLElement | null } | null>(null);
   if (!opener.current || opener.current.root !== root) {
     opener.current = {
@@ -87,10 +94,14 @@ export function useFocusReturn(root?: RefObject<HTMLElement | null>) {
   }
   useEffect(() => {
     const el = root?.current;
-    if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>("button.primary, button")?.focus();
+    const named = first ? el?.querySelector<HTMLElement>(first) : null;
+    if (named) {
+      named.focus();
+      if (named instanceof HTMLInputElement || named instanceof HTMLTextAreaElement) named.select();
+    } else if (el && !el.contains(document.activeElement)) firstKey(el)?.focus();
     const before = opener.current?.el;
     return () => {
       if (before?.isConnected) before.focus?.();
     };
-  }, [root]);
+  }, [root, first]);
 }

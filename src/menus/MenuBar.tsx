@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { byMenu, isEnabled, type Command, type Menu } from "../commands/commands.ts";
 import { commandsHeld } from "./holdKeys.ts";
+import { dialogOpen } from "../dialogs/modal.ts";
 
 type MenuId = string;
 import { useDismiss } from "../dialogs/dismiss.tsx";
@@ -241,7 +242,12 @@ function MenusKey({
     const key = () => wrap.current?.querySelector<HTMLButtonElement>("button");
     const open = () => {
       const k = key();
-      if (!k || !(k.checkVisibility?.() ?? k.offsetParent !== null) || k.getAttribute("aria-expanded") === "true")
+      if (
+        dialogOpen() ||
+        !k ||
+        !(k.checkVisibility?.() ?? k.offsetParent !== null) ||
+        k.getAttribute("aria-expanded") === "true"
+      )
         return false;
       k.focus();
       k.click(); // a click with no pointer: the menu opens with its first item focused (MenuKey)

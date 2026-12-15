@@ -399,6 +399,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   box-shadow: var(--shadow-2); padding: 20px 22px; width: min(420px, 92vw); max-height: 86vh; overflow: auto;
   display: flex; flex-direction: column; gap: 12px;
 }
+.dialog:focus { outline: none; }
 .dialog.wide { width: min(720px, 92vw); }
 /* About (About.tsx): the folding mark beside the lockup and versions, then credits and attributions */
 .dialog.about { gap: 14px; overflow: auto; }

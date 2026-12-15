@@ -125,6 +125,29 @@ test("a confirm: the question in words, a danger key; Cancel and Esc are the saf
   await act(async () => root.unmount());
 });
 
+test("a safe confirm: Cancel is the default, so the focus starts on it and Enter keeps things as they are (#396)", async () => {
+  const plain = await open({ title: "Delete the figure?", ok: "Delete", danger: true });
+  assert.ok(
+    document.activeElement === plain.keys()[0],
+    `an ordinary confirm: its answer is the default, not ${document.activeElement?.outerHTML}`,
+  );
+  await act(async () => plain.root.unmount());
+  const safe = await open({ title: "Delete the figure?", ok: "Delete", danger: true, safe: true });
+  assert.deepEqual(
+    safe.keys().map((k) => k.firstChild?.textContent),
+    ["Delete", "Cancel"],
+  );
+  assert.ok(
+    document.activeElement === safe.keys()[1],
+    `the focus starts on Cancel, not ${document.activeElement?.outerHTML}`,
+  );
+  assert.match(safe.keys()[0].className, /\bdanger\b/);
+  await act(async () => safe.root.unmount());
+  const field = await open({ title: "Rename", label: "Name", ok: "Rename", safe: true });
+  assert.ok(document.activeElement === field.input(), "a field keeps the focus");
+  await act(async () => field.root.unmount());
+});
+
 test("a pick beside the field: its first choice, or the one given, goes with the answer", async () => {
   const options = [
     { value: "md", label: "Note (.md)" },
