@@ -160,17 +160,18 @@ test("a width kept from a wide window is held to the limits of a narrower one, a
   assert.equal(clampWidth(900, range, 1400), 640);
   store.clear();
   store.set("paperboat.width:test-left", "500");
-  const before = dom.window.innerWidth;
-  dom.window.innerWidth = 700;
+  const win = dom.window as unknown as { innerWidth: number };
+  const before = win.innerWidth;
+  win.innerWidth = 700;
   const m = await mount({ side: "left" });
   assert.equal(m.width(), 380, "opened in a narrow window");
   assert.equal(store.get("paperboat.width:test-left"), "500", "the kept width is not lost");
   assert.equal(m.handle()!.getAttribute("aria-valuenow"), "380");
   await act(async () => {
-    dom.window.innerWidth = 1400;
+    win.innerWidth = 1400;
     dom.window.dispatchEvent(new dom.window.Event("resize"));
   });
   assert.equal(m.width(), 500, "back in a wide window");
   await act(async () => m.root.unmount());
-  dom.window.innerWidth = before;
+  win.innerWidth = before;
 });
