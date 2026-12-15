@@ -16,6 +16,7 @@ import {
   type DragEvent,
 } from "react";
 
+import { onMac } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
 import { EmojiPicker } from "./EmojiPicker.tsx";
@@ -123,6 +124,16 @@ export function folderIconItems(
     items.push({ id: "reset-icon", label: labels.resetIcon ?? "Reset icon", run: () => onSetIcon(entry, undefined) });
   return items;
 }
+
+/** Whether a key press is typing in a field (a rename, a search): the tree's keys leave it alone. */
+const typingIn = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/** ⌘ Backspace, the Mac's way to the trash (the key marked "delete" there sends Backspace). */
+export const isDeleteKey = (
+  e: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean },
+  mac: boolean,
+) => mac && e.key === "Backspace" && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
 
 type OpenMenu = { entry?: FileEntry; x: number; y: number };
 const NONE: ReadonlySet<string> = new Set();
@@ -365,7 +376,7 @@ export const FileTree = forwardRef<
      *  unavailable item greyed with why); without it the tree offers the actions it was given. `chosen`: the rows
      *  it acts on, the chosen ones when the press was on one of them, else the row pressed. */
     menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
-    /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Ctrl Space, Ctrl A; a plain press or Escape
+    /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Space, Ctrl A; a plain press or Escape
      *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
      *  a file as before and chooses nothing more. */
     onSelect?: (chosen: FileEntry[]) => void;
@@ -852,7 +863,7 @@ export const FileTree = forwardRef<
     return out;
   };
 
-  const item = (label: string, run: () => void, danger = false) => (
+  const item = (label: string, run: () => void, danger = false, keys?: string) => (
     <button
       type="button"
       role="menuitem"
@@ -863,6 +874,7 @@ export const FileTree = forwardRef<
       }}
     >
       {label}
+      {keys && <kbd>{keys}</kbd>}
     </button>
   );
 
@@ -972,7 +984,9 @@ export const FileTree = forwardRef<
                     pick(to.path, "range");
                   }
                   focusRow(i + (e.key === "ArrowDown" ? 1 : -1));
-                } else if (multi && mod && !e.altKey && !e.shiftKey && e.key === " ") {
+                } else if (multi && !typingIn(e.target) && !e.altKey && !e.shiftKey && e.key === " ") {
+                  // Space alone chooses the row or lets it go again, on every system (julix#142: Ctrl Space is a
+                  // Mac's input-source switch); Ctrl Space does the same where it reaches the page
                   e.preventDefault();
                   pick(entry.path, "toggle");
                 } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
@@ -993,6 +1007,10 @@ export const FileTree = forwardRef<
                   run();
                 } else if (e.key === "Delete" && !mod && !e.altKey && actions.onDelete && !entry.ghost) {
                   // only Del: Backspace goes up a level (paperboat-ui#359)
+                  e.preventDefault();
+                  deleting(entry);
+                } else if (isDeleteKey(e, onMac()) && actions.onDelete && !entry.ghost && !typingIn(e.target)) {
+                  // a Mac keyboard has no Del: ⌘ Backspace moves to the trash, as in Finder (paperboat-ui#398)
                   e.preventDefault();
                   deleting(entry);
                 } else if (e.key === "Enter") {
@@ -1132,7 +1150,9 @@ export const FileTree = forwardRef<
               item(labels.copyPath ?? "Copy path", () => actions.onCopyPath?.(menu.entry!))}
             {/* Move to trash last, as in every app's menu */}
             {menu.entry && actions.onDelete && <hr />}
-            {menu.entry && actions.onDelete && item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true)}
+            {menu.entry &&
+              actions.onDelete &&
+              item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true, onMac() ? "⌘ Backspace" : "Delete")}
           </div>
         </>
       )}

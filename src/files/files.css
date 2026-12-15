@@ -138,6 +138,10 @@
   border: 0; background: none; padding: 6px 10px; border-radius: 5px; text-align: left;
   font: var(--size-sm) var(--font-sans); color: var(--text); cursor: pointer;
 }
+.file-menu button:has(kbd) { display: flex; justify-content: space-between; gap: 18px; }
+.file-menu button kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+.file-menu button:has(kbd) { display: flex; justify-content: space-between; gap: 18px; }
+.file-menu button kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .file-menu button:hover { background: var(--surface-sunken); }
 .file-menu button.danger { color: var(--danger-text); }
 .file-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }

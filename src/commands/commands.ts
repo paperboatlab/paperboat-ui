@@ -205,11 +205,18 @@ export const keyAt = (code = ""): string | null =>
 export const keyOf = (e: { key: string; code?: string }, alt: boolean): string =>
   /^[a-z0-9]$/i.test(e.key) ? e.key.toLowerCase() : (alt && keyAt(e.code)) || e.key.toLowerCase();
 
+/** Keys that are a place on the keyboard before they are a letter: `KeyboardEvent.code` of the key a chord names. A dead
+ *  key (U.S. International's backtick, Linux's compose) reports its `key` as "Dead" or the accent, never "`". */
+const KEY_PLACE: Readonly<Record<string, string>> = { "`": "Backquote" };
+/** Whether the event is the key `key` by its character, or by its place when it has one (`KEY_PLACE`). */
+const isKey = (e: { key: string; code?: string }, key: string, alt: boolean) =>
+  keyOf(e, alt) === key || (!!e.code && KEY_PLACE[key] === e.code);
+
 /** Whether a key is the chord: its `ctrl` is the command key (`commandKey`: ⌘ on a Mac, where Control is the text
  *  fields' own; Control for a key in MAC_CONTROL_KEYS, `ctrlHeld`), and a chord without it takes neither Ctrl nor ⌘. */
 export function chordMatches(c: Chord, e: KeyLike, mac = onMac()): boolean {
   return (
-    keyOf(e, !!c.alt) === c.key &&
+    isKey(e, c.key, !!c.alt) &&
     (c.ctrl ? ctrlHeld(c.key, e, mac) : !e.ctrlKey && !e.metaKey) &&
     e.altKey === !!c.alt &&
     e.shiftKey === !!c.shift
