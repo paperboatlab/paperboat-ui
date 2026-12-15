@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { commandsHeld } from "./holdKeys.ts";
+import { describe } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, type KeyProps } from "../controls/Key.tsx";
 import { Popover, type FloatAlign, type FloatSide } from "../dialogs/Popover.tsx";
@@ -52,7 +53,7 @@ export function menuArrows(e: KeyboardEvent<HTMLElement>) {
 
 /** The right-hand side of an item: its key, else its meta, else why it is unavailable. */
 export function itemSide(it: { shortcut?: string; meta?: string; accent?: boolean; why?: string; disabled?: boolean }) {
-  if (it.shortcut) return <kbd>{it.shortcut}</kbd>;
+  if (it.shortcut) return <kbd>{describe(it.shortcut)}</kbd>;
   if (it.meta) return <span className={`menu-meta${it.accent ? " acc" : ""}`}>{it.meta}</span>;
   if (it.disabled && it.why) return <span className="menu-meta why">{it.why}</span>;
   return null;

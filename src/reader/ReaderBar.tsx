@@ -7,6 +7,7 @@
 // In a narrow window the kit's bar fit folds it: the well first, then the keys to their icons (useBarFit).
 // On the docs site (`docs`, paperboat-ui#330) the lockup is the guides' key and the version key follows it.
 import type { ReactNode } from "react";
+import { describe } from "../commands/keys.ts";
 import { HubMark } from "../hub/Hub.tsx";
 import { AppMark } from "../icons/AppMark.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -103,17 +104,22 @@ export function ReaderBar({
       {!!docs?.versions?.length && <VersionKey docs={docs} name={guideName(docs, title?.trim() || hub)} />}
       <span className="bend">
         {onSearch && (
-          <button type="button" className="key pb-reader-search" title="Search (Ctrl K)" onClick={onSearch}>
+          <button
+            type="button"
+            className="key pb-reader-search"
+            title={`Search (${describe("Ctrl K")})`}
+            onClick={onSearch}
+          >
             <Icon name="search" />
             <span className="bar-label">Search</span>
-            <kbd>Ctrl K</kbd>
+            <kbd>{describe("Ctrl K")}</kbd>
           </button>
         )}
         <button
           type="button"
           className="key pb-reader-contents-key"
           aria-pressed={contentsShown}
-          title="Contents (Ctrl B)"
+          title={`Contents (${describe("Ctrl B")})`}
           onClick={onContents}
         >
           <Icon name="layout-sidebar-left" />

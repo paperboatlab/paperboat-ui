@@ -15,7 +15,7 @@ import { readStored, writeStored } from "../settings/storage.ts";
 
 /** Ctrl Shift F (⌘ Shift F on a Mac). */
 export const FOCUS_CHORD: Chord = { key: "f", ctrl: true, shift: true };
-/** The key as menus and Settings › Shortcuts show it. */
+/** The key written the registry's way; menus and Settings › Shortcuts show it through `describe` (⌘ on a Mac). */
 export const FOCUS_KEYS = "Ctrl Shift F";
 
 /** The app's collapsible panels by id, true while collapsed (its slim bar, a bottom panel's head). */

@@ -3,6 +3,7 @@
 // one is raised, never bracketed or barred. For an app whose tools live in its bar and menus. Where every page
 // is in view at once (Simplicial's Commander and Lookout) it steps aside (`aside`). A page that can't open
 // stays, greyed, and says why.
+import { describe } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { RailItem } from "./Rail.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -53,7 +54,7 @@ export function PageRail({
             <span className="page-rail-chip">
               <Icon name={p.icon} />
               <span>{p.why ? `${p.label} · ${p.why}` : p.label}</span>
-              {p.keys && !p.why && <kbd>{p.keys}</kbd>}
+              {p.keys && !p.why && <kbd>{describe(p.keys)}</kbd>}
             </span>
             {p.count === "live" && (
               <span className="rail-count attention">

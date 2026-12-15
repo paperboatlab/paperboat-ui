@@ -118,7 +118,8 @@ test("the commands: Screenshot and annotate… on Alt S (Option S on a Mac), the
     ["Screenshot and annotate…", "Screenshot the window to the clipboard", "Retake the last screenshot"],
   );
   assert.ok(cmds.every((c: { from?: string }) => c.from === "kit"));
-  assert.equal(kit.describe(cmds[0].chord), "Alt+S");
+  assert.equal(kit.describe(cmds[0].chord), "Alt S");
+  assert.equal(kit.describe(cmds[0].chord, true), "Option S");
   assert.equal(cmds[0].shortcut, "Alt S");
   const key = (k: Record<string, unknown>) => ({ ctrlKey: false, metaKey: false, shiftKey: false, ...k });
   assert.ok(kit.chordMatches(kit.SCREENSHOT_CHORD, key({ key: "s", code: "KeyS", altKey: true })));

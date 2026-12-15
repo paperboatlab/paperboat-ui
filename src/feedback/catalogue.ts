@@ -1,6 +1,7 @@
 // A message catalogue: every toast, notice and error an app shows, once, with what it means and what to do. The app
 // shows its words from here (so the text lives in one place) and the docs' Messages page is made from it
 // (docs/export.md, `messages.json`). Pure data and functions: an app's server can use the same shape.
+import { describe } from "../commands/keys.ts";
 import { helpUrl } from "../help/helpModel.ts";
 import type { ToastNews, ToastState } from "./toastModel.ts";
 
@@ -88,7 +89,7 @@ export const KIT_MESSAGES = [
     title: "Done: {step}",
     params: { step: "the step, in the app's words" },
     meaning: "A step the app keeps in Files' history was redone.",
-    fix: "Nothing to do; Undo on the toast or Ctrl Z in Files takes it back.",
+    fix: `Nothing to do; Undo on the toast or ${describe("Ctrl Z")} in Files takes it back.`,
   },
   {
     id: "kit.msg.step-undone",
@@ -97,7 +98,7 @@ export const KIT_MESSAGES = [
     title: "Undone: {step}",
     params: { step: "the step, in the app's words" },
     meaning: "A step the app keeps in Files' history was undone.",
-    fix: "Nothing to do; Redo on the toast or Ctrl Shift Z in Files does it again.",
+    fix: `Nothing to do; Redo on the toast or ${describe("Ctrl Shift Z")} in Files does it again.`,
   },
   {
     id: "kit.msg.trashed",
@@ -107,7 +108,7 @@ export const KIT_MESSAGES = [
     detail: "from {where}",
     params: { what: "the file or folder, or how many", where: "the folder it was in (none for several)" },
     meaning: "The file or folder is in the trash, not deleted: it can come back.",
-    fix: "Undo on the toast, Ctrl Z in Files, or the trash in Files puts it back.",
+    fix: `Undo on the toast, ${describe("Ctrl Z")} in Files, or the trash in Files puts it back.`,
   },
   {
     id: "kit.msg.trashed-changed",
@@ -128,7 +129,7 @@ export const KIT_MESSAGES = [
     detail: "in the trash",
     params: { what: "the new file or duplicate, or how many" },
     meaning: "Undoing a new file or a duplicate moved it to the trash, not away for good.",
-    fix: "Redo on the toast or Ctrl Shift Z in Files brings it back.",
+    fix: `Redo on the toast or ${describe("Ctrl Shift Z")} in Files brings it back.`,
   },
   {
     id: "kit.msg.renamed",
@@ -137,7 +138,7 @@ export const KIT_MESSAGES = [
     title: "Renamed {from} to {to}",
     params: { from: "the old name", to: "the new name" },
     meaning: "The file or folder has its new name.",
-    fix: "Undo on the toast or Ctrl Z in Files names it back.",
+    fix: `Undo on the toast or ${describe("Ctrl Z")} in Files names it back.`,
   },
   {
     id: "kit.msg.moved",
@@ -151,7 +152,7 @@ export const KIT_MESSAGES = [
       from: "where it was (none for several)",
     },
     meaning: "The file or folder is in its new folder.",
-    fix: "Undo on the toast or Ctrl Z in Files moves it back.",
+    fix: `Undo on the toast or ${describe("Ctrl Z")} in Files moves it back.`,
   },
   {
     id: "kit.msg.duplicated",
@@ -161,7 +162,7 @@ export const KIT_MESSAGES = [
     detail: "as {name}",
     params: { what: "what was copied", name: "the copy's name (none for several)" },
     meaning: "A copy is beside the original.",
-    fix: "Undo on the toast or Ctrl Z in Files moves the copy to the trash.",
+    fix: `Undo on the toast or ${describe("Ctrl Z")} in Files moves the copy to the trash.`,
   },
   {
     id: "kit.msg.created",
@@ -171,7 +172,7 @@ export const KIT_MESSAGES = [
     detail: "in {where}",
     params: { what: "the new file or folder", where: "the folder it is in (none for several)" },
     meaning: "The new file or folder is there.",
-    fix: "Undo on the toast or Ctrl Z in Files moves it to the trash.",
+    fix: `Undo on the toast or ${describe("Ctrl Z")} in Files moves it to the trash.`,
   },
   {
     id: "kit.msg.restored",

@@ -4,6 +4,7 @@
 // and the picker stays open for the next one. Each panel also hides from the key in its own head.
 import { useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { describe } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
 
 /** A rectangle of the window's sketch, in a 64 × 44 frame. */
@@ -58,12 +59,12 @@ export function PanelsKey({
                 key={p.id}
                 type="button"
                 aria-pressed={p.shown}
-                title={`${p.shown ? "Hide" : "Show"} ${p.label}${p.keys ? ` (${p.keys})` : ""}`}
+                title={`${p.shown ? "Hide" : "Show"} ${p.label}${p.keys ? ` (${describe(p.keys)})` : ""}`}
                 onClick={() => onToggle(p.id)}
               >
                 <Sketch layout={layout} me={p.id} />
                 {p.label}
-                {p.keys && <kbd>{p.keys}</kbd>}
+                {p.keys && <kbd>{describe(p.keys)}</kbd>}
               </button>
             ))}
           </div>

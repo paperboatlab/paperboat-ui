@@ -3,6 +3,7 @@
 // and which go in ⋯ (Filter, Collapse all, then the app's own: undo, Trash, Order, the hub's). A filter that is on is
 // shown by a mark on ⋯ and a chip under the head. No React here: FilesHead.tsx draws it.
 import type { IconName } from "../icons/iconSet.ts";
+import { describe } from "../commands/keys.ts";
 import type { MenuEntry, MenuItem } from "../menus/Menu.tsx";
 
 /** The actions that get a key in the head, in this order; every other action goes in ⋯. */
@@ -31,7 +32,7 @@ const shownId = (e: MenuEntry): e is MenuItem & { id: FilesShown } =>
 
 /** A shown action's name, with its key in brackets: "New file (Ctrl N)". */
 export const keyTitle = (item: Pick<MenuItem, "label" | "shortcut">) =>
-  item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+  item.shortcut ? `${item.label} (${describe(item.shortcut)})` : item.label;
 
 /** A menu without a separator first, last or twice in a row, and without a group name over nothing. */
 export function tidy(entries: MenuEntry[]): MenuEntry[] {

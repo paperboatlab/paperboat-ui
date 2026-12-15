@@ -6,7 +6,7 @@
 // it in with `useScreenshot`: its commands go in the app's registry and its element in the tree; the app only says how
 // to write files (`save`) and, if it can, how Shots would open the same view (`setup`). screenshotModel.ts is its pure half.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Command } from "../commands/commands.ts";
+import { describe as describeKeys, type Command } from "../commands/commands.ts";
 import { Segmented, Switch } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
@@ -118,7 +118,7 @@ function CaptureDialog({
       tags={[APP_NAMES[app]]}
       className="shot-ask"
       onClose={onClose}
-      foot="Alt S again skips this and uses these choices"
+      foot={`${describeKeys("Alt S")} again skips this and uses these choices`}
       actions={
         <>
           {/* biome-ignore lint/a11y/noAutofocus: Enter captures, as its key says; the focus on × made Enter close it */}
@@ -743,7 +743,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
                 Retake
               </button>
               <button type="button" className="key" onClick={() => void copy()}>
-                Copy<kbd>Ctrl C</kbd>
+                Copy<kbd>{describeKeys("Ctrl C")}</kbd>
               </button>
               <button
                 type="button"
@@ -752,7 +752,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
                 title={saveWhy || "Save the images and the scene file into the open folder"}
                 onClick={() => setSaving(true)}
               >
-                Save…<kbd>Ctrl S</kbd>
+                Save…<kbd>{describeKeys("Ctrl S")}</kbd>
               </button>
               <button type="button" className="key" onClick={() => setOpen(false)}>
                 Close

@@ -2,6 +2,7 @@
 // workspace well and its menu, and the dialogs (Open asks, not a hub, unsaved changes, a typed path).
 // They only draw and report: the app's server opens, saves and switches the workspace.
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { ariaShortcut, describe } from "../commands/commands.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
@@ -403,8 +404,8 @@ export function WorkspaceWell({
           type="button"
           className="ws-files"
           aria-label="Files"
-          title="Files (Ctrl Shift E)"
-          aria-keyshortcuts="Control+Shift+E"
+          title={`Files (${describe("Ctrl Shift E")})`}
+          aria-keyshortcuts={ariaShortcut("Ctrl Shift E")}
           aria-expanded={filesOpen}
           onClick={onFiles}
         >

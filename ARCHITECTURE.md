@@ -70,7 +70,7 @@ modules' names differ only by case or one letter.
 | `layout/` | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `splitModel.ts` / `split.css`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `WindowKeys.tsx` |
 | `menus/` | The bar and its menus | `MenuBar.tsx`, `barFit.ts`, `Menu.tsx` (one menu), `SplitKey.tsx`, `holdKeys.ts` |
 | `dialogs/` | Floating surfaces | `Popover.tsx`, `dismissModel.ts` / `dismiss.tsx`, `Dialog.tsx`, `AskDialog.tsx` |
-| `commands/` | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
+| `commands/` | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `keys.ts` (`describe`: a key as the machine shows it, ⌘ and Option on a Mac; every key label goes through it), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
 | `settings/` | Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
 | `feedback/` | Toasts and messages | `Toasts.tsx` / `toastModel.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messagesModel.ts` (compiler messages), `Console.tsx` |
 | `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `docsPanelModel.ts` (F1's docs panel: its state and the docs export's lookups), `About.tsx` / `aboutModel.ts` |

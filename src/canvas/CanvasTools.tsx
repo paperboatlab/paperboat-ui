@@ -4,6 +4,7 @@
 import { Panel, useReactFlow, type FitViewOptions } from "@xyflow/react";
 import { Fragment, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { describe } from "../commands/keys.ts";
 import { Key } from "../controls/Key.tsx";
 
 /** What every node canvas does with a pointer and keys, one line each; `keys` between backticks. */
@@ -21,14 +22,14 @@ export const CANVAS_GESTURES: [string, string][] = [
   ["Undo · redo", "`Ctrl Z` · `Ctrl Shift Z`"],
 ];
 
-/** Text with keys between backticks, the keys as `kbd`. */
+/** Text with keys between backticks, the keys as `kbd`, each written the registry's way and shown through `describe`. */
 export function Keys({ text }: { text: string }) {
   return (
     <>
       {text.split("`").map((part, i) =>
         i % 2 ? (
           <kbd key={i} className="kbd">
-            {part}
+            {describe(part)}
           </kbd>
         ) : (
           part

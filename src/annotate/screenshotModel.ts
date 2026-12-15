@@ -2,6 +2,7 @@
 // capture dialog asks, the files Save writes into the open folder, and the scene file it writes beside them, in Shots'
 // format (scene.ts) so `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
 import type { Chord, Command } from "../commands/commands.ts";
+import { describe as describeKeys } from "../commands/keys.ts";
 import type { Anchor } from "./anchor.ts";
 import { SHOTS_DIR } from "./shotRule.js";
 import { parseScene, sceneToml, type App, type Mark, type Open, type Scene, type Step, type Theme } from "./scene.ts";
@@ -55,7 +56,7 @@ export function screenshotCommands({
       menu,
       group,
       enabled: canRetake,
-      why: "Take a screenshot first (Alt S)",
+      why: `Take a screenshot first (${describeKeys("Alt S")})`,
       run: onRetake,
     },
   ];
