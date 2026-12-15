@@ -19,7 +19,7 @@ export function panXRange(min: number, max: number, dxPx: number, wPx: number, o
   const sign = opts?.reverse ? -1 : 1;
   const frac = (dxPx / wPx) * sign;
   if (opts?.log && min > 0 && max > 0) {
-    const k = Math.pow(max / min, -frac);
+    const k = (max / min) ** -frac;
     return [min * k, max * k];
   }
   const dx = frac * (max - min);
@@ -32,7 +32,7 @@ export function panYRange(min: number, max: number, dyPx: number, hPx: number, o
   const sign = opts?.reverse ? -1 : 1;
   const frac = (dyPx / hPx) * sign;
   if (opts?.log && min > 0 && max > 0) {
-    const k = Math.pow(max / min, frac);
+    const k = (max / min) ** frac;
     return [min * k, max * k];
   }
   const dy = frac * (max - min);

@@ -361,7 +361,7 @@ test("remember: a reload in focus mode can still leave it", async () => {
 test("every app remembers it: a morph away and Back (a page loaded again) finds focus mode on (QA of Morph mode, B5)", () => {
   // Malachite gave no key and lost focus mode across a morph; the kit's type has no way to leave it out now
   const src = fs.readFileSync(new URL("../src/layout/focusMode.ts", import.meta.url), "utf8");
-  assert.match(src, /\n  remember: string;\n/);
+  assert.match(src, /\n {2}remember: string;\n/);
   assert.doesNotMatch(src, /remember\?: string/);
 });
 

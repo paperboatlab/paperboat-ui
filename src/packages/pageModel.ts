@@ -1,6 +1,8 @@
 // The Packages page's words and order (the Launcher's page, the TUI's view): what a package row says, how the list
 // groups, the tabs and their counts, the search. Pure: the components in Page.tsx draw them, and the TUI uses the same.
 
+import { appPackageName } from "./appPackages.ts";
+
 /** Who takes an add-on's kind: the declarer (`runtime julia`, `app simplicial`) and its label. */
 export type Declarer = { by: string; label: string };
 
@@ -53,21 +55,6 @@ export function kindLabel(kind: string): string {
 /** The declarer, as short as the page says it: a runtime's name (`julia`), else the label (`Simplicial`). */
 export function declarerName(d: Declarer): string {
   return d.by.startsWith("runtime ") ? d.by.slice("runtime ".length) : d.label;
-}
-
-/** What a Paperboat package brings to the apps is "app packages", named under the app they are for. The owner's list
- *  (2026-12-15): Simplicial: toolkits, Julix: Julia packages, Articula: Modelica packages. A kind not in it keeps its
- *  own words (`kindLabel`, then who takes it); Malachite's are not decided. Words only: a kind's id stays the interface. */
-const APP_PACKAGES: Readonly<Record<string, { app: string; packages: string }>> = {
-  toolkit: { app: "Simplicial", packages: "toolkits" },
-  "julia-package": { app: "Julix", packages: "Julia packages" },
-  "modelica-library": { app: "Articula", packages: "Modelica packages" },
-};
-
-/** "Julix: Julia packages" for a kind of the list above, else null. */
-export function appPackageName(kind: string): string | null {
-  const n = APP_PACKAGES[kind];
-  return n ? `${n.app}: ${n.packages}` : null;
 }
 
 /** Where an app package goes, as the page says it: "Julix: Julia packages", or "Julix: Julia packages · waiting" while

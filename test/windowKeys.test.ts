@@ -52,8 +52,8 @@ const { createRoot } = await import("react-dom/client");
 test("keys placed while the bar slides in (a morph's landing) are placed again where it ends", async () => {
   const bar = document.getElementById("bar")!;
   let top = 27; // where the room is: 27 at rest, 9 while the bar is 18px up
-  dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
-    return {
+  dom.window.HTMLElement.prototype.getBoundingClientRect = () =>
+    ({
       top,
       left: 1180,
       width: 96,
@@ -63,8 +63,7 @@ test("keys placed while the bar slides in (a morph's landing) are placed again w
       x: 1180,
       y: top,
       toJSON() {},
-    } as DOMRect;
-  };
+    }) as DOMRect;
   let animations: { finished: Promise<unknown>; playState: string }[] = [];
   (bar as unknown as { getAnimations: () => unknown[] }).getAnimations = () => animations;
   const root = createRoot(bar);

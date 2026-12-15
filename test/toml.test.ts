@@ -30,7 +30,7 @@ test("names the line of anything outside the subset", () => {
 
 test("patches values in place, keeping comments, and adds missing keys and tables", () => {
   const out = patchToml(file, "editor", { theme: "paper", lint: false });
-  assert.match(out, /^theme = "paper"  # a # in a comment$/m);
+  assert.match(out, /^theme = "paper" {2}# a # in a comment$/m);
   assert.match(out, /^wrap = true\nlint = false\n\n\[themes\.mine\]/m);
   assert.deepEqual(parseToml(patchToml("", "editor", { wrap: false })), { editor: { wrap: false } });
   assert.match(patchToml("x = 1\n", "editor", { wrap: false }), /^x = 1\n\n\[editor\]\nwrap = false\n$/);

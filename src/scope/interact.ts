@@ -34,7 +34,7 @@ export function yScaleRange(
     if (min === max) {
       return [Math.max(min / 10, LOG_MIN_BOUND), Math.min(max * 10, LOG_MAX_BOUND)];
     }
-    const factor = Math.pow(10, (Math.log10(max) - Math.log10(min)) * 0.08);
+    const factor = 10 ** ((Math.log10(max) - Math.log10(min)) * 0.08);
     const lo = Math.max(min / factor, LOG_MIN_BOUND);
     const hi = Math.min(max * factor, LOG_MAX_BOUND);
     return lo < hi ? [lo, hi] : [lo / 10, lo * 10];

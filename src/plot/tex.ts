@@ -46,7 +46,7 @@ function argument(s: string, i: number): [string, number] {
  */
 export function texToMath(source: string): string {
   const styleCommand = (style: string) => (style === "bf" ? "mathbf" : style === "rm" ? "mathrm" : "mathit");
-  let s = source
+  const s = source
     .replace(/\\fontname\s*\{[^}]*\}/g, "")
     .replace(
       /\{\\(bf|it|rm|sl)\s+([^{}]*)\}/g,
