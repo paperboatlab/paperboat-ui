@@ -75,7 +75,7 @@ modules' names differ only by case or one letter.
 | `settings/` | Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
 | `feedback/` | Toasts and messages | `Toasts.tsx` / `toastModel.ts`, `catalogue.ts` (the kit's messages), `Messages.tsx` / `messagesModel.ts` (compiler messages), `Console.tsx` |
 | `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `docsPanelModel.ts` (F1's docs panel: its state and the docs export's lookups), `About.tsx` / `aboutModel.ts` |
-| `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notchModel.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts` |
+| `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notchModel.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts`, `engineNotices.ts` (what every app says of the container engine: paperboat's engine events as toasts, once; no React) and its hook `useEngineNotices.ts` (words in `feedback/engineMessages.ts`) |
 | `values/` | Values and text | `ValueTable.tsx` / `valueTableModel.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
 | `offers/` | What an app offers the user to open or install | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `PackageOffer.tsx`, `versions.ts`, `WebPageBar.tsx` / `webPage.ts` |
 | `transfer/` | Export and import | `Transfer.tsx` / `transferModel.ts` |

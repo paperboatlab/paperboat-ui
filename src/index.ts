@@ -112,6 +112,19 @@ export {
   type RuntimesSummary,
 } from "./runtimes/runtimes.ts";
 export { useRuntimesPeek } from "./runtimes/runtimesPeek.ts";
+export {
+  createEngineNotices,
+  engineEventOf,
+  engineName,
+  engineNews,
+  leaseEvent,
+  resetEngineNotices,
+  runtimeTitle,
+  type EngineEvent,
+  type EngineNoticeOptions,
+  type EngineNotices,
+} from "./runtimes/engineNotices.ts";
+export { useEngineNotices } from "./runtimes/useEngineNotices.ts";
 export { clockTime, shortWhen, type ShortWhenOptions, type WhenDate } from "./values/when.ts";
 export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./feedback/toastModel.ts";
 export { applyTheme } from "./theme/themeTransition.ts";
