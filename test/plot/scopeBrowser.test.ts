@@ -126,6 +126,7 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     await clickText(".scope-pop .opt", "No trigger");
     assert.equal((await settings()).trigger, undefined);
     assert.equal(await has(".scope-pop"), false);
+    await chrome.settle(); // the whole run again, drawn on the next frame
 
     // ⋯ › Export: the plot's (Results format stage 11), with the app's Save results… in place of its Results items
     await clickText(".scope-keys button", "⋯");
