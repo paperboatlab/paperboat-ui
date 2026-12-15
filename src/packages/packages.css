@@ -81,6 +81,9 @@
   white-space: nowrap; max-width: 100%;
 }
 .pk-name:hover .nm { text-decoration: underline; text-underline-offset: 2px; }
+.pk-pkg .pk-name { flex-direction: row; align-items: center; }
+.pk-pkg.picked { border-color: var(--accent-text); }
+.pk-quiet { font-style: italic; }
 .pk-installed { color: var(--text) !important; font-weight: 600; }
 .pk-card {
   display: flex; flex-direction: column; gap: 6px; padding: 11px 11px; border: 1px solid var(--line);

@@ -3,7 +3,7 @@
 // Julix shows Julia (juliaup, the workspace project, General), Simplicial its toolkits,
 // Articula the Modelica libraries. The app owns loading and the actions; this owns layout,
 // the environment/registry switch, search and the detail card.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Select } from "../controls/Select.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { searchRegistry } from "./pageModel.ts";
@@ -37,6 +37,8 @@ export type InstalledPackage = {
   keep?: string;
   /** A newer release than `version`, offered as an update. */
   update?: string;
+  /** Where it came from when that is not the registry: a folder or a Git address. Never looked up in a registry. */
+  from?: { kind: "folder" | "git"; where?: string };
 };
 
 export type PackageEnvironment = {
@@ -53,6 +55,10 @@ export type PackageEnvironment = {
   remove?: (name: string) => void;
   /** Install `version` over the installed one (a package's `update`). */
   update?: (name: string, version: string) => void;
+  /** More about an installed package, the registry's own (what `registry.detail` gives), read when it is chosen, never
+   *  at load. Absent: a row is not chosen. A package that came from a folder or Git is not asked; one it rejects (not
+   *  in the registry, no network) shows what is known here and says there is no more. */
+  info?: (name: string) => Promise<RegistryDetail | null>;
 };
 
 export type RegistryItem = {
@@ -118,6 +124,70 @@ const Busy = ({ what }: { what: string }) => (
   </div>
 );
 
+/** Where an installed package came from, in words: only a folder's or a Git address; the registry's is not said. */
+const fromWords = (from: NonNullable<InstalledPackage["from"]>) =>
+  `from ${from.kind === "folder" ? "a folder" : "Git"}${from.where ? `: ${from.where}` : ""}`;
+
+/** One package's card, in the registry (a package to add) and under the environment (an installed one): its name and a
+ *  tag, what it is, its facts, versions and repository, then its keys. `wait`: what is being read (the spinner stands
+ *  in place of the description); `quiet`: a line in the description's place when there is nothing more to say. */
+function PackageCard({
+  detail,
+  tag,
+  versions = true,
+  wait,
+  quiet,
+  onClose,
+  children,
+}: {
+  detail: RegistryDetail;
+  tag: string;
+  versions?: boolean;
+  wait?: string;
+  quiet?: string;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="pk-card">
+      <div className="pk-card-head">
+        <b>{detail.name}</b>
+        <span className="tag">{tag}</span>
+        <Remove label="Close" onClick={onClose} />
+      </div>
+      {wait ? (
+        <Busy what={wait} />
+      ) : quiet ? (
+        <p className="pk-desc pk-quiet">{quiet}</p>
+      ) : (
+        <p className="pk-desc">{detail.description || "No description."}</p>
+      )}
+      {detail.facts && detail.facts.length > 0 && (
+        <div className="pk-facts">
+          {detail.facts.map((f) => (
+            <span key={f}>{f}</span>
+          ))}
+        </div>
+      )}
+      {versions && detail.versions && detail.versions.length > 0 && (
+        <div className="pk-versions">
+          {detail.versions.map((v) => (
+            <span className="tag" key={v}>
+              {v}
+            </span>
+          ))}
+        </div>
+      )}
+      {detail.repo && (
+        <a className="pk-repo" href={detail.repo.replace(/\.git$/, "")} target="_blank" rel="noreferrer">
+          {repoLabel(detail.repo)}
+        </a>
+      )}
+      {children && <div className="pk-actions">{children}</div>}
+    </div>
+  );
+}
+
 const repoLabel = (repo: string) => repo.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$/, "");
 
 export function PackagePanel({
@@ -137,6 +207,15 @@ export function PackagePanel({
   const [searchError, setSearchError] = useState("");
   const [detail, setDetail] = useState<RegistryDetail | null>(null);
   const [version, setVersion] = useState("");
+  // The installed package chosen, and what is known of it: the answer to the one question asked last, so a quick
+  // switch never shows the other's information.
+  const [look, setLook] = useState<{
+    name: string;
+    state: "loading" | "found" | "none";
+    detail?: RegistryDetail;
+  } | null>(null);
+  const asked = useRef(0);
+  const opened = useRef(0);
   const installed = new Set((environment?.packages ?? []).map((p) => p.name));
   const text = query.trim();
   const local = !registry.search;
@@ -168,6 +247,7 @@ export function PackagePanel({
   const count = filtered ? filtered.length : found ? found.total : undefined;
 
   const open = (item: RegistryItem) => {
+    const mine = ++opened.current; // an answer for the package chosen before is no answer
     setVersion(item.versions?.[0] ?? item.latest ?? "");
     if (!registry.detail) return setDetail(item);
     setDetail(null);
@@ -175,12 +255,38 @@ export function PackagePanel({
     registry
       .detail(item.name)
       .then((d) => {
+        if (mine !== opened.current) return;
         setDetail(d);
         setVersion(d.versions?.[0] ?? d.latest ?? "");
       })
-      .catch((e) => setSearchError(String((e as Error).message ?? e)))
-      .finally(() => setSearching(""));
+      .catch((e) => mine === opened.current && setSearchError(String((e as Error).message ?? e)))
+      .finally(() => mine === opened.current && setSearching(""));
   };
+
+  // Choosing an installed package asks for its information then (not at load); the same one again closes it.
+  const choose = (p: InstalledPackage) => {
+    const mine = ++asked.current;
+    if (look?.name === p.name) return setLook(null);
+    if (!environment?.info || p.from) return setLook({ name: p.name, state: "none" }); // a folder's or Git's: never asked
+    setLook({ name: p.name, state: "loading" });
+    environment
+      .info(p.name)
+      .then(
+        (d) => d,
+        () => null, // not in the registry, no network: what is known, and a quiet line; never an error
+      )
+      .then(
+        (d) => mine === asked.current && setLook({ name: p.name, state: d ? "found" : "none", detail: d ?? undefined }),
+      );
+  };
+  const chosen = environment?.packages.find((p) => p.name === look?.name);
+  // a package that is gone (removed, the list read again) has no card
+  useEffect(() => {
+    if (look && !chosen) {
+      asked.current++;
+      setLook(null);
+    }
+  }, [look, chosen]);
 
   return (
     <div className="pk">
@@ -278,8 +384,23 @@ export function PackagePanel({
             )}
             <div className="pk-list">
               {environment.packages.map((p) => (
-                <div className={`pk-pkg${p.update && environment.update ? " has-update" : ""}`} key={p.name}>
-                  <span className="nm">{p.name}</span>
+                <div
+                  className={`pk-pkg${p.update && environment.update ? " has-update" : ""}${look?.name === p.name ? " picked" : ""}`}
+                  key={p.name}
+                >
+                  {environment.info ? (
+                    <button
+                      className="pk-name"
+                      type="button"
+                      aria-pressed={look?.name === p.name}
+                      title={`About ${p.name}`}
+                      onClick={() => choose(p)}
+                    >
+                      <span className="nm">{p.name}</span>
+                    </button>
+                  ) : (
+                    <span className="nm">{p.name}</span>
+                  )}
                   <span className="ver">
                     {p.status ?? p.version ?? "—"}
                     {!p.status && p.update && <span className="upd has"> → {p.update}</span>}
@@ -328,6 +449,28 @@ export function PackagePanel({
               ))}
               <span className="tag">{environment.packages.length} installed</span>
             </div>
+            {look && chosen && (
+              <PackageCard
+                detail={{
+                  ...(look.detail ?? { name: chosen.name }),
+                  facts: [
+                    look.detail?.latest && chosen.version && look.detail.latest !== chosen.version
+                      ? `newest ${look.detail.latest}`
+                      : "",
+                    chosen.from ? fromWords(chosen.from) : "",
+                    ...(look.detail?.facts ?? []),
+                  ].filter(Boolean),
+                }}
+                tag={chosen.version ?? "—"}
+                wait={look.state === "loading" ? `reading ${chosen.name}` : undefined}
+                quiet={look.state === "none" ? "no more information" : undefined}
+                onClose={() => (asked.current++, setLook(null))}
+              >
+                <span className="tag pk-installed">installed</span>
+                <span className="sp" />
+                {look.detail?.id && <span className="tag">{look.detail.id}</span>}
+              </PackageCard>
+            )}
           </>
         )
       ) : (
@@ -356,61 +499,37 @@ export function PackagePanel({
             </span>
           </div>
           {detail ? (
-            <div className="pk-card">
-              <div className="pk-card-head">
-                <b>{detail.name}</b>
-                <span className="tag">{detail.latest || "—"}</span>
-                <Remove label="Close" onClick={() => setDetail(null)} />
-              </div>
-              <p className="pk-desc">{detail.description || "No description."}</p>
-              {detail.facts && detail.facts.length > 0 && (
-                <div className="pk-facts">
-                  {detail.facts.map((f) => (
-                    <span key={f}>{f}</span>
-                  ))}
-                </div>
+            <PackageCard
+              detail={detail}
+              tag={detail.latest || "—"}
+              versions={!registry.pickVersion}
+              onClose={() => setDetail(null)}
+            >
+              {registry.pickVersion && detail.versions && detail.versions.length > 0 && (
+                <Select
+                  label="Version"
+                  value={version}
+                  onChange={setVersion}
+                  options={detail.versions.map((v) => ({ value: v, label: v }))}
+                />
               )}
-              {detail.versions && detail.versions.length > 0 && !registry.pickVersion && (
-                <div className="pk-versions">
-                  {detail.versions.map((v) => (
-                    <span className="tag" key={v}>
-                      {v}
-                    </span>
-                  ))}
-                </div>
+              {installed.has(detail.name) &&
+              (!registry.pickVersion ||
+                version === environment?.packages.find((p) => p.name === detail.name)?.version) ? (
+                <span className="tag pk-installed">installed</span>
+              ) : (
+                <button
+                  className="key sm"
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => registry.add(detail.name, registry.pickVersion ? version : undefined)}
+                >
+                  {installed.has(detail.name) ? `Switch to ${version}` : `Add ${detail.name}`}
+                </button>
               )}
-              {detail.repo && (
-                <a className="pk-repo" href={detail.repo.replace(/\.git$/, "")} target="_blank" rel="noreferrer">
-                  {repoLabel(detail.repo)}
-                </a>
-              )}
-              <div className="pk-actions">
-                {registry.pickVersion && detail.versions && detail.versions.length > 0 && (
-                  <Select
-                    label="Version"
-                    value={version}
-                    onChange={setVersion}
-                    options={detail.versions.map((v) => ({ value: v, label: v }))}
-                  />
-                )}
-                {installed.has(detail.name) &&
-                (!registry.pickVersion ||
-                  version === environment?.packages.find((p) => p.name === detail.name)?.version) ? (
-                  <span className="tag pk-installed">installed</span>
-                ) : (
-                  <button
-                    className="key sm"
-                    type="button"
-                    disabled={Boolean(busy)}
-                    onClick={() => registry.add(detail.name, registry.pickVersion ? version : undefined)}
-                  >
-                    {installed.has(detail.name) ? `Switch to ${version}` : `Add ${detail.name}`}
-                  </button>
-                )}
-                <span className="sp" />
-                {detail.id && <span className="tag">{detail.id}</span>}
-              </div>
-            </div>
+              <span className="sp" />
+              {detail.id && <span className="tag">{detail.id}</span>}
+            </PackageCard>
           ) : (
             <div className="pk-results">
               {shown.map((item) => (
