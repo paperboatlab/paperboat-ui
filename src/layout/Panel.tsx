@@ -7,8 +7,20 @@
 // (`onFold`); its hide key hides it (`onHidden(true)`). Opened from its slim bar it takes the focus, and gives it back.
 // Its card stays inside the window and leaves OVER_KEEP px of the main view showing, so there is always somewhere to
 // click it away; Esc folds it before a canvas's keys see it (useCanvasHotkeys), from the card or the main view.
-import { useEffect, useRef, type ReactNode } from "react";
+// A side panel is sized by dragging its inner edge when the app gives `onWidth` (it keeps the width; `usePanelWidth` does):
+// long file names can then be read. Arrow keys move the edge with the focus (Shift: further), Home and End go to the
+// limits, a double click puts `defaultWidth` back.
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKey,
+  type PointerEvent as ReactPointer,
+  type ReactNode,
+} from "react";
 import { Icon } from "../icons/Icon.tsx";
+import { readStored, writeStored } from "../settings/storage.ts";
+import { keySize, resolveSize, type SplitLimits } from "./splitModel.ts";
 import { pageZoom } from "../theme/scale.ts";
 import type { IconName } from "../icons/iconSet.ts";
 
@@ -23,6 +35,11 @@ export function Panel({
   onFold,
   onHidden,
   width = 250,
+  onWidth,
+  minWidth = 200,
+  maxWidth = 640,
+  defaultWidth = 250,
+  mainMin = 320,
   icon,
   head,
   tools,
@@ -50,6 +67,16 @@ export function Panel({
   onFold?: () => void;
   onHidden?: (hidden: boolean) => void;
   width?: number;
+  /** A left or right panel's width changed by dragging its inner edge (or the arrow keys on it): the app keeps it and
+   *  passes it back as `width`. Without it the edge is not a handle. Hidden, the panel has none. */
+  onWidth?: (width: number) => void;
+  /** The narrowest and the widest a drag makes it (page pixels). */
+  minWidth?: number;
+  maxWidth?: number;
+  /** What a double click on the edge puts back. */
+  defaultWidth?: number;
+  /** The room the main view keeps: the panel never grows past the window's width less this. */
+  mainMin?: number;
   /** Shown on the slim bar (left, right). */
   icon?: IconName;
   /** More in the head, before the count. */
@@ -65,6 +92,59 @@ export function Panel({
   const box = useRef<HTMLElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const over = overlay && hidden && (side === "left" || side === "right");
+  const [resizing, setResizing] = useState(false);
+  const drag = useRef<{ at: number; width: number } | null>(null);
+  const limits = (): SplitLimits => ({
+    min: minWidth,
+    max: maxWidth,
+    otherMin: mainMin,
+    total: Math.min(maxWidth + mainMin, window.innerWidth / pageZoom()),
+  });
+  const grows = side === "right" ? "ArrowLeft" : "ArrowRight";
+  const apply = (wanted: number) => {
+    const w = resolveSize(wanted, limits(), false).size;
+    if (w !== width) onWidth?.(w);
+  };
+  const handle = side && side !== "bottom" && onWidth && !hidden && (
+    // biome-ignore lint/a11y/useSemanticElements: a draggable separator, as the Split's
+    <div
+      className="panel-handle"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`${name} width`}
+      aria-valuenow={width}
+      aria-valuemin={minWidth}
+      aria-valuemax={maxWidth}
+      tabIndex={0}
+      title={`${name} width: drag, or double-click for the default`}
+      onPointerDown={(e: ReactPointer<HTMLDivElement>) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { at: e.clientX, width };
+        setResizing(true);
+      }}
+      onPointerMove={(e: ReactPointer<HTMLDivElement>) => {
+        if (!drag.current) return;
+        const d = (e.clientX - drag.current.at) / pageZoom(); // screen pixels to the page's
+        apply(drag.current.width + (side === "left" ? d : -d));
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+        setResizing(false);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setResizing(false);
+      }}
+      onDoubleClick={() => apply(defaultWidth)}
+      onKeyDown={(e: ReactKey<HTMLDivElement>) => {
+        const next = keySize(e.key, e.shiftKey, width, limits(), grows);
+        if (next === undefined) return;
+        e.preventDefault();
+        apply(next);
+      }}
+    />
+  );
   const latest = useRef({ onHidden, onFold });
   latest.current = { onHidden, onFold };
   const fold = () => (latest.current.onFold ? latest.current.onFold() : latest.current.onHidden?.(true));
@@ -179,7 +259,7 @@ export function Panel({
   return (
     <section
       ref={box}
-      className={`panel side${hidden ? " hidden" : ""}${over ? " overlay" : ""}${className ? ` ${className}` : ""}`}
+      className={`panel side${hidden ? " hidden" : ""}${over ? " overlay" : ""}${resizing ? " resizing" : ""}${className ? ` ${className}` : ""}`}
       style={{ width }}
       aria-label={name}
       data-help={help}
@@ -202,6 +282,7 @@ export function Panel({
       >
         {body}
       </div>
+      {handle}
       <button
         type="button"
         className="panel-slim"
@@ -237,3 +318,19 @@ const mainViewOf = (el: Element) => {
 /** Whether an element is in the main view the overlay covers (the bay, the app's main panel), not in the panel itself. */
 const inMainView = (t: EventTarget | null, box: HTMLElement | null) =>
   t instanceof Element && !box?.contains(t) && !!t.closest(".bay, [data-focus]");
+
+/** A side panel's width, kept in the browser under `key` (`paperboat.width:<key>`): `[width, setWidth]` for Panel's
+ *  `width` and `onWidth`. A stored width that isn't a sensible number is ignored. */
+export function usePanelWidth(key: string, initial: number): [number, (width: number) => void] {
+  const stored = `paperboat.width:${key}`;
+  const [width, set] = useState(
+    () => readStored(stored, (v): v is number => typeof v === "number" && v >= 100 && v <= 4000) ?? initial,
+  );
+  return [
+    width,
+    (w) => {
+      set(w);
+      writeStored(stored, w);
+    },
+  ];
+}

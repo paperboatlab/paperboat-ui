@@ -33,7 +33,7 @@ export {
   type FloatPlace,
   type FloatSide,
 } from "./dialogs/Popover.tsx";
-export { Panel } from "./layout/Panel.tsx";
+export { Panel, usePanelWidth } from "./layout/Panel.tsx";
 export { Split } from "./layout/Split.tsx";
 export {
   resolveSize,
