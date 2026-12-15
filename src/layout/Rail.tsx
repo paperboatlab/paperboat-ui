@@ -4,7 +4,7 @@
 // The current page is a raised chip that glides on --slide; an open tool is pressed; counts are grey at
 // the row's end, and narrow, only errors (red) and live work (the spinner) show on the icon.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { describe, keyOf } from "../commands/commands.ts";
+import { commandKey, describe, keyOf } from "../commands/commands.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -116,7 +116,7 @@ export function Rail({
           e.preventDefault();
           l.onPage(p.id);
         }
-      } else if ((e.ctrlKey || e.metaKey) && e.key === "\\") {
+      } else if (commandKey(e) && e.key === "\\") {
         e.preventDefault();
         l.onWide(!l.wide);
       }

@@ -1,6 +1,7 @@
 // The keys every plot shares, while it has the focus: Z the box zoom tool (again: back to pan), C the two cursors,
 // G the grid, A or Home back to all the data, Escape out of the zoom tool or a pinned point. The Scope's are the
 // same letters, with F to freeze a live run (and follow it again) and T for its trigger.
+import { commandKey } from "../../commands/keys.ts";
 
 /** What a key does in a plot. */
 export type PlotKey = "zoom" | "cursors" | "grid" | "home" | "escape" | "freeze" | "trigger";
@@ -30,4 +31,4 @@ export const isCopyPicture = (e: {
   metaKey?: boolean;
   shiftKey?: boolean;
   altKey?: boolean;
-}) => !!(e.ctrlKey || e.metaKey) && !!e.shiftKey && !e.altKey && e.key.toLowerCase() === "c";
+}) => commandKey(e) && !!e.shiftKey && !e.altKey && e.key.toLowerCase() === "c";

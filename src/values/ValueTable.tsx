@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } 
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { cellNumber, gridOf, valueOfGrid, type ValueGridValue } from "./valueTableModel.ts";
+import { commandKey } from "../commands/keys.ts";
 
 export { cellNumber, gridOf, valueOfGrid, type ValueGridValue };
 
@@ -172,7 +173,7 @@ function GridEditor({
     } else if (!readOnly && /^[-+.\d]$/.test(e.key) && !e.ctrlKey && !e.metaKey && rows > 0 && cols > 0) {
       e.preventDefault();
       setDraft(e.key);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && rows > 0 && cols > 0)
+    } else if (commandKey(e) && e.key.toLowerCase() === "c" && rows > 0 && cols > 0)
       void navigator.clipboard?.writeText(fmt(grid[at[0]][at[1]]));
   };
   const onPaste = (e: ClipboardEvent) => {

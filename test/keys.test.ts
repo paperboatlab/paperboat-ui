@@ -185,3 +185,65 @@ test("no key label in the kit spells Ctrl itself: each goes through describe", (
   }
   assert.deepEqual(found, []);
 });
+
+test("a command chord takes ⌘ on a Mac, never Control: Control A, E, K, D stay the text field's (paperboat-ui#243)", async () => {
+  const { chordMatches, commandKey, SEARCH_CHORD } = await import("../src/commands/commands.ts");
+  const ev = (key: string, m: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean } = {}) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...m,
+  });
+  // a Mac: ⌘ K opens the search; Control K deletes to the line's end instead, and ⌘ with Control is neither
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { metaKey: true }), true), true);
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }), true), false);
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true, metaKey: true }), true), false);
+  for (const k of ["a", "e", "d", "f", "b", "n", "p", "t"])
+    assert.equal(chordMatches({ key: k, ctrl: true }, ev(k, { ctrlKey: true }), true), false, `Control ${k}`);
+  // a chord without the command key takes neither Control nor ⌘ held with it
+  assert.equal(chordMatches({ key: "s", alt: true }, ev("s", { altKey: true, ctrlKey: true }), true), false);
+  assert.equal(chordMatches({ key: "f5" }, ev("f5"), true), true);
+  // Linux and Windows as they were: Ctrl, and ⌘ (the Super key) too
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }), false), true);
+  assert.equal(chordMatches(SEARCH_CHORD, ev("k", { metaKey: true }), false), true);
+  assert.equal(commandKey({ ctrlKey: true }, true), false);
+  assert.equal(commandKey({ metaKey: true }, true), true);
+  assert.equal(commandKey({ ctrlKey: true }, false), true);
+  // the page's own Mac: what a Paperboat window says
+  assert.equal(
+    inWindow("darwin", () => chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }))),
+    false,
+  );
+  assert.equal(
+    inWindow("linux", () => chordMatches(SEARCH_CHORD, ev("k", { ctrlKey: true }))),
+    true,
+  );
+});
+
+test("Ctrl ` (the Console) takes Control on a Mac, where ⌘ ` is the system's next window; its label and aria agree", async () => {
+  const { chordMatches } = await import("../src/commands/commands.ts");
+  const ev = (m: { ctrlKey?: boolean; metaKey?: boolean }) => ({
+    key: "`",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...m,
+  });
+  const CONSOLE = { key: "`", ctrl: true };
+  assert.equal(chordMatches(CONSOLE, ev({ ctrlKey: true }), true), true, "Control ` on a Mac");
+  assert.equal(chordMatches(CONSOLE, ev({ metaKey: true }), true), false, "⌘ ` stays the system's");
+  assert.equal(chordMatches(CONSOLE, ev({ ctrlKey: true }), false), true, "Ctrl ` elsewhere");
+  assert.equal(describe(CONSOLE, true), "Control `");
+  assert.equal(describe("Ctrl `", true), "Control `");
+  assert.equal(describe("Ctrl `", false), "Ctrl `");
+  assert.equal(describe("Ctrl Shift `", true), "Control Shift `");
+  assert.equal(ariaShortcut(CONSOLE, true), "Control+`");
+  assert.equal(ariaShortcut("Ctrl `", false), "Control+`");
+  // only that key: the others keep ⌘, in a sequence too
+  assert.equal(describe("Ctrl K Ctrl `", true), "⌘ K Control `");
+  assert.equal(ariaShortcut("Ctrl Shift K", true), "Meta+Shift+K");
+  assert.equal(describe("Ctrl ,", true), "⌘ ,");
+});

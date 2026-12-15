@@ -4,7 +4,7 @@
 // part is gone (after Retake) waits, dashed, where it was; the list says why and offers a way on. Controlled: the
 // marks come in and every change goes out through `onChange`, so the caller keeps undo, Save and Retake.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { describe as describeKeys } from "../commands/commands.ts";
+import { commandKey, describe as describeKeys } from "../commands/commands.ts";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import { frameBoxes, type ShotFrame } from "./capture.ts";
 import {
@@ -126,7 +126,7 @@ export function AnnotateEditor({
       const own = stage.current?.closest(".dialog");
       if (!own || !(t === document.body || own.contains(t))) return; // the window's keys, not another dialog's
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
+      if (commandKey(e) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
         onUndo();
         return;
