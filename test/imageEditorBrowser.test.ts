@@ -166,74 +166,72 @@ const type = (i: number, text: string) =>
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ${JSON.stringify(text)});
     el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 
-test(
-  "every kind of mark, and pen strokes in several sizes and colours, on a picture (SHOT_UI: the pictures)",
-  options,
-  async () => {
-    await open("?scene");
-    await page.resize(1280, 760);
-    await sleep(300);
-    await tool("Focus");
-    await draw([
-      [0.05, 0.1],
-      [0.95, 0.9],
-    ]);
-    await tool("Box");
-    await draw([
-      [0.6, 0.16],
-      [0.84, 0.44],
-    ]);
-    await tool("Number");
-    await draw([[0.72, 0.3]]);
-    await tool("Letter");
-    await draw([[0.2, 0.5]]);
-    await tool("Text");
-    await draw([[0.3, 0.2]]);
-    await tool("Redact");
-    await draw([
-      [0.1, 0.72],
-      [0.22, 0.8],
-    ]);
-    await tool("Arrow");
-    await draw(
-      Array.from({ length: 24 }, (_, i): [number, number] => [
-        0.5 - i * 0.012,
-        0.85 - Math.sin(i / 5) * 0.08 - i * 0.012,
-      ]),
-    );
-    await tool("Pen");
-    const pens: [string, string, number][] = [
-      ["Small pen", "Red colour", 0.56],
-      ["Medium pen", "Gold colour", 0.62],
-      ["Large pen", "Teal colour", 0.68],
-      ["Large pen", "Accent colour", 0.74],
-      ["Medium pen", "Ink colour", 0.8],
-    ];
-    for (const [size, colour, y] of pens) {
-      await press(size);
-      await press(colour);
+for (const look of ["light", "dark"])
+  test(
+    `every kind of mark, and pen strokes in several sizes and colours, on a picture, ${look} (SHOT_UI: the pictures)`,
+    options,
+    async () => {
+      await open(`?scene&theme=${look}`);
+      await page.resize(1280, 760);
+      await sleep(300);
+      await tool("Focus");
+      await draw([
+        [0.05, 0.1],
+        [0.95, 0.9],
+      ]);
+      await tool("Box");
+      await draw([
+        [0.6, 0.16],
+        [0.84, 0.44],
+      ]);
+      await tool("Number");
+      await draw([[0.72, 0.3]]);
+      await tool("Letter");
+      await draw([[0.2, 0.5]]);
+      await tool("Text");
+      await draw([[0.3, 0.2]]);
+      await tool("Redact");
+      await draw([
+        [0.1, 0.72],
+        [0.22, 0.8],
+      ]);
+      await tool("Arrow");
       await draw(
-        Array.from({ length: 30 }, (_, i): [number, number] => [0.55 + i * 0.012, y + Math.sin(i / 3) * 0.018]),
+        Array.from({ length: 24 }, (_, i): [number, number] => [
+          0.5 - i * 0.012,
+          0.85 - Math.sin(i / 5) * 0.08 - i * 0.012,
+        ]),
       );
-    }
-    await tool("Select");
-    await sleep(200);
-    const kinds = await page.ev<string[]>(`[...document.querySelectorAll(".shot-mark b")].map((b) => b.textContent)`);
-    assert.deepEqual(
-      [...new Set(kinds)].sort(),
-      ["Arrow", "Box", "Focus", "Letter", "Number", "Pen", "Redact", "Text"],
-      "every kind is in the list",
-    );
-    assert.equal(kinds.filter((k) => k === "Pen").length, 5);
-    await type(kinds.indexOf("Text"), "Sunrise");
-    await page.ev(`document.activeElement.blur()`);
-    await sleep(200);
-    await snap("picture-marks-light");
-    await theme("dark");
-    await snap("picture-marks-dark");
-    await theme("light");
-  },
-);
+      await tool("Pen");
+      const pens: [string, string, number][] = [
+        ["Small pen", "Red colour", 0.56],
+        ["Medium pen", "Gold colour", 0.62],
+        ["Large pen", "Teal colour", 0.68],
+        ["Large pen", "Accent colour", 0.74],
+        ["Medium pen", "Ink colour", 0.8],
+      ];
+      for (const [size, colour, y] of pens) {
+        await press(size);
+        await press(colour);
+        await draw(
+          Array.from({ length: 30 }, (_, i): [number, number] => [0.55 + i * 0.012, y + Math.sin(i / 3) * 0.018]),
+        );
+      }
+      await tool("Select");
+      await sleep(200);
+      const kinds = await page.ev<string[]>(`[...document.querySelectorAll(".shot-mark b")].map((b) => b.textContent)`);
+      assert.deepEqual(
+        [...new Set(kinds)].sort(),
+        ["Arrow", "Box", "Focus", "Letter", "Number", "Pen", "Redact", "Text"],
+        "every kind is in the list",
+      );
+      assert.equal(kinds.filter((k) => k === "Pen").length, 5);
+      await type(kinds.indexOf("Text"), "Sunrise");
+      await page.ev(`document.activeElement.blur()`);
+      await sleep(200);
+      await snap(`picture-marks-${look}`);
+    },
+  );
 
 test(
   "a picture being cropped: the box with its handles, a ratio, the size in pixels (SHOT_UI: the pictures)",
@@ -248,9 +246,13 @@ test(
     assert.equal(await page.ev(`document.querySelector(".shot-size").textContent`), "1600 × 900");
     assert.equal(await page.ev(`document.querySelector(".pb-imgedit-foot .dialog-foot").textContent`), "1600 × 900");
     await snap("picture-crop-light");
-    await theme("dark");
+    await open("?scene&theme=dark");
+    await tool("Crop");
+    await page.ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent === "16:9").click()`);
+    await sleep(200);
     await snap("picture-crop-dark");
-    await theme("light");
+    await open("?scene");
+    await tool("Crop");
     await page.ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent === "1:1").click()`);
     await sleep(100);
     const out = await save();

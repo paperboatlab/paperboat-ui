@@ -45,6 +45,7 @@ if (scene) {
 const type = new URLSearchParams(location.search).get("type") ?? "image/png";
 const src = c.toDataURL("image/png");
 document.documentElement.dataset.app = "malachite";
+document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
 const w = window as unknown as { saved?: { blob: Blob }; cancelled?: boolean };
 
 createRoot(document.getElementById("root")!).render(
