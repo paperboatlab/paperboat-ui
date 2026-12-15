@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CTRL, NO_CHROMIUM, openChromium, sleep, type Chromium } from "../browser.ts";
+import { CTRL, MOD, NO_CHROMIUM, openChromium, sleep, type Chromium } from "../browser.ts";
 import { READ_ONLY_HINT } from "../../src/editor/readOnly.ts";
 
 // A read-only editor in Chromium (readOnlyKeys.page.tsx): the keys that don't change the text work in Vim and Helix
@@ -282,7 +282,7 @@ test("standard keys: a read-only file moves and selects with the arrows, and ref
     const shown = await chrome.ev<string>(`window.views["standard-ro"].contentDOM.textContent`);
     assert.ok(shown.startsWith("line1 alpha beta gammaline2 alpha"), shown.slice(0, 80));
     await e.clearHint();
-    await e.type(["z"], CTRL);
+    await e.type(["z"], MOD);
     assert.equal(await e.hint(), READ_ONLY_HINT, "undo says it");
   } finally {
     await chrome.close();

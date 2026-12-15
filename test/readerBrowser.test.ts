@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { CTRL, type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
+import { MOD, type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
 const HEIGHT = 760;
@@ -101,7 +101,7 @@ for (const theme of ["light", "dark"]) {
     assert.match(await ev<string>('document.querySelector(".pb-reader-bar").dataset.fit ?? ""'), /icons/);
     await fitsWidth(480);
     await shoot(`reader-480-${theme}`);
-    await page.key("b", CTRL);
+    await page.key("b", MOD);
     await page.settle();
     assert.ok(await has(".pb-reader-contents", "overlay"), "over the page");
     const card = (await box(".pb-reader-contents > .panel-inner"))!;

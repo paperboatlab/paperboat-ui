@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { test } from "node:test";
-import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
+import { NO_CHROMIUM, openChromium, sleep, shownKeys } from "../browser.ts";
 
 test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, modes, tap and freeze", {
   skip: NO_CHROMIUM,
@@ -130,13 +130,13 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     // ⋯ › Export: the plot's (Results format stage 11), with the app's Save results… in place of its Results items
     await clickText(".scope-keys button", "⋯");
     assert.deepEqual((await texts(".scope-pop .opt")).slice(-8), [
-      "Save results… Ctrl Alt S",
+      `Save results… ${shownKeys("Ctrl Alt S")}`,
       "CSV, visible range",
       "CSV, all",
       "MAT…",
       "Picture, PNG",
       "Picture, SVG",
-      "Copy picture Ctrl Shift C",
+      `Copy picture ${shownKeys("Ctrl Shift C")}`,
       "Copy cursor values",
     ]);
     await clickText(".scope-pop .opt", "Save results…");

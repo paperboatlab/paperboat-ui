@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { type Chromium, CTRL, NO_CHROMIUM, openChromium, SHIFT, sleep } from "../browser.ts";
+import { type Chromium, MOD, NO_CHROMIUM, openChromium, SHIFT, sleep } from "../browser.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Exported = { path: string; type: string; head: string; size: number };
@@ -114,7 +114,7 @@ test("ResultsPlot: ⋯ › Export (Results, CSV, MAT, PNG, SVG), Copy picture an
         navigator.clipboard.write = async (items) => { window.results.copied = (await items[0].getType("image/png")).size; };
         document.querySelector("#main-plot .pb-results").focus();
       })()`);
-      await c.key("C", CTRL | SHIFT);
+      await c.key("C", MOD | SHIFT);
       assert.ok(await c.until("window.results.copied > 1000"), "a PNG copied");
       assert.ok(await ev("window.results.notices.includes('Picture copied')"));
 
