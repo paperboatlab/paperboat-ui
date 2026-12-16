@@ -101,7 +101,7 @@ the tree. In a Paperboat window `pick` is the system's save dialog (`shell().pic
 
 ## Screenshot and annotate
 
-The kit holds the whole of Screenshot and annotate (Alt S): the capture dialog, the browser's capture, the annotate
+The kit holds the whole of Screenshot and annotate (View menu, Ctrl K): the capture dialog, the browser's capture, the annotate
 window with marks anchored on the app's parts, Copy, Retake, and Save into the open folder's `screenshots/` with a
 scene file Shots reads. An app only wires it in:
 

@@ -24,7 +24,7 @@ test("describe: a chord with spaces, Ctrl as ⌘ and Alt as Option on a Mac", ()
   assert.equal(describe({ key: "o", ctrl: true, shift: true }, false), "Ctrl Shift O");
   assert.equal(describe({ key: "o", ctrl: true, shift: true }, true), "⌘ Shift O");
   assert.equal(describe({ key: "b", ctrl: true, alt: true }, true), "⌘ Option B");
-  assert.equal(describe({ key: "s", alt: true }, true), "Option S");
+  assert.equal(describe({ key: "a", alt: true }, true), "Option A");
   assert.equal(describe({ key: "F1" }, true), "F1");
   assert.equal(describe({ key: "f11", shift: true }, true), "Shift F11");
   // a second stroke, as VS Code's Ctrl K Ctrl O (built from JSON: an object literal with `then` reads as a promise)
@@ -145,7 +145,7 @@ test("the kit draws the Mac's keys on a Mac: menus, keys, Settings › Shortcuts
   assert.equal(mac.menu, "<kbd>⌘ Shift S</kbd>");
   assert.equal(mac.tip, "New file (⌘ N)");
   assert.deepEqual(kit.splitTitle("Files (⌘ Shift E)"), { name: "Files", keys: "⌘ Shift E" });
-  assert.deepEqual(kit.splitTitle("Screenshot (Option S)"), { name: "Screenshot", keys: "Option S" });
+  assert.deepEqual(kit.splitTitle("Switch app (Option A)"), { name: "Switch app", keys: "Option A" });
 
   const pc = inWindow("linux", draw);
   assert.ok(pc.list.includes("<kbd>Ctrl Shift O</kbd>"), pc.list);

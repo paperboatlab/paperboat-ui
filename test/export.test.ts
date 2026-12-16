@@ -470,12 +470,12 @@ test("the kit's commands: docsExport adds Screenshot and annotate's itself, once
     const files = docsExport({ app: "julix", version: "0", commands, menus, ids: [], messages: [], ...o });
     return {
       keys: JSON.parse(files["keys.json"]).keys as { command: string; menu: string | null; from?: string }[],
-      listed: JSON.parse(files["commands.json"]).commands as { id: string; from?: string }[],
+      listed: JSON.parse(files["commands.json"]).commands as { id: string; from?: string; menu?: string[] }[],
     };
   };
   const shots = ["screenshot.annotate", "screenshot.copy", "screenshot.retake"];
   const { keys, listed } = made();
-  // after the app's own, in the kit's order, marked the kit's; Alt S is the one with a key
+  // after the app's own, in the kit's order, marked the kit's; none has a key
   assert.deepEqual(
     listed.slice(-3).map((c) => [c.id, c.from]),
     shots.map((id) => [id, "kit"]),
@@ -484,23 +484,15 @@ test("the kit's commands: docsExport adds Screenshot and annotate's itself, once
     listed.slice(0, -3).map((c) => c.id),
     commands.filter((c) => !c.quiet).map((c) => c.id),
   );
-  assert.deepEqual(keys.at(-1), {
-    keys: "Alt S",
-    mac: "Option S",
-    command: "screenshot.annotate",
-    label: "Screenshot and annotate…",
-    menu: null,
-    where: "window",
-    from: "kit",
-  });
+  assert.ok(!keys.some((k) => k.command.startsWith("screenshot.")), "no key of theirs");
   // an app that still adds them by hand gets them once, where it put them
   const byHand = kitCommands({ menu: "edit" });
   const again = made({ commands: [...commands, ...byHand] });
   assert.deepEqual(again.listed.filter((c) => c.id.startsWith("screenshot.")).length, 3);
-  assert.equal(again.keys.find((k) => k.command === "screenshot.annotate")?.menu, "Edit");
+  assert.deepEqual(again.listed.find((c) => c.id === "screenshot.annotate")?.menu, ["Edit"]);
   assert.deepEqual(kitCommands({}, byHand), []);
   // in another menu (the Launcher's), or none at all (an export with no window)
-  assert.equal(made({ kitCommands: { menu: "kernel" } }).keys.at(-1)?.menu, "Kernel");
+  assert.deepEqual(made({ kitCommands: { menu: "kernel" } }).listed.at(-1)?.menu, ["Kernel"]);
   const bare = made({ kitCommands: false });
   assert.equal(bare.listed.filter((c) => c.id.startsWith("screenshot.")).length, 0);
   assert.deepEqual(kitCommands(false), []);

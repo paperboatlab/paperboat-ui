@@ -304,8 +304,8 @@ export function ownKeys(target: EventTarget | null): boolean {
   return !!(target as HTMLElement | null)?.closest?.("[data-own-keys]");
 }
 
-/** An Alt key (no Ctrl) a code editor already took for itself: Helix's Alt S and its other selection keys stay the
- *  editor's while the focus is in it (shortcuts.toml), and the command with the same key is in Ctrl K. */
+/** An Alt key (no Ctrl) a code editor already took for itself: Helix's selection keys (and CodeMirror's own, Alt
+ *  Delete) stay the editor's while the focus is in it (shortcuts.toml), and a command with the same key is in Ctrl K. */
 export const editorTook = (e: Pick<KeyboardEvent, "defaultPrevented" | "altKey" | "ctrlKey" | "metaKey" | "target">) =>
   e.defaultPrevented && e.altKey && !e.ctrlKey && !e.metaKey && !!(e.target as Element | null)?.closest?.(".cm-editor");
 

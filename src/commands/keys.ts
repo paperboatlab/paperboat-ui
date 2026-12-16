@@ -48,7 +48,7 @@ export const macKeys = (keys: string): string =>
 
 /**
  * A key as this machine shows it, words joined by spaces (shortcuts.toml): "Ctrl Shift K", "Ctrl K Ctrl O"; on a Mac
- * "⌘ Shift K", "Option S". Takes a chord, or keys written the registry's way ("Ctrl Shift O"), so every label in the
+ * "⌘ Shift K", "Option A". Takes a chord, or keys written the registry's way ("Ctrl Shift O"), so every label in the
  * kit, and every `shortcut` an app gives, is shown through here.
  */
 export function describe(c: Chord | string, mac = onMac()): string {

@@ -2,7 +2,7 @@
 // the app the screenshot shows and in its theme. annotate.css (in ui.css) holds the --mark-* tokens on .pb-marks and
 // .mark, the HTML marker for legends; marksModel.ts the geometry, pure, and a marked screenshot as one SVG string.
 // The scene module (core.ts: anchors, the scene file, the runner) and Screenshot and annotate, the command every app
-// gets on Alt S (screenshotModel.ts, Screenshot.tsx, AnnotateEditor.tsx). Here a scene's mark is `SceneMark`; `Mark` stays
+// gets (screenshotModel.ts, Screenshot.tsx, AnnotateEditor.tsx). Here a scene's mark is `SceneMark`; `Mark` stays
 // the mark in pixels, as it was.
 export { Marker, MarkArrow, MarkBox, MarkCallout, MarkFocus, MarkRedact } from "./Marks.tsx";
 export * from "./marksModel.ts";

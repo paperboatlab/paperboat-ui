@@ -35,9 +35,10 @@ test("closing the screenshot's window with marks not saved or copied asks first"
       await c.key(k, modifiers);
       await sleep(200);
     };
-    /** Alt S, and the first time the dialog's Enter: the window, open. */
+    /** The command, and the dialog's Enter: the window, open. */
     const shoot = async () => {
-      await key("s", 1);
+      await c.ev(`document.getElementById("shoot").click()`);
+      await sleep(200);
       if (await has(`[aria-label="Screenshot"]`)) await key("Enter");
       assert.ok(await c.until(`!!document.querySelector(".shot-image svg image")`), "the window");
       await sleep(200);

@@ -1,5 +1,6 @@
 // Screenshot and annotate (src/annotate/Screenshot.tsx): `npm run demo`, then open demo/screenshot.html over http
-// (npx http-server, or any static server: the page reads its own stylesheets to paint the marks) and press Alt S.
+// (npx http-server, or any static server: the page reads its own stylesheets to paint the marks) and press the bar's
+// Screenshot and annotate… (an app has it in its View menu and Ctrl K).
 // ?app=simplicial (any app: its accent), &theme=dark. A small window as an app has it (a bar with Run cell, Files, the
 // Script, the Console), with Screenshot wired in as an app wires it: its commands in the registry, its element in
 // the tree, Save writing into `window.saved` (each file's path, type and bytes as a data URL) and saying so in a toast.
@@ -60,7 +61,9 @@ function App() {
     >
       <header style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 16px" }}>
         <b style={{ textTransform: "capitalize" }}>{app}</b>
-        <span style={{ color: "var(--text-muted)", fontSize: "var(--size-2xs)" }}>Alt S: Screenshot and annotate…</span>
+        <button type="button" className="key" onClick={() => shot.commands[0].run()}>
+          Screenshot and annotate…
+        </button>
         <button type="button" className="key" data-help="run-cell" aria-label="Run the cell at the cursor">
           Run cell
         </button>
