@@ -2,7 +2,8 @@
 // bundle; its types are trash-server.d.ts): no UI, never imported by a page (`@paperboatlab/ui/trash-server`). The trash and the disk
 // check, written once for Malachite's and Julix's servers (paperboat-ui#205, the hub's Undo history note); Articula's
 // C++ server writes the same format. A trashed file or folder sits at `<trash>/<id>/<path>` with `trashed.json`
-// `{ path, kind, time, actor, seq }` beside it (`seq`: the order put in, for a tie in the time; optional) (when `<path>` itself starts with a `trashed.json`, the item sits at
+// `{ path, kind, time, actor, seq }` beside it (`seq`: the order put in, for a tie in the time; optional) (when `<path>` itself starts with a `trashed.json`, in any
+// spelling macOS or Windows reads as that name, the item sits at
 // `<trash>/<id>/<stored>` and `trashed.json` says `stored`, so the two never meet): in a hub the hub's `.malachite/trash/` whichever app trashed it, in a
 // plain folder the app's own (`.julix/trash/`, `.articula/trash/`). Undo and redo in Files hand back the stamp an
 // action left (a file's size and time, a folder's entries); a step that no longer fits the disk is refused with a
@@ -141,6 +142,11 @@ const IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
  *  `git~1`, dots and spaces after it, an NTFS stream (`.git::$INDEX_ALLOCATION`), characters HFS+ ignores.
  *  @param {string} part */
 const isGit = (part) => /^(\.git|git~1)[. ]*(:.*)?$/i.test(part.replace(IGNORED, ""));
+
+/** Whether a name is the entry's own `trashed.json` as a disk of macOS or Windows may read it: either case, dots,
+ *  spaces or an NTFS stream after it, characters HFS+ ignores. Upper case first: APFS folds `ſ` to `s`.
+ *  @param {string} name */
+const isOwn = (name) => /^trashed\.json[. ]*(:.*)?$/.test(name.replace(IGNORED, "").toUpperCase().toLowerCase());
 
 /** @param {string} p */
 const isFolder = (p) => {
@@ -344,7 +350,7 @@ export class FolderTrash {
     if (!st) throw new TrashError(`${rel} isn't there now`, "missing");
     const p = path.relative(this.root, abs).split(path.sep).join("/");
     // a path that starts with trashed.json would meet the entry's own: it sits one folder down, and trashed.json says so
-    const stored = p.split("/")[0] === "trashed.json" ? `_/${p}` : undefined;
+    const stored = isOwn(p.split("/")[0]) ? `_/${p}` : undefined;
     // the time, and a random part: an id is never used twice, so an undo step's id can't reach a later entry
     let id;
     do id = `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
@@ -366,6 +372,7 @@ export class FolderTrash {
           seq: ++putCount,
           ...(stored ? { stored } : {}),
         }) + "\n",
+        { flag: "wx" }, // never over what is there, nor through a link
       );
     } catch (e) {
       // back where it was, and no entry: one with no word of its place could not be restored (paperboat-ui#455)
@@ -450,13 +457,16 @@ export class FolderTrash {
     if (!at || !t) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     // where the entry says it is: inside the entry, never the entry's own trashed.json (a bad or hand-edited entry)
     const m = this.meta(at),
-      item = path.resolve(at, String(m?.stored ?? t.path));
+      item = path.resolve(at, String(m?.stored ?? t.path)),
+      own = path.join(at, "trashed.json");
+    // that name in another spelling is the entry's own too, unless the disk holds it as a file beside it
+    const itself = isOwn(path.relative(at, item)) && (!present(item) || sameFile(item, own));
     if (
       typeof t.path !== "string" ||
       path.isAbsolute(t.path) ||
       item === at ||
       !under(item, at) ||
-      (m && item === path.join(at, "trashed.json")) ||
+      (m && itself) ||
       !under(landing(item), real(at))
     )
       throw new TrashError(`${this.label(id)}: its trash entry names a path outside it`, "refused");

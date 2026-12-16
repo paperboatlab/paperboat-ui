@@ -52,7 +52,7 @@ export type FolderTrashOptions = {
 };
 
 /** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`; a path starting with
- *  `trashed.json` sits at `<dir>/<id>/<stored>` (`_/<path>`) and `trashed.json` adds `stored`. Never reaches outside
+ *  `trashed.json` (as macOS or Windows would read the name) sits at `<dir>/<id>/<stored>` (`_/<path>`) and `trashed.json` adds `stored`. Never reaches outside
  *  `root` (symlinks resolved) or into `dir`. The trash never goes through a link: every folder from `root` to `dir`
  *  (for a `dir` outside `root`, `dir` itself) is a real folder, else nothing is listed or changed and `put` says why;
  *  an entry is a real folder too; removing one follows no link. Delete and Restore stay out of `.git`, however Windows
