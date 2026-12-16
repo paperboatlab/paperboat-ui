@@ -3,11 +3,10 @@
 // the arrow, the box, numbers and the rest, all by hand. Save hands the app the result as a Blob of the picture's own
 // type (PNG stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnnotateEditor } from "../annotate/AnnotateEditor.tsx";
+import { AnnotateEditor, drawnFor } from "../annotate/AnnotateEditor.tsx";
 import { type ShotFrame, rasterize, showingTheme } from "../annotate/capture.ts";
 import { commit, history, markScaleFor, undo, type History } from "../annotate/editor.ts";
-import { arrowGap, placeMarks } from "../annotate/resolve.ts";
-import type { App, Mark, Scene } from "../annotate/scene.ts";
+import type { App, Mark } from "../annotate/scene.ts";
 import { turnMark } from "../annotate/turn.ts";
 import { commandKey } from "../commands/commands.ts";
 import { Key } from "../controls/Key.tsx";
@@ -78,12 +77,7 @@ export function ImageEditor({
   }, [img, turn, src, size.w, size.h]);
 
   const frame = useMemo<ShotFrame>(() => ({ theme: showingTheme(), image: shown, boxes: {}, parts: [] }), [shown]);
-  const drawn = (m: Mark[]) =>
-    placeMarks(
-      { version: 1, app: who, name: "picture", size: dim, themes: [], out: ".", steps: [], marks: m } as Scene,
-      new Map(),
-      arrowGap(),
-    ).flatMap((p) => (p.drawn ? [p.drawn] : []));
+  const drawn = (m: Mark[]) => drawnFor(m, frame, who, dim).flatMap((d) => (d ? [d] : []));
 
   const rotate = (by: 90 | -90) =>
     setH((x) =>

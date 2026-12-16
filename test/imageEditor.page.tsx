@@ -46,10 +46,18 @@ const type = new URLSearchParams(location.search).get("type") ?? "image/png";
 const src = c.toDataURL("image/png");
 document.documentElement.dataset.app = "malachite";
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
+// ?shot: in the screenshot window's dialog (not full), which holds the tool strip to its narrowest
+const shot = new URLSearchParams(location.search).has("shot");
 const w = window as unknown as { saved?: { blob: Blob }; cancelled?: boolean };
 
 createRoot(document.getElementById("root")!).render(
-  <Dialog full title="Edit picture.png" aside="Save writes over the file." onClose={() => (w.cancelled = true)}>
+  <Dialog
+    full={!shot}
+    className={shot ? "shot-window" : ""}
+    title="Edit picture.png"
+    aside="Save writes over the file."
+    onClose={() => (w.cancelled = true)}
+  >
     <ImageEditor
       src={src}
       type={type}

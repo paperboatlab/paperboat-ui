@@ -43,6 +43,7 @@ export type Mark = {
   points?: Point[];
   elbow?: "h" | "v";
   head?: boolean;
+  smooth?: boolean; // arrow: drawn by hand, the pen's curve through its points (a reader without it draws the step wire)
   side?: Side;
   text?: string;
   meta?: string;
@@ -270,6 +271,7 @@ const MARK_ORDER = [
   "points",
   "elbow",
   "head",
+  "smooth",
   "side",
   "text",
   "meta",

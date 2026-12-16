@@ -1,6 +1,6 @@
 // A hand-drawn path, made small: the pointer's samples thinned and then reduced to the points that matter
 // (Ramer–Douglas–Peucker), so a long stroke stays a few dozen points and a straight drag is two. The pen mark and the
-// freehand arrow both use it; the curve through the points is marksModel.ts's (penPath).
+// freehand arrow both use it; the curve through the points is marksModel.ts's (`curve`).
 import type { Point } from "./anchor.ts";
 
 const r1 = (n: number) => Math.round(n * 10) / 10;

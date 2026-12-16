@@ -86,7 +86,7 @@ test("every tool, size and colour is a named button the keyboard reaches", async
   ]);
   await key("p");
   assert.equal($$(".shot-tool[aria-pressed=true]")[0].textContent, "PenP");
-  const keys = [...$$(".shot-tools button"), ...$$(".shot-pen button")];
+  const keys = [...$$(".shot-tools button"), ...$$(".shot-options button")];
   assert.equal($$(".shot-tool").length, 10);
   assert.equal($$(".shot-pen-size").length, 3);
   assert.equal($$(".shot-pen-color").length, 5);
@@ -119,7 +119,7 @@ test("the pen's row changes the stroke selected, in one step, and Delete takes i
     },
     { kind: "box", rect: [5, 5, 10, 10] },
   ]);
-  assert.equal($$(".shot-pen").length, 0, "no pen row with the Select tool and nothing selected");
+  assert.equal($$(".shot-opts").length, 0, "no pen row with the Select tool and nothing selected");
   await click($$(".shot-mark-head")[0]);
   assert.equal(
     $$(".shot-pen-color[aria-pressed=true]")[0].getAttribute("data-color"),

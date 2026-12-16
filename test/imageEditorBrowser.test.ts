@@ -14,7 +14,10 @@ const options = { skip: NO_CHROMIUM, timeout: 120_000 };
 before(async () => {
   if (NO_CHROMIUM) return;
   page = await openChromium("image-editor", { width: 1280, height: 860 });
-  await page.bundle("test/imageEditor.page.tsx", { body: "margin:0;height:100vh", root: "height:100%" });
+  await page.bundle("test/imageEditor.page.tsx", {
+    body: "margin:0;height:100vh;font:var(--size-sm)/1.45 var(--font-sans);color:var(--text)",
+    root: "height:100%",
+  });
   // served over http, as an app's page is: the page reads its own stylesheets to paint the marks into the picture
   const types: Record<string, string> = {
     ".html": "text/html",
@@ -314,3 +317,33 @@ test("light and dark: the pen's colours follow the theme, and every key has a na
   for (const n of ["Small pen", "Large pen", "Red colour", "Ink colour", "Rotate left", "Rotate right"])
     assert.ok(reached.has(n), `Tab reaches ${n}`);
 });
+
+test(
+  "the tool strip is one row from 1024 px up, with Rotate and Undo at the end of the options row",
+  options,
+  async () => {
+    for (const width of [1024, 1280, 1440]) {
+      await page.resize(width, 760);
+      await open();
+      for (const t of ["Select", "Pen", "Crop"]) {
+        await tool(t);
+        const m = await page.ev<{
+          tops: number[];
+          strip: number;
+          end: number;
+          options: number;
+          rotate: boolean;
+        }>(`(() => {
+        const r = (e) => e.getBoundingClientRect();
+        const tools = [...document.querySelectorAll(".shot-tool")];
+        const opt = r(document.querySelector(".shot-options")), end = r(document.querySelector(".shot-tools-end"));
+        return { tops: [...new Set(tools.map((b) => r(b).top))], strip: r(document.querySelector(".shot-tools")).height,
+          end: end.right, options: opt.right, rotate: !!document.querySelector("[aria-label='Rotate left']") && end.top >= opt.top };
+      })()`);
+        assert.equal(m.tops.length, 1, `${width} px, ${t}: the ten tools are on one row`);
+        assert.ok(m.strip < 40, `${width} px: the strip is one row high (${m.strip})`);
+        assert.ok(m.rotate && Math.abs(m.end - m.options) < 2, `${width} px: Rotate and Undo end the options row`);
+      }
+    }
+  },
+);

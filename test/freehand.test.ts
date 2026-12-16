@@ -2,7 +2,7 @@
 // is there and each mark is placed by hand; the pen in both; marks kept on the same spot of a picture turned and cropped.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { penPath, marksSvg } from "../src/annotate/marksModel.ts";
+import { arrowSvg, marksSvg, penSvg, penWidth } from "../src/annotate/marksModel.ts";
 import {
   PEN,
   TOOLS,
@@ -30,7 +30,6 @@ import { placeMarks } from "../src/annotate/resolve.ts";
 import { parseScene, sceneFromText, sceneToml, type Mark } from "../src/annotate/scene.ts";
 import { shotScene, shotSceneToml } from "../src/annotate/screenshotModel.ts";
 import { turnBox, turnMark, turnPoint } from "../src/annotate/turn.ts";
-import { turnRect } from "../src/media/crop.ts";
 
 const parts: Suggestion[] = [{ anchor: { label: "Files" }, rect: [0, 56, 250, 830], tag: "section" }];
 const g = (o: Partial<Gesture> = {}): Gesture => ({
@@ -124,6 +123,7 @@ test("freehand: an arrow follows the drag, smoothed; a straight drag is a straig
   const wobble = line([100, 100], [500, 300], 60).map((p, i) => [p[0], p[1] + (i % 2 ? 1.5 : -1.5)] as Point);
   const straight = place("freehand", [], "arrow", wobble, g());
   assert.equal(straight.marks[0].points?.length, 2, "a straight drag, two points");
+  assert.equal(straight.marks[0].smooth, true, "drawn by hand: the pen's curve through the points");
   const bend = [...line([100, 100], [300, 100], 30), ...line([300, 100], [300, 400], 30)];
   const turn = place("freehand", [], "arrow", bend, g());
   assert.equal(turn.marks[0].points?.length, 3, "a corner is kept");
@@ -180,39 +180,38 @@ test("the pen's points: a straight line is two, a corner stays, the ends are kep
       ],
       1,
     ),
-    [[1, 2.1]].length
-      ? strokePoints(
-          [
-            [1.04, 2.06],
-            [1.1, 2.1],
-          ],
-          1,
-        )
-      : [],
+    [[1, 2.1]],
   );
   assert.deepEqual(strokePoints([[3.26, 4]], 1), [[3.3, 4]]);
 });
 
-test("the pen's curve: a dot, a line, and curves through the midpoints", () => {
-  assert.equal(penPath([[5, 5]]).d, "M5 5L5 5");
+test("the pen's curve: a dot, a line, curves through the midpoints; a hand-drawn arrow takes the same curve", () => {
+  const d = (svg: string) => /d="([^"]*)"/.exec(svg)?.[1];
+  assert.equal(d(penSvg([[5, 5]])), "M5 5L5 5");
   assert.equal(
-    penPath([
-      [0, 0],
-      [10, 0],
-    ]).d,
+    d(
+      penSvg([
+        [0, 0],
+        [10, 0],
+      ]),
+    ),
     "M0 0L10 0",
   );
-  const c = penPath(
-    [
-      [0, 0],
-      [10, 10],
-      [20, 0],
-    ],
-    { size: "large", scale: 1 },
+  assert.equal(
+    d(
+      penSvg(
+        [
+          [0, 0],
+          [10, 10],
+          [20, 0],
+        ],
+        { size: "large", scale: 1 },
+      ),
+    ),
+    "M0 0Q10 10 15 5L20 0",
   );
-  assert.equal(c.d, "M0 0Q10 10 15 5L20 0");
-  assert.equal(c.width, 8);
-  assert.equal(penPath([[0, 0]], { size: "small", scale: 2 }).width, 4);
+  assert.match(penSvg([[0, 0]], { size: "large", scale: 1 }), /stroke-width="8"/);
+  assert.equal(penWidth("small", 2), 4);
   const svg = marksSvg(
     [100, 100],
     [
@@ -229,6 +228,16 @@ test("the pen's curve: a dot, a line, and curves through the midpoints", () => {
   );
   assert.match(svg, /<path class="mark-pen" data-color="red" d="M1 1L50 50" stroke-width="2.5"\/>/);
   assert.doesNotMatch(svg, /#[0-9a-f]{6}\b/i, "the paint is annotate.css's");
+  // the arrow's smooth line is the curve, stopping at its head's base, the head along the last part of the path
+  const pts: [number, number][] = [
+    [0, 0],
+    [50, 40],
+    [100, 40],
+  ];
+  const hand = arrowSvg(pts, { smooth: true, scale: 1 });
+  assert.match(hand, /d="M0 0Q50 40 70\.75 40L91\.5 40"/);
+  assert.match(hand, /<polygon class="mark-head" points="[^"]*"/);
+  assert.match(arrowSvg(pts, { scale: 1 }), /d="M 0,0 L 42,32 Q/, "a step wire keeps its own rounded bends");
 });
 
 test("undo takes a whole stroke away", () => {
@@ -335,7 +344,7 @@ test("select moves a mark of any kind, text callouts included, and finds it unde
   assert.deepEqual(marks[0].rect, [100, 100, 200, 100], "the old marks are as they were");
 });
 
-test("marks turn with the picture: four turns come back, a turn and its undo too, and the crop turns as crop.ts's does", () => {
+test("marks turn with the picture: four turns come back, a turn and its undo too", () => {
   const W = 400,
     H = 300;
   const marks: Mark[] = [
@@ -374,14 +383,6 @@ test("marks turn with the picture: four turns come back, a turn and its undo too
   );
   assert.deepEqual(turnPoint([100, 50], 90, W, H), [250, 100]);
   assert.deepEqual(turnBox([10, 20, 60, 40], -90, W, H), [20, 330, 40, 60]);
-  // the same crop as crop.ts's fractions
-  const f = { x: 40 / W, y: 30 / H, w: 200 / W, h: 150 / H };
-  const t = turnRect(f, 90);
-  const r = right[6].rect!;
-  assert.deepEqual(
-    [r[0] / H, r[1] / W, r[2] / H, r[3] / W].map((v) => Math.round(v * 1e6)),
-    [t.x, t.y, t.w, t.h].map((v) => Math.round(v * 1e6)),
-  );
   // a mark on a part has no pixels to turn: it is as it was
   assert.deepEqual(turnMark({ kind: "box", on: { label: "Files" } }, 90, W, H), {
     kind: "box",

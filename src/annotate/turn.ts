@@ -1,5 +1,5 @@
 // Marks in a picture's pixels, turned with the picture a quarter at a time so each stays on the same spot of it
-// (media/crop.ts's turnRect does the same for the crop's fractions). `W`, `H` are the picture's size before the turn.
+// (a crop is one of them). `W`, `H` are the picture's size before the turn.
 import type { Point, Rect } from "./anchor.ts";
 import type { Mark } from "./scene.ts";
 

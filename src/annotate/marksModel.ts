@@ -85,12 +85,13 @@ export function markerBox(
 export type ArrowGeometry = { d: string; head: string | null; casing: number; line: number; headCasing: number };
 
 /**
- * An arrow: a step wire through `points` (bends rounded by roundedPolyline), its head stepArrow's. The line stops at
+ * An arrow: a step wire through `points` (bends rounded by roundedPolyline; `smooth`: the pen's curve through them, for a
+ * path drawn by hand), its head stepArrow's. The line stops at
  * the head's base, so the head's tip stays sharp.
  */
 export function arrowPath(
   points: readonly Point[],
-  { head = true, scale = MARK_SCALE }: { head?: boolean; scale?: number } = {},
+  { head = true, smooth = false, scale = MARK_SCALE }: { head?: boolean; smooth?: boolean; scale?: number } = {},
 ): ArrowGeometry {
   const m = markMetrics(scale),
     line = points.map((p) => [p[0], p[1]] as Point);
@@ -103,28 +104,34 @@ export function arrowPath(
     const back = m.headLength - 0.5;
     line[line.length - 1] = [b[0] - ux * back, b[1] - uy * back];
   }
-  return { d: roundedPolyline(line, m.bend), head: tri, casing: m.casing, line: m.line, headCasing: m.casing - m.line };
+  return {
+    d: smooth ? curve(line) : roundedPolyline(line, m.bend),
+    head: tri,
+    casing: m.casing,
+    line: m.line,
+    headCasing: m.casing - m.line,
+  };
 }
 
-/**
- * A pen stroke: the points joined by curves through the midpoints between them (the points are the curve's
- * controls), one point a dot. `width` is the size's, times the scale.
- */
-export function penPath(
-  points: readonly Point[],
-  { size = "medium", scale = MARK_SCALE }: { size?: PenSize; scale?: number } = {},
-): { d: string; width: number } {
-  const m = markMetrics(scale),
-    width = size === "small" ? m.penSmall : size === "large" ? m.penLarge : m.penMedium;
+/** A curve through points: straight to the first midpoint, then a curve through each next midpoint with the point as its
+ *  control, and straight on to the last. One point is a dot (a round cap on no length). The pen's line and a freehand arrow's. */
+function curve(points: readonly Point[]): string {
   const f = (p: Point) => `${n2(p[0])} ${n2(p[1])}`;
-  if (points.length < 2) return { d: points.length ? `M${f(points[0])}L${f(points[0])}` : "", width };
+  if (!points.length) return "";
+  if (points.length < 2) return `M${f(points[0])}L${f(points[0])}`;
   let d = `M${f(points[0])}`;
   for (let i = 1; i < points.length - 1; i++) {
     const a = points[i],
       b = points[i + 1];
     d += `Q${f(a)} ${f([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])}`;
   }
-  return { d: `${d}L${f(points[points.length - 1])}`, width };
+  return `${d}L${f(points[points.length - 1])}`;
+}
+
+/** The pen's width for a size, at `scale`. */
+export function penWidth(size: PenSize = "medium", scale = MARK_SCALE): number {
+  const m = markMetrics(scale);
+  return size === "small" ? m.penSmall : size === "large" ? m.penLarge : m.penMedium;
 }
 
 export type BoxGeometry = RoundBox & { line: number; casing: number };
@@ -213,7 +220,7 @@ export function markerSvg(at: Point, label: string, o: { kind?: MarkerKind; tint
   );
 }
 
-export function arrowSvg(points: readonly Point[], o: { head?: boolean } & Scaled = {}): string {
+export function arrowSvg(points: readonly Point[], o: { head?: boolean; smooth?: boolean } & Scaled = {}): string {
   const a = arrowPath(points, o);
   return (
     `<g class="mark-arrow"${scaleStyle(o.scale)}><path class="mark-wire-casing" d="${a.d}" stroke-width="${n2(a.casing)}"/>` +
@@ -225,8 +232,7 @@ export function arrowSvg(points: readonly Point[], o: { head?: boolean } & Scale
 }
 
 export function penSvg(points: readonly Point[], o: { color?: PenColor; size?: PenSize } & Scaled = {}): string {
-  const g = penPath(points, o);
-  return `<path class="mark-pen" data-color="${o.color ?? "accent"}" d="${g.d}" stroke-width="${n2(g.width)}"/>`;
+  return `<path class="mark-pen" data-color="${o.color ?? "accent"}" d="${curve(points)}" stroke-width="${n2(penWidth(o.size, o.scale))}"/>`;
 }
 
 export function boxSvg(r: Rect, o: { area?: boolean } & Scaled = {}): string {
@@ -305,7 +311,7 @@ export function redactSvg(r: Rect, o: { glass?: string; id?: string } & Scaled =
 /** One mark, as data (what the docs' tool reads from a scene). */
 export type Mark =
   | { kind: "number" | "letter"; at: Point; n: string; tint?: boolean }
-  | { kind: "arrow"; points: Point[]; head?: boolean }
+  | { kind: "arrow"; points: Point[]; head?: boolean; smooth?: boolean }
   | { kind: "pen"; points: Point[]; color?: PenColor; size?: PenSize }
   | { kind: "box"; rect: Rect; area?: boolean }
   | { kind: "focus"; regions: Rect[]; ring?: boolean }
@@ -336,7 +342,7 @@ export function marksSvg(
       case "letter":
         return markerSvg(m.at, m.n, { kind: m.kind, tint: m.tint, scale });
       case "arrow":
-        return arrowSvg(m.points, { head: m.head, scale });
+        return arrowSvg(m.points, { head: m.head, smooth: m.smooth, scale });
       case "pen":
         return penSvg(m.points, { color: m.color, size: m.size, scale });
       case "box":

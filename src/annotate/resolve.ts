@@ -116,6 +116,7 @@ export function resolveMarks(s: Scene, boxes: Boxes, opt: { gap: number }): Draw
           kind: "arrow",
           points: m.points ? m.points.map(r1) : arrowPoints(m, box, opt.gap).map(r1),
           ...(m.head !== undefined && { head: m.head }),
+          ...(m.smooth && { smooth: true }),
         });
         break;
     }

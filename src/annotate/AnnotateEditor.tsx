@@ -43,6 +43,37 @@ import { arrowGap, cropRect, placeMarks, type Drawn } from "./resolve.ts";
 import { partName } from "./screenshotModel.ts";
 import type { App, Mark, Scene, Target } from "./scene.ts";
 
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** One of the pen's round keys: a size's dot or a colour's swatch (annotate.css draws it from `data-size`, `data-color`). */
+function PenKey({
+  attr,
+  value,
+  name,
+  on,
+  onPick,
+}: {
+  attr: "size" | "color";
+  value: string;
+  name: string;
+  on: boolean;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`key sm round shot-pen-${attr}`}
+      {...{ [`data-${attr}`]: value }}
+      aria-pressed={on}
+      aria-label={name}
+      title={name}
+      onClick={onPick}
+    >
+      <i />
+    </button>
+  );
+}
+
 /** A box of the stage, in image pixels, drawn over the shot at its scale. */
 function Over({ r, at, className }: { r: Rect; at: (r: Rect) => Rect; className: string }) {
   const [x, y, w, h] = at(r);
@@ -347,28 +378,65 @@ export function AnnotateEditor({
               <kbd>{t.key}</kbd>
             </button>
           ))}
+        </div>
+        <div className="shot-options">
+          {(tool === "pen" || selected?.kind === "pen") && (
+            <span className="shot-opts" role="toolbar" aria-label="Pen">
+              <span className="shot-label">Size</span>
+              {PEN_SIZES.map((s) => (
+                <PenKey
+                  key={s}
+                  attr="size"
+                  value={s}
+                  name={`${cap(s)} pen`}
+                  on={penShown.size === s}
+                  onPick={() => setPenStyle({ size: s })}
+                />
+              ))}
+              <span className="shot-tools-sep" />
+              <span className="shot-label">Colour</span>
+              {PEN_COLORS.map((c) => (
+                <PenKey
+                  key={c}
+                  attr="color"
+                  value={c}
+                  name={`${cap(c)} colour`}
+                  on={penShown.color === c}
+                  onPick={() => setPenStyle({ color: c })}
+                />
+              ))}
+            </span>
+          )}
+          {tool === "crop" && (
+            <span className="shot-opts" role="toolbar" aria-label="Crop">
+              <Segmented label="Crop ratio" size="sm" value={ratio} onChange={pickRatio} options={RATIOS} />
+              <span className="shot-size">{`${crop[2]} × ${crop[3]}`}</span>
+              <button
+                type="button"
+                className="key sm quiet"
+                disabled={!cropNow}
+                onClick={() => {
+                  setRatio("free");
+                  onChange(setCrop(marks, null, size));
+                }}
+              >
+                Reset crop
+              </button>
+            </span>
+          )}
           <span className="shot-tools-end">
-            {onRotate && (
-              <>
+            {onRotate &&
+              ([-90, 90] as const).map((by) => (
                 <Key
+                  key={by}
                   size="sm"
                   kind="quiet"
                   round
-                  icon="rotate-left"
-                  label="Rotate left"
-                  onClick={() => onRotate(-90)}
+                  icon={by < 0 ? "rotate-left" : "rotate-right"}
+                  label={by < 0 ? "Rotate left" : "Rotate right"}
+                  onClick={() => onRotate(by)}
                 />
-                <Key
-                  size="sm"
-                  kind="quiet"
-                  round
-                  icon="rotate-right"
-                  label="Rotate right"
-                  onClick={() => onRotate(90)}
-                />
-                <span className="shot-tools-sep" />
-              </>
-            )}
+              ))}
             <button
               type="button"
               className="key sm"
@@ -380,58 +448,6 @@ export function AnnotateEditor({
             </button>
           </span>
         </div>
-        {(tool === "pen" || selected?.kind === "pen") && (
-          <div className="shot-pen" role="toolbar" aria-label="Pen">
-            <span className="shot-label">Size</span>
-            {PEN_SIZES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className="key sm round shot-pen-size"
-                data-size={s}
-                aria-pressed={penShown.size === s}
-                aria-label={`${s[0].toUpperCase()}${s.slice(1)} pen`}
-                title={`${s[0].toUpperCase()}${s.slice(1)} pen`}
-                onClick={() => setPenStyle({ size: s })}
-              >
-                <i />
-              </button>
-            ))}
-            <span className="shot-tools-sep" />
-            <span className="shot-label">Colour</span>
-            {PEN_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className="key sm round shot-pen-color"
-                data-color={c}
-                aria-pressed={penShown.color === c}
-                aria-label={`${c[0].toUpperCase()}${c.slice(1)} colour`}
-                title={`${c[0].toUpperCase()}${c.slice(1)}`}
-                onClick={() => setPenStyle({ color: c })}
-              >
-                <i />
-              </button>
-            ))}
-          </div>
-        )}
-        {tool === "crop" && (
-          <div className="shot-pen" role="toolbar" aria-label="Crop">
-            <Segmented label="Crop ratio" size="sm" value={ratio} onChange={pickRatio} options={RATIOS} />
-            <span className="shot-size">{`${crop[2]} × ${crop[3]}`}</span>
-            <button
-              type="button"
-              className="key sm quiet"
-              disabled={!cropNow}
-              onClick={() => {
-                setRatio("free");
-                onChange(setCrop(marks, null, size));
-              }}
-            >
-              Reset crop
-            </button>
-          </div>
-        )}
         <div className="shot-stage" ref={stage}>
           <div className="shot-frame" style={{ width: view[2] * scale, height: view[3] * scale }}>
             {/* biome-ignore lint/a11y/noStaticElementInteractions: the image is drawn on with the pointer; the marks list is the keyboard's way */}
