@@ -41,6 +41,17 @@ export function runtimeTitle(id: unknown): string {
   return version ? `${n} ${version}` : n;
 }
 
+/** Why a download failed, in plain words: that the server can't be reached, else the end of the engine's last line
+ *  (its cause, past the image's long name). */
+export function pullWhy(error: string): string {
+  const line = error.trim().split("\n").pop()?.trim() || "no reason given";
+  if (NO_NETWORK.test(line)) return "The download server can't be reached";
+  const parts = line.replace(/^Error( response from daemon)?: /, "").split(": ");
+  return parts.length > 2 && line.length > 90 ? parts.slice(-2).join(": ") : parts.join(": ");
+}
+const NO_NETWORK =
+  /no such host|dial (tcp|udp)|network is unreachable|no route to host|connection (refused|reset)|i\/o timeout|TLS handshake|name resolution|could not resolve|proxyconnect/i;
+
 const str = (e: EngineEvent, k: string, fallback = "") =>
   typeof e[k] === "string" && e[k] ? (e[k] as string) : fallback;
 const news = (id: KitMessageId, params: MessageParams, state?: ToastState): ToastNews => ({
@@ -86,7 +97,7 @@ export const engineNews = {
       error: error && typeof error === "object" && "message" in error ? String(error.message) : String(error ?? ""),
     }),
   pullFailed: (e: EngineEvent) =>
-    news("kit.msg.pull-failed", { runtime: runtimeTitle(e.runtime), error: str(e, "error", "no reason given") }),
+    news("kit.msg.pull-failed", { runtime: runtimeTitle(e.runtime), error: pullWhy(str(e, "error")) }),
   /** A lease that runs natively although an engine came first: why that engine couldn't. */
   natively: (runtime: unknown, why: string) => news("kit.msg.runs-natively", { runtime: runtimeTitle(runtime), why }),
   emulated: (e: EngineEvent) =>
@@ -116,6 +127,9 @@ export type EngineNoticeOptions = {
   mac?: boolean;
   /** Progress lines show at most this often (ms): the engine prints many a second. 250 by default. */
   progressMs?: number;
+  /** A failed download's Retry key: what starts it again, given the runtime ("julia@1.11.9"), or nothing for one that
+   *  isn't the app's (every app hears every download). */
+  retry?: (runtime: string) => (() => unknown) | undefined;
 };
 
 /** What has been told, once per app start: a page keeps one `told` for as long as it lives. */
@@ -127,6 +141,9 @@ export const resetEngineNotices = () => pageTold.clear();
 export type EngineNotices = {
   /** An event from paperboatd; one that isn't the engine's is ignored. */
   handle(e: EngineEvent): void;
+  /** Whether a toast here already says this failure of a start (paperboatd's words for it, "pull of … failed: …"): the
+   *  app leaves its own out, so one failure is one toast (paperboat-ui#444). */
+  said(error: string): boolean;
 };
 
 /** The engine's events as toasts. Each is said once: a machine that is missing until it is made, a lease's reason
@@ -135,6 +152,8 @@ export type EngineNotices = {
  *  from the key to its end. The machine is made only by the key (`makeMachine`), never by an event. */
 export function createEngineNotices(o: EngineNoticeOptions, told: Told = pageTold): EngineNotices {
   let making: { engine: unknown; line: string; timer?: ReturnType<typeof setTimeout> } | undefined;
+  // the downloads that failed and haven't begun again, by runtime: the engine's words for each
+  const failed = new Map<string, string>();
   const once = (key: string) => (told.has(key) ? false : (told.add(key), true));
   const progress = () => {
     if (!making) return;
@@ -159,7 +178,14 @@ export function createEngineNotices(o: EngineNoticeOptions, told: Told = pageTol
     );
   };
   return {
+    said: (error) =>
+      /\bpull of \S+ failed:/.test(error) && [...failed.values()].some((why) => !!why && error.includes(why)),
     handle(e) {
+      // its download begins again, ends, or it starts: the failure is over, and its toast goes
+      if (e.event === "runtime.pulling" || e.event === "runtime.pulled" || e.event === "runtime.started") {
+        const runtime = str(e, "runtime");
+        if (failed.delete(runtime)) o.dismiss(idOf("pull", runtime));
+      }
       switch (e.event) {
         case "engine.starting":
           o.show({ ...engineNews.starting(e), id: ID.starting });
@@ -189,9 +215,17 @@ export function createEngineNotices(o: EngineNoticeOptions, told: Told = pageTol
           o.dismiss(ID.missing);
           o.show({ ...engineNews.made(e.engine), id: ID.machine });
           break;
-        case "runtime.pull_failed":
-          o.show({ ...engineNews.pullFailed(e), id: idOf("pull", str(e, "runtime")) });
+        case "runtime.pull_failed": {
+          const runtime = str(e, "runtime"),
+            again = o.retry?.(runtime);
+          failed.set(runtime, str(e, "error").trim());
+          o.show({
+            ...engineNews.pullFailed(e),
+            ...(again ? { actions: [{ label: "Retry", primary: true, run: again }] } : {}),
+            id: idOf("pull", runtime),
+          });
           break;
+        }
         case "runtime.emulated":
           if (once(`emulated ${str(e, "runtime")}`))
             o.show({ ...engineNews.emulated(e), id: idOf("emulated", str(e, "runtime")) });

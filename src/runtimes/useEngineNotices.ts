@@ -5,7 +5,8 @@ import type { Listen } from "../workspace/server.ts";
 import { createEngineNotices, engineEventOf, type EngineEvent, type EngineNoticeOptions } from "./engineNotices.ts";
 
 /** Says the engine's states as toasts for as long as the page is open. `listen` is the app's event stream
- *  (`eventStream("/events")`); `show` and `dismiss` are the page's toasts'. */
+ *  (`eventStream("/events")`); `show` and `dismiss` are the page's toasts'. Returns `said`: whether a start's failure is
+ *  already on one of them. */
 export function useEngineNotices(
   listen: Listen,
   options: EngineNoticeOptions,
@@ -32,6 +33,9 @@ export function useEngineNotices(
         get progressMs() {
           return latest.current.progressMs;
         },
+        get retry() {
+          return latest.current.retry;
+        },
       }),
     [],
   );
@@ -43,4 +47,5 @@ export function useEngineNotices(
       }),
     [listen, pick, notices],
   );
+  return useMemo(() => ({ said: notices.said }), [notices]);
 }

@@ -34,7 +34,7 @@ const STATES: [string, string, RegExp][] = [
   ["made", "made", /Podman's virtual machine is made/],
   ["not-made", "not-made", /Couldn't make Podman's virtual machine.*unexpected EOF/],
   ["native", "native", /Julia 1.11.9 runs on this computer, not in a container.*docker isn't running/],
-  ["pull-failed", "pull-failed", /Couldn't download the Julia 1.11.9 runtime.*no such host/],
+  ["pull-failed", "pull-failed", /Couldn't download the Julia 1.11.9 runtime.*server can't be reached/],
   ["emulated", "emulated", /OpenModelica 1.27.1 runs emulated.*amd64 on arm64/],
   ["native-only", "native-only", /Some packages aren't in the container.*numpy/],
 ];
