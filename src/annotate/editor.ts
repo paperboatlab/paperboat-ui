@@ -309,6 +309,27 @@ export function foldRuns(marks: readonly Mark[], min = 3): Row[] {
   return rows;
 }
 
+/** The marks in another order: those at `which` together, in the order they had, before the one now at `before`
+ *  (`marks.length`: last). Each entry is the index a mark had. */
+export function orderWith(count: number, which: readonly number[], before: number): number[] {
+  const all = Array.from({ length: count }, (_, i) => i);
+  const moved = all.filter((i) => which.includes(i));
+  const rest = all.filter((i) => !which.includes(i));
+  const at = rest.filter((i) => i < before).length;
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+}
+
+/** What places a mark, apart from its words and look: two marks with the same are drawn in the same place. */
+const placing = (m: Mark) =>
+  JSON.stringify([m.kind, m.on, m.from, m.to, m.place, m.side, m.dx, m.dy, m.at, m.rect, m.regions, m.points]);
+
+/** Where each of `marks` was last drawn, from `drawn` as it was taken of the marks `then`: a mark is known by what
+ *  places it, so one deleted or put elsewhere in the list doesn't hand its place to another. */
+export function lastOf(marks: readonly Mark[], then: readonly Mark[], drawn: readonly (Drawn | undefined)[]) {
+  const by = new Map(then.map((m, i) => [placing(m), drawn[i]]));
+  return marks.map((m) => by.get(placing(m)));
+}
+
 /** Undo: every change pushes the state it replaced (the marks, or for a picture the marks and its turn). */
 export type History<T = Mark[]> = { past: T[]; now: T };
 export const history = <T = Mark[]>(now: T): History<T> => ({ past: [], now });

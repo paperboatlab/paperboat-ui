@@ -15,6 +15,7 @@ Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
   HTMLElement: dom.window.HTMLElement,
+  Element: dom.window.Element,
   Node: dom.window.Node,
   KeyboardEvent: dom.window.KeyboardEvent,
   innerWidth: 1280,
@@ -79,9 +80,12 @@ const mount = async (mode: "parts" | "freehand", start: Mark[] = []) => {
 };
 const $$ = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
 const name = (b: HTMLElement) => b.getAttribute("aria-label") ?? b.getAttribute("title") ?? b.textContent?.trim() ?? "";
-const key = (k: string) =>
-  act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
+const key = (k: string, held: { ctrlKey?: boolean } = {}) =>
+  act(async () => void document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...held })));
 const click = (el: HTMLElement) => act(async () => void el.click());
+/** A click with Shift or Ctrl held. */
+const clickWith = (el: HTMLElement, keys: { shiftKey?: boolean; ctrlKey?: boolean }) =>
+  act(async () => void el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, ...keys })));
 /** What a person types in a field, as React hears it. */
 const type = (el: HTMLElement, text: string) =>
   act(async () => {
@@ -150,14 +154,14 @@ test("the pen's row is for the next stroke: it changes the pen, not the stroke j
   assert.equal(marks[1].size, "large");
   assert.equal($$(".shot-opts .shot-label")[0].textContent, "Pen", "the new stroke is not selected");
   assert.equal($$(".shot-select").length, 0);
-  assert.equal($$(".shot-mark.sel").length, 0);
+  assert.equal($$(".shot-mark[aria-selected=true]").length, 0);
   await act(async () => root.unmount());
 });
 
 test("with a stroke selected the row says so and changes that stroke, one step of undo each", async () => {
   const root = await mount("freehand", [stroke("#d92d20"), { kind: "box", rect: [5, 5, 10, 10] }]);
   assert.equal($$(".shot-opts").length, 0, "no pen row with the Select tool and nothing selected");
-  await click($$(".shot-mark-head")[0]);
+  await click($$(".shot-mark")[0]);
   assert.equal($$(".shot-opts .shot-label")[0].textContent, "Selected stroke");
   assert.equal($$(".shot-opts")[0].getAttribute("aria-label"), "Selected stroke");
   assert.match(name($$(".pb-color-key")[0]), /#d92d20/, "it shows the stroke's colour");
@@ -190,7 +194,7 @@ test("with a stroke selected the row says so and changes that stroke, one step o
   assert.doesNotMatch(name($$(".pb-color-key")[0]), /#009688/);
   await act(async () => root.unmount());
   const again = await mount("freehand", [stroke("#d92d20")]);
-  await click($$(".shot-mark-head")[0]);
+  await click($$(".shot-mark")[0]);
   await key("Delete");
   assert.deepEqual(marks, []);
   await act(async () => again.unmount());
@@ -208,27 +212,25 @@ test("three strokes in a row fold into one line that opens; fewer do not; pickin
     );
   const box = { kind: "box", rect: [5, 5, 10, 10] };
   const root = await mount("freehand", [...run(2), box, ...run(4)]);
-  const heads = () => $$(".shot-marks .shot-mark-head");
+  const heads = () => $$(".shot-marks .shot-mark");
+  const inFold = () => $$('.shot-marks .shot-mark[aria-level="2"]');
   assert.equal(heads().length, 2 + 1 + 1, "two strokes, a box and one line for the four");
   const fold = heads()[3];
   assert.equal(fold.getAttribute("aria-expanded"), "false");
   assert.match(fold.textContent ?? "", /Pen4 strokes/);
-  assert.equal($$(".shot-pen-in").length, 0);
+  assert.equal(inFold().length, 0);
   await click(fold);
   assert.equal(fold.getAttribute("aria-expanded"), "true");
-  assert.equal($$(".shot-pen-in .shot-mark").length, 4);
-  assert.match(
-    $$(".shot-pen-in .shot-mark-txt code")[0].textContent ?? "",
-    /^#d92d20, medium$/,
-    "each says its colour and size",
-  );
-  assert.equal($$(".shot-pen-in svg.shot-pen-thumb path").length, 4, "with a small copy of the stroke");
+  assert.equal(inFold().length, 4);
+  assert.match(inFold()[0].querySelector("small")?.textContent ?? "", /^Medium pen$/, "each says its size");
+  const inks = inFold().map((r) => r.querySelector<SVGPathElement>("svg path")?.style.stroke);
+  assert.deepEqual(inks, Array(4).fill("rgb(217, 45, 32)"), "with a small copy of the stroke, in its colour");
   await click(fold);
-  assert.equal($$(".shot-pen-in").length, 0);
+  assert.equal(inFold().length, 0);
   // picking a stroke (on the image, or here) opens the line it is in
   await act(async () => root.unmount());
   const two = await mount("freehand", run(3));
-  assert.equal($$(".shot-marks .shot-mark-head").length, 1);
+  assert.equal($$(".shot-marks .shot-mark").length, 1);
   await act(async () => two.unmount());
 });
 
@@ -315,5 +317,90 @@ test("Crop shows its ratios, its size and the box with its handles and an arrow-
     async () => void box.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })),
   );
   assert.equal((marks[0].rect as number[])[0], 46, "an arrow key nudges the crop by 1 %");
+  await act(async () => root.unmount());
+});
+
+const rows = () => $$(".shot-marks .shot-mark");
+const names = () => rows().map((r) => r.querySelector("b")!.textContent);
+const chosen = () => rows().flatMap((r, i) => (r.getAttribute("aria-selected") === "true" ? [i] : []));
+const fields = () => $$(".shot-marks input").map(name);
+const four = (): Mark[] => [
+  { kind: "number", n: 1, at: [10, 10], legend: "Open the file" },
+  { kind: "box", rect: [5, 5, 10, 10] },
+  { kind: "text", at: [50, 50], text: "The filter" },
+  { kind: "number", n: 2, at: [90, 90] },
+];
+
+test("a mark takes the name of its legend or text, and the field shows only on the chosen mark", async () => {
+  const root = await mount("freehand", four());
+  assert.deepEqual(names(), ["Open the file", "Box", "The filter", "Number"]);
+  assert.deepEqual(fields(), [], "no field while nothing is chosen");
+  await click(rows()[0]);
+  assert.deepEqual(fields(), ["Legend of mark 1"]);
+  await click(rows()[2]);
+  assert.deepEqual(fields(), ["Text of mark 3"]);
+  await click(rows()[3]);
+  await type($$(".shot-marks input")[0], "Save it");
+  assert.equal(marks[3].legend, "Save it");
+  assert.equal(names()[3], "Save it");
+  await clickWith(rows()[0], { ctrlKey: true });
+  assert.deepEqual(fields(), [], "nor while several are");
+  await act(async () => root.unmount());
+});
+
+test("several chosen with Shift or Ctrl are deleted together, in one step of undo", async () => {
+  const root = await mount("freehand", four());
+  await click(rows()[0]);
+  await clickWith(rows()[2], { shiftKey: true });
+  assert.deepEqual(chosen(), [0, 1, 2]);
+  await clickWith(rows()[1], { ctrlKey: true });
+  assert.deepEqual(chosen(), [0, 2]);
+  await key("Delete");
+  assert.deepEqual(names(), ["Box", "Number"]);
+  assert.equal(steps, 1);
+  await key("z", { ctrlKey: true });
+  assert.deepEqual(marks, four());
+  await act(async () => root.unmount());
+});
+
+test("Alt ↓ draws a mark later, in one step of undo, and a number keeps its number", async () => {
+  const root = await mount("freehand", four());
+  await click(rows()[0]);
+  await act(async () => {
+    rows()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+  });
+  assert.deepEqual(names(), ["Box", "Open the file", "The filter", "Number"]);
+  assert.deepEqual(
+    marks.map((m) => m.n),
+    [undefined, 1, undefined, 2],
+  );
+  assert.equal(steps, 1);
+  assert.deepEqual(chosen(), [1], "what was chosen still is");
+  await key("z", { ctrlKey: true });
+  assert.deepEqual(marks, four());
+  await act(async () => root.unmount());
+});
+
+test("strokes chosen inside a fold move with the row dragged, and the fold stays open", async () => {
+  const line = (y: number) =>
+    stroke("#d92d20", {
+      points: [
+        [1, y],
+        [20, y],
+      ],
+    });
+  const root = await mount("freehand", [{ kind: "box", rect: [5, 5, 10, 10] }, line(1), line(2), line(3)]);
+  await click(rows()[1]);
+  assert.equal(rows()[1].getAttribute("aria-expanded"), "true");
+  await click(rows()[0]);
+  await clickWith(rows()[3], { ctrlKey: true });
+  await act(async () => {
+    rows()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true }));
+  });
+  assert.deepEqual(
+    marks.map((m) => (m.kind === "box" ? "box" : (m.points as number[][])[0][1])),
+    [1, 3, "box", 2],
+  );
+  assert.equal(steps, 1);
   await act(async () => root.unmount());
 });

@@ -1,12 +1,13 @@
 // The annotate editor (editor.ts is its pure half), moved from Shots' editor into the kit, for a screenshot and for a
 // picture alike: the tool strip with Shots' keys and the pen, the image with the kit's marks over it, the crop tool
-// (its box, its ratios), and the list of marks with what each is on and its legend. It opens in one of two modes (editor.ts):
-// over a screenshot the part under the pointer shows (a dashed ring and its name: a click puts the mark on that part, not
-// on a pixel) and a mark whose part is gone (after Retake) waits, dashed, where it was; over a picture every mark is
-// drawn by hand and Select drags it (over a screenshot only a pen stroke is dragged: its other marks keep their place on
-// their parts). The pen's row sets the next stroke, or the selected one; its colour is the wheel (controls/ColorWheel.tsx),
-// with ready colours (penColors.ts). Controlled: the marks come in and every change goes out through `onChange`, so
-// the caller keeps undo, Save and Retake.
+// (its box, its ratios), and the list of marks (controls/ItemList.tsx): each with a small picture of itself, named by its
+// legend or text, chosen one or several, dragged into another order (the list is the order they are drawn in). It opens
+// in one of two modes (editor.ts): over a screenshot the part under the pointer shows (a dashed ring and its name: a
+// click puts the mark on that part, not on a pixel) and a mark whose part is gone (after Retake) waits, dashed, where it
+// was; over a picture every mark is drawn by hand and Select drags it (over a screenshot only a pen stroke is dragged:
+// its other marks keep their place on their parts). The pen's row sets the next stroke, or the selected one; its colour
+// is the wheel (controls/ColorWheel.tsx), with ready colours (penColors.ts). Controlled: the marks come in and every
+// change goes out through `onChange`, so the caller keeps undo, Save and Retake.
 import {
   useEffect,
   useMemo,
@@ -18,6 +19,7 @@ import {
 import { commandKey, describe as describeKeys } from "../commands/commands.ts";
 import { ColorKey } from "../controls/ColorWheel.tsx";
 import { BLACK, colorTone } from "../controls/colorModel.ts";
+import { ItemList, type ListItem } from "../controls/ItemList.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented } from "../controls/controls.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -34,6 +36,7 @@ import {
   markScaleFor,
   markWhere,
   moveMark,
+  orderWith,
   partAt,
   foldRuns,
   hoversParts,
@@ -80,23 +83,58 @@ function PenSizeKey({ size, color, on, onPick }: { size: PenSize; color: string;
   );
 }
 
-/** A small copy of a stroke, in its colour and size (the marks list's chip). */
-function PenChip({ m, app }: { m: Mark; app: string }) {
-  const t = penThumb(m.points ?? [], m.size);
-  const tone = m.color ? colorTone(m.color) : "mid";
-  return (
-    <span className="shot-chip shot-pen-chip" data-tone={tone}>
-      <svg className="pb-marks shot-pen-thumb" data-app={app} viewBox={t.viewBox} aria-hidden="true">
+/** A mark's picture in the list: the mark itself, small, in the screenshot's accent; a stroke in its own colour. */
+function markPicture(m: Mark, drawn: Drawn | undefined, app: App) {
+  if (m.kind === "crop") return <Icon name="crop" />;
+  if (m.kind === "text") return m.text?.trim() || "T"; // its first letters
+  const frame = { className: "pb-marks", "data-app": app, fill: "none", stroke: "var(--accent-text)" } as const;
+  if (m.kind === "pen") {
+    const t = penThumb(m.points ?? [], m.size);
+    return (
+      <svg className="pb-marks" data-app={app} viewBox={t.viewBox} aria-hidden="true">
         <path
           className="mark-pen"
-          data-tone={tone}
+          data-tone={m.color ? colorTone(m.color) : "mid"}
           d={t.d}
           strokeWidth={t.width}
           vectorEffect="non-scaling-stroke"
           style={m.color ? { stroke: m.color } : undefined}
         />
       </svg>
-    </span>
+    );
+  }
+  if (drawn?.kind === "arrow") {
+    const xs = drawn.points.map((p) => p[0]),
+      ys = drawn.points.map((p) => p[1]);
+    const [x0, y0] = [Math.min(...xs), Math.min(...ys)],
+      [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
+    const k = 18 / Math.max(w, h, 1);
+    const q = drawn.points.map((p) => [14 + (p[0] - x0 - w / 2) * k, 14 + (p[1] - y0 - h / 2) * k]);
+    const [from, to] = [q[q.length - 2], q[q.length - 1]];
+    const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    const wing = (by: number) => `${to[0] - 6 * Math.cos(angle + by)},${to[1] - 6 * Math.sin(angle + by)}`;
+    return (
+      <svg {...frame} viewBox="0 0 28 28" aria-hidden="true">
+        <polyline points={q.map((p) => p.join(",")).join(" ")} />
+        <polyline points={`${wing(0.5)} ${to.join(",")} ${wing(-0.5)}`} />
+      </svg>
+    );
+  }
+  const r = drawn && "rect" in drawn ? drawn.rect : [0, 0, 20, 14];
+  const k = 20 / Math.max(r[2], r[3], 1),
+    [w, h] = [Math.max(r[2] * k, 8), Math.max(r[3] * k, 8)];
+  return (
+    <svg {...frame} viewBox="0 0 28 28" aria-hidden="true">
+      <rect
+        x={14 - w / 2}
+        y={14 - h / 2}
+        width={w}
+        height={h}
+        rx="2.5"
+        strokeDasharray={m.kind === "focus" ? "3 3" : undefined}
+        {...(m.kind === "redact" && { fill: "var(--text-muted)", stroke: "none" })}
+      />
+    </svg>
   );
 }
 
@@ -165,7 +203,10 @@ export function AnnotateEditor({
   onRotate?: (by: 90 | -90) => void;
 }) {
   const [tool, setTool] = useState<Tool>("select");
-  const [sel, setSel] = useState(-1);
+  // the chosen marks, the one pressed last at the end: the canvas and the pen's row are about that one
+  const [picked, setPicked] = useState<number[]>([]);
+  const sel = picked.at(-1) ?? -1;
+  const setSel = (i: number) => setPicked(i < 0 ? [] : [i]);
   const [arrowFrom, setArrowFrom] = useState<Target | null>(null);
   const [rehome, setRehome] = useState(-1);
   const [hover, setHover] = useState<Suggestion | null>(null);
@@ -200,12 +241,12 @@ export function AnnotateEditor({
   const scale = Math.min(room[0] / view[2], room[1] / view[3], 1);
   const ms = markScaleFor(mode, size);
   const at = (r: Rect): Rect => [(r[0] - view[0]) * scale, (r[1] - view[1]) * scale, r[2] * scale, r[3] * scale];
-  const selected = marks[sel];
+  const selected = picked.length === 1 ? marks[sel] : undefined;
 
   useEffect(() => {
     // a mark undone or deleted out from under the selection
-    if (sel >= marks.length) setSel(-1);
-  }, [sel, marks.length]);
+    if (picked.some((i) => i >= marks.length)) setPicked(picked.filter((i) => i < marks.length));
+  }, [picked, marks.length]);
 
   useEffect(() => {
     const el = stage.current;
@@ -245,10 +286,9 @@ export function AnnotateEditor({
         pick("select");
         return;
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && sel >= 0) {
+      if ((e.key === "Delete" || e.key === "Backspace") && picked.length) {
         e.preventDefault();
-        onChange(marks.filter((_, i) => i !== sel));
-        setSel(-1);
+        drop(picked);
         return;
       }
       const k = toolForKey(e.key);
@@ -377,20 +417,17 @@ export function AnnotateEditor({
     );
   }, [drawn, size, app, frame, view.join(), scale, ms, mode]);
 
-  const selDrawn = sel >= 0 ? placed[sel]?.drawn : undefined;
-  const selStroke =
-    selDrawn?.kind === "pen"
-      ? `<svg xmlns="http://www.w3.org/2000/svg" class="pb-marks theme-${frame.theme}" data-app="${app}" ` +
-        `width="${view[2] * scale}" height="${view[3] * scale}" viewBox="${view.join(" ")}">` +
-        penSelectSvg(selDrawn.points, {
-          color: selDrawn.color,
-          size: selDrawn.size,
-          edge: mode === "parts",
-          scale: ms,
-          px: 1 / scale,
-        }) +
-        "</svg>"
-      : "";
+  const selLines = picked
+    .flatMap((i) => {
+      const d = placed[i]?.drawn;
+      const look = { edge: mode === "parts", scale: ms, px: 1 / scale };
+      return d?.kind === "pen" ? [penSelectSvg(d.points, { color: d.color, size: d.size, ...look })] : [];
+    })
+    .join("");
+  const selStroke = selLines
+    ? `<svg xmlns="http://www.w3.org/2000/svg" class="pb-marks theme-${frame.theme}" data-app="${app}" ` +
+      `width="${view[2] * scale}" height="${view[3] * scale}" viewBox="${view.join(" ")}">${selLines}</svg>`
+    : "";
 
   const edit = (i: number, patch: Partial<Mark>) =>
     onChange(
@@ -404,7 +441,7 @@ export function AnnotateEditor({
   const waiting = placed.filter((p) => p.missing).length;
 
   // the pen's row is for the next stroke, or for the selected one (as the wheel is dragging it, if it is)
-  const stroke = shown[sel]?.kind === "pen" ? shown[sel] : null;
+  const stroke = selected && shown[sel]?.kind === "pen" ? shown[sel] : null;
   const penShown: Pen = stroke
     ? { color: stroke.color ?? ready[0]?.color ?? BLACK, size: stroke.size ?? PEN_SIZE }
     : pen;
@@ -453,101 +490,140 @@ export function AnnotateEditor({
     if (r) setOpenRuns((o) => (o.has(r.from) ? o : toggle(o, r.from, true)));
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps -- when the selection moves, not when the marks do
 
-  const item = (m: Mark, i: number) => {
+  /** The marks as `order` has them (each entry a mark's index now): one step of undo, and what is chosen, what is open
+   *  and what waits to be put somewhere follow the marks. */
+  const arrange = (order: number[], chosen: readonly number[]) => {
+    onChange(order.map((i) => marks[i]));
+    setPicked(chosen.flatMap((i) => (order.includes(i) ? [order.indexOf(i)] : [])));
+    setRehome(order.indexOf(rehome));
+    setOpenRuns((o) => new Set([...o].flatMap((i) => (order.includes(i) ? [order.indexOf(i)] : []))));
+  };
+  const drop = (which: readonly number[]) => {
+    const order = marks.map((_, i) => i).filter((i) => !which.includes(i));
+    // a fold whose first stroke goes stays open on its next one
+    const next = rows.flatMap((r) => ("from" in r && isOpen(r) ? order.filter((i) => i >= r.from && i < r.to) : []));
+    arrange(
+      order,
+      picked.filter((i) => !which.includes(i)),
+    );
+    setOpenRuns(new Set(next.map((i) => order.indexOf(i))));
+  };
+
+  const item = (m: Mark, i: number): ListItem => {
     const p = placed[i];
     const legendable = m.kind === "number" || m.kind === "letter";
-    return (
-      <li
-        // biome-ignore lint/suspicious/noArrayIndexKey: a mark is its place in the scene
-        key={i}
-        className={`shot-mark${i === sel ? " sel" : ""}${p?.missing ? " waiting" : ""}`}
-      >
-        <button
-          type="button"
-          className="shot-mark-head"
-          onClick={() => {
-            setSel(i);
-            if (tool === "pen" && m.kind === "pen") pick("select"); // the pen's row is for the next stroke
-          }}
+    const marker = m.n !== undefined && (legendable || m.kind === "text");
+    const words = m.kind === "text" ? m.text : m.legend;
+    const lone = picked.length === 1 && sel === i;
+    const missing = p?.missing;
+    return {
+      id: String(i),
+      className: "shot-mark",
+      bare: marker,
+      mark: marker ? (
+        <span
+          className={`pb-marks mark${m.kind === "letter" ? " letter" : ""}${m.style === "tint" ? " tint" : ""}`}
+          data-app={app}
         >
-          {m.n !== undefined && (m.kind === "number" || m.kind === "letter" || m.kind === "text") ? (
-            <span
-              className={`pb-marks mark${m.kind === "letter" ? " letter" : ""}${m.style === "tint" ? " tint" : ""}`}
-              data-app={app}
-            >
-              {m.n}
-            </span>
-          ) : m.kind === "pen" ? (
-            <PenChip m={m} app={app} />
-          ) : (
-            <span className="shot-chip">{markName(m)[0]}</span>
-          )}
-          <span className="shot-mark-txt">
-            <b>{markName(m)}</b>
+          {m.n}
+        </span>
+      ) : (
+        markPicture(m, p?.drawn ?? last[i], app)
+      ),
+      name: words || markName(m),
+      sub:
+        m.kind === "pen" ? (
+          `${cap(m.size ?? PEN_SIZE)} pen`
+        ) : (
+          <>
+            {words && `${markName(m)}, `}
             <code>{markWhere(m)}</code>
-          </span>
-        </button>
-        {p?.missing && (
-          <div className="shot-why">
-            <p>{waitingWhy(p.missing)}</p>
-            <div className="shot-why-keys">
-              <button
-                type="button"
-                className="key sm"
-                onClick={() => {
-                  setRehome(i);
-                  setTool("select");
-                  setHint("Click the part to put the mark on (Esc: cancel)");
-                }}
-              >
-                Put it on a part…
-              </button>
-              {last[i] && (
-                <button
-                  type="button"
-                  className="key sm quiet"
-                  onClick={() => onChange(marks.map((x, j) => (j === i ? keepWhereItWas(x, last[i] as Drawn) : x)))}
+          </>
+        ),
+      waiting: !!missing,
+      keys: (
+        <Key size="sm" kind="quiet" round icon="trash" label="Delete" title="Delete (Del)" onClick={() => drop([i])} />
+      ),
+      body: (missing || (lone && (legendable || m.kind === "text"))) && (
+        <>
+          {missing && (
+            <>
+              <p>{waitingWhy(missing)}</p>
+              <div>
+                <Key
+                  size="sm"
+                  onClick={() => {
+                    setRehome(i);
+                    setTool("select");
+                    setHint("Click the part to put the mark on (Esc: cancel)");
+                  }}
                 >
-                  Keep it where it was
-                </button>
-              )}
-              <button type="button" className="key sm quiet" onClick={() => onChange(marks.filter((_, j) => j !== i))}>
-                Delete
-              </button>
-            </div>
-          </div>
-        )}
-        {m.kind === "text" && (
-          <input
-            className="well sm"
-            aria-label={`Text of mark ${i + 1}`}
-            value={m.text ?? ""}
-            onChange={(e) => edit(i, { text: e.target.value || "Callout" })}
-          />
-        )}
-        {legendable && (
-          <input
-            className="well sm"
-            aria-label={`Legend of mark ${i + 1}`}
-            placeholder="Legend (optional)"
-            value={m.legend ?? ""}
-            onChange={(e) => edit(i, { legend: e.target.value })}
-          />
-        )}
-        {i === sel && !p?.missing && (
-          <button
-            type="button"
-            className="key sm quiet shot-delete"
-            onClick={() => {
-              onChange(marks.filter((_, j) => j !== i));
-              setSel(-1);
-            }}
-          >
-            Delete<kbd>Del</kbd>
-          </button>
-        )}
-      </li>
+                  Put it on a part…
+                </Key>
+                {last[i] && (
+                  <Key
+                    size="sm"
+                    kind="quiet"
+                    onClick={() => onChange(marks.map((x, j) => (j === i ? keepWhereItWas(x, last[i] as Drawn) : x)))}
+                  >
+                    Keep it where it was
+                  </Key>
+                )}
+              </div>
+            </>
+          )}
+          {lone && m.kind === "text" && (
+            <input
+              className="well sm"
+              aria-label={`Text of mark ${i + 1}`}
+              value={m.text ?? ""}
+              onChange={(e) => edit(i, { text: e.target.value || "Callout" })}
+            />
+          )}
+          {lone && legendable && (
+            <input
+              className="well sm"
+              aria-label={`Legend of mark ${i + 1}`}
+              placeholder="Legend (optional)"
+              value={m.legend ?? ""}
+              onChange={(e) => edit(i, { legend: e.target.value })}
+            />
+          )}
+        </>
+      ),
+    };
+  };
+  const rowId = (r: (typeof rows)[number]) => ("at" in r ? String(r.at) : `run${r.from}`);
+  const listed: ListItem[] = rows.map((r) =>
+    "at" in r
+      ? item(marks[r.at], r.at)
+      : {
+          id: rowId(r),
+          className: "shot-mark shot-pen-run",
+          mark: markPicture(marks[r.from], undefined, app),
+          name: "Pen",
+          sub: `${r.to - r.from} strokes`,
+          items: marks.slice(r.from, r.to).map((m, k) => item(m, r.from + k)),
+          open: isOpen(r),
+          onOpen: (o: boolean) => setOpenRuns((x) => toggle(x, r.from, o)),
+        },
+  );
+  /** A drag or Alt ↑ ↓ of rows: the marks in them, with the other chosen ones when the rows were chosen. */
+  const reorder = (ids: string[], to: number) => {
+    const inRows = rows.flatMap((r) =>
+      !ids.includes(rowId(r)) ? [] : "at" in r ? [r.at] : marks.slice(r.from, r.to).map((_, k) => r.from + k),
     );
+    const which = inRows.some((i) => picked.includes(i)) ? [...new Set([...picked, ...inRows])] : inRows;
+    const at = rows[to];
+    const before = !at ? marks.length : "at" in at ? at.at : at.from;
+    const order = orderWith(marks.length, which, before);
+    if (order.some((i, n) => i !== n)) arrange(order, picked);
+  };
+  const choose = (ids: string[], at: string) => {
+    const next = ids.map(Number),
+      one = Number(at);
+    setPicked(next.includes(one) ? [...next.filter((i) => i !== one), one] : next);
+    if (tool === "pen" && marks[one]?.kind === "pen") pick("select"); // the pen's row is for the next stroke
   };
 
   return (
@@ -702,32 +778,9 @@ export function AnnotateEditor({
           <small>{marks.length}</small>
         </header>
         {marks.length === 0 && <p className="shot-empty">{emptyNote(mode)}</p>}
-        <ol>
-          {rows.map((r) =>
-            "at" in r ? (
-              item(marks[r.at], r.at)
-            ) : (
-              <li key={`run${r.from}`} className="shot-mark shot-pen-run">
-                <button
-                  type="button"
-                  className="shot-mark-head"
-                  aria-expanded={isOpen(r)}
-                  onClick={() => setOpenRuns((o) => toggle(o, r.from, !isOpen(r)))}
-                >
-                  <PenChip m={marks[r.from]} app={app} />
-                  <span className="shot-mark-txt">
-                    <b>Pen</b>
-                    <code>{`${r.to - r.from} strokes`}</code>
-                  </span>
-                  <Icon name="chevron-down" className="shot-pen-chev" />
-                </button>
-                {isOpen(r) && (
-                  <ol className="shot-pen-in">{marks.slice(r.from, r.to).map((m, k) => item(m, r.from + k))}</ol>
-                )}
-              </li>
-            ),
-          )}
-        </ol>
+        {marks.length > 0 && (
+          <ItemList label="Marks" flush items={listed} chosen={picked.map(String)} onChoose={choose} onMove={reorder} />
+        )}
         {waiting > 0 && (
           <p className="shot-waiting-note">
             {waiting} {waiting === 1 ? "mark waits" : "marks wait"} for a part: Save writes a scene only when every mark

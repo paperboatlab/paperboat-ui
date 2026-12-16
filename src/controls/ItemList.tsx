@@ -49,6 +49,8 @@ export type ListItem = {
   body?: ReactNode;
   /** It has no place yet: dashed. */
   waiting?: boolean;
+  /** A class on its row, for the app to find it by (the list's looks need none). */
+  className?: string;
   /** Items folded in it. A row that holds some is their heading: a press opens and closes it, and it isn't chosen. */
   items?: ListItem[];
   /** Whether they show; left out, the list keeps it. */
@@ -107,8 +109,8 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
   const [said, setSaid] = useState("");
   const pressed = useRef<() => void>(undefined); // gives up the press or drag in hand
   const dragged = useRef(false); // the pointer dragged: the click that follows chooses nothing
-  // where a move from the keyboard takes the focus, once the app has drawn it (ids that are places don't say)
-  const aim = useRef<{ at: number; name: string } | null>(null);
+  // where a move takes the focus, once the app has drawn it (ids that are places don't say), and whether keys moved it
+  const aim = useRef<{ at: number; name: string; byKey: boolean } | null>(null);
   const parents = useRef(new Map<string, string>()); // each folded row's heading, as last drawn
 
   // the row the focus is in now, before this render moves or takes away rows
@@ -121,11 +123,14 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
     const els = rowsOf(list);
     // a row that moved (a move) or went (deleted, its fold closed) keeps the focus near where it was
     if (held) {
-      const moved = aim.current && rows[aim.current.at]?.item.name === aim.current.name ? aim.current.at : null;
+      const moved = aim.current && rows[aim.current.at]?.item.name === aim.current.name ? aim.current : null;
       const now = document.activeElement;
-      if (moved !== null) {
+      if (moved) {
         aim.current = null;
-        if (rowOf(list, now) !== els[moved]) toByKey(els[moved]);
+        const row = els[moved.at];
+        // a row that kept the focus is focused anew, or its ring stays as it was; a control in it keeps the focus
+        if (now === row) row.blur();
+        if (now === row || rowOf(list, now) !== row) row.focus({ focusVisible: moved.byKey } as FocusOptions);
       } else if (!now || now === document.body) {
         const same = els.findIndex((e) => e.dataset.item === held.id);
         const parent = els.findIndex((e) => e.dataset.item === parents.current.get(held.id));
@@ -181,14 +186,14 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
   };
   /** The items a drag or Alt ↑ ↓ of this one takes: it, or every chosen one of the list's own with it. */
   const taken = (id: string) => (picked.has(id) ? items.filter((i) => picked.has(i.id)).map((i) => i.id) : [id]);
-  const move = (ids: string[], to: number, stay?: string) => {
+  const move = (ids: string[], to: number, byKey: boolean, stay?: string) => {
     const was = items.map((i) => i.id);
     if (!onMove || !moves(was, ids, to)) return;
     const next = moveItems(items, ids, to);
     if (stay !== undefined) {
       const after = shownItems(next, isOpen);
       const at = after.findIndex((r) => r.item.id === stay);
-      aim.current = { at, name: after[at].item.name };
+      aim.current = { at, name: after[at].item.name, byKey };
     }
     const first = next.findIndex((i) => ids.includes(i.id));
     const what = ids.length === 1 ? next[first].name : `${ids.length} items`;
@@ -227,7 +232,7 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
         done();
         const ids = taken(item.id);
         const was = items.map((i) => i.id);
-        move(ids, stepTo(was, ids, e.key === "ArrowUp" ? -1 : 1), item.id);
+        move(ids, stepTo(was, ids, e.key === "ArrowUp" ? -1 : 1), true, item.id);
         return;
       }
       done();
@@ -289,7 +294,7 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
             // biome-ignore lint/a11y/useAriaPropsSupportedByRole: an option or a row, as `role` says
             <div
               key={item.id}
-              className={`item-row${item.waiting ? " pb-items-waiting" : ""}${chosenOne && chosen.length === 1 ? " pb-items-lone" : ""}${movable ? " pb-items-movable" : ""}`}
+              className={`item-row${item.waiting ? " pb-items-waiting" : ""}${chosenOne && chosen.length === 1 ? " pb-items-lone" : ""}${movable ? " pb-items-movable" : ""}${item.className ? ` ${item.className}` : ""}`}
               style={level > 1 ? ({ "--pb-level": level - 1 } as CSSProperties) : undefined}
               role={role === "listbox" ? "option" : "row"}
               aria-selected={item.items ? undefined : chosenOne}
@@ -318,7 +323,7 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
                   },
                   onDrop: (to) => {
                     const stay = list.contains(document.activeElement) ? item.id : undefined;
-                    latest.current.move(latest.current.taken(item.id), to, stay);
+                    latest.current.move(latest.current.taken(item.id), to, false, stay);
                   },
                 });
               }}

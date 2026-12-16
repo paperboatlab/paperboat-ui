@@ -376,17 +376,22 @@ test(
         [500, y],
         [600, y],
       ]);
-    const head = `document.querySelector(".shot-pen-run .shot-mark-head")`;
+    const head = `document.querySelector(".shot-pen-run")`;
     assert.equal(await page.ev(`${head}.textContent.includes("3 strokes")`), true);
     assert.equal(await page.ev(`${head}.getAttribute("aria-expanded")`), "false", "folded");
-    assert.equal(await page.ev(`document.querySelectorAll(".shot-mark-head").length`), 1, "one line for the three");
+    assert.equal(await page.ev(`document.querySelectorAll(".shot-mark").length`), 1, "one line for the three");
     await tool("Select");
     await draw([[500, 300]]);
     assert.equal(await page.ev(`${head}.getAttribute("aria-expanded")`), "true", "opened by the pick");
-    assert.equal(await page.ev(`document.querySelectorAll(".shot-pen-in .shot-mark").length`), 3);
-    assert.equal(await page.ev(`document.querySelectorAll(".shot-pen-in .shot-mark.sel").length`), 1);
+    assert.equal(await page.ev(`document.querySelectorAll('.shot-mark[aria-level="2"]').length`), 3);
     assert.equal(
-      await page.ev(`document.querySelectorAll(".shot-pen-in .shot-mark")[1].classList.contains("sel")`),
+      await page.ev(`document.querySelectorAll('.shot-mark[aria-level="2"][aria-selected="true"]').length`),
+      1,
+    );
+    assert.equal(
+      await page.ev(
+        `document.querySelectorAll('.shot-mark[aria-level="2"]')[1].getAttribute("aria-selected") === "true"`,
+      ),
       true,
       "the middle one",
     );

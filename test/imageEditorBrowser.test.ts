@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { type Chromium, CTRL, ALT, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 // The image editor in Chromium (test/imageEditor.page.tsx: a 3000 × 2000 picture, left half red, right half blue): a pen
 // stroke drawn with the pointer is in the saved picture's pixels, where it was drawn, at the picture's full resolution;
@@ -179,10 +179,13 @@ test("a JPEG stays a JPEG", options, async () => {
   assert.deepEqual([out.w, out.h, out.type], [3000, 2000, "image/jpeg"]);
 });
 
-const type = (i: number, text: string) =>
-  page.ev(`(() => { const el = document.querySelectorAll(".shot-mark")[${i}].querySelector("input");
+/** A row chosen (its field shows on it alone), and `text` put in the field. */
+const type = async (i: number, text: string) => {
+  await page.ev(`document.querySelectorAll(".shot-mark")[${i}].click()`);
+  await page.ev(`(() => { const el = document.querySelectorAll(".shot-mark")[${i}].querySelector("input");
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ${JSON.stringify(text)});
     el.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+};
 
 for (const look of ["light", "dark"])
   test(
@@ -240,34 +243,24 @@ for (const look of ["light", "dark"])
       const kinds = await page.ev<string[]>(`[...document.querySelectorAll(".shot-mark b")].map((b) => b.textContent)`);
       assert.deepEqual(
         [...new Set(kinds)].sort(),
-        ["Arrow", "Box", "Focus", "Letter", "Number", "Pen", "Redact", "Text"],
+        ["Arrow", "Box", "Callout", "Focus", "Letter", "Number", "Pen", "Redact"], // a text is named by its words
         "every kind is in the list",
       );
       assert.equal(kinds.filter((k) => k === "Pen").length, 1, "the five strokes in a row are one line");
-      assert.equal(await page.ev(`document.querySelector(".shot-pen-run code").textContent`), "5 strokes");
-      assert.equal(
-        await page.ev(`document.querySelector(".shot-pen-run .shot-mark-head").getAttribute("aria-expanded")`),
-        "false",
-      );
-      await type(kinds.indexOf("Text"), "Sunrise");
+      assert.equal(await page.ev(`document.querySelector(".shot-pen-run small").textContent`), "5 strokes");
+      assert.equal(await page.ev(`document.querySelector(".shot-pen-run").getAttribute("aria-expanded")`), "false");
+      await type(kinds.indexOf("Callout"), "Sunrise");
       await page.ev(`document.activeElement.blur()`);
       await sleep(200);
       await snap(`picture-marks-${look}`);
-      // opened: each stroke with a small copy of itself, its colour code and its size
-      await page.ev(`document.querySelector(".shot-pen-run .shot-mark-head").click()`);
+      // opened: each stroke with a small copy of itself and its size
+      await page.ev(`document.querySelector(".shot-pen-run").click()`);
       await sleep(200);
       const rows = await page.ev<string[]>(
-        `[...document.querySelectorAll(".shot-pen-in code")].map((c) => c.textContent)`,
+        `[...document.querySelectorAll('.shot-mark[aria-level="2"] small')].map((c) => c.textContent)`,
       );
       assert.equal(rows.length, 5);
-      assert.ok(
-        rows.every((r) => /^#[0-9a-f]{6}, (small|medium|large)$/.test(r)),
-        `a code and a size each: ${rows}`,
-      );
-      assert.deepEqual(
-        rows.map((r) => r.split(", ")[1]),
-        ["small", "medium", "large", "large", "medium"],
-      );
+      assert.deepEqual(rows, ["Small pen", "Medium pen", "Large pen", "Large pen", "Medium pen"]);
       await snap(`picture-marks-open-${look}`);
     },
   );
@@ -382,10 +375,11 @@ test("every key has a name, and Tab reaches the pen's keys", options, async () =
   );
 });
 
-/** A drawn stroke's points, in the picture's pixels, from the marks as the editor keeps them (the list's own copy). */
+/** The colour of a stroke as the list shows it: the ink of its small picture. */
 const strokeColor = async (i: number) =>
   page.ev<string>(
-    `(() => { const c = document.querySelectorAll(".shot-mark-txt code")[${i}].textContent; return c.split(",")[0]; })()`,
+    `"#" + getComputedStyle(document.querySelectorAll(".shot-mark")[${i}].querySelector(".item-mark path")).stroke
+      .match(/[0-9]+/g).map((n) => Number(n).toString(16).padStart(2, "0")).join("")`,
   );
 
 for (const look of ["light", "dark"])
@@ -407,7 +401,7 @@ for (const look of ["light", "dark"])
       [0.5, 0.5],
       [0.75, 0.5],
     ]);
-    assert.equal(await strokeColor(0), "#12ab34", "the list says the code");
+    assert.equal(await strokeColor(0), "#12ab34", "the list shows the colour");
     const out = await save();
     // the stroke is 8 × the picture's mark scale wide; the middle line of it is at y 1000
     assert.deepEqual(
@@ -596,3 +590,120 @@ test("closing with unsaved marks asks first, whichever way out; with none it clo
   await sleep(100);
   assert.ok(await closed(), "Discard closes it");
 });
+
+test("a row dragged in the marks list draws the mark in that place, and one Undo takes it back", options, async () => {
+  await open();
+  await page.resize(1280, 760);
+  await tool("Box");
+  await draw([
+    [0.1, 0.1],
+    [0.3, 0.3],
+  ]);
+  await tool("Number");
+  await draw([[0.5, 0.5]]);
+  await tool("Arrow");
+  await draw([
+    [0.6, 0.6],
+    [0.8, 0.8],
+  ]);
+  await tool("Select");
+  const names = () =>
+    page.ev<string>(`[...document.querySelectorAll(".shot-mark b")].map((b) => b.textContent).join()`);
+  assert.equal(await names(), "Box,Number,Arrow");
+  await page.settle();
+  const at = (i: number) =>
+    page.ev<[number, number]>(
+      `(() => { const r = document.querySelectorAll(".shot-mark .item-row-name")[${i}].getBoundingClientRect(); return [r.x + 4, r.y + r.height / 2]; })()`,
+    );
+  const [[x, from], [, to]] = [await at(0), await at(2)];
+  const mouse = (type: string, y: number) =>
+    page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: 1, clickCount: 1 });
+  await mouse("mousePressed", from);
+  for (let i = 1; i <= 8; i++) await mouse("mouseMoved", from + ((to + 12 - from) * i) / 8);
+  await mouse("mouseReleased", to + 12);
+  await page.settle();
+  assert.equal(await names(), "Number,Arrow,Box");
+  await page.ev(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("Undo")).click()`);
+  await sleep(100);
+  assert.equal(await names(), "Box,Number,Arrow", "one step of Undo");
+});
+
+test(
+  "several marks dragged at once keep their order and stay chosen; only Alt ↑ ↓ rings the row",
+  options,
+  async () => {
+    await open();
+    await page.resize(1280, 760);
+    await tool("Box");
+    await draw([
+      [0.1, 0.1],
+      [0.3, 0.3],
+    ]);
+    await tool("Number");
+    await draw([[0.5, 0.5]]);
+    await tool("Arrow");
+    await draw([
+      [0.6, 0.6],
+      [0.8, 0.8],
+    ]);
+    await tool("Redact");
+    await draw([
+      [0.1, 0.6],
+      [0.3, 0.8],
+    ]);
+    await tool("Select");
+    const names = () =>
+      page.ev<string>(`[...document.querySelectorAll(".shot-mark b")].map((b) => b.textContent).join()`);
+    const chosen = () =>
+      page.ev<string>(
+        `[...document.querySelectorAll('.shot-mark[aria-selected="true"] b')].map((b) => b.textContent).join()`,
+      );
+    /** The row with the focus, by name, and its ring. */
+    const held = () =>
+      page.ev<string>(
+        "((a) => `${a.querySelector('b')?.textContent} ${getComputedStyle(a).outlineStyle}`)(document.activeElement)",
+      );
+    const at = (i: number) =>
+      page.ev<[number, number]>(
+        `(() => { const r = document.querySelectorAll(".shot-mark .item-row-name")[${i}].getBoundingClientRect(); return [r.x + 4, r.y + r.height / 2]; })()`,
+      );
+    const mouse = (type: string, x: number, y: number, modifiers = 0) =>
+      page.send("Input.dispatchMouseEvent", { type, x, y, modifiers, button: "left", buttons: 1, clickCount: 1 });
+    const click = async (i: number, modifiers = 0) => {
+      await page.settle();
+      const [x, y] = await at(i);
+      await mouse("mousePressed", x, y, modifiers);
+      await mouse("mouseReleased", x, y, modifiers);
+    };
+    /** Drags row `i` by its name to a little past the middle of row `j`. */
+    const drag = async (i: number, j: number) => {
+      await page.settle();
+      const [[x, from], [, to]] = [await at(i), await at(j)];
+      const end = to + Math.sign(j - i) * 12;
+      await mouse("mousePressed", x, from);
+      for (let n = 1; n <= 8; n++) await mouse("mouseMoved", x, from + ((end - from) * n) / 8);
+      await mouse("mouseReleased", x, end);
+      await page.settle();
+    };
+    assert.equal(await names(), "Box,Number,Arrow,Redact");
+    await click(0);
+    await click(2, CTRL);
+    assert.equal(await chosen(), "Box,Arrow");
+
+    await drag(0, 3);
+    assert.equal(await names(), "Number,Redact,Box,Arrow", "both went, in their order");
+    assert.equal(await chosen(), "Box,Arrow", "and stay chosen");
+    assert.equal(await held(), "Box none", "the row taken hold of has the focus, without a ring");
+
+    await page.key("ArrowUp", ALT);
+    await sleep(100);
+    assert.equal(await names(), "Number,Box,Arrow,Redact");
+    assert.equal(await chosen(), "Box,Arrow");
+    assert.equal(await held(), "Box solid", "a move by a key shows where it is");
+
+    await drag(2, 0);
+    assert.equal(await names(), "Box,Arrow,Number,Redact");
+    assert.equal(await chosen(), "Box,Arrow");
+    assert.equal(await held(), "Arrow none", "a drag takes the ring away again");
+  },
+);
