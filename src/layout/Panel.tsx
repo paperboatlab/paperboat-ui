@@ -98,8 +98,10 @@ export function Panel({
   const windowWidth = useWindowWidth();
   const limits = (): SplitLimits => panelLimits({ minWidth, maxWidth, mainMin }, window.innerWidth / pageZoom());
   // a width kept from a wide window is held to the limits of this one too, not only while it is dragged; the kept
-  // width stays, so a wide window gets it back
-  const shown = onWidth ? clampWidth(width, { minWidth, maxWidth, mainMin }, windowWidth) : width;
+  // width stays, so a wide window gets it back. Docked, it leaves the main view its minimum; lying over the main view
+  // (a panel folded for want of room, opened again) it takes the width it has, the window's room less what the card
+  // leaves of the view (`--over-room`) being its only limit
+  const shown = onWidth ? clampWidth(width, { minWidth, maxWidth, mainMin: over ? 0 : mainMin }, windowWidth) : width;
   const grows = side === "right" ? "ArrowLeft" : "ArrowRight";
   const apply = (wanted: number) => {
     const w = resolveSize(wanted, limits(), false).size;
@@ -333,9 +335,11 @@ const inMainView = (t: EventTarget | null, box: HTMLElement | null) =>
 
 /** A side panel's width, kept in the browser under `key` (`paperboat.width:<key>`): `[width, setWidth]` for Panel's
  *  `width` and `onWidth`, and for the app's `usePanelFit` widths. The width is held to the limits (`range`, Panel's
- *  `minWidth`, `maxWidth` and `mainMin`; the defaults are Panel's) of the window it is read in, so a width kept from a
- *  wide window never overfills a narrow one; what is kept stays as it was, and comes back when the window widens. A
- *  stored width that isn't a sensible number is ignored. */
+ *  `minWidth` and `maxWidth`; the defaults are Panel's) of the window it is read in, so a width kept from a wide window
+ *  is never wider than a narrow one; what is kept stays as it was, and comes back when the window widens. Room for the
+ *  main view (`mainMin`) is the Panel's to hold while it is docked, and the fit's: a panel there is no room for folds
+ *  to its slim bar, and opened again lies over the main view at the width it has. A stored width that isn't a sensible
+ *  number is ignored. */
 export function usePanelWidth(
   key: string,
   initial: number,
@@ -347,7 +351,7 @@ export function usePanelWidth(
   );
   const windowWidth = useWindowWidth();
   return [
-    clampWidth(kept, { ...WIDTH_RANGE, ...range }, windowWidth),
+    clampWidth(kept, { ...WIDTH_RANGE, ...range, mainMin: 0 }, windowWidth),
     (w) => {
       set(w);
       writeStored(stored, w);
