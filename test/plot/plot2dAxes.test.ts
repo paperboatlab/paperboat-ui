@@ -13,6 +13,7 @@ import {
   plotScales,
   tickGutterWidth,
 } from "../../src/plot/plot2d/axes.ts";
+import { heldWidth, textWidth } from "../../src/plot/core/gutter.ts";
 import { legendCorner, legendShown } from "../../src/plot/plot2d/legend.ts";
 import type { PlotAxes, ViewLimitsRef } from "../../src/plot/plot2d/types.ts";
 
@@ -100,4 +101,17 @@ test("a legend: the figure's own entries, or labels with something drawn, unless
   assert.equal(legendShown({ legend: { entries: [{ label: "x" }] } }, [], 0, []), true);
   assert.equal(legendShown({ legend: { show: true } }, [""], 1, []), false, "asked for, but nothing to name");
   assert.deepEqual(["SouthEast", "lt", "best", undefined, "nowhere"].map(legendCorner), ["se", "nw", "ne", "ne", "ne"]);
+});
+
+test("a held width grows at once and shrinks only past its slack, so a live run's frame holds still", () => {
+  const h = heldWidth(18);
+  assert.deepEqual(
+    [44, 50, 44, 50, 32, 31].map((w) => h.of(w)),
+    [44, 50, 50, 50, 50, 31],
+  );
+  h.reset();
+  assert.equal(h.of(20), 20);
+  // a character is 6 px here; a label of two lines is its wider one
+  const ctx = { save() {}, restore() {}, measureText: (s: string) => ({ width: 6 * s.length }) };
+  assert.equal(textWidth(ctx as unknown as CanvasRenderingContext2D, "11px mono", ["3", null, "-1.5\nV", ""]), 24);
 });

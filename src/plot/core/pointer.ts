@@ -48,8 +48,11 @@ export type PlotPointerOptions<H> = {
 type Drag = {
   kind: "pan" | "cursor";
   i?: number;
-  x0: number;
-  y0: number;
+  /** Where the drag began on the page, not in the plot: the plot's frame moves when a label gets longer. */
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
   x: Range;
   y: Record<string, Range>;
 };
@@ -84,11 +87,11 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     const y = Object.fromEntries(o.yScales().map((s) => [s.key, rangeOf(u, s.key)]));
     if (hit >= 0) {
       clickStart.current = null;
-      drag.current = { kind: "cursor", i: hit, x0: p.x, y0: p.y, x: rangeOf(u, "x"), y };
+      drag.current = { kind: "cursor", i: hit, cx: e.clientX, cy: e.clientY, w: p.w, h: p.h, x: rangeOf(u, "x"), y };
     } else {
       clickStart.current = inside ? { x: p.x, y: p.y, moved: false } : null;
       if (o.tool.current === "zoom") return; // uPlot's select box draws the zoom rectangle
-      drag.current = { kind: "pan", x0: p.x, y0: p.y, x: rangeOf(u, "x"), y };
+      drag.current = { kind: "pan", cx: e.clientX, cy: e.clientY, w: p.w, h: p.h, x: rangeOf(u, "x"), y };
     }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     e.stopPropagation(); // a plot on a board or canvas: the drag is the plot's, not the cell's
@@ -105,10 +108,10 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) dragged.current[1] = true;
 
     if (d?.kind === "pan" && (!cs || cs.moved)) {
-      o.setX(panXRange(d.x[0], d.x[1], p.x - d.x0, p.w, o.x));
+      o.setX(panXRange(d.x[0], d.x[1], e.clientX - d.cx, d.w, o.x));
       for (const s of o.yScales()) {
         const r = d.y[s.key];
-        if (r) o.setY(s.key, panYRange(r[0], r[1], p.y - d.y0, p.h, s));
+        if (r) o.setY(s.key, panYRange(r[0], r[1], e.clientY - d.cy, d.h, s));
       }
       u.redraw(true);
       o.onView();

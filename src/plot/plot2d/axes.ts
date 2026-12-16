@@ -2,6 +2,7 @@
 // limits, else the data and layers), its ticks (the figure's own at Home, else nice or log ones) and their labels, and
 // how wide the y axis's gutter is for them.
 import type uPlot from "uplot";
+import { heldWidth, type Held, Y_SLACK, yGutter } from "../core/gutter.ts";
 import { token } from "../../theme/drawTokens.ts";
 import { isDrawable, LEAST_X } from "../../scope/interact.ts";
 import { niceTicks } from "../ticks.ts";
@@ -77,12 +78,17 @@ export function tickGutterWidth(
 /** The colours an axis draws in; the grid's is read at each draw, as the grid turns on and off. */
 export type AxisInks = { axis: string; frame: string; grid: () => string };
 
-/** The x axis, the y axis on its side, and the y2 axis on the other when there is one. */
+/** The font of the tick labels. */
+export const tickFont = () => `11px ${token("--font-mono", "ui-monospace, monospace")}`;
+
+/** The x axis, the y axis on its side, and the y2 axis on the other when there is one. `held` are the y axes' widths,
+ * which grow with their labels. */
 export function plotAxes(
   axes: PlotAxes | undefined,
   view: { current: ViewLimitsRef },
   hasY2: boolean,
   ink: AxisInks,
+  held: { y: Held; y2: Held } = { y: heldWidth(Y_SLACK), y2: heldWidth(Y_SLACK) },
 ): uPlot.Axis[] {
   const xLog = isLog(axes?.xscale);
   const yLog = isLog(axes?.yscale);
@@ -94,15 +100,20 @@ export function plotAxes(
     side: 0 | 1 | 2 | 3,
     showTicks: boolean,
     showLabels: boolean,
-    yGutter = 38,
+    least = 38,
   ): uPlot.Axis => ({
     scale,
     side,
     stroke: ink.axis,
-    font: `11px ${token("--font-mono", "ui-monospace, monospace")}`,
+    font: tickFont(),
     labelFont: `11px ${token("--font-sans", "system-ui, sans-serif")}`,
     gap: 4,
-    size: showLabels ? (side === 2 ? 24 : yGutter) : 10,
+    // the y axis: as wide as its labels need (the tick, the gap and a hair besides), `least` at least
+    size: !showLabels
+      ? 10
+      : side === 2
+        ? 24
+        : yGutter(scale === "y2" ? held.y2 : held.y, least, tickFont(), (showTicks ? 5 : 0) + 6),
     ticks: showTicks ? { show: true, stroke: ink.frame, width: 1, size: 5 } : { show: false },
     values: showLabels ? (_u, splits) => splits.map(fmtTick) : () => [],
     grid: {
@@ -112,9 +123,9 @@ export function plotAxes(
     },
   });
 
-  const yGutter = tickGutterWidth(axes?.yticks, axes?.yticklabels, axes?.ylim);
+  const least = tickGutterWidth(axes?.yticks, axes?.yticklabels, axes?.ylim);
   const xAxis = makeAxis("x", 2, axes?.xticksvisible !== false, axes?.xticklabelsvisible !== false);
-  const yAxis = makeAxis("y", primSide, axes?.yticksvisible !== false, axes?.yticklabelsvisible !== false, yGutter);
+  const yAxis = makeAxis("y", primSide, axes?.yticksvisible !== false, axes?.yticklabelsvisible !== false, least);
   xAxis.splits = (_u, _idx, smin, smax) => {
     if (view.current.x === null && axes?.xticks?.length) return axes.xticks;
     return xLog ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
@@ -144,8 +155,8 @@ export function plotAxes(
 
   const allAxes: uPlot.Axis[] = [xAxis, yAxis];
   if (hasY2) {
-    const y2Gutter = tickGutterWidth(axes?.y2ticks, axes?.y2ticklabels, axes?.y2lim);
-    const y2Axis = makeAxis("y2", primSide === 3 ? 1 : 3, true, true, y2Gutter);
+    const y2Least = tickGutterWidth(axes?.y2ticks, axes?.y2ticklabels, axes?.y2lim);
+    const y2Axis = makeAxis("y2", primSide === 3 ? 1 : 3, true, true, y2Least);
     y2Axis.grid = { show: false };
     y2Axis.splits = (_u, _idx, smin, smax) => {
       if (view.current.y2 === null && axes?.y2ticks?.length) return axes.y2ticks;

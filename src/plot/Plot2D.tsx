@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
 import { isDrawable, LEAST_X } from "../scope/interact.ts";
+import { heldWidth, X_SLACK, xEdge, Y_SLACK } from "./core/gutter.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
 import { plotKey } from "./core/keys.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
@@ -15,7 +16,7 @@ import { useThemeVersion } from "../theme/theme.tsx";
 import { drawPlotLayers, layersBounds, sampleLayersAtX } from "./layers2d.ts";
 import { TexText } from "./TexText.tsx";
 import { isDarkColor, paperClass } from "./paper.ts";
-import { isLog, plotAxes, plotScales } from "./plot2d/axes.ts";
+import { isLog, plotAxes, plotScales, tickFont } from "./plot2d/axes.ts";
 import { drawFrame, drawHover, drawPin, type PlotInks } from "./plot2d/draw.ts";
 import { legendShown } from "./plot2d/legend.ts";
 import { Plot2DFoot } from "./plot2d/Plot2DFoot.tsx";
@@ -35,6 +36,15 @@ export type {
   Plot2DProps,
 } from "./plot2d/types.ts";
 
+/** Tells the legend (beside the host) where the plot's frame is, so it stays inside it and off the tick labels. */
+function placeLegend(host: HTMLElement, left: number, width: number) {
+  const main = host.parentElement;
+  if (!main) return;
+  const at = host.offsetLeft + left;
+  main.style.setProperty("--pb-plot-left", `${at}px`);
+  main.style.setProperty("--pb-plot-right", `${Math.max(0, main.clientWidth - at - width)}px`);
+}
+
 export function Plot2D({
   series,
   layers = [],
@@ -48,6 +58,16 @@ export function Plot2D({
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const heatmapCache = useRef(new WeakMap<object, HTMLCanvasElement>());
+  // the room the labels need: the y axes' widths, and the margins the x labels hang over into
+  const held = useRef({
+    y: heldWidth(Y_SLACK),
+    y2: heldWidth(Y_SLACK),
+    left: heldWidth(X_SLACK),
+    right: heldWidth(X_SLACK),
+  });
+  const fitAgain = () => {
+    for (const h of Object.values(held.current)) h.reset();
+  };
 
   const [tool, setTool] = useState<"pan" | "zoom">("pan");
   const [cursors, setCursors] = useState<[number, number] | null>(null);
@@ -191,6 +211,7 @@ export function Plot2D({
 
   const resetHome = () => {
     viewRef.current = { x: null, y: null, y2: null };
+    fitAgain();
     setAtHome(true);
     setPinned(null);
     pinnedRef.current = null;
@@ -315,21 +336,27 @@ export function Plot2D({
     const yLog = isLog(axes?.yscale);
     const box = !axisOff && axes?.box !== false;
     const inks: PlotInks = { frame: frameInk, cursor: cursorInk, bg: bgColor, dark };
+    fitAgain();
+    const right = hasY2 ? 6 : 7;
 
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),
       height: Math.max(1, el.clientHeight),
       pxAlign: 0,
       legend: { show: false },
-      padding: [8, hasY2 ? 6 : 7, 0, 0],
+      padding: axisOff
+        ? [8, right, 0, 0]
+        : [8, xEdge(held.current.right, right, tickFont()), 0, xEdge(held.current.left, 0, tickFont())],
       scales: plotScales(axes, viewRef, { primary: layerBounds1, secondary: layerBounds2 }, hasY2, tables.length > 0),
       axes: axisOff
         ? []
-        : plotAxes(axes, viewRef, hasY2, {
-            axis: axisInk,
-            frame: frameInk,
-            grid: () => (gridVisibleRef.current ? gridColor : "transparent"),
-          }),
+        : plotAxes(
+            axes,
+            viewRef,
+            hasY2,
+            { axis: axisInk, frame: frameInk, grid: () => (gridVisibleRef.current ? gridColor : "transparent") },
+            held.current,
+          ),
       series: plotSeries(input, hiddenSeriesRef.current),
       select: { show: interactive, left: 0, top: 0, width: 0, height: 0 },
       cursor: interactive ? cursorBind(() => toolRef.current === "zoom") : { show: false },
@@ -363,6 +390,7 @@ export function Plot2D({
             }
             if (hoverRef.current) drawHover(u, hoverRef.current, inks, dpr);
             if (pinnedRef.current) drawPin(u, pinnedRef.current, inks, dpr);
+            placeLegend(el, u.bbox.left / dpr, u.bbox.width / dpr);
           },
         ],
       },

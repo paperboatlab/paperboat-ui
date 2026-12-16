@@ -7,6 +7,7 @@ import type uPlot from "uplot";
 import type { ResultsRecord } from "../../results/resultsRead.ts";
 import { laneTicks } from "../../scope/interact.ts";
 import { formatNumber } from "../../values/format.ts";
+import type { DrawnAxis } from "../core/gutter.ts";
 import type { Axis, Drawn } from "./model.ts";
 import { convert } from "./units.ts";
 
@@ -234,8 +235,8 @@ export function drawHoverLine(u: uPlot, x: number, inks: Inks) {
 }
 
 /** Each axis's unit over it (the left one right-aligned over its ticks, each right one over its own), and the x
- * axis's unit after its last tick. `size` is each y axis's width (CSS px). */
-export function drawUnits(u: uPlot, axes: readonly Axis[], xUnit: string, size: number, inks: Inks) {
+ * axis's unit after its last tick's label. `axes` are uPlot's y axes, in its order. */
+export function drawUnits(u: uPlot, axes: readonly Axis[], xUnit: string, inks: Inks) {
   const { left, top, width, height } = u.bbox;
   const k = r();
   const { ctx } = u;
@@ -243,24 +244,30 @@ export function drawUnits(u: uPlot, axes: readonly Axis[], xUnit: string, size: 
   ctx.fillStyle = inks.muted;
   ctx.font = `${10 * k}px ${inks.font}`;
   ctx.textBaseline = "bottom";
+  const drawn = u.axes as DrawnAxis[];
   let right = 0;
-  for (const a of axes) {
+  for (const [i, a] of axes.entries()) {
     if (a.lane) continue;
     if (a.side === "left") {
       ctx.textAlign = "right";
       ctx.fillText(a.unit, left - 6 * k, top - 4 * k);
     } else {
       ctx.textAlign = "left";
-      ctx.fillText(a.unit, left + width + (6 + right * size) * k, top - 4 * k);
-      right++;
+      ctx.fillText(a.unit, left + width + (6 + right) * k, top - 4 * k);
+      right += drawn[i + 1]?._size ?? 0;
     }
   }
   if (xUnit) {
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    // After the last tick, or against the canvas' right edge when it wouldn't fit there.
+    // After the last tick's label, or against the canvas' right edge when it wouldn't fit there.
     const w = ctx.measureText(xUnit).width;
-    ctx.fillText(xUnit, Math.min(left + width + 6 * k, ctx.canvas.width - w - 2 * k), top + height + 6 * k);
+    let after = left + width + 6 * k;
+    const x = drawn[0];
+    for (const [i, v] of (x?._values ?? []).entries())
+      if (v != null && v !== "")
+        after = Math.max(after, u.valToPos(x._splits![i], "x", true) + ctx.measureText(String(v)).width / 2 + 4 * k);
+    ctx.fillText(xUnit, Math.min(after, ctx.canvas.width - w - 2 * k), top + height + 6 * k);
   }
   ctx.restore();
 }

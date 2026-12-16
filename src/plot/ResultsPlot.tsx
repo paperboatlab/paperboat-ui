@@ -23,7 +23,9 @@ import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
-import { drawableX, laneRange, yScaleRange } from "../scope/interact.ts";
+import { drawableX, laneRange, laneTicks, yScaleRange } from "../scope/interact.ts";
+import { formatNumber } from "../values/format.ts";
+import { type Held, heldWidth, X_SLACK, xEdge, Y_SLACK, yGutter } from "./core/gutter.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, formatCoord } from "./core/interact.ts";
 import { isCopyPicture, plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
@@ -316,6 +318,17 @@ export function ResultsPlot({
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const me = useRef({});
+  // The room the labels need: each y axis's width, and the margins the x labels hang over into.
+  const rooms = useRef(new Map<string, Held>());
+  const roomOf = (key: string, slack: number) => {
+    let h = rooms.current.get(key);
+    if (!h) rooms.current.set(key, (h = heldWidth(slack)));
+    return h;
+  };
+  // each keeps its room: uPlot's `size` and padding hold on to them
+  const fitAgain = () => {
+    for (const h of rooms.current.values()) h.reset();
+  };
 
   /** The view moved (a pan, a zoom, Home): Home's key shows it, linked plots follow. */
   const moved = () => {
@@ -326,6 +339,7 @@ export function ResultsPlot({
   };
   const home = () => {
     zoom.current = { x: null, y: {} };
+    fitAgain();
     // A screen's Fit follows with the instrument's own window again (a wheel zoom while live changed it).
     if (screen) {
       setLiveWindow(windowProp);
@@ -471,14 +485,21 @@ export function ResultsPlot({
     const gridLine = grid ? { stroke: ink.line, width: 1, ...(screen ? { dash: [2, 4] } : {}) } : { show: false };
     const fmt = (_u: uPlot, splits: number[]) => splits.map(formatTick);
     const yAxisSize = screen?.small ? 36 : Y_AXIS;
-    const axis = (scale: string, side: 0 | 1 | 2 | 3, withGrid: boolean): uPlot.Axis => ({
+    rooms.current.clear();
+    const axis = (
+      scale: string,
+      side: 0 | 1 | 2 | 3,
+      withGrid: boolean,
+      labels?: () => readonly string[],
+    ): uPlot.Axis => ({
       scale,
       side,
       stroke: ink.muted,
       font,
       grid: withGrid ? gridLine : { show: false },
       ticks: { show: false },
-      size: side === 2 ? 22 : yAxisSize,
+      // a y axis: as wide as its labels and its unit need, `yAxisSize` at least
+      size: side === 2 ? 22 : yGutter(roomOf(scale, Y_SLACK), yAxisSize, font, 6, labels),
       gap: 4,
       // Round time ticks with room between them (the mockup's 0 … 5 s), the y axes' a little closer; a screen keeps
       // uPlot's own ticks.
@@ -532,8 +553,10 @@ export function ResultsPlot({
     yKeys.forEach((a, k) => {
       scales[a.scale] = { range: yRange(k, a.scale, a.unit), ...(ylog && !laned ? { distr: 3 } : {}) };
       if (laned) {
-        if (!k) yAxes.push({ ...axis(a.scale, 3, false), splits: () => [] });
-      } else yAxes.push(axis(a.scale, a.side === "left" ? 3 : 1, k === 0));
+        // the lanes' one axis: its width holds the labels drawLanes writes
+        const written = () => bands.current.flatMap(([lo, hi]) => laneTicks(lo, hi).map((v) => formatNumber(v)));
+        if (!k) yAxes.push({ ...axis(a.scale, 3, false, written), splits: () => [] });
+      } else yAxes.push(axis(a.scale, a.side === "left" ? 3 : 1, k === 0, screen ? undefined : () => [a.unit]));
     });
     // Every trace in x–y and fft is on the first scale: one unit (or dB) up the side.
     const scaleOf = (d: Drawn) => (mode === "time" ? d.scale : axes[0].scale);
@@ -589,15 +612,27 @@ export function ResultsPlot({
         paths: built,
       });
     const yScaleKeys = () => (laned ? [] : yKeys.map((a) => a.scale));
+    const units = (us: string[]) => [...new Set(us)].join(", ");
+    const xUnit = () =>
+      mode === "time" ? "s" : mode === "fft" ? "Hz" : units((xyRef.current ?? []).map((p) => p.x.unit));
     let drawStart = 0;
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),
       height: Math.max(1, el.clientHeight),
       pxAlign: 0,
       legend: { show: false },
-      padding: screen
-        ? [screen.small ? 6 : 14, 18, 0, 0]
-        : [18, axes.some((a) => a.side === "right") && !laned && mode === "time" ? 0 : 22, 0, 0],
+      // Room for half the first and last x labels, and the unit after the last.
+      padding: [
+        screen ? (screen.small ? 6 : 14) : 18,
+        xEdge(
+          roomOf("x right", X_SLACK),
+          screen ? 18 : axes.some((a) => a.side === "right") && !laned && mode === "time" ? 0 : 22,
+          font,
+          xUnit,
+        ),
+        0,
+        xEdge(roomOf("x left", X_SLACK), 0, font),
+      ],
       scales,
       // A screen has its graticule both ways; a plot, its y grid only.
       axes: [axis("x", 2, !!screen), ...yAxes],
@@ -640,8 +675,6 @@ export function ResultsPlot({
             const el = u.root.parentElement?.closest(".pb-results");
             el?.setAttribute("data-span", `${u.scales.x.min ?? ""} ${u.scales.x.max ?? ""}`);
             const pairs = xyRef.current ?? [];
-            const units = (us: string[]) => [...new Set(us)].join(", ");
-            const x = mode === "time" ? "s" : mode === "fft" ? "Hz" : units(pairs.map((p) => p.x.unit));
             const y0 = axesRef.current[0];
             const shownAxes = laned
               ? []
@@ -649,7 +682,7 @@ export function ResultsPlot({
                 ? yKeys
                 : [{ ...y0, unit: mode === "fft" ? "dB" : units(pairs.map((p) => p.y.unit)) }];
             // A screen writes its units in its corners itself (the instrument's chrome).
-            if (!screen) drawUnits(u, shownAxes, x, Y_AXIS, ink);
+            if (!screen) drawUnits(u, shownAxes, xUnit(), ink);
             if (mode === "xy" && screen)
               drawNewest(
                 u,
