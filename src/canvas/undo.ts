@@ -2,6 +2,7 @@ import type { Edge, Node } from "@xyflow/react";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DocStates } from "../editor/history.ts";
 import { commandKey } from "../commands/keys.ts";
+import { dialogOpen } from "../dialogs/modal.ts";
 
 /** A canvas without what React Flow keeps for itself (selection, sizes, dragging). */
 type Snapshot<N, E> = { key: string; nodes: N[]; edges: E[] };
@@ -151,7 +152,7 @@ export function useUndo<N extends Node, E extends Edge>(
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!commandKey(e)) return;
+      if (!commandKey(e) || dialogOpen()) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))
         return;

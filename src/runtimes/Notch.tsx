@@ -30,6 +30,7 @@ import {
 } from "react";
 import { ariaShortcut, chordMatches, describe, type Chord } from "../commands/commands.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { dialogOpen } from "../dialogs/modal.ts";
 import { pageZoom } from "../theme/scale.ts";
 import { Icon } from "../icons/Icon.tsx";
 import {
@@ -321,7 +322,7 @@ export function Notch({
   useEffect(() => {
     if (!shortcut) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!chordMatches(shortcut, e) || e.repeat) return;
+      if (!chordMatches(shortcut, e) || e.repeat || dialogOpen()) return;
       e.preventDefault();
       ctl.current!.shortcut();
     };

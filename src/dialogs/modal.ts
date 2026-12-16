@@ -52,7 +52,7 @@ const onKey = (e: KeyboardEvent) => {
   if (!scrim) return;
   if (isReload(e)) return e.preventDefault();
   if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  const at = document.activeElement;
+  const at = (scrim.getRootNode() as Document | ShadowRoot).activeElement; // a lightbox may be in a shadow root
   // a menu or list floating over the dialog (a portal) takes its own Tab
   if (at && !scrim.contains(at) && at.closest("[data-own-keys]")) return;
   const to = tabTarget(tabbables(scrim), at, e.shiftKey);

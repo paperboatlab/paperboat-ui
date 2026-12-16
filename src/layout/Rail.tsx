@@ -5,6 +5,7 @@
 // the row's end, and narrow, only errors (red) and live work (the spinner) show on the icon.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commandKey, describe, keyOf } from "../commands/commands.ts";
+import { dialogOpen } from "../dialogs/modal.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -108,6 +109,7 @@ export function Rail({
   latest.current = { pages, onPage, wide, onWide };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (dialogOpen()) return; // no page changes behind a dialog
       const l = latest.current;
       const digit = keyOf(e, true); // a Mac's Option 1 types "¡", AZERTY's 1 key "&": the digit at its place
       if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-9]$/.test(digit)) {

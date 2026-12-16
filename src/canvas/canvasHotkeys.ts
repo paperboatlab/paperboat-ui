@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { commandKey, keyOf, ownKeys, typing } from "../commands/commands.ts";
+import { dialogOpen } from "../dialogs/modal.ts";
 import { panelOverlayOpen } from "../layout/panelFit.ts";
 
 export interface CanvasHotkeyHandlers {
@@ -31,7 +32,7 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
 
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (typing(t) || ownKeys(t)) return;
+      if (typing(t) || ownKeys(t) || dialogOpen()) return;
 
       const ctrl = commandKey(e);
       const alt = e.altKey;
