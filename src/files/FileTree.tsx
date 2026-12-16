@@ -21,6 +21,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
 import { EmojiPicker } from "./EmojiPicker.tsx";
 import { pageZoom } from "../theme/scale.ts";
+import { trashTogether } from "./history.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import {
   type ChooseHow,
@@ -83,7 +84,13 @@ export type FileActions = {
   onNewFolder?: (parent?: FileEntry) => void;
   onRename?: (entry: FileEntry) => void;
   onDuplicate?: (entry: FileEntry) => void;
+  /** Move to trash (Delete, ⌘ Backspace on a Mac, the menu). With several rows chosen (`onSelect`) and the key or the
+   *  menu on one of them, it is called for each, a folder and what it holds once; the steps it records
+   *  (`useFileHistory`) are one, with one toast and one Undo. */
   onDelete?: (entry: FileEntry) => void;
+  /** Several rows to the trash at once, in place of `onDelete` for each: for an app with a rule about the whole set
+   *  (Articula keeps one document open). */
+  onDeleteMany?: (entries: FileEntry[]) => void;
   onCopyPath?: (entry: FileEntry) => void;
   /** Move `source` into `target`; no target means the workspace root. */
   onMove?: (source: FileEntry, target?: FileEntry) => void;
@@ -374,7 +381,8 @@ export const FileTree = forwardRef<
     ariaLabel?: string;
     /** The app's own file menu (REBRAND "File menu": the shared groups, its own group under its name, an
      *  unavailable item greyed with why); without it the tree offers the actions it was given. `chosen`: the rows
-     *  it acts on, the chosen ones when the press was on one of them, else the row pressed. */
+     *  it acts on, the chosen ones when the press was on one of them, else the row pressed. With several, the tree takes
+     *  over the item with id `trash` or `delete`: it counts them and moves them all. */
     menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
     /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Space, Ctrl A; a plain press or Escape
      *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
@@ -503,18 +511,41 @@ export const FileTree = forwardRef<
   // A row Delete took (or the menu's Delete…) leaves the tree with nowhere to put the focus: once it is gone, the row
   // now in its place (else the last) takes it, so Ctrl Z in the tree brings it back at once (paperboat-ui#232).
   // Only while nothing else took the focus meanwhile (a question the app asked, a click elsewhere).
-  const refocus = useRef<{ path: string; index: number } | null>(null);
+  const refocus = useRef<{ paths: string[]; index: number } | null>(null);
+  // the rows Delete on `entry` takes: the chosen ones when it is one of them, else it alone; what a folder that goes
+  // too holds goes with it, once. A chosen row in a folder since shut stays: it isn't seen
+  const canDelete = !!(actions.onDelete || actions.onDeleteMany);
+  const inside = (e: FileEntry, folder: FileEntry) =>
+    e.path.startsWith(`${folder.path}/`) || e.path.startsWith(`${folder.path}#`);
+  const goingWith = (entry: FileEntry) => {
+    const some = (picked.has(entry.path) ? rows.filter((r) => picked.has(r.path)) : [entry]).filter((e) => !e.ghost);
+    const folders = some.filter((e) => e.kind === "folder");
+    return some.filter((e) => !folders.some((f) => inside(e, f)));
+  };
   const deleting = (entry: FileEntry) => {
-    refocus.current = { path: entry.path, index: rows.indexOf(entry) };
-    actions.onDelete?.(entry);
+    const going = goingWith(entry);
+    if (!going.length) return;
+    // where the focus goes once they are gone: the place of the row pressed, among those that stay
+    const above = rows.slice(0, rows.indexOf(entry)).filter((r) => !going.some((g) => r === g || inside(r, g)));
+    refocus.current = { paths: going.map((e) => e.path), index: above.length };
+    trashTogether(refocus.current.paths);
+    if (actions.onDeleteMany && (going.length > 1 || !actions.onDelete)) actions.onDeleteMany(going);
+    else for (const e of going) actions.onDelete?.(e);
+    if (picked.has(entry.path)) {
+      anchor.current = undefined;
+      setPicked([]);
+    }
   };
   useLayoutEffect(() => {
     const r = refocus.current;
-    if (!r || rows.some((x) => x.path === r.path)) return; // not gone (yet: the app's trash is a round trip)
-    refocus.current = null;
+    if (!r) return;
+    const left = r.paths.filter((p) => rows.some((x) => x.path === p));
+    if (left.length === r.paths.length) return; // none gone (yet: the app's trash is a round trip)
     const at = document.activeElement;
-    if (at && at !== document.body && at.isConnected) return;
-    if (rows.length) focusRow(Math.min(r.index, rows.length - 1));
+    const lost = !at || at === document.body || !at.isConnected;
+    if (lost && rows.length) focusRow(Math.min(r.index, rows.length - 1));
+    // the rest still to go: followed while the focus stays in the tree
+    refocus.current = left.length && (lost || box.current?.contains(at)) ? { paths: left, index: r.index } : null;
   }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reveal in Files: open the folders holding the path, choose it, then (once its row is drawn) scroll to it and focus it
@@ -863,6 +894,22 @@ export const FileTree = forwardRef<
     return out;
   };
 
+  // the menu's Move to trash with several rows: it counts and moves them all, an app's own item too
+  const many = (entry: FileEntry | undefined) => (entry && picked.has(entry.path) ? goingWith(entry) : []);
+  const manyWords = (n: number, one: string) => (n > 1 ? `Move ${n} items to trash` : one);
+  const ownMenu = (entry: FileEntry | undefined) => {
+    const items = menuFor!(
+      entry,
+      entry && !picked.has(entry.path) ? [entry] : entriesOf(chosen.length ? chosen : entry ? [entry.path] : []),
+    );
+    if (!entry || chosen.length < 2 || !many(entry).length || !canDelete) return items;
+    return items.map((m) =>
+      typeof m === "object" && "id" in m && (m.id === "trash" || m.id === "delete")
+        ? { ...m, label: manyWords(many(entry).length, m.label), run: () => deleting(entry) }
+        : m,
+    );
+  };
+
   const item = (label: string, run: () => void, danger = false, keys?: string) => (
     <button
       type="button"
@@ -1005,11 +1052,11 @@ export const FileTree = forwardRef<
                   e.preventDefault();
                   e.stopPropagation(); // the tree's undo, not a canvas's or the window's
                   run();
-                } else if (e.key === "Delete" && !mod && !e.altKey && actions.onDelete && !entry.ghost) {
+                } else if (e.key === "Delete" && !mod && !e.altKey && canDelete && !entry.ghost) {
                   // only Del: Backspace goes up a level (paperboat-ui#359)
                   e.preventDefault();
                   deleting(entry);
-                } else if (isDeleteKey(e, onMac()) && actions.onDelete && !entry.ghost && !typingIn(e.target)) {
+                } else if (isDeleteKey(e, onMac()) && canDelete && !entry.ghost && !typingIn(e.target)) {
                   // a Mac keyboard has no Del: ⌘ Backspace moves to the trash, as in Finder (paperboat-ui#398)
                   e.preventDefault();
                   deleting(entry);
@@ -1099,12 +1146,7 @@ export const FileTree = forwardRef<
           )}
           <Menu
             label={menu.entry ? `${menu.entry.name}: actions` : "New"}
-            items={menuFor(
-              menu.entry,
-              menu.entry && !picked.has(menu.entry.path)
-                ? [menu.entry]
-                : entriesOf(chosen.length ? chosen : menu.entry ? [menu.entry.path] : []),
-            )}
+            items={ownMenu(menu.entry)}
             onClose={close}
           />
         </div>
@@ -1149,10 +1191,15 @@ export const FileTree = forwardRef<
               actions.onCopyPath &&
               item(labels.copyPath ?? "Copy path", () => actions.onCopyPath?.(menu.entry!))}
             {/* Move to trash last, as in every app's menu */}
-            {menu.entry && actions.onDelete && <hr />}
+            {menu.entry && canDelete && <hr />}
             {menu.entry &&
-              actions.onDelete &&
-              item(labels.delete ?? "Delete…", () => deleting(menu.entry!), true, onMac() ? "⌘ Backspace" : "Delete")}
+              canDelete &&
+              item(
+                manyWords(many(menu.entry).length, labels.delete ?? "Delete…"),
+                () => deleting(menu.entry!),
+                true,
+                onMac() ? "⌘ Backspace" : "Delete",
+              )}
           </div>
         </>
       )}
