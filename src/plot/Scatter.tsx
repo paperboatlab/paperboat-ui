@@ -3,6 +3,8 @@
 import { seriesColor } from "../theme/drawTokens.ts";
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
+import { heldWidth, textWidth, Y_SLACK, yGutter } from "./core/gutter.ts";
+import { localTick, tickLabels, tickSpace } from "./ticks.ts";
 
 export type ScatterProps = {
   points: readonly (readonly [number, number])[];
@@ -19,7 +21,18 @@ export function Scatter({ points, color = seriesColor(0) }: ScatterProps) {
     const ink = css.getPropertyValue("--text-on-screen-muted").trim() || "#8a8a84";
     const font = `11px ${css.getPropertyValue("--font-mono").trim() || "monospace"}`;
     const grid = { stroke: css.getPropertyValue("--grid-line").trim() || "#333", width: 1, dash: [2, 4] };
-    const axis = { stroke: ink, font, grid, ticks: { show: false } };
+    // numbers as uPlot writes them, but neighbouring ticks never alike; the axes make room for them
+    const values = (_u: uPlot, splits: number[]) => tickLabels(splits, localTick);
+    const axis = { stroke: ink, font, grid, ticks: { show: false }, values };
+    const x = {
+      ...axis,
+      // ticks far enough apart for their labels: one digit more than the ends have, as a step of 2.5 writes
+      space: (u: uPlot, _i: number, min: number, max: number, length: number) => {
+        const widest = textWidth(u.ctx, font, [`${localTick(min)}.5`, `${localTick(max)}.5`]);
+        return Math.max(tickSpace(min, max, length, 50, localTick), Math.min(widest + 8, length / 2));
+      },
+    };
+    const y = { ...axis, size: yGutter(heldWidth(Y_SLACK), 50, font, 8) };
     const plot = new uPlot(
       {
         width: el.clientWidth || 320,
@@ -27,7 +40,7 @@ export function Scatter({ points, color = seriesColor(0) }: ScatterProps) {
         legend: { show: false },
         padding: [8, 14, 0, 0],
         scales: { x: { time: false }, y: { time: false } },
-        axes: [axis, axis],
+        axes: [x, y],
         series: [
           {},
           {

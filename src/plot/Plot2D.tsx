@@ -24,7 +24,7 @@ import { Plot2DFoot } from "./plot2d/Plot2DFoot.tsx";
 import { Plot2DLegend } from "./plot2d/Plot2DLegend.tsx";
 import { plotSeries, resolveColor } from "./plot2d/style.ts";
 import type { HoverReadout, Plot2DInput, Plot2DProps, PlotSeries, ViewLimitsRef } from "./plot2d/types.ts";
-import { sampleAt, usePlot2DPointer } from "./plot2d/usePointer.ts";
+import { axisSpans, sampleAt, usePlot2DPointer } from "./plot2d/usePointer.ts";
 
 export type {
   PlotText,
@@ -513,6 +513,7 @@ export function Plot2D({
         label: s.label || `y${idx + 1}`,
         color: resolveColor(s.color, seriesColor(idx)),
         hidden: hiddenSet.has(`s:${idx}`),
+        y2: s.secondaryY,
         yA: sampleSeriesAtX(s.x, s.y, xA),
         yB: sampleSeriesAtX(s.x, s.y, xB),
       }))
@@ -611,6 +612,7 @@ export function Plot2D({
           pinned={pinned}
           onUnpin={unpin}
           samples={cursorSamples}
+          spans={axisSpans(plot.current)}
         />
       )}
     </div>

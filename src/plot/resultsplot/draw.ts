@@ -8,6 +8,7 @@ import type { ResultsRecord } from "../../results/resultsRead.ts";
 import { laneTicks } from "../../scope/interact.ts";
 import { formatNumber } from "../../values/format.ts";
 import type { DrawnAxis } from "../core/gutter.ts";
+import { tickLabels } from "../ticks.ts";
 import type { Axis, Drawn } from "./model.ts";
 import { convert } from "./units.ts";
 
@@ -325,6 +326,12 @@ export function drawTrigger(
   ctx.restore();
 }
 
+/** A lane's ticks and what is written at them. */
+export function laneLabels(lo: number, hi: number): { ticks: number[]; labels: string[] } {
+  const ticks = laneTicks(lo, hi);
+  return { ticks, labels: tickLabels(ticks, (v, more) => formatNumber(v, 4 + more)) };
+}
+
 /** Each lane's grid lines and tick labels, and its unit at its top left (lanes have no axis of their own). `bands` are
  * the lanes' data ranges, lane k on scale `y` (the first) or `y{k+1}`; `grid` dashed on a screen. */
 export function drawLanes(
@@ -346,7 +353,8 @@ export function drawLanes(
     const band = bands[lane];
     if (!band) return;
     const scale = lane ? `y${lane + 1}` : "y";
-    for (const v of laneTicks(band[0], band[1])) {
+    const { ticks, labels } = laneLabels(band[0], band[1]);
+    for (const [i, v] of ticks.entries()) {
       const y = Math.round(u.valToPos(v, scale, true)) + 0.5;
       if (grid) {
         ctx.strokeStyle = grid.stroke;
@@ -358,7 +366,7 @@ export function drawLanes(
         ctx.stroke();
       }
       ctx.fillStyle = dim;
-      ctx.fillText(formatNumber(v), left - 6 * k, y);
+      ctx.fillText(labels[i], left - 6 * k, y);
     }
     if (unit) {
       ctx.textAlign = "left";

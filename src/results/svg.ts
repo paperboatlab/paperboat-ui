@@ -19,7 +19,7 @@ import {
   xyPairs,
 } from "../plot/resultsplot/model.ts";
 import { type ResultsInput, type Trace, TraceSource, timeSpan } from "../plot/resultsplot/traces.ts";
-import { formatTick, niceTicks } from "../plot/ticks.ts";
+import { niceTicks, spacedTicks, tickLabels, tickText } from "../plot/ticks.ts";
 import { drawableX } from "../scope/interact.ts";
 import type { ResultsRecord } from "./resultsRead.ts";
 
@@ -113,14 +113,17 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const laneTop = (k: number) => top + k * (laneH + LANE_GAP);
   // Each y axis's ticks, and the width that holds their labels beside the unit.
   const yTicks = fig.axes.map((a) => niceTicks(a.range[0], a.range[1], Math.max(2, Math.round(laneH / 40))));
-  const widths = yTicks.map((ticks) => Math.max(AXIS_W, widest(ticks) + 20));
+  const yLabels = yTicks.map((ticks) => tickLabels(ticks, tickText));
+  const widths = yLabels.map((labels) => Math.max(AXIS_W, widest(labels) + 20));
   const sum = (side: SvgAxis["side"]) => fig.axes.reduce((w, a, i) => (a.side === side ? w + widths[i] : w), 0);
   const left = Math.max(AXIS_W, ...fig.axes.map((a, i) => (a.side === "left" ? widths[i] : 0)));
   const [x0, x1] = fig.x.range;
   // The x ticks, then room for half of the last one's label past the plot.
   const beside = Math.max(12, sum("right"));
-  const xTicks = niceTicks(x0, x1, Math.max(3, Math.round((W - beside - left) / 90)));
-  const box = { left, top, right: W - Math.max(beside, Math.ceil(widest(xTicks) / 2) + 2), bottom };
+  const room = W - beside - left;
+  const xTicks = spacedTicks(x0, x1, Math.max(3, Math.round(room / 90)), room, tickText);
+  const xLabels = tickLabels(xTicks, tickText);
+  const box = { left, top, right: W - Math.max(beside, Math.ceil(widest(xLabels) / 2) + 2), bottom };
   const X = (x: number) => box.left + ((x - x0) / (x1 - x0 || 1)) * (box.right - box.left);
   const Y = (a: SvgAxis) => {
     const [lo, hi] = a.range,
@@ -152,9 +155,9 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
       `<rect x="${n(box.left)}" y="${n(t)}" width="${n(box.right - box.left)}" height="${n(laneH)}" fill="none" stroke="${inks.strong}" stroke-width="1"/>`,
     );
   }
-  for (const x of xTicks)
+  for (const [i, x] of xTicks.entries())
     out.push(
-      `<text x="${n(X(x))}" y="${n(box.bottom + 14)}" text-anchor="middle" fill="${inks.muted}">${esc(formatTick(x))}</text>`,
+      `<text x="${n(X(x))}" y="${n(box.bottom + 14)}" text-anchor="middle" fill="${inks.muted}">${esc(xLabels[i])}</text>`,
     );
   out.push(
     `<text x="${n((box.left + box.right) / 2)}" y="${n(box.bottom + 28)}" text-anchor="middle" fill="${inks.ink}">${esc(fig.x.label)}</text>`,
@@ -168,14 +171,14 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
     const edge = left ? box.left : box.right + right;
     if (!left) right += widths[i];
     const ink = fig.axes.length > 1 && lanes === 1 ? axisInk(fig, i, inks) : inks.muted;
-    for (const v of ticks) {
+    for (const [k, v] of ticks.entries()) {
       const py = y(v);
       if (fig.grid !== false && (left || lanes > 1) && i === fig.axes.findIndex((b) => b.lane === a.lane))
         out.push(
           `<line x1="${n(box.left)}" y1="${n(py)}" x2="${n(box.right)}" y2="${n(py)}" stroke="${inks.grid}" stroke-width="1"/>`,
         );
       out.push(
-        `<text x="${n(left ? edge - 4 : edge + 4)}" y="${n(py + 3)}" text-anchor="${left ? "end" : "start"}" fill="${ink}">${esc(formatTick(v))}</text>`,
+        `<text x="${n(left ? edge - 4 : edge + 4)}" y="${n(py + 3)}" text-anchor="${left ? "end" : "start"}" fill="${ink}">${esc(yLabels[i][k])}</text>`,
       );
     }
     if (a.unit) {
@@ -236,8 +239,8 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   return `${out.join("\n")}\n`;
 }
 
-/** The widest of the ticks' labels. */
-const widest = (ticks: readonly number[]) => ticks.reduce((w, v) => Math.max(w, formatTick(v).length * CHAR_W), 0);
+/** The widest of the labels. */
+const widest = (labels: readonly string[]) => labels.reduce((w, s) => Math.max(w, s.length * CHAR_W), 0);
 
 /** An axis's ink when several share the plot: its first trace's colour, as the plot's axes are. */
 function axisInk(fig: SvgFigure, axis: number, inks: SvgInks): string {

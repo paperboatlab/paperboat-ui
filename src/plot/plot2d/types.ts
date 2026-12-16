@@ -126,7 +126,12 @@ export type HoverReadout = {
   snapX?: number;
   snapY?: number;
   label?: string;
+  /** How much each axis showed there: its readout's digits. */
+  spans?: AxisSpans;
 };
+
+/** The range each axis shows, end to end. */
+export type AxisSpans = { x?: number; y?: number; y2?: number };
 
 /** The view the user has panned or zoomed to, an axis at a time; null is the axis at Home. */
 export type ViewLimitsRef = { x: [number, number] | null; y: [number, number] | null; y2: [number, number] | null };

@@ -23,10 +23,9 @@ import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
-import { drawableX, laneRange, laneTicks, yScaleRange } from "../scope/interact.ts";
-import { formatNumber } from "../values/format.ts";
+import { drawableX, laneRange, yScaleRange } from "../scope/interact.ts";
 import { type Held, heldWidth, X_SLACK, xEdge, Y_SLACK, yGutter } from "./core/gutter.ts";
-import { applyBoxZoom, cursorBind, drawXCursors, formatCoord } from "./core/interact.ts";
+import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, readCoord } from "./core/interact.ts";
 import { isCopyPicture, plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
 import { usePlotPointer } from "./core/pointer.ts";
@@ -56,6 +55,7 @@ import {
   drawTrigger,
   drawUnits,
   type Inks,
+  laneLabels,
   pathOf,
   strokeOnly,
   timePaths,
@@ -66,7 +66,7 @@ import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
 import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
 import { convert } from "./resultsplot/units.ts";
 import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
-import { formatTick } from "./ticks.ts";
+import { localTick, tickLabels, tickSpace, tickText } from "./ticks.ts";
 
 /** A file the plot shows: read results (or a live run), with what its chip says. */
 export type ResultsPlotFile = { results: ResultsInput; label?: string };
@@ -483,7 +483,9 @@ export function ResultsPlot({
     const font = `${screen ? 11 : 10}px ${ink.font}`;
     // A screen's grid is dotted, as an oscilloscope's graticule.
     const gridLine = grid ? { stroke: ink.line, width: 1, ...(screen ? { dash: [2, 4] } : {}) } : { show: false };
-    const fmt = (_u: uPlot, splits: number[]) => splits.map(formatTick);
+    // A screen writes its numbers as uPlot does; neighbouring ticks never read the same on either.
+    const written = screen ? localTick : tickText;
+    const fmt = (_u: uPlot, splits: number[]) => tickLabels(splits, written);
     const yAxisSize = screen?.small ? 36 : Y_AXIS;
     rooms.current.clear();
     const axis = (
@@ -502,8 +504,16 @@ export function ResultsPlot({
       size: side === 2 ? 22 : yGutter(roomOf(scale, Y_SLACK), yAxisSize, font, 6, labels),
       gap: 4,
       // Round time ticks with room between them (the mockup's 0 … 5 s), the y axes' a little closer; a screen keeps
-      // uPlot's own ticks.
-      ...(screen ? {} : { space: side === 2 ? 64 : 36, values: fmt }),
+      // uPlot's own spacing.
+      values: fmt,
+      ...(side === 2
+        ? {
+            space: (_u: uPlot, _i: number, min: number, max: number, length: number) =>
+              tickSpace(min, max, length, screen ? 50 : 64, written),
+          }
+        : screen
+          ? {}
+          : { space: 36 }),
     });
     const xr = (): Range => {
       if (mode === "xy") return extentOf(...(xyRef.current ?? []).map((p) => p.data.x)) ?? [0, 1];
@@ -554,8 +564,8 @@ export function ResultsPlot({
       scales[a.scale] = { range: yRange(k, a.scale, a.unit), ...(ylog && !laned ? { distr: 3 } : {}) };
       if (laned) {
         // the lanes' one axis: its width holds the labels drawLanes writes
-        const written = () => bands.current.flatMap(([lo, hi]) => laneTicks(lo, hi).map((v) => formatNumber(v)));
-        if (!k) yAxes.push({ ...axis(a.scale, 3, false, written), splits: () => [] });
+        const inLanes = () => bands.current.flatMap(([lo, hi]) => laneLabels(lo, hi).labels);
+        if (!k) yAxes.push({ ...axis(a.scale, 3, false, inLanes), splits: () => [] });
       } else yAxes.push(axis(a.scale, a.side === "left" ? 3 : 1, k === 0, screen ? undefined : () => [a.unit]));
     });
     // Every trace in x–y and fft is on the first scale: one unit (or dB) up the side.
@@ -1095,6 +1105,12 @@ function extentOf(...arrays: (ArrayLike<number> | undefined)[]): Range | null {
   return lo <= hi ? [lo, hi] : null;
 }
 
+/** The range a scale of the plot shows. */
+const spanOf = (plot: uPlot | null, scale: string) => {
+  const s = plot?.scales[scale];
+  return s?.min != null && s.max != null ? s.max - s.min : undefined;
+};
+
 const signed = (x: number) => `${x >= 0 ? "+" : "−"}${formatCoord(Math.abs(x))}`;
 
 /** The cursors' deltas, beside B (the mockup's box): Δt, then each trace's Δ in its unit. */
@@ -1154,7 +1170,7 @@ function HoverBox({
       aria-label="Readout"
     >
       <div>
-        <span>t</span> {formatCoord(hover.x)} s
+        <span>t</span> {readCoord(hover.x, spanOf(plot, "x"))} s
       </div>
       {drawn.map((d) => {
         const y = shownAt(d, hover.x, end);
@@ -1162,7 +1178,7 @@ function HoverBox({
           <div key={d.trace.key}>
             <i className="pb-results-swatch" style={{ borderColor: seriesColor(d.slot) }} />
             <span>{d.trace.file ? `${d.trace.column} (${d.trace.file + 1})` : d.trace.column}</span>{" "}
-            {y === null ? "–" : `${formatCoord(y)} ${d.unit}`}
+            {y === null ? "–" : `${readCoord(y, spanOf(plot, d.scale))} ${d.unit}`}
           </div>
         );
       })}

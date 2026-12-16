@@ -2,7 +2,7 @@
 // the point it snapped to, and a pinned point with its x, y (and z) label.
 import type uPlot from "uplot";
 import { token } from "../../theme/drawTokens.ts";
-import { drawCrosshair, formatCoord } from "../core/interact.ts";
+import { drawCrosshair, formatCoord, readCoord } from "../core/interact.ts";
 import type { HoverReadout, PlotAxes } from "./types.ts";
 
 /** The colours the figure draws in, from its paper. */
@@ -80,8 +80,8 @@ export function drawPin(u: uPlot, pin: HoverReadout, ink: PlotInks, dpr: number)
   ctx.lineWidth = 1.75 * dpr;
   ctx.stroke();
 
-  const xStr = formatCoord(pinX);
-  const yStr = formatCoord(pinY);
+  const xStr = readCoord(pinX, pin.spans?.x);
+  const yStr = readCoord(pinY, pin.spans?.y);
   const labelText = pin.z !== undefined ? `x=${xStr}  y=${yStr}  z=${formatCoord(pin.z)}` : `x=${xStr}  y=${yStr}`;
   ctx.font = `500 ${10 * dpr}px ${token("--font-mono", "ui-monospace, monospace")}`;
   const padX = 5 * dpr;

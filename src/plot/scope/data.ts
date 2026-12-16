@@ -7,6 +7,17 @@ import type { ScopeChannel } from "./types.ts";
 /** A channel shown, and k, its place in the Scope's channels (its colour and dash). */
 export type Shown = { c: ScopeChannel; k: number };
 
+/** How far a channel's values reach, end to end: the digits its readout at a cursor needs. */
+export function valueSpan(values: ArrayLike<number>): number | undefined {
+  let lo = Infinity,
+    hi = -Infinity;
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] < lo) lo = values[i];
+    if (values[i] > hi) hi = values[i];
+  }
+  return hi > lo ? hi - lo : undefined;
+}
+
 /** The first and last time over the shown channels; null before the first sample. */
 export function channelBounds(shown: readonly Shown[]): [number, number] | null {
   let t0 = Infinity,
