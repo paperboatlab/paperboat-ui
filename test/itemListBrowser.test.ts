@@ -362,6 +362,32 @@ test("Alt ↑ ↓ moves the row and the focus goes with it, whatever the ids are
   }
 });
 
+test("the focus ring is the keys': a mouse drag keeps the focus without it, Alt ↑ ↓ shows it", options, async () => {
+  /** The row with the focus, by name, and its ring. */
+  const held = () =>
+    ev<string>(
+      "((a) => `${a.querySelector('b').textContent} ${getComputedStyle(a).outlineStyle}`)(document.activeElement)",
+    );
+  for (const list of ["layers", "places"]) {
+    await open(list);
+    const id = async (name: string) => (list === "places" ? String((await order()).split(" ").indexOf(name)) : name);
+    await click(await id("b"));
+    await page.key("ArrowDown", ALT);
+    assert.equal(await held(), "b solid", `${list}: after a key, though the mouse put the focus there`);
+    // a row that has the ring loses it to a drag, down and up: the page moves it, or moves the others round it
+    for (const [to, past, after] of [
+      ["d", 6, "a c d b e"],
+      ["c", -6, "a b c d e"],
+    ] as const) {
+      await drag(await id("b"), (await apart(await id("b"), await id(to))) + past);
+      assert.equal(await order(), after, list);
+      assert.equal(await held(), "b none", `${list}: after a drag to ${to}`);
+      await page.key(past > 0 ? "ArrowUp" : "ArrowDown", ALT);
+      assert.equal(await held(), "b solid", `${list}: and a key shows it again`);
+    }
+  }
+});
+
 test("folded items open and close by pointer and keys", options, async () => {
   await open("marks");
   const shownRows = () =>

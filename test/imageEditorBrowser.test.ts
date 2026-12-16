@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { type Chromium, CTRL, ALT, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 // The image editor in Chromium (test/imageEditor.page.tsx: a 3000 × 2000 picture, left half red, right half blue): a pen
 // stroke drawn with the pointer is in the saved picture's pixels, where it was drawn, at the picture's full resolution;
@@ -627,3 +627,83 @@ test("a row dragged in the marks list draws the mark in that place, and one Undo
   await sleep(100);
   assert.equal(await names(), "Box,Number,Arrow", "one step of Undo");
 });
+
+test(
+  "several marks dragged at once keep their order and stay chosen; only Alt ↑ ↓ rings the row",
+  options,
+  async () => {
+    await open();
+    await page.resize(1280, 760);
+    await tool("Box");
+    await draw([
+      [0.1, 0.1],
+      [0.3, 0.3],
+    ]);
+    await tool("Number");
+    await draw([[0.5, 0.5]]);
+    await tool("Arrow");
+    await draw([
+      [0.6, 0.6],
+      [0.8, 0.8],
+    ]);
+    await tool("Redact");
+    await draw([
+      [0.1, 0.6],
+      [0.3, 0.8],
+    ]);
+    await tool("Select");
+    const names = () =>
+      page.ev<string>(`[...document.querySelectorAll(".shot-mark b")].map((b) => b.textContent).join()`);
+    const chosen = () =>
+      page.ev<string>(
+        `[...document.querySelectorAll('.shot-mark[aria-selected="true"] b')].map((b) => b.textContent).join()`,
+      );
+    /** The row with the focus, by name, and its ring. */
+    const held = () =>
+      page.ev<string>(
+        "((a) => `${a.querySelector('b')?.textContent} ${getComputedStyle(a).outlineStyle}`)(document.activeElement)",
+      );
+    const at = (i: number) =>
+      page.ev<[number, number]>(
+        `(() => { const r = document.querySelectorAll(".shot-mark .item-row-name")[${i}].getBoundingClientRect(); return [r.x + 4, r.y + r.height / 2]; })()`,
+      );
+    const mouse = (type: string, x: number, y: number, modifiers = 0) =>
+      page.send("Input.dispatchMouseEvent", { type, x, y, modifiers, button: "left", buttons: 1, clickCount: 1 });
+    const click = async (i: number, modifiers = 0) => {
+      await page.settle();
+      const [x, y] = await at(i);
+      await mouse("mousePressed", x, y, modifiers);
+      await mouse("mouseReleased", x, y, modifiers);
+    };
+    /** Drags row `i` by its name to a little past the middle of row `j`. */
+    const drag = async (i: number, j: number) => {
+      await page.settle();
+      const [[x, from], [, to]] = [await at(i), await at(j)];
+      const end = to + Math.sign(j - i) * 12;
+      await mouse("mousePressed", x, from);
+      for (let n = 1; n <= 8; n++) await mouse("mouseMoved", x, from + ((end - from) * n) / 8);
+      await mouse("mouseReleased", x, end);
+      await page.settle();
+    };
+    assert.equal(await names(), "Box,Number,Arrow,Redact");
+    await click(0);
+    await click(2, CTRL);
+    assert.equal(await chosen(), "Box,Arrow");
+
+    await drag(0, 3);
+    assert.equal(await names(), "Number,Redact,Box,Arrow", "both went, in their order");
+    assert.equal(await chosen(), "Box,Arrow", "and stay chosen");
+    assert.equal(await held(), "Box none", "the row taken hold of has the focus, without a ring");
+
+    await page.key("ArrowUp", ALT);
+    await sleep(100);
+    assert.equal(await names(), "Number,Box,Arrow,Redact");
+    assert.equal(await chosen(), "Box,Arrow");
+    assert.equal(await held(), "Box solid", "a move by a key shows where it is");
+
+    await drag(2, 0);
+    assert.equal(await names(), "Box,Arrow,Number,Redact");
+    assert.equal(await chosen(), "Box,Arrow");
+    assert.equal(await held(), "Arrow none", "a drag takes the ring away again");
+  },
+);
