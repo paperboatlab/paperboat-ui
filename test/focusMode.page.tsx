@@ -3,12 +3,13 @@
 // Figure beside it in a Split and the Console below), at sizes that aren't the defaults and with the Workspace
 // collapsed to its slim bar. The script is the kit's Editor with `?keys=standard|vim|helix`, its app keys binding Ctrl
 // Shift F, Ctrl Shift Enter (Malachite's Run all cells), Ctrl Enter and Shift Enter as an app might, and its registry Find (Ctrl F)
-// and a command still bound to Ctrl Shift F (window.swallowed lists what reached them). `?theme=dark`.
+// and a command still bound to Ctrl Shift F (window.swallowed lists what reached them). `?theme=dark`. `?workspace` opens the Workspace. `?tabs=8` puts
+// that many open tabs above the Split, so the strip scrolls (the fifth shows).
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { DEFAULT_EDITOR_SETTINGS, Editor, languageFor } from "../src/editor/index.ts";
+import { DEFAULT_EDITOR_SETTINGS, Editor, EditorTabs, languageFor } from "../src/editor/index.ts";
 import {
   focusCommand,
   MenuBar,
@@ -28,11 +29,13 @@ const w = window as unknown as { swallowed: string[]; focusOn: boolean };
 w.swallowed = [];
 const text =
   '# fit the tank\'s level to a first-order step\nusing JulixPlot\n\nτ, k = 4.2, 0.8\nt = 0:0.1:20\ny = k .* (1 .- exp.(-t ./ τ))\n\nfigure()\nplot(t, y; label = "level")\n';
+const tabCount = Number(q.get("tabs") ?? 0);
+const openTabs = Array.from({ length: tabCount }, (_, i) => ({ id: `notes/script-number-${i + 1}.jl` }));
 type Side = "l" | "f" | "b" | "r";
 
 function Page() {
   useTheme(dark ? "dark" : "light");
-  const [hidden, setHidden] = useState<Record<Side, boolean>>({ l: false, f: false, b: false, r: true });
+  const [hidden, setHidden] = useState<Record<Side, boolean>>({ l: false, f: false, b: false, r: !q.has("workspace") });
   const focus = useFocusMode({
     hidden,
     onHidden: (h) => setHidden(h as Record<Side, boolean>),
@@ -124,8 +127,10 @@ function Page() {
             <br />
             data.csv
           </p>
+          <input aria-label="Filter files" />
         </Panel>
         <div className="bay" style={{ flex: 1, display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
+          {tabCount > 0 && <EditorTabs tabs={openTabs} current={openTabs[4].id} onShow={() => {}} onClose={() => {}} />}
           <Split
             sized="end"
             size={hidden.f ? 38 : figW}
@@ -188,6 +193,7 @@ function Page() {
           </Split>
           <Panel name="Console" side="bottom" hidden={hidden.b} onHidden={(h) => toggle("b", h)} className="con">
             <p className="fig">julia&gt; include("fit.jl")</p>
+            <input aria-label="Expression" />
           </Panel>
         </div>
         <Panel
@@ -199,6 +205,7 @@ function Page() {
           icon="a-variables"
         >
           <p className="fig">τ = 4.2</p>
+          <input aria-label="Filter variables" />
         </Panel>
       </main>
     </div>

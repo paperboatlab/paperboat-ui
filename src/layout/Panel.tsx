@@ -214,21 +214,24 @@ export function Panel({
       back?.focus({ preventScroll: true });
     };
   }, [over]);
-  // a docked side panel that hides (its key, the app's Ctrl B) with the focus inside it goes inert, and the focus would
-  // drop to the page's body, where the arrows and Enter do nothing (malachite#255): it goes to the main view, and comes
-  // back to where it was when the panel is shown again
+  // a docked panel, at a side or the bottom, that hides (its key, the app's Ctrl B, focus mode) with the focus inside it
+  // goes inert, and the focus would drop to the page's body, where the arrows and Enter do nothing (malachite#255,
+  // julix#153): it goes to the main view, and comes back to where it was when the panel is shown again
   const held = useRef<HTMLElement | null>(null); // what had the focus in the panel
   const moved = useRef<HTMLElement | null>(null); // where it went when the panel hid
   const wasHidden = useRef(hidden);
+  // what hides with the panel: all of a side panel (its slim bar is the show key), the body of a bottom one (its head stays)
+  const goes = (n: Node | null) =>
+    !!n && !!(side === "bottom" ? box.current?.querySelector(":scope > .panel-body") : box.current)?.contains(n);
   useEffect(() => {
     const was = wasHidden.current;
     wasHidden.current = hidden;
-    if (hidden === was || over || !box.current || !side || side === "bottom") return;
+    if (hidden === was || over || !box.current || !side) return;
     const now = document.activeElement,
       at = held.current;
     if (hidden) {
       // (an inert panel's focus is dropped at the browser's next focus fix-up: it may still be on the panel's key here)
-      if (!at?.isConnected || !(!now || now === document.body || box.current.contains(now))) return;
+      if (!at?.isConnected || !(!now || now === document.body || goes(now))) return;
       const main = mainViewOf(box.current);
       const target = main && focusTarget(main);
       if (!target) return;
@@ -277,10 +280,17 @@ export function Panel({
   if (side === "bottom")
     return (
       <section
+        ref={box}
         className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`}
         aria-label={name}
         data-help={help}
         data-focus={focus || undefined}
+        onFocusCapture={(e) => {
+          if (goes(e.target as Node)) held.current = e.target as HTMLElement;
+        }}
+        onBlur={(e) => {
+          if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) held.current = null;
+        }}
       >
         {body}
       </section>
