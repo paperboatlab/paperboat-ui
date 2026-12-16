@@ -30,6 +30,7 @@
 @import "./controls/color.css";
 @import "./theme/themeTransition.css";
 @import "./settings/openArt.css";
+@import "./preview/preview.css";
 @import "./layout/split.css";
 
 @font-face {

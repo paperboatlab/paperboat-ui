@@ -163,6 +163,32 @@ openAnywhere(path, {
   setting says; `AppSwitcher` hands that to `onFile`.
 - Without `click`, another app's file goes to its app.
 
+### In a floating window
+
+An app that isn't made to show text makes a different one call, and gets the window that shows the file too:
+
+```tsx
+import { useFilePreview } from "@paperboatlab/ui/preview";
+
+const preview = useFilePreview({
+  apps, self: "simplicial", settings, openIn, before, failed, // settings: the app's shared settings, as it holds them
+  here: openFile,                                            // a file this app's own manifest names
+  read: (path, signal) => fetch(fileUrl(path), { signal }),  // a file of the workspace, from the app's server
+});
+
+<HubFiles onOpen={preview.open} … />              // the card stays open beside the window
+<AppSwitcher onFile={preview.open} … />           // names the app, so goes there
+{preview.window}                                  // once, anywhere in the page
+```
+
+- `open(path)` does what `openAnywhere` would with `settings.otherFiles`, and also shows a file no app owns. It returns
+  true when the file is in the window. Pass `originOf` for `.pbr` files, as to `openAnywhere`.
+- A side panel's `FileTree` calls `preview.open(entry.path)` from `actions.onOpen`. The arrows through the list that
+  asked swap what the window shows.
+- The window sits in the middle of `.bay` (or `[data-main]`, `[data-focus]`), beside `HubFiles`' card. A press there
+  closes it; the bar, side panels, rails and the run notch don't. An app passes nothing for this.
+- `OpenInKey` is the window's Open in key, for a bar above another app's file elsewhere.
+
 ## Results files (`.pbr`)
 
 A run's results, and any later kind of Paperboat file, are a Paperboat container: a zip of plain text with a

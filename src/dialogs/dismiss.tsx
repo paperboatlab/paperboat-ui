@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { dismissOnEscape, dismissOnPress, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
+import { dismissOnEscape, dismissOnPress, layerAt, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
 
 const layers: DismissLayer[] = [];
 let listening = false;
@@ -43,11 +43,13 @@ export function useDismiss(
   ref: RefObject<HTMLElement | null>,
   onClose: (reason: "outside" | "escape") => void,
   // biome-ignore lint/suspicious/noShadowRestrictedNames: `escape` is the option's public name; the global is never used here
-  { enabled = true, outside = true, escape = true, triggerRef }: DismissOptions = {},
+  { enabled = true, outside = true, escape = true, triggerRef, counts, over, under = false }: DismissOptions = {},
 ) {
   const close = useRef(onClose);
+  const counted = useRef(counts);
   useLayoutEffect(() => {
     close.current = onClose;
+    counted.current = counts;
   });
 
   useEffect(() => {
@@ -59,16 +61,18 @@ export function useDismiss(
       trigger: triggerRef ? within(triggerRef) : undefined,
       outside,
       escape,
+      over,
+      counts: (target) => counted.current?.(target) ?? true,
       close: (reason) => close.current(reason),
     };
-    layers.push(layer);
+    layers.splice(layerAt(layers, under), 0, layer);
     listen();
     return () => {
       const i = layers.indexOf(layer);
       if (i >= 0) layers.splice(i, 1);
       if (!layers.length) unlisten();
     };
-  }, [enabled, ref, triggerRef, outside, escape]);
+  }, [enabled, ref, triggerRef, outside, escape, over, under]);
 }
 
 /** The key a window opens on: the primary one, else its first action that isn't red (a confirm of a danger key opens

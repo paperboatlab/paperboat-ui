@@ -24,6 +24,45 @@ export function useCloseGuard(guard: Guard) {
   useEffect(() => register?.((close) => latest.current(close)), [register]);
 }
 
+/** The head of a Dialog, and of the file preview's window (FilePreview.tsx): what it is about, the title, short facts,
+ *  what the title needs said beside it (`children`), and at the far end `aside` and the ×. */
+export function DialogHead({
+  icon,
+  title,
+  tags = [],
+  children,
+  aside,
+  closeLabel = "Close",
+  onClose,
+}: {
+  icon?: ReactNode;
+  title: string;
+  tags?: (string | false | undefined | null)[];
+  children?: ReactNode;
+  aside?: ReactNode;
+  closeLabel?: string;
+  /** Without it, no ×. */
+  onClose?: () => void;
+}) {
+  return (
+    <header className="dialog-head">
+      {icon}
+      <h2 dir="auto">{title}</h2>
+      {tags
+        .filter((t): t is string => !!t)
+        .map((t) => (
+          <span key={t} className="tag">
+            {t}
+          </span>
+        ))}
+      {children}
+      <span className="grow" />
+      {aside}
+      {onClose && <RemoveKey label={closeLabel} onClick={onClose} />}
+    </header>
+  );
+}
+
 export function Dialog({
   help,
   title,
@@ -99,20 +138,13 @@ export function Dialog({
         aria-label={title}
         data-help={id}
       >
-        <header className="dialog-head">
-          {icon}
-          <h2>{title}</h2>
-          {tags
-            .filter((t): t is string => !!t)
-            .map((t) => (
-              <span key={t} className="tag">
-                {t}
-              </span>
-            ))}
-          <span className="grow" />
-          {aside && <small className="dialog-aside">{aside}</small>}
-          {!wait && <RemoveKey label="Close" onClick={close} />}
-        </header>
+        <DialogHead
+          icon={icon}
+          title={title}
+          tags={tags}
+          aside={aside && <small className="dialog-aside">{aside}</small>}
+          onClose={wait ? undefined : close}
+        />
         <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
         {(actions || foot) && (
           <div className="dialog-actions">
