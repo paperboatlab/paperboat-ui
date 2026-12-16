@@ -107,7 +107,10 @@ export const ENGINE_MESSAGES = [
     from: "page",
     title: "Couldn't download the {runtime} runtime",
     detail: "{error} · Check the network, then try again",
-    params: { runtime: "the runtime and its version (Julia 1.11.9)", error: "the engine's last line" },
+    params: {
+      runtime: "the runtime and its version (Julia 1.11.9)",
+      error: "why: that the download server can't be reached, else the end of the engine's last line",
+    },
     meaning:
       "The runtime's image didn't come down. It is never run on this computer's own program instead behind your back.",
     fix: "Check the network connection, then start it again; the download goes on from what came.",

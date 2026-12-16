@@ -8,7 +8,14 @@ import { createEngineNotices, engineEventOf, runtimeTitle, type EngineEvent } fr
 import type { ToastNews } from "../src/feedback/toastModel.ts";
 
 type Shown = ToastNews & { id: number };
-function rig(options: { app?: string; mac?: boolean; make?: () => Promise<unknown> } = {}) {
+function rig(
+  options: {
+    app?: string;
+    mac?: boolean;
+    make?: () => Promise<unknown>;
+    retry?: (runtime: string) => (() => unknown) | undefined;
+  } = {},
+) {
   const shown: Shown[] = [];
   const dismissed: number[] = [];
   const notices = createEngineNotices(
@@ -16,6 +23,7 @@ function rig(options: { app?: string; mac?: boolean; make?: () => Promise<unknow
       show: (t) => void shown.push(t),
       dismiss: (id) => void dismissed.push(id),
       makeMachine: options.make,
+      retry: options.retry,
       app: options.app,
       mac: options.mac ?? true,
       progressMs: 0,
@@ -23,7 +31,7 @@ function rig(options: { app?: string; mac?: boolean; make?: () => Promise<unknow
     new Set(),
   );
   const say = (event: string, rest: Record<string, unknown> = {}) => notices.handle({ event, ...rest });
-  return { shown, dismissed, say, last: () => shown[shown.length - 1] };
+  return { shown, dismissed, say, said: notices.said, last: () => shown[shown.length - 1] };
 }
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
@@ -144,6 +152,57 @@ test("a failed download, an emulated runtime, packages for the host only", () =>
     ["failed", "warning", "warning"],
   );
   assert.equal(r.last().detail, "numpy was added for sessions natively");
+});
+
+// paperboat-ui#444: one failed download is one toast, in plain words, gone once it is over.
+const NO_HOST =
+  'Error: unable to copy from source docker://julia@sha256:9c1a: initializing source docker://julia@sha256:9c1a: pinging container registry registry-1.docker.io: Get "https://registry-1.docker.io/v2/": dial tcp: lookup registry-1.docker.io: no such host';
+const DENIED =
+  "Error: unable to copy from source docker://julia@sha256:9c1a: initializing image source: reading manifest: unauthorized: access to the resource is denied";
+
+test("a failed download says why in plain words: no server reached, else the cause at the line's end", () => {
+  const r = rig();
+  r.say("runtime.pull_failed", { runtime: "julia@1.11.9", error: NO_HOST });
+  assert.equal(r.last().detail, "The download server can't be reached · Check the network, then try again");
+  r.say("runtime.pull_failed", { runtime: "julia@1.11.9", error: DENIED });
+  assert.equal(r.last().detail, "unauthorized: access to the resource is denied · Check the network, then try again");
+});
+
+test("said: the app's own toast of the same failure is left out, and of no other", () => {
+  const r = rig();
+  const failure = `pull of docker.io/library/julia@sha256:9c1a failed: ${NO_HOST}`;
+  assert.equal(r.said(failure), false, "not said yet: the app says it");
+  r.say("runtime.pull_failed", { runtime: "julia@1.11.9", error: NO_HOST });
+  assert.equal(r.said(failure), true);
+  assert.equal(r.said("paperboatd isn't installed"), false);
+  assert.equal(r.said(`pull of docker.io/library/python@sha256:1f failed: ${DENIED}`), false);
+});
+
+test("the toast goes when the download begins again or the runtime starts, not another's", () => {
+  for (const over of ["runtime.pulling", "runtime.pulled", "runtime.started"]) {
+    const r = rig({ mac: false });
+    r.say("runtime.pull_failed", { runtime: "julia@1.11.9", error: NO_HOST });
+    const id = r.last().id;
+    r.say(over, { runtime: "python@3.13" });
+    assert.deepEqual(r.dismissed, [], `${over} of another runtime`);
+    r.say(over, { runtime: "julia@1.11.9" });
+    assert.deepEqual(r.dismissed, [id], over);
+    assert.equal(r.said(`pull of x failed: ${NO_HOST}`), false, "over");
+  }
+});
+
+test("an app that can start it again gives the toast a Retry key, for its own runtime only", () => {
+  let again = 0;
+  const r = rig({ retry: (runtime) => (runtime.startsWith("julia@") ? () => again++ : undefined) });
+  r.say("runtime.pull_failed", { runtime: "julia@1.11.9", error: NO_HOST });
+  assert.deepEqual(
+    r.last().actions?.map((a) => a.label),
+    ["Retry"],
+  );
+  r.last().actions?.[0].run();
+  assert.equal(again, 1);
+  r.say("runtime.pull_failed", { runtime: "python@3.13", error: NO_HOST });
+  assert.equal(r.last().actions, undefined);
 });
 
 test("every engine message is in the kit's catalogue with its words and fix", () => {
