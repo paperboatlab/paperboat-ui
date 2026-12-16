@@ -80,15 +80,26 @@ const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) :
 const where = (p: string) => (dirOf(p) ? `${dirOf(p)}/` : "the root");
 const count = (n: number, what = "file") => `${n} ${what}${n === 1 ? "" : "s"}`;
 
-// Rows deleted together (the tree's Delete with several chosen, paperboat-ui#440) are one step, with one toast whose
-// Undo brings them all back. An app still moves one entry at a time and records a step for each: the tree says which
-// rows go together, and the stack joins their steps as they come.
-let together: { rows: Set<string>; step?: FileStep & { kind: "trash" }; until: number } | null = null;
+// Rows deleted together (the tree's Delete with several chosen, paperboat-ui#440), or dragged together (#476), are one
+// step, with one toast whose Undo brings them all back. An app still moves one entry at a time and records a step for
+// each: the tree says which rows go together, and the stack joins their steps as they come.
+type Joinable = FileStep & { kind: "trash" | "move" };
+let together: { kind: Joinable["kind"]; rows: Set<string>; step?: Joinable; until: number } | null = null;
 
+const gather = (kind: Joinable["kind"], rows: readonly string[], now: number) => {
+  together = rows.length > 1 ? { kind, rows: new Set(rows), until: now + 60_000 } : null;
+};
 /** The rows about to go to the trash at once; fewer than two end it. */
-export function trashTogether(rows: readonly string[], now = Date.now()) {
-  together = rows.length > 1 ? { rows: new Set(rows), until: now + 60_000 } : null;
-}
+export const trashTogether = (rows: readonly string[], now = Date.now()) => gather("trash", rows, now);
+/** The rows about to move at once; fewer than two end it. */
+export const moveTogether = (rows: readonly string[], now = Date.now()) => gather("move", rows, now);
+
+type Carried = (FileStep & { kind: "move" })["carried"];
+/** What two moves carried besides, as one. */
+const both = (a: Carried, b: Carried): Carried =>
+  a && b
+    ? { moved: [...(a.moved ?? []), ...(b.moved ?? [])], copied: [...(a.copied ?? []), ...(b.copied ?? [])] }
+    : (a ?? b);
 
 /** A tree row's path and a step's: the same, or the row's from the disk's root (Articula) and the step's from the
  *  folder's. */
@@ -240,11 +251,13 @@ export class FileHistory {
   // the steps joined into an earlier one: their toast is that one's
   private joined = new WeakMap<FileStep, FileStep>();
 
-  /** A trash step of rows deleted together: the first is recorded as usual, the rest go into it (true). */
+  /** A step of rows deleted or moved together: the first is recorded as usual, the rest go into it (true). */
   private join(step: FileStep) {
     const group = together;
-    if (!group || step.kind !== "trash" || Date.now() > group.until) return false;
-    const rows = step.items.map((t) => [...group.rows].find((row) => sameFile(row, t.path)));
+    if (!group || (step.kind !== "trash" && step.kind !== "move") || step.kind !== group.kind) return false;
+    if (Date.now() > group.until) return false;
+    const paths = step.kind === "move" ? step.items.map((m) => m.from) : step.items.map((t) => t.path);
+    const rows = paths.map((path) => [...group.rows].find((row) => sameFile(row, path)));
     if (rows.some((row) => row === undefined)) return false;
     for (const row of rows) group.rows.delete(row!);
     const into = group.step;
@@ -252,7 +265,11 @@ export class FileHistory {
       group.step = step;
       return false;
     }
-    into.items.push(...step.items);
+    if (into.kind === "trash" && step.kind === "trash") into.items.push(...step.items);
+    else if (into.kind === "move" && step.kind === "move") {
+      into.items.push(...step.items);
+      into.carried = both(into.carried, step.carried);
+    }
     this.joined.set(step, into);
     this.changed();
     return true;
@@ -497,12 +514,13 @@ export class FileHistory {
           });
         }
         break;
-      case "move":
+      case "move": {
+        let again: Carried; // what this redo carried, over all its files
         for (const m of step.items) {
           const had = { expect: m.expect, carried: step.carried },
             r = await ops.move(m.from, m.to, m.expect);
           m.expect = r ? r.expect : undefined;
-          if (r && r.carried) step.carried = r.carried; // the server carries again what goes with it
+          if (r?.carried) step.carried = again = both(again, r.carried); // the server carries again what goes with it
           f?.moved?.(m.from, m.to);
           done.push(async () => {
             // what it carried this time goes back first, then the file
@@ -515,6 +533,7 @@ export class FileHistory {
           });
         }
         break;
+      }
       case "trash":
         for (const t of step.items) {
           const was = t.id,

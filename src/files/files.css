@@ -23,6 +23,19 @@
    space at the cut ends the head and would be dropped ("script (2).jl" read "script(2).jl") */
 .nm-head { display: inline-block; vertical-align: top; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .nm-tail { display: inline-block; vertical-align: top; white-space: pre; }
+/* a joined row's names (paperboat-ui#476), each its own target the row's height. A drop and the menu mark the one they
+   are for with the tree's drop box; the keys' one has the focus ring, and a hovered one is underlined. */
+.file-row .pb-join { align-self: stretch; line-height: 26px; margin-left: -4px; padding-left: 4px; }
+.pb-join-name { display: inline-block; padding: 0 2px; }
+.pb-join-name:first-child { margin-left: -2px; }
+.pb-join-text { margin: 0 -2px; padding: 2px; border-radius: 4px; }
+.pb-join-name:hover .pb-join-text { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.file-row .pb-join-name:is(.drop-target, .menu-for) .pb-join-text { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line-ink); }
+.file-row:focus-visible .pb-join-name.at .pb-join-text,
+.file-row:focus .pb-join-name.up .pb-join-text {
+  outline: 2px solid var(--focus); outline-offset: -1px;
+}
+.pb-files-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* a folder's own icon (FileEntry.icon, paperboat-ui#358): an emoji where the folder icon goes, at 16 px */
 .file-emoji { font: 16px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; width: 16px; height: 16px; display: inline-grid; place-items: center; overflow: visible; }
 .file-row { position: relative; }
