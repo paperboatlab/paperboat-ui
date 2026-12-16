@@ -1,6 +1,7 @@
 // The page ticksBrowser.test.ts drives, with values where four figures can't tell ticks apart: a Plot2D, a ResultsPlot,
 // the Scope with one unit and in lanes, a Scatter, a heat figure and a colour bar, and a live plot that window.show(n)
-// grows. window.repeats() lists the labels a canvas's last drawing (or the DOM) wrote at two places along one axis.
+// grows. window.repeats() lists the labels a canvas's last drawing (or the DOM) wrote at two places along one axis, and
+// window.touching() the x labels drawn into each other.
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -17,6 +18,7 @@ import { ScopeSource } from "../../src/plot/scope/source.ts";
 const page = window as unknown as {
   show: (n: number) => void;
   repeats: () => string[];
+  touching: () => string[];
   written: () => number;
   clear: () => void;
   errors: string[];
@@ -25,7 +27,7 @@ page.errors = [];
 window.addEventListener("error", (e) => page.errors.push(`${e.message} ${e.error?.stack ?? ""}`));
 
 // each label with the line it is on (a y axis: its x; an x axis: its y) and its place along it
-let log: { canvas: HTMLCanvasElement; line: string; text: string; at: number }[] = [];
+let log: { canvas: HTMLCanvasElement; line: string; text: string; at: number; half: number }[] = [];
 const fillText = CanvasRenderingContext2D.prototype.fillText;
 const clearRect = CanvasRenderingContext2D.prototype.clearRect;
 CanvasRenderingContext2D.prototype.clearRect = function (x, y, w, h) {
@@ -37,7 +39,7 @@ CanvasRenderingContext2D.prototype.fillText = function (text, x, y, max) {
   if (/\d/.test(text)) {
     const up = this.textAlign === "right" || this.textAlign === "end";
     const line = `${plot} ${up ? `y ${Math.round(x)}` : `x ${Math.round(y)}`}`;
-    log.push({ canvas: this.canvas, line, text, at: up ? y : x });
+    log.push({ canvas: this.canvas, line, text, at: up ? y : x, half: up ? 0 : this.measureText(text).width / 2 });
   }
   fillText.call(this, text, x, y, max);
 };
@@ -63,6 +65,14 @@ page.repeats = () => {
   }));
   return twice([...log, ...dom]);
 };
+page.touching = () =>
+  log.flatMap((a) =>
+    log
+      .filter(
+        (b) => a.half && b.canvas === a.canvas && b.line === a.line && b.at > a.at && b.at - b.half < a.at + a.half + 2,
+      )
+      .map((b) => `${a.line}: ${a.text} | ${b.text}`),
+  );
 page.written = () => log.length;
 page.clear = () => {
   log = [];
@@ -120,6 +130,9 @@ createRoot(document.getElementById("root")!).render(
       />
     </div>
     <div id="scatter" data-plot="scatter" style={{ ...box, position: "relative" }}>
+      <Scatter points={t.map((_, i) => [late[i], v[i]] as const)} />
+    </div>
+    <div id="narrow" data-plot="narrow" style={{ ...box, width: 300, position: "relative" }}>
       <Scatter points={t.map((_, i) => [late[i], v[i]] as const)} />
     </div>
     <div id="heat" style={{ ...box, height: 240 }}>

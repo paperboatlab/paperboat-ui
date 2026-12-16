@@ -3,7 +3,7 @@
 import { seriesColor } from "../theme/drawTokens.ts";
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
-import { heldWidth, Y_SLACK, yGutter } from "./core/gutter.ts";
+import { heldWidth, textWidth, Y_SLACK, yGutter } from "./core/gutter.ts";
 import { localTick, tickLabels, tickSpace } from "./ticks.ts";
 
 export type ScatterProps = {
@@ -26,8 +26,11 @@ export function Scatter({ points, color = seriesColor(0) }: ScatterProps) {
     const axis = { stroke: ink, font, grid, ticks: { show: false }, values };
     const x = {
       ...axis,
-      space: (_u: uPlot, _i: number, min: number, max: number, length: number) =>
-        tickSpace(min, max, length, 50, localTick),
+      // ticks far enough apart for their labels: one digit more than the ends have, as a step of 2.5 writes
+      space: (u: uPlot, _i: number, min: number, max: number, length: number) => {
+        const widest = textWidth(u.ctx, font, [`${localTick(min)}.5`, `${localTick(max)}.5`]);
+        return Math.max(tickSpace(min, max, length, 50, localTick), Math.min(widest + 8, length / 2));
+      },
     };
     const y = { ...axis, size: yGutter(heldWidth(Y_SLACK), 50, font, 8) };
     const plot = new uPlot(

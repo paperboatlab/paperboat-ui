@@ -14,6 +14,7 @@ test("neighbouring ticks never share a label", { skip: NO_CHROMIUM, timeout: 150
     await sleep(600);
     assert.ok((await c.ev<number>("written()")) > 40, "the labels were seen");
     assert.deepEqual(await c.ev("repeats()"), []);
+    assert.deepEqual(await c.ev("touching()"), []);
 
     // the pointer's readout: two places along x, two different times
     const read = async (selector: string, fx: number) => {
