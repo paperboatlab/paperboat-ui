@@ -1,6 +1,6 @@
 // The pointer every 2D plot shares (Plot2D, ResultsPlot and the Scope on it): a drag pans x and every y scale (or moves
-// cursor A or B, when it starts on one), a click pins the point under it, a move hovers (the crosshair and the
-// readout), and the wheel zooms about the pointer (Shift keeps x, Alt keeps y). On an instrument's screen (the Scope)
+// cursor A or B, when it starts on one), a click pins the point under it, a double-click goes Home, a move hovers (the
+// crosshair and the readout), and the wheel zooms about the pointer (Shift keeps x, Alt keeps y). On an instrument's screen (the Scope)
 // only Ctrl+wheel zooms, time alone (Shift+Ctrl, the value alone): a plain wheel scrolls the board. The box zoom tool's drag is
 // uPlot's own select box (`cursorBind`). A plot says which y scales it has and where a pan or zoom goes; it keeps its
 // own view.
@@ -41,6 +41,8 @@ export type PlotPointerOptions<H> = {
   sample: (u: uPlot, p: { x: number; y: number }) => H | null;
   /** The view moved (a pan, a zoom): the plot tells its listeners. */
   onView: () => void;
+  /** A double-click in the plot: back to the full view. */
+  onHome: () => void;
 };
 
 type Drag = {
@@ -57,6 +59,10 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
   const { plot, interactive } = o;
   const drag = useRef<Drag | null>(null);
   const clickStart = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  /** Where the button is down, and whether this press and the one before it were drags: two quick drags from one spot
+   * are a double-click to the browser, and must not undo themselves. */
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const dragged = useRef<[boolean, boolean]>([false, false]);
   const latest = useRef(o);
   latest.current = o;
 
@@ -68,8 +74,10 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
 
   const onPointerDown = (e: ReactPointerEvent) => {
     const u = plot.current;
-    if (!interactive || !u || e.button !== 0 || e.ctrlKey || e.metaKey || !(e.target as Element).closest(".u-over"))
-      return;
+    if (!interactive || !u || e.button !== 0 || !(e.target as Element).closest(".u-over")) return;
+    press.current = { x: e.clientX, y: e.clientY };
+    dragged.current = [dragged.current[1], false];
+    if (e.ctrlKey || e.metaKey) return; // uPlot's select box, whatever the tool
     const p = local(e);
     const inside = p.x >= 0 && p.y >= 0 && p.x <= p.w && p.y <= p.h;
     const hit = nearXCursor(u, o.cursors.current, p.x);
@@ -93,6 +101,8 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     const p = local(e);
     const cs = clickStart.current;
     if (cs && !cs.moved && Math.hypot(p.x - cs.x, p.y - cs.y) > 4) cs.moved = true;
+    const down = press.current;
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) dragged.current[1] = true;
 
     if (d?.kind === "pan" && (!cs || cs.moved)) {
       o.setX(panXRange(d.x[0], d.x[1], p.x - d.x0, p.w, o.x));
@@ -128,6 +138,7 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
 
   const onPointerUp = (e: ReactPointerEvent) => {
     drag.current = null;
+    press.current = null;
     const cs = clickStart.current;
     clickStart.current = null;
     if ((e.currentTarget as Element).hasPointerCapture(e.pointerId))
@@ -143,6 +154,13 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     o.hover.current = pin;
     o.setHover(pin);
     u.redraw(false);
+  };
+
+  // Heard here and not on uPlot's plot area: a drag's pointer capture sends the click and the double-click to the host.
+  const onDoubleClick = (e: { clientX: number; clientY: number; button: number }) => {
+    if (!interactive || !plot.current || e.button !== 0 || dragged.current.some(Boolean)) return;
+    const p = local(e);
+    if (p.x >= 0 && p.y >= 0 && p.x <= p.w && p.y <= p.h) o.onHome();
   };
 
   const onPointerLeave = () => {
@@ -180,5 +198,5 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [interactive]); // eslint-disable-line react-hooks/exhaustive-deps -- the options are read through `latest`
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerLeave };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerLeave, onDoubleClick };
 }

@@ -70,6 +70,8 @@ export type PointerOptions = {
   sample: (u: uPlot, p: { x: number; y: number }) => HoverReadout | null;
   /** Tells onViewChange the view the user moved to. */
   emitView: () => void;
+  /** Back to the figure's own view. */
+  onHome: () => void;
 };
 
 /** The plot's pointer handlers: the kit's shared pointer (core/pointer.ts) over Plot2D's y and y2 axes. */
@@ -100,5 +102,6 @@ export function usePlot2DPointer(o: PointerOptions) {
     setPinned: o.setPinned,
     sample: o.sample,
     onView: o.emitView,
+    onHome: o.onHome,
   });
 }

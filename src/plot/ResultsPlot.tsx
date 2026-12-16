@@ -603,12 +603,7 @@ export function ResultsPlot({
       axes: [axis("x", 2, !!screen), ...yAxes],
       series,
       select: { show: !small, left: 0, top: 0, width: 0, height: 0 },
-      cursor: small
-        ? { show: false }
-        : cursorBind(
-            () => toolRef.current === "zoom",
-            () => home(),
-          ),
+      cursor: small ? { show: false } : cursorBind(() => toolRef.current === "zoom"),
       hooks: {
         drawClear: [
           () => {
@@ -762,6 +757,7 @@ export function ResultsPlot({
       return Number.isFinite(x) ? { x, px: p.x, py: p.y } : null;
     },
     onView: () => moved(),
+    onHome: home,
   });
 
   // The trigger's level: a drag that starts on its handle (the plot's right edge, at the level) moves it.
@@ -943,6 +939,7 @@ export function ResultsPlot({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onDoubleClick={pointer.onDoubleClick}
           />
         </div>
         {exports.element}
@@ -1011,6 +1008,7 @@ export function ResultsPlot({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onPointerLeave={pointer.onPointerLeave}
+          onDoubleClick={pointer.onDoubleClick}
         />
         {(loading || failed || !drawn.length) && (
           <output className={`pb-results-note${failed ? " failed" : ""}`}>
