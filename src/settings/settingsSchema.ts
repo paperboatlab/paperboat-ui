@@ -47,6 +47,9 @@ export type SettingSpec = {
   /** `view: "cards"`: each value's picture (OpenArt.tsx), and what the row says while it is the chosen one. */
   art?: readonly OpenArtKind[];
   hints?: readonly string[];
+  /** Only an app that has this shows the row, and lists it in its settings export: "preview", another app's file
+   *  shown in the app before it opens there. The key stays in settings.json either way. */
+  needs?: "preview";
   /** When a change takes effect, for the docs: at once (every app follows the file live), the next run, or after a
    *  restart. Left out: not said. */
   applies?: "now" | "next run" | "restart";
@@ -82,6 +85,7 @@ export const SETTINGS = [
   // the three rows in the order things happen: the click, where the other app opens, how long the first one stays
   {
     key: "otherFiles",
+    needs: "preview",
     applies: "now",
     default: "preview",
     values: CLICK_MODES,

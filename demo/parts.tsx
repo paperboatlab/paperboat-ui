@@ -307,7 +307,7 @@ function DemoSettings({ theme, onClose }: { theme: Theme; onClose: () => void })
           id: "general",
           label: "General",
           icon: "settings-gear",
-          body: <GeneralSettings settings={settings} set={set} />,
+          body: <GeneralSettings settings={settings} set={set} preview />,
         },
       ]}
     />
