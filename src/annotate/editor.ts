@@ -1,73 +1,46 @@
-// The annotate editor's pure half (AnnotateEditor.tsx draws it), moved from Shots' editor (web/editor.js): the tools
-// and their keys, the part under the pointer, where a click or a drag puts a mark, undo, and what Retake does with a
-// mark whose part is gone. Marks are a scene's (scene.ts): on a part of the app when there is one under the pointer,
-// in pixels when the pointer drags or is on nothing. Every function returns new marks, so undo keeps the old ones.
-import { describe, type Anchor, type Place, type Point, type Rect, type Suggestion } from "./anchor.ts";
-import { markMetrics, MARK_SCALE, penWidth } from "./marksModel.ts";
-import { distToSegment, simplify, strokePoints } from "./pen.ts";
-import type { Drawn } from "./resolve.ts";
+// The annotate editor's pure half (AnnotateEditor.tsx draws it), moved from Shots' editor (web/editor.js), the same for
+// a screenshot and for a picture: the tools and their keys, what a press, a drag and a release make of the marks, what
+// Select moves and resizes, undo, and what Retake does with a mark whose part is gone. A mark is placed by hand, in the
+// image's pixels (scene.ts). Over a screenshot the tools that take an area can also take a part of the app (Ctrl, ⌘ on a
+// Mac, and a click), and the mark is then on that part. Every function returns new marks, so undo keeps the old ones.
+import { kitToast } from "../feedback/catalogue.ts";
+import { describe, type Anchor, type Point, type Rect, type Suggestion } from "./anchor.ts";
+import { arrowLine, markMetrics, MARK_SCALE, penWidth, type CalloutSide } from "./marksModel.ts";
+import { distToSegment, strokePoints } from "./pen.ts";
+import { markAnchors, type Drawn } from "./resolve.ts";
 import type { Mark, PenSize, Target } from "./scene.ts";
-import { moveMark } from "./turn.ts";
+import { mapMark, moveMark } from "./turn.ts";
 
 export type Tool = "select" | "focus" | "number" | "letter" | "arrow" | "box" | "text" | "redact" | "crop" | "pen";
 
-/** What the editor opens: a screenshot of an app (its parts are looked up, a click marks one) or a picture (every mark is
- *  placed by hand). The editor's one difference: how a press, a drag and a release become a mark (`place`), and the
- *  words that go with it. */
-export type Mode = "parts" | "freehand";
+const AREA = "Drag to draw an area",
+  CLICK = "Click to put it there";
+/** The arrow's words, from the kit's messages: in the strip, and after a click that dragged nowhere. */
+const ARROW = (({ title, detail }) => `${title} · ${detail}`)(kitToast("kit.msg.arrow-drag"));
 
-/** The tool strip, in order, with Shots' keys; `hint` is what a click does over a screenshot's parts. */
+/** The tool strip, in order, with Shots' keys; `hint` is what the tool does. */
 export const TOOLS: readonly { id: Tool; label: string; key: string; hint: string }[] = [
-  { id: "select", label: "Select", key: "V", hint: "Pick a mark to edit it; a pen stroke can be dragged to move it" },
-  {
-    id: "focus",
-    label: "Focus",
-    key: "F",
-    hint: "Click a part to keep it lit (more clicks add parts); drag for an area",
-  },
-  { id: "number", label: "Number", key: "N", hint: "Click a part to number it; the number goes on the nearest corner" },
-  { id: "letter", label: "Letter", key: "L", hint: "Click a part to letter it" },
-  { id: "arrow", label: "Arrow", key: "A", hint: "Click where the arrow starts, then where it points" },
-  { id: "box", label: "Box", key: "B", hint: "Click a part to box it; drag for an area" },
-  { id: "text", label: "Text", key: "T", hint: "Click a part to put a callout beside it" },
-  { id: "redact", label: "Redact", key: "R", hint: "Click a part to hide it; drag for an area" },
-  { id: "crop", label: "Crop", key: "C", hint: "Click a part to cut the image to it; drag for an area" },
+  { id: "select", label: "Select", key: "V", hint: "Pick a mark; drag it to move it" },
+  { id: "focus", label: "Focus", key: "F", hint: AREA },
+  { id: "number", label: "Number", key: "N", hint: CLICK },
+  { id: "letter", label: "Letter", key: "L", hint: CLICK },
+  { id: "arrow", label: "Arrow", key: "A", hint: ARROW },
+  { id: "box", label: "Box", key: "B", hint: AREA },
+  { id: "text", label: "Text", key: "T", hint: CLICK },
+  { id: "redact", label: "Redact", key: "R", hint: AREA },
+  { id: "crop", label: "Crop", key: "C", hint: "Drag to draw the crop; the handles and arrow keys fine-tune it" },
   { id: "pen", label: "Pen", key: "P", hint: "Draw freehand" },
 ];
 
-const CLICK = "Click to put it there",
-  AREA = "Drag to draw an area";
-/** What the tools do over a picture, where nothing is a part. */
-const FREE: Record<Tool, string> = {
-  select: "Pick a mark; drag it to move it",
-  focus: AREA,
-  number: CLICK,
-  letter: CLICK,
-  arrow: "Drag to draw an arrow: it follows your path",
-  box: AREA,
-  text: CLICK,
-  redact: AREA,
-  crop: "Drag to draw the crop; the handles and arrow keys fine-tune it",
-  pen: "Draw freehand",
-};
+export const toolHint = (tool: Tool) => TOOLS.find((t) => t.id === tool)?.hint ?? "";
 
-/** A tool's hint in the words of the mode. */
-export const toolHint = (mode: Mode, tool: Tool) =>
-  mode === "parts" ? (TOOLS.find((t) => t.id === tool)?.hint ?? "") : FREE[tool];
+/** The tools that take an area: over a screenshot, Ctrl (⌘) and a click takes the part under the pointer with them. */
+export const takesParts = (tool: string) => tool === "box" || tool === "focus" || tool === "redact" || tool === "crop";
 
-/** The marks list's words while it is empty. */
-export const emptyNote = (mode: Mode) =>
-  mode === "parts"
-    ? "No marks yet. Pick a tool, then click a part of the screenshot: its name shows under the pointer."
-    : "No marks yet. Pick a tool, then draw on the picture.";
-
-/** Whether the part under the pointer shows (its ring and name) and a click is put on it: over a screenshot, for the tools
- *  that mark a part; never on a picture, and never for the pen, which is by hand. */
-export const hoversParts = (mode: Mode, tool: Tool) => mode === "parts" && tool !== "select" && tool !== "pen";
-
-/** A picture's marks are drawn at the Large scale, and larger when the picture is, so they keep their size against it. */
-export const markScaleFor = (mode: Mode, size: readonly [number, number]) =>
-  mode === "parts" ? MARK_SCALE : MARK_SCALE * Math.max(1, Math.max(size[0], size[1]) / 1000);
+/** A screenshot's marks are drawn at the Large scale (MARK_SCALE); a picture's too, and larger when the picture is, so
+ *  they keep their size against it. */
+export const pictureScale = (size: readonly [number, number]) =>
+  MARK_SCALE * Math.max(1, Math.max(size[0], size[1]) / 1000);
 
 /** The tool a key picks (V, F, N…), or none. */
 export const toolForKey = (key: string): Tool | undefined => TOOLS.find((t) => t.key === key.toUpperCase())?.id;
@@ -81,84 +54,12 @@ export function partAt(parts: readonly Suggestion[], p: Point): Suggestion | nul
   );
 }
 
-/** The corner or side of `r` nearest the point (the middle quarter of each way is its centre or a side). */
-export function nearestPlace(p: Point, r: Rect): Place {
-  const fx = (p[0] - r[0]) / (r[2] || 1),
-    fy = (p[1] - r[1]) / (r[3] || 1);
-  const h = fx < 0.25 ? "left" : fx > 0.75 ? "right" : "",
-    v = fy < 0.25 ? "top" : fy > 0.75 ? "bottom" : "";
-  return (v && h ? `${v}-${h}` : v || h || "center") as Place;
-}
-
 /** The next number (one more than the highest) or the next letter not taken. */
 export function nextLabel(marks: readonly Mark[], kind: "number" | "letter"): string | number {
   const used = marks.filter((m) => m.kind === kind).map((m) => m.n);
   if (kind === "number") return Math.max(0, ...used.map(Number).filter(Number.isFinite)) + 1;
   for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") if (!used.includes(c)) return c;
   return "Z";
-}
-
-/** What a click or a drag did: the marks after it, the mark to select (-1 none), an arrow waiting for its end, a note. */
-export type Placing = { marks: Mark[]; select: number; arrowFrom: Target | null; note?: string };
-
-/** A drag of more than this many pixels marks an area in pixels; less is a click. */
-export const DRAG_PX = 4;
-
-/**
- * What the tool does with a press at `p0` let go at `p1` (image pixels), over the parts the capture found. A click on a
- * part anchors the mark on it; a drag, or a click on nothing, marks pixels. An arrow takes two clicks: the first gives
- * `arrowFrom`, the second the mark.
- */
-export function placeMark(
-  marks: readonly Mark[],
-  tool: Tool,
-  p0: Point,
-  p1: Point,
-  parts: readonly Suggestion[],
-  arrowFrom: Target | null = null,
-): Placing {
-  const drag = Math.abs(p1[0] - p0[0]) > DRAG_PX || Math.abs(p1[1] - p0[1]) > DRAG_PX;
-  const rect: Rect = [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.abs(p1[0] - p0[0]), Math.abs(p1[1] - p0[1])];
-  const hit = drag ? null : partAt(parts, p0);
-  const add = (m: Mark): Placing => ({ marks: [...marks, m], select: marks.length, arrowFrom: null });
-  const none = (note: string): Placing => ({ marks: [...marks], select: -1, arrowFrom: null, note });
-  switch (tool) {
-    case "select":
-    case "pen":
-      return { marks: [...marks], select: -1, arrowFrom: null };
-    case "number":
-    case "letter": {
-      const m: Mark = { kind: tool, n: nextLabel(marks, tool) };
-      return add(hit ? { ...m, on: hit.anchor, place: nearestPlace(p0, hit.rect) } : { ...m, at: p0 });
-    }
-    case "text":
-      return add(
-        hit
-          ? { kind: "text", on: hit.anchor, side: "right", text: "Callout" }
-          : { kind: "text", at: p0, text: "Callout" },
-      );
-    case "box":
-    case "redact":
-    case "crop":
-      if (!hit && !drag) return none("Nothing to anchor on here: drag to mark an area");
-      return add(hit ? { kind: tool, on: hit.anchor } : { kind: tool, rect });
-    case "focus": {
-      if (!hit && !drag) return none("Nothing to anchor on here: drag to mark an area");
-      const i = marks.findIndex((m) => m.kind === "focus" && (hit ? "on" in m : "regions" in m));
-      if (i < 0) return add(hit ? { kind: "focus", on: [hit.anchor] } : { kind: "focus", regions: [rect] });
-      const f = marks[i];
-      const grown: Mark = hit
-        ? { ...f, on: [...(Array.isArray(f.on) ? f.on : f.on ? [f.on] : []), hit.anchor] }
-        : { ...f, regions: [...(f.regions ?? []), rect] };
-      return { marks: marks.map((m, j) => (j === i ? grown : m)), select: i, arrowFrom: null };
-    }
-    case "arrow": {
-      const end: Target = hit ? { ...hit.anchor, place: nearestPlace(p0, hit.rect) } : p0;
-      if (!arrowFrom)
-        return { marks: [...marks], select: -1, arrowFrom: end, note: "Now click where the arrow points" };
-      return add({ kind: "arrow", from: arrowFrom, to: hit ? { ...hit.anchor } : p0 });
-    }
-  }
 }
 
 /** The pen's colour (`#rrggbb`) and size, kept by the editor for the next stroke and written on it: the colour always, as
@@ -183,70 +84,160 @@ export function restyle(marks: readonly Mark[], i: number, patch: Partial<Pen>):
   return marks.map((x, j) => (j === i ? next : x));
 }
 
-/** What a gesture needs besides the marks: `path` is every point the pointer went through, press to release. */
+/** A drag of more than this many pixels draws; less is a click. */
+export const DRAG_PX = 4;
+export const isDrag = (path: readonly Point[]) =>
+  path.some((q) => Math.abs(q[0] - path[0][0]) > DRAG_PX || Math.abs(q[1] - path[0][1]) > DRAG_PX);
+
+/** `b` turned round `a` to the nearest of the eight 45° ways, as far from `a` as it was. */
+export function snap45(a: Point, b: Point): Point {
+  const step = Math.PI / 4,
+    t = Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) / step) * step,
+    d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [Math.round(a[0] + d * Math.cos(t)), Math.round(a[1] + d * Math.sin(t))];
+}
+
+const boundsOf = (points: readonly Point[]): Rect => {
+  const xs = points.map((p) => p[0]),
+    ys = points.map((p) => p[1]);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+};
+
+/** The marks with the crop set to `crop` (null: none): the last crop mark replaced where it is, so the list keeps its
+ *  order; an image has one. */
+function withCrop(marks: readonly Mark[], crop: Mark | null): Mark[] {
+  if (!crop) return marks.filter((m) => m.kind !== "crop");
+  const last = marks.map((m) => m.kind).lastIndexOf("crop");
+  if (last < 0) return [...marks, crop];
+  return marks.flatMap((m, i) => (i === last ? [crop] : m.kind === "crop" ? [] : [m]));
+}
+
+/** The marks with the crop by hand set to `rect` (null: none); a crop of the whole image is no crop. */
+export function setCrop(marks: readonly Mark[], rect: Rect | null, size: readonly [number, number]): Mark[] {
+  const whole = !rect || (rect[0] <= 0 && rect[1] <= 0 && rect[2] >= size[0] && rect[3] >= size[1]);
+  return withCrop(marks, whole ? null : { kind: "crop", rect: rect.map(Math.round) as Rect });
+}
+
+/** What a gesture needs besides the marks and the pointer's path. */
 export type Gesture = {
-  parts: readonly Suggestion[];
-  arrowFrom: Target | null;
+  /** The part a click takes: the one under the pointer with Ctrl (⌘) held, for a tool that takes an area; else none. */
+  part?: Suggestion | null;
   pen: Pen;
   /** Image pixels in one screen pixel: how coarse a hand's wobble is. */
   px: number;
-  /** The picture's size, which a hand-drawn crop stays inside. */
+  /** The image's size, which a crop by hand stays inside. */
   size: [number, number];
+  /** Shift: an arrow keeps to 45° steps. */
+  snap?: boolean;
 };
 
-/** The marks with the crop set to `rect` (null: none): the last crop mark replaced where it is, so the list keeps its
- *  order; a crop of the whole image is no crop. */
-export function setCrop(marks: readonly Mark[], rect: Rect | null, size: readonly [number, number]): Mark[] {
-  const whole = !rect || (rect[0] <= 0 && rect[1] <= 0 && rect[2] >= size[0] && rect[3] >= size[1]);
-  const last = marks.map((m) => m.kind).lastIndexOf("crop");
-  if (whole) return marks.filter((m) => m.kind !== "crop");
-  const crop: Mark = { kind: "crop", rect: rect.map(Math.round) as Rect };
-  return last < 0
-    ? [...marks, crop]
-    : marks.map((m, i) => (i === last ? crop : m)).filter((m, i) => m.kind !== "crop" || i === last);
-}
-
-/** Freehand: a picture has no parts, so each mark is where the hand puts it, and placeMark with none to look up does the
- *  rest (a click puts a number, a letter or a text there, a drag draws a box, focus or redact area). Here the crop stays
- *  inside the picture and replaces the last, and an arrow follows the path drawn, smoothed: a straight drag is a straight
- *  arrow, a bent one keeps its turns for the pen's curve to round. */
-function placeFree(marks: readonly Mark[], tool: Tool, path: readonly Point[], g: Gesture): Placing {
-  const [p0, p1] = [path[0], path[path.length - 1]];
-  const dragged = path.some((q) => Math.abs(q[0] - p0[0]) > DRAG_PX || Math.abs(q[1] - p0[1]) > DRAG_PX);
-  if (tool === "arrow") {
-    if (!dragged) return { marks: [...marks], select: -1, arrowFrom: null, note: "Drag to draw an arrow" };
-    const line = simplify(path, 8 * g.px);
-    const arrow: Mark = {
-      kind: "arrow",
-      points: line.length < 3 ? line : strokePoints(path, 2.5 * g.px),
-      smooth: true,
-    };
-    return { marks: [...marks, arrow], select: marks.length, arrowFrom: null };
-  }
-  if (tool === "crop" && dragged) {
-    const edge = (a: number, b: number, max: number) =>
-      [a, b].map((v) => Math.max(0, Math.min(max, v))).sort((x, y) => x - y);
-    const [x0, x1] = edge(p0[0], p1[0], g.size[0]),
-      [y0, y1] = edge(p0[1], p1[1], g.size[1]);
-    const next = setCrop(marks, [x0, y0, x1 - x0, y1 - y0], g.size);
-    return { marks: next, select: next.findIndex((m) => m.kind === "crop"), arrowFrom: null };
-  }
-  const r = placeMark(marks, tool, p0, p1, [], null);
-  return r.note ? { ...r, note: AREA } : r;
-}
+/** What a press, a drag and a release did: the marks after it (the same array when nothing changed), the mark to select
+ *  (-1 none) and, where nothing was made, what the tool wants instead. */
+export type Placing = { marks: Mark[]; select: number; note?: string };
 
 /**
- * What a press, a drag and a release do, in the mode: the one place a screenshot and a picture differ. `path` is the
- * pointer's points from the press to the release. The pen is by hand in both.
+ * The one way a mark is placed, on a screenshot and on a picture: by hand, where the pointer went (`path`: every point
+ * from the press to the release). A click puts a number, a letter or a text there; a drag draws an arrow from its tail
+ * to its head, an area or a stroke. With a `part`, a click with a tool that takes an area takes that part instead.
  */
-export function place(mode: Mode, marks: readonly Mark[], tool: Tool, path: readonly Point[], g: Gesture): Placing {
-  if (tool === "pen") {
-    // a new stroke is not selected: the pen's colour and size are for the next one, not this one
-    const m: Mark = { kind: "pen", points: strokePoints(path, 0.8 * g.px), ...penStyle(g.pen) };
-    return { marks: [...marks, m], select: -1, arrowFrom: null };
+export function placeMark(marks: readonly Mark[], tool: Tool, path: readonly Point[], g: Gesture): Placing {
+  const p0 = path[0],
+    p1 = path[path.length - 1],
+    dragged = isDrag(path);
+  const add = (m: Mark): Placing => ({ marks: [...marks, m], select: marks.length });
+  const none = (note?: string): Placing => ({ marks: marks as Mark[], select: -1, note });
+  switch (tool) {
+    case "select":
+      return none();
+    case "pen": {
+      // a new stroke is not selected: the pen's colour and size are for the next one, not this one
+      const m: Mark = { kind: "pen", points: strokePoints(path, 0.8 * g.px), ...penStyle(g.pen) };
+      return { marks: [...marks, m], select: -1 };
+    }
+    case "number":
+    case "letter":
+      return add({ kind: tool, n: nextLabel(marks, tool), at: p0 });
+    case "text":
+      return add({ kind: "text", at: p0, text: "Callout" });
+    case "arrow":
+      return dragged ? add({ kind: "arrow", points: [p0, g.snap ? snap45(p0, p1) : p1] }) : none(toolHint(tool));
   }
-  if (mode === "parts") return placeMark(marks, tool, path[0], path[path.length - 1], g.parts, g.arrowFrom);
-  return placeFree(marks, tool, path, g);
+  const part = dragged ? null : g.part;
+  if (!part && !dragged) return none(toolHint(tool));
+  const rect = boundsOf([p0, p1]);
+  if (tool === "crop") {
+    const hand = boundsOf([p0, p1].map((p) => [0, 1].map((k) => Math.max(0, Math.min(g.size[k], p[k]))) as Point));
+    const next = part ? withCrop(marks, { kind: "crop", on: part.anchor }) : setCrop(marks, hand, g.size);
+    return { marks: next, select: next.findIndex((m) => m.kind === "crop") };
+  }
+  if (tool === "focus") {
+    // one mark for the parts taken, one for the areas drawn: a scene's focus has `on` or `regions`
+    const i = marks.findIndex((m) => m.kind === "focus" && (part ? "on" in m : "regions" in m));
+    const was = marks[i];
+    const grown: Mark = part
+      ? { ...was, kind: tool, on: [...[was?.on ?? []].flat(), part.anchor] }
+      : { ...was, kind: tool, regions: [...(was?.regions ?? []), rect] };
+    return i < 0 ? add(grown) : { marks: marks.map((m, j) => (j === i ? grown : m)), select: i };
+  }
+  return add(part ? { kind: tool, on: part.anchor } : { kind: tool, rect });
+}
+
+/** The mark as one by hand: off its part (or parts), in the pixels it was drawn at; one by hand is as it is. */
+export const byHand = (m: Mark, drawn: Drawn): Mark => (markAnchors(m).length ? keepWhereItWas(m, drawn) : m);
+
+/** The boxes a selected mark is resized by: a box's or a redaction's, each cutout of a focus, a stroke's bounds. A
+ *  number and a letter have one size; a text is as wide as it is made, an arrow is dragged by its ends. */
+export function handleBoxes(d: Drawn | undefined): Rect[] {
+  if (d?.kind === "box" || d?.kind === "redact") return [d.rect];
+  if (d?.kind === "focus") return d.regions;
+  if (d?.kind !== "pen" || d.points.length < 2) return [];
+  const [x, y, w, h] = boundsOf(d.points);
+  return [[x - 4, y - 4, w + 8, h + 8]]; // never flat, so a straight stroke has a box to drag
+}
+
+/** The mark with its `k`th box (`handleBoxes`) set to `rect`: it is by hand from then on. */
+export function resizeMark(m: Mark, drawn: Drawn, k: number, rect: Rect): Mark {
+  const held = byHand(m, drawn);
+  if (held.kind === "focus") return { ...held, regions: held.regions!.map((r, i) => (i === k ? rect : r)) };
+  if (held.kind !== "pen") return { ...held, rect };
+  const [x, y, w, h] = handleBoxes(drawn)[0];
+  const to = (p: Point): Point => [
+    Math.round((rect[0] + ((p[0] - x) * rect[2]) / w) * 10) / 10,
+    Math.round((rect[1] + ((p[1] - y) * rect[3]) / h) * 10) / 10,
+  ];
+  return mapMark(held, to, (r) => r);
+}
+
+/** Where an arrow is dragged by: its tail, its middle (to bend it; none on an arrow of many points) and its head. */
+export function arrowHandles(points: readonly Point[]): (Point | null)[] {
+  const a = points[0],
+    b = points[points.length - 1];
+  const mid: Point = points.length === 3 ? points[1] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  return [a, points.length > 3 ? null : mid, b];
+}
+
+/** The arrow with one of those (`k`) dragged to `p`: an end moved (`snap`: at a 45° step from the other), or the middle
+ *  bent, and straight again within `tol` of the straight line. It is by hand from then on. */
+export function reshapeArrow(m: Mark, drawn: Drawn, k: number, p: Point, tol: number, snap = false): Mark {
+  if (drawn.kind !== "arrow") return m;
+  const { from: _from, to: _to, smooth, ...rest } = byHand(m, drawn);
+  let points = drawn.points;
+  const a = points[0],
+    b = points[points.length - 1];
+  if (k === 1) points = distToSegment(p, a, b) <= tol ? [a, b] : [a, p, b];
+  else if (k === 0) points = [snap ? snap45(b, p) : p, ...points.slice(1)];
+  else points = [...points.slice(0, -1), snap ? snap45(a, p) : p];
+  const bent = k === 1 ? points.length === 3 : smooth && points.length > 2;
+  return { ...rest, points, ...(bent && { smooth: true }) };
+}
+
+/** Where a text's callout is dragged wider or narrower: the middle of the edge away from the point it is on. */
+export const calloutGrip = ([x, y, w, h]: Rect, side?: CalloutSide): Point => [side === "left" ? x : x + w, y + h / 2];
+
+/** The callout's width with that handle at `p`, from the box it had: one above or below grows both ways. */
+export function calloutWidth([x, , w]: Rect, side: CalloutSide | undefined, p: Point, min: number): number {
+  const wide = side === "left" ? x + w - p[0] : side === "above" || side === "below" ? 2 * (p[0] - x) - w : p[0] - x;
+  return Math.round(Math.max(min, wide));
 }
 
 /** The mark under a point, the one drawn last first (-1 none): a marker or a text where it is, an outline or a stroke
@@ -278,7 +269,7 @@ export function hitMark(
               : d.kind === "focus"
                 ? d.regions.some(nearEdge)
                 : d.kind === "arrow"
-                  ? near(d.points, tol + markMetrics(scale).line)
+                  ? near(arrowLine(d.points, d.smooth), tol + markMetrics(scale).line)
                   : d.kind === "pen"
                     ? near(d.points, tol + penWidth(d.size, scale) / 2)
                     : false;
@@ -288,10 +279,6 @@ export function hitMark(
 }
 
 export { moveMark };
-
-/** Whether a mark can be dragged to another place with Select: all of a picture's marks (they are pixels), and a pen
- *  stroke on a screenshot too; its other marks are on parts of the app, and keep their place on them. */
-export const canMove = (mode: Mode, kind?: Mark["kind"]) => mode === "freehand" || kind === "pen";
 
 /** The marks list's rows: each mark, but three or more pen strokes in a row folded into one line (`from` to `to`, the
  *  indexes of the first and one past the last). */
@@ -370,13 +357,13 @@ export function markWhere(m: Mark): string {
   if (m.rect) return `area ${m.rect.map(Math.round).join(", ")}`;
   if (m.regions) return `${m.regions.length} ${m.regions.length === 1 ? "area" : "areas"}`;
   if (m.kind === "pen") return `${m.color ?? "accent"}, ${m.size ?? PEN_SIZE}`;
-  if (m.points) return `${m.points.length} points`;
+  if (m.points) return `${where1(m.points[0])} → ${where1(m.points[m.points.length - 1])}`;
   return "";
 }
 
 /** A waiting mark kept where it was: the same mark in the pixels it had (`last`, as it was drawn), off its part. */
 export function keepWhereItWas(m: Mark, last: Drawn): Mark {
-  const { on: _on, from: _from, to: _to, place: _place, dx: _dx, dy: _dy, ...rest } = m;
+  const { on: _on, from: _from, to: _to, via: _via, elbow: _elbow, place: _place, dx: _dx, dy: _dy, ...rest } = m;
   switch (last.kind) {
     case "number":
     case "letter":
@@ -395,12 +382,10 @@ export function keepWhereItWas(m: Mark, last: Drawn): Mark {
   }
 }
 
-/** A mark put on another part (Retake's "Put it on a part…", or the list's): its anchor replaced, its place kept. */
+/** A box, a focus, a redaction or a crop put on another part (Retake's "Put it on a part…"): its anchor replaced. */
 export function putOnPart(m: Mark, part: Suggestion): Mark {
   const { at: _at, rect: _rect, regions: _regions, points: _points, ...rest } = m;
-  if (m.kind === "arrow") return { ...rest, to: { ...part.anchor } };
-  if (m.kind === "focus") return { ...rest, on: [part.anchor] };
-  return { ...rest, on: part.anchor };
+  return { ...rest, on: m.kind === "focus" ? [part.anchor] : part.anchor };
 }
 
 /** Why a mark waits, in words: `Its part is gone: label "Files" is not on the window now.` */

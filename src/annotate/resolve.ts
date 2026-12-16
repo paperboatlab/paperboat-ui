@@ -100,6 +100,7 @@ export function resolveMarks(s: Scene, boxes: Boxes, opt: { gap: number }): Draw
           ...(m.meta && { meta: m.meta }),
           ...(m.n !== undefined && { n: String(m.n) }),
           ...(m.style === "tint" && { tint: true }),
+          ...(m.width && { width: m.width }),
         });
         break;
       }

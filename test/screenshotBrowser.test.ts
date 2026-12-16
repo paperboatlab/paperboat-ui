@@ -4,17 +4,18 @@ import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { test } from "node:test";
 import { sceneFromText } from "../src/annotate/core.ts";
-import { MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { MAC, MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 // Screenshot and annotate in Chromium, end to end (demo/screenshot.tsx): the command, Light and dark, Capture (the browser's
 // own tab capture, granted here by --auto-select-tab-capture-source-by-title as a user's Allow would), then in the
-// annotate window N and a click on Files puts number 1 on that part; Ctrl S saves the light and dark WebP and the
-// scene file, the marks painted in Julix's accent, the scene Shots' with the mark on the part's help id. Retake with
-// Files gone: the mark waits for its part and Save waits with it; Keep it where it was lets it save. Skipped where no
+// annotate window N and a click near Files' corner puts number 1 there by hand, B and Ctrl (⌘) and a click on Files put a
+// box on that part; Ctrl S saves the light and dark WebP and the scene file, the marks painted in Julix's accent, the
+// scene Shots' with the number in pixels and the box on the part's help id. Retake with Files gone: the box waits for its
+// part and Save waits with it, the number stays where it was; Keep it where it was lets it save. Skipped where no
 // Chromium is installed (CHROME names one).
 const TITLE = "Screenshot test";
 
-test("capture both themes, a number on Files, Save: two WebP and Shots' scene; Retake keeps it on its part", {
+test("capture both themes, a number by hand and a box on Files, Save: two WebP and Shots' scene; Retake", {
   skip: NO_CHROMIUM,
   timeout: 180_000,
 }, async () => {
@@ -103,7 +104,7 @@ test("capture both themes, a number on Files, Save: two WebP and Shots' scene; R
     assert.ok(size[0] === 1280 && size[1] > 500 && size[1] <= 720, `the window's size: ${tags[0]}`);
     assert.equal(await ev<number>(`${win}.querySelectorAll(".shot-aside [role=radio]").length`), 2, "Light and Dark");
 
-    // N, then a click near Files' top-right corner: the number on that part, at its corner
+    // N, then a click near Files' top-right corner: the number right there, by hand
     await key("n");
     // the browser's own "sharing this tab" bar has gone: the window settles to its height first
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
@@ -114,9 +115,32 @@ test("capture both themes, a number on Files, Save: two WebP and Shots' scene; R
       const s = r.width / ${size[0]}; return [r.x + ${files[0] + files[2] - 6} * s, r.y + ${files[1] + 6} * s]; })()`);
     await clickAt(at[0], at[1]);
     await until("the mark in the list", `${win}.querySelectorAll(".shot-mark").length === 1`);
-    await snap("2-annotate-window");
-    assert.equal(await ev<string>(`${win}.querySelector(".shot-mark code").textContent`), 'help "files"');
+    const spot: [number, number] = [Math.round(files[0] + files[2] - 6), Math.round(files[1] + 6)];
+    assert.match(await ev<string>(`${win}.querySelector(".shot-mark code").textContent`), /^at \d+, \d+$/);
     assert.ok(await ev<boolean>(`!!${win}.querySelector(".shot-image svg .mark-number")`), "drawn by the kit");
+    // B, then Ctrl (⌘) and a click on Files: the box on the part, shown with its name while the key is down
+    await key("b");
+    const inside = await ev<[number, number]>(
+      `(() => { const r = ${win}.querySelector(".shot-image").getBoundingClientRect();
+      const s = r.width / ${size[0]}; return [r.x + ${files[0] + files[2] / 2} * s, r.y + ${files[1] + files[3] / 2} * s]; })()`,
+    );
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: inside[0], y: inside[1] });
+    await chrome.keyDown(MAC ? "Meta" : "Control", MOD);
+    await until("the part's name", `!!${win}.querySelector(".shot-hover-name")`);
+    await snap("2-annotate-window-key-held");
+    for (const type of ["mousePressed", "mouseReleased"])
+      await send("Input.dispatchMouseEvent", {
+        type,
+        x: inside[0],
+        y: inside[1],
+        button: "left",
+        clickCount: 1,
+        modifiers: MOD,
+      });
+    await chrome.keyUp(MAC ? "Meta" : "Control");
+    await until("the box in the list", `${win}.querySelectorAll(".shot-mark").length === 2`);
+    await snap("2-annotate-window");
+    assert.equal(await ev<string>(`${win}.querySelectorAll(".shot-mark code")[1].textContent`), 'help "files"');
 
     // Ctrl S: the name, Enter
     await key("s", MOD);
@@ -139,7 +163,7 @@ test("capture both themes, a number on Files, Save: two WebP and Shots' scene; R
       `Promise.all(window.saved.slice(0, 2).map(async (f) => { const i = new Image(); i.src = f.data; await i.decode();
         const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d");
         x.drawImage(i, 0, 0); const g = x.getImageData(${size[0] - 40}, 20, 1, 1).data;
-        const m = x.getImageData(${Math.round(files[0] + files[2]) - 9}, ${Math.round(files[1])}, 1, 1).data;
+        const m = x.getImageData(${spot[0] - 8}, ${spot[1]}, 1, 1).data;
         return { w: i.width, h: i.height, ground: (g[0] + g[1] + g[2]) / 3, marker: [m[0], m[1], m[2]] }; }))`,
     );
     assert.deepEqual(
@@ -164,18 +188,24 @@ test("capture both themes, a number on Files, Save: two WebP and Shots' scene; R
       folder: "..",
       wait: { help: "files" },
     });
-    assert.deepEqual(JSON.parse(JSON.stringify(scene.marks)), [
-      { kind: "number", n: 1, on: { help: "files" }, place: "top-right" },
-    ]);
+    const [number, boxed] = JSON.parse(JSON.stringify(scene.marks));
+    assert.ok(Math.abs(number.at[0] - spot[0]) <= 2 && Math.abs(number.at[1] - spot[1]) <= 2, `by hand: ${number.at}`);
+    assert.deepEqual([number.kind, number.n, number.on], ["number", 1, undefined]);
+    assert.deepEqual(boxed, { kind: "box", on: { help: "files" } });
     assert.deepEqual(scene.size, size);
 
-    // Retake with Files gone: the mark waits for its part, and Save with it
+    // Retake with Files gone: the box waits for its part, and Save with it; the number stays where it was
     await ev("window.foldFiles()");
     await press(".shot-window .dialog-actions button", "Retake");
     await until("the window again, retaken", `!!${win} && !!${win}.querySelector(".shot-mark.pb-items-waiting")`);
     assert.match(
       await ev<string>(`${win}.querySelector(".shot-mark .pb-items-body").textContent`),
       /Its part is gone: help "files"/,
+    );
+    assert.equal(await ev<number>(`${win}.querySelectorAll(".shot-mark.pb-items-waiting").length`), 1, "the box only");
+    assert.equal(
+      await ev<string>(`${win}.querySelector(".shot-mark code").textContent`),
+      `at ${number.at[0]}, ${number.at[1]}`,
     );
     assert.ok(await ev<boolean>(`${win}.querySelector(".dialog-actions .primary").disabled`), "Save waits");
     await snap("4-retake-waiting");
@@ -187,7 +217,7 @@ test("capture both themes, a number on Files, Save: two WebP and Shots' scene; R
     await press(".shot-mark .pb-items-body button", "Keep it where it was");
     await until("the mark kept in pixels", `!${win}.querySelector(".shot-mark.pb-items-waiting")`);
     assert.equal(await ev<boolean>(`${win}.querySelector(".dialog-actions .primary").disabled`), false);
-    assert.match(await ev<string>(`${win}.querySelector(".shot-mark code").textContent`), /^at \d+, \d+$/);
+    assert.match(await ev<string>(`${win}.querySelectorAll(".shot-mark code")[1].textContent`), /^area \d+, /);
 
     // New…: A panel, in its theme as it is; on the frozen capture the part under the pointer lights up with its name,
     // a click takes it: the window shows only that part, cut to it by a crop on its help id

@@ -57,6 +57,7 @@ const KEYS: Record<string, [string, number]> = {
   ArrowRight: ["ArrowRight", 39],
   ArrowUp: ["ArrowUp", 38],
   Backspace: ["Backspace", 8],
+  Control: ["ControlLeft", 17],
   Delete: ["Delete", 46],
   End: ["End", 35],
   Enter: ["Enter", 13],
@@ -64,6 +65,7 @@ const KEYS: Record<string, [string, number]> = {
   F1: ["F1", 112],
   F10: ["F10", 121],
   Home: ["Home", 36],
+  Meta: ["MetaLeft", 91],
   Tab: ["Tab", 9],
 };
 

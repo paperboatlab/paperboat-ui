@@ -19,6 +19,7 @@ export function mapMark(m: Mark, pt: (p: Point) => Point, box: (r: Rect) => Rect
   if (m.rect) out.rect = box(m.rect);
   if (m.regions) out.regions = m.regions.map(box);
   if (m.points) out.points = m.points.map(pt);
+  if (m.via) out.via = m.via.map(pt);
   if (Array.isArray(m.from)) out.from = pt(m.from as Point);
   if (Array.isArray(m.to)) out.to = pt(m.to as Point);
   return out;

@@ -48,6 +48,7 @@ export type Mark = {
   side?: Side;
   text?: string;
   meta?: string;
+  width?: number; // text: the callout's width, when resized (a reader without it lays it out by its words)
   area?: boolean;
   ring?: boolean;
   mode?: "well" | "glass";
@@ -168,6 +169,7 @@ export function markProblems(m: Record<string, any>, i: number): string[] {
     if (!(typeof m.text === "string" && m.text.trim())) p.push(`${w}: text must be some words`);
     onOr("at", isPt, "[x, y]");
     if (m.side !== undefined && !SIDES.includes(m.side)) p.push(`${w}: side is one of ${SIDES.join(", ")}`);
+    if (m.width !== undefined && !(typeof m.width === "number" && m.width > 0)) p.push(`${w}: width is in pixels`);
   }
   if (m.place !== undefined && !PLACES.includes(m.place)) p.push(`${w}: place is one of ${PLACES.join(", ")}`);
   if (m.style !== undefined && !["active", "tint"].includes(m.style)) p.push(`${w}: style is active or tint`);
@@ -275,6 +277,7 @@ const MARK_ORDER = [
   "side",
   "text",
   "meta",
+  "width",
   "area",
   "ring",
   "mode",

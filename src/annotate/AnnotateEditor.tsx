@@ -1,19 +1,22 @@
 // The annotate editor (editor.ts is its pure half), moved from Shots' editor into the kit, for a screenshot and for a
 // picture alike: the tool strip with Shots' keys and the pen, the image with the kit's marks over it, the crop tool
 // (its box, its ratios), and the list of marks (controls/ItemList.tsx): each with a small picture of itself, named by its
-// legend or text, chosen one or several, dragged into another order (the list is the order they are drawn in). It opens
-// in one of two modes (editor.ts): over a screenshot the part under the pointer shows (a dashed ring and its name: a
-// click puts the mark on that part, not on a pixel) and a mark whose part is gone (after Retake) waits, dashed, where it
-// was; over a picture every mark is drawn by hand and Select drags it (over a screenshot only a pen stroke is dragged:
-// its other marks keep their place on their parts). The pen's row sets the next stroke, or the selected one; its colour
-// is the wheel (controls/ColorWheel.tsx), with ready colours (penColors.ts). Controlled: the marks come in and every
-// change goes out through `onChange`, so the caller keeps undo, Save and Retake.
+// legend or text, chosen one or several, dragged into another order (the list is the order they are drawn in). A mark is
+// placed by hand, the same way in both, and Select moves and resizes it: the handles of an area or a stroke, an arrow's
+// ends and middle, a text's width. Over a screenshot the tools that take an area also take a part of the app: with Ctrl
+// (⌘) held the part under the pointer shows (a dashed ring and its name) and a click puts the mark on it; from the
+// keyboard, the arrow keys on the image walk the parts and Enter takes one. A mark whose part is gone (after Retake)
+// waits, dashed, where it was. The pen's row sets the next stroke, or the selected one; its colour is the wheel
+// (controls/ColorWheel.tsx), with ready colours (penColors.ts). Controlled: the marks come in and every change goes out
+// through `onChange`, so the caller keeps undo, Save and Retake.
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { commandKey, describe as describeKeys } from "../commands/commands.ts";
@@ -22,44 +25,62 @@ import { BLACK, colorTone } from "../controls/colorModel.ts";
 import { ItemList, type ListItem } from "../controls/ItemList.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented } from "../controls/controls.tsx";
+import { kitToast } from "../feedback/catalogue.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import { frameBoxes, type ShotFrame } from "./capture.ts";
 import { CropBox, RATIOS, ratioOf, type Ratio } from "./CropBox.tsx";
 import { fitRatio, FULL, pixels } from "../media/crop.ts";
 import {
-  canMove,
-  emptyNote,
+  arrowHandles,
+  byHand,
+  calloutGrip,
+  calloutWidth,
+  foldRuns,
+  handleBoxes,
   hitMark,
+  isDrag,
   keepWhereItWas,
   markName,
-  markScaleFor,
   markWhere,
   moveMark,
   orderWith,
   partAt,
-  foldRuns,
-  hoversParts,
   PEN_SIZE,
-  place,
+  pictureScale,
+  placeMark,
   putOnPart,
+  reshapeArrow,
+  resizeMark,
   restyle,
   setCrop,
+  takesParts,
   TOOLS,
   toolForKey,
   toolHint,
   waitingWhy,
-  DRAG_PX,
-  type Mode,
   type Pen,
+  type Placing,
   type Tool,
 } from "./editor.ts";
-import { marksSvg, penSelectSvg, penThumb, penWidth, type Mark as KitMark } from "./marksModel.ts";
+import {
+  markMetrics,
+  MARK_SCALE,
+  marksSvg,
+  penSelectSvg,
+  penThumb,
+  penWidth,
+  type Mark as KitMark,
+} from "./marksModel.ts";
 import { readyColors } from "./penColors.ts";
 import { PEN_SIZES, type PenSize } from "./scene.ts";
 import { arrowGap, cropRect, placeMarks, type Drawn } from "./resolve.ts";
 import { partName } from "./screenshotModel.ts";
-import type { App, Mark, Scene, Target } from "./scene.ts";
+import type { App, Mark, Scene } from "./scene.ts";
+
+/** A press on the image until it is let go: it draws (`mark` -1), or drags the mark `mark` as it was drawn (`was`):
+ *  the whole mark, an arrow's end or middle (`arrow`), or a text's width (`callout`: the box it had). */
+type Drag = { path: Point[]; mark: number; was?: Drawn; arrow?: number; callout?: Rect };
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -173,7 +194,7 @@ export function drawnBounds(d: Drawn, size: [number, number]): Rect {
 
 export function AnnotateEditor({
   app,
-  mode = "parts",
+  picture = false,
   size,
   frame,
   marks,
@@ -181,15 +202,14 @@ export function AnnotateEditor({
   onChange,
   onUndo,
   canUndo,
-  onNote,
   onRotate,
 }: {
   app: App;
-  /** What it opens (editor.ts): a screenshot's parts (default), or a picture drawn on by hand. */
-  mode?: Mode;
+  /** A picture and not a screenshot: no window behind its strokes, and marks as large as it needs. */
+  picture?: boolean;
   /** The image's size, in CSS pixels (a picture's own pixels). */
   size: [number, number];
-  /** The theme shown: its image, the boxes of its parts and what it offers (none, for a picture). */
+  /** The theme shown: its image, the boxes of its parts and the parts it offers (none, for a picture). */
   frame: ShotFrame;
   marks: Mark[];
   /** Each mark as it was last drawn: where a mark whose part is gone waits. */
@@ -197,8 +217,6 @@ export function AnnotateEditor({
   onChange: (marks: Mark[]) => void;
   onUndo: () => void;
   canUndo: boolean;
-  /** A word for the user (a click on nothing, an arrow waiting for its end). */
-  onNote?: (text: string) => void;
   /** Turns the image a quarter (its marks turn with it; the caller owns the picture). Given: the rotate keys show. */
   onRotate?: (by: 90 | -90) => void;
 }) {
@@ -207,12 +225,14 @@ export function AnnotateEditor({
   const [picked, setPicked] = useState<number[]>([]);
   const sel = picked.at(-1) ?? -1;
   const setSel = (i: number) => setPicked(i < 0 ? [] : [i]);
-  const [arrowFrom, setArrowFrom] = useState<Target | null>(null);
   const [rehome, setRehome] = useState(-1);
-  const [hover, setHover] = useState<Suggestion | null>(null);
+  /** The part under the pointer, whether the key that takes it is held, and the part the arrow keys are on (-1 none). */
+  const [over, setOver] = useState<Suggestion | null>(null);
+  const [held, setHeld] = useState(false);
+  const [step, setStep] = useState(-1);
   /** The gesture in hand: the pointer's own points from the press (a ref, not state: a quick drag can end before the
-   *  render that would show its last moves), and the mark it moves (-1: it draws). */
-  const drag = useRef<{ path: Point[]; moving: number } | null>(null);
+   *  render that would show its last moves). */
+  const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState(false);
   /** The marks as the drag in hand would leave them, shown until the pointer is let go. */
   const [live, setLive] = useState<Mark[] | null>(null);
@@ -224,6 +244,7 @@ export function AnnotateEditor({
   const [ratio, setRatio] = useState<Ratio>("free");
   const [hint, setHint] = useState("");
   const stage = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLDivElement>(null);
   const brush = useRef<SVGCircleElement>(null);
   const [room, setRoom] = useState<[number, number]>([960, 600]);
 
@@ -234,14 +255,41 @@ export function AnnotateEditor({
     [app, size, frame.theme, shown],
   );
   const placed = useMemo(() => placeMarks(scene, boxes, arrowGap()), [scene, boxes]);
-  const drawn = placed.flatMap((p) => (p.drawn ? [p.drawn] : []));
+  const drawn = useMemo(() => placed.flatMap((p) => (p.drawn ? [p.drawn] : [])), [placed]);
   const crop = cropRect(drawn, size);
   // the crop tool shows the whole image with its box; the others, the image as cut
   const view: Rect = tool === "crop" ? [0, 0, size[0], size[1]] : crop;
   const scale = Math.min(room[0] / view[2], room[1] / view[3], 1);
-  const ms = markScaleFor(mode, size);
+  const ms = picture ? pictureScale(size) : MARK_SCALE;
   const at = (r: Rect): Rect => [(r[0] - view[0]) * scale, (r[1] - view[1]) * scale, r[2] * scale, r[3] * scale];
   const selected = picked.length === 1 ? marks[sel] : undefined;
+  /** The one mark Select has in hand, as it is drawn: what carries the handles. */
+  const lone = tool === "select" && rehome < 0 && picked.length === 1 ? placed[sel]?.drawn : undefined;
+  /** Whether a click can take a part of the app, and the part that would be taken, shown with its ring and name. */
+  const taking = rehome >= 0 || (takesParts(tool) && frame.parts.length > 0);
+  const part = !taking ? null : step >= 0 ? (frame.parts[step] ?? null) : held || rehome >= 0 ? over : null;
+
+  // the key shows the part under the pointer as soon as it goes down, and hides it as soon as it is let go. Heard as the
+  // event bubbles: a render between two listeners of one event's way down would replace the tool keys' one, and lose Ctrl Z
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => setHeld(commandKey(e));
+    const gone = () => setHeld(false);
+    window.addEventListener("keydown", key);
+    window.addEventListener("keyup", key);
+    window.addEventListener("blur", gone);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", key);
+      window.removeEventListener("blur", gone);
+    };
+  }, []);
+  useEffect(() => {
+    setOver(null);
+    setStep(-1);
+  }, [frame]);
+  useEffect(() => {
+    if (rehome >= 0) image.current?.focus();
+  }, [rehome]);
 
   useEffect(() => {
     // a mark undone or deleted out from under the selection
@@ -261,9 +309,9 @@ export function AnnotateEditor({
   const pick = (t: Tool) => {
     setTool(t);
     if (t === "pen") setSel(-1); // the pen's row is for the next stroke, not for a stroke picked before
-    setArrowFrom(null);
     setRehome(-1);
-    setHint(toolHint(mode, t));
+    setStep(-1);
+    setHint(toolHint(t));
   };
 
   // the tool keys (V F N L A B T R C P), Delete, Ctrl Z and Esc, while the focus is in the window but not in a field
@@ -309,39 +357,62 @@ export function AnnotateEditor({
   /** Where the browser laid a text mark's callout, in the image's pixels. */
   const textBox = (i: number): Rect | null => {
     const root = stage.current?.querySelector(".shot-image");
-    const k = drawn.slice(0, i + 1).filter((d) => d.kind === "text").length - 1;
+    const k = placed.slice(0, i + 1).filter((p) => p.drawn?.kind === "text").length - 1;
     const r = root?.querySelectorAll(".mark-callout")[k]?.getBoundingClientRect();
     const o = root?.getBoundingClientRect();
     return r && o
       ? [view[0] + (r.left - o.left) / scale, view[1] + (r.top - o.top) / scale, r.width / scale, r.height / scale]
       : null;
   };
-  const gesture = { parts: frame.parts, arrowFrom, pen, px: 1 / scale, size };
-  const dragged = (p: Point[]) =>
-    p.some((q) => Math.abs(q[0] - p[0][0]) > DRAG_PX || Math.abs(q[1] - p[0][1]) > DRAG_PX);
+  const gesture = { pen, px: 1 / scale, size };
 
-  const start = (e: ReactPointerEvent, p: Point, moving: number) => {
+  const made = (r: Placing) => {
+    if (r.note) setHint(r.note);
+    if (r.marks.length !== marks.length || r.marks.some((m, i) => m !== marks[i])) onChange(r.marks);
+    setSel(r.select);
+  };
+  const putOn = (to: Suggestion) => {
+    onChange(marks.map((m, i) => (i === rehome ? putOnPart(m, to) : m)));
+    setSel(rehome);
+    pick("select");
+  };
+  /** The marks as the drag `d` leaves them with the pointer at `p`. */
+  const dragTo = (d: Drag, p: Point, snap: boolean) =>
+    marks.map((m, i) => {
+      if (i !== d.mark || !d.was) return m;
+      if (d.arrow !== undefined) return reshapeArrow(m, d.was, d.arrow, p, 6 / scale, snap);
+      if (d.callout && d.was.kind === "text")
+        return { ...m, width: calloutWidth(d.callout, d.was.side, p, 3 * markMetrics(ms).size) };
+      return moveMark(byHand(m, d.was), p[0] - d.path[0][0], p[1] - d.path[0][1]);
+    });
+
+  const start = (e: ReactPointerEvent, d: Drag) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { path: [p], moving };
+    drag.current = d;
     setDragging(true);
   };
   const down = (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     const p = toImage(e);
-    if (tool === "select" && rehome < 0) {
-      // over a screenshot only a pen stroke is picked here (its other marks stay on their parts: the list picks those)
-      const i = hitMark(
-        placed.map((x) => (x.drawn && canMove(mode, x.drawn.kind) ? x.drawn : undefined)),
-        p,
-        6 / scale,
-        ms,
-        textBox,
-      );
-      setSel(i);
-      if (i >= 0) start(e, p, i);
-      return;
+    setStep(-1);
+    if (tool !== "select" || rehome >= 0) return start(e, { path: [p], mark: -1 });
+    // the handles of the mark in hand come before any mark under them
+    const near = (q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= 9 / scale;
+    if (lone?.kind === "arrow") {
+      const k = arrowHandles(lone.points).findIndex((q) => q && near(q));
+      if (k >= 0) return start(e, { path: [p], mark: sel, was: lone, arrow: k });
     }
-    start(e, p, -1);
+    if (lone?.kind === "text" && callout && near(calloutGrip(callout, lone.side)))
+      return start(e, { path: [p], mark: sel, was: lone, callout });
+    const i = hitMark(
+      placed.map((x) => x.drawn),
+      p,
+      6 / scale,
+      ms,
+      textBox,
+    );
+    setSel(i);
+    if (i >= 0) start(e, { path: [p], mark: i, was: placed[i].drawn });
   };
   const move = (e: ReactPointerEvent) => {
     const p = toImage(e);
@@ -352,17 +423,18 @@ export function AnnotateEditor({
       b.setAttribute("cy", String(e.clientY - r.top));
       b.style.display = "block";
     }
+    setOver(partAt(frame.parts, p));
+    setHeld(commandKey(e));
+    setStep(-1);
     const d = drag.current;
-    if (d) {
-      d.path.push(p);
-      if (d.moving >= 0)
-        setLive(marks.map((m, i) => (i === d.moving ? moveMark(m, p[0] - d.path[0][0], p[1] - d.path[0][1]) : m)));
-      else if (rehome < 0 && dragged(d.path)) setLive(place(mode, marks, tool, d.path, gesture).marks);
-    }
-    setHover(hoversParts(mode, tool) || rehome >= 0 ? partAt(frame.parts, p) : null);
+    if (!d) return;
+    d.path.push(p);
+    if (!isDrag(d.path) && tool !== "pen") return;
+    if (d.mark >= 0) setLive(dragTo(d, p, e.shiftKey));
+    else if (rehome < 0) setLive(placeMark(marks, tool, d.path, { ...gesture, snap: e.shiftKey }).marks);
   };
   const leave = () => {
-    setHover(null);
+    setOver(null);
     if (brush.current) brush.current.style.display = "none";
   };
   const cancel = () => {
@@ -376,28 +448,35 @@ export function AnnotateEditor({
     // the gesture as the pointer made it, read from its own points: not from state, which a quick flick can outrun
     const all = [...d.path, toImage(e)];
     cancel();
-    if (d.moving >= 0) {
-      const end = all[all.length - 1];
-      if (dragged(all))
-        onChange(marks.map((m, i) => (i === d.moving ? moveMark(m, end[0] - all[0][0], end[1] - all[0][1]) : m)));
+    if (d.mark >= 0) {
+      if (isDrag(all)) onChange(dragTo(d, all[all.length - 1], e.shiftKey));
       return;
     }
-    if (rehome >= 0) {
-      const part = partAt(frame.parts, all[0]);
-      if (!part) return setHint("Click a part to put the mark on it");
-      onChange(marks.map((m, i) => (i === rehome ? putOnPart(m, part) : m)));
-      setSel(rehome);
-      pick("select");
-      return;
-    }
-    const r = place(mode, marks, tool, all, gesture);
-    setArrowFrom(r.arrowFrom);
-    if (r.note) {
-      setHint(r.note);
-      onNote?.(r.note);
-    }
-    if (r.marks.length !== marks.length || r.marks.some((m, i) => m !== marks[i])) onChange(r.marks);
-    setSel(r.select);
+    const under = partAt(frame.parts, all[0]);
+    if (rehome >= 0) return under ? putOn(under) : setHint("Click a part to put the mark on it");
+    const taken = takesParts(tool) && commandKey(e) ? under : null;
+    made(placeMark(marks, tool, all, { ...gesture, part: taken, snap: e.shiftKey }));
+  };
+  /** The keyboard's way to a part: the arrow keys (Home, End) walk them on the image, Enter or Space takes one. */
+  const walk = (e: ReactKeyboardEvent) => {
+    const n = frame.parts.length;
+    if (!taking || !n || e.ctrlKey || e.metaKey || e.altKey) return;
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const takes = e.key === "Enter" || e.key === " ";
+    let to = step;
+    if (by) to = step < 0 ? (by > 0 ? 0 : n - 1) : (step + by + n) % n;
+    else if (e.key === "Home") to = 0;
+    else if (e.key === "End") to = n - 1;
+    else if (!takes) return;
+    e.preventDefault();
+    if (to < 0) return;
+    const on = frame.parts[to];
+    setStep(to);
+    if (!takes) return setHint(describe(on.anchor));
+    if (rehome >= 0) return putOn(on);
+    made(
+      placeMark(marks, tool, [[on.rect[0] + on.rect[2] / 2, on.rect[1] + on.rect[3] / 2]], { ...gesture, part: on }),
+    );
   };
 
   const svg = useMemo(() => {
@@ -408,19 +487,23 @@ export function AnnotateEditor({
       image: frame.image,
       id: `edit-${frame.theme}`,
       scale: ms,
-      edge: mode === "parts", // over a screenshot a stroke has its thin edge; a picture has no window behind it
+      edge: !picture, // over a screenshot a stroke has its thin edge; a picture has no window behind it
     });
     const [W, H] = size;
     return s.replace(
       `width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`,
       `width="${view[2] * scale}" height="${view[3] * scale}" viewBox="${view.join(" ")}"`,
     );
-  }, [drawn, size, app, frame, view.join(), scale, ms, mode]);
+  }, [drawn, size, app, frame, view.join(), scale, ms, picture]);
+  /** The callout of the text in hand, as the browser laid it: its width handle sits on its edge. */
+  const [callout, setCallout] = useState<Rect | null>(null);
+  const textSel = lone?.kind === "text" ? sel : -1;
+  useLayoutEffect(() => setCallout(textSel < 0 ? null : textBox(textSel)), [textSel, svg, scale]); // eslint-disable-line react-hooks/exhaustive-deps -- what the callout's box hangs on
 
   const selLines = picked
     .flatMap((i) => {
       const d = placed[i]?.drawn;
-      const look = { edge: mode === "parts", scale: ms, px: 1 / scale };
+      const look = { edge: !picture, scale: ms, px: 1 / scale };
       return d?.kind === "pen" ? [penSelectSvg(d.points, { color: d.color, size: d.size, ...look })] : [];
     })
     .join("");
@@ -550,16 +633,19 @@ export function AnnotateEditor({
             <>
               <p>{waitingWhy(missing)}</p>
               <div>
-                <Key
-                  size="sm"
-                  onClick={() => {
-                    setRehome(i);
-                    setTool("select");
-                    setHint("Click the part to put the mark on (Esc: cancel)");
-                  }}
-                >
-                  Put it on a part…
-                </Key>
+                {takesParts(m.kind) && (
+                  <Key
+                    size="sm"
+                    onClick={() => {
+                      setRehome(i);
+                      setTool("select");
+                      setStep(-1);
+                      setHint("Click the part to put the mark on (Esc: cancel)");
+                    }}
+                  >
+                    Put it on a part…
+                  </Key>
+                )}
                 {last[i] && (
                   <Key
                     size="sm"
@@ -626,6 +712,41 @@ export function AnnotateEditor({
     if (tool === "pen" && marks[one]?.kind === "pen") pick("select"); // the pen's row is for the next stroke
   };
 
+  const dot = (p: Point, key = 0, className = "shot-end") => {
+    const [x, y] = at([p[0], p[1], 0, 0]);
+    return <i key={key} className={className} style={{ left: x, top: y }} />;
+  };
+  /** The selected mark's handles: an arrow's ends and middle, a text's width, the boxes of an area or a stroke. */
+  const handles = () => {
+    if (!lone) return null;
+    if (lone.kind === "arrow") return arrowHandles(lone.points).map((p, k) => p && dot(p, k));
+    if (lone.kind === "text") return callout && dot(calloutGrip(callout, lone.side), 0, "shot-end width");
+    const name = kitToast("kit.msg.mark-handles", { mark: markName(marks[sel]) }).title;
+    return (
+      // the boxes are in the whole image's pixels, and the view may be a crop of it
+      <div className="shot-at" style={{ left: -view[0] * scale, top: -view[1] * scale }}>
+        {handleBoxes(lone).map((r, k) => (
+          <CropBox
+            key={k}
+            name={name}
+            rect={r}
+            size={size}
+            scale={scale}
+            ratio={null}
+            onChange={(to, done) => {
+              const next = marks.map((m, i) => (i === sel ? resizeMark(m, lone, k, to) : m));
+              if (!done) return setLive(next);
+              setLive(null);
+              // a handle pressed and let go where it was changes nothing (a mark on a part stays on it)
+              if (to.some((v, n) => Math.abs(v - r[n]) > 1)) onChange(next);
+            }}
+          />
+        ))}
+      </div>
+    );
+  };
+  const none = kitToast("kit.msg.no-marks");
+
   return (
     <div className="shot-editor">
       <div className="shot-main">
@@ -636,7 +757,7 @@ export function AnnotateEditor({
               type="button"
               className="key sm shot-tool"
               aria-pressed={tool === t.id}
-              title={`${t.label} (${t.key}): ${toolHint(mode, t.id)}`}
+              title={`${t.label} (${t.key}): ${t.hint}`}
               onClick={() => pick(t.id)}
             >
               {t.label}
@@ -693,6 +814,11 @@ export function AnnotateEditor({
               </button>
             </span>
           )}
+          {!picture && takesParts(tool) && frame.parts.length > 0 && (
+            <span className="shot-key-note">
+              {kitToast("kit.msg.mark-part-key", { key: describeKeys("Ctrl") }).title}
+            </span>
+          )}
           <span className="shot-tools-end">
             {onRotate &&
               ([-90, 90] as const).map((by) => (
@@ -718,15 +844,28 @@ export function AnnotateEditor({
           </span>
         </div>
         <div className="shot-stage" ref={stage}>
-          <div className="shot-frame" style={{ width: view[2] * scale, height: view[3] * scale }}>
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: the image is drawn on with the pointer; the marks list is the keyboard's way */}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: drawn on with the pointer; the image inside is the keyboard's */}
+          <div
+            className={`shot-frame${part ? " keyed" : ""}`}
+            style={{ width: view[2] * scale, height: view[3] * scale }}
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={cancel}
+            onPointerLeave={leave}
+          >
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: it has a role while the arrow keys walk its parts */}
             <div
+              ref={image}
               className={`shot-image${tool !== "select" || rehome >= 0 ? " placing" : ""}${brushNow ? " brush" : ""}`}
-              onPointerDown={down}
-              onPointerMove={move}
-              onPointerUp={up}
-              onPointerCancel={cancel}
-              onPointerLeave={leave}
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys walk the parts of the screenshot
+              tabIndex={taking ? 0 : undefined}
+              role={taking ? "application" : undefined}
+              aria-label={taking ? kitToast("kit.msg.mark-part-keys").title : undefined}
+              onKeyDown={walk}
+              onFocus={(e) => {
+                if (e.target.matches(":focus-visible")) setHint(kitToast("kit.msg.mark-part-keys").title);
+              }}
               data-theme-shown={frame.theme}
               // biome-ignore lint/security/noDangerouslySetInnerHtml: marksSvg escapes every value it writes
               dangerouslySetInnerHTML={{ __html: svg }}
@@ -738,15 +877,15 @@ export function AnnotateEditor({
                   <Over key={`w${i}`} r={drawnBounds(l, size)} at={at} className="shot-waiting" />
                 ) : null;
               })}
-              {hover && !dragging && <Over r={hover.rect} at={at} className="shot-hover" />}
-              {hover && !dragging && (
+              {part && !dragging && <Over r={part.rect} at={at} className="shot-hover" />}
+              {part && !dragging && (
                 <div
                   className="shot-hover-name"
-                  style={{ left: at(hover.rect)[0], top: at(hover.rect)[1] + at(hover.rect)[3] + 4 }}
+                  style={{ left: at(part.rect)[0], top: at(part.rect)[1] + at(part.rect)[3] + 4 }}
                 >
-                  <b>{partName(hover.anchor)}</b>
+                  <b>{partName(part.anchor)}</b>
                   <span>
-                    {hover.tag} · {describe(hover.anchor)}
+                    {part.tag} · {describe(part.anchor)}
                   </span>
                 </div>
               )}
@@ -761,6 +900,7 @@ export function AnnotateEditor({
                   dangerouslySetInnerHTML={{ __html: selStroke }}
                 />
               )}
+              {handles()}
               {brushNow && (
                 // the pointer over the image is the brush: the stroke's size as it is drawn and its colour
                 <svg className="shot-brush" style={{ "--ink": pen.color } as CSSProperties} aria-hidden="true">
@@ -769,7 +909,9 @@ export function AnnotateEditor({
               )}
             </div>
           </div>
-          {hint && <div className="shot-hint">{hint}</div>}
+          <div className="shot-hint" role="status">
+            {hint}
+          </div>
         </div>
       </div>
       <section className="shot-marks" aria-label="Marks">
@@ -777,7 +919,7 @@ export function AnnotateEditor({
           <h3>Marks</h3>
           <small>{marks.length}</small>
         </header>
-        {marks.length === 0 && <p className="shot-empty">{emptyNote(mode)}</p>}
+        {marks.length === 0 && <p className="shot-empty">{`${none.title}. ${none.detail}`}</p>}
         {marks.length > 0 && (
           <ItemList label="Marks" flush items={listed} chosen={picked.map(String)} onChoose={choose} onMove={reorder} />
         )}
