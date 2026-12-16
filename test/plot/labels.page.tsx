@@ -1,6 +1,6 @@
 // The page labelsBrowser.test.ts drives, 300 px wide: Plot2Ds and ResultsPlots with long, negative and power-of-ten
-// labels, the Scope in lanes, one point to zoom into, and a live plot that window.show(n, gain) grows. Every label the
-// canvases write is recorded: window.outside() lists those that reach past their canvas; window.clear() forgets them.
+// labels, the Scope in lanes, a Scatter whose last x label is long, one point to zoom into, and a live plot that
+// window.show(n, gain) grows. Every label the canvases write is recorded: window.outside() lists those that reach past their canvas; window.clear() forgets them.
 // window.show(n, offset) is the live run's first `n` samples of a sine about `offset`.
 import { useState } from "react";
 import { flushSync } from "react-dom";
@@ -9,6 +9,7 @@ import "../../src/tokens.css";
 import "../../src/ui.css";
 import { Plot2D } from "../../src/plot/Plot2D.tsx";
 import { ResultsPlot } from "../../src/plot/ResultsPlot.tsx";
+import { Scatter } from "../../src/plot/Scatter.tsx";
 import { Scope } from "../../src/plot/scope/index.ts";
 import { ScopeSource } from "../../src/plot/scope/source.ts";
 
@@ -114,6 +115,9 @@ createRoot(document.getElementById("root")!).render(
           ),
         ]}
       />
+    </div>
+    <div id="scatter" data-plot="scatter" style={{ ...box, position: "relative" }}>
+      <Scatter points={t.map((i) => [100_000 + i / 10, -123456 + Math.sin(i / 9)] as const)} />
     </div>
     <div id="point" data-plot="point" style={box}>
       <Plot2D series={[{ x: [2], y: [3], label: "p", marker: "o" }]} />
