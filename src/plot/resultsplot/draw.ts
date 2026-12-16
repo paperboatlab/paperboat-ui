@@ -38,7 +38,7 @@ export type PathStyle = {
 
 /** A path in canvas pixels from points (NaN breaks it). `hold` draws stairs and runs the last value on to `end`'s x;
  * `dots` draws a dot at each point instead of a line; `smooth` a monotone curve through them; `rings` a ring at each
- * point besides the line. */
+ * point besides the line. A point alone, which has no line, is a dot. */
 export function pathOf(
   u: uPlot,
   pts: { t: ArrayLike<number>; v: ArrayLike<number> },
@@ -54,6 +54,9 @@ export function pathOf(
   /** The run of points since the last gap, for a smooth curve. */
   let run: [number, number][] = [];
   const rings: [number, number][] = [];
+  /** The first point drawn, and whether another was drawn elsewhere: one alone (a run's first sample) has no line. */
+  let only: [number, number] | null = null;
+  let alone = true;
   for (let k = 0; k < pts.t.length; k++) {
     const v = pts.v[k];
     if (Number.isNaN(v)) {
@@ -63,6 +66,8 @@ export function pathOf(
     }
     const x = u.valToPos(pts.t[k], "x", true);
     const y = u.valToPos(c ? convert(v, c) : v, scale, true);
+    if (!only) only = [x, y];
+    else if (x !== only[0] || y !== only[1]) alone = false;
     if (style.rings) rings.push([x, y]);
     if (style.dots) {
       p.moveTo(x + dot, y);
@@ -77,8 +82,14 @@ export function pathOf(
     lastY = y;
   }
   if (style.smooth) curve(p, run);
-  if (style.hold && pen && style.end !== undefined && pts.t.length && pts.t[pts.t.length - 1] < style.end)
+  if (style.hold && pen && style.end !== undefined && pts.t.length && pts.t[pts.t.length - 1] < style.end) {
     p.lineTo(u.valToPos(style.end, "x", true), lastY);
+    alone = false;
+  }
+  if (only && alone && !style.dots) {
+    p.moveTo(only[0] + dot, only[1]);
+    p.arc(only[0], only[1], dot, 0, 2 * Math.PI);
+  }
   for (const [x, y] of rings) {
     p.moveTo(x + ring, y);
     p.arc(x, y, ring, 0, 2 * Math.PI);

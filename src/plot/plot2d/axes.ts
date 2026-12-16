@@ -3,6 +3,7 @@
 // how wide the y axis's gutter is for them.
 import type uPlot from "uplot";
 import { token } from "../../theme/drawTokens.ts";
+import { isDrawable, LEAST_X } from "../../scope/interact.ts";
 import { niceTicks } from "../ticks.ts";
 import type { PlotAxes, ViewLimitsRef } from "./types.ts";
 
@@ -22,6 +23,15 @@ export function logRange(_u: uPlot, min: number, max: number): [number, number] 
   if (min === max) return [min / 10, max * 10];
   return [min / 1.1, max * 1.1];
 }
+
+/** A scale's range, with room around its one value where it would be of no width (limits `[a, a]`, a linked view at one
+ * point). On the x scale (`least`) uPlot would otherwise never redraw again (simplicial#594). */
+const withRoom =
+  (range: uPlot.Range.Function, log: boolean, least = 0): uPlot.Range.Function =>
+  (u, min, max, key) => {
+    const r = range(u, min, max, key) as [number, number];
+    return isDrawable(r[0], r[1], least) ? r : log ? logRange(u, r[0], r[0]) : autoRange(u, r[0], r[0]);
+  };
 
 export const formatLogTick = (value: number) => {
   const exponent = Math.round(Math.log10(Math.abs(value)));
@@ -172,7 +182,7 @@ export function plotScales(
       fixed: [number, number] | undefined,
       layerLim: LayerLim,
       log: boolean,
-    ): uPlot.Scale.Range =>
+    ): uPlot.Range.Function =>
     (u, min, max) => {
       const ov = override();
       if (ov && Number.isFinite(ov[0]) && Number.isFinite(ov[1])) return ov;
@@ -193,13 +203,20 @@ export function plotScales(
       time: false,
       dir: axes?.xreversed ? -1 : 1,
       ...(xLog ? { distr: 3, log: 10 } : {}),
-      range: resolveScaleRange(() => view.current.x, axes?.xlim, layerBounds.primary.x, xLog),
+      range: withRoom(
+        resolveScaleRange(() => view.current.x, axes?.xlim, layerBounds.primary.x, xLog),
+        xLog,
+        LEAST_X,
+      ),
     },
     y: {
       time: false,
       dir: axes?.yreversed ? -1 : 1,
       ...(yLog ? { distr: 3, log: 10 } : {}),
-      range: resolveScaleRange(() => view.current.y, axes?.ylim, layerBounds.primary.y, yLog),
+      range: withRoom(
+        resolveScaleRange(() => view.current.y, axes?.ylim, layerBounds.primary.y, yLog),
+        yLog,
+      ),
     },
   };
   if (hasY2) {
@@ -207,7 +224,10 @@ export function plotScales(
       time: false,
       dir: axes?.y2reversed ? -1 : 1,
       ...(y2Log ? { distr: 3, log: 10 } : {}),
-      range: resolveScaleRange(() => view.current.y2, axes?.y2lim, layerBounds.secondary.y, y2Log),
+      range: withRoom(
+        resolveScaleRange(() => view.current.y2, axes?.y2lim, layerBounds.secondary.y, y2Log),
+        y2Log,
+      ),
     };
   }
   return scales;

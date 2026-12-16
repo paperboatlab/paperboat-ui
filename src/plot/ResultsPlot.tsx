@@ -23,7 +23,7 @@ import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
-import { laneRange, yScaleRange } from "../scope/interact.ts";
+import { drawableX, laneRange, yScaleRange } from "../scope/interact.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, formatCoord } from "./core/interact.ts";
 import { isCopyPicture, plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
@@ -493,8 +493,12 @@ export function ResultsPlot({
       return spanRef.current ?? span;
     };
     /** The x range drawn: the user's, the live window, or the data's. uPlot works out the y scales before it sets the
-     * x scale's new range, so they read it here, not from the scale. */
-    const xNow = (): Range => zoom.current.x ?? (liveRef.current && mode === "time" ? follow.current : null) ?? xr();
+     * x scale's new range, so they read it here, not from the scale. Never of zero width: uPlot wouldn't redraw again. */
+    const xNow = (): Range =>
+      drawableX(
+        zoom.current.x ?? (liveRef.current && mode === "time" ? follow.current : null) ?? xr(),
+        mode === "time" ? "time" : mode === "fft" ? "log" : "value",
+      );
     const yRange =
       (k: number, scale: string, unit: string): uPlot.Scale.Range =>
       () => {

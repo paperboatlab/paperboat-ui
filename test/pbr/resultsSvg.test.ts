@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { figureSvg, padded, resultsSvg, SVG_INKS } from "../../src/results/svg.ts";
+import { LiveResults } from "../../src/results/resultsLive.ts";
 import { motorStep } from "../fixtures/motorStep.ts";
 
 const DIR = fileURLToPath(new URL("../fixtures/svg/", import.meta.url));
@@ -49,6 +50,19 @@ test("resultsSvg: a compared run dashed; x–y and fft", async () => {
   golden("motor-compare.svg", svg);
   golden("motor-xy.svg", await resultsSvg(a, { view: { mode: "xy", signals: ["motor.w", "motor.i"] } }));
   golden("motor-fft.svg", await resultsSvg(a, { view: { mode: "fft", signals: ["motor.i"] } }));
+});
+
+test("resultsSvg: a run of one sample is a dot at the start of a second", async () => {
+  const run = new LiveResults({
+    results: { table: [{ id: "main", kind: "variable" }], signal: [{ id: "x", table: "main", name: "x" }] },
+  });
+  run.append("main", [[0, 2]]);
+  const svg = await resultsSvg(run);
+  assert.match(svg, /<circle cx="52" /);
+  assert.match(svg, /text-anchor="middle"[^>]*>1<\/text>/, "the axis goes to 1 s");
+  assert.doesNotMatch(svg, /NaN|Infinity/);
+  run.append("main", [[1, 3]]);
+  assert.doesNotMatch(await resultsSvg(run), /<circle/);
 });
 
 test("figureSvg: a gap at NaN, stairs held to the end, text escaped, no DOM", () => {

@@ -2,6 +2,7 @@
 // cursor, a coordinate as a readout writes it. ResultsPlot, Plot2D and the Scope use it; the plain range maths (a time
 // span, a y scale's range, lanes) is src/scope/interact.ts, beside the Scope's sample maths.
 import type uPlot from "uplot";
+import { isDrawable, LEAST_X } from "../../scope/interact.ts";
 import { valueAt } from "../../scope/math.ts";
 
 export type PanScaleOpts = { log?: boolean; reverse?: boolean };
@@ -39,17 +40,17 @@ export function panYRange(min: number, max: number, dyPx: number, hPx: number, o
   return [min + dy, max + dy];
 }
 
-/** Zoom `[min, max]` by `factor` anchored at data coordinate `at`. */
+/** Zoom `[min, max]` by `factor` anchored at data coordinate `at`; the range itself once a closer one can't be drawn. */
 export function zoomRangeAround(min: number, max: number, at: number, factor: number, log = false): [number, number] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(at)) return [min, max];
   if (log && min > 0 && max > 0 && at > 0) {
     const lo = Math.exp(Math.log(at) - (Math.log(at) - Math.log(min)) * factor);
     const hi = Math.exp(Math.log(at) + (Math.log(max) - Math.log(at)) * factor);
-    return lo < hi ? [lo, hi] : [min, max];
+    return lo < hi && isDrawable(lo, hi, LEAST_X) ? [lo, hi] : [min, max];
   }
   const lo = at - (at - min) * factor;
   const hi = at + (max - at) * factor;
-  return lo < hi ? [lo, hi] : [min, max];
+  return lo < hi && isDrawable(lo, hi, LEAST_X) ? [lo, hi] : [min, max];
 }
 
 /** Read and clear a finished uPlot box selection (`> 4px` wide and tall) into data bounds. */
