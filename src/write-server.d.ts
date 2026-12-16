@@ -2,8 +2,8 @@
 /// <reference types="node" />
 
 /** Why a file wasn't saved: `read-only` (the file has no write permission), `no-permission` (the system said no: the
- *  file or its folder, or a read-only disk), `disk-full`, `link` (with `followLink`: a link to no file, one that leads
- *  out of `within`, or one changed while saving), `failed` (another of the system's reasons). */
+ *  file or its folder, or a read-only disk), `disk-full`, `link` (it lies outside `within`; with `followLink`: a link to
+ *  no file, or one changed while saving), `failed` (another of the system's reasons). */
 export type WriteReason = "read-only" | "no-permission" | "disk-full" | "link" | "failed";
 
 export declare class WriteError extends Error {
@@ -28,8 +28,9 @@ export type WriteOptions = {
   /** A link at `file` stays, and the file it points to is saved: its permissions are the ones checked, its mode the one
    *  kept. A link to no file is refused. */
   followLink?: boolean;
-  /** With `followLink`: the folder a link's file must be in; one that leads out of it is refused, also when the link is
-   *  changed while saving. A `file` that is no link is the caller's to check. */
+  /** The folder the save stays in: a file whose folder really lies outside it is refused, with or without
+   *  `followLink`, looked at again right before the new bytes take its place. With `followLink` a link's file must be
+   *  in it too. Without `within`, where `file` is is the caller's to check. */
   within?: string;
 };
 
@@ -39,5 +40,13 @@ export type WriteOptions = {
 export declare function writeWhole(file: string, data: string | Uint8Array, options?: WriteOptions): void;
 
 /** Saves `data` as a new `file`, its folders made: never over one that is there (`code` "EEXIST"), and one cut off half
- *  way doesn't stay. A failure is a `WriteError` that names the file. */
-export declare function writeNew(file: string, data: string | Uint8Array): void;
+ *  way doesn't stay. A failure is a `WriteError` that names the file. `within`: as `writeWhole`'s. */
+export declare function writeNew(file: string, data: string | Uint8Array, options?: { within?: string }): void;
+
+/** Refuses (`WriteError`) `at` when the folder that holds it really lies outside `within`: what a server asks right
+ *  before it renames, moves or deletes a file or folder itself. `at` is not followed. */
+export declare function checkWithin(within: string, at: string): void;
+
+/** Removes the file or folder at `at` inside `within`, never through a link: a link in its place is taken away itself.
+ *  Refused as `checkWithin` refuses; nothing there is nothing to do. */
+export declare function removeWithin(within: string, at: string): void;

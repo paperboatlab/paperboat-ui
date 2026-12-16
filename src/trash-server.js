@@ -80,8 +80,9 @@ const present = (abs) => {
     return false;
   }
 };
-/** `p` is `dir` or inside it (a `dir` of `/` holds every absolute path). @param {string} p @param {string} dir */
-const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
+/** `p` is `dir` or inside it (a `dir` of `/` holds every absolute path). `under`, `landing`, `real` and `remove` are
+ *  write-server.js's too: one answer to what lies in a folder. @param {string} p @param {string} dir */
+export const under = (p, dir) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 
 /** A path as the disk holds it: links followed and, on a case-insensitive disk (macOS's, Windows'), each name in the
  *  case it has there, so `.JULIX/trash` is `.julix/trash` and can't slip past a check for the trash. Node's own
@@ -90,7 +91,7 @@ const onDisk = (p) => fs.realpathSync.native(p);
 
 /** Where a write at `abs` lands: the real path of its deepest existing parent, with the rest after it (the last part
  *  itself isn't followed: a symlink there is moved as the link). @param {string} abs */
-function landing(abs) {
+export function landing(abs) {
   const rest = [path.basename(abs)];
   for (let dir = path.dirname(abs); ; ) {
     try {
@@ -105,7 +106,7 @@ function landing(abs) {
   }
 }
 /** A folder's real path, or where it would land while it doesn't exist. @param {string} dir */
-const real = (dir) => {
+export const real = (dir) => {
   try {
     return onDisk(dir);
   } catch {
@@ -191,7 +192,7 @@ function removeHeld(dir, name) {
 /** Removes the folder `abs` and all in it, following no link from `base` down. `rm` does the same within it on a
  *  system without /proc/self/fd (macOS); Windows has neither, and takes Node's own removal.
  *  @param {string} base @param {string} abs */
-function remove(base, abs) {
+export function remove(base, abs) {
   if (process.platform === "win32") return fs.rmSync(abs, { recursive: true, force: true });
   if (!fs.existsSync("/proc/self/fd")) {
     try {

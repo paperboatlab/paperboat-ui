@@ -69,7 +69,7 @@ export function writeShots(root, files) {
   for (const f of files) checkWritable(path.join(root, f.path)); // none is written while one of them is read-only
   fs.mkdirSync(dir, { recursive: true });
   refuse();
-  for (const f of files) writeWhole(path.join(root, f.path), f.bytes);
+  for (const f of files) writeWhole(path.join(root, f.path), f.bytes, { within: root });
   return files.map((f) => f.path);
 }
 

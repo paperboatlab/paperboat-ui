@@ -430,7 +430,12 @@ test("plain JavaScript, so an app's server (run without a bundle) loads it from 
   fs.copyFileSync("src/trash-server.js", path.join(at, "trash-server.js"));
   fs.writeFileSync(path.join(at, "..", "package.json"), JSON.stringify({ name: "@paperboatlab/ui", type: "module" }));
   const mod = await import(pathToFileURL(path.join(at, "trash-server.js")).href);
-  assert.deepEqual(Object.keys(mod).sort(), ["FolderTrash", "TrashError", "moveChecked", "sameStamp", "stampOf"]);
+  // `landing`, `real`, `remove` and `under` are for write-server.js; they have no types: not an app's
+  const inner = ["landing", "real", "remove", "under"];
+  assert.deepEqual(
+    Object.keys(mod).sort(),
+    ["FolderTrash", "TrashError", "moveChecked", "sameStamp", "stampOf", ...inner].sort(),
+  );
   const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
   assert.deepEqual(pkg.exports["./trash-server"], {
     types: "./src/trash-server.d.ts",
