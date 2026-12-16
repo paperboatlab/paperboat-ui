@@ -91,11 +91,30 @@ export type ShotFormat = "webp" | "png";
 /** A screenshot's name, for its files: letters, digits, - _ . (Shots' rule for a scene's name). */
 export const validName = (name: string) => /^[\w.-]+$/.test(name);
 
-/** A name to start from: the app and the time, `julix-2026-12-09-1405`. */
-export function defaultName(app: string, at = new Date()): string {
+/** A name to start from: the app and the time, `julix-2026-12-09-1405`; `seconds` where the folder's files aren't
+ *  known (`-140507`). */
+export function defaultName(app: string, at = new Date(), seconds = false): string {
   const p = (n: number) => String(n).padStart(2, "0");
-  return `${app}-${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}-${p(at.getHours())}${p(at.getMinutes())}`;
+  return `${app}-${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}-${p(at.getHours())}${p(at.getMinutes())}${seconds ? p(at.getSeconds()) : ""}`;
 }
+
+// A name is taken when a file Save could write for it is there. `there` holds paths in lower case: a Mac's disk (and
+// Windows') takes Shot and shot for one file.
+
+/** `base`, or the first of `base-2`, `base-3`… that no screenshot in `there` has. */
+export function freeName(base: string, there: ReadonlySet<string>): string {
+  const taken = (name: string) =>
+    (["webp", "png"] as const).some((format) =>
+      shotFiles(name, ["light", "dark"], format).some((f) => there.has(f.toLowerCase())),
+    );
+  let name = base;
+  for (let n = 2; taken(name); n++) name = `${base}-${n}`;
+  return name;
+}
+
+/** The files of `write` that would replace one in `there` this screenshot didn't write itself (`own`). */
+export const replaced = (write: readonly string[], there: ReadonlySet<string>, own: ReadonlySet<string> = new Set()) =>
+  write.filter((f) => there.has(f.toLowerCase()) && !own.has(f.toLowerCase()));
 
 // Where Save writes, in the open folder (SHOTS_DIR), and what a server accepts from it: the rule as data, in plain
 // JavaScript so a Node server shares it (`writeShots`, @paperboatlab/ui/app-server; paperboat-ui#277).
