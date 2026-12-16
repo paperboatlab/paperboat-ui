@@ -85,8 +85,9 @@ export function nearXCursor(u: uPlot, cursors: readonly [number, number] | null,
   return cursors.findIndex((t) => Math.abs(u.valToPos(t, "x") - pxX) < thresholdPx);
 }
 
-/** Shared uPlot cursor hook binding: plain drag pans, box zoom tool or Ctrl/Meta drag zooms, double-click resets. */
-export function cursorBind(isBoxZoom: () => boolean, onReset: () => void): uPlot.Cursor {
+/** Shared uPlot cursor hook binding: plain drag pans, box zoom tool or Ctrl/Meta drag zooms. A double-click is the
+ * shared pointer's (core/pointer.ts), so uPlot's own reset is off. */
+export function cursorBind(isBoxZoom: () => boolean): uPlot.Cursor {
   return {
     x: false,
     y: false,
@@ -97,10 +98,7 @@ export function cursorBind(isBoxZoom: () => boolean, onReset: () => void): uPlot
         if (isBoxZoom() || e.ctrlKey || e.metaKey) handler(e);
         return null;
       },
-      dblclick: () => () => {
-        onReset();
-        return null;
-      },
+      dblclick: () => () => null,
     },
   };
 }

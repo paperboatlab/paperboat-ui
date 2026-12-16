@@ -212,7 +212,6 @@ export function Plot2D({
     });
     emitView();
   };
-  const resetHomeRef = useLatest(resetHome);
 
   // Reset local viewport when switching to a genuinely different plot specification.
   const specSignature = useMemo(
@@ -333,12 +332,7 @@ export function Plot2D({
           }),
       series: plotSeries(input, hiddenSeriesRef.current),
       select: { show: interactive, left: 0, top: 0, width: 0, height: 0 },
-      cursor: interactive
-        ? cursorBind(
-            () => toolRef.current === "zoom",
-            () => resetHomeRef.current(),
-          )
-        : { show: false },
+      cursor: interactive ? cursorBind(() => toolRef.current === "zoom") : { show: false },
       hooks: {
         setSelect: interactive
           ? [
@@ -402,6 +396,7 @@ export function Plot2D({
     setPinned,
     sample: (u, p) => sampleAt(u, p, input, hiddenSeriesRef.current, layersRef.current, hiddenLayersRef.current, hasY2),
     emitView: () => emitView(),
+    onHome: resetHome,
   });
 
   const toggleCursors = () => {
@@ -537,6 +532,7 @@ export function Plot2D({
           onPointerUp={pointer.onPointerUp}
           onPointerCancel={pointer.onPointerUp}
           onPointerLeave={pointer.onPointerLeave}
+          onDoubleClick={pointer.onDoubleClick}
         />
         {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide === "right" ? (
           <TexText
