@@ -129,6 +129,83 @@ test("the hub's own bar, and Other pages hidden", options, async () => {
   await shoot("reader-480-hub-dark");
 });
 
+// group captions in the contents (paperboat-ui#417): over the first row of a group, no link, no stop of the keys
+test(
+  "the contents: a group's caption over its first row, named for a screen reader, no stop of Tab",
+  options,
+  async () => {
+    await open(1280, "groups");
+    const groups = await ev<{ label: string; first: string; role: string | null; focusable: boolean }[]>(`(() =>
+    [...document.querySelectorAll(".pb-reader-toc .pb-reader-group")].map((g) => {
+      const cap = g.querySelector(".pb-reader-caption");
+      return { label: document.getElementById(g.getAttribute("aria-labelledby")).textContent, first: g.querySelector(".nm").textContent,
+        role: g.getAttribute("role"), focusable: cap.tabIndex >= 0 || !!cap.querySelector("a, button") };
+    }))()`);
+    assert.deepEqual(
+      groups.map((g) => [g.label, g.first, g.role, g.focusable]),
+      [
+        ["Start here", "Getting started", "group", false],
+        ["Reference", "Toolkits", "group", false],
+      ],
+    );
+    const caption = (await box(".pb-reader-caption"))!,
+      row = (await box(".pb-reader-group .file-row"))!;
+    assert.ok(caption.y + caption.h <= row.y + 1, "the caption is over the first row");
+    // Stations, between the two groups, is in the first one: its row follows Getting started's, inside the group
+    assert.equal(
+      await ev<number>(
+        `document.querySelectorAll(".pb-reader-group")[0].querySelectorAll(":scope > div[role=none]").length`,
+      ),
+      2,
+    );
+    assert.equal(
+      await ev<number>(`document.querySelectorAll(".pb-reader-caption").length`),
+      2,
+      "none for the rows that have no group",
+    );
+    await open(1280);
+    assert.equal(await ev<number>(`document.querySelectorAll(".pb-reader-caption").length`), 0, "no group, no caption");
+    await open(1280, "groups&theme=dark");
+    await shoot("reader-groups-dark");
+    await open(1280, "groups");
+    await shoot("reader-groups-light");
+  },
+);
+
+// On this page hidden (paperboat-ui; malachite#440): the app's default, its slim bar to show it, the choice kept
+test(
+  "On this page: hidden by the app's default, shown from its slim bar, hidden again, the choice kept",
+  options,
+  async () => {
+    await ev("localStorage.removeItem('pb-demo-outline')");
+    await open(1280, "outline=hidden");
+    const slim = await box(".pb-reader-onpage .panel-slim");
+    assert.ok(slim && slim.w < 60, "hidden: its slim bar stays at the right");
+    assert.ok(await has(".pb-reader-onpage", "hidden"), "the headings are put away");
+    await shoot("reader-outline-hidden-light");
+    // the whole slim bar shows it
+    await clickOn(".pb-reader-onpage .panel-slim");
+    assert.equal(await has(".pb-reader-onpage", "hidden"), false, "shown from the slim bar");
+    assert.equal((await box(".pb-reader-onpage"))!.w, 208);
+    // the choice is kept, and wins over the default, on the next page too
+    await open(1280, "outline=hidden");
+    assert.equal(await has(".pb-reader-onpage", "hidden"), false, "the viewer's choice wins over the default");
+    // its hide key puts it away again, and that is kept
+    await ev(`document.querySelector(".pb-reader-onpage [aria-label='Hide On this page']").click()`);
+    await page.settle();
+    assert.ok(await has(".pb-reader-onpage", "hidden"), "its hide key puts it away");
+    await open(1280);
+    assert.ok(await has(".pb-reader-onpage", "hidden"), "hidden stays hidden, though the app's default is shown");
+    await shoot("reader-outline-hidden-kept");
+    // narrow keeps today's behaviour: On this page is gone at 480 px either way
+    await open(480, "outline=hidden");
+    assert.equal(await box(".pb-reader-onpage"), null);
+    await ev("localStorage.removeItem('pb-demo-outline')");
+    await open(1280);
+    assert.equal(await has(".pb-reader-onpage", "hidden"), false, "the default again: shown");
+  },
+);
+
 // the docs site (paperboat-ui#330; the approved mockup malachite-reader-docs-3fa5, option B): the guides' key (the
 // lockup) and the version key in the reader's own bar, the Unreleased line on a next build, search across guides
 const text = (sel: string) => ev<string>(`document.querySelector(${JSON.stringify(sel)})?.textContent ?? ""`);

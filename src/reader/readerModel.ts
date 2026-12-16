@@ -19,6 +19,10 @@ export interface ReaderEntry {
   number?: string;
   /** A chapter's or a section's pages, in reading order. */
   kids?: ReaderEntry[];
+  /** The caption of the group this entry starts (the heading above its toctree block, paperboat-ui#417): drawn over its
+   *  row in the contents, as the label of Other pages is; the entries after it, up to the next one with a `group`, are
+   *  in it. Entries with none look as they did. */
+  group?: string;
 }
 
 /** What the reader reads: the start note (its title is the guide's name, its pages the chapters) and the notes in no

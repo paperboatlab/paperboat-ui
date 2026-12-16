@@ -32,6 +32,9 @@ import {
   type ReaderMargin,
 } from "./readerModel.ts";
 import { commandKey } from "../commands/keys.ts";
+import { readStored, writeStored } from "../settings/storage.ts";
+
+const isHidden = (v: unknown): v is "shown" | "hidden" => v === "shown" || v === "hidden";
 
 export function Reader({
   contents,
@@ -50,6 +53,8 @@ export function Reader({
   help,
   docs,
   margin = "normal",
+  outline: outlineDefault = "shown",
+  outlineStore,
   children,
 }: {
   /** The contents: the start note and its chapters, and the Other pages (none when the hub hides them). */
@@ -85,6 +90,12 @@ export function Reader({
   docs?: ReaderDocs;
   /** The note column's margin (paperboat-ui#348): "zen", "normal" (the default) or "fill". */
   margin?: ReaderMargin;
+  /** Whether a page opens with On this page shown (the default) or hidden (reader.toml `on_this_page`): hidden, it is
+   *  its slim bar at the right, the reader's own hide and show key. The viewer's choice (`outlineStore`) wins. */
+  outline?: "shown" | "hidden";
+  /** Where the viewer's choice of showing or hiding On this page is kept in the browser (a localStorage key); left
+   *  out, it is for this visit only. The choice, once made, wins over `outline`, on every page. */
+  outlineStore?: string;
   /** The note, as the app renders it. */
   children?: ReactNode;
 }) {
@@ -97,6 +108,17 @@ export function Reader({
     return () => window.removeEventListener("resize", on);
   }, [width]);
   const w = width ?? measured;
+  const [outlineHidden, setOutlineHidden] = useState(() => {
+    const kept = outlineStore ? readStored(outlineStore, isHidden) : undefined;
+    return (kept ?? outlineDefault) === "hidden";
+  });
+  const hideOutline = useCallback(
+    (hide: boolean) => {
+      setOutlineHidden(hide);
+      if (outlineStore) writeStored(outlineStore, hide ? "hidden" : "shown");
+    },
+    [outlineStore],
+  );
   const fit = usePanelFit({
     hidden,
     onHidden: setHidden,
@@ -195,7 +217,10 @@ export function Reader({
             side="right"
             width={READER_WIDTHS.outline}
             className="pb-reader-onpage"
+            icon="outline"
             tools={<Icon name="outline" />}
+            hidden={outlineHidden}
+            onHidden={hideOutline}
           >
             <OnThisPage headings={headings} active={active} onPick={pick} />
           </Panel>
