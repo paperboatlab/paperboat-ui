@@ -47,15 +47,21 @@ export type FolderTrashOptions = {
   dir: string;
   /** Who trashes: the app's name, or the hub's author. */
   actor?: string;
+  /** Folders, from the root, that no Delete, Restore or `move` goes into or out of, besides the trash and `.git`. */
+  keepOut?: readonly string[];
 };
 
 /** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`; a path starting with
  *  `trashed.json` sits at `<dir>/<id>/<stored>` (`_/<path>`) and `trashed.json` adds `stored`. Never reaches outside
- *  `root` (symlinks resolved) or into `dir`. A step that fails leaves the file where it was; a system error then says
+ *  `root` (symlinks resolved) or into `dir`. The trash never goes through a link: every folder from `root` to `dir`
+ *  (for a `dir` outside `root`, `dir` itself) is a real folder, else nothing is listed or changed and `put` says why;
+ *  an entry is a real folder too; removing one follows no link. Delete and Restore stay out of `.git`, however Windows
+ *  or macOS spell it, and of `keepOut`. A restored file keeps the mode it had. A step that fails leaves the file where it was; a system error then says
  *  why in plain words ("fit.jl couldn't go to the trash: the disk is full") and keeps its `code`. Keep one per folder. */
 export declare class FolderTrash {
   readonly root: string;
   readonly dir: string;
+  readonly keepOut: readonly string[];
   actor: string;
   constructor(options: FolderTrashOptions);
   /** A move in the folder for a server's move route (undo in Files included): `moveChecked` that never goes into or

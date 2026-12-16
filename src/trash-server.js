@@ -6,7 +6,9 @@
 // `<trash>/<id>/<stored>` and `trashed.json` says `stored`, so the two never meet): in a hub the hub's `.malachite/trash/` whichever app trashed it, in a
 // plain folder the app's own (`.julix/trash/`, `.articula/trash/`). Undo and redo in Files hand back the stamp an
 // action left (a file's size and time, a folder's entries); a step that no longer fits the disk is refused with a
-// reason (`TrashError`), and nothing changes.
+// reason (`TrashError`), and nothing changes. The trash never goes through a link: its folder and an entry must be
+// real folders, and nothing it removes is reached through one.
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -132,6 +134,87 @@ function sameFile(a, b) {
   }
 }
 
+// HFS+ reads past these: ".g<U+200C>it" is ".git" there
+const IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
+
+/** Whether a part of a path is Git's own folder, however Windows or macOS would read it: any case, the short name
+ *  `git~1`, dots and spaces after it, an NTFS stream (`.git::$INDEX_ALLOCATION`), characters HFS+ ignores.
+ *  @param {string} part */
+const isGit = (part) => /^(\.git|git~1)[. ]*(:.*)?$/i.test(part.replace(IGNORED, ""));
+
+/** @param {string} p */
+const isFolder = (p) => {
+  try {
+    return fs.lstatSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+/** Removes `name` in the folder held open as `dir`, and all in it (Linux). Each folder is opened as itself, never
+ *  through a link, and what is in it is reached from the open folder: one that a link replaces meanwhile is still the
+ *  one read, and the link is only removed. @param {number} dir @param {string} name */
+function removeHeld(dir, name) {
+  const at = `/proc/self/fd/${dir}/${name}`;
+  let held;
+  try {
+    held = fs.openSync(at, fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW);
+  } catch (e) {
+    const code = /** @type {NodeJS.ErrnoException} */ (e).code;
+    if (code === "ENOENT") return;
+    if (code !== "ENOTDIR" && code !== "ELOOP") throw e;
+    return fs.unlinkSync(at); // a file, or a link
+  }
+  try {
+    for (const n of fs.readdirSync(`/proc/self/fd/${held}`)) removeHeld(held, n);
+  } finally {
+    fs.closeSync(held);
+  }
+  try {
+    fs.rmdirSync(at);
+  } catch (e) {
+    if (/** @type {NodeJS.ErrnoException} */ (e).code !== "ENOTDIR") throw e;
+    fs.unlinkSync(at);
+  }
+}
+
+/** Removes the folder `abs` and all in it, following no link from `base` down. `rm` does the same within it on a
+ *  system without /proc/self/fd (macOS); Windows has neither, and takes Node's own removal.
+ *  @param {string} base @param {string} abs */
+function remove(base, abs) {
+  if (process.platform === "win32") return fs.rmSync(abs, { recursive: true, force: true });
+  if (!fs.existsSync("/proc/self/fd")) {
+    try {
+      execFileSync("rm", ["-rf", "--", abs], { stdio: "pipe", env: { ...process.env, LC_ALL: "C" } });
+    } catch (e) {
+      const said = String(/** @type {{ stderr?: unknown }} */ (e).stderr ?? "");
+      const code = /read-only file system/i.test(said)
+        ? "EROFS"
+        : /permission denied|not permitted/i.test(said)
+          ? "EACCES"
+          : /busy/i.test(said)
+            ? "EBUSY"
+            : "";
+      throw Object.assign(new Error(said.trim() || String(e)), code ? { code } : {});
+    }
+    return;
+  }
+  // the folder it is in, held open: reached one folder at a time, so none on the way is a link
+  const parts = path.relative(base, abs).split(path.sep),
+    flags = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY;
+  let up = fs.openSync(base, flags);
+  try {
+    for (const part of parts.slice(0, -1)) {
+      const next = fs.openSync(`/proc/self/fd/${up}/${part}`, flags | fs.constants.O_NOFOLLOW);
+      fs.closeSync(up);
+      up = next;
+    }
+    removeHeld(up, parts[parts.length - 1]);
+  } finally {
+    fs.closeSync(up);
+  }
+}
+
 /** A name and its extension, a double one kept whole ("archive" and ".tar.gz"). @param {string} p */
 function splitExt(p) {
   const base = path.posix.basename(p),
@@ -169,35 +252,82 @@ let putCount = 0;
 
 /** One folder's trash. Keep one per folder: it remembers what it removed, to name it in a later refusal. */
 export class FolderTrash {
-  /** @param {{ root: string; dir: string; actor?: string }} options */
-  constructor({ root, dir, actor = "" }) {
+  /** @param {{ root: string; dir: string; actor?: string; keepOut?: readonly string[] }} options */
+  constructor({ root, dir, actor = "", keepOut = [] }) {
     this.root = path.resolve(root);
     this.dir = path.resolve(dir);
     this.actor = actor;
+    this.keepOut = keepOut.map((d) => path.resolve(this.root, d));
     /** Paths of entries this trash removed, so a later refusal can name them. @type {Map<string, string>} */
     this.known = new Map();
   }
 
-  /** @param {string} id */
+  /** Where the check for links starts: the root, or for a trash kept outside it, the folder the trash is in. */
+  base() {
+    const rel = path.relative(this.root, this.dir);
+    return rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) ? path.dirname(this.dir) : this.root;
+  }
+
+  /** Why the trash folder can't be used, or null: every folder from the root to it is a real folder, never a link
+   *  (for a trash kept outside the root, as an app's data folder, the trash folder itself). One not there yet is
+   *  made. */
+  blocked() {
+    const base = this.base(),
+      outside = base !== this.root;
+    let at = base;
+    for (const part of path.relative(base, this.dir).split(path.sep)) {
+      at = path.join(at, part);
+      let st;
+      try {
+        st = fs.lstatSync(at);
+      } catch {
+        return null;
+      }
+      const name = outside ? at : path.relative(this.root, at).split(path.sep).join("/");
+      if (st.isSymbolicLink()) return `${name} is a link, not a folder`;
+      if (!st.isDirectory()) return `${name} is not a folder`;
+    }
+    return null;
+  }
+
+  /** Refuses a Delete or a Restore at `abs` (`rel` as asked, in its plain form): Git's own folder, or one kept out.
+   *  @param {string} rel @param {string} abs */
+  allow(rel, abs) {
+    const at = landing(abs);
+    // as it is spelt, and as it lands through links; a backslash parts a path on Windows
+    for (const p of [path.relative(this.root, abs), path.relative(real(this.root), at)])
+      if (p.split(/[\\/]/).some(isGit)) throw new TrashError(`${rel} is in Git's own folder (.git)`, "refused");
+    if (this.keepOut.some((d) => under(abs, d) || under(at, real(d))))
+      throw new TrashError(`${rel} is in a folder the trash stays out of`, "refused");
+  }
+
+  /** An entry's folder, or null: a real folder of a trash that can be used. A link is no entry. @param {string} id */
   entry(id) {
-    if (!/^[\w-]+$/.test(id)) return null; // an id is a name, never a path
+    if (!/^[\w-]+$/.test(id) || this.blocked()) return null; // an id is a name, never a path
     const at = path.join(this.dir, id);
-    return fs.existsSync(at) ? at : null;
+    return isFolder(at) ? at : null;
   }
 
   /** A move in the folder for a server's move route (undo in Files included): `moveChecked`, never into or out of
-   *  this trash. @param {string} from @param {string} to @param {Stamp} [expect] */
+   *  this trash, or a folder kept out. @param {string} from @param {string} to @param {Stamp} [expect] */
   move(from, to, expect) {
-    return moveChecked(this.root, from, to, expect, [this.dir]);
+    return moveChecked(this.root, from, to, expect, [this.dir, ...this.keepOut]);
   }
 
-  /** `trashed.json` of an entry, or null. @param {string} at */
+  /** `trashed.json` of an entry, or null; never read through a link. @param {string} at */
   meta(at) {
     try {
-      return JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
+      const file = path.join(at, "trashed.json");
+      return fs.lstatSync(file).isFile() ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
     } catch {
       return null;
     }
+  }
+
+  /** Removes an entry's folder. @param {string} id */
+  drop(id) {
+    const at = this.entry(id);
+    if (at) remove(this.base(), at);
   }
 
   /** To the trash. `expect`: the stamp the step left; when what is there differs it still goes (nothing is lost
@@ -206,6 +336,9 @@ export class FolderTrash {
   put(rel, { expect, actor, now = new Date() } = {}) {
     const abs = inside(this.root, rel, [this.dir]);
     if (abs === this.root) throw new TrashError("the folder itself can't go to the trash", "refused");
+    this.allow(rel, abs);
+    const no = this.blocked();
+    if (no) throw new TrashError(`${rel} couldn't go to the trash: ${no}`, "refused");
     if (under(real(this.dir), landing(abs))) throw new TrashError(`${rel} holds the trash`, "refused");
     const st = stampOf(abs);
     if (!st) throw new TrashError(`${rel} isn't there now`, "missing");
@@ -238,7 +371,7 @@ export class FolderTrash {
       // back where it was, and no entry: one with no word of its place could not be restored (paperboat-ui#455)
       try {
         if (moved) fs.renameSync(dest, abs);
-        fs.rmSync(path.join(this.dir, id), { recursive: true, force: true });
+        this.drop(id);
       } catch {
         /* it can't go back: the entry keeps it, and is listed by the path it holds */
       }
@@ -252,15 +385,15 @@ export class FolderTrash {
    *  its folders.
    *  @returns {TrashEntry[]} */
   list() {
-    if (!fs.existsSync(this.dir)) return [];
+    if (this.blocked() || !fs.existsSync(this.dir)) return [];
     return fs
       .readdirSync(this.dir)
-      .filter((id) => /^[\w-]+$/.test(id))
+      .filter((id) => /^[\w-]+$/.test(id) && isFolder(path.join(this.dir, id)))
       .flatMap((id) => {
         const at = path.join(this.dir, id);
         try {
-          const m = JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
-          if (typeof m.path !== "string") throw new Error("no path");
+          const m = this.meta(at);
+          if (typeof m?.path !== "string") throw new Error("no path");
           return [
             {
               id,
@@ -329,7 +462,7 @@ export class FolderTrash {
       throw new TrashError(`${this.label(id)}: its trash entry names a path outside it`, "refused");
     if (!present(item)) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     let dest = to ?? t.path;
-    inside(this.root, dest, [this.dir]);
+    this.allow(dest, inside(this.root, dest, [this.dir]));
     const [stem, ext] = splitExt(dest);
     for (let n = 1; present(inside(this.root, dest, [this.dir])); n++)
       dest = `${stem} (restored${n > 1 ? ` ${n}` : ""})${ext}`;
@@ -359,7 +492,7 @@ export class FolderTrash {
     if (id && !gone.length) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     for (const t of gone) {
       try {
-        fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true });
+        this.drop(t.id);
       } catch (e) {
         throw plain(e, `${t.path} couldn't be deleted`);
       }
@@ -373,7 +506,7 @@ export class FolderTrash {
   clear(keepMs, now = new Date()) {
     const old = this.list().filter((t) => now.getTime() - Date.parse(t.time) > keepMs);
     for (const t of old) {
-      fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true });
+      this.drop(t.id);
       this.known.set(t.id, t.path);
     }
     return old.length;
@@ -381,11 +514,8 @@ export class FolderTrash {
 
   /** A missing entry named by what it held when its trashed.json is still known, else by its id. @param {string} id */
   label(id) {
-    if (!/^[\w-]+$/.test(id)) return id;
-    try {
-      return String(JSON.parse(fs.readFileSync(path.join(this.dir, id, "trashed.json"), "utf8")).path);
-    } catch {
-      return this.known.get(id) ?? id;
-    }
+    const at = this.entry(id),
+      m = at ? this.meta(at) : null;
+    return typeof m?.path === "string" ? m.path : (this.known.get(id) ?? id);
   }
 }
