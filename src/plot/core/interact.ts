@@ -14,6 +14,17 @@ export function formatCoord(x: number | null | undefined, digits = 3): string {
   return x.toFixed(digits);
 }
 
+/** A readout's number beside an axis that shows `span`: formatCoord, with more digits where the span is so narrow
+ * beside the number that a hundredth of it wouldn't show. */
+export function readCoord(x: number | null | undefined, span?: number): string {
+  if (x === null || x === undefined || !Number.isFinite(x) || !span || !Number.isFinite(span)) return formatCoord(x);
+  /** The place of the last digit needed. */
+  const place = Math.floor(Math.log10(Math.abs(span) / 100));
+  if (Math.abs(x) >= 1e4 || (x !== 0 && Math.abs(x) < 1e-3))
+    return x.toExponential(Math.min(15, Math.max(2, Math.floor(Math.log10(Math.abs(x))) - place)));
+  return x.toFixed(Math.min(20, Math.max(3, -place)));
+}
+
 /** Pan an X axis `[min, max]` window by a pixel drag delta `dxPx` across `wPx` pixels. */
 export function panXRange(min: number, max: number, dxPx: number, wPx: number, opts?: PanScaleOpts): [number, number] {
   if (wPx <= 0 || !Number.isFinite(min) || !Number.isFinite(max) || min === max) return [min, max];

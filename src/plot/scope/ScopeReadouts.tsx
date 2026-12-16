@@ -1,7 +1,7 @@
 // What the Scope writes on its screen: the legend along the top (a channel's line, label, value and unit, a button
 // that hides and shows it; in xy, the x channel first), and with the cursors on, their times and each channel's change.
 import type { Shown } from "./data.ts";
-import { formatCoord as fmt } from "../core/interact.ts";
+import { formatCoord as fmt, readCoord } from "../core/interact.ts";
 import { valueAt } from "../../scope/math.ts";
 import { dashOf, lastOf } from "./traces.ts";
 import type { ScopeChannel, ScopeMode } from "./types.ts";
@@ -65,11 +65,20 @@ export function ScopeLegend({ mode, channels, shown, hidden, value, unit, onHidd
 }
 
 /** The cursors' times, Δt and 1/Δt, and each shown channel's change from cursor 1 to 2. */
-export function ScopeCursorReadout({ cursors, shown }: { cursors: [number, number]; shown: readonly Shown[] }) {
+export function ScopeCursorReadout({
+  cursors,
+  shown,
+  span,
+}: {
+  cursors: [number, number];
+  shown: readonly Shown[];
+  /** The time the screen shows, end to end: the cursors' digits. */
+  span?: number;
+}) {
   return (
     <div className="scope-readout">
-      <span>1 {fmt(cursors[0])} s</span>
-      <span>2 {fmt(cursors[1])} s</span>
+      <span>1 {readCoord(cursors[0], span)} s</span>
+      <span>2 {readCoord(cursors[1], span)} s</span>
       <span>Δt {fmt(cursors[1] - cursors[0])} s</span>
       <span>1/Δt {fmt(1 / (cursors[1] - cursors[0]))} Hz</span>
       {shown.map(({ c, k }) => {

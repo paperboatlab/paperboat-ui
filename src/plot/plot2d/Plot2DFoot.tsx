@@ -2,11 +2,11 @@
 // and each curve's values at them, else the pinned or hovered point, else a "?" over the controls' help.
 import { describe } from "../../commands/keys.ts";
 import { Icon } from "../../icons/Icon.tsx";
-import { formatCoord } from "../core/interact.ts";
-import type { HoverReadout } from "./types.ts";
+import { formatCoord, readCoord } from "../core/interact.ts";
+import type { AxisSpans, HoverReadout } from "./types.ts";
 
 /** A curve's or layer's values at cursors A and B. */
-export type CursorSample = { label: string; color: string; yA: number | null; yB: number | null };
+export type CursorSample = { label: string; color: string; yA: number | null; yB: number | null; y2?: boolean };
 
 export type Plot2DFootProps = {
   tool: "pan" | "zoom";
@@ -24,6 +24,8 @@ export type Plot2DFootProps = {
   pinned: HoverReadout | null;
   onUnpin: () => void;
   samples: readonly CursorSample[];
+  /** What the axes show now: the cursors' digits. */
+  spans: AxisSpans;
 };
 
 export function Plot2DFoot(p: Plot2DFootProps) {
@@ -78,8 +80,8 @@ export function Plot2DFoot(p: Plot2DFootProps) {
       <div className={`pb-plot2d-readout${cursors ? " cursors" : ""}${pinned ? " pinned" : ""}`}>
         {cursors ? (
           <>
-            <span>A x={formatCoord(cursors[0])}</span>
-            <span>B x={formatCoord(cursors[1])}</span>
+            <span>A x={readCoord(cursors[0], p.spans.x)}</span>
+            <span>B x={readCoord(cursors[1], p.spans.x)}</span>
             <span>Δx={formatCoord(cursors[1] - cursors[0])}</span>
             {Math.abs(cursors[1] - cursors[0]) > 1e-12 && (
               <span>1/Δx={formatCoord(1 / (cursors[1] - cursors[0]))}</span>
@@ -89,7 +91,7 @@ export function Plot2DFoot(p: Plot2DFootProps) {
                 <i className="swatch" style={{ background: s.color }} />
                 {s.label}:{" "}
                 {s.yA !== null && s.yB !== null
-                  ? `${formatCoord(s.yA)} → ${formatCoord(s.yB)} (Δ ${s.yB - s.yA >= 0 ? "+" : ""}${formatCoord(s.yB - s.yA)})`
+                  ? `${readCoord(s.yA, s.y2 ? p.spans.y2 : p.spans.y)} → ${readCoord(s.yB, s.y2 ? p.spans.y2 : p.spans.y)} (Δ ${s.yB - s.yA >= 0 ? "+" : ""}${formatCoord(s.yB - s.yA)})`
                   : "–"}
               </span>
             ))}
@@ -115,9 +117,9 @@ function Point({ r, pinned, onUnpin }: { r: HoverReadout; pinned: boolean; onUnp
     <>
       {pinned ? <i className="pb-plot2d-pin-dot" aria-hidden /> : null}
       {r.label ? <b>{r.label}</b> : null}
-      <span>x={formatCoord(r.snapX ?? r.dataX)}</span>
-      <span>y={formatCoord(r.snapY ?? r.dataY)}</span>
-      {r.y2 !== undefined && <span>y2={formatCoord(r.y2)}</span>}
+      <span>x={readCoord(r.snapX ?? r.dataX, r.spans?.x)}</span>
+      <span>y={readCoord(r.snapY ?? r.dataY, r.spans?.y)}</span>
+      {r.y2 !== undefined && <span>y2={readCoord(r.y2, r.spans?.y2)}</span>}
       {r.z !== undefined && <span>z={formatCoord(r.z)}</span>}
       {pinned ? (
         <button

@@ -1,6 +1,6 @@
 // A MATLAB / JulixPlot colour bar: vertical or horizontal gradient with ticks and label.
 import { colormapCss } from "./colormaps.ts";
-import { formatTick, niceTicks } from "./ticks.ts";
+import { niceTicks, tickLabels, tickText } from "./ticks.ts";
 import { TexText, type Interpreter } from "./TexText.tsx";
 
 export type ColorbarProps = {
@@ -24,13 +24,17 @@ export function Colorbar({
 }: ColorbarProps) {
   const [lo, hi] = range[1] > range[0] ? range : [range[0], range[0] + 1];
   const values = ticks?.length ? ticks : niceTicks(lo, hi, 5);
-  const tickStrings = values.map((v, idx) => ticklabels?.[idx] ?? formatTick(v));
+  const written = tickLabels(values, tickText);
+  const tickStrings = values.map((_, idx) => ticklabels?.[idx] ?? written[idx]);
   const maxTickChars = tickStrings.reduce((m, s) => Math.max(m, s.length), 1);
   const plainLabel = label ? label.replace(/[$\\{}^_]/g, "") : "";
+  // as wide as the tick labels need; the title alone no wider than 72
   const autoWidth = vertical
     ? Math.max(
         26,
-        Math.min(72, Math.max(15 + Math.ceil(maxTickChars * 5.4) + 2, Math.ceil(plainLabel.length * 5.4) + 3)),
+        15 + Math.ceil(maxTickChars * 5.4) + 2,
+        14 + maxTickChars * 6,
+        Math.min(72, Math.ceil(plainLabel.length * 5.4) + 3),
       )
     : undefined;
   const bg = colormapCss(colormap);

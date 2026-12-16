@@ -83,24 +83,26 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  /* a narrow plot's long numbers take a second line, within the foot's height */
+  flex-wrap: wrap;
   align-items: center;
+  align-content: center;
   justify-content: flex-end;
-  gap: 8px 10px;
-  font: 400 10px/1.3 var(--font-mono);
+  gap: 0 10px;
+  font: 400 10px/1.2 var(--font-mono);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .pb-plot2d-readout.cursors {
-  flex-wrap: wrap;
+  gap: 8px 10px;
   justify-content: flex-start;
   white-space: normal;
   overflow: visible;
 }
 .pb-plot2d-readout.pinned {
   flex: 1 1 130px;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 2px 6px;
   white-space: normal;

@@ -5,7 +5,7 @@ import type uPlot from "uplot";
 import { heldWidth, type Held, Y_SLACK, yGutter } from "../core/gutter.ts";
 import { token } from "../../theme/drawTokens.ts";
 import { isDrawable, LEAST_X } from "../../scope/interact.ts";
-import { niceTicks } from "../ticks.ts";
+import { niceTicks, spacedTicks, tickLabels } from "../ticks.ts";
 import type { PlotAxes, ViewLimitsRef } from "./types.ts";
 
 export const isLog = (scale?: string) => scale === "log";
@@ -46,16 +46,21 @@ export function logTicks(min: number, max: number): number[] {
   return out;
 }
 
-export const fmtTick = (value: number) => {
+/** fmtTick with `more` digits. */
+const fmtTickTo = (value: number, more: number) => {
   if (!Number.isFinite(value)) return "";
   const abs = Math.abs(value);
   if (abs !== 0 && (abs >= 1e5 || abs < 1e-3)) {
     const exp = Math.floor(Math.log10(abs));
     const mantissa = value / 10 ** exp;
-    return `${Number(mantissa.toFixed(2))}e${exp >= 0 ? "+" : ""}${exp}`;
+    return `${Number(mantissa.toFixed(2 + more))}e${exp >= 0 ? "+" : ""}${exp}`;
   }
-  return String(Number(value.toPrecision(6)));
+  return String(Number(value.toPrecision(6 + more)));
 };
+
+export const fmtTick = (value: number) => fmtTickTo(value, 0);
+/** An axis's labels in fmtTick's style, neighbours never alike. */
+const linearLabels = (splits: readonly number[]) => tickLabels(splits, fmtTickTo);
 
 export function tickGutterWidth(
   ticks?: readonly number[],
@@ -66,7 +71,7 @@ export function tickGutterWidth(
   const samples = labels?.length
     ? labels
     : ticks?.length
-      ? ticks.map(fmtTick)
+      ? linearLabels(ticks)
       : lim
         ? [fmtTick(lim[0]), fmtTick(lim[1])]
         : [];
@@ -115,7 +120,7 @@ export function plotAxes(
         ? 24
         : yGutter(scale === "y2" ? held.y2 : held.y, least, tickFont(), (showTicks ? 5 : 0) + 6),
     ticks: showTicks ? { show: true, stroke: ink.frame, width: 1, size: 5 } : { show: false },
-    values: showLabels ? (_u, splits) => splits.map(fmtTick) : () => [],
+    values: showLabels ? (_u, splits) => linearLabels(splits) : () => [],
     grid: {
       show: true,
       stroke: ink.grid,
@@ -126,9 +131,10 @@ export function plotAxes(
   const least = tickGutterWidth(axes?.yticks, axes?.yticklabels, axes?.ylim);
   const xAxis = makeAxis("x", 2, axes?.xticksvisible !== false, axes?.xticklabelsvisible !== false);
   const yAxis = makeAxis("y", primSide, axes?.yticksvisible !== false, axes?.yticklabelsvisible !== false, least);
-  xAxis.splits = (_u, _idx, smin, smax) => {
+  xAxis.splits = (u, _idx, smin, smax) => {
     if (view.current.x === null && axes?.xticks?.length) return axes.xticks;
-    return xLog ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
+    const width = (u.bbox?.width ?? Number.POSITIVE_INFINITY) / (globalThis.devicePixelRatio || 1);
+    return xLog ? logTicks(smin, smax) : spacedTicks(smin, smax, 8, width, fmtTickTo);
   };
   xAxis.values =
     axes?.xticklabelsvisible === false
@@ -137,7 +143,7 @@ export function plotAxes(
           if (view.current.x === null && axes?.xticks?.length && axes.xticklabels?.length) {
             return splits.map((v) => axes.xticklabels![axes.xticks!.indexOf(v)] ?? fmtTick(v));
           }
-          return splits.map(xLog ? formatLogTick : fmtTick);
+          return xLog ? splits.map(formatLogTick) : linearLabels(splits);
         };
   yAxis.splits = (_u, _idx, smin, smax) => {
     if (view.current.y === null && axes?.yticks?.length) return axes.yticks;
@@ -150,7 +156,7 @@ export function plotAxes(
           if (view.current.y === null && axes?.yticks?.length && axes.yticklabels?.length) {
             return splits.map((v) => axes.yticklabels![axes.yticks!.indexOf(v)] ?? fmtTick(v));
           }
-          return splits.map(yLog ? formatLogTick : fmtTick);
+          return yLog ? splits.map(formatLogTick) : linearLabels(splits);
         };
 
   const allAxes: uPlot.Axis[] = [xAxis, yAxis];
@@ -166,7 +172,7 @@ export function plotAxes(
       if (view.current.y2 === null && axes?.y2ticks?.length && axes.y2ticklabels?.length) {
         return splits.map((v) => axes.y2ticklabels![axes.y2ticks!.indexOf(v)] ?? fmtTick(v));
       }
-      return splits.map(y2Log ? formatLogTick : fmtTick);
+      return y2Log ? splits.map(formatLogTick) : linearLabels(splits);
     };
     allAxes.push(y2Axis);
   }

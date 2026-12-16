@@ -1,5 +1,6 @@
 // The Scope's plain range maths: the time span it shows of a run, a y scale's range (log kept positive), a lane's
 // range and its round ticks. Numbers in, numbers out; the plot's interaction on a canvas is src/plot/core/interact.ts.
+
 const LOG_MIN_BOUND = 1e-30;
 const LOG_MAX_BOUND = 1e30;
 
@@ -79,6 +80,10 @@ export function laneRange(lo: number, hi: number, i: number, n: number, gap = 0.
   return [lo - (n - 1 - i) * step, hi + i * step];
 }
 
+/** The digits a tick is kept to, past which it is rounding dust: 12, more where the step is that small beside them. */
+export const tickDigits = (lo: number, hi: number, step: number) =>
+  Math.min(15, Math.max(12, Math.ceil(Math.log10(Math.max(Math.abs(lo), Math.abs(hi)) / step)) + 3));
+
 /** A few round ticks across `[lo, hi]` (steps of 1, 2 or 5 × 10ⁿ): a lane's labels and grid. */
 export function laneTicks(lo: number, hi: number, count = 3): number[] {
   if (!(hi > lo)) return [];
@@ -88,6 +93,6 @@ export function laneTicks(lo: number, hi: number, count = 3): number[] {
   const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
   const out: number[] = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step)
-    out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
+    out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(tickDigits(lo, hi, step)));
   return out;
 }

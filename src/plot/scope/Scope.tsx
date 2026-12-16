@@ -20,13 +20,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useDismiss } from "../../dialogs/dismiss.tsx";
 import { valueAt } from "../../scope/math.ts";
-import { formatCoord as fmt } from "../core/interact.ts";
+import { formatCoord as fmt, readCoord } from "../core/interact.ts";
 import { isCopyPicture } from "../core/keys.ts";
 import type { ResultsSave } from "../ResultsExport.tsx";
 import type { LiveStatus } from "../resultsplot/live.ts";
 import type { ScreenHandle } from "../resultsplot/screen.ts";
 import { ResultsPlot } from "../ResultsPlot.tsx";
-import { scopePeaks, type Shown } from "./data.ts";
+import { scopePeaks, type Shown, valueSpan } from "./data.ts";
 import { cursorLines } from "./save.ts";
 import { ScopeKeys } from "./ScopeKeys.tsx";
 import { ScopeMoreMenu, ScopeTapMenu, ScopeTriggerMenu } from "./ScopeMenus.tsx";
@@ -208,7 +208,7 @@ export function Scope({
         ? `${fmt(peaks.get(c.id), 2)}`
         : "–"
       : cursors && mode === "time"
-        ? fmt(valueAt(c.buf.times, c.buf.values, cursors[1]))
+        ? readCoord(valueAt(c.buf.times, c.buf.values, cursors[1]), valueSpan(c.buf.values))
         : fmt(lastOf(c.buf));
   const legendUnit = (c: Channel) => (mode === "fft" ? "Hz" : c.unit);
 
@@ -217,9 +217,13 @@ export function Scope({
     const x = screen.current?.plot()?.scales.x;
     return mode === "time" && x && x.min != null && x.max != null && x.min < x.max ? [x.min, x.max] : null;
   };
+  const timeSpanShown = () => {
+    const x = shownSpan();
+    return x ? x[1] - x[0] : undefined;
+  };
   const copyCursors = () => {
     if (!cursors) return;
-    void navigator.clipboard?.writeText(cursorLines(cursors, shown));
+    void navigator.clipboard?.writeText(cursorLines(cursors, shown, timeSpanShown()));
     setMenu("");
   };
 
@@ -286,7 +290,9 @@ export function Scope({
           </>
         )}
         {!channels.length && <output className="scope-placeholder">{placeholder ?? "scope"}</output>}
-        {cursors && mode === "time" && channels.length > 0 && <ScopeCursorReadout cursors={cursors} shown={shown} />}
+        {cursors && mode === "time" && channels.length > 0 && (
+          <ScopeCursorReadout cursors={cursors} shown={shown} span={timeSpanShown()} />
+        )}
       </div>
       <figcaption ref={caption}>
         <b>{name}</b>

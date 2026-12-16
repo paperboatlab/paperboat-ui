@@ -126,3 +126,20 @@ test("figureSvg: long, negative and power-of-ten labels stay inside the picture,
     assert.ok(labels > 6, `${labels} labels`);
   }
 });
+
+test("figureSvg: neighbouring ticks never share a label", () => {
+  const svg = figureSvg(
+    {
+      x: { label: "t (s)", range: [100_000, 100_010] },
+      axes: [{ unit: "Pa", side: "left", lane: 0, range: [-123456.5, -123455.5] }],
+      series: [],
+      legend: [],
+    },
+    { width: 460, height: 240 },
+  );
+  const labels = [...svg.matchAll(/text-anchor="(?:end|middle)" fill="[^"]+">(-?[\d.]+(?:e[+-]?\d+)?)<\/text>/g)].map(
+    (m) => m[1],
+  );
+  assert.ok(labels.length >= 5, labels.join(" "));
+  assert.equal(new Set(labels).size, labels.length, labels.join(" "));
+});

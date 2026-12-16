@@ -7,7 +7,16 @@ import { nearestSample } from "../core/interact.ts";
 import { usePlotPointer } from "../core/pointer.ts";
 import { sampleLayersHover, type Plot2DLayer } from "../layers2d.ts";
 import { isLog } from "./axes.ts";
-import type { HoverReadout, Plot2DInput, PlotAxes, ViewLimitsRef } from "./types.ts";
+import type { AxisSpans, HoverReadout, Plot2DInput, PlotAxes, ViewLimitsRef } from "./types.ts";
+
+/** The range each of the plot's axes shows. */
+export function axisSpans(u: uPlot | null): AxisSpans {
+  const span = (key: string) => {
+    const s = u?.scales[key];
+    return s?.min != null && s.max != null ? s.max - s.min : undefined;
+  };
+  return { x: span("x"), y: span("y"), y2: span("y2") };
+}
 
 /** The point at `p` (pixels in the plot): its data coordinates, and the nearest curve point or layer value, if near. */
 export function sampleAt(
@@ -49,7 +58,7 @@ export function sampleAt(
       label = layerHit.label;
     }
   }
-  return { dataX, dataY, y2, z, snapX, snapY, label };
+  return { dataX, dataY, y2, z, snapX, snapY, label, spans: axisSpans(u) };
 }
 
 export type PointerOptions = {

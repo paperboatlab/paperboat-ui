@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Heatmap } from "./Heatmap.tsx";
 import { colormapCss } from "./colormaps.ts";
-import { formatTick, niceTicks } from "./ticks.ts";
+import { niceTicks, tickLabels, tickText } from "./ticks.ts";
 import { TexText, type Interpreter } from "./TexText.tsx";
 import type { PlotText } from "./Plot2D.tsx";
 
@@ -61,10 +61,20 @@ export function HeatFigure({
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
     return lo === hi ? [lo, lo + 1] : [lo, hi];
   }, [values, range]);
+  const axisOff = axis === "off";
   const cTicks = useMemo(() => niceTicks(domain[0], domain[1], 5), [domain]);
+  const xLabels = tickLabels(xTicks, tickText),
+    yLabels = tickLabels(yTicks, tickText),
+    cLabels = tickLabels(cTicks, tickText);
+  // the margins the labels beside the field and its colour bar need, past the ones the styles give
+  const room = (labels: readonly string[]) => Math.ceil(Math.max(0, ...labels.map((s) => s.length)) * 6.6);
+  const margins = {
+    ...(!axisOff && room(yLabels) + 9 > 38 ? { marginLeft: room(yLabels) + 9 } : {}),
+    // the colour bar's labels begin 62 px past the field
+    ...(colorbar && room(cLabels) > 40 ? { marginRight: room(cLabels) + 66 } : {}),
+  };
   const fracX = (v: number) => (x1 === x0 ? 0.5 : (v - Math.min(x0, x1)) / Math.abs(x1 - x0));
   const fracY = (v: number) => (y1 === y0 ? 0.5 : (v - Math.min(y0, y1)) / Math.abs(y1 - y0));
-  const axisOff = axis === "off";
 
   return (
     <div className="pb-heatfigure">
@@ -85,7 +95,7 @@ export function HeatFigure({
             interpreter={ylabel.interpreter ?? interpreter}
           />
         ) : null}
-        <div className={`pb-heatfigure-plot${colorbar ? " with-colorbar" : ""}`}>
+        <div className={`pb-heatfigure-plot${colorbar ? " with-colorbar" : ""}`} style={margins}>
           <div className={`pb-heatfigure-canvas${box && !axisOff ? " box" : ""}`}>
             <Heatmap values={values} range={domain} colormap={colormap} />
             {grid &&
@@ -98,27 +108,27 @@ export function HeatFigure({
               ))}
           </div>
           {!axisOff &&
-            xTicks.map((v) => (
+            xTicks.map((v, i) => (
               <span key={`x${v}`} className="pb-heatfigure-xtick" style={{ left: `${fracX(v) * 100}%` }}>
-                {formatTick(v)}
+                {xLabels[i]}
               </span>
             ))}
           {!axisOff &&
-            yTicks.map((v) => (
+            yTicks.map((v, i) => (
               <span key={`y${v}`} className="pb-heatfigure-ytick" style={{ top: `${fracY(v) * 100}%` }}>
-                {formatTick(v)}
+                {yLabels[i]}
               </span>
             ))}
           {colorbar ? (
             <div className="pb-heatfigure-colorbar" aria-label="colour bar">
               <span className="pb-heatfigure-gradient" style={{ background: colormapCss(colormap) }} />
-              {cTicks.map((v) => (
+              {cTicks.map((v, i) => (
                 <span
                   key={`c${v}`}
                   className="pb-heatfigure-ctick"
                   style={{ top: `${(1 - (v - domain[0]) / (domain[1] - domain[0])) * 100}%` }}
                 >
-                  {formatTick(v)}
+                  {cLabels[i]}
                 </span>
               ))}
             </div>
