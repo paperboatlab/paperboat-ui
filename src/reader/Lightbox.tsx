@@ -194,6 +194,16 @@ export function Lightbox({
   latest.current = done;
 
   useLayoutEffect(() => closeKey.current?.focus({ preventScroll: true }), []);
+  // The larger video takes over from the page's at once, before its metadata is there: the time is kept as where it
+  // starts, and `play()` ends its pause now. So closing at any moment hands back where it was, and playing only if it
+  // was (paperboat-ui#438). Once, as it opens: a new `item` object for the same video must not put it back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useLayoutEffect(() => {
+    const v = video.current;
+    if (!v || item.kind !== "video") return;
+    v.currentTime = item.time;
+    if (item.playing) void v.play().catch(() => {});
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.isComposing) {
@@ -242,11 +252,7 @@ export function Lightbox({
             src={item.src}
             poster={item.poster}
             controls
-            autoPlay={item.playing}
             aria-label={item.caption || undefined}
-            onLoadedMetadata={(e) => {
-              if (item.time > 0) e.currentTarget.currentTime = item.time;
-            }}
           />
         )}
         {item.caption && <figcaption className="pb-lightbox-caption">{item.caption}</figcaption>}
