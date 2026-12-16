@@ -4,9 +4,11 @@
 // Deep folders (paperboat-ui#359): the indent narrows past the third level, with guide lines; a band at the top
 // names the folders a deep row's holders scrolled away (its crumbs go back up); names are cut in the middle, and a
 // row's tooltip has its path. Folders start closed but for the open file's, kept open per `keep` on this machine,
-// and single-folder chains are one row. A folder may show an emoji of its own (`FileEntry.icon`, paperboat-ui#358).
+// and single-folder chains are one row, each name in it a folder of its own to drop on, drag, open a menu on or reach
+// with ← → (paperboat-ui#476). A folder may show an emoji of its own (`FileEntry.icon`, paperboat-ui#358).
 import {
   forwardRef,
+  Fragment,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -21,7 +23,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
 import { EmojiPicker } from "./EmojiPicker.tsx";
 import { pageZoom } from "../theme/scale.ts";
-import { trashTogether } from "./history.ts";
+import { moveTogether, trashTogether } from "./history.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import {
   type ChooseHow,
@@ -38,6 +40,7 @@ import {
   staleTurned,
   indentOf,
   isShut,
+  joinedIn,
   keepOpen,
   keptOpen,
   parentsOf,
@@ -45,6 +48,7 @@ import {
   graphemes,
   midCut,
   splitName,
+  type TreeRow,
   visible,
   within,
 } from "./tree.ts";
@@ -92,8 +96,14 @@ export type FileActions = {
    *  (Articula keeps one document open). */
   onDeleteMany?: (entries: FileEntry[]) => void;
   onCopyPath?: (entry: FileEntry) => void;
-  /** Move `source` into `target`; no target means the workspace root. */
+  /** Move `source` into `target`; no target means the workspace root. With several rows chosen (`onSelect`) and one of
+   *  them dragged, it is called for each, a folder and what it holds once; the steps it records (`useFileHistory`) are
+   *  one. */
   onMove?: (source: FileEntry, target?: FileEntry) => void;
+  /** Files dropped from outside the page onto `target` (a folder's row or name, or the folder of the row they fell on;
+   *  none: the root). The host reads them (`data` for a dropped directory's entries, while this call runs). Without it
+   *  the tree takes none. */
+  onDropFiles?: (files: File[], target: FileEntry | undefined, data: DataTransfer) => void;
   /** A drop between rows: put `source` on the line `before` or `after` `row` (the host's own order, Malachite's
    *  toctree). Given it, a row's edges take a drop as a line between rows (a folder's middle still takes the file
    *  into it, through `onMove`); without it, a drop only moves into folders, as before. */
@@ -356,6 +366,79 @@ function fitIn(name: string, room: number, el: Element | null | undefined, more 
   return best === name ? undefined : best;
 }
 
+// a joined row's names each have 2 px of padding a side (files.css)
+const NAME_PAD = 4;
+
+/**
+ * A joined row's names as they fit in `room` pixels: each cut in the middle to the same most characters, so a short one
+ * stays whole, and what is left over going to the last, the row's own folder. Undefined when they fit whole.
+ */
+function fitNames(names: readonly string[], room: number, el: Element): string[] | undefined {
+  if (room <= 0) return undefined;
+  const between = names.length * NAME_PAD + (names.length - 1) * textWidth("/", el);
+  const fits = (t: readonly string[]) => t.reduce((w, n) => w + textWidth(n, el), between) <= room - 0.5;
+  if (fits(names)) return undefined;
+  const cut = (n: number) => names.map((name) => midCut(name, n));
+  let lo = 3,
+    hi = Math.max(...names.map((n) => graphemes(n).length)) - 1,
+    most = 2;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (fits(cut(mid))) {
+      most = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  const best = cut(most),
+    last = names[names.length - 1];
+  for (let n = graphemes(last).length; n > most; n--) {
+    const longer = [...best.slice(0, -1), midCut(last, n)];
+    if (fits(longer)) return longer;
+  }
+  return best;
+}
+
+/** A joined row's name, `a/b/c`: each folder's its own part, to drop on, drag, open a menu on or reach with ← →. */
+function JoinedName({
+  row,
+  cuts,
+  mark,
+}: {
+  row: TreeRow & { chain: readonly FileEntry[] };
+  cuts?: readonly string[];
+  /** The classes of a folder's name: the drop, the menu, the keys. */
+  mark: (folder: FileEntry, i: number) => string;
+}) {
+  return (
+    // labelled whole: its parts would read as "a / b", or cut
+    <span className="nm pb-join" aria-label={row.name}>
+      {row.chain.map((f, i) => (
+        <Fragment key={f.path}>
+          {i > 0 && <span className="pb-join-sep">/</span>}
+          <span className={`pb-join-name${mark(f, i)}`} data-folder={f.path}>
+            <span className="pb-join-text">{cuts?.[i] ?? f.name}</span>
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** The folder of a joined row that an event's target is the name of (none: the rest of the row). */
+function namedIn(row: TreeRow, target: EventTarget | null): FileEntry | undefined {
+  if (!row.chain || !target) return undefined;
+  const el = "closest" in target ? (target as Element) : (target as Node).parentElement; // a text node
+  const path = el?.closest("[data-folder]")?.getAttribute("data-folder");
+  return row.chain.find((f) => f.path === path);
+}
+
+/** A folder's name in a joined row, as drawn. */
+const nameEl = (row: Element, path: string) =>
+  [...row.querySelectorAll("[data-folder]")].find((n) => n.getAttribute("data-folder") === path);
+
+/** The folder a row stands for, as the host gave it: a joined row's last. */
+const ownOf = (row: TreeRow): FileEntry => row.chain?.[row.chain.length - 1] ?? row;
+
 function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
   if (entry.kind === "folder" && entry.icon)
     return (
@@ -422,7 +505,7 @@ export const FileTree = forwardRef<
   ref,
 ) {
   // the rows as drawn: single-folder chains joined into one row
-  const entries = useMemo(() => (compact ? compactFolders(all) : all), [all, compact]);
+  const entries = useMemo<readonly TreeRow[]>(() => (compact ? compactFolders(all) : all), [all, compact]);
   // the folders turned from how they start: in a closed tree the open ones (those kept on this machine and those
   // holding the open file), else the shut ones
   const [turned, setCollapsed] = useState<ReadonlySet<string>>(() =>
@@ -464,12 +547,26 @@ export const FileTree = forwardRef<
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   // the folder whose emoji picker is open, under its row
   const [picking, setPicking] = useState<{ entry: FileEntry; x: number; y: number } | null>(null);
-  // the folder a drag would land in ("" = the root), the line between rows it would land on, and the path dragged
+  // the folder a drag would land in ("" = the root), the line between rows it would land on, and the paths dragged
   const [drop, setDrop] = useState<string | null>(null);
   const [line, setLine] = useState<{ path: string; side: Exclude<DropSpot, "into"> } | null>(null);
-  const dragged = useRef<string | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
+  const dragged = useRef<readonly string[] | null>(null);
+  const [dragging, setDragging] = useState<readonly string[]>([]);
+  // the name of a joined row the pointer went down on: what a drag from there moves
+  const pressed = useRef<string | undefined>(undefined);
+  // the name the keys act on in a joined row, when not its last; and what a screen reader hears as it changes
+  const [at, setAt] = useState<{ row: string; folder: string } | null>(null);
+  const [said, setSaid] = useState("");
   const parents = useMemo(() => parentsOf(entries), [entries]);
+  // the entries as the host gave them: what a joined row's names stand for, and where a move or a drop really goes
+  const byPath = useMemo(() => new Map(all.map((e) => [e.path, e])), [all]);
+  const holders = useMemo(() => parentsOf(all), [all]);
+  /** The row that draws `path`: its own, or the joined row it is a name of. */
+  const rowOf = (path: string) => entries.find((r) => r.path === path || r.chain?.some((f) => f.path === path));
+  const current = (row: TreeRow) =>
+    (at?.row === row.path && row.chain?.find((f) => f.path === at.folder)) || ownOf(row);
+  const setName = (row: TreeRow, folder: FileEntry | undefined) =>
+    setAt(folder && folder.path !== row.path ? { row: row.path, folder: folder.path } : null);
   // each row's place among its folder's rows (aria-level, aria-setsize, aria-posinset: the depth is announced)
   const places = useMemo(() => {
     const kids = new Map<string, FileEntry[]>();
@@ -493,7 +590,10 @@ export const FileTree = forwardRef<
   const [focused, setFocused] = useState<string | null>(null);
   const picked = useMemo(() => new Set(chosen), [chosen]);
   const entriesOf = (paths: readonly string[]) =>
-    paths.map((p) => entries.find((e) => e.path === p)).filter((e): e is FileEntry => !!e);
+    paths
+      .map((p) => entries.find((e) => e.path === p))
+      .filter((e) => !!e)
+      .map(ownOf);
   const setPicked = (next: readonly string[]) => {
     if (next.length === chosen.length && next.every((p, i) => p === chosen[i])) return;
     setChosen(next);
@@ -518,7 +618,9 @@ export const FileTree = forwardRef<
   const inside = (e: FileEntry, folder: FileEntry) =>
     e.path.startsWith(`${folder.path}/`) || e.path.startsWith(`${folder.path}#`);
   const goingWith = (entry: FileEntry) => {
-    const some = (picked.has(entry.path) ? rows.filter((r) => picked.has(r.path)) : [entry]).filter((e) => !e.ghost);
+    const some = (picked.has(entry.path) ? rows.filter((r) => picked.has(r.path)).map(ownOf) : [entry]).filter(
+      (e) => !e.ghost,
+    );
     const folders = some.filter((e) => e.kind === "folder");
     return some.filter((e) => !folders.some((f) => inside(e, f)));
   };
@@ -526,7 +628,8 @@ export const FileTree = forwardRef<
     const going = goingWith(entry);
     if (!going.length) return;
     // where the focus goes once they are gone: the place of the row pressed, among those that stay
-    const above = rows.slice(0, rows.indexOf(entry)).filter((r) => !going.some((g) => r === g || inside(r, g)));
+    const from = rows.indexOf(rowOf(entry.path)!);
+    const above = rows.slice(0, from).filter((r) => !going.some((g) => r.path === g.path || inside(r, g)));
     refocus.current = { paths: going.map((e) => e.path), index: above.length };
     trashTogether(refocus.current.paths);
     if (actions.onDeleteMany && (going.length > 1 || !actions.onDelete)) actions.onDeleteMany(going);
@@ -539,7 +642,7 @@ export const FileTree = forwardRef<
   useLayoutEffect(() => {
     const r = refocus.current;
     if (!r) return;
-    const left = r.paths.filter((p) => rows.some((x) => x.path === p));
+    const left = r.paths.filter((p) => byPath.has(p));
     if (left.length === r.paths.length) return; // none gone (yet: the app's trash is a round trip)
     const at = document.activeElement;
     const lost = !at || at === document.body || !at.isConnected;
@@ -547,6 +650,27 @@ export const FileTree = forwardRef<
     // the rest still to go: followed while the focus stays in the tree
     refocus.current = left.length && (lost || box.current?.contains(at)) ? { paths: left, index: r.index } : null;
   }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A joined row that comes apart (a second entry in one of its folders) was open there: that folder stays open, the
+  // rest of the row as it was (paperboat-ui#476). Not across another hub or folder (`keep`).
+  const joined = useRef<{ keep?: string; paths: ReadonlySet<string> }>(undefined);
+  useLayoutEffect(() => {
+    if (!entries.length) return;
+    const was = joined.current;
+    joined.current = { keep, paths: joinedIn(entries) };
+    if (!was || was.keep !== keep) return;
+    const parted = entries.filter((e) => e.kind === "folder" && was.paths.has(e.path));
+    if (!parted.length) return;
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      for (const { path } of parted)
+        if (isShut(path, closed, NONE, next)) {
+          if (next.has(path)) next.delete(path);
+          else next.add(path);
+        }
+      return next;
+    });
+  }, [entries, keep]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reveal in Files: open the folders holding the path, choose it, then (once its row is drawn) scroll to it and focus it
   const revealed = useRef<{ path: string } | undefined>(undefined);
@@ -580,12 +704,14 @@ export const FileTree = forwardRef<
     if (showing.current === null) showing.current = active;
   });
   useEffect(() => {
-    if (!reveal || revealed.current === reveal || !entries.some((e) => e.path === reveal.path)) return;
+    const row = reveal && rowOf(reveal.path);
+    if (!reveal || !row || revealed.current === reveal) return;
     revealed.current = reveal;
-    openHolders(reveal.path);
-    anchor.current = reveal.path;
-    setPicked([reveal.path]);
-    showing.current = reveal.path;
+    openHolders(row.path);
+    anchor.current = row.path;
+    setPicked([row.path]);
+    setAt(reveal.path === row.path ? null : { row: row.path, folder: reveal.path });
+    showing.current = row.path;
     focusShown.current = true;
   });
   useEffect(() => {
@@ -614,12 +740,15 @@ export const FileTree = forwardRef<
     if (box.current) scrollBy(box.current, -viewTop(box.current));
   };
   const pickIcon = (entry: FileEntry) => {
-    const i = rows.findIndex((r) => r.path === entry.path);
-    const r = rowEls()[i]?.getBoundingClientRect();
-    if (!r) return;
+    const row = rowOf(entry.path);
+    const el = row && rowEls()[rows.indexOf(row)];
+    if (!el) return;
+    const name = nameEl(el, entry.path);
+    const r = el.getBoundingClientRect();
     setMenu(null);
-    const at = placed({ x: r.left + 8 + indentOf(entry.depth), y: r.bottom }, 300, 380);
-    setPicking({ entry, x: at.left, y: at.top });
+    const x = name ? name.getBoundingClientRect().left : r.left + 8 + indentOf(row.depth);
+    const place = placed({ x, y: r.bottom }, 300, 380);
+    setPicking({ entry, x: place.left, y: place.top });
   };
   const collapseRef = useRef(collapseAll);
   collapseRef.current = collapseAll;
@@ -647,24 +776,35 @@ export const FileTree = forwardRef<
       return next;
     });
 
-  const move = (source: string, target?: FileEntry) => {
-    if (!actions.onMove) return;
-    const from = entries.find((e) => e.path === source);
-    if (from) actions.onMove(from, target);
-  };
-
+  // ── drag and drop: the tree's own rows, and files from outside the page ──
+  /** The folder a drop on `row` goes to (undefined: the root): the one whose name it is on, else as the row says. */
+  const folderAt = (row: TreeRow | undefined, name: FileEntry | undefined) =>
+    name ?? (row && (row.kind === "folder" ? ownOf(row) : holders.get(row.path)));
+  /** The dragged entries that would move there: none when the drop isn't allowed or would change nothing. */
+  const landing = (folder: FileEntry | undefined, sources: readonly string[]) =>
+    sources.some((s) => within(holders, folder, s))
+      ? []
+      : sources.filter((s) => dropTarget(all, holders, folder, s).ok);
+  // a line beside a joined row is beside its first folder, where the line is drawn
+  const lineRow = (row: TreeRow) => row.chain?.[0] ?? row;
   // over a row: on its edges (with onReorder) the line before or after it, else the folder that holds it takes the
-  // drop (the row itself when it is a folder)
-  const spotOf = (e: DragEvent, row: FileEntry | undefined, source: string): DropSpot => {
-    if (!row || !actions.onReorder) return "into";
+  // drop (the row itself when it is a folder). One entry only takes a line, and a name before the last takes none.
+  const spotOf = (e: DragEvent, row: TreeRow | undefined, sources: readonly string[]): DropSpot => {
+    if (!row || !actions.onReorder || sources.length !== 1) return "into";
+    const name = namedIn(row, e.target);
+    if (name && name.path !== row.path) return "into";
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const spot = dropSpot(row, e.clientY - r.top, r.height, true);
-    return spot !== "into" && !reorderOk(entries, parents, row, source) ? "into" : spot;
+    // its own joined row: a line there would pull a name out of it
+    if (spot === "into" || row.chain?.some((f) => f.path === sources[0])) return "into";
+    return reorderOk(all, holders, lineRow(row), sources[0]) ? spot : "into";
   };
-  const over = (e: DragEvent, row: FileEntry | undefined) => {
-    if (!dragged.current || !e.dataTransfer.types.includes(DND)) return;
+  const over = (e: DragEvent, row: TreeRow | undefined) => {
+    const own = e.dataTransfer.types.includes(DND);
+    const sources = own ? dragged.current : null;
+    if (!sources && (own || !actions.onDropFiles || !e.dataTransfer.types.includes("Files"))) return;
     e.stopPropagation();
-    const spot = spotOf(e, row, dragged.current);
+    const spot = sources ? spotOf(e, row, sources) : "into";
     if (row && spot !== "into") {
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
@@ -673,32 +813,47 @@ export const FileTree = forwardRef<
       return;
     }
     setLine(null);
-    const t = dropTarget(entries, parents, row, dragged.current);
-    if (!t.ok) {
+    const folder = folderAt(row, row && namedIn(row, e.target));
+    if (sources && !landing(folder, sources).length) {
       setDrop(null);
       return;
     }
     e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-    setDrop(t.folder?.path ?? "");
+    e.dataTransfer.dropEffect = sources ? "move" : "copy";
+    setDrop(folder?.path ?? "");
   };
-  const land = (e: DragEvent, row: FileEntry | undefined) => {
+  const land = (e: DragEvent, row: TreeRow | undefined) => {
     e.preventDefault();
     e.stopPropagation();
-    const source = dragged.current ?? e.dataTransfer.getData(DND);
+    const data = e.dataTransfer.getData(DND);
+    const sources = dragged.current ?? (data ? [data] : null);
     dragged.current = null;
     setDrop(null);
     setLine(null);
-    setDragging(null);
-    if (!source) return;
-    const spot = spotOf(e, row, source);
-    if (row && spot !== "into") {
-      const from = entries.find((x) => x.path === source);
-      if (from) actions.onReorder?.(from, row, spot);
+    setDragging([]);
+    const folder = folderAt(row, row && namedIn(row, e.target));
+    if (!sources) {
+      const files = [...(e.dataTransfer.files ?? [])];
+      if (files.length) actions.onDropFiles?.(files, folder, e.dataTransfer);
       return;
     }
-    const t = dropTarget(entries, parents, row, source);
-    if (t.ok) move(source, t.folder);
+    const spot = spotOf(e, row, sources);
+    if (row && spot !== "into") {
+      const from = byPath.get(sources[0]);
+      if (from) actions.onReorder?.(from, lineRow(row), spot);
+      return;
+    }
+    const moving = landing(folder, sources)
+      .map((s) => byPath.get(s))
+      .filter((f) => !!f);
+    if (!moving.length || !actions.onMove) return;
+    moveTogether(moving.map((f) => f.path));
+    for (const from of moving) actions.onMove(from, folder);
+    if (sources.length > 1) {
+      // their paths have changed
+      anchor.current = undefined;
+      setPicked([]);
+    }
   };
 
   const parentOf = (entry?: FileEntry) => (entry?.kind === "folder" ? entry : undefined);
@@ -784,6 +939,7 @@ export const FileTree = forwardRef<
 
   // ── names cut in the middle to the room their row has (the tree's width, the row's indent and badge) ──
   const [fit, setFit] = useState<ReadonlyMap<string, string>>(new Map());
+  const [fitted, setFitted] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const el = box.current;
@@ -801,11 +957,21 @@ export const FileTree = forwardRef<
   useLayoutEffect(() => {
     const els = rowEls();
     const next = new Map<string, string>();
+    const names = new Map<string, string[]>(); // the joined rows'
     const room = new Map<string, { nm: Element; w: number }>();
     els.forEach((r, i) => {
       const e = rows[i];
       const nm = r.querySelector(".nm");
       if (!e || !nm) return;
+      if (e.chain) {
+        const cuts = fitNames(
+          e.chain.map((f) => f.name),
+          nm.clientWidth - 4, // its own padding (files.css)
+          nm,
+        );
+        if (cuts) names.set(e.path, cuts);
+        return;
+      }
       room.set(e.path, { nm, w: nm.clientWidth });
       const cut = fitIn(e.name, nm.clientWidth, nm);
       if (cut) next.set(e.path, cut);
@@ -831,6 +997,9 @@ export const FileTree = forwardRef<
       }
     }
     setFit((was) => (was.size === next.size && [...next].every(([p, c]) => was.get(p) === c) ? was : next));
+    setFitted((was) =>
+      was.size === names.size && [...names].every(([p, c]) => was.get(p)?.join("/") === c.join("/")) ? was : names,
+    );
   }, [rows.length, entries, width, deep]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Up to a folder: its row just under the band, chosen and with the focus (a crumb, the hidden folders' menu). */
   const goTo = (f: FileEntry) => {
@@ -947,7 +1116,7 @@ export const FileTree = forwardRef<
         dragged.current = null;
         setDrop(null);
         setLine(null);
-        setDragging(null);
+        setDragging([]);
       }}
     >
       <div className="file-band-dock">
@@ -967,6 +1136,8 @@ export const FileTree = forwardRef<
         {rows.map((entry) => {
           const here = entry.path === active || picked.has(entry.path);
           const open = entry.kind === "folder" && !shut(entry.path);
+          const name = current(entry);
+          const gone = dragging.some((p) => p === entry.path || entry.chain?.some((f) => f.path === p));
           return (
             <button
               key={entry.path}
@@ -978,20 +1149,34 @@ export const FileTree = forwardRef<
               aria-posinset={places.get(entry.path)?.at}
               aria-selected={here}
               data-path={entry.path}
-              className={`file-row${here ? " on" : ""}${entry.ghost ? " ghost" : ""}${dragging === entry.path ? " dragged" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
+              className={`file-row${here ? " on" : ""}${entry.ghost ? " ghost" : ""}${gone ? " dragged" : ""}${drop && drop === entry.path ? " drop-target" : ""}${drop && entry.path !== drop && within(parents, parents.get(entry.path), drop) ? " drop-inside" : ""}`}
               style={{ paddingLeft: 8 + indentOf(entry.depth) }}
-              aria-description={entry.path === entry.name ? undefined : entry.path}
+              aria-description={name.path === entry.name ? undefined : name.path}
               onPointerEnter={(e) => tipOn(entry, e.currentTarget)}
               onPointerLeave={tipOff}
-              onFocus={() => setFocused(entry.path)}
+              onFocus={() => {
+                setFocused(entry.path);
+                if (at && at.row !== entry.path) setAt(null);
+                setSaid("");
+              }}
               draggable={!entry.ghost && !!(actions.onMove || actions.onReorder)}
+              onPointerDown={(e) => {
+                pressed.current = namedIn(entry, e.target)?.path;
+              }}
               onDragStart={(e) => {
                 if (entry.ghost || !(actions.onMove || actions.onReorder)) return;
                 tipOff();
-                dragged.current = entry.path;
-                setDragging(entry.path);
-                e.dataTransfer.setData(DND, entry.path);
+                const grabbed = entry.chain?.find((f) => f.path === pressed.current);
+                const one = grabbed ?? ownOf(entry);
+                // a chosen row takes the chosen ones with it
+                const sources = picked.has(one.path) ? goingWith(one).map((f) => f.path) : [one.path];
+                dragged.current = sources;
+                setDragging(sources);
+                e.dataTransfer.setData(DND, one.path);
                 e.dataTransfer.effectAllowed = "move";
+                // dragged by a name of a joined row: that name is what goes, not the row
+                const text = grabbed && nameEl(e.currentTarget, grabbed.path);
+                if (text) e.dataTransfer.setDragImage?.(text, 8, 8);
               }}
               onDragOver={(e) => over(e, entry)}
               onDrop={(e) => land(e, entry)}
@@ -1002,13 +1187,17 @@ export const FileTree = forwardRef<
                   return;
                 }
                 if (multi && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+                  setAt(null);
                   pick(entry.path, e.shiftKey ? "range" : "toggle");
                   return;
                 }
+                const on = namedIn(entry, e.target);
+                const byKeys = !on && !e.detail; // Space's own click keeps the keys' name
+                if (!byKeys) setName(entry, on);
                 pick(entry.path, "one");
                 if (entry.kind === "folder") {
                   toggle(entry.path);
-                  actions.onFolder?.(entry);
+                  actions.onFolder?.(on ?? (byKeys ? name : ownOf(entry)));
                 } else actions.onOpen?.(entry, { keep: false });
               }}
               onDoubleClick={
@@ -1020,6 +1209,17 @@ export const FileTree = forwardRef<
                 const mod = e.ctrlKey || e.metaKey,
                   k = e.key.toLowerCase(),
                   i = rows.indexOf(entry);
+                // ← → in a joined row go between its names first (as VS Code's compact folders)
+                const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                const beside = step && !mod && !e.altKey && !e.shiftKey ? entry.chain : undefined;
+                const to = beside?.[beside.findIndex((f) => f.path === name.path) + step];
+                if (beside && to) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setName(entry, to);
+                  setSaid(`${to.name}, folder ${beside.indexOf(to) + 1} of ${beside.length} in ${entry.name}`);
+                  return;
+                }
                 if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !mod && !e.altKey) {
                   const to = rows[i + (e.key === "ArrowDown" ? 1 : -1)];
                   if (!to) return;
@@ -1055,11 +1255,11 @@ export const FileTree = forwardRef<
                 } else if (e.key === "Delete" && !mod && !e.altKey && canDelete && !entry.ghost) {
                   // only Del: Backspace goes up a level (paperboat-ui#359)
                   e.preventDefault();
-                  deleting(entry);
+                  deleting(name);
                 } else if (isDeleteKey(e, onMac()) && canDelete && !entry.ghost && !typingIn(e.target)) {
                   // a Mac keyboard has no Del: ⌘ Backspace moves to the trash, as in Finder (paperboat-ui#398)
                   e.preventDefault();
-                  deleting(entry);
+                  deleting(name);
                 } else if (e.key === "Enter") {
                   e.preventDefault();
                   if (entry.ghost) ghostMenu(entry, e.currentTarget);
@@ -1067,7 +1267,7 @@ export const FileTree = forwardRef<
                   else actions.onOpen?.(entry, { keep: false });
                 } else if (e.key === "F2" && actions.onRename && !entry.ghost) {
                   e.preventDefault();
-                  actions.onRename(entry);
+                  actions.onRename(name);
                 } else if (e.key === "ArrowRight" && entry.kind === "folder" && shut(entry.path)) {
                   e.preventDefault();
                   toggle(entry.path);
@@ -1089,8 +1289,12 @@ export const FileTree = forwardRef<
                   ghostMenu(entry, e.currentTarget);
                   return;
                 }
+                // on a name, that folder's menu; the Menu key (no right button, no Ctrl click) is for the keys' name
+                const keys = e.button !== 2 && !e.ctrlKey;
+                const on = namedIn(entry, e.target) ?? (keys ? name : ownOf(entry));
+                setName(entry, on);
                 if (!picked.has(entry.path)) pick(entry.path, "one");
-                menuAt(entry, e.clientX, e.clientY);
+                menuAt(on, e.clientX, e.clientY);
               }}
             >
               {guides(entry)}
@@ -1105,7 +1309,17 @@ export const FileTree = forwardRef<
                 {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
               </span>
               <span className="file-icon">{entry.glyph ?? <TypeIcon entry={entry} open={open} />}</span>
-              <CutName name={entry.name} cut={fit.get(entry.path)} />
+              {entry.chain ? (
+                <JoinedName
+                  row={{ ...entry, chain: entry.chain }}
+                  cuts={fitted.get(entry.path)}
+                  mark={(f) =>
+                    `${f.path === name.path ? " at" : ""}${f.path === name.path && f.path !== entry.path ? " up" : ""}${drop === f.path ? " drop-target" : ""}${menu?.entry?.path === f.path ? " menu-for" : ""}`
+                  }
+                />
+              ) : (
+                <CutName name={entry.name} cut={fit.get(entry.path)} />
+              )}
               {entry.warn ? (
                 <span className="file-warn" title={entry.warn}>
                   <Icon name="warning" size={12} />
@@ -1118,6 +1332,10 @@ export const FileTree = forwardRef<
           );
         })}
       </div>
+      {/* not a status role: an app has its own, and this one only speaks the name ← → landed on */}
+      <span className="pb-files-said" aria-live="polite" aria-atomic="true">
+        {said}
+      </span>
       {tip && (
         <div className="bar-tip file-tip" role="tooltip" style={{ left: tip.left, top: tip.top }}>
           <b>{tip.entry.name}</b>

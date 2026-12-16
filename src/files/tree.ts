@@ -145,34 +145,44 @@ export function midCut(name: string, n: number, more = 0): string {
   return `${g.slice(0, n - 1 - tail).join("")}…${g.slice(g.length - tail).join("")}`;
 }
 
+/** A row as drawn: an entry, or several folders joined into one (`chain`, outermost first, each as the host gave it;
+ *  the row stands for the last). */
+export type TreeRow = FileEntry & { chain?: readonly FileEntry[] };
+
 /**
  * Compact folders (as VS Code's explorer): a folder whose one entry is a folder is drawn with it as one row, named
  * `a/b/c`, standing for the last folder of the chain, and what that folder holds moves up by the levels joined. A
  * folder holding nothing yet (a host that lists lazily) is not joined. Entries in tree order.
  */
-export function compactFolders(entries: readonly FileEntry[]): FileEntry[] {
-  const out: FileEntry[] = [];
+export function compactFolders(entries: readonly FileEntry[]): TreeRow[] {
+  const out: TreeRow[] = [];
   // the levels joined above each depth of the input, and the row each chain is drawn as
   let shift: number[] = [];
-  let chain: { row: FileEntry; depth: number } | null = null;
+  let chain: { row: TreeRow; depth: number; folders: FileEntry[] } | null = null;
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     shift = shift.slice(0, e.depth + 1);
     const up = e.depth > 0 ? (shift[e.depth - 1] ?? 0) : 0;
     if (chain && e.depth === chain.depth + 1 && e.kind === "folder" && only(entries, i - 1)) {
       // the folder joins the row above it
-      const row = chain.row;
-      out[out.length - 1] = { ...e, depth: row.depth, name: `${row.name}/${e.name}` };
-      chain = { row: out[out.length - 1], depth: e.depth };
+      const row: TreeRow = chain.row;
+      const folders: FileEntry[] = [...chain.folders, e];
+      out[out.length - 1] = { ...e, depth: row.depth, name: `${row.name}/${e.name}`, chain: folders };
+      chain = { row: out[out.length - 1], depth: e.depth, folders };
       shift[e.depth] = up + 1;
       continue;
     }
     const row = up ? { ...e, depth: e.depth - up } : e;
     out.push(row);
     shift[e.depth] = up;
-    chain = e.kind === "folder" && !e.ghost && !e.icon ? { row, depth: e.depth } : null;
+    chain = e.kind === "folder" && !e.ghost && !e.icon ? { row, depth: e.depth, folders: [e] } : null;
   }
   return out;
+}
+
+/** The folders drawn inside a joined row before its last: the ones with no row of their own. */
+export function joinedIn(rows: readonly TreeRow[]): Set<string> {
+  return new Set(rows.flatMap((r) => r.chain?.slice(0, -1).map((f) => f.path) ?? []));
 }
 
 /** Whether the folder at `i` holds exactly one entry, a folder (with no icon of its own, which a joined row would hide). */
@@ -265,8 +275,8 @@ export function staleTurned(turned: ReadonlySet<string>, entries: readonly { pat
 }
 
 /** The rows a tree draws: every entry but those under a shut folder. */
-export function visible(entries: readonly FileEntry[], shut: (path: string) => boolean): FileEntry[] {
-  const out: FileEntry[] = [];
+export function visible<T extends FileEntry>(entries: readonly T[], shut: (path: string) => boolean): T[] {
+  const out: T[] = [];
   let hiddenBelow: number | null = null;
   for (const entry of entries) {
     if (hiddenBelow !== null && entry.depth > hiddenBelow) continue;
