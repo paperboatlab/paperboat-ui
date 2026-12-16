@@ -1,6 +1,7 @@
 // `imagesc` as a MATLAB figure: the field on white paper, ticks on both axes, an optional grid
 // and a colour bar. The field itself is the shared Heatmap canvas; this adds the axes chrome.
 import { useMemo } from "react";
+import { AxisTitle } from "./AxisTitle.tsx";
 import { Heatmap } from "./Heatmap.tsx";
 import { colormapCss } from "./colormaps.ts";
 import { formatTick, niceTicks } from "./ticks.ts";
@@ -78,12 +79,7 @@ export function HeatFigure({
       ) : null}
       <div className="pb-plot2d-main">
         {ylabel?.text && !axisOff ? (
-          <TexText
-            as="div"
-            className="pb-plot2d-ylabel"
-            text={ylabel.text}
-            interpreter={ylabel.interpreter ?? interpreter}
-          />
+          <AxisTitle className="pb-plot2d-ylabel" text={ylabel.text} interpreter={ylabel.interpreter ?? interpreter} />
         ) : null}
         <div className={`pb-heatfigure-plot${colorbar ? " with-colorbar" : ""}`}>
           <div className={`pb-heatfigure-canvas${box && !axisOff ? " box" : ""}`}>
