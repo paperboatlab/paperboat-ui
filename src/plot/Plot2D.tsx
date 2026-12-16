@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
-import { isDrawable, LEAST_X } from "../scope/interact.ts";
+import { drawableX, isDrawable, LEAST_X } from "../scope/interact.ts";
 import { AxisTitle } from "./AxisTitle.tsx";
 import { heldWidth, X_SLACK, xEdge, Y_SLACK } from "./core/gutter.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
@@ -44,6 +44,15 @@ function placeLegend(host: HTMLElement, left: number, width: number) {
   const at = host.offsetLeft + left;
   main.style.setProperty("--pb-plot-left", `${at}px`);
   main.style.setProperty("--pb-plot-right", `${Math.max(0, main.clientWidth - at - width)}px`);
+}
+
+/** uPlot's data, its x all one value (a first sample alone) given room, 1 to each side: an empty sample at each end,
+ * so the range uPlot takes from the data has a width. Of one value it makes its own, 0 to 100 at 0. */
+function withRoomX(data: uPlot.AlignedData, log: boolean): uPlot.AlignedData {
+  const xs = data[0];
+  if (!xs.length || isDrawable(xs[0], xs[xs.length - 1], LEAST_X)) return data;
+  const [lo, hi] = drawableX([xs[0], xs[0]], log ? "log" : "value");
+  return data.map((col, i) => (i ? [null, ...col, null] : [lo, ...col, hi])) as uPlot.AlignedData;
 }
 
 export function Plot2D({
@@ -221,16 +230,8 @@ export function Plot2D({
     const u = plot.current;
     u?.batch(() => {
       const xs = u.data[0] as ArrayLike<number>;
-      if (!xs?.length) return u.redraw(true);
-      const a = xs[0],
-        b = xs[xs.length - 1];
-      // every x the same: the room uPlot first gave it, as it does nothing for a range of no width
-      const [min, max] = isDrawable(a, b, LEAST_X)
-        ? [a, b]
-        : isLog(axes?.xscale)
-          ? uPlot.rangeLog(a, a, 10, false)
-          : uPlot.rangeNum(a, a, 0.1, true);
-      u.setScale("x", { min: min as number, max: max as number });
+      if (xs?.length) u.setScale("x", { min: xs[0], max: xs[xs.length - 1] });
+      else u.redraw(true);
     });
     emitView();
   };
@@ -331,9 +332,10 @@ export function Plot2D({
     const el = host.current;
     if (!el) return;
     const tables: uPlot.AlignedData[] = input.map((s) => [s.x.slice(), s.y.slice()] as unknown as uPlot.AlignedData);
-    const data: uPlot.AlignedData = tables.length === 0 ? [[]] : tables.length === 1 ? tables[0] : uPlot.join(tables);
+    const joined: uPlot.AlignedData = tables.length === 0 ? [[]] : tables.length === 1 ? tables[0] : uPlot.join(tables);
     const axisOff = axes?.axis === "off";
     const xLog = isLog(axes?.xscale);
+    const data = withRoomX(joined, xLog);
     const yLog = isLog(axes?.yscale);
     const box = !axisOff && axes?.box !== false;
     const inks: PlotInks = { frame: frameInk, cursor: cursorInk, bg: bgColor, dark };
