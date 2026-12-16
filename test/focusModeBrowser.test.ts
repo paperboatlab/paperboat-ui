@@ -131,3 +131,153 @@ test("the editor's own keys still reach the app's bindings, and focus mode stays
   assert.deepEqual(await ev<string[]>("window.swallowed"), ["Ctrl Shift Enter", "Ctrl Enter", "Shift Enter"]);
   assert.equal(await ev<boolean>("window.focusOn"), false);
 });
+
+// The open tabs' strip (?tabs=8) through focus mode, with the focus where `focus` says: the script, or the shown tab (a
+// click on a tab leaves it there). Scrolled by a real sideways wheel near the strip's end, where the wider strip of
+// focus mode can't keep it.
+const strip = '(document.querySelector(".editor-tabs-strip"))';
+const stripInfo = () =>
+  ev<{ at: number; max: number; room: number }>(
+    `({ at: ${strip}.scrollLeft, max: ${strip}.scrollWidth - ${strip}.clientWidth, room: ${strip}.clientWidth })`,
+  );
+const wheelStrip = async (deltaX: number) => {
+  const box = await ev<{ x: number; y: number }>(
+    `(() => { const r = ${strip}.getBoundingClientRect(); return { x: r.x + 200, y: r.y + r.height / 2 }; })()`,
+  );
+  await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...box, deltaX, deltaY: 0 });
+  await new Promise((r) => setTimeout(r, 600)); // the wheel's smooth scroll is over
+  await settle();
+};
+// the shown (the fifth) tab in the strip, wholly
+const shownIn = () =>
+  ev<boolean>(
+    `(() => { const s = ${strip}.getBoundingClientRect(), t = document.querySelector('[role=tab][aria-selected=true]').getBoundingClientRect(); return t.left >= s.left - 0.5 && t.right <= s.right + 0.5; })()`,
+  );
+const openStrip = async () => {
+  await page.navigate(`${url}?tabs=8`);
+  await page.until('document.querySelectorAll(".editor-tabs-strip [role=tab]").length === 8');
+  await settle();
+  const first = await stripInfo();
+  assert.ok(first.max > 500, `the strip scrolls (${first.max} px)`);
+  return first;
+};
+
+// a finger's swipe over the strip, a real one: Chromium takes it over to scroll, and it ends in pointercancel, not pointerup
+const swipeStrip = async (dx: number) => {
+  const box = await ev<{ x: number; y: number }>(
+    `(() => { const r = ${strip}.getBoundingClientRect(); return { x: r.x + 500, y: r.y + r.height / 2 }; })()`,
+  );
+  await page.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  const touch = (type: string, x: number) =>
+    page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: box.y }] });
+  await touch("touchStart", box.x);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", box.x + (dx * i) / 10);
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  await touch("touchEnd", box.x + dx);
+  await new Promise((r) => setTimeout(r, 1200)); // the fling is over
+  await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await settle();
+};
+
+for (const focus of ["the script", "a tab"] as const)
+  test(`the open tabs' strip comes back scrolled as it was, the focus on ${focus} (julix#149)`, options, async () => {
+    const first = await openStrip();
+    await wheelStrip(first.max - 170);
+    const before = await stripInfo();
+    assert.ok(before.at > 500, `scrolled to ${before.at} of ${before.max}`);
+    assert.equal(await shownIn(), true, "the shown tab is in view");
+    await ev(
+      focus === "a tab"
+        ? 'document.querySelector("[role=tab][aria-selected=true]").focus({ preventScroll: true })'
+        : 'document.querySelector(".cm-content").focus()',
+    );
+    assert.equal(
+      await ev<boolean>(
+        `!!document.activeElement.closest("${focus === "a tab" ? ".editor-tabs-strip" : ".cm-content"}")`,
+      ),
+      true,
+      `the focus is on ${focus}`,
+    );
+    assert.equal((await stripInfo()).at, before.at, "focusing it left the scroll as it was");
+    await key("F", MOD | SHIFT);
+    await settle();
+    assert.equal(await ev<boolean>("window.focusOn"), true, "on");
+    assert.ok((await stripInfo()).room > before.room + 150, "the strip has the room of the collapsed panels");
+    await key("F", MOD | SHIFT);
+    await settle();
+    assert.equal(await ev<boolean>("window.focusOn"), false, "off");
+    const after = await stripInfo();
+    assert.equal(after.room, before.room, "the strip is as wide as it was");
+    assert.ok(Math.abs(after.at - before.at) <= 1, `the strip is scrolled as it was: ${before.at} → ${after.at}`);
+    assert.equal(await shownIn(), true, "the shown tab is still in view");
+  });
+
+test("the open tabs' strip comes back scrolled as it was after a touch swipe (julix#149)", options, async () => {
+  const first = await openStrip();
+  await swipeStrip(-(first.max + 400)); // to the end
+  const before = await stripInfo();
+  assert.ok(before.at > 500, `swiped to ${before.at} of ${before.max}`);
+  await ev('document.querySelector(".cm-content").focus()');
+  await key("F", MOD | SHIFT);
+  await settle();
+  assert.equal(await ev<boolean>("window.focusOn"), true, "on");
+  await key("F", MOD | SHIFT);
+  await settle();
+  const after = await stripInfo();
+  assert.ok(Math.abs(after.at - before.at) <= 1, `the strip is scrolled as it was: ${before.at} → ${after.at}`);
+});
+
+test("a scroll of the user's strip while focus mode is on is kept when it ends (julix#149)", options, async () => {
+  const first = await openStrip();
+  await wheelStrip(first.max - 170);
+  await ev('document.querySelector(".cm-content").focus()');
+  await key("F", MOD | SHIFT);
+  await settle();
+  const on = await stripInfo();
+  await wheelStrip(-250); // the user's own, with the panels collapsed
+  const moved = await stripInfo();
+  assert.ok(moved.at < on.at - 150, `scrolled in focus mode: ${on.at} → ${moved.at}`);
+  await key("F", MOD | SHIFT);
+  await settle();
+  const after = await stripInfo();
+  assert.ok(Math.abs(after.at - moved.at) <= 1, `kept: ${moved.at} → ${after.at}`);
+  assert.equal(await shownIn(), true, "the shown tab is still in view");
+});
+
+test(
+  "focus mode collapsing the panel that has the focus hands it to the script, and gives it back (julix#153)",
+  options,
+  async () => {
+    const focusedIn = () =>
+      ev<string>(
+        `(() => { const a = document.activeElement; return !a ? "nothing" : a.closest(".cm-content") ? "script" : a.getAttribute("aria-label") ?? a.tagName; })()`,
+      );
+    await page.navigate(`${url}?workspace`);
+    await page.until('document.querySelectorAll(".cm-content").length');
+    await settle();
+    // the Files filter (a side panel at the left), the Workspace's (at the right), the Console's line (the bottom panel)
+    for (const name of ["Filter files", "Filter variables", "Expression"]) {
+      await ev(
+        `(() => { const i = document.querySelector('input[aria-label="${name}"]'); i.focus(); i.value = "ab"; })()`,
+      );
+      assert.equal(await focusedIn(), name, `${name}: has the focus`);
+      await key("F", MOD | SHIFT);
+      await settle();
+      assert.equal(await ev<boolean>("window.focusOn"), true, `${name}: focus mode on`);
+      assert.equal(await focusedIn(), "script", `${name}: the script has the focus, not the page's body`);
+      await key("Z");
+      assert.ok((await doc()).includes("Z"), `${name}: the next key typed goes into the script`);
+      await key("F", MOD | SHIFT);
+      await settle();
+      assert.equal(await ev<boolean>("window.focusOn"), false, `${name}: off`);
+      assert.equal(await focusedIn(), name, `${name}: the focus is back where it was`);
+      assert.equal(
+        await ev<string>(`document.querySelector('input[aria-label="${name}"]').value`),
+        "ab",
+        `${name}: what was typed is kept`,
+      );
+    }
+  },
+);

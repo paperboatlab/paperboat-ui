@@ -73,15 +73,40 @@ export function EditorTabs({
   const strip = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ id: string; x: number; y: number } | null>(null);
   const shown = () => strip.current?.querySelector('[aria-selected="true"]');
+  // where the strip is scrolled to, as the user (or a reveal) left it. A strip made wider (focus mode collapsing the
+  // panels beside it) can't keep a scroll near its end: the browser pulls it back, and when the strip is narrow again
+  // it goes back to what it was (julix#149). The browser's pulling is told from the user's scroll by where it lands:
+  // at the end the strip has, or where the strip put it itself, it is not the user's; anywhere else it is.
+  const want = useRef(0);
+  const mine = useRef(-1); // where the strip last put its own scroll
 
   useLayoutEffect(() => {
-    if (strip.current) reveal(strip.current, shown());
+    const s = strip.current;
+    if (!s) return;
+    reveal(s, shown());
+    want.current = s.scrollLeft;
   }, [current, tabs.length]);
   useEffect(() => {
     const s = strip.current;
     if (!s) return;
-    const ro = new ResizeObserver(() => reveal(s, shown()));
+    const room = () => Math.max(0, s.scrollWidth - s.clientWidth);
+    const scrolled = () => {
+      const at = s.scrollLeft;
+      if (Math.abs(at - mine.current) <= 1) mine.current = -1;
+      else if (at < Math.min(want.current, room()) - 1 || at > want.current + 1) want.current = at;
+    };
+    const ro = new ResizeObserver(() => {
+      const to = Math.min(want.current, room());
+      if (Math.abs(s.scrollLeft - to) > 1) {
+        mine.current = to;
+        s.scrollLeft = to;
+      }
+      const was = s.scrollLeft;
+      reveal(s, shown());
+      if (s.scrollLeft !== was) want.current = s.scrollLeft; // the shown tab brought into view: where it stays
+    });
     ro.observe(s);
+    s.addEventListener("scroll", scrolled, { passive: true });
     // a mouse wheel scrolls the strip sideways (a trackpad's own sideways swipe passes through)
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || s.scrollWidth <= s.clientWidth) return;
@@ -91,6 +116,7 @@ export function EditorTabs({
     s.addEventListener("wheel", wheel, { passive: false });
     return () => {
       ro.disconnect();
+      s.removeEventListener("scroll", scrolled);
       s.removeEventListener("wheel", wheel);
     };
   }, []);
