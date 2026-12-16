@@ -56,7 +56,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
 | `/export`, `/export/files` | `src/export/docs.ts`, `src/export/files.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |
-| `/trash-server`, `/write-server`, `/app-server` | `src/trash-server.js`, `src/write-server.js`, `src/app-server.js` | Node only, for the apps' servers: the trash and disk checks; a file saved whole, never over a read-only one; the server hello, `reveal`, `writeShots` and `servePage` (a web page at `/page/<path>` for the browser). |
+| `/trash-server`, `/write-server`, `/app-server` | `src/trash-server.js`, `src/write-server.js`, `src/app-server.js` | Node only, for the apps' servers: the trash and disk checks; a file saved whole, never over a read-only one, and what a server changes kept in its folder; the server hello, `reveal`, `writeShots` and `servePage` (a web page at `/page/<path>` for the browser). |
 
 ## The base, by folder
 

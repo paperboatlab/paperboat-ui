@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { mock, test } from "node:test";
-import { WriteError, checkWritable, writeNew, writeWhole } from "../src/write-server.js";
+import { WriteError, checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "../src/write-server.js";
 
 const inFolder = (run: (dir: string, at: (name: string) => string) => void) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pb-write-"));
@@ -247,5 +247,102 @@ test("followLink within a folder refuses a link that leads out, also one changed
       403,
     );
     assert.deepEqual(whole(), ["outside", "b", "c", ["o.jl"], ["a.jl", "b.jl", "c.jl"]]);
+  });
+});
+
+/** A folder `ws` and one outside it, `out`, with `out/b.jl` and `out/sub/c.jl`; `ws/lin` leads to `out`. */
+const twoFolders = (run: (ws: string, out: string, outside: () => string[]) => void) => {
+  inFolder((_dir, at) => {
+    const ws = at("ws"),
+      out = at("out");
+    fs.mkdirSync(path.join(out, "sub"), { recursive: true });
+    fs.mkdirSync(ws);
+    fs.writeFileSync(path.join(out, "b.jl"), "b");
+    fs.writeFileSync(path.join(out, "sub", "c.jl"), "c");
+    fs.symlinkSync(out, path.join(ws, "lin"));
+    run(ws, out, () =>
+      fs
+        .readdirSync(out, { recursive: true, encoding: "utf8" })
+        .sort()
+        .map((n) =>
+          fs.statSync(path.join(out, n)).isFile() ? `${n}: ${fs.readFileSync(path.join(out, n), "utf8")}` : n,
+        ),
+    );
+  });
+};
+const AS_IT_WAS = ["b.jl: b", "sub", "sub/c.jl: c"];
+
+test("within: a save stays in the folder", linked, () => {
+  twoFolders((ws, _out, outside) => {
+    const at = (rel: string) => path.join(ws, rel);
+    for (const rel of ["lin/b.jl", "lin/new.jl", "lin/sub/c.jl", "lin/made/d.jl"]) {
+      const said = `${rel} is outside the folder`;
+      refused(() => writeWhole(at(rel), "new", { within: ws }), said, "link", 403);
+      refused(() => writeWhole(at(rel), "new", { within: ws, followLink: true }), said, "link", 403);
+      refused(() => writeNew(at(rel), "new", { within: ws }), said, "link", 403);
+    }
+    assert.deepEqual(outside(), AS_IT_WAS);
+    // a way that leads nowhere can't be told to stay
+    fs.symlinkSync("../none", at("gone"));
+    refused(() => writeWhole(at("gone/a.jl"), "new", { within: ws }), "gone/a.jl is outside the folder", "link", 403);
+    refused(() => writeNew(at("gone/a.jl"), "new", { within: ws }), "gone/a.jl is outside the folder", "link", 403);
+    // one that stays in the folder works as ever
+    fs.mkdirSync(at("real"));
+    fs.symlinkSync("real", at("in"));
+    writeWhole(at("in/a.jl"), "a", { within: ws });
+    writeNew(at("in/deep/n.jl"), "n", { within: ws });
+    assert.equal(fs.readFileSync(at("real/a.jl"), "utf8"), "a");
+    assert.equal(fs.readFileSync(at("real/deep/n.jl"), "utf8"), "n");
+  });
+});
+
+test("within: a save stays in the folder while it is written", linked, () => {
+  for (const followLink of [false, true])
+    twoFolders((ws, out, outside) => {
+      const sub = path.join(ws, "d");
+      fs.mkdirSync(sub);
+      const swap = () => {
+        fs.renameSync(sub, path.join(ws, "moved"));
+        fs.symlinkSync(out, sub);
+      };
+      refused(
+        () => writeWhole(path.join(sub, "b.jl"), "new", { within: ws, followLink, check: swap }),
+        "d/b.jl is outside the folder",
+        "link",
+        403,
+      );
+      assert.deepEqual(outside(), AS_IT_WAS);
+    });
+});
+
+test("checkWithin: what is renamed or deleted is in the folder", linked, () => {
+  twoFolders((ws, out) => {
+    const at = (rel: string) => path.join(ws, rel);
+    for (const rel of ["lin/b.jl", "lin/sub", "lin/sub/c.jl", "lin/none"])
+      refused(() => checkWithin(ws, at(rel)), `${rel} is outside the folder`, "link", 403);
+    refused(
+      () => checkWithin(ws, path.join(out, "b.jl")),
+      `${path.join(out, "b.jl")} is outside the folder`,
+      "link",
+      403,
+    );
+    for (const rel of ["lin", "a.jl", "none/yet/a.jl"]) checkWithin(ws, at(rel)); // `lin` itself is the folder's own
+  });
+});
+
+test("removeWithin: removes what is in the folder, and only that", linked, () => {
+  twoFolders((ws, out, outside) => {
+    const at = (rel: string) => path.join(ws, rel);
+    refused(() => removeWithin(ws, at("lin/sub")), "lin/sub is outside the folder", "link", 403);
+    refused(() => removeWithin(ws, at("lin/b.jl")), "lin/b.jl is outside the folder", "link", 403);
+    refused(() => removeWithin(ws, ws), `${ws} is the folder itself`, "failed", 500);
+    fs.mkdirSync(at("d/e"), { recursive: true });
+    fs.writeFileSync(at("d/e/f.jl"), "f");
+    fs.symlinkSync(out, at("d/e/to-out"));
+    removeWithin(ws, at("d")); // a link in it goes as the link
+    removeWithin(ws, at("lin")); // and one in its place
+    removeWithin(ws, at("none/a.jl"));
+    assert.deepEqual(fs.readdirSync(ws), []);
+    assert.deepEqual(outside(), AS_IT_WAS);
   });
 });

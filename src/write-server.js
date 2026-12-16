@@ -2,10 +2,12 @@
 // saved by an app's server (`@paperboatlab/ui/write-server`). The new bytes go into a temporary file beside the file,
 // which then takes its place, so a reader never sees half of it, and a save that fails (a full disk) leaves the file as
 // it was and nothing beside it. A read-only file is refused, not replaced, and one replaced keeps its mode. A link in
-// the file's place is replaced, or with `followLink` stays, its file saved. A failure says why in plain words and names
-// the file, never the temporary one (`WriteError`).
+// the file's place is replaced, or with `followLink` stays, its file saved. With `within` a save stays in that folder;
+// `checkWithin` and `removeWithin` are the same for what a server renames, moves or deletes itself. A failure says why
+// in plain words and names the file, never the temporary one (`WriteError`).
 import fs from "node:fs";
 import path from "node:path";
+import { landing, real, remove, under } from "./trash-server.js";
 
 /** @typedef {import("./write-server.d.ts").WriteReason} WriteReason */
 
@@ -43,15 +45,59 @@ export class WriteError extends Error {
   }
 }
 
-/** `error` as a save's: the system's own (it names the call that failed) in plain words; anything else, as a `check`'s
- *  refusal, as it is.
+/** `error` as a save's (or `did`'s): the system's own (it names the call that failed) in plain words; anything else, as
+ *  a `check`'s refusal, as it is.
  *  @param {unknown} error @param {string} file */
-function failed(error, file) {
+function failed(error, file, did = "saved") {
   const { code, syscall, message } = /** @type {NodeJS.ErrnoException} */ (error);
   if (!code || !syscall) return error;
   // "ENAMETOOLONG: name too long, open '…'": the words, without the path
   const why = PLAIN[code] ?? message.replace(/^\w+: /, "").split(",")[0];
-  return new WriteError(`${path.basename(file)} couldn't be saved: ${why}`, REASON[code] ?? "failed", code);
+  return new WriteError(`${path.basename(file)} couldn't be ${did}: ${why}`, REASON[code] ?? "failed", code);
+}
+
+/** `abs` as a message names it: from `root` when it is in it, else whole. @param {string} root @param {string} abs */
+const named = (root, abs) =>
+  under(abs, root) && abs !== root ? path.relative(root, abs).split(path.sep).join("/") : abs;
+
+/** Whether the way to `dir` stops at a link to nothing: where that leads can't be told. @param {string} dir */
+function leadsNowhere(dir) {
+  for (let d = dir; !fs.existsSync(d) && path.dirname(d) !== d; d = path.dirname(d)) {
+    try {
+      if (fs.lstatSync(d).isSymbolicLink()) return true;
+    } catch {
+      /* not there: one up */
+    }
+  }
+  return false;
+}
+
+/** Refuses (`WriteError`) `at` when the folder that holds it really lies outside `within`. `at` itself isn't followed: a
+ *  link there is renamed or removed as the link. Ask right before the step: the disk can change at any time.
+ *  @param {string} within @param {string} at */
+export function checkWithin(within, at) {
+  const root = path.resolve(within),
+    abs = path.resolve(at);
+  if (!under(landing(abs), real(root)) || leadsNowhere(path.dirname(abs)))
+    throw new WriteError(`${named(root, abs)} is outside the folder`, "link");
+}
+
+/** Removes what is at `at` (a file, or a folder and all in it) inside `within`, never through a link: a link in its
+ *  place is taken away itself, what it points to stays. Refused as `checkWithin` refuses; nothing there is nothing to do.
+ *  @param {string} within @param {string} at */
+export function removeWithin(within, at) {
+  checkWithin(within, at);
+  const base = real(path.resolve(within)),
+    abs = landing(path.resolve(at));
+  if (abs === base) throw new WriteError(`${at} is the folder itself`, "failed");
+  try {
+    fs.lstatSync(abs);
+    remove(base, abs);
+  } catch (e) {
+    const { code } = /** @type {NodeJS.ErrnoException} */ (e);
+    if (code === "ENOENT" || code === "ENOTDIR") return checkWithin(within, at); // gone, or changed meanwhile
+    throw failed(e, at, "deleted");
+  }
 }
 
 /** Refuses a file a save may not replace: one with no write permission at all (to the administrator too), or that this
@@ -83,11 +129,7 @@ function pointed(file, within) {
   try {
     if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return file;
     const to = fs.realpathSync.native(file);
-    if (within !== undefined) {
-      const rel = path.relative(fs.realpathSync.native(within), to);
-      if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
-        throw no("that leads out of the folder");
-    }
+    if (within !== undefined && !under(to, fs.realpathSync.native(within))) throw no("that leads out of the folder");
     if (!fs.statSync(to).isFile()) throw no("to something that isn't a file");
     return to;
   } catch (e) {
@@ -107,10 +149,15 @@ function takeBack(made) {
 }
 
 /** Saves `data` as `file`, its folders made. A link in the file's place is replaced, never written through; with
- *  `followLink` it stays and the file it points to is saved.
+ *  `followLink` it stays and the file it points to is saved. With `within`, a file whose folder really lies outside it
+ *  is refused (`checkWithin`).
  *  @param {string} file @param {string | Uint8Array} data
  *  @param {{ mode?: number; check?: () => void; followLink?: boolean; within?: string }} [options] */
 export function writeWhole(file, data, { mode, check, followLink, within } = {}) {
+  const stays = () => {
+    if (within !== undefined) checkWithin(within, file);
+  };
+  stays();
   const to = followLink ? pointed(file, within) : file;
   const kept = writable(to, file);
   const tmp = `${to}.${process.pid}.tmp`;
@@ -125,6 +172,7 @@ export function writeWhole(file, data, { mode, check, followLink, within } = {})
         /* a disk without modes */
       }
     check?.();
+    stays(); // the folder as it is now
     // the link as it is now: one made, removed or pointed elsewhere since stops the save
     if (followLink && pointed(file, within) !== to)
       throw new WriteError(`${path.basename(file)} changed while it was being saved`, "link");
@@ -136,11 +184,17 @@ export function writeWhole(file, data, { mode, check, followLink, within } = {})
 }
 
 /** Saves `data` as a new `file`, its folders made: never over one that is there (`code` "EEXIST"); one cut off half way
- *  doesn't stay. @param {string} file @param {string | Uint8Array} data */
-export function writeNew(file, data) {
+ *  doesn't stay. With `within`, as `writeWhole`.
+ *  @param {string} file @param {string | Uint8Array} data @param {{ within?: string }} [options] */
+export function writeNew(file, data, { within } = {}) {
+  const stays = () => {
+    if (within !== undefined) checkWithin(within, file);
+  };
   let fd;
   try {
+    stays();
     fs.mkdirSync(path.dirname(file), { recursive: true });
+    stays(); // again, right before the file is made
     fd = fs.openSync(file, "wx");
   } catch (e) {
     throw failed(e, file); // nothing was made

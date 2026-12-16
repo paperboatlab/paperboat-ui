@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { ShotError, writeShots } from "../src/app-server.js";
+import { WriteError } from "../src/write-server.js";
 import { SHOT_MAX, defaultName, isShotPath, shotFiles, shotKind } from "../src/annotate/screenshotModel.ts";
 
 const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -134,6 +135,37 @@ test("writeShots: never through a link, out of the folder or in a file's place",
     assert.throws(() => writeShots(root, [{ path: "screenshots/z.png", bytes: png }]), /leads out of the folder/);
     assert.equal(fs.existsSync(path.join(out, "z.png")), false);
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("writeShots: every file stays in the folder", {
+  skip: process.platform === "win32" && "links need a right there",
+}, () => {
+  const root = folder(),
+    out = folder();
+  const rename = fs.renameSync;
+  let saved = 0;
+  // the folder is changed once the first file has taken its place
+  const changed = mock.method(fs, "renameSync", (from: fs.PathLike, to: fs.PathLike) => {
+    rename(from, to);
+    if (saved++) return;
+    rename(path.join(root, "screenshots"), path.join(root, "kept"));
+    fs.symlinkSync(out, path.join(root, "screenshots"));
+  });
+  try {
+    assert.throws(
+      () =>
+        writeShots(root, [
+          { path: "screenshots/a-light.png", bytes: png },
+          { path: "screenshots/a-dark.png", bytes: png },
+        ]),
+      (e) => e instanceof WriteError && e.message === "screenshots/a-dark.png is outside the folder",
+    );
+    assert.deepEqual(fs.readdirSync(out), []);
+  } finally {
+    changed.mock.restore();
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(out, { recursive: true, force: true });
   }
