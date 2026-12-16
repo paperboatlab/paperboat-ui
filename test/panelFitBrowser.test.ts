@@ -298,7 +298,16 @@ test(
       true,
       "Files is hidden",
     );
-    assert.equal(await active(), "sbtn", "the focus is in the main view, not dropped on the body");
+    assert.equal(await active(), "script", "the focus is on the main view, not dropped on the body");
+    // the view itself, not its first key: an Enter there presses nothing
+    await ev(`document.getElementById("sbtn").onclick = () => { window.pressed = true; }`);
+    await page.key("Enter");
+    assert.equal(await ev<boolean>("!!window.pressed"), false, "Enter presses no key of the main view");
+    assert.equal(
+      await ev<string>(`getComputedStyle(document.getElementById("script")).outlineStyle`),
+      "none",
+      "no ring",
+    );
     // shown again (the app's key does the same): the focus is back where it was
     await ev(`window.show("l")`);
     await settle();

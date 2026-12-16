@@ -367,19 +367,19 @@ const mainViewOf = (el: Element) => {
   return null;
 };
 
-const FOCUSABLE =
-  'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [contenteditable=""], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
-
-/** What takes the focus in the main view when a panel hides: the note's own editing surface, else its first key, else the
- *  view itself (made focusable, not in the tab order). */
+/** What takes the focus in the main view when a panel hides: the note's own editing surface, else the view itself (made
+ *  focusable, not in the tab order). Never one of its keys: the first is often a tab's ×, which an Enter would press. */
 function focusTarget(main: Element): HTMLElement {
   const shown = (e: Element) => (e as HTMLElement).offsetParent !== null && !e.closest("[inert]");
-  const found =
-    [...main.querySelectorAll<HTMLElement>('[contenteditable=""], [contenteditable="true"], textarea')].find(shown) ??
-    [...main.querySelectorAll<HTMLElement>(FOCUSABLE)].find(shown);
+  const found = [
+    ...main.querySelectorAll<HTMLElement>('[contenteditable=""], [contenteditable="true"], textarea'),
+  ].find(shown);
   if (found) return found;
   const view = main as HTMLElement;
-  if (!view.hasAttribute("tabindex")) view.setAttribute("tabindex", "-1");
+  if (!view.hasAttribute("tabindex")) {
+    view.setAttribute("tabindex", "-1");
+    view.dataset.pbHeld = ""; // no ring round the whole view (ui.css)
+  }
   return view;
 }
 
