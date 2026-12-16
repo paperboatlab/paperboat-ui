@@ -1,9 +1,12 @@
 // The reader's lightbox in Chromium, on demo/lightbox.tsx (a page drawn from HTML, as Malachite reader draws a note;
 // malachite#442): a click on a picture fills the window with it, a click or Esc closes it, and focus goes back to the
 // picture; a picture in a link, an icon, a badge and a marked one do not open; the light and dark pair opens the one in
-// view; Tab stays inside; a video's expand key opens it, still playing, and closing hands the time back; nothing is
+// view; Tab stays inside; a video's expand key opens it, still playing, and closing hands the time back, also before the
+// larger video has loaded (paperboat-ui#438); nothing is
 // loaded from the network. LIGHTBOX_SHOTS=<dir> saves the screenshots, light and dark. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
@@ -180,6 +183,99 @@ test("a video's expand key opens it in the lightbox, playing on; closing hands t
   assert.ok(Math.abs(back - stopped) < 0.05, `the page's video is at ${stopped}, not ${back}`);
   assert.equal(await focused(), "pb-expand", "focus back on the expand key");
 });
+
+/** A server for the larger video that keeps the clip from it: its request is answered with the headers, and no byte of
+ *  the clip follows. `asked` resolves when it has come. */
+async function holdingServer() {
+  let came: () => void;
+  const asked = new Promise<void>((r) => {
+    came = r;
+  });
+  const server = createServer((_, res) => {
+    res.writeHead(200, { "Content-Type": "video/webm" });
+    res.flushHeaders();
+    came();
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/clip.webm`,
+    asked,
+    close: () => {
+      server.closeAllConnections();
+      server.close();
+    },
+  };
+}
+
+type Video = { time: number; paused: boolean; ready: number };
+const video = (sel: string) =>
+  ev<Video>(
+    `(() => { const v = document.querySelector("${sel}"); return { time: v.currentTime, paused: v.paused, ready: v.readyState }; })()`,
+  );
+
+for (const playing of [true, false])
+  test(
+    `a ${playing ? "playing" : "paused"} video closed before the larger one has its metadata stays where it was`,
+    options,
+    async () => {
+      await open();
+      assert.ok(await page.until('document.querySelector(".doc").dataset.ready === "true"', 100, 100), "the clip");
+      const server = await holdingServer();
+      try {
+        // the lightbox takes the page video's source: it is given the server's, while the page's keeps its own clip
+        await ev(`Object.defineProperty(document.querySelector("#vid"), "currentSrc", { value: "${server.url}" })`);
+        await ev('document.querySelector("#vid").currentTime = 1');
+        if (playing) await ev('document.querySelector("#vid").play()');
+        assert.ok(await page.until('!document.querySelector("#vid").seeking'));
+        await ev('document.querySelector(".pb-expand").focus()');
+        await page.key("Enter");
+        await server.asked;
+        assert.ok(await page.until('!!document.querySelector(".pb-lightbox video")'), "open");
+        assert.equal((await video(".pb-lightbox video")).ready, 0, "no metadata there");
+        const left = await video("#vid");
+        assert.equal(left.paused, true, "the page's own is still");
+        assert.ok(left.time >= 1, `left at ${left.time}`);
+        await page.key("Escape");
+        assert.ok(await page.until('!document.querySelector(".pb-lightbox")'), "closed");
+        const back = await video("#vid");
+        assert.equal(back.paused, !playing, playing ? "it plays on" : "it stays paused");
+        // a playing one has gone on since; a paused one is exactly there (to the media clock's microsecond)
+        assert.ok(
+          playing ? back.time > left.time - 0.001 : Math.abs(back.time - left.time) < 0.001,
+          `left at ${left.time}, back at ${back.time}`,
+        );
+      } finally {
+        server.close();
+      }
+    },
+  );
+
+for (const playing of [true, false])
+  test(
+    `the page's video ${playing ? "goes on playing" : "stays paused"}, as it was when its key was clicked`,
+    options,
+    async () => {
+      await open();
+      assert.ok(await page.until('document.querySelector(".doc").dataset.ready === "true"', 100, 100), "the clip");
+      await ev('document.querySelector("#vid").currentTime = 1');
+      if (playing) await ev('document.querySelector("#vid").play()');
+      assert.ok(await page.until('!document.querySelector("#vid").seeking'));
+      await ev('document.querySelector(".pb-expand").focus()');
+      await page.key("Enter");
+      assert.ok(await page.until('document.querySelector(".pb-lightbox video")?.readyState === 4'), "loaded");
+      assert.equal((await video(".pb-lightbox video")).paused, !playing, "the larger one does as the page's did");
+      const stopped = await video(".pb-lightbox video");
+      await page.key("Escape");
+      assert.ok(await page.until('!document.querySelector(".pb-lightbox")'), "closed");
+      const back = await video("#vid");
+      assert.equal(back.paused, !playing);
+      assert.ok(
+        back.time > stopped.time - 0.001,
+        `the larger one was at ${stopped.time}, the page's is at ${back.time}`,
+      );
+      if (!playing) assert.ok(Math.abs(back.time - 1) < 0.001, `still at ${back.time}`);
+    },
+  );
 
 test("nothing comes from the network, and the page has no errors", options, async () => {
   await open();
