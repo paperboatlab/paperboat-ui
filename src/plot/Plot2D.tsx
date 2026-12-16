@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
 import { isDrawable, LEAST_X } from "../scope/interact.ts";
+import { AxisTitle } from "./AxisTitle.tsx";
 import { heldWidth, X_SLACK, xEdge, Y_SLACK } from "./core/gutter.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
 import { plotKey } from "./core/keys.ts";
@@ -545,8 +546,7 @@ export function Plot2D({
       ) : null}
       <div className="pb-plot2d-main">
         {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide !== "right" ? (
-          <TexText
-            as="div"
+          <AxisTitle
             className="pb-plot2d-ylabel"
             text={axes.ylabel.text}
             interpreter={axes.ylabel.interpreter ?? interpreter}
@@ -563,16 +563,14 @@ export function Plot2D({
           onDoubleClick={pointer.onDoubleClick}
         />
         {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide === "right" ? (
-          <TexText
-            as="div"
+          <AxisTitle
             className="pb-plot2d-ylabel2"
             text={axes.ylabel.text}
             interpreter={axes.ylabel.interpreter ?? interpreter}
           />
         ) : null}
         {axes?.ylabel2?.text && axes?.axis !== "off" ? (
-          <TexText
-            as="div"
+          <AxisTitle
             className="pb-plot2d-ylabel2"
             text={axes.ylabel2.text}
             interpreter={axes.ylabel2.interpreter ?? interpreter}

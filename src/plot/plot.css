@@ -25,16 +25,27 @@
   color: var(--text);
 }
 .pb-plot2d-main { flex: 1; min-height: 0; display: flex; min-width: 0; position: relative; }
-.pb-plot2d-ylabel {
+/* a vertical title's column, and its text turned in it (AxisTitle.tsx): laid out level, as long as the axis,
+   centred along it; a title too long for one line grows toward the plot */
+.pb-plot2d-ylabel,
+.pb-plot2d-ylabel2 {
   flex: none;
   width: 16px;
-  /* centred along the axis as text, not as a flex box: a title's maths and words keep their spaces */
-  text-align: center;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  position: relative;
+  container-type: size;
   font: var(--size-3xs)/16px var(--font-mono);
   color: var(--text);
 }
+.pb-plot2d-ylabel > .pb-tex,
+.pb-plot2d-ylabel2 > .pb-tex {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqh;
+  text-align: center;
+  transform: translate(-50%, -50%) rotate(-90deg) translateY(calc(50% - 8px));
+}
+.pb-plot2d-ylabel2 > .pb-tex { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(50% - 8px)); }
 .pb-plot2d-xlabel {
   flex: none;
   padding: 1px 0 5px 16px;
@@ -46,7 +57,8 @@
 .pb-plot2d-plot.tool-zoom { cursor: crosshair; }
 .pb-plot2d-plot .uplot { width: 100%; height: 100%; }
 .pb-plot2d-plot .uplot .u-axis { color: var(--text); }
-.pb-plot2d-plot .u-select {
+/* uPlot's select box waits empty at the frame's corner: a border there would show as a dot */
+.pb-plot2d-plot .u-select[style]:not([style*="width: 0px"]) {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   border: 1px dashed color-mix(in srgb, var(--accent) 80%, transparent);
 }
@@ -162,15 +174,6 @@
 .pb-plot2d-foot:focus-within .pb-plot2d-help {
   opacity: 1;
   visibility: visible;
-}
-
-.pb-plot2d-ylabel2 {
-  flex: none;
-  width: 16px;
-  text-align: center;
-  writing-mode: vertical-rl;
-  font: var(--size-3xs)/16px var(--font-mono);
-  color: var(--text);
 }
 
 .pb-plot2d-legend {
