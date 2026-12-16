@@ -65,14 +65,22 @@ page.repeats = () => {
   }));
   return twice([...log, ...dom]);
 };
-page.touching = () =>
-  log.flatMap((a) =>
+page.touching = () => {
+  const canvas = log.flatMap((a) =>
     log
-      .filter(
-        (b) => a.half && b.canvas === a.canvas && b.line === a.line && b.at > a.at && b.at - b.half < a.at + a.half + 2,
-      )
+      .filter((b) => a.half && b.canvas === a.canvas && b.line === a.line && b.at > a.at)
+      .filter((b) => b.at - b.half < a.at + a.half + 2)
       .map((b) => `${a.line}: ${a.text} | ${b.text}`),
   );
+  const heat = [...document.querySelectorAll(".pb-heatfigure")].flatMap((figure) => {
+    const shown = [...figure.querySelectorAll(".pb-heatfigure-xtick")].filter((el) => el.getClientRects().length);
+    return shown
+      .slice(1)
+      .filter((el, i) => el.getBoundingClientRect().left < shown[i].getBoundingClientRect().right + 2)
+      .map((el) => `${figure.parentElement!.id} x: ${el.textContent}`);
+  });
+  return [...canvas, ...heat];
+};
 page.written = () => log.length;
 page.clear = () => {
   log = [];
@@ -136,6 +144,15 @@ createRoot(document.getElementById("root")!).render(
       <Scatter points={t.map((_, i) => [late[i], v[i]] as const)} />
     </div>
     <div id="heat" style={{ ...box, height: 240 }}>
+      <HeatFigure
+        values={[
+          [101_325, 101_325.0004],
+          [101_325.0008, 101_325.001],
+        ]}
+        colorbar
+      />
+    </div>
+    <div id="narrowheat" style={{ ...box, width: 300, height: 240 }}>
       <HeatFigure
         values={[
           [101_325, 101_325.0004],

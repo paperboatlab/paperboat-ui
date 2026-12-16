@@ -109,7 +109,11 @@ export function HeatFigure({
           </div>
           {!axisOff &&
             xTicks.map((v, i) => (
-              <span key={`x${v}`} className="pb-heatfigure-xtick" style={{ left: `${fracX(v) * 100}%` }}>
+              <span
+                key={`x${v}`}
+                className={`pb-heatfigure-xtick${i % 2 ? " odd" : ""}`}
+                style={{ left: `${fracX(v) * 100}%` }}
+              >
                 {xLabels[i]}
               </span>
             ))}
