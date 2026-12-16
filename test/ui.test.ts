@@ -42,6 +42,8 @@ test("every token the components use is defined", () => {
     "--float-room",
     "--notch-p",
     "--over-room",
+    "--pb-plot-left",
+    "--pb-plot-right",
   ]);
   assert.deepEqual(
     [...used].filter((v) => !defined.has(v) && !own.has(v)),

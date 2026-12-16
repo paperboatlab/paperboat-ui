@@ -325,6 +325,10 @@ export function ResultsPlot({
     if (!h) rooms.current.set(key, (h = heldWidth(slack)));
     return h;
   };
+  // each keeps its room: uPlot's `size` and padding hold on to them
+  const fitAgain = () => {
+    for (const h of rooms.current.values()) h.reset();
+  };
 
   /** The view moved (a pan, a zoom, Home): Home's key shows it, linked plots follow. */
   const moved = () => {
@@ -335,7 +339,7 @@ export function ResultsPlot({
   };
   const home = () => {
     zoom.current = { x: null, y: {} };
-    rooms.current.clear();
+    fitAgain();
     // A screen's Fit follows with the instrument's own window again (a wheel zoom while live changed it).
     if (screen) {
       setLiveWindow(windowProp);

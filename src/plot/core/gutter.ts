@@ -28,7 +28,9 @@ export function textWidth(ctx: CanvasRenderingContext2D, font: string, labels: r
   ctx.save();
   ctx.font = font;
   let w = 0;
-  for (const s of labels) if (s != null && s !== "") w = Math.max(w, ctx.measureText(String(s)).width);
+  // a label of several lines is as wide as its widest
+  for (const s of labels)
+    for (const line of s == null ? [] : String(s).split("\n")) w = Math.max(w, ctx.measureText(line).width);
   ctx.restore();
   return Math.ceil(w);
 }
@@ -45,13 +47,15 @@ export const yGutter =
 /** What uPlot keeps of an axis and doesn't type: its labels, their places and its width. */
 export type DrawnAxis = uPlot.Axis & { _values?: unknown[] | null; _splits?: number[]; _size?: number };
 
-/** The plot's padding left or right of the x axis (the first one): room for half its widest label, less what the y
- * axes on that side already give, `least` px at least; `after` px more for what follows the last label. */
+/** The plot's padding left or right of the x axis (the first one): room for half its first and last labels, the two
+ * that can hang over, less what the y axes on that side already give, `least` px at least; and for `after`, what follows
+ * the last label. */
 export const xEdge =
   (held: Held, least: number, font: string, after: () => string = () => ""): uPlot.PaddingSide =>
   (u, side) => {
     const axes = (u.axes ?? []) as DrawnAxis[];
-    const half = textWidth(u.ctx, font, axes[0]?._values ?? []) / 2;
+    const labels = (axes[0]?._values ?? []).filter((s) => s != null && s !== "");
+    const half = textWidth(u.ctx, font, [labels[0], labels.at(-1)]) / 2;
     if (!half) return least;
     const tail = after();
     const need = held.of(Math.ceil(half) + 1 + (tail ? textWidth(u.ctx, font, [tail]) + 4 : 0));
