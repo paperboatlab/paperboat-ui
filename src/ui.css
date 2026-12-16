@@ -154,6 +154,11 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .pb-items-mark { overflow: hidden; }
 .pb-items-mark > :is(svg, img):not(.pb-icon) { width: var(--item-art-size); height: var(--item-art-size); object-fit: contain; }
 .pb-items-mark > svg:not(.pb-icon) { stroke-width: var(--item-line); stroke-linecap: round; stroke-linejoin: round; }
+/* an ink that would disappear on the tile says so (data-tone, colorModel.ts colorTone): the tile turns darker under a
+   white one in the light theme, lighter under a black one in the dark */
+.pb-items-mark:has([data-tone="light"]) { background: light-dark(color-mix(in srgb, var(--black) 60%, var(--white)), var(--surface-sunken)); }
+.pb-items-mark:has([data-tone="dark"]) { background: light-dark(var(--surface-sunken), color-mix(in srgb, var(--black) 21%, var(--white))); }
+.pb-items .item-row-name code { font: inherit; }
 .pb-items-bare { width: var(--item-mark-size); height: var(--item-mark-size); display: grid; place-items: center; flex: none; }
 /* keys: under the pointer, with keyboard focus, on a single chosen row; else they take no room, yet stay reachable */
 .pb-items-keys, .pb-items-end { display: flex; align-items: center; gap: 2px; flex: none; }

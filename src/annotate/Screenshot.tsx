@@ -30,7 +30,7 @@ import {
   type Resize,
   type ShotFrame,
 } from "./capture.ts";
-import { commit, history, partAt, undo, type History } from "./editor.ts";
+import { commit, history, lastOf, partAt, undo, type History } from "./editor.ts";
 import { sceneAnchors, type Drawn } from "./resolve.ts";
 import { installSceneRunner } from "./runner.ts";
 import type { App, Mark, Scene, Theme } from "./scene.ts";
@@ -98,6 +98,8 @@ type Shot = {
   marks: History;
   /** Each mark as it was drawn before the last Retake: where a mark whose part is gone waits. */
   last: (Drawn | undefined)[];
+  /** The marks `last` was taken of. */
+  was: Mark[];
   theme: Theme;
   /** The marks as they need no keeping: those it opened with, then those last saved or copied. */
   kept: string;
@@ -505,7 +507,15 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
         setPicking({ captured, options });
         return;
       }
-      setShot({ captured, options, marks: history([]), kept: asKept([]), last: [], theme: captured.frames[0].theme });
+      setShot({
+        captured,
+        options,
+        marks: history([]),
+        kept: asKept([]),
+        last: [],
+        was: [],
+        theme: captured.frames[0].theme,
+      });
       setOpen(true);
     },
     [take],
@@ -530,7 +540,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       return;
     }
     const theme = captured.frames.some((f) => f.theme === s.theme) ? s.theme : captured.frames[0].theme;
-    setShot({ ...s, captured, last, theme });
+    setShot({ ...s, captured, last, was: marks, theme });
     setOpen(true);
     const now = drawnFor(
       marks,
@@ -722,6 +732,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               marks: history(crop ? [crop] : []),
               kept: asKept(crop ? [crop] : []),
               last: [],
+              was: [],
               theme: captured.frames[0].theme,
             });
             setOpen(true);
@@ -849,7 +860,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
             size={shot.captured.size}
             frame={frame}
             marks={shot.marks.now}
-            last={shot.last}
+            last={lastOf(shot.marks.now, shot.was, shot.last)}
             canUndo={shot.marks.past.length > 0}
             onUndo={() => setShot((s) => (s ? { ...s, marks: undo(s.marks) } : s))}
             onChange={edit}

@@ -8,9 +8,11 @@ import {
   commit,
   history,
   keepWhereItWas,
+  lastOf,
   markWhere,
   nearestPlace,
   nextLabel,
+  orderWith,
   partAt,
   placeMark,
   putOnPart,
@@ -111,4 +113,23 @@ test("a mark whose part is gone: kept where it was, or put on another part", () 
     waitingWhy([{ text: "main.jl", in: { label: "Files" } }]),
     'Its part is gone: text "main.jl" in label "Files" is not in the window now.',
   );
+});
+
+test("another order: the chosen marks go together, in the order they had, before the one named", () => {
+  assert.deepEqual(orderWith(4, [0], 3), [1, 2, 0, 3]);
+  assert.deepEqual(orderWith(4, [3, 1], 0), [1, 3, 0, 2]);
+  assert.deepEqual(orderWith(4, [0, 2], 4), [1, 3, 0, 2]);
+  assert.deepEqual(orderWith(3, [1], 1), [0, 1, 2], "dropped where it was");
+});
+
+test("where a waiting mark was stays with the mark when others are deleted or put in another order", () => {
+  const then: Mark[] = [
+    { kind: "number", n: 1, on: { label: "Files" } },
+    { kind: "number", n: 2, on: { label: "Plots" }, place: "right" },
+    { kind: "box", on: { label: "Run" } },
+  ];
+  const drawn = [undefined, { kind: "number" as const, n: "2", at: [5, 6] as [number, number] }, undefined];
+  assert.deepEqual(lastOf([then[1], then[0]], then, drawn), [drawn[1], undefined]);
+  const worded = { ...then[1], legend: "Read the plot" };
+  assert.deepEqual(lastOf([worded], then, drawn), [drawn[1]], "a legend typed since is no other place");
 });

@@ -172,8 +172,11 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     // Retake with Files gone: the mark waits for its part, and Save with it
     await ev("window.foldFiles()");
     await press(".shot-window .dialog-actions button", "Retake");
-    await until("the window again, retaken", `!!${win} && !!${win}.querySelector(".shot-mark.waiting")`);
-    assert.match(await ev<string>(`${win}.querySelector(".shot-why").textContent`), /Its part is gone: help "files"/);
+    await until("the window again, retaken", `!!${win} && !!${win}.querySelector(".shot-mark.pb-items-waiting")`);
+    assert.match(
+      await ev<string>(`${win}.querySelector(".shot-mark .pb-items-body").textContent`),
+      /Its part is gone: help "files"/,
+    );
     assert.ok(await ev<boolean>(`${win}.querySelector(".dialog-actions .primary").disabled`), "Save waits");
     await snap("4-retake-waiting");
     if (process.env.SHOT_UI) {
@@ -181,8 +184,8 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
       await snap("5-retake-waiting-dark");
       await ev(`document.documentElement.dataset.theme = "light"`);
     }
-    await press(".shot-why button", "Keep it where it was");
-    await until("the mark kept in pixels", `!${win}.querySelector(".shot-mark.waiting")`);
+    await press(".shot-mark .pb-items-body button", "Keep it where it was");
+    await until("the mark kept in pixels", `!${win}.querySelector(".shot-mark.pb-items-waiting")`);
     assert.equal(await ev<boolean>(`${win}.querySelector(".dialog-actions .primary").disabled`), false);
     assert.match(await ev<string>(`${win}.querySelector(".shot-mark code").textContent`), /^at \d+, \d+$/);
 

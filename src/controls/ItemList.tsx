@@ -49,6 +49,8 @@ export type ListItem = {
   body?: ReactNode;
   /** It has no place yet: dashed. */
   waiting?: boolean;
+  /** A class on its row, for the app to find it by (the list's looks need none). */
+  className?: string;
   /** Items folded in it. A row that holds some is their heading: a press opens and closes it, and it isn't chosen. */
   items?: ListItem[];
   /** Whether they show; left out, the list keeps it. */
@@ -289,7 +291,7 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
             // biome-ignore lint/a11y/useAriaPropsSupportedByRole: an option or a row, as `role` says
             <div
               key={item.id}
-              className={`item-row${item.waiting ? " pb-items-waiting" : ""}${chosenOne && chosen.length === 1 ? " pb-items-lone" : ""}${movable ? " pb-items-movable" : ""}`}
+              className={`item-row${item.waiting ? " pb-items-waiting" : ""}${chosenOne && chosen.length === 1 ? " pb-items-lone" : ""}${movable ? " pb-items-movable" : ""}${item.className ? ` ${item.className}` : ""}`}
               style={level > 1 ? ({ "--pb-level": level - 1 } as CSSProperties) : undefined}
               role={role === "listbox" ? "option" : "row"}
               aria-selected={item.items ? undefined : chosenOne}
