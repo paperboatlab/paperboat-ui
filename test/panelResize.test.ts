@@ -14,6 +14,7 @@ Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
   HTMLElement: dom.window.HTMLElement,
+  getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
   Node: dom.window.Node,
   IS_REACT_ACT_ENVIRONMENT: true,
   localStorage: {
@@ -47,12 +48,26 @@ const { Panel, usePanelWidth, clampWidth } = await import(pathToFileURL(out).hre
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
-function Host({ side, hidden, resizable = true }: { side: "left" | "right"; hidden?: boolean; resizable?: boolean }) {
+function Host({
+  side,
+  hidden,
+  overlay,
+  resizable = true,
+}: {
+  side: "left" | "right";
+  hidden?: boolean;
+  overlay?: boolean;
+  resizable?: boolean;
+}) {
   const [w, setW] = usePanelWidth(`test-${side}`, 250);
   return h(
     "div",
     null,
-    h(Panel, { name: "Files", side, hidden, width: w, onWidth: resizable ? setW : undefined, onHidden() {} }, "body"),
+    h(
+      Panel,
+      { name: "Files", side, hidden, overlay, width: w, onWidth: resizable ? setW : undefined, onHidden() {} },
+      "body",
+    ),
     h("i", { className: "hookw" }, String(w)),
   );
 }
@@ -167,7 +182,11 @@ test("a width kept from a wide window is held to the limits of a narrower one, a
   win.innerWidth = 700;
   const m = await mount({ side: "left" });
   assert.equal(m.width(), 380, "opened in a narrow window");
-  assert.equal(m.hookWidth(), 380, "the hook gives the same to the app's panel fit");
+  assert.equal(
+    m.hookWidth(),
+    500,
+    "the hook gives the width the fit counts: the room for the main view is the fit's to keep",
+  );
   assert.equal(store.get("paperboat.width:test-left"), "500", "the kept width is not lost");
   assert.equal(m.handle()!.getAttribute("aria-valuenow"), "380");
   await act(async () => {
@@ -176,5 +195,21 @@ test("a width kept from a wide window is held to the limits of a narrower one, a
   });
   assert.equal(m.width(), 500, "back in a wide window");
   await act(async () => m.root.unmount());
+  win.innerWidth = before;
+});
+
+test("a panel folded for want of room and opened again lies over the main view at the width it has, not the docked one's", async () => {
+  store.clear();
+  store.set("paperboat.width:test-right", "312");
+  const win = dom.window as unknown as { innerWidth: number };
+  const before = win.innerWidth;
+  win.innerWidth = 560; // the main view's 320 leaves 240 docked
+  const docked = await mount({ side: "right" });
+  assert.equal(docked.width(), 240, "docked, it leaves the main view its minimum");
+  await act(async () => docked.root.unmount());
+  const over = await mount({ side: "right", hidden: true, overlay: true });
+  assert.equal(over.width(), 312, "over the main view, the width it has (the card's room is the Panel's own cap)");
+  assert.equal(over.hookWidth(), 312);
+  await act(async () => over.root.unmount());
   win.innerWidth = before;
 });
