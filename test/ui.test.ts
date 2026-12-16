@@ -168,7 +168,7 @@ test("the page rail, quick add and the run dock follow the rebrand", () => {
 test("the debug dock: Continue swaps with Pause, the steps grey out and say why, Stop isn't red", () => {
   assert.match(read("index.ts"), /\bDebugDock\b/);
   const d = read("runtimes/Dock.tsx");
-  const fn = d.slice(d.indexOf("export function DebugDock"), d.indexOf("export type StationInfo"));
+  const fn = d.slice(d.indexOf("export function DebugDock"));
   assert.match(
     fn,
     /paused\s*\?\s*\(?\s*<Key kind="primary" icon="debug-continue"[^]*:\s*\(?\s*<Key kind="primary" icon="debug-pause"/,

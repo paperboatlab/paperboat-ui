@@ -215,25 +215,6 @@
 .pb-plot2d-legend.s { bottom: 30px; left: 50%; transform: translateX(-50%); }
 .pb-plot2d-legend.e { top: 50%; right: calc(var(--pb-plot-right, 7px) + 11px); transform: translateY(-50%); }
 .pb-plot2d-legend.w { top: 50%; left: calc(var(--pb-plot-left, 38px) + 8px); transform: translateY(-50%); }
-.pb-plot2d-legend-row { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
-.pb-plot2d-legend-row svg { flex: none; }
-
-.pb-surfacefigure {
-  flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface-raised);
-  color: var(--text); font: var(--size-3xs) var(--font-mono);
-}
-.pb-surfacefigure-main { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
-.pb-surfacefigure-scene { flex: 1; min-width: 0; min-height: 0; position: relative; }
-.pb-surfacefigure-labels {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  gap: 28px;
-  padding: 3px 0 9px;
-  font: var(--size-3xs) var(--font-mono);
-  line-height: 1.5;
-  color: var(--text);
-}
 
 .pb-colorbar { position: relative; flex: none; width: 44px; height: 100%; margin: 0 2px 0 0; }
 .pb-colorbar-gradient { position: absolute; top: 0; bottom: 0; left: 0; width: 10px; box-sizing: border-box; border: 1px solid var(--text); }
