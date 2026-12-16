@@ -3,7 +3,7 @@
 import { seriesColor } from "../theme/drawTokens.ts";
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
-import { heldWidth, textWidth, Y_SLACK, yGutter } from "./core/gutter.ts";
+import { heldWidth, textWidth, X_SLACK, xEdge, Y_SLACK, yGutter } from "./core/gutter.ts";
 import { localTick, tickLabels, tickSpace } from "./ticks.ts";
 
 export type ScatterProps = {
@@ -38,7 +38,8 @@ export function Scatter({ points, color = seriesColor(0) }: ScatterProps) {
         width: el.clientWidth || 320,
         height: el.clientHeight || 200,
         legend: { show: false },
-        padding: [8, 14, 0, 0],
+        // the first and last x labels hang over the frame: their room, as Plot2D gives it
+        padding: [8, xEdge(heldWidth(X_SLACK), 14, font), 0, xEdge(heldWidth(X_SLACK), 0, font)],
         scales: { x: { time: false }, y: { time: false } },
         axes: [x, y],
         series: [

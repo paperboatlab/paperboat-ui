@@ -11,7 +11,7 @@ test("a plot's labels are whole and its frame still", { skip: NO_CHROMIUM, timeo
   try {
     await c.resize(640, 1300);
     await c.navigate(await c.bundle("test/plot/labels.page.tsx"));
-    assert.ok(await c.until(`document.querySelectorAll("canvas").length === 9`), "the plots");
+    assert.ok(await c.until(`document.querySelectorAll("canvas").length === 10`), "the plots");
     await sleep(500);
     assert.ok((await c.ev<number>("written()")) > 50, "the labels were seen");
     assert.deepEqual(await c.ev("outside()"), [], "at the full view");

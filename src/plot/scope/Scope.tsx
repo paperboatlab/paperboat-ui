@@ -26,7 +26,7 @@ import type { ResultsSave } from "../ResultsExport.tsx";
 import type { LiveStatus } from "../resultsplot/live.ts";
 import type { ScreenHandle } from "../resultsplot/screen.ts";
 import { ResultsPlot } from "../ResultsPlot.tsx";
-import { scopePeaks, type Shown, valueSpan } from "./data.ts";
+import { scopePeaks, type Shown } from "./data.ts";
 import { cursorLines } from "./save.ts";
 import { ScopeKeys } from "./ScopeKeys.tsx";
 import { ScopeMoreMenu, ScopeTapMenu, ScopeTriggerMenu } from "./ScopeMenus.tsx";
@@ -208,7 +208,10 @@ export function Scope({
         ? `${fmt(peaks.get(c.id), 2)}`
         : "–"
       : cursors && mode === "time"
-        ? readCoord(valueAt(c.buf.times, c.buf.values, cursors[1]), valueSpan(c.buf.values))
+        ? readCoord(
+            valueAt(c.buf.times, c.buf.values, cursors[1]),
+            source.current?.span(channels.indexOf(c), c.buf.values),
+          )
         : fmt(lastOf(c.buf));
   const legendUnit = (c: Channel) => (mode === "fft" ? "Hz" : c.unit);
 

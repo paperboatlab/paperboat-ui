@@ -32,10 +32,14 @@ export function scopeManifest(channels: readonly ScopeChannel[], name?: string):
 /** What was read of a channel: its samples' count, and its first and last time then. */
 type Read = { n: number; first: number; last: number };
 
+/** A channel's least and greatest value, over its first `n` samples. */
+type Reach = { n: number; lo: number; hi: number };
+
 export class ScopeSource {
   #results: LiveResults | null = null;
   #shape = "";
   #read: Read[] = [];
+  #reach: Reach[] = [];
 
   /** The source with the channels' samples as they are now. */
   sync(channels: readonly ScopeChannel[], live: boolean, replay: boolean, name?: string): LiveResults {
@@ -44,6 +48,7 @@ export class ScopeSource {
       this.#results = new LiveResults(scopeManifest(channels, name));
       this.#shape = shape;
       this.#read = [];
+      this.#reach = [];
     }
     const r = this.#results;
     let end = Number.NEGATIVE_INFINITY;
@@ -64,11 +69,27 @@ export class ScopeSource {
         return;
       }
       this.#read[k] = { n, first: n ? times[0] : 0, last: n ? times[n - 1] : 0 };
+      if (!grew) delete this.#reach[k];
     });
     if (live) r.resume();
     else if (r.running) r.finish();
     r.cut(replay && Number.isFinite(end) ? end : null);
     return r;
+  }
+
+  /** How far channel `k`'s values reach, end to end: the digits its readout at a cursor needs. `values` is its buffer
+   * as last synced; only the samples that came since the last call are read, all of them again after it was written
+   * anew. */
+  span(k: number, values: ArrayLike<number>): number | undefined {
+    const n = this.#read[k]?.n ?? 0;
+    this.#reach[k] ??= { n: 0, lo: Infinity, hi: -Infinity };
+    const reach = this.#reach[k];
+    for (; reach.n < n; reach.n++) {
+      const v = values[reach.n];
+      if (v < reach.lo) reach.lo = v;
+      if (v > reach.hi) reach.hi = v;
+    }
+    return reach.hi > reach.lo ? reach.hi - reach.lo : undefined;
   }
 }
 

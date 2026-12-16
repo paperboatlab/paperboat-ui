@@ -167,3 +167,36 @@ test("the Scope's caption chooses by weight, never brackets", () => {
     assert.doesNotMatch(tsx, /`\[ \$\{/, `${file}: a chosen word is in ink, not [ bracketed ]`);
   }
 });
+
+test("a channel's span reads each sample once for each state of the data", () => {
+  let reads = 0;
+  const counted = (a: number[]) =>
+    new Proxy(a, {
+      get(of, key, self) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+        return Reflect.get(of, key, self);
+      },
+    });
+  const times = Array.from({ length: 1000 }, (_, i) => i),
+    values = times.map((i) => i % 100);
+  const c = (v: number[], at = times): Shown["c"] => ({ id: "a", label: "A", buf: { times: at, values: counted(v) } });
+  const src = new ScopeSource();
+  const spanOf = (channel: Shown["c"]) => {
+    src.sync([channel], true, false);
+    reads = 0;
+    return src.span(0, channel.buf.values);
+  };
+  const channel = c(values);
+  assert.equal(spanOf(channel), 99);
+  assert.equal(reads, 1000);
+  assert.equal(spanOf(channel), 99);
+  assert.equal(reads, 0, "the same data isn't read again");
+  times.push(1000, 1001);
+  values.push(-1, 200);
+  assert.equal(spanOf(channel), 201);
+  assert.equal(reads, 2, "only the samples that came");
+  // written anew (another first time, fewer samples): all of it, and what was gone no longer counts
+  assert.equal(spanOf(c([5, 6, 9], [7, 8, 9])), 4);
+  assert.equal(reads, 3);
+  assert.equal(spanOf(c([5, 5, 5], [8, 9, 10])), undefined, "a flat channel has none");
+});
