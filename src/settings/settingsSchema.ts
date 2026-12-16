@@ -6,12 +6,18 @@ import { FONTS, FONT_SIZES, KEYMAP_CHOICES, LINE_HEIGHTS, TAB_SIZES, px } from "
 import { SCALES, type Scale } from "../theme/scale.ts";
 import { describe } from "../commands/keys.ts";
 import type { Theme } from "../theme/theme.tsx";
+import type { OpenArtKind } from "./OpenArt.tsx";
 import { READER_MARGINS } from "../reader/readerModel.ts";
 
 /** What the morph setting says: switch this window ("morph") or open the app in a new one (today's way). */
 export type OpenMode = "morph" | "window";
 export const OPEN_MODES: readonly OpenMode[] = ["morph", "window"];
 export const isOpenMode = (v: unknown): v is OpenMode => OPEN_MODES.includes(v as OpenMode);
+
+/** What a click on another app's file does: show it here first, or go straight to its app. `settings.json`
+ *  `otherFiles`; `open` says where that app opens. */
+export type ClickMode = "preview" | "app";
+export const CLICK_MODES: readonly ClickMode[] = ["preview", "app"];
 
 /** How long (minutes) the app a window morphed away from keeps running, so switching back is quick; 0 stops it
  *  at once. `settings.json` `keepMinutes`, read here alone (the Launcher's main process too, without React). */
@@ -37,7 +43,10 @@ export type SettingSpec = {
   /** The heading it sits under on its page; rows with the same one share it. */
   section: string;
   /** "theme": the theme's miniature windows, not a row. */
-  view?: "theme";
+  view?: "theme" | "cards";
+  /** `view: "cards"`: each value's picture (OpenArt.tsx), and what the row says while it is the chosen one. */
+  art?: readonly OpenArtKind[];
+  hints?: readonly string[];
   /** When a change takes effect, for the docs: at once (every app follows the file live), the next run, or after a
    *  restart. Left out: not said. */
   applies?: "now" | "next run" | "restart";
@@ -70,6 +79,24 @@ export const SETTINGS = [
     labels: ["Compact 75 %", "Default 100 %", "Large 125 %"],
     legacy: ["paperboat.scale", "articula.scale"],
   },
+  // the three rows in the order things happen: the click, where the other app opens, how long the first one stays
+  {
+    key: "otherFiles",
+    applies: "now",
+    default: "preview",
+    values: CLICK_MODES,
+    page: "general",
+    section: "Other apps",
+    view: "cards",
+    label: "When you click another app's file",
+    labels: ["Preview first", "Straight to the app"],
+    art: ["preview", "straight"],
+    hints: [
+      "The file shows here first, read only, with a key that opens its app",
+      "The app the file belongs to opens at once",
+    ],
+    hint: "Preview first: the file shows here, read only, with Open in its app above it. Straight to the app: a click opens it there. Applies to every Paperboat app",
+  },
   {
     key: "open",
     applies: "now",
@@ -77,9 +104,15 @@ export const SETTINGS = [
     values: OPEN_MODES,
     page: "general",
     section: "Other apps",
-    label: "Open other apps' files",
-    labels: ["Morph in this window", "New window"],
-    hint: "Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app",
+    view: "cards",
+    label: "Where the other app opens",
+    labels: ["In this window", "In a new window"],
+    art: ["morph", "window"],
+    hints: [
+      "This window turns into the other app. The dock or taskbar keeps the icon of the app it was opened as",
+      "The other app gets its own window; this one stays as it is",
+    ],
+    hint: "In this window: it turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app",
   },
   {
     key: "keepMinutes",
@@ -245,5 +278,6 @@ export type SharedSettings = {
   theme: Theme;
   scale: Scale;
   open: OpenMode;
+  otherFiles: ClickMode;
   keepMinutes: number;
 } & Record<string, Value>;

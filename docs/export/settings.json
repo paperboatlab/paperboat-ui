@@ -41,6 +41,25 @@
       "applies": "now"
     },
     {
+      "key": "otherFiles",
+      "type": "string",
+      "default": "preview",
+      "values": [
+        "preview",
+        "app"
+      ],
+      "labels": [
+        "Preview first",
+        "Straight to the app"
+      ],
+      "app": "all",
+      "page": "General",
+      "section": "Other apps",
+      "label": "When you click another app's file",
+      "hint": "Preview first: the file shows here, read only, with Open in its app above it. Straight to the app: a click opens it there. Applies to every Paperboat app",
+      "applies": "now"
+    },
+    {
       "key": "open",
       "type": "string",
       "default": "morph",
@@ -49,14 +68,14 @@
         "window"
       ],
       "labels": [
-        "Morph in this window",
-        "New window"
+        "In this window",
+        "In a new window"
       ],
       "app": "all",
       "page": "General",
       "section": "Other apps",
-      "label": "Open other apps' files",
-      "hint": "Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app",
+      "label": "Where the other app opens",
+      "hint": "In this window: it turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app",
       "applies": "now"
     },
     {

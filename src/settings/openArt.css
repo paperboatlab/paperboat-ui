@@ -1,0 +1,32 @@
+/* General › Other apps' pictures (OpenArt.tsx, Paperboat designer's): each a still that explains its choice. It runs once,
+   never loops: on hover, on keyboard focus, and as the section comes into view for the chosen card (data-play). */
+.pb-open-art {
+  --pb-oa-ground: var(--surface-panel); --pb-oa-card: var(--surface-raised); --pb-oa-paper: var(--surface-raised); --pb-oa-desk: var(--surface-well);
+  --pb-oa-ink: var(--text); --pb-oa-soft: color-mix(in srgb, var(--text) 38%, var(--surface-raised)); --pb-oa-line: var(--line);
+  --pb-oa-theirs: color-mix(in srgb, var(--accent) 9%, var(--surface-raised)); --pb-oa-tint: color-mix(in srgb, var(--accent) 24%, transparent); --pb-oa-edge: color-mix(in srgb, var(--accent) 60%, var(--line));
+}
+/* at rest: the still that explains the choice */
+.pb-oa-straight .pb-oa-grow { transform: translate(22.5px, 0); }
+.pb-oa-straight .pb-oa-grow, .pb-oa-float, .pb-oa-second { transform-box: view-box; }
+.pb-oa-grow { transform-origin: 14px 28px; } .pb-oa-float { transform-origin: 42px 27px; } .pb-oa-second { transform-origin: 41px 27px; }
+.pb-oa-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
+/* one run: hover, keyboard focus, or the chosen card as the page opens (data-play) */
+:is(button:hover, button:focus-visible, button[data-play]) > .pb-open-art :is(.pb-oa-row, .pb-oa-float, .pb-oa-grow, .pb-oa-pointer, .pb-oa-ring, .pb-oa-wipe, .pb-oa-second) {
+  animation: var(--pb-oa-time) var(--ease) 1 both;
+}
+.pb-oa-preview { --pb-oa-time: 2000ms; } .pb-oa-straight { --pb-oa-time: 2800ms; } .pb-oa-morph { --pb-oa-time: 2600ms; } .pb-oa-window { --pb-oa-time: 1600ms; }
+:is(button:hover, button:focus-visible, button[data-play]) > .pb-oa-preview { & .pb-oa-row { animation-name: pb-oa-row-p; } & .pb-oa-float { animation-name: pb-oa-float; } & .pb-oa-pointer { animation-name: pb-oa-point-p; } & .pb-oa-ring { animation-name: pb-oa-ring-p; } }
+:is(button:hover, button:focus-visible, button[data-play]) > .pb-oa-straight { & .pb-oa-row { animation-name: pb-oa-row-s; } & .pb-oa-grow { animation-name: pb-oa-grow; } & .pb-oa-pointer { animation-name: pb-oa-point-s; } & .pb-oa-ring { animation-name: pb-oa-ring-s; } }
+:is(button:hover, button:focus-visible, button[data-play]) > .pb-oa-morph .pb-oa-wipe { animation-name: pb-oa-wipe; }
+:is(button:hover, button:focus-visible, button[data-play]) > .pb-oa-window .pb-oa-second { animation-name: pb-oa-second; }
+@keyframes pb-oa-point-p { 0% { transform: none; } 10%, 14% { transform: translate(24px, 2px); } 42%, 100% { transform: none; } }
+@keyframes pb-oa-row-p { 0% { opacity: 1; } 10%, 44% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes pb-oa-ring-p { 0%, 42% { opacity: 0; transform: scale(.3); } 46% { opacity: 1; } 60%, 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes pb-oa-float { 0% { opacity: 1; transform: none; } 10%, 56% { opacity: 0; transform: scale(.88); } 72%, 100% { opacity: 1; transform: none; } }
+@keyframes pb-oa-point-s { 0% { transform: none; opacity: 1; } 8%, 11% { transform: translate(24px, 2px); opacity: 1; } 30%, 40% { transform: none; opacity: 1; } 46%, 82% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes pb-oa-row-s { 0% { opacity: 1; } 8%, 31% { opacity: 0; } 35%, 100% { opacity: 1; } }
+@keyframes pb-oa-ring-s { 0%, 30% { opacity: 0; transform: scale(.3); } 33% { opacity: 1; } 43%, 100% { opacity: 0; transform: scale(1.3); } }
+@keyframes pb-oa-grow { 0% { opacity: 1; transform: translate(22.5px, 0); } 8% { opacity: 0; transform: translate(22.5px, 0); } 9%, 38% { opacity: 0; transform: scale(.12); } 41% { opacity: 1; } 58%, 82% { opacity: 1; transform: none; } 100% { opacity: 1; transform: translate(22.5px, 0); } }
+@keyframes pb-oa-wipe { 0% { transform: none; } 14%, 24% { transform: translate(66px, 0); } 54%, 80% { transform: translate(-66px, 0); } 100% { transform: none; } }
+@keyframes pb-oa-second { 0% { opacity: 1; transform: none; } 14%, 34% { opacity: 0; transform: scale(.86); } 66%, 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-open-art * { animation: none !important; } }

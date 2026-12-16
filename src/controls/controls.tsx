@@ -4,10 +4,13 @@
 // the choice shows, focusable and read out, but can't change (no hover, no click, no arrows); `disabled`: greyed.
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
-/** An arrow key moves the choice to the next option (round at the ends) and the focus with it: the chosen one is
- *  the only stop of the Tab order, so the focus left behind would be on a button the Tab key no longer reaches. */
-function step<T>(e: KeyboardEvent, options: { value: T }[], value: T, onChange: (v: T) => void) {
-  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+/** A radio group's (or tab list's) arrows: an arrow key moves the choice to the next option (round at the ends), and
+ *  the focus with it, since the chosen one is the only stop of the Tab order. ← → go the way the row reads. */
+export function radioKeys<T>(e: KeyboardEvent, options: readonly { value: T }[], value: T, onChange: (v: T) => void) {
+  const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  const rtl =
+    across !== 0 && e.currentTarget.ownerDocument.defaultView?.getComputedStyle(e.currentTarget).direction === "rtl";
+  const d = across ? (rtl ? -across : across) : e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
   if (!d) return;
   e.preventDefault();
   const i = Math.max(
@@ -82,7 +85,7 @@ export function Segmented<T extends string>({
       aria-readonly={readOnly || undefined}
       aria-disabled={disabled || undefined}
       onKeyDown={(e) => {
-        if (!fixed) step(e, options, value, onChange);
+        if (!fixed) radioKeys(e, options, value, onChange);
       }}
     >
       <span ref={mark} className="seg-thumb" aria-hidden="true" />
@@ -122,7 +125,13 @@ export function Tabs<T extends string>({
 }) {
   const { box, mark } = useGlide();
   return (
-    <div ref={box} className="tabs" role="tablist" aria-label={label} onKeyDown={(e) => step(e, tabs, value, onChange)}>
+    <div
+      ref={box}
+      className="tabs"
+      role="tablist"
+      aria-label={label}
+      onKeyDown={(e) => radioKeys(e, tabs, value, onChange)}
+    >
       <span ref={mark} className="tabs-line" aria-hidden="true" />
       {tabs.map((t) => (
         <button

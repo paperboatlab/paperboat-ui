@@ -173,7 +173,7 @@ export const switchEmpty = (example = false) =>
 /**
  * Switch app… (Alt A, and Ctrl K): this workspace's running apps and its recent files (`switchItems`), each with its
  * app's mark, in the command search's look. Choosing one runs `onApp` (a running app: morph to its `url`) or
- * `onFile` (a file: `openAnywhere`). Empty, it says why (`example`: the workspace is an example, which keeps none).
+ * `onFile` (a file: `openAnywhere` with what it hands on). Empty, it says why (`example`: the workspace is an example, which keeps none).
  */
 export function AppSwitcher({
   items,
@@ -189,7 +189,8 @@ export function AppSwitcher({
   /** The workspace is an example: the empty list says it keeps no recent files. */
   example?: boolean;
   onApp: (item: Extract<SwitchItem, { kind: "app" }>) => void;
-  onFile: (path: string) => void;
+  /** A recent file picked: Switch app… named it, so it goes to its app (`openAnywhere`'s `explicit`). */
+  onFile: (path: string, how: { explicit: true }) => void;
   onClose: () => void;
 }) {
   const label = (app?: string) => (app ? (labels[app] ?? app) : "");
@@ -209,7 +210,7 @@ export function AppSwitcher({
           glyph: <Mark app={it.app} />,
           label: it.path.split("/").pop()!,
           detail: [it.path.includes("/") ? it.path : "", label(it.app)].filter(Boolean).join(" · "),
-          run: () => onFile(it.path),
+          run: () => onFile(it.path, { explicit: true }),
         },
   );
   return (
