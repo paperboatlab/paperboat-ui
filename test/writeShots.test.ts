@@ -91,6 +91,26 @@ test("writeShots: writes every file whole into screenshots/, and nothing when on
   }
 });
 
+test("writeShots: nothing is written while one of its files is read-only", () => {
+  const root = folder();
+  try {
+    writeShots(root, [{ path: "screenshots/b.png", bytes: png }]);
+    fs.chmodSync(path.join(root, "screenshots/b.png"), 0o444);
+    assert.throws(
+      () =>
+        writeShots(root, [
+          { path: "screenshots/a.png", bytes: png },
+          { path: "screenshots/b.png", bytes: png.subarray(0, 8) },
+        ]),
+      /^Error: b\.png is read-only$/,
+    );
+    assert.deepEqual(fs.readdirSync(path.join(root, "screenshots")), ["b.png"]);
+    assert.equal(fs.statSync(path.join(root, "screenshots/b.png")).size, png.length);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("writeShots: never through a link, out of the folder or in a file's place", () => {
   const root = folder(),
     out = folder();
@@ -103,10 +123,11 @@ test("writeShots: never through a link, out of the folder or in a file's place",
     assert.equal(fs.readFileSync(path.join(out, "flow.psf"), "utf8"), "a flow");
     // a link at the temporary name goes, never written through
     fs.rmSync(path.join(root, "screenshots/x.png"));
-    fs.symlinkSync(path.join(out, "flow.psf"), path.join(root, "screenshots/y.png.saving"));
+    const tmp = path.join(root, `screenshots/y.png.${process.pid}.tmp`);
+    fs.symlinkSync(path.join(out, "flow.psf"), tmp);
     writeShots(root, [{ path: "screenshots/y.png", bytes: png }]);
     assert.equal(fs.readFileSync(path.join(out, "flow.psf"), "utf8"), "a flow");
-    assert.equal(fs.existsSync(path.join(root, "screenshots/y.png.saving")), false);
+    assert.equal(fs.existsSync(tmp), false);
     // screenshots/ itself a link out of the folder
     fs.rmSync(path.join(root, "screenshots"), { recursive: true });
     fs.symlinkSync(out, path.join(root, "screenshots"));

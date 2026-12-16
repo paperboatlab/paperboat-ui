@@ -244,6 +244,27 @@ test("restore takes the entry's own file for no item, in any spelling; a real fi
   assert.equal(f.read("Trashed.json"), "mine");
 });
 
+test("an entry whose trashed.json has no time, or one that is no text, is listed with its folder's time", (t) => {
+  const f = folder({ "a.jl": "a", "b.jl": "b", "c.jl": "c", "d.jl": "d" });
+  t.after(f.done);
+  const ids = ["a.jl", "b.jl", "c.jl", "d.jl"].map((p) => f.trash.put(p).id);
+  const at = (id: string) => path.join(f.root, ".julix/trash", id);
+  [undefined, 5, null].forEach((time, i) => {
+    const file = path.join(at(ids[i]), "trashed.json"),
+      { time: _, ...rest } = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ ...rest, ...(time === undefined ? {} : { time }) }));
+  });
+  const listed = new Map(f.trash.list().map((e) => [e.id, e]));
+  assert.equal(listed.size, 4);
+  for (const [i, p] of ["a.jl", "b.jl", "c.jl"].entries())
+    assert.deepEqual(
+      [listed.get(ids[i])?.path, listed.get(ids[i])?.time],
+      [p, fs.statSync(at(ids[i])).mtime.toISOString()],
+    );
+  assert.equal(f.trash.restore(ids[0]).path, "a.jl");
+  assert.equal(f.read("a.jl"), "a");
+});
+
 test("a symlink never leads the trash or a move outside the folder", () => {
   const f = folder({ "a.jl": "a" }),
     out = fs.mkdtempSync(path.resolve("node_modules/.cache/out-"));
@@ -551,4 +572,50 @@ test("a damaged entry is never read through a link out of the folder", () => {
   assert.equal(outside.read("secret.txt"), "s", "what it points to stays where it is");
   f.done();
   outside.done();
+});
+
+test("purge: an empty id names no entry and empties nothing; only no id means the whole trash", () => {
+  const f = folder({ "a.jl": "a", "b.jl": "b" });
+  f.trash.put("a.jl");
+  f.trash.put("b.jl");
+  assert.deepEqual(
+    reason(() => f.trash.purge("")),
+    ["trash-gone", "that entry isn't in the trash any more", 410],
+  );
+  assert.deepEqual(
+    reason(() => f.trash.restore("")),
+    ["trash-gone", "that entry isn't in the trash any more", 410],
+  );
+  assert.equal(f.trash.list().length, 2);
+  assert.equal(f.trash.purge().length, 2);
+  assert.deepEqual(f.trash.list(), []);
+  f.done();
+});
+
+test("a hub's trash stays out of the hub's history, log and out without being asked; its views go and come back", () => {
+  const files = {
+    ".malachite/history/h": "h",
+    ".malachite/log/l": "l",
+    ".malachite/out/o": "o",
+    ".malachite/views/v": "v",
+    "a.jl": "a",
+  };
+  // as Julix opens a hub (no keepOut), and as Malachite does (the same folders named too)
+  for (const keepOut of [undefined, [".malachite/history", ".malachite/log", ".malachite/out"]]) {
+    const f = folder(files),
+      hub = new FolderTrash({ root: f.root, dir: path.join(f.root, ".malachite/trash"), keepOut });
+    const out = /is in a folder the trash stays out of$/;
+    for (const rel of [".malachite/history", ".malachite/history/h", ".malachite/log/l", "x/../.malachite/out/o"]) {
+      assert.throws(() => hub.put(rel), out, rel);
+      assert.throws(() => hub.move("a.jl", rel), TrashError, rel);
+    }
+    const { id } = hub.put("a.jl");
+    assert.throws(() => hub.restore(id, ".malachite/log/a.jl"), out);
+    hub.restore(hub.put(".malachite/views/v").id);
+    assert.equal(f.read(".malachite/views/v"), "v");
+    assert.equal(f.read(".malachite/history/h"), "h");
+    // a plain folder's trash has nothing of the sort
+    f.trash.put(".malachite/out/o");
+    f.done();
+  }
 });

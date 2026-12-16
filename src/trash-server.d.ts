@@ -56,7 +56,8 @@ export type FolderTrashOptions = {
  *  `root` (symlinks resolved) or into `dir`. The trash never goes through a link: every folder from `root` to `dir`
  *  (for a `dir` outside `root`, `dir` itself) is a real folder, else nothing is listed or changed and `put` says why;
  *  an entry is a real folder too; removing one follows no link. Delete and Restore stay out of `.git`, however Windows
- *  or macOS spell it, and of `keepOut`. A restored file keeps the mode it had. A step that fails leaves the file where it was; a system error then says
+ *  or macOS spell it, and of `keepOut`; a hub's trash (a `dir` of `.malachite/trash`) also stays out of
+ *  `.malachite/history`, `log` and `out` without being asked. A restored file keeps the mode it had. A step that fails leaves the file where it was; a system error then says
  *  why in plain words ("fit.jl couldn't go to the trash: the disk is full") and keeps its `code`. Keep one per folder. */
 export declare class FolderTrash {
   readonly root: string;
@@ -77,7 +78,7 @@ export declare class FolderTrash {
   /** Back to `to` (or where it was), beside a newcomer as "name (restored)"; missing folders made again. Only what
    *  was trashed moves; anything else in the entry stays. An entry whose path leaves it is `refused`. */
   restore(id: string, to?: string): { path: string; expect: Stamp };
-  /** Gone for good: one entry, or (no id) the whole trash. */
+  /** Gone for good: one entry, or (no id) the whole trash. An empty id is `trash-gone`, never the whole trash. */
   purge(id?: string): TrashEntry[];
   /** Clears what was trashed longer than `keepMs` ago. Returns how many went. */
   clear(keepMs: number, now?: Date): number;

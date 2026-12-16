@@ -46,6 +46,10 @@
       "types": "./src/messages-server.d.ts",
       "default": "./src/messages-server.js"
     },
+    "./write-server": {
+      "types": "./src/write-server.d.ts",
+      "default": "./src/write-server.js"
+    },
     "./app-server": {
       "types": "./src/app-server.d.ts",
       "default": "./src/app-server.js"
