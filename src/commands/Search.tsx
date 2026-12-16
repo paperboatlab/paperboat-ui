@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from "react";
 import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
+import { useModal } from "../dialogs/modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
 import { byMatch, fuzzy } from "./fuzzy.ts";
@@ -134,6 +135,11 @@ export function Search({
   const up = !!line && side === "above";
   useDismiss(box, () => onClose());
   useFocusReturn();
+  // over the dimmed window it is a dialog like the others: the app's keys wait, F5 runs nothing (paperboat-ui#442).
+  // Floating at the cursor or on a line, it is a menu
+  const floats = !!(at || line);
+  const floating = useRef<HTMLElement>(null);
+  useModal(floats ? floating : box);
 
   const results = useMemo(() => {
     const inScope = items.filter((it) => !scope || scope === scopes[0] || it.scope === scope);
@@ -182,7 +188,6 @@ export function Search({
   };
 
   let lastGroup = "";
-  const floats = !!(at || line);
   const style = line
     ? ({
         "--search-x": `${line.left / z}px`,
@@ -196,7 +201,15 @@ export function Search({
   return (
     <div className={`search${floats ? " at" : ""}${line ? ` line ${side}` : ""}`} data-own-keys style={style}>
       {!floats && <div className="search-scrim" />}
-      <div ref={box} className="search-box" role="dialog" aria-label="Search" data-help={helpId}>
+      <div
+        ref={box}
+        className="search-box"
+        role="dialog"
+        aria-label="Search"
+        aria-modal={!floats || undefined}
+        data-search=""
+        data-help={helpId}
+      >
         <label className="search-field">
           <Icon name="search" />
           <input

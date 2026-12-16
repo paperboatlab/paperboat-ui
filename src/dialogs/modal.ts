@@ -1,6 +1,7 @@
 // What a modal dialog needs besides its scrim (paperboat-ui#387, found in Simplicial's Save results): Tab goes round
 // inside the topmost dialog instead of out to the page; the app's shortcuts (`useShortcuts`) and the browser's reload
-// (Ctrl R, Cmd R, F5) are off while one is open. Dialog registers its scrim with `useModal`; the rest asks `dialogOpen()`.
+// (Ctrl R, Cmd R, F5) are off while one is open. Dialog registers its scrim with `useModal`, the command search its box;
+// the rest asks `dialogOpen()`.
 import { useEffect, type RefObject } from "react";
 import { commandKey } from "../commands/keys.ts";
 
@@ -12,6 +13,9 @@ const open: HTMLElement[] = [];
 
 /** True while a Dialog is open: the app's shortcuts run nothing then. */
 export const dialogOpen = (): boolean => open.length > 0;
+
+/** True while the dialog on top is the search (`data-search`), which its own key, Ctrl K, still closes. */
+export const searchOpen = (): boolean => !!open[open.length - 1]?.hasAttribute("data-search");
 
 const shown = (el: HTMLElement, root: HTMLElement): boolean => {
   for (let n: HTMLElement | null = el; n; n = n.parentElement) {
