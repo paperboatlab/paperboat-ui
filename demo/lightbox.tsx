@@ -1,5 +1,5 @@
 // The reader's lightbox (malachite#442) on a page drawn from HTML, as Malachite reader draws a note: `npm run demo`, then
-// open demo/lightbox.html (?theme=dark). A click on the picture fills the window with it, a click or Esc closes it; the
+// open demo/lightbox.html (?theme=dark; ?late draws the page after a moment). A click on the picture fills the window with it, a click or Esc closes it; the
 // picture in a link, the icon and the little badge stay as they are; the light and dark pair shows the one for the theme;
 // the clip has an expand key in its corner. lightboxBrowser.test.ts opens this page too.
 import { useEffect, useRef, useState } from "react";
@@ -68,6 +68,11 @@ function Page() {
   const root = useRef<HTMLDivElement>(null);
   const lightbox = useLightbox(root);
   const [ready, setReady] = useState(false);
+  // ?late: the page is not there at the first render, as a reader's page that is still loading (the hook follows it)
+  const [shown, setShown] = useState(!q.has("late"));
+  useEffect(() => {
+    if (!shown) setTimeout(() => setShown(true), 400);
+  }, [shown]);
   useEffect(() => {
     void clip().then((src) => {
       const v = root.current?.querySelector("video");
@@ -88,7 +93,7 @@ function Page() {
         .doc video { width: 320px; display: block; }
         .doc figure { margin: 0 0 12px; width: 320px; }
       `}</style>
-      <div ref={root} className="doc" data-ready={ready} dangerouslySetInnerHTML={{ __html: HTML }} />
+      {shown && <div ref={root} className="doc" data-ready={ready} dangerouslySetInnerHTML={{ __html: HTML }} />}
       {lightbox}
     </>
   );

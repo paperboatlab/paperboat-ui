@@ -68,65 +68,82 @@ function videoOf(key: Element): { item: LightboxItem; video: HTMLVideoElement } 
   };
 }
 
-/** Listens on `root` for a click on a picture or an expand key, and returns the open lightbox to render. */
+/** Listens on `el` for a click on a picture or an expand key, marks the pictures that open, and says what it opened. */
+function listen(el: HTMLElement, setOpened: (o: Opened) => void): () => void {
+  const open = (target: EventTarget | null, opener: HTMLElement | null): boolean => {
+    const t = target instanceof Element ? target : null;
+    const key = t?.closest(".pb-expand");
+    if (key) {
+      const v = videoOf(key);
+      if (!v) return false;
+      v.video.pause();
+      setOpened({ item: v.item, opener: key as HTMLElement, video: v.video });
+      return true;
+    }
+    const img = t?.closest("img");
+    const item = img && imageOf(img);
+    if (!img || !item) return false;
+    setOpened({ item, opener: opener ?? img });
+    return true;
+  };
+  const click = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (open(e.target, null)) e.preventDefault();
+  };
+  const key = (e: KeyboardEvent) => {
+    if ((e.key !== "Enter" && e.key !== " ") || e.defaultPrevented || e.target instanceof HTMLButtonElement) return;
+    if (e.target instanceof HTMLImageElement && e.target.hasAttribute("data-pb-zoom") && open(e.target, e.target))
+      e.preventDefault();
+  };
+  // a picture that opens is shown so (the zoom-in cursor) and can be reached by keyboard
+  const mark = () => {
+    for (const img of el.querySelectorAll("img")) {
+      const on = imageOf(img) !== null;
+      if (on === img.hasAttribute("data-pb-zoom")) continue;
+      if (on) {
+        img.setAttribute("data-pb-zoom", "");
+        if (!img.hasAttribute("tabindex")) img.setAttribute("tabindex", "0");
+      } else {
+        img.removeAttribute("data-pb-zoom");
+        if (img.getAttribute("tabindex") === "0") img.removeAttribute("tabindex");
+      }
+    }
+  };
+  mark();
+  const seen = new MutationObserver(mark);
+  seen.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "class"] });
+  el.addEventListener("load", mark, true);
+  el.addEventListener("click", click);
+  el.addEventListener("keydown", key);
+  return () => {
+    seen.disconnect();
+    el.removeEventListener("load", mark, true);
+    el.removeEventListener("click", click);
+    el.removeEventListener("keydown", key);
+  };
+}
+
+/** Listens on `root` for a click on a picture or an expand key, and returns the open lightbox to render. The element may
+ *  come after the first render (the page is still loading): it is listened to when it is there. */
 export function useLightbox(root: RefObject<HTMLElement | null>): ReactNode {
   const [opened, setOpened] = useState<Opened | null>(null);
 
+  // the page's element may come after the first render (a page that is still loading): it is looked at after every
+  // render, and listened to as soon as it is there, and again if it is another element
+  const attached = useRef<{ el: HTMLElement; off: () => void } | null>(null);
   useEffect(() => {
     const el = root.current;
-    if (!el) return;
-    const open = (target: EventTarget | null, opener: HTMLElement | null): boolean => {
-      const t = target instanceof Element ? target : null;
-      const key = t?.closest(".pb-expand");
-      if (key) {
-        const v = videoOf(key);
-        if (!v) return false;
-        v.video.pause();
-        setOpened({ item: v.item, opener: key as HTMLElement, video: v.video });
-        return true;
-      }
-      const img = t?.closest("img");
-      const item = img && imageOf(img);
-      if (!img || !item) return false;
-      setOpened({ item, opener: opener ?? img });
-      return true;
-    };
-    const click = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-      if (open(e.target, null)) e.preventDefault();
-    };
-    const key = (e: KeyboardEvent) => {
-      if ((e.key !== "Enter" && e.key !== " ") || e.defaultPrevented || e.target instanceof HTMLButtonElement) return;
-      if (e.target instanceof HTMLImageElement && e.target.hasAttribute("data-pb-zoom") && open(e.target, e.target))
-        e.preventDefault();
-    };
-    // a picture that opens is shown so (the zoom-in cursor) and can be reached by keyboard
-    const mark = () => {
-      for (const img of el.querySelectorAll("img")) {
-        const on = imageOf(img) !== null;
-        if (on === img.hasAttribute("data-pb-zoom")) continue;
-        if (on) {
-          img.setAttribute("data-pb-zoom", "");
-          if (!img.hasAttribute("tabindex")) img.setAttribute("tabindex", "0");
-        } else {
-          img.removeAttribute("data-pb-zoom");
-          if (img.getAttribute("tabindex") === "0") img.removeAttribute("tabindex");
-        }
-      }
-    };
-    mark();
-    const seen = new MutationObserver(mark);
-    seen.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "srcset", "class"] });
-    el.addEventListener("load", mark, true);
-    el.addEventListener("click", click);
-    el.addEventListener("keydown", key);
-    return () => {
-      seen.disconnect();
-      el.removeEventListener("load", mark, true);
-      el.removeEventListener("click", click);
-      el.removeEventListener("keydown", key);
-    };
-  }, [root]);
+    if (attached.current?.el === el) return;
+    attached.current?.off();
+    attached.current = el ? { el, off: listen(el, setOpened) } : null;
+  });
+  useEffect(
+    () => () => {
+      attached.current?.off();
+      attached.current = null;
+    },
+    [],
+  );
 
   const close = useCallback(
     (at?: { time: number; playing: boolean }) => {

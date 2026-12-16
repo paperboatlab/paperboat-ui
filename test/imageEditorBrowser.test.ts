@@ -289,6 +289,39 @@ test("Select drags a mark of a picture, a text callout included, and one undo pu
   assert.ok(Math.abs(x3 - x) < 4, "undo put it back in one step");
 });
 
+test("a drag released in the same breath as its last move still moves the mark", options, async () => {
+  await open("?scene");
+  await tool("Text");
+  await draw([[0.3, 0.3]]);
+  await tool("Select");
+  const at = () =>
+    page.ev<number[]>(
+      `(() => { const e = document.querySelector(".mark-callout").getBoundingClientRect(); return [e.x + 10, e.y + e.height / 2]; })()`,
+    );
+  const [x, y] = await at();
+  // press, then move and release while the page is busy: the events queue and run one after the other with no render
+  // between the move and the release (a flick of the pointer)
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+  await sleep(100);
+  void page.ev(`new Promise((r) => { const t = Date.now(); while (Date.now() - t < 500); r(true); })`);
+  await sleep(50);
+  await Promise.all([
+    page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 40, y: y + 30, button: "left", buttons: 1 }),
+    page.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: x + 40,
+      y: y + 30,
+      button: "left",
+      clickCount: 1,
+    }),
+  ]);
+  await sleep(200);
+  const [x2, y2] = await at();
+  assert.ok(Math.abs(x2 - x - 40) < 4 && Math.abs(y2 - y - 30) < 4, `moved by the flick: ${x2 - x}, ${y2 - y}`);
+  assert.equal(await page.ev(`document.querySelectorAll(".shot-mark").length`), 1, "one mark, moved");
+});
+
 test("light and dark: the pen's colours follow the theme, and every key has a name", options, async () => {
   await open();
   await tool("Pen");

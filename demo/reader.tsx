@@ -1,7 +1,8 @@
 // Malachite reader's frame (paperboat-ui#300; the approved mockup malachite-reader-4ed7) on the mockup's Simplicial user
 // guide: `npm run demo`, then open demo/reader.html. Resize the window to 480 px for the narrow fit (Ctrl B lays the
 // contents over the page). ?theme=dark, ?bar=hub (the hub's own title and icon in place of "Malachite reader"),
-// ?other=hidden (other_pages = "hidden"), ?page=<id> (stations/wiring by default; glossary is an Other page).
+// ?other=hidden (other_pages = "hidden"), ?groups (captions over two of the chapters), ?outline=hidden (On this page
+// opens hidden, as reader.toml's on_this_page says; its slim bar shows it again, the choice kept as `pb-demo-outline`), ?page=<id> (stations/wiring by default; glossary is an Other page).
 // ?docs: the docs site (paperboat-ui#330; the mockup malachite-reader-docs-3fa5): Simplicial's own bar with the guides'
 // key and the version key, ?version=next for a next build (the Unreleased line), and Search over every guide (type
 // "wire"; other guides' results come from the fixture's merged search).
@@ -18,7 +19,18 @@ import { GUIDE, GUIDES, OTHER_PAGES, VERSIONS, pageOf } from "../test/fixtures/r
 
 const q = new URLSearchParams(location.search);
 document.documentElement.dataset.app = "malachite";
-const contents = q.get("other") === "hidden" ? { root: GUIDE.root } : GUIDE;
+// ?groups: the chapters in two groups (the headings above toctree blocks, paperboat-ui#417)
+const GROUPED = {
+  ...GUIDE,
+  root: {
+    ...GUIDE.root,
+    kids: (GUIDE.root.kids ?? []).map((k, i) =>
+      i === 0 ? { ...k, group: "Start here" } : i === 2 ? { ...k, group: "Reference" } : k,
+    ),
+  },
+};
+const base = q.has("groups") ? GROUPED : GUIDE;
+const contents = q.get("other") === "hidden" ? { root: base.root } : base;
 const site = q.has("docs");
 const hubBar = q.get("bar") === "hub" || site;
 
@@ -111,6 +123,8 @@ function Page() {
         onSearch={() => setSearching(true)}
         docs={docs}
         windowKeys={false}
+        outline={q.get("outline") === "hidden" ? "hidden" : "shown"}
+        outlineStore="pb-demo-outline"
         help="malachite.page.reader"
       >
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: the fixture's note, as Malachite's renderer gives it */}

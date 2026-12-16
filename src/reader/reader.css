@@ -49,6 +49,9 @@
 .pb-reader-num { margin-left: auto; font: var(--size-3xs) var(--font-mono); color: var(--accent-text); }
 .pb-reader-other { margin: 10px 0 0; padding-top: 4px; border-top: 1px solid var(--line); }
 .pb-reader-other > .group-label { padding: 10px 8px 4px; }
+/* a group's caption over its first row (paperboat-ui#417): no row of its own, no stop of the keys */
+.pb-reader-caption { padding: 10px 8px 4px; user-select: none; }
+.pb-reader-group:first-child > .pb-reader-caption { padding-top: 4px; }
 
 /* On this page: the headings, the one being read in ink */
 .pb-reader-onpage .panel-head .tools { color: var(--text-muted); display: inline-flex; }
