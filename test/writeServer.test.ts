@@ -145,3 +145,107 @@ test("a link at the temporary name or in the file's place is never written throu
     assert.ok(!fs.lstatSync(at("link.jl")).isSymbolicLink());
   });
 });
+
+const linked = { skip: !posix && "a link takes a right Windows doesn't give" };
+
+test("by default a link in the file's place is replaced, and what it pointed to stays", linked, () => {
+  inFolder((_dir, at) => {
+    fs.writeFileSync(at("b.jl"), "kept");
+    fs.symlinkSync("b.jl", at("a.jl"));
+    writeWhole(at("a.jl"), "new");
+    assert.equal(fs.lstatSync(at("a.jl")).isSymbolicLink(), false);
+    assert.equal(fs.readFileSync(at("b.jl"), "utf8"), "kept");
+  });
+});
+
+test("followLink saves the file a link points to, the link and the file's mode kept", linked, () => {
+  inFolder((dir, at) => {
+    fs.mkdirSync(at("real"));
+    fs.writeFileSync(at("real/b.jl"), "old");
+    fs.chmodSync(at("real/b.jl"), 0o750);
+    fs.symlinkSync("real/b.jl", at("first.jl"));
+    fs.symlinkSync("first.jl", at("a.jl")); // a link to a link
+    writeWhole(at("a.jl"), "new", { followLink: true, within: dir });
+    assert.equal(fs.readlinkSync(at("a.jl")), "first.jl");
+    assert.equal(fs.readlinkSync(at("first.jl")), "real/b.jl");
+    assert.equal(fs.readFileSync(at("real/b.jl"), "utf8"), "new");
+    assert.equal(mode(at("real/b.jl")), 0o750);
+    assert.deepEqual(fs.readdirSync(at("real")), ["b.jl"]);
+    // a file that is no link is saved as ever, there or not
+    writeWhole(at("c.jl"), "c", { followLink: true, within: dir });
+    writeWhole(at("c.jl"), "c2", { followLink: true, within: dir });
+    assert.equal(fs.readFileSync(at("c.jl"), "utf8"), "c2");
+  });
+});
+
+test("followLink refuses a link whose file is read-only, or to no file, and leaves both", linked, () => {
+  inFolder((dir, at) => {
+    fs.writeFileSync(at("b.jl"), "kept");
+    fs.chmodSync(at("b.jl"), 0o444);
+    fs.symlinkSync("b.jl", at("a.jl"));
+    fs.symlinkSync("none.jl", at("gone.jl"));
+    fs.symlinkSync("loop.jl", at("loop.jl"));
+    fs.mkdirSync(at("d"));
+    fs.symlinkSync("d", at("folder.jl"));
+    const save = (name: string) => () => writeWhole(at(name), "new", { followLink: true });
+    refused(save("a.jl"), "a.jl is read-only", "read-only", 403);
+    refused(save("gone.jl"), "gone.jl is a link to a file that isn't there", "link", 403);
+    refused(save("loop.jl"), "loop.jl is a link to a file that isn't there", "link", 403);
+    refused(save("folder.jl"), "folder.jl is a link to something that isn't a file", "link", 403);
+    assert.equal(fs.readFileSync(at("b.jl"), "utf8"), "kept");
+    assert.equal(mode(at("b.jl")), 0o444);
+    assert.equal(fs.readlinkSync(at("a.jl")), "b.jl");
+    assert.equal(fs.readlinkSync(at("gone.jl")), "none.jl");
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["a.jl", "b.jl", "d", "folder.jl", "gone.jl", "loop.jl"]);
+  });
+});
+
+test("followLink within a folder refuses a link that leads out, also one changed while saving", linked, () => {
+  inFolder((_dir, at) => {
+    const out = at("out"),
+      ws = at("ws");
+    fs.mkdirSync(out);
+    fs.mkdirSync(ws);
+    fs.writeFileSync(path.join(out, "o.jl"), "outside");
+    fs.writeFileSync(path.join(ws, "b.jl"), "b");
+    fs.writeFileSync(path.join(ws, "c.jl"), "c");
+    const link = path.join(ws, "a.jl");
+    const point = (to: string) => {
+      fs.rmSync(link, { force: true });
+      fs.symlinkSync(to, link);
+    };
+    const whole = () => [
+      fs.readFileSync(path.join(out, "o.jl"), "utf8"),
+      fs.readFileSync(path.join(ws, "b.jl"), "utf8"),
+      fs.readFileSync(path.join(ws, "c.jl"), "utf8"),
+      fs.readdirSync(out),
+      fs.readdirSync(ws).sort(),
+    ];
+    const save = (check?: () => void) => () => writeWhole(link, "new", { followLink: true, within: ws, check });
+    point("../out/o.jl");
+    refused(save(), "a.jl is a link that leads out of the folder", "link", 403);
+    // pointed out, or elsewhere inside, after the file to write was found
+    for (const [to, message] of [
+      ["../out/o.jl", "a.jl is a link that leads out of the folder"],
+      ["c.jl", "a.jl changed while it was being saved"],
+    ]) {
+      point("b.jl");
+      refused(
+        save(() => point(to)),
+        message,
+        "link",
+        403,
+      );
+    }
+    // a file that became a link while saving
+    fs.rmSync(link);
+    fs.writeFileSync(link, "a");
+    refused(
+      save(() => point("../out/o.jl")),
+      "a.jl is a link that leads out of the folder",
+      "link",
+      403,
+    );
+    assert.deepEqual(whole(), ["outside", "b", "c", ["o.jl"], ["a.jl", "b.jl", "c.jl"]]);
+  });
+});
