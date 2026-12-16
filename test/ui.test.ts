@@ -11,6 +11,7 @@ const STYLES = [
   "ui.css",
   "layout/split.css",
   "theme/parts.css",
+  "controls/color.css",
   "canvas/canvas.css",
   "files/files.css",
   "diff/diff.css",
