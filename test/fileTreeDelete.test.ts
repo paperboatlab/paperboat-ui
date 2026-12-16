@@ -52,8 +52,19 @@ const { createRoot } = await import("react-dom/client");
 type News = { id: number; title: string; detail?: string; actions?: { label: string; run: () => void }[] };
 
 /** An app as the kit's apps are: its tree's `onDelete` takes one entry, trashes it, and records and says that step.
- *  `root`: the rows' paths are whole ones and the trash's are from the folder, as in Articula. */
-async function app({ root = "", menu, many }: { root?: string; menu?: boolean; many?: boolean } = {}) {
+ *  `root`: the rows' paths are whole ones and the trash's are from the folder, as in Articula. `stuck`: the server
+ *  can't move that one, and the app says its words. */
+async function app({
+  root = "",
+  menu,
+  many,
+  stuck,
+}: {
+  root?: string;
+  menu?: boolean;
+  many?: boolean;
+  stuck?: string;
+} = {}) {
   let there = ALL.map((e) => ({ ...e, path: root + e.path }));
   const bin = new Map<string, FileEntry[]>(),
     toasts = new Map<number, News>(),
@@ -65,6 +76,7 @@ async function app({ root = "", menu, many }: { root?: string; menu?: boolean; m
   const show = (n: News) => toasts.set(n.id, n);
   const under = (e: FileEntry, p: string) => e.path === p || e.path.startsWith(`${p}/`);
   const trash = async (rel: string) => {
+    if (rel === stuck) throw new Error(`${rel} couldn't go to the trash: the disk is full`);
     const gone = there.filter((e) => under(e, root + rel));
     bin.set(rel, gone);
     there = there.filter((e) => !gone.includes(e));
@@ -87,7 +99,10 @@ async function app({ root = "", menu, many }: { root?: string; menu?: boolean; m
     asked.push(e.path);
     // the server's round trip: the answers come later, one by one
     waiting.push(() => {
-      void trash(e.path.slice(root.length)).then((r) => show(steps.toast(steps.record({ kind: "trash", items: [r] }))));
+      void trash(e.path.slice(root.length)).then(
+        (r) => show(steps.toast(steps.record({ kind: "trash", items: [r] }))),
+        (error: Error) => show({ id: -1, title: error.message }),
+      );
     });
   };
   const actions = {
@@ -245,4 +260,28 @@ test("an undo before the last answer: what comes after is a step of its own", as
   t.steps.record({ kind: "move", items: [{ from: "e.jl", to: "src/e.jl" }] });
   assert.equal(t.steps.size, 2);
   await t.end();
+});
+
+test("one of the chosen can't go: it stays, the toast says so, and the others are one step with one Undo", async () => {
+  for (const stuck of ["c.jl", "e.jl"]) {
+    const t = await app({ stuck });
+    await t.choose("c.jl", "d.jl", "e.jl");
+    await t.key("d.jl", { key: "Delete" });
+    await t.answer();
+    assert.deepEqual(t.shown(), ["src", "src/a.jl", "src/b.jl", stuck]);
+    assert.deepEqual(said(t.toasts).sort(), [
+      "Moved 2 items to the trash",
+      `${stuck} couldn't go to the trash: the disk is full`,
+    ]);
+    assert.equal(t.steps.size, 1);
+    await act(async () => {
+      await t.steps.undo();
+    });
+    await t.draw();
+    assert.deepEqual(
+      t.shown(),
+      ALL.map((e) => e.path),
+    );
+    await t.end();
+  }
 });
