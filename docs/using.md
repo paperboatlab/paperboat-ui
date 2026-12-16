@@ -36,6 +36,9 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
   (`.wire-bend`) and remove key (a `RemoveKey` in a `.wire-remove`) too. An app adds no selection rules of its own.
 - A list with one item shown in detail (the Launcher's pages, a block library) uses `ui.css`'s `.item-list`,
   `.item-row`, `.item-mark`, `.detail-head` and `.detail-card`.
+- A list whose items the user chooses, orders or acts on (an icon's layers, a picture's marks) uses `ItemList`: give it
+  the items and the chosen ids, keep what `onChoose` says, and for an order that can change apply `onMove` with
+  `moveItems(items, ids, to)`.
 
 ## Server code
 

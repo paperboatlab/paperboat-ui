@@ -98,11 +98,15 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .item-list > [role="group"] { display: flex; flex-direction: column; gap: 2px; }
 .item-group { padding: var(--space-2) var(--space-2) 2px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .item-row {
-  display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; padding: var(--space-2);
+  display: grid; grid-template-columns: var(--item-mark-size) 1fr auto; gap: var(--item-gap); align-items: center; padding: var(--space-2);
   border-radius: var(--radius-md); cursor: pointer; border: 1px solid transparent;
 }
 .item-row:hover { background: var(--row-hover); }
-.item-row[aria-selected="true"] { background: var(--surface-raised); border-color: var(--line); }
+/* chosen: the look of a chosen row of the file tree (files.css .file-row.on), so a window's lists agree */
+.item-row[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
 .item-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .item-row-name { min-width: 0; }
 .item-row b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -120,7 +124,7 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 
 /* the mark: an icon (or two or three letters, in mono) in a tile, dashed while the thing isn't there (not installed) */
 .item-mark {
-  width: 32px; height: 32px; border-radius: var(--radius-md); display: grid; place-items: center;
+  width: var(--item-mark-size); height: var(--item-mark-size); border-radius: var(--radius-md); display: grid; place-items: center;
   font: 600 var(--size-xs) var(--font-mono); color: var(--text); background: var(--surface-sunken);
   border: 1px solid var(--line); flex: none;
 }
@@ -133,6 +137,51 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 .item-mark.big.art > :is(img, svg) { width: 24px; height: 24px; }
 .item-row.dense .item-mark.art > :is(img, svg) { width: 15px; height: 15px; }
 .item-mark.art.absent > :is(img, svg) { opacity: 0.55; filter: grayscale(1); }
+
+/* ItemList (controls/ItemList.tsx): the same rows, chosen and dragged. A row is a line that wraps, so a field or a
+   key can go under it; every size is a --item-* token, every look is here. */
+.item-list.flush { padding: 0; }
+.pb-items { position: relative; }
+.pb-items > .item-row {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--item-gap); row-gap: 0; position: relative;
+  padding: var(--item-pad); min-height: var(--item-row-height); font-size: var(--size-sm); user-select: none;
+  --pb-level: 0; margin-left: calc(var(--pb-level) * var(--item-indent)); flex: none;  /* a folded row sets its own */
+}
+.pb-items > .item-row > .item-row-name { flex: 1 1 0; }
+.pb-items > .item-row.pb-items-movable { -webkit-touch-callout: none; }
+.item-row.pb-items-waiting { border: 1px dashed var(--line-strong); }
+/* the picture: a drawing fitted to the tile, its lines the list's; a text's first letters; or its own tile */
+.pb-items-mark { overflow: hidden; }
+.pb-items-mark > :is(svg, img):not(.pb-icon) { width: var(--item-art-size); height: var(--item-art-size); object-fit: contain; }
+.pb-items-mark > svg:not(.pb-icon) { stroke-width: var(--item-line); stroke-linecap: round; stroke-linejoin: round; }
+.pb-items-bare { width: var(--item-mark-size); height: var(--item-mark-size); display: grid; place-items: center; flex: none; }
+/* keys: under the pointer, with keyboard focus, on a single chosen row; else they take no room, yet stay reachable */
+.pb-items-keys, .pb-items-end { display: flex; align-items: center; gap: 2px; flex: none; }
+.pb-items-end { gap: 6px; }
+.pb-items > .item-row:not(:hover, :focus-visible, :has(:focus-visible, [aria-expanded="true"]), .pb-items-lone) > .pb-items-keys,
+.pb-items[data-moving] > .item-row > .pb-items-keys {
+  width: 0; margin-left: calc(-1 * var(--item-gap)); overflow: hidden; opacity: 0;
+}
+.pb-items-chev { width: 16px; height: 16px; flex: none; color: var(--text-muted); transition: transform var(--motion); }
+.item-row[aria-expanded="true"] > .pb-items-chev { transform: rotate(180deg); }
+/* under the row, in line with the name */
+.pb-items-body {
+  flex: 0 0 100%; box-sizing: border-box; min-width: 0; display: grid; gap: 6px; cursor: auto;
+  padding: var(--space-1) var(--space-1) var(--space-1) calc(var(--item-mark-size) + var(--item-gap));
+}
+.pb-items-body p { margin: 0; font-size: var(--size-2xs); color: var(--text-muted); }
+.pb-items-body > div { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.pb-items-body .well { box-sizing: border-box; width: 100%; }
+/* dragged: lifted over the others, which move aside to where it lands */
+.pb-items[data-moving] { cursor: grabbing; }
+.pb-items[data-moving] > .item-row { cursor: grabbing; }
+.pb-items[data-moving] > .item-row:not([data-lifted]) { transition: transform var(--motion); }
+.pb-items[data-moving] > .item-row:hover:not([aria-selected="true"], [data-lifted]) { background: none; }
+.pb-items > .item-row[data-lifted] {
+  z-index: 2; background: var(--surface-raised); border-color: var(--line-strong); box-shadow: var(--shadow-2);
+  pointer-events: none;
+}
+.pb-items-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* one item at the right: its head (big mark, name and version, tags, keys at the end), then its cards */
 .detail-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; }
