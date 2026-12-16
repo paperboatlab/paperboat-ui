@@ -244,6 +244,27 @@ test("restore takes the entry's own file for no item, in any spelling; a real fi
   assert.equal(f.read("Trashed.json"), "mine");
 });
 
+test("an entry whose trashed.json has no time, or one that is no text, is listed with its folder's time", (t) => {
+  const f = folder({ "a.jl": "a", "b.jl": "b", "c.jl": "c", "d.jl": "d" });
+  t.after(f.done);
+  const ids = ["a.jl", "b.jl", "c.jl", "d.jl"].map((p) => f.trash.put(p).id);
+  const at = (id: string) => path.join(f.root, ".julix/trash", id);
+  [undefined, 5, null].forEach((time, i) => {
+    const file = path.join(at(ids[i]), "trashed.json"),
+      { time: _, ...rest } = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ ...rest, ...(time === undefined ? {} : { time }) }));
+  });
+  const listed = new Map(f.trash.list().map((e) => [e.id, e]));
+  assert.equal(listed.size, 4);
+  for (const [i, p] of ["a.jl", "b.jl", "c.jl"].entries())
+    assert.deepEqual(
+      [listed.get(ids[i])?.path, listed.get(ids[i])?.time],
+      [p, fs.statSync(at(ids[i])).mtime.toISOString()],
+    );
+  assert.equal(f.trash.restore(ids[0]).path, "a.jl");
+  assert.equal(f.read("a.jl"), "a");
+});
+
 test("a symlink never leads the trash or a move outside the folder", () => {
   const f = folder({ "a.jl": "a" }),
     out = fs.mkdtempSync(path.resolve("node_modules/.cache/out-"));

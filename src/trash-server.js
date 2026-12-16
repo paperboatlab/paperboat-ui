@@ -406,7 +406,8 @@ export class FolderTrash {
               id,
               path: m.path,
               kind: m.kind,
-              time: m.time,
+              // none, or no text: the entry's folder's, as for one without a trashed.json
+              time: typeof m.time === "string" ? m.time : fs.statSync(at).mtime.toISOString(),
               actor: m.actor ?? "",
               seq: Number.isFinite(m.seq) ? m.seq : 0,
             },
