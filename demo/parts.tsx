@@ -27,6 +27,8 @@ import {
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import { ImageInstrument, Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
+import { GeneralSettings, Settings } from "../src/settings/Settings.tsx";
+import { parseSettings } from "../src/workspace/settings.ts";
 import { VariableGroup, VariableList, VariableRow } from "../src/values/VariableList.tsx";
 import { typeLine, valueText } from "../src/values/variables.ts";
 import type { Variable } from "../src/canvas/types.ts";
@@ -292,6 +294,26 @@ const PARTS: SearchItem[] = [
   return { id: n, label: n.slice(dot + 1), detail: n.slice(0, dot), group: "Parts", run: () => {} };
 });
 
+/** Settings › General (?settings, or View › Settings…). */
+function DemoSettings({ theme, onClose }: { theme: Theme; onClose: () => void }) {
+  const [settings, setSettings] = useState(() => parseSettings({ theme }));
+  const set = (key: string, value: unknown) => setSettings((s) => parseSettings({ ...s, [key]: value }));
+  return (
+    <Settings
+      app="Demo"
+      onClose={onClose}
+      pages={[
+        {
+          id: "general",
+          label: "General",
+          icon: "settings-gear",
+          body: <GeneralSettings settings={settings} set={set} />,
+        },
+      ]}
+    />
+  );
+}
+
 function Parts() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
   useTheme(theme);
@@ -307,6 +329,7 @@ function Parts() {
   const tree = useRef<FileTreeHandle>(null);
   const [trashed, setTrashed] = useState(TRASHED);
   const [trashOpen, setTrashOpen] = useState(q.has("trash"));
+  const [settingsOpen, setSettingsOpen] = useState(q.has("settings"));
   // the filter (Important files only): ?filter opens with it on, to see the mark on ⋯ and the chip
   const [important, setImportant] = useState(q.has("filter"));
   const shownFiles = important
@@ -339,7 +362,11 @@ function Parts() {
         }}
       >
         <MenuBar
-          commands={[...COMMANDS, ...editCommands(demoFiles.files)]}
+          commands={[
+            ...COMMANDS,
+            ...editCommands(demoFiles.files),
+            { id: "settings", label: "Settings…", menu: "file", group: "c", run: () => setSettingsOpen(true) },
+          ]}
           menus={[
             { id: "file", label: "File" },
             { id: "edit", label: "Edit" },
@@ -349,6 +376,7 @@ function Parts() {
         />
       </header>
       <div className="panel">
+        {settingsOpen && <DemoSettings theme={theme} onClose={() => setSettingsOpen(false)} />}
         {trashOpen && <DemoTrash list={trashed} setList={setTrashed} onClose={() => setTrashOpen(false)} />}
         <FileRail
           label="Files"

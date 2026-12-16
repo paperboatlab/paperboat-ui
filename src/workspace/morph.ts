@@ -3,9 +3,11 @@
 // geometry, the window less a margin: leaving, the app's focus panel grows to it; arriving, the next app's card
 // starts there and shrinks into its own focus panel. Here the pure parts; MorphView.tsx draws.
 import type { MenuItem } from "../menus/Menu.tsx";
-import { isKeepMinutes, KEEP_MINUTES, KEEP_MINUTES_MAX } from "../settings/settingsSchema.ts";
+import { type ClickMode, isKeepMinutes, KEEP_MINUTES, KEEP_MINUTES_MAX } from "../settings/settingsSchema.ts";
 
 export {
+  CLICK_MODES,
+  type ClickMode,
   isKeepMinutes,
   isOpenMode,
   KEEP_MINUTES,
@@ -106,9 +108,17 @@ export function withoutMorph(search: string): string {
   return s ? `?${s}` : "";
 }
 
-/** An app as `paperboat app list` gives it: `opens`, the extensions it owns, and `views`, those it opens but doesn't own
- *  (its apps.toml entry: every app views `pbr`). */
-export type AppEntry = { name: string; label: string; opens?: readonly string[]; views?: readonly string[] };
+/** An app as `paperboat app list` gives it: `opens`, the extensions it owns, `views`, those it opens but doesn't own
+ *  (its apps.toml entry: every app views `pbr`), and `installed`, null when it isn't. */
+export type AppEntry = {
+  name: string;
+  label: string;
+  opens?: readonly string[];
+  views?: readonly string[];
+  installed?: unknown;
+};
+/** Whether an app is installed; a list its caller cut to the installed ones needn't say. */
+export const isInstalled = (app: AppEntry) => app.installed === undefined || !!app.installed;
 /** The app that owns a file by its extension (the manifests say), unless it is `self` or none does. */
 export function ownerOf<A extends AppEntry>(path: string, apps: readonly A[], self?: string): A | undefined {
   const m = /\.([^./\\]+)$/.exec(path),
@@ -142,9 +152,48 @@ export const ownerFor = <A extends AppEntry>(
   origin?: string,
 ): A | undefined => (isPbr(path) ? resultsOwner(origin, apps, self) : ownerOf(path, apps, self));
 
+/** What stands in Open in's place for another app's file while that app isn't installed (`self`: the label of the app
+ *  that shows the file). */
+export const notInstalledWords = (app: AppEntry, self: string) =>
+  `${app.label} draws this once it is installed (paperboat app install ${app.name}); until then ${self} shows its text.`;
+
+/** What a click on a file does: `go` "app", its app opens it; "here", this app shows it. Here, `app` is the other app
+ *  that owns it (Open in <app> goes above it), and `words` say why that app can't open it yet. */
+export type FileClick<A extends AppEntry = AppEntry> = { go: "app"; app: A } | { go: "here"; app?: A; words?: string };
+
+/** The one rule every app's click on a file follows. A file no other app owns shows here. Another app's: it goes to
+ *  its app when the setting says so (`click`, settings.json `otherFiles`) or the user named the app (`explicit`: Open
+ *  in …, Switch app…, a run card's Open), else it shows here; while its app isn't installed it shows here, saying so.
+ *  Without `click` it goes to the app, as before there was a setting. */
+export function fileClick<A extends AppEntry>(
+  path: string,
+  {
+    apps,
+    self,
+    click = "app",
+    explicit = false,
+    origin,
+  }: {
+    apps: readonly A[];
+    self: string;
+    click?: ClickMode;
+    explicit?: boolean;
+    /** A `.pbr`'s `origin.app`, from its manifest. */
+    origin?: string;
+  },
+): FileClick<A> {
+  const app = ownerFor(path, apps, self, origin);
+  if (!app) return { go: "here" };
+  if (!isInstalled(app)) {
+    const me = apps.find((a) => a.name === self)?.label ?? self.charAt(0).toUpperCase() + self.slice(1);
+    return { go: "here", words: notInstalledWords(app, me) };
+  }
+  return explicit || click === "app" ? { go: "app", app } : { go: "here", app };
+}
+
 /** A file menu's Open in <app> (Malachite's file menu, any tree's): the app the manifests say owns the file, when it
  *  isn't this one, or for a `.pbr` the app that wrote it (`origin`, its manifest's `origin.app`); `run` opens it there
- *  (`openAnywhere`, `openInApp`). None when no other app owns it. One entry for every app, from `paperboat app list`'s
+ *  (`openInApp`, or `openAnywhere` with `explicit`). None when no other app owns it, or that app isn't installed. One entry for every app, from `paperboat app list`'s
  *  `opens` (QA of Morph mode, B2: Malachite's was always greyed). */
 export function openInItem<A extends AppEntry>(
   path: string,
@@ -154,5 +203,7 @@ export function openInItem<A extends AppEntry>(
   origin?: string,
 ): MenuItem | null {
   const owner = ownerFor(path, apps, self, origin);
-  return owner ? { id: "in", label: `Open in ${owner.label}`, icon: "link-external", run: () => run(owner) } : null;
+  return owner && isInstalled(owner)
+    ? { id: "in", label: `Open in ${owner.label}`, icon: "link-external", run: () => run(owner) }
+    : null;
 }

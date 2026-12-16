@@ -141,6 +141,28 @@ each written whole (`write-server`); a refusal is a `ShotError` whose message th
 file or a disk that takes no write is a `WriteError`. A C++
 server keeps its own copy of the same rule, by the same names.
 
+## Another app's file
+
+A click on a file goes by one rule, the same in every app: **Settings › General › Other apps** (`settings.json`
+`otherFiles`) is **Preview first** (the default) or **Straight to the app**. An app makes one call and has no rule of
+its own:
+
+```ts
+import { openAnywhere } from "@paperboatlab/ui/workspace";
+
+openAnywhere(path, {
+  apps, self: "julix", openIn, before,              // apps: the whole `paperboat app list`, `installed` and all
+  click: settings.otherFiles, mode: settings.open,  // the two settings
+  here: (p, other) => (other ? showReadOnly(p, other) : openFile(p)),
+});
+```
+
+- `here(path)` is a file no other app owns. `here(path, other)` is another app's, to show read only here:
+  `other.app` for **Open in …** above it, or `other.words` to say while that app isn't installed.
+- What names the app (Open in …, Switch app…, a run card's Open) passes `explicit: true` and goes there whatever the
+  setting says; `AppSwitcher` hands that to `onFile`.
+- Without `click`, another app's file goes to its app.
+
 ## Results files (`.pbr`)
 
 A run's results, and any later kind of Paperboat file, are a Paperboat container: a zip of plain text with a

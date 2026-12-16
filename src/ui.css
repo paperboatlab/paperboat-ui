@@ -29,6 +29,7 @@
 @import "./theme/parts.css";
 @import "./controls/color.css";
 @import "./theme/themeTransition.css";
+@import "./settings/openArt.css";
 @import "./layout/split.css";
 
 @font-face {
@@ -1229,9 +1230,20 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }   /* sits up, as the rail's current page */
 .settings-nav button:focus-visible { outline: 2px solid var(--focus); }
 .settings-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 18px; }
+/* narrow (a phone's width): the pages on top */
+@media (max-width: 560px) {
+  .settings-body { flex-direction: column; gap: 10px; }
+  .settings-nav { width: auto; flex-direction: row; flex-wrap: wrap; margin-bottom: 0; }
+}
+/* a row's control goes under its words where they would get less than 180px beside it */
+.settings-page .set-row { flex-wrap: wrap; row-gap: 8px; }
+.settings-page .set-row .sl { flex: 1 1 180px; }
 .settings-section { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); padding: 0 12px; margin-bottom: 12px; }
 .settings-section h3 { font: 600 var(--size-sm) var(--font-display); margin: 14px 0 2px; }
-.settings-section > .theme-choices { padding: 8px 0 2px; gap: 14px; }
+.settings-section > .theme-choices { flex-wrap: wrap; padding: 8px 0 2px; gap: 14px; }
+/* a setting shown as picture cards (OpenArt.tsx): they sit at the row's end, under its words where it is narrow */
+.settings-page .pb-set-cards .sl { flex-basis: 200px; }
+.pb-set-cards .theme-choices { flex-wrap: wrap; gap: 14px; margin-block: -2px -4px; margin-inline-end: -4px; }
 .settings-note { margin: 4px 2px 12px; font-size: var(--size-2xs); color: var(--text-muted); }
 .settings-section .settings-note { margin: 2px 0 12px; }
 .set-row { display: flex; align-items: center; gap: 18px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -1242,7 +1254,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .set-row .sl small { font-size: var(--size-2xs); color: var(--text-muted); }
 .set-row .sctl { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .set-row .well { min-width: 120px; }
-.set-row.key-row { justify-content: space-between; padding: 7px 0; }
+.settings-page .set-row.key-row { flex-wrap: nowrap; justify-content: space-between; padding: 7px 0; }
 .set-row.key-row kbd { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .set-row.key-row small { display: block; font-size: var(--size-2xs); color: var(--text-muted); }
 

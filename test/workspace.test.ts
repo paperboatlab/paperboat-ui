@@ -284,7 +284,7 @@ test("Settings: General is the same everywhere; an app's page draws its schema s
   const s = parseSettings({ theme: "dark", "malachite.noteSize": 1.1 }),
     set = () => {};
   const general: string = html(h(GeneralSettings, { settings: s, set }));
-  for (const t of ["Theme", "Interface scale", "Open other apps&#x27; files", "Keep the previous app running"])
+  for (const t of ["Theme", "Interface scale", "Where the other app opens", "Keep the previous app running"])
     assert.ok(general.includes(t), t);
   const mal: string = html(h(AppSettings, { app: "malachite", settings: s, set }));
   assert.match(mal, /Note text size/);

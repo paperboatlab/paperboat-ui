@@ -14,10 +14,12 @@ import {
   arrival,
   backOf,
   box,
+  type ClickMode,
+  fileClick,
+  type FileClick,
   fullRect,
   markAt,
   morphUrl,
-  ownerFor,
   isPbr,
   SHIFT,
   wayOut,
@@ -135,12 +137,15 @@ export function openInApp(
 }
 
 /**
- * Open a file of the workspace wherever it belongs (paperboat-ui#129): here (`here`) when this app (`self`) or no
- * app's manifest claims its type (apps.toml `opens`), else in its app (`openInApp`): `before` (settle unsaved work;
- * false stays), `openIn` (the app's server: `paperboat app open <app> <workspace> --no-open`, `?open=<file>`), then
- * a morph or a new window (`mode`). An example opens another app's file there too: the CLI starts that app on the
- * example as the example (QA of Morph mode, X1, X3). A `.pbr` opens in the app that wrote it (`resultsOwner`): `originOf`
- * reads its manifest's `origin.app` (`pbrHead` on the file's address); without it, or when the read fails, it opens here.
+ * A click on a file of the workspace, the one call every app makes (paperboat-ui#129; which way it goes: `fileClick`):
+ * here (`here`), or in its app (`openInApp`): `before` (settle unsaved work; false stays), `openIn` (the app's server:
+ * `paperboat app open <app> <workspace> --no-open`, `?open=<file>`), then a morph or a new window (`mode`). `here`
+ * gets `other` for another app's file, to show it read only with Open in <app> above it (`other.app`) or with the words
+ * why that app can't open it yet (`other.words`). `click` is the setting (settings.json `otherFiles`); `explicit`, the
+ * user named the app (Open in …, Switch app…, a run card's Open). An example opens another app's file there too: the
+ * CLI starts that app on the example as the example (QA of Morph mode, X1, X3). A `.pbr` opens in the app that wrote
+ * it (`resultsOwner`): `originOf` reads its manifest's `origin.app` (`pbrHead` on the file's address); without it, or
+ * when the read fails, it opens here.
  */
 export async function openAnywhere(
   path: string,
@@ -152,23 +157,27 @@ export async function openAnywhere(
     mode,
     before,
     originOf,
+    click,
+    explicit,
   }: {
     apps: readonly AppEntry[];
     self: string;
-    here: (path: string) => void;
+    here: (path: string, other?: Extract<FileClick, { go: "here" }>) => void;
     openIn: (app: string, path: string) => Promise<{ url: string }>;
     mode?: OpenMode;
     before?: () => Promise<boolean>;
     /** A `.pbr`'s `origin.app`, from its manifest (`(await pbrHead(urlOf(path)))?.app`). */
     originOf?: (path: string) => Promise<string | undefined>;
+    click?: ClickMode;
+    explicit?: boolean;
   },
 ) {
   const origin = isPbr(path) && originOf ? await originOf(path).catch(() => undefined) : undefined;
-  const owner = ownerFor(path, apps, self, origin);
-  if (!owner) return here(path);
+  const to = fileClick(path, { apps, self, click, explicit, origin });
+  if (to.go === "here") return to.app || to.words ? here(path, to) : here(path);
   return openInApp(
-    { app: owner.name, label: owner.label, file: path.split(/[\\/]/).pop() },
-    () => openIn(owner.name, path),
+    { app: to.app.name, label: to.app.label, file: path.split(/[\\/]/).pop() },
+    () => openIn(to.app.name, path),
     { mode, before, path },
   );
 }

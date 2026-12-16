@@ -420,7 +420,7 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
     assert.match(body, /readOnly\?: boolean/, `${fn} takes readOnly`);
     assert.match(body, /aria-readonly=\{readOnly \|\| undefined\}/, `${fn} says it is read-only`);
   }
-  assert.match(ctl, /if \(!fixed\) step\(/, "read-only, the arrows don't move the choice");
+  assert.match(ctl, /if \(!fixed\) radioKeys\(/, "read-only, the arrows don't move the choice");
   assert.match(read("controls/NumberField.tsx"), /if \(readOnly\) return;/);
   assert.match(read("canvas/ParamField.tsx"), /readOnly=\{readOnly\}/);
   const row = read("canvas/ParamRow.tsx");

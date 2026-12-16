@@ -47,6 +47,12 @@ export {
 export {
   arrival,
   backOf,
+  CLICK_MODES,
+  fileClick,
+  isInstalled,
+  notInstalledWords,
+  type ClickMode,
+  type FileClick,
   fullRect,
   openInItem,
   isOpenMode,

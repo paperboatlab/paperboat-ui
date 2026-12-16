@@ -2,23 +2,17 @@
 // (Ctrl ,). A rail of pages on the left, in this order: General and the app's own page in every app, Editor
 // where the app has an editor pane, Hub where the app uses hubs, Shortcuts. Rows: name and hint left, the
 // control right, applied as changed (no Save).
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { describe, type Command } from "../commands/commands.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
-import { Segmented, Switch } from "../controls/controls.tsx";
+import { radioKeys, Segmented, Switch } from "../controls/controls.tsx";
 import { NumberField } from "../controls/NumberField.tsx";
 import { SCALES, type Scale } from "../theme/scale.ts";
 import { THEMES, ThemePreview, type Theme } from "../theme/theme.tsx";
-import {
-  isKeepMinutes,
-  KEEP_MINUTES_MAX,
-  type OpenMode,
-  SETTINGS,
-  type SettingSpec,
-  type SharedSettings,
-} from "./settingsSchema.ts";
+import { OpenArt } from "./OpenArt.tsx";
+import { SETTINGS, type SettingSpec, type SharedSettings } from "./settingsSchema.ts";
 
 export type SettingsPage = { id: string; label: string; icon: IconName; body: ReactNode };
 
@@ -72,14 +66,64 @@ export function SettingsSection({ title, children }: { title: string; children: 
 }
 
 /** One setting: its name and a hint on the left, the control on the right. */
-export function SettingRow({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function SettingRow({
+  label,
+  hint,
+  className,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="set-row">
+    <div className={`set-row${className ? ` ${className}` : ""}`}>
       <div className="sl">
         <b>{label}</b>
         {hint && <small>{hint}</small>}
       </div>
       <div className="sctl">{children}</div>
+    </div>
+  );
+}
+
+/** One choice of a few, each a picture with its name under it: the Theme's, and Other apps'. A radio group: Tab
+ *  reaches the chosen card, the arrows choose. `play` runs the chosen card's picture once (openArt.css). */
+function ChoiceCards<T>({
+  label,
+  value,
+  options,
+  onChange,
+  play,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string; picture: ReactNode }[];
+  onChange: (v: T) => void;
+  play?: boolean;
+}) {
+  return (
+    <div
+      className="theme-choices large"
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(e) => radioKeys(e, options, value, onChange)}
+    >
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          tabIndex={o.value === value ? 0 : -1}
+          data-play={(play && o.value === value) || undefined}
+          onClick={() => o.value !== value && onChange(o.value)}
+        >
+          {o.picture}
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
@@ -90,20 +134,12 @@ const NAME: Record<Theme, string> = { light: "Light", dark: "Dark", system: "Sys
 export function ThemeSetting({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
   return (
     <SettingsSection title="Theme">
-      <div className="theme-choices large" role="radiogroup" aria-label="Theme">
-        {THEMES.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={t === theme}
-            onClick={() => t !== theme && onTheme(t)}
-          >
-            <ThemePreview theme={t} width={112} />
-            {NAME[t]}
-          </button>
-        ))}
-      </div>
+      <ChoiceCards
+        label="Theme"
+        value={theme}
+        onChange={onTheme}
+        options={THEMES.map((t) => ({ value: t, label: NAME[t], picture: <ThemePreview theme={t} width={112} /> }))}
+      />
       <p className="settings-note">Applies to every Paperboat app</p>
     </SettingsSection>
   );
@@ -134,64 +170,104 @@ export function ScaleSetting({ scale, onScale }: { scale: Scale; onScale: (s: Sc
   );
 }
 
-/** General › Other apps: a file another app owns turns this window into that app (morph mode) or opens a new
- *  window, and how long the app left behind keeps running (one setting for every Paperboat app). */
-export function OpenSetting({
-  open,
-  keepMinutes,
-  onOpen,
-  onKeep,
+type SetOne = (key: string, value: string | number | boolean | Record<string, unknown>) => void;
+
+/** When the chosen cards of a section run as it comes into view, one row after the other, and when all are done. */
+const PLAY_AT = [400, 2600];
+const PLAYED = 5400;
+
+/** The rows of a section whose chosen card is running: each once, as `box` (its first row of cards) comes into view. */
+function usePlayOnView(rows: number) {
+  const box = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !rows || typeof IntersectionObserver === "undefined") return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        seen.disconnect();
+        PLAY_AT.slice(0, rows).forEach((at, i) => timers.push(setTimeout(() => setPlaying(i + 1), at)));
+        timers.push(setTimeout(() => setPlaying(0), PLAYED));
+      },
+      { threshold: 0.6 },
+    );
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      timers.forEach(clearTimeout);
+    };
+  }, [rows]);
+  return { box, playing };
+}
+
+/** One section's rows. A setting with `view: "cards"` is picture cards like the Theme's, sharing their code. */
+function SchemaSection({
+  title,
+  rows,
+  settings,
+  set,
 }: {
-  open: OpenMode;
-  keepMinutes: number;
-  onOpen: (o: OpenMode) => void;
-  onKeep: (minutes: number) => void;
+  title: string;
+  rows: SettingSpec[];
+  settings: SharedSettings;
+  set: SetOne;
 }) {
+  const cards = rows.filter((s) => s.view === "cards");
+  const { box, playing } = usePlayOnView(cards.length);
   return (
-    <SettingsSection title="Other apps">
-      <SettingRow
-        label="Open other apps' files"
-        hint={
-          <>
-            Morph: this window turns into the other app. The dock or taskbar keeps the icon of the app the window was
-            opened as; the title and the window's icon follow. Applies to every Paperboat app
-          </>
-        }
-      >
-        <Segmented
-          label="Open other apps' files"
-          value={open}
-          onChange={(v) => onOpen(v as OpenMode)}
-          options={[
-            { value: "morph", label: "Morph in this window" },
-            { value: "window", label: "New window" },
-          ]}
-        />
-      </SettingRow>
-      <SettingRow
-        label="Keep the previous app running"
-        hint={
-          <>
-            Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a
-            day at most
-          </>
-        }
-      >
-        <label className="well sm keep-minutes">
-          <NumberField
-            aria-label="Keep the previous app running, minutes"
-            value={keepMinutes}
-            valid={(m) => isKeepMinutes(m) && m <= KEEP_MINUTES_MAX}
-            onChange={onKeep}
-          />
-          <em>min</em>
-        </label>
-      </SettingRow>
+    <SettingsSection title={title}>
+      {rows.map((s) => {
+        const value = settings[s.key];
+        const at = s.values?.findIndex((v) => v === value) ?? -1;
+        const row = cards.indexOf(s);
+        return (
+          <SettingRow
+            key={s.key}
+            label={s.label}
+            hint={s.hints?.[at] ?? s.hint}
+            className={row < 0 ? undefined : "pb-set-cards"}
+          >
+            {row >= 0 ? (
+              <div ref={row === 0 ? box : undefined}>
+                <ChoiceCards
+                  label={s.label}
+                  value={value}
+                  onChange={(v) => set(s.key, v)}
+                  play={row < playing}
+                  options={s.values!.map((v, i) => ({
+                    value: v,
+                    label: s.labels?.[i] ?? String(v),
+                    picture: <OpenArt kind={s.art![i]} />,
+                  }))}
+                />
+              </div>
+            ) : s.values ? (
+              <Segmented
+                label={s.label}
+                value={String(value)}
+                onChange={(v) => set(s.key, s.values!.find((x) => String(x) === v)!)}
+                options={s.values.map((v, i) => ({ value: String(v), label: s.labels?.[i] ?? String(v) }))}
+              />
+            ) : typeof s.default === "boolean" ? (
+              <Switch label={s.label} checked={value === true} onChange={(on) => set(s.key, on)} />
+            ) : (
+              <label className="well sm keep-minutes">
+                <NumberField
+                  aria-label={s.label}
+                  value={Number(value)}
+                  valid={(n) => Number.isFinite(n) && (!s.range || (n >= s.range[0] && n <= s.range[1]))}
+                  onChange={(n) => set(s.key, n)}
+                />
+              </label>
+            )}
+          </SettingRow>
+        );
+      })}
     </SettingsSection>
   );
 }
-
-type SetOne = (key: string, value: string | number | boolean | Record<string, unknown>) => void;
 
 /** A page's settings as the schema declares them: under their headings, each with its control from what it takes. */
 function SchemaSettings({ page, settings, set }: { page: string; settings: SharedSettings; set: SetOne }) {
@@ -203,33 +279,7 @@ function SchemaSettings({ page, settings, set }: { page: string; settings: Share
         const here = rows.filter((s) => s.section === title);
         if (here[0].view === "theme")
           return <ThemeSetting key={title} theme={settings.theme} onTheme={(t) => set(here[0].key, t)} />;
-        return (
-          <SettingsSection key={title} title={title}>
-            {here.map((s) => (
-              <SettingRow key={s.key} label={s.label} hint={s.hint}>
-                {s.values ? (
-                  <Segmented
-                    label={s.label}
-                    value={String(settings[s.key])}
-                    onChange={(v) => set(s.key, s.values!.find((x) => String(x) === v)!)}
-                    options={s.values.map((v, i) => ({ value: String(v), label: s.labels?.[i] ?? String(v) }))}
-                  />
-                ) : typeof s.default === "boolean" ? (
-                  <Switch label={s.label} checked={settings[s.key] === true} onChange={(on) => set(s.key, on)} />
-                ) : (
-                  <label className="well sm keep-minutes">
-                    <NumberField
-                      aria-label={s.label}
-                      value={Number(settings[s.key])}
-                      valid={(n) => Number.isFinite(n) && (!s.range || (n >= s.range[0] && n <= s.range[1]))}
-                      onChange={(n) => set(s.key, n)}
-                    />
-                  </label>
-                )}
-              </SettingRow>
-            ))}
-          </SettingsSection>
-        );
+        return <SchemaSection key={title} title={title} rows={here} settings={settings} set={set} />;
       })}
     </>
   );

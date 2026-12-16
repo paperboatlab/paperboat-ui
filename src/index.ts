@@ -139,7 +139,6 @@ export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from
 export {
   AppSettings,
   GeneralSettings,
-  OpenSetting,
   Settings,
   SettingRow,
   SettingsSection,
