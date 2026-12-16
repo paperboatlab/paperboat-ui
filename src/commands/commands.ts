@@ -77,7 +77,6 @@ export type Example = {
   description: string;
   path: string | null;
   root?: string | null;
-  cache?: boolean;
   source?: string;
   package?: string | null;
   version?: string | null;
@@ -367,8 +366,8 @@ export function useShortcuts(commands: Command[]) {
   }, []);
 }
 
-/** What `paperboat example open` put in the page's URL: `?example=<id>&name=<name>[&to=<folder>][&cache=1]`. */
-export type OpenedExample = { id: string; name: string; to?: string; cache: boolean };
+/** What `paperboat example open` put in the page's URL: `?example=<id>&name=<name>[&to=<folder>]`. */
+export type OpenedExample = { id: string; name: string; to?: string };
 
 /** The example this page opened, or null when it opened no example. */
 export function exampleFromUrl(search: string): OpenedExample | null {
@@ -376,5 +375,5 @@ export function exampleFromUrl(search: string): OpenedExample | null {
     id = q.get("example");
   if (!id) return null;
   const to = q.get("to");
-  return { id, name: q.get("name") || id, ...(to ? { to } : {}), cache: q.get("cache") === "1" };
+  return { id, name: q.get("name") || id, ...(to ? { to } : {}) };
 }

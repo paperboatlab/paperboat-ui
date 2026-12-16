@@ -150,11 +150,10 @@ test("offeredAddons: what a package adds, from its install's dry run; examples i
 test("exampleFromUrl: what paperboat example open put in the URL (paperboat#75)", () => {
   assert.equal(exampleFromUrl(""), null);
   assert.equal(exampleFromUrl("?open=a.jl"), null);
-  assert.deepEqual(exampleFromUrl("?example=julix/01-numerics&name=01%20Numerics&to=/home/me/my%20work&cache=1"), {
+  assert.deepEqual(exampleFromUrl("?example=julix/01-numerics&name=01%20Numerics&to=/home/me/my%20work"), {
     id: "julix/01-numerics",
     name: "01 Numerics",
     to: "/home/me/my work",
-    cache: true,
   });
-  assert.deepEqual(exampleFromUrl("?example=hubs/lab"), { id: "hubs/lab", name: "hubs/lab", cache: false });
+  assert.deepEqual(exampleFromUrl("?example=hubs/lab"), { id: "hubs/lab", name: "hubs/lab" });
 });
