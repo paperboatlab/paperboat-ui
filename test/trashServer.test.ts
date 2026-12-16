@@ -446,11 +446,12 @@ test("a restore, a move and an emptying that fail change nothing, and say why in
   assert.throws(() => f.trash.move("b.jl", "c.jl"), { message: "b.jl couldn't be moved: the disk is read-only" });
   m.mock.restore();
   assert.equal(f.read("b.jl"), "b");
-  const rm = t.mock.method(fs, "rmSync", (() => {
-    throw Object.assign(new Error("EACCES: permission denied, rm"), { code: "EACCES" });
-  }) as never);
-  assert.throws(() => f.trash.purge(r.id), { message: "data/a.csv couldn't be deleted: permission is denied" });
-  rm.mock.restore();
+  if (process.platform !== "win32" && process.getuid?.() !== 0) {
+    const held = path.join(f.root, ".julix/trash", r.id, "data");
+    fs.chmodSync(held, 0o555); // nothing in it can be removed
+    assert.throws(() => f.trash.purge(r.id), { message: "data/a.csv couldn't be deleted: permission is denied" });
+    fs.chmodSync(held, 0o755);
+  }
   assert.equal(f.trash.restore(r.id).path, "data/a.csv");
   f.done();
 });
