@@ -145,7 +145,7 @@ export function AnnotateEditor({
   const [hover, setHover] = useState<Suggestion | null>(null);
   /** The pointer's points from the press, and what it is doing: drawing, or moving a mark. */
   const [path, setPath] = useState<Point[] | null>(null);
-  const moving = useRef<{ i: number; base: Mark[] } | null>(null);
+  const moving = useRef(-1);
   /** The marks as the drag in hand would leave them, shown until the pointer is let go. */
   const [live, setLive] = useState<Mark[] | null>(null);
   const [pen, setPen] = useState<Pen>(PEN);
@@ -255,7 +255,7 @@ export function AnnotateEditor({
       setSel(i);
       if (i < 0) return;
       (e.target as Element).setPointerCapture?.(e.pointerId);
-      moving.current = { i, base: marks };
+      moving.current = i;
       setPath([p]);
       return;
     }
@@ -267,8 +267,8 @@ export function AnnotateEditor({
     if (path) {
       const next = [...path, p];
       setPath(next);
-      const m = moving.current;
-      if (m) setLive(m.base.map((x, j) => (j === m.i ? moveMark(x, p[0] - path[0][0], p[1] - path[0][1]) : x)));
+      if (moving.current >= 0)
+        setLive(marks.map((m, i) => (i === moving.current ? moveMark(m, p[0] - path[0][0], p[1] - path[0][1]) : m)));
       else if (rehome < 0 && dragged(next)) setLive(place(mode, marks, tool, next, gesture).marks);
     }
     setHover(hoversParts(mode, tool) || rehome >= 0 ? partAt(frame.parts, p) : null);
@@ -278,15 +278,9 @@ export function AnnotateEditor({
     const all = [...path, toImage(e)];
     setPath(null);
     setLive(null);
-    if (moving.current) {
-      const m = moving.current;
-      moving.current = null;
-      if (dragged(all))
-        onChange(
-          m.base.map((x, j) =>
-            j === m.i ? moveMark(x, all[all.length - 1][0] - all[0][0], all[all.length - 1][1] - all[0][1]) : x,
-          ),
-        );
+    if (moving.current >= 0) {
+      moving.current = -1;
+      if (live && dragged(all)) onChange(live);
       return;
     }
     if (rehome >= 0) {
