@@ -6,6 +6,8 @@
 // the site's icons do; a click while it plays does nothing.
 // An app the kit has no mark for (P9, paperboat#261) shows its own `icon` (from its app.toml, kept with the install) at
 // the mark's size and corner, still: it has no fold. With none, or one that doesn't load, it is the Paperboat mark.
+// A frame of the fold that fails to load (the server that gave it has gone, malachite#355) is never drawn as a broken
+// image: the fold stops, and the last frame that loaded stays.
 import { useEffect, useRef, useState } from "react";
 import { APPS, FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
 
@@ -65,8 +67,14 @@ export function AppMark({
   const busy = useRef(false); // a fold is playing (idle's or a click's)
   const clickRaf = useRef(0);
   useEffect(() => () => cancelAnimationFrame(clickRaf.current), []);
+  const good = useRef<string | null>(null); // the last frame that loaded
+  const [lost, setLost] = useState(false); // a frame failed to load: no more folds, the last good frame stays
+  useEffect(() => {
+    good.current = null;
+    setLost(false);
+  }, [app]);
   const fold = () => {
-    if (busy.current || matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (busy.current || lost || matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     busy.current = true;
     const t0 = performance.now(),
       end = 2 * FOLD_MS[app];
@@ -79,7 +87,7 @@ export function AppMark({
   };
 
   useEffect(() => {
-    if (own || !(idle || loop) || typeof window === "undefined") return;
+    if (own || lost || !(idle || loop) || typeof window === "undefined") return;
     if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f); // ready before the first fold
     const rest = () => (loop ? 1000 : restMs());
@@ -126,7 +134,7 @@ export function AppMark({
       busy.current = false;
       setFrame(FRAMES[app] + 1);
     };
-  }, [app, own, idle, loop, paused]);
+  }, [app, own, lost, idle, loop, paused]);
 
   if (own)
     return (
@@ -140,10 +148,20 @@ export function AppMark({
         onError={() => setFailed(own)}
       />
     );
+  const url = markUrl(app, frame);
   return (
     <img
       className="app-mark"
-      src={markUrl(app, frame)}
+      src={lost && good.current ? good.current : url}
+      onLoad={() => {
+        if (!lost) good.current = url;
+      }}
+      onError={() => {
+        // keep the frame that was showing, and stop folding (there is nothing more to fetch)
+        cancelAnimationFrame(clickRaf.current);
+        busy.current = false;
+        if (good.current) setLost(true);
+      }}
       width={size}
       height={size}
       alt={label ?? ""}
