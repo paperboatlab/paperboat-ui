@@ -20,6 +20,7 @@ import {
 } from "../plot/resultsplot/model.ts";
 import { type ResultsInput, type Trace, TraceSource, timeSpan } from "../plot/resultsplot/traces.ts";
 import { formatTick, niceTicks } from "../plot/ticks.ts";
+import { drawableX } from "../scope/interact.ts";
 import type { ResultsRecord } from "./resultsRead.ts";
 
 /** The colours a picture is drawn in: the kit's tokens (src/tokens.css) as values, since an SVG file stands alone. */
@@ -201,7 +202,12 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   for (const s of fig.series) {
     const a = fig.axes[s.axis];
     if (!a) continue;
-    const d = pathOf(s, X, Y(a));
+    const alone = onePoint(s);
+    if (alone)
+      out.push(
+        `<circle cx="${n(X(alone[0]))}" cy="${n(Y(a)(alone[1]))}" r="1.6" fill="${colour(inks, s.slot)}" clip-path="url(#lane${a.lane})"/>`,
+      );
+    const d = alone ? "" : pathOf(s, X, Y(a));
     if (d)
       out.push(
         `<path d="${d}" fill="none" stroke="${colour(inks, s.slot)}" stroke-width="1.5" stroke-linejoin="round"${dashAttr(s.dash)} clip-path="url(#lane${a.lane})"/>`,
@@ -229,6 +235,17 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
 function axisInk(fig: SvgFigure, axis: number, inks: SvgInks): string {
   const s = fig.series.find((x) => x.axis === axis);
   return s ? colour(inks, s.slot) : inks.muted;
+}
+
+/** A series' point when it has only one (a run's first sample, which makes no line): drawn as a dot, as the plot does. */
+function onePoint(s: SvgSeries): [number, number] | null {
+  let one: [number, number] | null = null;
+  for (let i = 0; i < s.x.length; i++) {
+    if (!Number.isFinite(s.x[i]) || !Number.isFinite(s.y[i])) continue;
+    if (one && (s.x[i] !== one[0] || s.y[i] !== one[1])) return null;
+    one = [s.x[i], s.y[i]];
+  }
+  return one && s.stairs && s.until !== undefined && s.until > one[0] ? null : one;
 }
 
 /** A series as path data: a NaN (or a point off a finite scale) breaks the line; stairs hold each value. */
@@ -332,10 +349,10 @@ export function drawnFigure(
       series: spectra.map(({ d, s }) => ({ x: s.f, y: s.db, axis: 0, slot: d.slot, dash: d.dash })),
     };
   }
-  const [x0, x1] = o.x;
+  const [x0, x1] = drawableX(o.x, "time");
   return {
     ...base,
-    x: { label: "t (s)", range: o.x },
+    x: { label: "t (s)", range: [x0, x1] },
     axes: axes.map((a) => ({
       unit: a.unit,
       side: a.side,
@@ -403,7 +420,7 @@ export async function resultsSvg(
   const title = opts.title === false ? undefined : (opts.title ?? (main.manifest.title as string | undefined));
   const fig = drawnFigure(drawn, axes, {
     mode: view.mode,
-    x: view.x ?? (span[0] === span[1] ? [span[0], span[0] + 1] : span),
+    x: view.x ?? span,
     y: view.mode === "time" ? y : undefined,
     events: view.mode === "time" ? await main.events() : [],
     end: span[1],

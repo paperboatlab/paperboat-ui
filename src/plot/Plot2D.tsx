@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
+import { isDrawable, LEAST_X } from "../scope/interact.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
 import { plotKey } from "./core/keys.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
@@ -197,9 +198,17 @@ export function Plot2D({
     // at once, not in uPlot's next microtask, so the view told below is Home's and not the one before it
     const u = plot.current;
     u?.batch(() => {
-      const xs = u.data[0] ?? [];
-      if (xs.length) u.setScale("x", { min: xs[0] as number, max: xs[xs.length - 1] as number });
-      else u.redraw(true);
+      const xs = u.data[0] as ArrayLike<number>;
+      if (!xs?.length) return u.redraw(true);
+      const a = xs[0],
+        b = xs[xs.length - 1];
+      // every x the same: the room uPlot first gave it, as it does nothing for a range of no width
+      const [min, max] = isDrawable(a, b, LEAST_X)
+        ? [a, b]
+        : isLog(axes?.xscale)
+          ? uPlot.rangeLog(a, a, 10, false)
+          : uPlot.rangeNum(a, a, 0.1, true);
+      u.setScale("x", { min: min as number, max: max as number });
     });
     emitView();
   };

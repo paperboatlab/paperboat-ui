@@ -1,6 +1,8 @@
 // The plots' shared core (src/plot/core/): the keys every plot reads the same, and linked x.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isDrawable, LEAST_X } from "../../src/scope/interact.ts";
+import { zoomRangeAround } from "../../src/plot/core/interact.ts";
 import { plotKey } from "../../src/plot/core/keys.ts";
 import { PlotLink } from "../../src/plot/core/link.ts";
 
@@ -39,4 +41,14 @@ test("linked x: a span set by one plot reaches the others, not itself; Home is n
   offA();
   link.set([3, 4], b);
   assert.equal(got.length, 2, "a stopped listening");
+});
+
+test("a zoom in stops at the closest range the plot can draw, at any place, and a zoom out leaves it", () => {
+  for (const at of [0, 2, 1e6]) {
+    let r: [number, number] = [at - 1, at + 1];
+    for (let i = 0; i < 500; i++) r = zoomRangeAround(r[0], r[1], at, 1 / 1.2);
+    assert.ok(isDrawable(r[0], r[1], LEAST_X), `at ${at}: ${r}`);
+    const out = zoomRangeAround(r[0], r[1], at, 1.2);
+    assert.ok(out[1] - out[0] > r[1] - r[0]);
+  }
 });

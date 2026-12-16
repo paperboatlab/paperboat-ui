@@ -16,6 +16,29 @@ export function timeSpan(
   return window && (at.live || at.replay || at.fft) ? [b[1] - window, b[1]] : b;
 }
 
+/** The narrowest x range uPlot sets. Under it `setScale` does nothing, and as a redraw sets the range the scale has, a
+ * plot once drawn narrower never draws again (simplicial#594). */
+export const LEAST_X = 1e-16;
+
+/** Whether a range is wide enough to draw: at least `least`, and not lost in the rounding of its own numbers (uPlot's
+ * ticks would never reach the end). */
+export function isDrawable(lo: number, hi: number, least = 0): boolean {
+  const width = Math.abs(hi - lo);
+  return Number.isFinite(width) && width > 0 && width >= Math.max(least, 1e-12 * Math.max(Math.abs(lo), Math.abs(hi)));
+}
+
+/** An x range uPlot can draw: `r` itself when it is wide enough, else room around its one value (a run of zero length,
+ * a first sample alone, a replay's playhead at the start): a second on from a `time`, 1 to each side of a `value`, a
+ * decade to each side on a `log` scale. */
+export function drawableX(r: [number, number], kind: "time" | "value" | "log"): [number, number] {
+  const [lo, hi] = r;
+  if (isDrawable(lo, hi, LEAST_X)) return r;
+  if (kind === "log") return lo > 0 && Number.isFinite(lo) ? [lo / 10, lo * 10] : [1, 10];
+  if (!Number.isFinite(lo)) return [0, 1];
+  const room = Math.max(1, Math.abs(lo) * 1e-9);
+  return kind === "time" ? [lo, lo + room] : [lo - room, lo + room];
+}
+
 /** Compute `[min, max]` for a Y scale, keeping log-scale bounds strictly positive so uPlot ticks terminate. */
 export function yScaleRange(
   min: number | null,
@@ -40,7 +63,7 @@ export function yScaleRange(
     return lo < hi ? [lo, hi] : [lo / 10, lo * 10];
   }
   if (min === null || max === null || !Number.isFinite(min) || !Number.isFinite(max)) return [-1, 1];
-  if (min === max) return [min - 1, max + 1];
+  if (!isDrawable(min, max)) return drawableX([min, min], "value");
   const pad = (max - min) * 0.08;
   return [min - pad, max + pad];
 }

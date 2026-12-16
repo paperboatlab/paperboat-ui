@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { timeSpan, yScaleRange } from "../../src/scope/interact.ts";
+import { drawableX, isDrawable, LEAST_X, timeSpan, yScaleRange } from "../../src/scope/interact.ts";
 import { findTrigger, spectrum, stats, toCsv, valueAt } from "../../src/scope/math.ts";
 
 test("trigger, spectrum, stats, values and CSV", () => {
@@ -52,6 +52,33 @@ test("a window follows a live run and a replay's playhead and is the FFT's segme
   // the FFT analyses the last window, live or not: a stopped run's spectrum doesn't take in its start
   assert.deepEqual(timeSpan(b, 10, { live: false, fft: true }), [15, 25]);
   assert.deepEqual(timeSpan(b, undefined, { live: false, fft: true }), [0, 25]);
+});
+
+test("an x range of no width gets room around its one value, any other is as it was (simplicial#594)", () => {
+  for (const r of [
+    [0, 10],
+    [5, 5.001],
+    [0, 1e-15],
+    [1e6, 1e6 + 1e-5],
+  ] as [number, number][])
+    assert.equal(drawableX(r, "time"), r);
+  assert.deepEqual(drawableX([0, 0], "time"), [0, 1], "a playhead at the start: a second on from it");
+  assert.deepEqual(drawableX([3, 3], "time"), [3, 4]);
+  assert.deepEqual(drawableX([3, 3], "value"), [2, 4]);
+  assert.deepEqual(drawableX([10, 10], "log"), [1, 100]);
+  assert.deepEqual(drawableX([0, 0], "log"), [1, 10]);
+  assert.deepEqual(drawableX([Number.NaN, Number.NaN], "time"), [0, 1]);
+  // what it gives is always wide enough itself, however large the number
+  for (const at of [0, 1, -7, 1e9, 1e15, 1e18])
+    for (const kind of ["time", "value"] as const) {
+      const [lo, hi] = drawableX([at, at], kind);
+      assert.ok(isDrawable(lo, hi, LEAST_X), `${kind} at ${at}: ${lo} ${hi}`);
+    }
+  assert.ok(isDrawable(0, 1e-20), "a y range may be as small as its signal");
+  assert.ok(!isDrawable(0, 1e-20, LEAST_X));
+  // a y range lost in rounding is a flat line's
+  assert.deepEqual(yScaleRange(1, 1 + 1e-15, {}), [0, 2]);
+  assert.deepEqual(yScaleRange(2, 2, {}), [1, 3]);
 });
 
 test("yScaleRange keeps log-y bounds strictly positive", () => {
