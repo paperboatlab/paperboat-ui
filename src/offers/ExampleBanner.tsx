@@ -18,8 +18,6 @@ export function ExampleBanner({
   /** The package it came with, and its version ("optimization 0.2.0"): `example list --json`'s package and version. */
   pkg?: string;
   folder?: string;
-  /** @deprecated An example from the cache is read-only like any other: the line is the same. */
-  cache?: boolean;
   onCopy: () => void;
 }) {
   return (
