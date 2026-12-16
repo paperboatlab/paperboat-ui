@@ -6,7 +6,7 @@ import { describe, type Anchor, type Place, type Point, type Rect, type Suggesti
 import { markMetrics, MARK_SCALE, penWidth } from "./marksModel.ts";
 import { distToSegment, simplify, strokePoints } from "./pen.ts";
 import type { Drawn } from "./resolve.ts";
-import type { Mark, PenColor, PenSize, Target } from "./scene.ts";
+import type { Mark, PenSize, Target } from "./scene.ts";
 import { moveMark } from "./turn.ts";
 
 export type Tool = "select" | "focus" | "number" | "letter" | "arrow" | "box" | "text" | "redact" | "crop" | "pen";
@@ -18,7 +18,7 @@ export type Mode = "parts" | "freehand";
 
 /** The tool strip, in order, with Shots' keys; `hint` is what a click does over a screenshot's parts. */
 export const TOOLS: readonly { id: Tool; label: string; key: string; hint: string }[] = [
-  { id: "select", label: "Select", key: "V", hint: "Pick a mark to edit it" },
+  { id: "select", label: "Select", key: "V", hint: "Pick a mark to edit it; a pen stroke can be dragged to move it" },
   {
     id: "focus",
     label: "Focus",
@@ -161,14 +161,27 @@ export function placeMark(
   }
 }
 
-/** The pen's colour and size, kept by the editor and written on each stroke (the accent and medium are the default, and
- *  are not written). */
-export type Pen = { color: PenColor; size: PenSize };
-export const PEN: Pen = { color: "accent", size: "medium" };
-const penStyle = (pen: Pen): Partial<Pen> => ({
-  ...(pen.color !== PEN.color && { color: pen.color }),
-  ...(pen.size !== PEN.size && { size: pen.size }),
+/** The pen's colour (`#rrggbb`) and size, kept by the editor for the next stroke and written on it: the colour always, as
+ *  picked; the size unless it is the medium, which is the default. */
+export type Pen = { color: string; size: PenSize };
+export const PEN_SIZE: PenSize = "medium";
+const penStyle = (pen: Pen): Pick<Mark, "color" | "size"> => ({
+  color: pen.color,
+  ...(pen.size !== PEN_SIZE && { size: pen.size }),
 });
+
+/** The marks with the stroke `i` drawn in another colour or size (the marks as they were when nothing differs, so a
+ *  change that changes nothing is no step of undo). */
+export function restyle(marks: readonly Mark[], i: number, patch: Partial<Pen>): Mark[] {
+  const m = marks[i];
+  if (m?.kind !== "pen") return marks as Mark[];
+  const color = patch.color ?? m.color,
+    size = patch.size ?? m.size ?? PEN_SIZE;
+  if (color === m.color && size === (m.size ?? PEN_SIZE)) return marks as Mark[];
+  const { color: _c, size: _s, ...rest } = m;
+  const next: Mark = { ...rest, ...(color !== undefined && { color }), ...(size !== PEN_SIZE && { size }) };
+  return marks.map((x, j) => (j === i ? next : x));
+}
 
 /** What a gesture needs besides the marks: `path` is every point the pointer went through, press to release. */
 export type Gesture = {
@@ -228,8 +241,9 @@ function placeFree(marks: readonly Mark[], tool: Tool, path: readonly Point[], g
  */
 export function place(mode: Mode, marks: readonly Mark[], tool: Tool, path: readonly Point[], g: Gesture): Placing {
   if (tool === "pen") {
+    // a new stroke is not selected: the pen's colour and size are for the next one, not this one
     const m: Mark = { kind: "pen", points: strokePoints(path, 0.8 * g.px), ...penStyle(g.pen) };
-    return { marks: [...marks, m], select: marks.length, arrowFrom: null };
+    return { marks: [...marks, m], select: -1, arrowFrom: null };
   }
   if (mode === "parts") return placeMark(marks, tool, path[0], path[path.length - 1], g.parts, g.arrowFrom);
   return placeFree(marks, tool, path, g);
@@ -275,8 +289,25 @@ export function hitMark(
 
 export { moveMark };
 
-/** Whether a mark can be dragged to another place with Select: a picture's marks are pixels; a screenshot's are on parts. */
-export const canMove = (mode: Mode) => mode === "freehand";
+/** Whether a mark can be dragged to another place with Select: all of a picture's marks (they are pixels), and a pen
+ *  stroke on a screenshot too; its other marks are on parts of the app, and keep their place on them. */
+export const canMove = (mode: Mode, kind?: Mark["kind"]) => mode === "freehand" || kind === "pen";
+
+/** The marks list's rows: each mark, but three or more pen strokes in a row folded into one line (`from` to `to`, the
+ *  indexes of the first and one past the last). */
+export type Row = { at: number } | { from: number; to: number };
+export function foldRuns(marks: readonly Mark[], min = 3): Row[] {
+  const rows: Row[] = [];
+  for (let i = 0; i < marks.length; ) {
+    let j = i;
+    while (marks[i].kind === "pen" && j < marks.length && marks[j].kind === "pen") j++;
+    if (j - i >= min) {
+      rows.push({ from: i, to: j });
+      i = j;
+    } else rows.push({ at: i++ });
+  }
+  return rows;
+}
 
 /** Undo: every change pushes the state it replaced (the marks, or for a picture the marks and its turn). */
 export type History<T = Mark[]> = { past: T[]; now: T };
@@ -317,6 +348,7 @@ export function markWhere(m: Mark): string {
   if (m.at) return where1(m.at);
   if (m.rect) return `area ${m.rect.map(Math.round).join(", ")}`;
   if (m.regions) return `${m.regions.length} ${m.regions.length === 1 ? "area" : "areas"}`;
+  if (m.kind === "pen") return `${m.color ?? "accent"}, ${m.size ?? PEN_SIZE}`;
   if (m.points) return `${m.points.length} points`;
   return "";
 }

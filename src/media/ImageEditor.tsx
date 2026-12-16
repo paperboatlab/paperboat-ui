@@ -98,6 +98,7 @@ export function ImageEditor({
         type: out,
         quality: 0.92,
         scale: markScaleFor("freehand", dim),
+        edge: false, // a picture has no window behind a stroke
         under: (g, c) => {
           g.save();
           g.translate(-c[0], -c[1]);

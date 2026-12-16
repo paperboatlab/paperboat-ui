@@ -87,6 +87,7 @@ test("marksModel.ts's lengths are annotate.css's", () => {
     penSmall: "--mark-pen-small",
     penMedium: "--mark-pen-medium",
     penLarge: "--mark-pen-large",
+    penEdge: "--mark-pen-edge",
   };
   for (const [k, name] of Object.entries(css))
     assert.equal(MARK_METRICS[k as keyof typeof MARK_METRICS], px(marks.get(name)!), `${k} is ${name}`);

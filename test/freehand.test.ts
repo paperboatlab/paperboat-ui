@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { arrowSvg, marksSvg, penSvg, penWidth } from "../src/annotate/marksModel.ts";
 import {
-  PEN,
+  PEN_SIZE,
   TOOLS,
   canMove,
   commit,
@@ -22,6 +22,7 @@ import {
   toolHint,
   undo,
   type Gesture,
+  type Pen,
   type Tool,
 } from "../src/annotate/editor.ts";
 import { simplify, strokePoints } from "../src/annotate/pen.ts";
@@ -31,6 +32,7 @@ import { parseScene, sceneFromText, sceneToml, type Mark } from "../src/annotate
 import { shotScene, shotSceneToml } from "../src/annotate/screenshotModel.ts";
 import { turnBox, turnMark, turnPoint } from "../src/annotate/turn.ts";
 
+const PEN: Pen = { color: "#4e62d9", size: PEN_SIZE };
 const parts: Suggestion[] = [{ anchor: { label: "Files" }, rect: [0, 56, 250, 830], tag: "section" }];
 const g = (o: Partial<Gesture> = {}): Gesture => ({
   parts: [],
@@ -147,23 +149,27 @@ test("a screenshot's parts mode places marks as before, through the same call", 
   const first = place("parts", [], "arrow", [[1000, 800]], g({ parts }));
   assert.deepEqual(first.arrowFrom, [1000, 800], "an arrow still takes two clicks");
   assert.equal(canMove("parts"), false);
+  assert.equal(canMove("parts", "box"), false, "a screenshot's marks stay on their parts");
+  assert.equal(canMove("parts", "pen"), true, "but a pen stroke is dragged");
   assert.equal(canMove("freehand"), true);
 });
 
-test("the pen: one stroke is one mark, smoothed to a few points, with its size and colour only when not the default", () => {
+test("the pen: one stroke is one mark, smoothed to a few points, with its colour and its size when not the medium", () => {
   const long = Array.from({ length: 600 }, (_, i): Point => [i, 100 + 20 * Math.sin(i / 40) + (i % 2 ? 0.3 : -0.3)]);
   const r = place("freehand", [], "pen", long, g());
   assert.equal(r.marks.length, 1);
   assert.equal(r.marks[0].kind, "pen");
   assert.ok((r.marks[0].points?.length ?? 99) < 40, `a long stroke stays small: ${r.marks[0].points?.length} points`);
-  assert.equal(r.select, 0);
-  assert.ok(!("color" in r.marks[0]) && !("size" in r.marks[0]));
-  const red = place("parts", r.marks, "pen", long.slice(0, 50), g({ pen: { color: "red", size: "large" } }));
-  assert.equal(red.marks[1].color, "red");
+  assert.equal(r.select, -1, "a new stroke is not selected: the pen's colour and size are for the next one");
+  assert.equal(r.marks[0].color, PEN.color, "the colour as picked is written");
+  assert.ok(!("size" in r.marks[0]), "the medium is the default");
+  const red = place("parts", r.marks, "pen", long.slice(0, 50), g({ pen: { color: "#d92d20", size: "large" } }));
+  assert.equal(red.marks[1].color, "#d92d20");
   assert.equal(red.marks[1].size, "large");
   const dot = place("freehand", [], "pen", click([40, 40]), g());
   assert.deepEqual(dot.marks[0].points, [[40, 40]]);
-  assert.equal(markWhere(r.marks[0]), `${r.marks[0].points?.length} points`);
+  assert.equal(markWhere(r.marks[0]), "#4e62d9, medium");
+  assert.equal(markWhere(red.marks[1]), "#d92d20, large");
 });
 
 test("the pen's points: a straight line is two, a corner stays, the ends are kept", () => {
@@ -210,7 +216,7 @@ test("the pen's curve: a dot, a line, curves through the midpoints; a hand-drawn
     ),
     "M0 0Q10 10 15 5L20 0",
   );
-  assert.match(penSvg([[0, 0]], { size: "large", scale: 1 }), /stroke-width="8"/);
+  assert.match(penSvg([[0, 0]], { size: "large", scale: 1 }), /class="mark-pen"[^>]* stroke-width="8"/);
   assert.equal(penWidth("small", 2), 4);
   const svg = marksSvg(
     [100, 100],
@@ -221,13 +227,17 @@ test("the pen's curve: a dot, a line, curves through the midpoints; a hand-drawn
           [1, 1],
           [50, 50],
         ],
-        color: "red",
+        color: "#d92d20",
         size: "small",
       },
     ],
   );
-  assert.match(svg, /<path class="mark-pen" data-color="red" d="M1 1L50 50" stroke-width="2.5"\/>/);
-  assert.doesNotMatch(svg, /#[0-9a-f]{6}\b/i, "the paint is annotate.css's");
+  assert.match(
+    svg,
+    /<path class="mark-pen" data-tone="mid" style="stroke:#d92d20" d="M1 1L50 50" stroke-width="2.5"\/>/,
+  );
+  assert.match(svg, /<path class="mark-pen-edge" d="M1 1L50 50" stroke-width="6"\/>/, "2.5 and 1.75 each side");
+  assert.doesNotMatch(marksSvg([100, 100], [{ kind: "pen", points: [[1, 1]] }], { edge: false }), /mark-pen-edge/);
   // the arrow's smooth line is the curve, stopping at its head's base, the head along the last part of the path
   const pts: [number, number][] = [
     [0, 0],
@@ -259,7 +269,7 @@ test("a pen mark goes through the scene file and back, and old scenes read and w
         [30.5, 40],
         [60, 5],
       ],
-      color: "teal",
+      color: "#2a9d8f",
       size: "large",
     },
     { kind: "pen", points: [[7, 7]] },
@@ -267,7 +277,7 @@ test("a pen mark goes through the scene file and back, and old scenes read and w
   ];
   const scene = shotScene({ app: "malachite", name: "p", size: [200, 100], themes: ["light"], marks });
   const text = shotSceneToml(scene);
-  assert.match(text, /kind = "pen"\npoints = \[\[1, 2\], \[30.5, 40\], \[60, 5\]\]\ncolor = "teal"\nsize = "large"/);
+  assert.match(text, /kind = "pen"\npoints = \[\[1, 2\], \[30.5, 40\], \[60, 5\]\]\ncolor = "#2a9d8f"\nsize = "large"/);
   assert.deepEqual(JSON.parse(JSON.stringify(sceneFromText(text, "p.scene.toml").marks)), marks);
   assert.equal(sceneToml(sceneFromText(text)), sceneToml(scene), "written the same again");
   const drawn = placeMarks(scene, new Map());
@@ -278,7 +288,7 @@ test("a pen mark goes through the scene file and back, and old scenes read and w
       [30.5, 40],
       [60, 5],
     ],
-    color: "teal",
+    color: "#2a9d8f",
     size: "large",
   });
   assert.deepEqual(drawn[1].drawn, { kind: "pen", points: [[7, 7]] });
@@ -289,6 +299,10 @@ test("a pen mark goes through the scene file and back, and old scenes read and w
     { kind: "pen" },
     { kind: "pen", points: [] },
     { kind: "pen", points: [[1, 2]], color: "pink" },
+    { kind: "pen", points: [[1, 2]], color: "red" },
+    { kind: "pen", points: [[1, 2]], color: "#12345" },
+    { kind: "pen", points: [[1, 2]], color: "#12345g" },
+    { kind: "pen", points: [[1, 2]], color: "4e62d9" },
     { kind: "pen", points: [[1, 2]], size: "huge" },
   ])
     assert.throws(() => parseScene({ name: "a", raw: "a-{theme}.webp", marks: [bad] }), /mark 1 \(pen\)/);
