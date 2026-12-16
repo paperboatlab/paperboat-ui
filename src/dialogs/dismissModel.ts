@@ -8,6 +8,10 @@ export type DismissLayer = {
   outside: boolean;
   /** Close on Escape. */
   escape: boolean;
+  /** Which presses outside close it; another leaves it and goes on to the layers under it. Default: every one. */
+  counts?: (target: EventTarget | null) => boolean;
+  /** A window that stays over a surface opened before or after it (`under`), and takes Escape first. */
+  over?: boolean;
   close: (reason: "outside" | "escape") => void;
 };
 
@@ -20,7 +24,19 @@ export type DismissOptions = {
   escape?: boolean;
   /** The control that opens the surface: a press on it is left to that control. */
   triggerRef?: { current: HTMLElement | null };
+  /** Which presses outside close it (the file preview: only those on the main view). Default: every one. */
+  counts?: (target: EventTarget | null) => boolean;
+  /** Stays over the surfaces marked `under`, whichever opened first. */
+  over?: boolean;
+  /** Opens beneath an `over` window already there (a file list beside the file preview). */
+  under?: boolean;
 };
+
+/** Where a new layer goes: on top, but an `under` one below an `over` window. */
+export function layerAt(open: readonly DismissLayer[], under: boolean): number {
+  const over = under ? open.findIndex((l) => l.over) : -1;
+  return over < 0 ? open.length : over;
+}
 
 /**
  * The layers an outside press closes, topmost first. Scanning stops at the surface the
@@ -38,6 +54,7 @@ export function dismissOnPress(open: readonly DismissLayer[], target: EventTarge
   for (let i = open.length - 1; i >= 0; i--) {
     const layer = open[i];
     if (layer.contains(target) || layer.trigger?.(target)) break;
+    if (layer.counts && !layer.counts(target)) continue;
     if (!layer.outside) break;
     closing.push(i);
   }

@@ -363,7 +363,7 @@
    class is fp-, so an app's own rules (a .out, a .step) never reach it. */
 .fp-wrap { position: relative; margin: 0 8px 8px; }
 .fp-canvas {
-  position: relative; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md);
+  position: relative; box-sizing: content-box; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md);
   background: var(--surface-panel); background-image: radial-gradient(var(--dots) 1px, transparent 1px);
   background-size: 16px 16px; cursor: grab; touch-action: none;
 }

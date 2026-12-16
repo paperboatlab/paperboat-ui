@@ -7,9 +7,8 @@ import { FilesHeadKeys } from "../files/FilesHead.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
-import { MARK_DATA } from "../icons/marks.ts";
+import { TileMark } from "../icons/TileMark.tsx";
 import { Search, type SearchItem } from "../commands/Search.tsx";
-import { markAt } from "./morph.ts";
 import type { SwitchItem } from "./switch.ts";
 
 /**
@@ -34,7 +33,8 @@ export function focusFiles(root: ParentNode = document, frames = 12, from = docu
 /**
  * The workspace's files as a card over the bay, for an app without a Files panel (the well's Files key, Show files).
  * Render it inside the bay. While it is open it sets `--hub-fly-w` on the bay, so the canvas tools step past it, and
- * tells a Notch there to measure again (`pb:avoid`): put `.hub-fly` in the Notch's `avoid`. Picking a file closes it.
+ * tells a Notch there to measure again (`pb:avoid`): put `.hub-fly` in the Notch's `avoid`. Picking a file closes it,
+ * unless `onOpen` says it shows in a window over the view.
  */
 export function HubFiles({
   open,
@@ -56,8 +56,9 @@ export function HubFiles({
   name: string;
   /** The file open now. */
   active?: string;
-  /** A file picked: open it here or in its app (`openAnywhere`). */
-  onOpen: (path: string) => void;
+  /** A file picked: open it here or in its app (`openAnywhere`). Return true when it shows in a window over the view
+   *  (`useFilePreview`'s `open`): the card then stays open, with the focus. */
+  onOpen: (path: string) => unknown;
   /** The app's menu on its rows (FileTree's `menu`, with the chosen rows): Make a package from these…. */
   menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
   /** Several rows chosen (FileTree's `onSelect`): given, the card chooses them with Shift and Ctrl or Cmd. */
@@ -79,7 +80,7 @@ export function HubFiles({
     onClose();
     if (back) key.current?.focus();
   };
-  useDismiss(card, (why) => close(why === "escape"), { enabled: open, triggerRef: key });
+  useDismiss(card, (why) => close(why === "escape"), { enabled: open, triggerRef: key, under: true });
 
   useEffect(() => {
     if (!open) return;
@@ -145,23 +146,15 @@ export function HubFiles({
           onSelect={onSelect}
           actions={{
             onOpen: (e) => {
-              if (e.kind === "file") {
-                close(true);
-                onOpen(e.path);
-              }
+              if (e.kind === "file" && onOpen(e.path) !== true) close(true);
             },
           }}
         />
       )}
-      <p className="hub-fly-foot">↑ ↓ · ← up · Enter opens it in its app · Esc</p>
+      <p className="hub-fly-foot">↑ ↓ · ← up · Enter opens it · Esc</p>
     </aside>
   );
 }
-
-const Mark = ({ app, url }: { app?: string; url?: string }) => {
-  const src = app ? (MARK_DATA[app] ?? (url ? markAt(url, app) : null)) : null;
-  return src ? <img className="switch-mark" src={src} alt="" draggable={false} /> : <Icon name="file" />;
-};
 
 /** What an empty Switch app… says: why there is nothing (no other app on this workspace yet; an example keeps no recent
  *  files) and how something comes (QA of Morph mode, E5: it said "Nothing matches “”"). */
@@ -199,7 +192,7 @@ export function AppSwitcher({
       ? {
           id: `app:${it.app}`,
           group: "Running",
-          glyph: <Mark app={it.app} url={it.url} />,
+          glyph: <TileMark app={it.app} url={it.url} />,
           label: label(it.app),
           detail: it.file,
           run: () => onApp(it),
@@ -207,7 +200,7 @@ export function AppSwitcher({
       : {
           id: `file:${it.path}`,
           group: "Recent",
-          glyph: <Mark app={it.app} />,
+          glyph: <TileMark app={it.app} />,
           label: it.path.split("/").pop()!,
           detail: [it.path.includes("/") ? it.path : "", label(it.app)].filter(Boolean).join(" · "),
           run: () => onFile(it.path, { explicit: true }),

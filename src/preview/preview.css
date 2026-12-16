@@ -1,0 +1,32 @@
+/* The floating file preview (FilePreview.tsx): a window over the main view, under the dialogs, with no scrim. */
+.pb-preview {
+  container-type: inline-size; position: fixed; z-index: var(--z-float); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-xl); background: var(--surface-panel);
+  box-shadow: var(--shadow-2);
+}
+.pb-preview:focus { outline: none; }
+.pb-preview:focus-visible { outline: 2px solid var(--focus); }
+.pb-preview > .dialog-head { flex: none; min-height: 42px; padding: 0 var(--space-2); border-bottom: 1px solid var(--line); }
+.pb-preview > .dialog-head h2 {
+  font: 500 var(--size-sm) var(--font-mono); letter-spacing: 0; min-width: 4ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pb-preview > .dialog-head > :not(h2, .pb-preview-kind) { flex: none; }
+.pb-preview > .dialog-head > .grow { flex: 1 1 0; }
+.pb-preview-icon { display: inline-flex; }
+.pb-preview-kind { min-width: 0; flex-shrink: 1000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--size-sm); color: var(--text-muted); }
+.pb-open-in { white-space: nowrap; }
+.pb-preview-words { flex: none; margin: 0; padding: var(--space-2); border-bottom: 1px solid var(--line); font-size: var(--size-sm); color: var(--text-muted); }
+.pb-preview-text { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pb-preview-text .pb-editor { flex: 1; min-height: 0; }
+.pb-preview-flow { flex: 1; min-height: 0; overflow: auto; padding: 20px 28px; }
+.pb-preview-pic { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 16px; background: var(--surface-sunken); }
+.pb-preview-pic img { max-width: 100%; max-height: 100%; border-radius: 6px; }
+.pb-preview-none { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; font-size: var(--size-sm); color: var(--text-muted); }
+.pb-preview-none b { color: var(--text); font-weight: 600; }
+/* narrow: the kind goes (the window's name still says it), and narrower the key takes a line of its own */
+@container (max-width: 420px) { .pb-preview-kind { display: none; } }
+@container (max-width: 340px) {
+  .pb-preview > .dialog-head { flex-wrap: wrap; row-gap: 6px; padding-block: 6px; }
+  .pb-preview > .dialog-head > .pb-open-in { order: 1; flex: 1 0 100%; justify-content: center; }
+}
+.pb-preview-said { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
