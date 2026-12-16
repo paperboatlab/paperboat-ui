@@ -1,4 +1,4 @@
-// Screenshot and annotate, the same in every app (design hub: "Annotating inside the apps"): Alt S, or Ctrl K, asks
+// Screenshot and annotate, the same in every app (design hub: "Annotating inside the apps"): the View menu, or Ctrl K, asks
 // what to capture (the window, a panel or a region; light, dark or both; the window's size or the docs' 1440 × 900),
 // the browser captures this tab, and the capture opens in a window over the dimmed app with the kit's marks on the
 // app's parts. Copy puts a PNG on the clipboard; Save… writes the images and the scene file (Shots' format) into the
@@ -112,15 +112,13 @@ const asKept = (marks: readonly Mark[]) => JSON.stringify(marks);
 const twoFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 const sizeWords = ([w, h]: [number, number]) => `${w} × ${h}`;
 
-/** The capture dialog: what, which theme, what size, what to leave out. Alt S again skips it with these choices. */
+/** The capture dialog: what, which theme, what size, what to leave out, the last choices filled in. */
 function CaptureDialog({
-  app,
   start,
   asks,
   onCapture,
   onClose,
 }: {
-  app: App;
   start: ShotOptions;
   asks: boolean;
   onCapture: (o: ShotOptions) => void;
@@ -133,10 +131,8 @@ function CaptureDialog({
   return (
     <Dialog
       title="Screenshot"
-      tags={[APP_NAMES[app]]}
       className="shot-ask"
       onClose={onClose}
-      foot={`${describeKeys("Alt S")} again skips this and uses these choices`}
       actions={
         <>
           {/* biome-ignore lint/a11y/noAutofocus: Enter captures, as its key says; the focus on × made Enter close it */}
@@ -437,7 +433,7 @@ function SaveDialog({
 }
 
 /**
- * Screenshot and annotate for an app: `commands` go in the app's registry (Alt S, the clipboard, Retake), `element`
+ * Screenshot and annotate for an app: `commands` go in the app's registry (annotate, the clipboard, Retake), `element`
  * in its tree. Sets `window.paperboatScenes` (the scene runner Shots calls in the page).
  */
 export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; element: ReactNode } {
@@ -522,10 +518,9 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
   );
 
   const annotate = useCallback(() => {
-    if (shotRef.current && open) return;
-    if (choices) void begin(choices);
-    else setAsking(true);
-  }, [choices, begin, open]);
+    if (shotRef.current && open) return; // the window is open already
+    setAsking(true);
+  }, [open]);
 
   const retake = useCallback(async () => {
     const s = shotRef.current;
@@ -711,7 +706,6 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     <>
       {asking && (
         <CaptureDialog
-          app={app}
           start={choices ?? shotDefaults(showingTheme())}
           asks={o.asks ?? (typeof window === "undefined" || !(window as { paperboatShell?: unknown }).paperboatShell)}
           onCapture={(c) => void begin(c)}
@@ -742,7 +736,6 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       {trouble && !capturing && (
         <Dialog
           title="Screenshot and annotate"
-          tags={[APP_NAMES[app]]}
           onClose={() => setTrouble(null)}
           foot={trouble.refused ? "A capture with no prompt: shots run <scene> (Shots, headless)" : undefined}
           actions={
@@ -792,7 +785,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       {shot && open && frame && !capturing && (
         <Dialog
           title="Screenshot and annotate"
-          tags={[APP_NAMES[app], sizeWords(shot.captured.size)]}
+          tags={[sizeWords(shot.captured.size)]}
           className="shot-window"
           wait={!!saving}
           onClose={() => discard.leave(() => setOpen(false))}

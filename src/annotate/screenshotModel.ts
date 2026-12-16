@@ -1,18 +1,13 @@
-// Screenshot and annotate's pure half (Screenshot.tsx draws it): the kit's commands and their key (Alt S), what the
-// capture dialog asks, the files Save writes into the open folder, and the scene file it writes beside them, in Shots'
-// format (scene.ts) so `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
-import type { Chord, Command } from "../commands/commands.ts";
-import { describe as describeKeys } from "../commands/keys.ts";
+// Screenshot and annotate's pure half (Screenshot.tsx draws it): the kit's commands, what the capture dialog asks, the
+// files Save writes into the open folder, and the scene file it writes beside them, in Shots' format (scene.ts) so
+// `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
+import type { Command } from "../commands/commands.ts";
 import type { Anchor } from "./anchor.ts";
 import { SHOTS_DIR } from "./shotRule.js";
 import { parseScene, sceneToml, type App, type Mark, type Open, type Scene, type Step, type Theme } from "./scene.ts";
 
-/** Alt S (Option S on a Mac: the kit reads Alt keys by their place), free in every app; in the editor with Helix
- *  keys, Helix keeps it (its own Alt S) and the command is in Ctrl K. */
-export const SCREENSHOT_CHORD: Chord = { key: "s", alt: true };
-
-/** The kit's three screenshot commands, in `menu` (View): Screenshot and annotate… (Alt S), the window straight to the
- *  clipboard, and Retake, greyed with its reason until there is a screenshot to retake. */
+/** The kit's three screenshot commands, in `menu` (View) and with no key: Screenshot and annotate…, the window straight
+ *  to the clipboard, and Retake, greyed with its reason until there is a screenshot to retake. */
 export function screenshotCommands({
   menu = "view",
   group = "screenshot",
@@ -35,8 +30,6 @@ export function screenshotCommands({
       label: "Screenshot and annotate…",
       menu,
       group,
-      shortcut: "Alt S",
-      chord: SCREENSHOT_CHORD,
       icon: "crop",
       run: onAnnotate,
     },
@@ -56,7 +49,7 @@ export function screenshotCommands({
       menu,
       group,
       enabled: canRetake,
-      why: `Take a screenshot first (${describeKeys("Alt S")})`,
+      why: "Take a screenshot first",
       run: onRetake,
     },
   ];
@@ -168,7 +161,7 @@ export function shotScene({
 
 /** The scene file's text (Shots' writer: fixed key order, anchors inline). */
 export const shotSceneToml = (s: Scene) =>
-  `# Saved by Screenshot and annotate (Alt S). Shots reads it as it is.\n${sceneToml(s)}`;
+  `# Saved by Screenshot and annotate. Shots reads it as it is.\n${sceneToml(s)}`;
 
 /** An anchor's short name for the part under the pointer: the help id, the label, else the text. */
 export const partName = (a: Anchor): string =>

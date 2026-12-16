@@ -4,9 +4,9 @@ import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { test } from "node:test";
 import { sceneFromText } from "../src/annotate/core.ts";
-import { ALT, MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
-// Screenshot and annotate in Chromium, end to end (demo/screenshot.tsx): Alt S, Light and dark, Capture (the browser's
+// Screenshot and annotate in Chromium, end to end (demo/screenshot.tsx): the command, Light and dark, Capture (the browser's
 // own tab capture, granted here by --auto-select-tab-capture-source-by-title as a user's Allow would), then in the
 // annotate window N and a click on Files puts number 1 on that part; Ctrl S saves the light and dark WebP and the
 // scene file, the marks painted in Julix's accent, the scene Shots' with the mark on the part's help id. Retake with
@@ -14,7 +14,7 @@ import { ALT, MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 // Chromium is installed (CHROME names one).
 const TITLE = "Screenshot test";
 
-test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' scene; Retake keeps it on its part", {
+test("capture both themes, a number on Files, Save: two WebP and Shots' scene; Retake keeps it on its part", {
   skip: NO_CHROMIUM,
   timeout: 180_000,
 }, async () => {
@@ -88,8 +88,8 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
       `(() => { const r = document.querySelector('[data-help="files"]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`,
     );
 
-    // Alt S: the dialog; Light and dark; Capture
-    await key("s", ALT);
+    // Screenshot and annotate…: the dialog; Light and dark; Capture
+    await press("header button", "Screenshot and annotate");
     await until("the capture dialog", `!!document.querySelector('[role=dialog][aria-label="Screenshot"]')`);
     await choose("Light and dark");
     await snap("1-capture-dialog");
@@ -98,9 +98,9 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     assert.equal(await ev("document.documentElement.dataset.theme"), "light", "the window back in its theme");
     // the size the capture had (a tab being shared can lose a pixel row to the browser's own bar)
     const tags = await ev<string[]>(`[...${win}.querySelectorAll(".dialog-head .tag")].map((t) => t.textContent)`);
-    assert.equal(tags[0], "Julix");
-    const size = (tags[1] ?? "").split(" × ").map(Number) as [number, number];
-    assert.ok(size[0] === 1280 && size[1] > 500 && size[1] <= 720, `the window's size: ${tags[1]}`);
+    assert.equal(tags.length, 1, "the size, and no app name");
+    const size = (tags[0] ?? "").split(" × ").map(Number) as [number, number];
+    assert.ok(size[0] === 1280 && size[1] > 500 && size[1] <= 720, `the window's size: ${tags[0]}`);
     assert.equal(await ev<number>(`${win}.querySelectorAll(".shot-aside [role=radio]").length`), 2, "Light and Dark");
 
     // N, then a click near Files' top-right corner: the number on that part, at its corner

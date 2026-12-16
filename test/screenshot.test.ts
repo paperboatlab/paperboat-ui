@@ -1,8 +1,8 @@
 // Screenshot and annotate (src/annotate/Screenshot.tsx, screenshotModel.ts; design hub "Annotating inside the apps"), driven
-// in jsdom with a stand-in for the browser's capture: Alt S (Option S on a Mac) asks what to capture, light, dark or
-// both, the window's size or the docs'; the capture opens the annotate window over the app; Alt S again skips the
-// dialog; a refused prompt says so with Try again; Save… is greyed without an open folder and lists what it writes;
-// Retake waits for a first screenshot. Alt S is the kit's in keys.json and stays Helix's inside a Helix editor.
+// in jsdom with a stand-in for the browser's capture: Screenshot and annotate… asks what to capture, light, dark or
+// both, the window's size or the docs'; the capture opens the annotate window over the app; it asks again every time,
+// with the last choices; a refused prompt says so with Try again; Save… is greyed without an open folder and lists what
+// it writes; Retake asks nothing, and waits for a first screenshot. It has no key.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -37,8 +37,8 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/screenshot-te
 await build({
   stdin: {
     contents: [
-      'export { useScreenshot, screenshotCommands, defaultName, freeName, shotScene, shotSceneToml, shotFiles, resizeWindow, SCREENSHOT_CHORD } from "./src/annotate/index.ts";',
-      'export { useShortcuts, chordMatches, describe, isEnabled } from "./src/commands/commands.ts";',
+      'export { useScreenshot, screenshotCommands, defaultName, freeName, shotScene, shotSceneToml, shotFiles, resizeWindow } from "./src/annotate/index.ts";',
+      'export { useShortcuts, isEnabled } from "./src/commands/commands.ts";',
       'export { sceneFromText } from "./src/annotate/core.ts";',
     ].join("\n"),
     resolveDir: path.join(import.meta.dirname, ".."),
@@ -70,7 +70,7 @@ async function app(o: Record<string, unknown>) {
   function App() {
     const shot = kit.useScreenshot({ app: "julix", notify: (t: unknown) => told.push(t), ...o });
     seen.hook = shot;
-    kit.useShortcuts(shot.commands);
+    kit.useShortcuts([...shot.commands, ...((o.keys as never[]) ?? [])]);
     return h("div", null, h("section", { "aria-label": "Files", "data-help": "files" }, "Files"), shot.element);
   }
   await act(async () => root.render(h(App)));
@@ -111,41 +111,33 @@ function source() {
   };
 }
 
-test("the commands: Screenshot and annotate… on Alt S (Option S on a Mac), the clipboard, Retake greyed with why", () => {
+test("the commands: Screenshot and annotate…, the clipboard, Retake greyed with why, and no key on any", () => {
   const cmds = kit.screenshotCommands({ onAnnotate() {}, onCopy() {}, onRetake() {} });
   assert.deepEqual(
     cmds.map((c: { label: string }) => c.label),
     ["Screenshot and annotate…", "Screenshot the window to the clipboard", "Retake the last screenshot"],
   );
   assert.ok(cmds.every((c: { from?: string }) => c.from === "kit"));
-  assert.equal(kit.describe(cmds[0].chord), "Alt S");
-  assert.equal(kit.describe(cmds[0].chord, true), "Option S");
-  assert.equal(cmds[0].shortcut, "Alt S");
-  const key = (k: Record<string, unknown>) => ({ ctrlKey: false, metaKey: false, shiftKey: false, ...k });
-  assert.ok(kit.chordMatches(kit.SCREENSHOT_CHORD, key({ key: "s", code: "KeyS", altKey: true })));
-  assert.ok(kit.chordMatches(kit.SCREENSHOT_CHORD, key({ key: "ß", code: "KeyS", altKey: true })), "Option S");
+  assert.ok(cmds.every((c: { chord?: unknown; shortcut?: unknown }) => !c.chord && !c.shortcut));
   assert.equal(kit.isEnabled(cmds[2]), false);
-  assert.match(cmds[2].why, /Take a screenshot first/);
+  assert.equal(cmds[2].why, "Take a screenshot first");
 });
 
-test("keys.json: Alt S is the kit's Screenshot and annotate…, and no other kit key", () => {
+test("keys.json: the kit's screenshot commands have no key", () => {
   const keys = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../docs/export/keys.json"), "utf8")).keys;
-  const alt = keys.filter((k: { keys: string }) => k.keys === "Alt S");
   assert.deepEqual(
-    alt.map((k: { command: string; from: string; mac: string }) => [k.command, k.from, k.mac]),
-    [["screenshot.annotate", "kit", "Option S"]],
+    keys.filter((k: { command?: string }) => k.command?.startsWith("screenshot.")),
+    [],
   );
 });
 
-test("Alt S asks what to capture; Capture takes both themes from one stream, then opens the annotate window", async () => {
+test("the command asks what to capture; Capture takes both themes from one stream, then opens the annotate window", async () => {
   const src = source();
   const a = await app({ source: src.open });
   try {
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", altKey: true, bubbles: true }));
-    });
+    await a.run("screenshot.annotate");
     const ask = a.dialog("Screenshot");
-    assert.ok(ask, "Alt S opens the capture dialog");
+    assert.ok(ask, "the capture dialog opens");
     const words = ask?.textContent ?? "";
     for (const want of [
       "The window",
@@ -158,9 +150,9 @@ test("Alt S asks what to capture; Capture takes both themes from one stream, the
       "The docs', 1440 × 900",
       "Toasts, the pointer and this dialog",
       "Your browser asks first, every time",
-      "Alt S again skips this",
     ])
       assert.ok(words.includes(want), `the dialog says ${want}`);
+    assert.doesNotMatch(words, /skips|Alt S|Julix/, "no foot line about a key, no app name");
     await a.click(a.byText("Light and dark"));
     assert.match(ask?.textContent ?? "", /the window switches for a moment, then back/);
     await a.click(a.byText("Capture"));
@@ -169,10 +161,9 @@ test("Alt S asks what to capture; Capture takes both themes from one stream, the
     assert.equal(document.documentElement.dataset.theme, "light", "and back");
     const win = a.dialog("Screenshot and annotate");
     assert.ok(win, "the annotate window opens");
-    assert.match(
-      win?.querySelector(".dialog-head")?.textContent ?? "",
-      new RegExp(`Julix.*${innerWidth} × ${innerHeight}`),
-    );
+    const head = win?.querySelector(".dialog-head")?.textContent ?? "";
+    assert.match(head, new RegExp(`${innerWidth} × ${innerHeight}`));
+    assert.doesNotMatch(head, /Julix/, "no app name beside the title");
     const tools = [...(win?.querySelectorAll(".shot-tool") ?? [])].map((b) => b.textContent);
     assert.deepEqual(tools, [
       "SelectV",
@@ -193,12 +184,51 @@ test("Alt S asks what to capture; Capture takes both themes from one stream, the
     assert.equal(save.title, "Open a folder to save into");
     assert.ok(a.byText("Retake") && a.byText("Copy"), "Retake and Copy");
     assert.equal(kit.isEnabled(a.seen.hook?.commands.find((c) => c.id === "screenshot.retake")), true);
-
     await a.click(a.byText("Close"));
     assert.equal(a.dialog("Screenshot and annotate"), null);
+  } finally {
+    await a.unmount();
+  }
+});
+
+// paperboat-ui#478: the dialog opened once and never again, so the first choices were the only ones until a reload
+test("it asks every time, the last choices filled in, from New… too; Retake asks nothing", async () => {
+  const src = source();
+  const a = await app({ source: src.open });
+  const checked = () =>
+    [...(a.dialog("Screenshot")?.querySelectorAll("[role=radio][aria-checked=true]") ?? [])].map((b) =>
+      b.textContent?.trim().replace(/,.*/, ""),
+    );
+  try {
     await a.run("screenshot.annotate");
-    assert.equal(a.dialog("Screenshot"), null, "the second time, Alt S skips the dialog");
-    assert.equal(src.calls.length, 2, "and captures with the same choices");
+    assert.deepEqual(checked(), ["The window", "Light (as it is)", "The window's"]);
+    await a.click(a.byText("Light and dark"));
+    await a.click(a.byText("Capture"));
+    await a.click(a.byText("Close"));
+
+    await a.run("screenshot.annotate");
+    assert.ok(a.dialog("Screenshot"), "the dialog opens again");
+    assert.equal(src.calls.length, 1, "and nothing is captured before it is answered");
+    assert.deepEqual(checked(), ["The window", "Light and dark", "The window's"], "the last choices");
+    await a.click(a.byText("Dark"));
+    await a.click(a.byText("Capture"));
+    assert.deepEqual(src.frames.slice(2), ["dark"]);
+
+    await a.click(a.byText("Retake"));
+    assert.equal(a.dialog("Screenshot"), null, "Retake asks nothing");
+    assert.deepEqual(src.frames.slice(3), ["dark"], "and keeps the screenshot's choices");
+
+    await a.click(a.byText("New…"));
+    assert.ok(a.dialog("Screenshot"), "New… asks");
+    assert.deepEqual(checked(), ["The window", "Dark", "The window's"]);
+    // Enter still captures at once
+    await act(async () => {
+      a.dialog("Screenshot")
+        ?.querySelector(".shot-form")
+        ?.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    assert.equal(src.calls.length, 4);
     assert.ok(a.dialog("Screenshot and annotate"));
   } finally {
     await a.unmount();
@@ -473,7 +503,7 @@ test("the scene Save writes is Shots': the app on the open folder, its steps, th
   assert.equal(
     text,
     [
-      "# Saved by Screenshot and annotate (Alt S). Shots reads it as it is.",
+      "# Saved by Screenshot and annotate. Shots reads it as it is.",
       "version = 1",
       'app = "julix"',
       'name = "run-a-cell"',
@@ -512,34 +542,26 @@ test("the docs' size where the window can't be resized: says so, and nothing is 
   await assert.rejects(kit.resizeWindow([1440, 900]), /can't be resized to 1440 × 900/);
 });
 
-test("in a code editor with Helix keys, Alt S stays Helix's (it took the key); anywhere else it's the command", async () => {
+test("in a code editor, an Alt key the editor took is the editor's; anywhere else it's the command", async () => {
   const host = document.getElementById("r") as HTMLElement;
   const root = createRoot(host);
   let ran = 0;
   function App() {
-    kit.useShortcuts(
-      kit.screenshotCommands({
-        onAnnotate: () => {
-          ran++;
-        },
-        onCopy() {},
-        onRetake() {},
-      }),
-    );
+    kit.useShortcuts([{ id: "board", label: "Board", chord: { key: "b", alt: true }, run: () => void ran++ }]);
     return h("div", { className: "cm-editor" }, h("div", { className: "cm-content", tabIndex: 0 }));
   }
   await act(async () => root.render(h(App)));
   try {
     const content = host.querySelector(".cm-content") as HTMLElement;
-    const helix = (e: Event) => e.preventDefault(); // Helix's Alt-s binding: CodeMirror prevents the default
+    const helix = (e: Event) => e.preventDefault(); // a Helix binding: CodeMirror prevents the default
     content.addEventListener("keydown", helix);
     const alt = () =>
-      new KeyboardEvent("keydown", { key: "s", code: "KeyS", altKey: true, bubbles: true, cancelable: true });
+      new KeyboardEvent("keydown", { key: "b", code: "KeyB", altKey: true, bubbles: true, cancelable: true });
     content.dispatchEvent(alt());
-    assert.equal(ran, 0, "Helix took it");
+    assert.equal(ran, 0, "the editor took it");
     content.removeEventListener("keydown", helix);
     content.dispatchEvent(alt());
-    assert.equal(ran, 1, "not bound in the editor (Standard keys, or Helix's insert mode): the command");
+    assert.equal(ran, 1, "not bound in the editor: the command");
     host.dispatchEvent(alt());
     assert.equal(ran, 2);
   } finally {
@@ -547,21 +569,24 @@ test("in a code editor with Helix keys, Alt S stays Helix's (it took the key); a
   }
 });
 
-test("picking a panel is a window over the app: its keys wait, Alt S takes no second capture behind it", async () => {
+test("picking a panel is a window over the app: the app's keys wait", async () => {
   const src = source();
-  const a = await app({ source: src.open });
-  const altS = () =>
+  let ran = 0;
+  const keys = [{ id: "x", label: "X", chord: { key: "b", ctrl: true }, run: () => void ran++ }];
+  const a = await app({ source: src.open, keys });
+  const ctrlB = () =>
     act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", altKey: true, bubbles: true }));
-      await new Promise((r) => setTimeout(r, 400));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "b", code: "KeyB", ctrlKey: true, bubbles: true }));
     });
   try {
-    await altS();
+    await ctrlB();
+    assert.equal(ran, 1);
+    await a.run("screenshot.annotate");
     await a.click(a.byText("A panel"));
     await a.click(a.byText("Capture"));
     assert.ok(a.host.querySelector(".shot-picker"), "picking");
-    await altS();
-    assert.equal(src.calls.length, 1, "one capture");
+    await ctrlB();
+    assert.equal(ran, 1, "nothing behind it");
   } finally {
     await a.unmount();
   }

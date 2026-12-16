@@ -31,6 +31,13 @@ function App() {
     },
   });
   useShortcuts(shot.commands);
-  return <>{shot.element}</>;
+  return (
+    <>
+      <button type="button" className="key" id="shoot" onClick={() => shot.commands[0].run()}>
+        Screenshot and annotate…
+      </button>
+      {shot.element}
+    </>
+  );
 }
 createRoot(document.getElementById("root")!).render(<App />);
