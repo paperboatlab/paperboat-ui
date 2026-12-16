@@ -573,3 +573,49 @@ test("a damaged entry is never read through a link out of the folder", () => {
   f.done();
   outside.done();
 });
+
+test("purge: an empty id names no entry and empties nothing; only no id means the whole trash", () => {
+  const f = folder({ "a.jl": "a", "b.jl": "b" });
+  f.trash.put("a.jl");
+  f.trash.put("b.jl");
+  assert.deepEqual(
+    reason(() => f.trash.purge("")),
+    ["trash-gone", "that entry isn't in the trash any more", 410],
+  );
+  assert.deepEqual(
+    reason(() => f.trash.restore("")),
+    ["trash-gone", "that entry isn't in the trash any more", 410],
+  );
+  assert.equal(f.trash.list().length, 2);
+  assert.equal(f.trash.purge().length, 2);
+  assert.deepEqual(f.trash.list(), []);
+  f.done();
+});
+
+test("a hub's trash stays out of the hub's history, log and out without being asked; its views go and come back", () => {
+  const files = {
+    ".malachite/history/h": "h",
+    ".malachite/log/l": "l",
+    ".malachite/out/o": "o",
+    ".malachite/views/v": "v",
+    "a.jl": "a",
+  };
+  // as Julix opens a hub (no keepOut), and as Malachite does (the same folders named too)
+  for (const keepOut of [undefined, [".malachite/history", ".malachite/log", ".malachite/out"]]) {
+    const f = folder(files),
+      hub = new FolderTrash({ root: f.root, dir: path.join(f.root, ".malachite/trash"), keepOut });
+    const out = /is in a folder the trash stays out of$/;
+    for (const rel of [".malachite/history", ".malachite/history/h", ".malachite/log/l", "x/../.malachite/out/o"]) {
+      assert.throws(() => hub.put(rel), out, rel);
+      assert.throws(() => hub.move("a.jl", rel), TrashError, rel);
+    }
+    const { id } = hub.put("a.jl");
+    assert.throws(() => hub.restore(id, ".malachite/log/a.jl"), out);
+    hub.restore(hub.put(".malachite/views/v").id);
+    assert.equal(f.read(".malachite/views/v"), "v");
+    assert.equal(f.read(".malachite/history/h"), "h");
+    // a plain folder's trash has nothing of the sort
+    f.trash.put(".malachite/out/o");
+    f.done();
+  }
+});

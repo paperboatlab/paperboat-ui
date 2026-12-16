@@ -56,7 +56,9 @@ tarball without the rest of the kit copies what they import too (each with its `
   delete forever, clearing old entries (`FolderTrash`), and the disk check that undo in Files relies on (`stampOf`,
   `moveChecked`, `FolderTrash.move`; a refusal is a `TrashError` with its reason and HTTP status). It never reaches
   outside its folder: symlinks are resolved, a path into the trash itself is refused, restore moves only what was
-  trashed, and an entry whose `trashed.json` names a path outside it is refused.
+  trashed, and an entry whose `trashed.json` names a path outside it is refused. `purge()` empties the trash and
+  `purge(id)` deletes one entry: an empty id is refused, never the whole trash. A hub's trash (a `dir` of
+  `.malachite/trash`) stays out of `.malachite/history`, `log` and `out` in every app; `keepOut` names what else.
 - `@paperboatlab/ui/write-server`: a file saved whole (`writeWhole`; `writeNew` for one that isn't there yet): into
   a temporary file beside it, then renamed, so a save that fails leaves the file as it was and nothing beside it. A
   read-only file is refused (`checkWritable` asks first), one replaced keeps its mode, and a `WriteError` says why in

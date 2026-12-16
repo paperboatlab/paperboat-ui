@@ -138,6 +138,10 @@ function sameFile(a, b) {
 // HFS+ reads past these: ".g<U+200C>it" is ".git" there
 const IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
 
+/** What a hub keeps for itself beside its trash: no app's Delete, Restore or move goes there. Its views are the
+ *  user's, and go to the trash and back. */
+const HUB_OWN = ["history", "log", "out"];
+
 /** Whether a part of a path is Git's own folder, however Windows or macOS would read it: any case, the short name
  *  `git~1`, dots and spaces after it, an NTFS stream (`.git::$INDEX_ALLOCATION`), characters HFS+ ignores.
  *  @param {string} part */
@@ -264,6 +268,10 @@ export class FolderTrash {
     this.dir = path.resolve(dir);
     this.actor = actor;
     this.keepOut = keepOut.map((d) => path.resolve(this.root, d));
+    // a hub's trash (`.malachite/trash`), whichever app holds it
+    const beside = path.dirname(this.dir);
+    if (path.basename(this.dir) === "trash" && path.basename(beside) === ".malachite")
+      this.keepOut.push(...HUB_OWN.map((d) => path.join(beside, d)));
     /** Paths of entries this trash removed, so a later refusal can name them. @type {Map<string, string>} */
     this.known = new Map();
   }
@@ -496,11 +504,13 @@ export class FolderTrash {
     return { path: dest, expect: /** @type {Stamp} */ (stampOf(abs)) };
   }
 
-  /** Gone for good: one entry, or (no id) the whole trash. Returns what went. @param {string} [id] */
+  /** Gone for good: one entry, or (no id) the whole trash. Returns what went. An empty id names no entry: it is
+   *  never the whole trash. @param {string} [id] */
   purge(id) {
     const all = this.list(),
-      gone = id ? all.filter((x) => x.id === id) : all;
-    if (id && !gone.length) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
+      one = id !== undefined,
+      gone = one ? all.filter((x) => x.id === id) : all;
+    if (one && !gone.length) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     for (const t of gone) {
       try {
         this.drop(t.id);
@@ -527,6 +537,6 @@ export class FolderTrash {
   label(id) {
     const at = this.entry(id),
       m = at ? this.meta(at) : null;
-    return typeof m?.path === "string" ? m.path : (this.known.get(id) ?? id);
+    return typeof m?.path === "string" ? m.path : (this.known.get(id) ?? (id || "that entry"));
   }
 }
