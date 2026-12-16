@@ -74,10 +74,11 @@ export function EditorTabs({
   const [at, setAt] = useState<{ id: string; x: number; y: number } | null>(null);
   const shown = () => strip.current?.querySelector('[aria-selected="true"]');
   // where the strip is scrolled to, as the user (or a reveal) left it. A strip made wider (focus mode collapsing the
-  // panels beside it) can't keep a scroll near its end: the browser pulls it back, and only the strip's resizing did
-  // that, so no scroll follows the user's wheel, key or touch; made narrow again, it goes back to what it was (julix#149)
+  // panels beside it) can't keep a scroll near its end: the browser pulls it back, and when the strip is narrow again
+  // it goes back to what it was (julix#149). The browser's pulling is told from the user's scroll by where it lands:
+  // at the end the strip has, or where the strip put it itself, it is not the user's; anywhere else it is.
   const want = useRef(0);
-  const touched = useRef({ at: 0, down: false });
+  const mine = useRef(-1); // where the strip last put its own scroll
 
   useLayoutEffect(() => {
     const s = strip.current;
@@ -89,27 +90,23 @@ export function EditorTabs({
     const s = strip.current;
     if (!s) return;
     const room = () => Math.max(0, s.scrollWidth - s.clientWidth);
-    const t = touched.current;
-    const touch = () => (t.at = performance.now());
-    const down = () => ((t.down = true), touch());
-    const up = () => ((t.down = false), touch());
     const scrolled = () => {
-      if (t.down || performance.now() - t.at < 300) want.current = s.scrollLeft;
+      const at = s.scrollLeft;
+      if (Math.abs(at - mine.current) <= 1) mine.current = -1;
+      else if (at < Math.min(want.current, room()) - 1 || at > want.current + 1) want.current = at;
     };
     const ro = new ResizeObserver(() => {
       const to = Math.min(want.current, room());
-      if (Math.abs(s.scrollLeft - to) > 1) s.scrollLeft = to;
+      if (Math.abs(s.scrollLeft - to) > 1) {
+        mine.current = to;
+        s.scrollLeft = to;
+      }
       const was = s.scrollLeft;
       reveal(s, shown());
       if (s.scrollLeft !== was) want.current = s.scrollLeft; // the shown tab brought into view: where it stays
     });
     ro.observe(s);
     s.addEventListener("scroll", scrolled, { passive: true });
-    s.addEventListener("pointerdown", down);
-    s.addEventListener("wheel", touch, { passive: true });
-    s.addEventListener("touchstart", touch, { passive: true });
-    s.addEventListener("keydown", touch);
-    window.addEventListener("pointerup", up);
     // a mouse wheel scrolls the strip sideways (a trackpad's own sideways swipe passes through)
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || s.scrollWidth <= s.clientWidth) return;
@@ -120,11 +117,6 @@ export function EditorTabs({
     return () => {
       ro.disconnect();
       s.removeEventListener("scroll", scrolled);
-      s.removeEventListener("pointerdown", down);
-      s.removeEventListener("wheel", touch);
-      s.removeEventListener("touchstart", touch);
-      s.removeEventListener("keydown", touch);
-      window.removeEventListener("pointerup", up);
       s.removeEventListener("wheel", wheel);
     };
   }, []);
