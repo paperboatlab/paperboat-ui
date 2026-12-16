@@ -75,6 +75,38 @@ test("an app the kit has no mark for: its own icon at the mark's size and corner
   await m.done();
 });
 
+const loaded = (img: Element) =>
+  act(async () => {
+    img.dispatchEvent(new dom.window.Event("load"));
+  });
+const frames = () => act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+
+test("a frame of the fold that fails to load (the server is gone): the last frame that loaded stays, the fold stops (malachite#355)", async () => {
+  // jsdom has no matchMedia (motion is allowed), and its frames' clock is not Node's performance.now(), which the fold reads
+  const was = { raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame };
+  Object.assign(globalThis, {
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: (cb: (t: number) => void) =>
+      setTimeout(() => cb(performance.now()), 16) as unknown as number,
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
+  });
+  const m = await mount(AppMark, { app: "malachite", size: 24 });
+  const rest = m.img().src;
+  assert.match(rest, /marks\/malachite\/rest\.webp$/);
+  await loaded(m.img());
+  // a click starts the fold: its first frames are other pictures
+  await act(async () => m.img().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
+  for (let i = 0; i < 40 && m.img().src === rest; i++) await frames(); // the fold's first frames are still the rest pose
+  assert.notEqual(m.img().src, rest, "the fold is under way");
+  // the frame that is showing fails: it is the rest pose again, and nothing more is asked for
+  await fail(m.img());
+  assert.equal(m.img().src, rest, "the last good frame, not a broken image");
+  for (let i = 0; i < 10; i++) await frames();
+  assert.equal(m.img().src, rest, "and the fold has stopped");
+  await m.done();
+  Object.assign(globalThis, { requestAnimationFrame: was.raf, cancelAnimationFrame: was.caf });
+});
+
 test("an app with no icon at all: the Paperboat mark", async () => {
   const m = await mount(AppMark, { app: "tidepool", size: 24 });
   assert.match(m.img().src, /marks\/paperboat\/rest\.webp$/);
