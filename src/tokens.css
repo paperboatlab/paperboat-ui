@@ -468,6 +468,7 @@
   --z-peek: 60;                        /* the runtimes key's peek, over the menus */
   --z-morph: 90;                       /* the morph's two cards: over panels and popovers, under dialogs */
   --z-dialog: 100;                     /* a dialog and its scrim */
+  --z-lightbox: 105;                   /* a picture or video filling the window (the reader's lightbox), over a dialog */
   --z-picker: 110;                     /* Screenshot's part picker, over the dialog it came from */
   --z-context: 120;                    /* a menu at the pointer (Files' right click), its scrim just under it */
   --z-toast: 150;                      /* above dialogs, below the floating search */

@@ -25,6 +25,7 @@
 @import "./workspace/workspace.css";
 @import "./annotate/annotate.css";
 @import "./reader/reader.css";
+@import "./reader/lightbox.css";
 @import "./theme/parts.css";
 @import "./theme/themeTransition.css";
 @import "./layout/split.css";
