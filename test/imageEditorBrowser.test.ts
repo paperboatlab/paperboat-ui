@@ -539,3 +539,60 @@ test(
     }
   },
 );
+
+test("closing with unsaved marks asks first, whichever way out; with none it closes at once", options, async () => {
+  const closed = () => page.ev<boolean>("!!window.cancelled");
+  const asked = () => page.ev<boolean>(`!!document.querySelector('[aria-label="Discard the changes?"]')`);
+  const focused = () => page.ev<string>("document.activeElement.textContent");
+  const button = (name: string, within = "") =>
+    page.ev<{ x: number; y: number }>(
+      `(() => { const b = [...document.querySelectorAll(${JSON.stringify(`${within} button`)})].find((b) => (b.getAttribute("aria-label") || b.textContent).startsWith(${JSON.stringify(name)})); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+    );
+  /** The four ways out, each as the user takes it: a key, or the pointer. (5, 5) is beside the window. */
+  const ways: [string, () => Promise<unknown>][] = [
+    ["Esc", () => page.key("Escape")],
+    ["the close key", async () => page.click(...xy(await button("Close", ".dialog-head")))],
+    ["Cancel", async () => page.click(...xy(await button("Cancel", ".pb-imgedit-foot")))],
+    ["a press beside the window", () => page.click(5, 5)],
+  ];
+  const xy = (p: { x: number; y: number }) => [p.x, p.y] as const;
+
+  for (const [way, go] of ways) {
+    await open();
+    await go();
+    await sleep(100);
+    assert.ok(await closed(), `${way}: nothing drawn, so it closes`);
+    assert.ok(!(await asked()), way);
+  }
+
+  for (const theme of ["light", "dark"]) {
+    await open(`?theme=${theme}`);
+    await tool("Pen");
+    await draw([
+      [0.25, 0.4],
+      [0.5, 0.6],
+      [0.75, 0.4],
+    ]);
+    await page.key("Escape"); // the pen back to Select, as before
+    for (const [way, go] of ways) {
+      await go();
+      await sleep(150);
+      assert.ok(await asked(), `${way}: asks`);
+      assert.ok(!(await closed()), `${way}: and stays`);
+      assert.match(await focused(), /^Cancel/, `${way}: the focus is on the answer that keeps them`);
+      if (way === "Esc") await snap(`discard-picture-${theme}`);
+      await page.click(5, 5);
+      await sleep(100);
+      assert.ok(await asked(), `${way}: a press beside the question leaves it`);
+      await page.key("Enter"); // Cancel
+      await sleep(100);
+      assert.ok(!(await asked()) && !(await closed()), `${way}: kept`);
+      assert.equal(await page.ev(`document.querySelectorAll(".shot-mark").length`), 1);
+    }
+  }
+  await page.key("Escape");
+  await sleep(100);
+  await page.click(...xy(await button("Discard")));
+  await sleep(100);
+  assert.ok(await closed(), "Discard closes it");
+});

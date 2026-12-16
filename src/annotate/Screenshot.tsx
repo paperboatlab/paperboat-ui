@@ -13,6 +13,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
+import { useDiscard } from "./discard.tsx";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import {
   CaptureNotThisTab,
@@ -97,9 +98,13 @@ type Shot = {
   /** Each mark as it was drawn before the last Retake: where a mark whose part is gone waits. */
   last: (Drawn | undefined)[];
   theme: Theme;
+  /** The marks as they need no keeping: those it opened with, then those last saved or copied. */
+  kept: string;
   /** The files it has saved, in lower case: saved again under its own name, it replaces them without asking. */
   own?: ReadonlySet<string>;
 };
+
+const asKept = (marks: readonly Mark[]) => JSON.stringify(marks);
 
 const twoFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 const sizeWords = ([w, h]: [number, number]) => `${w} × ${h}`;
@@ -496,7 +501,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
         setPicking({ captured, options });
         return;
       }
-      setShot({ captured, options, marks: history([]), last: [], theme: captured.frames[0].theme });
+      setShot({ captured, options, marks: history([]), kept: asKept([]), last: [], theme: captured.frames[0].theme });
       setOpen(true);
     },
     [take],
@@ -564,6 +569,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     try {
       const drawn = drawnFor(s.marks.now, f, opts.current.app, s.captured.size).flatMap((d) => (d ? [d] : []));
       await copyImage(await rasterize(s.captured.size, drawn, f.image, { app: opts.current.app, theme: f.theme }));
+      setShot((x) => x && { ...x, kept: asKept(s.marks.now) });
       say({ title: "Screenshot copied", detail: `The ${f.theme} one, with its marks, as a PNG`, state: "done" });
     } catch (e) {
       say({ title: "Couldn't copy the screenshot", detail: (e as Error).message, state: "failed" });
@@ -630,7 +636,8 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       }
       await save(files);
       for (const p of paths) written.current.add(`${opts.current.folder ?? ""}\n${p}`);
-      setShot((x) => x && { ...x, own: new Set([...(x.own ?? []), ...paths.map((p) => p.toLowerCase())]) });
+      const own = paths.map((p) => p.toLowerCase());
+      setShot((x) => x && { ...x, kept: asKept(s.marks.now), own: new Set([...(x.own ?? []), ...own]) });
       setSaving(null);
       say({
         title: `Saved ${files.length} files in screenshots/`,
@@ -648,9 +655,11 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       ? `${waiting} ${waiting === 1 ? "mark waits" : "marks wait"} for a part: put ${waiting === 1 ? "it" : "them"} on a part, keep ${waiting === 1 ? "it" : "them"} where ${waiting === 1 ? "it was" : "they were"}, or delete ${waiting === 1 ? "it" : "them"}`
       : "";
 
+  const discard = useDiscard(!!shot && asKept(shot.marks.now) !== shot.kept, "The marks aren't saved or copied.");
+
   // Ctrl C and Ctrl S while the window is open (ahead of the app's own Ctrl S), when the focus isn't in a field
   useEffect(() => {
-    if (!open || saving) return;
+    if (!open || saving || discard.asking) return;
     const onKey = (e: KeyboardEvent) => {
       if (!commandKey(e) || e.altKey || e.shiftKey) return;
       const k = e.key.toLowerCase();
@@ -668,7 +677,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, saving, saveWhy, copy]);
+  }, [open, saving, discard.asking, saveWhy, copy]);
 
   const commands = useMemo(
     () =>
@@ -707,6 +716,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               captured,
               options,
               marks: history(crop ? [crop] : []),
+              kept: asKept(crop ? [crop] : []),
               last: [],
               theme: captured.frames[0].theme,
             });
@@ -770,7 +780,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
           tags={[APP_NAMES[app], sizeWords(shot.captured.size)]}
           className="shot-window"
           wait={!!saving}
-          onClose={() => setOpen(false)}
+          onClose={() => discard.leave(() => setOpen(false))}
           aside={
             <span className="shot-aside">
               {shot.captured.frames.length > 1 && (
@@ -795,10 +805,12 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
                 type="button"
                 className="key quiet"
                 title="A new screenshot, with other choices (what, theme, size)"
-                onClick={() => {
-                  setOpen(false);
-                  setAsking(true);
-                }}
+                onClick={() =>
+                  discard.leave(() => {
+                    setOpen(false);
+                    setAsking(true);
+                  })
+                }
               >
                 New…
               </button>
@@ -822,7 +834,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               >
                 Save…<kbd>{describeKeys("Ctrl S")}</kbd>
               </button>
-              <button type="button" className="key" onClick={() => setOpen(false)}>
+              <button type="button" className="key" onClick={() => discard.leave(() => setOpen(false))}>
                 Close
               </button>
             </>
@@ -840,6 +852,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
           />
         </Dialog>
       )}
+      {discard.element}
       {saving && shot && (
         <SaveDialog
           folder={o.folder}

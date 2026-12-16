@@ -4,12 +4,14 @@
 // type (PNG stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnnotateEditor, drawnFor } from "../annotate/AnnotateEditor.tsx";
+import { useDiscard } from "../annotate/discard.tsx";
 import { type ShotFrame, rasterize, showingTheme } from "../annotate/capture.ts";
 import { commit, history, markScaleFor, undo, type History } from "../annotate/editor.ts";
 import type { App, Mark } from "../annotate/scene.ts";
 import { turnMark } from "../annotate/turn.ts";
 import { commandKey } from "../commands/commands.ts";
 import { Key } from "../controls/Key.tsx";
+import { useCloseGuard } from "../dialogs/Dialog.tsx";
 import { turned, type Turn } from "./crop.ts";
 
 type State = { marks: Mark[]; turn: Turn };
@@ -131,6 +133,10 @@ export function ImageEditor({
   const crop = drawn(marks).find((d) => d.kind === "crop") as { rect: [number, number, number, number] } | undefined;
   const out = crop ? crop.rect : [0, 0, size.w, size.h];
   const changed = turn !== 0 || marks.length > 0;
+  // closing drops the changes: asked from Cancel, and from the Dialog the app put this in (×, Esc, a press beside it).
+  // A save doesn't count here by itself (an `onSave` may answer for a failed upload too): the app closes on a save
+  const discard = useDiscard(changed, `The changes to ${name} aren't saved.`);
+  useCloseGuard(discard.leave);
   return (
     <div ref={root} className="pb-imgedit" aria-label={`Edit ${name}`}>
       {error && <div className="pb-imgedit-error">{error}</div>}
@@ -150,13 +156,14 @@ export function ImageEditor({
         <Key size="sm" kind="quiet" onClick={() => setH((x) => commit(x, START))} disabled={!changed}>
           Reset
         </Key>
-        <Key size="sm" onClick={onCancel}>
+        <Key size="sm" onClick={() => discard.leave(onCancel)}>
           Cancel
         </Key>
         <Key size="sm" kind="primary" onClick={save} busy={busy} disabled={!img || !changed}>
           Save
         </Key>
       </div>
+      {discard.element}
     </div>
   );
 }
