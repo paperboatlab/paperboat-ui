@@ -143,6 +143,22 @@ test("settings: every app's and the app's own page, with type, values or range, 
   );
 });
 
+test("settings: what a click on another app's file does is listed only for an app with the preview", () => {
+  const listed = (preview?: boolean) =>
+    (
+      JSON.parse(
+        docsExport({ app: "julix", version: "0", commands: [], menus: [], ids: [], messages: [], preview })[
+          "settings.json"
+        ],
+      ).settings as { key: string }[]
+    ).map((s) => s.key);
+  assert.ok(listed(true).includes("otherFiles"));
+  for (const without of [listed(), listed(false)]) {
+    assert.ok(!without.includes("otherFiles"));
+    assert.ok(without.includes("open") && without.includes("keepMinutes"));
+  }
+});
+
 test("settings: an app without a code editor leaves the Editor page out", () => {
   const keys = settingsExport("simplicial", "1.0.0", { simplicial: "Simplicial", editor: false }).settings.map(
     (s) => s.key,

@@ -48,7 +48,15 @@ const menus = [
   { id: "view", label: "View" },
   { id: "help", label: "Help" },
 ];
-const files = docsExport({ app: "kit", version: pkg.version, commands, menus, ids: [], messages: KIT_MESSAGES });
+const files = docsExport({
+  app: "kit",
+  version: pkg.version,
+  commands,
+  menus,
+  ids: [],
+  messages: KIT_MESSAGES,
+  preview: true,
+});
 
 process.exit(
   writeExport(fileURLToPath(new URL("../docs/export/", import.meta.url)), files, process.argv.includes("--check")),
