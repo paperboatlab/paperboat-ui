@@ -279,8 +279,13 @@ export function AnnotateEditor({
     setPath(null);
     setLive(null);
     if (moving.current >= 0) {
+      // the move as the release says it, not as the last render's `live` does: a pointermove is not a discrete event, so
+      // a release right behind the last move (a quick flick) can come before the render that would have set `live`
+      const at = moving.current,
+        end = all[all.length - 1];
       moving.current = -1;
-      if (live && dragged(all)) onChange(live);
+      if (dragged(all))
+        onChange(marks.map((m, i) => (i === at ? moveMark(m, end[0] - all[0][0], end[1] - all[0][1]) : m)));
       return;
     }
     if (rehome >= 0) {

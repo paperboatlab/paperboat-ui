@@ -67,6 +67,19 @@ test(
   },
 );
 
+test("a page that comes after the first render is followed: its pictures open too", options, async () => {
+  await page.resize(1000, 700);
+  await page.navigate(`${url}?late`);
+  assert.equal(await ev<boolean>('!!document.querySelector("#shot")'), false, "no page at the first render");
+  await page.until('document.querySelector("#shot")?.complete && document.querySelector("#shot").naturalWidth > 0');
+  assert.ok(await page.until('document.querySelector("#shot").hasAttribute("data-pb-zoom")'), "it is marked to open");
+  await clickOn("#shot");
+  assert.equal(await isOpen(), true, "a click opens it");
+  await page.key("Escape");
+  await page.settle();
+  assert.equal(await isOpen(), false);
+});
+
 test("Esc closes it, and Enter on the focused picture opens it", options, async () => {
   await open();
   await ev('document.querySelector("#shot").focus()');
