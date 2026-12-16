@@ -277,3 +277,39 @@ test(
     assert.equal(await ev("window.escapes"), 2);
   },
 );
+
+// a panel that hides with the focus in it: the focus goes to the main view, and back when the panel is shown (malachite#255)
+test(
+  "a docked panel hidden from the keyboard hands the focus to the main view, and takes it back when shown",
+  options,
+  async () => {
+    await open(1440, true);
+    const active = () =>
+      ev<string>(
+        `(() => { const a = document.activeElement; return a === document.body ? "body" : (a.id || a.getAttribute("aria-label") || a.tagName); })()`,
+      );
+    // the focus on Files' hide key (the Enter below is the keyboard's click on it)
+    await ev(`document.querySelector('[aria-label="Hide Files"]').focus()`);
+    assert.equal(await active(), "Hide Files");
+    await page.key("Enter");
+    await settle();
+    assert.equal(
+      await ev<boolean>(`!!document.querySelector('.panel[aria-label="Files"].hidden')`),
+      true,
+      "Files is hidden",
+    );
+    assert.equal(await active(), "sbtn", "the focus is in the main view, not dropped on the body");
+    // shown again (the app's key does the same): the focus is back where it was
+    await ev(`window.show("l")`);
+    await settle();
+    assert.equal(await active(), "Hide Files", "the focus is back on the panel's key");
+    // a focus the user put elsewhere is not taken: hide with the focus in the main view, show, the focus stays there
+    await ev(`document.getElementById("sbtn").focus()`);
+    await ev(`document.querySelector('[aria-label="Hide Files"]').click()`);
+    await settle();
+    await ev(`document.getElementById("sbtn").focus()`);
+    await ev(`window.show("l")`);
+    await settle();
+    assert.equal(await active(), "sbtn", "the user's own focus stays");
+  },
+);

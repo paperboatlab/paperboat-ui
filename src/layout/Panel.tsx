@@ -214,6 +214,33 @@ export function Panel({
       back?.focus({ preventScroll: true });
     };
   }, [over]);
+  // a docked side panel that hides (its key, the app's Ctrl B) with the focus inside it goes inert, and the focus would
+  // drop to the page's body, where the arrows and Enter do nothing (malachite#255): it goes to the main view, and comes
+  // back to where it was when the panel is shown again
+  const held = useRef<HTMLElement | null>(null); // what had the focus in the panel
+  const moved = useRef<HTMLElement | null>(null); // where it went when the panel hid
+  const wasHidden = useRef(hidden);
+  useEffect(() => {
+    const was = wasHidden.current;
+    wasHidden.current = hidden;
+    if (hidden === was || over || !box.current || !side || side === "bottom") return;
+    const now = document.activeElement,
+      at = held.current;
+    if (hidden) {
+      // (an inert panel's focus is dropped at the browser's next focus fix-up: it may still be on the panel's key here)
+      if (!at?.isConnected || !(!now || now === document.body || box.current.contains(now))) return;
+      const main = mainViewOf(box.current);
+      const target = main && focusTarget(main);
+      if (!target) return;
+      moved.current = target;
+      target.focus({ preventScroll: true });
+      held.current = at; // moving the focus out blurred the panel's key: that is not the user's doing
+    } else {
+      const to = moved.current;
+      moved.current = null;
+      if (to && at?.isConnected && (!now || now === document.body || now === to)) at.focus({ preventScroll: true });
+    }
+  }, [hidden, over, side]);
   const body = (
     <>
       <div className="panel-head">
@@ -267,13 +294,14 @@ export function Panel({
       data-help={help}
       data-focus={focus || undefined}
       data-side={side}
-      onBlur={
-        over
-          ? (e) => {
-              if (inMainView(e.relatedTarget, box.current)) fold();
-            }
-          : undefined
-      }
+      onFocusCapture={(e) => {
+        if (inner.current?.contains(e.target as Node)) held.current = e.target as HTMLElement;
+      }}
+      onBlur={(e) => {
+        // the focus went somewhere else of its own accord: it is not the panel's to take back
+        if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) held.current = null;
+        if (over && inMainView(e.relatedTarget, box.current)) fold();
+      }}
     >
       <div
         ref={inner}
@@ -328,6 +356,22 @@ const mainViewOf = (el: Element) => {
   }
   return null;
 };
+
+const FOCUSABLE =
+  'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [contenteditable=""], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+/** What takes the focus in the main view when a panel hides: the note's own editing surface, else its first key, else the
+ *  view itself (made focusable, not in the tab order). */
+function focusTarget(main: Element): HTMLElement {
+  const shown = (e: Element) => (e as HTMLElement).offsetParent !== null && !e.closest("[inert]");
+  const found =
+    [...main.querySelectorAll<HTMLElement>('[contenteditable=""], [contenteditable="true"], textarea')].find(shown) ??
+    [...main.querySelectorAll<HTMLElement>(FOCUSABLE)].find(shown);
+  if (found) return found;
+  const view = main as HTMLElement;
+  if (!view.hasAttribute("tabindex")) view.setAttribute("tabindex", "-1");
+  return view;
+}
 
 /** Whether an element is in the main view the overlay covers (the bay, the app's main panel), not in the panel itself. */
 const inMainView = (t: EventTarget | null, box: HTMLElement | null) =>
