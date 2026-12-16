@@ -28,12 +28,11 @@
 .pb-plot2d-ylabel {
   flex: none;
   width: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  /* centred along the axis as text, not as a flex box: a title's maths and words keep their spaces */
+  text-align: center;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font: var(--size-3xs) var(--font-mono);
+  font: var(--size-3xs)/16px var(--font-mono);
   color: var(--text);
 }
 .pb-plot2d-xlabel {
@@ -168,11 +167,9 @@
 .pb-plot2d-ylabel2 {
   flex: none;
   width: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  text-align: center;
   writing-mode: vertical-rl;
-  font: var(--size-3xs) var(--font-mono);
+  font: var(--size-3xs)/16px var(--font-mono);
   color: var(--text);
 }
 
@@ -205,14 +202,14 @@
   cursor: pointer;
 }
 .pb-plot2d-legend-btn.off { opacity: 0.42; text-decoration: line-through; }
-.pb-plot2d-legend.ne { top: 8px; right: 18px; }
-.pb-plot2d-legend.nw { top: 8px; left: 46px; }
-.pb-plot2d-legend.se { bottom: 30px; right: 18px; }
-.pb-plot2d-legend.sw { bottom: 30px; left: 46px; }
+.pb-plot2d-legend.ne { top: 8px; right: calc(var(--pb-plot-right, 7px) + 11px); }
+.pb-plot2d-legend.nw { top: 8px; left: calc(var(--pb-plot-left, 38px) + 8px); }
+.pb-plot2d-legend.se { bottom: 30px; right: calc(var(--pb-plot-right, 7px) + 11px); }
+.pb-plot2d-legend.sw { bottom: 30px; left: calc(var(--pb-plot-left, 38px) + 8px); }
 .pb-plot2d-legend.n { top: 8px; left: 50%; transform: translateX(-50%); }
 .pb-plot2d-legend.s { bottom: 30px; left: 50%; transform: translateX(-50%); }
-.pb-plot2d-legend.e { top: 50%; right: 18px; transform: translateY(-50%); }
-.pb-plot2d-legend.w { top: 50%; left: 46px; transform: translateY(-50%); }
+.pb-plot2d-legend.e { top: 50%; right: calc(var(--pb-plot-right, 7px) + 11px); transform: translateY(-50%); }
+.pb-plot2d-legend.w { top: 50%; left: calc(var(--pb-plot-left, 38px) + 8px); transform: translateY(-50%); }
 .pb-plot2d-legend-row { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .pb-plot2d-legend-row svg { flex: none; }
 

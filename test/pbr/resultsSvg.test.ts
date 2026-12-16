@@ -86,3 +86,43 @@ test("figureSvg: a gap at NaN, stairs held to the end, text escaped, no DOM", ()
   assert.match(svg, new RegExp(SVG_INKS.dark.paper));
   assert.equal(typeof (globalThis as { document?: unknown }).document, "undefined");
 });
+
+test("figureSvg: long, negative and power-of-ten labels stay inside the picture, off the units", () => {
+  const W = 300;
+  for (const [x, y] of [
+    [
+      [0, 100_000],
+      [-123456, -123356],
+    ],
+    [
+      [0, 1e6],
+      [-1.5e-7, 1.5e-7],
+    ],
+  ] as [number, number][][]) {
+    const svg = figureSvg(
+      {
+        x: { label: "t (s)", range: x },
+        axes: [
+          { unit: "m", side: "left", lane: 0, range: y },
+          { unit: "V", side: "right", lane: 0, range: y },
+        ],
+        series: [{ x, y, axis: 0, slot: 0, dash: [] }],
+        legend: [],
+      },
+      { width: W, height: 200 },
+    );
+    let labels = 0;
+    for (const [, at, anchor, text] of svg.matchAll(
+      /<text x="([\d.]+)" y="[\d.]+" text-anchor="(\w+)" fill="[^"]+">(-?[\d.]+(?:e[+-]?\d+)?)<\/text>/g,
+    )) {
+      // 10 px monospace: 6 px a character
+      const w = text.length * 6;
+      const from = Number(at) - (anchor === "end" ? w : anchor === "middle" ? w / 2 : 0);
+      // 12 px at each side are the units', turned on their side
+      assert.ok(from >= (anchor === "middle" ? 0 : 12), `${text} starts at ${from}`);
+      assert.ok(from + w <= W - (anchor === "middle" ? 0 : 12), `${text} ends at ${from + w}`);
+      labels++;
+    }
+    assert.ok(labels > 6, `${labels} labels`);
+  }
+});
