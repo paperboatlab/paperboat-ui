@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from "react-dom";
 import { Key } from "../controls/Key.tsx";
 import { useFloat } from "../dialogs/Popover.tsx";
+import { usePanelShown } from "../layout/panelShown.ts";
 import { Menu, type MenuEntry } from "./Menu.tsx";
 
 /** Where the pointer was, in the page's own px. */
@@ -106,6 +107,11 @@ export function ActionMenu({
     side: "below",
     gap: point ? 2 : 6,
   });
+  // opened from a panel's content that goes off: it goes with it
+  const shown = usePanelShown();
+  useEffect(() => {
+    if (open && !shown) onClose();
+  }, [shown, open]); // eslint-disable-line react-hooks/exhaustive-deps -- as it goes off
   // the key that opens the menu: a press on it is left to its own click
   const triggerRef = useMemo(() => (anchor ? { current: anchor } : undefined), [anchor]);
   const head = useMemo(() => {

@@ -10,46 +10,53 @@
 // A side panel is sized by dragging its inner edge when the app gives `onWidth` (it keeps the width; `usePanelWidth` does):
 // long file names can then be read. Arrow keys move the edge with the focus (Shift: further), Home and End go to the
 // limits, a double click puts `defaultWidth` back.
+// A panel whose content follows the app (a tab of the main view) is given `contents` and says which `content` is on. All
+// stay mounted, each with its own body and head extras, so scroll, what is typed, what is folded and a run's plots are
+// kept; the ones off are inert and not drawn (panelShown.ts). The width and whether the panel is open are the panel's.
+// The focus in a content that goes off goes to the panel.
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKey,
   type PointerEvent as ReactPointer,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { readStored, writeStored } from "../settings/storage.ts";
 import { useWindowWidth } from "./panelFit.ts";
 import { keySize, resolveSize, type SplitLimits } from "./splitModel.ts";
+import { PanelShown } from "./panelShown.ts";
 import { pageZoom } from "../theme/scale.ts";
 import type { IconName } from "../icons/iconSet.ts";
 
-export function Panel({
-  help,
-  name,
-  showName = true,
-  count,
-  side,
-  hidden = false,
-  overlay = false,
-  onFold,
-  onHidden,
-  width = 250,
-  onWidth,
-  minWidth = WIDTH_RANGE.minWidth,
-  maxWidth = WIDTH_RANGE.maxWidth,
-  defaultWidth = 250,
-  mainMin = WIDTH_RANGE.mainMin,
-  icon,
-  head,
-  tools,
-  focus,
-  className = "",
-  fill = false,
-  children,
-}: {
+/** What a panel holds: its name and, for the head and the slim bar, what goes with it. */
+type Holds = {
   name: string;
+  /** Shown on the slim bar (left, right). */
+  icon?: IconName;
+  count?: ReactNode;
+  /** More in the head, before the count. */
+  head?: ReactNode;
+  /** Keys at the head's right end, before the hide key (the count then follows the name). */
+  tools?: ReactNode;
+  /** The body a flex column that holds its children to its height: a Files tree (flex: 1) then fills what a foot leaves and
+   *  scrolls itself. Default: a block that scrolls as a whole. */
+  fill?: boolean;
+  children?: ReactNode;
+};
+
+/** One of the contents a panel can hold (Panel `contents`); `children` is its body. */
+export type PanelContent = Holds & {
+  id: string;
+  /** Its help id, while it is on. */
+  help?: string;
+};
+
+/** The panel itself, whatever it holds. */
+type Frame = {
   /** Its help id: F1 with the focus in it opens its page in the docs (helpModel.ts helpIdAt). */
   help?: string;
   /** The app's one main panel, the one a morph grows from and lands in (MorphView.tsx; `data-focus` on any element does the same). */
@@ -57,7 +64,6 @@ export function Panel({
   /** false: the view already says the name (the rail names the page), so the head opens on its count;
    *  the name still labels the panel and its slim bar. REBRAND "A name once". */
   showName?: boolean;
-  count?: ReactNode;
   /** A panel that can hide toward its edge. */
   side?: "left" | "right" | "bottom";
   hidden?: boolean;
@@ -78,18 +84,44 @@ export function Panel({
   defaultWidth?: number;
   /** The room the main view keeps: the panel never grows past the window's width less this. */
   mainMin?: number;
-  /** Shown on the slim bar (left, right). */
-  icon?: IconName;
-  /** More in the head, before the count. */
-  head?: ReactNode;
-  /** Keys at the head's right end, before the hide key (the count then follows the name). */
-  tools?: ReactNode;
   className?: string;
-  /** The body a flex column that holds its children to its height: a Files tree (flex: 1) then fills what a foot leaves and
-   *  scrolls itself. Default: a block that scrolls as a whole. */
-  fill?: boolean;
-  children?: ReactNode;
-}) {
+};
+
+// A panel holds one thing, given as its own props, or several of which `content` (an id) shows. The one-thing form is
+// last: it is what `ComponentProps<typeof Panel>` reads, for an app that wraps the panel.
+export function Panel(props: Frame & { contents: readonly PanelContent[]; content: string }): ReactElement;
+export function Panel(props: Frame & Holds): ReactElement;
+export function Panel({
+  help,
+  name: ownName,
+  showName = true,
+  count: ownCount,
+  side,
+  hidden = false,
+  overlay = false,
+  onFold,
+  onHidden,
+  width = 250,
+  onWidth,
+  minWidth = WIDTH_RANGE.minWidth,
+  maxWidth = WIDTH_RANGE.maxWidth,
+  defaultWidth = 250,
+  mainMin = WIDTH_RANGE.mainMin,
+  icon: ownIcon,
+  head,
+  tools,
+  focus,
+  className = "",
+  fill = false,
+  contents,
+  content,
+  children,
+}: Frame & Partial<Holds> & { contents?: readonly PanelContent[]; content?: string }) {
+  // the content that is on (an id of none of them: the first), whose name, icon and count the panel then carries
+  const on = contents && (contents.find((c) => c.id === content) ?? contents[0]);
+  const name = on ? on.name : (ownName ?? "");
+  const count = on ? on.count : ownCount;
+  const icon = on ? on.icon : ownIcon;
   const box = useRef<HTMLElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const over = overlay && hidden && (side === "left" || side === "right");
@@ -234,8 +266,8 @@ export function Panel({
     const now = document.activeElement,
       at = held.current;
     if (hidden) {
-      if (own && side === "bottom" && now === at && !box.current.querySelector(":scope > .panel-body")?.contains(at))
-        return;
+      const inBody = [...box.current.querySelectorAll(":scope > .panel-body")].some((b) => b.contains(at));
+      if (own && side === "bottom" && now === at && !inBody) return;
       // (an inert panel's focus is dropped at the browser's next focus fix-up: it may still be on the panel's key here)
       if (!at?.isConnected || !(!now || now === document.body || goes(now))) return;
       const main = mainViewOf(box.current);
@@ -250,13 +282,49 @@ export function Panel({
       if (to && at?.isConnected && (!now || now === document.body || now === to)) at.focus({ preventScroll: true });
     }
   }, [hidden, over, side]);
+  // a body that is off is not laid out, and its own scroll would be clamped to the top (what scrolls inside it keeps
+  // its place): the place is read as it goes off, before the DOM changes, and put back when it comes on again
+  const bodyOf = (id: string) =>
+    (inner.current ?? box.current)?.querySelector<HTMLElement>(
+      `:scope > .panel-body[data-pb-content="${CSS.escape(id)}"]`,
+    );
+  const last = useRef(on?.id);
+  const places = useRef(new Map<string, ScrollToOptions>());
+  if (on && last.current !== undefined && last.current !== on.id) {
+    const going = bodyOf(last.current);
+    if (going && !going.inert) places.current.set(last.current, { top: going.scrollTop, left: going.scrollLeft });
+  }
+  useLayoutEffect(() => {
+    if (!on || last.current === on.id) return;
+    last.current = on.id;
+    const place = places.current.get(on.id);
+    if (place) bodyOf(on.id)?.scrollTo(place);
+  });
+  // the focus in a content that goes off (or goes) would drop to the page's body: it goes to the panel. Read while
+  // rendering, before the DOM changes under it
+  const had = on && typeof document !== "undefined" ? contentOf(document.activeElement, box.current) : null;
+  useLayoutEffect(() => {
+    if (had === null || had === on?.id) return;
+    const to = inner.current ?? box.current;
+    if (!to) return;
+    // focusable only once it has to be: a press on a blank spot of the panel takes no focus
+    if (!to.hasAttribute("tabindex")) to.tabIndex = -1;
+    to.dataset.pbHeld = "";
+    to.focus({ preventScroll: true });
+  });
   const body = (
     <>
       <div className="panel-head">
         {showName && <b>{name}</b>}
-        {head}
-        {count !== undefined && <small>{count}</small>}
-        {tools && <span className="tools">{tools}</span>}
+        {contents ? (
+          contents.map((c) => (
+            <span key={c.id} className="pb-panel-head" data-pb-content={c.id} hidden={c !== on}>
+              <PanelShown shown={c === on}>{headOf(c.head, c.count, c.tools)}</PanelShown>
+            </span>
+          ))
+        ) : (
+          <>{headOf(head, count, tools)}</>
+        )}
         {side && onHidden && (
           <button
             type="button"
@@ -275,15 +343,29 @@ export function Panel({
           </button>
         )}
       </div>
-      <div className={fill ? "panel-body fill" : "panel-body"}>{children}</div>
+      {contents ? (
+        contents.map((c) => (
+          <div
+            key={c.id}
+            className={`panel-body${c.fill ? " fill" : ""}${c === on ? "" : " pb-content-off"}`}
+            data-pb-content={c.id}
+            inert={c !== on || undefined}
+          >
+            <PanelShown shown={c === on}>{c.children}</PanelShown>
+          </div>
+        ))
+      ) : (
+        <div className={fill ? "panel-body fill" : "panel-body"}>{children}</div>
+      )}
     </>
   );
   if (!side)
     return (
       <section
+        ref={box}
         className={`panel${className ? ` ${className}` : ""}`}
         aria-label={name}
-        data-help={help}
+        data-help={on?.help ?? help}
         data-focus={focus || undefined}
       >
         {body}
@@ -295,7 +377,7 @@ export function Panel({
         ref={box}
         className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`}
         aria-label={name}
-        data-help={help}
+        data-help={on?.help ?? help}
         data-focus={focus || undefined}
         onFocusCapture={(e) => {
           if (goes(e.target as Node)) held.current = e.target as HTMLElement;
@@ -313,7 +395,7 @@ export function Panel({
       className={`panel side${onWidth && !hidden ? " resizable" : ""}${hidden ? " hidden" : ""}${over ? " overlay" : ""}${resizing ? " resizing" : ""}${className ? ` ${className}` : ""}`}
       style={{ width: shown }}
       aria-label={name}
-      data-help={help}
+      data-help={on?.help ?? help}
       data-focus={focus || undefined}
       data-side={side}
       onFocusCapture={(e) => {
@@ -350,6 +432,21 @@ export function Panel({
       </button>
     </section>
   );
+}
+
+const headOf = (head: ReactNode, count: ReactNode, tools: ReactNode) => (
+  <>
+    {head}
+    {count !== undefined && <small>{count}</small>}
+    {tools && <span className="tools">{tools}</span>}
+  </>
+);
+
+/** The id of `box`'s content that holds `el`, if one does (a panel inside a content has contents of its own). */
+function contentOf(el: Element | null, box: HTMLElement | null) {
+  for (let c = el?.closest("[data-pb-content]"); c; c = c.parentElement?.closest("[data-pb-content]"))
+    if (c.closest(".panel") === box) return c.getAttribute("data-pb-content");
+  return null;
 }
 
 type WidthRange = { minWidth: number; maxWidth: number; mainMin: number };

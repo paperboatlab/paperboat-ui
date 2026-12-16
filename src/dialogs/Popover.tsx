@@ -15,6 +15,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "./dismiss.tsx";
+import { usePanelShown } from "../layout/panelShown.ts";
 import { pageZoom } from "../theme/scale.ts";
 
 export type FloatSide = "below" | "above";
@@ -179,6 +180,11 @@ export function Popover({
   const box = useRef<HTMLDivElement>(null);
   const style = useFloat(anchor, box, { side, align, gap, onLeave: () => onClose("leave") });
   useDismiss(box, (reason) => onClose(reason), { triggerRef: anchor });
+  // opened from a panel's content that goes off: it goes with it
+  const shown = usePanelShown();
+  useEffect(() => {
+    if (!shown) onClose("leave");
+  }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps -- as it goes off
   const placed = style.visibility !== "hidden"; // a hidden item takes no focus
   useEffect(() => {
     if (placed && autoFocus)

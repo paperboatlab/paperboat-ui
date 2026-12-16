@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ICONS, type IconName } from "../icons/iconSet.ts";
 import { Key } from "../controls/Key.tsx";
 import { Force, type SimNode } from "./force.ts";
+import { usePanelShown } from "../layout/panelShown.ts";
 
 /** A note or file: its label, and its type as the file tree shows it (`fileIconFor`: the icon and its tone,
  *  the --file-* colours, brand.html §11), so a note, a table, a Julia script or a Simplicial station reads
@@ -110,6 +111,11 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
 
   // ── drawing: one frame at most per animation frame, whatever asked for it
   const frame = useRef(0);
+  // in a panel's content that is off nothing is drawn and the notes don't move; `paused`: they were moving
+  const panelShown = usePanelShown();
+  const drawing = useRef(panelShown);
+  drawing.current = panelShown;
+  const paused = useRef(false);
   const redraw = () => {
     if (!frame.current)
       frame.current = requestAnimationFrame(() => {
@@ -118,6 +124,7 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       });
   };
   function draw() {
+    if (!drawing.current) return;
     const c = canvas.current,
       f = sim.current,
       el = box.current;
@@ -370,12 +377,26 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
   const animate = () => {
     if (moving.current) return;
     const tick = () => {
+      if (!drawing.current) {
+        paused.current = true;
+        moving.current = 0;
+        return;
+      }
       const go = sim.current?.step() ?? false;
       draw();
       moving.current = go ? requestAnimationFrame(tick) : 0;
     };
     moving.current = requestAnimationFrame(tick);
   };
+  useEffect(() => {
+    if (!panelShown) return;
+    redraw();
+    if (paused.current) {
+      paused.current = false;
+      animate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on showing again
+  }, [panelShown]);
   const world = (e: { clientX: number; clientY: number }) => {
     const b = canvas.current!.getBoundingClientRect(),
       { x, y, k } = view.current;

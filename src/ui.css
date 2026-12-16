@@ -748,7 +748,27 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .panel-body { flex: 1; min-height: 0; overflow: auto; }
 /* fill (Panel): a column the Files tree (flex: 1; min-height: 0) takes the room of, a foot after it keeping its height */
 .panel-body.fill { display: flex; flex-direction: column; overflow: hidden; }
+/* a panel with several contents (Panel contents): each head's extras in one wrapper, the hide key after them; the
+   bodies that are off lie where the one on does, at its size, so each keeps its scroll and its plots their size */
+.pb-panel-head { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.pb-panel-head[hidden] { display: none; }
+.pb-panel-head > .tools { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.pb-panel-head:has(> .tools) > small { margin-left: 0; }
+.panel-head > .pb-panel-head:first-child > small:first-child { margin-left: 0; }
+.pb-panel-head ~ .hide-key { margin-left: 0; }
+.panel-body.pb-content-off {
+  position: absolute; top: var(--panel-head-height); right: 0; bottom: 0; left: 0;
+  visibility: hidden; content-visibility: hidden;
+}
 :where(.panel-body.fill > :not(.files-tree)) { flex: none; }
+/* a few tools over a main view whose panel is closed (ToolBar): a small raised bar at the top centre of the box it
+   stands in, its keys wrapping when that box is narrow */
+.pb-toolbar {
+  position: absolute; top: var(--space-3); right: 0; left: 0; z-index: var(--z-run); margin-inline: auto;
+  box-sizing: border-box; width: fit-content; max-width: calc(100% - 2 * var(--space-3));
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1); padding: var(--space-1);
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+}
 /* beside a side panel, a main panel takes the rest */
 .panel.side ~ .panel:not(.side), .panel:not(.side):has(~ .panel.side) { flex: 1; }
 .hide-key {

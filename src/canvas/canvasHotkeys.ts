@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { commandKey, keyOf, ownKeys, typing } from "../commands/commands.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
 import { panelOverlayOpen } from "../layout/panelFit.ts";
+import { usePanelShown } from "../layout/panelShown.ts";
 
 export interface CanvasHotkeyHandlers {
   hasSelection?: boolean;
@@ -26,9 +27,10 @@ export interface CanvasHotkeyHandlers {
 export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolean = true) {
   const latest = useRef(handlers);
   latest.current = handlers;
+  const on = usePanelShown() && enabled; // none in a panel's content that is off
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!on) return;
 
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -130,5 +132,5 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
 
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [enabled]);
+  }, [on]);
 }

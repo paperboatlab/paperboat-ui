@@ -16,6 +16,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import uPlot from "uplot";
 import { useLatest } from "../hooks/useLatest.ts";
+import { usePanelShown } from "../layout/panelShown.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
 import type { Results, ResultsRecord } from "../results/resultsRead.ts";
@@ -390,7 +391,10 @@ export function ResultsPlot({
   };
 
   // The live run's changes: its traces grown, the window moved, the plot redrawn on the next frame; what React draws
-  // (the readouts, x–y and fft, the events, the status) at most ten times a second.
+  // (the readouts, x–y and fft, the events, the status) at most ten times a second. In a panel's content that is off the
+  // samples are still taken in and the window moves, but nothing is drawn until it shows again.
+  const panelShown = usePanelShown();
+  const drawing = useLatest(panelShown);
   const wake = useRef(() => {});
   const fileIds = files.map((f) => f.results);
   useEffect(() => {
@@ -409,6 +413,7 @@ export function ResultsPlot({
       let grew = false;
       for (const src of sources.current.values()) grew = src.refresh() || grew;
       advance.current();
+      if (!drawing.current) return grew;
       plot.current?.redraw(true);
       if (performance.now() - last > 100) show();
       else if (!later)
@@ -430,6 +435,9 @@ export function ResultsPlot({
       wake.current = () => {};
     };
   }, fileIds); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  useEffect(() => {
+    if (panelShown) wake.current();
+  }, [panelShown]);
   // A new window, trigger or mode, or new traces: worked out again at once.
   useEffect(() => {
     if (!liveRun) return;
