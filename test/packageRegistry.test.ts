@@ -64,6 +64,7 @@ async function show(registry: Record<string, unknown>, noun?: string) {
 const shelf = [{ name: "Plots" }, { name: "DataFrames" }];
 const general = (found: Found, more = {}) => ({
   placeholder: "Search Julia packages",
+  from: "Julia's General registry",
   source: "github.com/JuliaRegistries",
   items: shelf,
   typeVersion: true,
@@ -82,13 +83,13 @@ test("before a search: the field says what to do, the list is headed Suggested, 
   await p.done();
 });
 
-test("results: how many were found, one or more, and once how a version is added, with the name typed", async () => {
-  const p = await show(general({ results: [{ name: "DataFrames" }, { name: "DataStructures" }], total: 12 }));
-  await p.type("data");
-  assert.deepEqual(p.text(".pk-heading"), ["12 packages found"]);
-  assert.deepEqual(p.text(".hint"), ["For a certain version, type data@1.6"]);
-  await p.type("dataframes"); // the registry's own spelling, when it has the name
+test("results: how many were found, one or more, and once how a version is added, with a name there is", async () => {
+  const p = await show(general({ results: [{ name: "DataFrames" }, { name: "DataStructures" }], total: 2 }));
+  await p.type("data"); // no package is called data: the first one found
+  assert.deepEqual(p.text(".pk-heading"), ["2 packages found"]);
   assert.deepEqual(p.text(".hint"), ["For a certain version, type DataFrames@1.6"]);
+  await p.type("datastructures"); // the one typed, in the registry's own spelling
+  assert.deepEqual(p.text(".hint"), ["For a certain version, type DataStructures@1.6"]);
   await p.type("DataFrames@1.6"); // said once: not to someone who did it
   assert.deepEqual(p.text(".hint"), []);
   await p.done();
@@ -96,14 +97,23 @@ test("results: how many were found, one or more, and once how a version is added
   await one.type("plots");
   assert.deepEqual(one.text(".pk-heading"), ["1 package found"]);
   await one.done();
+  const many = await show(general({ results: shelf, total: 300 }));
+  await many.type("a package");
+  assert.deepEqual(many.text(".pk-heading"), ["300 packages found, the first 2 shown"]);
+  await many.done();
 });
 
-test("no match: the sentence for none and the version line, no heading", async () => {
+test("a version shows where there is one, and no empty box where there is none", async () => {
+  const p = await show({ items: [{ name: "Plots" }, { name: "Optim", latest: "1.9.0" }] });
+  assert.deepEqual(p.text(".pk-row .tag"), ["1.9.0"]);
+  await p.done();
+});
+
+test("no match: the sentence for none, no heading and no version line", async () => {
   const p = await show(general({ results: [], total: 0 }));
   await p.type("zzz");
   assert.deepEqual(p.text(".pk-heading"), []);
-  assert.equal(p.text(".pk-results")[0], "No package matches “zzz”.For a certain version, type zzz@1.6", "no bare 0");
-  assert.deepEqual(p.text(".hint"), ["No package matches “zzz”.", "For a certain version, type zzz@1.6"]);
+  assert.equal(p.text(".pk-results")[0], "No package matches “zzz”.", "no bare 0 either");
   await p.done();
 });
 
@@ -131,7 +141,7 @@ test("a chosen package: the registry it is from, a plain fact, its address the t
     general({ results: [], total: 0 }, { detail: async (name: string) => ({ name, facts: ["12 stars"] }) }),
   );
   await act(async () => p.host.querySelector<HTMLButtonElement>(".pk-row .pk-name")!.click());
-  assert.deepEqual(p.text(".pk-facts span"), ["from General", "12 stars"]);
+  assert.deepEqual(p.text(".pk-facts span"), ["from Julia's General registry", "12 stars"]);
   assert.equal(p.host.querySelector<HTMLElement>(".pk-facts span")!.title, "github.com/JuliaRegistries");
   await p.done();
 });
@@ -148,5 +158,8 @@ test("an app that gives no words (Simplicial's toolkits, Articula's libraries): 
   assert.deepEqual(p.text(".hint"), [], "its versions are picked on the card");
   await p.type("zzz");
   assert.deepEqual(p.text(".hint"), ["No library matches “zzz”."]);
+  await p.type("");
+  await act(async () => p.host.querySelector<HTMLButtonElement>(".pk-row .pk-name")!.click());
+  assert.equal(p.host.querySelector(".pk-facts"), null, "it gives no name people know: where it is from is not said");
   await p.done();
 });

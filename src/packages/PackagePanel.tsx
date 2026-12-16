@@ -74,9 +74,12 @@ export type RegistryItem = {
 export type RegistryDetail = RegistryItem & { facts?: string[]; id?: string };
 
 export type PackageRegistry = {
-  /** "General", "toolkits.toml", "OpenModelica index". */
-  title: string;
-  /** Its address ("github.com/JuliaRegistries"), the tip of "from General" on a chosen package's card. */
+  /** The registry's own name. Not shown: the panel says what is searched (`placeholder`) and `from`. */
+  title?: string;
+  /** Where its packages are from, in a name people know ("Julia's General registry"): "from …" on a chosen package's
+   *  card. Absent: nothing is said. */
+  from?: string;
+  /** Its address ("github.com/JuliaRegistries"), the tip of `from`. */
   source?: string;
   /** The search field's words. Absent: "Search packages", by the panel's noun. */
   placeholder?: string;
@@ -95,7 +98,7 @@ export type PackageRegistry = {
   add: (name: string, version?: string) => void;
   /** Versions pick from the card's list (Paperboat's tags); else they are shown only. */
   pickVersion?: boolean;
-  /** A version is added by typing it after the name ("DataFrames@1.6"): said under a search's results. */
+  /** A version is added by typing it after the name ("DataFrames@1.6"): said once under a search's results. */
   typeVersion?: boolean;
   loading?: string;
   error?: string;
@@ -152,8 +155,8 @@ function PackageCard({
   children,
 }: {
   detail: RegistryDetail;
-  /** The registry it is in, a fact of its own ("from General"). */
-  from?: { title: string; source?: string };
+  /** The registry it is in, the first fact ("from Julia's General registry"). */
+  from?: { name: string; source?: string };
   tag: string;
   versions?: boolean;
   wait?: string;
@@ -177,7 +180,7 @@ function PackageCard({
       )}
       {(from || (detail.facts && detail.facts.length > 0)) && (
         <div className="pk-facts">
-          {from && <span title={from.source}>from {from.title}</span>}
+          {from && <span title={from.source}>from {from.name}</span>}
           {detail.facts?.map((f) => (
             <span key={f}>{f}</span>
           ))}
@@ -247,7 +250,7 @@ export function PackagePanel({
     }
     let live = true;
     const timer = setTimeout(() => {
-      setSearching(`searching ${registry.title}`);
+      setSearching("searching");
       setSearchError("");
       registry.search!(text)
         .then((r) => live && setFound(r))
@@ -258,19 +261,20 @@ export function PackagePanel({
       live = false;
       clearTimeout(timer);
     };
-  }, [text, view, local, registry.search, registry.title]);
+  }, [text, view, local, registry.search]);
 
   const filtered = local && text ? searchRegistry(registry.items, text) : null; // the exact name first
   const shown = filtered ?? found?.results ?? registry.items;
   const searched = Boolean(filtered ?? found);
   const count = filtered ? filtered.length : found?.total;
   const heading = searched
-    ? Boolean(count) && `${counted(count!, noun)} found` // none has its own sentence
+    ? Boolean(count) && // none has its own sentence
+      `${counted(count!, noun)} found${count! > shown.length ? `, the first ${shown.length} shown` : ""}`
     : registry.items.length > 0 &&
       (registry.itemsLabel ?? (local ? counted(registry.items.length, noun) : "Suggested"));
   const placeholder = registry.placeholder ?? `Search ${many(noun)}`;
-  // the name typed, as the registry writes it when it has it: names differ by case ("dataframes", DataFrames)
-  const named = shown.find((i) => i.name.toLowerCase() === text.toLowerCase())?.name ?? text;
+  // a name there is, as the registry writes it: the one typed ("dataframes", DataFrames), else the first found
+  const named = (shown.find((i) => i.name.toLowerCase() === text.toLowerCase()) ?? shown[0])?.name;
 
   const open = (item: RegistryItem) => {
     const mine = ++opened.current; // an answer for the package chosen before is no answer
@@ -521,7 +525,7 @@ export function PackagePanel({
           {detail ? (
             <PackageCard
               detail={detail}
-              from={registry}
+              from={registry.from ? { name: registry.from, source: registry.source } : undefined}
               tag={detail.latest || "—"}
               versions={!registry.pickVersion}
               onClose={() => setDetail(null)}
@@ -560,7 +564,7 @@ export function PackagePanel({
                     <span className="nm">{item.name}</span>
                     {(item.note ?? item.description) && <span className="note">{item.note ?? item.description}</span>}
                   </button>
-                  <span className="tag pk-latest">{item.latest ?? ""}</span>
+                  {item.latest ? <span className="tag pk-latest">{item.latest}</span> : <span />}
                   {installed.has(item.name) ? (
                     <span className="tag pk-installed">added</span>
                   ) : (
@@ -586,7 +590,7 @@ export function PackagePanel({
                     {text ? `No ${noun} matches “${text}”.` : `The registry lists no ${many(noun)}.`}
                   </p>
                 )}
-              {registry.typeVersion && searched && !searching && text && !text.includes("@") && (
+              {registry.typeVersion && searched && !searching && named && !text.includes("@") && (
                 <p className="hint">For a certain version, type {named}@1.6</p>
               )}
             </div>

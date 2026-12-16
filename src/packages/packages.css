@@ -86,7 +86,8 @@
 .pk-card-head b { font: 500 var(--size-sm) var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pk-card-head .tag { margin-left: auto; flex: none; }
 .pk-desc { margin: 0; font: 400 var(--size-2xs) / 1.45 var(--font-sans); color: var(--text-muted); }
-.pk-facts { display: flex; flex-wrap: wrap; gap: 8px; font: 400 var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.pk-facts { display: flex; flex-wrap: wrap; gap: 2px 6px; font: 400 var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.pk-facts span + span::before { content: "·"; margin-right: 6px; }
 .pk-versions { display: flex; flex-wrap: wrap; gap: 3px; }
 .pk-versions .tag { padding: 0 3px; border: 1px solid var(--line); border-radius: 2px; font-size: var(--size-3xs); }
 .pk-repo {
