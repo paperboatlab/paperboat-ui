@@ -29,7 +29,7 @@ const parts: Suggestion[] = [
 test("the tool strip: Shots' tools and keys, in order", () => {
   assert.deepEqual(
     TOOLS.map((t) => `${t.label} ${t.key}`),
-    ["Select V", "Focus F", "Number N", "Letter L", "Arrow A", "Box B", "Text T", "Redact R", "Crop C"],
+    ["Select V", "Focus F", "Number N", "Letter L", "Arrow A", "Box B", "Text T", "Redact R", "Crop C", "Pen P"],
   );
   assert.equal(toolForKey("n"), "number");
   assert.equal(toolForKey("z"), undefined);
@@ -75,7 +75,7 @@ test("focus gathers parts in one mark; an arrow waits for its end", () => {
 });
 
 test("undo goes back one change at a time", () => {
-  let h = history([]);
+  let h = history<Mark[]>([]);
   h = commit(h, [{ kind: "number", n: 1, at: [1, 1] }]);
   h = commit(h, [...h.now, { kind: "box", rect: [0, 0, 5, 5] }]);
   assert.equal(h.now.length, 2);

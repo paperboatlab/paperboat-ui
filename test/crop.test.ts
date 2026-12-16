@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FULL, drag, fitRatio, pixels, turnRect, turned } from "../src/media/crop.ts";
+import { turnBox } from "../src/annotate/turn.ts";
+import { FULL, drag, fitRatio, pixels, turned } from "../src/media/crop.ts";
 
 const close = (a: object, b: object) =>
   assert.deepEqual(JSON.parse(JSON.stringify(a, (_, v) => (typeof v === "number" ? Math.round(v * 1e6) / 1e6 : v))), b);
 
 test("a crop turns with the picture, and four turns come back", () => {
-  const r = { x: 0.1, y: 0.2, w: 0.3, h: 0.4 };
-  close(turnRect(r, 90), { x: 0.4, y: 0.1, w: 0.4, h: 0.3 });
-  close(turnRect(turnRect(r, 90), -90), r);
-  close(
-    [90, 90, 90, 90].reduce((x) => turnRect(x, 90), r),
-    r,
-  );
+  const r: [number, number, number, number] = [0.1, 0.2, 0.3, 0.4]; // a crop as fractions: the unit square's
+  const to = (x: number[]) => x.map((v) => Math.round(v * 1e6) / 1e6);
+  assert.deepEqual(to(turnBox(r, 90, 1, 1)), [0.4, 0.1, 0.4, 0.3]);
+  assert.deepEqual(to(turnBox(turnBox(r, 90, 1, 1), -90, 1, 1)), r);
+  assert.deepEqual(to([90, 90, 90, 90].reduce((x) => turnBox(x as never, 90, 1, 1), r)), r);
   assert.deepEqual(turned(400, 300, 90), { w: 300, h: 400 });
 });
 

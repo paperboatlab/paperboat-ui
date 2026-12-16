@@ -1,4 +1,4 @@
-/* The media player and the image editor (media/): tokens only (brand.html §10). */
+/* The media player and the image editor's frame (media/): tokens only (brand.html §10). */
 .pb-player {
   position: relative; display: flex; flex-direction: column; border-radius: var(--radius-md); overflow: hidden;
   background: var(--surface-raised); border: 1px solid var(--line); outline: none;
@@ -45,32 +45,11 @@
 .pb-player-start:hover { background: var(--surface-raised); }
 .pb-player-error { padding: 14px 16px; font-size: var(--size-xs); color: var(--text-muted); background: var(--surface-raised); }
 
-.pb-imgedit { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface-panel); }
-.pb-imgedit-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.pb-imgedit-sep { margin: 0 4px; }  /* with .sep */
-.pb-imgedit-size { font: var(--size-meta) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
-.pb-imgedit-end { margin-left: auto; display: flex; gap: 6px; }
-.pb-imgedit-stage { position: relative; flex: 1; min-height: 280px; display: grid; place-items: center; background: var(--surface-sunken); overflow: hidden; }
-.pb-imgedit-pic { position: relative; }
-.pb-imgedit-pic canvas { display: block; }
-.pb-imgedit-crop {
-  position: absolute; box-sizing: border-box; border: 1px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
-  cursor: move; outline: none; touch-action: none;
-}
-.pb-imgedit-crop:focus-visible { border-color: var(--accent-select); }
-.pb-imgedit-crop .grid { position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(to right, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.5) calc(33.33% - 0.5px), rgba(255,255,255,0.5) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.5) calc(66.66% - 0.5px), rgba(255,255,255,0.5) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
-              linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.5) calc(33.33% - 0.5px), rgba(255,255,255,0.5) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.5) calc(66.66% - 0.5px), rgba(255,255,255,0.5) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)); }
-.pb-imgedit-crop .h { position: absolute; width: 12px; height: 12px; background: #fff; border: 1px solid rgba(0,0,0,0.35); box-sizing: border-box; }
-.pb-imgedit-crop .h.n, .pb-imgedit-crop .h.s { left: 50%; margin-left: -6px; cursor: ns-resize; }
-.pb-imgedit-crop .h.e, .pb-imgedit-crop .h.w { top: 50%; margin-top: -6px; cursor: ew-resize; }
-.pb-imgedit-crop .h.n, .pb-imgedit-crop .h.ne, .pb-imgedit-crop .h.nw { top: -6px; }
-.pb-imgedit-crop .h.s, .pb-imgedit-crop .h.se, .pb-imgedit-crop .h.sw { bottom: -6px; }
-.pb-imgedit-crop .h.e, .pb-imgedit-crop .h.ne, .pb-imgedit-crop .h.se { right: -6px; }
-.pb-imgedit-crop .h.w, .pb-imgedit-crop .h.nw, .pb-imgedit-crop .h.sw { left: -6px; }
-.pb-imgedit-crop .h.ne, .pb-imgedit-crop .h.sw { cursor: nesw-resize; }
-.pb-imgedit-crop .h.nw, .pb-imgedit-crop .h.se { cursor: nwse-resize; }
+/* the image editor is annotate.css's editor on a picture; here its frame in a full dialog */
+.pb-imgedit { position: relative; font-family: var(--font-sans); display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface-panel); }
+.pb-imgedit .shot-editor { padding: var(--space-3); }
+.pb-imgedit-foot { margin: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--line); align-items: center; }
 .pb-imgedit-error {
-  position: absolute; top: 12px; left: 12px; right: 12px; padding: 8px 12px; background: var(--surface-raised);
+  position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; padding: 8px 12px; background: var(--surface-raised);
   border-radius: var(--radius-md); color: var(--danger-text); font-size: var(--size-xs);
 }

@@ -14,6 +14,8 @@ export {
   markerBox,
   markerSvg,
   markMetrics,
+  penWidth,
+  penSvg,
   marksSvg,
   MARK_METRICS,
   MARK_SCALE,

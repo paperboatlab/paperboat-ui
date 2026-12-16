@@ -1,5 +1,5 @@
 // The image editor's geometry, apart from any element so it can be tested: a crop is a rectangle in the
-// rotated picture, each side a fraction of it (0–1); rotating turns the crop with the picture.
+// turned picture, each side a fraction of it (0–1). (Turning the picture, and the crop with it, is annotate/turn.ts.)
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Turn = 0 | 90 | 180 | 270;
@@ -7,11 +7,6 @@ export const FULL: Rect = { x: 0, y: 0, w: 1, h: 1 };
 
 /** The picture's size after `turn` (a quarter turn swaps its sides). */
 export const turned = (w: number, h: number, turn: Turn) => (turn % 180 ? { w: h, h: w } : { w, h });
-
-/** The crop after a quarter turn to the right (+90) or left (-90), so it still frames the same part. */
-export function turnRect(r: Rect, by: 90 | -90): Rect {
-  return by === 90 ? { x: 1 - r.y - r.h, y: r.x, w: r.h, h: r.w } : { x: r.y, y: 1 - r.x - r.w, w: r.h, h: r.w };
-}
 
 /** The largest crop of `ratio` (width / height, in pixels) inside `r`, centred on it. */
 export function fitRatio(r: Rect, ratio: number, W: number, H: number): Rect {
