@@ -47,16 +47,20 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
 
 ## Server code
 
-Four modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
+Five modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
 because Node does not strip types inside a package and the servers run without a bundle. An app that ships them in its
-tarball without the rest of the kit copies what they import too: `app-server.js` imports
-`annotate/shotRule.js` (with its `.d.ts`), the screenshot Save rule it shares with the page.
+tarball without the rest of the kit copies what they import too (each with its `.d.ts`): `app-server.js` imports
+`annotate/shotRule.js`, the screenshot Save rule it shares with the page, and `write-server.js`.
 
 - `@paperboatlab/ui/trash-server`: the trash every app writes (`<trash>/<id>/<path>` with `trashed.json`), restore,
   delete forever, clearing old entries (`FolderTrash`), and the disk check that undo in Files relies on (`stampOf`,
   `moveChecked`, `FolderTrash.move`; a refusal is a `TrashError` with its reason and HTTP status). It never reaches
   outside its folder: symlinks are resolved, a path into the trash itself is refused, restore moves only what was
   trashed, and an entry whose `trashed.json` names a path outside it is refused.
+- `@paperboatlab/ui/write-server`: a file saved whole (`writeWhole`; `writeNew` for one that isn't there yet): into
+  a temporary file beside it, then renamed, so a save that fails leaves the file as it was and nothing beside it. A
+  read-only file is refused (`checkWritable` asks first), one replaced keeps its mode, and a `WriteError` says why in
+  plain words, with its reason and HTTP status. `check` runs right before the file is replaced (changed on disk).
 - `@paperboatlab/ui/app-server`: `serverHello()`, the `{type: "server", id}` a server writes first on each
   event-stream connection (the page's `ServerGone` uses it), and `reveal(dir)`, which opens a folder in the OS file
   manager outside the Paperboat session, so stopping the session leaves the file manager open; `writeShots(root,
@@ -128,7 +132,8 @@ What a server accepts from Save is one rule, exported as data beside `shotFiles`
 bytes `shotKind` finds of that kind (PNG's or WebP's signature; a scene is text with no NUL), at most `SHOT_MAX`
 (32 MiB). A Node server writes them with `writeShots(root, files)` (`@paperboatlab/ui/app-server`): every file checked
 before any is written, never through a link (a `screenshots/` leading out of the folder, a link in a file's place),
-each written whole through a temporary name; a refusal is a `ShotError` whose message the server sends back. A C++
+each written whole (`write-server`); a refusal is a `ShotError` whose message the server sends back, and a read-only
+file or a disk that takes no write is a `WriteError`. A C++
 server keeps its own copy of the same rule, by the same names.
 
 ## Results files (`.pbr`)

@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { SHOT_MAX, SHOTS_DIR, shotKind, shotPathKind } from "./annotate/shotRule.js";
+import { checkWritable, writeWhole } from "./write-server.js";
 
 /** The hello a server sends first on each connection to its event stream, as an SSE `data:` block: make it once when
  *  the server starts (a new id each start) and write it to every connection. */
@@ -43,8 +44,8 @@ const within = (file, dir) => file === dir || file.startsWith(dir + path.sep);
 
 /** Screenshot and annotate's Save, `files` (paths relative to `root`, the open folder, and their bytes): every one
  *  checked before any is written (a screenshots/ path the page names, bytes of that kind, at most SHOT_MAX), never
- *  through a link (screenshots/ leading out of `root`, or a link in a file's place), each written whole (to a
- *  temporary name, then renamed). Where the folder may not be written (an example) is the caller's to refuse first.
+ *  through a link (screenshots/ leading out of `root`, or a link in a file's place), none over a read-only file, each
+ *  written whole (write-server.js). Where the folder may not be written (an example) is the caller's to refuse first.
  *  Returns the paths written. */
 export function writeShots(root, files) {
   if (!files.length) throw new ShotError("no files");
@@ -65,20 +66,10 @@ export function writeShots(root, files) {
     if (link) throw new ShotError(`${SHOTS_DIR}/ leads out of the folder: ${link}`);
   };
   refuse();
+  for (const f of files) checkWritable(path.join(root, f.path)); // none is written while one of them is read-only
   fs.mkdirSync(dir, { recursive: true });
   refuse();
-  for (const f of files) {
-    const abs = path.join(root, f.path),
-      tmp = `${abs}.saving`;
-    fs.rmSync(tmp, { force: true }); // a link left at the temporary name goes, never written through
-    try {
-      fs.writeFileSync(tmp, f.bytes, { flag: "wx" });
-      fs.renameSync(tmp, abs);
-    } catch (e) {
-      fs.rmSync(tmp, { force: true });
-      throw e;
-    }
-  }
+  for (const f of files) writeWhole(path.join(root, f.path), f.bytes);
   return files.map((f) => f.path);
 }
 
