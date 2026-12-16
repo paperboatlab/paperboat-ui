@@ -80,11 +80,26 @@ const dirOf = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) :
 const where = (p: string) => (dirOf(p) ? `${dirOf(p)}/` : "the root");
 const count = (n: number, what = "file") => `${n} ${what}${n === 1 ? "" : "s"}`;
 
-/** The step's subject: one file's name, or "3 files". */
+// Rows deleted together (the tree's Delete with several chosen, paperboat-ui#440) are one step, with one toast whose
+// Undo brings them all back. An app still moves one entry at a time and records a step for each: the tree says which
+// rows go together, and the stack joins their steps as they come.
+let together: { rows: Set<string>; step?: FileStep & { kind: "trash" }; until: number } | null = null;
+
+/** The rows about to go to the trash at once; fewer than two end it. */
+export function trashTogether(rows: readonly string[], now = Date.now()) {
+  together = rows.length > 1 ? { rows: new Set(rows), until: now + 60_000 } : null;
+}
+
+/** A tree row's path and a step's: the same, or the row's from the disk's root (Articula) and the step's from the
+ *  folder's. */
+const sameFile = (row: string, path: string) =>
+  row === path || (/^([a-z]:)?[\\/]/i.test(row) && row.replaceAll("\\", "/").endsWith(`/${path}`));
+
+/** The step's subject: one file's name, or "3 files" ("3 items" for the trash, which takes folders too). */
 function subject(step: FileStep) {
   if (step.kind === "custom") return step.label;
   const paths = step.kind === "move" ? step.items.map((m) => m.from) : step.items.map((m) => m.path);
-  return paths.length === 1 ? nameOf(paths[0]) : count(paths.length);
+  return paths.length === 1 ? nameOf(paths[0]) : count(paths.length, step.kind === "trash" ? "item" : "file");
 }
 const isRename = (step: FileStep) => step.kind === "move" && step.items.every((m) => dirOf(m.from) === dirOf(m.to));
 
@@ -215,15 +230,38 @@ export class FileHistory {
 
   /** Records an action just done; a new action clears the redo side. Returns the step (for `toast`). */
   record<S extends FileStep>(step: S): S {
+    if (this.join(step)) return step;
     this.past = [...this.past, step].slice(-(this.options.depth ?? FILE_STEPS));
     this.future = [];
     this.changed();
     return step;
   }
 
+  // the steps joined into an earlier one: their toast is that one's
+  private joined = new WeakMap<FileStep, FileStep>();
+
+  /** A trash step of rows deleted together: the first is recorded as usual, the rest go into it (true). */
+  private join(step: FileStep) {
+    const group = together;
+    if (!group || step.kind !== "trash" || Date.now() > group.until) return false;
+    const rows = step.items.map((t) => [...group.rows].find((row) => sameFile(row, t.path)));
+    if (rows.some((row) => row === undefined)) return false;
+    for (const row of rows) group.rows.delete(row!);
+    const into = group.step;
+    if (!into || into !== this.past.at(-1) || this.future.length) {
+      group.step = step;
+      return false;
+    }
+    into.items.push(...step.items);
+    this.joined.set(step, into);
+    this.changed();
+    return true;
+  }
+
   /** The toast for an action just done, with an Undo key that always undoes this step. Its `id` is the step's: an
    *  undo or redo from the keys (Ctrl Z) later updates that toast in place. */
-  toast(step: FileStep): ToastNews & { id: number } {
+  toast(recorded: FileStep): ToastNews & { id: number } {
+    const step = this.joined.get(recorded) ?? recorded;
     return {
       ...doneNews(step),
       id: this.idOf(step),
@@ -295,6 +333,7 @@ export class FileHistory {
   private async run(step: FileStep, redo: boolean) {
     const from = redo ? this.future : this.past;
     if (!from.includes(step)) return; // already undone (a second press of the toast's key)
+    if (together?.step === step) together = null; // what comes now is its own step
     const { show, follow, before } = this.options;
     await before?.();
     // each operation done pushes its opposite: a refusal partway puts them back, so a refusal changes nothing
