@@ -1,8 +1,9 @@
 // Server code, Node only, in plain JavaScript (Node won't strip a package's types; they are write-server.d.ts): a file
 // saved by an app's server (`@paperboatlab/ui/write-server`). The new bytes go into a temporary file beside the file,
 // which then takes its place, so a reader never sees half of it, and a save that fails (a full disk) leaves the file as
-// it was and nothing beside it. A read-only file is refused, not replaced, and one replaced keeps its mode. A failure
-// says why in plain words and names the file, never the temporary one (`WriteError`).
+// it was and nothing beside it. A read-only file is refused, not replaced, and one replaced keeps its mode. A link in
+// the file's place is replaced, or with `followLink` stays, its file saved. A failure says why in plain words and names
+// the file, never the temporary one (`WriteError`).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -21,7 +22,7 @@ const PLAIN = {
 };
 
 /** @type {Record<WriteReason, number>} */
-const STATUS = { "read-only": 403, "no-permission": 403, "disk-full": 507, failed: 500 };
+const STATUS = { "read-only": 403, "no-permission": 403, "disk-full": 507, link: 403, failed: 500 };
 /** @type {Record<string, WriteReason>} */
 const REASON = {
   ENOSPC: "disk-full",
@@ -57,13 +58,41 @@ function failed(error, file) {
  *  user may not write (another's, or on a read-only disk). Returns its mode; undefined when no file is there.
  *  @param {string} file */
 export function checkWritable(file) {
+  return writable(file, file);
+}
+
+/** `checkWritable` of the file at `at`, refused by the name it is saved under. @param {string} at @param {string} file */
+function writable(at, file) {
   try {
-    const st = fs.statSync(file, { throwIfNoEntry: false });
+    const st = fs.statSync(at, { throwIfNoEntry: false });
     if (!st?.isFile()) return undefined;
     if (!(st.mode & 0o222)) throw new WriteError(`${path.basename(file)} is read-only`, "read-only");
-    fs.accessSync(file, fs.constants.W_OK);
+    fs.accessSync(at, fs.constants.W_OK);
     return st.mode & 0o7777;
   } catch (e) {
+    throw failed(e, file);
+  }
+}
+
+/** The file a save through `file` writes: the one the link there points to, else `file` itself. A link to no file, or
+ *  to one outside `within`, is refused.
+ *  @param {string} file @param {string} [within] */
+function pointed(file, within) {
+  const name = path.basename(file);
+  const no = (/** @type {string} */ why) => new WriteError(`${name} is a link ${why}`, "link");
+  try {
+    if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink()) return file;
+    const to = fs.realpathSync.native(file);
+    if (within !== undefined) {
+      const rel = path.relative(fs.realpathSync.native(within), to);
+      if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel))
+        throw no("that leads out of the folder");
+    }
+    if (!fs.statSync(to).isFile()) throw no("to something that isn't a file");
+    return to;
+  } catch (e) {
+    const { code } = /** @type {NodeJS.ErrnoException} */ (e);
+    if (code === "ENOENT" || code === "ELOOP") throw no("to a file that isn't there");
     throw failed(e, file);
   }
 }
@@ -77,14 +106,16 @@ function takeBack(made) {
   }
 }
 
-/** Saves `data` as `file`, its folders made. A link in the file's place is replaced, never written through.
+/** Saves `data` as `file`, its folders made. A link in the file's place is replaced, never written through; with
+ *  `followLink` it stays and the file it points to is saved.
  *  @param {string} file @param {string | Uint8Array} data
- *  @param {{ mode?: number; check?: () => void }} [options] */
-export function writeWhole(file, data, { mode, check } = {}) {
-  const kept = checkWritable(file);
-  const tmp = `${file}.${process.pid}.tmp`;
+ *  @param {{ mode?: number; check?: () => void; followLink?: boolean; within?: string }} [options] */
+export function writeWhole(file, data, { mode, check, followLink, within } = {}) {
+  const to = followLink ? pointed(file, within) : file;
+  const kept = writable(to, file);
+  const tmp = `${to}.${process.pid}.tmp`;
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.rmSync(tmp, { force: true }); // a link left at the temporary name goes, never written through
     fs.writeFileSync(tmp, data, { flag: "wx", mode: mode ?? kept });
     if (mode === undefined && kept !== undefined)
@@ -94,7 +125,10 @@ export function writeWhole(file, data, { mode, check } = {}) {
         /* a disk without modes */
       }
     check?.();
-    fs.renameSync(tmp, file);
+    // the link as it is now: one made, removed or pointed elsewhere since stops the save
+    if (followLink && pointed(file, within) !== to)
+      throw new WriteError(`${path.basename(file)} changed while it was being saved`, "link");
+    fs.renameSync(tmp, to);
   } catch (e) {
     takeBack(tmp);
     throw failed(e, file);
