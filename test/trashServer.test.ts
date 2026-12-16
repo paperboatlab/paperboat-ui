@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { FolderTrash, TrashError, moveChecked, sameStamp, stampOf } from "../src/trash-server.js";
 
@@ -393,4 +393,106 @@ test("an entry without a seq stays readable, and ties between such entries are s
   );
   assert.ok(f.trash.list().every((e) => e.seq === 0));
   f.done();
+});
+
+/** `fs[name]` failing as a full disk does, from its `from`th call; a write leaves the empty file it opened. */
+function full(t: TestContext, name: "writeFileSync" | "mkdirSync" | "renameSync", code = "ENOSPC") {
+  const real = fs[name] as (...a: unknown[]) => unknown;
+  let failed = false;
+  return t.mock.method(fs, name, ((...a: unknown[]) => {
+    if (failed) return real(...a);
+    failed = true;
+    if (name === "writeFileSync") real(a[0], "");
+    throw Object.assign(new Error(`${code}: no space left on device, ${name}`), { code });
+  }) as never);
+}
+const inTrash = (root: string) => {
+  const dir = path.join(root, ".julix/trash");
+  return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+};
+
+test("a Move to trash that fails leaves the file where it was, no entry, and says why (#455)", (t) => {
+  for (const step of ["mkdirSync", "renameSync", "writeFileSync"] as const) {
+    const f = folder({ "data/a.csv": "x,y" });
+    for (const [rel, kind] of [
+      ["data/a.csv", "file"],
+      ["data", "folder"],
+    ]) {
+      const m = full(t, step);
+      assert.throws(
+        () => f.trash.put(rel),
+        { code: "ENOSPC", message: `${rel} couldn't go to the trash: the disk is full` },
+        `${step}, a ${kind}`,
+      );
+      m.mock.restore();
+      assert.equal(f.read("data/a.csv"), "x,y", `${step}, a ${kind}`);
+      assert.deepEqual(inTrash(f.root), [], `${step}, a ${kind}: no entry`);
+    }
+    f.done();
+  }
+});
+
+test("a restore, a move and an emptying that fail change nothing, and say why in plain words", (t) => {
+  const f = folder({ "data/a.csv": "x", "b.jl": "b" });
+  const r = f.trash.put("data/a.csv");
+  let m = full(t, "renameSync");
+  assert.throws(() => f.trash.restore(r.id), { message: "data/a.csv couldn't be restored: the disk is full" });
+  m.mock.restore();
+  assert.deepEqual(
+    f.trash.list().map((x) => x.path),
+    ["data/a.csv"],
+  );
+  m = full(t, "renameSync", "EROFS");
+  assert.throws(() => f.trash.move("b.jl", "c.jl"), { message: "b.jl couldn't be moved: the disk is read-only" });
+  m.mock.restore();
+  assert.equal(f.read("b.jl"), "b");
+  const rm = t.mock.method(fs, "rmSync", (() => {
+    throw Object.assign(new Error("EACCES: permission denied, rm"), { code: "EACCES" });
+  }) as never);
+  assert.throws(() => f.trash.purge(r.id), { message: "data/a.csv couldn't be deleted: permission is denied" });
+  rm.mock.restore();
+  assert.equal(f.trash.restore(r.id).path, "data/a.csv");
+  f.done();
+});
+
+test("an entry whose trashed.json is empty or unreadable is listed by what it holds, and restores (#455)", () => {
+  for (const damaged of ["", "{", '{"kind":"file"}']) {
+    const f = folder({ "data/a.csv": "x", "rig/one.jl": "1", "rig/two.jl": "2", "top.jl": "t" });
+    const ids = ["data/a.csv", "rig", "top.jl"].map((rel) => f.trash.put(rel).id);
+    for (const id of ids) fs.writeFileSync(path.join(f.root, ".julix/trash", id, "trashed.json"), damaged);
+    assert.deepEqual(
+      f.trash
+        .list()
+        .map((x) => [x.path, x.kind])
+        .sort(),
+      [
+        ["data/a.csv", "file"],
+        ["rig", "folder"],
+        ["top.jl", "file"],
+      ],
+      damaged,
+    );
+    for (const id of ids) f.trash.restore(id);
+    assert.deepEqual([f.read("data/a.csv"), f.read("rig/two.jl"), f.read("top.jl")], ["x", "2", "t"]);
+    assert.deepEqual(inTrash(f.root), [], "nothing left of the entries");
+    f.done();
+  }
+});
+
+test("a damaged entry is never read through a link out of the folder", () => {
+  const outside = folder({ "secret.txt": "s" });
+  const f = folder({ "a.jl": "a" });
+  const at = path.join(f.root, ".julix/trash/2026-12-06T10-00-00-000Z-abcdef");
+  fs.mkdirSync(at, { recursive: true });
+  fs.writeFileSync(path.join(at, "trashed.json"), "");
+  fs.symlinkSync(outside.root, path.join(at, "data"));
+  assert.deepEqual(
+    f.trash.list().map((x) => [x.path, x.kind]),
+    [["data", "file"]],
+  );
+  f.trash.restore("2026-12-06T10-00-00-000Z-abcdef");
+  assert.ok(fs.lstatSync(path.join(f.root, "data")).isSymbolicLink(), "the link comes back as the link");
+  assert.equal(outside.read("secret.txt"), "s", "what it points to stays where it is");
+  f.done();
+  outside.done();
 });

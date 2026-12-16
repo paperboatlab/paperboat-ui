@@ -51,7 +51,8 @@ export type FolderTrashOptions = {
 
 /** One folder's trash: `<dir>/<id>/<path>` plus `trashed.json` `{ path, kind, time, actor }`; a path starting with
  *  `trashed.json` sits at `<dir>/<id>/<stored>` (`_/<path>`) and `trashed.json` adds `stored`. Never reaches outside
- *  `root` (symlinks resolved) or into `dir`. Keep one per folder. */
+ *  `root` (symlinks resolved) or into `dir`. A step that fails leaves the file where it was; a system error then says
+ *  why in plain words ("fit.jl couldn't go to the trash: the disk is full") and keeps its `code`. Keep one per folder. */
 export declare class FolderTrash {
   readonly root: string;
   readonly dir: string;

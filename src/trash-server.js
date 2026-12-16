@@ -29,6 +29,26 @@ export class TrashError extends Error {
   }
 }
 
+/** The system's reasons a step can fail, in plain words. An app's toast shows an error's message as it is, so these
+ *  replace "ENOSPC: no space left on device, write"; the error keeps its `code`.
+ *  @type {Record<string, string>} */
+const PLAIN = {
+  ENOSPC: "the disk is full",
+  EDQUOT: "the disk quota is used up",
+  EROFS: "the disk is read-only",
+  EACCES: "permission is denied",
+  EPERM: "permission is denied",
+  EBUSY: "it is in use",
+};
+
+/** `error` saying `what` couldn't be done and why, when the why is one of the system's above.
+ *  @param {unknown} error @param {string} what */
+function plain(error, what) {
+  const why = error instanceof Error ? PLAIN[/** @type {NodeJS.ErrnoException} */ (error).code ?? ""] : undefined;
+  if (why) /** @type {Error} */ (error).message = `${what}: ${why}`;
+  return error;
+}
+
 /** The stamp of what is at `abs` now, or null when nothing is. A symlink is stamped as the link (where it points),
  *  never as what it points to.
  *  @param {string} abs @returns {Stamp | null} */
@@ -134,8 +154,12 @@ export function moveChecked(root, from, to, expect, keepOut = []) {
   if (!now) throw new TrashError(`${from} isn't there now`, "missing");
   if (b !== a && under(b, a)) throw new TrashError(`${from} can't go inside itself`, "refused");
   if (present(b) && !sameFile(a, b)) throw new TrashError(`${to} is there now`, "taken");
-  fs.mkdirSync(path.dirname(b), { recursive: true });
-  fs.renameSync(a, b);
+  try {
+    fs.mkdirSync(path.dirname(b), { recursive: true });
+    fs.renameSync(a, b);
+  } catch (e) {
+    throw plain(e, `${from} couldn't be moved`);
+  }
   return { expect: /** @type {Stamp} */ (stampOf(b)), changed: expect !== undefined && !sameStamp(expect, now) };
 }
 
@@ -193,24 +217,39 @@ export class FolderTrash {
     do id = `${now.toISOString().replace(/[:.]/g, "-")}-${randomBytes(3).toString("hex")}`;
     while (fs.existsSync(path.join(this.dir, id)));
     const dest = path.join(this.dir, id, stored ?? p);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.renameSync(abs, dest);
     const kind = "entries" in st ? "folder" : "file";
-    fs.writeFileSync(
-      path.join(this.dir, id, "trashed.json"),
-      JSON.stringify({
-        path: p,
-        kind,
-        time: now.toISOString(),
-        actor: actor ?? this.actor,
-        seq: ++putCount,
-        ...(stored ? { stored } : {}),
-      }) + "\n",
-    );
+    let moved = false;
+    try {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.renameSync(abs, dest);
+      moved = true;
+      fs.writeFileSync(
+        path.join(this.dir, id, "trashed.json"),
+        JSON.stringify({
+          path: p,
+          kind,
+          time: now.toISOString(),
+          actor: actor ?? this.actor,
+          seq: ++putCount,
+          ...(stored ? { stored } : {}),
+        }) + "\n",
+      );
+    } catch (e) {
+      // back where it was, and no entry: one with no word of its place could not be restored (paperboat-ui#455)
+      try {
+        if (moved) fs.renameSync(dest, abs);
+        fs.rmSync(path.join(this.dir, id), { recursive: true, force: true });
+      } catch {
+        /* it can't go back: the entry keeps it, and is listed by the path it holds */
+      }
+      throw plain(e, `${p} couldn't go to the trash`);
+    }
     return { id, path: p, changed: expect !== undefined && !sameStamp(expect, st) };
   }
 
-  /** What is in the trash, newest first (the same millisecond: the one put last, by `seq`). An entry from before trashed.json is read from its folders.
+  /** What is in the trash, newest first (the same millisecond: the one put last, by `seq`). An entry from before
+   *  trashed.json, or whose trashed.json is empty or unreadable (a full disk, before paperboat-ui#455), is read from
+   *  its folders.
    *  @returns {TrashEntry[]} */
   list() {
     if (!fs.existsSync(this.dir)) return [];
@@ -221,6 +260,7 @@ export class FolderTrash {
         const at = path.join(this.dir, id);
         try {
           const m = JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8"));
+          if (typeof m.path !== "string") throw new Error("no path");
           return [
             {
               id,
@@ -232,25 +272,28 @@ export class FolderTrash {
             },
           ];
         } catch {
-          /* an older entry, or not one at all */
+          /* an older entry, a damaged one, or not one at all */
         }
         try {
-          let rel = "";
-          for (
-            let names = fs.readdirSync(at);
-            names.length === 1 && fs.statSync(path.join(at, rel, names[0])).isDirectory();
-          ) {
+          // what a folder of the entry holds; at its top, not the entry's own trashed.json beside what was trashed
+          const held = (/** @type {string} */ sub) => {
+            const all = fs.readdirSync(path.join(at, sub));
+            return !sub && all.length > 1 ? all.filter((n) => n !== "trashed.json") : all;
+          };
+          let rel = "",
+            names = held(rel);
+          // down the single folders, never through a link: it was trashed as the link
+          while (names.length === 1 && fs.lstatSync(path.join(at, rel, names[0])).isDirectory()) {
             rel = rel ? `${rel}/${names[0]}` : names[0];
-            names = fs.readdirSync(path.join(at, rel));
+            names = held(rel);
           }
-          const names = fs.readdirSync(path.join(at, rel));
           const one = names.length === 1 ? (rel ? `${rel}/${names[0]}` : names[0]) : rel;
           return [
             {
               id,
               path: one,
               kind: /** @type {"file" | "folder"} */ (
-                fs.statSync(path.join(at, one)).isDirectory() ? "folder" : "file"
+                fs.lstatSync(path.join(at, one)).isDirectory() ? "folder" : "file"
               ),
               time: fs.statSync(at).mtime.toISOString(),
               actor: "",
@@ -291,8 +334,12 @@ export class FolderTrash {
     for (let n = 1; present(inside(this.root, dest, [this.dir])); n++)
       dest = `${stem} (restored${n > 1 ? ` ${n}` : ""})${ext}`;
     const abs = inside(this.root, dest, [this.dir]);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.renameSync(item, abs);
+    try {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.renameSync(item, abs);
+    } catch (e) {
+      throw plain(e, `${t.path} couldn't be restored`);
+    }
     fs.rmSync(path.join(at, "trashed.json"), { force: true });
     for (let d = path.dirname(item); under(d, at); d = path.dirname(d)) {
       try {
@@ -311,7 +358,11 @@ export class FolderTrash {
       gone = id ? all.filter((x) => x.id === id) : all;
     if (id && !gone.length) throw new TrashError(`${this.label(id)} isn't in the trash any more`, "trash-gone");
     for (const t of gone) {
-      fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true });
+      try {
+        fs.rmSync(path.join(this.dir, t.id), { recursive: true, force: true });
+      } catch (e) {
+        throw plain(e, `${t.path} couldn't be deleted`);
+      }
       this.known.set(t.id, t.path);
     }
     return gone;
