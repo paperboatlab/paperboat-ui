@@ -1,8 +1,8 @@
 // The package manager panel (first Julix's "julia up", now every app's): the runtime and its
-// channels, the environment's installed packages, and a registry to search and add from.
+// channels, the installed packages ("Installed"), and a registry to search and add from ("Add packages").
 // Julix shows Julia (juliaup, the workspace project, General), Simplicial its toolkits,
 // Articula the Modelica libraries. The app owns loading and the actions; this owns layout,
-// the environment/registry switch, search and the detail card.
+// the switch between the two, its words, search and the detail card.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Select } from "../controls/Select.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -43,13 +43,11 @@ export type InstalledPackage = {
 };
 
 export type PackageEnvironment = {
-  /** "environment", "toolkits", "libraries". */
-  title: string;
   tag?: string;
   path?: string;
   tags?: string[];
   packages: InstalledPackage[];
-  /** "No packages in this project yet." */
+  /** "No packages in this project yet." Absent: "No packages yet.", by the panel's noun. */
   empty?: string;
   /** Keys in the foot (Update packages, Restart station). */
   actions?: PackageAction[];
@@ -116,11 +114,11 @@ export type PackagePanelProps = {
   output?: string;
   /** Read once while nothing is known yet. */
   loading?: string;
-  /** The words for one package, for hints ("package", "toolkit", "library"). */
+  /** The word for one package ("package", "toolkit", "library"): in the second tab ("Add packages") and in hints. */
   noun?: string;
 };
 
-type View = "environment" | "registry";
+type View = "installed" | "add";
 
 const Remove = ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => (
   <button className="pk-rm" type="button" title={label} aria-label={label} disabled={disabled} onClick={onClick}>
@@ -221,7 +219,7 @@ export function PackagePanel({
   loading,
   noun = "package",
 }: PackagePanelProps) {
-  const [view, setView] = useState<View>("environment");
+  const [view, setView] = useState<View>("installed");
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ results: RegistryItem[]; total?: number } | null>(null);
   const [searching, setSearching] = useState("");
@@ -243,7 +241,7 @@ export function PackagePanel({
 
   // A big registry is searched by the app (debounced); a small one is filtered here.
   useEffect(() => {
-    if (local || view !== "registry" || text.length < 2) {
+    if (local || view !== "add" || text.length < 2) {
       setFound(null);
       setSearchError("");
       return;
@@ -272,6 +270,7 @@ export function PackagePanel({
       `${counted(count!, noun)} found${count! > shown.length ? `, the first ${shown.length} shown` : ""}`
     : registry.items.length > 0 &&
       (registry.itemsLabel ?? (local ? counted(registry.items.length, noun) : "Suggested"));
+  const addMany = `Add ${many(noun)}`; // the second tab, and the key under the list that goes there
   const placeholder = registry.placeholder ?? `Search ${many(noun)}`;
   // a name there is, as the registry writes it: the one typed ("dataframes", DataFrames), else the first found
   const named = (shown.find((i) => i.name.toLowerCase() === text.toLowerCase()) ?? shown[0])?.name;
@@ -359,24 +358,24 @@ export function PackagePanel({
         <button
           type="button"
           role="tab"
-          aria-selected={view === "environment"}
-          className={`opt${view === "environment" ? " on" : ""}`}
-          onClick={() => setView("environment")}
+          aria-selected={view === "installed"}
+          className={`opt${view === "installed" ? " on" : ""}`}
+          onClick={() => setView("installed")}
         >
-          {environment?.title ?? "environment"}
+          Installed
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={view === "registry"}
-          className={`opt${view === "registry" ? " on" : ""}`}
-          onClick={() => setView("registry")}
+          aria-selected={view === "add"}
+          className={`opt${view === "add" ? " on" : ""}`}
+          onClick={() => setView("add")}
         >
-          registry
+          {addMany}
         </button>
       </div>
 
-      {view === "environment" ? (
+      {view === "installed" ? (
         !environment ? (
           <div className="pk-loading">
             {loading ? (
@@ -392,10 +391,7 @@ export function PackagePanel({
             {/* The subtab already names the section: a head only when there's a tag to show. */}
             {environment.tag && (
               <div className="pk-head">
-                <div className="pk-title">
-                  <b>{environment.title}</b>
-                  {environment.tag && <span className="tag">{environment.tag}</span>}
-                </div>
+                <span className="tag">{environment.tag}</span>
               </div>
             )}
             {environment.path && (
@@ -458,12 +454,12 @@ export function PackagePanel({
                 </div>
               ))}
               {environment.packages.length === 0 && (
-                <p className="hint">{environment.empty ?? `No ${many(noun)} yet. Add one from the registry.`}</p>
+                <p className="hint">{environment.empty ?? `No ${many(noun)} yet.`}</p>
               )}
             </div>
             <div className="pk-foot">
-              <button className="key sm" type="button" onClick={() => setView("registry")}>
-                Browse registry
+              <button className="key sm" type="button" onClick={() => setView("add")}>
+                {addMany}
               </button>
               <span className="sp" />
               {environment.actions?.map((a) => (
@@ -587,7 +583,7 @@ export function PackagePanel({
                 !searchError &&
                 !registry.error && (
                   <p className="hint">
-                    {text ? `No ${noun} matches “${text}”.` : `The registry lists no ${many(noun)}.`}
+                    {text ? `No ${noun} matches “${text}”.` : `There are no ${many(noun)} to add.`}
                   </p>
                 )}
               {registry.typeVersion && searched && !searching && named && !text.includes("@") && (
@@ -610,7 +606,7 @@ export function PackagePanel({
       )}
 
       {/* While nothing is known yet the loading line already says it. */}
-      {busy && (environment || view === "registry") && <Busy what={busy} />}
+      {busy && (environment || view === "add") && <Busy what={busy} />}
       {error && <div className="pk-error">{error}</div>}
       {output && (
         <pre className="pk-log" aria-label="Last command output">

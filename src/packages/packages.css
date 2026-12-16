@@ -1,4 +1,4 @@
-/* The package manager panel (PackagePanel): runtime, environment, registry. From Julix's package tab (Squero MX); every class is .pk-scoped so any app can host it. */
+/* The package manager panel (PackagePanel): the runtime, what is installed, what can be added. From Julix's package tab (Squero MX); every class is .pk-scoped so any app can host it. */
 .pk { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 11px 12px; overflow: auto; }
 .pk .tag { font: 400 var(--size-meta) var(--font-mono); color: var(--text-muted); }
 .pk .hint { margin: 4px 0 0; font: 400 var(--size-2xs)/1.55 var(--font-sans); color: var(--text-muted); max-width: 62ch; }
