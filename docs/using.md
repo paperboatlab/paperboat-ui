@@ -39,6 +39,11 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
 - A list whose items the user chooses, orders or acts on (an icon's layers, a picture's marks) uses `ItemList`: give it
   the items and the chosen ids, keep what `onChoose` says, and for an order that can change apply `onMove` with
   `moveItems(items, ids, to)`.
+- A side panel that holds something else per tab of the main view takes `contents` (an id, a name, an icon, the head's
+  extras and the body as `children`) and `content`, the id that is on; one `Panel`, so its width and whether it is open
+  stay. A component inside asks `usePanelShown()` before it listens for window keys or draws on a timer (the kit's
+  `useShortcuts`, `useCanvasHotkeys`, `useUndo`, live plots, 3D view and note graph already do). While the panel is
+  closed, `ToolBar` in the main view (a positioned box) keeps its few most used tools within reach.
 
 ## Server code
 

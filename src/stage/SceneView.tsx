@@ -4,6 +4,7 @@ import type { Entity, View } from "./types.ts";
 import { viewCube } from "./viewCube.ts";
 import { viewAxes } from "./viewAxes.ts";
 import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
+import { usePanelShown } from "../layout/panelShown.ts";
 import { applyEntity, createObject, dispose, lookOf } from "./scene/entities.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
@@ -66,6 +67,8 @@ export function SceneView({
   selected?: readonly string[];
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const shownRef = useRef(true);
+  shownRef.current = usePanelShown();
   const themeVersion = useThemeVersion();
   const world = useRef<World | null>(null);
   const labelGroup = useRef<THREE.Group | null>(null);
@@ -164,6 +167,7 @@ export function SceneView({
     });
     resize.observe(el);
     renderer.setAnimationLoop(() => {
+      if (!shownRef.current) return; // its panel content is off: nothing is drawn
       controls.update();
       for (const box of outlines.current.values()) box.update();
       if (pickDot.visible) pickDot.scale.setScalar(pickDotScale(r.camera, controls.target));

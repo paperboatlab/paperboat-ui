@@ -5,6 +5,7 @@
 import { useEffect, useRef } from "react";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { dialogOpen, searchOpen } from "../dialogs/modal.ts";
+import { usePanelShown } from "../layout/panelShown.ts";
 import type { IconName } from "../icons/iconSet.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { ctrlHeld, onMac, type Chord } from "./keys.ts";
@@ -318,13 +319,15 @@ export const editorTook = (e: Pick<KeyboardEvent, "defaultPrevented" | "altKey" 
 export function useShortcuts(commands: Command[]) {
   const latest = useRef(commands);
   latest.current = commands;
+  const shown = useRef(true); // false in a panel's content that is off: its keys are not the window's
+  shown.current = usePanelShown();
   useEffect(() => {
     let first: KeyLike | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const go = (c?: Command) => c && !commandsHeld() && isEnabled(c) && c.run(); // none while the window is held (ServerGone)
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ["Control", "Meta", "Shift", "Alt"].includes(e.key)) return;
-      if (editorTook(e)) return;
+      if (!shown.current || editorTook(e)) return;
       if (dialogOpen()) {
         // a dialog is modal: the app's shortcuts wait (paperboat-ui#387). The search's own Ctrl K still closes it
         if (!searchOpen() || !chordMatches(SEARCH_CHORD, e)) return;

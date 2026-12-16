@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import type { DocStates } from "../editor/history.ts";
 import { commandKey } from "../commands/keys.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
+import { usePanelShown } from "../layout/panelShown.ts";
 
 /** A canvas without what React Flow keeps for itself (selection, sizes, dragging). */
 type Snapshot<N, E> = { key: string; nodes: N[]; edges: E[] };
@@ -45,6 +46,8 @@ export function useUndo<N extends Node, E extends Edge>(
   const restoring = useRef(false);
   const on = useRef(enabled);
   on.current = enabled;
+  const shown = useRef(true); // false in a panel's content that is off: Ctrl Z is not this canvas's then
+  shown.current = usePanelShown();
   const now = strip(nodes, edges);
   const current = useRef(now);
   current.current = now;
@@ -152,7 +155,7 @@ export function useUndo<N extends Node, E extends Edge>(
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!commandKey(e) || dialogOpen()) return;
+      if (!shown.current || !commandKey(e) || dialogOpen()) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))
         return;
