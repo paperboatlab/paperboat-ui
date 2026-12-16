@@ -318,6 +318,9 @@ function strokePolyline(
   ctx.lineJoin = "round";
   ctx.beginPath();
   let pen = false;
+  /** The first point, and whether the line left it: a point alone has no line, and is a dot. */
+  let only: [number, number] | null = null;
+  let alone = true;
   for (let i = 0; i < n; i++) {
     const xv = x[i],
       yv = y[i];
@@ -331,12 +334,20 @@ function strokePolyline(
       pen = false;
       continue;
     }
+    if (!only) only = [px, py];
+    else if (px !== only[0] || py !== only[1]) alone = false;
     if (!pen) {
       ctx.moveTo(px, py);
       pen = true;
     } else ctx.lineTo(px, py);
   }
   ctx.stroke();
+  if (only && alone && linestyle !== "none") {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(only[0], only[1], 2.5 * r, 0, 2 * Math.PI);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

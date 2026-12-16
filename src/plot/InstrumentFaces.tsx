@@ -12,6 +12,12 @@ import type { ScopeChannel } from "./scope/types.ts";
 const W = 300,
   H = 100;
 
+/** Whether a channel's samples are all one place, so no line shows them. */
+const isAlone = ({ times, values }: ScopeChannel["buf"]) => {
+  for (let i = 1; i < times.length; i++) if (times[i] !== times[0] || values[i] !== values[0]) return false;
+  return times.length > 0;
+};
+
 export type GraphInstrumentProps = {
   name: string;
   /** What is wired in ("plant.θ"). */
@@ -38,11 +44,19 @@ export function GraphInstrument({ name, detail, channels, unit, idle }: GraphIns
     }
   const span = vMax - vMin || 1,
     width = tMax - tMin || 1;
+  // one time, or one value at it, is in the middle of the screen
+  const x = (t: number) => (tMax === tMin ? W / 2 : ((t - tMin) / width) * W);
+  const y = (v: number) => (tMax === tMin && vMax === vMin ? H / 2 : H - 6 - ((v - vMin) / span) * (H - 12));
   const points = ({ buf }: ScopeChannel) => {
+    const alone = isAlone(buf);
     let out = "";
-    for (let i = 0; i < buf.times.length; i++)
-      out += `${(((buf.times[i] - tMin) / width) * W).toFixed(1)},${(H - 6 - ((buf.values[i] - vMin) / span) * (H - 12)).toFixed(1)} `;
-    return out;
+    for (let i = 0; i < buf.times.length; i++) {
+      // a dot at the screen's side would be cut in half
+      const at = alone ? Math.min(W - 6, Math.max(6, x(buf.times[i]))) : x(buf.times[i]);
+      out += `${at.toFixed(1)},${y(buf.values[i]).toFixed(1)} `;
+    }
+    // a point alone (one sample) has no line: named twice, a line of no length, which its round caps draw as a dot
+    return alone ? out + out : out;
   };
   return (
     <Instrument name={name} detail={detail} value={graphValue(channels, idle, unit)} idle={idle} className="graph">
@@ -50,7 +64,7 @@ export function GraphInstrument({ name, detail, channels, unit, idle }: GraphIns
         {channels.map((c, i) => (
           <polyline
             key={c.id}
-            className={`trace trace-${i % 8}`}
+            className={`trace trace-${i % 8}${isAlone(c.buf) ? " lone" : ""}`}
             points={points(c)}
             fill="none"
             vectorEffect="non-scaling-stroke"

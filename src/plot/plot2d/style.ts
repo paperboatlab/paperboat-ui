@@ -26,6 +26,20 @@ export const dashOf = (style?: PlotSeries["lineStyle"] | string, width = 1) => {
   }
 };
 
+/** The dot of a curve of one point, across (ResultsPlot's: radius 1.6 and half its line). */
+const DOT_PX = 5;
+
+/** Whether a curve's finite points are all one place, so no line shows it. */
+function isAlone(x: ArrayLike<number>, y: ArrayLike<number>): boolean {
+  let at = -1;
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
+    if (at < 0) at = i;
+    else if (x[i] !== x[at] || y[i] !== y[at]) return false;
+  }
+  return at >= 0;
+}
+
 /** uPlot's series: the x axis's, then one a curve, shown unless the legend hid it. */
 export function plotSeries(input: readonly Plot2DInput[], hidden: ReadonlySet<number>): uPlot.Series[] {
   const uSeries: uPlot.Series[] = [{}];
@@ -38,6 +52,8 @@ export function plotSeries(input: readonly Plot2DInput[], hidden: ReadonlySet<nu
     const face =
       scatter && s.filled !== false ? resolveColor(s.markerFill, color) : resolveColor(s.markerFill, "transparent");
     const custom = marker && marker !== "o";
+    // a point alone (one sample) has no line: a dot, as ResultsPlot draws it
+    const dot = !marker && !scatter && s.lineStyle !== "none" && isAlone(s.x, s.y);
     uSeries.push({
       show: !hidden.has(index),
       label: s.label,
@@ -56,7 +72,9 @@ export function plotSeries(input: readonly Plot2DInput[], hidden: ReadonlySet<nu
             fill: face,
             ...(custom ? { paths: markerPaths(marker, markerPx, face) } : {}),
           }
-        : { show: false },
+        : dot
+          ? { show: true, size: DOT_PX, width: 0, fill: color }
+          : { show: false },
     });
   });
   return uSeries;
