@@ -61,9 +61,7 @@ async function show(info?: (name: string) => Promise<unknown>) {
   const host = document.body.appendChild(document.createElement("div")),
     root = createRoot(host);
   await act(async () =>
-    root.render(
-      h(PackagePanel, { runtime: null, registry, busy: "", environment: { title: "environment", packages, info } }),
-    ),
+    root.render(h(PackagePanel, { runtime: null, registry, busy: "", environment: { packages, info } })),
   );
   const row = (name: string) =>
     [...host.querySelectorAll<HTMLButtonElement>(".pk-pkg .pk-name")].find((b) => b.textContent === name)!;

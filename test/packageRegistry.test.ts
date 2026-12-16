@@ -43,7 +43,7 @@ async function show(registry: Record<string, unknown>, noun?: string) {
     root.render(
       h(PackagePanel, {
         runtime: null,
-        environment: { title: "environment", packages: [] },
+        environment: { packages: [] },
         registry: { title: "General", items: [], add: () => {}, ...registry },
         busy: "",
         noun,

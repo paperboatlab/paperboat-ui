@@ -63,7 +63,7 @@ test("nothing to wait for: no spinner, and nothing said to wait", async () => {
 });
 
 test("adding and removing (busy): the spinner beside what is happening, in either view", async () => {
-  const environment = { title: "environment", packages: [{ name: "Plots", version: "1.40.0" }] };
+  const environment = { packages: [{ name: "Plots", version: "1.40.0" }] };
   const { host, root } = await show({ environment, busy: "adding Optim" });
   const line = host.querySelector(".pk-busy")!;
   assert.ok(line.querySelector(".spinner"));
@@ -72,6 +72,39 @@ test("adding and removing (busy): the spinner beside what is happening, in eithe
   const again = await show({ environment, busy: "" });
   assert.equal(again.host.querySelector(".pk-busy"), null, "idle: nothing");
   await act(async () => again.root.unmount());
+});
+
+test("the two tabs: Installed, and Add with the app's own noun, as the key under the list that goes there", async () => {
+  for (const [noun, add, none, nothing] of [
+    [undefined, "Add packages", "No packages yet.", "There are no packages to add."],
+    ["toolkit", "Add toolkits", "No toolkits yet.", "There are no toolkits to add."],
+    ["library", "Add libraries", "No libraries yet.", "There are no libraries to add."],
+  ]) {
+    const { host, root } = await show({ noun, environment: { packages: [] } });
+    const tabs = () => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    // what a person reads or hears, tips and names included
+    const said = () =>
+      [host, ...host.querySelectorAll("*")]
+        .flatMap((e) => [e.getAttribute("title"), e.getAttribute("aria-label"), e.getAttribute("placeholder")])
+        .concat(host.textContent)
+        .join(" ");
+    assert.deepEqual(
+      tabs().map((t) => t.textContent),
+      ["Installed", add],
+    );
+    assert.equal(host.querySelector(".pk-list")!.textContent, none);
+    assert.doesNotMatch(said(), /environment|registry/i);
+    const key = host.querySelector<HTMLButtonElement>(".pk-foot button")!;
+    assert.equal(key.textContent, add);
+    await act(async () => key.click());
+    assert.deepEqual(
+      tabs().map((t) => t.getAttribute("aria-selected")),
+      ["false", "true"],
+    );
+    assert.equal(host.querySelector(".pk-results")!.textContent, nothing);
+    assert.doesNotMatch(said(), /environment|registry/i);
+    await act(async () => root.unmount());
+  }
 });
 
 test("reduced motion: the kit's spinner holds still, as the kit says for every spinner", () => {
