@@ -189,6 +189,61 @@ test("a root file or folder named trashed.json goes to the trash and comes back 
   f.done();
 });
 
+test("a file named Trashed.json goes to the trash whole on every disk, and comes back as it was", (t) => {
+  const names = ["Trashed.json", "TRASHED.JSON", "tra\u200cshed.json", "tra\u017fhed.json"];
+  if (process.platform !== "win32") names.push("trashed.json.", "Trashed.json ", "trashed.json::$DATA");
+  for (const name of names) {
+    const f = folder({ [name]: "mine" });
+    t.after(f.done);
+    const r = f.trash.put(name);
+    const at = path.join(f.root, ".julix/trash", r.id);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(at, "trashed.json"), "utf8")).stored, `_/${name}`, name);
+    assert.equal(fs.readFileSync(path.join(at, "_", name), "utf8"), "mine", name);
+    assert.deepEqual(
+      f.trash.list().map((e) => e.path),
+      [name],
+    );
+    assert.equal(f.trash.restore(r.id).path, name);
+    assert.equal(f.read(name), "mine", name);
+  }
+});
+
+test("the entry's trashed.json is only ever written as a new file", (t) => {
+  const f = folder({ "a.jl": "a", "other.json": "other" });
+  t.after(f.done);
+  const rename = fs.renameSync;
+  // a link where the entry's own file goes, there by the time it is written
+  t.mock.method(fs, "renameSync").mock.mockImplementationOnce((from, to) => {
+    rename(from, to);
+    fs.symlinkSync(path.join(f.root, "other.json"), path.join(path.dirname(String(to)), "trashed.json"));
+  });
+  assert.throws(() => f.trash.put("a.jl"), { code: "EEXIST" });
+  assert.equal(f.read("other.json"), "other");
+  assert.equal(f.read("a.jl"), "a", "back where it was");
+  assert.deepEqual(f.trash.list(), []);
+});
+
+test("restore takes the entry's own file for no item, in any spelling; a real file of that name comes back", (t) => {
+  const f = folder({ "a.jl": "a" });
+  t.after(f.done);
+  const r = f.trash.put("a.jl");
+  const at = path.join(f.root, ".julix/trash", r.id),
+    own = path.join(at, "trashed.json");
+  fs.writeFileSync(own, JSON.stringify({ path: "a.jl", stored: "Trashed.json", kind: "file", time: "2026-12-01" }));
+  const refused = () => assert.deepEqual(reason(() => f.trash.restore(r.id))?.[0], "refused");
+  refused(); // nothing of that name beside it
+  if (!caseInsensitive) fs.linkSync(own, path.join(at, "Trashed.json"));
+  refused(); // the same file under that name, as a disk that doesn't tell case apart reads it
+  assert.ok(fs.existsSync(own) && !f.has("a.jl"));
+  if (caseInsensitive) return;
+  // an entry made where the two names are two files (Linux): both there, and it restores
+  fs.rmSync(path.join(at, "Trashed.json"));
+  fs.writeFileSync(path.join(at, "Trashed.json"), "mine");
+  fs.writeFileSync(own, JSON.stringify({ path: "Trashed.json", kind: "file", time: "2026-12-01" }));
+  f.trash.restore(r.id);
+  assert.equal(f.read("Trashed.json"), "mine");
+});
+
 test("a symlink never leads the trash or a move outside the folder", () => {
   const f = folder({ "a.jl": "a" }),
     out = fs.mkdtempSync(path.resolve("node_modules/.cache/out-"));
