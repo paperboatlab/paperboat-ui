@@ -3,6 +3,9 @@
 // freehand arrow both use it; the curve through the points is marksModel.ts's (`curve`).
 import type { Point } from "./anchor.ts";
 
+/** Whether a pen's colour is a code: `#` and six hex digits, in either case. */
+export const isPenColor = (c: unknown): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The distance from `p` to the segment a–b. */

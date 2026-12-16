@@ -3,7 +3,9 @@
 // the lengths here are the same tokens' values, times the scale (the Large interface scale over a screenshot).
 // Marks.tsx draws these as React; `marksSvg` writes a whole marked screenshot as one SVG string (the docs' tool).
 import { roundedPolyline, stepArrow, type Point } from "../canvas/wireRouting.ts";
-import type { PenColor, PenSize } from "./scene.ts";
+import { colorTone } from "../controls/colorModel.ts";
+import { isPenColor } from "./pen.ts";
+import type { PenSize } from "./scene.ts";
 
 export type { Point };
 /** x, y, width, height in the screenshot's pixels. */
@@ -34,6 +36,7 @@ export const MARK_METRICS = {
   penSmall: 2,
   penMedium: 4,
   penLarge: 8,
+  penEdge: 1.4,
 } as const;
 export type MarkMetrics = { -readonly [K in keyof typeof MARK_METRICS]: number };
 
@@ -231,8 +234,65 @@ export function arrowSvg(points: readonly Point[], o: { head?: boolean; smooth?:
   );
 }
 
-export function penSvg(points: readonly Point[], o: { color?: PenColor; size?: PenSize } & Scaled = {}): string {
-  return `<path class="mark-pen" data-color="${o.color ?? "accent"}" d="${curve(points)}" stroke-width="${n2(penWidth(o.size, o.scale))}"/>`;
+/**
+ * A pen stroke: the line in its colour (`#rrggbb` as picked, written on the path itself, so it is the same in both themes;
+ * none is the app's accent) and, with `edge`, a thin edge round it in the screenshot's own background (annotate.css's
+ * --mark-casing, as a marker's ring is), so a stroke of any colour reads on any part of a window. A picture has no
+ * window behind it: `edge: false`. `data-tone` says a stroke is pale or dark, for a thin shadow on a stroke that would
+ * otherwise vanish into the paper.
+ */
+export function penSvg(
+  points: readonly Point[],
+  o: { color?: string; size?: PenSize; edge?: boolean } & Scaled = {},
+): string {
+  const d = curve(points),
+    w = penWidth(o.size, o.scale),
+    hex = isPenColor(o.color) ? o.color : undefined;
+  const edge =
+    o.edge === false
+      ? ""
+      : `<path class="mark-pen-edge" d="${d}" stroke-width="${n2(w + 2 * markMetrics(o.scale).penEdge)}"/>`;
+  return (
+    `<g class="mark-pen-stroke">${edge}<path class="mark-pen"` +
+    `${hex ? ` data-tone="${colorTone(hex)}" style="stroke:${hex}"` : ""} d="${d}" stroke-width="${n2(w)}"/></g>`
+  );
+}
+
+/** A small copy of a stroke for a list: its path in a square view of its own (the stroke's longer side, at least 40 px, and
+ *  a margin), and a line width in screen px for it (`vector-effect: non-scaling-stroke`), thinner as the size is. */
+export function penThumb(
+  points: readonly Point[],
+  size: PenSize = "medium",
+): { viewBox: string; d: string; width: number } {
+  const xs = points.length ? points.map((p) => p[0]) : [0],
+    ys = points.length ? points.map((p) => p[1]) : [0];
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  const [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
+  const s = Math.max(w, h, 40),
+    pad = s * 0.16;
+  return {
+    viewBox: [x0 + w / 2 - s / 2 - pad, y0 + h / 2 - s / 2 - pad, s + 2 * pad, s + 2 * pad].map(n2).join(" "),
+    d: curve(points),
+    width: { small: 1.5, medium: 2.25, large: 3.5 }[size],
+  };
+}
+
+/** What a selected stroke has over it in the editor, which is not part of the image (never in a copy or a saved picture):
+ *  a thin line in the accent round it, a gap of the panel's colour inside that, then the stroke again. In screen pixels:
+ *  `px` is the image's pixels in one screen pixel. */
+export const SELECT = { gap: 3, line: 1.5 } as const;
+export function penSelectSvg(
+  points: readonly Point[],
+  o: { color?: string; size?: PenSize; edge?: boolean } & Scaled & { px: number },
+): string {
+  const d = curve(points),
+    w = penWidth(o.size, o.scale) + (o.edge === false ? 0 : 2 * markMetrics(o.scale).penEdge);
+  const gap = SELECT.gap * o.px,
+    line = SELECT.line * o.px;
+  return (
+    `<g class="mark-select"><path class="mark-select-line" d="${d}" stroke-width="${n2(w + 2 * (gap + line))}"/>` +
+    `<path class="mark-select-gap" d="${d}" stroke-width="${n2(w + 2 * gap)}"/>${penSvg(points, o)}</g>`
+  );
 }
 
 export function boxSvg(r: Rect, o: { area?: boolean } & Scaled = {}): string {
@@ -312,7 +372,7 @@ export function redactSvg(r: Rect, o: { glass?: string; id?: string } & Scaled =
 export type Mark =
   | { kind: "number" | "letter"; at: Point; n: string; tint?: boolean }
   | { kind: "arrow"; points: Point[]; head?: boolean; smooth?: boolean }
-  | { kind: "pen"; points: Point[]; color?: PenColor; size?: PenSize }
+  | { kind: "pen"; points: Point[]; color?: string; size?: PenSize }
   | { kind: "box"; rect: Rect; area?: boolean }
   | { kind: "focus"; regions: Rect[]; ring?: boolean }
   | { kind: "text"; at: Point; text: string; side?: CalloutSide; meta?: string; n?: string; tint?: boolean }
@@ -321,7 +381,8 @@ export type Mark =
 /**
  * A marked screenshot as one SVG: the image (`image`, a URL or data URI) with every mark over it, in `app`'s accent
  * and `theme`. Needs tokens.css and annotate.css where it is shown (inline in a page, or the tool's render). `id`
- * names its image and clips: give each SVG on one page its own.
+ * names its image and clips: give each SVG on one page its own. `edge: false` leaves the thin edge off the pen's strokes:
+ * it is for a screenshot, where a stroke is over a window; a picture has none.
  */
 export function marksSvg(
   size: [number, number],
@@ -332,7 +393,8 @@ export function marksSvg(
     image,
     scale,
     id = "mark-shot",
-  }: { app?: string; theme?: "light" | "dark"; image?: string; id?: string } & Scaled = {},
+    edge,
+  }: { app?: string; theme?: "light" | "dark"; image?: string; id?: string; edge?: boolean } & Scaled = {},
 ): string {
   const [W, H] = size,
     img = id;
@@ -344,7 +406,7 @@ export function marksSvg(
       case "arrow":
         return arrowSvg(m.points, { head: m.head, smooth: m.smooth, scale });
       case "pen":
-        return penSvg(m.points, { color: m.color, size: m.size, scale });
+        return penSvg(m.points, { color: m.color, size: m.size, edge, scale });
       case "box":
         return boxSvg(m.rect, { area: m.area, scale });
       case "focus":

@@ -16,6 +16,8 @@ export {
   markMetrics,
   penWidth,
   penSvg,
+  penSelectSvg,
+  SELECT,
   marksSvg,
   MARK_METRICS,
   MARK_SCALE,

@@ -27,6 +27,7 @@
 @import "./reader/reader.css";
 @import "./reader/lightbox.css";
 @import "./theme/parts.css";
+@import "./controls/color.css";
 @import "./theme/themeTransition.css";
 @import "./layout/split.css";
 

@@ -14,8 +14,9 @@
  *   focus                 the dialog scrim (--scrim), cutouts of --radius-lg at --select-offset, the ring in --accent-select
  *   callout               .toast: --surface-raised, 1 px --line, --radius-lg, 12/14 px, --shadow-1
  *   redact                a well (--surface-well, --well-shadow, --radius-sm), or glass (--surface-float over --float-blur)
- *   pen                   one brush in three widths (--mark-pen-*), round caps; its colours are the accent and kit tokens
- *                         (danger, two scope channels, the text's ink): the --pen-* roles
+ *   pen                   one brush in three widths (--mark-pen-*), round caps, in any colour (written on the stroke);
+ *                         over a screenshot a thin edge round it in --mark-casing, the window's own background, so it
+ *                         reads on any part. The colours the pen offers ready are the --pen-* roles (kit tokens)
  *   size                  over a screenshot, the Large interface scale (scale.ts SCALES: 1.25): the docs show a 1440 px
  *                         shot at about 60 %. A legend in HTML (.mark) is drawn at 1.
  *
@@ -48,6 +49,7 @@
   --mark-pen-small: 2px;
   --mark-pen-medium: 4px;
   --mark-pen-large: 8px;
+  --mark-pen-edge: 1.4px;
   --mark-letter-radius: var(--radius-md);
   --mark-box-radius: var(--radius-md);
   --mark-area-radius: var(--radius-lg);
@@ -70,13 +72,15 @@
   --mark-glass-blur: var(--float-blur);
 }
 
-/* The pen's colours, on the scope (they follow its theme and accent) and at :root (the pen's keys in the editor). */
-:root, .pb-marks {
+/* The colours the pen offers ready (penColors.ts reads them in the screenshot's own scope): the one place they are named.
+   Each is a kit token; a stroke keeps the code it was picked as, so none follows the theme afterwards. */
+.pb-marks {
   --pen-accent: var(--accent);
   --pen-red: var(--danger);
   --pen-gold: var(--trace-5);
   --pen-teal: var(--trace-2);
-  --pen-ink: var(--text);
+  --pen-black: var(--black);
+  --pen-white: var(--white);
 }
 /* The screenshot's app: its accent in light, then in dark (a .theme-dark scope, or a dark page the scope leaves be).
    :root and :not() outrank tokens.css's `:root[data-app] .theme-light`, so the page's app never shows through. */
@@ -131,10 +135,10 @@
 .pb-marks .mark-outline { fill: none; stroke: var(--mark); }
 .pb-marks .mark-area .mark-outline, .pb-marks .mark-focus .mark-outline { stroke: var(--mark-area); }
 .pb-marks .mark-pen { fill: none; stroke: var(--pen-accent); stroke-linecap: round; stroke-linejoin: round; }
-.pb-marks .mark-pen[data-color="red"] { stroke: var(--pen-red); }
-.pb-marks .mark-pen[data-color="gold"] { stroke: var(--pen-gold); }
-.pb-marks .mark-pen[data-color="teal"] { stroke: var(--pen-teal); }
-.pb-marks .mark-pen[data-color="ink"] { stroke: var(--pen-ink); }
+.pb-marks .mark-pen-edge { fill: none; stroke: var(--mark-casing); stroke-linecap: round; stroke-linejoin: round; }
+.pb-marks .mark-pen[data-tone="light"] { filter: drop-shadow(0 0 1px color-mix(in srgb, var(--black) 45%, transparent)); }
+.pb-marks .mark-select-line { fill: none; stroke: var(--mark); stroke-linecap: round; stroke-linejoin: round; }
+.pb-marks .mark-select-gap { fill: none; stroke: var(--surface-raised); stroke-linecap: round; stroke-linejoin: round; }
 .pb-marks .mark-dim { fill: var(--mark-dim); }
 .pb-marks .mark-glass { fill: var(--mark-glass); }
 .pb-marks .mark-blur { filter: var(--mark-glass-blur); }
@@ -222,21 +226,16 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-opts { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .shot-opts .shot-label { margin-right: 2px; }
 .shot-size { font: var(--size-meta) var(--font-mono); color: var(--text-muted); margin: 0 var(--space-2); }
-.shot-pen-size i { width: 2px; height: 2px; border-radius: 50%; background: var(--text); }
-.shot-pen-size[data-size="small"] i { width: 4px; height: 4px; }
-.shot-pen-size[data-size="medium"] i { width: 8px; height: 8px; }
-.shot-pen-size[data-size="large"] i { width: 14px; height: 14px; }
-.shot-pen-color i, .shot-pen-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pen-accent); }
-.shot-pen-dot { display: block; }
-[data-color="red"] > i, i.shot-pen-dot[data-color="red"] { background: var(--pen-red); }
-[data-color="gold"] > i, i.shot-pen-dot[data-color="gold"] { background: var(--pen-gold); }
-[data-color="teal"] > i, i.shot-pen-dot[data-color="teal"] { background: var(--pen-teal); }
-[data-color="ink"] > i, i.shot-pen-dot[data-color="ink"] { background: var(--pen-ink); }
-.shot-pen-size, .shot-pen-color { display: inline-grid; place-items: center; }
-.shot-pen-size[aria-pressed="true"], .shot-pen-color[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised));
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
+.shot-pen-sizes { display: inline-flex; gap: 2px; align-items: center; }
+.key.shot-pen-size { width: 38px; padding: 0; justify-content: center; }
+.shot-pen-size svg { width: 26px; height: 18px; }
+.shot-pen-size path { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.shot-pen-size[aria-pressed="true"] {
+  background: var(--surface-raised); border-color: var(--line-strong); box-shadow: var(--shadow-key);
 }
+/* a pale stroke or a dark one shows its edge where the key or the chip is nearly its own colour */
+.shot-pen-size [data-tone="light"], .shot-pen-thumb [data-tone="light"] { filter: drop-shadow(0 0 .8px color-mix(in srgb, var(--black) 80%, transparent)); }
+.shot-pen-size [data-tone="dark"], .shot-pen-thumb [data-tone="dark"] { filter: drop-shadow(0 0 .8px color-mix(in srgb, var(--white) 60%, transparent)); }
 .shot-tools-end { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
 .shot-tools-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
 .shot-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
@@ -245,9 +244,19 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-image svg { display: block; }
 .shot-image.placing { cursor: crosshair; }
 .shot-image.placing { touch-action: none; }
+.shot-image.placing.brush { cursor: none; }
 .shot-over { position: absolute; inset: 0; pointer-events: none; }
 .shot-over > * { pointer-events: auto; }
 .shot-over > .shot-hover, .shot-over > .shot-waiting, .shot-over > .shot-hover-name { pointer-events: none; }
+/* the selected stroke's line and the pointer's brush: on screen only, over the image, never in what is saved or copied */
+.shot-over > .shot-select, .shot-over > .shot-brush { pointer-events: none; }
+.shot-select { position: absolute; inset: 0; }
+.shot-select svg { display: block; }
+.shot-brush { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.shot-brush circle {
+  display: none; fill: var(--ink); stroke: var(--white); stroke-width: 1.5;
+  filter: drop-shadow(0 0 1px color-mix(in srgb, var(--black) 60%, transparent));
+}
 .shot-hint {
   position: absolute; bottom: var(--space-2); left: 50%; transform: translateX(-50%); padding: 4px var(--space-3);
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
@@ -295,6 +304,14 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   border: 1px solid var(--line-strong); border-radius: var(--radius-md); font: 600 var(--size-2xs) var(--font-sans);
   color: var(--text-muted);
 }
+.shot-pen-chip { width: 30px; height: 30px; background: var(--surface-raised); border-color: var(--line); }
+.shot-pen-chip[data-tone="light"] { background: color-mix(in srgb, var(--black) 60%, var(--white)); }
+.shot-pen-chip[data-tone="dark"] { background: color-mix(in srgb, var(--black) 21%, var(--white)); }
+.shot-pen-thumb { width: 24px; height: 24px; }
+.shot-pen-run > .shot-mark-head { width: 100%; align-items: center; }
+.shot-pen-chev { margin-left: auto; flex: none; transition: transform var(--motion); }
+[aria-expanded="true"] > .shot-pen-chev { transform: rotate(180deg); }
+.shot-marks ol.shot-pen-in { margin: var(--space-1) 0 0 14px; padding: 0 0 0 6px; border-left: 1px solid var(--line); }
 .shot-mark-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .shot-mark-txt b { font-weight: 600; font-size: var(--size-xs); }
 .shot-mark-txt code { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

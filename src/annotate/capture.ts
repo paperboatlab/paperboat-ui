@@ -319,17 +319,18 @@ export function marksCss(): Promise<string> {
 
 /**
  * The marked image as one standalone SVG: the frame with the kit's marks over it, in `app`'s accent and `theme`,
- * painted by `css` (marksCss), cut to the crop (the last crop mark, else the whole frame).
+ * painted by `css` (marksCss), cut to the crop (the last crop mark, else the whole frame). The pen's strokes have their
+ * thin edge (the window's own background) unless `edge` is false: a picture has no window.
  */
 export function markedSvg(
   size: [number, number],
   drawn: readonly Drawn[],
   image: string | undefined,
-  { app, theme, css, scale }: { app: string; theme: Theme; css: string; scale?: number },
+  { app, theme, css, scale, edge }: { app: string; theme: Theme; css: string; scale?: number; edge?: boolean },
 ): { svg: string; crop: Rect } {
   const crop = cropRect(drawn, size);
   const marks = drawn.filter((m): m is KitMark => m.kind !== "crop");
-  const inner = marksSvg(size, marks, { app, theme, image, id: `shot-${theme}`, scale });
+  const inner = marksSvg(size, marks, { app, theme, image, id: `shot-${theme}`, scale, edge });
   const esc = (s: string) => s.replace(/]]>/g, "]]]]><![CDATA[>");
   return {
     crop,
@@ -355,6 +356,8 @@ export async function rasterize(
     quality?: number;
     css?: string;
     scale?: number;
+    /** The pen's thin edge (default: yes, for a screenshot); a picture has none (`false`). */
+    edge?: boolean;
     under?: (g: CanvasRenderingContext2D, crop: Rect) => void;
   },
 ): Promise<Blob> {
@@ -363,6 +366,7 @@ export async function rasterize(
     theme: o.theme,
     css: o.css ?? (await marksCss()),
     scale: o.scale,
+    edge: o.edge,
   });
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

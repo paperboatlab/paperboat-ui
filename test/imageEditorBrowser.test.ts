@@ -46,6 +46,18 @@ const open = async (query = "") => {
 };
 const press = (label: string) =>
   page.ev(`document.querySelector('[aria-label=${JSON.stringify(label)}], [title=${JSON.stringify(label)}]').click()`);
+/** The pen's colour from the wheel's ready colours: the key opened, the swatch pressed, the panel closed with Escape. */
+const ready = async (name: string) => {
+  await page.ev(`document.querySelector(".pb-color-key").click()`);
+  assert.ok(await page.until(`!!document.querySelector(".pop-float .pb-color-swatch")`), "the panel opens");
+  await page.ev(`document.querySelector('.pop-float [aria-label=${JSON.stringify(name)}]').click()`);
+  await page.key("Escape");
+  assert.ok(await page.until(`!document.querySelector(".pop-float")`), "Escape closes it");
+};
+/** The colour the pen has, from the key's name. */
+const penColor = () =>
+  page.ev<string>(`document.querySelector(".pb-color-key").getAttribute("aria-label").replace("Colour ", "")`);
+const hexRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const tool = (name: string) =>
   page.ev(
     `[...document.querySelectorAll(".shot-tool")].find((b) => b.textContent.startsWith(${JSON.stringify(name)})).click()`,
@@ -99,7 +111,8 @@ test("a pen stroke is in the saved picture's pixels, where it was drawn, at its 
   await open();
   await tool("Pen");
   await press("Large pen");
-  await press("Gold colour");
+  await ready("Gold");
+  const gold = await penColor();
   await draw([
     [0.25, 0.5],
     [0.5, 0.5],
@@ -116,8 +129,11 @@ test("a pen stroke is in the saved picture's pixels, where it was drawn, at its 
         s.getContext("2d").drawImage(window.out, 0, 0, 750, 500); return s.toDataURL("image/png").split(",")[1]; })()`),
     );
   assert.deepEqual([out.w, out.h, out.type], [3000, 2000, "image/png"], "the picture's own size and type");
-  const stroke = await pixel(1500, 1000);
-  assert.ok(stroke[0] > 150 && stroke[1] > 120 && stroke[2] < 80, `gold at the middle of the stroke: ${stroke}`);
+  assert.deepEqual(
+    await pixel(1500, 1000),
+    [...hexRgb(gold), 255],
+    `exactly the colour picked, ${gold}, at the stroke's middle`,
+  );
   assert.deepEqual(await pixel(300, 300), [204, 51, 51, 255], "the picture is untouched away from it");
   assert.deepEqual(await pixel(1400, 1400), [204, 51, 51, 255], "and beside it");
   assert.deepEqual(await pixel(2600, 300), [51, 51, 204, 255]);
@@ -127,7 +143,7 @@ test("the stroke stays on the same spot of the picture when it is turned and cro
   await open();
   await tool("Pen");
   await press("Large pen");
-  await press("Red colour");
+  await ready("Red");
   await draw([
     [0.25, 0.5],
     [0.5, 0.5],
@@ -163,7 +179,6 @@ test("a JPEG stays a JPEG", options, async () => {
   assert.deepEqual([out.w, out.h, out.type], [3000, 2000, "image/jpeg"]);
 });
 
-const theme = (t: "light" | "dark") => page.ev(`document.documentElement.dataset.theme = ${JSON.stringify(t)}`);
 const type = (i: number, text: string) =>
   page.ev(`(() => { const el = document.querySelectorAll(".shot-mark")[${i}].querySelector("input");
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ${JSON.stringify(text)});
@@ -207,15 +222,15 @@ for (const look of ["light", "dark"])
       );
       await tool("Pen");
       const pens: [string, string, number][] = [
-        ["Small pen", "Red colour", 0.56],
-        ["Medium pen", "Gold colour", 0.62],
-        ["Large pen", "Teal colour", 0.68],
-        ["Large pen", "Accent colour", 0.74],
-        ["Medium pen", "Ink colour", 0.8],
+        ["Small pen", "Red", 0.56],
+        ["Medium pen", "Gold", 0.62],
+        ["Large pen", "Teal", 0.68],
+        ["Large pen", "Accent", 0.74],
+        ["Medium pen", "Black", 0.8],
       ];
       for (const [size, colour, y] of pens) {
         await press(size);
-        await press(colour);
+        await ready(colour);
         await draw(
           Array.from({ length: 30 }, (_, i): [number, number] => [0.55 + i * 0.012, y + Math.sin(i / 3) * 0.018]),
         );
@@ -228,11 +243,32 @@ for (const look of ["light", "dark"])
         ["Arrow", "Box", "Focus", "Letter", "Number", "Pen", "Redact", "Text"],
         "every kind is in the list",
       );
-      assert.equal(kinds.filter((k) => k === "Pen").length, 5);
+      assert.equal(kinds.filter((k) => k === "Pen").length, 1, "the five strokes in a row are one line");
+      assert.equal(await page.ev(`document.querySelector(".shot-pen-run code").textContent`), "5 strokes");
+      assert.equal(
+        await page.ev(`document.querySelector(".shot-pen-run .shot-mark-head").getAttribute("aria-expanded")`),
+        "false",
+      );
       await type(kinds.indexOf("Text"), "Sunrise");
       await page.ev(`document.activeElement.blur()`);
       await sleep(200);
       await snap(`picture-marks-${look}`);
+      // opened: each stroke with a small copy of itself, its colour code and its size
+      await page.ev(`document.querySelector(".shot-pen-run .shot-mark-head").click()`);
+      await sleep(200);
+      const rows = await page.ev<string[]>(
+        `[...document.querySelectorAll(".shot-pen-in code")].map((c) => c.textContent)`,
+      );
+      assert.equal(rows.length, 5);
+      assert.ok(
+        rows.every((r) => /^#[0-9a-f]{6}, (small|medium|large)$/.test(r)),
+        `a code and a size each: ${rows}`,
+      );
+      assert.deepEqual(
+        rows.map((r) => r.split(", ")[1]),
+        ["small", "medium", "large", "large", "medium"],
+      );
+      await snap(`picture-marks-open-${look}`);
     },
   );
 
@@ -322,18 +358,9 @@ test("a drag released in the same breath as its last move still moves the mark",
   assert.equal(await page.ev(`document.querySelectorAll(".shot-mark").length`), 1, "one mark, moved");
 });
 
-test("light and dark: the pen's colours follow the theme, and every key has a name", options, async () => {
+test("every key has a name, and Tab reaches the pen's keys", options, async () => {
   await open();
   await tool("Pen");
-  const ink = () =>
-    page.ev<string[]>(
-      `[...document.querySelectorAll(".shot-pen-color i")].map((i) => getComputedStyle(i).backgroundColor)`,
-    );
-  const light = await ink();
-  await theme("dark");
-  const dark = await ink();
-  assert.equal(new Set(light).size, 5, "five colours");
-  assert.notDeepEqual(light, dark, "they follow the theme");
   const unnamed = await page.ev<string[]>(
     `[...document.querySelectorAll(".pb-imgedit button")].filter((b) => !(b.getAttribute("aria-label") || b.title || b.textContent.trim())).map((b) => b.outerHTML)`,
   );
@@ -347,9 +374,141 @@ test("light and dark: the pen's colours follow the theme, and every key has a na
       await page.ev<string>(`document.activeElement.getAttribute("aria-label") || document.activeElement.title || ""`),
     );
   }
-  for (const n of ["Small pen", "Large pen", "Red colour", "Ink colour", "Rotate left", "Rotate right"])
+  for (const n of ["Small pen", "Large pen", "Rotate left", "Rotate right"])
     assert.ok(reached.has(n), `Tab reaches ${n}`);
+  assert.ok(
+    [...reached].some((n) => /^Colour #[0-9a-f]{6}$/.test(n)),
+    "and the colour key",
+  );
 });
+
+/** A drawn stroke's points, in the picture's pixels, from the marks as the editor keeps them (the list's own copy). */
+const strokeColor = async (i: number) =>
+  page.ev<string>(
+    `(() => { const c = document.querySelectorAll(".shot-mark-txt code")[${i}].textContent; return c.split(",")[0]; })()`,
+  );
+
+for (const look of ["light", "dark"])
+  test(`a picture's stroke is the colour picked, to the pixel, and has no edge, ${look}`, options, async () => {
+    await open(`?theme=${look}`);
+    await tool("Pen");
+    await press("Large pen");
+    // a colour that is no ready one: typed into the wheel's code
+    await page.ev(`document.querySelector(".pb-color-key").click()`);
+    assert.ok(await page.until(`!!document.querySelector(".pop-float input")`));
+    await page.ev(
+      `(() => { const i = document.querySelector('.pop-float [aria-label="Colour code"]'); i.focus(); i.select(); })()`,
+    );
+    await page.send("Input.insertText", { text: "#12ab34" });
+    await page.key("Escape");
+    assert.equal(await penColor(), "#12ab34");
+    await draw([
+      [0.25, 0.5],
+      [0.5, 0.5],
+      [0.75, 0.5],
+    ]);
+    assert.equal(await strokeColor(0), "#12ab34", "the list says the code");
+    const out = await save();
+    // the stroke is 8 × the picture's mark scale wide; the middle line of it is at y 1000
+    assert.deepEqual(
+      await pixel(1500, 1000),
+      [0x12, 0xab, 0x34, 255],
+      `the exact colour in the saved picture, ${look}`,
+    );
+    // beside the stroke, past its half width (4 × 3 × 1.25... a few pixels), the picture itself: no edge on a picture
+    const half = Math.round((8 * 1.25 * Math.max(1, Math.max(out.w, out.h) / 1000)) / 2);
+    for (const dy of [half + 1, half + 2, half + 3, half + 4]) {
+      assert.deepEqual(await pixel(1000, 1000 - dy), [204, 51, 51, 255], `no edge ${dy} px above it`);
+      assert.deepEqual(await pixel(1000, 1000 + dy), [204, 51, 51, 255], `no edge ${dy} px below it`);
+    }
+  });
+
+test("a selected stroke has its line in the editor, and the saved picture has none of it", options, async () => {
+  await open();
+  await tool("Pen");
+  await press("Large pen");
+  await ready("Gold");
+  await draw([
+    [0.25, 0.5],
+    [0.5, 0.5],
+    [0.75, 0.5],
+  ]);
+  await tool("Select");
+  assert.equal(await page.ev(`document.querySelectorAll(".shot-select").length`), 0, "a new stroke is not selected");
+  await draw([[0.5, 0.5]]);
+  assert.equal(await page.ev(`document.querySelectorAll(".shot-select").length`), 1, "a press on the stroke picks it");
+  assert.equal(await page.ev(`document.querySelector(".shot-opts .shot-label").textContent`), "Selected stroke");
+  // on screen: the accent line round the stroke, in the editor's own pixels
+  const accent = await page.ev<string>(
+    `(() => { const i = document.createElement("i"); i.style.color = "var(--accent)"; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })()`,
+  );
+  const lined = await page.ev<boolean>(
+    `!!document.querySelector(".shot-select .mark-select-line") && getComputedStyle(document.querySelector(".shot-select .mark-select-line")).stroke === ${JSON.stringify(accent)}`,
+  );
+  assert.ok(lined, "the line is the accent");
+  await snap("picture-selected");
+  // saved: the same pixels as when nothing was selected, and the accent nowhere round the stroke
+  await save();
+  const column = (x: number) =>
+    page.ev<number[][]>(
+      `Array.from({ length: 160 }, (_, i) => [...window.out.getContext("2d").getImageData(${x}, 920 + i, 1, 1).data])`,
+    );
+  const withLine = await column(1000);
+  await draw([[0.05, 0.05]]);
+  assert.equal(
+    await page.ev(`document.querySelectorAll(".shot-select").length`),
+    0,
+    "a press on nothing picks nothing",
+  );
+  await save();
+  assert.deepEqual(withLine, await column(1000), "nothing of the selection is in the saved picture");
+  const [ar, ag, ab] = accent.match(/\d+/g)!.map(Number);
+  assert.ok(
+    withLine.every(([r, g, b]) => Math.abs(r - ar) + Math.abs(g - ag) + Math.abs(b - ab) > 30),
+    "no accent pixel round the stroke",
+  );
+});
+
+test(
+  "Escape closes the colour panel and nothing else; a press on the picture closes it as the stroke starts",
+  options,
+  async () => {
+    await open();
+    await tool("Pen");
+    await page.ev(`document.querySelector(".pb-color-key").click()`);
+    assert.ok(await page.until(`!!document.querySelector(".pop-float .pb-color")`), "open");
+    await page.key("Escape");
+    assert.ok(await page.until(`!document.querySelector(".pop-float")`), "closed");
+    assert.equal(
+      await page.ev(`document.querySelector(".shot-tool[aria-pressed=true]").textContent`),
+      "PenP",
+      "the Pen tool stays",
+    );
+    assert.equal(await page.ev(`!!document.querySelector(".pb-imgedit")`), true, "and the window");
+    assert.equal(
+      await page.ev(`document.activeElement === document.querySelector(".pb-color-key")`),
+      true,
+      "the focus is on the key",
+    );
+    // open again; a stroke begins on the picture: the panel is gone with the first press and the stroke is drawn
+    await page.ev(`document.querySelector(".pb-color-key").click()`);
+    assert.ok(await page.until(`!!document.querySelector(".pop-float .pb-color")`));
+    await draw([
+      [0.7, 0.5],
+      [0.8, 0.6],
+      [0.9, 0.8],
+    ]);
+    assert.equal(
+      await page.ev(`!!document.querySelector(".pop-float")`),
+      false,
+      "the panel closed as the stroke began",
+    );
+    assert.equal(await page.ev(`document.querySelectorAll(".shot-mark").length`), 1, "and the stroke was drawn");
+    // now Escape is the window's: the tool goes back to Select
+    await page.key("Escape");
+    assert.equal(await page.ev(`document.querySelector(".shot-tool[aria-pressed=true]").textContent`), "SelectV");
+  },
+);
 
 test(
   "the tool strip is one row from 1024 px up, with Rotate and Undo at the end of the options row",

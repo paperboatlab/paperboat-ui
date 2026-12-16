@@ -155,6 +155,7 @@ export function Popover({
   gap,
   bare,
   autoFocus,
+  role = "group",
   className = "",
   onClose,
   children,
@@ -168,13 +169,16 @@ export function Popover({
   bare?: boolean;
   /** Opened from the keyboard: the focus goes to its first item (a menu's first enabled one) once it is placed. */
   autoFocus?: boolean;
+  /** What the box is to a screen reader: a labelled group, or a dialog when it holds a small form (a colour wheel). */
+  role?: "group" | "dialog";
   className?: string;
-  onClose: () => void;
+  /** Why it closes: a press `outside`, `escape`, or the page moving from under it (`leave`). Most callers ignore it. */
+  onClose: (reason?: "outside" | "escape" | "leave") => void;
   children?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const style = useFloat(anchor, box, { side, align, gap, onLeave: onClose });
-  useDismiss(box, () => onClose(), { triggerRef: anchor });
+  const style = useFloat(anchor, box, { side, align, gap, onLeave: () => onClose("leave") });
+  useDismiss(box, (reason) => onClose(reason), { triggerRef: anchor });
   const placed = style.visibility !== "hidden"; // a hidden item takes no focus
   useEffect(() => {
     if (placed && autoFocus)
@@ -182,7 +186,7 @@ export function Popover({
         ?.querySelector<HTMLElement>(
           '.menu-item:not([aria-disabled="true"]), button:not(:disabled), input, select, textarea, [tabindex="0"]',
         )
-        ?.focus();
+        ?.focus({ preventScroll: true }); // it is fixed, placed inside the window: a scroll would only close it
   }, [placed]); // eslint-disable-line react-hooks/exhaustive-deps -- once placed
   return createPortal(
     // a portal's keys still bubble up React's tree: not to the canvas or the notch it was opened from
@@ -191,7 +195,7 @@ export function Popover({
       className={`pop-float${bare ? "" : " popover"}${className ? ` ${className}` : ""}`}
       data-own-keys
       style={style}
-      role={bare ? undefined : "group"}
+      role={bare ? undefined : role}
       aria-label={bare ? undefined : label}
       onKeyDown={(e) => e.stopPropagation()}
     >

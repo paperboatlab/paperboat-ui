@@ -6,6 +6,7 @@
 
 import { parse as parseToml } from "smol-toml";
 import { anchorProblems, isAnchor, PLACES, type Anchor, type Place, type Point, type Rect } from "./anchor.ts";
+import { isPenColor } from "./pen.ts";
 
 /** The apps a scene can show (whose accent its marks take), and the themes. */
 export const APPS = ["paperboat", "simplicial", "articula", "julix", "malachite"] as const;
@@ -15,12 +16,12 @@ export type Theme = (typeof THEMES)[number];
 
 export const KINDS = ["focus", "redact", "box", "arrow", "text", "number", "letter", "crop", "pen"] as const;
 export type Kind = (typeof KINDS)[number];
-/** The pen's colours (the app's accent, then kit tokens: annotate.css's --pen-*) and its three sizes. A scene without
- *  a pen reads the same as it did; a reader that doesn't know the `pen` kind refuses the scene, naming the mark. */
-export const PEN_COLORS = ["accent", "red", "gold", "teal", "ink"] as const;
+/** The pen's three sizes. Its colour is any `#rrggbb` (`isPenColor`), kept as picked; a pen with none is the app's accent.
+ *  A scene without a pen reads the same as it did; a reader that doesn't know the `pen` kind refuses the scene, naming
+ *  the mark. */
 export const PEN_SIZES = ["small", "medium", "large"] as const;
-export type PenColor = (typeof PEN_COLORS)[number];
 export type PenSize = (typeof PEN_SIZES)[number];
+export { isPenColor };
 export const SIDES = ["right", "left", "above", "below"] as const;
 export type Side = (typeof SIDES)[number];
 
@@ -53,7 +54,7 @@ export type Mark = {
   style?: "active" | "tint";
   legend?: string;
   ref?: string;
-  color?: PenColor; // pen
+  color?: string; // pen: #rrggbb
   size?: PenSize; // pen
 };
 
@@ -161,8 +162,7 @@ export function markProblems(m: Record<string, any>, i: number): string[] {
   } else if (k === "pen") {
     if (!(Array.isArray(m.points) && m.points.length >= 1 && m.points.every(isPt)))
       p.push(`${w}: points must be one or more [x, y]`);
-    if (m.color !== undefined && !PEN_COLORS.includes(m.color))
-      p.push(`${w}: color is one of ${PEN_COLORS.join(", ")}`);
+    if (m.color !== undefined && !isPenColor(m.color)) p.push(`${w}: color is #rrggbb`);
     if (m.size !== undefined && !PEN_SIZES.includes(m.size)) p.push(`${w}: size is one of ${PEN_SIZES.join(", ")}`);
   } else if (k === "text") {
     if (!(typeof m.text === "string" && m.text.trim())) p.push(`${w}: text must be some words`);
