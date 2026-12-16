@@ -5,6 +5,7 @@
 // the environment/registry switch, search and the detail card.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Select } from "../controls/Select.tsx";
+import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { searchRegistry } from "./pageModel.ts";
 
@@ -73,20 +74,32 @@ export type RegistryItem = {
 export type RegistryDetail = RegistryItem & { facts?: string[]; id?: string };
 
 export type PackageRegistry = {
-  /** "General", "toolkits.toml", "OpenModelica index". */
-  title: string;
+  /** The registry's own name. Not shown: the panel says what is searched (`placeholder`) and `from`. */
+  title?: string;
+  /** Where its packages are from, in a name people know ("Julia's General registry"): "from …" on a chosen package's
+   *  card. Absent: nothing is said. */
+  from?: string;
+  /** Its address ("github.com/JuliaRegistries"), the tip of `from`. */
   source?: string;
+  /** The search field's words. Absent: "Search packages", by the panel's noun. */
+  placeholder?: string;
   /** What shows before a search: the popular shelf, or the whole catalog when it is small. */
   items: RegistryItem[];
+  /** The heading over `items`. Absent: "Suggested" when the registry has a search, else how many there are. */
   itemsLabel?: string;
-  /** A server-side search for a big registry; absent: `items` are filtered here. */
-  search?: (query: string) => Promise<{ results: RegistryItem[]; total: number }>;
+  /** A sentence under the search field, only while it is true ("You are offline: …"). */
+  notice?: string;
+  /** A server-side search for a big registry; absent: `items` are filtered here. No `total`: what came back is what was
+   *  typed, not looked up, so nothing is said to be found. */
+  search?: (query: string) => Promise<{ results: RegistryItem[]; total?: number }>;
   /** More about one package; absent: the card shows what `items` has. */
   detail?: (name: string) => Promise<RegistryDetail>;
   /** Add (install) a package, at a version when the card offers a choice. */
   add: (name: string, version?: string) => void;
   /** Versions pick from the card's list (Paperboat's tags); else they are shown only. */
   pickVersion?: boolean;
+  /** A version is added by typing it after the name ("DataFrames@1.6"): said once under a search's results. */
+  typeVersion?: boolean;
   loading?: string;
   error?: string;
   retry?: () => void;
@@ -133,6 +146,7 @@ const fromWords = (from: NonNullable<InstalledPackage["from"]>) =>
  *  in place of the description); `quiet`: a line in the description's place when there is nothing more to say. */
 function PackageCard({
   detail,
+  from,
   tag,
   versions = true,
   wait,
@@ -141,6 +155,8 @@ function PackageCard({
   children,
 }: {
   detail: RegistryDetail;
+  /** The registry it is in, the first fact ("from Julia's General registry"). */
+  from?: { name: string; source?: string };
   tag: string;
   versions?: boolean;
   wait?: string;
@@ -162,9 +178,10 @@ function PackageCard({
       ) : (
         <p className="pk-desc">{detail.description || "No description."}</p>
       )}
-      {detail.facts && detail.facts.length > 0 && (
+      {(from || (detail.facts && detail.facts.length > 0)) && (
         <div className="pk-facts">
-          {detail.facts.map((f) => (
+          {from && <span title={from.source}>from {from.name}</span>}
+          {detail.facts?.map((f) => (
             <span key={f}>{f}</span>
           ))}
         </div>
@@ -188,6 +205,10 @@ function PackageCard({
   );
 }
 
+/** "toolkits", "libraries": the panel's noun for more than one. */
+const many = (noun: string) => (/[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`);
+const counted = (n: number, noun: string) => `${n} ${n === 1 ? noun : many(noun)}`;
+
 const repoLabel = (repo: string) => repo.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\.git$/, "");
 
 export function PackagePanel({
@@ -202,7 +223,7 @@ export function PackagePanel({
 }: PackagePanelProps) {
   const [view, setView] = useState<View>("environment");
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ results: RegistryItem[]; total: number } | null>(null);
+  const [found, setFound] = useState<{ results: RegistryItem[]; total?: number } | null>(null);
   const [searching, setSearching] = useState("");
   const [searchError, setSearchError] = useState("");
   const [detail, setDetail] = useState<RegistryDetail | null>(null);
@@ -229,7 +250,7 @@ export function PackagePanel({
     }
     let live = true;
     const timer = setTimeout(() => {
-      setSearching(`searching ${registry.title}`);
+      setSearching("searching");
       setSearchError("");
       registry.search!(text)
         .then((r) => live && setFound(r))
@@ -240,11 +261,20 @@ export function PackagePanel({
       live = false;
       clearTimeout(timer);
     };
-  }, [text, view, local, registry.search, registry.title]);
+  }, [text, view, local, registry.search]);
 
   const filtered = local && text ? searchRegistry(registry.items, text) : null; // the exact name first
   const shown = filtered ?? found?.results ?? registry.items;
-  const count = filtered ? filtered.length : found ? found.total : undefined;
+  const searched = Boolean(filtered ?? found);
+  const count = filtered ? filtered.length : found?.total;
+  const heading = searched
+    ? Boolean(count) && // none has its own sentence
+      `${counted(count!, noun)} found${count! > shown.length ? `, the first ${shown.length} shown` : ""}`
+    : registry.items.length > 0 &&
+      (registry.itemsLabel ?? (local ? counted(registry.items.length, noun) : "Suggested"));
+  const placeholder = registry.placeholder ?? `Search ${many(noun)}`;
+  // a name there is, as the registry writes it: the one typed ("dataframes", DataFrames), else the first found
+  const named = (shown.find((i) => i.name.toLowerCase() === text.toLowerCase()) ?? shown[0])?.name;
 
   const open = (item: RegistryItem) => {
     const mine = ++opened.current; // an answer for the package chosen before is no answer
@@ -428,7 +458,7 @@ export function PackagePanel({
                 </div>
               ))}
               {environment.packages.length === 0 && (
-                <p className="hint">{environment.empty ?? `No ${noun}s yet. Add one from the registry.`}</p>
+                <p className="hint">{environment.empty ?? `No ${many(noun)} yet. Add one from the registry.`}</p>
               )}
             </div>
             <div className="pk-foot">
@@ -475,32 +505,27 @@ export function PackagePanel({
         )
       ) : (
         <>
-          <form className="pk-find" onSubmit={(e) => e.preventDefault()}>
-            <span className="prompt" aria-hidden>
-              find
-            </span>
-            <input
-              value={query}
-              onChange={(e) => (setQuery(e.target.value), setDetail(null))}
-              placeholder={`search ${registry.title}`}
-              aria-label={`Search ${registry.title}`}
-              spellCheck={false}
-            />
+          <form onSubmit={(e) => e.preventDefault()}>
+            <label className="well pk-find">
+              <Icon name="search" />
+              <input
+                value={query}
+                onChange={(e) => (setQuery(e.target.value), setDetail(null))}
+                placeholder={placeholder}
+                aria-label={placeholder}
+                spellCheck={false}
+              />
+            </label>
           </form>
-          <div className="pk-tags">
-            <span className="tag">
-              {registry.title}
-              {registry.source ? ` · ${registry.source}` : ""}
-            </span>
-            <span className="tag">
-              {count !== undefined
-                ? `${count} match${count === 1 ? "" : "es"}`
-                : (registry.itemsLabel ?? `${registry.items.length}`)}
-            </span>
-          </div>
+          {registry.notice && (
+            <p className="pk-notice" role="status">
+              {registry.notice}
+            </p>
+          )}
           {detail ? (
             <PackageCard
               detail={detail}
+              from={registry.from ? { name: registry.from, source: registry.source } : undefined}
               tag={detail.latest || "—"}
               versions={!registry.pickVersion}
               onClose={() => setDetail(null)}
@@ -532,13 +557,14 @@ export function PackagePanel({
             </PackageCard>
           ) : (
             <div className="pk-results">
+              {heading && <div className="pk-heading">{heading}</div>}
               {shown.map((item) => (
                 <div className="pk-row" key={item.name}>
                   <button className="pk-name" type="button" onClick={() => open(item)}>
                     <span className="nm">{item.name}</span>
                     {(item.note ?? item.description) && <span className="note">{item.note ?? item.description}</span>}
                   </button>
-                  <span className="tag pk-latest">{item.latest ?? ""}</span>
+                  {item.latest ? <span className="tag pk-latest">{item.latest}</span> : <span />}
                   {installed.has(item.name) ? (
                     <span className="tag pk-installed">added</span>
                   ) : (
@@ -553,8 +579,19 @@ export function PackagePanel({
                   )}
                 </div>
               ))}
-              {!searching && !registry.loading && shown.length === 0 && !searchError && !registry.error && (
-                <p className="hint">{text ? `No ${noun} matches “${text}”.` : `The registry lists no ${noun}s.`}</p>
+              {/* a registry with a search and no shelf has nothing to say before one */}
+              {(local || searched) &&
+                !searching &&
+                !registry.loading &&
+                shown.length === 0 &&
+                !searchError &&
+                !registry.error && (
+                  <p className="hint">
+                    {text ? `No ${noun} matches “${text}”.` : `The registry lists no ${many(noun)}.`}
+                  </p>
+                )}
+              {registry.typeVersion && searched && !searching && named && !text.includes("@") && (
+                <p className="hint">For a certain version, type {named}@1.6</p>
               )}
             </div>
           )}
