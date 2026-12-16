@@ -37,7 +37,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/screenshot-te
 await build({
   stdin: {
     contents: [
-      'export { useScreenshot, screenshotCommands, shotScene, shotSceneToml, shotFiles, resizeWindow, SCREENSHOT_CHORD } from "./src/annotate/index.ts";',
+      'export { useScreenshot, screenshotCommands, defaultName, freeName, shotScene, shotSceneToml, shotFiles, resizeWindow, SCREENSHOT_CHORD } from "./src/annotate/index.ts";',
       'export { useShortcuts, chordMatches, describe, isEnabled } from "./src/commands/commands.ts";',
       'export { sceneFromText } from "./src/annotate/core.ts";',
     ].join("\n"),
@@ -310,8 +310,8 @@ test("Save… in an app with a folder open: the name, the format, and what it wr
     assert.match(d?.textContent ?? "", /tank-level\/screenshots\//);
     const writes = [...(d?.querySelectorAll(".shot-writes code") ?? [])].map((c) => c.textContent);
     assert.equal(writes.length, 2);
-    assert.match(writes[0] ?? "", /^screenshots\/julix-\d{4}-\d\d-\d\d-\d{4}-light\.webp$/);
-    assert.match(writes[1] ?? "", /^screenshots\/julix-\d{4}-\d\d-\d\d-\d{4}\.scene\.toml$/);
+    assert.match(writes[0] ?? "", /^screenshots\/julix-\d{4}-\d\d-\d\d-\d{6}-light\.webp$/);
+    assert.match(writes[1] ?? "", /^screenshots\/julix-\d{4}-\d\d-\d\d-\d{6}\.scene\.toml$/);
     const input = d?.querySelector("input") as HTMLInputElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")?.set?.call(input, "run a cell");
@@ -319,6 +319,139 @@ test("Save… in an app with a folder open: the name, the format, and what it wr
     });
     assert.match(d?.textContent ?? "", /Letters, digits/);
     assert.ok((a.byText("Save", ".shot-save button") as HTMLButtonElement)?.disabled);
+  } finally {
+    await a.unmount();
+  }
+});
+
+// paperboat-ui#441: saving never replaces a screenshot without asking.
+// jsdom draws no images: enough of the canvas for Save to make its files
+Object.assign(globalThis, { Image: w.Image });
+w.HTMLImageElement.prototype.decode = async () => {};
+w.HTMLCanvasElement.prototype.getContext = (() => ({ drawImage() {} })) as never;
+w.HTMLCanvasElement.prototype.toBlob = (done: (b: Blob) => void) => done(new Blob(["x"]));
+const named = (a: Awaited<ReturnType<typeof app>>) => {
+  const d = a.dialog("Save into the open folder");
+  const input = d?.querySelector("input") as HTMLInputElement;
+  assert.ok(input, "the Save dialog");
+  return {
+    offered: input.value,
+    type: (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value")?.set?.call(input, value);
+        input.dispatchEvent(new w.Event("input", { bubbles: true }));
+      }),
+  };
+};
+const pressSave = (a: Awaited<ReturnType<typeof app>>) => a.click(a.byText("Save", ".shot-save button"));
+const openSave = async (a: Awaited<ReturnType<typeof app>>) => {
+  await a.click(a.byText("Save…"));
+  return named(a);
+};
+const newShot = async (a: Awaited<ReturnType<typeof app>>) => {
+  await a.click(a.byText("New…"));
+  await a.click(a.byText("Capture"));
+};
+
+test("Save twice: the second name offered is another; the screenshot's own name, typed, is replaced without asking; a new screenshot's asks", async () => {
+  const src = source();
+  const saved: string[][] = [];
+  // an app that doesn't list its files: what this window saved is known all the same
+  const a = await app({
+    source: src.open,
+    save: async (f: { path: string }[]) => void saved.push(f.map((x) => x.path)),
+  });
+  try {
+    await a.run("screenshot.annotate");
+    await a.click(a.byText("Capture"));
+    const first = await openSave(a);
+    await pressSave(a);
+    const second = await openSave(a);
+    assert.notEqual(second.offered, first.offered);
+    await second.type(first.offered);
+    await pressSave(a);
+    assert.equal(saved.length, 2, "its own: saved again");
+    assert.deepEqual(saved[1], saved[0]);
+
+    await newShot(a);
+    const third = await openSave(a);
+    assert.notEqual(third.offered, first.offered);
+    await third.type(first.offered.toUpperCase()); // one file on a Mac's disk
+    await pressSave(a);
+    const ask = a.dialog(`Replace ${first.offered.toUpperCase()}?`);
+    assert.ok(ask, "another screenshot's name asks");
+    assert.match(document.activeElement?.textContent ?? "", /^Cancel/, "the focus starts on Cancel");
+    assert.equal(saved.length, 2, "nothing written yet");
+    await a.click([...ask.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Cancel")));
+    assert.equal(saved.length, 2);
+    assert.ok(a.dialog("Save into the open folder"), "back to the name");
+    await pressSave(a);
+    await a.click(a.byText("Replace"));
+    assert.equal(saved.length, 3, "Replace writes it");
+    assert.equal(a.dialog("Save into the open folder"), null);
+  } finally {
+    await a.unmount();
+  }
+});
+
+test("an app that lists its files: the name offered is free, and a typed name that is there asks first", async () => {
+  const src = source();
+  const saved: string[][] = [];
+  const stamp = kit.defaultName("julix");
+  // the minute's name and its -2 are there, whatever the minute is when Save… opens (this one or the next)
+  const there = [stamp, kit.defaultName("julix", new Date(Date.now() + 60_000))].flatMap((n) => [
+    `screenshots/${n}-dark.png`,
+    `screenshots/${n}-2.scene.toml`,
+  ]);
+  let listed = () => [...there, "screenshots/rig-light.webp", "notes/rig.md"];
+  const a = await app({
+    source: src.open,
+    existing: async () => listed(),
+    save: async (f: { path: string }[]) => void saved.push(f.map((x) => x.path)),
+  });
+  try {
+    await a.run("screenshot.annotate");
+    await a.click(a.byText("Capture"));
+    const d = await openSave(a);
+    assert.match(d.offered, /^julix-\d{4}-\d\d-\d\d-\d{4}-3$/);
+    await d.type("rig");
+    await pressSave(a);
+    const ask = a.dialog("Replace rig?");
+    assert.ok(ask);
+    assert.match(ask.textContent ?? "", /screenshots\/rig-light\.webp/);
+    assert.equal(saved.length, 0);
+    await a.click(a.byText("Replace"));
+    assert.equal(saved.length, 1);
+
+    // what comes into the folder while the dialog is open is seen at Save
+    await newShot(a);
+    const e = await openSave(a);
+    listed = () => ["screenshots/late.scene.toml"];
+    await e.type("late");
+    await pressSave(a);
+    assert.ok(a.dialog("Replace late?"));
+    assert.equal(saved.length, 1);
+  } finally {
+    await a.unmount();
+  }
+});
+
+test("a folder that can't be read at Save: nothing is written, and the toast says why", async () => {
+  const src = source();
+  let saves = 0;
+  const a = await app({
+    source: src.open,
+    existing: async () => Promise.reject(new Error("the server is gone")),
+    save: async () => void saves++,
+  });
+  try {
+    await a.run("screenshot.annotate");
+    await a.click(a.byText("Capture"));
+    const d = await openSave(a);
+    assert.match(d.offered, /-\d{6}$/, "offered with the seconds");
+    await pressSave(a);
+    assert.equal(saves, 0);
+    assert.match(JSON.stringify(a.told), /the server is gone/);
   } finally {
     await a.unmount();
   }

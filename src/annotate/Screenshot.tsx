@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { commandKey, describe as describeKeys, type Command } from "../commands/commands.ts";
 import { Segmented, Switch } from "../controls/controls.tsx";
+import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
@@ -34,6 +35,8 @@ import type { App, Mark, Scene, Theme } from "./scene.ts";
 import {
   DOCS_SIZE,
   defaultName,
+  freeName,
+  replaced,
   partName,
   screenshotCommands,
   shotDefaults,
@@ -56,6 +59,11 @@ export type ScreenshotOptions = {
   /** Writes the files into the open folder (each path is relative to it, under screenshots/). None while no folder
    *  is open: Save… is greyed and says why. */
   save?: ((files: ShotFile[]) => Promise<void>) | null;
+  /** The files in the open folder, by their path in it ("screenshots/run-light.webp"; others are passed over, so the
+   *  app's whole list does): read as Save… opens and again at Save, so the name offered is free and a typed one that
+   *  is there asks before it is replaced. Without it the kit knows only what this window saved, and offers a name
+   *  with the seconds. */
+  existing?: () => readonly string[] | Promise<readonly string[]>;
   /** The open folder's name, in the window's head and the Save dialog. */
   folder?: string;
   /** What Shots needs to open the same view (the open file, the steps), read at Save. Default: the app on the folder. */
@@ -89,6 +97,8 @@ type Shot = {
   /** Each mark as it was drawn before the last Retake: where a mark whose part is gone waits. */
   last: (Drawn | undefined)[];
   theme: Theme;
+  /** The files it has saved, in lower case: saved again under its own name, it replaces them without asking. */
+  own?: ReadonlySet<string>;
 };
 
 const twoFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -288,29 +298,49 @@ function Picker({
 
 /** Save…: the name, the format, the scene beside the images, and the files it writes. */
 function SaveDialog({
-  app,
   folder,
   themes,
+  start,
+  clash,
   onSave,
   onClose,
 }: {
-  app: App;
   folder?: string;
   themes: Theme[];
+  /** The name offered. */
+  start: string;
+  /** The files among these that Save would replace, and hasn't been told it may. */
+  clash: (paths: string[]) => Promise<string[]>;
   onSave: (name: string, format: ShotFormat, scene: boolean) => Promise<void>;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(() => defaultName(app));
+  const [name, setName] = useState(start);
+  const [ask, setAsk] = useState<Ask | null>(null);
   const [format, setFormat] = useState<ShotFormat>("webp");
   const [scene, setScene] = useState(true);
   const [busy, setBusy] = useState(false);
   const ok = validName(name);
-  const go = () => {
-    if (!ok || busy) return;
+  const save = () => {
     setBusy(true);
     onSave(name, format, scene).finally(() => setBusy(false));
   };
-  return (
+  const go = async () => {
+    if (!ok || busy) return;
+    setBusy(true);
+    // null: the folder couldn't be read (said), so nothing is written over blind
+    const there = await clash(shotFiles(name, themes, format, scene)).catch(() => null);
+    setBusy(false);
+    if (!there) return;
+    if (!there.length) return save();
+    setAsk({
+      title: `Replace ${name}?`,
+      note: `Already there: ${there.join(", ")}.`,
+      ok: "Replace",
+      danger: true, // the focus starts on Cancel
+      run: save,
+    });
+  };
+  const box = (
     <Dialog
       title="Save into the open folder"
       className="shot-save"
@@ -387,6 +417,12 @@ function SaveDialog({
       </div>
     </Dialog>
   );
+  return (
+    <>
+      {box}
+      {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+    </>
+  );
 }
 
 /**
@@ -402,7 +438,9 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
   const [picking, setPicking] = useState<{ captured: Captured; options: ShotOptions } | null>(null);
   const [shot, setShot] = useState<Shot | null>(null);
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<{ name: string } | null>(null);
+  // what this window saved, by folder: there for certain, whatever the app's list says
+  const written = useRef(new Set<string>());
   // `other`: what the browser shared instead of this tab (paperboat-ui#274), in the catalogue's words
   const [trouble, setTrouble] = useState<{
     refused: boolean;
@@ -532,6 +570,34 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     }
   }, []);
 
+  /** The files known to be in the open folder, in lower case. */
+  const filesThere = async () => {
+    const { existing, folder = "" } = opts.current;
+    const mine = [...written.current].filter((k) => k.startsWith(`${folder}\n`)).map((k) => k.slice(folder.length + 1));
+    return new Set([...((await existing?.()) ?? []), ...mine].map((f) => f.toLowerCase()));
+  };
+  const looking = useRef(false);
+  const openSave = async () => {
+    if (looking.current) return;
+    looking.current = true;
+    const { app, existing } = opts.current;
+    // a list that can't be read: the seconds still keep the name free, and Save asks again
+    const there = await filesThere().catch(() => null);
+    looking.current = false;
+    setSaving({ name: freeName(defaultName(app, new Date(), !existing || !there), there ?? new Set()) });
+  };
+  const openSaveRef = useRef(openSave);
+  openSaveRef.current = openSave;
+
+  const clash = async (paths: string[]) => {
+    try {
+      return replaced(paths, await filesThere(), shotRef.current?.own);
+    } catch (e) {
+      say({ title: "Couldn't save the screenshot", detail: (e as Error).message, state: "failed" });
+      throw e;
+    }
+  };
+
   const write = async (name: string, format: ShotFormat, withScene: boolean) => {
     const s = shotRef.current;
     const save = opts.current.save;
@@ -563,7 +629,9 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
         });
       }
       await save(files);
-      setSaving(false);
+      for (const p of paths) written.current.add(`${opts.current.folder ?? ""}\n${p}`);
+      setShot((x) => x && { ...x, own: new Set([...(x.own ?? []), ...paths.map((p) => p.toLowerCase())]) });
+      setSaving(null);
       say({
         title: `Saved ${files.length} files in screenshots/`,
         detail: files.map((f) => f.path.replace(/^screenshots\//, "")).join(" · "),
@@ -591,7 +659,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       if (k === "s") {
         e.preventDefault();
         e.stopPropagation();
-        if (!saveWhy) setSaving(true);
+        if (!saveWhy) void openSaveRef.current();
       } else if (k === "c" && !field && !getSelection()?.toString()) {
         e.preventDefault();
         e.stopPropagation();
@@ -701,7 +769,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
           title="Screenshot and annotate"
           tags={[APP_NAMES[app], sizeWords(shot.captured.size)]}
           className="shot-window"
-          wait={saving}
+          wait={!!saving}
           onClose={() => setOpen(false)}
           aside={
             <span className="shot-aside">
@@ -750,7 +818,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
                 className="key primary"
                 disabled={!!saveWhy}
                 title={saveWhy || "Save the images and the scene file into the open folder"}
-                onClick={() => setSaving(true)}
+                onClick={() => void openSave()}
               >
                 Save…<kbd>{describeKeys("Ctrl S")}</kbd>
               </button>
@@ -774,11 +842,12 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       )}
       {saving && shot && (
         <SaveDialog
-          app={app}
           folder={o.folder}
           themes={shot.captured.frames.map((f) => f.theme)}
+          start={saving.name}
+          clash={clash}
           onSave={write}
-          onClose={() => setSaving(false)}
+          onClose={() => setSaving(null)}
         />
       )}
     </>
