@@ -87,28 +87,46 @@ export function markerBox(
 
 export type ArrowGeometry = { d: string; head: string | null; casing: number; line: number; headCasing: number };
 
+/** A bent arrow (`smooth`, three points) goes through its middle one: the control of the curve that does. */
+const bend = ([a, m, b]: readonly Point[]): Point => [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2];
+const bent = (points: readonly Point[], smooth?: boolean) => !!smooth && points.length === 3;
+
+/** An arrow's line as points to hit: a bent one's along its curve, any other's as they are. */
+export function arrowLine(points: readonly Point[], smooth?: boolean): readonly Point[] {
+  if (!bent(points, smooth)) return points;
+  const [a, c, b] = [points[0], bend(points), points[2]];
+  return Array.from({ length: 13 }, (_, i) => {
+    const t = i / 12,
+      at = (k: 0 | 1) => (1 - t) ** 2 * a[k] + 2 * (1 - t) * t * c[k] + t ** 2 * b[k];
+    return [at(0), at(1)] as Point;
+  });
+}
+
 /**
- * An arrow: a step wire through `points` (bends rounded by roundedPolyline; `smooth`: the pen's curve through them, for a
- * path drawn by hand), its head stepArrow's. The line stops at
- * the head's base, so the head's tip stays sharp.
+ * An arrow: a step wire through `points` (bends rounded by roundedPolyline; `smooth`: a curve, the one through the middle
+ * of three points, or the pen's through many, for a path drawn by hand), its head stepArrow's. The line stops at the
+ * head's base, so the head's tip stays sharp.
  */
 export function arrowPath(
   points: readonly Point[],
   { head = true, smooth = false, scale = MARK_SCALE }: { head?: boolean; smooth?: boolean; scale?: number } = {},
 ): ArrowGeometry {
   const m = markMetrics(scale),
-    line = points.map((p) => [p[0], p[1]] as Point);
+    curved = bent(points, smooth),
+    through = curved ? [points[0], bend(points), points[2]] : points,
+    line = through.map((p) => [p[0], p[1]] as Point);
   let tri: string | null = null;
   if (head && points.length >= 2) {
-    tri = stepArrow(points, m.headLength, m.headHalf);
-    const [a, b] = [points[points.length - 2], points[points.length - 1]];
+    tri = stepArrow(through, m.headLength, m.headHalf);
+    const [a, b] = [through[through.length - 2], through[through.length - 1]];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
       [ux, uy] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     const back = m.headLength - 0.5;
     line[line.length - 1] = [b[0] - ux * back, b[1] - uy * back];
   }
+  const at = (i: number) => `${n2(line[i][0])} ${n2(line[i][1])}`;
   return {
-    d: smooth ? curve(line) : roundedPolyline(line, m.bend),
+    d: curved ? `M${at(0)}Q${at(1)} ${at(2)}` : smooth ? curve(line) : roundedPolyline(line, m.bend),
     head: tri,
     casing: m.casing,
     line: m.line,
@@ -332,6 +350,8 @@ export function calloutSvg(
     kind?: MarkerKind;
     tint?: boolean;
     maxWidth?: number;
+    /** The callout's width, when it was resized: its words wrap in it. */
+    width?: number;
   } & Scaled = {},
 ): string {
   const c = calloutBox(at, o.side, o);
@@ -340,10 +360,11 @@ export function calloutSvg(
       ? ""
       : `<span class="mark${o.kind === "letter" ? " letter" : ""}${o.tint ? " tint" : ""}">${esc(o.n)}</span>`;
   const meta = o.meta === undefined ? "" : `<span class="mark-callout-meta">${esc(o.meta)}</span>`;
+  const wide = o.width ? `width:${n2(o.width)}px` : `max-width:${o.maxWidth ?? 480}px`;
   return (
     `<foreignObject class="mark-text" x="0" y="0" width="${size[0]}" height="${size[1]}"${scaleStyle(o.scale)}>` +
     `<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${size[0]}px;height:${size[1]}px">` +
-    `<div class="mark-callout" style="left:${n2(c.left)}px;top:${n2(c.top)}px;transform:${c.transform};max-width:${o.maxWidth ?? 480}px">` +
+    `<div class="mark-callout" style="left:${n2(c.left)}px;top:${n2(c.top)}px;transform:${c.transform};${wide}">` +
     `${mk}<span>${esc(text)}${meta}</span></div></div></foreignObject>`
   );
 }
@@ -375,7 +396,16 @@ export type Mark =
   | { kind: "pen"; points: Point[]; color?: string; size?: PenSize }
   | { kind: "box"; rect: Rect; area?: boolean }
   | { kind: "focus"; regions: Rect[]; ring?: boolean }
-  | { kind: "text"; at: Point; text: string; side?: CalloutSide; meta?: string; n?: string; tint?: boolean }
+  | {
+      kind: "text";
+      at: Point;
+      text: string;
+      side?: CalloutSide;
+      meta?: string;
+      n?: string;
+      tint?: boolean;
+      width?: number;
+    }
   | { kind: "redact"; rect: Rect; glass?: boolean };
 
 /**
@@ -398,6 +428,9 @@ export function marksSvg(
 ): string {
   const [W, H] = size,
     img = id;
+  // one dimming for every focus mark: a second one would dim what the first keeps lit
+  const lit = marks.flatMap((m) => (m.kind === "focus" ? m.regions : [])),
+    first = marks.findIndex((m) => m.kind === "focus");
   const one = (m: Mark, i: number): string => {
     switch (m.kind) {
       case "number":
@@ -410,9 +443,11 @@ export function marksSvg(
       case "box":
         return boxSvg(m.rect, { area: m.area, scale });
       case "focus":
-        return focusSvg(size, m.regions, { ring: m.ring, scale });
-      case "text":
-        return calloutSvg(size, m.at, m.text, { side: m.side, meta: m.meta, n: m.n, tint: m.tint, scale });
+        return i === first ? focusSvg(size, lit, { ring: m.ring, scale }) : "";
+      case "text": {
+        const { side, meta, n, tint, width } = m;
+        return calloutSvg(size, m.at, m.text, { side, meta, n, tint, width, scale });
+      }
       case "redact":
         return redactSvg(m.rect, { glass: m.glass && image ? `#${img}` : undefined, id: `${img}-clip-${i}`, scale });
     }

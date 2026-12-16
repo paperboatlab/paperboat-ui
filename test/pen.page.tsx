@@ -1,5 +1,5 @@
 // The page penBrowser.test.ts opens in Chromium: the annotate editor over a screenshot-like frame (a 900 × 560 "window" with
-// a side panel), in the theme and app the query gives (?theme=dark), saved the way Screenshot.tsx saves and copies it: the
+// a side panel, its one part), in the theme and app the query gives (?theme=dark), saved the way Screenshot.tsx saves and copies it: the
 // marks drawn by the kit over the frame, as a PNG (`window.save()` leaves it on `window.out`, a canvas). The page keeps the
 // marks, with undo, on `window.marks`.
 import { useState } from "react";
@@ -42,7 +42,12 @@ g.lineWidth = 3;
 g.beginPath();
 for (let x = 270; x <= 830; x += 10) g.lineTo(x, 480 + Math.sin(x / 40) * 30);
 g.stroke();
-const frame: ShotFrame = { theme, image: c.toDataURL("image/png"), boxes: {}, parts: [] };
+const frame: ShotFrame = {
+  theme,
+  image: c.toDataURL("image/png"),
+  boxes: {},
+  parts: [{ anchor: { label: "Files" }, rect: [0, 36, 220, 524], tag: "section" }],
+};
 
 const w = window as unknown as {
   marks: Mark[];

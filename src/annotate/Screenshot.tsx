@@ -84,14 +84,6 @@ export type ScreenshotOptions = {
   group?: string;
 };
 
-const APP_NAMES: Record<App, string> = {
-  paperboat: "Paperboat",
-  simplicial: "Simplicial",
-  articula: "Articula",
-  julix: "Julix",
-  malachite: "Malachite",
-};
-
 type Shot = {
   captured: Captured;
   options: ShotOptions;
@@ -545,12 +537,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     );
     const gone = now.filter((d) => !d).length;
     if (marks.length)
-      say({
-        title: gone
-          ? `Retaken. ${marks.length - gone} of ${marks.length} marks found their parts; ${gone} ${gone === 1 ? "is" : "are"} gone.`
-          : "Retaken. Every mark found its part.",
-        state: gone ? "warning" : "done",
-      });
+      say(gone ? kitToast("kit.msg.retaken-gone", { gone, marks: marks.length }) : kitToast("kit.msg.retaken"));
   }, [take]);
 
   const copyWindow = useCallback(async () => {
@@ -806,7 +793,6 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               {o.folder && <span>{o.folder}</span>}
             </span>
           }
-          foot={`Marks name parts of ${APP_NAMES[app]}, so Retake keeps them on their parts`}
           actions={
             <>
               <button
@@ -826,7 +812,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
                 type="button"
                 className="key"
                 onClick={() => void retake()}
-                title="Capture the window again; each mark goes back onto its part"
+                title={kitToast("kit.msg.retake").title}
               >
                 Retake
               </button>

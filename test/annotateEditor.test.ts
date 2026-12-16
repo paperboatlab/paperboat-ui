@@ -1,6 +1,6 @@
-// The annotate editor's pure half (src/annotate/editor.ts), as Shots' editor did it: a click on a part anchors the
-// mark there (a number on the nearest corner), a drag or a click on nothing marks pixels, focus gathers parts, an
-// arrow takes two clicks, Ctrl Z undoes, and Retake's ways on for a mark whose part is gone.
+// The annotate editor's pure half (src/annotate/editor.ts), as Shots' editor did it: the strip and its keys, the part
+// under the pointer, the next number and letter, Ctrl Z, the list's order and Retake's ways on for a mark whose part is
+// gone. Placing, moving and resizing a mark are in freehand.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SceneMark as Mark, Suggestion } from "../src/annotate/index.ts";
@@ -10,11 +10,9 @@ import {
   keepWhereItWas,
   lastOf,
   markWhere,
-  nearestPlace,
   nextLabel,
   orderWith,
   partAt,
-  placeMark,
   putOnPart,
   TOOLS,
   toolForKey,
@@ -41,39 +39,18 @@ test("the part under the pointer is the smallest one there", () => {
   assert.deepEqual(partAt(parts, [20, 130])?.anchor, { text: "main.jl", in: { label: "Files" } });
   assert.deepEqual(partAt(parts, [20, 500])?.anchor, { label: "Files" });
   assert.equal(partAt(parts, [1000, 800]), null);
-  assert.equal(nearestPlace([245, 60], [0, 56, 250, 830]), "top-right");
-  assert.equal(nearestPlace([125, 400], [0, 56, 250, 830]), "center");
 });
 
-test("a click puts a mark on the part; a drag or nothing under it, on pixels", () => {
-  let r = placeMark([], "number", [245, 60], [245, 60], parts);
-  assert.deepEqual(r.marks, [{ kind: "number", n: 1, on: { label: "Files" }, place: "top-right" }]);
-  assert.equal(r.select, 0);
-  r = placeMark(r.marks, "number", [1000, 800], [1000, 800], parts);
-  assert.deepEqual(r.marks[1], { kind: "number", n: 2, at: [1000, 800] });
-  r = placeMark(r.marks, "letter", [640, 80], [640, 80], parts);
-  assert.deepEqual(r.marks[2], { kind: "letter", n: "A", on: { help: "run-cell" }, place: "center" });
-  r = placeMark(r.marks, "box", [700, 300], [900, 400], parts);
-  assert.deepEqual(r.marks[3], { kind: "box", rect: [700, 300, 200, 100] });
-  const none = placeMark(r.marks, "box", [1000, 800], [1000, 800], parts);
-  assert.equal(none.marks.length, 4);
-  assert.match(none.note ?? "", /drag to mark an area/);
-  r = placeMark(r.marks, "text", [640, 80], [640, 80], parts);
-  assert.deepEqual(r.marks[4], { kind: "text", on: { help: "run-cell" }, side: "right", text: "Callout" });
-  assert.equal(nextLabel(r.marks, "number"), 3);
-  assert.equal(nextLabel(r.marks, "letter"), "B");
-});
-
-test("focus gathers parts in one mark; an arrow waits for its end", () => {
-  let r = placeMark([], "focus", [20, 500], [20, 500], parts);
-  r = placeMark(r.marks, "focus", [640, 80], [640, 80], parts);
-  assert.deepEqual(r.marks, [{ kind: "focus", on: [{ label: "Files" }, { help: "run-cell" }] }]);
-  const first = placeMark(r.marks, "arrow", [1000, 800], [1000, 800], parts);
-  assert.equal(first.marks.length, 1);
-  assert.deepEqual(first.arrowFrom, [1000, 800]);
-  const second = placeMark(first.marks, "arrow", [640, 80], [640, 80], parts, first.arrowFrom);
-  assert.deepEqual(second.marks[1], { kind: "arrow", from: [1000, 800], to: { help: "run-cell" } });
-  assert.equal(second.arrowFrom, null);
+test("the next number is one more than the highest, the next letter the first not taken", () => {
+  const marks: Mark[] = [
+    { kind: "number", n: 1, at: [1, 1] },
+    { kind: "number", n: 4, at: [2, 2] },
+    { kind: "letter", n: "A", at: [3, 3] },
+    { kind: "letter", n: "C", at: [4, 4] },
+  ];
+  assert.equal(nextLabel(marks, "number"), 5);
+  assert.equal(nextLabel(marks, "letter"), "B");
+  assert.equal(nextLabel([], "number"), 1);
 });
 
 test("undo goes back one change at a time", () => {
@@ -95,14 +72,12 @@ test("a mark whose part is gone: kept where it was, or put on another part", () 
     legend: "Open the script.",
     at: [250, 56],
   });
-  assert.deepEqual(putOnPart(m, parts[1]), {
-    kind: "number",
-    n: 1,
-    on: { help: "run-cell" },
-    place: "top-right",
-    legend: "Open the script.",
-  });
   const box: Mark = { kind: "box", on: { label: "Files" } };
+  assert.deepEqual(putOnPart(box, parts[1]), { kind: "box", on: { help: "run-cell" } });
+  assert.deepEqual(putOnPart({ kind: "focus", regions: [[1, 2, 3, 4]] }, parts[1]), {
+    kind: "focus",
+    on: [{ help: "run-cell" }],
+  });
   assert.deepEqual(keepWhereItWas(box, { kind: "box", rect: [0, 56, 250, 830] }), {
     kind: "box",
     rect: [0, 56, 250, 830],

@@ -1,4 +1,4 @@
-// The image editor: the annotate editor opened on a picture (annotate/AnnotateEditor.tsx, in freehand mode). The picture
+// The image editor: the annotate editor opened on a picture (annotate/AnnotateEditor.tsx, as a picture). The picture
 // turns a quarter at a time (its marks turn with it), is cropped with the one crop tool, and is drawn on with the pen,
 // the arrow, the box, numbers and the rest, all by hand. Save hands the app the result as a Blob of the picture's own
 // type (PNG stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it.
@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnnotateEditor, drawnFor } from "../annotate/AnnotateEditor.tsx";
 import { useDiscard } from "../annotate/discard.tsx";
 import { type ShotFrame, rasterize, showingTheme } from "../annotate/capture.ts";
-import { commit, history, markScaleFor, undo, type History } from "../annotate/editor.ts";
+import { commit, history, pictureScale, undo, type History } from "../annotate/editor.ts";
 import type { App, Mark } from "../annotate/scene.ts";
 import { turnMark } from "../annotate/turn.ts";
 import { commandKey } from "../commands/commands.ts";
@@ -99,7 +99,7 @@ export function ImageEditor({
         theme: frame.theme,
         type: out,
         quality: 0.92,
-        scale: markScaleFor("freehand", dim),
+        scale: pictureScale(dim),
         edge: false, // a picture has no window behind a stroke
         under: (g, c) => {
           g.save();
@@ -142,7 +142,7 @@ export function ImageEditor({
       {error && <div className="pb-imgedit-error">{error}</div>}
       <AnnotateEditor
         app={who}
-        mode="freehand"
+        picture
         size={dim}
         frame={frame}
         marks={marks}

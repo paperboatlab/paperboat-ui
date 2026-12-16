@@ -1,7 +1,7 @@
-// The crop tool's box, one for the screenshot and the picture: the crop over the image with its handles (drag inside to
-// move it, a side or a corner to resize it, free or held to a ratio) and the arrow keys to nudge it. The geometry is
-// media/crop.ts's, in fractions of the picture; the box speaks pixels. A whole-picture crop lets a press through, so
-// a drag there draws a new one.
+// The box with handles over the image: the crop tool's (drag inside to move it, a side or a corner to resize it, free or
+// held to a ratio) and, with `name`, a selected mark's (the handles resize it; a press inside goes to the image, which
+// moves the mark). The arrow keys nudge either. The geometry is media/crop.ts's, in fractions of the picture; the box
+// speaks pixels. A whole-picture crop lets a press through, so a drag there draws a new one.
 import { drag, pixels, type Rect as Fraction } from "../media/crop.ts";
 import type { Rect } from "./anchor.ts";
 
@@ -35,14 +35,17 @@ export function CropBox({
   size,
   scale,
   ratio,
+  name,
   onChange,
 }: {
-  /** The crop in the picture's pixels. */
+  /** The box in the picture's pixels. */
   rect: Rect;
   size: [number, number];
   /** Screen pixels per picture pixel. */
   scale: number;
   ratio: number | null;
+  /** A mark's box, by its name in words for a screen reader. Left out: the crop's. */
+  name?: string;
   /** The crop as it moves (`done` false) and when it is let go or nudged (`done` true). */
   onChange: (r: Rect, done: boolean) => void;
 }) {
@@ -63,6 +66,7 @@ export function CropBox({
           ratio,
           size[0],
           size[1],
+          name ? 0.005 : undefined, // a mark can be much smaller than a crop
         ),
         size,
       );
@@ -81,20 +85,20 @@ export function CropBox({
     if (!d) return;
     e.preventDefault();
     e.stopPropagation();
-    onChange(box(drag(frac(rect, size), "", d[0], d[1], null, size[0], size[1]), size), true);
+    onChange(box(drag(frac(rect, size), "", d[0], d[1], null, size[0], size[1], name ? 0 : undefined), size), true);
   };
   return (
     <div
-      className={`shot-crop${whole ? " whole" : ""}`}
+      className={`shot-crop${name ? " mark-box" : whole ? " whole" : ""}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the crop is moved with the arrow keys
       tabIndex={0}
       role="group"
-      aria-label="Crop: drag to move, the handles to resize, arrows to nudge"
+      aria-label={name ?? "Crop: drag to move, the handles to resize, arrows to nudge"}
       style={{ left: rect[0] * scale, top: rect[1] * scale, width: rect[2] * scale, height: rect[3] * scale }}
-      onPointerDown={whole ? undefined : start("")}
+      onPointerDown={whole || name ? undefined : start("")}
       onKeyDown={nudge}
     >
-      <i className="grid" />
+      {!name && <i className="grid" />}
       {HANDLES.map((h) => (
         <i key={h} className={`h ${h}`} onPointerDown={start(h)} />
       ))}

@@ -24,9 +24,18 @@ export function clamp(r: Rect, min = 0.02): Rect {
 }
 
 /** A drag of the crop by (dx, dy) (fractions): `edge` is which sides move ("" moves the whole box), keeping
- *  `ratio` (pixels) when given. */
-export function drag(r: Rect, edge: string, dx: number, dy: number, ratio: number | null, W: number, H: number): Rect {
-  if (!edge) return clamp({ ...r, x: r.x + dx, y: r.y + dy });
+ *  `ratio` (pixels) when given, each side at least `min` of the picture. */
+export function drag(
+  r: Rect,
+  edge: string,
+  dx: number,
+  dy: number,
+  ratio: number | null,
+  W: number,
+  H: number,
+  min?: number,
+): Rect {
+  if (!edge) return clamp({ ...r, x: r.x + dx, y: r.y + dy }, min);
   let { x, y, w, h } = r;
   if (edge.includes("w")) {
     x += dx;
@@ -62,7 +71,7 @@ export function drag(r: Rect, edge: string, dx: number, dy: number, ratio: numbe
     }
     if (x < 0 || y < 0 || x + w > 1 || y + h > 1) return r; // it would leave the picture: stays as it was
   }
-  return clamp({ x, y, w, h });
+  return clamp({ x, y, w, h }, min);
 }
 
 /** The crop in whole pixels of the turned picture. */

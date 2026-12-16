@@ -214,9 +214,9 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2);
   background: var(--surface-panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
-.shot-tools { display: flex; gap: 4px; align-items: center; container-type: inline-size; }
+.shot-tools { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; container-type: inline-size; }
 /* ten tools stay on one row down to a 1024 px window: below the width that holds their key letters, the letters go (the
-   title still names them) */
+   title still names them); narrower than that they take a second row, not the list's room */
 @container (max-width: 780px) { .shot-tool kbd { display: none; } .shot-tool { padding: 0 8px; } }
 .shot-tool[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised)); color: var(--accent-text);
@@ -237,10 +237,13 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-pen-size [data-tone="light"] { filter: drop-shadow(0 0 .8px color-mix(in srgb, var(--black) 80%, transparent)); }
 .shot-pen-size [data-tone="dark"] { filter: drop-shadow(0 0 .8px color-mix(in srgb, var(--white) 60%, transparent)); }
 .shot-tools-end { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; }
+.shot-key-note { font-size: var(--size-2xs); color: var(--text-muted); }
 .shot-tools-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
 .shot-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .shot-frame { position: relative; box-shadow: 0 0 0 1px var(--line), var(--shadow-1); }
 .shot-image { position: absolute; inset: 0; }
+.shot-image:focus-visible { outline: 2px solid var(--accent-select); outline-offset: 2px; }
+.shot-frame { touch-action: none; }
 .shot-image svg { display: block; }
 .shot-image.placing { cursor: crosshair; }
 .shot-image.placing { touch-action: none; }
@@ -250,6 +253,15 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-over > .shot-hover, .shot-over > .shot-waiting, .shot-over > .shot-hover-name { pointer-events: none; }
 /* the selected stroke's line and the pointer's brush: on screen only, over the image, never in what is saved or copied */
 .shot-over > .shot-select, .shot-over > .shot-brush { pointer-events: none; }
+/* What Select drags on the mark in hand: an arrow's ends and middle, a text's width. A box's handles are the crop's
+   (CropBox.tsx), without its dimming; a press inside goes to the image, which moves the mark. */
+.shot-end { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; box-sizing: border-box; border-radius: var(--radius-round);
+  background: var(--white); border: 1px solid var(--line-strong); box-shadow: var(--shadow-1); cursor: grab; }
+.shot-end.width { cursor: ew-resize; }
+.shot-at { position: absolute; }
+.shot-crop.mark-box { pointer-events: none; box-shadow: none; border: 1px dashed var(--accent-select); }
+/* with the key held, a press is for the part under it, not for the crop's box */
+.shot-frame.keyed .shot-crop, .shot-frame.keyed .shot-crop .h { pointer-events: none; }
 .shot-select { position: absolute; inset: 0; }
 .shot-select svg { display: block; }
 .shot-brush { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
@@ -262,6 +274,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1); font-size: var(--size-2xs); color: var(--text-muted); white-space: nowrap;
 }
+.shot-hint:empty { opacity: 0; pointer-events: none; } /* always there, so what it says is announced */
 /* the crop box (CropBox.tsx): the picture's crop with its handles, the rest of it dimmed */
 .shot-crop {
   position: absolute; box-sizing: border-box; border: 1px solid var(--white); box-shadow: 0 0 0 9999px var(--scrim);
