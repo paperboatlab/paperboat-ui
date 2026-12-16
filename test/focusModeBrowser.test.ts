@@ -247,6 +247,33 @@ test("a scroll of the user's strip while focus mode is on is kept when it ends (
 });
 
 test(
+  "the Console's Hide Console key: focus mode takes the focus to the script; pressed itself, it keeps it (#442)",
+  options,
+  async () => {
+    const focused = () =>
+      ev<string>(
+        `(() => { const a = document.activeElement; return !a ? "nothing" : a.closest(".cm-content") ? "script" : a.getAttribute("aria-label") ?? a.tagName; })()`,
+      );
+    await page.navigate(url);
+    await page.until('document.querySelectorAll(".cm-content").length');
+    await settle();
+    await ev(`document.querySelector('[aria-label="Hide Console"]').focus()`);
+    await key("F", MOD | SHIFT);
+    await settle();
+    assert.equal(await focused(), "script", "not left on Show Console");
+    await key("F", MOD | SHIFT);
+    await settle();
+    assert.equal(await focused(), "Hide Console", "back where it was");
+    await key("Enter");
+    await settle();
+    assert.equal(await focused(), "Show Console", "its own press leaves the focus on it");
+    await key("Enter");
+    await settle();
+    assert.equal(await focused(), "Hide Console");
+  },
+);
+
+test(
   "focus mode collapsing the panel that has the focus hands it to the script, and gives it back (julix#153)",
   options,
   async () => {

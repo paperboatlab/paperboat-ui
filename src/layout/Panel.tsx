@@ -218,18 +218,24 @@ export function Panel({
   // goes inert, and the focus would drop to the page's body, where the arrows and Enter do nothing (malachite#255,
   // julix#153): it goes to the main view, and comes back to where it was when the panel is shown again
   const held = useRef<HTMLElement | null>(null); // what had the focus in the panel
+  const pressed = useRef(false); // the panel's own hide key was pressed: a bottom panel's head keeps the focus on it
   const moved = useRef<HTMLElement | null>(null); // where it went when the panel hid
   const wasHidden = useRef(hidden);
-  // what hides with the panel: all of a side panel (its slim bar is the show key), the body of a bottom one (its head stays)
-  const goes = (n: Node | null) =>
-    !!n && !!(side === "bottom" ? box.current?.querySelector(":scope > .panel-body") : box.current)?.contains(n);
+  // what the focus leaves as the panel hides: all of it, its slim bar being the show key; a bottom panel's head too
+  // (paperboat-ui#442), except after its own hide key, which stays to show it again
+  const goes = (n: Node | null) => !!n && !!box.current?.contains(n);
   useEffect(() => {
     const was = wasHidden.current;
     wasHidden.current = hidden;
-    if (hidden === was || over || !box.current || !side) return;
+    if (hidden === was) return;
+    const own = pressed.current;
+    pressed.current = false;
+    if (over || !box.current || !side) return;
     const now = document.activeElement,
       at = held.current;
     if (hidden) {
+      if (own && side === "bottom" && now === at && !box.current.querySelector(":scope > .panel-body")?.contains(at))
+        return;
       // (an inert panel's focus is dropped at the browser's next focus fix-up: it may still be on the panel's key here)
       if (!at?.isConnected || !(!now || now === document.body || goes(now))) return;
       const main = mainViewOf(box.current);
@@ -257,7 +263,13 @@ export function Panel({
             className="hide-key"
             aria-label={`${hidden && !over ? "Show" : "Hide"} ${name}`}
             title={`${hidden && !over ? "Show" : "Hide"} ${name}`}
-            onClick={() => onHidden(over ? true : !hidden)}
+            onClick={() => {
+              pressed.current = true;
+              onHidden(over ? true : !hidden);
+            }}
+            onBlur={() => {
+              pressed.current = false;
+            }}
           >
             <Icon name={`hide-${side}`} />
           </button>

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { commandsHeld } from "../menus/holdKeys.ts";
-import { dialogOpen } from "../dialogs/modal.ts";
+import { dialogOpen, searchOpen } from "../dialogs/modal.ts";
 import type { IconName } from "../icons/iconSet.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { ctrlHeld, onMac, type Chord } from "./keys.ts";
@@ -324,7 +324,16 @@ export function useShortcuts(commands: Command[]) {
     const go = (c?: Command) => c && !commandsHeld() && isEnabled(c) && c.run(); // none while the window is held (ServerGone)
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || ["Control", "Meta", "Shift", "Alt"].includes(e.key)) return;
-      if (editorTook(e) || dialogOpen()) return; // a dialog is modal: the app's shortcuts wait (paperboat-ui#387)
+      if (editorTook(e)) return;
+      if (dialogOpen()) {
+        // a dialog is modal: the app's shortcuts wait (paperboat-ui#387). The search's own Ctrl K still closes it
+        if (!searchOpen() || !chordMatches(SEARCH_CHORD, e)) return;
+        const search = stroke(latest.current, e);
+        if (!search) return;
+        e.preventDefault();
+        go(search);
+        return;
+      }
       clearTimeout(timer);
       const a = keyAction(latest.current, e, first);
       first = undefined;

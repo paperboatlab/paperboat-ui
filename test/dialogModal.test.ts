@@ -27,7 +27,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/dialog-modal-
 await build({
   stdin: {
     contents:
-      'export { Dialog, Key, useShortcuts, dialogOpen } from "./src/index.ts"; export { tabTarget } from "./src/dialogs/modal.ts";',
+      'export { Dialog, Key, useShortcuts, dialogOpen, Search, searchCommand } from "./src/index.ts"; export { tabTarget } from "./src/dialogs/modal.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -39,7 +39,9 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { Dialog, Key, useShortcuts, dialogOpen, tabTarget } = await import(pathToFileURL(out).href);
+const { Dialog, Key, useShortcuts, dialogOpen, Search, searchCommand, tabTarget } = await import(
+  pathToFileURL(out).href
+);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -177,5 +179,42 @@ test("a Dialog whose only action before Cancel is red opens on Cancel, not on th
     true,
     `on ${document.activeElement?.outerHTML}`,
   );
+  await act(async () => root.render(null));
+});
+
+test("the command search is a dialog like the others: F5 and the app's keys wait, Ctrl K still closes it", async () => {
+  let toggled = 0;
+  const app = [
+    { id: "run", label: "Run", menu: "m", group: "g", chord: { key: "f5" }, run: () => ran.push("F5") },
+    {
+      id: "debug",
+      label: "Debug",
+      menu: "m",
+      group: "g",
+      chord: { key: "f5", ctrl: true },
+      run: () => ran.push("dbg"),
+    },
+    searchCommand(() => toggled++),
+  ];
+  function App({ at }: { at?: { x: number; y: number } }) {
+    useShortcuts(app);
+    return h(Search, { items: [], onClose: () => undefined, at });
+  }
+  ran.length = 0;
+  await act(async () => root.render(h(App, {})));
+  assert.equal(dialogOpen(), true);
+  assert.equal(document.querySelector(".search-box")?.getAttribute("aria-modal"), "true");
+  assert.equal(press({ key: "F5" }).defaultPrevented, true, "nor the browser's reload");
+  press({ key: "F5", ctrlKey: true });
+  assert.deepEqual(ran, []);
+  assert.equal(press({ key: "k", ctrlKey: true }).defaultPrevented, true);
+  assert.equal(toggled, 1, "its own key reaches the app");
+  await act(async () => root.render(null));
+  assert.equal(dialogOpen(), false);
+  // floating at the cursor (quick add) it dims nothing and is no dialog: the app's keys are the app's
+  await act(async () => root.render(h(App, { at: { x: 10, y: 10 } })));
+  assert.equal(dialogOpen(), false);
+  press({ key: "F5" });
+  assert.deepEqual(ran, ["F5"]);
   await act(async () => root.render(null));
 });
