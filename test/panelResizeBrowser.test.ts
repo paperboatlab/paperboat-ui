@@ -54,9 +54,15 @@ for (const theme of ["light", "dark"])
         "a long list",
       );
       const sx = body.r - 5;
+      // Chromium turns a scroll bar's drag into a scroll of its own, which can land a frame after the release has been
+      // answered: the position is read once the browser says the scroll is over
+      await page.ev(
+        `window.scrollEnded = false; document.querySelector(".panel[data-side=left] .files-tree").addEventListener("scrollend", () => (window.scrollEnded = true), { once: true })`,
+      );
       await mouse("mousePressed", sx, body.y + 20);
       await mouse("mouseMoved", sx, body.y + 200);
       await mouse("mouseReleased", sx, body.y + 200);
+      await page.until("window.scrollEnded");
       const scrolled = await page.ev<number>(`document.querySelector(".panel[data-side=left] .files-tree").scrollTop`);
       assert.ok(scrolled > 100, `the scroll bar was dragged: ${scrolled}`);
       // the last key of a row: its centre, clicked

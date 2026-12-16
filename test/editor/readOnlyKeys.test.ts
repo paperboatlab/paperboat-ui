@@ -35,12 +35,21 @@ function editor(c: Chromium, id: string) {
           scroll: v.scrollDOM.scrollTop };`),
     );
   const selected = () => c.ev<string>(at("const s = v.state.selection.main; return v.state.sliceDoc(s.from, s.to);"));
-  const mode = () =>
+  /** The first line of the keys' panel: what the user reads there. */
+  const panel = () =>
     c.ev<string>(
       at(
         `const p = v.dom.querySelector(".cm-vim-panel, .cm-hx-status-panel"); return (p?.innerText ?? "").split("\\n")[0].trim();`,
       ),
     );
+  /** The mode the keys are in. Vim is asked: its panel shows a message ("1 lines yanked") in the mode's place for some
+   * seconds, and whether they have run out by a second look depends on how busy the machine is. */
+  const mode = () =>
+    id.startsWith("vim")
+      ? c.ev<string>(
+          at(`const vim = v.cm.state.vim; return vim.insertMode ? "insert" : vim.visualMode ? "visual" : "normal";`),
+        )
+      : panel();
   const hint = () =>
     c.ev<string | null>(
       `(() => { const h = document.querySelector("#${id} .pb-readonly-hint"); return h?.classList.contains("on") ? h.textContent : null; })()`,
@@ -60,7 +69,7 @@ function editor(c: Chromium, id: string) {
     }
     await sleep(60);
   };
-  return { seen, selected, mode, hint, clearHint, start, type };
+  return { seen, selected, panel, mode, hint, clearHint, start, type };
 }
 
 /** Each key sequence of the keys' modes that moves, selects or copies: what it must do in a read-only file. */
@@ -119,9 +128,9 @@ for (const keys of ["vim", "helix"] as const) {
       assert.match(
         await e.selected(),
         /^line1/,
-        `the selection grows with the motion: ${JSON.stringify(await e.seen()).slice(0, 60)} ${await e.mode()}`,
+        `the selection grows with the motion: ${JSON.stringify(await e.seen()).slice(0, 60)} ${await e.panel()}`,
       );
-      assert.notEqual(await e.mode(), "", "the mode shows");
+      assert.notEqual(await e.panel(), "", "the mode shows");
       await e.type(["y"]); // yank: copies, changes nothing
       assert.equal((await e.seen()).text, TEXT);
       assert.equal(await e.hint(), null, "yank doesn't edit");
