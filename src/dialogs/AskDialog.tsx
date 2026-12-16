@@ -28,6 +28,8 @@ export type Ask = {
   danger?: boolean;
   /** The same for a confirm that isn't red (Keep the changes?): Cancel is the default. A field has the focus either way. */
   safe?: boolean;
+  /** A press outside doesn't answer it (Dialog's `wait`): Esc and Cancel do. */
+  wait?: boolean;
   /** A pick under the field, its first option chosen unless `value` says. */
   choices?: { label: string; options: readonly SelectOption<string>[]; value?: string };
   /** The value typed, trimmed ("" for a confirm), and the pick. */
@@ -60,6 +62,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
     <Dialog
       help={ask.help}
       title={ask.title}
+      wait={ask.wait}
       onClose={onClose}
       actions={
         <>

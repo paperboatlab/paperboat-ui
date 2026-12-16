@@ -5,11 +5,24 @@
 // the same dialog over the window under its bar (as the screenshot's window sits; the window keys stay clear), for work
 // that needs the room (the image editor over a note):
 // its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
-import { useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useModal } from "./modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
+
+/** What stands between a Dialog and its close: asks what it must, and calls `close` if it may. */
+type Guard = (close: () => void) => void;
+const CloseGuard = createContext<((guard: Guard) => () => void) | null>(null);
+
+/** Has the Dialog around the caller close through `guard`: its ×, Esc and a press outside. For work inside it that
+ *  would be lost (the picture editor), so the app that opened the Dialog does nothing. */
+export function useCloseGuard(guard: Guard) {
+  const register = useContext(CloseGuard);
+  const latest = useRef(guard);
+  latest.current = guard;
+  useEffect(() => register?.((close) => latest.current(close)), [register]);
+}
 
 export function Dialog({
   help,
@@ -56,11 +69,27 @@ export function Dialog({
   const box = useRef<HTMLDivElement>(null);
   const scoped = useHelpId(); // always called: a hook can't hide behind `help ??`
   const id = help ?? scoped;
-  useDismiss(box, () => onClose(), { outside: !wait });
+  const guard = useRef<Guard | null>(null);
+  const register = useCallback((g: Guard) => {
+    guard.current = g;
+    return () => {
+      if (guard.current === g) guard.current = null;
+    };
+  }, []);
+  const close = () => (guard.current ? guard.current(onClose) : onClose());
+  useDismiss(box, close, { outside: !wait });
   useFocusReturn(box, focus);
   useModal(scrim);
   return (
-    <div ref={scrim} className={`dialog-scrim${full ? " full" : ""}`} data-own-keys>
+    // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
+    <div
+      ref={scrim}
+      className={`dialog-scrim${full ? " full" : ""}`}
+      data-own-keys
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
+      }}
+    >
       <div
         ref={box}
         tabIndex={-1} // a press on its own text focuses it, not the page: Tab still starts inside
@@ -82,9 +111,9 @@ export function Dialog({
             ))}
           <span className="grow" />
           {aside && <small className="dialog-aside">{aside}</small>}
-          {!wait && <RemoveKey label="Close" onClick={onClose} />}
+          {!wait && <RemoveKey label="Close" onClick={close} />}
         </header>
-        {children}
+        <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
         {(actions || foot) && (
           <div className="dialog-actions">
             {foot && <span className="dialog-foot">{foot}</span>}

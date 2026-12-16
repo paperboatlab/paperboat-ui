@@ -192,6 +192,10 @@ test("Alt S, capture both themes, a number on Files, Save: two WebP and Shots' s
     await ev(
       `[...document.querySelectorAll(".shot-window .dialog-actions button")].find((b) => b.textContent === "New…").click()`,
     );
+    // the mark was moved since the save: New… asks before it drops it
+    await until("the question", `!!document.querySelector('[aria-label="Discard the changes?"]')`);
+    await chrome.settle();
+    await press('[aria-label="Discard the changes?"] button', "Discard");
     await until("the capture dialog again", `!!document.querySelector('[role=dialog][aria-label="Screenshot"]')`);
     await choose("A panel");
     await choose("Light (as it is)");
