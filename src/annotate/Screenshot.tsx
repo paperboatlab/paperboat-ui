@@ -10,6 +10,7 @@ import { commandKey, describe as describeKeys, type Command } from "../commands/
 import { Segmented, Switch } from "../controls/controls.tsx";
 import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { useModal } from "../dialogs/modal.ts";
 import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
@@ -226,6 +227,8 @@ function Picker({
 }) {
   const [hover, setHover] = useState<Suggestion | null>(null);
   const [drag, setDrag] = useState<{ from: Point; to: Point } | null>(null);
+  const over = useRef<HTMLDivElement>(null);
+  useModal(over);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -253,6 +256,7 @@ function Picker({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: picking on the frozen capture is a pointer's work; Enter and Esc are its keys
     <div
+      ref={over}
       className="shot-picker"
       data-own-keys
       onPointerDown={(e) => setDrag({ from: pt(e), to: pt(e) })}

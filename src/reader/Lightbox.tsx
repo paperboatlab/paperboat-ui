@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons/Icon.tsx";
-import { tabTarget, tabbables } from "../dialogs/modal.ts";
+import { useModal } from "../dialogs/modal.ts";
 import { captionOf, fitSize, zoomable, type LightboxItem } from "./lightboxModel.ts";
 
 /** The expand key's markup, for a renderer that draws a video: inside an element that has `data-pb-media`. */
@@ -204,19 +204,13 @@ export function Lightbox({
     v.currentTime = item.time;
     if (item.playing) void v.play().catch(() => {});
   }, []);
+  useModal(box); // Tab stays in it, and the app's keys wait, as behind a dialog
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
         latest.current();
-      } else if (e.key === "Tab" && box.current) {
-        const root = box.current.getRootNode() as Document | ShadowRoot;
-        const to = tabTarget(tabbables(box.current), root.activeElement, e.shiftKey);
-        if (to) {
-          e.preventDefault();
-          to.focus();
-        }
       }
     };
     document.addEventListener("keydown", key, true);

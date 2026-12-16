@@ -11,6 +11,7 @@
 // dialogs.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chordMatches, type Chord, type Command } from "../commands/commands.ts";
+import { dialogOpen } from "../dialogs/modal.ts";
 import { readStored, writeStored } from "../settings/storage.ts";
 
 /** Ctrl Shift F (⌘ Shift F on a Mac). */
@@ -91,7 +92,7 @@ export function useFocusMode({
   }, [toggle]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isFocusKey(e)) return;
+      if (!isFocusKey(e) || dialogOpen()) return; // the window behind a dialog stays as it is
       e.preventDefault();
       e.stopImmediatePropagation();
       toggle();

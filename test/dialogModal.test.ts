@@ -27,7 +27,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/dialog-modal-
 await build({
   stdin: {
     contents:
-      'export { Dialog, Key, useShortcuts, dialogOpen, Search, searchCommand } from "./src/index.ts"; export { tabTarget } from "./src/dialogs/modal.ts";',
+      'export { Dialog, Key, useShortcuts, dialogOpen, Search, searchCommand, useFocusMode, Rail } from "./src/index.ts"; export { tabTarget } from "./src/dialogs/modal.ts"; export { useUndo } from "./src/canvas/undo.ts"; export { useCanvasHotkeys } from "./src/canvas/canvasHotkeys.ts"; export { Lightbox } from "./src/reader/Lightbox.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -39,10 +39,9 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { Dialog, Key, useShortcuts, dialogOpen, Search, searchCommand, tabTarget } = await import(
-  pathToFileURL(out).href
-);
-const { act, createElement: h } = await import("react");
+const kit = await import(pathToFileURL(out).href);
+const { Dialog, Key, useShortcuts, dialogOpen, Search, searchCommand, tabTarget } = kit;
+const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 const host = document.getElementById("r")!;
@@ -217,4 +216,66 @@ test("the command search is a dialog like the others: F5 and the app's keys wait
   press({ key: "F5" });
   assert.deepEqual(ran, ["F5"]);
   await act(async () => root.render(null));
+});
+
+test("keys with their own listeners wait too: focus mode, the rail's pages, the canvas's keys and undo", async () => {
+  const did: string[] = [];
+  let step = { undo: () => {}, canUndo: false };
+  let change = (_: { id: string }[]) => {};
+  function App({ dialog }: { dialog: boolean }) {
+    kit.useFocusMode({ hidden: { files: false }, onHidden: () => did.push("focus"), remember: "test.focus" });
+    kit.useCanvasHotkeys({ onInsert: () => did.push("insert") });
+    const [nodes, setNodes] = useState([{ id: "a" }]);
+    const [edges, setEdges] = useState([]);
+    step = kit.useUndo(nodes, edges, setNodes, setEdges, "one");
+    change = setNodes;
+    return h(
+      "div",
+      null,
+      h(kit.Rail, {
+        pages: [{ id: "notes", label: "Notes", icon: "a-notes" }],
+        page: "notes",
+        onPage: () => did.push("page"),
+        wide: false,
+        onWide: () => did.push("wide"),
+      }),
+      h("output", null, String(nodes.length)),
+      dialog ? h(Dialog, { title: "Settings", onClose: () => undefined }) : null,
+    );
+  }
+  const all = async () => {
+    for (const key of [
+      { key: "F", code: "KeyF", ctrlKey: true, shiftKey: true },
+      { key: "1", code: "Digit1", altKey: true },
+      { key: "\\", code: "Backslash", ctrlKey: true },
+      { key: "/" },
+      { key: "z", code: "KeyZ", ctrlKey: true },
+    ])
+      await act(async () => void press(key, document.body));
+  };
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 400))));
+  await act(async () => root.render(h(App, { dialog: false })));
+  await settle();
+  // a step to undo: a second node
+  await act(async () => change([{ id: "a" }, { id: "b" }]));
+  await settle();
+  assert.equal(step.canUndo, true);
+  await act(async () => root.render(h(App, { dialog: true })));
+  await all();
+  assert.deepEqual(did, [], "nothing behind the dialog moved");
+  assert.equal(document.querySelector("output")?.textContent, "2", "nor undid");
+  await act(async () => root.render(h(App, { dialog: false })));
+  await all();
+  assert.deepEqual(did, ["focus", "page", "wide", "insert"]);
+  assert.equal(document.querySelector("output")?.textContent, "1", "Ctrl Z is the canvas's again");
+  await act(async () => root.render(null));
+});
+
+test("the lightbox is modal as a dialog is: the app's keys wait while a picture is open", async () => {
+  await act(async () =>
+    root.render(h(kit.Lightbox, { item: { kind: "image", src: "a.png", caption: "" }, onClose: () => undefined })),
+  );
+  assert.equal(dialogOpen(), true);
+  await act(async () => root.render(null));
+  assert.equal(dialogOpen(), false);
 });

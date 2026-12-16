@@ -546,3 +546,23 @@ test("in a code editor with Helix keys, Alt S stays Helix's (it took the key); a
     await act(async () => root.unmount());
   }
 });
+
+test("picking a panel is a window over the app: its keys wait, Alt S takes no second capture behind it", async () => {
+  const src = source();
+  const a = await app({ source: src.open });
+  const altS = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", code: "KeyS", altKey: true, bubbles: true }));
+      await new Promise((r) => setTimeout(r, 400));
+    });
+  try {
+    await altS();
+    await a.click(a.byText("A panel"));
+    await a.click(a.byText("Capture"));
+    assert.ok(a.host.querySelector(".shot-picker"), "picking");
+    await altS();
+    assert.equal(src.calls.length, 1, "one capture");
+  } finally {
+    await a.unmount();
+  }
+});
