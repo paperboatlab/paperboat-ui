@@ -1066,9 +1066,10 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .splash-mark { width: 120px; height: 120px; display: block; user-select: none; }
 .splash-msg { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 420px; max-width: 90vw; text-align: center; }
 .splash-say { margin: 0; font: 500 var(--size-md)/1.35 var(--font-sans); color: var(--text); }
+/* a long reason wraps, so all of it shows (paperboat-ui#453) */
 .splash-detail {
-  margin: 0; font: var(--size-2xs)/1.45 var(--font-mono); color: var(--text-muted); white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  margin: 0; font: var(--size-2xs)/1.45 var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere;
+  max-width: 100%;
 }
 .splash-stage.failed .splash-say { color: var(--danger-text); }
 .splash-keys { display: flex; gap: var(--space-2); align-items: center; min-height: 30px; font-size: var(--size-2xs); color: var(--text-muted); }
