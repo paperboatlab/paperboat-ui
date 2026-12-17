@@ -329,3 +329,17 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
   border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
 }
 .choice-list.pick .choice-row.on .choice-head { color: var(--accent-text); }
+
+/* PersonDisc (people/PersonDisc.tsx): a person's initial in a disc, filled in their colour while they are here, outlined
+   while they are elsewhere, dashed and grey once their connection is gone. A letter is always on the colour, and the
+   name is what the disc says when pointed at. --person is the colour token the disc is drawn in (set by the component). */
+.pb-person {
+  box-sizing: border-box; display: inline-grid; place-items: center; flex: none; width: var(--person-size); height: var(--person-size);
+  border-radius: var(--radius-round); background: var(--person); color: var(--text-on-person);
+  font: 600 var(--size-3xs) / 1 var(--font-sans); text-transform: uppercase; user-select: none;
+}
+.pb-person.two { font-size: var(--person-font-small); }
+.pb-person.small { width: var(--person-size-small); height: var(--person-size-small); font-size: var(--person-font-small); }
+.pb-person.small.two { font-size: calc(var(--person-font-small) - 1px); }
+.pb-person.away { background: transparent; color: var(--person); border: 1.5px solid var(--person); }
+.pb-person.lost { background: transparent; color: var(--text-muted); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 70%, transparent); }

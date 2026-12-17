@@ -78,6 +78,7 @@ modules' names differ only by case or one letter.
 | `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `docsPanelModel.ts` (F1's docs panel: its state and the docs export's lookups), `About.tsx` / `aboutModel.ts` |
 | `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notchModel.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts`, `engineNotices.ts` (what every app says of the container engine: paperboat's engine events as toasts, once; no React) and its hook `useEngineNotices.ts` (words in `feedback/engineMessages.ts`) |
 | `values/` | Values and text | `ValueTable.tsx` / `valueTableModel.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
+| `people/` | Who is here | `PersonDisc.tsx` (a person's initial in a disc: here, away or lost), `personModel.ts` (the letters on it and the colour it takes) |
 | `offers/` | What an app offers the user to open or install | `ExampleBanner.tsx`, `ExampleOffer.tsx`, `PackageOffer.tsx`, `versions.ts`, `WebPageBar.tsx` / `webPage.ts` |
 | `transfer/` | Export and import | `Transfer.tsx` / `transferModel.ts` |
 | `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |

@@ -41,6 +41,7 @@ test("every token the components use is defined", () => {
     "--page-zoom",
     "--float-room",
     "--notch-p",
+    "--person",
     "--over-room",
     "--pb-plot-left",
     "--pb-plot-right",
