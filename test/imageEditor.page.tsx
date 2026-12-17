@@ -1,9 +1,9 @@
 // The page imageEditorBrowser.test.ts opens in Chromium: the image editor in a full dialog over a generated picture
-// (3000 × 2000, left half red, right half blue), as Malachite opens it. Save puts its Blob and size on `window.saved`.
+// (3000 × 2000, left half red, right half blue), as Malachite opens it. Save puts its Blob and size on `window.saved`; `?fail` has it fail instead, with the app's toast.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { Dialog } from "../src/index.ts";
+import { Dialog, Toasts, useToasts } from "../src/index.ts";
 import { ImageEditor } from "../src/media/index.ts";
 
 // ?scene: a smaller picture that looks like one (sky, sun, hills), for the pull request's pictures
@@ -50,22 +50,33 @@ document.documentElement.dataset.theme = new URLSearchParams(location.search).ge
 const shot = new URLSearchParams(location.search).has("shot");
 const w = window as unknown as { saved?: { blob: Blob }; cancelled?: boolean };
 
-createRoot(document.getElementById("root")!).render(
-  <Dialog
-    full={!shot}
-    className={shot ? "shot-window" : ""}
-    title="Edit picture.png"
-    aside="Save writes over the file."
-    onClose={() => (w.cancelled = true)}
-  >
-    <ImageEditor
-      src={src}
-      type={type}
-      name="picture.png"
-      onCancel={() => (w.cancelled = true)}
-      onSave={(blob) => {
-        w.saved = { blob };
-      }}
-    />
-  </Dialog>,
-);
+const fails = new URLSearchParams(location.search).has("fail");
+
+function App() {
+  const { toasts, show, dismiss } = useToasts();
+  return (
+    <>
+      <Dialog
+        full={!shot}
+        className={shot ? "shot-window" : ""}
+        title="Edit picture.png"
+        aside="Save writes over the file."
+        onClose={() => (w.cancelled = true)}
+      >
+        <ImageEditor
+          src={src}
+          type={type}
+          name="picture.png"
+          onCancel={() => (w.cancelled = true)}
+          onSave={(blob) => {
+            if (fails) show({ title: "Couldn't save picture.png", detail: "the disk is full", state: "failed" });
+            else w.saved = { blob };
+          }}
+        />
+      </Dialog>
+      <Toasts toasts={toasts} onDismiss={dismiss} />
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

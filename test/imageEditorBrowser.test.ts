@@ -707,3 +707,41 @@ test(
     assert.equal(await held(), "Arrow none", "a drag takes the ring away again");
   },
 );
+
+// paperboat-ui#473: the toast of a failed Save lay over Save and Cancel, and closing it asked "Discard the changes?"
+test("a failed Save's toast leaves Save and Cancel free, and closing it is no press outside", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(`?fail&scene&theme=${theme}`);
+    await page.resize(1280, 900);
+    await sleep(300);
+    await tool("Box");
+    await draw([
+      [0.2, 0.2],
+      [0.4, 0.4],
+    ]);
+    await page.ev(
+      `[...document.querySelectorAll(".pb-imgedit-foot button")].find((b) => b.textContent.trim() === "Save").click()`,
+    );
+    assert.ok(await page.until('!!document.querySelector(".toast.failed")'), "the failure is said");
+    await page.settle();
+    // what is on top at the middle of each key is the key itself
+    const covered = await page.ev<string[]>(`[...document.querySelectorAll(".pb-imgedit-foot button")].filter((b) => {
+      const r = b.getBoundingClientRect();
+      return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }).map((b) => b.textContent.trim())`);
+    await snap(`save-failed-${theme}`);
+    assert.deepEqual(covered, [], `${theme}: no key is under the toast`);
+    // a real press on the toast's ×
+    const x = await page.ev<{ x: number; y: number }>(`(() => {
+      const r = document.querySelector(".toast .remove").getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await page.click(x.x, x.y);
+    assert.ok(await page.until('!document.querySelector(".toast")'), "the toast closes");
+    assert.equal(
+      await page.ev('document.querySelectorAll("[role=dialog], [role=alertdialog]").length'),
+      1,
+      "no question",
+    );
+  }
+});
