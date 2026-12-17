@@ -3,6 +3,21 @@
 // root-level row lands at the root. Parents come from the tree's order and depths, not from path syntax
 // (hosts name their entries their own way: Modelica classes, files).
 import type { ReactNode } from "react";
+import type { PersonState } from "../people/PersonDisc.tsx";
+
+/** A person shown beside a file, drawn as a small disc (`PersonDisc`): the same choices as its props, but its size. */
+export type FilePerson = {
+  /** The person's name; its first letter is on the disc. */
+  name: string;
+  /** Which colour they have: 1 for the first person; past five the colours repeat. */
+  color?: number;
+  /** Filled for here, outlined for away, dashed and grey for lost. */
+  state?: PersonState;
+  /** The names of the others they are shown with: names that start alike get more letters. */
+  others?: readonly string[];
+  /** What the disc says when pointed at and to a screen reader, when it is more than the name. */
+  label?: string;
+};
 
 export type FileEntry = {
   path: string;
@@ -16,6 +31,9 @@ export type FileEntry = {
   container?: string;
   /** A short right-hand label ("jl", "package", …). */
   badge?: string;
+  /** The people who have this file open, drawn as small discs at the row's end, after the name and before its badge
+   *  or warning. Without it, or empty, the row is as it was. */
+  people?: readonly FilePerson[];
   /** The entry it belongs under (a flow's station, by path): the picker's "By station" view. `null`: it
    *  should have one, but it wasn't found (it shows under the orphans' group). */
   parent?: string | null;

@@ -138,6 +138,10 @@
   content: ""; position: absolute; left: -4px; top: -3px; width: 5px; height: 5px; border-radius: 50%;
   border: 1px solid var(--line-ink); background: var(--surface-panel);
 }
+/* the people who have a file open (FileEntry.people): small discs at the row's end, before its badge or warning */
+.file-people { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); }
+/* with discs in the row, let a long warning share the row with the name instead of taking all of its room */
+.file-row:has(.file-people) .nm { flex-basis: auto; }
 .file-row .k { margin-left: auto; font-size: var(--size-3xs); color: var(--text-muted); }
 .files-empty { margin: 0; padding: var(--space-3); font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .file-menu-scrim { position: fixed; inset: 0; z-index: calc(var(--z-context) - 1); }
