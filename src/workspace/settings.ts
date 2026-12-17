@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SETTINGS, type SettingSpec, type SharedSettings, type Value } from "../settings/settingsSchema.ts";
 import { type Listen, serverFetch } from "./server.ts";
+import { kitToast } from "../feedback/catalogue.ts";
+import { tellWindow } from "../feedback/kitNews.ts";
 
 const spec = (key: string): SettingSpec | undefined => (SETTINGS as readonly SettingSpec[]).find((s) => s.key === key);
 /** Whether `s` takes `v`. */
@@ -63,6 +65,30 @@ const localValue = (k: string): unknown => {
     return undefined;
   }
 };
+
+// A write that failed is said in the window's toasts, so no app has to (paperboat-ui#457, #454).
+// Their ids are below zero, where no other toast's is: one toast for however many keys failed, and one of its own
+// for each file put aside, so the bell keeps every path.
+const NOT_SAVED = -1;
+let damaged = NOT_SAVED;
+/** Why a write failed, in the words of what failed: without Electron's wrapping of a main process's error, and a
+ *  fetch that reached no server in our own. */
+const whyNot = (e: unknown) =>
+  e instanceof TypeError
+    ? "the app's server doesn't answer"
+    : String((e as { message?: unknown } | null)?.message ?? e).replace(
+        /^Error invoking remote method '[^']*': (\w*Error: )?/,
+        "",
+      );
+/** Where a damaged settings.json went: `paperboat settings set` moves it aside instead of writing, and says so. */
+const movedAside = (why: string) => /isn't JSON: kept as (.+\.bad-\d+),/.exec(why)?.[1];
+const sayDamaged = (file: string) => tellWindow({ ...kitToast("kit.msg.settings-kept", { file }), id: --damaged });
+function sayNotSaved(e: unknown) {
+  const why = whyNot(e),
+    file = movedAside(why);
+  if (file) sayDamaged(file);
+  else tellWindow({ ...kitToast("kit.msg.setting-not-saved", { error: why }), id: NOT_SAVED });
+}
 
 /** Where an app's page reads and writes settings.json: its server's GET and PUT /api/settings, and (`watch`) the
  *  file as it is each time it changes (the server watches it and pushes it to the page). */
@@ -190,8 +216,11 @@ export async function loadSettings(io: SettingsIO): Promise<LoadedSettings> {
       // names it hasn't), so two apps moving at once both land and what is there, whoever put it, stays
       try {
         raw = await io.put({ ...patch, $fill: true });
-      } catch {
+      } catch (e) {
         kept = false;
+        // nothing was changed by hand, so only a damaged file put aside is said here; the move is tried next start
+        const file = movedAside(whyNot(e));
+        if (file) sayDamaged(file);
       }
       if (kept)
         for (const [k, v] of Object.entries(patch)) {
@@ -262,8 +291,9 @@ export function useSettings(
       sending.current.add(key);
       const io = ioRef.current;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      const ms = io.timeoutMs ?? 15_000;
       const late = new Promise((_, no) => {
-        timer = setTimeout(() => no(new Error("no answer")), io.timeoutMs ?? 15_000);
+        timer = setTimeout(() => no(new Error(`no answer in ${ms / 1000} s`)), ms);
       });
       const settle = (raw?: unknown) => {
         clearTimeout(timer);
@@ -273,7 +303,10 @@ export function useSettings(
         else if (pending.current.has(key)) send(key); // picked again meanwhile: that pick next
         show();
       };
-      void Promise.race([io.put({ [key]: p.value }), late]).then(settle, () => settle());
+      void Promise.race([io.put({ [key]: p.value }), late]).then(settle, (e) => {
+        settle();
+        sayNotSaved(e);
+      });
     },
     [loaded, show],
   );
