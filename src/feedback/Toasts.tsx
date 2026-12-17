@@ -46,6 +46,7 @@ import {
   type NoteAction,
   type ToastState,
 } from "./toastModel.ts";
+import { onKitNews } from "./kitNews.ts";
 
 export type Toast = {
   id: number;
@@ -72,6 +73,8 @@ export function useToasts() {
     setLog((l) => record(l, { ...t, id, at: Date.now() }));
     return id;
   }, []);
+  // what the kit's own parts say with no app code between (a setting that couldn't be saved, kitNews.ts)
+  useEffect(() => onKitNews(show), [show]);
   const markSeen = useCallback(() => setSeenAt(Date.now()), []);
   const clearLog = useCallback(() => setLog([]), []);
   /** Something the user asked for failed: "Couldn't do that" (or `title`) and the error's words; it stays. Fits

@@ -19,7 +19,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/toast-helpers
 await build({
   stdin: {
     contents:
-      'export { useToasts, Toasts, Notifications } from "./src/feedback/Toasts.tsx"; export { DocsScope } from "./src/help/HelpScope.tsx"; export { kitToast } from "./src/feedback/catalogue.ts";',
+      'export { useToasts, Toasts, Notifications } from "./src/feedback/Toasts.tsx"; export { DocsScope } from "./src/help/HelpScope.tsx"; export { kitToast } from "./src/feedback/catalogue.ts"; export { tellWindow } from "./src/feedback/kitNews.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -154,5 +154,26 @@ test("under the app's DocsScope a kit toast links Learn more to its entry in the
   );
   await act(async () => root.render(h(Toasts, { toasts, onDismiss: () => {} })));
   assert.deepEqual(links(), [null, null, `${at}julix.msg.outside-folder.html`, null]);
+  await act(async () => root.unmount());
+});
+
+// news the kit has with no app code between (a setting that couldn't be saved, paperboat-ui#457)
+test("the window's useToasts shows the kit's own news, also what was told before it was there", async () => {
+  const { tellWindow } = kit;
+  tellWindow({ id: -901, title: "Told early", state: "failed" });
+  let toasts!: ReturnType<typeof useToasts>;
+  function Probe() {
+    toasts = useToasts();
+    return null;
+  }
+  const root = createRoot(document.getElementById("r")!);
+  await act(async () => root.render(h(Probe)));
+  await act(async () => tellWindow({ id: -902, title: "Told later" }));
+  await act(async () => tellWindow({ id: -902, title: "Told again" }));
+  assert.deepEqual(
+    toasts.toasts.map((t) => t.title),
+    ["Told early", "Told again"],
+  );
+  assert.equal(toasts.log.length, 2, "both in the bell");
   await act(async () => root.unmount());
 });

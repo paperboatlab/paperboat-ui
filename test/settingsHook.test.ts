@@ -8,6 +8,16 @@ Object.assign(globalThis, { window: dom.window, document: dom.window.document, I
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { loadSettings, useSettings } = await import("../src/workspace/settings.ts");
+const { onKitNews } = await import("../src/feedback/kitNews.ts");
+/** What the window's toasts would be told while `run` runs. */
+async function said(run: () => Promise<void>) {
+  const news: { id: number; title: string; detail?: string; state?: string }[] = [];
+  onKitNews(() => {})(); // what the tests before left waiting is theirs
+  const stop = onKitNews((n) => news.push(n));
+  await run();
+  stop();
+  return news;
+}
 
 type Raw = Record<string, unknown>;
 // a server: the file, writes held until answered, pushes on demand
@@ -152,5 +162,77 @@ test("the page going: picks not yet in the file are flushed in a way that outliv
     window.dispatchEvent(new window.Event("pagehide"));
   });
   assert.deepEqual(flushed, [{ scale: 0.75, theme: "dark" }], "the newest pick of each key not yet written");
+  p.root.unmount();
+});
+
+// paperboat-ui#457: the choice went back without a word
+test("a write that fails is said with the server's reason, one toast for however many keys", async () => {
+  const srv = server({ version: 1, rev: 1, scale: 1, theme: "light" });
+  const p = await mount(srv);
+  const news = await said(async () => {
+    await p.set("scale", 1.25);
+    await p.set("theme", "dark");
+    await p.step(() => srv.writes[0].no(new Error("can't write /h/settings.json: No space left on device")));
+    await p.step(() =>
+      srv.writes[1].no(new Error("Error invoking remote method 'settings:set': Error: can't lock /h/settings.json")),
+    );
+    await p.set("scale", 0.75);
+    await p.step(() => srv.writes[2].no(new TypeError("Failed to fetch")));
+  });
+  assert.deepEqual(
+    news.map((n) => [n.title, n.detail, n.state]),
+    [
+      ["Couldn't save the setting", "can't write /h/settings.json: No space left on device", "failed"],
+      ["Couldn't save the setting", "can't lock /h/settings.json", "failed"],
+      ["Couldn't save the setting", "the app's server doesn't answer", "failed"],
+    ],
+  );
+  assert.equal(new Set(news.map((n) => n.id)).size, 1, "one toast, updated");
+  p.root.unmount();
+});
+
+// paperboat-ui#454: `paperboat settings set` moves a damaged file aside instead of writing it
+const aside = (n: number) =>
+  new Error(
+    `/h/settings.json isn't JSON: kept as /h/settings.json.bad-${n}, nothing written; change the setting again to start a new file`,
+  );
+const kept = (n: number) => [
+  "Your settings file was damaged",
+  `kept as /h/settings.json.bad-${n} · a new one starts from the defaults`,
+  "warning",
+];
+
+test("a damaged settings.json put aside is said, with where it is: at the start and at a change", async () => {
+  const srv = server({ version: 1, rev: 1, scale: 1 });
+  const atStart = await said(async () => {
+    // the one-time move of an app's old place is its first write; the CLI refuses it
+    await loadSettings({
+      get: async () => ({}),
+      put: async () => Promise.reject(aside(1)),
+      legacy: async () => ({}),
+      legacyName: "julix.toml",
+    } as never);
+    // another refusal there stays quiet: nothing was changed by hand, and it is tried again next start
+    await loadSettings({
+      get: async () => ({}),
+      put: async () => Promise.reject(new Error("can't write /h/settings.json: Read-only file system")),
+      legacy: async () => ({}),
+      legacyName: "julix.toml",
+    } as never);
+  });
+  assert.deepEqual(
+    atStart.map((n) => [n.title, n.detail, n.state]),
+    [kept(1)],
+  );
+  const p = await mount(srv);
+  const open = await said(async () => {
+    await p.set("scale", 1.25);
+    await p.step(() => srv.writes[0].no(aside(2)));
+  });
+  assert.deepEqual(
+    open.map((n) => [n.title, n.detail, n.state]),
+    [kept(2)],
+  );
+  assert.notEqual(open[0].id, atStart[0].id, "each kept file has its own entry in the bell");
   p.root.unmount();
 });
