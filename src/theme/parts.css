@@ -38,12 +38,15 @@ kbd.kbd, kbd.pb-kbd {
 .console-head .tabs { border-bottom: 0; padding: 0; height: 28px; }  /* its tabs sit in the head, the head's rule under them */
 .console-head .lbl { margin-left: auto; font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .console-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px; }
-.logs { flex: 1; margin: 0; padding: 12px 16px 12px 44px; overflow: auto; border-radius: var(--radius-md); font: var(--size-2xs) / 1.75 var(--font-mono); }
+/* the lines are on the black screen wherever the Console is: its window, a Board's frame (simplicial#406) */
+.logs {
+  flex: 1; margin: 0; padding: 12px 16px 12px 44px; overflow: auto; border-radius: var(--radius-md);
+  font: var(--size-2xs) / 1.75 var(--font-mono); background: var(--surface-screen); color: var(--text-on-screen);
+}
 .logs li { position: relative; }
 .logs li::marker { color: var(--text-on-screen-muted); }
 .log-warn { font-weight: 600; }
-.log-error { color: var(--danger-text); }
-.console-window .logs .log-error { color: var(--danger-on-screen); }
+.logs .log-error { color: var(--danger-on-screen); }
 .log-node {
   font: inherit; margin-right: 6px; padding: 0 5px; color: var(--text-on-screen); background: transparent;
   border: 1px solid var(--text-on-screen-muted); border-radius: var(--radius-sm); cursor: pointer;
@@ -56,7 +59,6 @@ kbd.kbd, kbd.pb-kbd {
 }
 .logs li:hover .log-copy, .logs .log-copy:focus-visible { visibility: visible; }
 .logs .log-copy:hover { color: var(--text-on-screen); border-color: var(--text-on-screen); }
-.console-window .logs { background: var(--surface-screen); color: var(--text-on-screen); }
 
 /* messages: compiler errors, warnings and notes as cards; the chosen one a soft outline */
 .messages { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
