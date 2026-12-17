@@ -106,11 +106,12 @@ const both = (a: Carried, b: Carried): Carried =>
 const sameFile = (row: string, path: string) =>
   row === path || (/^([a-z]:)?[\\/]/i.test(row) && row.replaceAll("\\", "/").endsWith(`/${path}`));
 
-/** The step's subject: one file's name, or "3 files" ("3 items" for the trash, which takes folders too). */
+/** The step's subject: one file's name, or "3 files" ("3 items" for a move and the trash, which take folders too). */
 function subject(step: FileStep) {
   if (step.kind === "custom") return step.label;
   const paths = step.kind === "move" ? step.items.map((m) => m.from) : step.items.map((m) => m.path);
-  return paths.length === 1 ? nameOf(paths[0]) : count(paths.length, step.kind === "trash" ? "item" : "file");
+  const what = step.kind === "move" || step.kind === "trash" ? "item" : "file";
+  return paths.length === 1 ? nameOf(paths[0]) : count(paths.length, what);
 }
 const isRename = (step: FileStep) => step.kind === "move" && step.items.every((m) => dirOf(m.from) === dirOf(m.to));
 
@@ -181,7 +182,11 @@ function undoneNews(step: FileStep, changed: boolean): ToastNews {
       const one = step.items[0];
       if (isRename(step) && step.items.length === 1)
         return kitToast("kit.msg.renamed-back", { to: nameOf(one.to), from: nameOf(one.from) });
-      return kitToast("kit.msg.moved-back", { what: subject(step), where: where(one.from) });
+      const oneFolder = step.items.every((m) => dirOf(m.from) === dirOf(one.from));
+      return kitToast("kit.msg.moved-back", {
+        what: subject(step),
+        where: oneFolder ? where(one.from) : "their folders",
+      });
     }
     case "copy":
     case "create": {

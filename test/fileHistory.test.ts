@@ -195,7 +195,7 @@ test("several rows at once are one step; a new action clears redo; at most 50 st
       { from: "a/y.jl", to: "b/y.jl" },
     ],
   });
-  assert.equal(h.toast(step).title, "Moved 2 files to b/");
+  assert.equal(h.toast(step).title, "Moved 2 items to b/");
   await h.undo();
   assert.deepEqual([...d.fs.keys()].sort(), ["a/x.jl", "a/y.jl"]);
   assert.equal(h.canRedo, true);
@@ -205,6 +205,24 @@ test("several rows at once are one step; a new action clears redo; at most 50 st
   assert.equal(h.size, 50);
   h.clear();
   assert.equal(h.canUndo, false, "another folder or hub");
+});
+
+// paperboat-ui#485: rows dragged together can be folders, and can come from different folders
+test("several rows moved: counted as items, and an undo names their folder only when it is one", async () => {
+  for (const [froms, back] of [
+    [["a/models", "a/plots", "a/fit.jl"], "a/"],
+    [["a/models", "c/plots", "fit.jl"], "their folders"],
+  ] as const) {
+    const d = disk(Object.fromEntries(froms.map((f) => [`b/${f.slice(f.lastIndexOf("/") + 1)}`, f])));
+    const { h, said } = history(d.ops);
+    const items = froms.map((from) => ({ from, to: `b/${from.slice(from.lastIndexOf("/") + 1)}` }));
+    const step = h.record({ kind: "move", items });
+    assert.equal(h.toast(step).title, "Moved 3 items to b/");
+    assert.equal(h.label().undo, "Undo move of 3 items");
+    await h.undo();
+    assert.equal(said.at(-1)!.title, `Moved 3 items back to ${back}`);
+    assert.deepEqual([...d.fs.keys()].sort(), [...froms].sort());
+  }
 });
 
 // a refusal changes nothing (the review of #207): what ran before it is put back, so the toast's "nothing changed" is true
