@@ -50,6 +50,9 @@ export function dismissOnPress(open: readonly DismissLayer[], target: EventTarge
   // A press on a list a field floats out of its surface (ParamField's variables, portaled to the body so the
   // canvas can't clip it) is a press in that field's surface: picking from it must not close the card it is on.
   if ((target as Element | null)?.closest?.(`[${FLOATS_FROM_FIELD}]`)) return [];
+  // A toast lies over whatever is open and is none of its business: closing one (or using its key) closes nothing
+  // under it (paperboat-ui#473: a failed Save's toast, closed, asked the picture editor to discard).
+  if ((target as Element | null)?.closest?.(".toasts")) return [];
   const closing: number[] = [];
   for (let i = open.length - 1; i >= 0; i--) {
     const layer = open[i];

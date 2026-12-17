@@ -79,3 +79,9 @@ test("Escape in a field whose list is open closes the list, not the surface", ()
   assert.equal(dismissOnEscape([card], field("false")), 0);
   assert.equal(dismissOnEscape([card], target("card")), 0);
 });
+
+test("a press on a toast closes nothing: it lies over whatever is open", () => {
+  const dialog = layer("dialog", inside("dialog"));
+  const press = { id: "x", closest: (sel: string) => (sel === ".toasts" ? {} : null) } as unknown as EventTarget;
+  assert.deepEqual(dismissOnPress([dialog], press), []);
+});
