@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { copiedToast, failedToast } from "../src/feedback/toastModel.ts";
 import type { useToasts as UseToasts } from "../src/feedback/Toasts.tsx";
+import type { FileHistory as History } from "../src/files/history.ts";
 const dom = new JSDOM("<!doctype html><div id=r></div>");
 Object.assign(globalThis, {
   window: dom.window,
@@ -19,7 +20,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/toast-helpers
 await build({
   stdin: {
     contents:
-      'export { useToasts, Toasts, Notifications } from "./src/feedback/Toasts.tsx"; export { DocsScope } from "./src/help/HelpScope.tsx"; export { kitToast } from "./src/feedback/catalogue.ts";',
+      'export { useToasts, Toasts, Notifications } from "./src/feedback/Toasts.tsx"; export { DocsScope } from "./src/help/HelpScope.tsx"; export { kitToast } from "./src/feedback/catalogue.ts"; export { FileHistory } from "./src/files/history.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -32,7 +33,7 @@ await build({
   logLevel: "silent",
 });
 const kit = await import(pathToFileURL(out).href);
-const { useToasts }: { useToasts: typeof UseToasts } = kit;
+const { useToasts, FileHistory }: { useToasts: typeof UseToasts; FileHistory: typeof History } = kit;
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -154,5 +155,36 @@ test("under the app's DocsScope a kit toast links Learn more to its entry in the
   );
   await act(async () => root.render(h(Toasts, { toasts, onDismiss: () => {} })));
   assert.deepEqual(links(), [null, null, `${at}julix.msg.outside-folder.html`, null]);
+  await act(async () => root.unmount());
+});
+
+// paperboat-ui#482: ids were Date.now() + Math.random(), and two made together could get the same number, as the sum
+// loses the last digits: the second toast then took the first one's place.
+test("every toast gets its own id, also when the clock and the random number don't move", async (t) => {
+  t.mock.method(Date, "now", () => 1_800_000_000_000);
+  t.mock.method(Math, "random", () => 0.5);
+  let toasts!: ReturnType<typeof useToasts>;
+  function Probe() {
+    toasts = useToasts();
+    return null;
+  }
+  const root = createRoot(document.getElementById("r")!);
+  await act(async () => root.render(h(Probe)));
+  const ids: number[] = [];
+  await act(async () => {
+    ids.push(toasts.show({ title: "One" }), toasts.show({ title: "Two" }));
+  });
+  // and a file step's toast, which makes its own id
+  const files = new FileHistory({
+    move: async () => {},
+    trash: async (path) => ({ id: "t", path }),
+    restore: async (_, path) => ({ path }),
+  });
+  for (const path of ["a", "b"]) ids.push(files.toast(files.record({ kind: "create", items: [{ path }] })).id);
+  assert.equal(new Set(ids).size, 4, `ids ${ids.join(", ")}`);
+  assert.deepEqual(
+    toasts.toasts.map((x) => x.title),
+    ["One", "Two"],
+  );
   await act(async () => root.unmount());
 });
