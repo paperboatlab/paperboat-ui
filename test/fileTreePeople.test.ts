@@ -1,0 +1,198 @@
+// The people beside a file in the Files panel (FileEntry.people, FileTree): one small disc a person in order, with
+// their state and label, before the badge or warning; a row without them is unchanged; a click on a disc is the row's.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+import type { FileEntry, FilePerson } from "../src/files/index.ts";
+
+const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  innerWidth: 1280,
+  innerHeight: 800,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-people-test.mjs");
+await build({
+  stdin: {
+    contents:
+      'export { FileTree } from "./src/files/index.ts"; export { act, createElement as h } from "react"; export { createRoot } from "react-dom/client";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
+  loader: { ".css": "empty", ".woff2": "empty", ".woff": "empty", ".ttf": "empty" },
+});
+const { FileTree, act, h, createRoot } = await import(pathToFileURL(out).href);
+
+async function draw(entries: FileEntry[], actions: Record<string, unknown> = {}) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(h(FileTree, { entries, actions, closed: false, compact: false })));
+  return {
+    row: (p: string) => host.querySelector(`[data-path="${p}"]`) as HTMLElement,
+    done: async () => {
+      await act(async () => root.unmount());
+      host.remove();
+    },
+  };
+}
+
+const PEOPLE: FilePerson[] = [
+  { name: "Iris", color: 1 },
+  { name: "Jonas", color: 2, state: "away", others: ["Jill"], label: "Jonas, another note" },
+  { name: "Kemi", color: 3, state: "lost" },
+];
+
+test("a row's people show as one small disc each, in order, with their state and label", async () => {
+  const { row, done } = await draw([
+    { path: "note.md", name: "note.md", depth: 0, kind: "file", badge: "md", people: PEOPLE },
+  ]);
+  try {
+    const r = row("note.md");
+    const group = r.querySelector(".file-people") as HTMLElement;
+    assert.ok(group, "the row has its people");
+    assert.equal(group.tagName, "SPAN");
+    assert.equal(group.getAttribute("aria-hidden"), null);
+    const discs = [...group.querySelectorAll(".pb-person")] as HTMLElement[];
+    assert.equal(discs.length, 3);
+    assert.deepEqual(
+      discs.map((d) => d.className),
+      ["pb-person here small", "pb-person away two small", "pb-person lost small"],
+    );
+    assert.deepEqual(
+      discs.map((d) => d.textContent),
+      ["I", "JO", "K"],
+    );
+    assert.deepEqual(
+      discs.map((d) => d.getAttribute("aria-label")),
+      ["Iris", "Jonas, another note", "Kemi"],
+    );
+    assert.deepEqual(
+      discs.map((d) => d.title),
+      ["Iris", "Jonas, another note", "Kemi"],
+    );
+    for (const [i, d] of discs.entries()) {
+      assert.equal(d.getAttribute("role"), "img");
+      assert.equal(d.getAttribute("aria-hidden"), null);
+      assert.match(d.getAttribute("style") ?? "", new RegExp(`--person: var\\(--person-${i + 1}\\)`));
+      assert.equal(d.tagName, "SPAN", "not a control of its own");
+      assert.equal(d.getAttribute("tabindex"), null);
+    }
+    assert.deepEqual(
+      [...r.children].map((c) => c.className),
+      ["caret", "file-icon", "nm", "file-people", "k"],
+      "after the name, before the badge",
+    );
+    assert.equal(r.querySelector(".nm")?.textContent, "note.md");
+    assert.equal(r.querySelector(".k")?.textContent, "md");
+  } finally {
+    await done();
+  }
+});
+
+test("people sit before a row's warning too", async () => {
+  const { row, done } = await draw([
+    {
+      path: "draft.md",
+      name: "draft.md",
+      depth: 0,
+      kind: "file",
+      warn: "not in the hub yet",
+      people: [{ name: "Mira", color: 5 }],
+    },
+  ]);
+  try {
+    const r = row("draft.md");
+    assert.deepEqual(
+      [...r.children].map((c) => c.className),
+      ["caret", "file-icon", "nm", "file-people", "file-warn"],
+      "after the name, before the warning",
+    );
+    assert.equal(r.querySelector(".file-warn")?.getAttribute("title"), "not in the hub yet");
+    assert.match(r.querySelector(".file-warn")?.textContent ?? "", /not in the hub yet/);
+  } finally {
+    await done();
+  }
+});
+
+test("a row without people, or with an empty list, is unchanged", async () => {
+  const entry: FileEntry = { path: "a.jl", name: "a.jl", depth: 0, kind: "file", badge: "jl" };
+  const first = await draw([entry]);
+  let plain = "";
+  try {
+    const r = first.row("a.jl");
+    plain = r.innerHTML;
+    assert.equal(r.querySelector(".file-people"), null);
+    assert.equal(r.querySelector(".pb-person"), null);
+    assert.deepEqual(
+      [...r.children].map((c) => c.className),
+      ["caret", "file-icon", "nm", "k"],
+    );
+  } finally {
+    await first.done();
+  }
+  const second = await draw([{ ...entry, people: [] }]);
+  try {
+    const r = second.row("a.jl");
+    assert.equal(r.innerHTML, plain, "an empty list draws nothing");
+    assert.equal(r.querySelector(".file-people"), null);
+    assert.equal(r.querySelector(".pb-person"), null);
+  } finally {
+    await second.done();
+  }
+});
+
+test("a click on a disc is the row's click", async () => {
+  const opened: string[] = [];
+  const entry: FileEntry = {
+    path: "note.md",
+    name: "note.md",
+    depth: 0,
+    kind: "file",
+    people: [{ name: "Iris", color: 1 }],
+  };
+  const { row, done } = await draw([entry], {
+    onOpen: (e: FileEntry) => {
+      opened.push(e.path);
+    },
+  });
+  try {
+    const disc = row("note.md").querySelector(".pb-person") as HTMLElement;
+    await act(async () => {
+      disc.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    });
+    assert.deepEqual(opened, ["note.md"]);
+  } finally {
+    await done();
+  }
+});
+
+test("the file people are styled in tokens and never shrink", () => {
+  const css = fs.readFileSync(new URL("../src/files/files.css", import.meta.url), "utf8");
+  const rule = css.match(/\.file-people \{([^}]*)\}/);
+  assert.ok(rule, ".file-people is styled");
+  assert.match(rule[1], /flex: none/);
+  assert.match(rule[1], /display: inline-flex/);
+  assert.match(rule[1], /align-items: center/);
+  assert.match(rule[1], /gap: var\(--space-1\)/);
+  assert.match(
+    css,
+    /\.file-row:has\(\.file-people\) \.nm \{ flex-basis: auto; \}/,
+    "with discs, a warning shares the row",
+  );
+});

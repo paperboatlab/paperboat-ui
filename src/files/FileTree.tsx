@@ -6,6 +6,7 @@
 // row's tooltip has its path. Folders start closed but for the open file's, kept open per `keep` on this machine,
 // and single-folder chains are one row, each name in it a folder of its own to drop on, drag, open a menu on or reach
 // with ← → (paperboat-ui#476). A folder may show an emoji of its own (`FileEntry.icon`, paperboat-ui#358).
+// The people who have a file open (`FileEntry.people`) show as small discs beside its name, before its badge or warning.
 import {
   forwardRef,
   Fragment,
@@ -22,6 +23,7 @@ import { onMac } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
 import { EmojiPicker } from "./EmojiPicker.tsx";
+import { PersonDisc } from "../people/PersonDisc.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { moveTogether, trashTogether } from "./history.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
@@ -35,6 +37,7 @@ import {
   dropSpot,
   dropTarget,
   type FileEntry,
+  type FilePerson,
   holdersOf,
   movedTurned,
   staleTurned,
@@ -53,7 +56,7 @@ import {
   within,
 } from "./tree.ts";
 
-export type { FileEntry };
+export type { FileEntry, FilePerson };
 
 /** A menu at the pointer (screen pixels), kept on screen; `w`, `h` its room in the page's pixels. */
 const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) => ({
@@ -1320,6 +1323,13 @@ export const FileTree = forwardRef<
               ) : (
                 <CutName name={entry.name} cut={fit.get(entry.path)} />
               )}
+              {entry.people?.length ? (
+                <span className="file-people">
+                  {entry.people.map((person) => (
+                    <PersonDisc key={person.name} {...person} small />
+                  ))}
+                </span>
+              ) : null}
               {entry.warn ? (
                 <span className="file-warn" title={entry.warn}>
                   <Icon name="warning" size={12} />

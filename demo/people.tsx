@@ -1,13 +1,49 @@
 // People on their own page: `npm run demo`, then open demo/people.html. In each theme: the five colours as a row
 // of discs where the people are here, somewhere else and without a connection; the small disc beside a name; two
-// people whose names start alike; and the sixth and seventh person, whose colours start again.
+// people whose names start alike; the sixth and seventh person, whose colours start again; and the small discs beside
+// files in a Files tree, before a badge or a warning.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
+import { FileTree, type FileEntry } from "../src/files/index.ts";
 import { PersonDisc, type PersonState } from "../src/people/PersonDisc.tsx";
 
 const NAMES = ["Iris", "Jonas", "Kemi", "Luca", "Mira"];
+
+// files as Malachite's Files panel draws them, with people open in them
+const FILES: FileEntry[] = [
+  {
+    path: "index.md",
+    name: "index.md",
+    depth: 0,
+    kind: "file",
+    badge: "md",
+    people: [
+      { name: "Iris", color: 1, others: NAMES },
+      { name: "Kemi", color: 3, state: "away", others: NAMES },
+    ],
+  },
+  {
+    path: "thermocouple-readings-north-wing-final.csv",
+    name: "thermocouple-readings-north-wing-final.csv",
+    depth: 0,
+    kind: "file",
+    people: [
+      { name: "Jonas", color: 2, others: NAMES },
+      { name: "Luca", color: 4, state: "lost", others: NAMES, label: "Luca, not connected" },
+    ],
+  },
+  {
+    path: "draft.md",
+    name: "draft.md",
+    depth: 0,
+    kind: "file",
+    warn: "not in the hub yet",
+    people: [{ name: "Mira", color: 5, others: NAMES }],
+  },
+  { path: "README.md", name: "README.md", depth: 0, kind: "file" },
+];
 const STATES: [PersonState, string][] = [
   ["here", "in this note"],
   ["away", "in another note"],
@@ -77,6 +113,21 @@ function Side({ theme }: { theme: "light" | "dark" }) {
         <PersonDisc name="Kemi" color={3} state="away" others={NAMES} />
         <PersonDisc name="Luca" color={4} state="lost" label="Luca, not connected" others={NAMES} />
         <span style={words}>on a raised card; point at a disc for its name</span>
+      </div>
+      <div style={{ display: "grid", gap: 6, width: 240 }}>
+        <div
+          style={{
+            padding: 4,
+            borderRadius: "var(--radius-md)",
+            background: "var(--surface-panel)",
+            border: "1px solid var(--line)",
+          }}
+        >
+          <FileTree entries={FILES} closed={false} ariaLabel="Files" actions={{}} />
+        </div>
+        <span style={{ color: "var(--text-muted)", font: "var(--size-2xs) var(--font-sans)" }}>
+          people beside a file in Files: after its name, before its badge or warning
+        </span>
       </div>
     </section>
   );
