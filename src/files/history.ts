@@ -5,7 +5,7 @@
 // (never lost) with a warning. The kit names the steps, keeps the stack and words the toasts.
 import { useEffect, useMemo, useReducer } from "react";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import type { ToastNews } from "../feedback/toastModel.ts";
+import { nextToastId, type ToastNews } from "../feedback/toastModel.ts";
 import { kitToast } from "../feedback/catalogue.ts";
 
 /** What a step left behind, as the server stamps it (a file's size and time, a folder's entries); opaque here. */
@@ -296,7 +296,7 @@ export class FileHistory {
   private idOf(step: FileStep) {
     let id = this.ids.get(step);
     if (id === undefined) {
-      id = Date.now() + Math.random();
+      id = nextToastId();
       this.ids.set(step, id);
     }
     return id;

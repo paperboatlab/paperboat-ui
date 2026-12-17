@@ -37,6 +37,7 @@ import {
   easing,
   failedToast,
   ms,
+  nextToastId,
   onScreen,
   record,
   SHOWN_MAX,
@@ -65,7 +66,7 @@ export function useToasts() {
   const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   /** Shows a toast, or updates the one with the same id, and keeps it in the history. Returns its id. */
   const show = useCallback((t: Omit<Toast, "id"> & { id?: number }) => {
-    const id = t.id ?? Date.now() + Math.random();
+    const id = t.id ?? nextToastId();
     setToasts((all) =>
       all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? { ...t, id } : x)) : [...all, { ...t, id }],
     );

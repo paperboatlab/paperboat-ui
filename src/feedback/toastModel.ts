@@ -137,6 +137,10 @@ export function ago(at: number, now: number) {
   return new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
+let ids = 0;
+/** A new toast's id: a count, so no two in a window are the same (paperboat-ui#482). */
+export const nextToastId = () => ++ids;
+
 /** A toast as `show` takes it, without its id. */
 export type ToastNews = {
   title: string;
