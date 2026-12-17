@@ -199,7 +199,10 @@ export const KIT_MESSAGES = [
     level: "done",
     from: "page",
     title: "Moved {what} back to {where}",
-    params: { what: "the file or folder, or how many", where: "the folder it came from" },
+    params: {
+      what: "the file or folder, or how many",
+      where: 'the folder it came from ("their folders" when they came from more than one)',
+    },
     meaning: "Undoing a move put it back in its folder.",
     fix: "Nothing to do; Redo moves it again.",
   },
