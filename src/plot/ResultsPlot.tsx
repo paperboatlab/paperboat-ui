@@ -351,7 +351,7 @@ export function ResultsPlot({
     yFromView.current = {};
     setFftSpan(null);
     advance.current();
-    plot.current?.redraw(true);
+    plot.current?.redraw(true, true);
     moved();
   };
 
