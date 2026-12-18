@@ -5,11 +5,12 @@
 // a second on the finished logo between folds. A click folds it back to the parcel and unfolds it once, as
 // the site's icons do; a click while it plays does nothing.
 // An app the kit has no mark for (P9, paperboat#261) shows its own `icon` (from its app.toml, kept with the install) at
-// the mark's size and corner, still: it has no fold. With none, or one that doesn't load, it is the Paperboat mark.
+// the mark's size and corner, still: it has no fold. With none, or one that doesn't load, it shows the Apps icon.
 // A frame of the fold that fails to load (the server that gave it has gone, malachite#355) is never drawn as a broken
 // image: the fold stops, and the last frame that loaded stays.
 import { useEffect, useRef, useState } from "react";
 import { APPS, FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
+import { Icon } from "./Icon.tsx";
 
 /** Whether the kit has a mark (and a fold) for this app. */
 export const hasMark = (app: string): app is App => (APPS as readonly string[]).includes(app);
@@ -27,7 +28,7 @@ export function setMarkBase(url: string | null) {
  *  link does), unless `setMarkBase` says otherwise. Not beside this module: an app's bundle splits the kit into
  *  `chunks/`, where `import.meta.url` points (Simplicial QA B5, Julix J1). Outside a page (tests, about:blank) the
  *  kit's own `src/marks/`. */
-const markBase = () => {
+export const markBase = () => {
   if (markBaseSet) return markBaseSet;
   const page = typeof document !== "undefined" ? document.baseURI : "";
   return page && !page.startsWith("about:") ? page : import.meta.url;
@@ -41,13 +42,11 @@ export const markUrl = (app: App, frame: number) =>
   ).href;
 
 export function AppMark({
-  app: name,
+  app,
   icon,
   size = 24,
-  idle = false,
-  loop = false,
-  paused = false,
   label,
+  ...motion
 }: {
   /** The app's name: one the kit has a mark for, or any other. */
   app: string;
@@ -59,9 +58,63 @@ export function AppMark({
   paused?: boolean;
   label?: string;
 }) {
+  if (app === "paperboat") {
+    return size <= 24 ? (
+      <StillIcon name="mark-paperboat" size={size} label={label} />
+    ) : (
+      <img
+        className="app-mark paperboat-mark"
+        src={new URL("marks/paperboat/mark.svg", markBase()).href}
+        width={size}
+        height={size}
+        alt={label ?? ""}
+        draggable={false}
+      />
+    );
+  }
+  if (hasMark(app)) return <FoldedMark app={app} size={size} label={label} {...motion} />;
+  return <ThirdPartyMark icon={icon} size={size} label={label} />;
+}
+
+function StillIcon({ name, size, label }: { name: "mark-paperboat" | "a-apps"; size: number; label?: string }) {
+  return (
+    <span className="app-mark still" style={{ width: size, height: size }}>
+      <Icon name={name} label={label} />
+    </span>
+  );
+}
+
+function ThirdPartyMark({ icon, size, label }: { icon?: string; size: number; label?: string }) {
   const [failed, setFailed] = useState<string | null>(null); // the icon that didn't load
-  const app: App = hasMark(name) ? name : "paperboat";
-  const own = !hasMark(name) && icon && failed !== icon ? icon : null;
+  if (!icon || failed === icon) return <StillIcon name="a-apps" size={size} label={label} />;
+  return (
+    <img
+      className="app-mark own"
+      src={icon}
+      width={size}
+      height={size}
+      alt={label ?? ""}
+      draggable={false}
+      onError={() => setFailed(icon)}
+    />
+  );
+}
+
+function FoldedMark({
+  app,
+  size,
+  idle = false,
+  loop = false,
+  paused = false,
+  label,
+}: {
+  app: App;
+  size: number;
+  idle?: boolean;
+  loop?: boolean;
+  paused?: boolean;
+  label?: string;
+}) {
   const [frame, setFrame] = useState(FRAMES[app] + 1);
   const still = useRef(false); // hover or click: no new fold; a fold under way turns back at once
   const busy = useRef(false); // a fold is playing (idle's or a click's)
@@ -87,7 +140,7 @@ export function AppMark({
   };
 
   useEffect(() => {
-    if (own || lost || !(idle || loop) || typeof window === "undefined") return;
+    if (lost || !(idle || loop) || typeof window === "undefined") return;
     if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f); // ready before the first fold
     const rest = () => (loop ? 1000 : restMs());
@@ -134,20 +187,8 @@ export function AppMark({
       busy.current = false;
       setFrame(FRAMES[app] + 1);
     };
-  }, [app, own, lost, idle, loop, paused]);
+  }, [app, lost, idle, loop, paused]);
 
-  if (own)
-    return (
-      <img
-        className="app-mark own"
-        src={own}
-        width={size}
-        height={size}
-        alt={label ?? ""}
-        draggable={false}
-        onError={() => setFailed(own)}
-      />
-    );
   const url = markUrl(app, frame);
   return (
     <img
