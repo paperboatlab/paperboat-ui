@@ -35,7 +35,7 @@ export const ICONS = {
   /** Figures: a run's figures (Julix's figure pane, on its slim bar) */
   "a-figures": ["0 0 16 16", "<path class=\"ri-l\" d=\"M2.5 1.5h8l3 3v10h-11zM10.5 1.5v3h3M4.5 6.5v6h7M5.5 11l2-3 1.5 1.5 2.5-4\"/>"],
   /** A Paperboat file */
-  "mark-paperboat": ["0 0 16 16", "<path d='M8 2.5 3.5 9.5H8z'/><path d='M9.5 5.5 12.5 9.5H9.5z'/><path d='M2 11h12l-1.5 2.5h-9z'/>", true],
+  "mark-paperboat": ["0 0 16 16", "<g transform=\"translate(2 2) scale(.82191781) translate(-.7 -.7)\"><path d=\"M0.85 2.1C0.96 1.08 1.06 0.95 2.1 0.81C2.89 0.7 3.7 0.65 4.51 0.67C7.52 0.74 6.02 1.62 4.91 2.48C4.07 3.12 3.32 3.86 2.66 4.68C1.59 6 0.76 7.54 0.75 4.21C0.75 3.51 0.78 2.8 0.85 2.1Z\"/><path d=\"M2.39 15.15C1.12 15.05 0.94 14.93 1.07 13.6C1.28 11.5 1.96 9.48 3.07 7.68C4.17 5.88 5.66 4.36 7.44 3.22C9.21 2.08 11.22 1.36 13.32 1.1C15.02 0.89 14.98 1.22 14.93 2.69C14.86 4.6 14.86 6.51 14.91 8.42C14.99 11.59 15.12 10.45 12.65 11.11C11.7 11.36 10.79 11.77 9.97 12.31C9.15 12.85 8.42 13.52 7.81 14.29C7.28 14.96 7.39 15.01 6.44 15.11C5.09 15.25 3.74 15.26 2.39 15.15Z\"/></g>"],
   /** A Simplicial flow or station (.psf: Paperboat Simplicial Flow, .pst: Paperboat Simplicial Station) */
   "mark-simplicial": ["0 0 16 16", "<rect x='2.5' y='2.5' width='11' height='11' rx='1'/><path d='M2.5 6.85L11.3 2.5'/><path d='M2.5 6.85L13.5 8.28'/><path d='M13.5 8.53L4.15 13.5'/>", true],
   /** An Articula file */

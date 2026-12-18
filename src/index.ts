@@ -2,6 +2,7 @@
 //   import "@paperboatlab/ui/tokens.css"; import "@paperboatlab/ui/ui.css";
 // No app logic here: an app's own canvas, notebooks or pages live in the app.
 export { AppMark, setMarkBase } from "./icons/AppMark.tsx";
+export { PaperboatLogo } from "./icons/PaperboatLogo.tsx";
 export { APPS, FRAMES, FOLD_MS, frameAt, restMs, splashFrame, type App } from "./icons/fold.ts";
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./feedback/Console.tsx";
 export { Dialog } from "./dialogs/Dialog.tsx";

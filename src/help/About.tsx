@@ -5,6 +5,7 @@
 // credits, and every attribution with what it does, its licence and its link.
 import { useEffect, useState } from "react";
 import { AppMark } from "../icons/AppMark.tsx";
+import { PaperboatLogo } from "../icons/PaperboatLogo.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
 import { appName, builtOn, FONT_CREDITS, versionInfo, type Credit } from "./aboutModel.ts";
@@ -78,17 +79,15 @@ export function About({
   return (
     <Dialog title="About" wide className="about" onClose={onClose}>
       <div className="about-top">
-        <AppMark app={app} size={112} loop label={appName(app)} />
+        {app !== "paperboat" && <AppMark app={app} size={112} loop label={appName(app)} />}
         <div className="about-name">
-          <span className="about-lockup">
-            {app === "paperboat" ? (
-              <b>Paperboat</b>
-            ) : (
-              <>
-                <span>Paperboat</span> <b>{appName(app)}</b>
-              </>
-            )}
-          </span>
+          {app === "paperboat" ? (
+            <PaperboatLogo className="about-logo" />
+          ) : (
+            <span className="about-lockup">
+              <span>Paperboat</span> <b>{appName(app)}</b>
+            </span>
+          )}
           <small>{role}</small>
           <div className="about-version">
             <b>Version {version}</b>

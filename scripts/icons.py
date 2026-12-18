@@ -22,7 +22,10 @@ brand = dict(re.findall(r'"([\w-]+)" => "(<.*?)"(?=[,)])', brand_src))
 example = (pathlib.Path(__file__).resolve().parent.parent / "ui-example.html").read_text()
 def mark(app):
     if app == "paperboat":
-        return "<path d='M8 2.5 3.5 9.5H8z'/><path d='M9.5 5.5 12.5 9.5H9.5z'/><path d='M2 11h12l-1.5 2.5h-9z'/>"
+        svg = (pathlib.Path(__file__).resolve().parent.parent / "src/marks/paperboat/favicon-16.svg").read_text()
+        paths = "".join(re.findall(r"<path\b[^>]*/>", svg))
+        # 12 px of ink in a 16 px slot, using the favicon's 14.6-unit square.
+        return f'<g transform="translate(2 2) scale(.82191781) translate(-.7 -.7)">{paths}</g>'
     m = re.search(rf"<svg class='fi fc-{app}'[^>]*viewBox='0 0 16 16' fill='none'[^>]*>(<rect x='2.5'.*?)</svg>", example)
     if not m:
         raise SystemExit(f"no mark for {app} in ui-example.html: rebuild it (julia logogen/src/brand.jl)")
@@ -31,7 +34,7 @@ out, meaning = {}, {}
 for i in registry:
     if i["status"] == "retired":  # a conflict keeps its registered meaning; its note names the misuse
         continue
-    line = i["from"] in ("brand", "mark")  # our UI glyphs and marks: drawn as 1 px lines (.pb-icon.line)
+    line = i["from"] in ("brand", "mark") and i["id"] != "mark-paperboat"
     if i["from"] == "mark":
         box, body = "0 0 16 16", mark(i["id"].removeprefix("mark-"))
     elif line:
