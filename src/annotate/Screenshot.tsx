@@ -110,7 +110,7 @@ function screenshotSaveError(error: unknown): string {
   if (
     e?.code === "EACCES" ||
     e?.code === "EPERM" ||
-    /(?:^|: )(permission denied|operation not permitted)(?:$| \[)/i.test(detail)
+    /\b(permission denied|operation not permitted|permission is denied)\b/i.test(detail)
   )
     return "You don’t have permission to save here. Choose another folder.";
   return detail;
