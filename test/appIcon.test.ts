@@ -1,12 +1,13 @@
 // An app the kit has no mark for (P9, paperboat#261, mockup M1): AppMark and AppIcon show the app's own icon (`icon` in
 // its app.toml, kept with the install) at the mark's size and corner, with no fold; with no icon, or one that doesn't
-// load, the Paperboat mark. An app package's row on the Packages page shows its app's mark or icon. Driven in jsdom.
+// load, the generic Apps icon. An app package's row on the Packages page shows its app's mark or icon. Driven in jsdom.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
+import { ICONS } from "../src/icons/iconSet.ts";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
 Object.assign(globalThis, {
@@ -59,7 +60,30 @@ test("a mark the kit has: its own, folding (a click plays it)", async () => {
   await m.done();
 });
 
-test("an app the kit has no mark for: its own icon at the mark's size and corner, no fold; one that fails, the Paperboat mark", async () => {
+function checkStill(host: HTMLElement, name: "a-apps" | "mark-paperboat", size: number, label?: string) {
+  assert.equal(host.querySelector("img"), null);
+  const mark = host.querySelector<HTMLElement>(".app-mark.still")!;
+  assert.equal(mark.style.width, `${size}px`);
+  assert.equal(mark.style.height, `${size}px`);
+  const svg = mark.querySelector("svg")!;
+  const expected = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  expected.innerHTML = ICONS[name][1];
+  assert.equal(svg.innerHTML, expected.innerHTML);
+  assert.equal(svg.getAttribute("aria-label"), label ?? null);
+  assert.equal(svg.getAttribute("aria-hidden"), label ? null : "true");
+}
+
+test("Paperboat uses the small mark through 24 px and the standalone artwork above it", async () => {
+  const small = await mount(AppMark, { app: "paperboat", size: 24, label: "Paperboat" });
+  checkStill(small.host, "mark-paperboat", 24, "Paperboat");
+  await small.done();
+  const large = await mount(AppMark, { app: "paperboat", size: 25, label: "Paperboat" });
+  assert.match(large.img().src, /marks\/paperboat\/mark\.svg$/);
+  assert.equal(large.img().alt, "Paperboat");
+  await large.done();
+});
+
+test("a third-party icon that fails to load falls back to the Apps glyph at the same size", async () => {
   const m = await mount(AppMark, {
     app: "patio",
     size: 48,
@@ -71,7 +95,7 @@ test("an app the kit has no mark for: its own icon at the mark's size and corner
   assert.equal(m.img().width, 48);
   assert.equal(m.img().alt, "patio");
   await fail(m.img());
-  assert.match(m.img().src, /marks\/paperboat\/rest\.webp$/);
+  checkStill(m.host, "a-apps", 48, "patio");
   await m.done();
 });
 
@@ -107,22 +131,22 @@ test("a frame of the fold that fails to load (the server is gone): the last fram
   Object.assign(globalThis, { requestAnimationFrame: was.raf, cancelAnimationFrame: was.caf });
 });
 
-test("an app with no icon at all: the Paperboat mark", async () => {
+test("an app with no icon uses the Apps glyph", async () => {
   const m = await mount(AppMark, { app: "tidepool", size: 24 });
-  assert.match(m.img().src, /marks\/paperboat\/rest\.webp$/);
+  checkStill(m.host, "a-apps", 24);
   await m.done();
 });
 
-test("AppIcon: a known app's mark, else the app's own icon, else the Paperboat mark (no generic glyph)", async () => {
+test("AppIcon prefers the kit mark, then the app's own icon, then the Apps glyph", async () => {
   let m = await mount(AppIcon, { app: "simplicial", size: 22 });
   assert.match(m.img().src, /marks\/simplicial\/rest\.webp$/);
   await m.done();
   m = await mount(AppIcon, { app: "patio", icon: "file:///x/icon.png", size: 22 });
   assert.equal(m.img().src, "file:///x/icon.png");
-  assert.equal(m.host.querySelector(".generic"), null);
+  assert.equal(m.host.querySelector(".app-mark.still"), null);
   await m.done();
   m = await mount(AppIcon, { app: "tidepool", size: 22 });
-  assert.match(m.img().src, /marks\/paperboat\/rest\.webp$/);
+  checkStill(m.host, "a-apps", 22);
   await m.done();
 });
 

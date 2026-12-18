@@ -21,7 +21,7 @@ import {
 } from "./pageModel.ts";
 import { appPackageTarget } from "./appPackages.ts";
 
-/** An app's mark; for an app the kit has no mark for, its own `icon`, else the Paperboat mark (AppMark, P9). */
+/** AppMark prefers the kit mark, then the app's own icon, then the Apps glyph. */
 export function AppIcon({
   app,
   icon,
@@ -42,7 +42,7 @@ export function AppIcon({
 
 /** A package's own icon (`src`, an image: no script in an SVG ever runs), else the generic `package` icon, also when the
  *  image fails to load. Dashed while it isn't installed. `big` in a head. A package with an app (`app`, P9) shows its app's
- *  mark, or for an app the kit has no mark for its own icon (`src`, the app's), else the Paperboat mark. */
+ *  mark or its own icon (`src`), falling back to the Apps glyph. */
 export function PackageIcon({
   src,
   app,

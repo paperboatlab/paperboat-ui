@@ -90,7 +90,6 @@
         <rect width="100" height="100" fill="url(#ebony)"/>
         <use href="#squircle" fill="none" stroke="url(#edge)" stroke-width="10"/>
       </g>
-      
       <use href="#small"/>
     </symbol>
     <symbol id="tile24" viewBox="0 0 100 100">
