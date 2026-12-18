@@ -948,6 +948,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: 8px; background: var(--surface-raised);
   box-shadow: 0 0 0 1px var(--line), var(--shadow-key); transition: transform var(--slide); z-index: 0;
 }
+.rail:not(.wide) .rail-label, .rail:not(.wide) .rail-count:not(.attention) { pointer-events: none; }
 .rail-label { opacity: 0; transition: opacity var(--motion); }
 .rail.wide .rail-label { opacity: 1; transition: opacity var(--glide) 0.12s; }
 .rail-count {
