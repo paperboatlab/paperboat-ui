@@ -207,7 +207,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-hover-name b { font: 600 var(--size-2xs) var(--font-sans); color: var(--accent-text); }
 .shot-hover-name span { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.dialog.shot-window { font-family: var(--font-sans); width: min(1280px, 94vw); height: min(860px, 92vh); max-height: 92vh; overflow: hidden; }
+.dialog.shot-window { box-sizing: border-box; font-family: var(--font-sans); width: min(1280px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(860px, calc(100vh / var(--page-zoom, 1) - 64px)); max-height: calc(100vh / var(--page-zoom, 1) - 64px); overflow: hidden; }
 .shot-aside { display: inline-flex; align-items: center; gap: var(--space-3); }
 .shot-editor { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 280px; gap: var(--space-3); }
 .shot-main {
