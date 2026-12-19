@@ -56,7 +56,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
 | `/export`, `/export/files` | `src/export/docs.ts`, `src/export/files.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |
-| `/trash-server`, `/write-server`, `/app-server` | `src/trash-server.js`, `src/write-server.js`, `src/app-server.js` | Node only, for the apps' servers: the trash and disk checks; a file saved whole, never over a read-only one, and what a server changes kept in its folder; the server hello, `reveal`, `writeShots` and `servePage` (a web page at `/page/<path>` for the browser). |
+| `/trash-server`, `/write-server`, `/app-server`, `/sign-in-server` | `src/trash-server.js`, `src/write-server.js`, `src/app-server.js`, `src/sign-in-server.js` | Node only, for the apps' servers: the trash and disk checks; a file saved whole, never over a read-only one, and what a server changes kept in its folder; the server hello, `reveal`, `writeShots` and `servePage` (a web page at `/page/<path>` for the browser); and the self-contained Paperboat Launcher developer-code sign-in page (`renderSignInPage`, `renderSignInTemplate`, `renderSignInStatusPage`, `sendSignInPage`, `sendSignInStatusPage`, `signInHeaders`). |
 
 ## The base, by folder
 
@@ -83,7 +83,7 @@ modules' names differ only by case or one letter.
 | `transfer/` | Export and import | `Transfer.tsx` / `transferModel.ts` |
 | `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
 | `widgets/` | A shared widget's public mark | `widgetMeta.ts` (`WidgetMeta`) |
-| `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`; Node only: `trash-server.js`, `write-server.js`, `app-server.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts` |
+| `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`; Node only: `trash-server.js`, `write-server.js`, `app-server.js`, `sign-in-server.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts` |
 
 ## How the pieces connect
 
@@ -92,7 +92,7 @@ flowchart LR
   tokens["src/tokens.css"] --> styles["ui.css and area CSS"] --> page["an app's page"]
   kit["src/ components"] --> page
   page -- "loadWebParts" --> parts["toolkits' web parts"]
-  server["an app's server"] -- "trash-server, write-server, app-server, messages-server" --> page
+  server["an app's server"] -- "trash-server, write-server, app-server, sign-in-server, messages-server" --> page
   app["the app's commands, menus, messages"] -- "export/docs.ts" --> json["docs/export/*.json"] --> site["docs on paperboatlab.org"]
   registry["icon registry"] -- "npm run icons" --> icons["src/icons/iconSet.ts"]
   marks["src/marks/"] -- "npm run marks" --> marksts["src/icons/marks.ts"]
@@ -139,6 +139,7 @@ flowchart LR
 | The pbr conformance fixtures (newer ones from paperboat) | Never by hand: from a paperboat checkout, `scripts/pbr-fixtures.py pin <this repo>/test/fixtures/pbr <commit>` writes them and their `PIN` | `npm test`; CI's pin check fetches that commit and fails when the copy differs |
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 | How a server saves a file | `src/write-server.js` and `src/write-server.d.ts` together | `test/writeServer.test.ts` |
+| The developer-code sign-in page | `src/sign-in-server.js` and `src/sign-in-server.d.ts` together | `test/signInServer.test.ts` |
 
 ## Tests
 
