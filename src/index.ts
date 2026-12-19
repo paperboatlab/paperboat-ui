@@ -36,6 +36,32 @@ export {
   type FloatPlace,
   type FloatSide,
 } from "./dialogs/Popover.tsx";
+export { CursorIndicator, type CursorIndicatorProps } from "./dialogs/CursorIndicator.tsx";
+export {
+  CURSOR_GAP,
+  CURSOR_MARGIN,
+  normalizeCursorAnchor,
+  placeCursor,
+  resolveCursorBadges,
+  type CursorAlign,
+  type CursorAnchor,
+  type CursorBadge,
+  type CursorGlyphStyle,
+  type CursorPlace,
+  type CursorPlacement,
+  type CursorPoint,
+  type CursorRect,
+  type CursorTone,
+} from "./dialogs/cursorIndicatorModel.ts";
+export {
+  FormatBar,
+  type FormatBarEntry,
+  type FormatBarItem,
+  type FormatBarProps,
+  type FormatBarRect,
+  type FormatBarSeparator,
+  type FormatBarStyle,
+} from "./dialogs/FormatBar.tsx";
 export { Panel, usePanelWidth, type PanelContent } from "./layout/Panel.tsx";
 export { usePanelShown } from "./layout/panelShown.ts";
 export { ToolBar } from "./layout/ToolBar.tsx";

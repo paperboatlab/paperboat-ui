@@ -435,6 +435,32 @@ two texts, their counts, Split's pairs, and the rows with the folded runs, for a
 picture. An added line is teal and a removed one amber (`--diff-add-*`, `--diff-del-*` in `tokens.css`); red stays for
 what failed.
 
+## Caret indicator and selection format bar
+
+`@paperboatlab/ui` ships two lightweight floating surfaces for editors:
+
+- `CursorIndicator` (`src/dialogs/CursorIndicator.tsx`, pure placement in `cursorIndicatorModel.ts`): a compact 20 px
+  non-interactive chip (`pointer-events: none`, `z-index: var(--z-overlay)`) anchored ~5 px below a caret rect or
+  point, flipping above when clipped and scaling with `pageZoom()`. Pass either shorthand `label` + `glyphStyle` or
+  `badges`, optional `tone` (`"accent"` default, `"neutral"`, `"muted"`, `"danger"`), optional `hint`, and optional
+  `announce` for a visually-hidden `aria-live="polite"` announcement on mode changes.
+- `FormatBar` (`src/dialogs/FormatBar.tsx`): a compact floating formatting toolbar (`z-index: var(--z-float)`,
+  `role="toolbar"`) anchored above a selection rect with flip-below fallback via `useFloat`/`placeFloat`. Pass
+  declarative `items` (`{ id, label, title?, style?, active?, disabled?, onSelect }` and `"-"` or
+  `{ type: "separator" }` entries); mousedown prevents default so clicking toggles keeps the text selection intact.
+- `@paperboatlab/ui/editor` adds `cursorModeBridge`, `useCursorMode` and `cursorIndicatorPropsOf` (`src/editor/cursorMode.ts`)
+  so Vim and Helix modes (`N`, `I`, `V`, `R`, `SEL`) can drive `CursorIndicator` from CodeMirror caret coords without
+  extra plumbing:
+
+```tsx
+import { CursorIndicator, FormatBar } from "@paperboatlab/ui";
+import { Editor, cursorIndicatorPropsOf, useCursorMode } from "@paperboatlab/ui/editor";
+
+const { snapshot, extension } = useCursorMode(settings.keymap);
+// Pass `extra={extension}` to <Editor />, then render:
+<CursorIndicator {...cursorIndicatorPropsOf(snapshot)} />;
+```
+
 ## Docs
 
 An app's reference pages (keys, Ctrl K commands, settings, messages, help ids) are generated from its code by the

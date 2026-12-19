@@ -1319,3 +1319,67 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .transfer-cli code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: inherit; }
 .dialog.transfer .dialog-actions { align-items: center; }
 .transfer-say { margin-right: auto; font-size: var(--size-2xs); color: var(--text-muted); }
+
+/* ── dynamic cursor indicator (CursorIndicator.tsx): a compact 20 px floating chip beside the caret ── */
+.pb-cursor-indicator {
+  position: fixed; z-index: var(--z-overlay); pointer-events: none; user-select: none; box-sizing: border-box;
+  height: 20px; min-width: 20px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center;
+  gap: 4px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-raised);
+  color: var(--text); box-shadow: var(--shadow-1); font: 500 var(--size-3xs)/1 var(--font-sans); white-space: nowrap;
+  transition: opacity var(--motion), background var(--motion), border-color var(--motion), color var(--motion);
+}
+.pb-cursor-indicator.accent {
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised)); color: var(--accent-text);
+}
+.pb-cursor-indicator.neutral { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); }
+.pb-cursor-indicator.muted { background: var(--surface-raised); border-color: var(--line); color: var(--text-muted); }
+.pb-cursor-indicator.danger {
+  background: color-mix(in srgb, var(--danger) var(--tint), var(--surface-raised));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--surface-raised)); color: var(--danger-text);
+}
+.pb-cursor-badge { display: inline-flex; align-items: center; line-height: 1; }
+.pb-cursor-badge.bold { font-weight: 700; }
+.pb-cursor-badge.italic { font-style: italic; }
+.pb-cursor-badge.bold-italic { font-weight: 700; font-style: italic; }
+.pb-cursor-badge.strike { text-decoration: line-through; }
+.pb-cursor-badge.mono { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.02em; }
+.pb-cursor-badge.tone-accent { color: var(--accent-text); }
+.pb-cursor-badge.tone-neutral { color: var(--text); }
+.pb-cursor-badge.tone-muted { color: var(--text-muted); }
+.pb-cursor-badge.tone-danger { color: var(--danger-text); }
+.pb-cursor-badge.inactive { opacity: 0.45; }
+.pb-cursor-hint {
+  font: 400 var(--size-label)/1 var(--font-sans); color: var(--text-muted); padding-left: 5px;
+  border-left: 1px solid var(--line);
+}
+.pb-cursor-live {
+  position: fixed; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; pointer-events: none;
+}
+
+/* ── floating format bar (FormatBar.tsx): compact selection formatting toolbar above the selection ── */
+.pb-format-bar {
+  position: fixed; z-index: var(--z-float); display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1); user-select: none; white-space: nowrap;
+}
+.pb-format-btn {
+  all: unset; box-sizing: border-box; height: 24px; min-width: 26px; padding: 0 6px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  font: 500 var(--size-2xs)/1 var(--font-sans); color: var(--text);
+  transition: background var(--motion), color var(--motion), box-shadow var(--motion);
+}
+.pb-format-btn:hover:not(:disabled) { background: var(--surface-sunken); }
+.pb-format-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.pb-format-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); color: var(--accent-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
+}
+.pb-format-btn:disabled { opacity: 0.45; cursor: default; }
+.pb-format-btn.bold { font-weight: 700; }
+.pb-format-btn.italic { font-style: italic; }
+.pb-format-btn.bold-italic { font-weight: 700; font-style: italic; }
+.pb-format-btn.strike { text-decoration: line-through; }
+.pb-format-btn.mono { font-family: var(--font-mono); font-size: var(--size-3xs); }
+.pb-format-sep { width: 1px; height: 14px; margin: 0 3px; background: var(--line); flex: none; }
