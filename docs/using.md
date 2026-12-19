@@ -47,7 +47,7 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
 
 ## Server code
 
-Five modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
+Six modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
 because Node does not strip types inside a package and the servers run without a bundle. An app that ships them in its
 tarball without the rest of the kit copies what they import too (each with its `.d.ts`): `app-server.js` imports
 `annotate/shotRule.js`, the screenshot Save rule it shares with the page, and `write-server.js`.
@@ -70,6 +70,11 @@ tarball without the rest of the kit copies what they import too (each with its `
   event-stream connection (the page's `ServerGone` uses it), and `reveal(dir)`, which opens a folder in the OS file
   manager outside the Paperboat session, so stopping the session leaves the file manager open; `writeShots(root,
   files)`, Screenshot and annotate's Save written into the open folder (below).
+- `@paperboatlab/ui/sign-in-server`: the self-contained Paperboat Launcher developer-code sign-in page
+  (`renderSignInPage`, `sendSignInPage`), its companion status card (`renderSignInStatusPage`, `sendSignInStatusPage`),
+  a build-time template (`renderSignInTemplate`) for non-Node servers, and its CSP/no-store headers (`signInHeaders`,
+  `SIGN_IN_CSP`). Shows the Paperboat horizontal wordmark and the hub's escaped display name only; fonts and SVG are
+  inlined with no `<script>` tags or external requests, and auth/cookies/sessions stay in the server.
 - `@paperboatlab/ui/messages-server`: the message catalogue's lookups, the same on the page and the server
   ([export.md](export.md)).
 - `@paperboatlab/ui/webparts/build`: see below.

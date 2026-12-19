@@ -54,6 +54,10 @@
       "types": "./src/app-server.d.ts",
       "default": "./src/app-server.js"
     },
+    "./sign-in-server": {
+      "types": "./src/sign-in-server.d.ts",
+      "default": "./src/sign-in-server.js"
+    },
     "./preview": {
       "types": "./src/preview/index.ts",
       "default": "./src/preview/index.ts"
