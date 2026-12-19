@@ -292,6 +292,7 @@ export function WorkspaceWell({
   onOpenInMalachite,
   onUseFolder,
   onFiles,
+  onHubFiles,
   filesOpen,
   barFold,
 }: {
@@ -301,6 +302,8 @@ export function WorkspaceWell({
   barFold?: number;
   /** The well's glyph as its own key, Files: show (and focus) the workspace's files. */
   onFiles?: () => void;
+  /** One guest control: the hub mark and name together open the current hub's files. */
+  onHubFiles?: () => void;
   /** The files it shows are open now (a flyout): the key says so. */
   filesOpen?: boolean;
   /** Another workspace on its way (`useOpening`): the well says so and its menu waits; a failure is said here. */
@@ -399,7 +402,7 @@ export function WorkspaceWell({
   const glyph = inHub ? <HubMark /> : <FileGlyph path={workspace.root} kind="folder" />;
   return (
     <span className="ws-well-wrap" data-bar-fold={barFold}>
-      {onFiles && (
+      {onFiles && !(inHub && onHubFiles) && (
         <button
           type="button"
           className="ws-files"
@@ -416,8 +419,9 @@ export function WorkspaceWell({
         ref={trigger}
         type="button"
         className={`ws-well${onFiles ? " split" : ""}${st?.bad || opening?.error ? " bad" : ""}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        aria-haspopup={inHub && onHubFiles ? undefined : "menu"}
+        aria-expanded={inHub && onHubFiles ? filesOpen : open}
+        aria-label={inHub && onHubFiles ? "Files" : undefined}
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
         title={
@@ -427,9 +431,9 @@ export function WorkspaceWell({
               ? `Opening ${opening!.name}…${opening!.detail ? ` · ${opening!.detail}` : ""}`
               : `${inHub ? "Hub" : "Folder"}: ${workspace.name} · switch, connect or close`
         }
-        onClick={() => !busy && setOpen((o) => !o)}
+        onClick={() => !busy && (inHub && onHubFiles ? onHubFiles() : setOpen((o) => !o))}
       >
-        {busy && slow ? <Spinner size={14} /> : !onFiles && glyph}
+        {busy && slow ? <Spinner size={14} /> : (inHub && onHubFiles) || !onFiles ? glyph : null}
         <span className="nm">{busy && slow ? `Opening ${opening!.name}…` : workspace.name}</span>
         {opening?.error ? (
           <span className="st" role="alert">
@@ -447,14 +451,14 @@ export function WorkspaceWell({
             </>
           )
         )}
-        <Icon name="chevron-down" size={14} className="chev" />
+        {!(inHub && onHubFiles) && <Icon name="chevron-down" size={14} className="chev" />}
       </button>
       {long && opening?.onCancel && (
         <Key size="sm" kind="quiet" onClick={opening.onCancel}>
           Cancel
         </Key>
       )}
-      {open && (
+      {open && !(inHub && onHubFiles) && (
         <Menu
           label={inHub ? "Hub" : "Folder"}
           items={items}
