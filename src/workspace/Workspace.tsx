@@ -425,11 +425,13 @@ export function WorkspaceWell({
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
         title={
-          opening?.error
-            ? `Couldn't open ${opening.name}: ${opening.error}`
-            : busy
-              ? `Opening ${opening!.name}…${opening!.detail ? ` · ${opening!.detail}` : ""}`
-              : `${inHub ? "Hub" : "Folder"}: ${workspace.name} · switch, connect or close`
+          inHub && onHubFiles
+            ? `Hub: ${workspace.name} · Files`
+            : opening?.error
+              ? `Couldn't open ${opening.name}: ${opening.error}`
+              : busy
+                ? `Opening ${opening!.name}…${opening!.detail ? ` · ${opening!.detail}` : ""}`
+                : `${inHub ? "Hub" : "Folder"}: ${workspace.name} · switch, connect or close`
         }
         onClick={() => !busy && (inHub && onHubFiles ? onHubFiles() : setOpen((o) => !o))}
       >

@@ -37,7 +37,7 @@ const { WorkspaceWell } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
-test("guest hub well combines the mark and name into the Files button; local folder well keeps its menu", async () => {
+test("guest hub well combines the mark and name into the Files button; a local hub keeps its switch menu", async () => {
   const host = document.getElementById("r")!;
   const root = createRoot(host);
   let files = 0;
@@ -60,10 +60,20 @@ test("guest hub well combines the mark and name into the Files button; local fol
   assert.equal(files, 1, "clicking the icon or name opens the current hub's files");
   assert.equal(host.querySelector("[role=menu]"), null);
   await act(async () =>
-    root.render(h(WorkspaceWell, { ...base, workspace: { kind: "folder", root: "/local", name: "Local" } })),
+    root.render(
+      h(WorkspaceWell, {
+        ...base,
+        workspace: { kind: "hub", root: "/hub", hub: "h1", name: "Local hub" },
+        hubs: [
+          { id: "h1", name: "Local hub", place: "local", path: "/hub" },
+          { id: "h2", name: "Another hub", place: "local", path: "/another" },
+        ],
+      }),
+    ),
   );
   const localControl = host.querySelector<HTMLButtonElement>(".ws-well")!;
   await act(async () => localControl.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  assert.ok(host.querySelector('[role="menu"]'), "local workspace switching still opens its menu");
+  assert.ok(host.querySelector('[role="menu"]'), "a normal local hub still opens its switch menu");
+  assert.match(host.querySelector('[role="menu"]')?.textContent ?? "", /Another hub/);
   await act(async () => root.unmount());
 });
