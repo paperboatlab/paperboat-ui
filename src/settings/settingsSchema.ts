@@ -96,10 +96,10 @@ export const SETTINGS = [
     labels: ["Preview first", "Straight to the app"],
     art: ["preview", "straight"],
     hints: [
-      "The file shows here first, read only, with a key that opens its app",
+      "The file shows here first. Some apps allow edits in text previews; others show read-only previews.",
       "The app the file belongs to opens at once",
     ],
-    hint: "Preview first: the file shows here, read only, with Open in its app above it. Straight to the app: a click opens it there. Applies to every Paperboat app",
+    hint: "Preview first: the file shows here, with Open in its app above it. Some apps allow edits in text previews; others show read-only previews. Straight to the app: a click opens it there.",
   },
   {
     key: "open",

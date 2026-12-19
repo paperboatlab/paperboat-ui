@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { JSDOM } from "jsdom";
 import { fileClick, openInItem } from "../src/workspace/morph.ts";
 import { parseSettings, settingPatch } from "../src/workspace/settings.ts";
+import { SETTINGS } from "../src/settings/settingsSchema.ts";
 
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true, url: "http://127.0.0.1:30473/" });
 const windows: string[] = [];
@@ -202,7 +203,8 @@ test("General › Other apps: three rows, in the order things happen, each hint 
       ["Keep the previous app running", []],
     ],
   );
-  assert.match(rows()[0].hint!, /shows here first, read only/);
+  assert.match(rows()[0].hint!, /Some apps allow edits in text previews; others show read-only previews/);
+  assert.match(SETTINGS.find((s) => s.key === "otherFiles")?.hint ?? "", /Some apps allow edits in text previews/);
   assert.match(rows()[1].hint!, /gets its own window/);
   await draw({ otherFiles: "app" });
   assert.match(rows()[0].hint!, /opens at once/);
