@@ -19,11 +19,11 @@ import { usePanelShown } from "../layout/panelShown.ts";
 import { pageZoom } from "../theme/scale.ts";
 
 export type FloatSide = "below" | "above";
-export type FloatAlign = "start" | "end";
+export type FloatAlign = "start" | "center" | "end";
 export type FloatOptions = {
   /** The side it opens on when there is room. Default below. */
   side?: FloatSide;
-  /** Its start (left) edge on the key's, or its end (right) edge. Default start. */
+  /** Its start (left) edge, centre, or end (right) edge on the key's. Default start. */
   align?: FloatAlign;
   /** Between the key and it, px. Default 6. */
   gap?: number;
@@ -48,10 +48,13 @@ export function placeFloat(
   const s = !fits(side) && (side === "below" ? above > below : below > above) ? other : side;
   const room = s === "below" ? below : above,
     h = Math.min(box.height, room);
-  const left = Math.max(
-    MARGIN,
-    Math.min(align === "start" ? anchor.left : anchor.right - box.width, view.width - MARGIN - box.width),
-  );
+  const rawLeft =
+    align === "center"
+      ? (anchor.left + anchor.right - box.width) / 2
+      : align === "start"
+        ? anchor.left
+        : anchor.right - box.width;
+  const left = Math.max(MARGIN, Math.min(rawLeft, view.width - MARGIN - box.width));
   return {
     side: s,
     top: s === "below" ? anchor.bottom + gap : anchor.top - gap - h,
