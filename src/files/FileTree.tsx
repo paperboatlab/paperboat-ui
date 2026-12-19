@@ -1325,8 +1325,8 @@ export const FileTree = forwardRef<
               )}
               {entry.people?.length ? (
                 <span className="file-people">
-                  {entry.people.map((person) => (
-                    <PersonDisc key={person.name} {...person} small />
+                  {entry.people.map(({ id, ...person }, index) => (
+                    <PersonDisc key={id ?? `${person.name}:${index}`} {...person} small />
                   ))}
                 </span>
               ) : null}
