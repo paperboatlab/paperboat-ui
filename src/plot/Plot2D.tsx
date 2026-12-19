@@ -444,7 +444,7 @@ export function Plot2D({ series, layers = [], axes, title, className, interactiv
     setAtHome(true);
     setPinned(null);
     pinnedRef.current = null;
-    plot.current?.redraw(true);
+    plot.current?.redraw(true, true);
     emitView();
   };
   const resetHomeRef = useRef(resetHome);
