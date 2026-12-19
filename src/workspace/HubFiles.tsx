@@ -1,8 +1,8 @@
 // The hub's files and its other apps, drawn (paperboat-ui#129): focusFiles for an app with its own Files panel, the
 // HubFiles flyout for one without (Simplicial), and AppSwitcher (Switch app…, Alt A). switch.ts has the rules (the file is HubFiles.tsx: switch.ts and Switch.tsx would be one file on a case-blind disk).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
-import { FileTree, type FileEntry, type FileTreeHandle } from "../files/FileTree.tsx";
+import { FileTree, type FileEntry, type FilePerson, type FileTreeHandle } from "../files/FileTree.tsx";
 import { FilesHeadKeys } from "../files/FilesHead.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -42,6 +42,7 @@ export function HubFiles({
   load,
   name,
   active,
+  people,
   onOpen,
   menu,
   onSelect,
@@ -56,6 +57,9 @@ export function HubFiles({
   name: string;
   /** The file open now. */
   active?: string;
+  /** Live people by file path, overlaid onto loaded rows while the card is open (falling back to each row's own
+   *  `people` when not overridden). Updating it refreshes row discs in place without calling `load` again. */
+  people?: Readonly<Record<string, readonly FilePerson[]>>;
   /** A file picked: open it here or in its app (`openAnywhere`). Return true when it shows in a window over the view
    *  (`useFilePreview`'s `open`): the card then stays open, with the focus. */
   onOpen: (path: string) => unknown;
@@ -75,6 +79,17 @@ export function HubFiles({
   // the last listing shows at once on the next open, while the server lists again
   const [rows, setRows] = useState<FileEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const entries = useMemo(() => {
+    if (!rows || !people) return rows;
+    let changed = false;
+    const next = rows.map((entry) => {
+      const live = Object.hasOwn(people, entry.path) ? people[entry.path] : undefined;
+      if (live === undefined || live === entry.people) return entry;
+      changed = true;
+      return { ...entry, people: live };
+    });
+    return changed ? next : rows;
+  }, [rows, people]);
   /** Closed by Esc, its own key or a pick: the focus goes back to the Files key (a press elsewhere keeps it there). */
   const close = (back: boolean) => {
     onClose();
@@ -131,12 +146,12 @@ export function HubFiles({
       </div>
       {error ? (
         <p className="files-empty">Couldn't list the files: {error}</p>
-      ) : !rows ? (
+      ) : !entries ? (
         <p className="files-empty">Listing the files…</p>
       ) : (
         <FileTree
           ref={tree}
-          entries={rows}
+          entries={entries}
           active={active}
           closed
           keep={keep}

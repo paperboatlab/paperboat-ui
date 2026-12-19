@@ -7,6 +7,9 @@ import type { PersonState } from "../people/PersonDisc.tsx";
 
 /** A person shown beside a file, drawn as a small disc (`PersonDisc`): the same choices as its props, but its size. */
 export type FilePerson = {
+  /** Stable identifier for this person (e.g. an actor or session ID), used as the React key so distinct people sharing
+   *  a display name in the same file never collide. */
+  id?: string;
   /** The person's name; its first letter is on the disc. */
   name: string;
   /** Which colour they have: 1 for the first person; past five the colours repeat. */
