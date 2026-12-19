@@ -2,6 +2,15 @@ import type { ReactNode } from "react";
 import { describe } from "../commands/keys.ts";
 import { Key } from "../controls/Key.tsx";
 // RunOptions and VarControls are passed or slotted if needed
+/** Shared floating surface for a group of page controls. */
+export function DockFrame({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={className ? `dock ${className}` : "dock"} role="group" aria-label={label}>
+      {children}
+    </div>
+  );
+}
+
 export type DockProps = {
   canRun: boolean;
   whyNot?: string;
@@ -32,7 +41,7 @@ export function Dock({
   onCancel,
 }: DockProps) {
   return (
-    <div className="dock" role="group" aria-label="Run">
+    <DockFrame label="Run">
       <Key kind="primary" icon="play" disabled={!canRun} title={canRun ? runTip() : whyNot} onClick={onRun}>
         Run
       </Key>
@@ -56,7 +65,7 @@ export function Dock({
       >
         {status ? statusText : null}
       </span>
-    </div>
+    </DockFrame>
   );
 }
 

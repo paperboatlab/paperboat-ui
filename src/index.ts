@@ -67,7 +67,7 @@ export { PersonDisc, type PersonState } from "./people/PersonDisc.tsx";
 export { INITIALS_MAX, PERSON_COLORS, personColor, personInitials } from "./people/personModel.ts";
 export { Rail, type RailItem } from "./layout/Rail.tsx";
 export { PageRail, type PageRailItem } from "./layout/PageRail.tsx";
-export { Dock, DebugDock, DEBUG_KEYS, type DockProps, type DebugDockProps } from "./runtimes/Dock.tsx";
+export { Dock, DockFrame, DebugDock, DEBUG_KEYS, type DockProps, type DebugDockProps } from "./runtimes/Dock.tsx";
 export {
   Notch,
   NotchChip,
