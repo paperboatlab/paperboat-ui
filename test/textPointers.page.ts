@@ -82,7 +82,7 @@ async function exercise(zoom: number, dense: boolean) {
   };
 }
 
-async function packedCode(zoom: number) {
+async function packedCode(zoom: number, contested = false) {
   const editor = document.createElement("div");
   editor.style.cssText = "position:relative;display:flex;width:450px;overflow:clip;font:13px/20px monospace";
   editor.style.zoom = String(zoom);
@@ -95,6 +95,8 @@ async function packedCode(zoom: number) {
     gutter.append(number);
     const row = document.createElement("div");
     row.textContent = "glyphs".repeat(12);
+    // Only the middle row has room for a horizontal name, never for two.
+    if (contested && i === 5) row.textContent = row.textContent.slice(0, 46);
     code.append(row);
   }
   const overlay = layer.cloneNode(false) as HTMLElement;
@@ -113,19 +115,27 @@ async function packedCode(zoom: number) {
       edge: range.getBoundingClientRect(),
     };
   };
-  const labels = () => {
+  const labels = (winner = "Mira") => {
     const boxes = Array.from(overlay.querySelectorAll(".pb-pointer-name"))
       .sort((a, b) => a.textContent!.localeCompare(b.textContent!))
-      .map((el) => el.getBoundingClientRect());
-    range.selectNodeContents(gutter.children[5].firstChild as Text);
-    for (const box of boxes) {
-      if (
-        !box.width ||
-        box.left <= range.getBoundingClientRect().right ||
-        box.right >= code.getBoundingClientRect().left
-      )
-        throw Error("missing name or overlap with a line number or code");
-    }
+      .map((el) => {
+        const box = el.getBoundingClientRect();
+        if (!box.width) throw Error("missing name: " + el.textContent);
+        if (contested && el.textContent === winner) {
+          range.selectNodeContents(code.children[5]);
+          if (box.left <= range.getBoundingClientRect().right || box.right > editor.getBoundingClientRect().right)
+            throw Error("name missed the free end of the line");
+          range.selectNodeContents(code.children[4]);
+          if (box.top <= range.getBoundingClientRect().bottom) throw Error("covers the previous row");
+          range.selectNodeContents(code.children[6]);
+          if (box.bottom >= range.getBoundingClientRect().top) throw Error("covers the next row");
+        } else {
+          range.selectNodeContents(gutter.children[5].firstChild as Text);
+          if (box.left <= range.getBoundingClientRect().right || box.right >= code.getBoundingClientRect().left)
+            throw Error("overlap with a line number or code");
+        }
+        return box;
+      });
     const [a, b] = boxes;
     if (b && a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right)
       throw Error("overlapping names at " + [a.top, b.top]);
@@ -151,19 +161,33 @@ async function packedCode(zoom: number) {
     const moved = dot.getBoundingClientRect().left > start + 20;
     if (moved === reduced) throw Error("unexpected movement");
     draw([point("b", 12)]);
-    if (labels().length !== 1 || overlay.querySelector('[data-name="Mira"]')) throw Error("peer remained");
-    draw([point("b", 12, 8)]);
-    await frame();
-    if (
-      reduced &&
-      Math.abs(
-        labels()[0] +
-          overlay.querySelector(".pb-pointer-name")!.getBoundingClientRect().height / 2 -
-          point("b", 12, 8).edge.bottom,
-      ) >
-        5 * zoom
-    )
-      throw Error("wrong row");
+    if (labels("Leo").length !== 1 || overlay.querySelector('[data-name="Mira"]')) throw Error("peer remained");
+    if (contested) {
+      // Five-digit numbers exhaust the spare gutter width. Only the name
+      // without a safe slot disappears, never its dot.
+      for (const number of gutter.children) number.textContent = "12345";
+      draw([point("b", 12), point("a", 31)]);
+      if (
+        overlay.querySelectorAll(".pb-text-pointer").length !== 2 ||
+        overlay.querySelectorAll(".pb-pointer-name:not([hidden])").length !== 1 ||
+        overlay.querySelector(".pb-pointer-name:not([hidden])")?.textContent !== "Mira" ||
+        overlay.querySelector('[data-name="Leo"] .pb-pointer-link:not([hidden])')
+      )
+        throw Error("exhausted gutter");
+    } else {
+      draw([point("b", 12, 8)]);
+      await frame();
+      if (
+        reduced &&
+        Math.abs(
+          labels()[0] +
+            overlay.querySelector(".pb-pointer-name")!.getBoundingClientRect().height / 2 -
+            point("b", 12, 8).edge.bottom,
+        ) >
+          5 * zoom
+      )
+        throw Error("wrong row");
+    }
     draw([]);
     return (
       !overlay.childElementCount &&
@@ -209,4 +233,4 @@ function clipped(zoom: number) {
     render([]);
   }
 }
-Object.assign(window, { exercise, packedCode, clipped });
+Object.assign(window, { exercise, packedCode, contestedGap: (zoom: number) => packedCode(zoom, true), clipped });

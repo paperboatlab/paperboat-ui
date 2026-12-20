@@ -88,26 +88,37 @@ function marker() {
   return { dot, trail, label, link };
 }
 
+type NameLayout = {
+  slots: ReturnType<typeof nameSlots>;
+  size: DOMRect;
+  upright: boolean;
+};
+
 type Pointer = ReturnType<typeof marker> & {
   motion: Motion;
   target: Target;
   scale: number;
   diameter: number;
   area: DOMRect;
-  slots: ReturnType<typeof nameSlots>;
-  size: DOMRect;
+  layouts: NameLayout[];
 };
 
 function paint(p: Pointer, occupied: CursorRect[]) {
   const { dot, trail, label, motion: m, diameter } = p;
   dot.style.transform = `translate(${m.x - diameter / 2}px,${m.y}px)`;
   dot.style.opacity = String(m.opacity);
-  const { area, slots, scale, size, link } = p;
+  const { area, layouts, scale, link } = p;
   const x = area.left + m.x * scale;
   const y = area.top + (m.y + diameter / 2) * scale;
-  const place = !m.fadingOut && namePosition(slots, x, y, size.width, size.height, scale, occupied);
-  label.hidden = link.hidden = !place;
-  if (place) {
+  // A free line end may already belong to an earlier peer this frame.
+  // Try the premeasured margins before suppressing the name.
+  let placed = false;
+  for (const { slots, size, upright } of layouts) {
+    if (m.fadingOut) break;
+    const place = namePosition(slots, x, y, size.width, size.height, scale, occupied);
+    if (!place) continue;
+    placed = true;
+    label.classList.toggle("upright", upright);
     occupied.push({ ...place, right: place.left + size.width, bottom: place.top + size.height });
     label.style.transform = `translate(${(place.left - area.left) / scale}px,${(place.top - area.top) / scale}px)`;
     label.style.opacity = String(m.opacity);
@@ -117,7 +128,10 @@ function paint(p: Pointer, occupied: CursorRect[]) {
     link.hidden = distance <= 10;
     link.style.width = `${distance}px`;
     link.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    break;
   }
+  label.hidden = !placed;
+  if (!placed) link.hidden = true;
   const length = Math.abs(m.length);
   trail.style.width = `${length}px`;
   trail.style.opacity = String(length / 30);
@@ -147,12 +161,14 @@ export function textPointers(
     scale: number,
     area: CursorRect,
     clip: CursorRect,
+    multiple: boolean,
   ) {
     label.hidden = false;
     label.classList.remove("upright");
-    let size = label.getBoundingClientRect();
-    let slots = complete ? nameSlots(rows, local, y, size.width, size.height, scale) : [];
-    if (!namePosition(slots, x, y, size.width, size.height, scale)) {
+    const size = label.getBoundingClientRect();
+    const slots = complete ? nameSlots(rows, local, y, size.width, size.height, scale) : [];
+    const layouts: NameLayout[] = [{ slots, size, upright: false }];
+    if (multiple || !namePosition(slots, x, y, size.width, size.height, scale)) {
       // Dense prose can use the padding immediately outside the clipping
       // layer. In code measure the spare space beside the line numbers.
       const margin = options.gutter
@@ -161,7 +177,7 @@ export function textPointers(
       const blocked: CursorRect[] = [local];
       if (options.gutter) {
         for (const child of viewport.children) {
-          if (blocked.length > 384) return { slots: [], size };
+          if (blocked.length > 384) return layouts;
           if (
             !(child instanceof HTMLElement) ||
             child === content ||
@@ -174,14 +190,16 @@ export function textPointers(
       } else {
         layer.parentElement?.append(label);
       }
-      slots = nameSlots(blocked, margin, y, size.width, size.height, scale, true);
-      if (!slots.length) {
+      const spaces = nameSlots(blocked, margin, y, size.width, size.height, scale, true);
+      if (spaces.length) layouts.push({ slots: spaces, size, upright: false });
+      if (multiple || !spaces.length) {
         label.classList.add("upright");
-        size = label.getBoundingClientRect();
-        slots = nameSlots(blocked, margin, y, size.width, size.height, scale, true);
+        const vertical = label.getBoundingClientRect();
+        const narrow = nameSlots(blocked, margin, y, vertical.width, vertical.height, scale, true);
+        if (narrow.length) layouts.push({ slots: narrow, size: vertical, upright: true });
       }
     }
-    return { slots, size };
+    return layouts;
   }
 
   function tick() {
@@ -263,7 +281,7 @@ export function textPointers(
       dot.style.color = label.style.color = color;
       dot.style.height = dot.style.width = `${diameter}px`;
       label.textContent = name;
-      const measured = measureName(
+      const layouts = measureName(
         label,
         local,
         rows,
@@ -273,6 +291,7 @@ export function textPointers(
         scale,
         area,
         clip,
+        points.length > 1,
       );
       let motion = old?.motion ?? still(target, time);
       // A stationary anchor can move because the viewport scrolled or reflowed.
@@ -288,7 +307,7 @@ export function textPointers(
       } else if (motion.x === old.target.x && !motion.fadingOut && motion.opacity === 1) {
         motion.time = time;
       }
-      peers.set(id, { dot, trail, label, motion, target, diameter, scale, area, ...measured, link });
+      peers.set(id, { dot, trail, label, motion, target, diameter, scale, area, layouts, link });
     }
     for (const [id, p] of peers)
       if (!active.has(id)) {

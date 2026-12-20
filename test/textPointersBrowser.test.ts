@@ -31,6 +31,7 @@ test("attached names clear wrapped text, larger runs and packed rows at differen
 
 for (const [fixture, title] of [
   ["packedCode", "gutter names stay separate as two peers cross, reorder and leave"],
+  ["contestedGap", "the second peer uses the gutter while a single line-end gap is occupied"],
   ["clipped", "a fully clipped dot loses its name and trail until it scrolls back"],
 ]) {
   test(title, { skip: NO_CHROMIUM }, async () => {
