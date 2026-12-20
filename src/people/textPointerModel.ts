@@ -27,33 +27,59 @@ export function advance(m: Motion, target: Target, time: number): Motion {
   return { ...target, time, x: target.x - left, length, opacity, fadingOut: false };
 }
 
-export function namePosition(
+type Slot = { left: number; right: number; top: number };
+
+// For a fixed baseline the nearest free position is either beside the dot,
+// at a viewport boundary, or just clear of a text fragment. Compute the
+// horizontal runs once per measurement, never in the animation loop.
+export function nameSlots(
   rows: CursorRect[],
   bounds: CursorRect,
-  x: number,
   y: number,
   width: number,
   height: number,
-  scale = 1,
+  scale: number,
 ) {
-  // Keep the badge attached to the animated dot. Try nearby whitespace on
-  // either side, but never send the name to a different part of the editor.
+  const pad = 0.65 * scale;
+  const tops = new Set([y - height / 2, y + 7 * scale, y - 7 * scale - height, bounds.top, bounds.bottom - height]);
+  const sorted = rows.slice().sort((a, b) => a.left - b.left);
+  for (const r of sorted) {
+    tops.add(r.bottom + pad);
+    tops.add(r.top - pad - height);
+  }
+  const slots: Slot[] = [];
+  for (const top of tops) {
+    if (top < bounds.top || top + height > bounds.bottom) continue;
+    let left = bounds.left;
+    for (const r of sorted) {
+      if (top >= r.bottom + pad || top <= r.top - pad - height || r.right <= left - pad) continue;
+      const right = Math.min(bounds.right, r.left - pad);
+      if (right - left >= width) slots.push({ left, right, top });
+      left = Math.max(left, r.right + pad);
+      if (left + width > bounds.right) break;
+    }
+    if (left + width <= bounds.right) slots.push({ left, right: bounds.right, top });
+  }
+  return slots;
+}
+
+export function namePosition(slots: Slot[], x: number, y: number, width: number, height: number, scale: number) {
+  let best: { left: number; top: number } | undefined;
+  let distance = Infinity;
   const gap = 7 * scale;
-  const right = x + gap;
-  const left = x - gap - width;
-  const below = y + gap;
-  const above = y - gap - height;
-  const fits = (l: number, t: number) =>
-    l >= bounds.left && l + width <= bounds.right && t >= bounds.top && t + height <= bounds.bottom;
-  for (const t of [below, y - height / 2, above]) {
-    for (const l of [right, left]) {
-      if (fits(l, t) && !rows.some((r) => r.left < l + width && r.right > l && r.top < t + height && r.bottom > t))
-        return { left: l, top: t };
+  for (const slot of slots) {
+    const { top } = slot;
+    const dy = top + height / 2 - y;
+    const left = Math.max(slot.left, Math.min(x - width / 2, slot.right - width));
+    const alongside = Math.abs(dy) < height / 2 + gap;
+    for (const l of alongside ? [Math.max(left, x + gap), Math.min(left, x - gap - width)] : [left]) {
+      if (l < slot.left || l + width > slot.right) continue;
+      const d = (l + width / 2 - x) ** 2 + dy ** 2;
+      if (d < distance) {
+        best = { left: l, top };
+        distance = d;
+      }
     }
   }
-  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
-  return {
-    left: clamp(right + width <= bounds.right ? right : left, bounds.left, bounds.right - width),
-    top: clamp(below + height <= bounds.bottom ? below : above, bounds.top, bounds.bottom - height),
-  };
+  return best;
 }

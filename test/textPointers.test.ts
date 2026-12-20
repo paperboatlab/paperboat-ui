@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, namePosition, still } from "../src/people/textPointerModel.ts";
+import { advance, namePosition, nameSlots, still } from "../src/people/textPointerModel.ts";
 
 const start = still({ x: 0, y: 30, pos: 0 }, 0);
 const goal = { x: 120, y: 30, pos: 12 };
@@ -37,12 +37,39 @@ test("jumps switch rows while invisible and never draw a trail between them", ()
   }
 });
 
-test("the name stays attached, prefers whitespace and flips at the viewport edge", () => {
-  const bounds = { top: 0, bottom: 80, left: 10, right: 300 };
-  const row = { top: 20, bottom: 36, left: 10, right: 200 };
-  const next = { top: 40, bottom: 56, left: 120, right: 235 };
-  assert.deepEqual(namePosition([row, next], bounds, 115, 38, 45, 17), { left: 63, top: 45 });
-  const dense = [{ ...bounds }];
-  assert.deepEqual(namePosition(dense, bounds, 95, 38, 45, 17), { left: 102, top: 45 });
-  assert.deepEqual(namePosition(dense, bounds, 295, 75, 45, 17), { left: 243, top: 51 });
+test("the name tracks the moving dot through a nearby gap, clear of both rows at every scale", () => {
+  for (const scale of [0.8, 1, 1.25, 2]) {
+    const bounds = { top: 0, bottom: 90 * scale, left: 0, right: 320 * scale };
+    const rows = [
+      { ...bounds, bottom: 35 * scale },
+      { ...bounds, top: 49.5 * scale, bottom: 66 * scale },
+      { ...bounds, top: 70 * scale },
+    ];
+    const width = 34 * scale,
+      height = 13 * scale,
+      y = 68 * scale;
+    const slots = nameSlots(rows, bounds, y, width, height, scale);
+    for (const x of [20, 85, 110, 200, 290]) {
+      const place = namePosition(slots, x * scale, y, width, height, scale);
+      assert.ok(place);
+      assert.ok(place.top > rows[0].bottom && place.top + height < rows[1].top);
+      assert.ok(Math.abs(place.left + width / 2 - x * scale) < 0.01);
+    }
+  }
+});
+
+test("consider mixed-size runs on either side, and never return an occupied fallback", () => {
+  const bounds = { top: 0, bottom: 90, left: 0, right: 300 };
+  const rows = [
+    { ...bounds, right: 100 },
+    { ...bounds, left: 148, right: 220, bottom: 75 },
+    { ...bounds, left: 265 },
+  ];
+  const slots = nameSlots(rows, bounds, 45, 34, 13, 1);
+  const a = namePosition(slots, 160, 45, 34, 13, 1);
+  const b = namePosition(slots, 210, 45, 34, 13, 1);
+  assert.ok(a && a.left > 100 && a.left + 34 < 148);
+  assert.ok(b && b.left > 220 && b.left + 34 < 265);
+  assert.deepEqual(nameSlots([bounds], bounds, 45, 34, 13, 1), []);
+  assert.equal(namePosition([], 160, 45, 34, 13, 1), undefined);
 });

@@ -27,10 +27,24 @@
   background: var(--surface-raised);
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
-  padding: 0 5px;
-  font: 600 11px/15px var(--font-sans);
+  padding: 0 4px;
+  font: 600 11px/11px var(--font-sans);
   white-space: nowrap;
   max-inline-size: 13em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.pb-pointer-link {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  transform-origin: left center;
+  background: currentColor;
+  opacity: 0.4;
+}
+.pb-pointer-name.upright {
+  writing-mode: vertical-rl;
+  padding: 4px 0;
+  line-height: 12px;
 }

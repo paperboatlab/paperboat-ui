@@ -1,5 +1,5 @@
 import type { CursorRect } from "../dialogs/cursorIndicatorModel.ts";
-import { advance, type Motion, namePosition, still, type Target } from "./textPointerModel.ts";
+import { advance, type Motion, namePosition, nameSlots, still, type Target } from "./textPointerModel.ts";
 
 export type TextPointer = {
   id: string;
@@ -9,27 +9,68 @@ export type TextPointer = {
   edge: { left: number; top: number; bottom: number };
 };
 
-// Only inspect nearby text runs. A range over whole elements includes their
-// block boxes and would treat the empty ends of wrapped lines as occupied.
-function nearby(content: HTMLElement, y: number, radius: number) {
+// The editor roots lay out blocks in document order. Skip offscreen blocks,
+// then measure text runs rather than the boxes of whole wrapped paragraphs.
+// Fall back to the margin for unusually fragmented syntax highlighting.
+function nearby(content: HTMLElement, top: number, bottom: number, singleLineHeight = 0) {
   const rows: DOMRect[] = [];
-  const near = (r: DOMRect) => r.bottom >= y - radius && r.top <= y + radius;
   const range = document.createRange();
-  function visit(parent: Node) {
-    for (const node of parent.childNodes) {
+  let budget = 640;
+  function visit(parent: Node, first = 0) {
+    for (let i = first; i < parent.childNodes.length; i++) {
+      if (--budget < 0 || rows.length >= 384) return false;
+      const node = parent.childNodes[i];
       if (node instanceof Element) {
         const rect = node.getBoundingClientRect();
-        if (!near(rect)) continue;
+        if (rect.top > bottom && parent === content) break;
+        if (rect.bottom < top || rect.top > bottom || !rect.height) continue;
         if (!node.childNodes.length || node.getAttribute("contenteditable") === "false") rows.push(rect);
-        else visit(node);
+        else if (node.childNodes.length > 12 && rect.height <= singleLineHeight) {
+          // A highlighted line may have hundreds of adjacent tokens. Its
+          // range bounds preserve the empty ends without visiting each token.
+          range.selectNodeContents(node);
+          rows.push(range.getBoundingClientRect());
+        } else if (!visit(node)) return false;
       } else if (node instanceof Text) {
-        range.selectNodeContents(node);
-        for (const rect of range.getClientRects()) if (rect.width && near(rect)) rows.push(rect);
+        // Bound the rect list even for a single very long paragraph.
+        if (node.length > 4096) {
+          const offset = (y: number) => {
+            let from = 0,
+              to = node.length;
+            while (from < to) {
+              const mid = (from + to) >>> 1;
+              range.setStart(node, mid);
+              range.setEnd(node, mid + 1);
+              if (range.getBoundingClientRect().bottom < y) from = mid + 1;
+              else to = mid;
+            }
+            return from;
+          };
+          const start = offset(top);
+          const end = offset(bottom + 64);
+          if (end - start > 8192) return false;
+          range.setStart(node, start);
+          range.setEnd(node, end);
+        } else range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          if (rect.top > bottom) break;
+          if (rect.width && rect.bottom >= top) rows.push(rect);
+          if (rows.length >= 384) return false;
+        }
       }
     }
+    return true;
   }
-  visit(content);
-  return rows;
+  let first = 0,
+    end = content.childNodes.length;
+  while (first < end) {
+    const mid = (first + end) >>> 1;
+    const block = content.childNodes[mid];
+    if (!(block instanceof Element)) break;
+    if (block.getBoundingClientRect().bottom < top) first = mid + 1;
+    else end = mid;
+  }
+  return { rows, complete: visit(content, first) };
 }
 
 function marker() {
@@ -41,7 +82,10 @@ function marker() {
   const label = document.createElement("span");
   label.className = "pb-pointer-name";
   label.setAttribute("aria-hidden", "true");
-  return { dot, trail, label };
+  const link = document.createElement("span");
+  link.className = "pb-pointer-link";
+  dot.append(link);
+  return { dot, trail, label, link };
 }
 
 type Pointer = ReturnType<typeof marker> & {
@@ -50,8 +94,7 @@ type Pointer = ReturnType<typeof marker> & {
   scale: number;
   diameter: number;
   area: DOMRect;
-  bounds: CursorRect;
-  rows: CursorRect[];
+  slots: ReturnType<typeof nameSlots>;
   size: DOMRect;
 };
 
@@ -59,18 +102,21 @@ function paint(p: Pointer) {
   const { dot, trail, label, motion: m, diameter } = p;
   dot.style.transform = `translate(${m.x - diameter / 2}px,${m.y}px)`;
   dot.style.opacity = String(m.opacity);
-  const { area, bounds, scale, rows, size } = p;
-  const place = namePosition(
-    rows,
-    bounds,
-    area.left + m.x * scale,
-    area.top + (m.y + diameter / 2) * scale,
-    size.width,
-    size.height,
-    scale,
-  );
-  label.style.transform = `translate(${(place.left - area.left) / scale}px,${(place.top - area.top) / scale}px)`;
-  label.style.opacity = String(m.opacity);
+  const { area, slots, scale, size, link } = p;
+  const x = area.left + m.x * scale;
+  const y = area.top + (m.y + diameter / 2) * scale;
+  const place = !m.fadingOut && namePosition(slots, x, y, size.width, size.height, scale);
+  label.hidden = link.hidden = !place;
+  if (place) {
+    label.style.transform = `translate(${(place.left - area.left) / scale}px,${(place.top - area.top) / scale}px)`;
+    label.style.opacity = String(m.opacity);
+    const dx = Math.max(place.left - x, Math.min(0, place.left + size.width - x));
+    const dy = Math.max(place.top - y, Math.min(0, place.top + size.height - y));
+    const distance = Math.hypot(dx, dy) / scale;
+    link.hidden = distance <= 10;
+    link.style.width = `${distance}px`;
+    link.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  }
   const length = Math.abs(m.length);
   trail.style.width = `${length}px`;
   trail.style.opacity = String(length / 30);
@@ -89,6 +135,53 @@ export function textPointers(
   const peers = new Map<string, Pointer>();
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
+  function measureName(
+    label: HTMLElement,
+    local: CursorRect,
+    rows: CursorRect[],
+    complete: boolean,
+    x: number,
+    y: number,
+    scale: number,
+    area: CursorRect,
+    clip: CursorRect,
+  ) {
+    label.hidden = false;
+    label.classList.remove("upright");
+    let size = label.getBoundingClientRect();
+    let slots = complete ? nameSlots(rows, local, y, size.width, size.height, scale) : [];
+    if (!namePosition(slots, x, y, size.width, size.height, scale)) {
+      // Dense prose can use the padding immediately outside the clipping
+      // layer. In code measure the spare space beside the line numbers.
+      const margin = options.gutter
+        ? { ...local, left: area.left, right: local.left }
+        : { ...local, left: clip.left + 2 * scale, right: clip.right - 2 * scale };
+      const blocked: CursorRect[] = [local];
+      if (options.gutter) {
+        for (const child of viewport.children) {
+          if (blocked.length > 384) return { slots: [], size };
+          if (
+            !(child instanceof HTMLElement) ||
+            child === content ||
+            child.getBoundingClientRect().right > margin.right + 1
+          )
+            continue;
+          const marks = nearby(child, local.top, local.bottom);
+          blocked.push(...(marks.complete ? marks.rows : [child.getBoundingClientRect()]));
+        }
+      } else {
+        layer.parentElement?.append(label);
+      }
+      slots = nameSlots(blocked, margin, y, size.width, size.height, scale);
+      if (!slots.length) {
+        label.classList.add("upright");
+        size = label.getBoundingClientRect();
+        slots = nameSlots(blocked, margin, y, size.width, size.height, scale);
+      }
+    }
+    return { slots, size };
+  }
+
   function tick() {
     frame = 0;
     const time = performance.now();
@@ -121,13 +214,33 @@ export function textPointers(
       top: Math.max(0, area.top, clip.top),
       bottom: Math.min(innerHeight, area.bottom, clip.bottom),
     };
-    const scale = area.width / layer.offsetWidth;
+    // Rounding offsetWidth at fractional zoom can move the badge several
+    // lines in a long scrolled document.
+    const scale = (layer as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || area.width / layer.offsetWidth;
     const time = performance.now();
     for (const { id, name, color, pos, edge } of points) {
       const mid = (edge.top + edge.bottom) / 2;
-      if (!scale || edge.left < bounds.left || edge.left > bounds.right || mid < bounds.top || mid > bounds.bottom)
+      if (
+        !area.width ||
+        !area.height ||
+        !scale ||
+        edge.left < bounds.left ||
+        edge.left > bounds.right ||
+        mid < bounds.top ||
+        mid > bounds.bottom
+      )
         continue;
-      const rows = nearby(content, mid, 80 * scale);
+      const local = {
+        ...bounds,
+        top: Math.max(bounds.top, mid - 200 * scale),
+        bottom: Math.min(bounds.bottom, mid + 200 * scale),
+      };
+      const { rows, complete } = nearby(
+        content,
+        local.top - 2 * scale,
+        local.bottom + 2 * scale,
+        (edge.bottom - edge.top) * 1.5,
+      );
       let bottom = edge.bottom;
       let next = Infinity;
       for (const r of rows) {
@@ -137,14 +250,24 @@ export function textPointers(
       const diameter = Math.max(3, Math.min(7, (next - bottom) / scale));
       const target = { x: (edge.left - area.left) / scale, y: (bottom - area.top) / scale, pos };
       const old = peers.get(id);
-      const { dot, trail, label } = old ?? marker();
+      const { dot, trail, label, link } = old ?? marker();
       active.add(id);
       layer.append(dot, label);
       dot.dataset.name = name;
       dot.style.color = label.style.color = color;
       dot.style.height = dot.style.width = `${diameter}px`;
       label.textContent = name;
-      const size = label.getBoundingClientRect();
+      const measured = measureName(
+        label,
+        local,
+        rows,
+        complete,
+        edge.left,
+        bottom + (diameter * scale) / 2,
+        scale,
+        area,
+        clip,
+      );
       let motion = old?.motion ?? still(target, time);
       // A stationary anchor can move because the viewport scrolled or reflowed.
       if (
@@ -159,7 +282,7 @@ export function textPointers(
       } else if (motion.x === old.target.x && !motion.fadingOut && motion.opacity === 1) {
         motion.time = time;
       }
-      peers.set(id, { dot, trail, label, motion, target, diameter, scale, area, bounds, rows, size });
+      peers.set(id, { dot, trail, label, motion, target, diameter, scale, area, ...measured, link });
     }
     for (const [id, p] of peers)
       if (!active.has(id)) {
