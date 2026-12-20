@@ -1,19 +1,16 @@
 // Frame-to-frame motion of the note graph's layout, as NoteGraph shows it (one step a frame): how far each note
 // moves between frames, how often a moving note turns back (jitter), and how much moves away from a drag
 // (malachite#253). Used by test/graphMotion.test.ts; `node test/fixtures/graphMotion.ts` prints the numbers.
-import { Force, type SimNode } from "../../src/graph/force.ts";
+import { Force, linkDegrees, prepareLinks, type SimNode } from "../../src/graph/force.ts";
 import { generateHub, type Hub } from "./graphHub.ts";
 
 /** What NoteGraph gives the layout for a hub that is not compact: a dot's room and its label's size. */
 export function forceFor(hub: Hub) {
-  const degree = new Map<string, number>();
-  for (const l of hub.links) {
-    degree.set(l.source, (degree.get(l.source) ?? 0) + 1);
-    degree.set(l.target, (degree.get(l.target) ?? 0) + 1);
-  }
+  const links = prepareLinks(hub.ids, hub.links),
+    degree = linkDegrees(hub.ids, links);
   const radius = (id: string) => 8 + Math.sqrt(degree.get(id) ?? 0) * 2 + 6;
   const label = (id: string) => ({ w: (hub.labels.get(id) ?? "").length * 6, h: 11 * 1.25 });
-  return { force: new Force(hub.ids, hub.links, undefined, radius, label), radius, label, degree };
+  return { force: new Force(hub.ids, links, undefined, radius, label), radius, label, degree };
 }
 
 export type Motion = {

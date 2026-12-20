@@ -13,12 +13,58 @@ import {
   forceSimulation,
   forceX,
   forceY,
+  type ForceLink,
   type Simulation,
   type SimulationNodeDatum,
 } from "d3-force";
 
 export type SimNode = SimulationNodeDatum & { id: string; x: number; y: number };
-export type SimLink = { source: string; target: string };
+export type SimLink = { source: string; target: string; count?: number };
+export type PreparedLink = { source: string; target: string; count: number; strength: number };
+export type LinkPair = { source: SimNode; target: SimNode; count: number; strength: number };
+type ForceLinkData = { source: string | SimNode; target: string | SimNode; count: number; strength: number };
+
+const MAX_COUNT = 64;
+const MAX_LINK_PULL = 0.35;
+const MAX_LINK_STIFFNESS = 0.5;
+
+/** Positive finite values are floored to whole occurrences; invalid values and values under one act like one. */
+function safeCount(count: number | undefined) {
+  if (typeof count !== "number" || !Number.isFinite(count) || count <= 0) return 1;
+  return Math.min(MAX_COUNT, Math.max(1, Math.floor(count)));
+}
+
+/** A bounded logarithmic strength shared by the link's rest length, spring and visible width. */
+function countStrength(count: number) {
+  return Math.log2(count) / Math.log2(MAX_COUNT);
+}
+
+const pairKey = (a: string, b: string) => JSON.stringify(a < b ? [a, b] : [b, a]);
+
+/** One link per undirected pair; repeated entries and both directions contribute their counts once. */
+export function prepareLinks(ids: readonly string[], links: readonly SimLink[]): PreparedLink[] {
+  const known = new Set(ids),
+    pairs = new Map<string, PreparedLink>();
+  for (const link of links) {
+    if (link.source === link.target || !known.has(link.source) || !known.has(link.target)) continue;
+    const key = pairKey(link.source, link.target),
+      count = safeCount(link.count),
+      pair = pairs.get(key);
+    if (pair) pair.count = Math.min(MAX_COUNT, pair.count + count);
+    else pairs.set(key, { source: link.source, target: link.target, count, strength: 0 });
+  }
+  return [...pairs.values()].map((pair) => ({ ...pair, strength: countStrength(pair.count) }));
+}
+
+/** Count a neighbour once, regardless of the pair's weight or how many entries named it. */
+export function linkDegrees(ids: readonly string[], links: readonly PreparedLink[]) {
+  const degree = new Map(ids.map((id) => [id, 0]));
+  for (const { source, target } of links) {
+    degree.set(source, (degree.get(source) ?? 0) + 1);
+    degree.set(target, (degree.get(target) ?? 0) + 1);
+  }
+  return degree;
+}
 
 const REPEL = -220; // how hard two notes push apart (d3: falls off with distance, so clusters separate)
 const REACH = 1200; // repulsion stops past this: far clusters don't fling each other off
@@ -39,8 +85,12 @@ const STILL = 0.05; // ...until no note moves more than this a step (or 120 step
 export class Force {
   nodes: SimNode[];
   /** Each link's two ends, resolved: what the picture draws. */
-  pairs: [SimNode, SimNode][];
+  pairs: LinkPair[];
+  /** Links grouped by normalized count, for drawing each width in one canvas stroke. */
+  buckets: { count: number; strength: number; pairs: LinkPair[] }[];
   private sim: Simulation<SimNode, undefined>;
+  private linkForce: ForceLink<SimNode, ForceLinkData>;
+  private links: PreparedLink[];
   private repel;
   private decay: number;
   /** Each note's neighbours (indices into `nodes`). */
@@ -54,7 +104,7 @@ export class Force {
   /** `label`: the size of a note's label, drawn centred under its dot (layout units). */
   constructor(
     ids: readonly string[],
-    links: readonly SimLink[],
+    links: readonly PreparedLink[],
     from?: ReadonlyMap<string, { x: number; y: number }>,
     radius: (id: string) => number = () => 10,
     label?: (id: string) => { w: number; h: number },
@@ -63,7 +113,8 @@ export class Force {
     const by = new Map(this.nodes.map((n) => [n.id, n]));
     const known = links
       .filter((l) => l.source !== l.target && by.has(l.source) && by.has(l.target))
-      .map((l) => ({ source: l.source, target: l.target }));
+      .map((l) => ({ ...l }));
+    this.links = known;
     place(this.nodes, known, by);
     const index = new Map(this.nodes.map((m, i) => [m.id, i]));
     this.near = this.nodes.map(() => []);
@@ -79,17 +130,30 @@ export class Force {
       .strength(REPEL)
       .distanceMax(REACH)
       .theta(n > 1000 ? 1.2 : THETA);
+    const degree = linkDegrees(ids, known);
+    const forceLinks: ForceLinkData[] = known.map((link) => ({
+      ...link,
+      source: by.get(link.source)!,
+      target: by.get(link.target)!,
+    }));
+    this.linkForce = forceLink<SimNode, ForceLinkData>(forceLinks)
+      .id((n) => n.id)
+      .distance((link) => LENGTH * (1 - MAX_LINK_PULL * link.strength))
+      .strength((link) => {
+        const source = link.source as SimNode,
+          target = link.target as SimNode;
+        return (
+          (1 / Math.min(degree.get(source.id)!, degree.get(target.id)!)) * (1 + MAX_LINK_STIFFNESS * link.strength)
+        );
+      });
+    this.pairs = forceLinks as LinkPair[];
+    this.buckets = this.group(this.pairs);
     this.sim = forceSimulation(this.nodes)
       .stop()
       .alphaDecay(this.decay)
       .velocityDecay(DAMP)
       .force("repel", this.repel)
-      .force(
-        "link",
-        forceLink<SimNode, { source: string | SimNode; target: string | SimNode }>(known)
-          .id((n) => n.id)
-          .distance(LENGTH),
-      )
+      .force("link", this.linkForce)
       .force("x", forceX<SimNode>(0).strength(GRAVITY))
       .force("y", forceY<SimNode>(0).strength(GRAVITY))
       // ponytail: no overlap check past 2000 notes (its cost grows fastest); dots may touch there
@@ -106,8 +170,53 @@ export class Force {
           this.nodes[i].vy! *= w[i];
         }
     });
-    this.pairs = known.map((l) => [l.source as unknown as SimNode, l.target as unknown as SimNode]);
     if (from && ids.length && ids.every((id) => from.has(id))) this.sim.alpha(0); // a known layout shows as it was left
+  }
+
+  /** Update weights on the same topology without replacing nodes or their places. */
+  updateLinks(links: readonly PreparedLink[]) {
+    if (links.length !== this.links.length) return false;
+    const current = new Map(this.links.map((link) => [pairKey(link.source, link.target), link]));
+    if (links.some((link) => !current.has(pairKey(link.source, link.target)))) return false;
+    const changed = links.some((link) => {
+      const old = current.get(pairKey(link.source, link.target))!;
+      return old.count !== link.count || old.source !== link.source || old.target !== link.target;
+    });
+    if (!changed) return false;
+
+    this.links = links.map((link) => ({ ...link }));
+    const by = new Map(this.nodes.map((node) => [node.id, node]));
+    const forceLinks: ForceLinkData[] = this.links.map((link) => ({
+      ...link,
+      source: by.get(link.source)!,
+      target: by.get(link.target)!,
+    }));
+    this.linkForce.links(forceLinks);
+    this.pairs = forceLinks as LinkPair[];
+    this.buckets = this.group(this.pairs);
+    return true;
+  }
+
+  /** Warm a sleeping layout gently after a weight edit; the current positions and view stay intact. */
+  settleLinks(steps = 90, alpha = 0.12) {
+    const heat = Math.max(this.sim.alpha(), alpha);
+    this.easing = 0;
+    this.weight = this.held >= 0 ? this.weight : null;
+    this.sim
+      .alphaTarget(0)
+      .velocityDecay(DAMP)
+      .alphaDecay(1 - (this.sim.alphaMin() / heat) ** (1 / steps))
+      .alpha(heat);
+  }
+
+  private group(pairs: LinkPair[]) {
+    const groups = new Map<number, { count: number; strength: number; pairs: LinkPair[] }>();
+    for (const pair of pairs) {
+      let group = groups.get(pair.count);
+      if (!group) groups.set(pair.count, (group = { count: pair.count, strength: pair.strength, pairs: [] }));
+      group.pairs.push(pair);
+    }
+    return [...groups.values()];
   }
 
   /** One step; false once the layout has come to rest: cooled, and then eased to a stop (no note moving more
