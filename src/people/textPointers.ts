@@ -1,3 +1,4 @@
+import type { CursorRect } from "../dialogs/cursorIndicatorModel.ts";
 import { advance, type Motion, namePosition, still, type Target } from "./textPointerModel.ts";
 
 export type TextPointer = {
@@ -47,30 +48,42 @@ type Pointer = ReturnType<typeof marker> & {
   motion: Motion;
   target: Target;
   scale: number;
-  width: number;
   diameter: number;
+  area: DOMRect;
+  bounds: CursorRect;
+  rows: CursorRect[];
+  size: DOMRect;
 };
 
 function paint(p: Pointer) {
   const { dot, trail, label, motion: m, diameter } = p;
   dot.style.transform = `translate(${m.x - diameter / 2}px,${m.y}px)`;
   dot.style.opacity = String(m.opacity);
-  label.style.opacity = m.fadingOut ? "0" : String(m.opacity);
+  const { area, bounds, scale, rows, size } = p;
+  const place = namePosition(
+    rows,
+    bounds,
+    area.left + m.x * scale,
+    area.top + (m.y + diameter / 2) * scale,
+    size.width,
+    size.height,
+    scale,
+  );
+  label.style.transform = `translate(${(place.left - area.left) / scale}px,${(place.top - area.top) / scale}px)`;
+  label.style.opacity = String(m.opacity);
   const length = Math.abs(m.length);
   trail.style.width = `${length}px`;
   trail.style.opacity = String(length / 30);
   trail.style.transform = `scaleX(${m.length > 0 ? -1 : 1})`;
 }
 
-/** Reuse each peer's marker across overlay rebuilds. Pass [] on teardown.
- * A padded editor can lend its outside right margin to a vertical label.
- */
+/** Reuse each peer's marker across overlay rebuilds. Pass [] on teardown. */
 export function textPointers(
   layer: HTMLElement,
   content: HTMLElement,
-  options: { viewport: Element; rightMargin?: boolean; gutter?: () => number },
+  options: { viewport: Element; gutter?: () => number },
 ) {
-  const { viewport, rightMargin } = options;
+  const { viewport } = options;
   let scrollLeft = viewport.scrollLeft,
     scrollTop = viewport.scrollTop;
   const peers = new Map<string, Pointer>();
@@ -124,41 +137,29 @@ export function textPointers(
       const diameter = Math.max(3, Math.min(7, (next - bottom) / scale));
       const target = { x: (edge.left - area.left) / scale, y: (bottom - area.top) / scale, pos };
       const old = peers.get(id);
-      const p = old ?? { ...marker(), target, motion: still(target, time), diameter, scale, width: area.width };
+      const { dot, trail, label } = old ?? marker();
       active.add(id);
-      peers.set(id, p);
-      const { dot, label } = p;
       layer.append(dot, label);
       dot.dataset.name = name;
       dot.style.color = label.style.color = color;
       dot.style.height = dot.style.width = `${diameter}px`;
       label.textContent = name;
-      label.classList.remove("vertical");
       const size = label.getBoundingClientRect();
-      const place = namePosition(rows, bounds, edge.left, bottom + (diameter * scale) / 2, size.width, size.height);
-      if (place) {
-        label.style.left = `${(place.left - area.left) / scale}px`;
-        label.style.top = `${(place.top - area.top) / scale}px`;
-      } else {
-        label.classList.add("vertical");
-        // Use the outer padding of the note or the blank edge of the code gutter.
-        if (rightMargin) layer.parentElement?.append(label);
-        label.style.left = rightMargin ? "calc(100% + 6px)" : "0";
-        label.style.top = `${(Math.max(bounds.top, Math.min(bottom - size.width / 2, bounds.bottom - size.width)) - area.top) / scale}px`;
-      }
+      let motion = old?.motion ?? still(target, time);
       // A stationary anchor can move because the viewport scrolled or reflowed.
       if (
+        !old ||
         scrolled ||
         media.matches ||
-        p.scale !== scale ||
-        p.width !== area.width ||
-        (pos === p.target.pos && (target.x !== p.target.x || target.y !== p.target.y))
+        old.scale !== scale ||
+        old.area.width !== area.width ||
+        (pos === old.target.pos && (target.x !== old.target.x || target.y !== old.target.y))
       ) {
-        p.motion = still(target, time);
-      } else if (p.motion.x === p.target.x && !p.motion.fadingOut && p.motion.opacity === 1) {
-        p.motion.time = time;
+        motion = still(target, time);
+      } else if (motion.x === old.target.x && !motion.fadingOut && motion.opacity === 1) {
+        motion.time = time;
       }
-      Object.assign(p, { target, diameter, scale, width: area.width });
+      peers.set(id, { dot, trail, label, motion, target, diameter, scale, area, bounds, rows, size });
     }
     for (const [id, p] of peers)
       if (!active.has(id)) {

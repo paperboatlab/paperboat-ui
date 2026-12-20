@@ -21,6 +21,8 @@
   clip-path: polygon(0 0, 100% 45%, 100% 55%, 0 100%);
 }
 .pb-pointer-name {
+  left: 0;
+  top: 0;
   z-index: 1;
   background: var(--surface-raised);
   border: 1px solid currentColor;
@@ -31,9 +33,4 @@
   max-inline-size: 13em;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.pb-pointer-name.vertical {
-  writing-mode: vertical-rl;
-  padding: 4px 0;
-  font: 600 10px/10px var(--font-sans);
 }

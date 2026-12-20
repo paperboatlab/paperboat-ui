@@ -37,22 +37,12 @@ test("jumps switch rows while invisible and never draw a trail between them", ()
   }
 });
 
-test("the name clears the next line, wraps and viewport edges before using the margin", () => {
-  const bounds = { top: 0, bottom: 60, left: 10, right: 300 };
-  const top = { top: 0, bottom: 16, left: 10, right: 155 };
-  const row = { ...top, top: 20, bottom: 36, right: 200 };
-  const next = { ...top, top: 40, bottom: 56, right: 235 };
-  const place = namePosition([top, row, next], bounds, 95, 38, 45, 17);
-  assert.ok(place && place.left >= next.right && place.left + 45 <= bounds.right);
-  assert.equal(
-    namePosition(
-      [top, row, next].map((r) => ({ ...r, right: 296 })),
-      bounds,
-      95,
-      38,
-      45,
-      17,
-    ),
-    null,
-  );
+test("the name stays attached, prefers whitespace and flips at the viewport edge", () => {
+  const bounds = { top: 0, bottom: 80, left: 10, right: 300 };
+  const row = { top: 20, bottom: 36, left: 10, right: 200 };
+  const next = { top: 40, bottom: 56, left: 120, right: 235 };
+  assert.deepEqual(namePosition([row, next], bounds, 115, 38, 45, 17), { left: 63, top: 45 });
+  const dense = [{ ...bounds }];
+  assert.deepEqual(namePosition(dense, bounds, 95, 38, 45, 17), { left: 102, top: 45 });
+  assert.deepEqual(namePosition(dense, bounds, 295, 75, 45, 17), { left: 243, top: 51 });
 });

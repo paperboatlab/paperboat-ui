@@ -34,22 +34,26 @@ export function namePosition(
   y: number,
   width: number,
   height: number,
+  scale = 1,
 ) {
-  // Try the space beside the pointer, then the end of the line or an
-  // adjacent short line. Each candidate must clear every overlapping row.
-  for (const top of [y - height / 2, y + 5, y - height - 5]) {
-    if (top < bounds.top || top + height > bounds.bottom) continue;
-    const occupied = rows.filter((r) => r.bottom + 1 > top && r.top - 1 < top + height);
-    const right = Math.max(bounds.left, ...occupied.map((r) => r.right + 5));
-    const left = Math.min(bounds.right, ...occupied.map((r) => r.left - 5));
-    for (const start of [Math.max(x + 10, right), right, left - width]) {
-      if (
-        start >= bounds.left &&
-        start + width <= bounds.right &&
-        (top >= y + 5 || top + height <= y - 5 || start > x + 6 || start + width < x - 6)
-      )
-        return { left: start, top };
+  // Keep the badge attached to the animated dot. Try nearby whitespace on
+  // either side, but never send the name to a different part of the editor.
+  const gap = 7 * scale;
+  const right = x + gap;
+  const left = x - gap - width;
+  const below = y + gap;
+  const above = y - gap - height;
+  const fits = (l: number, t: number) =>
+    l >= bounds.left && l + width <= bounds.right && t >= bounds.top && t + height <= bounds.bottom;
+  for (const t of [below, y - height / 2, above]) {
+    for (const l of [right, left]) {
+      if (fits(l, t) && !rows.some((r) => r.left < l + width && r.right > l && r.top < t + height && r.bottom > t))
+        return { left: l, top: t };
     }
   }
-  return null;
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
+  return {
+    left: clamp(right + width <= bounds.right ? right : left, bounds.left, bounds.right - width),
+    top: clamp(below + height <= bounds.bottom ? below : above, bounds.top, bounds.bottom - height),
+  };
 }
