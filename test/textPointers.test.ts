@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, namePosition, still } from "../src/people/textPointerModel.ts";
+import { advance, namePositions, still } from "../src/people/textPointerModel.ts";
 
 const start = still({ x: 0, y: 30, pos: 0 }, 0);
 const goal = { x: 120, y: 30, pos: 12 };
@@ -40,13 +40,13 @@ test("jumps switch rows while invisible and never draw a trail between them", ()
 test("names attach below their dots and flip at the edges without moving to a margin", () => {
   const bounds = { top: 0, bottom: 90, left: 0, right: 320 };
   const dot = { left: 100, right: 106, top: 50, bottom: 56 };
-  const first = namePosition(dot, 34, 13, bounds, [dot]);
+  const size = { width: 34, height: 13, bounds };
+  const [first, next] = namePositions([dot, dot], [size, size]);
   assert.deepEqual(first, { left: 105, top: 57, right: 139, bottom: 70 });
-  const next = namePosition(dot, 34, 13, bounds, [dot, first]);
   assert.equal(next.top, first.top);
   assert.ok(next.right < first.left && next.right >= dot.left);
   const corner = { ...dot, left: 314, right: 320, top: 84, bottom: 90 };
-  const flipped = namePosition(corner, 34, 13, bounds, [corner]);
+  const [flipped] = namePositions([corner], [size]);
   assert.equal(flipped.bottom, 83);
   assert.ok(flipped.right <= bounds.right && flipped.right >= corner.left);
 });
@@ -54,5 +54,23 @@ test("names attach below their dots and flip at the edges without moving to a ma
 test("exhausted sides never detach or suppress a name", () => {
   const bounds = { top: 0, bottom: 90, left: 0, right: 320 };
   const dot = { left: 100, right: 106, top: 50, bottom: 56 };
-  assert.deepEqual(namePosition(dot, 34, 13, bounds, [bounds]), namePosition(dot, 34, 13, bounds, []));
+  const dots = Array(10).fill(dot);
+  const names = namePositions(
+    dots,
+    dots.map(() => ({ width: 34, height: 13, bounds })),
+  );
+  assert.equal(names.length, 10);
+  assert.deepEqual(names.at(-1), names[0]);
+});
+
+test("retry the first name when the other peer has only one free side", () => {
+  const bounds = { top: 0, bottom: 90, left: 0, right: 320 };
+  const dots = [284, 316].map((x) => ({ left: x - 1.6875, right: x + 1.6875, top: 82, bottom: 85.375 }));
+  const sizes = [31, 34].map((width) => ({ width, height: 13, bounds }));
+  const expected = [
+    { left: 251, right: 282, top: 68, bottom: 81 },
+    { left: 286, right: 320, top: 68, bottom: 81 },
+  ];
+  assert.deepEqual(namePositions(dots, sizes), expected);
+  assert.deepEqual(namePositions(dots.reverse(), sizes.reverse()), expected.reverse());
 });

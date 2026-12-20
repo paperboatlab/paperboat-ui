@@ -7,6 +7,7 @@ test("names follow dots over wrapped text, larger runs and packed rows at differ
 }, async () => {
   const page = await openChromium("peer-mouse", { width: 850, height: 620 });
   try {
+    await page.resize(850, 620);
     await page.navigate(await page.bundle("test/textPointers.page.ts"));
     for (const reduced of [false, true]) {
       await page.send("Emulation.setEmulatedMedia", {
@@ -31,11 +32,14 @@ test("names follow dots over wrapped text, larger runs and packed rows at differ
 for (const [fixture, title] of [
   ["packedCode", "attached names stay separate as two peers cross, reorder and leave"],
   ["contestedGap", "one free gap or none, both names stay with their dots"],
+  ["corner", "two names and dots fit at the bottom right corner through zoom reset"],
+  ["reversedCorner", "corner names leave both dots visible in reverse draw order"],
   ["clipped", "a fully clipped dot loses its name and trail until it scrolls back"],
 ]) {
   test(title, { skip: NO_CHROMIUM }, async () => {
     const page = await openChromium("peer-mouse", { width: 850, height: 620 });
     try {
+      await page.resize(850, 620);
       await page.navigate(await page.bundle("test/textPointers.page.ts"));
       for (const reduced of [false, true]) {
         await page.send("Emulation.setEmulatedMedia", {

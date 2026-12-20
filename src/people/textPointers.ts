@@ -1,5 +1,5 @@
 import type { CursorRect } from "../dialogs/cursorIndicatorModel.ts";
-import { advance, type Motion, namePosition, still, type Target } from "./textPointerModel.ts";
+import { advance, type Motion, namePositions, still, type Target } from "./textPointerModel.ts";
 
 export type TextPointer = {
   id: string;
@@ -101,13 +101,15 @@ function dotRect({ motion, diameter }: Pointer): CursorRect {
   return { left: motion.x - diameter / 2, right: motion.x + diameter / 2, top: motion.y, bottom: motion.y + diameter };
 }
 
-function paint(p: Pointer, rect: CursorRect, occupied: CursorRect[]) {
+function paint(p: Pointer, rect: CursorRect, name: CursorRect) {
   const { dot, trail, label, motion: m } = p;
   dot.style.transform = `translate(${rect.left}px,${rect.top}px)`;
   dot.style.opacity = String(m.opacity);
-  const name = namePosition(rect, p.width, p.height, p.bounds, occupied);
-  occupied.push(name);
-  label.style.transform = `translate(${name.left - rect.left}px,${name.top - rect.top}px)`;
+  // A web font may replace the fallback between measurement and paint.
+  // Keep the near edge attached even while its intrinsic width changes.
+  const left = name.right - m.x < m.x - name.left;
+  const dx = (left ? name.right : name.left) - rect.left;
+  label.style.transform = `translate(${dx}px,${name.top - rect.top}px)${left ? " translateX(-100%)" : ""}`;
   const length = Math.abs(m.length);
   trail.style.width = `${length}px`;
   trail.style.opacity = String(length / 30);
@@ -127,22 +129,39 @@ export function textPointers(
   let ordered: Pointer[] = [];
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
+  function paintAll() {
+    const dots = ordered.map(dotRect);
+    const names = namePositions(dots, ordered);
+    for (const [i, p] of ordered.entries()) paint(p, dots[i], names[i]);
+  }
+  // Update collision bounds on font swaps, including while pointers rest.
+  const sizes = new ResizeObserver((entries) => {
+    let changed = false;
+    for (const entry of entries) {
+      const p = ordered.find((peer) => peer.label === entry.target);
+      const size = entry.borderBoxSize[0];
+      if (!p || !size || (p.width === size.inlineSize && p.height === size.blockSize)) continue;
+      p.width = size.inlineSize;
+      p.height = size.blockSize;
+      changed = true;
+    }
+    if (changed) paintAll();
+  });
   function tick() {
     frame = 0;
     const time = performance.now();
-    const occupied: CursorRect[] = [];
     for (const p of ordered) {
       p.motion = media.matches ? still(p.target, time) : advance(p.motion, p.target, time);
-      occupied.push(dotRect(p));
       if ((p.motion.x !== p.target.x || p.motion.opacity < 1 || p.motion.fadingOut) && !frame)
         frame = requestAnimationFrame(tick);
     }
-    for (const [i, p] of ordered.entries()) paint(p, occupied[i], occupied);
+    paintAll();
   }
   return (points: TextPointer[]) => {
     cancelAnimationFrame(frame);
     if (!points.length) {
       for (const { dot } of peers.values()) dot.remove();
+      sizes.disconnect();
       peers.clear();
       ordered = [];
       return;
@@ -207,6 +226,7 @@ export function textPointers(
       dot.style.height = dot.style.width = `${diameter}px`;
       label.textContent = name;
       const size = label.getBoundingClientRect();
+      if (!old) sizes.observe(label, { box: "border-box" });
       let motion = old?.motion ?? still(target, time);
       // A stationary anchor can move because the viewport scrolled or reflowed.
       if (
@@ -237,6 +257,7 @@ export function textPointers(
     }
     for (const [id, p] of peers)
       if (!active.has(id)) {
+        sizes.unobserve(p.label);
         p.dot.remove();
         peers.delete(id);
       }

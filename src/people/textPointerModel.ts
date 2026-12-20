@@ -29,13 +29,8 @@ export function advance(m: Motion, target: Target, time: number): Motion {
 
 // Keep a corner next to the dot, flipping at viewport edges or to avoid
 // another peer. Text underneath is allowed. All units are local CSS pixels.
-export function namePosition(
-  dot: CursorRect,
-  width: number,
-  height: number,
-  bounds: CursorRect,
-  occupied: CursorRect[],
-) {
+type Size = { width: number; height: number; bounds: CursorRect };
+function choices(dot: CursorRect, { width, height, bounds }: Size, dots: CursorRect[]) {
   const x = (dot.left + dot.right) / 2;
   const y = (dot.top + dot.bottom) / 2;
   const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
@@ -51,6 +46,8 @@ export function namePosition(
     [dot.right + 2, y - height / 2],
     [dot.left - width - 2, y - height / 2],
   ];
+  const clear: CursorRect[] = [];
+  const tight: CursorRect[] = [];
   let fallback: CursorRect | undefined;
   for (const [l, t] of candidates) {
     const left = clamp(l, bounds.left, bounds.right - width);
@@ -60,9 +57,41 @@ export function namePosition(
     if (left < dot.right && right > dot.left && top < dot.bottom && bottom > dot.top) continue;
     const box = { left, top, right, bottom };
     fallback ??= box;
-    if (!occupied.some((r) => left < r.right + 1 && right > r.left - 1 && top < r.bottom + 1 && bottom > r.top - 1))
-      return box;
+    if (!dots.some((r) => overlap(box, r, 1))) clear.push(box);
+    else if (!dots.some((r) => overlap(box, r, 0))) tight.push(box);
   }
-  // With more peers than available sides, keep the name with its owner.
-  return fallback ?? { left: right, top: below, right: right + width, bottom: below + height };
+  if (clear.length || tight.length) return [...clear, ...tight];
+  return [fallback ?? { left: right, top: below, right: right + width, bottom: below + height }];
+}
+
+function overlap(a: CursorRect, b: CursorRect, pad = 1) {
+  return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+}
+
+// Reserve all dots first. When a name is blocked, try moving just one earlier
+// name to another attached corner. Never recurse or search peer permutations.
+export function namePositions(dots: CursorRect[], sizes: Size[]) {
+  const options = dots.map((dot, i) => choices(dot, sizes[i], dots));
+  const names: CursorRect[] = [];
+  for (const list of options) {
+    let chosen = list.find((box) => !names.some((n) => overlap(n, box)));
+    if (!chosen) {
+      for (const box of list) {
+        const index = names.findIndex((n) => overlap(n, box));
+        if (index < 0 || names.some((n, i) => i !== index && overlap(n, box))) continue;
+        const other = options[index].find(
+          (alt) => !overlap(alt, box) && !names.some((n, i) => i !== index && overlap(n, alt)),
+        );
+        if (other) {
+          names[index] = other;
+          chosen = box;
+          break;
+        }
+      }
+    }
+    // With more peers than available sides, preserve attachment and prefer
+    // overlapping a name to covering a dot.
+    names.push(chosen ?? list[0]);
+  }
+  return names;
 }
