@@ -311,8 +311,8 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
   ]);
   const linkKey = JSON.stringify(prepared.map(({ source, target, count }) => [source, target, count]));
   const key = `${topologyKey}\n--\n${linkKey}`;
-  const run = useRef(0);
   const currentTopology = useRef<string | null>(null);
+  const initial = useRef<{ force: Force; fit: boolean } | null>(null);
   useEffect(() => {
     const name = `${keep ?? ""} ${ariaLabel}`;
     const remember = (f: Force) => {
@@ -320,33 +320,75 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       for (const n of f.nodes) m.set(n.id, { x: n.x, y: n.y });
       keepPlaces(name, compact ? undefined : keep, m);
     };
+
+    let active = true,
+      layoutFrame = 0;
+    const cleanup = () => {
+      active = false;
+      if (layoutFrame) cancelAnimationFrame(layoutFrame);
+    };
+    const schedule = (f: Force, work: () => void) => {
+      layoutFrame = requestAnimationFrame(() => {
+        layoutFrame = 0;
+        if (active && sim.current === f) work();
+      });
+    };
+    const settle = (f: Force, done: () => void) => {
+      const more = () => {
+        if (f.settle(24)) done();
+        else schedule(f, more);
+      };
+      more();
+    };
+    const finishInitial = (f: Force, first: { force: Force; fit: boolean }) => {
+      if (!active || sim.current !== f || initial.current !== first) return;
+      initial.current = null;
+      remember(f);
+      busy.current = false;
+      setLaying(false);
+      if (first.fit || !touched.current) fit();
+      else redraw();
+      if (!still()) {
+        f.breathe();
+        animate();
+      } // places kept are the ones at rest, before the breath
+    };
+
     if (sim.current && currentTopology.current === topologyKey) {
       const f = sim.current;
-      if (f.updateLinks(prepared)) {
+      const changed = f.updateLinks(prepared),
+        first = initial.current;
+      // The first layout's frame belongs to this effect. A same-topology edit cleans it up, so resume its
+      // settling loop on the existing force and keep the one fit for the final counts.
+      if (first?.force === f) {
+        if (changed) f.settleLinks();
+        busy.current = true;
+        setLaying(true);
+        settle(f, () => finishInitial(f, first));
+        return cleanup;
+      }
+      if (changed || busy.current) {
+        if (changed) f.settleLinks();
         if (still()) {
           cancelAnimationFrame(moving.current);
           moving.current = 0;
-          f.settleLinks();
           busy.current = true;
           const done = () => {
+            if (!active || sim.current !== f) return;
             remember(f);
             busy.current = false;
+            setLaying(false);
             redraw();
           };
-          const more = () => {
-            if (sim.current !== f) return;
-            if (f.settle(24)) done();
-            else run.current = requestAnimationFrame(more);
-          };
-          if (f.settle(24)) done();
-          else run.current = requestAnimationFrame(more);
-          return () => cancelAnimationFrame(run.current);
+          settle(f, done);
+          return cleanup;
         }
-        f.settleLinks();
+        busy.current = false;
+        setLaying(false);
         redraw();
         animate();
       }
-      return;
+      return cleanup;
     }
     currentTopology.current = topologyKey;
     const kept = recall(name, compact ? undefined : keep);
@@ -363,29 +405,18 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       label = (id) => ({ w: ctx.measureText(text.get(id) ?? "").width, h: size * 1.25 });
     }
     const f = (sim.current = new Force(ids, prepared, kept, (id) => r.current(id) + (compact ? 0 : 6), label));
-    const fresh = !nodes.every((n) => kept.has(n.id));
-    cancelAnimationFrame(run.current);
-    const done = () => {
-      remember(f);
-      busy.current = false;
-      setLaying(false);
-      if (fresh || !touched.current) fit();
-      else redraw();
-      if (!still()) {
-        f.breathe();
-        animate();
-      } // places kept are the ones at rest, before the breath
-    };
-    if (f.settle(24)) return done();
-    busy.current = true;
-    setLaying(true);
-    const more = () => {
-      if (sim.current !== f) return;
-      if (f.settle(24)) done();
-      else run.current = requestAnimationFrame(more);
-    };
-    run.current = requestAnimationFrame(more);
-    return () => cancelAnimationFrame(run.current);
+    cancelAnimationFrame(moving.current);
+    moving.current = 0;
+    const first = { force: f, fit: !nodes.every((n) => kept.has(n.id)) };
+    initial.current = first;
+    const done = () => finishInitial(f, first);
+    if (f.settle(24)) done();
+    else {
+      busy.current = true;
+      setLaying(true);
+      schedule(f, () => settle(f, done));
+    }
+    return cleanup;
     // `key` covers normalized nodes, pairs and counts
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

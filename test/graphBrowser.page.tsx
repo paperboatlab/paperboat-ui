@@ -8,8 +8,10 @@ import "../src/ui.css";
 type GraphTest = {
   setCount: (count: number) => void;
   count: () => number;
+  reorder: () => void;
+  reversed: () => boolean;
   theme: (theme: "light" | "dark") => void;
-  hover: (which: number) => boolean;
+  hover: (which: number, at?: number) => boolean;
   zoom: (deltaY: number) => void;
   dots: (which: number) => { x: number; y: number }[];
   widths: (which: number) => number[];
@@ -19,6 +21,7 @@ type TestWindow = Window & {
   graphTest?: GraphTest;
   graphDrawStrokes?: number;
   graphDrawFrames?: number;
+  graphPendingFrames?: number;
   graphDots?: Map<HTMLCanvasElement, { x: number; y: number }[]>;
   graphWidths?: Map<HTMLCanvasElement, number[]>;
   graphScales?: Map<HTMLCanvasElement, number>;
@@ -28,10 +31,31 @@ type TestWindow = Window & {
 const testWindow = window as TestWindow;
 testWindow.graphDrawStrokes = 0;
 testWindow.graphDrawFrames = 0;
+testWindow.graphPendingFrames = 0;
 testWindow.graphDots = new Map();
 testWindow.graphWidths = new Map();
 testWindow.graphScales = new Map();
 testWindow.graphSegments = new WeakMap();
+
+const pendingFrames = new Set<number>(),
+  requestFrame = window.requestAnimationFrame.bind(window),
+  cancelFrame = window.cancelAnimationFrame.bind(window);
+window.requestAnimationFrame = (callback) => {
+  let id = 0;
+  id = requestFrame((time) => {
+    pendingFrames.delete(id);
+    testWindow.graphPendingFrames = pendingFrames.size;
+    callback(time);
+  });
+  pendingFrames.add(id);
+  testWindow.graphPendingFrames = pendingFrames.size;
+  return id;
+};
+window.cancelAnimationFrame = (id) => {
+  pendingFrames.delete(id);
+  testWindow.graphPendingFrames = pendingFrames.size;
+  cancelFrame(id);
+};
 
 const originalClearRect = CanvasRenderingContext2D.prototype.clearRect;
 CanvasRenderingContext2D.prototype.clearRect = function (...args) {
@@ -75,6 +99,14 @@ CanvasRenderingContext2D.prototype.stroke = function (path?: Path2D) {
   }
   return Reflect.apply(originalStroke, this, path ? [path] : []);
 };
+const originalScale = CanvasRenderingContext2D.prototype.scale;
+CanvasRenderingContext2D.prototype.scale = function (x, y) {
+  const result = originalScale.call(this, x, y),
+    dpr = devicePixelRatio || 1,
+    matrix = this.getTransform();
+  testWindow.graphScales!.set(this.canvas, Math.hypot(matrix.a, matrix.b) / dpr);
+  return result;
+};
 
 const allNodes: GraphNode[] = [
   { id: "a", label: "Drafting" },
@@ -84,20 +116,26 @@ const allNodes: GraphNode[] = [
   { id: "e", label: "Methods" },
   { id: "f", label: "Results" },
 ];
+const raceNodes: GraphNode[] = [
+  ...Array.from({ length: 400 }, (_, i) => ({ id: `n${i}`, label: `Note ${i}` })),
+  ...allNodes,
+];
 function App() {
   const [count, setCount] = useState(1);
-  const links = useMemo<GraphLink[]>(
-    () => [
+  const [reversed, setReversed] = useState(false);
+  const graphNodes = location.hash === "#race" ? raceNodes : allNodes;
+  const links = useMemo<GraphLink[]>(() => {
+    const edges: GraphLink[] = [
       { source: "a", target: "b", count },
       { source: "a", target: "c", count },
       { source: "a", target: "d", count },
       { source: "b", target: "e", count },
       { source: "c", target: "f", count },
       { source: "d", target: "e", count },
-    ],
-    [count],
-  );
-  const localNodes = allNodes.filter((node) => ["a", "b", "c", "d"].includes(node.id));
+    ];
+    return reversed ? edges.reverse() : edges;
+  }, [count, reversed]);
+  const localNodes = graphNodes.filter((node) => ["a", "b", "c", "d"].includes(node.id));
   const localLinks = links.filter(
     (link) => ["a", "b", "c", "d"].includes(link.source) && ["a", "b", "c", "d"].includes(link.target),
   );
@@ -105,12 +143,14 @@ function App() {
     testWindow.graphTest = {
       setCount,
       count: () => count,
+      reorder: () => setReversed((value) => !value),
+      reversed: () => reversed,
       theme: (theme) => {
         document.documentElement.dataset.theme = theme;
       },
-      hover: (which) => {
+      hover: (which, at = 0) => {
         const canvas = document.querySelectorAll<HTMLCanvasElement>(".note-graph canvas")[which],
-          point = testWindow.graphDots!.get(canvas)?.[0];
+          point = testWindow.graphDots!.get(canvas)?.[at];
         if (!point) return false;
         canvas.dispatchEvent(
           new PointerEvent("pointermove", {
@@ -143,13 +183,13 @@ function App() {
       scale: (which) =>
         testWindow.graphScales!.get(document.querySelectorAll<HTMLCanvasElement>(".note-graph canvas")[which]) ?? NaN,
     };
-  }, [count]);
+  }, [count, reversed]);
   return (
     <main className="graphs">
       <section>
         <h1>Note graph</h1>
         <div className="main-graph">
-          <NoteGraph nodes={allNodes} links={links} focus="a" ariaLabel="Notes" onOpen={() => {}} />
+          <NoteGraph nodes={graphNodes} links={links} focus="a" ariaLabel="Notes" onOpen={() => {}} />
         </div>
       </section>
       <section>
