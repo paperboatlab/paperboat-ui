@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium } from "./browser.ts";
 
-test("attached names clear wrapped text, larger runs and packed rows at different zoom levels", {
+test("names follow dots over wrapped text, larger runs and packed rows at different zoom levels", {
   skip: NO_CHROMIUM,
 }, async () => {
   const page = await openChromium("peer-mouse", { width: 850, height: 620 });
@@ -17,7 +17,6 @@ test("attached names clear wrapped text, larger runs and packed rows at differen
         const result = await page.ev(`window.exercise(${dense ? 1.25 : 1},${dense})`);
         assert.deepEqual(result, {
           frames: reduced ? 1 : 24,
-          linked: true,
           instant: reduced,
           unchanged: true,
           clean: true,
@@ -30,8 +29,8 @@ test("attached names clear wrapped text, larger runs and packed rows at differen
 });
 
 for (const [fixture, title] of [
-  ["packedCode", "gutter names stay separate as two peers cross, reorder and leave"],
-  ["contestedGap", "the second peer uses the gutter while a single line-end gap is occupied"],
+  ["packedCode", "attached names stay separate as two peers cross, reorder and leave"],
+  ["contestedGap", "one free gap or none, both names stay with their dots"],
   ["clipped", "a fully clipped dot loses its name and trail until it scrolls back"],
 ]) {
   test(title, { skip: NO_CHROMIUM }, async () => {

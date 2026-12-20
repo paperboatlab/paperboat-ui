@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, namePosition, nameSlots, still } from "../src/people/textPointerModel.ts";
+import { advance, namePosition, still } from "../src/people/textPointerModel.ts";
 
 const start = still({ x: 0, y: 30, pos: 0 }, 0);
 const goal = { x: 120, y: 30, pos: 12 };
@@ -37,39 +37,22 @@ test("jumps switch rows while invisible and never draw a trail between them", ()
   }
 });
 
-test("the name tracks the moving dot through a nearby gap, clear of both rows at every scale", () => {
-  for (const scale of [0.8, 1, 1.25, 2]) {
-    const bounds = { top: 0, bottom: 90 * scale, left: 0, right: 320 * scale };
-    const rows = [
-      { ...bounds, bottom: 35 * scale },
-      { ...bounds, top: 49.5 * scale, bottom: 66 * scale },
-      { ...bounds, top: 70 * scale },
-    ];
-    const width = 34 * scale,
-      height = 13 * scale,
-      y = 68 * scale;
-    const slots = nameSlots(rows, bounds, y, width, height, scale);
-    for (const x of [20, 85, 110, 200, 290]) {
-      const place = namePosition(slots, x * scale, y, width, height, scale);
-      assert.ok(place);
-      assert.ok(place.top > rows[0].bottom && place.top + height < rows[1].top);
-      assert.ok(Math.abs(place.left + width / 2 - x * scale) < 0.01);
-    }
-  }
+test("names attach below their dots and flip at the edges without moving to a margin", () => {
+  const bounds = { top: 0, bottom: 90, left: 0, right: 320 };
+  const dot = { left: 100, right: 106, top: 50, bottom: 56 };
+  const first = namePosition(dot, 34, 13, bounds, [dot]);
+  assert.deepEqual(first, { left: 105, top: 57, right: 139, bottom: 70 });
+  const next = namePosition(dot, 34, 13, bounds, [dot, first]);
+  assert.equal(next.top, first.top);
+  assert.ok(next.right < first.left && next.right >= dot.left);
+  const corner = { ...dot, left: 314, right: 320, top: 84, bottom: 90 };
+  const flipped = namePosition(corner, 34, 13, bounds, [corner]);
+  assert.equal(flipped.bottom, 83);
+  assert.ok(flipped.right <= bounds.right && flipped.right >= corner.left);
 });
 
-test("consider mixed-size runs on either side, and never return an occupied fallback", () => {
-  const bounds = { top: 0, bottom: 90, left: 0, right: 300 };
-  const rows = [
-    { ...bounds, right: 100 },
-    { ...bounds, left: 148, right: 220, bottom: 75 },
-    { ...bounds, left: 265 },
-  ];
-  const slots = nameSlots(rows, bounds, 45, 34, 13, 1);
-  const a = namePosition(slots, 160, 45, 34, 13, 1);
-  const b = namePosition(slots, 210, 45, 34, 13, 1);
-  assert.ok(a && a.left > 100 && a.left + 34 < 148);
-  assert.ok(b && b.left > 220 && b.left + 34 < 265);
-  assert.deepEqual(nameSlots([bounds], bounds, 45, 34, 13, 1), []);
-  assert.equal(namePosition([], 160, 45, 34, 13, 1), undefined);
+test("exhausted sides never detach or suppress a name", () => {
+  const bounds = { top: 0, bottom: 90, left: 0, right: 320 };
+  const dot = { left: 100, right: 106, top: 50, bottom: 56 };
+  assert.deepEqual(namePosition(dot, 34, 13, bounds, [bounds]), namePosition(dot, 34, 13, bounds, []));
 });

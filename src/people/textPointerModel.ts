@@ -27,91 +27,42 @@ export function advance(m: Motion, target: Target, time: number): Motion {
   return { ...target, time, x: target.x - left, length, opacity, fadingOut: false };
 }
 
-type Slot = { left: number; right: number; top: number };
-
-// For a fixed baseline the nearest free position is either beside the dot,
-// at a viewport boundary, or just clear of a text fragment. Compute the
-// horizontal runs once per measurement, never in the animation loop.
-export function nameSlots(
-  rows: CursorRect[],
-  bounds: CursorRect,
-  y: number,
-  width: number,
-  height: number,
-  scale: number,
-  stack = false,
-) {
-  const pad = 0.65 * scale;
-  const tops = new Set([y - height / 2, y + 7 * scale, y - 7 * scale - height, bounds.top, bounds.bottom - height]);
-  // Empty margins have no text edges to suggest another nearby position.
-  if (stack) {
-    const step = height + 2 * scale;
-    for (let d = step; d < bounds.bottom - bounds.top; d += step) {
-      tops.add(y - height / 2 - d);
-      tops.add(y - height / 2 + d);
-    }
-  }
-  const sorted = rows.slice().sort((a, b) => a.left - b.left);
-  for (const r of sorted) {
-    tops.add(r.bottom + pad);
-    tops.add(r.top - pad - height);
-  }
-  const slots: Slot[] = [];
-  for (const top of tops) {
-    if (top < bounds.top || top + height > bounds.bottom) continue;
-    let left = bounds.left;
-    for (const r of sorted) {
-      if (top >= r.bottom + pad || top <= r.top - pad - height || r.right <= left - pad) continue;
-      const right = Math.min(bounds.right, r.left - pad);
-      if (right - left >= width) slots.push({ left, right, top });
-      left = Math.max(left, r.right + pad);
-      if (left + width > bounds.right) break;
-    }
-    if (left + width <= bounds.right) slots.push({ left, right: bounds.right, top });
-  }
-  return slots;
-}
-
+// Keep a corner next to the dot, flipping at viewport edges or to avoid
+// another peer. Text underneath is allowed. All units are local CSS pixels.
 export function namePosition(
-  slots: Slot[],
-  x: number,
-  y: number,
+  dot: CursorRect,
   width: number,
   height: number,
-  scale: number,
-  occupied: CursorRect[] = [],
+  bounds: CursorRect,
+  occupied: CursorRect[],
 ) {
-  let best: { left: number; top: number } | undefined;
-  let distance = Infinity;
-  const gap = 7 * scale;
-  function consider(start: number, end: number, top: number) {
-    if (end - start < width) return;
-    const dy = top + height / 2 - y;
-    const left = Math.max(start, Math.min(x - width / 2, end - width));
-    const alongside = Math.abs(dy) < height / 2 + gap;
-    for (const l of alongside ? [Math.max(left, x + gap), Math.min(left, x - gap - width)] : [left]) {
-      if (l < start || l + width > end) continue;
-      const d = (l + width / 2 - x) ** 2 + dy ** 2;
-      if (d < distance) {
-        best = { left: l, top };
-        distance = d;
-      }
-    }
+  const x = (dot.left + dot.right) / 2;
+  const y = (dot.top + dot.bottom) / 2;
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, max));
+  const below = dot.bottom + 1;
+  const above = dot.top - height - 1;
+  const right = x + 2;
+  const left = x - width - 2;
+  const candidates = [
+    [right, below],
+    [left, below],
+    [right, above],
+    [left, above],
+    [dot.right + 2, y - height / 2],
+    [dot.left - width - 2, y - height / 2],
+  ];
+  let fallback: CursorRect | undefined;
+  for (const [l, t] of candidates) {
+    const left = clamp(l, bounds.left, bounds.right - width);
+    const top = clamp(t, bounds.top, bounds.bottom - height);
+    const right = left + width;
+    const bottom = top + height;
+    if (left < dot.right && right > dot.left && top < dot.bottom && bottom > dot.top) continue;
+    const box = { left, top, right, bottom };
+    fallback ??= box;
+    if (!occupied.some((r) => left < r.right + 1 && right > r.left - 1 && top < r.bottom + 1 && bottom > r.top - 1))
+      return box;
   }
-  // Subtract the names already placed this frame from the cached free spans.
-  // Keep the search in viewport coordinates, including at fractional zoom.
-  const pad = 2 * scale;
-  const prior = occupied.slice().sort((a, b) => a.left - b.left);
-  for (const slot of slots) {
-    let left = slot.left;
-    for (const r of prior) {
-      if (r.left - pad >= slot.right) break;
-      if (r.right + pad <= left || r.top - pad >= slot.top + height || r.bottom + pad <= slot.top) continue;
-      consider(left, r.left - pad, slot.top);
-      left = r.right + pad;
-      if (left + width > slot.right) break;
-    }
-    consider(left, slot.right, slot.top);
-  }
-  return best;
+  // With more peers than available sides, keep the name with its owner.
+  return fallback ?? { left: right, top: below, right: right + width, bottom: below + height };
 }

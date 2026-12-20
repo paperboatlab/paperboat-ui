@@ -16,6 +16,22 @@ host.append(content, layer);
 const render = textPointers(layer, content, { viewport });
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+function attached(label: Element, zoom: number) {
+  const dot = label.closest<HTMLElement>(".pb-text-pointer");
+  if (!dot || dot.dataset.name !== label.textContent) throw Error("wrong owner");
+  const box = label.getBoundingClientRect();
+  const d = dot.getBoundingClientRect();
+  const dx = Math.max(box.left - d.right, d.left - box.right, 0);
+  const dy = Math.max(box.top - d.bottom, d.top - box.bottom, 0);
+  if (!box.width || Math.hypot(dx, dy) > 2.5 * zoom) throw Error("detached label");
+  if (
+    getComputedStyle(label).pointerEvents !== "none" ||
+    label.contains(document.elementFromPoint(box.left + 2, box.top + 2))
+  )
+    throw Error("intercepts clicks");
+  return box;
+}
+
 async function exercise(zoom: number, dense: boolean) {
   viewport.style.zoom = String(zoom);
   const section = document.createElement("div");
@@ -33,12 +49,6 @@ async function exercise(zoom: number, dense: boolean) {
   range.selectNodeContents(big);
   const bottom = range.getBoundingClientRect().bottom;
   const before = content.getBoundingClientRect();
-  const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-  const rects: DOMRect[] = [];
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    range.selectNodeContents(node);
-    rects.push(...range.getClientRects());
-  }
   function show(pos: number) {
     range.setStart(prefix, pos);
     range.collapse(true);
@@ -54,20 +64,11 @@ async function exercise(zoom: number, dense: boolean) {
   const edge = range.getBoundingClientRect();
   const moved = dot.getBoundingClientRect();
   const instant = Math.abs(moved.left + moved.width / 2 - edge.left) < 1;
-  let frames = 0,
-    linked = false;
+  let frames = 0;
   for (let i = 0; i < 24; i++) {
     await frame();
-    const box = label.getBoundingClientRect();
-    const d = dot.getBoundingClientRect();
-    if (!box.width || !box.height || label.textContent !== "Mira") throw Error("missing name");
-    if (
-      rects.some((r) => r.width && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom)
-    )
-      throw Error("name covers text");
-    if (Math.abs(d.top - bottom) > 1) throw Error("mixed-size baseline");
-    if (getComputedStyle(label).pointerEvents !== "none") throw Error("intercepts clicks");
-    linked ||= !!dot.querySelector(".pb-pointer-link:not([hidden])");
+    attached(label, zoom);
+    if (Math.abs(dot.getBoundingClientRect().top - bottom) > 1) throw Error("mixed-size baseline");
     frames++;
     if (reduced) break;
   }
@@ -75,7 +76,6 @@ async function exercise(zoom: number, dense: boolean) {
   const after = content.getBoundingClientRect();
   return {
     frames,
-    linked,
     instant,
     unchanged: before.width === after.width && before.height === after.height,
     clean: !document.querySelector(".pb-pointer-name,.pb-text-pointer"),
@@ -115,39 +115,29 @@ async function packedCode(zoom: number, contested = false) {
       edge: range.getBoundingClientRect(),
     };
   };
-  const labels = (winner = "Mira") => {
+  const labels = () => {
     const boxes = Array.from(overlay.querySelectorAll(".pb-pointer-name"))
       .sort((a, b) => a.textContent!.localeCompare(b.textContent!))
       .map((el) => {
-        const box = el.getBoundingClientRect();
-        if (!box.width) throw Error("missing name: " + el.textContent);
-        if (contested && el.textContent === winner) {
-          range.selectNodeContents(code.children[5]);
-          if (box.left <= range.getBoundingClientRect().right || box.right > editor.getBoundingClientRect().right)
-            throw Error("name missed the free end of the line");
-          range.selectNodeContents(code.children[4]);
-          if (box.top <= range.getBoundingClientRect().bottom) throw Error("covers the previous row");
-          range.selectNodeContents(code.children[6]);
-          if (box.bottom >= range.getBoundingClientRect().top) throw Error("covers the next row");
-        } else {
-          range.selectNodeContents(gutter.children[5].firstChild as Text);
-          if (box.left <= range.getBoundingClientRect().right || box.right >= code.getBoundingClientRect().left)
-            throw Error("overlap with a line number or code");
-        }
+        const box = attached(el, zoom);
+        if (
+          box.left < gutter.getBoundingClientRect().right - 0.1 ||
+          box.right > editor.getBoundingClientRect().right + 0.1
+        )
+          throw Error("label escaped the editor");
         return box;
       });
     const [a, b] = boxes;
     if (b && a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right)
       throw Error("overlapping names at " + [a.top, b.top]);
-    return boxes.map((box) => box.top);
+    return boxes.map((box) => [box.left, box.top]);
   };
   const before = code.getBoundingClientRect();
   try {
     const points = [point("a", 12), point("b", 31)];
     draw(points);
     const tops = labels();
-    if (tops.length !== 2 || overlay.querySelectorAll(".pb-pointer-link:not([hidden])").length !== 2)
-      throw Error("missing linked name");
+    if (tops.length !== 2) throw Error("missing name");
     draw(points.reverse());
     if (String(tops) !== String(labels())) throw Error("reordered labels");
     draw([point("b", 12), point("a", 31)]);
@@ -156,37 +146,24 @@ async function packedCode(zoom: number, contested = false) {
     const start = dot.getBoundingClientRect().left;
     for (let i = 0; i < 24; i++) {
       await frame();
-      if (String(tops) !== String(labels())) throw Error("unstable labels");
+      if (labels().length !== 2) throw Error("lost name while crossing");
     }
     const moved = dot.getBoundingClientRect().left > start + 20;
     if (moved === reduced) throw Error("unexpected movement");
     draw([point("b", 12)]);
-    if (labels("Leo").length !== 1 || overlay.querySelector('[data-name="Mira"]')) throw Error("peer remained");
+    if (labels().length !== 1 || overlay.querySelector('[data-name="Mira"]')) throw Error("peer remained");
     if (contested) {
-      // Five-digit numbers exhaust the spare gutter width. Only the name
-      // without a safe slot disappears, never its dot.
+      // Even if no text-free slot is available both names stay attached.
       for (const number of gutter.children) number.textContent = "12345";
-      draw([point("b", 12), point("a", 31)]);
-      if (
-        overlay.querySelectorAll(".pb-text-pointer").length !== 2 ||
-        overlay.querySelectorAll(".pb-pointer-name:not([hidden])").length !== 1 ||
-        overlay.querySelector(".pb-pointer-name:not([hidden])")?.textContent !== "Mira" ||
-        overlay.querySelector('[data-name="Leo"] .pb-pointer-link:not([hidden])')
-      )
-        throw Error("exhausted gutter");
+      draw([point("b", 12), point("a", 12)]);
+      await frame();
+      if (labels().length !== 2) throw Error("missing name at the same column");
     } else {
       draw([point("b", 12, 8)]);
       await frame();
-      if (
-        reduced &&
-        Math.abs(
-          labels()[0] +
-            overlay.querySelector(".pb-pointer-name")!.getBoundingClientRect().height / 2 -
-            point("b", 12, 8).edge.bottom,
-        ) >
-          5 * zoom
-      )
-        throw Error("wrong row");
+      labels();
+      const marker = overlay.querySelector(".pb-text-pointer")!.getBoundingClientRect();
+      if (reduced && Math.abs(marker.top - point("b", 12, 8).edge.bottom) > 1) throw Error("wrong row");
     }
     draw([]);
     return (
@@ -220,7 +197,7 @@ function clipped(zoom: number) {
       if (!offset) {
         if ((edge.top + edge.bottom) / 2 >= bounds.bottom || edge.bottom <= bounds.bottom)
           throw Error("fixture misses the edge");
-        if (document.querySelector(".pb-pointer-name,.pb-text-pointer,.pb-pointer-link,.pb-pointer-trail"))
+        if (document.querySelector(".pb-pointer-name,.pb-text-pointer,.pb-pointer-trail"))
           throw Error("orphaned marker at " + [(edge.top - bounds.top) / zoom, (edge.bottom - bounds.top) / zoom]);
       } else {
         const dot = layer.querySelector(".pb-text-pointer")?.getBoundingClientRect();
