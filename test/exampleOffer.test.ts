@@ -105,6 +105,64 @@ test("the offer while the dry run is read: a spinner, and Cancel installs nothin
   await act(async () => root.unmount());
 });
 
+test("the adapter flow installs before opening, keeps failures in the offer, retries the failed step, and can cancel", async () => {
+  const calls: string[] = [];
+  let installCount = 0;
+  let openCount = 0;
+  let closed = 0;
+  const { host, root, click } = await render(
+    h(ExampleOffer, {
+      name: "Beam",
+      pkg: "optimization",
+      adapter: {
+        install: async () => {
+          calls.push("install");
+          if (++installCount === 1) throw Error("offline");
+        },
+        open: async () => {
+          calls.push("open");
+          if (++openCount === 1) throw Error("not ready");
+        },
+      },
+      onClose: () => closed++,
+    }),
+  );
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  await click([...host.querySelectorAll(".dialog-actions button")][0]);
+  await settle();
+  assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Install failed: offline/);
+  assert.deepEqual(calls, ["install"]);
+  await click([...host.querySelectorAll(".dialog-actions button")][0]);
+  await settle();
+  assert.match(
+    host.querySelector('[role="alert"]')?.textContent ?? "",
+    /Installed, but the example could not open: not ready/,
+  );
+  assert.deepEqual(calls, ["install", "install", "open"]);
+  assert.equal(host.querySelector(".dialog-actions button")?.textContent, "Open example");
+  await click([...host.querySelectorAll(".dialog-actions button")][0]);
+  await settle();
+  assert.deepEqual(calls, ["install", "install", "open", "open"], "an open retry does not install twice");
+  assert.equal(closed, 1);
+  await act(async () => root.unmount());
+
+  const cancelled: string[] = [];
+  const c = await render(
+    h(ExampleOffer, {
+      name: "Beam",
+      pkg: "optimization",
+      adapter: {
+        install: async () => cancelled.push("install"),
+        open: async () => cancelled.push("open"),
+      },
+      onClose: () => cancelled.push("close"),
+    }),
+  );
+  await c.click([...c.host.querySelectorAll(".dialog-actions button")][1]);
+  assert.deepEqual(cancelled, ["close"], "Cancel never starts install or open");
+  await act(async () => c.root.unmount());
+});
+
 test("the banner: a package's example has its package after the name; one without has none", async () => {
   let { host, root } = await render(
     h(ExampleBanner, { name: "Beam sizing", pkg: "optimization 0.2.0", folder: "~/work", onCopy: () => {} }),

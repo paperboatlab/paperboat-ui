@@ -272,6 +272,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .offer-adds li { display: contents; }
 .offer-adds span { color: var(--text-muted); }
 .offer-wait { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); }
+.package-offer .offer-failure { display: block; margin-top: var(--space-2); color: var(--danger-text); }
 .dialog.package-offer.boxed { width: min(460px, 92vw); }  /* its keys beside the foot, on one line */
 .offer-adds.boxed {
   padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); display: grid;

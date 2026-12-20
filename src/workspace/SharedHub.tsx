@@ -1,8 +1,7 @@
 // One hub identity and one set of destinations across the gateway's mounted
 // apps. A page reports a location, never a name, colour or target URL.
 import { useEffect, useMemo, useState } from "react";
-import { PersonDisc } from "../people/PersonDisc.tsx";
-import { MenuKey } from "../menus/Menu.tsx";
+import { PeopleMenu } from "../people/PeopleMenu.tsx";
 import { hubView, type HubView, type SharedHub } from "./hubView.ts";
 export type { SharedHub } from "./hubView.ts";
 
@@ -51,27 +50,12 @@ export function useSharedHub(app: string | undefined, path: string | null) {
 }
 
 export function HubPeople({ hub, open }: { hub: SharedHub; open: (path: string) => void }) {
-  if (!hub.visible.length) return null;
-  return (
-    <MenuKey
-      menu="People"
-      label="People"
-      plain
-      className="key quiet"
-      align="end"
-      items={hub.entries.map(({ disc, path, place }) => ({
-        id: JSON.stringify([disc.id, path]),
-        label: disc.name,
-        mark: <PersonDisc {...disc} small />,
-        meta: place,
-        disabled: !path,
-        run: () => path && open(path),
-      }))}
-    >
-      {hub.visible.slice(0, 4).map((d) => (
-        <PersonDisc key={d.id} {...d} />
-      ))}
-      {hub.visible.length > 4 && "+" + (hub.visible.length - 4)}
-    </MenuKey>
-  );
+  const rows = hub.entries.map(({ disc, path, place }) => ({
+    key: JSON.stringify([disc.id, path, place]),
+    personId: disc.id ?? disc.name,
+    disc,
+    path,
+    place,
+  }));
+  return <PeopleMenu rows={rows} open={open} />;
 }

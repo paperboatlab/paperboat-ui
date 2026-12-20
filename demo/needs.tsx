@@ -7,6 +7,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { Key } from "../src/controls/Key.tsx";
 import { Select } from "../src/controls/Select.tsx";
 import { createRoot } from "react-dom/client";
+import { MakePackage } from "../src/packages/MakePackage.tsx";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
@@ -255,6 +256,53 @@ function Make({ as }: { as: string }) {
   );
 }
 
+function MakeSource() {
+  const [picked, setPicked] = useState<"hub" | "folder">("hub");
+  const root = picked === "hub" ? "/hubs/Pump study" : "/home/demo/work";
+  const paths = picked === "hub" ? ["models/tank.pss", "models/valve.pss"] : ["tank.pss"];
+  const hub = picked === "hub" ? "Pump study" : undefined;
+  const calls = {
+    make: async ({ name, files }: { name: string; files: string[] }) => ({
+      name,
+      folder: root + "/packages/" + name,
+      files: files.map((file) => ({
+        file: root + "/" + file,
+        kind: "subsystem-library",
+        label: "Subsystems",
+        by: "app simplicial",
+      })),
+      addons: files.map((file) => ({ kind: "subsystem-library", name: name + "/" + file, files: [root + "/" + file] })),
+    }),
+    install: async () => 1,
+    pack: async () => "packed",
+    openPackages: async () => {},
+  };
+  return (
+    <MakePackage
+      paths={paths}
+      root={root}
+      hub={hub}
+      source={
+        <Select
+          label="Source"
+          size="sm"
+          value={picked}
+          options={[
+            { value: "hub", label: "Pump study hub" },
+            { value: "folder", label: "A local folder" },
+          ]}
+          onChange={(v) => setPicked(v as "hub" | "folder")}
+        />
+      }
+      calls={calls}
+      show={() => 1}
+      pickFolder={async () => null}
+      folderKey="demo.make.folder"
+      onClose={() => {}}
+    />
+  );
+}
+
 function Demo() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
   useTheme(theme);
@@ -269,7 +317,7 @@ function Demo() {
         font: "var(--size-sm)/1.45 var(--font-sans)",
       }}
     >
-      {q.get("make") ? <Make as={q.get("make")!} /> : <Notices />}
+      {q.get("make") === "source" ? <MakeSource /> : q.get("make") ? <Make as={q.get("make")!} /> : <Notices />}
     </div>
   );
 }
