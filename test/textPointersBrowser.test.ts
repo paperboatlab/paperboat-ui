@@ -12,7 +12,7 @@ test("attached names clear wrapped text, larger runs and packed rows at differen
       await page.send("Emulation.setEmulatedMedia", {
         features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }],
       });
-      if (reduced) assert.equal(await page.ev("window.packedCode()"), true);
+
       for (const dense of [true, false]) {
         const result = await page.ev(`window.exercise(${dense ? 1.25 : 1},${dense})`);
         assert.deepEqual(result, {
@@ -28,3 +28,23 @@ test("attached names clear wrapped text, larger runs and packed rows at differen
     await page.close();
   }
 });
+
+for (const [fixture, title] of [
+  ["packedCode", "gutter names stay separate as two peers cross, reorder and leave"],
+  ["clipped", "a fully clipped dot loses its name and trail until it scrolls back"],
+]) {
+  test(title, { skip: NO_CHROMIUM }, async () => {
+    const page = await openChromium("peer-mouse", { width: 850, height: 620 });
+    try {
+      await page.navigate(await page.bundle("test/textPointers.page.ts"));
+      for (const reduced of [false, true]) {
+        await page.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }],
+        });
+        for (const zoom of [1, 1.25]) assert.equal(await page.ev(`window.${fixture}(${zoom})`), true);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+}

@@ -98,16 +98,17 @@ type Pointer = ReturnType<typeof marker> & {
   size: DOMRect;
 };
 
-function paint(p: Pointer) {
+function paint(p: Pointer, occupied: CursorRect[]) {
   const { dot, trail, label, motion: m, diameter } = p;
   dot.style.transform = `translate(${m.x - diameter / 2}px,${m.y}px)`;
   dot.style.opacity = String(m.opacity);
   const { area, slots, scale, size, link } = p;
   const x = area.left + m.x * scale;
   const y = area.top + (m.y + diameter / 2) * scale;
-  const place = !m.fadingOut && namePosition(slots, x, y, size.width, size.height, scale);
+  const place = !m.fadingOut && namePosition(slots, x, y, size.width, size.height, scale, occupied);
   label.hidden = link.hidden = !place;
   if (place) {
+    occupied.push({ ...place, right: place.left + size.width, bottom: place.top + size.height });
     label.style.transform = `translate(${(place.left - area.left) / scale}px,${(place.top - area.top) / scale}px)`;
     label.style.opacity = String(m.opacity);
     const dx = Math.max(place.left - x, Math.min(0, place.left + size.width - x));
@@ -133,6 +134,7 @@ export function textPointers(
   let scrollLeft = viewport.scrollLeft,
     scrollTop = viewport.scrollTop;
   const peers = new Map<string, Pointer>();
+  let ordered: Pointer[] = [];
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
   function measureName(
@@ -172,11 +174,11 @@ export function textPointers(
       } else {
         layer.parentElement?.append(label);
       }
-      slots = nameSlots(blocked, margin, y, size.width, size.height, scale);
+      slots = nameSlots(blocked, margin, y, size.width, size.height, scale, true);
       if (!slots.length) {
         label.classList.add("upright");
         size = label.getBoundingClientRect();
-        slots = nameSlots(blocked, margin, y, size.width, size.height, scale);
+        slots = nameSlots(blocked, margin, y, size.width, size.height, scale, true);
       }
     }
     return { slots, size };
@@ -185,9 +187,10 @@ export function textPointers(
   function tick() {
     frame = 0;
     const time = performance.now();
-    for (const p of peers.values()) {
+    const occupied: CursorRect[] = [];
+    for (const p of ordered) {
       p.motion = media.matches ? still(p.target, time) : advance(p.motion, p.target, time);
-      paint(p);
+      paint(p, occupied);
       if ((p.motion.x !== p.target.x || p.motion.opacity < 1 || p.motion.fadingOut) && !frame)
         frame = requestAnimationFrame(tick);
     }
@@ -200,6 +203,7 @@ export function textPointers(
         label.remove();
       }
       peers.clear();
+      ordered = [];
       return;
     }
     const active = new Set<string>();
@@ -218,6 +222,7 @@ export function textPointers(
     // lines in a long scrolled document.
     const scale = (layer as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || area.width / layer.offsetWidth;
     const time = performance.now();
+    const measuredRows = new Map<number, ReturnType<typeof nearby>>();
     for (const { id, name, color, pos, edge } of points) {
       const mid = (edge.top + edge.bottom) / 2;
       if (
@@ -235,12 +240,10 @@ export function textPointers(
         top: Math.max(bounds.top, mid - 200 * scale),
         bottom: Math.min(bounds.bottom, mid + 200 * scale),
       };
-      const { rows, complete } = nearby(
-        content,
-        local.top - 2 * scale,
-        local.bottom + 2 * scale,
-        (edge.bottom - edge.top) * 1.5,
-      );
+      const { rows, complete } =
+        measuredRows.get(mid) ??
+        nearby(content, local.top - 2 * scale, local.bottom + 2 * scale, (edge.bottom - edge.top) * 1.5);
+      measuredRows.set(mid, { rows, complete });
       let bottom = edge.bottom;
       let next = Infinity;
       for (const r of rows) {
@@ -248,6 +251,9 @@ export function textPointers(
         if (r.top > mid) next = Math.min(next, r.top);
       }
       const diameter = Math.max(3, Math.min(7, (next - bottom) / scale));
+      // The line may still be in view while its descenders put the entire
+      // marker beyond the clip. Discard its label and motion together.
+      if (bottom >= bounds.bottom || bottom + diameter * scale <= bounds.top) continue;
       const target = { x: (edge.left - area.left) / scale, y: (bottom - area.top) / scale, pos };
       const old = peers.get(id);
       const { dot, trail, label, link } = old ?? marker();
@@ -290,6 +296,8 @@ export function textPointers(
         p.label.remove();
         peers.delete(id);
       }
+    // Give each peer the same priority regardless of arrival order or x.
+    ordered = [...peers.keys()].sort().map((id) => peers.get(id)!);
     tick();
   };
 }

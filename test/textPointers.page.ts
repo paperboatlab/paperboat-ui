@@ -82,9 +82,10 @@ async function exercise(zoom: number, dense: boolean) {
   };
 }
 
-function packedCode() {
+async function packedCode(zoom: number) {
   const editor = document.createElement("div");
-  editor.style.cssText = "position:relative;display:flex;width:450px;overflow:clip;font:14px/20px monospace";
+  editor.style.cssText = "position:relative;display:flex;width:450px;overflow:clip;font:13px/20px monospace";
+  editor.style.zoom = String(zoom);
   const gutter = document.createElement("div");
   gutter.style.flex = "0 0 46px";
   const code = document.createElement("div");
@@ -101,21 +102,111 @@ function packedCode() {
   document.body.prepend(editor);
   const draw = textPointers(overlay, code, { viewport: editor, gutter: () => gutter.getBoundingClientRect().right });
   const range = document.createRange();
-  for (const index of [3, 8]) {
-    range.setStart(code.children[index].firstChild as Text, 31);
+  const point = (id: string, pos: number, row = 5) => {
+    range.setStart(code.children[row].firstChild as Text, pos);
     range.collapse(true);
-    const edge = range.getBoundingClientRect();
-    draw([{ id: "a", name: "Mira", color: "blue", pos: index, edge }]);
-    const badge = overlay.querySelector(".pb-pointer-name")?.getBoundingClientRect();
-    if (!badge?.width || !overlay.querySelector(".pb-pointer-link:not([hidden])")) throw Error("missing linked name");
-    range.selectNodeContents(gutter.children[index].firstChild as Text);
-    if (badge.left <= range.getBoundingClientRect().right || badge.right >= code.getBoundingClientRect().left)
-      throw Error("covers a line number or code");
-    if (Math.abs(badge.top + badge.height / 2 - edge.bottom) > 5) throw Error("does not follow the row");
+    return {
+      id,
+      name: id === "a" ? "Mira" : "Leo",
+      color: id === "a" ? "blue" : "red",
+      pos,
+      edge: range.getBoundingClientRect(),
+    };
+  };
+  const labels = () => {
+    const boxes = Array.from(overlay.querySelectorAll(".pb-pointer-name"))
+      .sort((a, b) => a.textContent!.localeCompare(b.textContent!))
+      .map((el) => el.getBoundingClientRect());
+    range.selectNodeContents(gutter.children[5].firstChild as Text);
+    for (const box of boxes) {
+      if (
+        !box.width ||
+        box.left <= range.getBoundingClientRect().right ||
+        box.right >= code.getBoundingClientRect().left
+      )
+        throw Error("missing name or overlap with a line number or code");
+    }
+    const [a, b] = boxes;
+    if (b && a.top < b.bottom && b.top < a.bottom && a.left < b.right && b.left < a.right)
+      throw Error("overlapping names at " + [a.top, b.top]);
+    return boxes.map((box) => box.top);
+  };
+  const before = code.getBoundingClientRect();
+  try {
+    const points = [point("a", 12), point("b", 31)];
+    draw(points);
+    const tops = labels();
+    if (tops.length !== 2 || overlay.querySelectorAll(".pb-pointer-link:not([hidden])").length !== 2)
+      throw Error("missing linked name");
+    draw(points.reverse());
+    if (String(tops) !== String(labels())) throw Error("reordered labels");
+    draw([point("b", 12), point("a", 31)]);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dot = overlay.querySelector('.pb-text-pointer[data-name="Mira"]')!;
+    const start = dot.getBoundingClientRect().left;
+    for (let i = 0; i < 24; i++) {
+      await frame();
+      if (String(tops) !== String(labels())) throw Error("unstable labels");
+    }
+    const moved = dot.getBoundingClientRect().left > start + 20;
+    if (moved === reduced) throw Error("unexpected movement");
+    draw([point("b", 12)]);
+    if (labels().length !== 1 || overlay.querySelector('[data-name="Mira"]')) throw Error("peer remained");
+    draw([point("b", 12, 8)]);
+    await frame();
+    if (
+      reduced &&
+      Math.abs(
+        labels()[0] +
+          overlay.querySelector(".pb-pointer-name")!.getBoundingClientRect().height / 2 -
+          point("b", 12, 8).edge.bottom,
+      ) >
+        5 * zoom
+    )
+      throw Error("wrong row");
+    draw([]);
+    return (
+      !overlay.childElementCount &&
+      code.getBoundingClientRect().height === before.height &&
+      code.getBoundingClientRect().width === before.width
+    );
+  } finally {
+    draw([]);
+    editor.remove();
   }
-  draw([]);
-  editor.remove();
-  return true;
 }
 
-Object.assign(window, { exercise, packedCode });
+function clipped(zoom: number) {
+  viewport.style.zoom = String(zoom);
+  const row = document.createElement("p");
+  row.style.cssText = "margin:0;padding:367px 0 140px;font:14px/20px monospace";
+  row.textContent = "glowing";
+  content.replaceChildren(row);
+  const range = document.createRange();
+  range.setStart(row.firstChild as Text, 2);
+  range.collapse(true);
+  try {
+    for (const offset of [32, 0, 32]) {
+      viewport.scrollTop = offset;
+      const bounds = viewport.getBoundingClientRect();
+      const caret = range.getBoundingClientRect();
+      // Pin the case to 369–385 even on systems with different font metrics.
+      const edge = offset ? caret : new DOMRect(caret.left, bounds.top + 369 * zoom, 0, 16 * zoom);
+      render([{ id: "a", name: "Mira", color: "blue", pos: 2, edge }]);
+      if (!offset) {
+        if ((edge.top + edge.bottom) / 2 >= bounds.bottom || edge.bottom <= bounds.bottom)
+          throw Error("fixture misses the edge");
+        if (document.querySelector(".pb-pointer-name,.pb-text-pointer,.pb-pointer-link,.pb-pointer-trail"))
+          throw Error("orphaned marker at " + [(edge.top - bounds.top) / zoom, (edge.bottom - bounds.top) / zoom]);
+      } else {
+        const dot = layer.querySelector(".pb-text-pointer")?.getBoundingClientRect();
+        if (!dot || Math.abs(dot.top - edge.bottom) > 1 || !document.querySelector(".pb-pointer-name:not([hidden])"))
+          throw Error("did not return");
+      }
+    }
+    return true;
+  } finally {
+    render([]);
+  }
+}
+Object.assign(window, { exercise, packedCode, clipped });
