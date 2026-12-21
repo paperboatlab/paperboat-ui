@@ -157,6 +157,7 @@ export function ConnectHub({
   );
 }
 
+ * For a hub on this computer or a cloud one: a remote hub has no pane here.
 /** `sync`: only when Paperboat itself syncs the hub; a folder another app syncs has no switch. */
 export type HubSettingsValues = { author: string; keep: "90d" | "1y" | "always"; ignore: string; sync?: boolean };
 
@@ -190,8 +191,7 @@ export function HubSettings({
     setAuthor(values.author);
     setIgnore(values.ignore);
   }, [values.author, values.ignore]);
-  const cloud = hub.place !== "local" && hub.place !== "remote";
-  const remote = hub.place === "remote";
+  const cloud = hub.place !== "local";
   const row = (label: string, hint: string, control: ReactNode, cmd: string) => (
     <div className="set-row">
       <div className="sl">
@@ -236,32 +236,22 @@ export function HubSettings({
         )}
       </section>
       <section className="settings-section">
-        <h3>Where it lives</h3>
+        <h3>Location</h3>
         {row(
-          remote ? "Location" : "Folder",
-          remote
-            ? "Hosted on a remote Paperboat hub server"
-            : cloud
-              ? values.sync === undefined
-                ? `In ${PLACE_NAMES[hub.place]}: its app on this computer keeps it in sync`
-                : `In ${PLACE_NAMES[hub.place]}${account ? `, as ${account}` : ""}`
-              : "On this computer",
+          "Folder",
+          cloud
+            ? values.sync === undefined
+              ? `In ${PLACE_NAMES[hub.place]}: its app on this computer keeps it in sync`
+              : `In ${PLACE_NAMES[hub.place]}${account ? `, as ${account}` : ""}`
+            : "On this computer",
           <>
-            <span className="well wide" title={hub.address || hub.path}>
-              {remote ? (
-                <Icon name="hub" size={14} />
-              ) : cloud ? (
-                <Icon name="cloud" size={14} />
-              ) : (
-                <Icon name="folder" size={14} />
-              )}
-              <span>{`\u200e${remote ? hub.address || hub.path : hub.path}`}</span>
+            <span className="well wide" title={hub.path}>
+              {cloud ? <Icon name="cloud" size={14} /> : <Icon name="folder" size={14} />}
+              <span>{`\u200e${hub.path}`}</span>
             </span>
-            {!remote && (
-              <Key size="sm" onClick={onMove}>
-                Move…
-              </Key>
-            )}
+            <Key size="sm" onClick={onMove}>
+              Move…
+            </Key>
           </>,
           `hub move ${hub.name} <folder>`,
         )}
