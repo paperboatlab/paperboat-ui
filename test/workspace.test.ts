@@ -89,6 +89,19 @@ test("Open recent: folders and hubs newest first, the app's files, Clear recent"
   );
 });
 
+test("a hub is the hub glyph in Open recent and in the File menu; a folder keeps its folder", () => {
+  const icons = recentMenu(
+    recentFor(store, "simplicial"),
+    () => {},
+    () => {},
+  ).flatMap((e) => (e !== "-" && "label" in e && e.icon ? [[e.label, e.icon]] : []));
+  assert.deepEqual(icons.slice(0, 2), [
+    ["p", "folder"],
+    ["lab", "hub"],
+  ]);
+  assert.equal(menu().find((c) => c.id === "file.connect")?.icon, "hub");
+});
+
 test("how long ago, in words", () => {
   const now = 1_764_150_000;
   assert.equal(when(now - 10, now), "now");
