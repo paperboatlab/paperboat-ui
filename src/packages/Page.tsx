@@ -122,8 +122,9 @@ export function PackageRow({
               }
             >
               {e.kind === "step" && <Spinner size={12} />}
-              {(e.kind === "app" || e.kind === "hub") && <AppIcon app={e.app!} size={18} />}
-              {e.text}
+              {e.kind === "app" && <AppIcon app={e.app!} size={18} />}
+              {e.kind === "hub" && <Icon name="hub" size={14} className="pp-hub-glyph" />}
+              <span className="pp-end-text">{e.text}</span>
             </span>
           )}
     </div>
@@ -189,12 +190,13 @@ export function ComesWithBadge({ pinnedBy }: { pinnedBy: PinnedBy }) {
   );
 }
 
-/** "From hub Pump study", with the hub app's icon: a package that lives in a hub, installed when the hub opened. */
+/** "From hub Pump study", with the hub glyph: a package that lives in a hub, installed when the hub opened. A long hub
+ *  name ends in an ellipsis (the whole name is the title). */
 export function FromHubBadge({ hub }: { hub: FromHub }) {
   return (
     <span className="tag pp-badge" title={`It lives in the hub ${hub.name}: it updates with the hub`}>
-      <AppIcon app="malachite" size={18} />
-      From hub {hub.name}
+      <Icon name="hub" size={12} className="pp-hub-glyph" />
+      <span className="pp-badge-text">From hub {hub.name}</span>
     </span>
   );
 }
