@@ -140,11 +140,11 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
     id: "r1",
     name: "lab-cluster",
     place: "remote",
-    path: "hub.paperboat.dev:4100/tank-lab",
-    address: "hub.paperboat.dev:4100",
+    path: "hub.example.org:4100/tank-lab",
+    address: "hub.example.org:4100",
     remoteStatus: "available",
   };
-  assert.equal(hubWhere(remote), "Remote · hub.paperboat.dev:4100");
+  assert.equal(hubWhere(remote), "Remote · hub.example.org:4100");
   assert.equal(hubStatus(remote), null);
   assert.deepEqual(hubStatus({ ...remote, remoteStatus: "connecting" }), { text: "connecting", busy: true });
   assert.deepEqual(hubStatus({ ...remote, remoteStatus: "unavailable" }), { text: "unavailable", bad: true });
@@ -180,11 +180,11 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
     connected: true,
     kind: "remote",
     name: "lab-cluster",
-    address: "hub.paperboat.dev:4100",
+    address: "hub.example.org:4100",
     status: "connecting",
     missing: false,
-    label: "lab-cluster · hub.paperboat.dev:4100 · connecting",
-    title: "lab-cluster · hub.paperboat.dev:4100 · connecting",
+    label: "lab-cluster · hub.example.org:4100 · connecting",
+    title: "lab-cluster · hub.example.org:4100 · connecting",
   });
   assert.equal(recentHubPlaceLabel({ id: "1", name: "tank-lab", place: "local" }), "local");
   assert.equal(

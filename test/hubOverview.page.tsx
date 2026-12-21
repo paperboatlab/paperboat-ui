@@ -17,7 +17,7 @@ const RECENT_HUBS: RecentHubItem[] = [
     id: "r1",
     name: "lab-cluster",
     place: "remote",
-    address: "hub.paperboat.dev:4100",
+    address: "hub.example.org:4100",
     lastConnectedLabel: "yesterday",
   },
 ];
@@ -26,8 +26,8 @@ const REMOTE_HUB: Hub = {
   id: "r1",
   name: "lab-cluster",
   place: "remote",
-  path: "very-long-remote-cluster.internal.paperboatlab.org:8443",
-  address: "very-long-remote-cluster.internal.paperboatlab.org:8443",
+  path: "very-long-remote-cluster.internal.example.org:8443",
+  address: "very-long-remote-cluster.internal.example.org:8443",
   remoteStatus: "connecting",
 };
 
