@@ -6,7 +6,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { shortWhen } from "../values/when.ts";
-import { describeHubButton, recentHubPlaceLabel, type Hub, type RecentHubItem } from "./hubModel.ts";
+import { describeHubButton, MISSING_FOLDER, recentHubPlaceLabel, type Hub, type RecentHubItem } from "./hubModel.ts";
 
 /** Props for HubButton. */
 export type HubButtonProps = {
@@ -77,19 +77,6 @@ export function HubButton({
     }
   }, [blocked]);
 
-  useEffect(() => {
-    if (!showPeek) return;
-    const onDocKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      setSuppressed(true);
-      setPeekOpen(false);
-    };
-    document.addEventListener("keydown", onDocKeyDown, true);
-    return () => document.removeEventListener("keydown", onDocKeyDown, true);
-  }, [showPeek]);
-
   useLayoutEffect(() => {
     const el = peekRef.current;
     if (!showPeek || !el) return;
@@ -132,6 +119,8 @@ export function HubButton({
     }
   };
 
+  // Escape is the peek's only while the focus is in the pill or its peek (a key goes to the focused element and
+  // bubbles up to here); with the focus elsewhere it is the page's, whatever the pointer rests on.
   const handleKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
     if (e.key === "Escape" && showPeek) {
       e.preventDefault();
@@ -187,7 +176,7 @@ export function HubButton({
                 <span className="pb-hub-pill-divider" aria-hidden="true" />
                 <span className="pb-hub-pill-status is-missing">
                   <Icon name="warning" size={12} />
-                  <span>missing</span>
+                  <span>{MISSING_FOLDER}</span>
                 </span>
               </>
             )}

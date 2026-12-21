@@ -85,17 +85,18 @@ test(
     assert.equal(narrow.addressTruncated, true, "remote address truncates with ellipsis");
     assert.equal(narrow.statusVisible, true, "remote status stays visible");
 
-    // Hover opens peek, Escape closes it
+    // Hover opens peek; with the focus in the pill, Escape closes it
     const box = await page.ev<{ x: number; y: number; w: number; h: number }>(`(() => {
     const r = document.querySelector("#pill-wide .pb-hub-pill").getBoundingClientRect();
     return { x: r.x, y: r.y, w: r.width, h: r.height };
   })()`);
     await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x + box.w / 2, y: box.y + box.h / 2 });
     assert.equal(await page.until('!!document.querySelector("#pill-wide .pb-hub-peek")'), true, "hover opens peek");
+    await page.ev('document.querySelector("#pill-wide .pb-hub-pill").focus()');
     await page.key("Escape");
     assert.equal(await page.ev('!!document.querySelector("#pill-wide .pb-hub-peek")'), false, "Escape closes peek");
 
-    // Local missing hub pill keeps local label and renders warning indicator
+    // Local missing hub pill keeps local label and renders warning indicator, with the well's words
     const missingLocal = await page.ev<{ name: string; place: string; status: string; hasClass: boolean }>(`(() => {
     const pill = document.querySelector("#pill-local-missing .pb-hub-pill");
     return {
@@ -105,7 +106,25 @@ test(
       hasClass: pill.classList.contains("is-missing"),
     };
   })()`);
-    assert.deepEqual(missingLocal, { name: "old-rig", place: "local", status: "missing", hasClass: true });
+    assert.deepEqual(missingLocal, {
+      name: "old-rig",
+      place: "local",
+      status: "can't find the folder",
+      hasClass: true,
+    });
+
+    // the warning glyph is in ink (icons.toml: red is only for what failed); the words keep the danger text
+    const colours = await page.ev<{ glyph: string; ink: string; words: string }>(`(() => {
+    const pill = document.querySelector("#pill-local-missing .pb-hub-pill");
+    const colour = (el) => getComputedStyle(el).color;
+    return {
+      glyph: colour(pill.querySelector(".pb-hub-pill-status.is-missing .pb-icon")),
+      ink: colour(pill),
+      words: colour(pill.querySelector(".pb-hub-pill-status.is-missing > span")),
+    };
+  })()`);
+    assert.equal(colours.glyph, colours.ink, "the warning glyph is drawn in ink");
+    assert.notEqual(colours.glyph, colours.words, "not in the red of the words beside it");
 
     // Clicking pill opens Hub Manager dialog, closing it via Escape returns focus without popping the peek
     await page.click(box.x + box.w / 2, box.y + box.h / 2);
@@ -120,3 +139,92 @@ test(
     assert.equal(afterClose.peekShown, false, "peek stays suppressed after Hub Manager closes");
   },
 );
+
+test(
+  "HubButton shrinks a 60-character name with an ellipsis in a 220px slot, local and remote, and keeps the rest whole",
+  options,
+  async () => {
+    await page.resize(1024, 760);
+    await page.navigate(`${url}?theme=light`);
+    await page.until('!!document.querySelector("#pill-long-remote .pb-hub-pill")');
+    await page.ev("document.fonts.ready.then(() => true)");
+
+    for (const [slot, kind] of [
+      ["#pill-long-local", "local"],
+      ["#pill-long-missing", "local, folder missing"],
+      ["#pill-long-remote", "remote"],
+    ]) {
+      const m = await page.ev<{
+        name: string;
+        slotWidth: number;
+        pillWidth: number;
+        spill: number;
+        ellipsis: string;
+        truncated: boolean;
+        title: string;
+        label: string;
+        restClipped: number;
+        restShown: number;
+      }>(`(() => {
+      const pill = document.querySelector(${JSON.stringify(`${slot} .pb-hub-pill`)});
+      const slot = pill.closest("div");
+      const name = pill.querySelector(".pb-hub-pill-name");
+      const box = getComputedStyle(pill);
+      const inner = pill.getBoundingClientRect().right - parseFloat(box.paddingRight) - parseFloat(box.borderRightWidth);
+      const rest = [...pill.children].filter((el) => el !== name && !el.matches(".pb-hub-pill-address, .pb-hub-pill-divider, .pb-hub-pill-sep, .pb-hub-pill-icon"));
+      return {
+        name: name.textContent,
+        slotWidth: slot.getBoundingClientRect().width,
+        pillWidth: pill.getBoundingClientRect().width,
+        // how far the pill's last part runs past the pill's inner edge
+        spill: Math.max(...[...pill.children].map((el) => el.getBoundingClientRect().right)) - inner,
+        ellipsis: getComputedStyle(name).textOverflow,
+        truncated: name.scrollWidth > name.clientWidth,
+        title: pill.title,
+        label: pill.getAttribute("aria-label"),
+        // the place and the status keep their words whole, and are seen
+        restClipped: rest.filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+        restShown: rest.filter((el) => el.getBoundingClientRect().right <= inner + 0.5 && el.getBoundingClientRect().width > 0).length,
+      };
+    })()`);
+      assert.equal(m.name.length, 60, `${kind}: the name is 60 characters`);
+      assert.ok(
+        m.pillWidth <= m.slotWidth + 0.5,
+        `${kind}: the pill (${m.pillWidth}px) stays in its ${m.slotWidth}px slot`,
+      );
+      assert.ok(m.spill <= 0.5, `${kind}: nothing runs past the pill's edge (${m.spill}px past)`);
+      assert.equal(m.ellipsis, "ellipsis", `${kind}: the name ends in an ellipsis`);
+      assert.equal(m.truncated, true, `${kind}: the name is cut`);
+      assert.ok(m.title.includes(m.name), `${kind}: the whole name stays in the title`);
+      assert.ok((m.label ?? "").includes(m.name), `${kind}: the whole name stays in the aria-label`);
+      assert.equal(m.restClipped, 0, `${kind}: the place and status are not cut`);
+      assert.ok(m.restShown >= 1, `${kind}: the place or status is seen inside the pill`);
+    }
+  },
+);
+
+test("HubButton leaves Escape to the page unless the focus is in the pill or its peek", options, async () => {
+  await page.resize(1024, 760);
+  await page.navigate(`${url}?theme=light`);
+  await page.until('!!document.querySelector("#pill-wide .pb-hub-pill")');
+  const box = await page.ev<{ x: number; y: number }>(`(() => {
+    const r = document.querySelector("#pill-wide .pb-hub-pill").getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+  const peek = '!!document.querySelector("#pill-wide .pb-hub-peek")';
+  const escapes = () => page.ev<string>('document.getElementById("elsewhere").dataset.escapes');
+
+  // the peek is open from the pointer resting on the pill, the focus is in an input elsewhere
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
+  assert.equal(await page.until(peek), true, "hover opens the peek");
+  await page.ev('document.getElementById("elsewhere").focus()');
+  await page.key("Escape");
+  assert.equal(await escapes(), "1", "the one Escape reached the input");
+  assert.equal(await page.ev(peek), true, "the peek is not the focus's to close: it stays while the pointer rests");
+
+  // with the focus in the pill, Escape is the peek's: it closes, and the input does not hear it
+  await page.ev('document.querySelector("#pill-wide .pb-hub-pill").focus()');
+  await page.key("Escape");
+  assert.equal(await page.ev(peek), false, "Escape closes the peek when the focus is in the pill");
+  assert.equal(await escapes(), "1", "an Escape the peek took is not also the page's");
+});

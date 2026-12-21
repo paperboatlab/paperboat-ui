@@ -41,9 +41,12 @@ export type Hub = {
 /** Where a hub lives, in one line: "Local · ~/hubs/tank-lab", "Remote · lab.local:4100". */
 export const hubWhere = (h: Hub) => `${PLACE_NAMES[h.place]} · ${h.place === "remote" ? h.address || h.path : h.path}`;
 
+/** What a hub whose folder is gone says, in the bar's well and in the top-bar pill. */
+export const MISSING_FOLDER = "can't find the folder";
+
 /** What the bar says after the hub's name: nothing when all is well (synced/available is in the menu or pill). */
 export function hubStatus(h: Hub): { text: string; bad?: boolean; busy?: boolean } | null {
-  if (h.missing) return { text: "can't find the folder", bad: true };
+  if (h.missing) return { text: MISSING_FOLDER, bad: true };
   if (h.conflicts) return { text: h.conflicts === 1 ? "1 conflict copy" : `${h.conflicts} conflict copies`, bad: true };
   if (h.place === "remote") {
     switch (h.remoteStatus) {
@@ -136,7 +139,7 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
   const placeLabel = hub.place === "local" ? "local" : PLACE_NAMES[hub.place];
   const label = `${hub.name} · ${placeLabel}`;
   const baseTitle = hub.path ? `${hub.name} · ${placeLabel} (${hub.path})` : label;
-  const title = isMissing ? `${baseTitle} · folder missing` : baseTitle;
+  const title = isMissing ? `${baseTitle} · ${MISSING_FOLDER}` : baseTitle;
   return {
     connected: true,
     kind: "local",

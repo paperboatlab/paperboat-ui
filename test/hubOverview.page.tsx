@@ -31,9 +31,15 @@ const REMOTE_HUB: Hub = {
   remoteStatus: "connecting",
 };
 
+// 60 characters: longer than any slot the bar gives the pill
+const LONG_NAME = "thermal-rig-pump-characterisation-campaign-winter-2026-bravo";
+const LONG_LOCAL: Hub = { id: "l3", name: LONG_NAME, place: "local", path: "~/hubs/thermal-rig" };
+const LONG_REMOTE: Hub = { ...REMOTE_HUB, id: "r3", name: LONG_NAME };
+
 function Page() {
   useTheme(theme);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [escapes, setEscapes] = useState(0);
   return (
     <div
       style={{
@@ -67,9 +73,25 @@ function Page() {
       <div id="pill-local-missing">
         <HubButton hub={{ id: "l2", name: "old-rig", place: "local", path: "~/hubs/old-rig" }} missing />
       </div>
-      <div id="pill-narrow" style={{ width: 220, minWidth: 0 }}>
+      {/* room for the name and the status but not the address: 231px is all of them with the address gone */}
+      <div id="pill-narrow" style={{ width: 240, minWidth: 0 }}>
         <HubButton hub={REMOTE_HUB} recentHubs={RECENT_HUBS} />
       </div>
+      <div id="pill-long-local" style={{ width: 220, minWidth: 0 }}>
+        <HubButton hub={LONG_LOCAL} />
+      </div>
+      <div id="pill-long-missing" style={{ width: 220, minWidth: 0 }}>
+        <HubButton hub={LONG_LOCAL} missing />
+      </div>
+      <div id="pill-long-remote" style={{ width: 220, minWidth: 0 }}>
+        <HubButton hub={LONG_REMOTE} />
+      </div>
+      <input
+        id="elsewhere"
+        aria-label="Elsewhere"
+        data-escapes={escapes}
+        onKeyDown={(e) => e.key === "Escape" && setEscapes((n) => n + 1)}
+      />
       <HubOverview
         counts={{ notes: 18, models: 0, runs: 7, media: 3, others: 2 }}
         now={new Date("2026-12-21T16:00:00Z")}

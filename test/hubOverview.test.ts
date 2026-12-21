@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
+import { hubStatus } from "../src/hub/hubModel.ts";
 import {
   computePieSlices,
   disambiguateRecentPaths,
@@ -206,10 +207,8 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   assert.ok(m.host.querySelector(".pb-hub-peek"), "focus opens Recently connected hubs peek");
   assert.match(m.host.querySelector(".pb-hub-peek-head")?.textContent ?? "", /Recently connected hubs/);
 
-  // Escape closes and suppresses peek
-  await act(async () =>
-    document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-  );
+  // Escape in the pill closes and suppresses peek
+  await act(async () => btn().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   assert.equal(m.host.querySelector(".pb-hub-peek"), null);
 
   // Blur resets suppression, then focus re-opens, then click suppresses
@@ -237,14 +236,16 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   assert.equal(btn().textContent, "tank-lab·local");
   assert.equal(btn().classList.contains("is-missing"), false);
 
-  await m.render(
-    h(HubButton, { hub: { id: "1", name: "old-rig", place: "local", path: "~/hubs/old-rig" }, missing: true }),
-  );
+  const oldRig = { id: "1", name: "old-rig", place: "local" as const, path: "~/hubs/old-rig" };
+  await m.render(h(HubButton, { hub: oldRig, missing: true }));
   assert.equal(btn().classList.contains("is-missing"), true);
   assert.equal(btn().querySelector(".pb-hub-pill-name")?.textContent, "old-rig");
   assert.equal(btn().querySelector(".pb-hub-pill-place")?.textContent, "local");
-  assert.equal(btn().querySelector(".pb-hub-pill-status.is-missing")?.textContent, "missing");
-  assert.match(btn().getAttribute("title") ?? "", /folder missing/);
+  // the pill says it in the well's words
+  const words = hubStatus({ ...oldRig, missing: true })?.text;
+  assert.equal(words, "can't find the folder");
+  assert.equal(btn().querySelector(".pb-hub-pill-status.is-missing")?.textContent, words);
+  assert.ok((btn().getAttribute("title") ?? "").endsWith(` · ${words}`));
 
   // Focus-triggered peek stays suppressed when Hub Manager dialog closes and returns focus to HubButton
   await m.render(h("div", null, h(HubButton, { hub: null, recentHubs, managerOpen: false })));
@@ -303,5 +304,41 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
     }),
   );
   assert.ok(btn().querySelector(".spinner"));
+  await m.unmount();
+});
+
+test("HubButton leaves Escape to the page unless the focus is in the pill or its peek", async () => {
+  const recentHubs = [{ id: "1", name: "tank-lab", place: "local" as const, path: "~/hubs/tank-lab" }];
+  const m = await mount(
+    h("div", null, h(HubButton, { hub: null, recentHubs }), h("input", { id: "elsewhere", "aria-label": "Elsewhere" })),
+  );
+  const wrap = () => m.host.querySelector<HTMLElement>(".pb-hub-pill-wrap")!;
+  const peekShown = () => !!m.host.querySelector(".pb-hub-peek");
+  const heard: KeyboardEvent[] = [];
+  const hear = (e: Event) => heard.push(e as KeyboardEvent);
+  document.addEventListener("keydown", hear);
+  const pressEscape = async (from: Element) => {
+    const e = new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    await act(async () => from.dispatchEvent(e));
+    return e;
+  };
+
+  // the pointer rests on the pill: the peek is open, and the focus is in an input elsewhere
+  await act(async () =>
+    wrap().dispatchEvent(new dom.window.MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body })),
+  );
+  assert.equal(peekShown(), true, "hover opens the peek");
+  const away = await pressEscape(m.host.querySelector("#elsewhere")!);
+  assert.equal(heard.length, 1, "the page heard the Escape");
+  assert.equal(away.defaultPrevented, false, "and it was left as it was");
+  assert.equal(peekShown(), true, "the peek is not the focus's to close");
+
+  // the focus in the pill: the peek takes the Escape
+  const inside = await pressEscape(m.host.querySelector(".pb-hub-pill")!);
+  assert.equal(peekShown(), false, "Escape closes the peek");
+  assert.equal(inside.defaultPrevented, true, "the peek took it");
+  assert.equal(heard.length, 1, "and the page did not hear it");
+
+  document.removeEventListener("keydown", hear);
   await m.unmount();
 });

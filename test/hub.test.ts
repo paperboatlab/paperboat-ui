@@ -173,7 +173,7 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
       placeLabel: "local",
       missing: true,
       label: "old-rig · local",
-      title: "old-rig · local (~/hubs/old-rig) · folder missing",
+      title: "old-rig · local (~/hubs/old-rig) · can't find the folder",
     },
   );
   assert.deepEqual(describeHubButton({ ...remote, remoteStatus: "connecting" }), {
