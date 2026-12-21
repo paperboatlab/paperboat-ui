@@ -62,6 +62,7 @@ test("a package from a hub: its row ends with the hub glyph and the hub's name, 
   const glyph = end.querySelector("svg");
   assert.ok(drawn(glyph, "hub"), "the hub glyph");
   assert.ok(!glyph!.classList.contains("hub-mark"), "in ink: the text's colour, not Malachite's");
+  assert.equal(glyph!.getAttribute("width"), "16", "the size the kit draws (.pb-icon is 16 px), not one it overrides");
   assert.equal(end.getAttribute("title"), "From hub Pump study: it updates with the hub");
   await m.done();
 });
@@ -92,5 +93,59 @@ test("a package that belongs to the Malachite app keeps the Malachite tile, in i
   tile = m.host.querySelector<HTMLImageElement>(".pp-badge img");
   assert.match(tile?.src ?? "", /marks\/malachite\/rest\.webp$/);
   assert.ok(!m.host.querySelector(".pp-badge svg"));
+  await m.done();
+});
+
+test("a hub package that Malachite also pins: its row and head show Malachite, not the hub (as before)", async () => {
+  const both = pkg("notes-kit", {
+    fromHub: { id: "h1", name: "Pump study" },
+    pinnedBy: { app: "malachite", label: "Malachite" },
+  });
+  let m = await mount(PackageRow, { pkg: both });
+  const end = m.host.querySelector(".pp-end")!;
+  assert.ok(end.classList.contains("app"), "the row's end is the app's");
+  assert.ok(end.querySelector("img"), "with its tile");
+  assert.ok(!end.querySelector("svg"), "no hub glyph");
+  assert.equal(end.textContent, "with Malachite");
+  await m.done();
+  m = await mount(PackageHead, { pkg: both });
+  assert.equal(m.host.querySelector(".pp-badge")?.textContent, "Comes with Malachite");
+  assert.equal(m.host.querySelectorAll(".pp-badge").length, 1, "the From hub badge is not shown beside it");
+  await m.done();
+});
+
+test("a hub package with an update: the row still shows the hub, the head the new version and the From hub badge", async () => {
+  const updating = pkg("mytools", { fromHub: { id: "h1", name: "Pump study" }, update: "0.4.0" });
+  let m = await mount(PackageRow, { pkg: updating });
+  const end = m.host.querySelector(".pp-end")!;
+  assert.ok(end.classList.contains("hub"));
+  assert.ok(drawn(end.querySelector("svg"), "hub"));
+  assert.ok(!m.host.textContent!.includes("→"), "no arrow in the row");
+  await m.done();
+  m = await mount(PackageHead, { pkg: updating });
+  assert.equal(m.host.querySelector(".pp-newer")?.textContent, "→ 0.4.0");
+  assert.ok(drawn(m.host.querySelector(".pp-badge svg"), "hub"));
+  await m.done();
+});
+
+test("only a row that draws its own end takes the shared layout; an app's own end is left as it was", async () => {
+  const hubbed = pkg("mytools", { fromHub: { id: "h1", name: "Pump study" } });
+  let m = await mount(PackageRow, { pkg: hubbed });
+  assert.ok(m.host.querySelector(".pp-row")!.classList.contains("has-end"), "its own end");
+  await m.done();
+  m = await mount(PackageRow, { pkg: hubbed, end: h("span", { className: "pp-end" }, "waiting") });
+  assert.ok(!m.host.querySelector(".pp-row")!.classList.contains("has-end"), "the app's end");
+  await m.done();
+  m = await mount(PackageRow, { pkg: pkg("plain") });
+  assert.ok(!m.host.querySelector(".pp-row")!.classList.contains("has-end"), "no end at all");
+  await m.done();
+});
+
+test("only the From hub badge may be cut to its head: a Comes with badge is never", async () => {
+  let m = await mount(FromHubBadge, { hub: { id: "h1", name: "Pump study" } });
+  assert.ok(m.host.querySelector(".pp-badge")!.classList.contains("pp-hub-badge"));
+  await m.done();
+  m = await mount(ComesWithBadge, { pinnedBy: { app: "malachite", label: "Malachite" } });
+  assert.ok(!m.host.querySelector(".pp-badge")!.classList.contains("pp-hub-badge"));
   await m.done();
 });

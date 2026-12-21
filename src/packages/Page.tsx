@@ -95,7 +95,7 @@ export function PackageRow({
   };
   return (
     <div
-      className={`pp-row${absent ? " absent" : ""}${e?.kind === "waiting" ? " waiting" : ""}`}
+      className={`pp-row${absent ? " absent" : ""}${e?.kind === "waiting" ? " waiting" : ""}${end === undefined && e ? " has-end" : ""}`}
       role="option"
       aria-selected={!!selected}
       tabIndex={0}
@@ -123,7 +123,7 @@ export function PackageRow({
             >
               {e.kind === "step" && <Spinner size={12} />}
               {e.kind === "app" && <AppIcon app={e.app!} size={18} />}
-              {e.kind === "hub" && <Icon name="hub" size={14} className="pp-hub-glyph" />}
+              {e.kind === "hub" && <Icon name="hub" size={16} className="pp-hub-glyph" />}
               <span className="pp-end-text">{e.text}</span>
             </span>
           )}
@@ -194,7 +194,7 @@ export function ComesWithBadge({ pinnedBy }: { pinnedBy: PinnedBy }) {
  *  name ends in an ellipsis (the whole name is the title). */
 export function FromHubBadge({ hub }: { hub: FromHub }) {
   return (
-    <span className="tag pp-badge" title={`It lives in the hub ${hub.name}: it updates with the hub`}>
+    <span className="tag pp-badge pp-hub-badge" title={`It lives in the hub ${hub.name}: it updates with the hub`}>
       <Icon name="hub" size={12} className="pp-hub-glyph" />
       <span className="pp-badge-text">From hub {hub.name}</span>
     </span>
