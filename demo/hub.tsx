@@ -102,6 +102,19 @@ const OVERVIEW_RECENT: HubRecentModification[] = [
   { path: "models/tank-rig.mo", modifiedAt: new Date("2026-12-19T11:20:00Z") },
   { path: "media/valve-diagram.png", modifiedAt: new Date("2026-12-18T09:05:00Z") },
 ];
+// as an app may hand them over: oldest first, and one file twice. The card lists each file once at its latest
+// change, the newest first.
+const OVERVIEW_RECENT_RAW: HubRecentModification[] = [
+  { path: "notes/overview.md", modifiedAt: new Date("2026-12-17T08:00:00Z") },
+  ...[...OVERVIEW_RECENT].reverse(),
+];
+// a name longer than any slot the bar gives the pill: it ends in an ellipsis, the whole name stays in the tooltip
+const LONG_NAME_HUB: Hub = {
+  id: "l9",
+  name: "thermal-rig-pump-characterisation-campaign-winter-2026-bravo",
+  place: "local",
+  path: "~/hubs/thermal-rig",
+};
 const REMOTE_HUBS: Hub[] = [
   {
     id: "r1",
@@ -480,6 +493,15 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
           onClick={() => onSay("narrow remote pill")}
         />
       </div>
+      <div style={{ width: 210, minWidth: 0 }}>
+        <HubButton
+          hub={LONG_NAME_HUB}
+          recentHubs={RECENT_HUB_ITEMS}
+          managerOpen={managerOpen}
+          now={DEMO_NOW}
+          onClick={() => onSay("long name pill")}
+        />
+      </div>
     </div>
   );
 
@@ -520,11 +542,11 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
 
       <section style={{ display: "grid", gap: 12 }}>
         <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>
-          Populated · duplicate filenames · long paths
+          Populated · any order, one file twice · duplicate filenames · long paths
         </h3>
         <HubOverview
           counts={OVERVIEW_COUNTS}
-          recent={OVERVIEW_RECENT}
+          recent={OVERVIEW_RECENT_RAW}
           now={DEMO_NOW}
           onOpenFile={(f) => onSay(`open ${f.path}`)}
         />
