@@ -4,7 +4,7 @@
 // C++ server writes the same format. A trashed file or folder sits at `<trash>/<id>/<path>` with `trashed.json`
 // `{ path, kind, time, actor, seq }` beside it (`seq`: the order put in, for a tie in the time; optional) (when `<path>` itself starts with a `trashed.json`, in any
 // spelling macOS or Windows reads as that name, the item sits at
-// `<trash>/<id>/<stored>` and `trashed.json` says `stored`, so the two never meet): in a hub the hub's `.malachite/trash/` whichever app trashed it, in a
+// `<trash>/<id>/<stored>` and `trashed.json` says `stored`, so the two never meet): in a hub the hub's `.paperboat/trash/` whichever app trashed it, in a
 // plain folder the app's own (`.julix/trash/`, `.articula/trash/`). Undo and redo in Files hand back the stamp an
 // action left (a file's size and time, a folder's entries); a step that no longer fits the disk is refused with a
 // reason (`TrashError`), and nothing changes. The trash never goes through a link: its folder and an entry must be
@@ -269,9 +269,9 @@ export class FolderTrash {
     this.dir = path.resolve(dir);
     this.actor = actor;
     this.keepOut = keepOut.map((d) => path.resolve(this.root, d));
-    // a hub's trash (`.malachite/trash`), whichever app holds it
+    // a hub's trash (`.paperboat/trash`), whichever app holds it
     const beside = path.dirname(this.dir);
-    if (path.basename(this.dir) === "trash" && path.basename(beside) === ".malachite")
+    if (path.basename(this.dir) === "trash" && path.basename(beside) === ".paperboat")
       this.keepOut.push(...HUB_OWN.map((d) => path.join(beside, d)));
     /** Paths of entries this trash removed, so a later refusal can name them. @type {Map<string, string>} */
     this.known = new Map();

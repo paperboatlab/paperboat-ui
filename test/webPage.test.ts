@@ -27,17 +27,17 @@ test("pageFile gives a file under the folder, never a hidden one, one out of it 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "page-"));
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "out-"));
   fs.mkdirSync(path.join(root, "site/img"), { recursive: true });
-  fs.mkdirSync(path.join(root, ".malachite"));
+  fs.mkdirSync(path.join(root, ".paperboat"));
   fs.writeFileSync(path.join(root, "site/index.html"), "<p>hi</p>");
   fs.writeFileSync(path.join(root, "site/img/a b.png"), "png");
-  fs.writeFileSync(path.join(root, ".malachite/hub.toml"), "x");
+  fs.writeFileSync(path.join(root, ".paperboat/hub.toml"), "x");
   fs.writeFileSync(path.join(out, "secret"), "s");
   fs.symlinkSync(out, path.join(root, "away"));
   const real = fs.realpathSync(root);
   assert.equal(pageFile(root, "/page/site/index.html"), path.join(real, "site/index.html"));
   assert.equal(pageFile(root, "/page/site/img/a%20b.png"), path.join(real, "site/img/a b.png"));
   for (const bad of [
-    "/page/.malachite/hub.toml",
+    "/page/.paperboat/hub.toml",
     "/page/site/../../etc/passwd",
     "/page/site/%2e%2e/%2e%2e/x",
     "/page/away/secret",

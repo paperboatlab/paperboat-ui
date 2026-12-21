@@ -599,28 +599,28 @@ test("purge: an empty id names no entry and empties nothing; only no id means th
 
 test("a hub's trash stays out of the hub's history, log and out without being asked; its views go and come back", () => {
   const files = {
-    ".malachite/history/h": "h",
-    ".malachite/log/l": "l",
-    ".malachite/out/o": "o",
-    ".malachite/views/v": "v",
+    ".paperboat/history/h": "h",
+    ".paperboat/log/l": "l",
+    ".paperboat/out/o": "o",
+    ".paperboat/views/v": "v",
     "a.jl": "a",
   };
   // as Julix opens a hub (no keepOut), and as Malachite does (the same folders named too)
-  for (const keepOut of [undefined, [".malachite/history", ".malachite/log", ".malachite/out"]]) {
+  for (const keepOut of [undefined, [".paperboat/history", ".paperboat/log", ".paperboat/out"]]) {
     const f = folder(files),
-      hub = new FolderTrash({ root: f.root, dir: path.join(f.root, ".malachite/trash"), keepOut });
+      hub = new FolderTrash({ root: f.root, dir: path.join(f.root, ".paperboat/trash"), keepOut });
     const out = /is in a folder the trash stays out of$/;
-    for (const rel of [".malachite/history", ".malachite/history/h", ".malachite/log/l", "x/../.malachite/out/o"]) {
+    for (const rel of [".paperboat/history", ".paperboat/history/h", ".paperboat/log/l", "x/../.paperboat/out/o"]) {
       assert.throws(() => hub.put(rel), out, rel);
       assert.throws(() => hub.move("a.jl", rel), TrashError, rel);
     }
     const { id } = hub.put("a.jl");
-    assert.throws(() => hub.restore(id, ".malachite/log/a.jl"), out);
-    hub.restore(hub.put(".malachite/views/v").id);
-    assert.equal(f.read(".malachite/views/v"), "v");
-    assert.equal(f.read(".malachite/history/h"), "h");
+    assert.throws(() => hub.restore(id, ".paperboat/log/a.jl"), out);
+    hub.restore(hub.put(".paperboat/views/v").id);
+    assert.equal(f.read(".paperboat/views/v"), "v");
+    assert.equal(f.read(".paperboat/history/h"), "h");
     // a plain folder's trash has nothing of the sort
-    f.trash.put(".malachite/out/o");
+    f.trash.put(".paperboat/out/o");
     f.done();
   }
 });

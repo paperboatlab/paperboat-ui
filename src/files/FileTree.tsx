@@ -116,7 +116,7 @@ export type FileActions = {
   /** Ctrl Shift Z with the focus in the tree: the file step again. */
   onRedo?: () => void;
   /** A folder's own icon was picked (an emoji), or reset (undefined): the host keeps it (a hub's
-   *  `.malachite/icons.toml`) and passes it back as `FileEntry.icon`. Given it, the tree's own menu has Set icon… and
+   *  `.paperboat/icons.toml`) and passes it back as `FileEntry.icon`. Given it, the tree's own menu has Set icon… and
    *  Reset icon; an app's own `menu` adds them with `folderIconItems`. */
   onSetIcon?: (entry: FileEntry, icon: string | undefined) => void;
 };

@@ -54,3 +54,136 @@
 .files-empty.bad { color: var(--danger-text); }
 .open-prev .save-name { width: 100%; box-sizing: border-box; font-family: var(--font-mono); }
 .open-prev small.bad { color: var(--danger-text); }
+
+/* ── Hub Overview (paperboat-ui#514): File types & Recent modifications ── */
+.pb-hub-overview { container-type: inline-size; min-width: 0; }
+.pb-hub-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); min-width: 0; }
+@container (max-width: 600px) { .pb-hub-overview-grid { grid-template-columns: minmax(0, 1fr); } }
+.pb-hub-overview-grid > .detail-card { min-width: 0; display: flex; flex-direction: column; }
+.pb-hub-tabular { font-variant-numeric: tabular-nums; }
+
+.pb-hub-file-types-body {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); padding: var(--space-4);
+}
+.pb-hub-pie-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); flex: none; }
+.pb-hub-pie { width: 112px; height: 112px; display: block; flex: none; }
+.pb-hub-empty-note { margin: 0; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); text-align: center; }
+
+.pb-hub-legend {
+  list-style: none; margin: 0; padding: 0; flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column;
+  gap: 6px;
+}
+.pb-hub-legend-item {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2);
+  font: var(--size-xs) var(--font-sans); color: var(--text);
+}
+.pb-hub-legend-item.is-zero { color: var(--text-muted); }
+.pb-hub-legend-swatch { width: 10px; height: 10px; border-radius: var(--radius-sm); flex: none; }
+.pb-hub-legend-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-hub-legend-count {
+  font: 500 var(--size-xs) var(--font-mono); font-variant-numeric: tabular-nums; text-align: right;
+}
+
+.pb-hub-recent-list {
+  list-style: none; margin: 0; padding: var(--space-2); display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.pb-hub-recent-item { min-width: 0; }
+.pb-hub-recent-row {
+  all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start; gap: 10px; padding: 6px 8px; border-radius: var(--radius-md); color: var(--text);
+  min-width: 0;
+}
+.pb-hub-recent-row.is-interactive { cursor: pointer; transition: background var(--motion); }
+.pb-hub-recent-row.is-interactive:hover { background: var(--row-hover); }
+.pb-hub-recent-row.is-interactive:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-hub-recent-icon { display: inline-flex; align-items: center; justify-content: center; height: 18px; flex: none; }
+.pb-hub-recent-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pb-hub-recent-name {
+  font: 500 var(--size-xs) var(--font-sans); color: var(--text); min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.pb-hub-recent-path {
+  font: var(--size-3xs) / 1.35 var(--font-mono); color: var(--text-muted); min-width: 0;
+  overflow-wrap: anywhere; word-break: break-word;
+}
+.pb-hub-recent-time {
+  font: var(--size-3xs) / 18px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted);
+  white-space: nowrap; flex: none;
+}
+
+/* ── Top-bar Hub pill (HubButton) & Recently connected hubs peek ── */
+.pb-hub-pill-wrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
+.pb-hub-pill {
+  all: unset; box-sizing: border-box; height: 28px; max-width: 100%; min-width: 0; display: inline-flex;
+  align-items: center; gap: 6px; padding: 0 11px; border-radius: var(--radius-round); border: 1px solid var(--line);
+  background: var(--surface-raised); color: var(--text); font: 500 var(--size-2xs) var(--font-sans); cursor: pointer;
+  white-space: nowrap; transition: border-color var(--motion), background var(--motion);
+}
+.pb-hub-pill:hover { border-color: var(--line-strong); }
+.pb-hub-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pb-hub-pill:active { background: var(--surface-sunken); }
+.pb-hub-pill.is-disconnected { color: var(--text-muted); }
+.pb-hub-pill-icon { flex: none; color: var(--text-muted); }
+.pb-hub-pill-connect { font-weight: 500; }
+/* In a slot too narrow for the pill, the address gives way first (it has no size of its own, only what is left),
+   then the name with an ellipsis, with the words of a missing folder; the place and a status never. The whole name
+   stays in the pill's title and aria-label. */
+.pb-hub-pill-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
+.pb-hub-pill-sep { flex: 0 0 auto; color: var(--text-muted); }
+.pb-hub-pill-place { flex: 0 0 auto; color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }
+.pb-hub-pill-address {
+  flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-muted); font: var(--size-2xs) var(--font-mono);
+}
+.pb-hub-pill-divider { width: 0; height: 14px; border-left: 1px solid var(--line); flex: none; margin: 0 2px; }
+.pb-hub-pill-status {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; font: var(--size-2xs) var(--font-mono);
+  color: var(--text-muted);
+}
+.pb-hub-pill-status.is-missing { flex: 0 1 auto; min-width: 0; }
+.pb-hub-pill-status.is-missing > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pb-hub-pill-status.is-missing .pb-icon { flex: none; color: var(--text); }
+.pb-hub-pill-status.is-connecting { color: var(--accent-text); }
+.pb-hub-pill-status.is-unavailable, .pb-hub-pill-status.is-missing { color: var(--danger-text); }
+.pb-hub-pill.is-local.is-missing { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); }
+.pb-hub-pill-dot { width: 6px; height: 6px; border-radius: var(--radius-round); background: var(--accent); flex: none; }
+.pb-hub-pill-bad {
+  display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: var(--radius-round);
+  border: 1px solid var(--danger); font: 700 var(--size-3xs) / 1 var(--font-mono); color: var(--danger-text);
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-hub-pill .spinner i, .pb-hub-pill .spinner em { animation: none; }
+}
+
+.popover.pb-hub-peek {
+  left: 50%; right: auto; transform: translateX(-50%); top: calc(100% + 6px); z-index: var(--z-peek);
+  width: min(320px, calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter))); padding: 0; font-size: var(--size-sm);
+}
+.popover.pb-hub-peek::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.pb-hub-peek-head {
+  padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line);
+  font: 600 var(--size-2xs) var(--font-display); color: var(--text);
+}
+.pb-hub-peek-list { list-style: none; margin: 0; padding: var(--space-1); display: flex; flex-direction: column; gap: 2px; }
+.pb-hub-peek-row {
+  all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center; gap: var(--space-2); padding: 6px 8px; border-radius: var(--radius-md);
+  font: var(--size-2xs) var(--font-sans); color: var(--text); min-width: 0;
+}
+.pb-hub-peek-row.is-interactive { cursor: pointer; }
+.pb-hub-peek-row.is-interactive:hover, .pb-hub-peek-row.is-interactive:focus-visible { background: var(--row-hover); }
+.pb-hub-peek-row.is-interactive:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-hub-peek-icon { color: var(--text-muted); flex: none; }
+.pb-hub-peek-main {
+  display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap;
+}
+.pb-hub-peek-name { font-weight: 500; flex: 0 0 auto; }
+.pb-hub-peek-sep { color: var(--text-muted); flex: 0 0 auto; }
+.pb-hub-peek-place {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; font: var(--size-3xs) var(--font-mono);
+  color: var(--text-muted);
+}
+.pb-hub-peek-when {
+  flex: none; font: var(--size-3xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted);
+}

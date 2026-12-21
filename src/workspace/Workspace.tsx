@@ -383,10 +383,7 @@ export function WorkspaceWell({
         { id: "ws.open", label: "Open folder…", shortcut: "Ctrl Shift O", run: onOpenFolder },
         { id: "ws.recent", label: "Open recent", sub: recent, run: () => {} },
         ...(onConnect && hubs.length
-          ? [
-              "-" as const,
-              { id: "ws.connect", label: "Connect to a hub…", icon: "mark-malachite", run: onConnect } as MenuEntry,
-            ]
+          ? ["-" as const, { id: "ws.connect", label: "Connect to a hub…", icon: "hub", run: onConnect } as MenuEntry]
           : []),
         "-",
         ...reveal,

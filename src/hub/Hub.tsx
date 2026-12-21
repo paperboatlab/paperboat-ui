@@ -24,13 +24,13 @@ import {
 } from "./hubModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
-/** Malachite's mark in line (the registry's mark-malachite: a hub), in its file colour. */
+/** A hub's glyph (the registry's `hub`: a hub, in every app), in Malachite's file colour. */
 export function HubMark({ size = 16 }: { size?: number }) {
-  return <Icon name="mark-malachite" size={size} className="hub-mark" />;
+  return <Icon name="hub" size={size} className="hub-mark" />;
 }
 
 const glyph = (h: Hub, size = 16) =>
-  h.place === "local" ? <HubMark size={size} /> : <Icon name="cloud" size={size} />;
+  h.place === "local" || h.place === "remote" ? <HubMark size={size} /> : <Icon name="cloud" size={size} />;
 
 /** Arrow keys between a list's enabled buttons (a menu, the picker's rows). */
 export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
@@ -157,6 +157,7 @@ export type HubSettingsValues = { author: string; keep: "90d" | "1y" | "always";
 /**
  * A hub's Settings pane (the Launcher's Hubs page, Malachite's Settings › Hub): `hub.toml` is never
  * shown as a file; it is set here. `commands` shows the `paperboat hub …` command under each row.
+ * For a hub on this computer or a cloud one: a remote hub has no pane here.
  */
 export function HubSettings({
   hub,
@@ -229,7 +230,7 @@ export function HubSettings({
         )}
       </section>
       <section className="settings-section">
-        <h3>Where it lives</h3>
+        <h3>Location</h3>
         {row(
           "Folder",
           cloud
@@ -303,7 +304,7 @@ type PickProps = {
   types: readonly string[];
   /** The workspace's hub: the picker works over it alone (the hub decides the picker). */
   hub: Hub;
-  /** The hub's files in tree order (FileTree's entries); `.malachite/` is left out here. */
+  /** The hub's files in tree order (FileTree's entries); `.paperboat/` is left out here. */
   list: () => Promise<readonly FileEntry[]>;
   /** The type filter's first choice, in words ("Scripts"); default the extensions. */
   kinds?: string;

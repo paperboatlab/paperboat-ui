@@ -143,7 +143,7 @@ export function fileMenu(o: FileMenuOptions): Command[] {
     ...(o.hubs && o.onConnect
       ? [
           c("connect", o.hubOnly ? "Open a hub…" : "Connect to a hub…", "hub", o.onConnect, {
-            icon: "mark-malachite",
+            icon: "hub",
             ...(o.hubOnly ? {} : { when: "Malachite is installed" }),
           }),
         ]
@@ -191,7 +191,7 @@ export function recentMenu(
     ...(twice(e)
       ? { meta: baseName(e.path.slice(0, e.path.length - baseName(e.path).length).replace(/[\\/]+$/, "")) }
       : {}),
-    icon: e.kind === "hub" ? "mark-malachite" : fileIconFor(e.path, e.kind === "folder" ? "folder" : "file").icon,
+    icon: e.kind === "hub" ? "hub" : fileIconFor(e.path, e.kind === "folder" ? "folder" : "file").icon,
   });
   const places = [...shown.folders, ...shown.hubs].sort((a, b) => b.at - a.at).slice(0, max);
   const files = shown.files.slice(0, max);
