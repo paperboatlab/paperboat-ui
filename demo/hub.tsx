@@ -452,6 +452,14 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
         onClick={() => onSay("open hub manager")}
         onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
       />
+      <HubButton
+        hub={HUBS[2]}
+        recentHubs={RECENT_HUB_ITEMS}
+        managerOpen={managerOpen}
+        now={DEMO_NOW}
+        onClick={() => onSay("open missing hub")}
+        onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
+      />
       {REMOTE_HUBS.map((rh) => (
         <HubButton
           key={rh.id}

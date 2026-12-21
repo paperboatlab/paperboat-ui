@@ -87,6 +87,7 @@ export type HubButtonModel = {
   placeLabel?: string;
   address?: string;
   status?: RemoteHubStatus;
+  missing?: boolean;
   label: string;
   title: string;
 };
@@ -99,7 +100,7 @@ export function recentHubPlaceLabel(hub: Pick<Hub, "place" | "address" | "path">
 }
 
 /** Compute the top-bar Hub pill's text, status, and accessible tooltip/label from the connected hub. */
-export function describeHubButton(hub?: Hub | null): HubButtonModel {
+export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): HubButtonModel {
   if (!hub) {
     return {
       connected: false,
@@ -108,11 +109,12 @@ export function describeHubButton(hub?: Hub | null): HubButtonModel {
       title: "Connect to a hub",
     };
   }
+  const isMissing = Boolean(missingOverride ?? hub.missing);
   if (hub.place === "remote") {
     const address = hub.address || hub.path;
     const status: RemoteHubStatus =
       hub.remoteStatus ??
-      (hub.missing
+      (isMissing
         ? "unavailable"
         : hub.sync?.state === "syncing"
           ? "connecting"
@@ -126,18 +128,21 @@ export function describeHubButton(hub?: Hub | null): HubButtonModel {
       name: hub.name,
       address,
       status,
+      missing: isMissing,
       label: title,
       title,
     };
   }
   const placeLabel = hub.place === "local" ? "local" : PLACE_NAMES[hub.place];
   const label = `${hub.name} · ${placeLabel}`;
-  const title = hub.path ? `${hub.name} · ${placeLabel} (${hub.path})` : label;
+  const baseTitle = hub.path ? `${hub.name} · ${placeLabel} (${hub.path})` : label;
+  const title = isMissing ? `${baseTitle} · folder missing` : baseTitle;
   return {
     connected: true,
     kind: "local",
     name: hub.name,
     placeLabel,
+    missing: isMissing,
     label,
     title,
   };

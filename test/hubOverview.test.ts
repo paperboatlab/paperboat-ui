@@ -26,7 +26,8 @@ for (const k of ["innerWidth", "innerHeight"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/hub-overview-test.mjs");
 await build({
   stdin: {
-    contents: 'export { HubOverview, HubFileTypes, HubRecentModifications, HubButton } from "./src/hub/index.ts";',
+    contents:
+      'export { HubOverview, HubFileTypes, HubRecentModifications, HubButton } from "./src/hub/index.ts"; export { Dialog } from "./src/dialogs/Dialog.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "tsx",
   },
@@ -39,7 +40,7 @@ await build({
   logLevel: "silent",
 });
 
-const { HubOverview, HubFileTypes, HubRecentModifications, HubButton } = await import(pathToFileURL(out).href);
+const { HubOverview, HubFileTypes, HubRecentModifications, HubButton, Dialog } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -231,9 +232,47 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
   assert.equal(m.host.querySelector(".pb-hub-peek"), null);
 
-  // Local and remote states
+  // Local, local missing-folder warning, and remote states
   await m.render(h(HubButton, { hub: { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" } }));
   assert.equal(btn().textContent, "tank-lab·local");
+  assert.equal(btn().classList.contains("is-missing"), false);
+
+  await m.render(
+    h(HubButton, { hub: { id: "1", name: "old-rig", place: "local", path: "~/hubs/old-rig" }, missing: true }),
+  );
+  assert.equal(btn().classList.contains("is-missing"), true);
+  assert.equal(btn().querySelector(".pb-hub-pill-name")?.textContent, "old-rig");
+  assert.equal(btn().querySelector(".pb-hub-pill-place")?.textContent, "local");
+  assert.equal(btn().querySelector(".pb-hub-pill-status.is-missing")?.textContent, "missing");
+  assert.match(btn().getAttribute("title") ?? "", /folder missing/);
+
+  // Focus-triggered peek stays suppressed when Hub Manager dialog closes and returns focus to HubButton
+  await m.render(h("div", null, h(HubButton, { hub: null, recentHubs, managerOpen: false })));
+  await act(async () => {
+    btn().focus();
+    btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+  });
+  assert.ok(m.host.querySelector(".pb-hub-peek"), "focus opens peek initially");
+  await act(async () => btn().click());
+  await m.render(
+    h(
+      "div",
+      null,
+      h(HubButton, { hub: null, recentHubs, managerOpen: true }),
+      h(Dialog, { title: "Hub Manager", onClose: () => {} }, "body"),
+    ),
+  );
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true })));
+  assert.equal(m.host.querySelector(".pb-hub-peek"), null);
+  // Closing Dialog unmounts Dialog -> useFocusReturn focuses HubButton synchronously before effects run
+  await m.render(h("div", null, h(HubButton, { hub: null, recentHubs, managerOpen: false })));
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
+  assert.equal(m.host.querySelector(".pb-hub-peek"), null, "peek stays suppressed on focus return after dialog close");
+
+  // Explicit suppressPeek prop suppresses peek
+  await m.render(h(HubButton, { hub: null, recentHubs, suppressPeek: true }));
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
+  assert.equal(m.host.querySelector(".pb-hub-peek"), null);
 
   await m.render(
     h(HubButton, {

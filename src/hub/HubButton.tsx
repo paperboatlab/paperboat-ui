@@ -1,6 +1,6 @@
 // Top-bar Hub pill (Launcher and shared app bars): centered 28px pill showing the connected hub
-// (or "connect"), remote availability status after a hairline divider, and a hover/focus peek of
-// recently connected hubs.
+// (or "connect"), local missing-folder warning or remote availability status after a hairline divider,
+// and a hover/focus peek of recently connected hubs.
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -12,10 +12,14 @@ import { describeHubButton, recentHubPlaceLabel, type Hub, type RecentHubItem } 
 export type HubButtonProps = {
   /** Currently connected hub, or null/undefined when disconnected. */
   hub?: Hub | null;
+  /** Override missing-folder warning state on the pill (defaults to `hub?.missing`). */
+  missing?: boolean;
   /** Recently connected hubs listed in the hover/focus peek popover. */
   recentHubs?: readonly RecentHubItem[];
-  /** True while the Hub Manager surface is open; suppresses the peek popover. */
+  /** True while the Hub Manager surface is open; suppresses the peek popover and focus restore peek. */
   managerOpen?: boolean;
+  /** Explicit guard to suppress the hover/focus peek popover. */
+  suppressPeek?: boolean;
   /** Reference time for relative formatting of recent connections. */
   now?: Date;
   /** Invoked when the pill is clicked. */
@@ -29,12 +33,15 @@ export type HubButtonProps = {
 
 /**
  * Top-bar Hub pill: `<Icon name="hub" />` + `connect` | `<name> · local` | `<name> · <address> | <status>`,
- * with narrow-viewport address truncation and a hover/focus "Recently connected hubs" peek popover.
+ * with local missing-folder warning state, narrow-viewport address truncation, and a hover/focus
+ * "Recently connected hubs" peek popover.
  */
 export function HubButton({
   hub,
+  missing,
   recentHubs = [],
   managerOpen = false,
+  suppressPeek = false,
   now,
   onClick,
   onSelectRecent,
@@ -45,12 +52,30 @@ export function HubButton({
   const [suppressed, setSuppressed] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const peekRef = useRef<HTMLDivElement>(null);
-  const model = describeHubButton(hub);
-  const showPeek = peekOpen && !managerOpen && !suppressed && recentHubs.length > 0;
+  const prevManagerOpenRef = useRef(managerOpen);
+  const suppressFocusRef = useRef(false);
+
+  // Set synchronously during render so focus restoration inside a closing dialog's unmount cleanup
+  // (which runs before HubButton's effects) does not re-open the focus-triggered peek.
+  if (prevManagerOpenRef.current && !managerOpen) {
+    suppressFocusRef.current = true;
+  }
+  prevManagerOpenRef.current = managerOpen;
+
+  const model = describeHubButton(hub, missing);
+  const blocked = managerOpen || suppressPeek;
+  const showPeek = peekOpen && !blocked && !suppressed && recentHubs.length > 0;
 
   useEffect(() => {
-    if (managerOpen) setPeekOpen(false);
-  }, [managerOpen]);
+    if (blocked) {
+      setPeekOpen(false);
+      return;
+    }
+    if (suppressFocusRef.current) {
+      setSuppressed(true);
+      setPeekOpen(false);
+    }
+  }, [blocked]);
 
   useEffect(() => {
     if (!showPeek) return;
@@ -76,23 +101,35 @@ export function HubButton({
   }, [showPeek]);
 
   const handleMouseEnter = () => {
-    if (!managerOpen && !suppressed && recentHubs.length > 0) setPeekOpen(true);
+    if (!blocked && !suppressed && !suppressFocusRef.current && recentHubs.length > 0) setPeekOpen(true);
   };
 
   const handleMouseLeave = () => {
     setPeekOpen(false);
-    setSuppressed(false);
+    if (!managerOpen) {
+      setSuppressed(false);
+      suppressFocusRef.current = false;
+    }
   };
 
   const handleFocus = () => {
-    if (!managerOpen && !suppressed && recentHubs.length > 0) setPeekOpen(true);
+    if (suppressFocusRef.current) {
+      suppressFocusRef.current = false;
+      setSuppressed(true);
+      setPeekOpen(false);
+      return;
+    }
+    if (!blocked && !suppressed && recentHubs.length > 0) setPeekOpen(true);
   };
 
   const handleBlur = (e: FocusEvent<HTMLSpanElement>) => {
     const next = e.relatedTarget as Node | null;
     if (next && wrapRef.current?.contains(next)) return;
     setPeekOpen(false);
-    setSuppressed(false);
+    if (!managerOpen) {
+      setSuppressed(false);
+      suppressFocusRef.current = false;
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLSpanElement>) => {
@@ -129,7 +166,7 @@ export function HubButton({
     >
       <button
         type="button"
-        className={`pb-hub-pill is-${model.kind}${model.status ? ` status-${model.status}` : ""}`}
+        className={`pb-hub-pill is-${model.kind}${model.status ? ` status-${model.status}` : ""}${model.missing ? " is-missing" : ""}`}
         aria-label={model.title}
         title={model.title}
         aria-expanded={expanded ?? (managerOpen ? true : undefined)}
@@ -145,6 +182,15 @@ export function HubButton({
               ·
             </span>
             <span className="pb-hub-pill-place">{model.placeLabel}</span>
+            {model.missing && (
+              <>
+                <span className="pb-hub-pill-divider" aria-hidden="true" />
+                <span className="pb-hub-pill-status is-missing">
+                  <Icon name="warning" size={12} />
+                  <span>missing</span>
+                </span>
+              </>
+            )}
           </>
         ) : (
           <>

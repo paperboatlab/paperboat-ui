@@ -94,5 +94,29 @@ test(
     assert.equal(await page.until('!!document.querySelector("#pill-wide .pb-hub-peek")'), true, "hover opens peek");
     await page.key("Escape");
     assert.equal(await page.ev('!!document.querySelector("#pill-wide .pb-hub-peek")'), false, "Escape closes peek");
+
+    // Local missing hub pill keeps local label and renders warning indicator
+    const missingLocal = await page.ev<{ name: string; place: string; status: string; hasClass: boolean }>(`(() => {
+    const pill = document.querySelector("#pill-local-missing .pb-hub-pill");
+    return {
+      name: pill.querySelector(".pb-hub-pill-name")?.textContent ?? "",
+      place: pill.querySelector(".pb-hub-pill-place")?.textContent ?? "",
+      status: pill.querySelector(".pb-hub-pill-status.is-missing")?.textContent ?? "",
+      hasClass: pill.classList.contains("is-missing"),
+    };
+  })()`);
+    assert.deepEqual(missingLocal, { name: "old-rig", place: "local", status: "missing", hasClass: true });
+
+    // Clicking pill opens Hub Manager dialog, closing it via Escape returns focus without popping the peek
+    await page.click(box.x + box.w / 2, box.y + box.h / 2);
+    assert.equal(await page.until('!!document.querySelector(".dialog")'), true, "dialog opens");
+    await page.key("Escape");
+    assert.equal(await page.until('!document.querySelector(".dialog")'), true, "dialog closes");
+    const afterClose = await page.ev<{ focused: boolean; peekShown: boolean }>(`(() => ({
+    focused: document.activeElement === document.querySelector("#pill-wide .pb-hub-pill"),
+    peekShown: !!document.querySelector("#pill-wide .pb-hub-peek"),
+  }))()`);
+    assert.equal(afterClose.focused, true, "focus returned to HubButton");
+    assert.equal(afterClose.peekShown, false, "peek stays suppressed after Hub Manager closes");
   },
 );

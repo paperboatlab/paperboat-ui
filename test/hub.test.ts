@@ -160,15 +160,29 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
     kind: "local",
     name: "tank-lab",
     placeLabel: "local",
+    missing: false,
     label: "tank-lab · local",
     title: "tank-lab · local (~/hubs/tank-lab)",
   });
+  assert.deepEqual(
+    describeHubButton({ id: "l2", name: "old-rig", place: "local", path: "~/hubs/old-rig", missing: true }),
+    {
+      connected: true,
+      kind: "local",
+      name: "old-rig",
+      placeLabel: "local",
+      missing: true,
+      label: "old-rig · local",
+      title: "old-rig · local (~/hubs/old-rig) · folder missing",
+    },
+  );
   assert.deepEqual(describeHubButton({ ...remote, remoteStatus: "connecting" }), {
     connected: true,
     kind: "remote",
     name: "lab-cluster",
     address: "hub.paperboat.dev:4100",
     status: "connecting",
+    missing: false,
     label: "lab-cluster · hub.paperboat.dev:4100 · connecting",
     title: "lab-cluster · hub.paperboat.dev:4100 · connecting",
   });

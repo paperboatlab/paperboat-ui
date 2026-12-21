@@ -138,7 +138,8 @@
   color: var(--text-muted);
 }
 .pb-hub-pill-status.is-connecting { color: var(--accent-text); }
-.pb-hub-pill-status.is-unavailable { color: var(--danger-text); }
+.pb-hub-pill-status.is-unavailable, .pb-hub-pill-status.is-missing { color: var(--danger-text); }
+.pb-hub-pill.is-local.is-missing { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); }
 .pb-hub-pill-dot { width: 6px; height: 6px; border-radius: var(--radius-round); background: var(--accent); flex: none; }
 .pb-hub-pill-bad {
   display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: var(--radius-round);

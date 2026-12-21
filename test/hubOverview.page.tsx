@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { useTheme } from "../src/theme/theme.tsx";
+import { Dialog } from "../src/dialogs/Dialog.tsx";
 import { HubButton, HubOverview, type Hub, type RecentHubItem } from "../src/hub/index.ts";
 
 const q = new URLSearchParams(location.search);
@@ -47,12 +48,25 @@ function Page() {
     >
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
         <div id="pill-wide" style={{ minWidth: 0 }}>
-          <HubButton hub={REMOTE_HUB} recentHubs={RECENT_HUBS} managerOpen={managerOpen} onClick={() => {}} />
+          <HubButton
+            hub={REMOTE_HUB}
+            recentHubs={RECENT_HUBS}
+            managerOpen={managerOpen}
+            onClick={() => setManagerOpen(true)}
+          />
         </div>
         <button id="toggle-mgr" type="button" className="key sm" onClick={() => setManagerOpen((v) => !v)}>
           {managerOpen ? "close" : "open"}
         </button>
       </header>
+      {managerOpen && (
+        <Dialog title="Hub Manager" onClose={() => setManagerOpen(false)}>
+          <p>Manage hubs</p>
+        </Dialog>
+      )}
+      <div id="pill-local-missing">
+        <HubButton hub={{ id: "l2", name: "old-rig", place: "local", path: "~/hubs/old-rig" }} missing />
+      </div>
       <div id="pill-narrow" style={{ width: 220, minWidth: 0 }}>
         <HubButton hub={REMOTE_HUB} recentHubs={RECENT_HUBS} />
       </div>
