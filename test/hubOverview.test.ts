@@ -73,7 +73,7 @@ test("computePieSlices: emits non-zero slices only, handles 100% single category
   assert.equal(partial.slices[1].largeArc, true);
 });
 
-test("disambiguateRecentPaths: preserves caller order verbatim and disambiguates duplicate filenames", () => {
+test("disambiguateRecentPaths: sorts a copy newest first and tells apart files with the same name", () => {
   const items: HubRecentModification[] = [
     { path: "a/notes/overview.md", modifiedAt: "2026-12-21T10:00:00Z" },
     { path: "models/tank.mo", modifiedAt: "2026-12-21T09:00:00Z" },
@@ -81,17 +81,58 @@ test("disambiguateRecentPaths: preserves caller order verbatim and disambiguates
     { path: "overview.md", modifiedAt: "2026-12-21T08:00:00Z" },
     { path: "README.md", modifiedAt: "2026-12-21T07:00:00Z" },
   ];
+  const before = items.map((i) => i.path);
   const out = disambiguateRecentPaths(items);
   assert.deepEqual(
     out.map((r) => [r.path, r.name, r.detail]),
     [
+      ["b/notes/overview.md", "overview.md", "b/notes"],
       ["a/notes/overview.md", "overview.md", "a/notes"],
       ["models/tank.mo", "tank.mo", "models"],
-      ["b/notes/overview.md", "overview.md", "b/notes"],
       ["overview.md", "overview.md", "."],
       ["README.md", "README.md", ""],
     ],
   );
+  assert.deepEqual(
+    items.map((i) => i.path),
+    before,
+    "the caller's list is left as it was",
+  );
+});
+
+test("disambiguateRecentPaths: one row per path, at its latest change", () => {
+  const out = disambiguateRecentPaths([
+    { path: "notes/spec.md", modifiedAt: "2026-12-20T09:00:00Z" },
+    { path: "runs/r1.csv", modifiedAt: new Date("2026-12-21T09:00:00Z") },
+    { path: "notes/spec.md", modifiedAt: new Date("2026-12-21T11:00:00Z").getTime() },
+    { path: "notes/spec.md", modifiedAt: "2026-12-19T09:00:00Z" },
+    { path: "todo.md", modifiedAt: "2026-12-21T08:00:00Z" },
+    { path: "todo.md", modifiedAt: "2026-12-21T07:00:00Z" },
+  ]);
+  assert.deepEqual(
+    out.map((r) => [r.path, new Date(r.modifiedAt).toISOString(), r.detail]),
+    [
+      ["notes/spec.md", "2026-12-21T11:00:00.000Z", "notes"],
+      ["runs/r1.csv", "2026-12-21T09:00:00.000Z", "runs"],
+      // the same file twice is not two files with one name: no folder to tell them apart by
+      ["todo.md", "2026-12-21T08:00:00.000Z", ""],
+    ],
+  );
+});
+
+test("disambiguateRecentPaths: a time that is no time is the oldest, and loses to a real one", () => {
+  const out = disambiguateRecentPaths([
+    { path: "broken.md", modifiedAt: "not a time" },
+    { path: "kept.md", modifiedAt: "2026-12-21T07:00:00Z" },
+    { path: "kept.md", modifiedAt: "" },
+    { path: "also-broken.md", modifiedAt: Number.NaN },
+  ]);
+  assert.deepEqual(
+    out.map((r) => r.path),
+    ["kept.md", "broken.md", "also-broken.md"],
+    "valid times first; the rest keep the caller's order",
+  );
+  assert.equal(new Date(out[0].modifiedAt).toISOString(), "2026-12-21T07:00:00.000Z");
 });
 
 async function mount(node: unknown) {
@@ -145,7 +186,25 @@ test("HubFileTypes renders legend counts for all 5 categories, handles empty, 10
   await m.unmount();
 });
 
-test("HubRecentModifications preserves caller order, exposes full path, and triggers open callbacks", async () => {
+test("HubFileTypes prints big counts with thousands set apart, as the rest of the kit does", async () => {
+  const m = await mount(
+    h(HubFileTypes, { counts: { notes: 1234, models: 0, runs: 1_000_000_000, media: 5, others: 1234 } }),
+  );
+  assert.equal(m.host.querySelector(".detail-count")?.textContent, "1,000,002,473 files");
+  assert.deepEqual(
+    [...m.host.querySelectorAll(".pb-hub-legend-count")].map((el) => el.textContent),
+    ["1,234", "0", "1,000,000,000", "5", "1,234"],
+  );
+  assert.match(
+    m.host.querySelector(".pb-hub-pie")?.getAttribute("aria-label") ?? "",
+    /^File types: 1,234 notes, 0 models, 1,000,000,000 runs, 5 media, 1,234 others$/,
+  );
+  await m.render(h(HubFileTypes, { counts: { notes: 1, models: 0, runs: 0, media: 0, others: 0 } }));
+  assert.equal(m.host.querySelector(".detail-count")?.textContent, "1 file");
+  await m.unmount();
+});
+
+test("HubRecentModifications lists newest first, one row per file, exposes full path, and triggers open callbacks", async () => {
   const opened: string[] = [];
   const now = new Date("2026-12-21T16:00:00Z");
   const m = await mount(
@@ -153,18 +212,25 @@ test("HubRecentModifications preserves caller order, exposes full path, and trig
       now,
       onOpenFile: (item: HubRecentModification) => opened.push(item.path),
       items: [
-        { path: "alpha/notes/spec.md", modifiedAt: "2026-12-21T15:00:00Z" },
         { path: "beta/notes/spec.md", modifiedAt: "2026-12-20T12:00:00Z" },
+        { path: "alpha/notes/spec.md", modifiedAt: "2026-12-21T15:00:00Z" },
+        { path: "beta/notes/spec.md", modifiedAt: "2026-12-18T12:00:00Z" },
       ],
     }),
   );
   const rows = [...m.host.querySelectorAll<HTMLButtonElement>(".pb-hub-recent-row")];
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 2, "beta/notes/spec.md is listed once");
+  assert.equal(m.host.querySelector(".detail-count")?.textContent, "2");
   assert.equal(rows[0].getAttribute("title"), "alpha/notes/spec.md");
   assert.match(rows[0].getAttribute("aria-label") ?? "", /^alpha\/notes\/spec\.md/);
   assert.equal(rows[0].querySelector(".pb-hub-recent-path")?.textContent, "alpha/notes");
   assert.equal(rows[1].querySelector(".pb-hub-recent-path")?.textContent, "beta/notes");
   assert.ok(rows[0].querySelector("time")?.textContent);
+  assert.equal(
+    rows[1].querySelector("time")?.getAttribute("datetime"),
+    "2026-12-20T12:00:00.000Z",
+    "its latest change",
+  );
 
   await act(async () => rows[1].click());
   assert.deepEqual(opened, ["beta/notes/spec.md"]);

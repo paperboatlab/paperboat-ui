@@ -1,5 +1,6 @@
 // Hub Overview cards (paperboat-ui#514): a responsive 2-column grid pairing File types (SVG pie chart
-// and semantic legend) with Recent modifications (caller-ordered file rows with disambiguated relative paths).
+// and semantic legend) with Recent modifications (the newest change of each file first, with disambiguated relative
+// paths).
 import { Icon } from "../icons/Icon.tsx";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import { shortWhen } from "../values/when.ts";
@@ -13,6 +14,9 @@ import {
 } from "./hubOverviewModel.ts";
 
 const EMPTY_COUNTS: HubFileTypeCounts = { notes: 0, models: 0, runs: 0, media: 0, others: 0 };
+
+/** A count of files with thousands set apart, as the kit prints numbers (`ResultsPicker`). */
+const num = (n: number) => n.toLocaleString("en");
 
 /** Props for HubFileTypes. */
 export type HubFileTypesProps = {
@@ -48,10 +52,10 @@ export function HubFileTypes({ counts, state = "ready", error, className = "" }:
     );
   }
 
-  const totalLabel = pie.total === 1 ? "1 file" : `${pie.total} files`;
+  const totalLabel = pie.total === 1 ? "1 file" : `${num(pie.total)} files`;
   const chartSummary = pie.empty
     ? "No files in this hub yet"
-    : `File types: ${HUB_FILE_CATEGORIES.map((c) => `${resolvedCounts[c] ?? 0} ${HUB_FILE_CATEGORY_META[c].label.toLowerCase()}`).join(", ")}`;
+    : `File types: ${HUB_FILE_CATEGORIES.map((c) => `${num(resolvedCounts[c] ?? 0)} ${HUB_FILE_CATEGORY_META[c].label.toLowerCase()}`).join(", ")}`;
 
   return (
     <section className={rootClass} aria-label="File types">
@@ -114,7 +118,7 @@ export function HubFileTypes({ counts, state = "ready", error, className = "" }:
               >
                 <span className="pb-hub-legend-swatch" style={{ background: meta.colorToken }} aria-hidden="true" />
                 <span className="pb-hub-legend-name">{meta.label}</span>
-                <span className="pb-hub-legend-count">{count}</span>
+                <span className="pb-hub-legend-count">{num(count)}</span>
               </li>
             );
           })}
@@ -126,7 +130,7 @@ export function HubFileTypes({ counts, state = "ready", error, className = "" }:
 
 /** Props for HubRecentModifications. */
 export type HubRecentModificationsProps = {
-  /** Recently modified files in caller order (preserved verbatim). */
+  /** Recently modified files, in any order: the card lists each path once, at its latest change, the newest first. */
   items?: readonly HubRecentModification[];
   /** `"unavailable"` shows an error message instead of the list. */
   state?: "ready" | "unavailable";
@@ -140,8 +144,9 @@ export type HubRecentModificationsProps = {
 };
 
 /**
- * Recent modifications card (`.detail-card`): preserves caller order, renders each file's icon,
- * filename, disambiguated relative path in muted mono, and formatted timestamp.
+ * Recent modifications card (`.detail-card`): each file once at its latest change, the newest first (a sorted copy:
+ * the caller's list is not touched), with its icon, filename, disambiguated relative path in muted mono, and
+ * formatted timestamp.
  */
 export function HubRecentModifications({
   items = [],
@@ -168,22 +173,18 @@ export function HubRecentModifications({
   }
 
   const rows = disambiguateRecentPaths(items);
-  const seen = new Map<string, number>();
 
   return (
     <section className={rootClass} aria-label="Recent modifications">
       <div className="detail-card-head">
         <b>Recent modifications</b>
-        {rows.length > 0 && <span className="detail-count pb-hub-tabular">{rows.length}</span>}
+        {rows.length > 0 && <span className="detail-count pb-hub-tabular">{num(rows.length)}</span>}
       </div>
       {rows.length === 0 ? (
         <p className="empty-note">No recent modifications.</p>
       ) : (
         <ul className="pb-hub-recent-list">
           {rows.map((row) => {
-            const occurrence = (seen.get(row.path) ?? 0) + 1;
-            seen.set(row.path, occurrence);
-            const rowKey = occurrence === 1 ? row.path : `${row.path}#${occurrence}`;
             const { icon, tone } = fileIconFor(row.name, "file", false, row.container);
             const formattedWhen = shortWhen(row.modifiedAt, { now });
             const fullWhen = shortWhen(row.modifiedAt, { now, date: "year", time: true });
@@ -208,7 +209,7 @@ export function HubRecentModifications({
               </>
             );
             return (
-              <li key={rowKey} className="pb-hub-recent-item">
+              <li key={row.path} className="pb-hub-recent-item">
                 {openHandler ? (
                   <button
                     type="button"

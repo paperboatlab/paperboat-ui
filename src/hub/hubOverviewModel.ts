@@ -145,15 +145,33 @@ function splitPosixPath(rawPath: string): { name: string; dir: string } {
   return { name, dir };
 }
 
+// a time that is no time counts as the oldest
+const timeOf = (at: HubRecentModification["modifiedAt"]): number => {
+  const t = new Date(at).getTime();
+  return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+};
+
+/** A copy of `items`: each path once, at its latest change, the newest first (equal times keep the caller's order). */
+function newestPerPath<T extends HubRecentModification>(items: readonly T[]): T[] {
+  const latest = new Map<string, { item: T; at: number }>();
+  for (const item of items) {
+    const at = timeOf(item.modifiedAt);
+    const seen = latest.get(item.path);
+    if (!seen || at > seen.at) latest.set(item.path, { item, at });
+  }
+  return [...latest.values()].sort((a, b) => (a.at === b.at ? 0 : a.at > b.at ? -1 : 1)).map((e) => e.item);
+}
+
 /**
- * Extract `name` (basename) and a relative parent `detail` for each recent modification while preserving caller order
- * verbatim. Duplicate filenames in different folders receive their full relative parent directory path so identical
- * basenames (even under identically named immediate folders like `a/notes/x.md` and `b/notes/x.md`) stay distinct.
+ * The rows of Recent modifications: `items` as a sorted copy, one per path at its latest change, newest first (the
+ * caller's list is left as it was), each with its `name` (basename) and a relative parent `detail`. Files with the same
+ * name in different folders get their full relative parent directory path, so identical basenames (even under
+ * identically named immediate folders like `a/notes/x.md` and `b/notes/x.md`) stay distinct.
  */
 export function disambiguateRecentPaths<T extends HubRecentModification>(
   items: readonly T[],
 ): DisambiguatedRecentModification<T>[] {
-  const parsed = items.map((item) => ({ item, ...splitPosixPath(item.path) }));
+  const parsed = newestPerPath(items).map((item) => ({ item, ...splitPosixPath(item.path) }));
   const countsByName = new Map<string, number>();
   for (const entry of parsed) {
     countsByName.set(entry.name, (countsByName.get(entry.name) ?? 0) + 1);
