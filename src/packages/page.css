@@ -21,8 +21,8 @@
   text-overflow: ellipsis; white-space: nowrap;
 }
 .pp-end { display: inline-flex; align-items: center; gap: 5px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
-/* the end gives way, not the package's name: a long hub name ends in an ellipsis (the name keeps at least 14ch) */
-.pp-end { min-width: 0; overflow: hidden; }
+/* the row's end gives way, not the package's name: a long hub name ends in an ellipsis (the name keeps at least 14ch) */
+.pp-row > .pp-end { min-width: 0; overflow: hidden; }
 .pp-end-text, .pp-badge-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pp-hub-glyph { flex: none; }  /* the hub glyph beside text, in the text's colour */
 .pp-end.update { color: var(--accent-text); }
