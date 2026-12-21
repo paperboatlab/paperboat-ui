@@ -1,0 +1,268 @@
+// Unit and jsdom tests for HubOverview, HubFileTypes, HubRecentModifications, and HubButton (paperboat-ui#514).
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+import {
+  computePieSlices,
+  disambiguateRecentPaths,
+  HUB_FILE_CATEGORIES,
+  type HubRecentModification,
+} from "../src/hub/hubOverviewModel.ts";
+
+const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true });
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Node: dom.window.Node,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+for (const k of ["innerWidth", "innerHeight"] as const)
+  Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
+
+const out = path.join(import.meta.dirname, "../node_modules/.cache/hub-overview-test.mjs");
+await build({
+  stdin: {
+    contents: 'export { HubOverview, HubFileTypes, HubRecentModifications, HubButton } from "./src/hub/index.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "tsx",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
+});
+
+const { HubOverview, HubFileTypes, HubRecentModifications, HubButton } = await import(pathToFileURL(out).href);
+const { act, createElement: h } = await import("react");
+const { createRoot } = await import("react-dom/client");
+
+test("computePieSlices: emits non-zero slices only, handles 100% single category and empty hub", () => {
+  const empty = computePieSlices({ notes: 0, models: 0, runs: 0, media: 0, others: 0 });
+  assert.equal(empty.total, 0);
+  assert.equal(empty.empty, true);
+  assert.deepEqual(empty.slices, []);
+
+  const single = computePieSlices({ notes: 0, models: 15, runs: 0, media: 0, others: 0 });
+  assert.equal(single.total, 15);
+  assert.equal(single.empty, false);
+  assert.equal(single.slices.length, 1);
+  assert.equal(single.slices[0].category, "models");
+  assert.equal(single.slices[0].fullCircle, true);
+  assert.equal(single.slices[0].percentage, 100);
+
+  const partial = computePieSlices({ notes: 10, models: 0, runs: 30, media: 0, others: -5 });
+  assert.equal(partial.total, 40);
+  assert.equal(partial.empty, false);
+  assert.deepEqual(
+    partial.slices.map((s) => [s.category, s.count, s.fullCircle]),
+    [
+      ["notes", 10, false],
+      ["runs", 30, false],
+    ],
+  );
+  assert.ok(Math.abs(partial.slices[0].endAngle - partial.slices[1].startAngle) < 1e-9);
+  assert.equal(partial.slices[1].largeArc, true);
+});
+
+test("disambiguateRecentPaths: preserves caller order verbatim and disambiguates duplicate filenames", () => {
+  const items: HubRecentModification[] = [
+    { path: "a/notes/overview.md", modifiedAt: "2026-12-21T10:00:00Z" },
+    { path: "models/tank.mo", modifiedAt: "2026-12-21T09:00:00Z" },
+    { path: "b/notes/overview.md", modifiedAt: "2026-12-21T12:00:00Z" },
+    { path: "overview.md", modifiedAt: "2026-12-21T08:00:00Z" },
+    { path: "README.md", modifiedAt: "2026-12-21T07:00:00Z" },
+  ];
+  const out = disambiguateRecentPaths(items);
+  assert.deepEqual(
+    out.map((r) => [r.path, r.name, r.detail]),
+    [
+      ["a/notes/overview.md", "overview.md", "a/notes"],
+      ["models/tank.mo", "tank.mo", "models"],
+      ["b/notes/overview.md", "overview.md", "b/notes"],
+      ["overview.md", "overview.md", "."],
+      ["README.md", "README.md", ""],
+    ],
+  );
+});
+
+async function mount(node: unknown) {
+  const host = document.getElementById("r")!;
+  const root = createRoot(host);
+  await act(async () => root.render(node as never));
+  return {
+    host,
+    render: (next: unknown) => act(async () => root.render(next as never)),
+    unmount: () => act(async () => root.unmount()),
+  };
+}
+
+test("HubFileTypes renders legend counts for all 5 categories, handles empty, 100%, and unavailable", async () => {
+  const m = await mount(h(HubFileTypes, { counts: { notes: 10, models: 0, runs: 5, media: 0, others: 2 } }));
+  const items = [...m.host.querySelectorAll(".pb-hub-legend-item")];
+  assert.equal(items.length, HUB_FILE_CATEGORIES.length);
+  assert.deepEqual(
+    items.map((el) => [
+      el.querySelector(".pb-hub-legend-name")?.textContent,
+      el.querySelector(".pb-hub-legend-count")?.textContent,
+    ]),
+    [
+      ["Notes", "10"],
+      ["Models", "0"],
+      ["Runs", "5"],
+      ["Media", "0"],
+      ["Others", "2"],
+    ],
+  );
+  // Zero-count categories emit no SVG slice
+  assert.deepEqual(
+    [...m.host.querySelectorAll(".pb-hub-pie [data-category]")].map((el) => el.getAttribute("data-category")),
+    ["notes", "runs", "others"],
+  );
+
+  // Single 100% category renders a clean <circle>
+  await m.render(h(HubFileTypes, { counts: { notes: 0, models: 8, runs: 0, media: 0, others: 0 } }));
+  assert.equal(m.host.querySelectorAll(".pb-hub-pie circle[data-category='models']").length, 1);
+
+  // Empty hub renders neutral outline and 0 in all legend rows
+  await m.render(h(HubFileTypes, { counts: { notes: 0, models: 0, runs: 0, media: 0, others: 0 } }));
+  assert.equal(m.host.querySelectorAll(".pb-hub-pie [data-category]").length, 0);
+  assert.equal(m.host.querySelectorAll(".pb-hub-pie circle").length, 1);
+  assert.match(m.host.querySelector(".pb-hub-empty-note")?.textContent ?? "", /No files/);
+
+  // Unavailable state uses .detail-text.failed
+  await m.render(h(HubFileTypes, { state: "unavailable", error: "Index offline" }));
+  const failed = m.host.querySelector(".detail-text.failed");
+  assert.equal(failed?.textContent, "Index offline");
+  await m.unmount();
+});
+
+test("HubRecentModifications preserves caller order, exposes full path, and triggers open callbacks", async () => {
+  const opened: string[] = [];
+  const now = new Date("2026-12-21T16:00:00Z");
+  const m = await mount(
+    h(HubRecentModifications, {
+      now,
+      onOpenFile: (item: HubRecentModification) => opened.push(item.path),
+      items: [
+        { path: "alpha/notes/spec.md", modifiedAt: "2026-12-21T15:00:00Z" },
+        { path: "beta/notes/spec.md", modifiedAt: "2026-12-20T12:00:00Z" },
+      ],
+    }),
+  );
+  const rows = [...m.host.querySelectorAll<HTMLButtonElement>(".pb-hub-recent-row")];
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].getAttribute("title"), "alpha/notes/spec.md");
+  assert.match(rows[0].getAttribute("aria-label") ?? "", /^alpha\/notes\/spec\.md/);
+  assert.equal(rows[0].querySelector(".pb-hub-recent-path")?.textContent, "alpha/notes");
+  assert.equal(rows[1].querySelector(".pb-hub-recent-path")?.textContent, "beta/notes");
+  assert.ok(rows[0].querySelector("time")?.textContent);
+
+  await act(async () => rows[1].click());
+  assert.deepEqual(opened, ["beta/notes/spec.md"]);
+
+  await m.render(h(HubRecentModifications, { items: [] }));
+  assert.match(m.host.textContent ?? "", /No recent modifications/);
+
+  await m.render(h(HubOverview, { state: "unavailable", error: "Hub disconnected" }));
+  assert.equal(m.host.querySelectorAll(".detail-text.failed").length, 2);
+  await m.unmount();
+});
+
+test("HubButton renders all states and suppresses peek on managerOpen, click, and Escape", async () => {
+  const picked: string[] = [];
+  let clicks = 0;
+  const recentHubs = [
+    { id: "1", name: "tank-lab", place: "local" as const, path: "~/hubs/tank-lab", lastConnectedLabel: "2 h ago" },
+    {
+      id: "2",
+      name: "lab-remote",
+      place: "remote" as const,
+      address: "hub.paperboat.dev:4100",
+      lastConnectedLabel: "yesterday",
+    },
+  ];
+  const m = await mount(
+    h(HubButton, {
+      hub: null,
+      recentHubs,
+      onClick: () => clicks++,
+      onSelectRecent: (item: { id: string }) => picked.push(item.id),
+    }),
+  );
+  const btn = () => m.host.querySelector<HTMLButtonElement>(".pb-hub-pill")!;
+  assert.equal(btn().textContent, "connect");
+  assert.ok(btn().querySelector("svg.pb-icon.line"));
+
+  // Focus opens peek
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
+  assert.ok(m.host.querySelector(".pb-hub-peek"), "focus opens Recently connected hubs peek");
+  assert.match(m.host.querySelector(".pb-hub-peek-head")?.textContent ?? "", /Recently connected hubs/);
+
+  // Escape closes and suppresses peek
+  await act(async () =>
+    document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  assert.equal(m.host.querySelector(".pb-hub-peek"), null);
+
+  // Blur resets suppression, then focus re-opens, then click suppresses
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true })));
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
+  assert.ok(m.host.querySelector(".pb-hub-peek"));
+  await act(async () => btn().click());
+  assert.equal(clicks, 1);
+  assert.equal(m.host.querySelector(".pb-hub-peek"), null);
+
+  // Selecting recent item works
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true })));
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
+  const recentBtn = m.host.querySelector<HTMLButtonElement>(".pb-hub-peek-row.is-interactive")!;
+  await act(async () => recentBtn.click());
+  assert.deepEqual(picked, ["1"]);
+
+  // managerOpen suppresses peek
+  await m.render(h(HubButton, { hub: null, recentHubs, managerOpen: true }));
+  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
+  assert.equal(m.host.querySelector(".pb-hub-peek"), null);
+
+  // Local and remote states
+  await m.render(h(HubButton, { hub: { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" } }));
+  assert.equal(btn().textContent, "tank-lab·local");
+
+  await m.render(
+    h(HubButton, {
+      hub: {
+        id: "r1",
+        name: "lab-cluster",
+        place: "remote",
+        path: "hub.paperboat.dev:4100",
+        address: "hub.paperboat.dev:4100",
+        remoteStatus: "unavailable",
+      },
+    }),
+  );
+  assert.ok(btn().querySelector(".pb-hub-pill-divider"));
+  assert.equal(btn().querySelector(".pb-hub-pill-bad")?.textContent, "!");
+  assert.match(btn().getAttribute("aria-label") ?? "", /unavailable/);
+
+  await m.render(
+    h(HubButton, {
+      hub: {
+        id: "r2",
+        name: "lab-cluster",
+        place: "remote",
+        path: "hub.paperboat.dev:4100",
+        address: "hub.paperboat.dev:4100",
+        remoteStatus: "connecting",
+      },
+    }),
+  );
+  assert.ok(btn().querySelector(".spinner"));
+  await m.unmount();
+});

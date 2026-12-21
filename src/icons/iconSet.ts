@@ -26,7 +26,7 @@ export const ICONS = {
   "a-log": ["0 0 16 16", "<path class=\"ri-l\" d=\"M3.5 1.5h9v13l-1.5-1-1.5 1-1.5-1-1.5 1-1.5-1-1.5 1zM5.5 4.5h5M5.5 7h5M5.5 9.5h3\"/>"],
   /** Flow: blocks and wires (Simplicial's page) */
   "a-flow": ["0 0 16 16", "<path class=\"ri-l\" d=\"M1.5 2.5h4l1 1v3h-5zM5.5 2.5v1h1M9.5 9.5h4l1 1v3h-5zM13.5 9.5v1h1M6.5 4.5H8v7h1.5\"/>"],
-  /** Board: the run's instruments (Simplicial's page) */
+  /** Board: a Board of instruments (Simplicial's page; in Julix the Board key, a Board's tab and title) */
   "a-board": ["0 0 16 16", "<path class=\"ri-l\" d=\"M1.5 2.5h13v11h-13zM1.5 8.5h13M8 8.5v5M3.5 6.5l2-2 2 1.5 2-2.5 2.5 2\"/>"],
   /** Variables (the sheet) */
   "a-variables": ["0 0 16 16", "<path class=\"ri-l\" d=\"M2 4.5l4 7M6 4.5l-4 7M9 6.5h5.5M9 9.5h5.5\"/>"],
@@ -300,6 +300,8 @@ export const ICONS = {
   "list-unordered": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M2 3H1v1h1V3zm0 3H1v1h1V6zM1 9h1v1H1V9zm1 3H1v1h1v-1zm2-9h11v1H4V3zm11 3H4v1h11V6zM4 9h11v1H4V9zm11 3H4v1h11v-1z\"/>"],
   /** A quote callout: words quoted from someone or somewhere */
   "quote": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M7.16 3.5C4.73 5.06 3.55 6.67 3.55 9.36c.16-.05.3-.05.44-.05 1.27 0 2.5.86 2.5 2.41 0 1.61-1.03 2.61-2.5 2.61-1.9 0-2.99-1.52-2.99-4.25 0-3.8 1.75-6.53 5.02-8.42L7.16 3.5zm7 0c-2.43 1.56-3.61 3.17-3.61 5.86.16-.05.3-.05.44-.05 1.27 0 2.5.86 2.5 2.41 0 1.61-1.03 2.61-2.5 2.61-1.89 0-2.98-1.52-2.98-4.25 0-3.8 1.75-6.53 5.02-8.42l1.14 1.84h-.01z\"/>"],
+  /** A hub (Launcher top-bar Hub pill, Hub Manager, and hub connection UI) */
+  "hub": ["0 0 16 16", "<rect x='2.5' y='2.5' width='11' height='11' rx='1'/><path d='M5.5 3.5v2.25L8 8l2.5-2.25V3.5M5.5 12.5v-2.25L8 8l2.5 2.25v2.25'/>", true],
 } as const satisfies Record<string, readonly [string, string] | readonly [string, string, true]>;
 
 export type IconName = keyof typeof ICONS;

@@ -3,11 +3,15 @@
 // and does what the user picks. Words, never Git: sync state is synced / syncing / offline / can't sync.
 import type { FileEntry } from "../files/FileTree.tsx";
 
-/** Where a hub's folder is: this computer, or a folder a sync client keeps (v1: their desktop clients sync it). */
-export type HubPlace = "local" | "google-drive" | "onedrive" | "dropbox" | "icloud";
+/** Where a hub's folder is: this computer, a remote server, or a folder a sync client keeps. */
+export type HubPlace = "local" | "remote" | "google-drive" | "onedrive" | "dropbox" | "icloud";
+
+/** Connection status for a remote hub. */
+export type RemoteHubStatus = "available" | "connecting" | "unavailable";
 
 export const PLACE_NAMES: Record<HubPlace, string> = {
   local: "Local",
+  remote: "Remote",
   "google-drive": "Google Drive",
   onedrive: "OneDrive",
   dropbox: "Dropbox",
@@ -18,8 +22,12 @@ export type Hub = {
   id: string;
   name: string;
   place: HubPlace;
-  /** Where it lives, as the user knows it: `~/hubs/tank-lab`, `My Drive/Paperboat/pump-rig`. */
+  /** Where it lives, as the user knows it: `~/hubs/tank-lab`, `My Drive/Paperboat/pump-rig`, or remote host/path. */
   path: string;
+  /** Host/address for a remote hub (`lab.local:4100`). Falls back to `path` when omitted. */
+  address?: string;
+  /** Availability status for a remote hub (`available`, `connecting`, `unavailable`). */
+  remoteStatus?: RemoteHubStatus;
   /** A cloud hub's sync state, in words: "synced 12:01", "syncing 3 files", "offline: kept here, syncs later", "can't sync: sign in again". */
   sync?: { state: "synced" | "syncing" | "offline" | "error"; text: string };
   /** The folder is gone (moved or deleted outside Paperboat). */
@@ -30,13 +38,23 @@ export type Hub = {
   holds?: string;
 };
 
-/** Where a hub lives, in one line: "Local · ~/hubs/tank-lab". */
-export const hubWhere = (h: Hub) => `${PLACE_NAMES[h.place]} · ${h.path}`;
+/** Where a hub lives, in one line: "Local · ~/hubs/tank-lab", "Remote · lab.local:4100". */
+export const hubWhere = (h: Hub) => `${PLACE_NAMES[h.place]} · ${h.place === "remote" ? h.address || h.path : h.path}`;
 
-/** What the bar says after the hub's name: nothing when all is well (synced is in the menu). */
+/** What the bar says after the hub's name: nothing when all is well (synced/available is in the menu or pill). */
 export function hubStatus(h: Hub): { text: string; bad?: boolean; busy?: boolean } | null {
   if (h.missing) return { text: "can't find the folder", bad: true };
   if (h.conflicts) return { text: h.conflicts === 1 ? "1 conflict copy" : `${h.conflicts} conflict copies`, bad: true };
+  if (h.place === "remote") {
+    switch (h.remoteStatus) {
+      case "connecting":
+        return { text: "connecting", busy: true };
+      case "unavailable":
+        return { text: "unavailable", bad: true };
+      case "available":
+        return null;
+    }
+  }
   switch (h.sync?.state) {
     case "syncing":
       return { text: h.sync.text, busy: true };
@@ -47,6 +65,82 @@ export function hubStatus(h: Hub): { text: string; bad?: boolean; busy?: boolean
     default:
       return null;
   }
+}
+
+/** A recently connected hub entry shown in HubButton's hover/focus peek popover. */
+export type RecentHubItem = {
+  id: string;
+  name: string;
+  place: HubPlace;
+  address?: string;
+  path?: string;
+  connectedAt?: Date | number | string;
+  lastConnectedLabel?: string;
+  remoteStatus?: RemoteHubStatus;
+};
+
+/** Resolved display state for the top-bar Hub pill. */
+export type HubButtonModel = {
+  connected: boolean;
+  kind: "disconnected" | "local" | "remote";
+  name?: string;
+  placeLabel?: string;
+  address?: string;
+  status?: RemoteHubStatus;
+  label: string;
+  title: string;
+};
+
+/** Place label for a hub in the Hub pill and recent hubs peek. */
+export function recentHubPlaceLabel(hub: Pick<Hub, "place" | "address" | "path"> | RecentHubItem): string {
+  if (hub.place === "local") return "local";
+  if (hub.place === "remote") return hub.address || hub.path || "remote";
+  return PLACE_NAMES[hub.place];
+}
+
+/** Compute the top-bar Hub pill's text, status, and accessible tooltip/label from the connected hub. */
+export function describeHubButton(hub?: Hub | null): HubButtonModel {
+  if (!hub) {
+    return {
+      connected: false,
+      kind: "disconnected",
+      label: "connect",
+      title: "Connect to a hub",
+    };
+  }
+  if (hub.place === "remote") {
+    const address = hub.address || hub.path;
+    const status: RemoteHubStatus =
+      hub.remoteStatus ??
+      (hub.missing
+        ? "unavailable"
+        : hub.sync?.state === "syncing"
+          ? "connecting"
+          : hub.sync?.state === "error" || hub.sync?.state === "offline"
+            ? "unavailable"
+            : "available");
+    const title = address ? `${hub.name} · ${address} · ${status}` : `${hub.name} · remote · ${status}`;
+    return {
+      connected: true,
+      kind: "remote",
+      name: hub.name,
+      address,
+      status,
+      label: title,
+      title,
+    };
+  }
+  const placeLabel = hub.place === "local" ? "local" : PLACE_NAMES[hub.place];
+  const label = `${hub.name} · ${placeLabel}`;
+  const title = hub.path ? `${hub.name} · ${placeLabel} (${hub.path})` : label;
+  return {
+    connected: true,
+    kind: "local",
+    name: hub.name,
+    placeLabel,
+    label,
+    title,
+  };
 }
 
 /** The folder Paperboat keeps for a hub's own files: never shown in a tree. */

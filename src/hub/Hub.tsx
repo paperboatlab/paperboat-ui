@@ -30,7 +30,13 @@ export function HubMark({ size = 16 }: { size?: number }) {
 }
 
 const glyph = (h: Hub, size = 16) =>
-  h.place === "local" ? <HubMark size={size} /> : <Icon name="cloud" size={size} />;
+  h.place === "local" ? (
+    <HubMark size={size} />
+  ) : h.place === "remote" ? (
+    <Icon name="hub" size={size} />
+  ) : (
+    <Icon name="cloud" size={size} />
+  );
 
 /** Arrow keys between a list's enabled buttons (a menu, the picker's rows). */
 export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
@@ -184,7 +190,8 @@ export function HubSettings({
     setAuthor(values.author);
     setIgnore(values.ignore);
   }, [values.author, values.ignore]);
-  const cloud = hub.place !== "local";
+  const cloud = hub.place !== "local" && hub.place !== "remote";
+  const remote = hub.place === "remote";
   const row = (label: string, hint: string, control: ReactNode, cmd: string) => (
     <div className="set-row">
       <div className="sl">
@@ -231,20 +238,30 @@ export function HubSettings({
       <section className="settings-section">
         <h3>Where it lives</h3>
         {row(
-          "Folder",
-          cloud
-            ? values.sync === undefined
-              ? `In ${PLACE_NAMES[hub.place]}: its app on this computer keeps it in sync`
-              : `In ${PLACE_NAMES[hub.place]}${account ? `, as ${account}` : ""}`
-            : "On this computer",
+          remote ? "Location" : "Folder",
+          remote
+            ? "Hosted on a remote Paperboat hub server"
+            : cloud
+              ? values.sync === undefined
+                ? `In ${PLACE_NAMES[hub.place]}: its app on this computer keeps it in sync`
+                : `In ${PLACE_NAMES[hub.place]}${account ? `, as ${account}` : ""}`
+              : "On this computer",
           <>
-            <span className="well wide" title={hub.path}>
-              {cloud ? <Icon name="cloud" size={14} /> : <Icon name="folder" size={14} />}
-              <span>{`\u200e${hub.path}`}</span>
+            <span className="well wide" title={hub.address || hub.path}>
+              {remote ? (
+                <Icon name="hub" size={14} />
+              ) : cloud ? (
+                <Icon name="cloud" size={14} />
+              ) : (
+                <Icon name="folder" size={14} />
+              )}
+              <span>{`\u200e${remote ? hub.address || hub.path : hub.path}`}</span>
             </span>
-            <Key size="sm" onClick={onMove}>
-              Move…
-            </Key>
+            {!remote && (
+              <Key size="sm" onClick={onMove}>
+                Move…
+              </Key>
+            )}
           </>,
           `hub move ${hub.name} <folder>`,
         )}

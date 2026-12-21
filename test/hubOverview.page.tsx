@@ -1,0 +1,77 @@
+// Test page for hubOverviewBrowser.test.ts: renders HubOverview and HubButton across wide/narrow containers
+// and light/dark themes in Chromium.
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import "../src/tokens.css";
+import "../src/ui.css";
+import { useTheme } from "../src/theme/theme.tsx";
+import { HubButton, HubOverview, type Hub, type RecentHubItem } from "../src/hub/index.ts";
+
+const q = new URLSearchParams(location.search);
+const theme = q.get("theme") === "dark" ? "dark" : "light";
+
+const RECENT_HUBS: RecentHubItem[] = [
+  { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab", lastConnectedLabel: "2 h ago" },
+  {
+    id: "r1",
+    name: "lab-cluster",
+    place: "remote",
+    address: "hub.paperboat.dev:4100",
+    lastConnectedLabel: "yesterday",
+  },
+];
+
+const REMOTE_HUB: Hub = {
+  id: "r1",
+  name: "lab-cluster",
+  place: "remote",
+  path: "very-long-remote-cluster.internal.paperboatlab.org:8443",
+  address: "very-long-remote-cluster.internal.paperboatlab.org:8443",
+  remoteStatus: "connecting",
+};
+
+function Page() {
+  useTheme(theme);
+  const [managerOpen, setManagerOpen] = useState(false);
+  return (
+    <div
+      style={{
+        padding: 16,
+        display: "grid",
+        gridTemplateColumns: "minmax(0, 1fr)",
+        gap: 16,
+        background: "var(--surface-ground)",
+        minHeight: "100vh",
+        boxSizing: "border-box",
+      }}
+    >
+      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
+        <div id="pill-wide" style={{ minWidth: 0 }}>
+          <HubButton hub={REMOTE_HUB} recentHubs={RECENT_HUBS} managerOpen={managerOpen} onClick={() => {}} />
+        </div>
+        <button id="toggle-mgr" type="button" className="key sm" onClick={() => setManagerOpen((v) => !v)}>
+          {managerOpen ? "close" : "open"}
+        </button>
+      </header>
+      <div id="pill-narrow" style={{ width: 220, minWidth: 0 }}>
+        <HubButton hub={REMOTE_HUB} recentHubs={RECENT_HUBS} />
+      </div>
+      <HubOverview
+        counts={{ notes: 18, models: 0, runs: 7, media: 3, others: 2 }}
+        now={new Date("2026-12-21T16:00:00Z")}
+        recent={[
+          { path: "a/notes/overview.md", modifiedAt: "2026-12-21T15:30:00Z" },
+          { path: "b/notes/overview.md", modifiedAt: "2026-12-21T14:20:00Z" },
+          {
+            path: "very/deep/nested/department/thermal-rig/simulations/pump-sweep/unbroken_long_filename_without_spaces_v14.pbr",
+            modifiedAt: "2026-12-20T18:30:00Z",
+            container: "results",
+          },
+        ]}
+        onOpenFile={() => {}}
+      />
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Page />);

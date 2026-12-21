@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FileEntry } from "../src/files/FileTree.tsx";
-import { byParent, folderOf, hubStatus, hubWhere, pickable, saveName, type Hub } from "../src/hub/hubModel.ts";
+import {
+  byParent,
+  describeHubButton,
+  folderOf,
+  hubStatus,
+  hubWhere,
+  pickable,
+  PLACE_NAMES,
+  recentHubPlaceLabel,
+  saveName,
+  type Hub,
+} from "../src/hub/hubModel.ts";
+import { ICONS } from "../src/icons/iconSet.ts";
 
 const E = (path: string, kind: "file" | "folder" = "file"): FileEntry => ({
   path,
@@ -113,4 +125,56 @@ test("By station: each station with its flows under it, the lost ones last", () 
   assert.deepEqual(found.orphans, []);
   assert.equal(folderOf("flows/a.psf"), "flows");
   assert.equal(folderOf("a.psf"), "");
+});
+
+test("hub icon is registered as a line glyph while mark-malachite stays intact", () => {
+  assert.equal(ICONS.hub[0], "0 0 16 16");
+  assert.equal(ICONS.hub[2], true);
+  assert.match(ICONS.hub[1], /rect x='2\.5' y='2\.5' width='11' height='11' rx='1'/);
+  assert.equal(ICONS["mark-malachite"][2], true);
+});
+
+test("remote hubs and HubButton model describe disconnected, local, and remote states", () => {
+  assert.equal(PLACE_NAMES.remote, "Remote");
+  const remote: Hub = {
+    id: "r1",
+    name: "lab-cluster",
+    place: "remote",
+    path: "hub.paperboat.dev:4100/tank-lab",
+    address: "hub.paperboat.dev:4100",
+    remoteStatus: "available",
+  };
+  assert.equal(hubWhere(remote), "Remote · hub.paperboat.dev:4100");
+  assert.equal(hubStatus(remote), null);
+  assert.deepEqual(hubStatus({ ...remote, remoteStatus: "connecting" }), { text: "connecting", busy: true });
+  assert.deepEqual(hubStatus({ ...remote, remoteStatus: "unavailable" }), { text: "unavailable", bad: true });
+
+  assert.deepEqual(describeHubButton(null), {
+    connected: false,
+    kind: "disconnected",
+    label: "connect",
+    title: "Connect to a hub",
+  });
+  assert.deepEqual(describeHubButton({ id: "l1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" }), {
+    connected: true,
+    kind: "local",
+    name: "tank-lab",
+    placeLabel: "local",
+    label: "tank-lab · local",
+    title: "tank-lab · local (~/hubs/tank-lab)",
+  });
+  assert.deepEqual(describeHubButton({ ...remote, remoteStatus: "connecting" }), {
+    connected: true,
+    kind: "remote",
+    name: "lab-cluster",
+    address: "hub.paperboat.dev:4100",
+    status: "connecting",
+    label: "lab-cluster · hub.paperboat.dev:4100 · connecting",
+    title: "lab-cluster · hub.paperboat.dev:4100 · connecting",
+  });
+  assert.equal(recentHubPlaceLabel({ id: "1", name: "tank-lab", place: "local" }), "local");
+  assert.equal(
+    recentHubPlaceLabel({ id: "2", name: "lab", place: "remote", address: "10.0.0.5:4100" }),
+    "10.0.0.5:4100",
+  );
 });
