@@ -99,3 +99,4 @@ export { ServerGone } from "./ServerGone.tsx";
 export { isOpening, type Opening } from "../hub/hubModel.ts";
 export { SETTINGS, type SettingSpec, type SharedSettings } from "../settings/settingsSchema.ts";
 export { useSharedHub, HubPeople, type SharedHub } from "./SharedHub.tsx";
+export { PeopleMenu, type PeopleMenuRow } from "../people/PeopleMenu.tsx";

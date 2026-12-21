@@ -13,4 +13,5 @@ export function token(name: string, fallback: string, from?: Element | null): st
 
 /** Series k (brand.html §14): six slots in a fixed order, never cycled into new hues; past six they repeat
  *  and the caller changes the dash. */
-export const seriesColor = (k: number, from?: Element | null) => token(`--series-${(k % 6) + 1}`, SERIES[k % 6], from);
+export const seriesColor: (k: number, from?: Element | null) => string = (k, from) =>
+  token("--series-" + ((k % 6) + 1), SERIES[k % 6], from);

@@ -147,7 +147,7 @@ function Example() {
             pkg="optimization"
             version="0.2.0"
             index="paperboatlab"
-            onInstall={() => {}}
+            adapter={{ install: async () => {}, open: async () => {} }}
             onClose={() => setOffer(false)}
             adds={[
               { what: "Simplicial toolkit", name: "optimization" },

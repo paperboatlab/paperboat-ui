@@ -25,7 +25,7 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/packages-dialogs-test.mjs");
 await build({
   stdin: {
-    contents: 'export { NeedsNotice, MakePackageDialog } from "./src/packages/index.ts";',
+    contents: 'export { NeedsNotice, MakePackageDialog, MakePackage } from "./src/packages/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -38,7 +38,7 @@ await build({
   logLevel: "silent",
   loader: { ".css": "empty" },
 });
-const { NeedsNotice, MakePackageDialog } = await import(pathToFileURL(out).href);
+const { NeedsNotice, MakePackageDialog, MakePackage } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -273,4 +273,56 @@ test("make from the Launcher: no count in the title, the files under their folde
     ["data", ["flow.csv"]],
   ]);
   await d.done();
+});
+
+test("MakePackage keeps a host source slot and reruns the dry run and preview when its hub changes", async () => {
+  const made: { name: string; files: string[]; dry?: boolean }[] = [];
+  const calls = {
+    make: async (body: { name: string; files: string[]; dry?: boolean }) => {
+      made.push({ name: body.name, files: body.files, dry: body.dry });
+      return {
+        name: body.name,
+        folder: "/packages/" + body.name,
+        files: body.files.map((file) => ({
+          file,
+          kind: "subsystem-library",
+          label: "Subsystems",
+          by: "app simplicial",
+        })),
+        addons: body.files.map((file) => ({ kind: "subsystem-library", name: body.name + "/" + file, files: [file] })),
+      };
+    },
+    install: async () => 1,
+    pack: async () => "packed",
+    openPackages: async () => {},
+  };
+  const n = await mount(MakePackage, {
+    paths: ["tank.pss"],
+    root: "/hubs/one",
+    hub: "One",
+    source: h("span", { className: "source-choice" }, "Hub One"),
+    calls,
+    show: () => 1,
+    pickFolder: async () => null,
+    folderKey: "test.make.folder",
+    onClose: () => {},
+  });
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 280)));
+  assert.equal(n.host.querySelector(".source-choice")?.textContent, "Hub One");
+  assert.ok(n.host.textContent?.includes("tank.pss"), "the dry-run preview is visible");
+
+  await n.rerender({
+    paths: ["valve.pss"],
+    root: "/hubs/two",
+    hub: "Two",
+    source: h("span", { className: "source-choice" }, "Hub Two"),
+  });
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 280)));
+  assert.equal(n.host.querySelector(".source-choice")?.textContent, "Hub Two");
+  assert.ok(n.host.textContent?.includes("valve.pss"), "the new source replaces old files and preview");
+  assert.ok(
+    made.some((x) => x.files[0] === "valve.pss" && x.dry),
+    "new source starts a fresh CLI dry run",
+  );
+  await n.done();
 });

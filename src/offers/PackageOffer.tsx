@@ -48,6 +48,7 @@ export function PackageOffer({
   className,
   onOk,
   onNo,
+  busy = false,
 }: {
   title: string;
   /** The question, a paragraph's content. */
@@ -69,6 +70,8 @@ export function PackageOffer({
   className?: string;
   onOk: () => void;
   onNo: () => void;
+  /** Keep both choices disabled while the accepted operation is running. */
+  busy?: boolean;
 }) {
   return (
     <Dialog
@@ -79,10 +82,10 @@ export function PackageOffer({
       foot={foot}
       actions={
         <>
-          <Key kind="primary" onClick={onOk}>
+          <Key kind="primary" busy={busy} disabled={busy} onClick={onOk}>
             {ok}
           </Key>
-          <Key shortcut="Esc" onClick={onNo}>
+          <Key shortcut="Esc" disabled={busy} onClick={onNo}>
             {no}
           </Key>
         </>
