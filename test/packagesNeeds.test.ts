@@ -157,7 +157,7 @@ test("Make's title: from the Launcher, or from the files an app passes", () => {
   assert.equal(makeTitle(2), "Make a package from 2 files");
 });
 
-test("packages from a hub are their own group, between yours and the apps'; the row names the hub", () => {
+test("packages from a hub are their own group, between yours and the apps'; the row names the hub, with no app of its own", () => {
   const p = (name: string, more: object = {}) => ({ name, version: "0.1.0", addons: [], ...more });
   const groups = packageGroups([
     p("optimization"),
@@ -175,6 +175,5 @@ test("packages from a hub are their own group, between yours and the apps'; the 
   assert.deepEqual(rowEnd(p("mytools", { fromHub: { id: "h1", name: "Pump study" } })), {
     kind: "hub",
     text: "Pump study",
-    app: "malachite",
   });
 });
