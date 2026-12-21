@@ -144,7 +144,7 @@ export function describeHubButton(hub?: Hub | null): HubButtonModel {
 }
 
 /** The folder Paperboat keeps for a hub's own files: never shown in a tree. */
-export const HUB_OWN = ".malachite";
+export const HUB_OWN = ".paperboat";
 
 const ext = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "");
 
@@ -159,7 +159,7 @@ export function saveName(name: string, types: readonly string[]) {
 
 /**
  * The rows of a hub's tree for a picker (entries in tree order, as FileTree takes them):
- * `.malachite/` never; by default only the files the app opens and the folders that hold some;
+ * `.paperboat/` never; by default only the files the app opens and the folders that hold some;
  * `all` keeps every file; `find` keeps the files whose name has it (and the folders on their way).
  */
 export function pickable(entries: readonly FileEntry[], types: readonly string[], all = false, find = ""): FileEntry[] {

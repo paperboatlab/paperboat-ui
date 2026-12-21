@@ -320,7 +320,7 @@ type PickProps = {
   types: readonly string[];
   /** The workspace's hub: the picker works over it alone (the hub decides the picker). */
   hub: Hub;
-  /** The hub's files in tree order (FileTree's entries); `.malachite/` is left out here. */
+  /** The hub's files in tree order (FileTree's entries); `.paperboat/` is left out here. */
   list: () => Promise<readonly FileEntry[]>;
   /** The type filter's first choice, in words ("Scripts"); default the extensions. */
   kinds?: string;

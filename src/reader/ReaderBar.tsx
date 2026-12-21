@@ -2,7 +2,7 @@
 // the Contents key, then the window keys. By default the lockup is Malachite's mark and "Malachite reader" (Malachite
 // semibold, "reader" regular in muted ink, both in Funnel Display as every app's wordmark), with the hub's name in a
 // read-only well beside it, after Malachite's mark as a hub (HubMark, as in every app's workspace well); a hub that
-// names itself (`.malachite/reader.toml`'s `title` and `icon`, or an embed's attributes) takes the lockup's place, its
+// names itself (`.paperboat/reader.toml`'s `title` and `icon`, or an embed's attributes) takes the lockup's place, its
 // icon and its title in Funnel Display, and the well goes, as it would only say the name again. Nothing on it edits.
 // In a narrow window the kit's bar fit folds it: the well first, then the keys to their icons (useBarFit).
 // On the docs site (`docs`, paperboat-ui#330) the lockup is the guides' key and the version key follows it.

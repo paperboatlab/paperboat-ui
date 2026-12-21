@@ -223,7 +223,7 @@ export const SETTINGS = [
     page: "malachite",
     section: "Files",
     label: "Files shows",
-    hint: "Important: the hub's notes and what they use; All: every file, the hub's own .malachite included (All files in the Files head's ⋯)",
+    hint: "Important: the hub's notes and what they use; All: every file, the hub's own .paperboat included (All files in the Files head's ⋯)",
     labels: ["Important", "All"],
     legacy: ["malachite.files"],
   },

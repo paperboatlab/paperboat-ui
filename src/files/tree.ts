@@ -46,7 +46,7 @@ export type FileEntry = {
    *  drawn where the line stands. Its name dashed and its icon faint; it is never dragged, takes no file, and a
    *  press (or Enter) opens the host's menu for it (`menu`) instead of opening it. */
   ghost?: boolean;
-  /** A folder's own icon, an emoji the host keeps (a hub's `.malachite/icons.toml`): drawn in place of the folder
+  /** A folder's own icon, an emoji the host keeps (a hub's `.paperboat/icons.toml`): drawn in place of the folder
    *  icon, open or closed. Only folders take one; `glyph` still wins. */
   icon?: string;
 };

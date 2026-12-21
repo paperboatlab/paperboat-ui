@@ -22,8 +22,8 @@ const E = (path: string, kind: "file" | "folder" = "file"): FileEntry => ({
   kind,
 });
 const tree = [
-  E(".malachite", "folder"),
-  E(".malachite/hub.toml"),
+  E(".paperboat", "folder"),
+  E(".paperboat/hub.toml"),
   E("notes", "folder"),
   E("notes/step.md"),
   E("projects", "folder"),
@@ -50,7 +50,7 @@ test("the picker shows only what the app opens, and the folders that hold it", (
 
 test("All files shows everything but the hub's own folder", () => {
   const all = paths(pickable(tree, ["psf"], true));
-  assert.ok(!all.some((p) => p.startsWith(".malachite")));
+  assert.ok(!all.some((p) => p.startsWith(".paperboat")));
   assert.ok(all.includes("notes") && all.includes("runs/2026-11-25/samples.csv"));
 });
 

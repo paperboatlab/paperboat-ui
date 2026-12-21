@@ -70,8 +70,8 @@ const E = (path: string, kind: "file" | "folder" = "file", more: Partial<FileEnt
   ...more,
 });
 const FILES = [
-  E(".malachite", "folder"),
-  E(".malachite/hub.toml"),
+  E(".paperboat", "folder"),
+  E(".paperboat/hub.toml"),
   E("notes", "folder"),
   E("notes/step.md"),
   E("notes/pump-limits.psf", "file", { parent: "stations/tank-rig.pst" }),
@@ -175,7 +175,7 @@ function Demo() {
   const [vals, setVals] = useState<HubSettingsValues>({
     author: "lab",
     keep: "1y",
-    ignore: ".malachite/out/ *.tmp",
+    ignore: ".paperboat/out/ *.tmp",
     sync: true,
   });
   const [said, say] = useState("");
@@ -190,7 +190,7 @@ function Demo() {
         { ...what, onCancel: () => stop() },
         () =>
           new Promise<void>((ok, no) => {
-            const t = setTimeout(() => (q.has("fail") ? no(new Error("can't read .malachite/hub.toml")) : ok()), slow);
+            const t = setTimeout(() => (q.has("fail") ? no(new Error("can't read .paperboat/hub.toml")) : ok()), slow);
             const d = setTimeout(() => opener.detail("Indexing 4 812 files"), 2000);
             stop = () => {
               clearTimeout(t);
