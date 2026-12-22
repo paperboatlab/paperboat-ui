@@ -39,14 +39,12 @@ export type Hub = {
   problem?: string;
   /** Conflict copies a sync client left ("a (conflicted copy).md"): files to look at and merge. */
   conflicts?: number;
-  /** A short count of what it holds, for the app asking ("3 flows · 2 stations", "58 notes"). */
-  holds?: string;
 };
 
 /** Where a hub lives, in one line: "Local · ~/hubs/tank-lab", "Remote · lab.local:4100". */
 export const hubWhere = (h: Hub) => `${PLACE_NAMES[h.place]} · ${h.place === "remote" ? h.address || h.path : h.path}`;
 
-/** What a hub whose folder is gone says, in the bar's well, the Connect to a hub rows and the top-bar pill. */
+/** What a hub whose folder is gone says, in the bar's well and the top-bar pill. */
 export const MISSING_FOLDER = "can't find the folder";
 /** What a folder that is there but is no hub says, in the same places. */
 export const NOT_A_HUB = "isn't a hub";

@@ -1,7 +1,7 @@
-// The hub in every app (paperboat#16): the connect dialog, the Settings pane, the picker over the workspace's hub,
+// The hub in every app (paperboat#16): the Settings pane, the picker over the workspace's hub,
 // the parts of a hub's view (its head, counts and Overview cards), and the top-bar Hub pill.
 // The bar's workspace well is the workflow's WorkspaceWell (`@paperboatlab/ui/workspace`).
-export { ConnectHub, HubMark, HubSettings, OpenFile, PickRow, SaveFile, type HubSettingsValues } from "./Hub.tsx";
+export { HubMark, HubSettings, OpenFile, PickRow, SaveFile, type HubSettingsValues } from "./Hub.tsx";
 export { HubButton, type HubButtonProps } from "./HubButton.tsx";
 export { HubHead, HubStats, type HubHeadProps, type HubHolds } from "./HubView.tsx";
 export { HubWindow, type HubData, type HubWindowProps } from "./HubWindow.tsx";

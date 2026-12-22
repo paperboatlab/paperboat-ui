@@ -38,7 +38,7 @@ export function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder
 }
 
 /**
- * The open of a workspace, for `Start`, `WorkspaceWell` and `ConnectHub` (`opening`): `open(what, work)` shows
+ * The open of a workspace, for `Start` and `WorkspaceWell` (`opening`): `open(what, work)` shows
  * `what` as opening until `work` settles; a second open while one runs does nothing. A failure stays shown
  * (`error`) and is thrown on, for the app's toast; `detail` says what is happening, `clear` ends it.
  */

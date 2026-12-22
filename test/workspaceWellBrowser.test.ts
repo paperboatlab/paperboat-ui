@@ -306,33 +306,23 @@ const iconColours = (scope: string, rows: string) => `(() => {
 })()`;
 type IconColours = { ink: string; muted: string; rows: { name: string; icons: [string, string][] }[] };
 
-test(
-  "the hub glyph is ink in the Connect to a hub rows and the Open asks dialog; the rows' other icons stay muted",
-  options,
-  async () => {
-    for (const theme of ["light", "dark"]) {
-      for (const show of ["connect", "ask"]) {
-        await page.resize(700, 900);
-        await page.navigate(`${url}?theme=${theme}&show=${show}`);
-        await page.until('!!document.querySelector(".hub-pick")');
-        await page.ev("document.fonts.ready.then(() => true)");
-        const m = await page.ev<IconColours>(iconColours(".hub-pick", "svg"));
-        let hubs = 0;
-        for (const row of m.rows)
-          for (const [cls, colour] of row.icons) {
-            const hub = cls.split(" ").includes("hub-mark");
-            hubs += hub ? 1 : 0;
-            assert.equal(
-              colour,
-              hub ? m.ink : m.muted,
-              `${theme} ${show} "${row.name}": ${cls} is ${hub ? "ink" : "muted"}`,
-            );
-          }
-        assert.equal(hubs, show === "connect" ? 2 : 1, `${theme} ${show}: the hub glyphs of the rows`);
+test("the hub glyph is ink in the Open asks dialog's row; the rows' other icons stay muted", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await page.resize(700, 900);
+    await page.navigate(`${url}?theme=${theme}&show=ask`);
+    await page.until('!!document.querySelector(".hub-pick")');
+    await page.ev("document.fonts.ready.then(() => true)");
+    const m = await page.ev<IconColours>(iconColours(".hub-pick", "svg"));
+    let hubs = 0;
+    for (const row of m.rows)
+      for (const [cls, colour] of row.icons) {
+        const hub = cls.split(" ").includes("hub-mark");
+        hubs += hub ? 1 : 0;
+        assert.equal(colour, hub ? m.ink : m.muted, `${theme} ask "${row.name}": ${cls} is ${hub ? "ink" : "muted"}`);
       }
-    }
-  },
-);
+    assert.equal(hubs, 1, `${theme}: the hub glyph of its row`);
+  }
+});
 
 test("the hub glyph on each row of the Hub pill's peek is ink, as the pill's own", options, async () => {
   for (const theme of ["light", "dark"]) {
@@ -358,57 +348,6 @@ test("the hub glyph on each row of the Hub pill's peek is ink, as the pill's own
 
 const LONG_PROBLEM =
   "hub.toml isn't valid TOML (expected a key at line 3, column 14, found a string): fix it, then change its settings";
-
-test(
-  "a long problem ends in an ellipsis in the Connect to a hub row: the hub's name keeps its room, at 1000 and 480 px",
-  options,
-  async () => {
-    for (const theme of ["light", "dark"]) {
-      for (const width of [1000, 480]) {
-        await page.resize(width, 900);
-        await page.navigate(`${url}?theme=${theme}&show=trouble`);
-        await page.until('!!document.querySelector(".hub-pick")');
-        await page.ev("document.fonts.ready.then(() => true)");
-        const rows = await page.ev<
-          {
-            name: string;
-            nameWidth: number;
-            nameCut: boolean;
-            factWidth: number;
-            factCut: boolean;
-            ellipsis: string;
-            factRight: number;
-            rowRight: number;
-            title: string;
-            fact: string;
-          }[]
-        >(`[...document.querySelectorAll(".hub-pick")].slice(0, 2).map((row) => {
-          const b = row.querySelector(".hub-pick-text b"), em = row.querySelector("em"), box = row.getBoundingClientRect();
-          return {
-            name: b.textContent, nameWidth: b.getBoundingClientRect().width, nameCut: b.scrollWidth > b.clientWidth,
-            factWidth: em.getBoundingClientRect().width, factCut: em.scrollWidth > em.clientWidth,
-            ellipsis: getComputedStyle(em).textOverflow, factRight: em.getBoundingClientRect().right,
-            rowRight: box.right - parseFloat(getComputedStyle(row).paddingRight) - 1,
-            title: row.title, fact: em.textContent,
-          };
-        })`);
-        const [bad, good] = rows;
-        const at = `${theme} ${width}px`;
-        assert.equal(bad.name, "long-rig");
-        assert.equal(bad.fact, LONG_PROBLEM);
-        assert.ok(bad.nameWidth >= 50, `${at}: the name keeps its room (${bad.nameWidth}px)`);
-        assert.equal(bad.nameCut, false, `${at}: "long-rig" is shown whole`);
-        assert.equal(bad.factCut, true, `${at}: the problem is cut`);
-        assert.equal(bad.ellipsis, "ellipsis", `${at}: with an ellipsis`);
-        assert.ok(bad.factRight <= bad.rowRight + 0.5, `${at}: and stays in the row`);
-        assert.ok(bad.title.includes(LONG_PROBLEM), `${at}: the whole problem is in the row's title`);
-        // a short fact is not capped: the good hub's "3 flows · 2 stations" is whole, and its name too
-        assert.equal(good.factCut, false, `${at}: a short fact is shown whole`);
-        assert.equal(good.nameCut, false);
-      }
-    }
-  },
-);
 
 test("in the well a long problem gives way before the hub's name does", options, async () => {
   for (const theme of ["light", "dark"]) {
