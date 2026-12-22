@@ -16,10 +16,10 @@ test("another's caret, selection, pointer and name follow the text through wrapp
     // B shows A's caret where its own text has that place
     const caretAt = (pos: number) =>
       page.until(`(() => {
-        const r = ${seen("pb-peer-caret")}?.getBoundingClientRect(), at = window.at(1, ${pos});
+        const r = ${seen("pb-text-peer-caret")}?.getBoundingClientRect(), at = window.at(1, ${pos});
         return !!r && Math.abs(r.left - at.left) < 3 && Math.abs(r.top - at.top) < 4;
       })()`);
-    const gone = (tries = 30) => page.until(`!${seen("pb-peer-caret")} && !${seen("peer-pointer")}`, tries);
+    const gone = (tries = 30) => page.until(`!${seen("pb-text-peer-caret")} && !${seen("peer-pointer")}`, tries);
 
     await page.ev(`(() => {
       const [a] = window.views;
@@ -27,8 +27,27 @@ test("another's caret, selection, pointer and name follow the text through wrapp
       a.dispatch({ selection: { anchor: window.start + 115, head: window.start + 113 } });
     })()`);
     assert.ok(await caretAt(113), "the caret, at the head of the selection");
-    assert.ok(await page.until(`!!${seen("pb-peer-selection")}`), "the selection");
-    assert.equal(await page.ev(`${seen("pb-peer-caret")}.dataset.name`), "Rae");
+    assert.ok(await page.until(`!!${seen("pb-text-peer-selection")}`), "the selection");
+
+    // the canvas's marks (canvas.css) are in the same stylesheet: neither part's look reaches the other
+    const look = (el: string) =>
+      page.ev<string>(`(({ outlineStyle, borderRadius, backgroundColor, opacity }) =>
+        [outlineStyle, borderRadius, backgroundColor === "rgba(0, 0, 0, 0)" ? "clear" : "filled", opacity].join(" "))(
+        getComputedStyle(${el}))`);
+    assert.equal(
+      await look(seen("pb-text-peer-selection")),
+      "none 0px filled 0.24",
+      "a selection of text is filled only",
+    );
+    await page.ev(`document.body.insertAdjacentHTML("beforeend",
+      '<div class="pb-peer" id="canvas-mark"><span class="pb-peer-selection" style="outline-width:2px"></span></div>')`);
+    assert.match(
+      await look(`document.querySelector("#canvas-mark .pb-peer-selection")`),
+      /^solid [1-9][\d.]*px clear 1$/,
+      "a selected block is outlined only",
+    );
+    await page.ev(`document.querySelector("#canvas-mark").remove()`);
+    assert.equal(await page.ev(`${seen("pb-text-peer-caret")}.dataset.name`), "Rae");
     assert.equal(await page.ev(`window.people[1].map((p) => p.name).join()`), "Rae");
 
     const { x, y } = await page.ev<{ x: number; y: number }>(
@@ -49,7 +68,7 @@ test("another's caret, selection, pointer and name follow the text through wrapp
     await page.ev(`window.views[1].dispatch({ changes: { from: 0, insert: "more\\n" } })`);
     assert.ok(
       await page.until(`(() => {
-        const r = ${seen("pb-peer-caret")}?.getBoundingClientRect(), at = window.views[1].coordsAtPos(window.start + 118);
+        const r = ${seen("pb-text-peer-caret")}?.getBoundingClientRect(), at = window.views[1].coordsAtPos(window.start + 118);
         return !!r && Math.abs(r.left - at.left) < 3 && Math.abs(r.top - at.top) < 4;
       })()`),
       "moved with the text",
@@ -69,7 +88,7 @@ test("another's caret, selection, pointer and name follow the text through wrapp
     await page.ev("window.views[0].destroy()");
     assert.ok(await gone(), "leaving the file says so");
     assert.equal(await page.ev("window.people[1].length"), 0);
-    assert.equal(await page.ev(`document.querySelectorAll("#a .pb-peer-layer").length`), 0);
+    assert.equal(await page.ev(`document.querySelectorAll("#a .pb-text-peer-layer").length`), 0);
   } finally {
     await page.close();
   }

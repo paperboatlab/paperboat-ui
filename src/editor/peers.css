@@ -1,12 +1,12 @@
 /* Others in a live text (peers.ts): a layer over the editor, their selections, carets and names (Julix's look) */
-.pb-peer-layer { position: absolute; overflow: clip; pointer-events: none; user-select: none; z-index: 3; }
-.pb-peer-layer > div { position: absolute; }
-.pb-peer-selection { background: currentColor; opacity: 0.24; }
-.pb-peer-caret { width: 2px; background: currentColor; }
-.pb-peer-caret::before {
+.pb-text-peer-layer { position: absolute; overflow: clip; pointer-events: none; user-select: none; z-index: 3; }
+.pb-text-peer-layer > div { position: absolute; }
+.pb-text-peer-selection { background: currentColor; opacity: 0.24; }
+.pb-text-peer-caret { width: 2px; background: currentColor; }
+.pb-text-peer-caret::before {
   content: ""; position: absolute; width: 6px; height: 4px; left: -2px; border-radius: 2px; background: currentColor;
 }
-.pb-peer-caret::after {
+.pb-text-peer-caret::after {
   content: attr(data-name); position: absolute; top: -12px; left: 1px; max-width: 13em; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; font: 500 11px / 16px var(--font-sans);
   background: var(--surface-raised); padding: 0 4px; border: 1px solid currentColor; border-radius: 4px;

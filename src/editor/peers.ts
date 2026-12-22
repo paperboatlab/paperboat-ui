@@ -18,7 +18,7 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
   return ViewPlugin.define((view) => {
     const peers = new Map<string, Peer>();
     const layer = document.createElement("div");
-    layer.className = "pb-peer-layer";
+    layer.className = "pb-text-peer-layer";
     layer.setAttribute("aria-hidden", "true");
     view.dom.append(layer);
     const renderPointers = textPointers(layer, view.contentDOM, {
@@ -78,7 +78,7 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
       const elements: HTMLElement[] = [];
       const pointers: TextPointer[] = [];
       function mark(peer: Peer, kind: string, range: ReturnType<typeof EditorSelection.range>) {
-        for (const box of RectangleMarker.forRange(v, `pb-peer-${kind}`, range)) {
+        for (const box of RectangleMarker.forRange(v, `pb-text-peer-${kind}`, range)) {
           const el = box.draw();
           el.dataset.name = peer.name;
           el.style.color = personColor(peer.color);
