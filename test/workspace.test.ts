@@ -12,6 +12,7 @@ import {
   untilde,
   when,
   type RecentEntry,
+  inPaperboatWindow,
 } from "../src/workspace/workspaceModel.ts";
 import {
   legacyPatch,
@@ -539,4 +540,21 @@ test("a write's answer is offered as a copy: newer than what was pushed it is ta
   srv.push({ version: 1, rev: 6, scale: 1 }); // an older change's copy, late: never undoes it
   got.offer(undefined);
   assert.deepEqual(seen, [1, 1.25]);
+});
+
+test("a Paperboat window is one with a shell or, for a remote hub, only window keys; a browser tab has neither", () => {
+  const g = globalThis as { window?: unknown };
+  const before = g.window;
+  try {
+    for (const [window, inOne] of [
+      [{}, false],
+      [{ paperboatShell: {} }, true],
+      [{ paperboatWindow: {} }, true],
+    ] as const) {
+      g.window = window;
+      assert.equal(inPaperboatWindow(), inOne, JSON.stringify(window));
+    }
+  } finally {
+    g.window = before;
+  }
 });

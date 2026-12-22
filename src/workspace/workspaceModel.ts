@@ -6,6 +6,7 @@ import type { Command } from "../commands/commands.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { ago } from "../feedback/toastModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
+import { type Hub, hubTrouble } from "../hub/hubModel.ts";
 
 /** What an app works in: a folder, a hub (`hub`: its id), or nothing (the Start page). */
 export type Workspace = { kind: "folder" | "hub"; root: string; name: string; hub?: string };
@@ -224,6 +225,10 @@ export interface Shell {
   pickSave(name?: string, types?: string[], title?: string): Promise<string | null>;
   /** Show a file or folder in the system's file manager. */
   reveal(path: string): void;
+  /** The remote hubs the Launcher has saved; not in a Launcher older than it. */
+  remoteHubs?(): Promise<RemoteHubChoice[]>;
+  /** This window goes to one of them, in this app. */
+  openRemoteHub?(id: string): void;
 }
 
 /**
@@ -235,3 +240,76 @@ export const shell = (): Shell | undefined =>
 
 /** Whether the page gets real local paths and the system's dialogs (and so can Reveal). */
 export const hasShell = () => !!shell();
+
+/** Whether the page is in a Paperboat window, a remote hub's (which has no `shell()`) too: not a browser tab. */
+export const inPaperboatWindow = () =>
+  !!shell() || (typeof window !== "undefined" && !!(window as { paperboatWindow?: unknown }).paperboatWindow);
+
+// ── the hub's menu: WorkspaceWell draws it, and the Launcher draws the same one over a remote hub's window ──
+
+/** A saved remote hub as the menu lists it: its name and an id to open it by, never its address. */
+export type RemoteHubChoice = { id: string; name: string; why?: string };
+
+/** What the hub's menu holds: an entry shows when its handler is there. */
+export type HubMenuParts = {
+  /** This computer's hubs, and the one the window is on. */
+  hubs?: readonly Hub[];
+  current?: string;
+  onSwitchHub?: (id: string) => void;
+  /** The saved remote hubs, after them in the same list; `why` one can't be chosen. */
+  remote?: readonly RemoteHubChoice[];
+  currentRemote?: string;
+  onSwitchRemote?: (id: string) => void;
+  onNewHub?: () => void;
+  onUseFolder?: () => void;
+  /** Reveal in file manager: what does it, or why it can't be done from here (greyed). */
+  reveal?: (() => void) | string;
+  onClose?: () => void;
+  onSignOut?: () => void;
+};
+
+/** The hub menu's entries: the hubs to switch to and New hub…, the folder's entries, then closing and signing out. */
+export function hubMenuItems(p: HubMenuParts): MenuEntry[] {
+  const local: MenuEntry[] = p.onSwitchHub
+    ? (p.hubs ?? []).map((h) => ({
+        id: `hub:${h.id}`,
+        label: h.name,
+        checked: h.id === p.current,
+        disabled: !!hubTrouble(h),
+        why: hubTrouble(h) ?? undefined,
+        run: () => h.id !== p.current && p.onSwitchHub!(h.id),
+      }))
+    : [];
+  const remote: MenuEntry[] = p.onSwitchRemote
+    ? (p.remote ?? []).map((h) => ({
+        id: `remote:${h.id}`,
+        label: h.name,
+        meta: h.why ? undefined : "remote",
+        checked: h.id === p.currentRemote,
+        disabled: !!h.why,
+        why: h.why,
+        run: () => h.id !== p.currentRemote && p.onSwitchRemote!(h.id),
+      }))
+    : [];
+  const entry = (run: (() => void) | undefined, id: string, label: string, more?: { icon: "add" }): MenuEntry[] =>
+    run ? [{ id, label, ...more, run }] : [];
+  const reveal: MenuEntry[] = p.reveal
+    ? [
+        {
+          id: "ws.reveal",
+          label: "Reveal in file manager",
+          icon: "link-external",
+          ...(typeof p.reveal === "string" ? { disabled: true, why: p.reveal, run: () => {} } : { run: p.reveal }),
+        },
+      ]
+    : [];
+  const groups: MenuEntry[][] = [
+    [
+      ...(local.length || remote.length ? [{ group: "Switch hub" }, ...local, ...remote] : []),
+      ...entry(p.onNewHub, "ws.newHub", "New hub…", { icon: "add" }),
+    ],
+    [...entry(p.onUseFolder, "ws.folder", "Use a local folder instead…"), ...reveal],
+    [...entry(p.onClose, "ws.close", "Close hub"), ...entry(p.onSignOut, "ws.signOut", "Sign out of shared hub")],
+  ];
+  return groups.filter((g) => g.length).flatMap((g, i): MenuEntry[] => (i ? ["-", ...g] : g));
+}

@@ -10,16 +10,19 @@ import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
-import { hubStatus, hubTrouble, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
+import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
+import { windowControls } from "../layout/WindowKeys.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import {
   baseName,
+  hubMenuItems,
   recentFor,
   shell,
   tilde,
   untilde,
   when,
   type RecentEntry,
+  type RemoteHubChoice,
   type Workspace,
 } from "./workspaceModel.ts";
 
@@ -285,14 +288,36 @@ const DOES: Record<string, string> = {
   "ws.signOut": "sign out",
 };
 
+/** The Launcher's saved remote hubs, in a local window: read as the well shows, and again as its menu opens. */
+function useRemoteHubs(inHub: boolean, open: boolean): readonly RemoteHubChoice[] {
+  const [hubs, setHubs] = useState<readonly RemoteHubChoice[]>([]);
+  useEffect(() => {
+    let on = true;
+    if (inHub)
+      shell()
+        ?.remoteHubs?.()
+        .then(
+          (h) => on && setHubs(h),
+          () => {},
+        );
+    return () => {
+      on = false;
+    };
+  }, [inHub, open]);
+  return hubs;
+}
+
 /**
  * The bar's workspace well, after the menu bar: a folder (its icon, name, chevron) or a hub (the hub glyph). Its menu
  * opens, switches, connects and closes; closing goes back to Start. No Disconnect: Close hub
- * and Use a local folder instead… replace it. Reveal shows only in a Paperboat window (`shell()`). With `onFiles` it is
+ * and Use a local folder instead… replace it. Reveal needs a Paperboat window (`shell()`). With `onFiles` it is
  * two parts: the glyph and chevron are the menu's key, and the name is Files (Ctrl Shift E): the app's Files panel
  * shown and focused, or the HubFiles flyout (paperboat-ui#129). Without it one control opens the menu. The menu holds
  * what the app can do: an entry shows when its handler is there, so a shared hub's page in a browser, which has no other
- * hub and no local folder, gives only `onSignOut`. The menu's key is named after what its menu holds.
+ * hub and no local folder, gives only `onSignOut` (Reveal is then greyed: the folder is on another computer). In a local
+ * window the Switch hub list has the Launcher's saved remote hubs too; in a remote hub's window the Launcher draws the
+ * hub's menu itself (`showHubMenu`), with the same entries (`hubMenuItems`). The menu's key is
+ * named after what its menu holds.
  */
 export function WorkspaceWell({
   workspace,
@@ -307,6 +332,7 @@ export function WorkspaceWell({
   onNewHub,
   onUseFolder,
   onSignOut,
+  onLeave,
   onFiles,
   filesOpen,
   barFold,
@@ -337,6 +363,9 @@ export function WorkspaceWell({
   onUseFolder?: () => void;
   /** Sign out of shared hub (a shared hub's page). */
   onSignOut?: () => void;
+  /** Before the window goes to a remote hub: ask about unsaved work, then `go`. Without it the window goes at once (a
+   *  page that holds unsaved work still asks, with beforeunload). */
+  onLeave?: (go: () => void) => void;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -360,56 +389,42 @@ export function WorkspaceWell({
   const hub = inHub ? hubs.find((h) => h.id === workspace.hub) : undefined;
   const st = hub && hubStatus(hub);
   const sh = shell();
-  const reveal: MenuEntry[] = sh
-    ? [
-        {
-          id: "ws.reveal",
-          label: "Reveal in file manager",
-          icon: "link-external",
-          run: () => sh.reveal(workspace.root),
-        },
-      ]
-    : [];
-  const close: MenuEntry[] = onClose
-    ? [{ id: "ws.close", label: inHub ? "Close hub" : "Close folder", run: onClose }]
-    : [];
-  const groups: MenuEntry[][] = inHub
-    ? [
-        [
-          ...(onSwitchHub && hubs.length
-            ? [
-                { group: "Switch hub" },
-                ...hubs.map(
-                  (h): MenuEntry => ({
-                    id: `hub:${h.id}`,
-                    label: h.name,
-                    checked: h.id === workspace.hub,
-                    disabled: !!hubTrouble(h),
-                    why: hubTrouble(h) ?? undefined,
-                    run: () => h.id !== workspace.hub && onSwitchHub(h.id),
-                  }),
-                ),
-              ]
-            : []),
-          ...(onNewHub ? [{ id: "ws.newHub", label: "New hub…", icon: "add", run: onNewHub } as MenuEntry] : []),
-        ],
-        [
-          ...(onUseFolder
-            ? [{ id: "ws.folder", label: "Use a local folder instead…", run: onUseFolder } as MenuEntry]
-            : []),
-          ...reveal,
-        ],
-        [...close, ...(onSignOut ? [{ id: "ws.signOut", label: "Sign out of shared hub", run: onSignOut }] : [])],
-      ]
-    : [
-        [
-          { id: "ws.open", label: "Open folder…", shortcut: "Ctrl Shift O", run: onOpenFolder },
-          { id: "ws.recent", label: "Open recent", sub: recent, run: () => {} },
-        ],
-        onConnect && hubs.length ? [{ id: "ws.connect", label: "Connect to a hub…", icon: "hub", run: onConnect }] : [],
-        [...reveal, ...close],
-      ];
-  const items: MenuEntry[] = groups.filter((g) => g.length).flatMap((g, i): MenuEntry[] => (i ? ["-", ...g] : g));
+  const remote = useRemoteHubs(inHub, open);
+  const openRemote = sh?.openRemoteHub?.bind(sh);
+  // a remote hub's window: the Launcher draws the hub's menu, so the page is never given the hubs
+  const win = inHub ? windowControls() : undefined;
+  const drawnOutside = !!win?.showHubMenu;
+  const reveal = sh ? () => sh.reveal(workspace.root) : undefined;
+  // a folder's menu: open another, or a hub
+  const folder: MenuEntry[][] = [
+    [
+      { id: "ws.open", label: "Open folder…", shortcut: "Ctrl Shift O", run: onOpenFolder },
+      { id: "ws.recent", label: "Open recent", sub: recent, run: () => {} },
+    ],
+    onConnect && hubs.length ? [{ id: "ws.connect", label: "Connect to a hub…", icon: "hub", run: onConnect }] : [],
+    [
+      ...(reveal
+        ? [{ id: "ws.reveal", label: "Reveal in file manager", icon: "link-external" as const, run: reveal }]
+        : []),
+      ...(onClose ? [{ id: "ws.close", label: "Close folder", run: onClose }] : []),
+    ],
+  ];
+  const items: MenuEntry[] = inHub
+    ? hubMenuItems({
+        hubs,
+        current: workspace.hub,
+        onSwitchHub,
+        remote,
+        onSwitchRemote:
+          onSwitchHub && openRemote ? (id) => (onLeave ?? ((go: () => void) => go()))(() => openRemote(id)) : undefined,
+        onNewHub,
+        onUseFolder,
+        // a shared hub's page in a browser: the folder is there, on the computer that shares it
+        reveal: reveal ?? (onSignOut ? "on the host" : undefined),
+        onClose,
+        onSignOut,
+      })
+    : folder.filter((g) => g.length).flatMap((g, i): MenuEntry[] => (i ? ["-", ...g] : g));
   const where = inHub
     ? hub
       ? hub.sync
@@ -423,12 +438,13 @@ export function WorkspaceWell({
   const does = [
     ...new Set(
       items.flatMap((e) =>
-        typeof e === "object" && "id" in e ? (e.id.startsWith("hub:") ? "switch" : (DOES[e.id] ?? [])) : [],
+        typeof e === "object" && "id" in e ? (/^(hub|remote):/.test(e.id) ? "switch" : (DOES[e.id] ?? [])) : [],
       ),
     ),
   ];
   const last = does.pop();
-  const menuFor = does.length ? `${does.join(", ")} or ${last}` : last;
+  // a menu the Launcher draws holds more than this page knows of
+  const menuFor = drawnOutside ? "switch, close or sign out" : does.length ? `${does.join(", ")} or ${last}` : last;
   const menuName = `${inHub ? "Hub" : "Folder"}: ${workspace.name}${menuFor ? ` · ${menuFor}` : ""}`;
   // an opening on its way, or one that failed: the tooltip says it
   const opened = opening?.error
@@ -439,7 +455,12 @@ export function WorkspaceWell({
   const name = busy && slow ? `Opening ${opening!.name}…` : workspace.name;
   // said after "Files" in its name: the opening, its failure or the hub's status (the hub's name is in the menu's key)
   const state = opening?.error ? `couldn't open ${opening.name}` : busy ? slow && name : st?.text;
-  const toggleMenu = () => !busy && setOpen((o) => !o);
+  const toggleMenu = (e: { detail: number }) => {
+    if (busy) return;
+    if (!drawnOutside) return setOpen((o) => !o);
+    const at = trigger.current!.getBoundingClientRect();
+    win!.showHubMenu!({ left: at.left, bottom: at.bottom }, e.detail === 0); // detail 0: from the keyboard
+  };
   // Escape or a pick with the focus in the menu: it goes back to the menu's key
   const closeMenu = () => {
     if (document.activeElement?.closest(".ws-menu")) trigger.current?.focus();

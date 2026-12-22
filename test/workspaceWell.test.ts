@@ -210,7 +210,7 @@ const NOTHING_LOCAL = {
   onUseFolder: undefined,
 };
 
-test("a shared hub's page has the same two parts; its menu holds the head and Sign out of shared hub", async () => {
+test("a shared hub's page has the same two parts; its menu holds a greyed Reveal and Sign out of shared hub", async () => {
   let files = 0,
     signedOut = 0;
   const m = await mount({ ...NOTHING_LOCAL, onFiles: () => void files++, onSignOut: () => void signedOut++ });
@@ -234,10 +234,10 @@ test("a shared hub's page has the same two parts; its menu holds the head and Si
     head = menu.querySelector(".menu-head")!;
   assert.equal(head.textContent, "Furuta Lab", "the head names the hub");
   assert.ok(drawn(head.querySelector(".hub-mark"), "hub"));
-  assert.deepEqual(m.items(), ["Sign out of shared hub"]);
-  assert.equal(menu.querySelector("hr"), null, "no rule for what is left out");
-  assert.equal(menu.querySelector("[aria-disabled]"), null, "left out, not greyed");
-  const signOut = m.$('[role="menuitem"]');
+  // the folder is on another computer: Reveal stays in its place, greyed with why; other hubs are left out
+  assert.deepEqual(m.items(), ["Reveal in file manageron the host", "Sign out of shared hub"]);
+  const [reveal, signOut] = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+  assert.equal(attr(reveal, "aria-disabled") ?? String(reveal.disabled), "true");
   signOut.focus();
   await m.press(signOut);
   assert.equal(signedOut, 1);
@@ -261,10 +261,23 @@ test("an entry shows only with its handler, with a rule only between groups that
     [{ onSwitchHub: undefined, onNewHub: undefined, onUseFolder: undefined }, ["Close hub"], "close"],
     [
       { onSignOut: () => {} },
-      [...hubs, "New hub…", "|", folder, "|", "Close hub", "Sign out of shared hub"],
+      [
+        ...hubs,
+        "New hub…",
+        "|",
+        folder,
+        "Reveal in file manageron the host",
+        "|",
+        "Close hub",
+        "Sign out of shared hub",
+      ],
       "switch, close or sign out",
     ],
-    [{ ...NOTHING_LOCAL, onSignOut: () => {} }, ["Sign out of shared hub"], "sign out"],
+    [
+      { ...NOTHING_LOCAL, onSignOut: () => {} },
+      ["Reveal in file manageron the host", "|", "Sign out of shared hub"],
+      "sign out",
+    ],
     [NOTHING_LOCAL, [], ""],
     [
       { workspace: FOLDER },
@@ -453,4 +466,90 @@ test("a hub is drawn with the hub glyph, a cloud hub with its cloud, and Malachi
     "local and remote hubs the hub glyph, a cloud hub the cloud",
   );
   await act(async () => root.unmount());
+});
+
+const items = (m: Awaited<ReturnType<typeof mount>>) => [...m.host.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+/** A click of the mouse (detail 1); `press` is one of the keyboard's (detail 0). */
+const click = (el: Element) =>
+  act(async () => el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail: 1 })));
+
+test("in a remote hub's window the Launcher draws the hub's menu: the key asks for it, and the page draws none", async () => {
+  const asked: [{ left: number; bottom: number }, boolean][] = [];
+  const win = {
+    platform: "linux",
+    showHubMenu: (at: { left: number; bottom: number }, keys: boolean) => asked.push([at, keys]),
+  };
+  Object.assign(dom.window, { paperboatWindow: win });
+  try {
+    // with two parts and with one
+    for (const [more, selector] of [
+      [{ onFiles: () => {} }, ".ws-menu-key"],
+      [{}, ".ws-well"],
+    ] as const) {
+      const m = await mount({ ...NOTHING_LOCAL, ...more, onSignOut: () => {} });
+      const key = m.$(selector);
+      assert.equal(attr(key, "title"), "Hub: Furuta Lab · switch, close or sign out");
+      await click(key);
+      await m.press(key);
+      assert.equal(m.host.querySelector("[role=menu]"), null);
+      assert.equal(attr(key, "aria-expanded"), "false");
+      assert.deepEqual(asked.splice(0), [
+        [{ left: 0, bottom: 0 }, false],
+        [{ left: 0, bottom: 0 }, true],
+      ]);
+      await m.done();
+    }
+    // a folder's menu is the page's own
+    const m = await mount({ workspace: FOLDER });
+    await m.press(m.$(".ws-well"));
+    assert.ok(m.host.querySelector("[role=menu]"));
+    assert.deepEqual(asked, []);
+    await m.done();
+  } finally {
+    delete (dom.window as { paperboatWindow?: unknown }).paperboatWindow;
+  }
+});
+
+test("a local window's hub menu lists the Launcher's remote hubs after its own, and goes there after onLeave", async () => {
+  const log: string[] = [];
+  Object.assign(dom.window, {
+    paperboatShell: {
+      reveal: () => {},
+      remoteHubs: async () => [
+        { id: "r1", name: "Shared Lab" },
+        { id: "r2", name: "Rig Bench", why: "unavailable" },
+      ],
+      openRemoteHub: (id: string) => log.push(`open ${id}`),
+    },
+  });
+  try {
+    let go: (() => void) | undefined;
+    const m = await mount({ onFiles: () => {}, onLeave: (then: () => void) => (go = then) });
+    await m.press(m.$(".ws-menu-key"));
+    assert.deepEqual(m.items().slice(0, 6), [
+      "Switch hub",
+      "Furuta Lab",
+      "Pump Study",
+      "Shared Labremote",
+      "Rig Benchunavailable",
+      "New hub…",
+    ]);
+    const unavailable = items(m).find((i) => i.textContent === "Rig Benchunavailable")!;
+    await m.press(unavailable);
+    assert.equal(go, undefined, "a greyed hub opens nothing");
+    await m.press(items(m).find((i) => i.textContent === "Shared Labremote")!);
+    assert.deepEqual(log, [], "the app asks about unsaved work first");
+    go!();
+    assert.deepEqual(log, ["open r1"]);
+    assert.deepEqual(m.calls, []);
+    await m.done();
+
+    // an app that can't switch hubs lists none, local or remote
+    const n = await mount({ onFiles: () => {}, onSwitchHub: undefined });
+    await n.press(n.$(".ws-menu-key"));
+    assert.ok(!n.items().includes("Shared Labremote"));
+    await n.done();
+  } finally {
+    delete (dom.window as { paperboatShell?: unknown }).paperboatShell;
+  }
 });
