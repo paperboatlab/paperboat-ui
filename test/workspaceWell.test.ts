@@ -1,6 +1,5 @@
-// WorkspaceWell's forms. With onFiles the glyph's key opens the menu and the name shows and hides the files; a shared
-// session's one control opens the files, and a well without onFiles opens the menu, both as they were before the two
-// parts swapped (their markup here was taken from main at 91e4e24).
+// WorkspaceWell's forms. With onFiles the glyph's key opens the menu and the name shows and hides the files; without it
+// one control opens the menu. The menu's entries are the handlers the app gave: a shared hub's page gives only sign-out.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -102,79 +101,7 @@ const pressEscape = (from: Element) =>
 const MARK = "<svg pb-icon line hub-mark>";
 const CHEVRON = "<svg pb-icon chev>";
 const one = (button: string) => `<span class="ws-well-wrap">${button}</span>`;
-const guest = (cls: string, expanded: string, busy: string, inside: string) =>
-  one(
-    `<button type="button" class="${cls}"${expanded} aria-label="Files"${busy} title="Hub: Furuta Lab · Files">${inside}</button>`,
-  );
-const NAME = '<span class="nm">Furuta Lab</span>';
-const SPINNER = (size: number) =>
-  `<span class="spinner" style="--s: ${size}px;" aria-hidden="true"><i><b></b><em></em><em></em><em></em><em></em></i></span>`;
-
-test("a shared session's one control is as it was, markup for markup, and a press opens the files", async () => {
-  const files = { onFiles: () => assert.fail("the Files key of the two parts"), onHubFiles: () => {} };
-  let opened = 0;
-  files.onHubFiles = () => void opened++;
-  const states: [string, Record<string, unknown>, string, number][] = [
-    ["idle", {}, guest("ws-well", "", "", `${MARK}${NAME}`), 1],
-    ["files open", { filesOpen: true }, guest("ws-well", ' aria-expanded="true"', "", `${MARK}${NAME}`), 1],
-    [
-      "syncing",
-      { hubs: [{ ...HUBS[0], sync: { state: "syncing", text: "syncing 3 files" } }] },
-      guest(
-        "ws-well",
-        "",
-        "",
-        `${MARK}${NAME}<span class="app-malachite">${SPINNER(12)}</span><span class="st" title="syncing 3 files">syncing 3 files</span>`,
-      ),
-      1,
-    ],
-    [
-      "missing",
-      { hubs: [{ ...HUBS[0], missing: true }] },
-      guest(
-        "ws-well bad",
-        "",
-        "",
-        `${MARK}${NAME}<span class="st" title="can't find the folder">can't find the folder</span>`,
-      ),
-      1,
-    ],
-    [
-      "a failed opening",
-      { opening: { name: "Pump Study", error: "no such hub" } },
-      guest("ws-well bad", "", "", `${MARK}${NAME}<span class="st" role="alert">couldn't open Pump Study</span>`),
-      1,
-    ],
-  ];
-  for (const [what, props, markup, presses] of states) {
-    const m = await mount({ ...files, ...props });
-    assert.equal(outline(m.host.innerHTML), markup, what);
-    assert.ok(drawn(m.$<Element>(".hub-mark"), "hub"), `${what}: the hub glyph`);
-    opened = 0;
-    await m.press(m.$(".ws-well"));
-    assert.equal(opened, presses, `${what}: the files`);
-    assert.equal(m.host.querySelector("[role=menu]"), null, `${what}: no menu`);
-    await m.done();
-  }
-  // while another hub opens it waits, then says so, with Cancel
-  let cancelled = 0;
-  const m = await mount({ ...files, opening: { name: "Pump Study", onCancel: () => void cancelled++ } });
-  opened = 0;
-  await m.press(m.$(".ws-well"));
-  assert.equal(opened, 0, "a press waits");
-  await later(2100);
-  assert.equal(
-    outline(m.host.innerHTML),
-    one(
-      `<button type="button" class="ws-well" aria-label="Files" aria-disabled="true" aria-busy="true" title="Hub: Furuta Lab · Files">${SPINNER(14)}<span class="nm">Opening Pump Study…</span></button><button type="button" class="key quiet sm">Cancel</button>`,
-    ),
-  );
-  await m.press(m.$(".key"));
-  assert.equal(cancelled, 1);
-  await m.done();
-});
-
-test("a well without onFiles is one control, as it was: the menu", async () => {
+test("a well without onFiles is one control: the menu", async () => {
   for (const [workspace, glyph, name, title] of [
     [HUB, MARK, "Furuta Lab", "Hub: Furuta Lab"],
     [
@@ -253,24 +180,98 @@ test("with onFiles, a hub's glyph opens the menu and its name shows and hides th
   await m.done();
 });
 
-test("a folder that is not a hub works the same way, in a shared session too", async () => {
-  for (const onHubFiles of [undefined, () => assert.fail("a folder has no one control")]) {
-    let files = 0;
-    const m = await mount({ workspace: FOLDER, onFiles: () => void files++, onHubFiles });
-    assert.deepEqual(m.parts(), ["ws-menu-key", "ws-well"]);
-    const key = m.$(".ws-menu-key"),
-      name = m.$(".ws-well");
-    assert.ok(drawn(key.querySelector(".ws-glyph svg"), "folder"), "the folder's glyph is the menu's key");
-    assert.ok(key.querySelector(".chev"));
-    assert.equal(attr(key, "aria-label"), "Folder: tank-level · switch, connect or close");
-    assert.equal(attr(name, "aria-label"), "Files");
-    assert.equal(attr(name, "title"), "Files (Ctrl Shift E)");
-    await m.press(name);
-    assert.equal(files, 1);
-    assert.equal(m.host.querySelector("[role=menu]"), null);
-    await m.press(key);
-    assert.equal(files, 1);
-    assert.deepEqual(m.items(), ["Open folder…Ctrl Shift O", "Open recent", "Connect to a hub…", "Close folder"]);
+test("a folder that is not a hub works the same way", async () => {
+  let files = 0;
+  const m = await mount({ workspace: FOLDER, onFiles: () => void files++ });
+  assert.deepEqual(m.parts(), ["ws-menu-key", "ws-well"]);
+  const key = m.$(".ws-menu-key"),
+    name = m.$(".ws-well");
+  assert.ok(drawn(key.querySelector(".ws-glyph svg"), "folder"), "the folder's glyph is the menu's key");
+  assert.ok(key.querySelector(".chev"));
+  assert.equal(attr(key, "aria-label"), "Folder: tank-level · switch, connect or close");
+  assert.equal(attr(name, "aria-label"), "Files");
+  assert.equal(attr(name, "title"), "Files (Ctrl Shift E)");
+  await m.press(name);
+  assert.equal(files, 1);
+  assert.equal(m.host.querySelector("[role=menu]"), null);
+  await m.press(key);
+  assert.equal(files, 1);
+  assert.deepEqual(m.items(), ["Open folder…Ctrl Shift O", "Open recent", "Connect to a hub…", "Close folder"]);
+  await m.done();
+});
+
+// a shared hub's page in a browser, as the apps give it: no hub list, no local folder, the hub's name for its root
+const SHARED_HUB = { kind: "hub" as const, root: "Furuta Lab", hub: "h1", name: "Furuta Lab" };
+const NOTHING_LOCAL = {
+  workspace: SHARED_HUB,
+  hubs: [],
+  onClose: undefined,
+  onSwitchHub: undefined,
+  onNewHub: undefined,
+  onOpenInMalachite: undefined,
+  onUseFolder: undefined,
+};
+
+test("a shared hub's page has the same two parts; its menu holds the head and Sign out of shared hub", async () => {
+  let files = 0,
+    signedOut = 0;
+  const m = await mount({ ...NOTHING_LOCAL, onFiles: () => void files++, onSignOut: () => void signedOut++ });
+  assert.deepEqual(m.parts(), ["ws-menu-key", "ws-well"]);
+  const key = m.$(".ws-menu-key"),
+    name = m.$(".ws-well");
+  assert.ok(drawn(key.querySelector(".hub-mark"), "hub"));
+  assert.ok(key.querySelector(".chev"));
+  assert.equal(attr(key, "aria-haspopup"), "menu");
+  assert.equal(attr(key, "aria-label"), "Hub: Furuta Lab · sign out", "it says what its menu is for");
+  assert.equal(attr(key, "title"), "Hub: Furuta Lab · sign out");
+  assert.equal(attr(name, "aria-label"), "Files");
+  assert.equal(attr(name, "title"), "Files (Ctrl Shift E)");
+  assert.equal(attr(name, "aria-keyshortcuts"), "Control+Shift+E");
+  await m.press(name);
+  assert.equal(files, 1);
+  await m.show({ filesOpen: true });
+  assert.equal(attr(name, "aria-expanded"), "true");
+  await m.press(key);
+  const menu = m.$<HTMLElement>("[role=menu]"),
+    head = menu.querySelector(".menu-head")!;
+  assert.equal(head.textContent, "Furuta Lab", "the head names the hub");
+  assert.ok(drawn(head.querySelector(".hub-mark"), "hub"));
+  assert.deepEqual(m.items(), ["Sign out of shared hub"]);
+  assert.equal(menu.querySelector("hr"), null, "no rule for what is left out");
+  assert.equal(menu.querySelector("[aria-disabled]"), null, "left out, not greyed");
+  const signOut = m.$('[role="menuitem"]');
+  signOut.focus();
+  await m.press(signOut);
+  assert.equal(signedOut, 1);
+  assert.equal(files, 1);
+  assert.equal(m.host.querySelector("[role=menu]"), null);
+  assert.equal(document.activeElement, key);
+  await m.done();
+});
+
+test("an entry shows only with its handler, with a rule only between groups that show", async () => {
+  const hubs = ["Switch hub", "Furuta Lab", "Pump Study"],
+    folder = "Use a local folder instead…";
+  const cases: [Record<string, unknown>, string[]][] = [
+    [{}, [...hubs, "New hub…", "|", "Open in Malachite", folder, "|", "Close hub"]],
+    [{ onSwitchHub: undefined }, ["New hub…", "|", "Open in Malachite", folder, "|", "Close hub"]],
+    [{ onSwitchHub: undefined, onNewHub: undefined }, ["Open in Malachite", folder, "|", "Close hub"]],
+    [{ onNewHub: undefined }, [...hubs, "|", "Open in Malachite", folder, "|", "Close hub"]],
+    [{ onOpenInMalachite: undefined, onUseFolder: undefined }, [...hubs, "New hub…", "|", "Close hub"]],
+    [{ onClose: undefined }, [...hubs, "New hub…", "|", "Open in Malachite", folder]],
+    [
+      { onSignOut: () => {} },
+      [...hubs, "New hub…", "|", "Open in Malachite", folder, "|", "Close hub", "Sign out of shared hub"],
+    ],
+    [{ workspace: FOLDER, onClose: undefined }, ["Open folder…Ctrl Shift O", "Open recent", "|", "Connect to a hub…"]],
+  ];
+  for (const [props, rows] of cases) {
+    const m = await mount({ onFiles: () => {}, ...props });
+    await m.press(m.$(".ws-menu-key"));
+    const shown = [...m.$<HTMLElement>("[role=menu]").children]
+      .filter((c) => !c.classList.contains("menu-head"))
+      .map((c) => (c.tagName === "HR" ? "|" : c.textContent));
+    assert.deepEqual(shown, rows, Object.keys(props).join(", "));
     await m.done();
   }
 });

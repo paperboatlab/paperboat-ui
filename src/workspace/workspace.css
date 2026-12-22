@@ -86,8 +86,8 @@
 }
 .ws-menu-key[aria-expanded="true"] { box-shadow: var(--well-shadow), 0 0 0 1px var(--line-strong); }
 /* the name after the menu's key is the pair's right part: straight on its left, and pressed while Files is open. Alone
-   (no key: a well without onFiles, or a shared session's one control) the well is rounded on both sides, so each end of
-   whatever is there is rounded with no help from the app */
+   (no key: a well without onFiles) the well is rounded on both sides, so each end of whatever is there is rounded with
+   no help from the app */
 .ws-menu-key ~ .ws-well { min-width: 103px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .ws-menu-key ~ .ws-well[aria-expanded="true"] {
   box-shadow: var(--well-shadow); color: var(--accent-text);

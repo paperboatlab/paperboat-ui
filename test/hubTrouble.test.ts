@@ -160,6 +160,7 @@ test("the well says it isn't a hub, or the problem, and its menu greys that hub 
       ],
       onOpenFolder() {},
       onClose() {},
+      onSwitchHub() {},
     });
   for (const [current, words] of [
     [{ ...NOT_HUB, id: "nh", name: "plain-folder" }, NOT_A_HUB],

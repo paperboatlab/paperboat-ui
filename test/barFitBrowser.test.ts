@@ -230,6 +230,32 @@ test("an icon-only key names itself in the kit's tooltip, never a native title",
   assert.equal(await tip(), null, "leaving the key hides it");
 });
 
+test("in a narrow bar a shared hub's one-entry menu opens inside the window, by keyboard", options, async () => {
+  // with the app's folds the menu titles are still shown beside a folded well, its key then near the window's right
+  for (const [width, more] of [
+    [720, "&folds=1"],
+    [640, "&folds=1"],
+    [620, "&folds=1"],
+    [480, ""],
+  ] as const) {
+    await open(width, true, "light", `&shared=1${more}`);
+    await ev('document.querySelector(".ws-menu-key").focus()');
+    await key("Enter");
+    const box = await ev<{ left: number; right: number; items: string[] }>(`(() => {
+      const menu = document.querySelector(".ws-menu"), r = menu.getBoundingClientRect();
+      return { left: r.left, right: r.right, items: [...menu.querySelectorAll("[role^=menuitem]")].map((i) => i.textContent) };
+    })()`);
+    assert.deepEqual(box.items, ["Sign out of shared hub"]);
+    assert.ok(box.left >= 0 && box.right <= width, `at ${width} the menu is in the window (${box.left}, ${box.right})`);
+    assert.deepEqual((await measure()).past, [], `at ${width} every key is still inside the bar`);
+    save(`shared-menu-${width}`, await shot());
+    await key("Tab");
+    await key("Enter");
+    assert.equal(await ev("window.ran"), "ws.signOut");
+    assert.equal(await ev("document.activeElement.className"), "ws-menu-key", "the focus back on the key");
+  }
+});
+
 test("Alt or F10 opens the Menu key; Alt in a chord opens nothing", options, async () => {
   // the keyboard: Alt alone opens the Menu key, its first menu focused; → opens File; Enter runs its first item
   await key("Alt");

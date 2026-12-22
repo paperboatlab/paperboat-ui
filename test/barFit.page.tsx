@@ -3,7 +3,8 @@
 // note as a split key, Check named by its title alone as Articula's, the runtimes, notifications and panels keys, the
 // window keys), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
 // `?theme=dark`; `?scale=0.75` (or 1.25) the interface scale in a browser tab; `?folds=1`: an app's own folds first, as Simplicial's (no runtimes key, and 560 px its least width), the well shrinking (barFold 1), then a view
-// switch to its pictures (data-bar-fold 2). window.ran names the last command run from a menu.
+// switch to its pictures (data-bar-fold 2). `?shared=1`: a shared hub's page in a browser (no window keys), with a long
+// hub name and only the sign-out in the well's menu. window.ran names the last command run from a menu.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -27,18 +28,21 @@ import {
 import { WorkspaceWell } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
+const shared = q.get("shared") === "1";
 // a Paperboat window: WindowKeys draws its keys over the room it keeps at the bar's end
-(window as unknown as { paperboatWindow: unknown }).paperboatWindow = {
-  platform: "linux",
-  minimize() {},
-  toggleMaximize() {},
-  close() {},
-  setZoom() {},
-  onMaximized(fn: (m: boolean) => void) {
-    fn(false);
-    return () => {};
-  },
-};
+if (!shared) {
+  (window as unknown as { paperboatWindow: unknown }).paperboatWindow = {
+    platform: "linux",
+    minimize() {},
+    toggleMaximize() {},
+    close() {},
+    setZoom() {},
+    onMaximized(fn: (m: boolean) => void) {
+      fn(false);
+      return () => {};
+    },
+  };
+}
 const fitOn = q.get("fit") !== "0";
 // `?scale=0.75`: the interface scale as a browser tab shows it, a CSS zoom on <html>
 const scale = Number(q.get("scale"));
@@ -69,6 +73,8 @@ const COMMANDS: Command[] = [
   { id: "view.files", label: "Files", menu: "view", group: "panels", checked: true, run: run("view.files") },
   { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: run("help.about") },
 ];
+
+const hubName = shared ? "Furuta Lab, rotary inverted pendulum swing-up and balance" : "Lab notebook";
 
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
@@ -102,10 +108,11 @@ function Page() {
         </span>
         <MenuBar commands={COMMANDS} menus={MENUS} />
         <WorkspaceWell
-          workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: "Lab notebook", hub: "h1" }}
+          workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: hubName, hub: "h1" }}
           recent={[]}
           onOpenFolder={() => {}}
-          onClose={() => {}}
+          onClose={shared ? undefined : () => {}}
+          onSignOut={shared ? run("ws.signOut") : undefined}
           onFiles={() => {}}
           barFold={folds ? 1 : undefined}
         />
@@ -163,7 +170,7 @@ function Page() {
             onToggle={() => {}}
             panels={[{ id: "l", label: "Files", keys: "Ctrl B", shown: true }]}
           />
-          <WindowKeys />
+          {!shared && <WindowKeys />}
         </span>
       </header>
       <main className="bay" style={{ margin: "0 var(--gutter) var(--gutter)" }} />
