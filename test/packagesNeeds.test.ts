@@ -91,9 +91,9 @@ test("a need in words, by state: the install known to fit, or why none is offere
     name: "meshop",
     range: "^0.1",
     state: "unreadable",
-    why: "'^0.1' isn't a range paperboat reads",
+    why: "'^0.1' isn't a range Paperboat reads",
   });
-  assert.equal(needWords(unreadable), "its range isn't one paperboat reads, so it can't be checked");
+  assert.equal(needWords(unreadable), "its range isn't one Paperboat reads, so it can't be checked");
   assert.equal(needKey(unreadable), null);
   assert.equal(needMet(unreadable), false, "said: the notice shows");
   assert.deepEqual(needShown([row({ state: "ok", have: "0.3.1" }), unreadable]).length, 2);

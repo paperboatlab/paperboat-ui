@@ -68,7 +68,7 @@ test("the Settings pane says Location for where a hub is kept: a folder here, or
     root.render(
       h(HubSettings, {
         ...props,
-        hub: { id: "2", name: "pump-rig", place: "google-drive", path: "My Drive/paperboat/pump-rig" },
+        hub: { id: "2", name: "pump-rig", place: "google-drive", path: "My Drive/Paperboat/pump-rig" },
       }),
     ),
   );

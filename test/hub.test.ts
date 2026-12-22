@@ -68,7 +68,7 @@ test("finding keeps the matches and the folders on their way", () => {
 });
 
 test("the bar says nothing when a hub is fine, and words when it is not", () => {
-  const h: Hub = { id: "1", name: "pump-rig", place: "google-drive", path: "My Drive/paperboat/pump-rig" };
+  const h: Hub = { id: "1", name: "pump-rig", place: "google-drive", path: "My Drive/Paperboat/pump-rig" };
   assert.equal(hubStatus({ ...h, sync: { state: "synced", text: "synced 12:01" } }), null);
   assert.deepEqual(hubStatus({ ...h, sync: { state: "syncing", text: "syncing 3 files" } }), {
     text: "syncing 3 files",
@@ -79,9 +79,9 @@ test("the bar says nothing when a hub is fine, and words when it is not", () => 
     bad: true,
   });
   assert.deepEqual(hubStatus({ ...h, missing: true }), { text: "can't find the folder", bad: true });
-  assert.equal(hubWhere(h), "Google Drive · My Drive/paperboat/pump-rig");
+  assert.equal(hubWhere(h), "Google Drive · My Drive/Paperboat/pump-rig");
   assert.deepEqual(hubStatus({ ...h, conflicts: 2 }), { text: "2 conflict copies", bad: true });
-  assert.equal(hubWhere({ ...h, place: "icloud", path: "paperboat/pump-rig" }), "iCloud Drive · paperboat/pump-rig");
+  assert.equal(hubWhere({ ...h, place: "icloud", path: "Paperboat/pump-rig" }), "iCloud Drive · Paperboat/pump-rig");
 });
 
 test("Save as adds the app's type unless the name has one of its types", () => {

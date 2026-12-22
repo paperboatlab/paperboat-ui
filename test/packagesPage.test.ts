@@ -51,7 +51,7 @@ test("where an app package targets: the app's letter and the owner's words; a ki
     goesTo({ kind: "template", goesTo: { by: "app malachite", label: "Malachite" } }),
     "Template · Malachite",
   );
-  assert.equal(goesTo({ kind: "example", goesTo: { by: "paperboat", label: "paperboat" } }), "Example · paperboat");
+  assert.equal(goesTo({ kind: "example", goesTo: { by: "paperboat", label: "Paperboat" } }), "Example · Paperboat");
   assert.equal(goesTo({ kind: "ros2-node" }), "Ros2 node · waiting");
 });
 

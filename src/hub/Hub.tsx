@@ -288,7 +288,7 @@ export function HubSettings({
         <h3>Remove</h3>
         {row(
           "Remove from the list",
-          "paperboat forgets the hub; the folder and its files stay where they are",
+          "Paperboat forgets the hub; the folder and its files stay where they are",
           <Key size="sm" kind="danger" onClick={onRemove}>
             Remove from the list
           </Key>,

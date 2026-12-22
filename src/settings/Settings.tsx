@@ -140,7 +140,7 @@ export function ThemeSetting({ theme, onTheme }: { theme: Theme; onTheme: (t: Th
         onChange={onTheme}
         options={THEMES.map((t) => ({ value: t, label: NAME[t], picture: <ThemePreview theme={t} width={112} /> }))}
       />
-      <p className="settings-note">Applies to every paperboat app</p>
+      <p className="settings-note">Applies to every Paperboat app</p>
     </SettingsSection>
   );
 }
@@ -151,7 +151,7 @@ const SIZE: Record<string, string> = { "0.75": "Compact", "1": "Default", "1.25"
 export function ScaleSetting({ scale, onScale }: { scale: Scale; onScale: (s: Scale) => void }) {
   return (
     <SettingsSection title="Size">
-      <SettingRow label="Interface scale" hint="Applies to every paperboat app">
+      <SettingRow label="Interface scale" hint="Applies to every Paperboat app">
         <Segmented
           label="Interface scale"
           value={String(scale)}

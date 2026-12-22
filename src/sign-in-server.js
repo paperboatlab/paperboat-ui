@@ -193,7 +193,7 @@ function renderShell(options, titleHtml, headingHtml, bodyHtml) {
   const themeAttr = theme === "auto" ? "" : ` data-theme="${theme}"`;
   const styles = buildStyles(options.assetsDir);
   const logo = inlineWordmark(dirs);
-  const mainAttr = headingHtml ? ' aria-labelledby="sign-in-title"' : ' aria-label="paperboat"';
+  const mainAttr = headingHtml ? ' aria-labelledby="sign-in-title"' : ' aria-label="Paperboat"';
   return `<!doctype html>\n<html lang="${escAttr(lang)}" data-app="paperboat"${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titleHtml}</title><style>${styles}</style></head><body><main${mainAttr}><header><div class="pb-logo">${logo}</div>${headingHtml}</header>${bodyHtml}</main></body></html>\n`;
 }
 
@@ -250,7 +250,7 @@ export function renderSignInPage(options = {}) {
   const { html } = renderSignInTemplate(options);
   const trimmedHub = typeof options.hubName === "string" ? options.hubName.trim() : "";
   const hubName = trimmedHub || "Shared hub";
-  const title = options.title ?? (trimmedHub ? `${trimmedHub} — paperboat` : "paperboat");
+  const title = options.title ?? (trimmedHub ? `${trimmedHub} — Paperboat` : "Paperboat");
   const returnField = safeFieldName(options.returnField ?? "next", "returnField");
   const target = options.next ?? options.returnTo ?? "";
   const returnTo = target ? safePath(target, options.next !== undefined ? "next" : "returnTo") : "";
@@ -279,7 +279,7 @@ export function renderSignInPage(options = {}) {
 /** Render a self-contained Paperboat Launcher status card (for example, when a shared hub is closed or unavailable). */
 export function renderSignInStatusPage(options) {
   const trimmedHub = typeof options?.hubName === "string" ? options.hubName.trim() : "";
-  const title = options?.title ?? (trimmedHub ? `${trimmedHub} — paperboat` : "paperboat");
+  const title = options?.title ?? (trimmedHub ? `${trimmedHub} — Paperboat` : "Paperboat");
   const headingHtml = trimmedHub ? `<h1 id="sign-in-title">${escText(trimmedHub)}</h1>` : "";
   const message = options?.message ?? "";
   const action = options?.action

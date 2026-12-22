@@ -120,7 +120,7 @@ test("a hub is drawn with the hub glyph, a cloud hub with its cloud, and Malachi
             path: "hub.example.org:4100",
             address: "hub.example.org:4100",
           },
-          { id: "3", name: "pump-rig", place: "google-drive", path: "My Drive/paperboat/pump-rig" },
+          { id: "3", name: "pump-rig", place: "google-drive", path: "My Drive/Paperboat/pump-rig" },
         ],
         onConnect() {},
         onNew() {},
