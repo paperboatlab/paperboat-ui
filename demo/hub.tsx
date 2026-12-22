@@ -13,8 +13,10 @@ import type { FileEntry } from "../src/files/index.ts";
 import {
   ConnectHub,
   HubButton,
+  HubHead,
   HubOverview,
   HubSettings,
+  HubStats,
   OpenFile,
   SaveFile,
   type Hub,
@@ -575,6 +577,20 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
           now={DEMO_NOW}
           onOpenFile={(f) => onSay(`open ${f.path}`)}
         />
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>A hub's head and counts</h3>
+        <HubHead
+          name="Furuta Lab"
+          status={{ state: "live", label: "active" }}
+          facts={["this computer", "~/Documents/Furuta Lab"]}
+        >
+          <button type="button" className="key sm" onClick={() => onSay("close hub")}>
+            Close hub
+          </button>
+        </HubHead>
+        <HubStats holds={{ notes: 12, runs: 4, models: 3, files: 41, bytes: 2_600_000 }} />
       </section>
 
       <section style={{ display: "grid", gap: 12 }}>
