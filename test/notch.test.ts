@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import {
   NOTCH_CLEAR,
+  NOTCH_PAD,
   NOTCH_SIDE,
   NOTCH_SIZE,
   notchControl,
@@ -227,4 +228,18 @@ test("Tab to its key opens it and moves on in; leaving and coming back does it a
   c.focusOut();
   c.focusIn("canvas tools", true);
   assert.equal(s.open, true);
+});
+
+test("at rest it grows with its key's words and no further than its room", () => {
+  const wide = notchGeometry({ width: 660, height: 790, peekWidth: 160 });
+  assert.equal(wide.rest.w, 160 + 2 * NOTCH_PAD);
+  assert.equal(wide.rest.x, (660 - wide.rest.w) / 2);
+  assert.equal(wide.tall.w, wide.rest.w);
+  // open, never narrower than it rests
+  assert.equal(notchGeometry({ width: 660, height: 790, peekWidth: 160, content: [60, 40] }).open.w, wide.rest.w);
+  // a short key keeps the stadium's own width
+  assert.equal(notchGeometry({ width: 660, height: 790, peekWidth: 40 }).rest.w, NOTCH_SIZE.rest[0]);
+  const narrow = notchGeometry({ width: 260, height: 400, peekWidth: 400 });
+  assert.equal(narrow.rest.w, narrow.room.w);
+  assert.equal(narrow.rest.x, narrow.room.x);
 });
