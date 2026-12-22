@@ -173,6 +173,7 @@ export function HubRecentModifications({
   }
 
   const rows = disambiguateRecentPaths(items);
+  const today = now ?? new Date();
 
   return (
     <section className={rootClass} aria-label="Recent modifications">
@@ -186,12 +187,16 @@ export function HubRecentModifications({
         <ul className="pb-hub-recent-list">
           {rows.map((row) => {
             const { icon, tone } = fileIconFor(row.name, "file", false, row.container);
-            const formattedWhen = shortWhen(row.modifiedAt, { now });
-            const fullWhen = shortWhen(row.modifiedAt, { now, date: "year", time: true });
+            // a change from another year is this year's style with the year added ("18 Dec 2025" beside "14 Dec")
+            const year = new Date(row.modifiedAt).getFullYear();
+            const dayMonth = shortWhen(row.modifiedAt, { now: today, date: "day-month" });
+            const formattedWhen = year === today.getFullYear() || !dayMonth ? dayMonth : `${dayMonth} ${year}`;
+            const fullWhen = shortWhen(row.modifiedAt, { now: today, date: "year", time: true });
+            const spokenWhen = shortWhen(row.modifiedAt, { now: today, date: "year", time: true, word: true });
             const parsed = new Date(row.modifiedAt);
             const iso = Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
             const openHandler = row.onOpen ?? (onOpenFile ? () => onOpenFile(row) : undefined);
-            const accessibleLabel = formattedWhen ? `${row.path}, modified ${formattedWhen}` : row.path;
+            const accessibleLabel = spokenWhen ? `${row.path}, modified ${spokenWhen}` : row.path;
             const inner = (
               <>
                 <span className="pb-hub-recent-icon" style={{ color: `var(--file-${tone})` }} aria-hidden="true">

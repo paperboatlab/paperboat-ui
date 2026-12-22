@@ -30,8 +30,13 @@ export type Hub = {
   remoteStatus?: RemoteHubStatus;
   /** A cloud hub's sync state, in words: "synced 12:01", "syncing 3 files", "offline: kept here, syncs later", "can't sync: sign in again". */
   sync?: { state: "synced" | "syncing" | "offline" | "error"; text: string };
-  /** The folder is gone (moved or deleted outside Paperboat). */
+  /** The folder can't be used as a hub: it is gone (moved or deleted outside Paperboat) when this is all there is; with
+   *  `notHub` or `problem` it is there (`paperboat hub list --json` gives `missing` with one of them). */
   missing?: boolean;
+  /** The folder is there and has no `.paperboat/hub.toml`: it isn't a hub. */
+  notHub?: boolean;
+  /** The folder's `hub.toml` can't be read: why, in words (`hub list --json`'s `problem`). */
+  problem?: string;
   /** Conflict copies a sync client left ("a (conflicted copy).md"): files to look at and merge. */
   conflicts?: number;
   /** A short count of what it holds, for the app asking ("3 flows · 2 stations", "58 notes"). */
@@ -41,12 +46,25 @@ export type Hub = {
 /** Where a hub lives, in one line: "Local · ~/hubs/tank-lab", "Remote · lab.local:4100". */
 export const hubWhere = (h: Hub) => `${PLACE_NAMES[h.place]} · ${h.place === "remote" ? h.address || h.path : h.path}`;
 
-/** What a hub whose folder is gone says, in the bar's well and in the top-bar pill. */
+/** What a hub whose folder is gone says, in the bar's well, the Connect to a hub rows and the top-bar pill. */
 export const MISSING_FOLDER = "can't find the folder";
+/** What a folder that is there but is no hub says, in the same places. */
+export const NOT_A_HUB = "isn't a hub";
+
+/**
+ * Why a hub can't be used, in words, or null when it can: it isn't a hub (`notHub`), its hub.toml can't be read (the
+ * `problem`, as given), or its folder is gone (`missing` alone). Never "can't find the folder" for a folder that is there.
+ */
+export function hubTrouble(h: Pick<Hub, "missing" | "notHub" | "problem">): string | null {
+  if (h.notHub) return NOT_A_HUB;
+  if (h.problem) return h.problem;
+  return h.missing ? MISSING_FOLDER : null;
+}
 
 /** What the bar says after the hub's name: nothing when all is well (synced/available is in the menu or pill). */
 export function hubStatus(h: Hub): { text: string; bad?: boolean; busy?: boolean } | null {
-  if (h.missing) return { text: MISSING_FOLDER, bad: true };
+  const trouble = hubTrouble(h);
+  if (trouble) return { text: trouble, bad: true };
   if (h.conflicts) return { text: h.conflicts === 1 ? "1 conflict copy" : `${h.conflicts} conflict copies`, bad: true };
   if (h.place === "remote") {
     switch (h.remoteStatus) {
@@ -112,7 +130,10 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
       title: "Connect to a hub",
     };
   }
-  const isMissing = Boolean(missingOverride ?? hub.missing);
+  // the app's `missing` says it outright: the hub's own words if it has them, else the folder is gone
+  const trouble =
+    missingOverride === undefined ? hubTrouble(hub) : missingOverride ? (hubTrouble(hub) ?? MISSING_FOLDER) : null;
+  const isMissing = trouble !== null;
   if (hub.place === "remote") {
     const address = hub.address || hub.path;
     const status: RemoteHubStatus =
@@ -139,7 +160,7 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
   const placeLabel = hub.place === "local" ? "local" : PLACE_NAMES[hub.place];
   const label = `${hub.name} · ${placeLabel}`;
   const baseTitle = hub.path ? `${hub.name} · ${placeLabel} (${hub.path})` : label;
-  const title = isMissing ? `${baseTitle} · ${MISSING_FOLDER}` : baseTitle;
+  const title = trouble ? `${baseTitle} · ${trouble}` : baseTitle;
   return {
     connected: true,
     kind: "local",

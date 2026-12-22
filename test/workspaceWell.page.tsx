@@ -22,8 +22,16 @@ const RECENT: RecentHubItem[] = [
   { id: "h1", name: "Furuta Lab", place: "local", path: "~/hubs/furuta-lab", lastConnectedLabel: "2 h ago" },
   { id: "r1", name: "Pump Study", place: "remote", address: "hub.example.org:4100", lastConnectedLabel: "yesterday" },
 ];
+// a hub whose hub.toml can't be read, with a problem as long as Paperboat's real ones (113 characters), beside a good one
+const LONG_PROBLEM =
+  "hub.toml isn't valid TOML (expected a key at line 3, column 14, found a string): fix it, then change its settings";
+const TROUBLE: Hub[] = [
+  { id: "t1", name: "long-rig", place: "local", path: "~/hubs/long-rig", missing: true, problem: LONG_PROBLEM },
+  { id: "t2", name: "pump-rig", place: "local", path: "~/hubs/pump-rig", holds: "3 flows · 2 stations" },
+];
 const FOLDER: Workspace = { kind: "folder", root: "/home/me/projects/tank-level", name: "tank-level" };
 const HUB: Workspace = { kind: "hub", root: "/home/me/hubs/furuta-lab", name: "Furuta Lab", hub: "h1" };
+const LONG_RIG: Workspace = { kind: "hub", root: "/home/me/hubs/long-rig", name: "long-rig", hub: "t1" };
 const none = () => {};
 
 const Well = ({ workspace, ...more }: { workspace: Workspace } & Record<string, unknown>) => (
@@ -41,6 +49,7 @@ const FORMS: [string, string, Record<string, unknown> & { workspace: Workspace }
     "A hub in a shared session: one control (onFiles and onHubFiles)",
     { workspace: HUB, onFiles: none, onHubFiles: none },
   ],
+  ["trouble", "A hub whose hub.toml can't be read: a long problem", { workspace: LONG_RIG, hubs: TROUBLE }],
 ];
 const PILLS: [string, string, Parameters<typeof HubButton>[0]][] = [
   ["pill-connect", "Hub pill: not connected", { hub: null }],
@@ -54,7 +63,8 @@ const PILLS: [string, string, Parameters<typeof HubButton>[0]][] = [
   ],
 ];
 
-// ?show=connect or ?show=ask: the Connect to a hub dialog, or the Open asks dialog, over the page
+// ?show=connect, ?show=trouble or ?show=ask: the Connect to a hub dialog (with the hubs that can't be used), or the Open
+// asks dialog, over the page
 const show = q.get("show");
 
 function Page() {
@@ -83,6 +93,9 @@ function Page() {
       ))}
       {show === "connect" && (
         <ConnectHub app="Simplicial" hubs={CONNECT} onConnect={none} onNew={none} onClose={none} />
+      )}
+      {show === "trouble" && (
+        <ConnectHub app="Simplicial" hubs={TROUBLE} onConnect={none} onNew={none} onClose={none} />
       )}
       {show === "ask" && (
         <AskOpen

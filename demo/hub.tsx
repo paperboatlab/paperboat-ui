@@ -62,6 +62,16 @@ const HUBS: Hub[] = [
     holds: "1 flow · 1 station",
   },
   { id: "3", name: "old-rig", place: "local", path: "~/hubs/old-rig", missing: true },
+  // listed but not usable, with the folder there: no hub settings, and a hub.toml that can't be read
+  { id: "4", name: "plain-folder", place: "local", path: "~/projects/plain-folder", missing: true, notHub: true },
+  {
+    id: "5",
+    name: "broken-rig",
+    place: "local",
+    path: "~/hubs/broken-rig",
+    missing: true,
+    problem: "hub.toml: line 3: expected a key",
+  },
 ];
 const E = (path: string, kind: "file" | "folder" = "file", more: Partial<FileEntry> = {}): FileEntry => ({
   path,
@@ -102,6 +112,8 @@ const OVERVIEW_RECENT: HubRecentModification[] = [
   },
   { path: "models/tank-rig.mo", modifiedAt: new Date("2026-12-19T11:20:00Z") },
   { path: "media/valve-diagram.png", modifiedAt: new Date("2026-12-18T09:05:00Z") },
+  // another year says the year
+  { path: "notes/year-review.md", modifiedAt: new Date("2025-12-18T10:00:00Z") },
 ];
 // as an app may hand them over: oldest first, and one file twice. The card lists each file once at its latest
 // change, the newest first.
@@ -470,14 +482,17 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
         onClick={() => onSay("open hub manager")}
         onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
       />
-      <HubButton
-        hub={HUBS[2]}
-        recentHubs={RECENT_HUB_ITEMS}
-        managerOpen={managerOpen}
-        now={DEMO_NOW}
-        onClick={() => onSay("open missing hub")}
-        onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
-      />
+      {[HUBS[2], HUBS[3], HUBS[4]].map((unusable) => (
+        <HubButton
+          key={unusable.id}
+          hub={unusable}
+          recentHubs={RECENT_HUB_ITEMS}
+          managerOpen={managerOpen}
+          now={DEMO_NOW}
+          onClick={() => onSay(`open ${unusable.name}`)}
+          onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
+        />
+      ))}
       {REMOTE_HUBS.map((rh) => (
         <HubButton
           key={rh.id}

@@ -60,7 +60,11 @@
 .ws-well:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ws-well[aria-expanded="true"] { box-shadow: var(--well-shadow), 0 0 0 1px var(--line-strong); }
 .ws-well .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ws-well .st { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+/* the status gives way first: it takes what the name leaves (no size of its own, up to its text), then ends in an ellipsis */
+.ws-well .st {
+  flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis;
+  font: var(--size-2xs) var(--font-mono); color: var(--text-muted);
+}
 .ws-well.bad .st { color: var(--danger-text); }
 .ws-well[aria-disabled="true"] { cursor: default; max-width: 360px; }
 .ws-well .chev { margin-left: auto; flex: none; color: var(--text-muted); transition: transform var(--motion); }

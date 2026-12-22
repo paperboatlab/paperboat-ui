@@ -13,6 +13,7 @@ import {
   byParent,
   folderOf,
   hubStatus,
+  hubTrouble,
   hubWhere,
   isOpening,
   opens,
@@ -118,14 +119,15 @@ export function ConnectHub({
       <div className="hub-picks" onKeyDown={(e) => arrows(e, ".hub-pick:not(:disabled)")}>
         {hubs.map((h) => {
           const s = hubStatus(h),
+            trouble = hubTrouble(h),
             mine = isOpening(opening, h);
           return (
             <PickRow
               key={h.id}
               glyph={mine && slow ? <Spinner size={20} /> : glyph(h, 20)}
               name={h.name}
-              disabled={h.missing || busy}
-              title={hubWhere(h)}
+              disabled={!!trouble || busy}
+              title={h.problem ? `${hubWhere(h)} · ${h.problem}` : hubWhere(h)}
               line={
                 mine && opening?.error
                   ? opening.error
@@ -133,7 +135,7 @@ export function ConnectHub({
                     ? (opening?.detail ?? `Opening ${h.name}…`)
                     : hubWhere(h)
               }
-              fact={mine && opening?.error ? "couldn't open" : h.missing || s?.bad ? s?.text : h.holds}
+              fact={mine && opening?.error ? "couldn't open" : trouble || s?.bad ? s?.text : h.holds}
               bad={(mine && !!opening?.error) || s?.bad}
               onPick={() => onConnect(h.id)}
             />

@@ -6,7 +6,7 @@
 /* a hub to pick: the connect dialog and the picker's first step */
 .hub-picks { display: flex; flex-direction: column; gap: 4px; }
 .hub-pick {
-  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr auto auto; gap: 10px;
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 22px minmax(0, 1fr) fit-content(45%) auto; gap: 10px;
   align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-md);
   background: var(--surface-panel); cursor: pointer;
 }
@@ -15,7 +15,8 @@
 .hub-pick:disabled { opacity: 0.6; cursor: default; }
 .hub-pick .pb-icon:not(.hub-mark) { color: var(--text-muted); }  /* the row's other icons (cloud, chevron, add); a hub's glyph is ink */
 .hub-pick-text { min-width: 0; }
-.hub-pick-text b { display: block; font-weight: 500; }
+/* the fact (column 3) is its text up to 45% of the row, then an ellipsis: a long problem never takes the hub's name */
+.hub-pick-text b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hub-pick-text small, .hub-pick em {
   font: normal var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; display: block;

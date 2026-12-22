@@ -10,7 +10,7 @@ import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
-import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
+import { hubStatus, hubTrouble, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
 import {
   baseName,
   recentFor,
@@ -22,7 +22,9 @@ import {
   type Workspace,
 } from "./workspaceModel.ts";
 
-function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
+/** A file's or folder's glyph as the Start page's recent rows and the well draw it: its icon in its type's tone (a `.pst`
+ *  is an archive, a `.psf` has the flow's mark). */
+export function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
   const { icon, tone } = fileIconFor(path, kind);
   return (
     <span className="ws-glyph" style={{ color: `var(--file-${tone})` }}>
@@ -356,8 +358,8 @@ export function WorkspaceWell({
             id: `hub:${h.id}`,
             label: h.name,
             checked: h.id === workspace.hub,
-            disabled: h.missing,
-            why: h.missing ? "can't find the folder" : undefined,
+            disabled: !!hubTrouble(h),
+            why: hubTrouble(h) ?? undefined,
             run: () => h.id !== workspace.hub && onSwitchHub?.(h.id),
           }),
         ),
@@ -447,7 +449,9 @@ export function WorkspaceWell({
                   <Spinner size={12} />
                 </span>
               )}
-              <span className="st">{st.text}</span>
+              <span className="st" title={st.text}>
+                {st.text}
+              </span>
             </>
           )
         )}

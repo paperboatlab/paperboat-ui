@@ -186,6 +186,31 @@ test("HubFileTypes renders legend counts for all 5 categories, handles empty, 10
   await m.unmount();
 });
 
+test("a change from another year shows its year; the aria-label has the full date for every row", async () => {
+  const now = new Date("2026-12-21T16:00:00Z");
+  const m = await mount(
+    h(HubRecentModifications, {
+      now,
+      items: [
+        { path: "notes/today.md", modifiedAt: "2026-12-21T12:00:00Z" },
+        { path: "notes/last-week.md", modifiedAt: "2026-12-14T12:00:00Z" },
+        { path: "notes/last-year.md", modifiedAt: "2025-12-18T12:00:00Z" },
+      ],
+    }),
+  );
+  const row = (name: string) =>
+    [...m.host.querySelectorAll<HTMLElement>(".pb-hub-recent-row")].find((r) => r.title === `notes/${name}.md`)!;
+  const shown = (name: string) => row(name).querySelector("time")!.textContent!;
+  assert.equal(shown("last-week"), "14 Dec", "this year: day and month");
+  assert.equal(shown("last-year"), "18 Dec 2025", "another year: this year's style with the year added");
+  assert.ok(!/2026|2025/.test(shown("today")), "today is a time");
+  const label = (name: string) => row(name).getAttribute("aria-label")!;
+  assert.ok(label("last-year").startsWith("notes/last-year.md, modified ") && label("last-year").includes("2025"));
+  assert.ok(label("last-week").includes("2026"), "the full date, not the short one");
+  assert.ok(label("today").includes("today"), "and today says so");
+  await m.unmount();
+});
+
 test("HubFileTypes prints big counts with thousands set apart, as the rest of the kit does", async () => {
   const m = await mount(
     h(HubFileTypes, { counts: { notes: 1234, models: 0, runs: 1_000_000_000, media: 5, others: 1234 } }),

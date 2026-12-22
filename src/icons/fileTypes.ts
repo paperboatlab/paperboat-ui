@@ -34,7 +34,7 @@ export function mediaOf(path: string): "image" | "video" | "audio" | null {
 
 const BY_EXT: Record<string, [IconName, FileTone]> = {
   psf: ["mark-simplicial", "simplicial"],
-  pst: ["mark-simplicial", "simplicial"],
+  pst: ["file-zip", "simplicial"], // a station package is an archive (the registry's file-zip), a .psf the flow's mark
   mnb: ["mark-malachite", "malachite"], // our formats: their mark
   mo: ["file-code", "articula"],
   fmu: ["file-zip", "articula"],
