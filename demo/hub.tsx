@@ -50,6 +50,11 @@ if (q.has("shell"))
     pickFolder: async () => "/home/me/projects/tank-level",
     pickSave: async () => null,
     reveal: (p: string) => alert(`reveal ${p}`),
+    remoteHubs: async () => [
+      { id: "r1", name: "Furuta Lab" },
+      { id: "r2", name: "rig-bench", why: "unavailable" },
+    ],
+    openRemoteHub: (id: string) => alert(`open ${id}`),
   };
 const HOME = "/home/me";
 const HUBS: Hub[] = [

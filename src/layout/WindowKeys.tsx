@@ -18,6 +18,11 @@ export interface WindowControls {
   setZoom?(factor: number): void;
   /** `fn` now and on every maximize or restore; returns stop. */
   onMaximized(fn: (maximized: boolean) => void): () => void;
+  /** A remote hub's window only: the Launcher draws the hub's menu under `at`, the key it hangs from (CSS px), with the
+   *  keyboard in it when `keys`. The page is never given the hubs, and nothing comes back. */
+  showHubMenu?(at: { left: number; bottom: number }, keys: boolean): void;
+  /** A remote hub's window only: the Launcher's folder chooser, right after a click; nothing comes back. */
+  openFolder?(): void;
 }
 
 /** The window's controls in a Paperboat window, else undefined (a browser tab). */

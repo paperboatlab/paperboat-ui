@@ -12,6 +12,7 @@ import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { kitToast } from "../feedback/catalogue.ts";
+import { inPaperboatWindow } from "../workspace/workspaceModel.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
 import { useDiscard } from "./discard.tsx";
@@ -73,7 +74,7 @@ export type ScreenshotOptions = {
   /** Where frames come from. Default: the browser's capture of this tab (it asks every time). */
   source?: (o: { pointer: boolean }) => Promise<FrameSource>;
   /** Whether the capture asks first, which the capture dialog says. Default: in a browser tab it does; a Paperboat
-   *  window (`window.paperboatShell`: the Launcher, a window it opened) is given its own capture with no prompt. */
+   *  window (the Launcher, a window it opened, a remote hub's too) is given its own capture with no prompt. */
   asks?: boolean;
   /** How the window takes the docs' size. Default: window.resizeTo. */
   resize?: Resize;
@@ -694,7 +695,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       {asking && (
         <CaptureDialog
           start={choices ?? shotDefaults(showingTheme())}
-          asks={o.asks ?? (typeof window === "undefined" || !(window as { paperboatShell?: unknown }).paperboatShell)}
+          asks={o.asks ?? !inPaperboatWindow()}
           onCapture={(c) => void begin(c)}
           onClose={() => setAsking(false)}
         />

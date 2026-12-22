@@ -9,6 +9,7 @@ import { marksSvg, type Mark as KitMark } from "./marksModel.ts";
 import { cropRect, type Drawn } from "./resolve.ts";
 import { findParts } from "./runner.ts";
 import type { Theme } from "./scene.ts";
+import { inPaperboatWindow } from "../workspace/workspaceModel.ts";
 
 /** One theme's capture: the frame (a PNG data URL, in CSS pixels), its parts' boxes by anchorKey, what it offers. */
 export type ShotFrame = { theme: Theme; image: string; boxes: Record<string, Rect>; parts: Suggestion[] };
@@ -88,7 +89,7 @@ export async function tabSource({ pointer = false }: { pointer?: boolean } = {})
   let stream: MediaStream;
   // a Paperboat window's own shell grants a page only its own window, with no prompt (the Launcher, paperboat#485);
   // in a browser tab the prompt offers other tabs, windows and the screen too (paperboat-ui#274)
-  const tab = !(window as { paperboatShell?: unknown }).paperboatShell;
+  const tab = !inPaperboatWindow();
   const ours = tab ? nameThisTab() : null;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({

@@ -196,7 +196,7 @@ test("by keyboard: the key then the name; the menu follows its key and Escape re
   assert.deepEqual(await page.ev("window.ran"), ["files", "files"], "the menu's key showed no files");
 });
 
-test("a shared hub's menu has one entry, and the keyboard works it", options, async () => {
+test("a shared hub's menu has one entry to pick under a greyed one, and the keyboard works it", options, async () => {
   await open("light");
   const menu = "#form-shared [role=menu]";
   const active = () => page.ev<string>("document.activeElement.textContent || document.activeElement.className");
@@ -209,7 +209,7 @@ test("a shared hub's menu has one entry, and the keyboard works it", options, as
   await openByKey();
   assert.deepEqual(
     await page.ev(`[...document.querySelectorAll('${menu} [role^=menuitem]')].map((i) => i.textContent)`),
-    ["Sign out of shared hub"],
+    ["Reveal in file manageron the host", "Sign out of shared hub"],
   );
   await page.key("Tab");
   for (const arrow of ["ArrowDown", "ArrowUp"]) {
@@ -221,6 +221,7 @@ test("a shared hub's menu has one entry, and the keyboard works it", options, as
   assert.equal(await active(), "ws-menu-key", "Escape: back on the key");
   await openByKey();
   await page.key("Tab");
+  await page.key("ArrowDown");
   await page.key("Enter");
   await page.until(`!document.querySelector("${menu}")`);
   assert.deepEqual(await page.ev("window.ran"), ["signOut"]);
