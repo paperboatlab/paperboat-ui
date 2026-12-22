@@ -9,17 +9,19 @@ import type { IconName } from "../icons/iconSet.ts";
 export type NotchEdge = "bottom" | "top";
 
 /**
- * rest: [width, height] at rest; open: [width, height] open (its width before its content is measured; its height
+ * rest: [width, height] at rest (wider when its key needs it); open: [width, height] open (its width before its content is measured; its height
  * always: content that doesn't fit scrolls inside). The height is the rise over the bay's inner edge. radius: the top corners, rest and open. fillet:
  * where it leaves the edge.
  */
 export type NotchSize = { rest: [number, number]; open: [number, number]; radius: [number, number]; fillet: number };
 
-/** The kit's notch (paperboat-ui#119): a 132×28 stadium at rest, 40 high open. */
+/** The kit's notch (paperboat-ui#119): a stadium at rest, 132×28 or as wide as its key, 40 high open. */
 export const NOTCH_SIZE: NotchSize = { rest: [132, 28], open: [560, 40], radius: [14, 20], fillet: 8 };
 
 /** How far the notch keeps from what it avoids, and from the bay's corners, past its fillets. */
 export const NOTCH_CLEAR = 6;
+/** The room each side of the key at rest (parts.css `.notch-peek`'s padding). */
+export const NOTCH_PAD = 13;
 /**
  * How far its fillets keep from the bay's sides: the bay's own corner (--radius-bay: a card's 12, the gutter's 14 and
  * the border), so it never runs into a card's rounded foot.
@@ -65,10 +67,12 @@ export type NotchPlace = {
   side?: number;
   /** The open content's own box, [width, height], once measured: the open shape is as wide, within the room. */
   content?: [number, number];
+  /** The width of the key at rest, once measured: the rest shape grows with it, within the room. */
+  peekWidth?: number;
 };
 
 /**
- * Where the notch sits in a bay. At rest it is centred. Open, its room is the bay less its corners, and less the
+ * Where the notch sits in a bay. At rest it is centred, at least `size.rest` wide and as wide as its key. Open, its room is the bay less its corners, and less the
  * elements it avoids that reach into its band (its open rise and a fillet from the edge): one left of the middle
  * narrows it from the left, one right of it from the right. An element that may yield is passed over, and steps aside
  * when the open shape would cover it. The open shape is as wide as its content (held to the room: the content then
@@ -83,9 +87,10 @@ export function notchGeometry({
   border = 1,
   side = NOTCH_SIDE,
   content,
+  peekWidth,
 }: NotchPlace): NotchGeometry {
   const {
-    rest: [rw, rh],
+    rest: [least, rh],
     open: [ow0, oh0],
     radius: [rr, or],
     fillet: f,
@@ -101,6 +106,7 @@ export function notchGeometry({
     else hi = Math.min(hi, a.x - NOTCH_CLEAR - f);
   }
   const room = { x: lo, w: Math.max(0, hi - lo) };
+  const rw = Math.max(least, Math.min(peekWidth === undefined ? 0 : peekWidth + 2 * NOTCH_PAD, room.w));
   const w = Math.min(room.w, Math.max(rw, content?.[0] ?? ow0));
   const x = Math.min(Math.max((width - w) / 2, lo), hi - w);
   const restX = Math.min(Math.max((width - rw) / 2, lo), Math.max(lo, hi - rw));
