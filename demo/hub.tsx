@@ -293,7 +293,6 @@ function Demo() {
             opening={opener.opening}
             onSwitchHub={guest ? undefined : switchHub}
             onNewHub={guest ? undefined : () => say("new hub")}
-            onOpenInMalachite={hubOnly || guest ? undefined : () => say("open in Malachite")}
             onUseFolder={hubOnly || guest ? undefined : () => setShow("path")}
             onSignOut={guest ? () => say("sign out") : undefined}
           />

@@ -294,7 +294,6 @@ export function WorkspaceWell({
   onClose,
   onSwitchHub,
   onNewHub,
-  onOpenInMalachite,
   onUseFolder,
   onSignOut,
   onFiles,
@@ -323,8 +322,6 @@ export function WorkspaceWell({
   onClose?: () => void;
   onSwitchHub?: (id: string) => void;
   onNewHub?: () => void;
-  /** Leave out in Malachite itself, and in a hub-only app. */
-  onOpenInMalachite?: () => void;
   /** Use a local folder instead… (leave out in a hub-only app). */
   onUseFolder?: () => void;
   /** Sign out of shared hub (a shared hub's page). */
@@ -386,16 +383,6 @@ export function WorkspaceWell({
           ...(onNewHub ? [{ id: "ws.newHub", label: "New hub…", icon: "add", run: onNewHub } as MenuEntry] : []),
         ],
         [
-          ...(onOpenInMalachite
-            ? [
-                {
-                  id: "ws.malachite",
-                  label: "Open in Malachite",
-                  icon: "link-external",
-                  run: onOpenInMalachite,
-                } as MenuEntry,
-              ]
-            : []),
           ...(onUseFolder
             ? [{ id: "ws.folder", label: "Use a local folder instead…", run: onUseFolder } as MenuEntry]
             : []),

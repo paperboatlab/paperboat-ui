@@ -66,7 +66,6 @@ async function mount(more: Record<string, unknown> = {}) {
           onClose: call("close"),
           onSwitchHub: (id: string) => void calls.push(`switch ${id}`),
           onNewHub: call("newHub"),
-          onOpenInMalachite: call("malachite"),
           onUseFolder: call("useFolder"),
           ...more,
           ...extra,
@@ -171,7 +170,6 @@ test("with onFiles, a hub's glyph opens the menu and its name shows and hides th
     "Furuta Lab",
     "Pump Study",
     "New hub…",
-    "Open in Malachite",
     "Use a local folder instead…",
     "Close hub",
   ]);
@@ -208,7 +206,6 @@ const NOTHING_LOCAL = {
   onClose: undefined,
   onSwitchHub: undefined,
   onNewHub: undefined,
-  onOpenInMalachite: undefined,
   onUseFolder: undefined,
 };
 
@@ -253,16 +250,13 @@ test("an entry shows only with its handler, with a rule only between groups that
   const hubs = ["Switch hub", "Furuta Lab", "Pump Study"],
     folder = "Use a local folder instead…";
   const cases: [Record<string, unknown>, string[]][] = [
-    [{}, [...hubs, "New hub…", "|", "Open in Malachite", folder, "|", "Close hub"]],
-    [{ onSwitchHub: undefined }, ["New hub…", "|", "Open in Malachite", folder, "|", "Close hub"]],
-    [{ onSwitchHub: undefined, onNewHub: undefined }, ["Open in Malachite", folder, "|", "Close hub"]],
-    [{ onNewHub: undefined }, [...hubs, "|", "Open in Malachite", folder, "|", "Close hub"]],
-    [{ onOpenInMalachite: undefined, onUseFolder: undefined }, [...hubs, "New hub…", "|", "Close hub"]],
-    [{ onClose: undefined }, [...hubs, "New hub…", "|", "Open in Malachite", folder]],
-    [
-      { onSignOut: () => {} },
-      [...hubs, "New hub…", "|", "Open in Malachite", folder, "|", "Close hub", "Sign out of shared hub"],
-    ],
+    [{}, [...hubs, "New hub…", "|", folder, "|", "Close hub"]],
+    [{ onSwitchHub: undefined }, ["New hub…", "|", folder, "|", "Close hub"]],
+    [{ onSwitchHub: undefined, onNewHub: undefined }, [folder, "|", "Close hub"]],
+    [{ onNewHub: undefined }, [...hubs, "|", folder, "|", "Close hub"]],
+    [{ onUseFolder: undefined }, [...hubs, "New hub…", "|", "Close hub"]],
+    [{ onClose: undefined }, [...hubs, "New hub…", "|", folder]],
+    [{ onSignOut: () => {} }, [...hubs, "New hub…", "|", folder, "|", "Close hub", "Sign out of shared hub"]],
     [{ workspace: FOLDER, onClose: undefined }, ["Open folder…Ctrl Shift O", "Open recent", "|", "Connect to a hub…"]],
   ];
   for (const [props, rows] of cases) {
