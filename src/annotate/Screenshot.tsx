@@ -102,6 +102,21 @@ type Shot = {
 
 const asKept = (marks: readonly Mark[]) => JSON.stringify(marks);
 
+/** Replace filesystem permission failures with advice that doesn't expose the destination path. */
+function screenshotSaveError(error: unknown): string {
+  const e = error as { code?: string; message?: string } | null;
+  const detail = e?.message ?? String(error);
+  if (e?.code === "EROFS" || /(?:^|: )read-only file system(?:$| \[)/i.test(detail))
+    return "The destination folder is read-only. Choose another folder.";
+  if (
+    e?.code === "EACCES" ||
+    e?.code === "EPERM" ||
+    /(?:^|: )(permission denied|operation not permitted|permission is denied)(?:$|[, :] |:| \[)/i.test(detail)
+  )
+    return "You don’t have permission to save here. Choose another folder.";
+  return detail;
+}
+
 const twoFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 const sizeWords = ([w, h]: [number, number]) => `${w} × ${h}`;
 
@@ -596,7 +611,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     try {
       return replaced(paths, await filesThere(), shotRef.current?.own);
     } catch (e) {
-      say({ title: "Couldn't save the screenshot", detail: (e as Error).message, state: "failed" });
+      say({ title: "Couldn't save the screenshot", detail: screenshotSaveError(e), state: "failed" });
       throw e;
     }
   };
@@ -642,7 +657,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
         state: "done",
       });
     } catch (e) {
-      say({ title: "Couldn't save the screenshot", detail: (e as Error).message, state: "failed" });
+      say({ title: "Couldn't save the screenshot", detail: screenshotSaveError(e), state: "failed" });
     }
   };
 
