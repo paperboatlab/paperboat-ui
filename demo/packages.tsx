@@ -1,6 +1,6 @@
 // The Packages page's parts (`@paperboatlab/ui/packages`, paperboat#258): `npm run demo`, then open demo/packages.html.
 // The Launcher's Packages page: the tabs, the grouped list (one package with its own icon, one waiting, one that comes
-// with Julix, one from a hub), the chosen package's head, add-ons, examples and facts; Developer's doctor list. &theme=dark,
+// with Julix, two from a hub, one of them with a long hub name), the chosen package's head, add-ons, examples and facts; Developer's doctor list. &theme=dark,
 // &pkg=julixplot, &tab=developer.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -89,6 +89,14 @@ const INSTALLED: (PackageItem & {
       { kind: "subsystem-library", name: "mytools", version: "0.3.0", goesTo: simplicial },
       { kind: "julia-package", name: "MyTools", version: "0.3.0", goesTo: julia },
     ],
+  },
+  // a hub whose name is longer than the row or the head has room for: it ends in an ellipsis, the whole name in the title
+  {
+    name: "thermal-presets",
+    version: "0.2.0",
+    license: "MIT",
+    fromHub: { id: "h2", name: "Thermal systems laboratory pump characterisation campaign" },
+    addons: [{ kind: "julia-package", name: "ThermalPresets", version: "0.2.0", goesTo: julia }],
   },
   {
     name: "julixplot",

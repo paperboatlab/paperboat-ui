@@ -20,6 +20,7 @@ const STYLES = [
   "board/board.css",
   "packages/packages.css",
   "toolkits/toolkits.css",
+  "hub/hub.css",
   "annotate/annotate.css",
   "reader/reader.css",
 ];

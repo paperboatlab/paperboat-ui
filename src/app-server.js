@@ -113,7 +113,7 @@ const PAGE_TYPES = {
 };
 
 /** The file `pathname` (`/page/<path>`, as the request has it) names under `root`, or null: never a hidden name (a
- *  segment starting with a dot: `.malachite`, `.git`), never out of `root`, through a link neither, only a file. */
+ *  segment starting with a dot: `.paperboat`, `.git`), never out of `root`, through a link neither, only a file. */
 export function pageFile(root, pathname) {
   if (!pathname.startsWith(PAGE_ROUTE)) return null;
   let parts;

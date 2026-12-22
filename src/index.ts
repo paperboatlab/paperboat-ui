@@ -91,6 +91,8 @@ export { fitPanels, openedOrder, panelOverlayOpen, usePanelFit, RAIL_BREAK, SLIM
 export { Pill, Tag, type PillState } from "./controls/Pill.tsx";
 export { textPointers, type TextPointer } from "./people/textPointers.ts";
 export { PersonDisc, type PersonState } from "./people/PersonDisc.tsx";
+export { seriesColor } from "./theme/drawTokens.ts";
+export { PeopleMenu, type PeopleMenuRow } from "./people/PeopleMenu.tsx";
 export { INITIALS_MAX, PERSON_COLORS, personColor, personInitials } from "./people/personModel.ts";
 export { Rail, type RailItem } from "./layout/Rail.tsx";
 export { PageRail, type PageRailItem } from "./layout/PageRail.tsx";
@@ -190,7 +192,12 @@ export { NumberField, parseNumber } from "./controls/NumberField.tsx";
 export { ExampleBanner } from "./offers/ExampleBanner.tsx";
 export { WebPageBar } from "./offers/WebPageBar.tsx";
 export { PAGE_ROUTE, isWebPage, openInBrowser, pageUrl, webPageItem } from "./offers/webPage.ts";
-export { ExampleOffer } from "./offers/ExampleOffer.tsx";
+export {
+  ExampleOffer,
+  type ExampleOfferAdapter,
+  type ExampleOfferProps,
+  type ExampleOfferStep,
+} from "./offers/ExampleOffer.tsx";
 export { OfferAdds, PackageOffer, type OfferRow } from "./offers/PackageOffer.tsx";
 export { fuzzy } from "./commands/fuzzy.ts";
 export { formatBytes, formatNumber, minus, MINUS } from "./values/format.ts";

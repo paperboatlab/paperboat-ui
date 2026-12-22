@@ -8,8 +8,34 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import { FileTree, type FileEntry } from "../src/files/index.ts";
 import { PersonDisc, type PersonState } from "../src/people/PersonDisc.tsx";
+import { PeopleMenu, type PeopleMenuRow } from "../src/people/PeopleMenu.tsx";
 
 const NAMES = ["Iris", "Jonas", "Kemi", "Luca", "Mira"];
+const MENU_ROWS: PeopleMenuRow[] = [
+  {
+    key: "a:one",
+    personId: "a",
+    disc: { id: "a", name: "Alex", color: 1, others: ["Alex", "Kemi"] },
+    place: "one.jl",
+    path: "one.jl",
+  },
+  {
+    key: "a:two",
+    personId: "a",
+    disc: { id: "a", name: "Alex", color: 1, state: "away", others: ["Alex", "Kemi"] },
+    place: "two.jl",
+    path: "two.jl",
+  },
+  {
+    key: "b:lost",
+    personId: "b",
+    disc: { id: "b", name: "Alex", color: 2, state: "lost", label: "Alex · Disconnected since 09:14 · three.jl" },
+    place: "Disconnected since 09:14 · three.jl",
+  },
+  { key: "c:four", personId: "c", disc: { id: "c", name: "Kemi", color: 3 }, place: "four.jl", path: "four.jl" },
+  { key: "d:five", personId: "d", disc: { id: "d", name: "Luca", color: 4 }, place: "five.jl", path: "five.jl" },
+  { key: "e:six", personId: "e", disc: { id: "e", name: "Mira", color: 5 }, place: "six.jl", path: "six.jl" },
+];
 
 // files as Malachite's Files panel draws them, with people open in them
 const FILES: FileEntry[] = [
@@ -73,6 +99,10 @@ function Side({ theme }: { theme: "light" | "dark" }) {
       }}
     >
       <h2 style={{ margin: 0, font: "600 var(--size-md) var(--font-sans)" }}>{theme === "light" ? "Light" : "Dark"}</h2>
+      <div style={{ ...row, gap: 8 }}>
+        <PeopleMenu rows={MENU_ROWS} open={() => {}} />
+        <span style={words}>one row per path, five stable identities, disconnected time and +1 overflow</span>
+      </div>
       {STATES.map(([state, said]) => (
         <div key={state} style={row}>
           {NAMES.map((name, i) => (

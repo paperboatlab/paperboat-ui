@@ -50,9 +50,9 @@ const save = async (name: string) => page.save("PREVIEW_SHOTS", name, await page
 async function start(query = "", open: string[] = [], width = 1440) {
   await page.resize(width, 900);
   await page.navigate(url + query);
-  await page.until('!!document.querySelector(".ws-files, .demo-tree")');
+  await page.until('!!document.querySelector(".demo-files, .demo-tree")');
   await page.ev("document.fonts.ready.then(() => true)");
-  if (await has(".ws-files")) await press(".ws-files");
+  if (await has(".demo-files")) await press(".demo-files");
   await page.until('!!document.querySelector("[data-path]")');
   for (const folder of open) await press(`[data-path="${folder}"]`);
 }

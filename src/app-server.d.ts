@@ -32,7 +32,7 @@ export declare function writeShots(root: string, files: readonly { path: string;
 /** Where a server serves its folder's or hub's files to the browser: `/page/<path>` (webPage.ts's PAGE_ROUTE). */
 export declare const PAGE_ROUTE: "/page/";
 
-/** The file `pathname` (`/page/<path>`) names under `root`, or null: never a hidden name (`.malachite`, `.git`), never
+/** The file `pathname` (`/page/<path>`) names under `root`, or null: never a hidden name (`.paperboat`, `.git`), never
  *  out of `root` (through a link neither), only a file. */
 export declare function pageFile(root: string, pathname: string): string | null;
 

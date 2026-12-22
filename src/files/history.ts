@@ -36,7 +36,7 @@ export type FileStep =
     };
 
 /** Why the server refused: something is in the way (the step stays, to try again), the file or its trash entry is
- *  gone (the step is dropped), or the server's usual refusal (a read-only folder, inside `.malachite/`). */
+ *  gone (the step is dropped), or the server's usual refusal (a read-only folder, inside `.paperboat/`). */
 export type FileOpReason = "taken" | "missing" | "trash-gone" | "refused";
 
 /** The app's three operations, each checked against the disk by its server. A refusal throws an error whose

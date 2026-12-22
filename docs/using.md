@@ -58,7 +58,7 @@ tarball without the rest of the kit copies what they import too (each with its `
   outside its folder: symlinks are resolved, a path into the trash itself is refused, restore moves only what was
   trashed, and an entry whose `trashed.json` names a path outside it is refused. `purge()` empties the trash and
   `purge(id)` deletes one entry: an empty id is refused, never the whole trash. A hub's trash (a `dir` of
-  `.malachite/trash`) stays out of `.malachite/history`, `log` and `out` in every app; `keepOut` names what else.
+  `.paperboat/trash`) stays out of `.paperboat/history`, `log` and `out` in every app; `keepOut` names what else.
 - `@paperboatlab/ui/write-server`: a file saved whole (`writeWhole`; `writeNew` for one that isn't there yet): into
   a temporary file beside it, then renamed, so a save that fails leaves the file as it was and nothing beside it. A
   read-only file is refused (`checkWritable` asks first), one replaced keeps its mode, and a `WriteError` says why in
@@ -402,7 +402,7 @@ the tree keeps only how it is shown. What it does for every app, with nothing to
 - **A folder's own icon** (hubs only): an emoji in `FileEntry.icon`, drawn where the folder icon goes. With
   `actions.onSetIcon` the tree's menu has Set icon… (an emoji picker from the kit's own set, with search and the
   recent ones) and Reset icon; an app's own `menu` adds them with `folderIconItems(entry, tree, onSetIcon)`. The app
-  keeps the choice (Malachite: `.malachite/icons.toml`, one folder path from the hub's root to its emoji).
+  keeps the choice (Malachite: `.paperboat/icons.toml`, one folder path from the hub's root to its emoji).
 
 ```tsx
 import { FileRail, FileTree, folderIconItems, type FileTreeHandle } from "@paperboatlab/ui/files";

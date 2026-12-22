@@ -1,5 +1,7 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
-// (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark).
+// (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
+// well's forms: ?files makes the name Files and the glyph the menu's key, ?ws=hub&guest is a shared hub's page in a
+// browser).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -8,7 +10,19 @@ import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { useShortcuts } from "../src/commands/commands.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import type { FileEntry } from "../src/files/index.ts";
-import { ConnectHub, HubSettings, OpenFile, SaveFile, type Hub, type HubSettingsValues } from "../src/hub/index.ts";
+import {
+  ConnectHub,
+  HubButton,
+  HubOverview,
+  HubSettings,
+  OpenFile,
+  SaveFile,
+  type Hub,
+  type HubFileTypeCounts,
+  type HubRecentModification,
+  type HubSettingsValues,
+  type RecentHubItem,
+} from "../src/hub/index.ts";
 import {
   addRecent,
   AskOpen,
@@ -49,6 +63,16 @@ const HUBS: Hub[] = [
     holds: "1 flow · 1 station",
   },
   { id: "3", name: "old-rig", place: "local", path: "~/hubs/old-rig", missing: true },
+  // listed but not usable, with the folder there: no hub settings, and a hub.toml that can't be read
+  { id: "4", name: "plain-folder", place: "local", path: "~/projects/plain-folder", missing: true, notHub: true },
+  {
+    id: "5",
+    name: "broken-rig",
+    place: "local",
+    path: "~/hubs/broken-rig",
+    missing: true,
+    problem: "hub.toml: line 3: expected a key",
+  },
 ];
 const E = (path: string, kind: "file" | "folder" = "file", more: Partial<FileEntry> = {}): FileEntry => ({
   path,
@@ -58,8 +82,8 @@ const E = (path: string, kind: "file" | "folder" = "file", more: Partial<FileEnt
   ...more,
 });
 const FILES = [
-  E(".malachite", "folder"),
-  E(".malachite/hub.toml"),
+  E(".paperboat", "folder"),
+  E(".paperboat/hub.toml"),
   E("notes", "folder"),
   E("notes/step.md"),
   E("notes/pump-limits.psf", "file", { parent: "stations/tank-rig.pst" }),
@@ -74,6 +98,80 @@ const FILES = [
 ];
 const list = async () => FILES;
 const NOW = Date.now() / 1000;
+const DEMO_NOW = new Date("2026-12-21T16:00:00Z");
+const OVERVIEW_COUNTS: HubFileTypeCounts = { notes: 24, models: 9, runs: 16, media: 7, others: 4 };
+const PARTIAL_COUNTS: HubFileTypeCounts = { notes: 12, models: 0, runs: 5, media: 0, others: 0 };
+const SINGLE_CATEGORY_COUNTS: HubFileTypeCounts = { notes: 0, models: 18, runs: 0, media: 0, others: 0 };
+const EMPTY_COUNTS: HubFileTypeCounts = { notes: 0, models: 0, runs: 0, media: 0, others: 0 };
+const OVERVIEW_RECENT: HubRecentModification[] = [
+  { path: "notes/overview.md", modifiedAt: new Date("2026-12-21T15:42:00Z") },
+  { path: "archive/2025/notes/overview.md", modifiedAt: new Date("2026-12-21T14:15:00Z") },
+  {
+    path: "very/long/nested/department/thermal-rig/simulations/pump-sweep/results-v14.pbr",
+    modifiedAt: new Date("2026-12-20T18:30:00Z"),
+    container: "results",
+  },
+  { path: "models/tank-rig.mo", modifiedAt: new Date("2026-12-19T11:20:00Z") },
+  { path: "media/valve-diagram.png", modifiedAt: new Date("2026-12-18T09:05:00Z") },
+  // another year says the year
+  { path: "notes/year-review.md", modifiedAt: new Date("2025-12-18T10:00:00Z") },
+];
+// as an app may hand them over: oldest first, and one file twice. The card lists each file once at its latest
+// change, the newest first.
+const OVERVIEW_RECENT_RAW: HubRecentModification[] = [
+  { path: "notes/overview.md", modifiedAt: new Date("2026-12-17T08:00:00Z") },
+  ...[...OVERVIEW_RECENT].reverse(),
+];
+// a name longer than any slot the bar gives the pill: it ends in an ellipsis, the whole name stays in the tooltip
+const LONG_NAME_HUB: Hub = {
+  id: "l9",
+  name: "thermal-rig-pump-characterisation-campaign-winter-2026-bravo",
+  place: "local",
+  path: "~/hubs/thermal-rig",
+};
+const REMOTE_HUBS: Hub[] = [
+  {
+    id: "r1",
+    name: "lab-cluster",
+    place: "remote",
+    path: "hub.example.org:4100/tank-lab",
+    address: "hub.example.org:4100",
+    remoteStatus: "available",
+  },
+  {
+    id: "r2",
+    name: "rig-telemetry",
+    place: "remote",
+    path: "telemetry.internal.example.org:8443",
+    address: "telemetry.internal.example.org:8443",
+    remoteStatus: "connecting",
+  },
+  {
+    id: "r3",
+    name: "edge-node",
+    place: "remote",
+    path: "edge-node.local:4100",
+    address: "edge-node.local:4100",
+    remoteStatus: "unavailable",
+  },
+];
+const RECENT_HUB_ITEMS: RecentHubItem[] = [
+  { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab", connectedAt: new Date("2026-12-21T15:30:00Z") },
+  {
+    id: "r1",
+    name: "lab-cluster",
+    place: "remote",
+    address: "hub.example.org:4100",
+    connectedAt: new Date("2026-12-20T10:15:00Z"),
+  },
+  {
+    id: "2",
+    name: "pump-rig",
+    place: "google-drive",
+    path: "My Drive/Paperboat/pump-rig",
+    connectedAt: new Date("2026-12-18T08:00:00Z"),
+  },
+];
 let RECENT = parseRecent(null);
 for (const e of [
   R("hub", "/home/me/hubs/pump-rig", 3 * 86400),
@@ -100,11 +198,13 @@ function Demo() {
     q.get("ws") === "hub" ? inHub(HUBS[0]) : q.get("ws") === "folder" || hubOnly ? FOLDER : null,
   );
   const [file, setFile] = useState(!!ws);
+  const guest = q.has("guest"),
+    files = q.has("files") || guest;
   const [show, setShow] = useState(q.get("show") ?? "");
   const [vals, setVals] = useState<HubSettingsValues>({
     author: "lab",
     keep: "1y",
-    ignore: ".malachite/out/ *.tmp",
+    ignore: ".paperboat/out/ *.tmp",
     sync: true,
   });
   const [said, say] = useState("");
@@ -119,7 +219,7 @@ function Demo() {
         { ...what, onCancel: () => stop() },
         () =>
           new Promise<void>((ok, no) => {
-            const t = setTimeout(() => (q.has("fail") ? no(new Error("can't read .malachite/hub.toml")) : ok()), slow);
+            const t = setTimeout(() => (q.has("fail") ? no(new Error("can't read .paperboat/hub.toml")) : ok()), slow);
             const d = setTimeout(() => opener.detail("Indexing 4 812 files"), 2000);
             stop = () => {
               clearTimeout(t);
@@ -182,22 +282,23 @@ function Demo() {
         <MenuBar commands={commands} menus={[{ id: "file", label: "File" }]} />
         {ws && (
           <WorkspaceWell
-            workspace={ws}
+            workspace={guest ? { ...ws, root: ws.name } : ws}
             home={HOME}
             recent={recent}
-            hubs={hubs ? HUBS : []}
+            hubs={hubs && !guest ? HUBS : []}
             onOpenFolder={() => setShow("path")}
             onConnect={() => setShow("connect")}
-            onClose={() => setShow("unsaved-ws")}
+            onClose={guest ? undefined : () => setShow("unsaved-ws")}
+            onFiles={files ? () => say("files") : undefined}
             opening={opener.opening}
-            onSwitchHub={switchHub}
-            onNewHub={() => say("new hub")}
-            onOpenInMalachite={hubOnly ? undefined : () => say("open in Malachite")}
-            onUseFolder={hubOnly ? undefined : () => setShow("path")}
+            onSwitchHub={guest ? undefined : switchHub}
+            onNewHub={guest ? undefined : () => say("new hub")}
+            onUseFolder={hubOnly || guest ? undefined : () => setShow("path")}
+            onSignOut={guest ? () => say("sign out") : undefined}
           />
         )}
         <span style={{ marginLeft: "auto", font: "12px var(--font-mono)", color: "var(--text-muted)" }}>{said}</span>
-        {["open", "save", "connect", "ask", "nothub", "path"].map((s) => (
+        {["overview", "open", "save", "connect", "ask", "nothub", "path"].map((s) => (
           <button key={s} className="key sm" onClick={() => setShow(s)}>
             {s}
           </button>
@@ -207,8 +308,10 @@ function Demo() {
         </button>
       </header>
       <main className="bay" style={{ flex: 1, margin: "0 12px 12px", display: "flex" }}>
-        <div className="panel" style={{ flex: 1, display: "flex" }}>
-          {!ws ? (
+        <div className="panel" style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "auto" }}>
+          {show === "overview" ? (
+            <OverviewShowcase onSay={say} />
+          ) : !ws ? (
             <Start
               app={hubOnly ? "Malachite" : "Simplicial"}
               noun="flow"
@@ -227,7 +330,7 @@ function Demo() {
               onDrop={() => say("dropped")}
             />
           ) : (
-            <div style={{ padding: 24, width: "100%", maxWidth: 900 }}>
+            <div style={{ padding: 24, width: "100%", maxWidth: 960, display: "grid", gap: 24 }}>
               <HubSettings
                 hub={hub ?? HUBS[0]}
                 values={vals}
@@ -241,6 +344,7 @@ function Demo() {
                 onMove={() => say("move")}
                 onRemove={() => say("remove")}
               />
+              <OverviewShowcase onSay={say} />
             </div>
           )}
         </div>
@@ -356,6 +460,165 @@ function replaceServer() {
   eventStream(DEMO_EVENTS)(() => {});
   window.EventSource = real;
   for (const id of ["one", "two"]) source?.onmessage?.({ data: JSON.stringify({ type: "server", id }) });
+}
+
+function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
+  const [managerOpen, setManagerOpen] = useState(false);
+  const pillRow = (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+      <HubButton
+        hub={null}
+        recentHubs={RECENT_HUB_ITEMS}
+        managerOpen={managerOpen}
+        now={DEMO_NOW}
+        onClick={() => onSay("open hub manager")}
+        onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
+      />
+      <HubButton
+        hub={HUBS[0]}
+        recentHubs={RECENT_HUB_ITEMS}
+        managerOpen={managerOpen}
+        now={DEMO_NOW}
+        onClick={() => onSay("open hub manager")}
+        onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
+      />
+      {[HUBS[2], HUBS[3], HUBS[4]].map((unusable) => (
+        <HubButton
+          key={unusable.id}
+          hub={unusable}
+          recentHubs={RECENT_HUB_ITEMS}
+          managerOpen={managerOpen}
+          now={DEMO_NOW}
+          onClick={() => onSay(`open ${unusable.name}`)}
+          onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
+        />
+      ))}
+      {REMOTE_HUBS.map((rh) => (
+        <HubButton
+          key={rh.id}
+          hub={rh}
+          recentHubs={RECENT_HUB_ITEMS}
+          managerOpen={managerOpen}
+          now={DEMO_NOW}
+          onClick={() => onSay(`pill ${rh.name}`)}
+          onSelectRecent={(h) => onSay(`connect recent ${h.name}`)}
+        />
+      ))}
+      <div style={{ width: 210, minWidth: 0 }}>
+        <HubButton
+          hub={REMOTE_HUBS[1]}
+          recentHubs={RECENT_HUB_ITEMS}
+          managerOpen={managerOpen}
+          now={DEMO_NOW}
+          onClick={() => onSay("narrow remote pill")}
+        />
+      </div>
+      <div style={{ width: 210, minWidth: 0 }}>
+        <HubButton
+          hub={LONG_NAME_HUB}
+          recentHubs={RECENT_HUB_ITEMS}
+          managerOpen={managerOpen}
+          now={DEMO_NOW}
+          onClick={() => onSay("long name pill")}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ padding: 24, display: "grid", gap: 24, maxWidth: 980 }}>
+      <section style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>Top-bar Hub pills</h3>
+          <button type="button" className="key sm" onClick={() => setManagerOpen((v) => !v)}>
+            {managerOpen ? "Manager open (peek suppressed)" : "Simulate manager open"}
+          </button>
+        </div>
+        <div style={{ display: "grid", gap: 12 }}>
+          <div
+            className="theme-light"
+            style={{
+              padding: 14,
+              borderRadius: "var(--radius-lg)",
+              background: "var(--surface-panel)",
+              border: "1px solid var(--line)",
+            }}
+          >
+            {pillRow}
+          </div>
+          <div
+            className="theme-dark"
+            style={{
+              padding: 14,
+              borderRadius: "var(--radius-lg)",
+              background: "var(--surface-panel)",
+              border: "1px solid var(--line)",
+            }}
+          >
+            {pillRow}
+          </div>
+        </div>
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>
+          Populated · any order, one file twice · duplicate filenames · long paths
+        </h3>
+        <HubOverview
+          counts={OVERVIEW_COUNTS}
+          recent={OVERVIEW_RECENT_RAW}
+          now={DEMO_NOW}
+          onOpenFile={(f) => onSay(`open ${f.path}`)}
+        />
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>Partial-zero · single 100% category</h3>
+        <HubOverview counts={PARTIAL_COUNTS} recent={OVERVIEW_RECENT.slice(0, 2)} now={DEMO_NOW} />
+        <HubOverview counts={SINGLE_CATEGORY_COUNTS} recent={OVERVIEW_RECENT.slice(3, 4)} now={DEMO_NOW} />
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>Empty hub · Unavailable</h3>
+        <HubOverview counts={EMPTY_COUNTS} recent={[]} now={DEMO_NOW} />
+        <HubOverview
+          state="unavailable"
+          fileTypesError="Could not read hub index."
+          recentError="Remote hub is unreachable."
+        />
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>Narrow width (420 px) · Light & Dark</h3>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+          <div
+            className="theme-light"
+            style={{
+              width: 420,
+              padding: 12,
+              borderRadius: "var(--radius-lg)",
+              background: "var(--surface-panel)",
+              border: "1px solid var(--line)",
+            }}
+          >
+            <HubOverview counts={OVERVIEW_COUNTS} recent={OVERVIEW_RECENT} now={DEMO_NOW} />
+          </div>
+          <div
+            className="theme-dark"
+            style={{
+              width: 420,
+              padding: 12,
+              borderRadius: "var(--radius-lg)",
+              background: "var(--surface-panel)",
+              border: "1px solid var(--line)",
+            }}
+          >
+            <HubOverview counts={OVERVIEW_COUNTS} recent={OVERVIEW_RECENT} now={DEMO_NOW} />
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(

@@ -202,18 +202,58 @@ test("an icon-only key names itself in the kit's tooltip, never a native title",
   );
   await hover(".bend > .key.sm");
   assert.equal(await tip(), "Check the modelCtrl Shift C");
+  await hover(".ws-menu-key");
+  assert.equal(await tip(), "Hub: Lab notebook · close", "the menu's key names the hub");
+  assert.equal(
+    await ev('document.querySelector(".ws-menu-key").getAttribute("aria-label")'),
+    "Hub: Lab notebook · close",
+    "and says what it does to a screen reader",
+  );
   await hover(".ws-well");
-  assert.equal(await tip(), "Hub: Lab notebook · switch, connect or close", "the well names its hub");
+  assert.equal(await tip(), "FilesCtrl Shift E", "the name's part is Files, its keys beside it");
   assert.equal(
     await ev('document.querySelector(".ws-well").getAttribute("aria-label")'),
-    "Hub: Lab notebook · switch, connect or close",
-    "its name out of view, the well keeps one for a screen reader",
+    "Files",
+    "a screen reader has it, as the key says what it does",
+  );
+  assert.deepEqual(
+    await ev(
+      `[".ws-menu-key .pb-icon", ".ws-well .ws-pic"].map((s) => document.querySelector(s).getBoundingClientRect().width > 1)`,
+    ),
+    [true, true],
+    "each part shows a picture: the glyph, and Files its folder",
   );
   await hover(".menubar-key .key");
   assert.equal(await tip(), "MenuAlt", "the Menu key's tooltip");
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 300, pointerType: "mouse" });
   await sleep(100);
   assert.equal(await tip(), null, "leaving the key hides it");
+});
+
+test("in a narrow bar a shared hub's one-entry menu opens inside the window, by keyboard", options, async () => {
+  // with the app's folds the menu titles are still shown beside a folded well, its key then near the window's right
+  for (const [width, more] of [
+    [720, "&folds=1"],
+    [640, "&folds=1"],
+    [620, "&folds=1"],
+    [480, ""],
+  ] as const) {
+    await open(width, true, "light", `&shared=1${more}`);
+    await ev('document.querySelector(".ws-menu-key").focus()');
+    await key("Enter");
+    const box = await ev<{ left: number; right: number; items: string[] }>(`(() => {
+      const menu = document.querySelector(".ws-menu"), r = menu.getBoundingClientRect();
+      return { left: r.left, right: r.right, items: [...menu.querySelectorAll("[role^=menuitem]")].map((i) => i.textContent) };
+    })()`);
+    assert.deepEqual(box.items, ["Sign out of shared hub"]);
+    assert.ok(box.left >= 0 && box.right <= width, `at ${width} the menu is in the window (${box.left}, ${box.right})`);
+    assert.deepEqual((await measure()).past, [], `at ${width} every key is still inside the bar`);
+    save(`shared-menu-${width}`, await shot());
+    await key("Tab");
+    await key("Enter");
+    assert.equal(await ev("window.ran"), "ws.signOut");
+    assert.equal(await ev("document.activeElement.className"), "ws-menu-key", "the focus back on the key");
+  }
 });
 
 test("Alt or F10 opens the Menu key; Alt in a chord opens nothing", options, async () => {
@@ -254,14 +294,31 @@ test("an app's own folds come first, in order, the kit's after them", options, a
   );
   const fits: string[] = [];
   let pictures = 0;
+  // the well's two parts: the glyph's key keeps its width as the well folds, the name gives up its own, down to 72 px
+  const well = () =>
+    ev<{ key: number; wrap: number; cut: boolean }>(`(() => {
+      const nm = document.querySelector(".ws-well .nm");
+      return {
+        key: document.querySelector(".ws-menu-key").getBoundingClientRect().width,
+        wrap: document.querySelector(".ws-well-wrap").getBoundingClientRect().width,
+        cut: nm.scrollWidth > nm.clientWidth,
+      };
+    })()`);
+  const full = (await well()).key;
+  let narrowest = { wrap: Infinity, cut: false };
   for (let width = 1100; width >= 560; width -= 20) {
     await resize(width);
     const m = await measure();
     assert.deepEqual(m.past, [], `with the app's folds at ${width} every key is inside the bar (${m.fit})`);
+    const w = await well();
+    assert.ok(w.wrap >= 72, `at ${width} the well keeps 72 px (${w.wrap})`);
+    if (!m.fit.includes("icons")) assert.equal(w.key, full, `at ${width} (${m.fit}) the glyph's key is whole`);
+    if (m.fit === "fold1" && w.wrap < narrowest.wrap) narrowest = w;
     fits.push(m.fit);
     if (m.fit === "fold1 fold2" && !pictures) pictures = width;
   }
   assert.ok(fits.includes("fold1"), `the well's fold alone at some width (${[...new Set(fits)].join(", ")})`);
+  assert.ok(narrowest.cut, `at its narrowest (${narrowest.wrap} px) the name ends in an ellipsis`);
   assert.ok(pictures, `then the view switch's (${[...new Set(fits)].join(", ")})`);
   assert.equal(fits.at(-1), "fold1 fold2 icons bare", "and the kit's after them");
   await resize(pictures);
@@ -312,10 +369,12 @@ test("wide again: the full bar, the titles back as they were, and Alt opens noth
     ["Check the model (Ctrl Shift C)", false],
     "Check as it was",
   );
-  assert.equal(
-    await ev('document.querySelector(".ws-well").hasAttribute("aria-label")'),
-    false,
-    "the well named by its words again",
+  assert.deepEqual(
+    await ev(
+      `[document.querySelector(".ws-well").getAttribute("aria-label"), document.querySelector(".ws-menu-key").getAttribute("title"), document.querySelector(".ws-well").getAttribute("title"), getComputedStyle(document.querySelector(".ws-pic")).display]`,
+    ),
+    ["Files", "Hub: Lab notebook · close", "Files (Ctrl Shift E)", "none"],
+    "the control named and titled as before the fit, the name in view and no Files picture",
   );
   await key("Alt");
   assert.equal(await menu(), null, "the full bar: Alt as before");

@@ -97,12 +97,12 @@ export function packageSummary(p: PackageItem): string {
 
 export type RowEnd = { kind: "step" | "app" | "hub" | "update" | "waiting"; text: string; app?: string } | null;
 
-/** What a row shows at its end: the step it is on, else the app it comes with, else the hub it came from (with the hub
- *  app's icon), else the newer version, else waiting. */
+/** What a row shows at its end: the step it is on, else the app it comes with (`app` is whose tile goes with it), else
+ *  the hub it came from (the page draws the hub glyph, not an app's tile), else the newer version, else waiting. */
 export function rowEnd(p: PackageItem): RowEnd {
   if (p.step) return { kind: "step", text: p.step };
   if (p.pinnedBy) return { kind: "app", text: `with ${p.pinnedBy.label}`, app: p.pinnedBy.app };
-  if (p.fromHub) return { kind: "hub", text: p.fromHub.name, app: "malachite" };
+  if (p.fromHub) return { kind: "hub", text: p.fromHub.name };
   if (p.update) return { kind: "update", text: `→ ${p.update}` };
   if (waitingOf(p)) return { kind: "waiting", text: "waiting" };
   return null;

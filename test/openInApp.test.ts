@@ -1,5 +1,5 @@
 // Opening another app's page, the one way every app does it (QA of Morph mode, 2026-12-08): a double click opens one
-// window, not three (B4); the well's Open in Malachite goes through the setting like a file does (B3); a file menu's
+// window, not three (B4); an app opened with no file goes through the setting like a file does (B3); a file menu's
 // Open in <app> comes from the manifests, never a stub (B2); an empty Switch app… says why (E5).
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -110,7 +110,7 @@ test("another file, or the same one later, opens again; a refused save opens not
   assert.equal(opened.length, 4);
 });
 
-test("the hub's Open in Malachite goes through the setting: its page, never a window the server opens (B3)", async () => {
+test("an app opened with no file goes through the setting: its page, never a window the server opens (B3)", async () => {
   opened.length = 0;
   // no <Morph> mounted (a page that never morphs) or New window: a window named for the app, as the Launcher opens it
   await openInApp({ app: "malachite", label: "Malachite" }, async () => ({ url: "http://127.0.0.1:30500/" }), {

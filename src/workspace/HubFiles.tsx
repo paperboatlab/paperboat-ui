@@ -12,7 +12,7 @@ import { Search, type SearchItem } from "../commands/Search.tsx";
 import type { SwitchItem } from "./switch.ts";
 
 /**
- * Focus the page's file tree (its open row, else its first): the well's Files key in an app with a Files panel, once
+ * Focus the page's file tree (its open row, else its first): the well's name, Files, in an app with a Files panel, once
  * the app has shown it. A panel that was hidden shows a render or two later, its rows drawn again: for a few frames
  * the focus goes back to the tree while it is still where the key left it (and not somewhere the user has put it).
  */
@@ -31,7 +31,7 @@ export function focusFiles(root: ParentNode = document, frames = 12, from = docu
 }
 
 /**
- * The workspace's files as a card over the bay, for an app without a Files panel (the well's Files key, Show files).
+ * The workspace's files as a card over the bay, for an app without a Files panel (the well's name, Show files).
  * Render it inside the bay. While it is open it sets `--hub-fly-w` on the bay, so the canvas tools step past it, and
  * tells a Notch there to measure again (`pb:avoid`): put `.hub-fly` in the Notch's `avoid`. Picking a file closes it,
  * unless `onOpen` says it shows in a window over the view.
@@ -47,7 +47,7 @@ export function HubFiles({
   menu,
   onSelect,
   keep,
-  trigger = ".ws-files",
+  trigger = ".ws-well",
 }: {
   open: boolean;
   onClose: () => void;
@@ -69,7 +69,7 @@ export function HubFiles({
   onSelect?: (chosen: FileEntry[]) => void;
   /** Keeps which folders are open on this machine (FileTree's `keep`): the workspace's id. */
   keep?: string;
-  /** The key that opens it (the well's Files key): a press there toggles, and the focus goes back to it. */
+  /** The key that opens it (the well's name): a press there toggles, and the focus goes back to it. */
   trigger?: string;
 }) {
   const card = useRef<HTMLElement>(null);
@@ -90,7 +90,7 @@ export function HubFiles({
     });
     return changed ? next : rows;
   }, [rows, people]);
-  /** Closed by Esc, its own key or a pick: the focus goes back to the Files key (a press elsewhere keeps it there). */
+  /** Closed by Esc, its own key or a pick: the focus goes back to that key (a press elsewhere keeps it there). */
   const close = (back: boolean) => {
     onClose();
     if (back) key.current?.focus();

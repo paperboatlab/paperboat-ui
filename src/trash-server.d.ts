@@ -43,7 +43,7 @@ export declare function moveChecked(
 export type FolderTrashOptions = {
   /** The folder whose files go to the trash (the hub, the workspace). */
   root: string;
-  /** The trash folder itself (`<hub>/.malachite/trash`, `<folder>/.julix/trash`). */
+  /** The trash folder itself (`<hub>/.paperboat/trash`, `<folder>/.julix/trash`). */
   dir: string;
   /** Who trashes: the app's name, or the hub's author. */
   actor?: string;
@@ -56,8 +56,8 @@ export type FolderTrashOptions = {
  *  `root` (symlinks resolved) or into `dir`. The trash never goes through a link: every folder from `root` to `dir`
  *  (for a `dir` outside `root`, `dir` itself) is a real folder, else nothing is listed or changed and `put` says why;
  *  an entry is a real folder too; removing one follows no link. Delete and Restore stay out of `.git`, however Windows
- *  or macOS spell it, and of `keepOut`; a hub's trash (a `dir` of `.malachite/trash`) also stays out of
- *  `.malachite/history`, `log` and `out` without being asked. A restored file keeps the mode it had. A step that fails leaves the file where it was; a system error then says
+ *  or macOS spell it, and of `keepOut`; a hub's trash (a `dir` of `.paperboat/trash`) also stays out of
+ *  `.paperboat/history`, `log` and `out` without being asked. A restored file keeps the mode it had. A step that fails leaves the file where it was; a system error then says
  *  why in plain words ("fit.jl couldn't go to the trash: the disk is full") and keeps its `code`. Keep one per folder. */
 export declare class FolderTrash {
   readonly root: string;

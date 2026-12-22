@@ -46,7 +46,7 @@ export type Command = {
   meta?: string;
   /** Left out of the command search (the command that opens it). */
   quiet?: boolean;
-  /** Drawn before the label (only where the registry gives the meaning: Connect to a hub's mark, Settings' gear). */
+  /** Drawn before the label (only where the registry gives the meaning: Connect to a hub's glyph, Settings' gear). */
   icon?: IconName;
   /** A submenu (Open recent): the item opens it instead of running. One level at most. */
   sub?: MenuEntry[];

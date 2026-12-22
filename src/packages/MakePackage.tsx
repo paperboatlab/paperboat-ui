@@ -36,7 +36,7 @@ export type MakeCalls = {
   others?: () => Promise<string[]>;
 };
 
-type Show = (t: Omit<Toast, "id"> & { id?: number }) => number;
+export type MakePackageShow = (t: Omit<Toast, "id"> & { id?: number }) => number;
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** A name the CLI takes: what the dry run is asked with until yours is one. */
 const askName = (n: string) => (packageNameWhy(n) === null ? n : "package");
@@ -55,22 +55,7 @@ const keep = (key: string, folder: string) => {
   }
 };
 
-export function MakePackage({
-  paths,
-  root,
-  hub,
-  pick = false,
-  apps = {},
-  lead,
-  licenceHint,
-  needs = [],
-  calls,
-  show,
-  pickFolder,
-  folderKey,
-  onMade,
-  onClose,
-}: {
+export type MakePackageProps = {
   /** The chosen files, as the app's server takes them (paths in the folder or hub). */
   paths: string[];
   /** The folder or hub's folder on this computer: the dry run's paths are under it. */
@@ -85,13 +70,15 @@ export function MakePackage({
   apps?: Readonly<Record<string, string>>;
   /** Over the fields: "From Articula: the models you selected." */
   lead?: ReactNode;
+  /** Host-owned folder or hub chooser; changing paths, root or hub refreshes the dry run and preview. */
+  source?: ReactNode;
   /** Beside the licence, for the kinds it becomes ("models: CC-BY-4.0; free, always"); none: the dialog's own words. */
   licenceHint?: (kinds: string[]) => string | undefined;
   /** Needs, as the app reads them from its files ("control ^0.3.1", "from tank.pss"). */
   needs?: { what: string; from: string }[];
   calls: MakeCalls;
   /** The app's toasts (useToasts().show). */
-  show: Show;
+  show: MakePackageShow;
   /** A folder to make it in, or to save the .pbpkg in: the window's dialog, or a typed path in a browser. */
   pickFolder: (title: string) => Promise<string | null>;
   /** Where this browser remembers the last folder made into ("articula.make.folder"). */
@@ -99,10 +86,35 @@ export function MakePackage({
   /** Made (and installed, when it was): the app loads what it can (Articula's loadModel). */
   onMade?: (made: { name: string; folder: string; addons: MakeDry["addons"]; installed: boolean }) => void;
   onClose: () => void;
-}) {
+};
+
+export function MakePackage({
+  paths,
+  root,
+  hub,
+  pick = false,
+  apps = {},
+  lead,
+  source,
+  licenceHint,
+  needs = [],
+  calls,
+  show,
+  pickFolder,
+  folderKey,
+  onMade,
+  onClose,
+}: MakePackageProps) {
   const [name, setName] = useState("");
   const [dry, setDry] = useState<MakeDry | null>(null);
-  const [files, setFiles] = useState<MakeFile[]>(paths.map((p) => ({ path: p, takes: null, chosen: false })));
+  const sourceKey = JSON.stringify([paths, root, hub ?? null, pick]);
+  const [sourceState, setSourceState] = useState(() => ({
+    key: sourceKey,
+    files: paths.map((p) => ({ path: p, takes: null, chosen: false }) as MakeFile),
+  }));
+  const files = sourceState.key === sourceKey ? sourceState.files : [];
+  const setFiles = (update: (files: MakeFile[]) => MakeFile[]) =>
+    setSourceState((state) => (state.key === sourceKey ? { ...state, files: update(state.files) } : state));
   const [licence, setLicence] = useState<string | null>(null); // null: what the kinds start with
   const [where, setWhere] = useState<"hub" | "folder">(hub ? "hub" : "folder");
   const [folder, setFolder] = useState(() => recall(folderKey));
@@ -113,12 +125,30 @@ export function MakePackage({
   // what takes each file: once, as they were chosen; none (a folder of files nothing takes) asks nothing, and the dialog
   // opens empty with Add files… (Malachite QA N4: not "Can't read the files" over make's "no files to make it from")
   useEffect(() => {
-    if (!paths.length) return;
-    calls.make({ name: "package", files: paths, dry: true }).then(
-      (d) => setFiles(makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f))),
-      (e) => show(kitToast("kit.msg.make-files-unreadable", { error: words(e) })),
-    );
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    let current = true;
+    setDry(null);
+    setSourceState({ key: sourceKey, files: paths.map((p) => ({ path: p, takes: null, chosen: false })) });
+    if (paths.length) {
+      calls.make({ name: "package", files: paths, dry: true }).then(
+        (d) => {
+          if (current)
+            setSourceState({
+              key: sourceKey,
+              files: makeFilesOf(d, root).map((f) => (pick ? { ...f, chosen: false } : f)),
+            });
+        },
+        (e) => {
+          if (current) show(kitToast("kit.msg.make-files-unreadable", { error: words(e) }));
+        },
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [sourceKey]); // sourceKey covers the host-owned folder, hub and input paths
+  useEffect(() => {
+    setWhere(hub ? "hub" : "folder");
+  }, [hub]);
   // what it becomes, named as make names it: asked again as the name and the files change; only the latest answer counts
   const asked = useRef(0);
   useEffect(() => {
@@ -231,6 +261,7 @@ export function MakePackage({
   return (
     <MakePackageDialog
       files={files}
+      from={source}
       onToggle={(p) => setFiles((fs) => fs.map((f) => (f.path === p ? { ...f, chosen: !f.chosen } : f)))}
       onAddFiles={others ? () => void addFiles() : undefined}
       launcher={pick}
