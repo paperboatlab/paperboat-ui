@@ -17,6 +17,7 @@ import {
   HubOverview,
   HubSettings,
   HubStats,
+  HubWindow,
   OpenFile,
   SaveFile,
   type Hub,
@@ -471,6 +472,7 @@ function replaceServer() {
 
 function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
   const [managerOpen, setManagerOpen] = useState(false);
+  const [hubWindow, setHubWindow] = useState(false);
   const pillRow = (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
       <HubButton
@@ -591,6 +593,22 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
           </button>
         </HubHead>
         <HubStats holds={{ notes: 12, runs: 4, models: 3, files: 41, bytes: 2_600_000 }} />
+        <button type="button" className="key sm" style={{ justifySelf: "start" }} onClick={() => setHubWindow(true)}>
+          A shared hub's window…
+        </button>
+        {hubWindow && (
+          <HubWindow
+            name="Furuta Lab"
+            where="shared hub"
+            load={async () => ({
+              holds: { notes: 24, runs: 16, models: 9, files: 60, bytes: 2_600_000 },
+              fileTypes: OVERVIEW_COUNTS,
+              recent: OVERVIEW_RECENT,
+            })}
+            onSignOut={() => onSay("sign out")}
+            onClose={() => setHubWindow(false)}
+          />
+        )}
       </section>
 
       <section style={{ display: "grid", gap: 12 }}>
