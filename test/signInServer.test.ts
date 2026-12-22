@@ -80,12 +80,12 @@ test("default sign-in page uses Paperboat Launcher wordmark, prominent hub name,
     doc.querySelector('meta[name="viewport"]')?.getAttribute("content"),
     "width=device-width, initial-scale=1",
   );
-  assert.equal(doc.title, "Propulsion Lab — paperboat");
+  assert.equal(doc.title, "Propulsion Lab — Paperboat");
 
   const svg = doc.querySelector("header .pb-logo svg");
   assert.ok(svg);
   assert.equal(svg.getAttribute("viewBox"), "0 0 635.7245 96.44");
-  assert.equal(svg.querySelector("title")?.textContent, "paperboat");
+  assert.equal(svg.querySelector("title")?.textContent, "Paperboat");
   assert.equal(svg.querySelector("#horizontal-word-paperboat")?.textContent, "paperboat");
   assert.ok(svg.querySelector("#horizontal-sail") && svg.querySelector("#horizontal-hull"));
 
@@ -145,7 +145,7 @@ test("default sign-in page uses Paperboat Launcher wordmark, prominent hub name,
   // Omitted or blank hubName falls back cleanly without breaking the heading landmark.
   const blank = parse(renderSignInPage({ hubName: "   " }));
   assert.equal(blank.querySelector("h1")?.textContent, "Shared hub");
-  assert.equal(blank.title, "paperboat");
+  assert.equal(blank.title, "Paperboat");
 });
 
 test("long hub names wrap gracefully and pre-auth private hub details are excluded", () => {
@@ -396,7 +396,7 @@ test("renderSignInTemplate emits all placeholders cleanly and status page works 
   assertSelfContained(closedBare);
   const doc2 = parse(closedBare);
   assert.equal(doc2.querySelector("h1"), null);
-  assert.equal(doc2.querySelector("main")?.getAttribute("aria-label"), "paperboat");
+  assert.equal(doc2.querySelector("main")?.getAttribute("aria-label"), "Paperboat");
   assert.equal(doc2.querySelector("a.go"), null);
 });
 
@@ -487,7 +487,7 @@ test("assetsDir override and real unbundled Node ESM import from node_modules/@p
     fs.writeFileSync(path.join(dist, "fonts/ibm-plex-mono-500-DEF456.woff2"), Buffer.from("wOF2mono"));
     fs.writeFileSync(
       path.join(dist, "marks/paperboat/horizontal.svg"),
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>paperboat</title></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>Paperboat</title></svg>',
     );
 
     const mod = await import(pathToFileURL(path.join(kit, "src/sign-in-server.js")).href);

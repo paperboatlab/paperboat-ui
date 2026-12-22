@@ -146,7 +146,7 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
               </button>
             ))}
           </div>
-          <div className="menu-note">Applies to every paperboat app</div>
+          <div className="menu-note">Applies to every Paperboat app</div>
         </div>
       )}
     </span>

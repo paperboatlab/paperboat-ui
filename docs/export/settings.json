@@ -16,7 +16,7 @@
       "page": "General",
       "section": "Theme",
       "label": "Theme",
-      "hint": "Applies to every paperboat app",
+      "hint": "Applies to every Paperboat app",
       "applies": "now"
     },
     {
@@ -37,7 +37,7 @@
       "page": "General",
       "section": "Size",
       "label": "Interface scale",
-      "hint": "Applies to every paperboat app",
+      "hint": "Applies to every Paperboat app",
       "applies": "now"
     },
     {
@@ -75,7 +75,7 @@
       "page": "General",
       "section": "Other apps",
       "label": "Where the other app opens",
-      "hint": "In this window: it turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every paperboat app",
+      "hint": "In this window: it turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app",
       "applies": "now"
     },
     {

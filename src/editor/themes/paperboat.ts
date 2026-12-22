@@ -50,4 +50,4 @@ const dark: EditorPalette = {
   error: "#ff6b5e",
 };
 
-export const paperboat: EditorTheme = { id: "paperboat", label: "paperboat", light, dark };
+export const paperboat: EditorTheme = { id: "paperboat", label: "Paperboat", light, dark };

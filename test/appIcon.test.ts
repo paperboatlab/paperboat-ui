@@ -74,12 +74,12 @@ function checkStill(host: HTMLElement, name: "a-apps" | "mark-paperboat", size: 
 }
 
 test("Paperboat uses the small mark through 24 px and the standalone artwork above it", async () => {
-  const small = await mount(AppMark, { app: "paperboat", size: 24, label: "paperboat" });
-  checkStill(small.host, "mark-paperboat", 24, "paperboat");
+  const small = await mount(AppMark, { app: "paperboat", size: 24, label: "Paperboat" });
+  checkStill(small.host, "mark-paperboat", 24, "Paperboat");
   await small.done();
-  const large = await mount(AppMark, { app: "paperboat", size: 25, label: "paperboat" });
+  const large = await mount(AppMark, { app: "paperboat", size: 25, label: "Paperboat" });
   assert.match(large.img().src, /marks\/paperboat\/mark\.svg$/);
-  assert.equal(large.img().alt, "paperboat");
+  assert.equal(large.img().alt, "Paperboat");
   await large.done();
 });
 

@@ -52,7 +52,7 @@ export function needWords(r: NeedCheck): string {
     case "unlicensed":
       return "isn't available to you";
     case "unreadable":
-      return "its range isn't one paperboat reads, so it can't be checked";
+      return "its range isn't one Paperboat reads, so it can't be checked";
     default:
       return "isn't in any index you have, so nothing is offered";
   }
