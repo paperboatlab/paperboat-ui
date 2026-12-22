@@ -3,7 +3,8 @@
 // (rotate, flip), clipboard, undo and the canvas's keys, over the block contract in types.ts.
 // The block faces: the plate (CompactBlock), the card (BlockCard, also a station object or joint), a param
 // (ParamRow), and what a block's head says (blockTag); drawn as in agent-docs rebrand/apps/simplicial. The canvas
-// tools (CanvasTools: the gestures, zoom, fit) bottom-left. FlowPreview: a flow drawn read-only, without React Flow
+// tools (CanvasTools: the gestures, zoom, fit) bottom-left. CanvasPeers: the pointers and selections of the others on a
+// shared canvas. FlowPreview: a flow drawn read-only, without React Flow
 // (a linked flow in a note), and SubsystemPlate, a subsystem or story from outside.
 export * from "./types.ts";
 export * from "./wireRouting.ts";
@@ -24,6 +25,7 @@ export { BlockCard } from "./BlockCard.tsx";
 export { ParamRow } from "./ParamRow.tsx";
 export { ParamField } from "./ParamField.tsx";
 export { CanvasTools, CANVAS_GESTURES, Keys } from "./CanvasTools.tsx";
+export { CanvasPeers, PeerMarks, useCanvasPointer, type CanvasPeer, type PeerBox } from "./CanvasPeers.tsx";
 export {
   iconValid,
   isOn,
