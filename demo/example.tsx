@@ -13,6 +13,7 @@ import { ExampleOffer } from "../src/offers/ExampleOffer.tsx";
 import { PackageOffer } from "../src/offers/PackageOffer.tsx";
 import { Key } from "../src/controls/Key.tsx";
 import { RemoveKey } from "../src/controls/Key.tsx";
+import { DraftKeys } from "../src/controls/DraftKeys.tsx";
 import { NumberField } from "../src/controls/NumberField.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
 import { Segmented, Switch } from "../src/controls/controls.tsx";
@@ -106,6 +107,16 @@ function Example() {
       }}
     >
       <div className="bay" style={{ display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <DraftKeys
+            session={{
+              path: "models/arm.mo",
+              text: "model Arm end Arm;",
+              status: () => ({ joined: true, head: "not saved" }),
+            }}
+            recovery={["model Arm end Arm;"]}
+          />
+        </div>
         <ExampleBanner name="03 Tank Loop" folder="~/Documents/paperboat" onCopy={() => {}} />
         <ExampleBanner name="02 Notebook" onCopy={() => {}} />
         <ExampleBanner name="Beam sizing" pkg="optimization 0.2.0" folder="~/work" onCopy={() => {}} />

@@ -5,6 +5,7 @@
 // Import › CSV and MAT (OpenModelica's and Dymola's dsres) make a `.pbr`. Each file is saved where `usePickSave`
 // says and written by the app (`save`); without `save`, a browser download.
 import { type ReactNode, useRef } from "react";
+import { download } from "../controls/download.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { readResults, type Results } from "../results/resultsRead.ts";
 import { type CsvSignal, csvResults, signalsCsv } from "../results/csv.ts";
@@ -82,16 +83,6 @@ export async function svgPng(svg: string, [w, h]: [number, number], scale = 2): 
     c.toBlob((b) => (b ? ok(b) : no(new Error("The picture could not be made"))), "image/png"),
   );
 }
-
-const download = (name: string, data: Blob) => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(data);
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
 
 const zipBlob = async (w: { zip(): ReadableStream<Uint8Array> }) =>
   new Blob([await new Response(w.zip()).arrayBuffer()], { type: "application/zip" });
