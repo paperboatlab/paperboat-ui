@@ -1,6 +1,6 @@
 // Test page for workspaceWellBrowser.test.ts: the bar's workspace well in every form the apps draw it (a folder or a hub,
-// with and without the Files key, and the shared session's one control, as Malachite, Simplicial and Julix pass it),
-// and the Hub pill in each of its states. Data is synthetic.
+// with and without onFiles, and a shared hub's page, whose menu has only the sign-out), and the Hub pill in each of its
+// states. Data is synthetic.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -33,6 +33,13 @@ const FOLDER: Workspace = { kind: "folder", root: "/home/me/projects/tank-level"
 const HUB: Workspace = { kind: "hub", root: "/home/me/hubs/furuta-lab", name: "Furuta Lab", hub: "h1" };
 const LONG_RIG: Workspace = { kind: "hub", root: "/home/me/hubs/long-rig", name: "long-rig", hub: "t1" };
 const none = () => {};
+// what the presses called, for the keyboard test
+const ran: string[] = ((window as unknown as { ran: string[] }).ran = []);
+const files = () => void ran.push("files");
+// a shared hub's page in a browser: no hub list, no local folder, the hub's name for its root
+const sharedHub = (name: string): Workspace => ({ kind: "hub", root: name, name, hub: "h1" });
+const SHARED = { onFiles: files, hubs: [], onClose: undefined, onSignOut: () => void ran.push("signOut") };
+const LONG_NAME = "Furuta Lab, rotary inverted pendulum swing-up and balance, spring term";
 
 const Well = ({ workspace, ...more }: { workspace: Workspace } & Record<string, unknown>) => (
   <WorkspaceWell workspace={workspace} recent={[]} hubs={HUBS} onOpenFolder={none} onClose={none} {...more} />
@@ -40,15 +47,13 @@ const Well = ({ workspace, ...more }: { workspace: Workspace } & Record<string, 
 
 // each form in a bar, as the apps pass it
 const FORMS: [string, string, Record<string, unknown> & { workspace: Workspace }][] = [
-  ["alone", "A folder, no Files key", { workspace: FOLDER }],
-  ["hub-alone", "A hub, no Files key", { workspace: HUB }],
-  ["folder-files", "A folder, with the Files key (desktop)", { workspace: FOLDER, onFiles: none }],
-  ["hub-files", "A hub, with the Files key (desktop)", { workspace: HUB, onFiles: none }],
-  [
-    "shared",
-    "A hub in a shared session: one control (onFiles and onHubFiles)",
-    { workspace: HUB, onFiles: none, onHubFiles: none },
-  ],
+  ["alone", "A folder, no onFiles", { workspace: FOLDER }],
+  ["hub-alone", "A hub, no onFiles", { workspace: HUB }],
+  ["folder-files", "A folder, with onFiles (desktop)", { workspace: FOLDER, onFiles: files }],
+  ["hub-files", "A hub, with onFiles (desktop)", { workspace: HUB, onFiles: files }],
+  ["hub-open", "A hub with its files open", { workspace: HUB, onFiles: files, filesOpen: true }],
+  ["shared", "A shared hub's page", { workspace: sharedHub("Furuta Lab"), ...SHARED }],
+  ["shared-long", "A shared hub with a long name", { workspace: sharedHub(LONG_NAME), ...SHARED }],
   ["trouble", "A hub whose hub.toml can't be read: a long problem", { workspace: LONG_RIG, hubs: TROUBLE }],
 ];
 const PILLS: [string, string, Parameters<typeof HubButton>[0]][] = [

@@ -1,7 +1,7 @@
 // The bar's workspace well in headless Chromium, in every form the apps draw it: whichever parts of it are present, its
-// first part is rounded on the left and its last on the right, with no app CSS. The shared session's form (a hub with
-// both onFiles and onHubFiles: the Files key is left out, the hub's glyph and name are one control) used to keep the
-// split well's square left end. The Hub pill, one rounded button, is checked in each of its states too.
+// first part is rounded on the left and its last on the right, with no app CSS. Then the two parts' looks and keys (with
+// onFiles the glyph's key opens the menu and the name is Files), and a shared hub's page, whose menu has one entry. The
+// Hub pill, one rounded button, is checked in each of its states too.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { ICONS } from "../src/icons/iconSet.ts";
@@ -20,18 +20,18 @@ after(() => page?.close());
 type Part = { cls: string; radii: [number, number, number, number] }; // top-left, top-right, bottom-right, bottom-left
 type Form = { parts: Part[]; chevron: boolean; glyph: string | null; md: number };
 
-// the parts of the well in a form (the Files key, then the well), their four corners in px, and the md radius
+// the parts of the well in a form (the menu's key, then the well), their four corners in px, and the md radius
 const probe = (id: string) => `(() => {
   const bar = document.querySelector("#form-${id}");
-  const parts = [...bar.querySelectorAll(".ws-files, .ws-well, .pb-hub-pill")];
+  const parts = [...bar.querySelectorAll(".ws-menu-key, .ws-well, .pb-hub-pill")];
   const px = (el, side) => parseFloat(getComputedStyle(el)["border" + side + "Radius"]);
   const md = document.createElement("i");
   md.style.borderRadius = "var(--radius-md)"; bar.append(md);
   const radius = parseFloat(getComputedStyle(md).borderTopLeftRadius); md.remove();
-  const mark = bar.querySelector(".ws-well .hub-mark");
+  const mark = bar.querySelector(".hub-mark");
   return {
     parts: parts.map((el) => ({ cls: el.className.split(" ")[0], radii: ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((s) => px(el, s)) })),
-    chevron: !!bar.querySelector(".ws-well .chev"),
+    chevron: !!bar.querySelector(".chev"),
     glyph: mark ? mark.innerHTML : null,
     md: radius,
   };
@@ -49,7 +49,9 @@ const WELLS: [string, number][] = [
   ["hub-alone", 1],
   ["folder-files", 2],
   ["hub-files", 2],
-  ["shared", 1],
+  ["hub-open", 2],
+  ["shared", 2],
+  ["shared-long", 2],
 ];
 
 test(
@@ -75,7 +77,7 @@ test(
           `${theme} ${id}: the last part is rounded on the right (${last})`,
         );
         if (count === 2) {
-          // the Files key and the well meet with a straight edge
+          // the menu's key and the name meet with a straight edge
           assert.deepEqual(
             [f.parts[0].radii[1], f.parts[0].radii[2]],
             [0, 0],
@@ -92,20 +94,198 @@ test(
   },
 );
 
-test("the shared session's well is one control with the hub glyph, not Malachite's mark", options, async () => {
+test("the well's glyph is the hub's, not Malachite's mark, on a shared hub's page too", options, async () => {
   await open("light");
-  const f = await page.ev<Form>(probe("shared"));
-  assert.equal(f.parts.length, 1, "no Files key: one part");
-  assert.equal(f.chevron, false, "and no chevron: it opens the files, not a menu");
-  const probeSvg = (name: "hub" | "mark-malachite") => {
-    return page.ev<boolean>(`(() => {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.innerHTML = ${JSON.stringify(ICONS[name][1])};
-      return document.querySelector("#form-shared .ws-well .hub-mark").innerHTML === svg.innerHTML;
-    })()`);
+  for (const id of ["hub-files", "shared"]) {
+    const f = await page.ev<Form>(probe(id));
+    assert.equal(f.chevron, true, `${id}: the chevron beside the glyph`);
+    const probeSvg = (name: "hub" | "mark-malachite") =>
+      page.ev<boolean>(`(() => {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.innerHTML = ${JSON.stringify(ICONS[name][1])};
+        return document.querySelector("#form-${id} .ws-menu-key .hub-mark").innerHTML === svg.innerHTML;
+      })()`);
+    assert.equal(await probeSvg("hub"), true, `${id}: the glyph is the registry's hub`);
+    assert.equal(await probeSvg("mark-malachite"), false, `${id}: not the Malachite mark`);
+  }
+});
+
+type Look = { color: string; background: string; shadow: string };
+const look = (selector: string) =>
+  page.ev<Look>(`(() => {
+    const s = getComputedStyle(document.querySelector(${JSON.stringify(selector)}));
+    return { color: s.color, background: s.backgroundColor, shadow: s.boxShadow };
+  })()`);
+const middle = (selector: string) =>
+  page.ev<{ x: number; y: number }>(`(() => {
+    const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+const pointAt = async (selector: string) => {
+  const c = await middle(selector);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y, pointerType: "mouse" });
+  await page.settle();
+};
+
+test(
+  "open files press the name, an open menu rings the glyph's key; a shared hub's page looks the same",
+  options,
+  async () => {
+    for (const theme of ["light", "dark"]) {
+      await open(theme);
+      const key = "#form-hub-files .ws-menu-key",
+        name = "#form-hub-files .ws-well";
+      const idle = { key: await look(key), name: await look(name) };
+      const pressed = await look("#form-hub-open .ws-well");
+      assert.notEqual(pressed.background, idle.name.background, `${theme}: open files fill the name's part`);
+      assert.notEqual(pressed.color, idle.name.color, `${theme}: in the accent's text`);
+      assert.equal(pressed.shadow, idle.name.shadow, `${theme}: with no ring round it`);
+      assert.deepEqual(await look("#form-hub-open .ws-menu-key"), idle.key, `${theme}: the glyph's key as it was`);
+      // the pointer over either part tints it
+      await pointAt(name);
+      assert.notEqual((await look(name)).background, idle.name.background, `${theme}: the name under the pointer`);
+      await pointAt(key);
+      assert.notEqual((await look(key)).background, idle.key.background, `${theme}: the key under the pointer`);
+      // the menu open: the ring round its key, the chevron turned
+      const c = await middle(key);
+      await page.click(c.x, c.y);
+      await page.until('!!document.querySelector("#form-hub-files [role=menu]")');
+      await page.settle();
+      assert.notEqual((await look(key)).shadow, idle.key.shadow, `${theme}: a ring while the menu is open`);
+      assert.notEqual(
+        await page.ev(`getComputedStyle(document.querySelector("${key} .chev")).transform`),
+        "none",
+        `${theme}: the chevron turned`,
+      );
+      await page.key("Escape");
+      // a shared hub's page: the same two parts, to the colour (the pointer off both)
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 690, y: 890, pointerType: "mouse" });
+      await page.settle();
+      for (const part of [".ws-menu-key", ".ws-well"])
+        assert.deepEqual(await look(`#form-shared ${part}`), await look(`#form-hub-files ${part}`), `${theme} ${part}`);
+    }
+  },
+);
+
+test("by keyboard: the key then the name; the menu follows its key and Escape returns there", options, async () => {
+  await open("light");
+  const active = () =>
+    page.ev<string>(
+      `[document.activeElement.closest("header")?.id, document.activeElement.className.split(" ")[0]].join(" ")`,
+    );
+  const menus = () => page.ev<number>('document.querySelectorAll("#form-hub-files [role=menu]").length');
+  const focusKey = () => page.ev('document.querySelector("#form-hub-files .ws-menu-key").focus()');
+  await focusKey();
+  await page.key("Tab");
+  assert.equal(await active(), "form-hub-files ws-well", "Tab from the glyph's key: the name");
+  await page.ev("window.ran.length = 0");
+  await page.key("Enter");
+  await page.key(" ");
+  assert.deepEqual(await page.ev("window.ran"), ["files", "files"], "Enter and Space on the name: Files");
+  assert.equal(await menus(), 0, "and no menu");
+  for (const press of ["Enter", " "]) {
+    await focusKey();
+    await page.key(press);
+    assert.equal(await page.until('!!document.querySelector("#form-hub-files [role=menu]")'), true, `${press} opens`);
+    await page.key("Tab");
+    assert.equal(await active(), "form-hub-files menu-item", "Tab from the key goes into its menu");
+    await page.key("Escape");
+    await page.until('!document.querySelector("#form-hub-files [role=menu]")');
+    assert.equal(await active(), "form-hub-files ws-menu-key", "Escape: back on the key");
+  }
+  assert.deepEqual(await page.ev("window.ran"), ["files", "files"], "the menu's key showed no files");
+});
+
+test("a shared hub's menu has one entry, and the keyboard works it", options, async () => {
+  await open("light");
+  const menu = "#form-shared [role=menu]";
+  const active = () => page.ev<string>("document.activeElement.textContent || document.activeElement.className");
+  const openByKey = async () => {
+    await page.ev('document.querySelector("#form-shared .ws-menu-key").focus()');
+    await page.key("Enter");
+    assert.equal(await page.until(`!!document.querySelector("${menu}")`), true, "Enter on the key opens it");
   };
-  assert.equal(await probeSvg("hub"), true, "the glyph is the registry's hub");
-  assert.equal(await probeSvg("mark-malachite"), false, "not the Malachite mark");
+  await page.ev("window.ran.length = 0");
+  await openByKey();
+  assert.deepEqual(
+    await page.ev(`[...document.querySelectorAll('${menu} [role^=menuitem]')].map((i) => i.textContent)`),
+    ["Sign out of shared hub"],
+  );
+  await page.key("Tab");
+  for (const arrow of ["ArrowDown", "ArrowUp"]) {
+    await page.key(arrow);
+    assert.equal(await active(), "Sign out of shared hub", `${arrow} stays on the one entry`);
+  }
+  await page.key("Escape");
+  await page.until(`!document.querySelector("${menu}")`);
+  assert.equal(await active(), "ws-menu-key", "Escape: back on the key");
+  await openByKey();
+  await page.key("Tab");
+  await page.key("Enter");
+  await page.until(`!document.querySelector("${menu}")`);
+  assert.deepEqual(await page.ev("window.ran"), ["signOut"]);
+  assert.equal(await active(), "ws-menu-key", "after the pick too");
+});
+
+test(
+  "a long hub name ends in an ellipsis in the name and in the menu's head; the key stays whole",
+  options,
+  async () => {
+    for (const theme of ["light", "dark"]) {
+      await open(theme);
+      const c = await middle("#form-shared-long .ws-menu-key");
+      await page.click(c.x, c.y);
+      await page.until('!!document.querySelector("#form-shared-long [role=menu]")');
+      await page.settle();
+      const m = await page.ev<{
+        name: boolean;
+        head: boolean;
+        menu: number;
+        headPast: boolean;
+        key: number;
+        shortKey: number;
+        well: number;
+      }>(`(() => {
+      const form = document.querySelector("#form-shared-long");
+      const cut = (el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis";
+      const menu = form.querySelector("[role=menu]"), head = menu.querySelector(".menu-head > span");
+      const width = (el) => el.getBoundingClientRect().width;
+      return {
+        name: cut(form.querySelector(".nm")), head: cut(head), menu: width(menu),
+        headPast: head.getBoundingClientRect().right > menu.getBoundingClientRect().right,
+        key: width(form.querySelector(".ws-menu-key")),
+        shortKey: width(document.querySelector("#form-shared .ws-menu-key")),
+        well: width(form.querySelector(".ws-well")),
+      };
+    })()`);
+      assert.equal(m.name, true, `${theme}: the name is cut`);
+      assert.equal(m.head, true, `${theme}: and the head`);
+      assert.equal(m.headPast, false, `${theme}: inside the menu`);
+      assert.ok(m.menu <= 312.5, `${theme}: the menu keeps its width (${m.menu})`);
+      assert.equal(m.key, m.shortKey, `${theme}: the key is whole`);
+      assert.ok(m.well <= 280.5, `${theme}: the name keeps the well's width (${m.well})`);
+      await page.key("Escape");
+    }
+  },
+);
+
+test("a menu whose key is near the window's right end stays inside the window", options, async () => {
+  for (const id of ["shared", "hub-alone"]) {
+    await open("light");
+    const key = `#form-${id} ${id === "shared" ? ".ws-menu-key" : ".ws-well"}`,
+      menu = `#form-${id} [role=menu]`;
+    await page.ev(`document.querySelector("#form-${id}").style.justifyContent = "flex-end"`);
+    const c = await middle(key);
+    await page.click(c.x, c.y);
+    await page.until(`!!document.querySelector("${menu}")`);
+    await page.settle();
+    const m = await page.ev<{ left: number; right: number; key: number }>(`(() => {
+      const r = document.querySelector("${menu}").getBoundingClientRect();
+      return { left: r.left, right: r.right, key: document.querySelector("${key}").getBoundingClientRect().left };
+    })()`);
+    assert.ok(m.key + 312 > 700, `${id}: under its key it would pass the edge (${m.key})`);
+    assert.ok(m.right <= 700 - 8 + 0.5 && m.left >= 8, `${id}: it is inside the window (${m.left}, ${m.right})`);
+  }
 });
 
 test("the Hub pill is rounded at all four corners in each of its states", options, async () => {

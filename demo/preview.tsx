@@ -150,7 +150,7 @@ function App() {
             size="sm"
             kind="quiet"
             round
-            className="ws-files"
+            className="demo-files"
             icon="folder"
             label="Show files"
             onClick={() => setFly((o) => !o)}
@@ -192,6 +192,7 @@ function App() {
             name="pendulum-lab"
             load={async () => ROWS}
             onOpen={(path) => preview.open(path)}
+            trigger=".demo-files"
           />
         </main>
         <aside className="panel side demo-side" aria-label="Variables">

@@ -1,6 +1,7 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
 // (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
-// well's forms: ?files adds the Files key, ?ws=hub&guest is a shared session's one control).
+// well's forms: ?files makes the name Files and the glyph the menu's key, ?ws=hub&guest is a shared hub's page in a
+// browser).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -281,20 +282,20 @@ function Demo() {
         <MenuBar commands={commands} menus={[{ id: "file", label: "File" }]} />
         {ws && (
           <WorkspaceWell
-            workspace={ws}
+            workspace={guest ? { ...ws, root: ws.name } : ws}
             home={HOME}
             recent={recent}
-            hubs={hubs ? HUBS : []}
+            hubs={hubs && !guest ? HUBS : []}
             onOpenFolder={() => setShow("path")}
             onConnect={() => setShow("connect")}
-            onClose={() => setShow("unsaved-ws")}
+            onClose={guest ? undefined : () => setShow("unsaved-ws")}
             onFiles={files ? () => say("files") : undefined}
-            onHubFiles={guest && ws.kind === "hub" ? () => say("files") : undefined}
             opening={opener.opening}
-            onSwitchHub={switchHub}
-            onNewHub={() => say("new hub")}
-            onOpenInMalachite={hubOnly ? undefined : () => say("open in Malachite")}
-            onUseFolder={hubOnly ? undefined : () => setShow("path")}
+            onSwitchHub={guest ? undefined : switchHub}
+            onNewHub={guest ? undefined : () => say("new hub")}
+            onOpenInMalachite={hubOnly || guest ? undefined : () => say("open in Malachite")}
+            onUseFolder={hubOnly || guest ? undefined : () => setShow("path")}
+            onSignOut={guest ? () => say("sign out") : undefined}
           />
         )}
         <span style={{ marginLeft: "auto", font: "12px var(--font-mono)", color: "var(--text-muted)" }}>{said}</span>
