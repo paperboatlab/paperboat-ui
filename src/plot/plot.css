@@ -354,6 +354,12 @@
 .pb-results-picker .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-results-picker .id, .pb-results-picker .unit, .pb-results-picker .size { font-family: var(--font-mono); color: var(--text-muted); }
 .pb-results-picker .size { text-align: right; min-width: 5ch; }
+.pb-results-picker button {
+  all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center; gap: 8px; padding: 2px 4px; border-radius: var(--radius-sm); cursor: pointer;
+}
+.pb-results-picker button:hover, .pb-results-picker button[aria-pressed="true"] { background: var(--surface-sunken); }
+.pb-results-picker button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* An instrument's screen (the Scope on ResultsPlot): the plot alone, on the instrument's screen, its select box the
    screen's. */
 .pb-results.pb-screen { background: transparent; color: inherit; }

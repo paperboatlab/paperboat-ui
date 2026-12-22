@@ -216,3 +216,44 @@ test("iconPortPoint: a port's centre on its plate, from the plate's outer corner
   assert.deepEqual(iconPortPoint(plate, "bottom", 100), { x: 65, y: 57 });
   assert.deepEqual(iconPortPoint({ w: 128, h: 56 }, "top", 0), { x: 1, y: 1 });
 });
+
+test("a series' columns make the outputs: a number, a vector, or a port each", () => {
+  const def: BlockDef = {
+    type: "from_series",
+    label: "From series",
+    kind: "source",
+    inputs: [],
+    outputs: [{ id: "y", type: "signal" }],
+    params: [
+      { id: "columns", type: "text", default: "" },
+      { id: "unit", type: "text", default: "" },
+    ],
+    forms: [
+      { name: "port", inputs: [], outputs: [{ id: "y", type: "signal" }] },
+      { name: "columns", inputs: [], outputs: [] },
+    ],
+    series_from: "columns",
+  };
+  const outputs = (params: Record<string, string>) => inForm(def, params).outputs;
+  assert.deepEqual(outputs({ form: "port" }), [{ id: "y", type: "signal" }]);
+  assert.deepEqual(outputs({ form: "port", columns: "x v", unit: "m" }), [
+    {
+      id: "y",
+      type: "vector",
+      unit: "m",
+      dimension: 2,
+      components: [
+        { id: "x", unit: "m" },
+        { id: "v", unit: "m" },
+      ],
+    },
+  ]);
+  assert.deepEqual(outputs({ form: "port", columns: "a b; c d" }), [{ id: "y", type: "signal" }]);
+  assert.deepEqual(outputs({ form: "columns", columns: "a b; c d", unit: "V" }), [
+    { id: "a", type: "signal", unit: "V" },
+    { id: "b", type: "signal", unit: "V" },
+    { id: "c", type: "signal", unit: "V" },
+    { id: "d", type: "signal", unit: "V" },
+  ]);
+  assert.deepEqual(outputs({ form: "columns" }), [{ id: "y", type: "signal" }]);
+});

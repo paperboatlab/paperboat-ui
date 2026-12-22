@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ResultsInput } from "./traces.ts";
 import { type PlotView, pickerRows } from "./model.ts";
+import type { ResultsSignal } from "../../results/resultsRead.ts";
 
 export function ResultsPicker({
   results,
@@ -55,6 +56,59 @@ export function ResultsPicker({
                 <span className="unit">{row.signal.unit ?? ""}</span>
                 <span className="size">{row.rows === undefined ? "" : row.rows.toLocaleString("en")}</span>
               </label>
+            </li>
+          ),
+        )}
+        {!rows.length && <li className="none">No signal matches</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** One signal of a results file, chosen: the picker's tree and search, each row a choice (`value` its id). */
+export function SignalPicker({
+  results,
+  value,
+  onPick,
+}: {
+  results: ResultsInput;
+  value?: string;
+  onPick: (signal: ResultsSignal) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const rows = pickerRows(results, query);
+  const size = (s: ResultsSignal, n?: number) => {
+    if (n === undefined) return "";
+    const each = s.shape?.length ? ` × ${s.shape.join(" × ")}` : "";
+    return `${n.toLocaleString("en")}${each}`;
+  };
+  return (
+    <div className="pb-results-picker">
+      <div className="well">
+        <input
+          type="search"
+          placeholder="Find a signal"
+          aria-label="Find a signal"
+          value={query}
+          // biome-ignore lint/a11y/noAutofocus: the picker opens to its search
+          autoFocus
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <ul aria-label="Signals">
+        {rows.map((row) =>
+          row.kind === "group" ? (
+            <li key={`g:${row.path}`} className="group" style={{ paddingLeft: row.depth * 14 + 6 }}>
+              {row.name}
+            </li>
+          ) : (
+            <li key={row.signal.id} style={{ paddingLeft: row.depth * 14 + 6 }}>
+              <button type="button" aria-pressed={value === row.signal.id} onClick={() => onPick(row.signal)}>
+                <span className="name">{row.signal.name ?? row.name}</span>
+                <span className="id">{row.signal.id}</span>
+                <span className="unit">{row.signal.unit ?? ""}</span>
+                <span className="size">{size(row.signal, row.rows)}</span>
+              </button>
             </li>
           ),
         )}
