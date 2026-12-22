@@ -408,7 +408,7 @@ test("an example's banner: it is read-only, Copy is a key, and it sits in the ba
   assert.match(b, /This example is read-only\. Copy it to make changes\./);
   assert.match(b, /<Key\s+size="sm"\s+icon="copy"/, "Copy is a key beside the words, not a link inside them");
   assert.doesNotMatch(b, /aren't kept/, "an example opened in place is read-only, not a scratch copy");
-  const rule = css("theme/parts.css").match(/\.example-banner \{([^}]*)\}/)?.[1] ?? "";
+  const rule = css("theme/parts.css").match(/\.example-banner, \.pb-banner \{([^}]*)\}/)?.[1] ?? "";
   assert.match(rule, /border: 1px solid var\(--line\)/, "the line all round, as a toast");
   assert.match(rule, /border-radius: var\(--radius-lg\)/, "the panels' and toasts' radius, never square");
   assert.match(rule, /background: var\(--surface-raised\)/, "the toasts' and pills' surface");

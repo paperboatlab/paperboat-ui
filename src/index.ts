@@ -190,6 +190,7 @@ export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
+export { Banner } from "./feedback/Banner.tsx";
 export { ExampleBanner } from "./offers/ExampleBanner.tsx";
 export { WebPageBar } from "./offers/WebPageBar.tsx";
 export { PAGE_ROUTE, isWebPage, openInBrowser, pageUrl, webPageItem } from "./offers/webPage.ts";
