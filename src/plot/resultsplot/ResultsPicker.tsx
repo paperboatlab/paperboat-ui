@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { ResultsInput } from "./traces.ts";
 import { type PlotView, pickerRows } from "./model.ts";
+import type { ResultsSignal } from "../../results/resultsRead.ts";
 
 export function ResultsPicker({
   results,
@@ -55,6 +56,66 @@ export function ResultsPicker({
                 <span className="unit">{row.signal.unit ?? ""}</span>
                 <span className="size">{row.rows === undefined ? "" : row.rows.toLocaleString("en")}</span>
               </label>
+            </li>
+          ),
+        )}
+        {!rows.length && <li className="none">No signal matches</li>}
+      </ul>
+    </div>
+  );
+}
+
+/** One signal of a results file, chosen: the picker's tree and search, each row a choice (`value` its id). It sits
+ *  in a card, among other fields, so it takes no focus of its own. */
+export function SignalPicker({
+  results,
+  value,
+  onPick,
+}: {
+  results: ResultsInput;
+  value?: string;
+  onPick: (signal: ResultsSignal) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const rows = pickerRows(results, query);
+  // the id, unless the row already says it: as its name, or as its name under its groups
+  const more = ({ id, name, path }: ResultsSignal, leaf: string) =>
+    id === (name ?? leaf) || (id === (path ?? id) && (name ?? leaf) === leaf) ? "" : id;
+  const size = (s: ResultsSignal, n?: number) => {
+    if (n === undefined) return "";
+    const each = s.shape?.length ? ` × ${s.shape.join(" × ")}` : "";
+    return `${n.toLocaleString("en")}${each}`;
+  };
+  return (
+    <div className="pb-results-picker">
+      <div className="well">
+        <input
+          type="search"
+          placeholder="Find a signal"
+          aria-label="Find a signal"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <ul aria-label="Signals">
+        {rows.map((row) =>
+          row.kind === "group" ? (
+            <li key={`g:${row.path}`} className="group" style={{ paddingLeft: row.depth * 14 + 6 }}>
+              {row.name}
+            </li>
+          ) : (
+            <li key={row.signal.id} style={{ paddingLeft: row.depth * 14 + 6 }}>
+              <button
+                type="button"
+                data-signal={row.signal.id}
+                aria-pressed={value === row.signal.id}
+                onClick={() => onPick(row.signal)}
+              >
+                <span className="name">{row.signal.name ?? row.name}</span>
+                <span className="id">{more(row.signal, row.name)}</span>
+                <span className="unit">{row.signal.unit ?? ""}</span>
+                <span className="size">{size(row.signal, row.rows)}</span>
+              </button>
             </li>
           ),
         )}

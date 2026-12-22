@@ -39,6 +39,7 @@ export { PlotLink } from "./core/link.ts";
 export { MinMax } from "./core/thin.ts";
 export { ResultsPlot } from "./ResultsPlot.tsx";
 export type { ResultsPlotFile, ResultsPlotProps } from "./ResultsPlot.tsx";
+export { SignalPicker } from "./resultsplot/ResultsPicker.tsx";
 export { fileStem, pictureInks, type ResultsSave, svgPng, useResultsExport } from "./ResultsExport.tsx";
 export { bitIdentical, viewFrom, viewTable } from "./resultsplot/model.ts";
 export type { PlotLayout, PlotMode, PlotView } from "./resultsplot/model.ts";
