@@ -85,14 +85,14 @@ export function About({
             <PaperboatLogo className="about-logo" />
           ) : (
             <span className="about-lockup">
-              <span>Paperboat</span> <b>{appName(app)}</b>
+              <span>paperboat</span> <b>{appName(app)}</b>
             </span>
           )}
           <small>{role}</small>
           <div className="about-version">
             <b>Version {version}</b>
             {app !== "paperboat" && paperboat !== undefined && (
-              <span>{paperboat ? `Paperboat ${paperboat}` : "Paperboat not installed"}</span>
+              <span>{paperboat ? `paperboat ${paperboat}` : "paperboat not installed"}</span>
             )}
             {info && <code>{info}</code>}
           </div>

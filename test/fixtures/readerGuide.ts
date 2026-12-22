@@ -76,7 +76,7 @@ export function pageOf(id: string, title: string): { html: string; headings: typ
 // ── the docs site (paperboat-ui#330; the approved mockup malachite-reader-docs-3fa5): the six guides, Simplicial's
 // versions, and other guides' results for "wire" from the site's merged search ──
 export const GUIDES: ReaderGuide[] = [
-  { id: "paperboat", name: "Paperboat", version: "0.3.0" },
+  { id: "paperboat", name: "paperboat", version: "0.3.0" },
   { id: "malachite", name: "Malachite", version: "1.0.0" },
   { id: "julix", name: "Julix", version: "0.3.0" },
   { id: "articula", name: "Articula", version: "0.2.1" },

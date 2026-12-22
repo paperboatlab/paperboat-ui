@@ -8,7 +8,7 @@ export function PaperboatLogo({ className }: { className?: string }) {
       src={new URL("marks/paperboat/horizontal.svg", markBase()).href}
       width={132}
       height={20}
-      alt="Paperboat"
+      alt="paperboat"
       draggable={false}
     />
   );

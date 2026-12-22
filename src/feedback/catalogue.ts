@@ -99,7 +99,7 @@ export const KIT_MESSAGES = [
     detail: "kept as {file} · a new one starts from the defaults",
     params: { file: "where the damaged settings.json is now" },
     meaning:
-      "settings.json, which every Paperboat app reads, wasn't readable (cut short, or edited by hand with a mistake). Paperboat moved it aside, unchanged, so nothing in it is lost.",
+      "settings.json, which every paperboat app reads, wasn't readable (cut short, or edited by hand with a mistake). paperboat moved it aside, unchanged, so nothing in it is lost.",
     fix: "Set what you had again, or repair the kept file and put it back as settings.json.",
   },
 
@@ -345,7 +345,7 @@ export const KIT_MESSAGES = [
     title: "Saved {file}",
     detail: "{line}",
     params: { file: "the .pbpkg file", line: "where it was written" },
-    meaning: "The package is one .pbpkg file you can share: anyone with Paperboat installs it from the Launcher.",
+    meaning: "The package is one .pbpkg file you can share: anyone with paperboat installs it from the Launcher.",
     fix: "Nothing to do.",
   },
   {
@@ -365,8 +365,8 @@ export const KIT_MESSAGES = [
     title: "Can't open the Launcher",
     detail: "{error}",
     params: { error: "why" },
-    meaning: "Show in Packages couldn't open Paperboat Launcher.",
-    fix: "Check Paperboat is installed, then open the Launcher yourself.",
+    meaning: "Show in Packages couldn't open paperboat Launcher.",
+    fix: "Check paperboat is installed, then open the Launcher yourself.",
   },
   {
     id: "kit.msg.capture-not-this-tab",

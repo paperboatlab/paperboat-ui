@@ -22,7 +22,7 @@ export type Hub = {
   id: string;
   name: string;
   place: HubPlace;
-  /** Where it lives, as the user knows it: `~/hubs/tank-lab`, `My Drive/Paperboat/pump-rig`, or remote host/path. */
+  /** Where it lives, as the user knows it: `~/hubs/tank-lab`, `My Drive/paperboat/pump-rig`, or remote host/path. */
   path: string;
   /** Host/address for a remote hub (`lab.local:4100`). Falls back to `path` when omitted. */
   address?: string;

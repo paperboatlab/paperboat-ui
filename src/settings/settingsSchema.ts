@@ -67,7 +67,7 @@ export const SETTINGS = [
     section: "Theme",
     view: "theme",
     label: "Theme",
-    hint: "Applies to every Paperboat app",
+    hint: "Applies to every paperboat app",
     legacy: ["paperboat.theme", "articula.theme"],
   },
   {
@@ -78,7 +78,7 @@ export const SETTINGS = [
     page: "general",
     section: "Size",
     label: "Interface scale",
-    hint: "Applies to every Paperboat app",
+    hint: "Applies to every paperboat app",
     labels: ["Compact 75 %", "Default 100 %", "Large 125 %"],
     legacy: ["paperboat.scale", "articula.scale"],
   },
@@ -116,7 +116,7 @@ export const SETTINGS = [
       "This window turns into the other app. The dock or taskbar keeps the icon of the app it was opened as",
       "The other app gets its own window; this one stays as it is",
     ],
-    hint: "In this window: it turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every Paperboat app",
+    hint: "In this window: it turns into the other app. The dock or taskbar keeps the icon of the app the window was opened as; the title and the window's icon follow. Applies to every paperboat app",
   },
   {
     key: "keepMinutes",

@@ -150,7 +150,7 @@ test("search across guides: this guide's results first in their groups, then the
     [
       ["Simplicial · Pages", "Wiring a station", "0.4.0", "This guide"],
       ["Simplicial · Headings", "Ports and what they carry", "0.4.0", "This guide"],
-      ["Paperboat", "Wires between apps", "0.3.0", ""],
+      ["paperboat", "Wires between apps", "0.3.0", ""],
       ["Malachite", "A station's flow in a note", "1.0.0", ""],
       ["Julix", "Signals from a station", "0.3.0", ""],
       ["Articula", "Building a document", "0.2.1", ""],
