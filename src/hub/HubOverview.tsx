@@ -187,9 +187,10 @@ export function HubRecentModifications({
         <ul className="pb-hub-recent-list">
           {rows.map((row) => {
             const { icon, tone } = fileIconFor(row.name, "file", false, row.container);
-            // a change from another year says the year ("18 Dec 2025"); this year's says day and month
-            const sameYear = new Date(row.modifiedAt).getFullYear() === today.getFullYear();
-            const formattedWhen = shortWhen(row.modifiedAt, { now: today, date: sameYear ? "day-month" : "year" });
+            // a change from another year is this year's style with the year added ("18 Dec 2025" beside "14 Dec")
+            const year = new Date(row.modifiedAt).getFullYear();
+            const dayMonth = shortWhen(row.modifiedAt, { now: today, date: "day-month" });
+            const formattedWhen = year === today.getFullYear() || !dayMonth ? dayMonth : `${dayMonth} ${year}`;
             const fullWhen = shortWhen(row.modifiedAt, { now: today, date: "year", time: true });
             const spokenWhen = shortWhen(row.modifiedAt, { now: today, date: "year", time: true, word: true });
             const parsed = new Date(row.modifiedAt);

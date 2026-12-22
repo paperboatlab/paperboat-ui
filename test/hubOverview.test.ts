@@ -202,8 +202,7 @@ test("a change from another year shows its year; the aria-label has the full dat
     [...m.host.querySelectorAll<HTMLElement>(".pb-hub-recent-row")].find((r) => r.title === `notes/${name}.md`)!;
   const shown = (name: string) => row(name).querySelector("time")!.textContent!;
   assert.equal(shown("last-week"), "14 Dec", "this year: day and month");
-  assert.ok(shown("last-year").includes("2025"), `last year says the year (${shown("last-year")})`);
-  assert.ok(!shown("last-year").includes("2026"));
+  assert.equal(shown("last-year"), "18 Dec 2025", "another year: this year's style with the year added");
   assert.ok(!/2026|2025/.test(shown("today")), "today is a time");
   const label = (name: string) => row(name).getAttribute("aria-label")!;
   assert.ok(label("last-year").startsWith("notes/last-year.md, modified ") && label("last-year").includes("2025"));
