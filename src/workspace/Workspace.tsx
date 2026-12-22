@@ -274,6 +274,17 @@ export function Start({
   );
 }
 
+/** What the workspace well's menu entries do, for its key's name; an entry not here (Reveal) goes unnamed. */
+const DOES: Record<string, string> = {
+  "ws.open": "switch",
+  "ws.recent": "switch",
+  "ws.newHub": "switch",
+  "ws.folder": "switch",
+  "ws.connect": "connect",
+  "ws.close": "close",
+  "ws.signOut": "sign out",
+};
+
 /**
  * The bar's workspace well, after the menu bar: a folder (its icon, name, chevron) or a hub (the hub glyph). Its menu
  * opens, switches, connects and closes; closing goes back to Start. No Disconnect: Close hub
@@ -281,7 +292,7 @@ export function Start({
  * two parts: the glyph and chevron are the menu's key, and the name is Files (Ctrl Shift E): the app's Files panel
  * shown and focused, or the HubFiles flyout (paperboat-ui#129). Without it one control opens the menu. The menu holds
  * what the app can do: an entry shows when its handler is there, so a shared hub's page in a browser, which has no other
- * hub and no local folder, gives only `onSignOut`.
+ * hub and no local folder, gives only `onSignOut`. The menu's key is named after what its menu holds.
  */
 export function WorkspaceWell({
   workspace,
@@ -294,7 +305,6 @@ export function WorkspaceWell({
   onClose,
   onSwitchHub,
   onNewHub,
-  onOpenInMalachite,
   onUseFolder,
   onSignOut,
   onFiles,
@@ -323,8 +333,6 @@ export function WorkspaceWell({
   onClose?: () => void;
   onSwitchHub?: (id: string) => void;
   onNewHub?: () => void;
-  /** Leave out in Malachite itself, and in a hub-only app. */
-  onOpenInMalachite?: () => void;
   /** Use a local folder instead… (leave out in a hub-only app). */
   onUseFolder?: () => void;
   /** Sign out of shared hub (a shared hub's page). */
@@ -386,16 +394,6 @@ export function WorkspaceWell({
           ...(onNewHub ? [{ id: "ws.newHub", label: "New hub…", icon: "add", run: onNewHub } as MenuEntry] : []),
         ],
         [
-          ...(onOpenInMalachite
-            ? [
-                {
-                  id: "ws.malachite",
-                  label: "Open in Malachite",
-                  icon: "link-external",
-                  run: onOpenInMalachite,
-                } as MenuEntry,
-              ]
-            : []),
           ...(onUseFolder
             ? [{ id: "ws.folder", label: "Use a local folder instead…", run: onUseFolder } as MenuEntry]
             : []),
@@ -421,9 +419,17 @@ export function WorkspaceWell({
     : tilde(workspace.root, home);
   const glyph = inHub ? <HubMark /> : <FileGlyph path={workspace.root} kind="folder" />;
   const chevron = <Icon name="chevron-down" size={14} className="chev" />;
-  // what the menu's key says it is for: in a shared hub's page, only the sign-out
-  const menuFor = onSignOut && !onClose ? "sign out" : "switch, connect or close";
-  const menuName = `${inHub ? "Hub" : "Folder"}: ${workspace.name} · ${menuFor}`;
+  // what the menu's key says it is for, from the entries its menu holds: none that do anything, just the workspace
+  const does = [
+    ...new Set(
+      items.flatMap((e) =>
+        typeof e === "object" && "id" in e ? (e.id.startsWith("hub:") ? "switch" : (DOES[e.id] ?? [])) : [],
+      ),
+    ),
+  ];
+  const last = does.pop();
+  const menuFor = does.length ? `${does.join(", ")} or ${last}` : last;
+  const menuName = `${inHub ? "Hub" : "Folder"}: ${workspace.name}${menuFor ? ` · ${menuFor}` : ""}`;
   // an opening on its way, or one that failed: the tooltip says it
   const opened = opening?.error
     ? `Couldn't open ${opening.name}: ${opening.error}`
