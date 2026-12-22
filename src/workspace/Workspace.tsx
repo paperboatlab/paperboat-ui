@@ -292,6 +292,16 @@ function useLeaveQuestion(onLeave: ((go: () => void) => void) | undefined) {
   }, [asks]);
 }
 
+/** The app's Close hub, for the Launcher's Hubs window to choose. */
+function useCloseHubChoice(onClose: (() => void) | undefined) {
+  const latest = useRef(onClose);
+  latest.current = onClose;
+  const closes = !!onClose;
+  useEffect(() => {
+    if (closes) return windowControls()?.onCloseHub?.(() => latest.current!());
+  }, [closes]);
+}
+
 /**
  * The bar's workspace well, after the menu bar: a folder (its icon, name, chevron) or a hub (the hub glyph). A folder's
  * key opens a menu; a hub's opens the Hubs window, the Launcher's in a Paperboat window (`showHubs`, which switches,
@@ -355,6 +365,7 @@ export function WorkspaceWell({
     }
   }, [busy]);
   useLeaveQuestion(onLeave);
+  useCloseHubChoice(workspace.kind === "hub" ? onClose : undefined);
   // the menu stays in the window: in a narrow bar its key can be near the right end
   useLayoutEffect(() => {
     const menu = open ? trigger.current?.parentElement?.querySelector<HTMLElement>(":scope > .ws-menu") : null;

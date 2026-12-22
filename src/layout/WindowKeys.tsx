@@ -23,6 +23,9 @@ export interface WindowControls {
   showHubs?(folder?: string): void;
   /** `ask` before the Launcher takes this window to another hub: the page's unsaved question, then `go`. Returns stop. */
   onLeave?(ask: (go: () => void) => void): () => void;
+  /** `run` when "Close hub" is chosen in the Launcher's Hubs window over this one: the app's own Close hub, which asks
+   *  about unsaved work. A window on a hub of this computer only. Returns stop. */
+  onCloseHub?(run: () => void): () => void;
   /** A remote hub's window only: the Launcher's folder chooser, right after a click; nothing comes back. */
   openFolder?(): void;
 }
