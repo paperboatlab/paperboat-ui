@@ -4,14 +4,24 @@
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { HubButton, type Hub } from "../src/hub/index.ts";
+import { ConnectHub, HubButton, type Hub, type RecentHubItem } from "../src/hub/index.ts";
 import { useTheme } from "../src/theme/theme.tsx";
-import { WorkspaceWell, type Workspace } from "../src/workspace/index.ts";
+import { AskOpen, WorkspaceWell, type Workspace } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
 const theme = q.get("theme") === "dark" ? "dark" : "light";
 
 const HUBS: Hub[] = [{ id: "h1", name: "Furuta Lab", place: "local", path: "~/hubs/furuta-lab" }];
+// the hubs a Connect to a hub dialog lists: one on this computer, a remote one, one a sync app keeps (its cloud)
+const CONNECT: Hub[] = [
+  ...HUBS,
+  { id: "r1", name: "Pump Study", place: "remote", path: "hub.example.org:4100", remoteStatus: "available" },
+  { id: "c1", name: "Tank Rig", place: "google-drive", path: "My Drive/Paperboat/tank-rig" },
+];
+const RECENT: RecentHubItem[] = [
+  { id: "h1", name: "Furuta Lab", place: "local", path: "~/hubs/furuta-lab", lastConnectedLabel: "2 h ago" },
+  { id: "r1", name: "Pump Study", place: "remote", address: "hub.example.org:4100", lastConnectedLabel: "yesterday" },
+];
 const FOLDER: Workspace = { kind: "folder", root: "/home/me/projects/tank-level", name: "tank-level" };
 const HUB: Workspace = { kind: "hub", root: "/home/me/hubs/furuta-lab", name: "Furuta Lab", hub: "h1" };
 const none = () => {};
@@ -34,6 +44,7 @@ const FORMS: [string, string, Record<string, unknown> & { workspace: Workspace }
 ];
 const PILLS: [string, string, Parameters<typeof HubButton>[0]][] = [
   ["pill-connect", "Hub pill: not connected", { hub: null }],
+  ["pill-peek", "Hub pill: with its Recently connected hubs peek", { hub: HUBS[0], recentHubs: RECENT }],
   ["pill-local", "Hub pill: a hub on this computer", { hub: HUBS[0] }],
   ["pill-missing", "Hub pill: the folder is missing", { hub: HUBS[0], missing: true }],
   [
@@ -42,6 +53,9 @@ const PILLS: [string, string, Parameters<typeof HubButton>[0]][] = [
     { hub: { id: "r1", name: "Furuta Lab", place: "remote", path: "hub.example.org:4100", remoteStatus: "available" } },
   ],
 ];
+
+// ?show=connect or ?show=ask: the Connect to a hub dialog, or the Open asks dialog, over the page
+const show = q.get("show");
 
 function Page() {
   useTheme(theme);
@@ -67,6 +81,19 @@ function Page() {
           </div>
         </div>
       ))}
+      {show === "connect" && (
+        <ConnectHub app="Simplicial" hubs={CONNECT} onConnect={none} onNew={none} onClose={none} />
+      )}
+      {show === "ask" && (
+        <AskOpen
+          what="a flow or a station"
+          types={["psf", "pst"]}
+          hubs={CONNECT.length}
+          onLocal={none}
+          onConnect={none}
+          onClose={none}
+        />
+      )}
     </div>
   );
 }

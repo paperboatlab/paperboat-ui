@@ -13,7 +13,7 @@
 .hub-pick:hover, .hub-pick:focus-visible { border-color: var(--line-strong); }
 .hub-pick.on { background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-panel)); border-color: var(--accent-select); }
 .hub-pick:disabled { opacity: 0.6; cursor: default; }
-.hub-pick .pb-icon { color: var(--text-muted); }
+.hub-pick .pb-icon:not(.hub-mark) { color: var(--text-muted); }  /* the row's other icons (cloud, chevron, add); a hub's glyph is ink */
 .hub-pick-text { min-width: 0; }
 .hub-pick-text b { display: block; font-weight: 500; }
 .hub-pick-text small, .hub-pick em {
@@ -174,7 +174,7 @@
 .pb-hub-peek-row.is-interactive { cursor: pointer; }
 .pb-hub-peek-row.is-interactive:hover, .pb-hub-peek-row.is-interactive:focus-visible { background: var(--row-hover); }
 .pb-hub-peek-row.is-interactive:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.pb-hub-peek-icon { color: var(--text-muted); flex: none; }
+.pb-hub-peek-icon { color: var(--text); flex: none; }  /* a hub's glyph is ink, as the pill's own */
 .pb-hub-peek-main {
   display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap;
 }

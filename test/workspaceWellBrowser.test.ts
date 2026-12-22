@@ -143,3 +143,66 @@ test("the hub glyph is ink, black in light and white in dark, in the well and in
     assert.ok(theme === "light" ? Math.max(r, g, b) < 60 : Math.min(r, g, b) > 200, `${theme}: the ink is ${m.ink}`);
   }
 });
+
+// the colour of the kit's ink and muted text, and of each icon in `scope`'s rows, as [class, colour] pairs
+const iconColours = (scope: string, rows: string) => `(() => {
+  const colour = (v) => { const i = document.createElement("i"); i.style.color = "var(" + v + ")"; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+  return {
+    ink: colour("--text"), muted: colour("--text-muted"),
+    rows: [...document.querySelectorAll(${JSON.stringify(scope)})].map((row) => ({
+      name: row.querySelector("b, .pb-hub-peek-name")?.textContent ?? row.textContent,
+      icons: [...row.querySelectorAll(${JSON.stringify(rows)})].map((svg) => [svg.getAttribute("class"), getComputedStyle(svg).color]),
+    })),
+  };
+})()`;
+type IconColours = { ink: string; muted: string; rows: { name: string; icons: [string, string][] }[] };
+
+test(
+  "the hub glyph is ink in the Connect to a hub rows and the Open asks dialog; the rows' other icons stay muted",
+  options,
+  async () => {
+    for (const theme of ["light", "dark"]) {
+      for (const show of ["connect", "ask"]) {
+        await page.resize(700, 900);
+        await page.navigate(`${url}?theme=${theme}&show=${show}`);
+        await page.until('!!document.querySelector(".hub-pick")');
+        await page.ev("document.fonts.ready.then(() => true)");
+        const m = await page.ev<IconColours>(iconColours(".hub-pick", "svg"));
+        let hubs = 0;
+        for (const row of m.rows)
+          for (const [cls, colour] of row.icons) {
+            const hub = cls.split(" ").includes("hub-mark");
+            hubs += hub ? 1 : 0;
+            assert.equal(
+              colour,
+              hub ? m.ink : m.muted,
+              `${theme} ${show} "${row.name}": ${cls} is ${hub ? "ink" : "muted"}`,
+            );
+          }
+        assert.equal(hubs, show === "connect" ? 2 : 1, `${theme} ${show}: the hub glyphs of the rows`);
+      }
+    }
+  },
+);
+
+test("the hub glyph on each row of the Hub pill's peek is ink, as the pill's own", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await page.resize(700, 900);
+    await page.navigate(`${url}?theme=${theme}`);
+    await page.until('!!document.querySelector("#form-pill-peek .pb-hub-pill")');
+    const box = await page.ev<{ x: number; y: number }>(`(() => {
+      const r = document.querySelector("#form-pill-peek .pb-hub-pill").getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y });
+    assert.equal(await page.until('!!document.querySelector("#form-pill-peek .pb-hub-peek-row")'), true, "hover opens");
+    const p = await page.ev<IconColours>(iconColours("#form-pill-peek .pb-hub-peek-row", "svg"));
+    assert.equal(p.rows.length, 2, `${theme}: two recent hubs`);
+    for (const row of p.rows)
+      assert.deepEqual(
+        row.icons.map(([, colour]) => colour),
+        [p.ink],
+        `${theme} peek "${row.name}": the glyph is ink`,
+      );
+  }
+});
