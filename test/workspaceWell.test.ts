@@ -295,6 +295,26 @@ test("the app's unsaved question is the window's to ask before the Launcher take
   });
 });
 
+test("Close hub in the Launcher's Hubs window is the app's own, in a hub only", async () => {
+  let run: (() => void) | undefined;
+  const stopped: string[] = [];
+  await inLauncher(async (_asked, win) => {
+    win.onCloseHub = (fn: () => void) => {
+      run = fn;
+      return () => stopped.push("stopped");
+    };
+    const m = await mount({ onFiles: () => {} });
+    await act(async () => run!());
+    assert.deepEqual(m.calls, ["close"]);
+    await m.done();
+    assert.deepEqual(stopped, ["stopped"]);
+    run = undefined;
+    const folder = await mount({ workspace: FOLDER, onFiles: () => {} });
+    assert.equal(run, undefined, "a plain folder has no hub to close");
+    await folder.done();
+  });
+});
+
 test("a folder's menu shows an entry only with what does it, with a rule only between groups that show", async () => {
   const cases: [Record<string, unknown>, string[], string][] = [
     [{}, ["Open folder…Ctrl Shift O", "Open recent", "|", "Close folder"], "switch or close"],
