@@ -112,6 +112,8 @@ const OVERVIEW_RECENT_RAW: HubRecentModification[] = [
 // a name longer than any slot the bar gives the pill: it ends in an ellipsis, the whole name stays in the tooltip
 const LONG_NAME_HUB: Hub = {
   id: "l9",
+  // another year says the year
+  { path: "notes/year-review.md", modifiedAt: new Date("2025-12-18T10:00:00Z") },
   name: "thermal-rig-pump-characterisation-campaign-winter-2026-bravo",
   place: "local",
   path: "~/hubs/thermal-rig",
