@@ -195,7 +195,8 @@
 .pb-hub-head .detail-head-text { min-width: min(240px, 100%); flex: 1 1 auto; }
 .pb-hub-head .detail-tags { flex-wrap: wrap; max-width: 100%; contain: inline-size; }
 .pb-hub-head .detail-tags > .tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-/* in a window of its own (HubWindow) the head lines up with the cards under it */
+/* in a window of its own (HubWindow) the head lines up with the cards under it; it fits a narrow page by its own rule */
+.pb-hub-window { box-sizing: border-box; }
 .pb-hub-window .pb-hub-head { padding-inline: 0; }
 /* the hub's name, then its status pill centred on the name's line: a long name is cut with an ellipsis before the pill is
    pushed out (the 2px of padding keep the cut line from clipping descenders) */

@@ -53,11 +53,6 @@ if (q.has("shell"))
     pickFolder: async () => "/home/me/projects/tank-level",
     pickSave: async () => null,
     reveal: (p: string) => alert(`reveal ${p}`),
-    remoteHubs: async () => [
-      { id: "r1", name: "Furuta Lab" },
-      { id: "r2", name: "rig-bench", why: "unavailable" },
-    ],
-    openRemoteHub: (id: string) => alert(`open ${id}`),
   };
 const HOME = "/home/me";
 const HUBS: Hub[] = [
@@ -190,6 +185,12 @@ for (const e of [
   R("folder", "/home/me/projects/tank-level", 7100),
 ])
   RECENT = addRecent(RECENT, e);
+/** What a shared hub's `overview` route answers, for its page's own window. */
+const SHARED_DATA = {
+  holds: { notes: 24, runs: 16, models: 9, files: 60, bytes: 2_600_000 },
+  fileTypes: OVERVIEW_COUNTS,
+  recent: OVERVIEW_RECENT,
+};
 function R(kind: RecentEntry["kind"], path: string, ago: number): RecentEntry {
   return { kind, path, at: NOW - ago, app: "simplicial", hub: kind === "hub" ? path : undefined };
 }
@@ -295,14 +296,11 @@ function Demo() {
             recent={recent}
             hubs={hubs && !guest ? HUBS : []}
             onOpenFolder={() => setShow("path")}
-            onConnect={() => setShow("connect")}
             onClose={guest ? undefined : () => setShow("unsaved-ws")}
             onFiles={files ? () => say("files") : undefined}
             opening={opener.opening}
-            onSwitchHub={guest ? undefined : switchHub}
-            onNewHub={guest ? undefined : () => say("new hub")}
-            onUseFolder={hubOnly || guest ? undefined : () => setShow("path")}
             onSignOut={guest ? () => say("sign out") : undefined}
+            hubData={guest ? async () => SHARED_DATA : undefined}
           />
         )}
         <span style={{ marginLeft: "auto", font: "12px var(--font-mono)", color: "var(--text-muted)" }}>{said}</span>
@@ -600,11 +598,7 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
           <HubWindow
             name="Furuta Lab"
             where="shared hub"
-            load={async () => ({
-              holds: { notes: 24, runs: 16, models: 9, files: 60, bytes: 2_600_000 },
-              fileTypes: OVERVIEW_COUNTS,
-              recent: OVERVIEW_RECENT,
-            })}
+            load={async () => SHARED_DATA}
             onSignOut={() => onSay("sign out")}
             onClose={() => setHubWindow(false)}
           />

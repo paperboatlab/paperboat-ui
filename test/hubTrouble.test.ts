@@ -147,20 +147,14 @@ test("the Connect to a hub rows say it isn't a hub, or the problem, and can't be
   await m.done();
 });
 
-test("the well says it isn't a hub, or the problem, and its menu greys that hub with the same words", async () => {
+test("the well says it isn't a hub, or the problem", async () => {
   const well = (current: Hub) =>
     h(WorkspaceWell, {
       workspace: { kind: "hub", root: "/hub", hub: current.id, name: current.name },
       recent: [],
-      hubs: [
-        current,
-        hub({ id: "other", name: "other-rig" }),
-        { ...NOT_HUB, id: "nh", name: "plain-folder" },
-        { ...BROKEN, id: "bad", name: "broken-rig" },
-      ],
+      hubs: [current],
       onOpenFolder() {},
       onClose() {},
-      onSwitchHub() {},
     });
   for (const [current, words] of [
     [{ ...NOT_HUB, id: "nh", name: "plain-folder" }, NOT_A_HUB],
@@ -172,21 +166,4 @@ test("the well says it isn't a hub, or the problem, and its menu greys that hub 
     assert.ok(m.host.querySelector(".ws-well")!.classList.contains("bad"));
     await m.done();
   }
-  const m = await mount(well(hub()));
-  const trigger = m.host.querySelector<HTMLButtonElement>(".ws-well")!;
-  await act(async () => trigger.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  const item = (name: string) =>
-    [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"], [role="menuitem"]')].find((i) =>
-      i.textContent?.startsWith(name),
-    )!;
-  assert.ok(!item("other-rig").hasAttribute("disabled") && item("other-rig").getAttribute("aria-disabled") !== "true");
-  for (const [name, words] of [
-    ["plain-folder", NOT_A_HUB],
-    ["broken-rig", WHY],
-  ]) {
-    const i = item(name);
-    assert.ok(i.hasAttribute("disabled") || i.getAttribute("aria-disabled") === "true", `${name}: greyed`);
-    assert.ok((i.textContent ?? "").includes(words), `${name}: says ${words}`);
-  }
-  await m.done();
 });

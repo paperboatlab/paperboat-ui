@@ -20,7 +20,6 @@
   display: flex; gap: 8px; margin: 0 0 8px; font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--text-muted);
 }
-.start-glab span { margin-left: auto; text-transform: none; letter-spacing: 0; }
 .start-rec {
   all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 10px; align-items: center; padding: 7px 8px; border-radius: var(--radius-md); cursor: pointer;
