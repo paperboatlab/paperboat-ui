@@ -11,6 +11,7 @@
 @import "./canvas/canvas.css";
 @import "./files/files.css";
 @import "./people/textPointers.css";
+@import "./editor/peers.css";
 @import "./diff/diff.css";
 @import "./graph/graph.css";
 @import "./media/media.css";

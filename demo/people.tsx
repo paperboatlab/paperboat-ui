@@ -2,10 +2,13 @@
 // of discs where the people are here, somewhere else and without a connection; the small disc beside a name; two
 // people whose names start alike; the sixth and seventh person, whose colours start again; and the small discs beside
 // files in a Files tree, before a badge or a warning.
-import { StrictMode } from "react";
+import { EditorState } from "@codemirror/state";
+import { EditorView, lineNumbers } from "@codemirror/view";
+import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
+import { peerLayer } from "../src/editor/peers.ts";
 import { FileTree, type FileEntry } from "../src/files/index.ts";
 import { PersonDisc, type PersonState } from "../src/people/PersonDisc.tsx";
 import { PeopleMenu, type PeopleMenuRow } from "../src/people/PeopleMenu.tsx";
@@ -83,6 +86,53 @@ const words: React.CSSProperties = {
   font: "var(--size-2xs) var(--font-sans)",
 };
 
+const CODE = "model Arm\n  Real angle(start = 0.1);\n  Real speed;\nequation\n  der(angle) = speed;\nend Arm;";
+
+/** A live text with two others in it: a selection with its caret, and a pointer. */
+function Peers() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const base = { path: "arm.mo", session: "demo", epoch: 0, version: 1 };
+    const event = { ...base, type: "live-presence" };
+    const view = new EditorView({
+      parent: host.current!,
+      state: EditorState.create({
+        doc: CODE,
+        extensions: [
+          lineNumbers(),
+          peerLayer(
+            {
+              path: base.path,
+              presenceBase: base,
+              presenceSubmission: undefined,
+              pendingChanges: [],
+              confirmedLength: CODE.length,
+              subscribe: () => () => {},
+            },
+            {
+              // said again before it would expire
+              listenPresence(f) {
+                const say = () => {
+                  const picked = { selection: { anchor: 17, head: 27 }, pointer: null };
+                  f({ ...event, by: "m", name: "Mira", color: 1, value: picked });
+                  f({ ...event, by: "j", name: "Jonas", color: 4, value: { selection: null, pointer: { pos: 66 } } });
+                };
+                say();
+                const timer = setInterval(say, 3000);
+                return () => clearInterval(timer);
+              },
+              publish: () => true,
+            },
+            () => {},
+          ),
+        ],
+      }),
+    });
+    return () => view.destroy();
+  }, []);
+  return <div ref={host} style={{ font: "var(--size-xs) var(--font-mono)" }} />;
+}
+
 function Side({ theme }: { theme: "light" | "dark" }) {
   return (
     <section
@@ -159,6 +209,7 @@ function Side({ theme }: { theme: "light" | "dark" }) {
           people beside a file in Files: after its name, before its badge or warning
         </span>
       </div>
+      <Peers />
     </section>
   );
 }
