@@ -57,7 +57,7 @@ const HUBS: Hub[] = [
     id: "2",
     name: "pump-rig",
     place: "google-drive",
-    path: "My Drive/Paperboat/pump-rig",
+    path: "My Drive/paperboat/pump-rig",
     sync: { state: "syncing", text: "syncing 3 files" },
     holds: "1 flow · 1 station",
   },
@@ -167,7 +167,7 @@ const RECENT_HUB_ITEMS: RecentHubItem[] = [
     id: "2",
     name: "pump-rig",
     place: "google-drive",
-    path: "My Drive/Paperboat/pump-rig",
+    path: "My Drive/paperboat/pump-rig",
     connectedAt: new Date("2026-12-18T08:00:00Z"),
   },
 ];

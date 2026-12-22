@@ -49,7 +49,7 @@
       "params": {
         "file": "where the damaged settings.json is now"
       },
-      "meaning": "settings.json, which every Paperboat app reads, wasn't readable (cut short, or edited by hand with a mistake). Paperboat moved it aside, unchanged, so nothing in it is lost.",
+      "meaning": "settings.json, which every paperboat app reads, wasn't readable (cut short, or edited by hand with a mistake). paperboat moved it aside, unchanged, so nothing in it is lost.",
       "fix": "Set what you had again, or repair the kept file and put it back as settings.json."
     },
     {
@@ -345,7 +345,7 @@
         "file": "the .pbpkg file",
         "line": "where it was written"
       },
-      "meaning": "The package is one .pbpkg file you can share: anyone with Paperboat installs it from the Launcher.",
+      "meaning": "The package is one .pbpkg file you can share: anyone with paperboat installs it from the Launcher.",
       "fix": "Nothing to do."
     },
     {
@@ -370,8 +370,8 @@
       "params": {
         "error": "why"
       },
-      "meaning": "Show in Packages couldn't open Paperboat Launcher.",
-      "fix": "Check Paperboat is installed, then open the Launcher yourself."
+      "meaning": "Show in Packages couldn't open paperboat Launcher.",
+      "fix": "Check paperboat is installed, then open the Launcher yourself."
     },
     {
       "id": "kit.msg.capture-not-this-tab",
@@ -472,8 +472,8 @@
       "params": {
         "engine": "the container engine (Podman)"
       },
-      "meaning": "The first thing that needs a container found the engine's virtual machine stopped, and Paperboat is starting it. It shows with the working mark and goes when the machine is up.",
-      "fix": "Nothing to do; wait for it. Paperboat stops the machine again when nothing needs it, only if it started it."
+      "meaning": "The first thing that needs a container found the engine's virtual machine stopped, and paperboat is starting it. It shows with the working mark and goes when the machine is up.",
+      "fix": "Nothing to do; wait for it. paperboat stops the machine again when nothing needs it, only if it started it."
     },
     {
       "id": "kit.msg.engine-started",
@@ -498,7 +498,7 @@
         "command": "the command that starts the machine by hand (podman machine start default)"
       },
       "meaning": "The engine's virtual machine would not start, so what you started could not run in a container. The words under the title are the engine's own.",
-      "fix": "Run the command in a terminal: it prints the engine's full message. Free what it names (disk space, memory), or open Docker Desktop, which Paperboat uses when Podman can't run. Then start again."
+      "fix": "Run the command in a terminal: it prints the engine's full message. Free what it names (disk space, memory), or open Docker Desktop, which paperboat uses when Podman can't run. Then start again."
     },
     {
       "id": "kit.msg.machine-missing",
@@ -564,7 +564,7 @@
         "engine": "the container engine (Podman)",
         "error": "why, in the engine's own words"
       },
-      "meaning": "The machine was not made; nothing was left half done that Paperboat knows of.",
+      "meaning": "The machine was not made; nothing was left half done that paperboat knows of.",
       "fix": "Read the reason (the network, the disk). Then choose Make the machine again, or run paperboat runtime machine init."
     },
     {
@@ -588,7 +588,7 @@
       "detail": "{why}",
       "params": {
         "runtime": "the runtime and its version (Julia 1.11.9)",
-        "why": "why no engine could run it, as Paperboat says"
+        "why": "why no engine could run it, as paperboat says"
       },
       "meaning": "A container engine comes first, but none could run this, so this computer's own program does, without the container's isolation. It is said on a Mac only (on Linux, no engine is normal), once for each reason, as the app starts.",
       "fix": "Read the reason: it says what to start or install (Podman, or Docker Desktop). Then start it again."
@@ -613,7 +613,7 @@
       "title": "Some packages aren't in the container",
       "detail": "{message}",
       "params": {
-        "message": "which packages, and what to run, in Paperboat's words"
+        "message": "which packages, and what to run, in paperboat's words"
       },
       "meaning": "Packages added to this computer's own Julia or Python are not in the runtime's container, so a session in the container does not have them.",
       "fix": "Run what the message names to add them for containers too."

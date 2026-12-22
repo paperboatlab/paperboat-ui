@@ -255,7 +255,7 @@ for (const theme of ["light", "dark"]) {
         '[...document.querySelectorAll(".pick-menu .menu-item")].map((e) => e.textContent)',
       );
       assert.deepEqual(guides.slice(0, 6), [
-        "Paperboat0.3.0",
+        "paperboat0.3.0",
         "Malachite1.0.0",
         "Julix0.3.0",
         "Articula0.2.1",
@@ -273,7 +273,7 @@ for (const theme of ["light", "dark"]) {
       assert.deepEqual(heads, [
         "Simplicial · Pages0.4.0",
         "Simplicial · In the text0.4.0",
-        "Paperboat0.3.0",
+        "paperboat0.3.0",
         "Malachite1.0.0",
         "Julix0.3.0",
         "Developers' guidenext",

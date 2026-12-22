@@ -79,7 +79,7 @@ export async function pbrHead(
 async function openZip(src: PbrBytes, options: ReadPbrOptions): Promise<Pbr> {
   const all = await readZipDirectory(src);
   if (all[0]?.name !== "manifest.toml")
-    throw new PbrError("not-container", "not a Paperboat container: its first entry is not manifest.toml");
+    throw new PbrError("not-container", "not a paperboat container: its first entry is not manifest.toml");
   const files = all.filter((e) => !e.dir);
   checkFiles(files.map((e) => ({ path: e.name, link: e.link })));
   for (const e of files) checkMethod(e);
@@ -105,7 +105,7 @@ async function openFolder(folder: PbrFolder, options: ReadPbrOptions): Promise<P
   const files = await folder.list();
   checkFiles(files);
   const manifest = files.find((f) => f.path === "manifest.toml");
-  if (!manifest) throw new PbrError("not-container", "not a Paperboat container: no manifest.toml");
+  if (!manifest) throw new PbrError("not-container", "not a paperboat container: no manifest.toml");
   if (manifest.size > MANIFEST_MAX) throw new PbrError("manifest", "manifest.toml is larger than 1 MiB");
   const text = await streamText(await folder.open("manifest.toml"));
   const parts = files.filter((f) => f.path !== "manifest.toml").map((f) => ({ path: f.path, size: f.size }));
@@ -179,14 +179,14 @@ export class Pbr {
     const m = readManifest(text);
     this.manifest = m;
     if (m.format !== "paperboat")
-      throw new PbrError("not-container", 'not a Paperboat container: its manifest has no format = "paperboat"');
+      throw new PbrError("not-container", 'not a paperboat container: its manifest has no format = "paperboat"');
     const version = parseVersion(m.version);
     if (!version)
       throw new PbrError("manifest", `the container's version ${JSON.stringify(m.version)} is not major.minor`);
     if (version[0] > 1)
       throw new PbrError(
         "version",
-        `made by a newer Paperboat: container ${m.version} needs a newer reader`,
+        `made by a newer paperboat: container ${m.version} needs a newer reader`,
         m.version as string,
       );
     if (typeof m.kind !== "string") throw new PbrError("manifest", "the manifest names no kind");

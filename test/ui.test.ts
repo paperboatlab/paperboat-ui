@@ -397,10 +397,10 @@ test("about: the app's credits first, the kit's after without repeats; one line 
   assert.equal(all.length, 2 + KIT_CREDITS.length - 1);
   assert.equal(
     versionInfo("articula", "0.1.0", "0.1.0-alpha.3", "omc 1.24.0"),
-    "Articula 0.1.0 · Paperboat 0.1.0-alpha.3 · omc 1.24.0",
+    "Articula 0.1.0 · paperboat 0.1.0-alpha.3 · omc 1.24.0",
   );
-  assert.equal(versionInfo("julix", "0.2.0", null), "Julix 0.2.0 · Paperboat not installed");
-  assert.equal(versionInfo("paperboat", "0.1.0-alpha.3", "x", "commit abc"), "Paperboat 0.1.0-alpha.3 · commit abc");
+  assert.equal(versionInfo("julix", "0.2.0", null), "Julix 0.2.0 · paperboat not installed");
+  assert.equal(versionInfo("paperboat", "0.1.0-alpha.3", "x", "commit abc"), "paperboat 0.1.0-alpha.3 · commit abc");
 });
 
 test("an example's banner: it is read-only, Copy is a key, and it sits in the bay like a toast or a panel", () => {

@@ -13,8 +13,8 @@ export const ENGINE_MESSAGES = [
     detail: "Its virtual machine takes a few seconds. What you started waits for it.",
     params: { engine: "the container engine (Podman)" },
     meaning:
-      "The first thing that needs a container found the engine's virtual machine stopped, and Paperboat is starting it. It shows with the working mark and goes when the machine is up.",
-    fix: "Nothing to do; wait for it. Paperboat stops the machine again when nothing needs it, only if it started it.",
+      "The first thing that needs a container found the engine's virtual machine stopped, and paperboat is starting it. It shows with the working mark and goes when the machine is up.",
+    fix: "Nothing to do; wait for it. paperboat stops the machine again when nothing needs it, only if it started it.",
   },
   {
     id: "kit.msg.engine-started",
@@ -38,7 +38,7 @@ export const ENGINE_MESSAGES = [
     },
     meaning:
       "The engine's virtual machine would not start, so what you started could not run in a container. The words under the title are the engine's own.",
-    fix: "Run the command in a terminal: it prints the engine's full message. Free what it names (disk space, memory), or open Docker Desktop, which Paperboat uses when Podman can't run. Then start again.",
+    fix: "Run the command in a terminal: it prints the engine's full message. Free what it names (disk space, memory), or open Docker Desktop, which paperboat uses when Podman can't run. Then start again.",
   },
   {
     id: "kit.msg.machine-missing",
@@ -98,7 +98,7 @@ export const ENGINE_MESSAGES = [
     title: "Couldn't make {engine}'s virtual machine",
     detail: "{error}",
     params: { engine: "the container engine (Podman)", error: "why, in the engine's own words" },
-    meaning: "The machine was not made; nothing was left half done that Paperboat knows of.",
+    meaning: "The machine was not made; nothing was left half done that paperboat knows of.",
     fix: "Read the reason (the network, the disk). Then choose Make the machine again, or run paperboat runtime machine init.",
   },
   {
@@ -123,7 +123,7 @@ export const ENGINE_MESSAGES = [
     detail: "{why}",
     params: {
       runtime: "the runtime and its version (Julia 1.11.9)",
-      why: "why no engine could run it, as Paperboat says",
+      why: "why no engine could run it, as paperboat says",
     },
     meaning:
       "A container engine comes first, but none could run this, so this computer's own program does, without the container's isolation. It is said on a Mac only (on Linux, no engine is normal), once for each reason, as the app starts.",
@@ -149,7 +149,7 @@ export const ENGINE_MESSAGES = [
     from: "page",
     title: "Some packages aren't in the container",
     detail: "{message}",
-    params: { message: "which packages, and what to run, in Paperboat's words" },
+    params: { message: "which packages, and what to run, in paperboat's words" },
     meaning:
       "Packages added to this computer's own Julia or Python are not in the runtime's container, so a session in the container does not have them.",
     fix: "Run what the message names to add them for containers too.",

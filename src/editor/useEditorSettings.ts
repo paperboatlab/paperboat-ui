@@ -88,7 +88,7 @@ const tomlOf = (s: EditorSettings): Record<string, TomlValue> =>
 /** The file a first run writes: the current settings, every key commented, and a sample theme. */
 export function configTemplate(s: EditorSettings, theme: Theme = "system"): string {
   const t = tomlOf(s);
-  return `# Paperboat settings, read by every Paperboat app.
+  return `# paperboat settings, read by every paperboat app.
 # Edit freely: the apps read this file again when their window regains focus, and the
 # editor's settings popover writes its changes back here, keeping your comments.
 

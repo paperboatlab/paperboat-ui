@@ -38,7 +38,7 @@ export type SignInTemplateOptions = SignInShellOptions & {
 export type SignInPageOptions = SignInTemplateOptions & {
   /** Shared hub display name rendered prominently below the Paperboat wordmark as escaped text. */
   hubName?: string;
-  /** Document `<title>` override (defaults to `"<hubName> — Paperboat"` or `"Paperboat"`). */
+  /** Document `<title>` override (defaults to `"<hubName> — paperboat"` or `"paperboat"`). */
   title?: string;
   /** Preserved display name from a previous attempt (escaped into `#name`'s `value`). */
   displayName?: string;
@@ -58,7 +58,7 @@ export type SignInPageOptions = SignInTemplateOptions & {
 export type SignInStatusPageOptions = SignInShellOptions & {
   /** Optional shared hub display name rendered below the Paperboat wordmark as escaped text. */
   hubName?: string;
-  /** Document `<title>` override (defaults to `"<hubName> — Paperboat"` or `"Paperboat"`). */
+  /** Document `<title>` override (defaults to `"<hubName> — paperboat"` or `"paperboat"`). */
   title?: string;
   /** Plain-text message shown in the card body. */
   message: string;

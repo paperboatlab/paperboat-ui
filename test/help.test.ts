@@ -23,7 +23,7 @@ import { combineHelp, docsHelp, loadDocs, type DocSite } from "../src/help/docs.
 
 const site: DocSite = {
   site: "paperboat",
-  title: "Paperboat",
+  title: "paperboat",
   url: "https://x.test/paperboat/",
   items: [
     {
@@ -96,7 +96,7 @@ test("docs that fail to load leave one topic that says so", async () => {
 test("loadDocs reads sites.json, takes the sites asked for, skips the ones that fail", async () => {
   const files: Record<string, unknown> = {
     "https://x.test/sites.json": [
-      { site: "paperboat", title: "Paperboat", kind: "engine", help: "paperboat/help.json" },
+      { site: "paperboat", title: "paperboat", kind: "engine", help: "paperboat/help.json" },
       { site: "toolkits/control", title: "control", kind: "toolkit", help: "toolkits/control/help.json" },
       { site: "apps/squero-studio-om", title: "OM", kind: "squero", help: "apps/squero-studio-om/help.json" },
     ],

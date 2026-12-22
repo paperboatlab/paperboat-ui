@@ -671,7 +671,7 @@ export function TypedPath({
       }
     >
       <p>
-        In a browser the page can't open your system's dialog: type {thing}. In a Paperboat window it opens the dialog
+        In a browser the page can't open your system's dialog: type {thing}. In a paperboat window it opens the dialog
         instead.
       </p>
       <label className={`well ws-path${tried && !whole ? " error" : ""}`}>
