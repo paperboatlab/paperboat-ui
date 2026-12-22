@@ -6,13 +6,21 @@ import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { shortWhen } from "../values/when.ts";
-import { describeHubButton, MISSING_FOLDER, recentHubPlaceLabel, type Hub, type RecentHubItem } from "./hubModel.ts";
+import {
+  describeHubButton,
+  hubTrouble,
+  MISSING_FOLDER,
+  recentHubPlaceLabel,
+  type Hub,
+  type RecentHubItem,
+} from "./hubModel.ts";
 
 /** Props for HubButton. */
 export type HubButtonProps = {
   /** Currently connected hub, or null/undefined when disconnected. */
   hub?: Hub | null;
-  /** Override missing-folder warning state on the pill (defaults to `hub?.missing`). */
+  /** Say the hub can't be used (defaults to what the hub says: `missing`, `notHub` or `problem`). The words are the hub's own
+   *  ("isn't a hub", the problem), else "can't find the folder". */
   missing?: boolean;
   /** Recently connected hubs listed in the hover/focus peek popover. */
   recentHubs?: readonly RecentHubItem[];
@@ -176,7 +184,7 @@ export function HubButton({
                 <span className="pb-hub-pill-divider" aria-hidden="true" />
                 <span className="pb-hub-pill-status is-missing">
                   <Icon name="warning" size={12} />
-                  <span>{MISSING_FOLDER}</span>
+                  <span>{(hub && hubTrouble(hub)) || MISSING_FOLDER}</span>
                 </span>
               </>
             )}

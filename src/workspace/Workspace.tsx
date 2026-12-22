@@ -10,7 +10,7 @@ import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
 import { fileIconFor } from "../icons/fileTypes.ts";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
-import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
+import { hubStatus, hubTrouble, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
 import {
   baseName,
   recentFor,
@@ -356,8 +356,8 @@ export function WorkspaceWell({
             id: `hub:${h.id}`,
             label: h.name,
             checked: h.id === workspace.hub,
-            disabled: h.missing,
-            why: h.missing ? "can't find the folder" : undefined,
+            disabled: !!hubTrouble(h),
+            why: hubTrouble(h) ?? undefined,
             run: () => h.id !== workspace.hub && onSwitchHub?.(h.id),
           }),
         ),
@@ -447,7 +447,9 @@ export function WorkspaceWell({
                   <Spinner size={12} />
                 </span>
               )}
-              <span className="st">{st.text}</span>
+              <span className="st" title={st.text}>
+                {st.text}
+              </span>
             </>
           )
         )}
