@@ -12,7 +12,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/notch-parts-t
 await build({
   stdin: {
     contents:
-      'export { NotchChip, NotchKey, NotchSep, NotchTime } from "./src/runtimes/Notch.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+      'export { NotchChip, NotchKey, NotchRider, NotchSep, NotchTime } from "./src/runtimes/Notch.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -24,7 +24,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { h, html, NotchChip, NotchKey, NotchSep, NotchTime } = await import(pathToFileURL(out).href);
+const { h, html, NotchChip, NotchKey, NotchRider, NotchSep, NotchTime } = await import(pathToFileURL(out).href);
 
 test("a narrow notch drops as few of its parts as let it fit, the least needed first; none fit: all go", () => {
   const drops = ["wide", "words", "tight"];
@@ -131,4 +131,26 @@ test("Notch takes the key at rest as data, drops a narrow room's parts in turn, 
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
   for (const name of ["NotchSep", "NotchTime", "NotchChip", "useTicker", "type NotchPeek", "notchDrops"])
     assert.ok(index.includes(name), name);
+});
+
+test("somebody else's run says whose: their disc leads the key and rides the open notch's line, in their colour", () => {
+  const owner = { name: "Ada", color: 2, label: "Ada’s run" };
+  const key: string = html(h(NotchKey, { owner, progress: 0.4, text: "2.4", unit: "s" }));
+  assert.match(
+    key,
+    /^<span class="notch-key owned" style="--whose:var\(--person-2\)"><span class="pb-person here small"/,
+  );
+  assert.match(key, /aria-label="Ada’s run" title="Ada’s run">A<\/span><span class="notch-grab">/);
+
+  const line = h("i", { className: "pb-notch-done" });
+  const ridden: string = html(h(NotchRider, { owner: { ...owner, state: "lost" }, at: 0.4, children: line }));
+  assert.match(
+    ridden,
+    /^<span class="pb-notch-rider owned" style="--whose:var\(--person-2\)"><i class="pb-notch-done"><\/i><span class="pb-notch-head" style="left:40%"><span class="pb-person lost small"/,
+  );
+  // nobody's but the reader's: the line as it was
+  assert.equal(
+    html(h(NotchRider, { at: 0.4, children: line })),
+    '<span class="pb-notch-rider"><i class="pb-notch-done"></i></span>',
+  );
 });

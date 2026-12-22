@@ -33,3 +33,44 @@ test("the notch at rest grows with its key's words and shrinks back", { skip: NO
     await page.close();
   }
 });
+
+test("somebody else's run: their disc rides the line's head, and the line and the grabber take their colour", {
+  skip: NO_CHROMIUM,
+}, async () => {
+  const page = await openChromium("notch-rider", { width: 500, height: 320 });
+  try {
+    await page.navigate(await page.bundle("test/notchRider.page.tsx"));
+    await page.until(`!!document.querySelector(".pb-notch-head .pb-person")`);
+    await page.settle();
+    const seen = await page.ev<{
+      disc: number[];
+      head: number[];
+      colours: string[];
+      said: string;
+      widths: number[];
+    }>(`(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const fill = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
+      const disc = box(".pb-notch-head .pb-person"), line = box(".pb-notch-rider.owned .line");
+      return {
+        disc: [disc.left + disc.width / 2, disc.top + disc.height / 2],
+        head: [line.left + line.width * 0.4, line.top + line.height / 2],
+        colours: [fill(".pb-notch-head .pb-person"), fill(".pb-notch-rider.owned .pb-notch-done"), fill(".notch-key .notch-grab > i"), fill(".mine .pb-notch-done")],
+        said: document.querySelector(".pb-notch-head .pb-person").getAttribute("aria-label"),
+        widths: [line.width, box(".mine .line").width],
+      };
+    })()`);
+    assert.ok(
+      Math.abs(seen.disc[0] - seen.head[0]) < 1 && Math.abs(seen.disc[1] - seen.head[1]) < 1,
+      `${seen.disc} at ${seen.head}`,
+    );
+    const [theirs, done, grab, mine] = seen.colours;
+    assert.equal(done, theirs);
+    assert.equal(grab, theirs);
+    assert.notEqual(mine, theirs);
+    assert.equal(seen.said, "Ada’s run");
+    assert.deepEqual(seen.widths, [200, 200]);
+  } finally {
+    await page.close();
+  }
+});

@@ -15,7 +15,8 @@
 //
 // The parts a run notch is made of (paperboat-ui#157): the key at rest as data (`NotchPeek`, which `peek` takes as it
 // takes a NotchKey), `NotchSep` between groups of keys, `NotchTime` (a mono readout, its unit muted), `NotchChip` (a
-// quiet mono text key: a solver, a runtime) and `useTicker` (a clock that ticks while a run goes).
+// quiet mono text key: a solver, a runtime) and `useTicker` (a clock that ticks while a run goes). A run that is
+// somebody else's says whose on its progress line: the key's `owner`, and `NotchRider` round the open notch's line.
 import {
   useCallback,
   useEffect,
@@ -32,6 +33,8 @@ import {
 import { ariaShortcut, chordMatches, describe, type Chord } from "../commands/commands.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { dialogOpen } from "../dialogs/modal.ts";
+import { PersonDisc } from "../people/PersonDisc.tsx";
+import { personColor } from "../people/personModel.ts";
 import { pageZoom } from "../theme/scale.ts";
 import { Icon } from "../icons/Icon.tsx";
 import {
@@ -48,6 +51,7 @@ import {
   type Avoided,
   type NotchEdge,
   type NotchGeometry,
+  type NotchOwner,
   type NotchPeek,
   type NotchSize,
   type Shape,
@@ -430,9 +434,12 @@ export function Notch({
   );
 }
 
+const p = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 1000) / 10}%`;
+
 /**
  * The key visual at rest: the state as a glyph (or a ring that fills, with `ring`; that turns, with `spin`), a grabber
  * that fills with `progress`, and its words (the time: `text` and a muted `unit`, or `children`). `tone` danger: a fault.
+ * `owner`: somebody else's run, their disc first and the grabber in their colour.
  */
 export function NotchKey({
   icon,
@@ -442,13 +449,17 @@ export function NotchKey({
   tone = "accent",
   text,
   unit,
+  owner,
   children,
 }: NotchPeek & { children?: ReactNode }) {
-  const p = (v: number) => `${Math.round(Math.min(1, Math.max(0, v)) * 1000) / 10}%`;
   const turn = ring ?? (spin ? NOTCH_SPIN_RING : undefined);
   const words = children ?? text;
   return (
-    <span className={`notch-key${tone === "danger" ? " danger" : ""}${spin ? " spin" : ""}`}>
+    <span
+      className={`notch-key${tone === "danger" ? " danger" : ""}${spin ? " spin" : ""}${owner ? " owned" : ""}`}
+      style={owner && ownerColor(owner)}
+    >
+      {owner && <PersonDisc small {...owner} />}
       {turn !== undefined ? (
         <span className="notch-ring" style={{ "--notch-p": p(turn) } as CSSProperties} />
       ) : (
@@ -463,6 +474,26 @@ export function NotchKey({
         <span className="notch-text">
           {words}
           {unit && <i> {unit}</i>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const ownerColor = (o: NotchOwner) => ({ "--whose": personColor(o.color ?? 1) }) as CSSProperties;
+
+/**
+ * The open notch's progress line, saying whose run it is: round the app's line, `owner`'s disc rides it at `at` (0 to 1)
+ * and the line takes their colour (the kit colours the app's fill marked `pb-notch-done`; anything else in the line may
+ * read `--whose`). Without `owner` it draws nothing of its own, so a line stays the same element either way.
+ */
+export function NotchRider({ owner, at, children }: { owner?: NotchOwner | null; at: number; children: ReactNode }) {
+  return (
+    <span className={cls("pb-notch-rider", !!owner && "owned")} style={owner ? ownerColor(owner) : undefined}>
+      {children}
+      {owner && (
+        <span className="pb-notch-head" style={{ left: p(at) }}>
+          <PersonDisc small {...owner} />
         </span>
       )}
     </span>

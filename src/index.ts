@@ -103,6 +103,7 @@ export {
   NotchChip,
   NotchError,
   NotchKey,
+  NotchRider,
   NotchSep,
   NotchTime,
   useTicker,
@@ -124,6 +125,7 @@ export {
   type NotchEdge,
   type NotchGeometry,
   type NotchPeek,
+  type NotchOwner,
   type NotchPlace,
 } from "./runtimes/notchModel.ts";
 export { Search, type SearchItem } from "./commands/Search.tsx";
