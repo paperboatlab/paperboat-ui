@@ -221,6 +221,28 @@ export function parseNames(text: ParamValue | undefined, reserved: string[] = []
   return out;
 }
 
+/** The elements a `series_from` param names, "a b; c d" by rows. Mirrors the engine's parse_series_columns, which
+ *  also fails the run on a bad list; here the bad ones are skipped so the card still draws while typing. */
+export function parseSeriesColumns(text: ParamValue | undefined): { names: string[]; rows: number } {
+  const lines = String(text ?? "").split(";");
+  const names: string[] = [];
+  for (const line of lines) names.push(...parseNames(line, names));
+  return { names, rows: names.length ? lines.length : 1 };
+}
+
+/** A series' elements as a block's outputs: a port each where its form has none, else its one output their number,
+ *  vector or matrix. */
+function seriesPorts(outputs: PortDef[], text: ParamValue | undefined, unitText: ParamValue | undefined): PortDef[] {
+  const { names, rows } = parseSeriesColumns(text);
+  const unit = String(unitText ?? "") || undefined;
+  const united = <T extends object>(p: T) => (unit ? { ...p, unit } : p);
+  const [first, ...rest] = outputs;
+  if (!first) return (names.length ? names : ["y"]).map((id) => united({ id, type: "signal" }));
+  if (rows > 1 || names.length < 2) return [united(first), ...rest];
+  const components = names.map((id) => united({ id }));
+  return [united({ ...first, type: "vector", dimension: names.length, components }), ...rest];
+}
+
 /** `names` as the ports of one side (units by position from `units`; "-" is none), and the first vector port of the other side with one component per name. */
 function namePorts(
   side: PortDef[],
@@ -247,7 +269,7 @@ function namePorts(
   return [ports, other.map((p, i) => (i === v ? { ...p, dimension: names.length, components } : p))];
 }
 
-/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), or `inputs_from` with one input per free name in its expression. */
+/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression. */
 export function inForm(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
   const form = def.forms?.find((f) => f.name === params.form);
   let out = form ? { ...def, inputs: form.inputs, outputs: form.outputs } : def;
@@ -281,6 +303,7 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
       };
     }
   }
+  if (def.series_from) out = { ...out, outputs: seriesPorts(out.outputs, param(def.series_from), param("unit")) };
   if (def.inputs_from) {
     const proto = def.inputs[0] ?? { id: "t", type: "signal" };
     out = { ...out, inputs: parseInputs(params[def.inputs_from]).map((id) => ({ ...proto, id })) };
