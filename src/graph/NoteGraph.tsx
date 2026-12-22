@@ -9,14 +9,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ICONS, type IconName } from "../icons/iconSet.ts";
 import { Key } from "../controls/Key.tsx";
-import { Force, type SimNode } from "./force.ts";
+import { Force, linkDegrees, prepareLinks, type SimNode } from "./force.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
 
 /** A note or file: its label, and its type as the file tree shows it (`fileIconFor`: the icon and its tone,
  *  the --file-* colours, brand.html §11), so a note, a table, a Julia script or a Simplicial station reads
  *  as what it is. */
 export type GraphNode = { id: string; label: string; icon?: IconName; tone?: string; missing?: boolean };
-export type GraphLink = { source: string; target: string };
+/** Count defaults to one; finite positives are floored, invalid values use one, and pair totals cap at 64. */
+export type GraphLink = { source: string; target: string; count?: number };
 
 type Props = {
   nodes: readonly GraphNode[];
@@ -97,14 +98,9 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
   const live = useRef({ nodes, focus, compact });
   live.current = { nodes, focus, compact };
 
-  const degree = useMemo(() => {
-    const d = new Map<string, number>();
-    for (const l of links) {
-      d.set(l.source, (d.get(l.source) ?? 0) + 1);
-      d.set(l.target, (d.get(l.target) ?? 0) + 1);
-    }
-    return d;
-  }, [links]);
+  const ids = useMemo(() => nodes.map((node) => node.id), [nodes]);
+  const prepared = useMemo(() => prepareLinks(ids, links), [ids, links]);
+  const degree = useMemo(() => linkDegrees(ids, prepared), [ids, prepared]);
   const radius = (id: string) => (compact ? 7 : 8) + Math.sqrt(degree.get(id) ?? 0) * (compact ? 1.4 : 2);
   const r = useRef(radius);
   r.current = radius;
@@ -155,33 +151,41 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     const at = hover.current,
       near = at ? new Set([at]) : null;
     if (near)
-      for (const [a, b] of f.pairs) {
+      for (const { source: a, target: b } of f.pairs) {
         if (a.id === at) near.add(b.id);
         if (b.id === at) near.add(a.id);
       }
 
-    // links: hairlines; lit to the hovered note, faint elsewhere while one is hovered
-    ctx.lineWidth = 1 / k;
-    ctx.strokeStyle = v("--line-strong");
-    ctx.globalAlpha = near ? 0.15 : 1;
-    ctx.beginPath();
-    for (const [a, b] of f.pairs)
-      if ((seen(a) || seen(b)) && !(near && (a.id === at || b.id === at))) {
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-      }
-    ctx.stroke();
-    if (near) {
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = v("--line-ink");
+    // One stroke per count keeps the bounded widths cheap, constant on screen and clear in both hover states.
+    for (const bucket of f.buckets) {
+      ctx.lineWidth = (1 + 2.5 * bucket.strength) / k;
+      ctx.strokeStyle = v("--line-strong");
+      ctx.globalAlpha = near ? 0.15 : 1;
       ctx.beginPath();
-      for (const [a, b] of f.pairs)
-        if (a.id === at || b.id === at) {
+      let drawn = false;
+      for (const { source: a, target: b } of bucket.pairs)
+        if ((seen(a) || seen(b)) && !(near && (a.id === at || b.id === at))) {
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
+          drawn = true;
         }
-      ctx.stroke();
+      if (drawn) ctx.stroke();
     }
+    if (near)
+      for (const bucket of f.buckets) {
+        ctx.lineWidth = (1 + 2.5 * bucket.strength) / k;
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = v("--line-ink");
+        ctx.beginPath();
+        let drawn = false;
+        for (const { source: a, target: b } of bucket.pairs)
+          if (a.id === at || b.id === at) {
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            drawn = true;
+          }
+        if (drawn) ctx.stroke();
+      }
 
     // dots: the type's icon on a disc tinted in the type's colour (as the file tree's glyphs)
     const raised = v("--surface-raised"),
@@ -300,13 +304,94 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     redraw();
   };
 
-  // a new set of notes or links: a new layout, keeping where known notes were, laid out unseen a share of each
-  // frame (the page stays responsive), then shown at rest and fitted once
-  const key = nodes.map((n) => n.id).join("\n") + "\n--\n" + links.map((l) => `${l.source}>${l.target}`).join("\n");
-  const run = useRef(0);
+  // A topology edit keeps known places in a new layout; a weight-only edit updates the existing springs in place.
+  const topologyKey = JSON.stringify([
+    ids,
+    prepared.map(({ source, target }) => JSON.stringify(source < target ? [source, target] : [target, source])).sort(),
+  ]);
+  const linkKey = JSON.stringify(prepared.map(({ source, target, count }) => [source, target, count]));
+  const key = `${topologyKey}\n--\n${linkKey}`;
+  const currentTopology = useRef<string | null>(null);
+  const initial = useRef<{ force: Force; fit: boolean } | null>(null);
   useEffect(() => {
-    const name = `${keep ?? ""} ${ariaLabel}`,
-      kept = recall(name, compact ? undefined : keep);
+    const name = `${keep ?? ""} ${ariaLabel}`;
+    const remember = (f: Force) => {
+      const m = new Map<string, { x: number; y: number }>();
+      for (const n of f.nodes) m.set(n.id, { x: n.x, y: n.y });
+      keepPlaces(name, compact ? undefined : keep, m);
+    };
+
+    let active = true,
+      layoutFrame = 0;
+    const cleanup = () => {
+      active = false;
+      if (layoutFrame) cancelAnimationFrame(layoutFrame);
+    };
+    const schedule = (f: Force, work: () => void) => {
+      layoutFrame = requestAnimationFrame(() => {
+        layoutFrame = 0;
+        if (active && sim.current === f) work();
+      });
+    };
+    const settle = (f: Force, done: () => void) => {
+      const more = () => {
+        if (f.settle(24)) done();
+        else schedule(f, more);
+      };
+      more();
+    };
+    const finishInitial = (f: Force, first: { force: Force; fit: boolean }) => {
+      if (!active || sim.current !== f || initial.current !== first) return;
+      initial.current = null;
+      remember(f);
+      busy.current = false;
+      setLaying(false);
+      if (first.fit || !touched.current) fit();
+      else redraw();
+      if (!still()) {
+        f.breathe();
+        animate();
+      } // places kept are the ones at rest, before the breath
+    };
+
+    if (sim.current && currentTopology.current === topologyKey) {
+      const f = sim.current;
+      const changed = f.updateLinks(prepared),
+        first = initial.current;
+      // The first layout's frame belongs to this effect. A same-topology edit cleans it up, so resume its
+      // settling loop on the existing force and keep the one fit for the final counts.
+      if (first?.force === f) {
+        if (changed) f.settleLinks();
+        busy.current = true;
+        setLaying(true);
+        settle(f, () => finishInitial(f, first));
+        return cleanup;
+      }
+      if (changed || busy.current) {
+        if (changed) f.settleLinks();
+        if (still()) {
+          cancelAnimationFrame(moving.current);
+          moving.current = 0;
+          busy.current = true;
+          const done = () => {
+            if (!active || sim.current !== f) return;
+            remember(f);
+            busy.current = false;
+            setLaying(false);
+            redraw();
+          };
+          settle(f, done);
+          return cleanup;
+        }
+        busy.current = false;
+        setLaying(false);
+        redraw();
+        animate();
+      }
+      return cleanup;
+    }
+    currentTopology.current = topologyKey;
+    const kept = recall(name, compact ? undefined : keep);
     for (const n of sim.current?.nodes ?? []) kept.set(n.id, { x: n.x, y: n.y });
     // the labels' room at the zoom a small hub opens at (1: labels keep their screen size, so zooming in makes more)
     let label: ((id: string) => { w: number; h: number }) | undefined;
@@ -319,39 +404,20 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       const text = new Map(nodes.map((n) => [n.id, n.label]));
       label = (id) => ({ w: ctx.measureText(text.get(id) ?? "").width, h: size * 1.25 });
     }
-    const f = (sim.current = new Force(
-      nodes.map((n) => n.id),
-      links,
-      kept,
-      (id) => r.current(id) + (compact ? 0 : 6),
-      label,
-    ));
-    const fresh = !nodes.every((n) => kept.has(n.id));
-    cancelAnimationFrame(run.current);
-    const done = () => {
-      const m = new Map<string, { x: number; y: number }>();
-      for (const n of f.nodes) m.set(n.id, { x: n.x, y: n.y });
-      keepPlaces(name, compact ? undefined : keep, m);
-      busy.current = false;
-      setLaying(false);
-      if (fresh || !touched.current) fit();
-      else redraw();
-      if (!still()) {
-        f.breathe();
-        animate();
-      } // places kept are the ones at rest, before the breath
-    };
-    if (f.settle(24)) return done();
-    busy.current = true;
-    setLaying(true);
-    const more = () => {
-      if (sim.current !== f) return;
-      if (f.settle(24)) done();
-      else run.current = requestAnimationFrame(more);
-    };
-    run.current = requestAnimationFrame(more);
-    return () => cancelAnimationFrame(run.current);
-    // `key` stands for nodes and links
+    const f = (sim.current = new Force(ids, prepared, kept, (id) => r.current(id) + (compact ? 0 : 6), label));
+    cancelAnimationFrame(moving.current);
+    moving.current = 0;
+    const first = { force: f, fit: !nodes.every((n) => kept.has(n.id)) };
+    initial.current = first;
+    const done = () => finishInitial(f, first);
+    if (f.settle(24)) done();
+    else {
+      busy.current = true;
+      setLaying(true);
+      schedule(f, () => settle(f, done));
+    }
+    return cleanup;
+    // `key` covers normalized nodes, pairs and counts
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(redraw); // focus, labels, a new laying state
@@ -487,7 +553,7 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       <canvas
         ref={canvas}
         role="img"
-        aria-label={`${ariaLabel}: ${nodes.length} notes, ${links.length} links`}
+        aria-label={`${ariaLabel}: ${nodes.length} notes, ${prepared.length} links`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
