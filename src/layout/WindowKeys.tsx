@@ -18,9 +18,11 @@ export interface WindowControls {
   setZoom?(factor: number): void;
   /** `fn` now and on every maximize or restore; returns stop. */
   onMaximized(fn: (maximized: boolean) => void): () => void;
-  /** A remote hub's window only: the Launcher draws the hub's menu under `at`, the key it hangs from (CSS px), with the
-   *  keyboard in it when `keys`. The page is never given the hubs, and nothing comes back. */
-  showHubMenu?(at: { left: number; bottom: number }, keys: boolean): void;
+  /** The Launcher's Hubs window over this one, asked for right after a click or key: the page is never given the hubs,
+   *  and nothing comes back. `folder`: the hub this window is on (a remote hub's window needs none). */
+  showHubs?(folder?: string): void;
+  /** `ask` before the Launcher takes this window to another hub: the page's unsaved question, then `go`. Returns stop. */
+  onLeave?(ask: (go: () => void) => void): () => void;
   /** A remote hub's window only: the Launcher's folder chooser, right after a click; nothing comes back. */
   openFolder?(): void;
 }
@@ -28,6 +30,13 @@ export interface WindowControls {
 /** The window's controls in a Paperboat window, else undefined (a browser tab). */
 export const windowControls = (): WindowControls | undefined =>
   typeof window === "undefined" ? undefined : (window as { paperboatWindow?: WindowControls }).paperboatWindow;
+
+/** What opens the Launcher's Hubs window (a hub's key, Connect to a hub…); undefined where there is none: a browser
+ *  tab, a Launcher older than it. */
+export const hubsWindow = (folder?: string): (() => void) | undefined => {
+  const w = windowControls();
+  return w?.showHubs && (() => w.showHubs!(folder));
+};
 
 /** What a double click on the bar leaves alone: anything that acts on its own. */
 const ACTS = "button, a, input, select, textarea, label, [role], [tabindex], [contenteditable]";

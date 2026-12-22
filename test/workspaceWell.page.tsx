@@ -38,7 +38,17 @@ const ran: string[] = ((window as unknown as { ran: string[] }).ran = []);
 const files = () => void ran.push("files");
 // a shared hub's page in a browser: no hub list, no local folder, the hub's name for its root
 const sharedHub = (name: string): Workspace => ({ kind: "hub", root: name, name, hub: "h1" });
-const SHARED = { onFiles: files, hubs: [], onClose: undefined, onSignOut: () => void ran.push("signOut") };
+const SHARED = {
+  onFiles: files,
+  hubs: [],
+  onClose: undefined,
+  onSignOut: () => void ran.push("signOut"),
+  hubData: async () => ({
+    holds: { notes: 3, runs: 1, models: 2, files: 9, bytes: 2048 },
+    fileTypes: { notes: 3, models: 2, runs: 1, media: 0, others: 3 },
+    recent: [],
+  }),
+};
 const LONG_NAME = "Furuta Lab, rotary inverted pendulum swing-up and balance, spring term";
 
 const Well = ({ workspace, ...more }: { workspace: Workspace } & Record<string, unknown>) => (

@@ -15,7 +15,7 @@ export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit }
 export { Icon } from "./icons/Icon.tsx";
 export { ICONS, type IconName } from "./icons/iconSet.ts";
 export { Key, RemoveKey, type KeyProps } from "./controls/Key.tsx";
-export { WindowKeys, windowControls, type WindowControls } from "./layout/WindowKeys.tsx";
+export { hubsWindow, WindowKeys, windowControls, type WindowControls } from "./layout/WindowKeys.tsx";
 export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./menus/Menu.tsx";
 export {
   ActionMenu,
