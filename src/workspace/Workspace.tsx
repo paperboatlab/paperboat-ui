@@ -22,7 +22,9 @@ import {
   type Workspace,
 } from "./workspaceModel.ts";
 
-function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
+/** A file's or folder's glyph as the Start page's recent rows and the well draw it: its icon in its type's tone (a `.pst`
+ *  is an archive, a `.psf` has the flow's mark). */
+export function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
   const { icon, tone } = fileIconFor(path, kind);
   return (
     <span className="ws-glyph" style={{ color: `var(--file-${tone})` }}>
