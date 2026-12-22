@@ -206,3 +206,84 @@ test("the hub glyph on each row of the Hub pill's peek is ink, as the pill's own
       );
   }
 });
+
+const LONG_PROBLEM =
+  "hub.toml isn't valid TOML (expected a key at line 3, column 14, found a string): fix it, then change its settings";
+
+test(
+  "a long problem ends in an ellipsis in the Connect to a hub row: the hub's name keeps its room, at 1000 and 480 px",
+  options,
+  async () => {
+    for (const theme of ["light", "dark"]) {
+      for (const width of [1000, 480]) {
+        await page.resize(width, 900);
+        await page.navigate(`${url}?theme=${theme}&show=trouble`);
+        await page.until('!!document.querySelector(".hub-pick")');
+        await page.ev("document.fonts.ready.then(() => true)");
+        const rows = await page.ev<
+          {
+            name: string;
+            nameWidth: number;
+            nameCut: boolean;
+            factWidth: number;
+            factCut: boolean;
+            ellipsis: string;
+            factRight: number;
+            rowRight: number;
+            title: string;
+            fact: string;
+          }[]
+        >(`[...document.querySelectorAll(".hub-pick")].slice(0, 2).map((row) => {
+          const b = row.querySelector(".hub-pick-text b"), em = row.querySelector("em"), box = row.getBoundingClientRect();
+          return {
+            name: b.textContent, nameWidth: b.getBoundingClientRect().width, nameCut: b.scrollWidth > b.clientWidth,
+            factWidth: em.getBoundingClientRect().width, factCut: em.scrollWidth > em.clientWidth,
+            ellipsis: getComputedStyle(em).textOverflow, factRight: em.getBoundingClientRect().right,
+            rowRight: box.right - parseFloat(getComputedStyle(row).paddingRight) - 1,
+            title: row.title, fact: em.textContent,
+          };
+        })`);
+        const [bad, good] = rows;
+        const at = `${theme} ${width}px`;
+        assert.equal(bad.name, "long-rig");
+        assert.equal(bad.fact, LONG_PROBLEM);
+        assert.ok(bad.nameWidth >= 50, `${at}: the name keeps its room (${bad.nameWidth}px)`);
+        assert.equal(bad.nameCut, false, `${at}: "long-rig" is shown whole`);
+        assert.equal(bad.factCut, true, `${at}: the problem is cut`);
+        assert.equal(bad.ellipsis, "ellipsis", `${at}: with an ellipsis`);
+        assert.ok(bad.factRight <= bad.rowRight + 0.5, `${at}: and stays in the row`);
+        assert.ok(bad.title.includes(LONG_PROBLEM), `${at}: the whole problem is in the row's title`);
+        // a short fact is not capped: the good hub's "3 flows · 2 stations" is whole, and its name too
+        assert.equal(good.factCut, false, `${at}: a short fact is shown whole`);
+        assert.equal(good.nameCut, false);
+      }
+    }
+  },
+);
+
+test("in the well a long problem gives way before the hub's name does", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(theme);
+    const w = await page.ev<{
+      nameWidth: number;
+      nameCut: boolean;
+      statusCut: boolean;
+      ellipsis: string;
+      title: string;
+      well: number;
+    }>(`(() => {
+      const well = document.querySelector("#form-trouble .ws-well");
+      const nm = well.querySelector(".nm"), st = well.querySelector(".st");
+      return {
+        nameWidth: nm.getBoundingClientRect().width, nameCut: nm.scrollWidth > nm.clientWidth,
+        statusCut: st.scrollWidth > st.clientWidth, ellipsis: getComputedStyle(st).textOverflow,
+        title: st.title, well: well.getBoundingClientRect().width,
+      };
+    })()`);
+    assert.equal(w.nameCut, false, `${theme}: "long-rig" is shown whole (${w.nameWidth}px)`);
+    assert.equal(w.statusCut, true, `${theme}: the problem is cut`);
+    assert.equal(w.ellipsis, "ellipsis");
+    assert.equal(w.title, LONG_PROBLEM, `${theme}: the whole problem is the status's title`);
+    assert.ok(w.well <= 280.5, `${theme}: the well keeps its width (${w.well}px)`);
+  }
+});
