@@ -78,6 +78,9 @@ export function SignalPicker({
 }) {
   const [query, setQuery] = useState("");
   const rows = pickerRows(results, query);
+  // the id, unless the row already says it: as its name, or as its name under its groups
+  const more = ({ id, name, path }: ResultsSignal, leaf: string) =>
+    id === (name ?? leaf) || (id === (path ?? id) && (name ?? leaf) === leaf) ? "" : id;
   const size = (s: ResultsSignal, n?: number) => {
     if (n === undefined) return "";
     const each = s.shape?.length ? ` × ${s.shape.join(" × ")}` : "";
@@ -102,9 +105,14 @@ export function SignalPicker({
             </li>
           ) : (
             <li key={row.signal.id} style={{ paddingLeft: row.depth * 14 + 6 }}>
-              <button type="button" aria-pressed={value === row.signal.id} onClick={() => onPick(row.signal)}>
+              <button
+                type="button"
+                data-signal={row.signal.id}
+                aria-pressed={value === row.signal.id}
+                onClick={() => onPick(row.signal)}
+              >
                 <span className="name">{row.signal.name ?? row.name}</span>
-                <span className="id">{row.signal.id}</span>
+                <span className="id">{more(row.signal, row.name)}</span>
                 <span className="unit">{row.signal.unit ?? ""}</span>
                 <span className="size">{size(row.signal, row.rows)}</span>
               </button>
