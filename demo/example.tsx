@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import "../src/canvas/canvas.css";
+import { Banner } from "../src/feedback/Banner.tsx";
 import { ExampleBanner } from "../src/offers/ExampleBanner.tsx";
 import { WebPageBar } from "../src/offers/WebPageBar.tsx";
 import { ExampleOffer } from "../src/offers/ExampleOffer.tsx";
@@ -110,6 +111,21 @@ function Example() {
         <ExampleBanner name="02 Notebook" onCopy={() => {}} />
         <ExampleBanner name="Beam sizing" pkg="optimization 0.2.0" folder="~/work" onCopy={() => {}} />
         <WebPageBar path="site/index.html" onOpen={() => {}} />
+        <Banner
+          icon="trash"
+          keys={
+            <>
+              <Key size="sm">Restore</Key>
+              <Key size="sm">Save as…</Key>
+              <Key size="sm">Download copy</Key>
+            </>
+          }
+        >
+          Moved to the trash
+        </Banner>
+        <Banner float keys={<Key size="sm">Try now</Key>}>
+          No connection · You can keep typing
+        </Banner>
         <div>
           <Key size="sm" onClick={() => setOffer(true)}>
             Open LQR cart…
