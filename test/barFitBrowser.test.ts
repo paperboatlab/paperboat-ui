@@ -203,10 +203,10 @@ test("an icon-only key names itself in the kit's tooltip, never a native title",
   await hover(".bend > .key.sm");
   assert.equal(await tip(), "Check the modelCtrl Shift C");
   await hover(".ws-menu-key");
-  assert.equal(await tip(), "Hub: Lab notebook · switch, connect or close", "the menu's key names the hub");
+  assert.equal(await tip(), "Hub: Lab notebook · close", "the menu's key names the hub");
   assert.equal(
     await ev('document.querySelector(".ws-menu-key").getAttribute("aria-label")'),
-    "Hub: Lab notebook · switch, connect or close",
+    "Hub: Lab notebook · close",
     "and says what it does to a screen reader",
   );
   await hover(".ws-well");
@@ -373,7 +373,7 @@ test("wide again: the full bar, the titles back as they were, and Alt opens noth
     await ev(
       `[document.querySelector(".ws-well").getAttribute("aria-label"), document.querySelector(".ws-menu-key").getAttribute("title"), document.querySelector(".ws-well").getAttribute("title"), getComputedStyle(document.querySelector(".ws-pic")).display]`,
     ),
-    ["Files", "Hub: Lab notebook · switch, connect or close", "Files (Ctrl Shift E)", "none"],
+    ["Files", "Hub: Lab notebook · close", "Files (Ctrl Shift E)", "none"],
     "the control named and titled as before the fit, the name in view and no Files picture",
   );
   await key("Alt");

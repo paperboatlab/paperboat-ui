@@ -1,5 +1,6 @@
 // WorkspaceWell's forms. With onFiles the glyph's key opens the menu and the name shows and hides the files; without it
-// one control opens the menu. The menu's entries are the handlers the app gave: a shared hub's page gives only sign-out.
+// one control opens the menu. The menu's entries are the handlers the app gave: a shared hub's page gives only sign-out,
+// and the menu's key is named after what its menu holds.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -102,19 +103,19 @@ const CHEVRON = "<svg pb-icon chev>";
 const one = (button: string) => `<span class="ws-well-wrap">${button}</span>`;
 test("a well without onFiles is one control: the menu", async () => {
   for (const [workspace, glyph, name, title] of [
-    [HUB, MARK, "Furuta Lab", "Hub: Furuta Lab"],
+    [HUB, MARK, "Furuta Lab", "Hub: Furuta Lab · switch or close"],
     [
       FOLDER,
       '<span class="ws-glyph" style="color: var(--file-folder);"><svg pb-icon line></span>',
       "tank-level",
-      "Folder: tank-level",
+      "Folder: tank-level · switch, connect or close",
     ],
   ] as const) {
     const m = await mount({ workspace });
     assert.equal(
       outline(m.host.innerHTML),
       one(
-        `<button type="button" class="ws-well" aria-haspopup="menu" aria-expanded="false" title="${title} · switch, connect or close">${glyph}<span class="nm">${name}</span>${CHEVRON}</button>`,
+        `<button type="button" class="ws-well" aria-haspopup="menu" aria-expanded="false" title="${title}">${glyph}<span class="nm">${name}</span>${CHEVRON}</button>`,
       ),
     );
     await m.press(m.$(".ws-well"));
@@ -136,8 +137,8 @@ test("with onFiles, a hub's glyph opens the menu and its name shows and hides th
   assert.equal(key.textContent, "");
   assert.equal(attr(key, "aria-haspopup"), "menu");
   assert.equal(attr(key, "aria-expanded"), "false");
-  assert.equal(attr(key, "aria-label"), "Hub: Furuta Lab · switch, connect or close");
-  assert.equal(attr(key, "title"), "Hub: Furuta Lab · switch, connect or close");
+  assert.equal(attr(key, "aria-label"), "Hub: Furuta Lab · switch or close");
+  assert.equal(attr(key, "title"), "Hub: Furuta Lab · switch or close");
   assert.equal(key.hasAttribute("aria-keyshortcuts"), false);
   // the name: Files and its keys
   assert.equal(name.querySelector(".nm")!.textContent, "Furuta Lab");
@@ -249,23 +250,52 @@ test("a shared hub's page has the same two parts; its menu holds the head and Si
 test("an entry shows only with its handler, with a rule only between groups that show", async () => {
   const hubs = ["Switch hub", "Furuta Lab", "Pump Study"],
     folder = "Use a local folder instead…";
-  const cases: [Record<string, unknown>, string[]][] = [
-    [{}, [...hubs, "New hub…", "|", folder, "|", "Close hub"]],
-    [{ onSwitchHub: undefined }, ["New hub…", "|", folder, "|", "Close hub"]],
-    [{ onSwitchHub: undefined, onNewHub: undefined }, [folder, "|", "Close hub"]],
-    [{ onNewHub: undefined }, [...hubs, "|", folder, "|", "Close hub"]],
-    [{ onUseFolder: undefined }, [...hubs, "New hub…", "|", "Close hub"]],
-    [{ onClose: undefined }, [...hubs, "New hub…", "|", folder]],
-    [{ onSignOut: () => {} }, [...hubs, "New hub…", "|", folder, "|", "Close hub", "Sign out of shared hub"]],
-    [{ workspace: FOLDER, onClose: undefined }, ["Open folder…Ctrl Shift O", "Open recent", "|", "Connect to a hub…"]],
+  // the props, the menu's rows and the words its key's name ends with
+  const cases: [Record<string, unknown>, string[], string][] = [
+    [{}, [...hubs, "New hub…", "|", folder, "|", "Close hub"], "switch or close"],
+    [{ onSwitchHub: undefined }, ["New hub…", "|", folder, "|", "Close hub"], "switch or close"],
+    [{ onSwitchHub: undefined, onNewHub: undefined }, [folder, "|", "Close hub"], "switch or close"],
+    [{ onNewHub: undefined }, [...hubs, "|", folder, "|", "Close hub"], "switch or close"],
+    [{ onUseFolder: undefined }, [...hubs, "New hub…", "|", "Close hub"], "switch or close"],
+    [{ onClose: undefined }, [...hubs, "New hub…", "|", folder], "switch"],
+    [{ onSwitchHub: undefined, onNewHub: undefined, onUseFolder: undefined }, ["Close hub"], "close"],
+    [
+      { onSignOut: () => {} },
+      [...hubs, "New hub…", "|", folder, "|", "Close hub", "Sign out of shared hub"],
+      "switch, close or sign out",
+    ],
+    [{ ...NOTHING_LOCAL, onSignOut: () => {} }, ["Sign out of shared hub"], "sign out"],
+    [NOTHING_LOCAL, [], ""],
+    [
+      { workspace: FOLDER },
+      ["Open folder…Ctrl Shift O", "Open recent", "|", "Connect to a hub…", "|", "Close folder"],
+      "switch, connect or close",
+    ],
+    [
+      { workspace: FOLDER, onConnect: undefined },
+      ["Open folder…Ctrl Shift O", "Open recent", "|", "Close folder"],
+      "switch or close",
+    ],
+    [
+      { workspace: FOLDER, onClose: undefined },
+      ["Open folder…Ctrl Shift O", "Open recent", "|", "Connect to a hub…"],
+      "switch or connect",
+    ],
   ];
-  for (const [props, rows] of cases) {
+  for (const [props, rows, words] of cases) {
     const m = await mount({ onFiles: () => {}, ...props });
-    await m.press(m.$(".ws-menu-key"));
-    const shown = [...m.$<HTMLElement>("[role=menu]").children]
+    const key = m.$(".ws-menu-key"),
+      what = `${(props.workspace as typeof FOLDER | undefined)?.kind === "folder" ? "Folder: tank-level" : "Hub: Furuta Lab"}`,
+      named = words ? `${what} · ${words}` : what;
+    assert.equal(attr(key, "aria-label"), named);
+    assert.equal(attr(key, "title"), named);
+    await m.press(key);
+    const menu = m.$<HTMLElement>("[role=menu]");
+    assert.equal(menu.querySelector(".menu-head")!.textContent!.length > 0, true, "the menu names the workspace");
+    const shown = [...menu.children]
       .filter((c) => !c.classList.contains("menu-head"))
       .map((c) => (c.tagName === "HR" ? "|" : c.textContent));
-    assert.deepEqual(shown, rows, Object.keys(props).join(", "));
+    assert.deepEqual(shown, rows, named);
     await m.done();
   }
 });
@@ -347,7 +377,7 @@ test("while a hub opens the menu waits and the name says so; Files still works; 
   assert.equal(attr(name, "title"), "Couldn't open Pump Study: no such hub");
   assert.equal(attr(name, "aria-label"), "Files, couldn't open Pump Study");
   assert.equal(key.hasAttribute("aria-disabled"), false);
-  assert.equal(attr(key, "title"), "Hub: Furuta Lab · switch, connect or close");
+  assert.equal(attr(key, "title"), "Hub: Furuta Lab · switch or close");
   await m.press(key);
   assert.ok(m.host.querySelector("[role=menu]"), "the menu works after a failure");
   await m.done();
