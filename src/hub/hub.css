@@ -1,9 +1,9 @@
-/* The hub (agent-docs/rebrand/apps/hub): connect dialog, Settings pane, file picker. */
+/* The hub (agent-docs/rebrand/apps/hub): Settings pane, file picker. */
 .hub-mark { color: var(--text); flex: none; }  /* a hub's glyph is ink: black in light, white in dark */
 .app-malachite { --accent: var(--green-600); display: inline-flex; }
 [data-theme="dark"] .app-malachite { --accent: var(--green-300); }
 
-/* a hub to pick: the connect dialog and the picker's first step */
+/* a hub to pick: the picker's first step */
 .hub-picks { display: flex; flex-direction: column; gap: 4px; }
 .hub-pick {
   all: unset; box-sizing: border-box; display: grid; grid-template-columns: 22px minmax(0, 1fr) fit-content(45%) auto; gap: 10px;

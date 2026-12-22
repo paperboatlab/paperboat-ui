@@ -1,5 +1,5 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
-// (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
+// (?show=ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
 // well's forms: ?files makes the name Files and the glyph the menu's key, ?ws=hub&guest is a shared hub's page in a
 // browser).
 import { StrictMode, useState } from "react";
@@ -11,7 +11,6 @@ import { useShortcuts } from "../src/commands/commands.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import type { FileEntry } from "../src/files/index.ts";
 import {
-  ConnectHub,
   HubButton,
   HubHead,
   HubOverview,
@@ -56,14 +55,13 @@ if (q.has("shell"))
   };
 const HOME = "/home/me";
 const HUBS: Hub[] = [
-  { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab", holds: "3 flows · 2 stations" },
+  { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" },
   {
     id: "2",
     name: "pump-rig",
     place: "google-drive",
     path: "My Drive/Paperboat/pump-rig",
     sync: { state: "syncing", text: "syncing 3 files" },
-    holds: "1 flow · 1 station",
   },
   { id: "3", name: "old-rig", place: "local", path: "~/hubs/old-rig", missing: true },
   // listed but not usable, with the folder there: no hub settings, and a hub.toml that can't be read
@@ -245,13 +243,8 @@ function Demo() {
       if (e.kind !== "file") setWs(e.kind === "hub" ? inHub(HUBS[0]) : FOLDER);
       setFile(e.kind === "file");
     });
-  const switchHub = (id: string) => {
-    const h = HUBS.find((x) => x.id === id)!;
-    opened({ name: h.name, hub: id }, () => {
-      setWs(inHub(h));
-      setShow("");
-    });
-  };
+  // an app asks the Launcher for its Hubs window (hubsWindow); the demo has no Launcher
+  const showHubs = () => say("the Launcher's Hubs window");
   const recent = recentMenu(recentFor(RECENT, "simplicial", { hubs }), open, () => say("clear recent"));
   const openFile = () => setShow(ws?.kind === "hub" ? "open" : hubs ? "ask" : "path");
   const commands = fileMenu({
@@ -267,7 +260,7 @@ function Demo() {
     },
     onOpenFile: openFile,
     onOpenFolder: () => setShow(hubOnly ? "nothub" : "path"),
-    onConnect: () => setShow("connect"),
+    onConnect: showHubs,
     onSave: () => say("save"),
     onSaveAs: () => setShow(ws?.kind === "hub" ? "save" : ""),
     onCloseFile: () => setShow("unsaved"),
@@ -304,7 +297,7 @@ function Demo() {
           />
         )}
         <span style={{ marginLeft: "auto", font: "12px var(--font-mono)", color: "var(--text-muted)" }}>{said}</span>
-        {["overview", "open", "save", "connect", "ask", "nothub", "path"].map((s) => (
+        {["overview", "open", "save", "ask", "nothub", "path"].map((s) => (
           <button key={s} className="key sm" onClick={() => setShow(s)}>
             {s}
           </button>
@@ -330,7 +323,7 @@ function Demo() {
               onOpenFolder={() => setShow(hubOnly ? "nothub" : "path")}
               onOpenFile={openFile}
               onNew={() => say("new flow")}
-              onConnect={() => setShow("connect")}
+              onConnect={showHubs}
               onNewHub={() => say("new hub")}
               onRecent={open}
               onDrop={() => say("dropped")}
@@ -355,24 +348,13 @@ function Demo() {
           )}
         </div>
       </main>
-      {show === "connect" && (
-        <ConnectHub
-          app="Simplicial"
-          hubOnly={hubOnly}
-          hubs={HUBS}
-          opening={opener.opening}
-          onConnect={switchHub}
-          onNew={() => say("new hub")}
-          onClose={() => setShow("")}
-        />
-      )}
       {show === "ask" && (
         <AskOpen
           what="a flow or a station"
           types={["psf", "pst"]}
           hubs={HUBS.length}
           onLocal={() => setShow("path")}
-          onConnect={() => setShow("connect")}
+          onConnect={showHubs}
           onClose={() => setShow("")}
         />
       )}
@@ -415,7 +397,7 @@ function Demo() {
             setWs(inHub(HUBS[0]));
             setShow("");
           }}
-          onOpenHub={() => setShow("connect")}
+          onOpenHub={showHubs}
           onClose={() => setShow("")}
         />
       )}

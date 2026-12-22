@@ -25,7 +25,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/workspace-wel
 await build({
   stdin: {
     contents:
-      'export { WorkspaceWell } from "./src/workspace/Workspace.tsx"; export { ConnectHub, HubMark } from "./src/hub/Hub.tsx";',
+      'export { WorkspaceWell } from "./src/workspace/Workspace.tsx"; export { HubMark } from "./src/hub/Hub.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "tsx",
   },
@@ -37,7 +37,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { WorkspaceWell, ConnectHub, HubMark } = await import(pathToFileURL(out).href);
+const { WorkspaceWell, HubMark } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -443,7 +443,7 @@ const drawn = (svg: Element | null, name: IconName) => {
   return !!svg && svg.getAttribute("viewBox") === ICONS[name][0] && svg.innerHTML === probe.innerHTML;
 };
 
-test("a hub is drawn with the hub glyph, a cloud hub with its cloud, and Malachite's mark stays Malachite's", async () => {
+test("a hub is drawn with the hub glyph, and Malachite's mark stays Malachite's", async () => {
   const host = document.getElementById("r")!;
   const root = createRoot(host);
   await act(async () => root.render(h(HubMark, { size: 16 })));
@@ -463,33 +463,6 @@ test("a hub is drawn with the hub glyph, a cloud hub with its cloud, and Malachi
   );
   assert.ok(drawn(host.querySelector(".ws-well .hub-mark"), "hub"), "a hub's well draws the hub glyph");
 
-  await act(async () =>
-    root.render(
-      h(ConnectHub, {
-        app: "Simplicial",
-        hubs: [
-          { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" },
-          {
-            id: "2",
-            name: "lab-cluster",
-            place: "remote",
-            path: "hub.example.org:4100",
-            address: "hub.example.org:4100",
-          },
-          { id: "3", name: "pump-rig", place: "google-drive", path: "My Drive/Paperboat/pump-rig" },
-        ],
-        onConnect() {},
-        onNew() {},
-        onClose() {},
-      }),
-    ),
-  );
-  const rows = [...document.querySelectorAll(".hub-pick")].map((r) => r.querySelector("svg"));
-  assert.deepEqual(
-    rows.slice(0, 3).map((svg) => (["hub", "cloud"] as const).find((n) => drawn(svg, n)) ?? "?"),
-    ["hub", "hub", "cloud"],
-    "local and remote hubs the hub glyph, a cloud hub the cloud",
-  );
   await act(async () => root.unmount());
 });
 

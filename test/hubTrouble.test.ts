@@ -1,6 +1,6 @@
 // A hub that is listed but cannot be used (`paperboat hub list --json`: `missing` with `notHub` for a folder that is there
 // and has no .paperboat/hub.toml, or with `problem` for a hub.toml that cannot be read; `missing` alone is a folder that
-// is gone): the Hub model, the bar's well, the Connect to a hub rows and the Hub pill each say which, in the same words.
+// is gone): the Hub model, the bar's well and the Hub pill each say which, in the same words.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -25,7 +25,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/hub-trouble-t
 await build({
   stdin: {
     contents:
-      'export { ConnectHub, HubButton, hubTrouble, MISSING_FOLDER, NOT_A_HUB } from "./src/hub/index.ts"; export { WorkspaceWell } from "./src/workspace/index.ts";',
+      'export { HubButton, hubTrouble, MISSING_FOLDER, NOT_A_HUB } from "./src/hub/index.ts"; export { WorkspaceWell } from "./src/workspace/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -39,7 +39,7 @@ await build({
   loader: { ".css": "empty", ".webp": "file" },
 });
 const kit = await import(pathToFileURL(out).href);
-const { ConnectHub, HubButton, WorkspaceWell } = kit;
+const { HubButton, WorkspaceWell } = kit;
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -112,38 +112,6 @@ test("the Hub pill says it isn't a hub, or the problem, and the folder is gone o
   // the app's `missing` override on a hub that carries nothing: the folder is gone
   const m = await mount(h(HubButton, { hub: hub(), missing: true }));
   assert.equal(m.host.querySelector(".pb-hub-pill-status.is-missing")?.textContent, MISSING_FOLDER);
-  await m.done();
-});
-
-test("the Connect to a hub rows say it isn't a hub, or the problem, and can't be picked; a gone folder is as it was", async () => {
-  const picked: string[] = [];
-  const m = await mount(
-    h(ConnectHub, {
-      app: "Simplicial",
-      hubs: [
-        hub({ id: "ok", name: "pump-rig", holds: "3 flows" }),
-        { ...GONE, id: "gone", name: "old-rig" },
-        { ...NOT_HUB, id: "nh", name: "plain-folder" },
-        { ...BROKEN, id: "bad", name: "broken-rig" },
-      ],
-      onConnect: (id: string) => picked.push(id),
-      onNew() {},
-      onClose() {},
-    }),
-  );
-  const rows = [...document.querySelectorAll<HTMLButtonElement>(".hub-pick")];
-  const row = (name: string) => rows.find((r) => r.querySelector("b")?.textContent === name)!;
-  assert.equal(row("pump-rig").querySelector("em")?.textContent, "3 flows");
-  assert.equal(row("pump-rig").disabled, false);
-  for (const [name, words] of [
-    ["old-rig", MISSING_FOLDER],
-    ["plain-folder", NOT_A_HUB],
-    ["broken-rig", WHY],
-  ]) {
-    assert.equal(row(name).querySelector("em")?.textContent, words, name);
-    assert.ok(row(name).querySelector("em")?.classList.contains("bad"), `${name}: in the danger colour`);
-    assert.equal(row(name).disabled, true, `${name}: not offered`);
-  }
   await m.done();
 });
 

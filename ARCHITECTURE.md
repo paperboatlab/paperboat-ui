@@ -35,7 +35,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/workspace` | `src/workspace/` | The one-file workflow: Start page, File menu, workspace well, settings file, the app's server connection, `ServerGone`. |
 | `/preview` | `src/preview/` | The floating preview of another app's file, for an app that isn't made to show text: `useFilePreview` (the click's way, the window's keys and focus), the window and what it shows, `OpenInKey`; its rules in `filePreviewModel.ts`. |
 | `/morph` | `src/workspace/morph.ts` | Opening a file another app owns, or a `.pbr` in the app that wrote it (`resultsOwner`): this window becomes that app. |
-| `/hub` | `src/hub/` | Connect to a hub, its Settings pane, the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). |
+| `/hub` | `src/hub/` | A page's own hub window, the Settings pane, the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). |
 | `/packages` | `src/packages/` | The package panel and window, the Packages page's parts, what a file needs, Make a package. |
 | `/toolkits` | `src/toolkits/` | Toolkits and their blocks, as lists and cards. |
 | `/webparts` | `src/webparts/index.ts` | Loads the UI that installed toolkits bring into an app's page. |
