@@ -24,7 +24,7 @@ import {
 } from "./hubModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
-/** A hub's glyph (the registry's `hub`: a hub, in every app), in Malachite's file colour. */
+/** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
 export function HubMark({ size = 16 }: { size?: number }) {
   return <Icon name="hub" size={size} className="hub-mark" />;
 }

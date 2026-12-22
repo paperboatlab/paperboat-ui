@@ -1,5 +1,5 @@
 /* The hub (agent-docs/rebrand/apps/hub): connect dialog, Settings pane, file picker. */
-.hub-mark { color: var(--file-malachite); flex: none; }
+.hub-mark { color: var(--text); flex: none; }  /* a hub's glyph is ink: black in light, white in dark */
 .app-malachite { --accent: var(--green-600); display: inline-flex; }
 [data-theme="dark"] .app-malachite { --accent: var(--green-300); }
 
@@ -123,7 +123,7 @@
 .pb-hub-pill:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pb-hub-pill:active { background: var(--surface-sunken); }
 .pb-hub-pill.is-disconnected { color: var(--text-muted); }
-.pb-hub-pill-icon { flex: none; color: var(--text-muted); }
+.pb-hub-pill-icon { flex: none; color: var(--text); }
 .pb-hub-pill-connect { font-weight: 500; }
 /* In a slot too narrow for the pill, the address gives way first (it has no size of its own, only what is left),
    then the name with an ellipsis, with the words of a missing folder; the place and a status never. The whole name

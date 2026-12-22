@@ -272,8 +272,8 @@ export function Start({
 }
 
 /**
- * The bar's workspace well, after the menu bar: a folder (its icon, name, chevron) or a hub (Malachite's
- * mark). Its menu opens, switches, connects and closes; closing goes back to Start. No Disconnect: Close hub
+ * The bar's workspace well, after the menu bar: a folder (its icon, name, chevron) or a hub (the hub glyph). Its menu
+ * opens, switches, connects and closes; closing goes back to Start. No Disconnect: Close hub
  * and Use a local folder instead… replace it. Reveal shows only in a Paperboat window (`shell()`). With `onFiles`, its
  * glyph is a key of its own, Files (Ctrl Shift E): the app's Files panel shown and focused, or the HubFiles flyout
  * (paperboat-ui#129).
@@ -302,7 +302,8 @@ export function WorkspaceWell({
   barFold?: number;
   /** The well's glyph as its own key, Files: show (and focus) the workspace's files. */
   onFiles?: () => void;
-  /** One guest control: the hub mark and name together open the current hub's files. */
+  /** One guest control (a shared session): the hub glyph and name together open the current hub's files. The Files key
+   *  (`onFiles`) is left out then, and the well stands alone, rounded at both ends. */
   onHubFiles?: () => void;
   /** The files it shows are open now (a flyout): the key says so. */
   filesOpen?: boolean;
@@ -415,7 +416,7 @@ export function WorkspaceWell({
       <button
         ref={trigger}
         type="button"
-        className={`ws-well${onFiles ? " split" : ""}${st?.bad || opening?.error ? " bad" : ""}`}
+        className={`ws-well${st?.bad || opening?.error ? " bad" : ""}`}
         aria-haspopup={inHub && onHubFiles ? undefined : "menu"}
         aria-expanded={inHub && onHubFiles ? filesOpen : open}
         aria-label={inHub && onHubFiles ? "Files" : undefined}
