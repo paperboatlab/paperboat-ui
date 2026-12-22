@@ -1,7 +1,8 @@
 // The bar's workspace well in headless Chromium, in every form the apps draw it: whichever parts of it are present, its
 // first part is rounded on the left and its last on the right, with no app CSS. The shared session's form (a hub with
-// both onFiles and onHubFiles: the Files key is left out, the hub's glyph and name are one control) used to keep the
-// split well's square left end. The Hub pill, one rounded button, is checked in each of its states too.
+// both onFiles and onHubFiles: the hub's glyph and name are one control) used to keep the split well's square left end.
+// Then the two parts' looks and keys (with onFiles the glyph's key opens the menu and the name is Files), which the
+// shared control doesn't take. The Hub pill, one rounded button, is checked in each of its states too.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { ICONS } from "../src/icons/iconSet.ts";
@@ -20,10 +21,10 @@ after(() => page?.close());
 type Part = { cls: string; radii: [number, number, number, number] }; // top-left, top-right, bottom-right, bottom-left
 type Form = { parts: Part[]; chevron: boolean; glyph: string | null; md: number };
 
-// the parts of the well in a form (the Files key, then the well), their four corners in px, and the md radius
+// the parts of the well in a form (the menu's key, then the well), their four corners in px, and the md radius
 const probe = (id: string) => `(() => {
   const bar = document.querySelector("#form-${id}");
-  const parts = [...bar.querySelectorAll(".ws-files, .ws-well, .pb-hub-pill")];
+  const parts = [...bar.querySelectorAll(".ws-menu-key, .ws-well, .pb-hub-pill")];
   const px = (el, side) => parseFloat(getComputedStyle(el)["border" + side + "Radius"]);
   const md = document.createElement("i");
   md.style.borderRadius = "var(--radius-md)"; bar.append(md);
@@ -49,7 +50,9 @@ const WELLS: [string, number][] = [
   ["hub-alone", 1],
   ["folder-files", 2],
   ["hub-files", 2],
+  ["hub-open", 2],
   ["shared", 1],
+  ["shared-open", 1],
 ];
 
 test(
@@ -75,7 +78,7 @@ test(
           `${theme} ${id}: the last part is rounded on the right (${last})`,
         );
         if (count === 2) {
-          // the Files key and the well meet with a straight edge
+          // the menu's key and the name meet with a straight edge
           assert.deepEqual(
             [f.parts[0].radii[1], f.parts[0].radii[2]],
             [0, 0],
@@ -95,7 +98,7 @@ test(
 test("the shared session's well is one control with the hub glyph, not Malachite's mark", options, async () => {
   await open("light");
   const f = await page.ev<Form>(probe("shared"));
-  assert.equal(f.parts.length, 1, "no Files key: one part");
+  assert.equal(f.parts.length, 1, "one part");
   assert.equal(f.chevron, false, "and no chevron: it opens the files, not a menu");
   const probeSvg = (name: "hub" | "mark-malachite") => {
     return page.ev<boolean>(`(() => {
@@ -106,6 +109,95 @@ test("the shared session's well is one control with the hub glyph, not Malachite
   };
   assert.equal(await probeSvg("hub"), true, "the glyph is the registry's hub");
   assert.equal(await probeSvg("mark-malachite"), false, "not the Malachite mark");
+});
+
+type Look = { color: string; background: string; shadow: string };
+const look = (selector: string) =>
+  page.ev<Look>(`(() => {
+    const s = getComputedStyle(document.querySelector(${JSON.stringify(selector)}));
+    return { color: s.color, background: s.backgroundColor, shadow: s.boxShadow };
+  })()`);
+const middle = (selector: string) =>
+  page.ev<{ x: number; y: number }>(`(() => {
+    const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+const pointAt = async (selector: string) => {
+  const c = await middle(selector);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y, pointerType: "mouse" });
+  await page.settle();
+};
+
+test(
+  "open files press the name, an open menu rings the glyph's key; the shared control takes neither",
+  options,
+  async () => {
+    for (const theme of ["light", "dark"]) {
+      await open(theme);
+      const key = "#form-hub-files .ws-menu-key",
+        name = "#form-hub-files .ws-well";
+      const idle = { key: await look(key), name: await look(name) };
+      const pressed = await look("#form-hub-open .ws-well");
+      assert.notEqual(pressed.background, idle.name.background, `${theme}: open files fill the name's part`);
+      assert.notEqual(pressed.color, idle.name.color, `${theme}: in the accent's text`);
+      assert.equal(pressed.shadow, idle.name.shadow, `${theme}: with no ring round it`);
+      assert.deepEqual(await look("#form-hub-open .ws-menu-key"), idle.key, `${theme}: the glyph's key as it was`);
+      // the pointer over either part tints it
+      await pointAt(name);
+      assert.notEqual((await look(name)).background, idle.name.background, `${theme}: the name under the pointer`);
+      await pointAt(key);
+      assert.notEqual((await look(key)).background, idle.key.background, `${theme}: the key under the pointer`);
+      // the menu open: the ring round its key, the chevron turned
+      const c = await middle(key);
+      await page.click(c.x, c.y);
+      await page.until('!!document.querySelector("#form-hub-files [role=menu]")');
+      await page.settle();
+      assert.notEqual((await look(key)).shadow, idle.key.shadow, `${theme}: a ring while the menu is open`);
+      assert.notEqual(
+        await page.ev(`getComputedStyle(document.querySelector("${key} .chev")).transform`),
+        "none",
+        `${theme}: the chevron turned`,
+      );
+      await page.key("Escape");
+      // the one control: its look under the pointer and with the files open is the single well's
+      const shared = await look("#form-shared .ws-well");
+      await pointAt("#form-shared .ws-well");
+      assert.deepEqual(await look("#form-shared .ws-well"), shared, `${theme}: no tint under the pointer`);
+      const open_ = await look("#form-shared-open .ws-well");
+      assert.equal(open_.color, shared.color, `${theme}: open files keep its ink`);
+      assert.equal(open_.background, shared.background, `${theme}: and its ground, with the ring`);
+      assert.notEqual(open_.shadow, shared.shadow);
+    }
+  },
+);
+
+test("by keyboard: the key then the name; the menu follows its key and Escape returns there", options, async () => {
+  await open("light");
+  const active = () =>
+    page.ev<string>(
+      `[document.activeElement.closest("header")?.id, document.activeElement.className.split(" ")[0]].join(" ")`,
+    );
+  const menus = () => page.ev<number>('document.querySelectorAll("#form-hub-files [role=menu]").length');
+  const focusKey = () => page.ev('document.querySelector("#form-hub-files .ws-menu-key").focus()');
+  await focusKey();
+  await page.key("Tab");
+  assert.equal(await active(), "form-hub-files ws-well", "Tab from the glyph's key: the name");
+  await page.ev("window.ran.length = 0");
+  await page.key("Enter");
+  await page.key(" ");
+  assert.deepEqual(await page.ev("window.ran"), ["files", "files"], "Enter and Space on the name: Files");
+  assert.equal(await menus(), 0, "and no menu");
+  for (const press of ["Enter", " "]) {
+    await focusKey();
+    await page.key(press);
+    assert.equal(await page.until('!!document.querySelector("#form-hub-files [role=menu]")'), true, `${press} opens`);
+    await page.key("Tab");
+    assert.equal(await active(), "form-hub-files menu-item", "Tab from the key goes into its menu");
+    await page.key("Escape");
+    await page.until('!document.querySelector("#form-hub-files [role=menu]")');
+    assert.equal(await active(), "form-hub-files ws-menu-key", "Escape: back on the key");
+  }
+  assert.deepEqual(await page.ev("window.ran"), ["files", "files"], "the menu's key showed no files");
 });
 
 test("the Hub pill is rounded at all four corners in each of its states", options, async () => {

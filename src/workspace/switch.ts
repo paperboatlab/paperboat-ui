@@ -1,5 +1,5 @@
-// The hub's files and its other apps, from any app (paperboat-ui#129, mockup morph-back "Decided"): the well's Files
-// key and Show files (Ctrl Shift E), and Switch app… (Alt A): this workspace's running apps (the Launcher's
+// The hub's files and its other apps, from any app (paperboat-ui#129, mockup morph-back "Decided"): the well's name and
+// Show files (Ctrl Shift E), and Switch app… (Alt A): this workspace's running apps (the Launcher's
 // sessions, `paperboat session list --json`) and its recent files (the store every app shares). Pure: the app draws
 // them with WorkspaceWell's `onFiles`, HubFiles and AppSwitcher.
 import type { Chord, Command } from "../commands/commands.ts";
@@ -14,7 +14,7 @@ export type SwitchItem =
   | { kind: "app"; app: string; url: string; file?: string }
   | { kind: "file"; path: string; app?: string };
 
-/** Show files: the well's Files key, the hub tree. Ctrl Shift E is free in every app (agent-docs shortcuts.toml). */
+/** Show files: the well's name, the hub tree. Ctrl Shift E is free in every app (agent-docs shortcuts.toml). */
 export const FILES_CHORD: Chord = { key: "e", ctrl: true, shift: true };
 /** Switch app…: Ctrl Tab is the browser's and the editors', so Alt A (agent-docs shortcuts.toml). */
 export const SWITCH_CHORD: Chord = { key: "a", alt: true };

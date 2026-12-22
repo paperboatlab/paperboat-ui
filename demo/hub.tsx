@@ -1,6 +1,7 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
 // (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
-// well's forms: ?files adds the Files key, ?ws=hub&guest is a shared session's one control).
+// well's forms: ?files makes the name Files and the glyph the menu's key, ?ws=hub&guest is a shared session's one
+// control).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";

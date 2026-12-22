@@ -67,30 +67,46 @@
 }
 .ws-well.bad .st { color: var(--danger-text); }
 .ws-well[aria-disabled="true"] { cursor: default; max-width: 360px; }
-.ws-well .chev { margin-left: auto; flex: none; color: var(--text-muted); transition: transform var(--motion); }
-.ws-well[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.ws-well[aria-busy="true"] { max-width: 360px; }
+.ws-well .chev, .ws-menu-key .chev { flex: none; color: var(--text-muted); transition: transform var(--motion); }
+.ws-well .chev { margin-left: auto; }
+.ws-well[aria-expanded="true"] .chev, .ws-menu-key[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .ws-menu { position: absolute; left: 0; top: calc(100% + 6px); width: 300px; }
-/* the well's glyph as its own key, Files (paperboat-ui#129): the name and chevron stay the menu */
-.ws-well-wrap:has(> .ws-files) { gap: 1px; }
-.ws-files {
-  all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 30px;
-  background: var(--surface-well); box-shadow: var(--well-shadow); border-radius: var(--radius-md) 0 0 var(--radius-md);
-  color: var(--text-muted); cursor: pointer;
+/* with onFiles the well is two parts (paperboat-ui#129): the glyph and chevron open the menu, the name is Files */
+.ws-well-wrap:has(> .ws-menu-key) { gap: 1px; }
+.ws-menu-key {
+  all: unset; box-sizing: border-box; display: inline-flex; flex: none; align-items: center; justify-content: center;
+  gap: 3px; height: 30px; padding: 0 7px; background: var(--surface-well); box-shadow: var(--well-shadow);
+  border-radius: var(--radius-md) 0 0 var(--radius-md); cursor: pointer;
 }
-.ws-files:hover { color: var(--text); background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface-well)); }
-.ws-files:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
-/* the well after the Files key is the pair's right part: straight on its left. Alone (no key: a well without onFiles, or
-   a shared session's one control, where the key is left out) it is rounded on both sides, so each end of whatever is
-   there is rounded with no help from the app */
-.ws-files + .ws-well { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
-.ws-files ~ .ws-menu { left: 33px; }
+.ws-menu-key:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ws-menu-key[aria-disabled="true"] { cursor: default; }
+.ws-menu-key:hover:not([aria-disabled="true"]), .ws-menu-key ~ .ws-well:hover {
+  background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface-well));
+}
+.ws-menu-key[aria-expanded="true"] { box-shadow: var(--well-shadow), 0 0 0 1px var(--line-strong); }
+/* the name after the menu's key is the pair's right part: straight on its left, and pressed while Files is open. Alone
+   (no key: a well without onFiles, or a shared session's one control) the well is rounded on both sides, so each end of
+   whatever is there is rounded with no help from the app */
+.ws-menu-key ~ .ws-well { min-width: 103px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.ws-menu-key ~ .ws-well[aria-expanded="true"] {
+  box-shadow: var(--well-shadow); color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well));
+}
+.ws-pic { display: none; }
 /* folded (its barFold, useBarFit): the well gives up its width, down to 72 px, its name ending in an ellipsis */
 .win > .bar > .ws-well-wrap[data-bar-folded] { flex: 0 1 auto; min-width: 72px; }
 .win > .bar > .ws-well-wrap[data-bar-folded] .ws-well { min-width: 0; flex: 1 1 auto; }
-/* in a bar fitted to a narrow window (useBarFit): the well shows its glyph and its chevron, its name in the tooltip */
+.win > .bar > .ws-well-wrap[data-bar-folded] .ws-menu-key ~ .ws-well { padding: 0 6px; }
+/* in a bar fitted to a narrow window (useBarFit): the well shows its glyph and chevron, and Files a folder; the name is
+   in the tooltip */
 .win > .bar[data-fit~="icons"] .ws-well :is(.nm, .st) { display: none; }
 .win > .bar[data-fit~="icons"] .ws-well { min-width: 0; gap: 4px; padding: 0 8px; }
+.win > .bar[data-fit~="icons"] .ws-pic { display: revert; }
+/* two small parts there, so every key of a bar still fits at 480 px */
+.win > .bar[data-fit~="icons"] .ws-menu-key { gap: 1px; padding: 0 4px; }
+.win > .bar[data-fit~="icons"] .ws-menu-key .chev { width: 12px; height: 12px; }
+.win > .bar[data-fit~="icons"] .ws-menu-key ~ .ws-well { padding: 0 5px; }
 
 /* the workspace's files over the bay (HubFiles), for an app without a Files panel */
 .bay:has(> .hub-fly) { position: relative; }
