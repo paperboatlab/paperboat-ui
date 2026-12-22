@@ -553,7 +553,7 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       <canvas
         ref={canvas}
         role="img"
-        aria-label={`${ariaLabel}: ${nodes.length} notes, ${prepared.length} links`}
+        aria-label={`${ariaLabel}: ${nodes.length} note${nodes.length === 1 ? "" : "s"}, ${prepared.length} link${prepared.length === 1 ? "" : "s"}`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
