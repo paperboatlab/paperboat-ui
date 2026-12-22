@@ -1,5 +1,6 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
-// (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark).
+// (?show=connect|ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
+// well's forms: ?files adds the Files key, ?ws=hub&guest is a shared session's one control).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -184,6 +185,8 @@ function Demo() {
     q.get("ws") === "hub" ? inHub(HUBS[0]) : q.get("ws") === "folder" || hubOnly ? FOLDER : null,
   );
   const [file, setFile] = useState(!!ws);
+  const guest = q.has("guest"),
+    files = q.has("files") || guest;
   const [show, setShow] = useState(q.get("show") ?? "");
   const [vals, setVals] = useState<HubSettingsValues>({
     author: "lab",
@@ -273,6 +276,8 @@ function Demo() {
             onOpenFolder={() => setShow("path")}
             onConnect={() => setShow("connect")}
             onClose={() => setShow("unsaved-ws")}
+            onFiles={files ? () => say("files") : undefined}
+            onHubFiles={guest && ws.kind === "hub" ? () => say("files") : undefined}
             opening={opener.opening}
             onSwitchHub={switchHub}
             onNewHub={() => say("new hub")}

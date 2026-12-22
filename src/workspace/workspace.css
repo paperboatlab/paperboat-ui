@@ -76,7 +76,10 @@
 .ws-files:hover { color: var(--text); background: color-mix(in srgb, var(--surface-raised) 50%, var(--surface-well)); }
 .ws-files:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ws-files[aria-expanded="true"] { color: var(--accent-text); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-well)); }
-.ws-well.split { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+/* the well after the Files key is the pair's right part: straight on its left. Alone (no key: a well without onFiles, or
+   a shared session's one control, where the key is left out) it is rounded on both sides, so each end of whatever is
+   there is rounded with no help from the app */
+.ws-files + .ws-well { min-width: 118px; border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .ws-files ~ .ws-menu { left: 33px; }
 /* folded (its barFold, useBarFit): the well gives up its width, down to 72 px, its name ending in an ellipsis */
 .win > .bar > .ws-well-wrap[data-bar-folded] { flex: 0 1 auto; min-width: 72px; }
