@@ -4,6 +4,7 @@
 export { ConnectHub, HubMark, HubSettings, OpenFile, PickRow, SaveFile, type HubSettingsValues } from "./Hub.tsx";
 export { HubButton, type HubButtonProps } from "./HubButton.tsx";
 export { HubHead, HubStats, type HubHeadProps, type HubHolds } from "./HubView.tsx";
+export { HubWindow, type HubData, type HubWindowProps } from "./HubWindow.tsx";
 export {
   HubFileTypes,
   HubOverview,
