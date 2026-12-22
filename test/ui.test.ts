@@ -23,6 +23,7 @@ const STYLES = [
   "hub/hub.css",
   "annotate/annotate.css",
   "reader/reader.css",
+  "editor/peers.css",
 ];
 const css = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
 

@@ -34,6 +34,10 @@
       "types": "./src/editor/index.ts",
       "default": "./src/editor/index.ts"
     },
+    "./editor/peers": {
+      "types": "./src/editor/peers.ts",
+      "default": "./src/editor/peers.ts"
+    },
     "./files": {
       "types": "./src/files/index.ts",
       "default": "./src/files/index.ts"
@@ -184,6 +188,7 @@
     "docs:export": "node scripts/docs-export.ts"
   },
   "peerDependencies": {
+    "@paperboatlab/collab": "*",
     "@xyflow/react": "^12.12.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -214,8 +219,14 @@
     "three": "^0.187.0",
     "uplot": "^1.6.32"
   },
+  "peerDependenciesMeta": {
+    "@paperboatlab/collab": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@paperboatlab/collab": "github:paperboatlab/paperboat-collab#30fe1a38bad2730b961e0c10b0d4a7293452199f",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
