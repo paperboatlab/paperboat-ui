@@ -14,6 +14,10 @@
 // stay mounted, each with its own body and head extras, so scroll, what is typed, what is folded and a run's plots are
 // kept; the ones off are inert and not drawn (panelShown.ts). The width and whether the panel is open are the panel's.
 // The focus in a content that goes off goes to the panel.
+// A bottom panel given a `foot` draws its head as a strip at the foot of its card, under the body: the head's start at the
+// left end, `foot` (a Notch) between, the hide key at the right end, the same strip when hidden. The strip comes first in
+// the DOM, so Tab goes its start, the foot, the hide key, then the body; hiding the panel leaves the focus in the foot.
+// A Notch there avoids `.pb-foot-start` and `.pb-foot-end`.
 import {
   useEffect,
   useLayoutEffect,
@@ -66,6 +70,9 @@ type Frame = {
   showName?: boolean;
   /** A panel that can hide toward its edge. */
   side?: "left" | "right" | "bottom";
+  /** A bottom panel's strip at its foot instead of a head at its top, this standing in the strip's middle: a Notch in
+   *  the bay's edge (which `avoid`s `.pb-foot-start` and `.pb-foot-end`), or false for now. */
+  foot?: ReactNode;
   hidden?: boolean;
   /** A hidden left or right panel shown over the main view (usePanelFit's `overlay`): onHidden(true) folds it again. */
   overlay?: boolean;
@@ -97,6 +104,7 @@ export function Panel({
   showName = true,
   count: ownCount,
   side,
+  foot,
   hidden = false,
   overlay = false,
   onFold,
@@ -254,8 +262,11 @@ export function Panel({
   const moved = useRef<HTMLElement | null>(null); // where it went when the panel hid
   const wasHidden = useRef(hidden);
   // what the focus leaves as the panel hides: all of it, its slim bar being the show key; a bottom panel's head too
-  // (paperboat-ui#442), except after its own hide key, which stays to show it again
-  const goes = (n: Node | null) => !!n && !!box.current?.contains(n);
+  // (paperboat-ui#442), except after its own hide key, which stays to show it again. A foot's part is not the panel's: the
+  // focus stays in it
+  const footed = side === "bottom" && foot !== undefined;
+  const footPart = useRef<HTMLSpanElement>(null);
+  const goes = (n: Node | null) => !!n && !!box.current?.contains(n) && !footPart.current?.contains(n);
   useEffect(() => {
     const was = wasHidden.current;
     wasHidden.current = hidden;
@@ -312,37 +323,53 @@ export function Panel({
     to.dataset.pbHeld = "";
     to.focus({ preventScroll: true });
   });
+  const named = showName && <b>{name}</b>;
+  const extras = contents ? (
+    contents.map((c) => (
+      <span key={c.id} className="pb-panel-head" data-pb-content={c.id} hidden={c !== on}>
+        <PanelShown shown={c === on}>{headOf(c.head, c.count, c.tools)}</PanelShown>
+      </span>
+    ))
+  ) : (
+    <>{headOf(head, count, tools)}</>
+  );
+  const hideKey = side && onHidden && (
+    <button
+      type="button"
+      className="hide-key"
+      aria-label={`${hidden && !over ? "Show" : "Hide"} ${name}`}
+      title={`${hidden && !over ? "Show" : "Hide"} ${name}`}
+      onClick={() => {
+        pressed.current = true;
+        onHidden(over ? true : !hidden);
+      }}
+      onBlur={() => {
+        pressed.current = false;
+      }}
+    >
+      <Icon name={`hide-${side}`} />
+    </button>
+  );
   const body = (
     <>
-      <div className="panel-head">
-        {showName && <b>{name}</b>}
-        {contents ? (
-          contents.map((c) => (
-            <span key={c.id} className="pb-panel-head" data-pb-content={c.id} hidden={c !== on}>
-              <PanelShown shown={c === on}>{headOf(c.head, c.count, c.tools)}</PanelShown>
-            </span>
-          ))
-        ) : (
-          <>{headOf(head, count, tools)}</>
-        )}
-        {side && onHidden && (
-          <button
-            type="button"
-            className="hide-key"
-            aria-label={`${hidden && !over ? "Show" : "Hide"} ${name}`}
-            title={`${hidden && !over ? "Show" : "Hide"} ${name}`}
-            onClick={() => {
-              pressed.current = true;
-              onHidden(over ? true : !hidden);
-            }}
-            onBlur={() => {
-              pressed.current = false;
-            }}
-          >
-            <Icon name={`hide-${side}`} />
-          </button>
-        )}
-      </div>
+      {footed ? (
+        <div className="pb-foot-strip">
+          <span className="pb-foot-start">
+            {named}
+            {extras}
+          </span>
+          <span ref={footPart} className="pb-foot-mid">
+            {foot}
+          </span>
+          <span className="pb-foot-end">{hideKey}</span>
+        </div>
+      ) : (
+        <div className="panel-head">
+          {named}
+          {extras}
+          {hideKey}
+        </div>
+      )}
       {contents ? (
         contents.map((c) => (
           <div
@@ -375,7 +402,7 @@ export function Panel({
     return (
       <section
         ref={box}
-        className={`panel bottom${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`}
+        className={`panel bottom${footed ? " pb-foot" : ""}${hidden ? " hidden" : ""}${className ? ` ${className}` : ""}`}
         aria-label={name}
         data-help={on?.help ?? help}
         data-focus={focus || undefined}

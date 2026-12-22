@@ -20,7 +20,6 @@
   display: flex; gap: 8px; margin: 0 0 8px; font: 500 var(--size-label) var(--font-mono); letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--text-muted);
 }
-.start-glab span { margin-left: auto; text-transform: none; letter-spacing: 0; }
 .start-rec {
   all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 10px; align-items: center; padding: 7px 8px; border-radius: var(--radius-md); cursor: pointer;
@@ -153,7 +152,7 @@
 .menu-item .menu-meta.why { max-width: 240px; overflow: visible; white-space: normal; text-align: right; line-height: 1.35; }
 .menu-item[aria-disabled="true"] .menu-meta.why { opacity: 1; }
 
-/* the short dialogs (Open asks, Connect to a hub, a typed path) */
+/* the short dialogs (Open asks, a typed path) */
 .dialog.ws-ask { width: min(540px, 92vw); }
 .ws-hint { font-size: var(--size-2xs); color: var(--text-muted); }
 .ws-ask .dialog-actions { align-items: center; }

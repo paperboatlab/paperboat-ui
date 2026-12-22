@@ -116,8 +116,10 @@ span.msg-source { cursor: default; }
 .notch[data-edge="top"] > svg { transform: scaleY(-1); }
 .notch-fill { fill: var(--surface-panel); transition: d var(--notch-move); }
 .notch-edge { fill: none; stroke: var(--line); stroke-width: 1; transition: d var(--notch-move); }
-.notch-peek { all: unset; box-sizing: border-box; position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 13px; border-radius: var(--radius-round);
+.notch-peek { all: unset; box-sizing: border-box; position: absolute; display: flex; align-items: center; justify-content: safe center; overflow: hidden; padding: 0 13px; border-radius: var(--radius-round);
   pointer-events: auto; cursor: pointer; color: var(--text); transition: opacity var(--motion) 120ms; }
+/* it keeps its own width, which the rest shape grows to (notchModel.ts); a room too narrow for it cuts it at the end */
+.notch-peek-visual { flex: none; display: flex; align-items: center; }
 .notch-peek:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 /* the room the content may take (its container, for an app's container queries); the content is the open shape's box:
    as wide as it needs, scrolling inside rather than running past the room */
@@ -254,7 +256,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
    It sits in the bay like a panel, a gutter from the panels around it (the app's layout): the toasts' raised
    surface, line, --radius-lg and padding, and the pills' type; the Copy key on the right. Narrow (a bay under ~40em),
    the key goes under the words, still at the right, rather than squeezing them a word a line. */
-.example-banner {
+.example-banner, .pb-banner {
   flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0;
   box-sizing: border-box; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
@@ -285,6 +287,16 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .example-banner .key > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* WebPageBar: the same line above a web page's source, without the lock */
 .web-page-bar p { flex: 1 1 auto; padding-left: 0; text-indent: 0; }
+
+/* Banner: the same line with any words and keys; `float`, over the window's foot (Malachite's lost-connection line) */
+.pb-banner p { flex: 1 1 auto; min-width: 0; margin: 0; }
+.pb-banner p > .pb-icon { width: 14px; height: 14px; margin-right: 8px; vertical-align: -3px; color: var(--text-muted); }
+.pb-banner-keys { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
+.pb-banner.float {
+  position: fixed; bottom: var(--gutter); left: 50%; transform: translateX(-50%); z-index: var(--z-overlay);
+  width: max-content; max-width: calc(100% - 2 * var(--gutter)); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md); color: var(--text); font: var(--size-sm) / 1.45 var(--font-sans);
+}
 
 /* a dialog's foot (Dialog foot): a muted line at the keys' left, what they will do */
 .dialog-foot { margin-right: auto; align-self: center; color: var(--text-muted); }

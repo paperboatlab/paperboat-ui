@@ -1,5 +1,5 @@
 // The hub in every app (REBRAND "Hub", GUIDELINES §4 "No Malachite, no hub", paperboat#16; mockups in
-// agent-docs/rebrand/apps/hub and apps/files): the connect dialog, the hub's Settings pane and our picker over
+// agent-docs/rebrand/apps/hub and apps/files): the hub's Settings pane and our picker over
 // the workspace's hub. They only draw and report: the app reads the hubs and does what the user picked.
 // Shown only once Malachite is installed; each app picks its own hub and can switch at any time.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -7,31 +7,15 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented, Switch } from "../controls/controls.tsx";
-import { SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
-import {
-  byParent,
-  folderOf,
-  hubStatus,
-  hubTrouble,
-  hubWhere,
-  isOpening,
-  opens,
-  pickable,
-  PLACE_NAMES,
-  saveName,
-  type Hub,
-  type Opening,
-} from "./hubModel.ts";
+import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub } from "./hubModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
 export function HubMark({ size = 16 }: { size?: number }) {
   return <Icon name="hub" size={size} className="hub-mark" />;
 }
-
-const glyph = (h: Hub, size = 16) =>
-  h.place === "local" || h.place === "remote" ? <HubMark size={size} /> : <Icon name="cloud" size={size} />;
 
 /** Arrow keys between a list's enabled buttons (a menu, the picker's rows). */
 export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
@@ -42,7 +26,7 @@ export function arrows(e: KeyboardEvent<HTMLElement>, selector: string) {
   items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
 }
 
-/** A row to pick in a short dialog (Open asks, Connect to a hub): a glyph, a name over a line, a fact, a chevron. */
+/** A row to pick in a short dialog (Open asks): a glyph, a name over a line, a fact, a chevron. */
 export function PickRow({
   glyph,
   name,
@@ -72,84 +56,6 @@ export function PickRow({
       <em className={bad ? "bad" : ""}>{fact ?? ""}</em>
       <Icon name="chevron-right" size={12} />
     </button>
-  );
-}
-
-/**
- * Connect to a hub… (File, the Start page, Open asks): the hubs Malachite knows, each with how many of the
- * app's files it holds (`Hub.holds`), and New hub…. Choosing one makes it the app's workspace; the other
- * apps stay where they are. A hub-only app (Malachite) calls it Open a hub.
- */
-export function ConnectHub({
-  app,
-  hubs,
-  hubOnly,
-  opening,
-  onConnect,
-  onNew,
-  onClose,
-}: {
-  app: string;
-  hubs: readonly Hub[];
-  hubOnly?: boolean;
-  /** A hub on its way (`useOpening`): its row says so, the others wait; a failure is said on its row. */
-  opening?: Opening | null;
-  onConnect: (id: string) => void;
-  onNew: () => void;
-  onClose: () => void;
-}) {
-  const busy = !!opening && !opening.error,
-    slow = useAfter(busy, SPIN_AFTER);
-  return (
-    <Dialog
-      title={hubOnly ? "Open a hub" : "Connect to a hub"}
-      tags={["the hubs Malachite knows"]}
-      className="ws-ask"
-      onClose={onClose}
-      actions={
-        <>
-          <span className="ws-hint">The hub becomes {app}'s workspace; the other apps stay where they are</span>
-          <span className="grow" />
-          <Key shortcut="Esc" onClick={onClose}>
-            Cancel
-          </Key>
-        </>
-      }
-    >
-      <div className="hub-picks" onKeyDown={(e) => arrows(e, ".hub-pick:not(:disabled)")}>
-        {hubs.map((h) => {
-          const s = hubStatus(h),
-            trouble = hubTrouble(h),
-            mine = isOpening(opening, h);
-          return (
-            <PickRow
-              key={h.id}
-              glyph={mine && slow ? <Spinner size={20} /> : glyph(h, 20)}
-              name={h.name}
-              disabled={!!trouble || busy}
-              title={h.problem ? `${hubWhere(h)} · ${h.problem}` : hubWhere(h)}
-              line={
-                mine && opening?.error
-                  ? opening.error
-                  : mine && slow
-                    ? (opening?.detail ?? `Opening ${h.name}…`)
-                    : hubWhere(h)
-              }
-              fact={mine && opening?.error ? "couldn't open" : trouble || s?.bad ? s?.text : h.holds}
-              bad={(mine && !!opening?.error) || s?.bad}
-              onPick={() => onConnect(h.id)}
-            />
-          );
-        })}
-        <PickRow
-          glyph={<Icon name="add" size={20} />}
-          name="New hub…"
-          line="In a folder on this computer, or one a sync app keeps"
-          disabled={busy}
-          onPick={onNew}
-        />
-      </div>
-    </Dialog>
   );
 }
 

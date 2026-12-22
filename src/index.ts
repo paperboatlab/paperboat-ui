@@ -15,7 +15,7 @@ export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit }
 export { Icon } from "./icons/Icon.tsx";
 export { ICONS, type IconName } from "./icons/iconSet.ts";
 export { Key, RemoveKey, type KeyProps } from "./controls/Key.tsx";
-export { WindowKeys, windowControls, type WindowControls } from "./layout/WindowKeys.tsx";
+export { hubsWindow, WindowKeys, windowControls, type WindowControls } from "./layout/WindowKeys.tsx";
 export { Menu, MenuKey, type MenuEntry, type MenuItem } from "./menus/Menu.tsx";
 export {
   ActionMenu,
@@ -27,6 +27,7 @@ export {
 export { SplitKey } from "./menus/SplitKey.tsx";
 export { MenuBar, menuEntries } from "./menus/MenuBar.tsx";
 export { ariaKeys, BAR_FITS, fitBar, iconsOnly, splitTitle, tipOf, useBarFit } from "./menus/barFit.ts";
+export { tipsRef } from "./menus/tips.ts";
 export {
   Popover,
   placeFloat,
@@ -188,7 +189,9 @@ export * from "./commands/commands.ts";
 export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
+export { DraftKeys } from "./controls/DraftKeys.tsx";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
+export { Banner } from "./feedback/Banner.tsx";
 export { ExampleBanner } from "./offers/ExampleBanner.tsx";
 export { WebPageBar } from "./offers/WebPageBar.tsx";
 export { PAGE_ROUTE, isWebPage, openInBrowser, pageUrl, webPageItem } from "./offers/webPage.ts";

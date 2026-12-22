@@ -230,7 +230,7 @@ test("an icon-only key names itself in the kit's tooltip, never a native title",
   assert.equal(await tip(), null, "leaving the key hides it");
 });
 
-test("in a narrow bar a shared hub's menu opens inside the window, by keyboard", options, async () => {
+test("in a narrow bar a shared hub's window opens inside the page, by keyboard", options, async () => {
   // with the app's folds the menu titles are still shown beside a folded well, its key then near the window's right
   for (const [width, more] of [
     [720, "&folds=1"],
@@ -241,16 +241,17 @@ test("in a narrow bar a shared hub's menu opens inside the window, by keyboard",
     await open(width, true, "light", `&shared=1${more}`);
     await ev('document.querySelector(".ws-menu-key").focus()');
     await key("Enter");
-    const box = await ev<{ left: number; right: number; items: string[] }>(`(() => {
-      const menu = document.querySelector(".ws-menu"), r = menu.getBoundingClientRect();
-      return { left: r.left, right: r.right, items: [...menu.querySelectorAll("[role^=menuitem]")].map((i) => i.textContent) };
+    const box = await ev<{ left: number; right: number; keys: string[] }>(`(() => {
+      const view = document.querySelector(".pb-hub-window"), r = view.getBoundingClientRect();
+      return { left: r.left, right: r.right, keys: [...view.querySelectorAll(".detail-end .key")].map((k) => k.textContent) };
     })()`);
-    assert.deepEqual(box.items, ["Reveal in file manageron the host", "Sign out of shared hub"]);
-    assert.ok(box.left >= 0 && box.right <= width, `at ${width} the menu is in the window (${box.left}, ${box.right})`);
+    assert.deepEqual(box.keys, ["Sign out"]);
+    assert.ok(box.left >= 0 && box.right <= width, `at ${width} the window is in the page (${box.left}, ${box.right})`);
     assert.deepEqual((await measure()).past, [], `at ${width} every key is still inside the bar`);
-    save(`shared-menu-${width}`, await shot());
-    await key("Tab");
-    await key("ArrowDown"); // past the greyed Reveal
+    save(`shared-window-${width}`, await shot());
+    const at = () => ev<string>("document.activeElement.textContent");
+    for (let tabs = 0; tabs < 6 && (await at()) !== "Sign out"; tabs++) await key("Tab");
+    assert.equal(await at(), "Sign out", `at ${width} Sign out is reached by Tab`);
     await key("Enter");
     assert.equal(await ev("window.ran"), "ws.signOut");
     assert.equal(await ev("document.activeElement.className"), "ws-menu-key", "the focus back on the key");

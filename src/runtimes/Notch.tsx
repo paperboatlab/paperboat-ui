@@ -1,6 +1,7 @@
 // The notch (paperboat-ui#119): a control that lives in a .bay's edge and takes no room until it is used. It is the frame
 // itself: the frame's surface rising through the bay's edge, the bay's border carried round it (notchModel.ts draws the
-// outline and decides what it does). At rest a small stadium with a key visual (`peek`, often a NotchKey); open, the
+// outline and decides what it does). At rest a small stadium with a key visual (`peek`, often a NotchKey), as wide as
+// that needs; open, the
 // full content (`children`), as wide as it needs within the room the bay leaves it, scrolling inside rather than ever
 // running past it. It opens on hover, on focus, on its key (Enter, Space, a click), on its shortcut, or when
 // `openOn` changes; it closes `idleMs` after the pointer and focus have left, unless a menu in it is open, or at once on
@@ -154,11 +155,13 @@ export function Notch({
   const layer = useRef<HTMLDivElement>(null),
     mark = useRef<HTMLSpanElement>(null),
     peekKey = useRef<HTMLButtonElement>(null);
-  const content = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null),
+    visual = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState<{ rect: ReturnType<typeof css>; g: NotchGeometry; els: HTMLElement[] } | null>(
     null,
   );
   const [box, setBox] = useState<[number, number] | undefined>();
+  const [peekWidth, setPeekWidth] = useState<number>();
   // the shape drawn: rest, open, or the step between (the rest's width at the open height)
   const [shape, setShape] = useState<"rest" | "tall" | "open">("rest");
 
@@ -221,6 +224,7 @@ export function Notch({
         border: m.border,
         side: m.side,
         content: box,
+        peekWidth,
       });
       // how far it rises open, for the bay's panels to keep clear at their foot (a list's end, say: padding-bottom)
       bay.style.setProperty("--notch-rise", `${g.open.h}px`);
@@ -237,17 +241,21 @@ export function Notch({
       bay.removeEventListener("pb:avoid", again);
       bay.style.removeProperty("--notch-rise");
     };
-  }, [avoidKey, size, edge, open, box]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the content's own box, wrapped to its room
+  }, [avoidKey, size, edge, open, box, peekWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the content's own box, wrapped to its room, and the key at rest's own width, again when its words change
   const placed = !!place;
   useLayoutEffect(() => {
-    const el = content.current;
-    if (!el) return;
-    const read = () =>
+    const el = content.current,
+      key = visual.current;
+    if (!el || !key) return;
+    const read = () => {
       setBox((b) => (b && b[0] === el.offsetWidth && b[1] === el.offsetHeight ? b : [el.offsetWidth, el.offsetHeight]));
+      setPeekWidth(key.offsetWidth);
+    };
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
+    ro.observe(key);
     return () => ro.disconnect();
   }, [placed]);
 
@@ -400,7 +408,9 @@ export function Notch({
               title={keys ? `${label} (${keys})` : label}
               onClick={() => ctl.current!.key()}
             >
-              {isPeek(peek) ? <NotchKey {...peek} /> : peek}
+              <span ref={visual} className="notch-peek-visual">
+                {isPeek(peek) ? <NotchKey {...peek} /> : peek}
+              </span>
             </button>
             <div
               className="notch-full"

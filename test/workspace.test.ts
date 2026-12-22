@@ -215,7 +215,7 @@ test("an open shows on its own entry: a hub by its id (not a file in it), anythi
     file: RecentEntry = { kind: "file", path: "/h/lab/a.md", hub: "h_1", at: 1 };
   assert.equal(isOpening({ name: "lab", hub: "h_1" }, hub), true);
   assert.equal(isOpening({ name: "lab", hub: "h_1" }, file), false);
-  assert.equal(isOpening({ name: "lab", hub: "h_1" }, { id: "h_1" }), true); // ConnectHub's rows
+  assert.equal(isOpening({ name: "lab", hub: "h_1" }, { id: "h_1" }), true); // a hub's row in Start and the well
   assert.equal(isOpening({ name: "a.md", path: "/h/lab/a.md" }, file), true);
   assert.equal(isOpening(null, hub), false);
   assert.equal(isOpening({ name: "p", path: "/p" }, { kind: "folder", path: "/q" }), false);

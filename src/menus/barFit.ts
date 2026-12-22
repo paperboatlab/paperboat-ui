@@ -19,6 +19,7 @@
 // the bar's width or its content changes, the bar is laid out at each step in turn and keeps the first that fits.
 import { useCallback, useEffect, useRef } from "react";
 import { describe } from "../commands/keys.ts";
+import { tips } from "./tips.ts";
 
 /** The kit's steps, after an app's folds. */
 export const BAR_FITS = ["icons", "bare"] as const;
@@ -92,7 +93,6 @@ export const ariaKeys = (k: string | null | undefined) =>
 
 const KEYS = "button, [role='button'], a[href]";
 const shownKeys = (k: string | undefined) => (k ? describe(k) : undefined);
-const TIP_MS = 500; // a pointer resting on a key
 const STASH = "data-bar-title";
 const NAMED = "data-bar-named"; // the aria-label the kit gave it from its title
 
@@ -246,79 +246,11 @@ export function useBarFit({ least }: { least?: number } = {}): (bar: HTMLElement
   );
 }
 
-/** The tooltips of a bar showing icons only, or of its parts folded: its icon-only keys and those whose title is kept aside, on a pointer
- *  resting on one, or on one reached with the keyboard. */
-function barTips(bar: HTMLElement): () => void {
-  let tip: HTMLDivElement | null = null;
-  let on: HTMLElement | null = null;
-  let timer = 0;
-  const hide = () => {
-    clearTimeout(timer);
-    on = null;
-    tip?.remove();
-    tip = null;
-  };
-  const show = (el: HTMLElement) => {
-    hide();
-    const t = tipOf(el);
-    if (
-      !t ||
-      !folded(bar, el) ||
-      el.getAttribute("aria-expanded") === "true" ||
-      !(el.hasAttribute(STASH) || iconOnly(el))
-    )
-      return;
-    on = el;
-    tip = document.createElement("div");
-    tip.className = "bar-tip";
-    tip.setAttribute("role", "tooltip");
-    tip.append(t.name);
-    if (t.keys) {
-      const k = document.createElement("kbd");
-      k.textContent = t.keys;
-      tip.append(k);
-    }
-    document.body.append(tip);
-    const r = el.getBoundingClientRect();
-    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-zoom")) || 1;
-    const vw = document.documentElement.clientWidth / zoom;
-    const w = tip.offsetWidth;
-    tip.style.left = `${Math.max(8, Math.min(vw - w - 8, (r.left + r.width / 2) / zoom - w / 2))}px`;
-    tip.style.top = `${r.bottom / zoom + 8}px`;
-  };
-  const key = (e: Event) => (e.target instanceof Element ? e.target.closest<HTMLElement>(KEYS) : null);
-  const enter = (e: PointerEvent) => {
-    const el = key(e);
-    if (!el || el === on || !bar.contains(el) || e.pointerType === "touch") return;
-    hide();
-    timer = window.setTimeout(() => show(el), TIP_MS);
-  };
-  const leave = (e: PointerEvent) => {
-    const el = key(e);
-    if (el && !(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) hide();
-  };
-  const focus = (e: FocusEvent) => {
-    const el = key(e);
-    if (el && el.matches(":focus-visible")) show(el);
-  };
-  const esc = (e: KeyboardEvent) => {
-    if (e.key === "Escape") hide();
-  };
-  bar.addEventListener("pointerover", enter);
-  bar.addEventListener("pointerout", leave);
-  bar.addEventListener("pointerdown", hide, true);
-  bar.addEventListener("focusin", focus);
-  bar.addEventListener("focusout", hide);
-  window.addEventListener("keydown", esc, true);
-  window.addEventListener("blur", hide);
-  return () => {
-    hide();
-    bar.removeEventListener("pointerover", enter);
-    bar.removeEventListener("pointerout", leave);
-    bar.removeEventListener("pointerdown", hide, true);
-    bar.removeEventListener("focusin", focus);
-    bar.removeEventListener("focusout", hide);
-    window.removeEventListener("keydown", esc, true);
-    window.removeEventListener("blur", hide);
-  };
-}
+/** The tooltips of a bar showing icons only, or of its parts folded: its icon-only keys and those whose title is kept
+ *  aside (tips.ts). */
+const barTips = (bar: HTMLElement) =>
+  tips(bar, KEYS, (el) =>
+    folded(bar, el) && el.getAttribute("aria-expanded") !== "true" && (el.hasAttribute(STASH) || iconOnly(el))
+      ? tipOf(el)
+      : null,
+  );

@@ -740,6 +740,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   color: var(--text); white-space: nowrap; pointer-events: none; animation: pb-bar-tip var(--glide);
 }
 .bar-tip kbd { font: var(--size-label) var(--font-mono); color: var(--text-muted); margin-left: 6px; }
+/* a tooltip of several lines (tips.ts): its own lines, wrapped where one is too long */
+.bar-tip.pb-tip-lines { white-space: pre-line; width: max-content; max-width: min(320px, calc(100vw - 16px)); }
 @keyframes pb-bar-tip { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .bar-tip { animation: none; } }
 
@@ -830,6 +832,23 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .panel.bottom.hidden > .panel-body { visibility: hidden; }
 .panel.bottom .hide-key svg { transition: transform var(--slide); }
 .panel.bottom.hidden .hide-key svg { transform: scaleY(-1); }
+/* a bottom panel with a foot (Panel `foot`): its head is a strip at the foot of the card, under the body: what opens a head
+   at the left end, the foot's own part (a Notch, standing in the bay's edge) between, the hide key at the right end;
+   hidden, only the strip, where it was. Last in a .bay the card reaches the bay's edge, its rounded foot nested in the
+   bay's corners, so the notch rises through it */
+.panel.bottom.pb-foot { flex-direction: column-reverse; }
+.pb-foot-strip {
+  height: var(--panel-foot-height); flex: none; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2); padding: 0 5px 0 12px;
+}
+.pb-foot-start, .pb-foot-end { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pb-foot-start b { font: 600 var(--size-sm) var(--font-display); white-space: nowrap; }
+.pb-foot-start small { font: var(--size-meta) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+.pb-foot-mid { display: contents; }
+.panel.bottom.pb-foot.hidden { height: var(--panel-foot-height) !important; }
+.bay > .panel.bottom.pb-foot:last-child { margin-bottom: calc(-1 * var(--gutter)); border-bottom: 0; }
+/* the strip holds the hide key at the window's lower right, where toasts stand: they stand above the strip */
+body:has(.panel.bottom.pb-foot) .toasts { bottom: calc(var(--panel-foot-height) + 2 * var(--gutter)); }
 .panel-slim .count { margin-top: auto; font: var(--size-3xs) var(--font-mono); writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
 /* folded for want of room and opened again (usePanelFit): the slim bar keeps its place and the card lies over the main
    view beside it, raised, at its own width while the window has it */

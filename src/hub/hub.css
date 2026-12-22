@@ -1,9 +1,9 @@
-/* The hub (agent-docs/rebrand/apps/hub): connect dialog, Settings pane, file picker. */
+/* The hub (agent-docs/rebrand/apps/hub): Settings pane, file picker. */
 .hub-mark { color: var(--text); flex: none; }  /* a hub's glyph is ink: black in light, white in dark */
 .app-malachite { --accent: var(--green-600); display: inline-flex; }
 [data-theme="dark"] .app-malachite { --accent: var(--green-300); }
 
-/* a hub to pick: the connect dialog and the picker's first step */
+/* a hub to pick: the picker's first step */
 .hub-picks { display: flex; flex-direction: column; gap: 4px; }
 .hub-pick {
   all: unset; box-sizing: border-box; display: grid; grid-template-columns: 22px minmax(0, 1fr) fit-content(45%) auto; gap: 10px;
@@ -187,4 +187,32 @@
 }
 .pb-hub-peek-when {
   flex: none; font: var(--size-3xs) var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted);
+}
+
+/* ── A hub's view (HubHead, HubStats): the Launcher's Hubs window and a shared hub's page ── */
+.detail-head.pb-hub-head { flex-wrap: wrap; min-width: 0; gap: var(--space-2); }
+/* the keys wrap under the text before the name is cut: the text asks for the name's width, never the tags' */
+.pb-hub-head .detail-head-text { min-width: min(240px, 100%); flex: 1 1 auto; }
+.pb-hub-head .detail-tags { flex-wrap: wrap; max-width: 100%; contain: inline-size; }
+.pb-hub-head .detail-tags > .tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+/* in a window of its own (HubWindow) the head lines up with the cards under it; it fits a narrow page by its own rule */
+.pb-hub-window { box-sizing: border-box; }
+.pb-hub-window .pb-hub-head { padding-inline: 0; }
+/* the hub's name, then its status pill centred on the name's line: a long name is cut with an ellipsis before the pill is
+   pushed out (the 2px of padding keep the cut line from clipping descenders) */
+.pb-hub-head .detail-name-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.pb-hub-head .detail-name-row > .detail-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; margin: -2px 0; }
+.pb-hub-head .detail-name-row > .pill { flex: none; align-self: center; }
+.pb-hub-head .detail-end { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+/* the counts follow the view's width, which a list beside it narrows */
+.pb-hub-stats { container-type: inline-size; }
+.hub-stats { display: grid; grid-template-columns: repeat(5, 1fr); }
+.hub-stats > div { padding: var(--space-3) var(--space-4); border-right: 1px solid var(--line); }
+.hub-stats > div:last-child { border: 0; }
+.hub-stats b { display: block; font: 600 22px var(--font-display); }
+.hub-stats small { font-size: var(--size-2xs); color: var(--text-muted); }
+@container (width < 540px) {
+  .hub-stats { grid-template-columns: repeat(3, 1fr); }
+  .hub-stats > div:nth-child(3) { border-right: 0; }
+  .hub-stats > div:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
 }

@@ -27,7 +27,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `@paperboatlab/ui` | `src/index.ts` | The shared components and helpers of the base folders (below). |
 | `/tokens.css`, `/ui.css` | `src/` | The design tokens, and the components' styles (`ui.css` imports the area styles). |
 | `/fonts/*`, `/marks/*` | `src/fonts/`, `src/marks/` | Font files and app marks, by path. |
-| `/canvas` | `src/canvas/` | The node canvas on React Flow: wire routing, graph layout, ports, snapping, clipboard, undo, block faces. |
+| `/canvas` | `src/canvas/` | The node canvas on React Flow: wire routing, graph layout, ports, snapping, clipboard, undo, block faces, other people's pointers and selections. |
 | `/flowpreview` | `src/canvas/preview.ts` | A flow drawn read-only, without React Flow; `flowPreviewSvg` draws it as one SVG without a DOM (Node). A caller with a block catalogue gives each block its own ports (`ports`), so a block alone shows them (a toolkit's block pages). |
 | `/flowfile` | `src/flowfile.ts` | The shapes of Simplicial's flow (`.psf`) and subsystem (`.pss`) files, and their parsers. |
 | `/editor` | `src/editor/` | The CodeMirror editor: languages (`lang/`), themes (`themes/`), tabs, settings pane, per-file undo, read-only (`readOnly.ts`: Vim's and Helix's keys move and select, the edits are stopped with a hint), and the optional cursor mode bridge (`cursorMode.ts`: drives `CursorIndicator` from Vim/Helix modes and caret coords). |
@@ -36,7 +36,7 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/workspace` | `src/workspace/` | The one-file workflow: Start page, File menu, workspace well, settings file, the app's server connection, `ServerGone`. |
 | `/preview` | `src/preview/` | The floating preview of another app's file, for an app that isn't made to show text: `useFilePreview` (the click's way, the window's keys and focus), the window and what it shows, `OpenInKey`; its rules in `filePreviewModel.ts`. |
 | `/morph` | `src/workspace/morph.ts` | Opening a file another app owns, or a `.pbr` in the app that wrote it (`resultsOwner`): this window becomes that app. |
-| `/hub` | `src/hub/` | Connect to a hub, its Settings pane, the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). |
+| `/hub` | `src/hub/` | A page's own hub window, the Settings pane, the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). |
 | `/packages` | `src/packages/` | The package panel and window, the Packages page's parts, what a file needs, Make a package. |
 | `/toolkits` | `src/toolkits/` | Toolkits and their blocks, as lists and cards. |
 | `/webparts` | `src/webparts/index.ts` | Loads the UI that installed toolkits bring into an app's page. |
@@ -69,13 +69,13 @@ modules' names differ only by case or one letter.
 | --- | --- | --- |
 | `theme/` | Styles and theme | `theme.tsx`, `themeTransition.ts` and `themeTransition.css`, `scale.ts`, `drawTokens.ts` (the tokens read for drawing on a `<canvas>`), `parts.css` (the shared components' styles). `tokens.css` and `ui.css` stay at the top of `src/` (subpaths) |
 | `icons/` | Icons, marks, motion | `Icon.tsx`, `iconSet.ts` (generated: every icon), `fileTypes.ts` (a file's icon by its type; a `.pbr`'s by its manifest's kind), `AppMark.tsx`, `fold.ts`, `marks.ts` (generated), `Splash.tsx`, `Spinner.tsx`. `glyphs.ts` and `palette.ts` stay at the top (subpaths) |
-| `controls/` | Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `Select.tsx`, `PickKey.tsx` (a key that picks among named things with marks and side notes: guides, versions), `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx`, `ItemList.tsx` / `itemListModel.ts` (a list of items the user chooses and orders, over `ui.css`'s item rows; its drag is `itemDrag.ts`) |
+| `controls/` | Controls | `Key.tsx`, `Pill.tsx`, `controls.tsx` (segmented, tabs, switch), `DraftKeys.tsx` (Download copy and recovery of a live file, over `download.ts`), `Select.tsx`, `PickKey.tsx` (a key that picks among named things with marks and side notes: guides, versions), `customValue.ts`, `typeAhead.ts`, `NumberField.tsx`, `ChoiceList.tsx`, `ItemList.tsx` / `itemListModel.ts` (a list of items the user chooses and orders, over `ui.css`'s item rows; its drag is `itemDrag.ts`) |
 | `layout/` | Window frame and layout | `Rail.tsx`, `PageRail.tsx`, `Panel.tsx`, `Split.tsx` / `splitModel.ts` / `split.css`, `PanelsKey.tsx`, `panelFit.ts`, `focusMode.ts`, `panelShown.ts`, `ToolBar.tsx`, `WindowKeys.tsx` |
-| `menus/` | The bar and its menus | `MenuBar.tsx`, `barFit.ts`, `Menu.tsx` (one menu), `SplitKey.tsx`, `holdKeys.ts` |
+| `menus/` | The bar and its menus | `MenuBar.tsx`, `barFit.ts`, `tips.ts`, `Menu.tsx` (one menu), `SplitKey.tsx`, `holdKeys.ts` |
 | `dialogs/` | Floating surfaces | `Popover.tsx`, `CursorIndicator.tsx` / `cursorIndicatorModel.ts` (caret mode indicator), `FormatBar.tsx` (selection formatting toolbar), `dismissModel.ts` / `dismiss.tsx`, `Dialog.tsx`, `AskDialog.tsx` |
 | `commands/` | Commands and search | `commands.ts` (the command list, keys, Ctrl K examples), `keys.ts` (`describe`: a key as the machine shows it, ⌘ and Option on a Mac; every key label goes through it), `Search.tsx`, `fuzzy.ts`, `rank.ts` |
 | `settings/` | Settings and storage | `settingsSchema.ts` (every setting, declared once), `editorChoices.ts` (the editor's sizes, fonts and keys), `Settings.tsx`, `toml.ts`, `storage.ts` |
-| `feedback/` | Toasts and messages | `Toasts.tsx` / `toastModel.ts`, `catalogue.ts` (the kit's messages), `kitNews.ts` (what a part of the kit says with no app code: `useToasts` shows it), `Messages.tsx` / `messagesModel.ts` (compiler messages), `Console.tsx` |
+| `feedback/` | Toasts and messages | `Toasts.tsx` / `toastModel.ts`, `Banner.tsx` (a line with keys, in the flow or over the window's foot), `catalogue.ts` (the kit's messages), `kitNews.ts` (what a part of the kit says with no app code: `useToasts` shows it), `Messages.tsx` / `messagesModel.ts` (compiler messages), `Console.tsx` |
 | `help/` | Help and docs | `Help.tsx` / `helpModel.ts`, `HelpScope.tsx`, `docs.ts`, `appDocs.ts`, `docsPanelModel.ts` (F1's docs panel: its state and the docs export's lookups), `About.tsx` / `aboutModel.ts` |
 | `runtimes/` | Running code | `Dock.tsx`, `Notch.tsx` / `notchModel.ts`, `RuntimesKey.tsx`, `runtimes.ts`, `runtimesPeek.ts`, `engineNotices.ts` (what every app says of the container engine: paperboat's engine events as toasts, once; no React) and its hook `useEngineNotices.ts` (words in `feedback/engineMessages.ts`) |
 | `values/` | Values and text | `ValueTable.tsx` / `valueTableModel.ts`, `VariableList.tsx`, `variables.ts` (and the `Variable` type), `matrix.ts`, `format.ts`, `math.ts`, `katexHtml.ts` |
