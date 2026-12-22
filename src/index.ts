@@ -27,6 +27,7 @@ export {
 export { SplitKey } from "./menus/SplitKey.tsx";
 export { MenuBar, menuEntries } from "./menus/MenuBar.tsx";
 export { ariaKeys, BAR_FITS, fitBar, iconsOnly, splitTitle, tipOf, useBarFit } from "./menus/barFit.ts";
+export { tipsRef } from "./menus/tips.ts";
 export {
   Popover,
   placeFloat,
