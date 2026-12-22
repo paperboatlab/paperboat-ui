@@ -65,7 +65,8 @@ export function ResultsPicker({
   );
 }
 
-/** One signal of a results file, chosen: the picker's tree and search, each row a choice (`value` its id). */
+/** One signal of a results file, chosen: the picker's tree and search, each row a choice (`value` its id). It sits
+ *  in a card, among other fields, so it takes no focus of its own. */
 export function SignalPicker({
   results,
   value,
@@ -90,8 +91,6 @@ export function SignalPicker({
           placeholder="Find a signal"
           aria-label="Find a signal"
           value={query}
-          // biome-ignore lint/a11y/noAutofocus: the picker opens to its search
-          autoFocus
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
