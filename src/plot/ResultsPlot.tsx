@@ -115,8 +115,7 @@ export type ResultsPlotProps = {
   /** The app, for an edit's Undo in the Edited chip's list: a file the pbr service holds. Without it, no Undo. */
   app?: string;
   appVersion?: string;
-  /** ⋯ › Import › CSV or MAT made this `.pbr` (saved at `path`; null: downloaded): the app opens it. Without it, no
-   * Import. */
+  /** ⋯ › Import › CSV or MAT: the service made this `.pbr`, at `path`; the app opens it. Without it, no Import. */
   onImport?: (results: RemoteResults, path: string) => void;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
