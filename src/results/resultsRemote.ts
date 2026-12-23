@@ -164,9 +164,10 @@ export class RemoteResults {
     ];
   }
 
-  /** A table's rows, in the order of `columns`, as they come from the service. */
-  async *rows(id: string): AsyncGenerator<ResultsCell[]> {
-    for await (const block of this.#blocks(id))
+  /** A table's rows, in the order of `columns`, as they come from the service; `range` those from a row to another,
+   * both counted from 0. */
+  async *rows(id: string, range?: readonly [number, number]): AsyncGenerator<ResultsCell[]> {
+    for await (const block of this.#blocks(id, range))
       for (let i = 0; i < block.rows; i++)
         yield block.columns.map((c) => {
           if (c.missing?.[i]) return null;
@@ -298,19 +299,25 @@ export class RemoteResults {
   }
 
   /** A table's columns a frame at a time: numbers and booleans from the service's frames, text from its CSV. */
-  async *#blocks(id: string): AsyncGenerator<{ rows: number; columns: ResultsColumn[] }> {
+  async *#blocks(
+    id: string,
+    range?: readonly [number, number],
+  ): AsyncGenerator<{ rows: number; columns: ResultsColumn[] }> {
     const cols = this.columns(id);
     const text = cols.filter((c) => c.type === "text").map((c) => c.id);
     let head: CsvCell[] = [];
     let cells: CsvCell[][] | undefined;
     if (text.length) {
-      [head = [], ...cells] = parseCsv(await this.#file.csv({ table: id, columns: ["t", ...text] }));
+      const rows = range?.join("-");
+      [head = [], ...cells] = parseCsv(await this.#file.csv({ table: id, columns: ["t", ...text], rows }));
       if (!cells.length) return;
     }
     const columns = ["t", ...cols.slice(1).flatMap((c) => (c.type === "text" ? [] : [c.id]))];
     let first = 0;
     // the CSV's rows and no more, so that a run still writing gives every column the same rows
-    for await (const frame of this.#file.rows({ table: id, columns, rows: cells && `0-${cells.length - 1}` })) {
+    const from = range?.[0] ?? 0;
+    const rows = cells ? `${from}-${from + cells.length - 1}` : range?.join("-");
+    for await (const frame of this.#file.rows({ table: id, columns, rows })) {
       const block = cols.map((c): ResultsColumn => {
         if (c.type === "text") {
           const k = head.indexOf(c.id);

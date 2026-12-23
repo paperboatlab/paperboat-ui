@@ -62,6 +62,7 @@ import {
   strokeOnly,
   timePaths,
 } from "./resultsplot/draw.ts";
+import { useFollowed } from "./resultsplot/follow.ts";
 import { DEFAULT_WINDOW, type LiveSpan, type LiveTrigger, liveRange, liveStatus } from "./resultsplot/live.ts";
 import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
 import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
@@ -144,7 +145,13 @@ export function ResultsPlot({
   onImport,
   onNotice,
 }: ResultsPlotProps) {
-  const files = results.map(fileOf);
+  // A file the service is still writing is drawn as a live source that follows it.
+  const given = results.map(fileOf);
+  const followed = useFollowed(
+    given.map((f) => f.results),
+    (e) => setFailed(e.message),
+  );
+  const files = given.map((f) => ({ ...f, results: followed(f.results) }));
   const main = files[0]?.results;
   // Each file's traces, read on demand and kept while the file is the same.
   const sources = useRef(new Map<ResultsInput, TraceSource>());
@@ -206,11 +213,11 @@ export function ResultsPlot({
   /** The trigger's level while its handle is dragged. */
   const dragLevel = useRef<number | null>(null);
 
-  // A new first file starts again from its own view.
-  const first = useRef(main);
+  // A new first file starts again from its own view; the live source that follows the same file keeps it.
+  const first = useRef(given[0]?.results);
   useEffect(() => {
-    if (first.current === main || !main) return;
-    first.current = main;
+    if (first.current === given[0]?.results || !main) return;
+    first.current = given[0]?.results;
     const v = viewFrom(initial ?? main.views[0], main);
     setView(v);
     if (!screen) setCursors(v.cursors);
