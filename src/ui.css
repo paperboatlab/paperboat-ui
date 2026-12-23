@@ -514,6 +514,14 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.full > .dialog-actions { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
 /* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
 .well.ask { min-height: 32px; }
+/* Save results (plot/SaveResults.tsx): a name at each field's left, what the file holds as tags */
+.dialog.save-results { width: min(480px, 92vw); }
+.save-results .dialog-foot { font-size: var(--size-2xs); }
+.save-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; font-size: var(--size-xs); }
+.save-fields > span:nth-child(odd) { color: var(--text-muted); }
+.save-fields .well.words { font-family: var(--font-sans); }
+.save-holds { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
+.dialog > .save-said:empty { display: none; }
 .well.ask em { flex: none; font: var(--size-3xs) var(--font-sans); }
 .ask-choice { display: flex; }
 .ask-choice .select-wrap { flex: 1; }

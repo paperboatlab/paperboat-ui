@@ -41,6 +41,7 @@ export { ResultsPlot } from "./ResultsPlot.tsx";
 export type { ResultsPlotFile, ResultsPlotProps } from "./ResultsPlot.tsx";
 export { SignalPicker } from "./resultsplot/ResultsPicker.tsx";
 export { fileStem, pictureInks, type ResultsSave, svgPng, useResultsExport } from "./ResultsExport.tsx";
+export { SaveResults, type SaveResultsProps } from "./SaveResults.tsx";
 export { bitIdentical, viewFrom, viewTable } from "./resultsplot/model.ts";
 export type { PlotLayout, PlotMode, PlotView } from "./resultsplot/model.ts";
 export { conversion, displayChoices } from "./resultsplot/units.ts";
