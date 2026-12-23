@@ -379,8 +379,8 @@ test("createResults sends what ResultsWriter writes, in the service's column ord
 
   asked.length = 0;
   await w.finish((m) => ((m.results as TomlTable).run = { status: "done" }));
-  assert.deepEqual(sent(asked), ["POST write/w1/results/rows", "POST write/w1/finish"]);
-  assert.deepEqual(JSON.parse(asked[1].body as string), {
+  assert.deepEqual(sent(asked), ["POST write/w1/finish"]);
+  assert.deepEqual(JSON.parse(asked[0].body as string), {
     manifest: { origin: { app: "demo" }, results: { run: { status: "done" } } },
   });
 });

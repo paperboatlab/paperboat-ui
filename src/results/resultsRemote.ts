@@ -490,7 +490,7 @@ export class RemoteResultsWriter {
     };
   }
 
-  event(e: ResultsEvent): Promise<void> {
+  async event(e: ResultsEvent): Promise<void> {
     return this.#record("events", {
       t: time(e.t),
       kind: e.kind,
@@ -500,7 +500,7 @@ export class RemoteResultsWriter {
     });
   }
 
-  parameter(p: ResultsParameter): Promise<void> {
+  async parameter(p: ResultsParameter): Promise<void> {
     const value = typeof p.value === "string" ? p.value : spell(p.value, p.type);
     const { kind, name, type } = p;
     return this.#record("parameters", {
@@ -514,7 +514,7 @@ export class RemoteResultsWriter {
     });
   }
 
-  log(l: ResultsLogLine): Promise<void> {
+  async log(l: ResultsLogLine): Promise<void> {
     const wall = typeof l.wall === "string" ? l.wall : tomlDate(l.wall);
     return this.#record("log", { wall, t: time(l.t), level: l.level, source: l.source, text: l.text });
   }
@@ -522,6 +522,13 @@ export class RemoteResultsWriter {
   /** Sends what waits. A run calls it now and then, so its file grows as it goes; with nothing waiting it tells the
    * service the run still goes, which leaves a write stopped after 10 minutes without a request. */
   async flush(): Promise<void> {
+    if (await this.#drain()) return;
+    const [table] = this.#tables.keys();
+    await this.#send(() => (table === undefined ? this.#writing.events([]) : this.#writing.rows(table, "")), true);
+  }
+
+  /** Sends the rows and records that wait, and says whether any did. */
+  async #drain(): Promise<boolean> {
     let sent = false;
     for (const [id, pending] of this.#tables)
       if (pending.rows.length) {
@@ -533,14 +540,12 @@ export class RemoteResultsWriter {
         sent = true;
         await this.#sendRecords(kind);
       }
-    if (sent) return;
-    const [table] = this.#tables.keys();
-    await this.#send(() => (table === undefined ? this.#writing.events([]) : this.#writing.rows(table, "")), true);
+    return sent;
   }
 
   /** Ends the file and answers its head. `change` edits the manifest last (the run's status and its end). */
   async finish(change?: (manifest: TomlTable) => void): Promise<FileHead> {
-    await this.flush();
+    await this.#drain();
     let manifest: TomlTable | undefined;
     if (change) {
       manifest = plain(this.#manifest);
