@@ -33,7 +33,7 @@ export declare function writeShots(root: string, files: readonly { path: string;
 export declare const PAGE_ROUTE: "/page/";
 
 /** The file `pathname` (`/page/<path>`) names under `root`, or null: never a hidden name (`.paperboat`, `.git`), never
- *  out of `root` (through a link neither), only a file. */
+ *  out of `root` (through a link neither), only a file. Both hold for where a link leads, too. */
 export declare function pageFile(root: string, pathname: string): string | null;
 
 /** Whether the request names this server by its own host (localhost, 127.0.0.1 or [::1], with the port it came in on;

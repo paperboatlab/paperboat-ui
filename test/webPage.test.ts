@@ -33,14 +33,24 @@ test("pageFile gives a file under the folder, never a hidden one, one out of it 
   fs.writeFileSync(path.join(root, ".paperboat/hub.toml"), "x");
   fs.writeFileSync(path.join(out, "secret"), "s");
   fs.symlinkSync(out, path.join(root, "away"));
+  // links that stay in the folder: to a hidden file and folder, and to a file that shows
+  fs.symlinkSync("../.paperboat/hub.toml", path.join(root, "site/conf.txt"));
+  fs.symlinkSync(".paperboat", path.join(root, "kept"));
+  fs.symlinkSync("index.html", path.join(root, "site/same.html"));
   const real = fs.realpathSync(root);
   assert.equal(pageFile(root, "/page/site/index.html"), path.join(real, "site/index.html"));
   assert.equal(pageFile(root, "/page/site/img/a%20b.png"), path.join(real, "site/img/a b.png"));
+  assert.equal(pageFile(root, "/page/site/same.html"), path.join(real, "site/index.html"));
   for (const bad of [
     "/page/.paperboat/hub.toml",
     "/page/site/../../etc/passwd",
     "/page/site/%2e%2e/%2e%2e/x",
     "/page/away/secret",
+    "/page/site/conf.txt",
+    "/page/kept/hub.toml",
+    "/page/site%2F..%2F.paperboat%2Fhub.toml",
+    "/page/%2F.paperboat%2Fhub.toml",
+    "/page/site%2Findex.html",
     "/page/site",
     "/page/",
     "/page/site//index.html",

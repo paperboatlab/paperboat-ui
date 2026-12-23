@@ -116,8 +116,11 @@ const PAGE_TYPES = {
   ".ogg": "audio/ogg",
 };
 
+const hidden = (names) => names.some((n) => n.startsWith("."));
+
 /** The file `pathname` (`/page/<path>`, as the request has it) names under `root`, or null: never a hidden name (a
- *  segment starting with a dot: `.paperboat`, `.git`), never out of `root`, through a link neither, only a file. */
+ *  segment starting with a dot: `.paperboat`, `.git`), never out of `root`, through a link neither, only a file. Both
+ *  hold for where a link leads, too. */
 export function pageFile(root, pathname) {
   if (!pathname.startsWith(PAGE_ROUTE)) return null;
   let parts;
@@ -126,11 +129,12 @@ export function pageFile(root, pathname) {
   } catch {
     return null;
   }
-  if (!parts.length || parts.some((p) => !p || p.startsWith(".") || p.includes("\\") || p.includes("\0"))) return null;
+  if (hidden(parts) || parts.some((p) => !p || /[/\\\0]/.test(p))) return null; // one name each: no encoded separator
   try {
     const real = fs.realpathSync(root),
       abs = fs.realpathSync(path.join(real, ...parts));
-    return abs.startsWith(real + path.sep) && fs.statSync(abs).isFile() ? abs : null;
+    if (!abs.startsWith(real + path.sep) || hidden(abs.slice(real.length + 1).split(path.sep))) return null;
+    return fs.statSync(abs).isFile() ? abs : null;
   } catch {
     return null;
   }
