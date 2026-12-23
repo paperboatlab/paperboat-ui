@@ -1,5 +1,6 @@
 // Help's pure half: the types every app's provider fills in, the F1 command and the matcher.
 import { describe, type Chord, type Command } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import type { DocsPanelStore } from "./docsPanelModel.ts";
 
 export type HelpItem = { id: string; title: string; kind?: string; summary?: string };
@@ -23,17 +24,18 @@ export type HelpProvider = {
 export const HELP_CHORD: Chord = { key: "f1" };
 
 /** The Help command, the same in every app's registry: F1, the View menu and the command search. */
-export const helpCommand = (open: () => void): Command => ({
-  from: "kit",
-  id: "help",
-  label: "Help…",
-  menu: "view",
-  group: "help",
-  shortcut: describe(HELP_CHORD),
-  chord: HELP_CHORD,
-  run: open,
-  keyDoes: F1_DOES,
-});
+export const helpCommand = (open: () => void): Command =>
+  withKitWords({
+    from: "kit",
+    id: "help",
+    label: "Help…",
+    menu: "view",
+    group: "help",
+    shortcut: describe(HELP_CHORD),
+    chord: HELP_CHORD,
+    run: open,
+    keyDoes: F1_DOES,
+  });
 
 /** What F1 does (helpAtFocus), for its entry in Settings › Shortcuts and keys.json. */
 export const F1_DOES = "On a panel or dialog: its page in the Interface reference. Elsewhere: Help";
