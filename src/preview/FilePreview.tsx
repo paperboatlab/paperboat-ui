@@ -4,8 +4,7 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { DialogHead } from "../dialogs/Dialog.tsx";
 import type { EditorSettings } from "../editor/Editor.tsx";
-import { fileIconFor } from "../icons/fileTypes.ts";
-import { Icon } from "../icons/Icon.tsx";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import type { AppEntry } from "../workspace/morph.ts";
 import { FileBody, type ReadFile } from "./FileBody.tsx";
@@ -92,7 +91,6 @@ export function FilePreview({
   const at = usePlace();
   const { path, app, words } = file;
   const name = path.split(/[\\/]/).pop()!;
-  const { icon, tone } = fileIconFor(name, "file");
   const kind = `${kindWords(path)}, read only`;
   return (
     <section
@@ -106,11 +104,7 @@ export function FilePreview({
       onKeyDown={(e) => e.stopPropagation()} // while the window has the focus, no key acts on what is behind it
     >
       <DialogHead
-        icon={
-          <span className="pb-preview-icon" style={{ color: `var(--file-${tone})` }}>
-            <Icon name={icon} />
-          </span>
-        }
+        icon={<FileIcon name={name} className="pb-preview-icon" />}
         title={name}
         closeLabel="Close (Esc)"
         onClose={onClose}

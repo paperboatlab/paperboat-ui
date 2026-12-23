@@ -10,7 +10,7 @@ import { Segmented, Switch } from "../controls/controls.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
 import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub } from "./hubModel.ts";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
 export function HubMark({ size = 16 }: { size?: number }) {
@@ -499,7 +499,6 @@ function Nested({
   const row = (e: FileEntry, depth: number, kids?: number) => {
     const open = !shut.has(e.path);
     const side = [e.badge, folderOf(e.path) && `${folderOf(e.path)}/`].filter(Boolean).join(" · ");
-    const { icon, tone } = fileIconFor(e.name, "file");
     return (
       <button
         key={e.path}
@@ -542,13 +541,7 @@ function Nested({
         >
           {!!kids && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
         </span>
-        <span className="file-icon">
-          {e.glyph ?? (
-            <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
-              <Icon name={icon} />
-            </span>
-          )}
-        </span>
+        <span className="file-icon">{e.glyph ?? <FileIcon name={e.name} />}</span>
         <span className="nm">{e.name}</span>
         {e.warn ? (
           <span className="file-warn" title={e.warn}>

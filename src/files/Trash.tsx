@@ -6,11 +6,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
-import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { ago } from "../feedback/toastModel.ts";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 
 /** An entry of the trash, as each app's server lists it (`trashed.json`). */
 export type TrashItem = { id: string; path: string; kind: "file" | "folder"; time: string; actor?: string };
@@ -97,12 +96,9 @@ export function Trash({
       {list.length === 0 && <p className="files-empty">The trash is empty.</p>}
       <div className="trash-list" role="list" aria-label="Trash">
         {list.map((item) => {
-          const { icon, tone } = fileIconFor(item.path, item.kind);
           return (
             <div key={item.id} className="trash-row" role="listitem" title={item.path}>
-              <span className="file-icon" style={{ color: `var(--file-${tone})` }}>
-                <Icon name={icon} />
-              </span>
+              <FileIcon name={item.path} kind={item.kind} className="file-icon" />
               <span className="tn">
                 <b>{nameOf(item.path)}</b>
                 <small>
