@@ -352,7 +352,9 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   const words = hubStatus({ ...oldRig, missing: true })?.text;
   assert.equal(words, "can't find the folder");
   assert.equal(btn().querySelector(".pb-hub-pill-status.is-missing")?.textContent, words);
-  assert.ok((btn().getAttribute("title") ?? "").endsWith(` · ${words}`));
+  // the spoken name holds the words shown, together and in order; the folder comes after them
+  assert.equal(btn().getAttribute("aria-label"), `old-rig · local · ${words} (~/hubs/old-rig)`);
+  assert.equal(btn().getAttribute("title"), btn().getAttribute("aria-label"));
 
   // Focus-triggered peek stays suppressed when Hub Manager dialog closes and returns focus to HubButton
   await m.render(h("div", null, h(HubButton, { hub: null, recentHubs, managerOpen: false })));
