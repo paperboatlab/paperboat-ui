@@ -158,17 +158,35 @@ function keyed(url, key) {
   return `/${[route, key, ...rest].join("/")}${search}`;
 }
 
-/** The headers a page file goes with. The page is sandboxed (CSP `sandbox` without allow-same-origin): its scripts run
- *  in an origin of their own, so they can't call the app's API as the app; the files beside it still load. `own`: the
- *  address has the open folder's key, so a CORS request from that origin may read the file. */
-function pageHeaders(abs, req, own) {
+// What a page may do, said in the answer itself, so it holds wherever the page is opened: in a tab or in a frame.
+// Both are sandboxed without allow-same-origin: the page is in an origin of its own, never the app's.
+// Its scripts run, for a folder the app says it trusts.
+const RUNS = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
+// Otherwise the page is shown and nothing more: no script, no form, nothing asked of another host, and only the
+// pictures, styles, fonts, media and pages this server has.
+const STILL = [
+  "sandbox allow-popups allow-downloads",
+  "default-src 'none'",
+  "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "media-src 'self' data:",
+  "frame-src 'self'",
+  "form-action 'none'",
+].join("; ");
+
+/** The headers a page file goes with. `own`: the address has the open folder's key. A request from the page's own
+ *  origin is let read the file then: any file where its scripts run, else a font, which a stylesheet asks for so. */
+function pageHeaders(abs, req, own, scripts) {
+  const type = PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream";
   const h = {
-    "content-type": PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
-    "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+    "content-type": type,
+    "content-security-policy": scripts ? RUNS : STILL,
     "x-content-type-options": "nosniff",
     "cache-control": "no-store",
   };
-  if (own && req.headers.origin === "null") h["access-control-allow-origin"] = "null";
+  if (own && req.headers.origin === "null" && (scripts || type.startsWith("font/")))
+    h["access-control-allow-origin"] = "null";
   return h;
 }
 
@@ -184,8 +202,9 @@ export function isOwnHost(req) {
 
 /** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders, a navigation
  *  first sent on to the address with the folder's key; 421 for a request to another host (isOwnHost), 404 for a file
- *  it doesn't serve and for a key that isn't this folder's. */
-export function servePage(req, res, root, pathname) {
+ *  it doesn't serve and for a key that isn't this folder's. `scripts`: the page's scripts run and read the folder;
+ *  only `true` says so (app-server.d.ts). */
+export function servePage(req, res, root, pathname, { scripts } = {}) {
   const plain = (status, text) => {
     res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
     res.end(text);
@@ -202,7 +221,7 @@ export function servePage(req, res, root, pathname) {
     return;
   }
   if (key && !own) return plain(404, "Not found");
-  res.writeHead(200, { ...pageHeaders(abs, req, own), "content-length": fs.statSync(abs).size });
+  res.writeHead(200, { ...pageHeaders(abs, req, own, scripts === true), "content-length": fs.statSync(abs).size });
   if (req.method === "HEAD") res.end();
   else
     fs.createReadStream(abs)

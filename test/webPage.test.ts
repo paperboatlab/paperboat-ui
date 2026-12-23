@@ -62,9 +62,9 @@ test("pageFile gives a file under the folder, never a hidden one, one out of it 
 
 /** A server on a port of its own answering with servePage from the folder `root()` answers, and one request to it as a
  *  browser sends it (`fetch` sets `sec-fetch-mode` itself). */
-async function pages(root: () => string, route = (p: string) => p) {
+async function pages(root: () => string, options?: { scripts?: boolean }, route = (p: string) => p) {
   const server = http.createServer((req, res) =>
-    servePage(req, res, root(), route(new URL(req.url!, "http://x").pathname)),
+    servePage(req, res, root(), route(new URL(req.url!, "http://x").pathname), options),
   );
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address() as { port: number };
@@ -98,8 +98,8 @@ test("servePage answers with the file's type, sandboxed, and only to a request t
     const page = await get("/page/index.html");
     assert.equal(page.status, 200);
     assert.equal(page.headers["content-type"], "text/html; charset=utf-8");
-    assert.match(String(page.headers["content-security-policy"]), /^sandbox allow-scripts/);
-    assert.doesNotMatch(String(page.headers["content-security-policy"]), /allow-same-origin/);
+    assert.match(String(page.headers["content-security-policy"]), /^sandbox /);
+    assert.doesNotMatch(String(page.headers["content-security-policy"]), /allow-same-origin|allow-scripts/);
     assert.equal(page.body, "<script type=module src=app.js></script>");
     assert.equal((await get("/page/missing.html")).status, 404);
     assert.equal((await get("/page/missing.html", NAVIGATE)).status, 404);
@@ -115,9 +115,30 @@ test("servePage answers with the file's type, sandboxed, and only to a request t
   }
 });
 
-test("a page's scripts read its files only by the address with the open folder's key", async () => {
+test("an app that doesn't say a page's scripts may run gets a page that runs, sends and reads nothing", async () => {
+  const root = folder();
+  fs.writeFileSync(path.join(root, "face.woff2"), "font");
+  for (const options of [undefined, {}, { scripts: false }, { scripts: "no" as unknown as boolean }]) {
+    const { server, get } = await pages(() => root, options);
+    try {
+      const at = String((await get("/page/index.html", NAVIGATE)).headers.location);
+      const csp = String((await get(at, NAVIGATE)).headers["content-security-policy"]);
+      assert.match(csp, /^sandbox allow-popups allow-downloads; default-src 'none';/, JSON.stringify(options));
+      assert.doesNotMatch(csp, /allow-scripts|allow-forms|allow-same-origin|script-src|connect-src|https?:|\*/);
+      const beside = (name: string) => get(at.replace("index.html", name), SCRIPT);
+      assert.equal((await beside("app.js")).headers["access-control-allow-origin"], undefined);
+      // a stylesheet's font is asked for as a script's file is: it shows
+      assert.equal((await beside("face.woff2")).headers["access-control-allow-origin"], "null");
+      assert.equal((await get("/page/face.woff2", SCRIPT)).headers["access-control-allow-origin"], undefined);
+    } finally {
+      server.close();
+    }
+  }
+});
+
+test("a page whose scripts run reads its files only by the address with the open folder's key", async () => {
   let root = folder();
-  const { server, port, get } = await pages(() => root);
+  const { server, port, get } = await pages(() => root, { scripts: true });
   try {
     // a navigation is sent on to the keyed address, its query kept
     const moved = await get("/page/index.html?x=1", NAVIGATE);
@@ -127,6 +148,10 @@ test("a page's scripts read its files only by the address with the open folder's
     assert.ok(key, at);
     assert.equal((await get(at, NAVIGATE)).status, 200);
 
+    assert.match(
+      String((await get(at, NAVIGATE)).headers["content-security-policy"]),
+      /^sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads$/,
+    );
     const read = await get(`/page/${key}/app.js`, SCRIPT);
     assert.equal(read.status, 200);
     assert.equal(read.headers["access-control-allow-origin"], "null");
@@ -157,6 +182,7 @@ test("a server's own route through servePage keeps its name in the keyed address
   // as Malachite's /site/: a folder's address answers its index.html
   const { server, get } = await pages(
     () => root,
+    { scripts: true },
     (p) => `/page/${p.slice("/site/".length)}${p.endsWith("/") ? "index.html" : ""}`,
   );
   try {
