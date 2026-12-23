@@ -314,10 +314,17 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
   assert.ok(m.host.querySelector(".pb-hub-peek"), "focus opens Recently connected hubs peek");
   assert.match(m.host.querySelector(".pb-hub-peek-head")?.textContent ?? "", /Recently connected hubs/);
+  // a screen reader gets the list from the pill: what it controls, and its heading as the pill's description
+  const tied = (attr: string) => dom.window.document.getElementById(btn().getAttribute(attr) ?? "");
+  // compared as a boolean: a failing assert.equal prints both nodes in full, and never ends
+  assert.ok(tied("aria-controls") === m.host.querySelector(".pb-hub-peek"), "the pill controls the list");
+  assert.equal(tied("aria-describedby")?.textContent, "Recently connected hubs");
 
   // Escape in the pill closes and suppresses peek
   await act(async () => btn().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   assert.equal(m.host.querySelector(".pb-hub-peek"), null);
+  assert.equal(btn().hasAttribute("aria-controls"), false, "nothing tied while no list shows");
+  assert.equal(btn().hasAttribute("aria-describedby"), false);
 
   // Blur resets suppression, then focus re-opens, then click suppresses
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true })));
