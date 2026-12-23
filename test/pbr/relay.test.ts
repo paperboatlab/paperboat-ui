@@ -15,13 +15,18 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 
 type Asked = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string };
 
-/** A stand-in for the service on the socket `sock`: it registers roots r1, r2, … and echoes what it is asked. */
+/** The roots a socket's stand-ins have numbered: one started again gives none of the ids its forerunner gave, as the
+ *  service's ids carry its instance. */
+const numbered = new Map<string, number>();
+
+/** A stand-in for the service on the socket `sock`: it registers, lists and drops roots r1, r2, …, answers a root it
+ *  does not hold as the service does, and echoes what else it is asked. */
 async function service(
   sock: string,
   asked: Asked[],
   special?: (req: http.IncomingMessage, res: http.ServerResponse) => boolean,
 ) {
-  let roots = 0;
+  const held = new Set<string>();
   const server = http.createServer((req, res) => {
     let body = "";
     req.on("data", (d) => {
@@ -29,11 +34,25 @@ async function service(
     });
     req.on("end", () => {
       asked.push({ method: req.method!, url: req.url!, headers: req.headers, body });
-      if (req.url === "/pbr/0/roots" && body.includes('/gone"')) {
-        res.writeHead(404);
-        res.end(JSON.stringify({ error: { code: "missing", message: "no folder" } }));
+      const root = new URL(req.url!, "http://pbr").searchParams.get("root");
+      const missing = (message: string) => {
+        res.writeHead(404, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { code: "missing", message } }));
+      };
+      if (req.url === "/pbr/0/roots" && req.method === "GET") {
+        res.end(JSON.stringify({ roots: [...held].map((id) => ({ root: id })) }));
+      } else if (req.url === "/pbr/0/roots" && body.includes('/gone"')) {
+        missing("no folder");
       } else if (req.url === "/pbr/0/roots") {
-        res.end(JSON.stringify({ root: `r${++roots}` }));
+        const id = (numbered.get(sock) ?? 0) + 1;
+        numbered.set(sock, id);
+        held.add(`r${id}`);
+        res.end(JSON.stringify({ root: `r${id}` }));
+      } else if (req.method === "DELETE" && req.url!.startsWith("/pbr/0/roots/")) {
+        held.delete(req.url!.slice("/pbr/0/roots/".length));
+        res.end("{}");
+      } else if (root && !root.startsWith("spool:") && !held.has(root)) {
+        missing(`no root ${root}`);
       } else if (!special?.(req, res)) {
         res.writeHead(200, { "content-type": "application/json", etag: '"sha256:1"', "x-hidden": "no" });
         res.end(JSON.stringify({ url: req.url }));
@@ -42,7 +61,7 @@ async function service(
   });
   server.listen(sock);
   await once(server, "listening");
-  return server;
+  return Object.assign(server, { held });
 }
 
 /** An app server with the relay in front, and a way to ask it. */
@@ -271,4 +290,30 @@ setTimeout(() => process.exit(0), 10000);
   assert.equal(got.body, '{"started":true}');
   process.kill(Number(readFileSync(join(run, "pid"), "utf8")));
   web.close();
+});
+
+test("a missing file keeps the root; only a root the service no longer lists is registered again", async () => {
+  const sock = join(dir, "f.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked, (req, res) => {
+    if (!req.url!.includes("path=no.pbr")) return false;
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: { code: "missing", message: "no file" } }));
+    return true;
+  });
+  const web = await app(sock);
+  const registrations = () => asked.filter((a) => a.method === "POST" && a.url === "/pbr/0/roots").length;
+  const head = (path: string) => web.ask(`/__paperboat/pbr/head?path=${path}`);
+  for (let i = 0; i < 3; i++) {
+    const answer = await head("no.pbr");
+    assert.deepEqual([answer.status, JSON.parse(answer.body).error.message], [404, "no file"]);
+  }
+  assert.equal((await head("a.pbr")).status, 200);
+  assert.deepEqual([registrations(), [...svc.held]], [1, ["r1"]]);
+  svc.held.clear(); // the service no longer knows it
+  assert.equal((await head("a.pbr")).status, 404);
+  assert.equal((await head("a.pbr")).status, 200);
+  assert.deepEqual([registrations(), [...svc.held]], [2, ["r2"]]);
+  web.close();
+  svc.close();
 });

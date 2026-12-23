@@ -325,6 +325,14 @@ export function pbrRelay(
     }
     return registered.id;
   }
+  /** After a 404 on the root `id`: forgotten only when the service does not list it. A file that is not there is a 404
+   *  too, and must not leave one more root in the service each time it is asked for. */
+  async function forgetIfGone(id) {
+    const held = registered;
+    const a = await once(sock, "GET", "/pbr/0/roots");
+    if (a.status !== 200 || JSON.parse(a.body).roots.some((r) => r.root === id)) return;
+    if (held && (await held.id) === id && registered === held) registered = null;
+  }
   server?.on("close", () => {
     registered?.id.then((id) => once(sock, "DELETE", `/pbr/0/roots/${id}`)).catch(() => {});
     registered = null;
@@ -360,8 +368,10 @@ export function pbrRelay(
     const query = new URLSearchParams(url.search);
     const own = spool !== undefined && query.get("root") === `spool:${spool}`;
     query.delete("root");
-    if (!checked.inSpool) query.set("root", own ? `spool:${spool}` : await register(open));
-    else if (!(await listening(sock))) await startDaemon(sock, env);
+    let root; // the folder's registered one, when this request is on it
+    if (checked.inSpool) {
+      if (!(await listening(sock))) await startDaemon(sock, env);
+    } else query.set("root", own ? `spool:${spool}` : (root = await register(open)));
 
     const headers = {};
     for (const h of PBR_FORWARD) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
@@ -370,18 +380,24 @@ export function pbrRelay(
     const up = http.request(
       { socketPath: sock, method: req.method, path: `/pbr/0/${route}${search ? `?${search}` : ""}`, headers },
       (answer) => {
-        const out = { "x-content-type-options": "nosniff" };
-        for (const h of PBR_ANSWERS) if (answer.headers[h] !== undefined) out[h] = answer.headers[h];
-        if (answer.statusCode === 404) registered = null; // a root the service forgot is made again, next time
-        res.writeHead(answer.statusCode ?? 502, out);
-        res.flushHeaders();
-        answer.pipe(res, { end: false });
-        answer.on("end", () => {
-          if (Object.keys(answer.trailers).length) res.addTrailers(answer.trailers);
-          res.end();
-        });
-        answer.on("error", () => res.destroy()); // cut, never ended as if whole
-        answer.on("aborted", () => res.destroy());
+        const pass = () => {
+          if (answer.errored || answer.aborted) return res.destroy();
+          const out = { "x-content-type-options": "nosniff" };
+          for (const h of PBR_ANSWERS) if (answer.headers[h] !== undefined) out[h] = answer.headers[h];
+          res.writeHead(answer.statusCode ?? 502, out);
+          res.flushHeaders();
+          answer.pipe(res, { end: false });
+          answer.on("end", () => {
+            if (Object.keys(answer.trailers).length) res.addTrailers(answer.trailers);
+            res.end();
+          });
+          answer.on("error", () => res.destroy()); // cut, never ended as if whole
+          answer.on("aborted", () => res.destroy());
+        };
+        // a root the service forgot is made again, next time: looked up before the page hears, so its next request
+        // already finds it so
+        if (answer.statusCode === 404 && root) forgetIfGone(root).then(pass, pass);
+        else pass();
       },
     );
     res.on("close", () => up.destroy()); // a page that left stops its stream (events)
