@@ -113,7 +113,7 @@ export function MakePackageDialog({
         <p className="make-lead">
           {lead ??
             (launcher
-              ? "Pick files from a hub or a folder. Each goes to what takes it: the apps and runtimes you have say which files they take."
+              ? "Pick files from a hub or a folder. Your apps say which files they can use."
               : "The files you selected. Add files of other kinds if you like.")}
         </p>
         <div className="make-field">
@@ -184,7 +184,7 @@ export function MakePackageDialog({
           <table className="pp-addons make-becomes">
             <thead>
               <tr>
-                <th>Targets</th>
+                <th>For</th>
                 <th>Name</th>
                 <th>From</th>
               </tr>
