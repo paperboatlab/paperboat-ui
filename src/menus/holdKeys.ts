@@ -64,9 +64,9 @@ function guard() {
 guard();
 
 /**
- * The window takes nothing but `within`'s own keys (a dialog's Reload and Close window) until the returned function
- * is called: every key and press elsewhere is stopped before the page hears it (the app's shortcuts, Ctrl K, the
- * Menu key's Alt, a toast's Undo, typing into an editor behind), and so is any chord in `within`. F5 and Ctrl R run
+ * The window takes nothing but `within`'s own keys (a dialog's Reload and Close window) and the window keys until the
+ * returned function is called: every key and press elsewhere is stopped before the page hears it (the app's shortcuts,
+ * Ctrl K, the Menu key's Alt, a toast's Undo, typing into an editor behind), and so is any chord. F5 and Ctrl R run
  * `reload`. Heard by the kit's capture listeners on the window, added as it loaded, so before any of the page's own.
  */
 export function holdWindow(
@@ -74,7 +74,13 @@ export function holdWindow(
   { reload }: { reload?: () => void } = {},
 ): () => void {
   guard();
-  const inside = (t: EventTarget | null) => !!t && t instanceof Node && !!within()?.contains(t);
+  // `within`, or the window's own keys floating over its scrim (WindowKeys): the window can still be made small or
+  // large, or closed (paperboat#698)
+  const inside = (t: EventTarget | null): Element | null | undefined => {
+    if (!(t instanceof Node)) return null;
+    const own = within();
+    return own?.contains(t) ? own : (t as Element).closest?.(".window-keys");
+  };
   const onKey = (e: Event) => {
     const k = e as KeyboardEvent;
     if (isReload(k)) {
@@ -82,12 +88,13 @@ export function holdWindow(
       if (e.type === "keydown" && !k.repeat) reload?.();
       return;
     }
+    const at = inside(e.target);
     if (
-      inside(e.target) &&
+      at &&
       (MODIFIERS.has(k.key) ? k.key === "Shift" : !k.ctrlKey && !k.metaKey && !k.altKey && DIALOG_KEYS.has(k.key))
     ) {
-      // the dialog's: it does what it does there (Tab moves, Enter presses), and goes no further up to the page
-      within()?.addEventListener(e.type, (up) => up.stopPropagation(), { once: true });
+      // theirs: it does what it does there (Tab moves, Enter presses), and goes no further up to the page
+      at.addEventListener(e.type, (up) => up.stopPropagation(), { once: true });
       return;
     }
     stop(e);
