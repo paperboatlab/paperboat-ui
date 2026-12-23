@@ -53,5 +53,10 @@ test("a head with no status or facts shows neither", () => {
 test("what a hub holds, in five numbers, the size written out", () => {
   const body = page(h(HubStats, { holds: { notes: 2, runs: 0, models: 1, files: 4, bytes: 4_200_000 } }));
   assert.deepEqual(texts(body, ".hub-stats > div > b"), ["2", "0", "1", "4", formatBytes(4_200_000)]);
-  assert.deepEqual(texts(body, ".hub-stats > div > small"), ["notes", "runs", "models", "files", "on disk"]);
+  assert.deepEqual(texts(body, ".hub-stats > div > small"), ["notes", "runs", "model", "files", "on disk"]);
+});
+
+test("one of a thing is named as one", () => {
+  const body = page(h(HubStats, { holds: { notes: 1, runs: 1, models: 1, files: 1, bytes: 1 } }));
+  assert.deepEqual(texts(body, ".hub-stats > div > small"), ["note", "run", "model", "file", "on disk"]);
 });
