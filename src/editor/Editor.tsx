@@ -41,6 +41,7 @@ import {
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { abbreviationSource, expandAbbreviation } from "./abbreviations.ts";
 import { gitGutter } from "./gitGutter.ts";
+import { endingsFrom, fileText, lineEndings } from "./lineEndings.ts";
 import { completionOf } from "./completion.ts";
 import type { Language, Session } from "./language.ts";
 import { paletteOf, themeExtension } from "./themes/index.ts";
@@ -105,6 +106,7 @@ export type EditorPos = { line: number; col: number; selected: number };
 
 export type EditorProps = {
   value: string;
+  /** The text as the file holds it: its lines end as `value`'s did, and a new one as most of them. */
   onChange?: (value: string) => void;
   /** The file's language (`languageFor(name)`); read at mount. */
   language: Language;
@@ -142,7 +144,8 @@ const DEPTH = 200;
 
 /** The text changed from elsewhere (git, another editor, the disk read again) as one step of its own, tagged
  *  `reload`: Ctrl Z goes back to what was there. Only the part that differs is replaced, so the caret stays when
- *  it is outside it. Returns whether anything changed. */
+ *  it is outside it. `text` is the file's, line endings and all: they are taken too. Returns whether anything
+ *  changed. */
 export function reloadText(view: EditorView, text: string): boolean {
   const spec = reloadSpec(view.state, text);
   if (!spec) return false;
@@ -151,16 +154,22 @@ export function reloadText(view: EditorView, text: string): boolean {
 }
 
 function reloadSpec(state: EditorState, text: string) {
+  if (fileText(state) === text) return null;
   const old = state.doc.toString();
-  if (old === text) return null;
+  const next = text.replace(/\r\n?/g, "\n"); // as the document counts its lines
+  const effects = endingsFrom(text);
+  const reload = Transaction.userEvent.of("reload");
+  // the same lines ending another way: nothing to see, so no step for Ctrl Z
+  if (old === next) return { effects, annotations: [reload, Transaction.addToHistory.of(false)] };
   let a = 0;
-  const n = Math.min(old.length, text.length);
-  while (a < n && old.charCodeAt(a) === text.charCodeAt(a)) a++;
+  const n = Math.min(old.length, next.length);
+  while (a < n && old.charCodeAt(a) === next.charCodeAt(a)) a++;
   let b = 0;
-  while (b < n - a && old.charCodeAt(old.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
+  while (b < n - a && old.charCodeAt(old.length - 1 - b) === next.charCodeAt(next.length - 1 - b)) b++;
   return {
-    changes: { from: a, to: old.length - b, insert: text.slice(a, text.length - b) },
-    annotations: [Transaction.userEvent.of("reload"), isolateHistory.of("full" as const)],
+    changes: { from: a, to: old.length - b, insert: next.slice(a, next.length - b) },
+    effects,
+    annotations: [reload, isolateHistory.of("full" as const)],
   };
 }
 
@@ -274,19 +283,24 @@ export function Editor({
       c.readOnly.of(readOnlyExt()),
       EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) change.current?.(u.state.doc.toString());
+        if (u.docChanged) change.current?.(fileText(u.state));
         if (u.docChanged || u.selectionSet) pos.current?.(posOf(u.state));
       }),
     ];
     // the history kept for this path: as it was when the text is the same, else with the change as one more step
     const kept = path && states ? states.take<KeptView>(path, value) : undefined;
+    const fresh = () => EditorState.create({ doc: value, extensions: [...extensions, lineEndings(value)] });
     let state: EditorState;
     try {
       state = kept
-        ? EditorState.fromJSON(kept.data.json, { extensions }, { history: historyField })
-        : EditorState.create({ doc: value, extensions });
+        ? EditorState.fromJSON(
+            kept.data.json,
+            { extensions: [...extensions, lineEndings(kept.text)] },
+            { history: historyField },
+          )
+        : fresh();
     } catch {
-      state = EditorState.create({ doc: value, extensions }); // a kept state that no longer reads: start afresh
+      state = fresh(); // a kept state that no longer reads: start afresh
     }
     if (kept && !kept.same) {
       const spec = reloadSpec(state, value);
@@ -308,7 +322,7 @@ export function Editor({
     const detach =
       path && states
         ? states.attach(path, () => ({
-            text: instance.state.doc.toString(),
+            text: fileText(instance.state),
             data: {
               json: instance.state.toJSON({ history: historyField }),
               scroll: scroll ?? leftAt.current ?? instance.scrollSnapshot(),
