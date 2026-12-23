@@ -1,7 +1,8 @@
 // The search panel (Ctrl K): `npm run demo`, then open demo/search.html. Its rows are made up for this page: commands,
 // some of which can't run yet, blocks with their drawings, files and a variable of a Furuta lab, and two blocks of a
 // package that isn't installed. ?theme=dark, ?all (no first steps), ?rows=10000 (that many files more), ?quick (quick
-// add at a point), ?insert (a note's insert menu on a line). test/searchPanelBrowser.test.ts drives it.
+// add at a point), ?insert (a note's insert menu on a line), ?low (quick add in the
+// window's corner, the insert menu on a line at its foot). test/searchPanelBrowser.test.ts drives it.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -17,12 +18,23 @@ import { useTheme, type Theme } from "../src/theme/theme.tsx";
 const q = new URLSearchParams(location.search);
 const done = () => {};
 
-type Block = { type: string; name: string; says: string; other: string[]; in: string[]; out: string[]; icon: IconDef };
+type Block = {
+  type: string;
+  name: string;
+  /** Its kind: the headings of quick add. */
+  kind: string;
+  says: string;
+  other: string[];
+  in: string[];
+  out: string[];
+  icon: IconDef;
+};
 const line = (p: [number, number][]) => ({ t: "line" as const, p });
 const BLOCKS: Block[] = [
   {
     type: "sum",
     name: "Sum",
+    kind: "Math",
     says: "Adds its inputs; a minus sign takes one away.",
     other: ["add", "plus", "subtract", "difference"],
     in: ["a", "b"],
@@ -43,6 +55,7 @@ const BLOCKS: Block[] = [
   {
     type: "gain",
     name: "Gain",
+    kind: "Math",
     says: "Multiplies its input by a number.",
     other: ["multiply", "scale", "amplify", "times"],
     in: ["u"],
@@ -63,6 +76,7 @@ const BLOCKS: Block[] = [
   {
     type: "integrator",
     name: "Integrator",
+    kind: "Continuous",
     says: "The running sum of its input over time.",
     other: ["integrate", "accumulate", "1/s", "memory"],
     in: ["u"],
@@ -72,6 +86,7 @@ const BLOCKS: Block[] = [
   {
     type: "step",
     name: "Step",
+    kind: "Sources",
     says: "A value that jumps once, at a time you set.",
     other: ["jump", "switch on", "source", "input"],
     in: [],
@@ -90,6 +105,7 @@ const BLOCKS: Block[] = [
   {
     type: "scope",
     name: "Scope",
+    kind: "Sinks",
     says: "Draws its signals over time.",
     other: ["plot", "graph", "show", "oscilloscope"],
     in: ["u"],
@@ -141,6 +157,20 @@ const command = (id: string, label: string, menu: string, more: Partial<SearchIt
   run: done,
   ...more,
 });
+const block = (b: Block, group: string): SearchItem => ({
+  id: `b:${b.type}`,
+  label: b.name,
+  alias: b.other,
+  description: b.says,
+  group,
+  glyph: (
+    <svg viewBox="0 0 64 56" width="22" height="20" aria-hidden="true">
+      <BlockIcon icon={b.icon} type={b.type} />
+    </svg>
+  ),
+  drawing: () => <Plate b={b} />,
+  run: done,
+});
 const file = (path: string): SearchItem => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   return {
@@ -174,22 +204,7 @@ const ITEMS: SearchItem[] = [
     alias: ["add-ons", "packages", "extensions"],
     description: "Adds blocks to the station from a package.",
   }),
-  ...BLOCKS.map(
-    (b): SearchItem => ({
-      id: `b:${b.type}`,
-      label: b.name,
-      alias: b.other,
-      description: b.says,
-      group: "Blocks",
-      glyph: (
-        <svg viewBox="0 0 64 56" width="22" height="20" aria-hidden="true">
-          <BlockIcon icon={b.icon} type={b.type} />
-        </svg>
-      ),
-      drawing: () => <Plate b={b} />,
-      run: done,
-    }),
-  ),
+  ...BLOCKS.map((b) => block(b, "Blocks")),
   file("swing_up.jl"),
   file("furuta.psf"),
   file("notes/Swing up.md"),
@@ -215,18 +230,31 @@ const ITEMS: SearchItem[] = [
   { id: "help.docs", label: "Docs", menu: "Help", group: "Help", icon: "question", shortcut: "F1", run: done },
   ...Array.from({ length: Number(q.get("rows") ?? 0) }, (_, i) => file(`data/run ${i} of the pendulum.csv`)),
 ];
+// what quick add lists on the canvas: the blocks, by kind
+const CANVAS = [...BLOCKS].sort((a, b) => a.kind.localeCompare(b.kind)).map((b) => block(b, b.kind));
 // what a note's "/" menu lists
 const NOTE: SearchItem[] = [
-  ["Heading 1", "Basic", "heading-1"],
-  ["Bulleted list", "Basic", "list-unordered"],
-  ["Table", "Basic", "table"],
-  ["Julia cell", "Code", "lang-julia"],
-  ["Equation", "Code", "equation"],
-  ["Picture", "Media", "file-media"],
-].map(([label, group, icon]) => ({ id: label, label, group, icon: icon as SearchItem["icon"], run: done }));
+  ["Heading 1", "Basic", "heading-1", "A large title for a part of the note."],
+  ["Bulleted list", "Basic", "list-unordered", "A list with a dot before each line."],
+  ["Table", "Basic", "table", "Rows and columns of cells."],
+  ["Julia cell", "Code", "lang-julia", "Code that runs, with what it gives under it."],
+  ["Equation", "Code", "equation", "A formula written in LaTeX."],
+  ["Picture", "Media", "file-media", "A picture from your files."],
+].map(([label, group, icon, description]) => ({
+  id: label,
+  label,
+  group,
+  description,
+  icon: icon as SearchItem["icon"],
+  run: done,
+}));
 const START = q.has("all") ? undefined : ["b:sum", "b:scope", "run.start", "help.docs"];
 const QUICK = q.has("quick");
 const INSERT = q.has("insert");
+// ?low: the cursor in the window's corner, the line at its foot
+const LOW = q.has("low");
+const AT = LOW ? { x: innerWidth, y: innerHeight } : { x: 180, y: 90 };
+const LINE = LOW ? { top: innerHeight - 44, bottom: innerHeight - 24, left: 64 } : { top: 96, bottom: 116, left: 64 };
 
 function Demo() {
   useTheme((q.get("theme") as Theme) || "light");
@@ -245,14 +273,18 @@ function Demo() {
       }}
     >
       <Key onClick={toggle}>Search…</Key>
-      {INSERT && <p style={{ margin: "40px 48px" }}>The arm swings until the pendulum stands. /</p>}
+      {INSERT && (
+        <p style={{ position: "absolute", top: LINE.top, left: LINE.left, margin: 0 }}>
+          The arm swings until the pendulum stands. /
+        </p>
+      )}
       {open && (
         <Search
-          items={INSERT ? NOTE : QUICK ? ITEMS.filter((it) => it.group === "Blocks") : ITEMS}
+          items={INSERT ? NOTE : QUICK ? CANVAS : ITEMS}
           {...(INSERT
-            ? { line: { top: 96, bottom: 116, left: 64 }, action: "insert", placeholder: "Type to filter blocks" }
+            ? { line: LINE, action: "insert", placeholder: "Type to filter blocks" }
             : QUICK
-              ? { at: { x: 180, y: 90 }, action: "add here", placeholder: "Add a block here" }
+              ? { at: AT, action: "add here", placeholder: "Add a block here" }
               : { start: START, guide: done })}
           onClose={() => setOpen(false)}
         />
