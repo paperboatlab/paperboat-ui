@@ -2,6 +2,7 @@
 // files Save writes into the open folder, and the scene file it writes beside them, in Shots' format (scene.ts) so
 // `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
 import type { Command } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import type { Anchor } from "./anchor.ts";
 import { SHOTS_DIR } from "./shotRule.js";
 import { parseScene, sceneToml, type App, type Mark, type Open, type Scene, type Step, type Theme } from "./scene.ts";
@@ -23,7 +24,7 @@ export function screenshotCommands({
   onRetake: () => void;
   canRetake?: boolean;
 }): Command[] {
-  return [
+  const commands: Command[] = [
     {
       from: "kit",
       id: "screenshot.annotate",
@@ -53,6 +54,7 @@ export function screenshotCommands({
       run: onRetake,
     },
   ];
+  return commands.map(withKitWords);
 }
 
 /** What to capture: the whole window, one part of it (picked on the frozen capture), or a region dragged on it. */
