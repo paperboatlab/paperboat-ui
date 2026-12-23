@@ -9,6 +9,25 @@ import { type TomlValue, tomlDate } from "../../src/pbr/manifest.ts";
 
 export const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "pbr");
 
+// Cases of container 1.1 and results 1.1 and 1.2 (edit marks, TOML 1.1 refused, series), which the TypeScript library
+// doesn't read or write yet: it moves to /pbr/node (paperboat-ui#367), which takes them up and empties this list.
+const NOT_YET = [
+  "read/container/edited",
+  "read/container/toml-1-1",
+  "read/container/undone",
+  "read/results/series",
+  "write/edit-data",
+  "write/edit-meta",
+  "write/edit-twice",
+  "write/edit-whole",
+  "write/series",
+  "write/subset",
+  "write/undo",
+  "write/undo-whole",
+];
+/** Whether a fixture's path is in a case the library doesn't take yet. */
+export const notYet = (path: string) => NOT_YET.some((c) => path === c || path.startsWith(`${c}/`));
+
 /** A fixture file's text. */
 export const fixtureText = (path: string) => readFileSync(join(FIXTURES, path), "utf8");
 
@@ -49,6 +68,7 @@ export const casesOf = (dir: string) =>
   readdirSync(join(FIXTURES, dir), { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
+    .filter((name) => !notYet(`${dir}/${name}`))
     .sort();
 
 /** A manifest's values as the fixtures' expected.json writes them: doubles by their bits, dates as `{datetime}`. */

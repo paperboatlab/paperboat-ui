@@ -1,0 +1,307 @@
+// The pbr service's client (paperboat docs/pbr/api.md, `paperboat-pbr/0`): every route, from a page through its app
+// server's relay or from Node against the service's own address. No app reads or writes a
+// `.pbr` itself: it asks here. A method is a route; its answer is the route's, as the service gives it.
+import { PbrError, type PbrReason } from "./error.ts";
+import { type Frame, type FrameColumn, readFrames, writeFrame } from "./frames.ts";
+import type {
+  At,
+  Change,
+  Check,
+  Comparison,
+  Edited,
+  EditMark,
+  FileHead,
+  FileManifest,
+  FilePart,
+  FileState,
+  Find,
+  Hello,
+  Import,
+  PbrKindEntry,
+  Records,
+  Signals,
+  Source,
+  Start,
+  Subset,
+  Written,
+} from "./answers.ts";
+
+/** What the service refused (api.md 1.4): `reason` is its code, `status` HTTP's, `part` the part to blame. */
+export class PbrServiceError extends PbrError {
+  readonly status: number;
+  readonly part?: string;
+  constructor(status: number, reason: PbrReason, message: string, part?: string) {
+    super(reason, message);
+    this.name = "PbrServiceError";
+    this.status = status;
+    if (part !== undefined) this.part = part;
+  }
+}
+
+/** A subscription's source of server-sent events: `EventSource`'s own shape. */
+export type PbrEventSource = {
+  addEventListener(type: string, listener: (e: { data: string }) => void): void;
+  close(): void;
+  onerror: ((e: unknown) => void) | null;
+};
+
+export type PbrClientOptions = {
+  /** Where the routes are: the app server's relay by default. */
+  base?: string;
+  /** A root's id, for a caller on the service's own socket (a relay pins its own). */
+  root?: string;
+  fetch?: typeof fetch;
+  eventSource?: (url: string) => PbrEventSource;
+};
+
+/** The events a watched folder or file raises (api.md 4). */
+export const PBR_EVENTS = [
+  "writing",
+  "grew",
+  "finished",
+  "stopped",
+  "edited",
+  "removed",
+  "renamed",
+  "stale",
+  "current",
+] as const;
+export type PbrEventName = (typeof PBR_EVENTS)[number];
+/** One event: its name and what it says (`path`, `kind`, and the event's own keys). */
+export type PbrEvent = { event: PbrEventName; path: string; kind?: string; [key: string]: unknown };
+
+type Query = Record<string, string | number | boolean | readonly string[] | undefined>;
+type Ask = {
+  query?: Query;
+  /** An object goes as JSON, text as CSV, bytes as `type` says. */
+  body?: unknown;
+  type?: string;
+  headers?: Record<string, string>;
+  /** The root of this one request, over the client's. */
+  root?: string;
+  signal?: AbortSignal;
+};
+
+const quoted = (etag: string) => (etag.startsWith('"') ? etag : `"${etag}"`);
+const unquoted = (etag: string | null) => etag?.replace(/^"|"$/g, "") ?? "";
+
+/** The name a download goes by, from its `Content-Disposition`. */
+function downloadName(disposition: string | null): string {
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition ?? "")?.[1];
+  if (encoded) return decodeURIComponent(encoded);
+  return /filename="([^"]*)"/i.exec(disposition ?? "")?.[1] ?? "";
+}
+
+/** A client of the pbr service. */
+export function pbrClient(options: PbrClientOptions = {}) {
+  const base = (options.base ?? "/__paperboat/pbr").replace(/\/$/, "");
+  const fetcher = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+
+  const url = (route: string, query: Query = {}, root = options.root) => {
+    const q = new URLSearchParams();
+    if (root !== undefined) q.set("root", root);
+    for (const [k, v] of Object.entries(query)) {
+      if (v === undefined) continue;
+      q.set(k, Array.isArray(v) ? v.join(",") : String(v));
+    }
+    const s = q.toString();
+    return `${base}/${route}${s ? `?${s}` : ""}`;
+  };
+
+  /** The route's answer, or a `PbrServiceError` in the service's own words. */
+  async function ask(method: string, route: string, { query, body, type, headers, root, signal }: Ask = {}) {
+    const h: Record<string, string> = { ...headers };
+    if (method !== "GET") h["Paperboat-Pbr"] = "0";
+    let sent: BodyInit | undefined;
+    if (typeof body === "string") {
+      sent = body;
+      h["Content-Type"] = type ?? "text/csv";
+    } else if (body instanceof Uint8Array || (typeof Blob !== "undefined" && body instanceof Blob)) {
+      sent = body as BodyInit;
+      h["Content-Type"] = type ?? "application/octet-stream";
+    } else if (body !== undefined) {
+      sent = JSON.stringify(body);
+      h["Content-Type"] = "application/json";
+    }
+    const res = await fetcher(url(route, query, root ?? options.root), { method, headers: h, body: sent, signal });
+    if (res.ok) return res;
+    const error = await res
+      .json()
+      .then((j) => (j as { error?: { code?: PbrReason; message?: string; part?: string } }).error)
+      .catch(() => undefined);
+    throw new PbrServiceError(
+      res.status,
+      error?.code ?? "io",
+      error?.message ?? `the pbr service refused ${route} (${res.status})`,
+      error?.part,
+    );
+  }
+  const json = async <T>(method: string, route: string, a?: Ask) => (await ask(method, route, a)).json() as Promise<T>;
+
+  /** A change to a saved file: what it made, and the manifest's new hash. */
+  async function change(method: string, route: string, etag: string | undefined, a: Ask) {
+    const res = await ask(method, route, { ...a, headers: etag ? { "If-Match": quoted(etag) } : {} });
+    return { ...((await res.json()) as Edited), etag: unquoted(res.headers.get("ETag")) };
+  }
+
+  async function* frames(route: string, query: Query, signal?: AbortSignal): AsyncGenerator<Frame> {
+    const res = await ask("GET", route, { query, signal });
+    yield* readFrames(res.body ?? new Uint8Array(await res.arrayBuffer()));
+  }
+
+  /** One file's routes. */
+  function open(path: string) {
+    const one = <T>(route: string, query: Query = {}) => json<T>("GET", route, { query: { path, ...query } });
+    type Range = { table?: string; columns?: readonly string[]; from?: number; to?: number };
+    return {
+      path,
+      /** The manifest as JSON, and its hash, which an edit takes. */
+      async manifest() {
+        const res = await ask("GET", "manifest", { query: { path } });
+        return { manifest: (await res.json()) as FileManifest, etag: unquoted(res.headers.get("ETag")) };
+      },
+      /** The manifest's exact text. */
+      async toml() {
+        const res = await ask("GET", "manifest", { query: { path, as: "toml" } });
+        return { text: await res.text(), etag: unquoted(res.headers.get("ETag")) };
+      },
+      parts: () => one<{ parts: FilePart[] }>("parts").then((a) => a.parts),
+      check: () => one<Check>("check"),
+      state: () => one<FileState>("state"),
+      sources: () => one<{ sources: Source[] }>("sources").then((a) => a.sources),
+      edits: () => one<{ edits: EditMark[] }>("edits").then((a) => a.edits),
+      /** A part's bytes as they come, or those of a `range` (`bytes=0-99`). */
+      part: (part: string, range?: string) =>
+        ask("GET", "part", { query: { path, part }, headers: range ? { Range: range } : {} }),
+      signals: () => one<Signals>("results/signals"),
+      /** The exact rows of a table, `t` first: a time range, or `rows` (`"0-100"`). */
+      rows: (q: Range & { rows?: string } = {}, signal?: AbortSignal) => frames("results/rows", { path, ...q }, signal),
+      /** The same rows as CSV, the part's own text. */
+      csv: async (q: Range & { rows?: string } = {}) =>
+        (await ask("GET", "results/rows", { query: { path, ...q, as: "csv" } })).text(),
+      /** Each bucket's first, lowest, highest and last sample, a frame (or more) a column (`frame.for`). */
+      thin: (q: Range & { buckets: number }, signal?: AbortSignal) => frames("results/thin", { path, ...q }, signal),
+      /** Each column's value at `t`, by its signal's interpolation. */
+      at: (t: number, q: { columns?: readonly string[]; side?: "left" | "right" } = {}) =>
+        one<At>("results/at", { t, ...q }),
+      /** A page of events.csv, parameters.csv or log.csv. */
+      records: (part: "events.csv" | "parameters.csv" | "log.csv", q: { offset?: number; limit?: number } = {}) =>
+        one<Records>("results/records", { part, ...q }),
+    };
+  }
+
+  /** A write the service has started: the file is there, being written, until `finish`. */
+  function writing({ id, path, root }: { id: string; path: string; root: string }) {
+    // a spool's write names its root; one in the pinned folder leaves it to the client or the relay
+    const where = root.startsWith("spool:") ? root : undefined;
+    const feed = <T>(method: string, route: string, a: Ask = {}) =>
+      json<T>(method, `write/${id}${route}`, { ...a, root: where });
+    const records = (kind: string) => (rows: Record<string, unknown>[]) =>
+      feed<unknown>("POST", `/results/${kind}`, { body: { rows } });
+    return {
+      id,
+      path,
+      root,
+      part: (part: string, bytes: string | Uint8Array | Blob, as: { type?: string; role?: string } = {}) =>
+        feed<unknown>("PUT", "/part", { query: { part, ...as }, body: bytes, type: as.type }),
+      append: (part: string, text: string) =>
+        feed<unknown>("POST", "/append", { query: { part }, body: text, type: "text/plain" }),
+      source: (from: string, role?: string) =>
+        feed<{ path: string; sha256: string; bytes: number; copied: string | null }>("POST", "/source", {
+          query: { from, role },
+        }),
+      table: (table: Record<string, unknown>, signals: Record<string, unknown>[]) =>
+        feed<{ table: string; columns: string[] }>("POST", "/results/table", { body: { table, signals } }),
+      /** A batch of rows, written whole or not at all: every column of the table, or CSV rows without a header. */
+      rows: (table: string, batch: FrameColumn[] | string) =>
+        feed<{ table: string; rows: number }>("POST", "/results/rows", {
+          query: { table },
+          body: typeof batch === "string" ? batch : writeFrame(batch),
+          type: typeof batch === "string" ? "text/csv" : "application/vnd.paperboat.columns",
+        }),
+      events: records("events"),
+      parameters: records("parameters"),
+      log: records("log"),
+      finish: (manifest?: Record<string, unknown>) =>
+        feed<FileHead>("POST", "/finish", { body: manifest ? { manifest } : {} }),
+      /** Stops without a file. */
+      stop: () => ask("DELETE", `write/${id}`, { root: where }).then(() => {}),
+    };
+  }
+
+  return {
+    hello: () => json<Hello>("GET", "hello"),
+    limits: () => json<Record<string, number>>("GET", "limits"),
+    kinds: () => json<{ kinds: PbrKindEntry[] }>("GET", "kinds").then((a) => a.kinds),
+    kind: (kind: string) => json<PbrKindEntry>("GET", `kinds/${encodeURIComponent(kind)}`),
+    head: (path: string) => json<FileHead>("GET", "head", { query: { path } }),
+    /** Many heads at once; a file with none says why. */
+    heads: (paths: readonly string[]) =>
+      json<{ heads: (FileHead | { path: string; error: { code: PbrReason; message: string } })[] }>("POST", "heads", {
+        body: { paths },
+      }).then((a) => a.heads),
+    open,
+    /** The `.pbr` files of a folder, newest first; `spool` lists an app's kept runs. */
+    find: ({ spool, ...query }: Find = {}) =>
+      json<{ files: FileHead[] }>("GET", "find", { query, root: spool && `spool:${spool}` }).then((a) => a.files),
+    /** Watches a folder or a file; the answer stops it. */
+    events(where: { dir?: string; path?: string }, on: (e: PbrEvent) => void, onError?: (e: unknown) => void) {
+      const make = options.eventSource ?? ((u: string) => new EventSource(u) as unknown as PbrEventSource);
+      const source = make(url("events", where));
+      for (const name of PBR_EVENTS)
+        source.addEventListener(`pbr.${name}`, (e) => on({ ...JSON.parse(e.data), event: name }));
+      if (onError) source.onerror = onError;
+      return () => source.close();
+    },
+    /** Starts a file, under a path or a name, in the folder or (`spool`) among an app's kept runs. */
+    async write(start: Start) {
+      return writing(await json<{ id: string; path: string; root: string }>("POST", "write", { body: start }));
+    },
+    /** Title, description, views and an app's extensions. */
+    patch: (path: string, body: Change, etag?: string) => change("PATCH", "file", etag, { query: { path }, body }),
+    /** Data edits, all or none (results.md, "Edits"). */
+    edit: (path: string, body: Change & { ops: Record<string, unknown>[]; summary?: string }, etag?: string) =>
+      change("POST", "edit", etag, { query: { path }, body }),
+    /** Puts back what edit `edit` replaced, by default the newest one in force. */
+    undo: (path: string, body: Change, { edit, etag }: { edit?: number; etag?: string } = {}) =>
+      change("POST", "undo", etag, { query: { path, edit }, body }),
+    /** A new file of some signals and a time range, from a file or a kept run: Save results…. */
+    subset: (body: Subset, etag?: string) =>
+      json<FileHead>("POST", "subset", { body, headers: etag ? { "If-Match": quoted(etag) } : {} }),
+    /** An export as a download: its bytes and the name it goes by. */
+    async export(
+      path: string,
+      q: { as: "csv" | "mat" | "pbr"; signals?: readonly string[]; from?: number; to?: number },
+    ) {
+      const res = await ask("GET", "export", { query: { path, ...q } });
+      return { name: downloadName(res.headers.get("Content-Disposition")), blob: await res.blob() };
+    },
+    /** A CSV or MAT export written into the folder (a smaller `.pbr` is `subset`). */
+    exportInto: (body: {
+      path: string;
+      as: "csv" | "mat";
+      signals?: readonly string[];
+      from?: number;
+      to?: number;
+      target: { path: string } | { name: string; dir?: string };
+    }) => json<Written>("POST", "export", { body }),
+    /** A CSV or MAT file made a `.pbr`: the bytes of one from the browser's computer, or `from` in the folder. */
+    import({ file, ...q }: Import) {
+      const units = q.units === undefined ? undefined : JSON.stringify(q.units);
+      return json<FileHead>("POST", "import", { query: { ...q, units }, body: file, type: "application/octet-stream" });
+    },
+    compare: (a: string, b: string) => json<Comparison>("GET", "compare", { query: { a, b } }),
+    /** `b` less `a` for one signal, thinned as `thin`. */
+    difference: (
+      a: string,
+      b: string,
+      signal: string,
+      q: { from?: number; to?: number; buckets: number },
+      abort?: AbortSignal,
+    ) => frames("results/difference", { a, b, signal, ...q }, abort),
+  };
+}
+
+export type PbrClient = ReturnType<typeof pbrClient>;
+export type PbrFile = ReturnType<PbrClient["open"]>;
+export type PbrWriting = Awaited<ReturnType<PbrClient["write"]>>;

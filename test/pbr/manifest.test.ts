@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { byUtf8, readManifest, tomlDouble, tomlString, writeManifest } from "../../src/pbr/manifest.ts";
-import { FIXTURES } from "./fixtures.ts";
+import { FIXTURES, notYet } from "./fixtures.ts";
 
 function manifests(dir: string): string[] {
   const out: string[] = [];
@@ -17,7 +17,7 @@ function manifests(dir: string): string[] {
   return out;
 }
 
-const all = manifests(FIXTURES);
+const all = manifests(FIXTURES).filter((p) => !notYet(relative(FIXTURES, p)));
 
 test("the fixtures hold manifests", () => assert.ok(all.length > 40, `${all.length}`));
 
