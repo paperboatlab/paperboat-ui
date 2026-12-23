@@ -11,13 +11,13 @@ import {
   type PbrFile,
   type PbrWriting,
 } from "../pbr/client.ts";
-import { parseVersion } from "../pbr/container.ts";
+import { parseVersion } from "../pbr/version.ts";
 import { type CsvCell, csvLine, parseCsv } from "../pbr/csv.ts";
 import { PbrError } from "../pbr/error.ts";
 import type { FrameColumn, Frame as PbrFrame } from "../pbr/frames.ts";
 import { type TomlTable, type TomlValue, tomlDate } from "../pbr/manifest.ts";
 import { formatDouble, readDouble } from "../pbr/numbers.ts";
-import { RESULTS_VERSION, type SignalType, signalColumns } from "./resultsLayout.ts";
+import { RESULTS_VERSION, type SignalType, signalColumns, spell } from "./resultsLayout.ts";
 import {
   describeResults,
   type ResultsCell,
@@ -26,14 +26,13 @@ import {
   type ResultsSignal,
   type ResultsTable,
   unknownResultsKeys,
-} from "./resultsRead.ts";
-import {
-  type ResultsEvent,
-  type ResultsLogLine,
-  type ResultsParameter,
-  type ResultsTableWriter,
-  type ResultsValue,
-  spell,
+} from "./resultsShape.ts";
+import type {
+  ResultsEvent,
+  ResultsLogLine,
+  ResultsParameter,
+  ResultsTableWriter,
+  ResultsValue,
 } from "./resultsWrite.ts";
 
 /** A thinned column's samples, in time order. */
@@ -262,12 +261,10 @@ export class RemoteResults {
     return (await this.#client.export(this.path, { as, ...q })).blob;
   }
 
-  /** A CSV or MAT file of the reader's computer, made a `.pbr` by the service beside this one, and opened. The service
-   * names it (`<stem> <date time>.pbr`, the naming rule), so no file is written over. */
-  async import(as: "csv" | "mat", file: Blob, stem: string, title: string) {
+  /** `importResults` beside this file. */
+  import(as: "csv" | "mat", file: Blob, stem: string, title: string) {
     const dir = this.path.slice(0, Math.max(0, this.path.lastIndexOf("/")));
-    const { path } = await this.#client.import({ as, file, name: stem, dir, title });
-    return { results: await openResults(path, { client: this.#client }), path };
+    return importResults(this.#client, as, file, stem, title, dir);
   }
 
   /** The file's marks, what each did and what may be done with it. */
@@ -428,6 +425,20 @@ function join(type: SignalType, parts: readonly ResultsColumn[]): ResultsColumn 
     at += p.values.length;
   }
   return { type, values, ...(missing && { missing }) } as ResultsColumn;
+}
+
+/** A CSV or MAT file of the reader's computer, made a `.pbr` by the service in `dir` (its folder for runs when none is
+ * given) and opened. The service names it (`<stem> <date time>.pbr`, the naming rule), so no file is written over. */
+export async function importResults(
+  client: PbrClient,
+  as: "csv" | "mat",
+  file: Blob,
+  stem: string,
+  title: string,
+  dir?: string,
+) {
+  const { path } = await client.import({ as, file, name: stem, dir, title });
+  return { results: await openResults(path, { client }), path };
 }
 
 // ── writing ──

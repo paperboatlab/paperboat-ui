@@ -162,6 +162,10 @@
       "types": "./src/pbr/index.ts",
       "default": "./src/pbr/index.ts"
     },
+    "./pbr/node": {
+      "types": "./src/pbr/node.ts",
+      "default": "./src/pbr/node.ts"
+    },
     "./results": {
       "types": "./src/results/index.ts",
       "default": "./src/results/index.ts"

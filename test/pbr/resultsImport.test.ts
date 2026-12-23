@@ -8,8 +8,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { PbrError } from "../../src/pbr/error.ts";
 import { memoryStore } from "../../src/pbr/write.ts";
-import { csvHeader, csvResults, signalsCsv } from "../../src/results/csv.ts";
-import { dsresResults, readDsres, unitOf } from "../../src/results/mat.ts";
+import { csvHeader, signalsCsv } from "../../src/results/csv.ts";
+import { csvResults } from "../../src/results/csvImport.ts";
+import { dsresResults, readDsres, unitOf } from "../../src/results/dsres.ts";
 import { readResults } from "../../src/results/resultsRead.ts";
 import { sameAsExpected } from "./written.ts";
 

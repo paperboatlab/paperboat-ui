@@ -1,21 +1,21 @@
 // ResultsPlot's ⋯ › Export and ⋯ › Import (Results format, stage 8), the same in every app: Results (a `.pbr` of the
-// shown signals, the visible range or all, through `resultsSubset`), CSV (the visible range or all, `signalsCsv`),
-// MAT (v7, `resultsMat`), Picture PNG and SVG (`resultsSvg`'s drawing, `drawnFigure`; the PNG is that SVG on a
-// canvas), Copy picture (Ctrl Shift C: the PNG on the clipboard, for the screenshot and annotation tool or any app);
-// Import › CSV and MAT (OpenModelica's and Dymola's dsres) make a `.pbr`. Each file is saved where `usePickSave`
-// says and written by the app (`save`); without `save`, a browser download. Of a file the pbr service holds, Results,
-// CSV and MAT are the service's (every sample, in the file's units), and Import sends the file to it, which writes
-// the `.pbr` beside the one shown.
+// shown signals, the visible range or all), CSV (the visible range or all), MAT (v7), Picture PNG and SVG
+// (`resultsSvg`'s drawing, `drawnFigure`; the PNG is that SVG on a canvas), Copy picture (Ctrl Shift C: the PNG on the
+// clipboard, for the screenshot and annotation tool or any app); Import › CSV and MAT (OpenModelica's and Dymola's
+// dsres). Each file is saved where `usePickSave` says and written by the app (`save`); without `save`, a browser
+// download. A `.pbr` is the pbr service's to make, so a page carries no writer of one: Results, CSV and MAT of a file
+// the service holds are its own (every sample, in the file's units), and Import sends the file to it, which writes the
+// `.pbr` beside the one shown (with none shown, in its folder for runs). Of a live run, CSV and MAT are what the plot
+// has.
 import { type ReactNode, useRef } from "react";
 import { download } from "../controls/download.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import { readResults, type Results } from "../results/resultsRead.ts";
-import { type CsvSignal, csvResults, signalsCsv } from "../results/csv.ts";
-import { type MatParameter, type MatSignal, dsresResults, resultsMat } from "../results/mat.ts";
-import { resultsSubset } from "../results/resultsExport.ts";
+import { pbrClient } from "../pbr/client.ts";
+import { type CsvSignal, signalsCsv } from "../results/csv.ts";
+import { type MatParameter, type MatSignal, resultsMat } from "../results/mat.ts";
 import { figureSvg, SVG_INKS, type SvgFigure, type SvgInks } from "../results/svg.ts";
 import { isLive } from "../results/resultsLive.ts";
-import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
+import { importResults, isRemote, type RemoteResults } from "../results/resultsRemote.ts";
 import { readDouble } from "../pbr/numbers.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { usePickSave } from "../workspace/Workspace.tsx";
@@ -45,9 +45,9 @@ export type ResultsExportOptions = {
   save?: ResultsSave;
   /** The home folder, for the typed path's ~. */
   home?: string;
-  /** Import › CSV and MAT: the `.pbr` made, saved at `path` (null: downloaded). Without it, no Import. Beside a file
-   * the service holds it is the service's, at a path in its folder. */
-  onImport?: (results: Results | RemoteResults, path: string | null) => void;
+  /** Import › CSV and MAT: the `.pbr` the service made, opened, and its path in the service's folder. Without it, no
+   * Import. */
+  onImport?: (results: RemoteResults, path: string) => void;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
 };
@@ -88,9 +88,6 @@ export async function svgPng(svg: string, [w, h]: [number, number], scale = 2): 
   );
 }
 
-const zipBlob = async (w: { zip(): ReadableStream<Uint8Array> }) =>
-  new Blob([await new Response(w.zip()).arrayBuffer()], { type: "application/zip" });
-
 /** The drawn traces of the first file (not differences), each once, in their units as shown. */
 function shownOf(drawn: readonly Drawn[]) {
   const seen = new Set<string>();
@@ -125,9 +122,9 @@ export function useResultsExport(
   const notice = (text: string, failed?: boolean) => o.onNotice?.(text, failed);
   /** The run shown, when the service holds it. */
   const held = r && isRemote(r) ? r : null;
-  /** Its service's export and import routes; an earlier service has neither, and the page does what it can alone. */
+  /** Its service's export and import routes; an earlier service has neither. */
   const exporter = held?.serves("export") ? held : null;
-  const importer = held?.serves("import") ? held : null;
+  const older = !!held && !held.serves("import");
   const shownIds = (of: (d: Drawn) => string) => [...new Set(shownOf(src.drawn()).map(of))];
   const between = (range: Range | null) => (range ? { from: range[0], to: range[1] } : {});
 
@@ -180,15 +177,12 @@ export function useResultsExport(
     );
   };
   const pbr = (all: boolean) => {
-    if (!r || isLive(r) || (held && !exporter)) return;
+    if (!exporter) return;
     const range = all ? null : src.visible();
     const signals = shownIds((d) => d.trace.signal.id);
     return saveAs(
       `${stem}${all ? "" : "-detail"}.pbr`,
-      async () =>
-        exporter
-          ? exporter.export("pbr", { signals, ...between(range) })
-          : zipBlob(await resultsSubset(r as Results, { signals, ...(range ? { range } : {}) })),
+      () => exporter.export("pbr", { signals, ...between(range) }),
       "Export results",
     );
   };
@@ -238,20 +232,11 @@ export function useResultsExport(
     const kind = importing.current;
     const title = file.name.replace(/\.[^.]*$/, "");
     try {
-      if (importer) {
-        const made = await importer.import(kind, file, fileStem(title), title);
-        notice(`Imported ${made.path}`);
-        o.onImport?.(made.results, made.path);
-        return;
-      }
-      const written =
-        kind === "csv"
-          ? await csvResults(await file.text(), { title })
-          : await dsresResults(new Uint8Array(await file.arrayBuffer()), { title });
-      const blob = await zipBlob(written);
-      const path = await saveAs(`${fileStem(title)}.pbr`, async () => blob, `Import ${kind.toUpperCase()}`);
-      if (path === false) return;
-      o.onImport?.(await readResults(blob), path);
+      const made = held
+        ? await held.import(kind, file, fileStem(title), title)
+        : await importResults(pbrClient(), kind, file, fileStem(title), title);
+      notice(`Imported ${made.path}`);
+      o.onImport?.(made.results, made.path);
     } catch (e) {
       notice(`Import ${kind.toUpperCase()}: ${(e as Error).message}`, true);
     }
@@ -267,10 +252,9 @@ export function useResultsExport(
 
   const nothing = !r || !shownOf(src.drawn()).length;
   const live = !!r && isLive(r);
-  // A file held by an earlier service: no subset of it here, and its thinned samples aren't every sample.
-  const older = held && !exporter ? "needs Paperboat 0.15" : undefined;
+  // Without the service's export there is no `.pbr` of a part, and a file's thinned samples aren't every sample.
   const thinned = !exporter && src.drawn().some((d) => d.trace.thinned);
-  const why = live ? "while it runs" : older;
+  const why = live ? "while it runs" : exporter ? undefined : held ? "needs Paperboat 0.15" : "needs Paperboat";
   const samplesWhy = thinned ? "needs Paperboat 0.15" : undefined;
   const timeMode = src.visible() !== null;
   const items: MenuEntry[] = [
@@ -279,14 +263,14 @@ export function useResultsExport(
       id: "export-results",
       label: "Results (.pbr), visible range…",
       meta: why ? undefined : "the shown signals", // off, it says why there instead
-      disabled: nothing || live || !!older || !timeMode,
+      disabled: nothing || !exporter || !timeMode,
       why,
       run: () => void pbr(false),
     },
     {
       id: "export-results-all",
       label: "Results (.pbr), all…",
-      disabled: nothing || live || !!older,
+      disabled: nothing || !exporter,
       why,
       run: () => void pbr(true),
     },
@@ -313,8 +297,21 @@ export function useResultsExport(
     items.push(
       "-",
       { group: "Import" },
-      { id: "import-csv", label: "CSV…", run: () => importFile("csv") },
-      { id: "import-mat", label: "MAT (dsres)…", meta: "OpenModelica, Dymola", run: () => importFile("mat") },
+      {
+        id: "import-csv",
+        label: "CSV…",
+        disabled: older,
+        why: older ? "needs Paperboat 0.15" : undefined,
+        run: () => importFile("csv"),
+      },
+      {
+        id: "import-mat",
+        label: "MAT (dsres)…",
+        meta: older ? undefined : "OpenModelica, Dymola",
+        disabled: older,
+        why: older ? "needs Paperboat 0.15" : undefined,
+        run: () => importFile("mat"),
+      },
     );
   const element = (
     <>
