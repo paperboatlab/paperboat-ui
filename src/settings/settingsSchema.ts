@@ -268,7 +268,7 @@ export const SETTINGS = [
     page: "launcher",
     section: "Updates",
     label: "Automatic updates",
-    hint: "Check and ask: looks for a newer release at start and every six hours, and asks before it installs. Nothing installs on its own",
+    hint: "Check and ask: looks for a newer release at start and every six hours, and asks before it installs. Nothing installs on its own. Off: still looks for a newer version, only to show it on the version button, and downloads nothing",
     labels: ["Off", "Check and ask"],
     legacy: ["paperboat.launcher.updates"],
   },
