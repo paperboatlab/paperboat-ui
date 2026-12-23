@@ -213,6 +213,13 @@ test("make: the name focused and selected in the kit's well; Make only with a fi
   await d.rerender({ name: "my-tools" });
   assert.equal(make().disabled, false);
   assert.equal(d.host.querySelector(".make-hint.error"), null);
+  // nothing typed yet: it can't be made, and nothing is wrong with it yet
+  await d.rerender({ name: "" });
+  assert.equal(make().disabled, true);
+  assert.doesNotMatch(d.host.querySelector("label.well")!.className, /\berror\b/);
+  assert.equal(name.getAttribute("aria-invalid"), "false");
+  assert.equal(d.host.querySelector(".make-hint.error"), null);
+  await d.rerender({ name: "my-tools" });
   await d.rerender({ files: [file("level-controller.pss", "Subsystems", false)] });
   assert.equal(make().disabled, true, "no file chosen");
   await d.rerender({ where: "folder", folder: undefined });

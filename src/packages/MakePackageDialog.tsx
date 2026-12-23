@@ -82,6 +82,7 @@ export function MakePackageDialog({
     nameField.current?.select();
   }, []); // after the Dialog's own focus: the name first
   const chosen = files.filter((f) => f.chosen && f.takes);
+  // an empty name can't be made, but nothing is wrong with it yet: red only once a name is one the CLI refuses
   const why = packageNameWhy(name),
     nameOk = why === null;
   const licences = [...new Set([licence, ...LICENCES])].map((l) => ({ value: l, label: l }));
@@ -117,13 +118,13 @@ export function MakePackageDialog({
         </p>
         <div className="make-field">
           <span>Name</span>
-          <label className={`well make-name${nameOk ? "" : " error"}`}>
+          <label className={`well make-name${why ? " error" : ""}`}>
             <input
               ref={nameField}
               value={name}
               spellCheck={false}
               aria-label="Name"
-              aria-invalid={!nameOk}
+              aria-invalid={!!why}
               onChange={(e) => onName(e.target.value)}
             />
           </label>
