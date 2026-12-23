@@ -57,5 +57,6 @@ export function screenInks(el: Element | null): Inks {
     ink: token("--text-on-screen", "#f2f2ee", el),
     bg: token("--surface-screen", "#050505", el),
     font: token("--font-mono", "monospace", el),
+    edited: token("--edited", "#ff9a66", el),
   };
 }

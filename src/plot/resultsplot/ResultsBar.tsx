@@ -2,7 +2,7 @@
 // the right the signals (the picker), + compare and ⋯ (axes or lanes, the grid, the file's saved views, Save view,
 // then Export › and Import ›, ResultsExport.tsx). Keys from shortcuts.toml's plot rows: C, Z, G, A or Home. A live run adds
 // its status, freeze (F) and the trigger (T) after Home, and its window (the last seconds, or the whole run) in ⋯.
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { describe } from "../../commands/keys.ts";
 import { Segmented } from "../../controls/controls.tsx";
 import { Key } from "../../controls/Key.tsx";
@@ -50,6 +50,8 @@ export type ResultsBarProps = {
   onSaveView?: () => void;
   onCompare?: () => void;
   live?: LiveBar;
+  /** The file's Edited chip, at the head of the right-hand keys. */
+  edited?: ReactNode;
   /** ⋯ › Export and Import (ResultsExport.tsx). */
   exports?: readonly MenuEntry[];
 };
@@ -150,6 +152,7 @@ export function ResultsBar(p: ResultsBarProps) {
       />
       {live && <LiveKeys live={live} time={time} />}
       <span className="pb-results-grow" />
+      {p.edited}
       <span ref={pickKey} className="pb-results-pick">
         <Key
           size="sm"

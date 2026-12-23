@@ -2,6 +2,7 @@
 // stairs); a press hides or shows it, its unit picks a display unit. With files compared: a chip each (its line,
 // solid or dashed; its name; *bit-identical* when its tables' hashes match the first file's), a press hides or shows
 // it, × takes it out; and Δ, the difference traces.
+import type { ReactNode } from "react";
 import { seriesColor } from "../../theme/drawTokens.ts";
 import { RemoveKey } from "../../controls/Key.tsx";
 import { MenuKey } from "../../menus/Menu.tsx";
@@ -9,7 +10,7 @@ import { type Drawn, dashOf, type PlotView } from "./model.ts";
 import type { Trace } from "./traces.ts";
 import { displayChoices, shownUnit } from "./units.ts";
 
-export type LegendFile = { label: string; shown: boolean; identical: boolean | null };
+export type LegendFile = { label: string; shown: boolean; identical: boolean | null; edited?: ReactNode };
 
 export function ResultsLegend({
   view,
@@ -95,6 +96,7 @@ export function ResultsLegend({
                 {f.label}
               </button>
               {f.identical && <span className="tag">bit-identical</span>}
+              {f.edited}
               {i > 0 && onRemove && <RemoveKey label={`Stop comparing ${f.label}`} onClick={() => onRemove(i)} />}
             </span>
           ))}
