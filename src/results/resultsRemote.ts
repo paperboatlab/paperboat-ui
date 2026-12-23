@@ -240,6 +240,29 @@ export class RemoteResults {
     return Object.fromEntries(Object.entries(values).map(([id, v]) => [id, typed(v, types.get(id))]));
   }
 
+  /** An export of this file from the service: every sample, in the file's own units. */
+  async export(as: "csv" | "mat" | "pbr", q: { signals?: readonly string[]; from?: number; to?: number } = {}) {
+    return (await this.#client.export(this.path, { as, ...q })).blob;
+  }
+
+  /** A CSV or MAT file of the reader's computer, made a `.pbr` by the service beside this one, and opened: at
+   * `<stem>.pbr`, or the first `<stem> (n).pbr` with nothing there, so that no file is written over. */
+  async import(as: "csv" | "mat", file: Blob, stem: string, title: string) {
+    const dir = this.path.slice(0, this.path.lastIndexOf("/") + 1);
+    const there = (path: string) =>
+      this.#client.head(path).then(
+        () => true,
+        (e) => {
+          if (e instanceof PbrServiceError && e.status === 404) return false;
+          throw e;
+        },
+      );
+    let path = `${dir}${stem}.pbr`;
+    for (let n = 2; await there(path); n++) path = `${dir}${stem} (${n}).pbr`;
+    await this.#client.import({ as, file, target: path, title });
+    return { results: await openResults(path, { client: this.#client }), path };
+  }
+
   /** The file's marks, what each did and what may be done with it. */
   edits(): Promise<EditMark[]> {
     return this.#file.edits();

@@ -3,7 +3,9 @@
 // MAT (v7, `resultsMat`), Picture PNG and SVG (`resultsSvg`'s drawing, `drawnFigure`; the PNG is that SVG on a
 // canvas), Copy picture (Ctrl Shift C: the PNG on the clipboard, for the screenshot and annotation tool or any app);
 // Import › CSV and MAT (OpenModelica's and Dymola's dsres) make a `.pbr`. Each file is saved where `usePickSave`
-// says and written by the app (`save`); without `save`, a browser download.
+// says and written by the app (`save`); without `save`, a browser download. Of a file the pbr service holds, Results,
+// CSV and MAT are the service's (every sample, in the file's units), and Import sends the file to it, which writes
+// the `.pbr` beside the one shown.
 import { type ReactNode, useRef } from "react";
 import { download } from "../controls/download.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
@@ -13,7 +15,7 @@ import { type MatParameter, type MatSignal, dsresResults, resultsMat } from "../
 import { resultsSubset } from "../results/resultsExport.ts";
 import { figureSvg, SVG_INKS, type SvgFigure, type SvgInks } from "../results/svg.ts";
 import { isLive } from "../results/resultsLive.ts";
-import { isRemote } from "../results/resultsRemote.ts";
+import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
 import { readDouble } from "../pbr/numbers.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { usePickSave } from "../workspace/Workspace.tsx";
@@ -43,8 +45,9 @@ export type ResultsExportOptions = {
   save?: ResultsSave;
   /** The home folder, for the typed path's ~. */
   home?: string;
-  /** Import › CSV and MAT: the `.pbr` made, saved at `path` (null: downloaded). Without it, no Import. */
-  onImport?: (results: Results, path: string | null) => void;
+  /** Import › CSV and MAT: the `.pbr` made, saved at `path` (null: downloaded). Without it, no Import. Beside a file
+   * the service holds it is the service's, at a path in its folder. */
+  onImport?: (results: Results | RemoteResults, path: string | null) => void;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
 };
@@ -120,6 +123,10 @@ export function useResultsExport(
   const r = src.results;
   const stem = fileStem(r?.manifest.title);
   const notice = (text: string, failed?: boolean) => o.onNotice?.(text, failed);
+  /** The run shown, when the service holds it: its exports and imports are the service's. */
+  const held = r && isRemote(r) ? r : null;
+  const shownIds = (of: (d: Drawn) => string) => [...new Set(shownOf(src.drawn()).map(of))];
+  const between = (range: Range | null) => (range ? { from: range[0], to: range[1] } : {});
 
   /** Save `data` as `name`: where the user says, written by the app, else downloaded. The path, or null. */
   const saveAs = async (name: string, data: () => Promise<Blob>, title: string): Promise<string | null | false> => {
@@ -162,17 +169,23 @@ export function useResultsExport(
     }));
     return saveAs(
       `${stem}.csv`,
-      async () => new Blob([signalsCsv(signals, range?.[0], range?.[1])], { type: "text/csv" }),
+      async () =>
+        held
+          ? held.export("csv", { signals: shownIds((d) => d.trace.column), ...between(range) })
+          : new Blob([signalsCsv(signals, range?.[0], range?.[1])], { type: "text/csv" }),
       all ? "Export CSV, all" : "Export CSV, the visible range",
     );
   };
   const pbr = (all: boolean) => {
-    if (!r || isLive(r) || isRemote(r)) return;
+    if (!r || isLive(r)) return;
     const range = all ? null : src.visible();
-    const signals = [...new Set(shownOf(src.drawn()).map((d) => d.trace.signal.id))];
+    const signals = shownIds((d) => d.trace.signal.id);
     return saveAs(
       `${stem}${all ? "" : "-detail"}.pbr`,
-      async () => zipBlob(await resultsSubset(r, { signals, ...(range ? { range } : {}) })),
+      async () =>
+        isRemote(r)
+          ? r.export("pbr", { signals, ...between(range) })
+          : zipBlob(await resultsSubset(r, { signals, ...(range ? { range } : {}) })),
       "Export results",
     );
   };
@@ -181,6 +194,7 @@ export function useResultsExport(
     return saveAs(
       `${stem}.mat`,
       async () => {
+        if (held) return held.export("mat", { signals: shownIds((d) => d.trace.column) });
         const signals: MatSignal[] = shownOf(src.drawn()).map((d) => ({
           id: d.trace.column,
           unit: d.unit,
@@ -221,6 +235,12 @@ export function useResultsExport(
     const kind = importing.current;
     const title = file.name.replace(/\.[^.]*$/, "");
     try {
+      if (held) {
+        const made = await held.import(kind, file, fileStem(title), title);
+        notice(`Imported ${made.path}`);
+        o.onImport?.(made.results, made.path);
+        return;
+      }
       const written =
         kind === "csv"
           ? await csvResults(await file.text(), { title })
@@ -244,11 +264,7 @@ export function useResultsExport(
 
   const nothing = !r || !shownOf(src.drawn()).length;
   const live = !!r && isLive(r);
-  // a file the service holds isn't here to cut a subset from, and thinned traces aren't every sample
-  const held = !!r && isRemote(r);
-  const thinned = src.drawn().some((d) => d.trace.thinned);
-  const why = live ? "while it runs" : held ? "not for this file yet" : undefined;
-  const samplesWhy = thinned ? "not for a file this large yet" : undefined;
+  const why = live ? "while it runs" : undefined;
   const timeMode = src.visible() !== null;
   const items: MenuEntry[] = [
     { group: "Export" },
@@ -256,32 +272,30 @@ export function useResultsExport(
       id: "export-results",
       label: "Results (.pbr), visible range…",
       meta: "the shown signals",
-      disabled: nothing || live || held || !timeMode,
+      disabled: nothing || live || !timeMode,
       why,
       run: () => void pbr(false),
     },
     {
       id: "export-results-all",
       label: "Results (.pbr), all…",
-      disabled: nothing || live || held,
+      disabled: nothing || live,
       why,
       run: () => void pbr(true),
     },
     {
       id: "export-csv",
       label: "CSV, visible range",
-      disabled: nothing || thinned || !timeMode,
-      why: samplesWhy,
+      disabled: nothing || !timeMode,
       run: () => void csv(false),
     },
     {
       id: "export-csv-all",
       label: "CSV, all",
-      disabled: nothing || thinned,
-      why: samplesWhy,
+      disabled: nothing,
       run: () => void csv(true),
     },
-    { id: "export-mat", label: "MAT…", disabled: nothing || thinned, why: samplesWhy, run: () => void mat() },
+    { id: "export-mat", label: "MAT…", disabled: nothing, run: () => void mat() },
     { id: "export-png", label: "Picture, PNG", disabled: nothing, run: () => void pngFile() },
     { id: "export-svg", label: "Picture, SVG", disabled: nothing, run: () => void svgFile() },
     { id: "copy-picture", label: "Copy picture", shortcut: "Ctrl Shift C", disabled: nothing, run: copyPicture },

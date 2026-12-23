@@ -112,7 +112,7 @@ export type ResultsPlotProps = {
   home?: string;
   /** ⋯ › Import › CSV or MAT made this `.pbr` (saved at `path`; null: downloaded): the app opens it. Without it, no
    * Import. */
-  onImport?: (results: Results, path: string | null) => void;
+  onImport?: (results: Results | RemoteResults, path: string | null) => void;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
   className?: string;
