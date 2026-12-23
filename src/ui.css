@@ -435,6 +435,20 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .tag .pb-icon { width: 12px; height: 12px; }
 .tag.ask { color: var(--accent-text); border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); }
 
+/* a head's name with its tags in a hint (controls/NameTags.tsx): over the page, after a rest or on keyboard focus */
+.pb-name-tags { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.pb-name-tags-name { min-width: 0; border-radius: var(--radius-sm); }
+.pb-name-tags-name:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.pb-name-tags-pop {
+  position: absolute; left: -8px; top: 100%; z-index: var(--z-tip); display: none; flex-wrap: wrap; gap: 6px;
+  width: max-content; max-width: min(420px, 100vw - 32px); margin-top: 6px; padding: 7px 8px; background: var(--surface-raised);
+  border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1);
+}
+.pb-name-tags-pop::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 8px; }  /* the pointer crosses into it */
+.pb-name-tags-name[tabindex]:not([data-away]):is(:hover, :focus-visible) ~ .pb-name-tags-pop,
+.pb-name-tags-name:not([data-away]) ~ .pb-name-tags-pop:hover { display: flex; animation: pb-name-tags var(--motion) .3s both; }
+@keyframes pb-name-tags { from { opacity: 0; visibility: hidden; } }
+
 /* ── the spinner: the blintz turn, in the accent of whoever works (--spin-time) ── */
 .spinner { --s: 16px; width: var(--s); height: var(--s); position: relative; display: inline-block; flex: none; }
 .spinner i, .spinner b, .spinner em { position: absolute; display: block; }

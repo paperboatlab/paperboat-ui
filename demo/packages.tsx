@@ -163,7 +163,8 @@ function Page() {
       <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
         <PackageHead
           pkg={p}
-          tags={<Tag>{p.fromHub ? "unverified" : "paperboatlab · signed"}</Tag>}
+          tags={p.fromHub ? undefined : <Tag>paperboatlab · signed</Tag>}
+          warning={p.fromHub ? <Tag>unverified</Tag> : undefined}
           actions={
             <>
               {p.update && (

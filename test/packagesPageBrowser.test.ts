@@ -8,6 +8,7 @@ import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 
 let page: Chromium, url: string;
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
+const SHIFT = 8; // Chromium's own modifier bit
 const WHOLE = "Thermal systems laboratory pump characterisation campaign";
 
 before(async () => {
@@ -177,8 +178,22 @@ test(
   },
 );
 
+// a head's hint up, as the keyboard brings it: the focus goes on and comes back, then the hint's rest passes
+const hintOf = async (head: string) => {
+  const pop = `document.querySelector("${head} .pb-name-tags-pop")`;
+  await page.ev(`document.querySelector("${head} .pb-name-tags-name").focus()`);
+  await page.key("Tab");
+  await page.key("Tab", SHIFT);
+  assert.ok(
+    await page.until(
+      `getComputedStyle(${pop}).visibility === "visible" && getComputedStyle(${pop}).display === "flex"`,
+    ),
+    head,
+  );
+};
+
 test(
-  "the From hub badge with a long name stays in the head, ends in an ellipsis, and keeps the whole name in its title",
+  "a head's name hint: hidden, then over the page on keyboard focus, where a long hub name ends in an ellipsis",
   options,
   async () => {
     for (const [head, long] of [
@@ -186,45 +201,33 @@ test(
       ["#head-short", false],
     ] as const) {
       await open();
-      const m = await page.ev<{
-        headScroll: number;
-        headClient: number;
-        badgeRight: number;
-        tagsRight: number;
-        keysLeft: number;
-        cut: boolean;
-        ellipsis: string;
-        title: string;
-        text: string;
-      }>(`(() => {
-      const root = document.querySelector("${head}");
-      const h = root.querySelector(".pp-head"), badge = root.querySelector(".pp-badge"), tags = root.querySelector(".pp-tags");
-      const keys = root.querySelector(".pp-keys"), text = badge.lastElementChild;
+      const pop = `document.querySelector("${head} .pb-name-tags-pop")`;
+      const probe = `(() => {
+      const h = document.querySelector("${head} .pp-head"), r = h.getBoundingClientRect();
+      return { display: getComputedStyle(${pop}).display, height: r.height, scroll: h.scrollWidth, client: h.clientWidth };
+    })()`;
+      type Head = { display: string; height: number; scroll: number; client: number };
+      const before = await page.ev<Head>(probe);
+      assert.equal(before.display, "none", `${head}: the tags are not in view`);
+      assert.ok(before.scroll <= before.client, `${head}: and take no room (${before.scroll} > ${before.client})`);
+      await hintOf(head);
+      const shown = await page.ev<Head>(probe);
+      assert.equal(shown.height, before.height, `${head}: the hint moves nothing`);
+      const badge = await page.ev<{ inside: boolean; cut: boolean; ellipsis: string; title: string }>(`(() => {
+      const p = ${pop}, b = p.querySelector(".pp-badge"), text = b.lastElementChild;
       return {
-        headScroll: h.scrollWidth, headClient: h.clientWidth,
-        badgeRight: badge.getBoundingClientRect().right, tagsRight: tags.getBoundingClientRect().right,
-        keysLeft: keys.getBoundingClientRect().left,
-        cut: text.scrollWidth > text.clientWidth, ellipsis: getComputedStyle(text).textOverflow,
-        title: badge.title, text: badge.textContent,
+        inside: b.getBoundingClientRect().right <= p.getBoundingClientRect().right + 0.5,
+        cut: text.scrollWidth > text.clientWidth, ellipsis: getComputedStyle(text).textOverflow, title: b.title,
       };
     })()`);
-      assert.ok(
-        m.headScroll <= m.headClient,
-        `${head}: the head does not overflow (${m.headScroll} > ${m.headClient})`,
-      );
-      assert.ok(
-        m.badgeRight <= m.tagsRight + 0.5,
-        `${head}: the badge stays in the head's text (${m.badgeRight} > ${m.tagsRight})`,
-      );
-      assert.ok(
-        m.badgeRight <= m.keysLeft + 0.5,
-        `${head}: and does not run under the keys (${m.badgeRight} > ${m.keysLeft})`,
-      );
-      assert.equal(m.cut, long, `${head}: cut only when it does not fit`);
+      assert.ok(badge.inside, `${head}: the badge stays in the hint`);
+      assert.equal(badge.cut, long, `${head}: cut only when it does not fit`);
       if (long) {
-        assert.equal(m.ellipsis, "ellipsis", `${head}: with an ellipsis`);
-        assert.ok(m.title.includes(WHOLE), `${head}: the whole name is in the title`);
+        assert.equal(badge.ellipsis, "ellipsis", `${head}: with an ellipsis`);
+        assert.ok(badge.title.includes(WHOLE), `${head}: the whole name is in the title`);
       }
+      await page.key("Escape");
+      assert.equal(await page.ev(`getComputedStyle(${pop}).display`), "none", `${head}: Esc puts it away`);
     }
   },
 );
@@ -234,6 +237,7 @@ test("a Comes with <app> badge encloses its text at every head width, with a lon
   for (const width of [420, 360, 300, 260]) {
     for (const kind of ["comes", "comes-long"]) {
       const id = `${kind}-${width}`;
+      await hintOf(`#${id}`);
       const m = await page.ev<{
         scroll: number;
         client: number;
