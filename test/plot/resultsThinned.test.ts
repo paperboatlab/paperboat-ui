@@ -1,8 +1,10 @@
 // A plot's traces of a results file the pbr service holds (src/plot/resultsplot/traces.ts): a short table read whole,
 // a long one thinned by the service, made fine over what is shown and read out by the service's own values. The
-// service is a fake one that thins as api.md 2.2 says, a break where cells are missing with it.
+// service is a fake one that thins as api.md 2.2 says, a break where cells are missing with it; the difference of any
+// two of its files is `x` itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DifferenceSource } from "../../src/plot/resultsplot/difference.ts";
 import { bitIdentical, drawnOf, shownAt, viewFrom } from "../../src/plot/resultsplot/model.ts";
 import { timeSpan, TraceSource, valueAt } from "../../src/plot/resultsplot/traces.ts";
 import { pbrClient } from "../../src/pbr/client.ts";
@@ -60,11 +62,12 @@ async function opened(hash = "a", hold?: (asked: Asked) => Promise<void> | undef
       if (route === "results/signals")
         return Response.json({ tables: [{ id: "main", rows: N, first: 0, last: T[N - 1] }] });
       // not the drawn line's value, so that a readout shows where it came from
-      if (route === "results/at") return Response.json({ t: Number(query.t), values: { x: 7 } });
-      const keep =
-        route === "results/thin"
-          ? thinned(Number(query.from ?? 0), Number(query.to ?? T[N - 1]), Number(query.buckets), gap)
-          : [...T.keys()];
+      if (route === "results/at")
+        return Response.json({ t: Number(query.t), values: { x: query.path === "other.pbr" ? 10 : 7 } });
+      const thinning = route === "results/thin" || route === "results/difference";
+      const keep = thinning
+        ? thinned(Number(query.from ?? 0), Number(query.to ?? T[N - 1]), Number(query.buckets), gap)
+        : [...T.keys()];
       const column = (id: string, of: Float64Array) => ({
         id,
         type: "f64" as const,
@@ -72,14 +75,14 @@ async function opened(hash = "a", hold?: (asked: Asked) => Promise<void> | undef
         ...(of === X && gap && { missing: Uint8Array.from(keep, (i) => (gone(i, gap) ? 1 : 0)) }),
       });
       const frame = writeFrame([column("t", T), column("x", X)]);
-      if (route !== "results/thin") return new Response(frame as BodyInit);
+      if (!thinning) return new Response(frame as BodyInit);
       // a thinned frame says which column it is for
       const end = frame.indexOf(10);
       const head = { ...JSON.parse(new TextDecoder().decode(frame.subarray(0, end))), for: "x" };
       return new Response(Buffer.concat([Buffer.from(`${JSON.stringify(head)}\n`), frame.subarray(end + 1)]));
     }) as typeof fetch,
   });
-  return { results: await openResults("run.pbr", { client }), asked };
+  return { results: await openResults("run.pbr", { client }), client, asked };
 }
 
 const routes = (asked: Asked[]) => asked.map((a) => a.route);
@@ -183,6 +186,34 @@ test("a thinned trace's readouts are the service's values; x–y and fft read ev
   const [whole] = await source.traces(["x"], true);
   assert.equal(whole!.thinned, undefined);
   assert.equal(whole!.minmax.n, N);
+});
+
+test("two long files' difference is the service's: thinned, made fine over what is shown, read by its values", async () => {
+  const { results, client, asked } = await opened();
+  const other = await openResults("other.pbr", { client });
+  assert.equal(other.where, results.where);
+  const [a] = await new TraceSource(results, 0, 1000).traces(["x"]);
+  const [b] = await new TraceSource(other, 1, 1000).traces(["x"]);
+  const source = new DifferenceSource(results, other);
+  asked.length = 0;
+  const d = await source.trace(a!, b!);
+  assert.deepEqual(asked, [
+    { route: "results/difference", query: { a: "run.pbr", b: "other.pbr", signal: "x", buckets: "2048" } },
+  ]);
+  assert.deepEqual([d.key, d.label, d.file, d.thinned], ["Δ1:x", "Δ x", 1, true]);
+  assert.equal(await source.trace(a!, b!), d);
+
+  asked.length = 0;
+  assert.equal(await source.look(2, 2.1, 400), true);
+  assert.deepEqual(routes(asked), ["results/difference"]);
+  assert.equal(asked[0]!.query.buckets, "1200");
+  assert.equal(between(d.minmax.t, d.minmax.n, 2, 2.1), between(T, N, 2, 2.1));
+
+  // a readout is what the two files have there, the one less the other
+  asked.length = 0;
+  assert.equal(await source.read([2.0005]), true);
+  assert.deepEqual(routes(asked), ["results/at", "results/at"]);
+  assert.equal(d.exact!.get(2.0005), 3);
 });
 
 test("two files the service holds are bit-identical by their parts' hashes", async () => {

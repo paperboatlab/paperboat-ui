@@ -230,6 +230,8 @@ export function pbrClient(options: PbrClientOptions = {}) {
   }
 
   return {
+    /** The service and root it asks: two files of one have their difference from it. */
+    where: `${base}?${options.root ?? ""}`,
     hello: () => json<Hello>("GET", "hello"),
     limits: () => json<Record<string, number>>("GET", "limits"),
     kinds: () => json<{ kinds: PbrKindEntry[] }>("GET", "kinds").then((a) => a.kinds),
