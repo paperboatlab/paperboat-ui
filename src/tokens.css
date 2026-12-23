@@ -122,6 +122,7 @@
      fills keep --signal and --danger. */
   --signal-text: #b03d0a;
   --danger-text: #b42318;
+  --edited: #b03d0a; /* a results file whose data was edited: its chip and the spans a plot shades (not the accent) */
   --focus: var(--grey-900);
   --text-on-signal: var(--white); /* text on a --signal fill (an active key) */
 
@@ -201,6 +202,7 @@
   --dots: rgb(255 255 255 / 0.1);
   --danger: var(--red-dark);
   --danger-text: var(--red-dark);
+  --edited: #ff9a66;
   --focus: var(--night-900);
   --scene-bg: #1d1d1d;
   --scene-grid: #3c3c3c;
@@ -227,6 +229,7 @@
     --dots: rgb(255 255 255 / 0.1);
     --danger: var(--red-dark);
     --danger-text: var(--red-dark);
+    --edited: #ff9a66;
     --focus: var(--night-900);
     --scene-bg: #1d1d1d;
     --scene-grid: #3c3c3c;
@@ -548,7 +551,7 @@
   --line: var(--grey-300); --line-strong: var(--grey-500); --line-ink: var(--grey-900);
   --dots: rgb(0 0 0 / 0.15);
   --signal: var(--accent); --signal-text: var(--accent-text);
-  --danger: var(--red); --danger-text: #b42318;
+  --danger: var(--red); --danger-text: #b42318; --edited: #b03d0a;
   --focus: var(--grey-900);
   --shadow-1: 0 8px 22px rgb(0 0 0 / 0.16); --shadow-2: 0 16px 40px rgb(0 0 0 / 0.18);
   --shadow-up: 0 -8px 24px rgb(0 0 0 / 0.2); --shadow-key: 0 1px 0 rgb(0 0 0 / 0.06);
@@ -589,7 +592,7 @@
   --line: #2e2e2e; --line-strong: #4a4a4a; --line-ink: var(--night-850);
   --dots: rgb(255 255 255 / 0.1);
   --signal: var(--accent); --signal-text: var(--accent-text);
-  --danger: var(--red-dark); --danger-text: var(--red-dark);
+  --danger: var(--red-dark); --danger-text: var(--red-dark); --edited: #ff9a66;
   --focus: var(--night-850);
   --shadow-1: 0 8px 22px rgb(0 0 0 / 0.5); --shadow-2: 0 16px 40px rgb(0 0 0 / 0.6);
   --shadow-up: 0 -8px 24px rgb(0 0 0 / 0.5); --shadow-key: 0 1px 0 rgb(0 0 0 / 0.4);
