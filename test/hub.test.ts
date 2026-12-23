@@ -65,6 +65,16 @@ test("finding keeps the matches and the folders on their way", () => {
     "runs/2026-11-25",
     "runs/2026-11-25/samples.csv",
   ]);
+  // the one search's rules: words from their start in any order, a typo forgiven, not a piece from a word's middle
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "pol cart")).slice(-1), [
+    "projects/pendulum/cart-pole.pst",
+  ]);
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "pendlum")).slice(-1), [
+    "projects/pendulum/pendulum.psf",
+  ]);
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "cp")).slice(-1), ["projects/pendulum/cart-pole.pst"]);
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "dulum")), []);
+  assert.deepEqual(paths(pickable(tree, ["psf", "pst"], false, "cart zebra")), []);
 });
 
 test("the bar says nothing when a hub is fine, and words when it is not", () => {

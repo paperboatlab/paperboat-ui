@@ -266,34 +266,6 @@ export function byMenu(commands: Command[], menus: Menu[]): (Menu & { items: Com
   return menus.map((m) => ({ ...m, items: commands.filter((c) => c.menu === m.id) })).filter((m) => m.items.length > 0);
 }
 
-/**
- * The commands that match what was typed: every word appears in the label or the menu's name,
- * best first (a label that starts with the word, then one with a word that does, then the rest),
- * in menu order within a rank. Nothing typed: all of them.
- */
-export function rank(query: string, commands: Command[], menus: Menu[] = []): Command[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const menuName = new Map(menus.map((m) => [m.id, m.label.toLowerCase()]));
-  const order = new Map(commands.map((c, i) => [c.id, i]));
-  const scored: { c: Command; score: number }[] = [];
-  for (const c of commands) {
-    const label = c.label.toLowerCase();
-    const text = `${label} ${menuName.get(c.menu) ?? c.menu}`;
-    if (!words.every((w) => text.includes(w))) continue;
-    let score = 0;
-    for (const w of words) {
-      if (label.startsWith(w)) score += 0;
-      else if (label.split(/[\s…]+/).some((p) => p.startsWith(w))) score += 1;
-      else if (label.includes(w)) score += 2;
-      else score += 3; // only the menu's name matched
-    }
-    scored.push({ c, score });
-  }
-  return scored
-    .sort((a, b) => a.score - b.score || (order.get(a.c.id) ?? 0) - (order.get(b.c.id) ?? 0))
-    .map((s) => s.c);
-}
-
 /** True while the key is for a field (typing), which keeps its own keys: a kit Select's well too, as a native select. */
 export function typing(target: EventTarget | null): boolean {
   const t = target as HTMLElement | null;

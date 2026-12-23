@@ -1,6 +1,8 @@
 // A hub (REBRAND "Hub", paperboat#16): Malachite's store for one piece of work, in a folder on this
 // computer or on a cloud. The kit only draws hubs; the app reads them (`$PAPERBOAT_HOME/hubs.toml`)
 // and does what the user picks. Words, never Git: sync state is synced / syncing / offline / can't sync.
+import { findInList } from "../commands/rank.ts";
+import { fold } from "../commands/searchEngine.ts";
 import type { FileEntry } from "../files/FileTree.tsx";
 
 /** Where a hub's folder is: this computer, a remote server, or a folder a sync client keeps. */
@@ -187,10 +189,14 @@ export function saveName(name: string, types: readonly string[]) {
 /**
  * The rows of a hub's tree for a picker (entries in tree order, as FileTree takes them):
  * `.paperboat/` never; by default only the files the app opens and the folders that hold some;
- * `all` keeps every file; `find` keeps the files whose name has it (and the folders on their way).
+ * `all` keeps every file; `find` keeps the files it finds by name (and the folders on their way).
  */
 export function pickable(entries: readonly FileEntry[], types: readonly string[], all = false, find = ""): FileEntry[] {
-  const needle = find.trim().toLowerCase();
+  const needle = find.trim();
+  const has = named(
+    entries.filter((e) => e.kind === "file" && (all || opens(e.name, types))),
+    needle,
+  );
   const keep = new Set<string>();
   const parentsOf = (path: string) => {
     const out: string[] = [];
@@ -204,11 +210,23 @@ export function pickable(entries: readonly FileEntry[], types: readonly string[]
       continue;
     }
     if (!all && !opens(e.name, types)) continue;
-    if (needle && !e.name.toLowerCase().includes(needle)) continue;
+    if (!has(e)) continue;
     keep.add(e.path);
     for (const p of parentsOf(e.path)) keep.add(p);
   }
   return entries.filter((e) => keep.has(e.path));
+}
+
+/** Which of `files` `find` keeps: those whose name has every word typed, in whole or from its start, or starts with
+ *  all of it (the one search's rules: a typo is forgiven, a piece from the middle of a word is not found). */
+function named(files: readonly FileEntry[], find: string): (e: FileEntry) => boolean {
+  if (!fold(find)) return () => true;
+  const found = findInList(
+    files.map((e) => [e.name, ""] as const),
+    find,
+  ).filter((f) => f.whole || f.step < 4);
+  const paths = new Set(found.map((f) => files[f.row.i].path));
+  return (e) => paths.has(e.path);
 }
 
 /** A file's folder in the hub ("" at the top). */
@@ -217,7 +235,7 @@ export const folderOf = (path: string) => (path.includes("/") ? path.slice(0, pa
 /**
  * The picker's "By station" view (FileEntry `parent`): each parent (a file the app opens that belongs under
  * nothing) with the entries under it, and the orphans (`parent: null`, or a parent that isn't in the hub).
- * `find` keeps the entries whose name has it, and a parent whose children do.
+ * `find` keeps the entries it finds by name, and a parent whose children it does.
  */
 export function byParent(
   entries: readonly FileEntry[],
@@ -225,8 +243,7 @@ export function byParent(
   find = "",
 ): { parents: { entry: FileEntry; children: FileEntry[] }[]; orphans: FileEntry[] } {
   const files = pickable(entries, types).filter((e) => e.kind === "file");
-  const needle = find.trim().toLowerCase();
-  const has = (e: FileEntry) => !needle || e.name.toLowerCase().includes(needle);
+  const has = named(files, find);
   const tops = files.filter((e) => e.parent === undefined);
   const known = new Set(tops.map((e) => e.path));
   const under = (p: string) => files.filter((e) => e.parent === p);
