@@ -1,5 +1,6 @@
 // The page resultsServedBrowser.test.ts drives: ResultsPlot over a results file the pbr service holds, the service a
-// fake one in the page. window.served says what it was asked, what was saved and what Import opened.
+// fake one in the page, an earlier one with #older. window.served says what it was asked, what was saved and what
+// Import opened.
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
 import "../../src/ui.css";
@@ -26,8 +27,8 @@ window.addEventListener("error", (e) => served.errors.push(String(e.message)));
 
 const N = 101;
 const T = Float64Array.from({ length: N }, (_, i) => i / 100);
-/** The files of its folder: the one shown, and one already there under the name an import of motor.csv would take. */
-const files = new Set(["runs/step.pbr", "runs/motor.pbr"]);
+/** An earlier Paperboat's service: its hello lists nothing, and it has no export or import. */
+const older = location.hash === "#older";
 
 const client = pbrClient({
   base: "http://pbr.test/pbr/0",
@@ -39,11 +40,10 @@ const client = pbrClient({
     const body = init?.body instanceof Blob ? await init.body.text() : undefined;
     served.asked.push({ method: init?.method ?? "GET", route, query, body });
     const missing = () => Response.json({ error: { code: "missing", message: "no such file" } }, { status: 404 });
-    if (route === "head") return files.has(query.path!) ? Response.json({ path: query.path }) : missing();
-    if (route === "import") {
-      files.add(query.target!);
-      return Response.json({ path: query.target });
-    }
+    if (route === "hello") return Response.json(older ? {} : { features: ["difference", "export", "import"] });
+    if (older && (route === "export" || route === "import"))
+      return Response.json({ error: { code: "refused", message: "not served yet" } }, { status: 501 });
+    if (route === "import") return Response.json({ path: `${query.dir}/${query.name} 2026-01-02 03-04.pbr` });
     if (route === "manifest")
       return Response.json({
         kind: "results",

@@ -9,6 +9,9 @@ export type Hello = {
   version: string;
   container: { reads: string; writes: string };
   kinds: { kind: string; kind_version: string; label: string; served: boolean }[];
+  /** What an earlier service may not serve, those it does (`difference`, `export`, `import`); Paperboat 0.14 has
+   * none. */
+  features?: string[];
   limits: Record<string, number>;
 };
 
@@ -155,9 +158,10 @@ export type Find = {
   spool?: string;
 };
 
-export type Import = {
+export type Import = ({ target: string } | { name: string; dir?: string }) & {
   as: "csv" | "mat";
-  target: string;
+  /** `target` is written over when something is there; `name` in `dir` (`runs` unless said) makes a new file, under a
+   * free name by the naming rule. */
   /** The file's bytes, or `from`, a file in the folder. */
   file?: Blob | Uint8Array;
   from?: string;

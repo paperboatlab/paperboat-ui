@@ -81,6 +81,7 @@ export class RemoteResults {
   #etag = "";
   #opens: "kind" | "container" = "container";
   #state?: FileState;
+  #serves?: readonly string[];
   readonly #spans = new Map<string, [number, number]>();
 
   constructor(path: string, client: PbrClient) {
@@ -122,8 +123,24 @@ export class RemoteResults {
     return stale === "none" ? undefined : stale;
   }
 
+  /** Whether its service has `feature` (`difference`, `export`, `import`): an earlier one has none of them, and is
+   * to be asked for none. */
+  serves(feature: "difference" | "export" | "import"): boolean {
+    return this.#serves?.includes(feature) === true;
+  }
+
   async refresh(): Promise<void> {
-    const [{ manifest, etag }, state] = await Promise.all([this.#file.manifest(), this.#file.state()]);
+    const [{ manifest, etag }, state, serves] = await Promise.all([
+      this.#file.manifest(),
+      this.#file.state(),
+      // asked once; a service that doesn't say is taken to have none, and is asked again next time
+      this.#serves ??
+        this.#client.hello().then(
+          (h) => h.features ?? [],
+          () => undefined,
+        ),
+    ]);
+    this.#serves = serves;
     const m = manifest as unknown as TomlTable;
     const version = parseVersion(m.kind_version);
     const opens = m.kind === "results" && version?.[0] === parseVersion(RESULTS_VERSION)![0] ? "kind" : "container";
@@ -245,21 +262,11 @@ export class RemoteResults {
     return (await this.#client.export(this.path, { as, ...q })).blob;
   }
 
-  /** A CSV or MAT file of the reader's computer, made a `.pbr` by the service beside this one, and opened: at
-   * `<stem>.pbr`, or the first `<stem> (n).pbr` with nothing there, so that no file is written over. */
+  /** A CSV or MAT file of the reader's computer, made a `.pbr` by the service beside this one, and opened. The service
+   * names it (`<stem> <date time>.pbr`, the naming rule), so no file is written over. */
   async import(as: "csv" | "mat", file: Blob, stem: string, title: string) {
-    const dir = this.path.slice(0, this.path.lastIndexOf("/") + 1);
-    const there = (path: string) =>
-      this.#client.head(path).then(
-        () => true,
-        (e) => {
-          if (e instanceof PbrServiceError && e.status === 404) return false;
-          throw e;
-        },
-      );
-    let path = `${dir}${stem}.pbr`;
-    for (let n = 2; await there(path); n++) path = `${dir}${stem} (${n}).pbr`;
-    await this.#client.import({ as, file, target: path, title });
+    const dir = this.path.slice(0, Math.max(0, this.path.lastIndexOf("/")));
+    const { path } = await this.#client.import({ as, file, name: stem, dir, title });
     return { results: await openResults(path, { client: this.#client }), path };
   }
 

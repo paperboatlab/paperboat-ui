@@ -1,6 +1,6 @@
 // ResultsPlot's ⋯ › Export and Import over a file the pbr service holds (test/plot/resultsServed.page.tsx): Results, CSV
 // and MAT are the service's, saved where the save dialog says, and Import sends the file to the service, which writes
-// the .pbr beside the one shown, over none that is there.
+// the .pbr beside the one shown under a name it picks. An earlier service is asked for neither.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -59,7 +59,7 @@ test("ResultsPlot: a file the pbr service holds is exported and imported into by
     })()`);
     assert.ok(await c.until("window.served.imported.length === 1"), "imported");
     assert.deepEqual(await ev("window.served.imported[0]"), {
-      path: "runs/motor (2).pbr",
+      path: "runs/motor 2026-01-02 03-04.pbr",
       where: "http://pbr.test/pbr/0?",
     });
     const sent = await ev<Asked[]>("window.served.asked.filter((a) => a.route === 'import')");
@@ -67,11 +67,33 @@ test("ResultsPlot: a file the pbr service holds is exported and imported into by
       {
         method: "POST",
         route: "import",
-        query: { as: "csv", target: "runs/motor (2).pbr", title: "motor" },
+        query: { as: "csv", name: "motor", dir: "runs", title: "motor" },
         body: "t,y\n0,1\n",
       },
     ]);
     assert.deepEqual(await ev("window.served.errors"), []);
+
+    // An earlier service: no subset of its file, CSV is written from the samples here, and Import converts here.
+    const page = await c.bundle("test/plot/resultsServed.page.tsx", { body: "margin:0" });
+    await c.navigate("about:blank");
+    await c.navigate(`${page}#older`);
+    assert.ok(await c.until("window.served && document.querySelector('.pb-results canvas')"));
+    await sleep(500);
+    await clickOn(".pb-results-bar .menu-key button");
+    const off = await ev<string[]>(
+      "[...document.querySelectorAll('.menu .menu-item[aria-disabled=\"true\"]')].map((e) => e.textContent)",
+    );
+    assert.equal(off.length, 2, off.join(" | "));
+    assert.ok(
+      off.every((t) => t.startsWith("Results (.pbr)") && t.includes("needs Paperboat 0.15")),
+      off.join(" | "),
+    );
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await sleep(150);
+    await menu("CSV, all");
+    assert.ok(await c.until("window.served.saved.length === 1"), "CSV saved");
+    assert.match(await ev<string>("window.served.saved[0].text"), /^t \(s\),Speed \(rad\/s\)\n0,0\n/);
+    assert.deepEqual(await ev("window.served.asked.filter((a) => a.route === 'export' || a.route === 'import')"), []);
   } finally {
     await c.close();
   }
