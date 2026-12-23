@@ -158,6 +158,10 @@ test("small words that stand alone are left out; names keep them", () => {
   assert.equal(names(rows, "to w")[0], "To workspace");
   assert.equal(names(rows, "to")[0], "To workspace");
   assert.deepEqual(names([row("a.psf"), row("b.psf")], "a.psf"), ["a.psf"]);
+  // short words of a sentence count: a port, a parameter
+  const ports = [row("Inertia", { description: "flange_a flange_b" }), row("PID", { description: "kp ki kd" })];
+  assert.deepEqual(names(ports, "flange_a"), ["Inertia"]);
+  assert.deepEqual(names(ports, "kp"), ["PID"]);
 });
 
 test("one letter finds the word it is and the names it starts, not every row that has it", () => {

@@ -85,7 +85,6 @@ export const fold = (text: string): string =>
 // without spaces each sign is a word, so any part of a name is found.
 const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}";
 const WORD = new RegExp(`[${UNSPACED}]|(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}+*#%<>=^])+`, "gu");
-const UNSPACED_SIGN = new RegExp(`^[${UNSPACED}]$`, "u");
 const split = (folded: string): string[] => folded.match(WORD) ?? [];
 
 // where a name written in one piece has words of its own: VariableResistor, XMLParser, data2024
@@ -110,12 +109,16 @@ function nameWords(name: string): { text: string; start: number; end: number }[]
   return out;
 }
 
-/** The words of what was typed, without the small ones that stand alone (all of them small: kept). */
-function typedWords(q: string): string[] {
-  const meant = q.split(" ").flatMap((chunk) => {
+/** The words of a text without the small ones that stand alone: "a" of "a.psf" or "flange_a" is a word. */
+const meantWords = (folded: string): string[] =>
+  folded.split(" ").flatMap((chunk) => {
     const w = split(chunk);
     return w.length === 1 && SMALL.has(w[0]) ? [] : w;
   });
+
+/** The words of what was typed; all of them small: kept. */
+function typedWords(q: string): string[] {
+  const meant = meantWords(q);
   return [...new Set(meant.length ? meant : split(q))];
 }
 
@@ -194,8 +197,7 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
         if (p.alias < 0) p.alias = k;
       }
     });
-    for (const w of split(fold(row.description ?? "")))
-      if ((w.length > 2 && !SMALL.has(w)) || UNSPACED_SIGN.test(w)) at(w).description = true;
+    for (const w of meantWords(fold(row.description ?? ""))) at(w).description = true;
     for (const [term, p] of mine) {
       const list = postings.get(term);
       if (list) list.push(p);
@@ -234,9 +236,9 @@ function reach(ix: SearchIndex, w: string, last: boolean, alone: boolean): Map<n
   };
   const begins = (prefix: string) => starting(ix.terms, prefix, itself);
   if (w.length === 1) {
-    // one letter never reads sentences. Typed alone it finds the word it is and the names it starts; after other words
-    // it is the start of the next one
-    take(w, "same", false);
+    // one letter typed alone finds the word it is and the names it starts, and reads no sentence; after other words it
+    // may also be the start of the next one
+    take(w, "same", !alone);
     if (alone) for (const n of starting(ix.names, w, textOf)) put(n.row, "name", split(n.text)[0] ?? w, "starts");
     else if (last) for (const term of begins(w)) take(term, term === w ? "same" : "starts", false);
     return got;
