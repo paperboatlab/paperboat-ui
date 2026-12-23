@@ -1,0 +1,274 @@
+// pbrRelay (app-server.js): a page's /__paperboat/pbr/ requests reach the pbr service on the folder the server has
+// open and no other, its kept runs only, from this server's own host, with trailers and event streams passed on.
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import os from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { pbrRelay } from "../../src/app-server.js";
+
+const dir = mkdtempSync(join(os.tmpdir(), "pbr-relay-"));
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+type Asked = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string };
+
+/** A stand-in for the service on the socket `sock`: it registers roots r1, r2, … and echoes what it is asked. */
+async function service(
+  sock: string,
+  asked: Asked[],
+  special?: (req: http.IncomingMessage, res: http.ServerResponse) => boolean,
+) {
+  let roots = 0;
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => {
+      body += d;
+    });
+    req.on("end", () => {
+      asked.push({ method: req.method!, url: req.url!, headers: req.headers, body });
+      if (req.url === "/pbr/0/roots" && body.includes('/gone"')) {
+        res.writeHead(404);
+        res.end(JSON.stringify({ error: { code: "missing", message: "no folder" } }));
+      } else if (req.url === "/pbr/0/roots") {
+        res.end(JSON.stringify({ root: `r${++roots}` }));
+      } else if (!special?.(req, res)) {
+        res.writeHead(200, { "content-type": "application/json", etag: '"sha256:1"', "x-hidden": "no" });
+        res.end(JSON.stringify({ url: req.url }));
+      }
+    });
+  });
+  server.listen(sock);
+  await once(server, "listening");
+  return server;
+}
+
+/** An app server with the relay in front, and a way to ask it. */
+async function app(sock: string, options: Partial<Parameters<typeof pbrRelay>[1]> = {}) {
+  let folder: string | null = join(dir, "hub");
+  const relay = pbrRelay(null, { folder: () => folder, socket: sock, ...options });
+  const server = http.createServer((req, res) => {
+    if (!relay(req, res)) res.end("the app's own");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const port = (server.address() as AddressInfo).port;
+  const ask = (
+    path: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string; host?: string } = {},
+  ) =>
+    new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string; trailers: NodeJS.Dict<string> }>(
+      (resolve, reject) => {
+        const req = http.request(
+          {
+            port,
+            path,
+            method: init.method ?? "GET",
+            headers: { ...init.headers, host: init.host ?? `127.0.0.1:${port}` },
+          },
+          (res) => {
+            let body = "";
+            res.on("data", (d) => {
+              body += d;
+            });
+            res.on("end", () =>
+              resolve({ status: res.statusCode!, headers: res.headers, body, trailers: res.trailers }),
+            );
+            res.on("error", reject);
+          },
+        );
+        req.on("error", reject);
+        req.end(init.body);
+      },
+    );
+  return { ask, port, close: () => server.close(), open: (f: string | null) => (folder = f) };
+}
+
+test("the page's root is replaced by the server's folder, registered once; roots and other routes are refused", async () => {
+  const sock = join(dir, "a.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked);
+  const web = await app(sock);
+  assert.equal((await web.ask("/api/x")).body, "the app's own");
+  const head = await web.ask("/__paperboat/pbr/head?path=runs%2Fa.pbr&root=r99&root=other", {
+    headers: { cookie: "secret=1", "if-match": '"x"' },
+  });
+  assert.equal(head.status, 200);
+  assert.equal(JSON.parse(head.body).url, "/pbr/0/head?path=runs%2Fa.pbr&root=r1");
+  assert.equal(head.headers.etag, '"sha256:1"');
+  assert.equal(head.headers["x-content-type-options"], "nosniff");
+  assert.equal(head.headers["x-hidden"], undefined);
+  assert.deepEqual(JSON.parse(asked[0]!.body), { dir: join(dir, "hub"), write: true, readonly_paths: [".paperboat"] });
+  assert.equal(asked[0]!.headers["paperboat-pbr"], "0");
+  assert.equal(asked[1]!.headers.cookie, undefined);
+  assert.equal(asked[1]!.headers["if-match"], '"x"');
+  await web.ask("/__paperboat/pbr/find?dir=runs");
+  assert.equal(asked.filter((a) => a.url === "/pbr/0/roots").length, 1, "one registration");
+  for (const path of ["/__paperboat/pbr/roots", "/__paperboat/pbr/roots/r1"])
+    assert.equal((await web.ask(path, { method: "GET" })).status, 403);
+  assert.equal((await web.ask("/__paperboat/pbr/a%2e%2e/b")).status, 404);
+  assert.equal((await web.ask("/__paperboat/pbr/head", { host: "evil.example" })).status, 421);
+  web.open(join(dir, "gone")); // the service's own refusal of a folder reaches the page
+  const refused = await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  assert.deepEqual([refused.status, JSON.parse(refused.body).error.code], [404, "missing"]);
+  web.open(null);
+  assert.equal((await web.ask("/__paperboat/pbr/head?path=a.pbr")).status, 404);
+  web.close();
+  svc.close();
+});
+
+test("another folder is another root, and an example's is not written", async () => {
+  const sock = join(dir, "b.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked);
+  let writable = true;
+  const web = await app(sock, { write: () => writable });
+  await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  web.open(join(dir, "example"));
+  writable = false;
+  const got = await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  assert.equal(JSON.parse(got.body).url, "/pbr/0/head?path=a.pbr&root=r2");
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(
+    asked.some((a) => a.method === "DELETE" && a.url === "/pbr/0/roots/r1"),
+    "the old root is let go",
+  );
+  assert.deepEqual(JSON.parse(asked.filter((a) => a.url === "/pbr/0/roots").at(-1)!.body), {
+    dir: join(dir, "example"),
+    write: false,
+    readonly_paths: [".paperboat"],
+  });
+  web.close();
+  svc.close();
+});
+
+test("of the kept runs only this app's are reached, by query or by body", async () => {
+  const sock = join(dir, "c.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked);
+  const web = await app(sock, { spool: "simplicial" });
+  const last = () => asked.at(-1)!;
+  await web.ask("/__paperboat/pbr/find?root=spool%3Asimplicial");
+  assert.equal(last().url, "/pbr/0/find?root=spool%3Asimplicial");
+  await web.ask("/__paperboat/pbr/find?root=spool%3Aarticula");
+  assert.equal(last().url, "/pbr/0/find?root=r1", "another app's are not named");
+  const post = (route: string, body: object) =>
+    web.ask(`/__paperboat/pbr/${route}`, {
+      method: "POST",
+      headers: { "paperboat-pbr": "0" },
+      body: JSON.stringify(body),
+    });
+  await post("write", { spool: "simplicial", keep: 3 });
+  assert.equal(last().url, "/pbr/0/write", "a kept run's write takes no root");
+  assert.equal(last().body, '{"spool":"simplicial","keep":3}');
+  await post("write", { path: "a.pbr" });
+  assert.equal(last().url, "/pbr/0/write?root=r1");
+  await post("subset", { source: { spool: "simplicial", run: "a" }, to: { name: "a" } });
+  assert.equal(last().url, "/pbr/0/subset?root=r1");
+  const n = asked.length;
+  assert.equal((await post("write", { spool: "articula" })).status, 403);
+  assert.equal((await post("subset", { source: { spool: "articula", run: "a" } })).status, 403);
+  assert.equal((await post("export", { source: { spool: "articula", run: "a" } })).status, 403);
+  assert.equal(asked.length, n, "nothing of them reached the service");
+  const big = await web.ask("/__paperboat/pbr/write", { method: "POST", body: "x".repeat(9 << 20) });
+  assert.equal(big.status, 413);
+  assert.equal(JSON.parse(big.body).error.code, "limit");
+  const none = await app(sock);
+  assert.equal((await none.ask("/__paperboat/pbr/find?root=spool%3Asimplicial")).status, 200);
+  assert.equal(last().url, "/pbr/0/find?root=r2", "no app's without spool");
+  web.close();
+  none.close();
+  svc.close();
+});
+
+test("a part's hash trailer and an event stream pass through, and a page that leaves ends the stream", async () => {
+  const sock = join(dir, "d.sock");
+  let left = false;
+  const svc = await service(sock, [], (req, res) => {
+    if (req.url!.startsWith("/pbr/0/part")) {
+      res.writeHead(200, { "content-type": "text/csv", trailer: "Paperboat-Hash" });
+      res.write("t,x\n");
+      res.addTrailers({ "Paperboat-Hash": "sha256:abc" });
+      res.end();
+      return true;
+    }
+    if (req.url!.startsWith("/pbr/0/events")) {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(": hello\n\n");
+      res.on("close", () => {
+        left = true;
+      });
+      return true;
+    }
+    if (req.url!.startsWith("/pbr/0/limits")) {
+      req.socket.destroy();
+      return true;
+    }
+    return false;
+  });
+  const web = await app(sock);
+  assert.equal((await web.ask("/__paperboat/pbr/limits")).status, 502);
+  const part = await web.ask("/__paperboat/pbr/part?path=a.pbr&part=tables%2Fmain.csv");
+  assert.equal(part.body, "t,x\n");
+  assert.equal(part.trailers["paperboat-hash"], "sha256:abc");
+  await new Promise<void>((resolve) => {
+    const req = http.get(
+      { port: web.port, path: "/__paperboat/pbr/events?dir=runs", headers: { host: `127.0.0.1:${web.port}` } },
+      (res) =>
+        res.once("data", (d) => {
+          assert.equal(String(d), ": hello\n\n");
+          req.destroy();
+          resolve();
+        }),
+    );
+  });
+  for (let i = 0; i < 50 && !left; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(left, true);
+  web.close();
+  svc.close();
+});
+
+test("a service started again is asked for a root again", async () => {
+  const sock = join(dir, "e.sock");
+  const asked: Asked[] = [];
+  let svc = await service(sock, asked);
+  const web = await app(sock, { env: { PAPERBOATD: join(dir, "none"), PATH: "" } });
+  await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  svc.closeAllConnections();
+  svc.close();
+  await once(svc, "close");
+  if (existsSync(sock)) unlinkSync(sock);
+  await new Promise((r) => setTimeout(r, 20));
+  svc = await service(sock, asked);
+  const again = await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  assert.equal(again.status, 200);
+  assert.equal(asked.filter((a) => a.url === "/pbr/0/roots").length, 2);
+  web.close();
+  svc.close();
+});
+
+test("paperboatd is started when the socket is not there", async () => {
+  const run = mkdtempSync(join(dir, "run-"));
+  const fake = join(dir, "paperboatd");
+  // listens on the control socket and pbr.sock beside it, as paperboatd does, and leaves after a while
+  writeFileSync(
+    fake,
+    `#!/usr/bin/env node
+const http = require("node:http"), net = require("node:net"), path = require("node:path"), fs = require("node:fs");
+const control = process.argv[process.argv.indexOf("--socket") + 1];
+net.createServer((s) => s.destroy()).listen(control);
+http.createServer((req, res) => res.end(req.url === "/pbr/0/roots" ? '{"root":"r1"}' : '{"started":true}'))
+  .listen(path.join(path.dirname(control), "pbr.sock"));
+fs.writeFileSync(path.join(path.dirname(control), "pid"), String(process.pid));
+setTimeout(() => process.exit(0), 10000);
+`,
+  );
+  chmodSync(fake, 0o755);
+  const web = await app(join(run, "pbr.sock"), { env: { ...process.env, PAPERBOATD: fake } });
+  const got = await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  assert.equal(got.body, '{"started":true}');
+  process.kill(Number(readFileSync(join(run, "pid"), "utf8")));
+  web.close();
+});

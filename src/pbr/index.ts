@@ -53,3 +53,17 @@ export {
   type PbrStore,
   type PbrWritten,
 } from "./write.ts";
+export {
+  PBR_EVENTS,
+  PbrServiceError,
+  pbrClient,
+  type PbrClient,
+  type PbrClientOptions,
+  type PbrEvent,
+  type PbrEventName,
+  type PbrEventSource,
+  type PbrFile,
+  type PbrWriting,
+} from "./client.ts";
+export { readFrames, writeFrame, type Frame, type FrameColumn } from "./frames.ts";
+export type * from "./answers.ts";
