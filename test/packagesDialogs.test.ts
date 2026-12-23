@@ -282,6 +282,32 @@ test("make from the Launcher: no count in the title, the files under their folde
   await d.done();
 });
 
+test("make: what isn't the person's to do is greyed with why, and a file says why it is out", async () => {
+  const { props, said } = makeProps({
+    files: [
+      file("level-controller.pss", "Subsystems"),
+      { path: "a.runtime.toml", takes: null, chosen: false, why: "needs host permission" },
+    ],
+    installWhy: "Only the host can install it.",
+    folderWhy: "Only the host can choose another folder.",
+  });
+  const d = await mount(MakePackageDialog, props);
+  const install = d.host.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  assert.deepEqual([install.disabled, install.getAttribute("aria-checked")], [true, "false"]);
+  const [hub, folder] = d.host.querySelectorAll<HTMLInputElement>('.make-where input[type="radio"]');
+  assert.deepEqual([hub.disabled, folder.disabled], [false, true]);
+  assert.equal(d.key("Choose…")!.disabled, true);
+  for (const why of [
+    "Only the host can install it.",
+    "Only the host can choose another folder.",
+    "needs host permission",
+  ])
+    assert.ok(d.host.textContent?.includes(why), why);
+  await act(async () => install.click());
+  assert.deepEqual(said, []);
+  await d.done();
+});
+
 test("MakePackage keeps a host source slot and reruns the dry run and preview when its hub changes", async () => {
   const made: { name: string; files: string[]; dry?: boolean }[] = [];
   const calls = {

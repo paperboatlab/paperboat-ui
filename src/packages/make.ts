@@ -2,8 +2,9 @@
 // MakePackageDialog.tsx, and `paperboat package make` does the work.
 import type { MenuItem } from "../menus/Menu.tsx";
 
-/** A file to make it from: `takes`, what takes it ("Subsystems"), none when nothing does (greyed, never chosen). */
-export type MakeFile = { path: string; takes: string | null; chosen: boolean };
+/** A file to make it from: `takes`, what takes it ("Subsystems"), none when nothing does (greyed, never chosen), and
+ *  `why` when the dry run says why ("needs host permission"). */
+export type MakeFile = { path: string; takes: string | null; chosen: boolean; why?: string };
 
 /** The kinds that are code: what they become is MIT by default. Every other (models, subsystems, templates) is
  *  CC-BY-4.0 (RFC §6.5). */
@@ -40,7 +41,7 @@ export function makeTitle(files: number): string {
 export type MakeDry = {
   name: string;
   folder: string;
-  files: { file: string; kind: string | null; label: string | null; by: string | null }[];
+  files: { file: string; kind: string | null; label: string | null; by: string | null; why?: string }[];
   addons: { kind: string; name: string; files: string[] }[];
   /** The make's (not the dry run's): the version it wrote (paperboat#375); an older CLI says none. */
   version?: string;
@@ -59,7 +60,12 @@ const inRoot = (abs: string, root: string) => {
 
 /** The dialog's Files: each with what takes it, in the folder's words; a file nothing takes is greyed and never chosen. */
 export const makeFilesOf = (dry: MakeDry, root: string): MakeFile[] =>
-  dry.files.map((f) => ({ path: inRoot(f.file, root), takes: f.label, chosen: !!f.kind }));
+  dry.files.map((f) => ({
+    path: inRoot(f.file, root),
+    takes: f.label,
+    chosen: !!f.kind,
+    ...(f.why ? { why: f.why } : {}),
+  }));
 
 /** Add files…: those the dry run says something takes, unticked, after the files listed; a file nothing takes isn't added. */
 export const makeAddedFiles = (files: readonly MakeFile[], dry: MakeDry, root: string): MakeFile[] => [

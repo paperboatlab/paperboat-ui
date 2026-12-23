@@ -178,5 +178,7 @@
 .make-where b { font-weight: 600; overflow-wrap: anywhere; }
 .make-where small { display: block; color: var(--text-muted); font-size: var(--size-2xs); }
 .make-install { display: flex; align-items: center; gap: 10px; cursor: pointer; width: fit-content; }
+.make-install small { display: block; color: var(--text-muted); font-size: var(--size-2xs); }
+.make-install.off, .make-where label.off { color: var(--text-muted); cursor: default; }
 .make-cmd { color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }
 .make-package input[type="checkbox"], .make-package input[type="radio"] { accent-color: var(--text); margin: 0; flex: none; }
