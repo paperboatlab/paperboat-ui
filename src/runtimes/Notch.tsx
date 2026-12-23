@@ -197,8 +197,16 @@ export function Notch({
       timer: timer.current,
       focus: {
         inside: () => !!layer.current?.contains(document.activeElement),
-        // the next frame: once the content is no longer inert
-        toContent: () => requestAnimationFrame(() => content.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()),
+        // the next frame: once the content is no longer inert. Not when the focus has gone elsewhere meanwhile (a
+        // Shift+Tab before a late frame): that would pull it back in
+        toContent: () => {
+          const from = document.activeElement;
+          requestAnimationFrame(() => {
+            const now = document.activeElement;
+            if (now === from || now === document.body || layer.current?.contains(now))
+              content.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+          });
+        },
         toKey: () => peekKey.current?.focus(),
         to: (el) => {
           if (!(el instanceof HTMLElement) || !el.isConnected || el === document.body) return false;
