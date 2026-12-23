@@ -5,10 +5,14 @@
 // - a folder shown in the OS file manager, never with the session's tag: paperboat's session stop ends every process
 //   started with PAPERBOAT_SESSION, and a file manager this starts is the user's, not the session's (QA S1);
 // - Screenshot and annotate's Save written into the open folder (`writeShots`, paperboat-ui#277), by the rule the page
-//   names its files by (annotate/shotRule.js).
+//   names its files by (annotate/shotRule.js);
+// - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`).
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { SHOT_MAX, SHOTS_DIR, shotKind, shotPathKind } from "./annotate/shotRule.js";
 import { checkWritable, writeWhole } from "./write-server.js";
@@ -181,4 +185,218 @@ export function servePage(req, res, root, pathname) {
     fs.createReadStream(abs)
       .on("error", () => res.destroy())
       .pipe(res);
+}
+
+// ── the pbr service, for this server's pages (paperboat docs/pbr/api.md 1.1) ──
+
+/** Where a server relays its pages' `.pbr` requests (pbr/client.ts's default base is the same). */
+export const PBR_ROUTE = "/__paperboat/pbr/";
+
+/** Paperboat's runtime folder, as paperboatd resolves it (paperboat src/lib/paths.cpp): an empty variable is unset. */
+export function runtimeDir(env = process.env) {
+  if (env.PAPERBOAT_RUNTIME_DIR) return env.PAPERBOAT_RUNTIME_DIR;
+  if (env.XDG_RUNTIME_DIR) return path.join(env.XDG_RUNTIME_DIR, "paperboat");
+  return path.join(os.tmpdir(), `paperboat-${process.getuid?.() ?? 0}`);
+}
+
+/** Whether something listens on the Unix socket `socket`. */
+const listening = (socket) =>
+  new Promise((resolve) => {
+    const s = net.connect(socket);
+    s.once("connect", () => {
+      s.destroy();
+      resolve(true);
+    });
+    s.once("error", () => resolve(false));
+  });
+
+/** Starts paperboatd, detached (`$PAPERBOATD`, else on PATH), unless one already listens beside `socket`; then waits
+ *  for `socket`, up to 20 s (a first start probes podman and docker). */
+async function startDaemon(socket, env) {
+  const control = path.join(path.dirname(socket), "control.sock");
+  if (!(await listening(control))) {
+    const exe =
+      env.PAPERBOATD ??
+      (env.PATH ?? "")
+        .split(path.delimiter)
+        .map((dir) => path.join(dir, "paperboatd"))
+        .find((p) => fs.existsSync(p));
+    if (!exe) throw new Error("paperboatd not found: install Paperboat (the paperboat-cli package) or set PAPERBOATD");
+    fs.mkdirSync(path.dirname(socket), { recursive: true });
+    spawn(exe, ["--socket", control], { detached: true, stdio: "ignore", env })
+      .on("error", () => {}) // the wait below says it did not start
+      .unref();
+  }
+  for (let i = 0; i < 200; i++) {
+    if (await listening(socket)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`the pbr service did not start (${socket})`);
+}
+
+const sent = (res, status, code, message) => {
+  res.writeHead(status, { "content-type": "application/json", "x-content-type-options": "nosniff" });
+  res.end(JSON.stringify({ error: { code, message } }));
+};
+
+/** One request to the service: its answer's status, headers and body, read whole. */
+const once = (socket, method, url, body) =>
+  new Promise((resolve, reject) => {
+    const headers = { "paperboat-pbr": "0", ...(body ? { "content-type": "application/json" } : {}) };
+    const req = http.request({ socketPath: socket, method, path: url, headers }, (up) => {
+      const parts = [];
+      up.on("data", (d) => parts.push(d));
+      up.on("end", () => resolve({ status: up.statusCode, body: Buffer.concat(parts).toString() }));
+      up.on("error", reject);
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+
+const PBR_FORWARD = ["accept", "content-type", "content-length", "range", "if-match", "paperboat-pbr", "last-event-id"];
+const PBR_ANSWERS = [
+  "content-type",
+  "content-length",
+  "content-range",
+  "content-disposition",
+  "accept-ranges",
+  "cache-control",
+  "etag",
+  "trailer",
+];
+const PBR_JSON_MAX = 8 << 20; // the service's `json_bytes`
+
+/** A JSON body whole, null when it is over the limit (read to its end all the same, so the answer reaches the page). */
+const readBody = async (req) => {
+  const parts = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size <= PBR_JSON_MAX) parts.push(chunk);
+  }
+  return size > PBR_JSON_MAX ? null : Buffer.concat(parts);
+};
+
+/** The relay of this server's pages' `.pbr` requests (`/__paperboat/pbr/…`) to the pbr service, on the open folder or
+ *  hub and no other: the page's `root` is replaced by it, `roots` is refused, and of the kept runs only `spool`'s are
+ *  reached (none without it). `folder`: the open folder, or a function answering it (none: every route answers 404);
+ *  `write`: whether it may be written (an example may not). Call it first in the server's request handler: it answers
+ *  true when the request is its own. */
+export function pbrRelay(
+  server,
+  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, env = process.env },
+) {
+  const sock = socket ?? path.join(runtimeDir(env), "pbr.sock");
+  const current = () => ({
+    dir: typeof folder === "function" ? folder() : folder,
+    write: typeof write === "function" ? write() : write,
+  });
+  /** The root registered for `key`, on the service that had this socket. */
+  let registered = null;
+  const identity = () => {
+    try {
+      const s = fs.statSync(sock);
+      return `${s.ino}:${s.ctimeMs}`;
+    } catch {
+      return "";
+    }
+  };
+  async function register({ dir, write: writable }) {
+    if (!(await listening(sock))) await startDaemon(sock, env);
+    const key = JSON.stringify([dir, writable, identity()]);
+    if (registered?.key !== key) {
+      const before = registered;
+      registered = {
+        key,
+        id: once(
+          sock,
+          "POST",
+          "/pbr/0/roots",
+          JSON.stringify({ dir, write: writable, readonly_paths: readonlyPaths }),
+        ).then((a) => {
+          if (a.status === 200) return JSON.parse(a.body).root;
+          registered = null;
+          const { code: reason = "io", message = "the folder was refused" } = JSON.parse(a.body).error ?? {};
+          throw Object.assign(new Error(message), { status: a.status, reason });
+        }),
+      };
+      // the folder before this one is let go of, when the same service still holds it
+      before?.id.then((id) => once(sock, "DELETE", `/pbr/0/roots/${id}`)).catch(() => {});
+    }
+    return registered.id;
+  }
+  server?.on("close", () => {
+    registered?.id.then((id) => once(sock, "DELETE", `/pbr/0/roots/${id}`)).catch(() => {});
+    registered = null;
+  });
+
+  /** The body of a route that can name kept runs, checked: the app it names must be `spool`. */
+  async function spoolOf(route, req) {
+    const named = req.method === "POST" && (route === "write" || route === "subset" || route === "export");
+    if (!named) return {};
+    const body = await readBody(req);
+    if (body === null) return { status: 413, message: "the request is over the limit" };
+    let asked;
+    try {
+      const j = JSON.parse(body.toString() || "{}");
+      asked = route === "write" ? j.spool : j.source?.spool;
+    } catch {
+      return { body }; // the service says what is wrong with it
+    }
+    if (asked !== undefined && asked !== spool) return { status: 403, message: "those kept runs are not this app's" };
+    return { body, inSpool: route === "write" && asked !== undefined };
+  }
+
+  async function relay(req, res, url) {
+    if (!isOwnHost(req)) return sent(res, 421, "refused", "misdirected request");
+    const route = url.pathname.slice(PBR_ROUTE.length);
+    if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(route)) return sent(res, 404, "missing", "no such route");
+    if (route === "roots" || route.startsWith("roots/")) return sent(res, 403, "refused", "the folder is the server's");
+    const open = current();
+    if (!open.dir) return sent(res, 404, "missing", "no folder is open");
+    const checked = await spoolOf(route, req);
+    if (checked.status) return sent(res, checked.status, checked.status === 413 ? "limit" : "refused", checked.message);
+
+    const query = new URLSearchParams(url.search);
+    const own = spool !== undefined && query.get("root") === `spool:${spool}`;
+    query.delete("root");
+    if (!checked.inSpool) query.set("root", own ? `spool:${spool}` : await register(open));
+    else if (!(await listening(sock))) await startDaemon(sock, env);
+
+    const headers = {};
+    for (const h of PBR_FORWARD) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
+    if (checked.body) headers["content-length"] = checked.body.length;
+    const search = query.toString();
+    const up = http.request(
+      { socketPath: sock, method: req.method, path: `/pbr/0/${route}${search ? `?${search}` : ""}`, headers },
+      (answer) => {
+        const out = { "x-content-type-options": "nosniff" };
+        for (const h of PBR_ANSWERS) if (answer.headers[h] !== undefined) out[h] = answer.headers[h];
+        if (answer.statusCode === 404) registered = null; // a root the service forgot is made again, next time
+        res.writeHead(answer.statusCode ?? 502, out);
+        res.flushHeaders();
+        answer.pipe(res, { end: false });
+        answer.on("end", () => {
+          if (Object.keys(answer.trailers).length) res.addTrailers(answer.trailers);
+          res.end();
+        });
+        answer.on("error", () => res.destroy()); // cut, never ended as if whole
+        answer.on("aborted", () => res.destroy());
+      },
+    );
+    res.on("close", () => up.destroy()); // a page that left stops its stream (events)
+    up.on("error", (e) => (res.headersSent ? res.destroy() : sent(res, 502, "io", e.message)));
+    if (checked.body) up.end(checked.body);
+    else req.pipe(up);
+  }
+
+  return (req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (!url.pathname.startsWith(PBR_ROUTE)) return false;
+    relay(req, res, url).catch((e) => {
+      if (res.headersSent) res.destroy();
+      else sent(res, e.status ?? 502, e.reason ?? "io", e.message);
+    });
+    return true;
+  };
 }
