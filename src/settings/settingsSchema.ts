@@ -126,7 +126,7 @@ export const SETTINGS = [
     page: "general",
     section: "Other apps",
     label: "Keep the previous app running",
-    hint: "Minutes the app a window morphed away from keeps running, so switching back is quick. 0 stops it at once; a day at most",
+    hint: "Minutes the app a window showed before keeps running, so switching back is quick. 0 stops it at once; a day at most",
   },
   // the editor's (every app with an editor): drawn by the kit's EditorSettingsPane, read by editorOf
   { key: "editor.theme", applies: "now", default: "fleet", page: "editor", section: "Look", label: "Theme" },
