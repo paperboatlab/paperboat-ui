@@ -1,6 +1,6 @@
 // The page of bigRangeBrowser.test.ts: reads a results file by URL (HTTP Range) row by row, and samples the page's
 // heap as it goes, so the test can tell the file was never held whole.
-import { readResults } from "../../src/results/index.ts";
+import { readResults } from "../../src/results/resultsRead.ts";
 
 declare global {
   interface Window {

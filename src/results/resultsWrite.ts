@@ -17,6 +17,7 @@ import {
   SIGNAL_TYPES,
   type SignalType,
   signalColumns,
+  spell,
   textTypeOf,
 } from "./resultsLayout.ts";
 
@@ -68,25 +69,6 @@ const clone = (v: TomlValue): TomlValue =>
     : isTable(v)
       ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)]))
       : v;
-
-/** One cell's text by its type. */
-export function spell(v: ResultsValue, type: SignalType): string | null {
-  if (v === null || v === undefined) return null;
-  if (type === "f64") {
-    if (typeof v !== "number") throw new PbrError("number", `${String(v)} is not a double`);
-    return formatDouble(v);
-  }
-  if (type === "i64") {
-    if (typeof v === "bigint") return v.toString();
-    if (typeof v === "number" && Number.isSafeInteger(v)) return String(v);
-    throw new PbrError("number", `${String(v)} is not an integer`);
-  }
-  if (type === "bool") {
-    if (typeof v !== "boolean") throw new PbrError("number", `${String(v)} is not a boolean`);
-    return v ? "1" : "0";
-  }
-  return String(v);
-}
 
 /** A part of rows, buffered and appended in chunks of about 64 KiB. */
 class Rows {

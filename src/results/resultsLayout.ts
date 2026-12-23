@@ -1,7 +1,10 @@
 // What the results kind adds to the container (paperboat docs/pbr/results.md), as data: its version, the order of
 // its manifest section's keys, the words it knows (part roles, table kinds, signal types), and how a signal's columns
 // are named. The reader and the writer both take them from here.
+import { PbrError } from "../pbr/error.ts";
 import type { ManifestLayout } from "../pbr/manifest.ts";
+import { formatDouble } from "../pbr/numbers.ts";
+import type { ResultsValue } from "./resultsWrite.ts";
 
 /** The newest results kind version this library knows. A writer writes the lowest that has everything the file uses:
  * "1.0" without a signal's `labels` or `start_date` and without events of a signal. */
@@ -84,4 +87,23 @@ export function textTypeOf(path: string): string {
     svg: "image/svg+xml",
   };
   return path.includes(".") ? (types[ext] ?? "text/plain") : "text/plain";
+}
+
+/** One cell's text by its type. */
+export function spell(v: ResultsValue, type: SignalType): string | null {
+  if (v === null || v === undefined) return null;
+  if (type === "f64") {
+    if (typeof v !== "number") throw new PbrError("number", `${String(v)} is not a double`);
+    return formatDouble(v);
+  }
+  if (type === "i64") {
+    if (typeof v === "bigint") return v.toString();
+    if (typeof v === "number" && Number.isSafeInteger(v)) return String(v);
+    throw new PbrError("number", `${String(v)} is not an integer`);
+  }
+  if (type === "bool") {
+    if (typeof v !== "boolean") throw new PbrError("number", `${String(v)} is not a boolean`);
+    return v ? "1" : "0";
+  }
+  return String(v);
 }

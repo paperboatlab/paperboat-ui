@@ -20,7 +20,7 @@ import { usePanelShown } from "../layout/panelShown.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
 import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
-import type { Results, ResultsRecord } from "../results/resultsRead.ts";
+import type { ResultsRecord } from "../results/resultsRead.ts";
 import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { EditedChip } from "./EditedChip.tsx";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
@@ -117,7 +117,7 @@ export type ResultsPlotProps = {
   appVersion?: string;
   /** ⋯ › Import › CSV or MAT made this `.pbr` (saved at `path`; null: downloaded): the app opens it. Without it, no
    * Import. */
-  onImport?: (results: Results | RemoteResults, path: string | null) => void;
+  onImport?: (results: RemoteResults, path: string) => void;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
   className?: string;
