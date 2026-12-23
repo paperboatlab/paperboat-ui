@@ -1,13 +1,15 @@
 // The floating search (REBRAND "Floating search"): one component for command search (Ctrl+K, top
-// centre, over everything) and its scopes. A field, scopes as a segmented choice (Tab steps), grouped
-// results from the one search (searchList.ts; matched letters in the accent text), the selected row tinted, and a
-// fixed key footer. Unavailable commands stay where they fit, greyed, with why. Esc closes; focus returns. Given `at`, it is
-// quick add: the same search floating at the cursor (no scrim), its Enter saying what it does (`action`). Given
-// `line`, it opens on a line of text (an editor's "/" menu): under the line, its field touching it and the list
-// growing down; or, with no room below, above it, the field at the bottom touching the line and the list over it,
-// read bottom to top (the best match next to the field), so a changing result count never moves the field. `footer`
-// adds a line for the selected result over the keys: what Enter will do with it (quick add's splice into a wire).
+// centre, over everything). A field, the results under headings that say what they are, the heading with the best row
+// first (Tab shows the highlighted row's heading alone), the word that found a row beside its name, the selected row
+// tinted, one line of help of one height (what it does, its menu, its drawing), and a fixed key footer with Enter's
+// word for the row. What can't run stays where it fits, greyed, with why and the missing step under it; the guide is
+// the last row (panel.ts). Esc closes; focus returns. Given `at`, it is quick add: the same search floating at the
+// cursor (no scrim). Given `line`, it opens on a line of text (an editor's "/" menu): under the line, its field
+// touching it and the list growing down; or, with no room below, above it, the field at the bottom touching the line
+// and the list over it, read bottom to top (the best match next to the field), so a changing result count never moves
+// the field.
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -20,8 +22,9 @@ import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
+import { enterWord, hasHelp, helpText, panelRows } from "./panel.ts";
 import { fold } from "./searchEngine.ts";
-import { findItems, indexItems, itemWords, marksIn } from "./searchList.ts";
+import { findItems, itemWords, keptIndex, marksIn } from "./searchList.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { pageZoom } from "../theme/scale.ts";
@@ -33,6 +36,7 @@ export type SearchItem = {
   /** Other words it is found by, and one sentence that says what it does (the kit's commands have theirs by id). */
   alias?: readonly string[];
   description?: string;
+  /** Its heading: what the row is (Commands, Blocks, Parts, Files…, or `NOT_INSTALLED`). */
   group: string;
   /** Drawn before the group's name in its head: a guide's mark (the reader's search across guides). */
   groupGlyph?: ReactNode;
@@ -47,6 +51,14 @@ export type SearchItem = {
   scope?: string;
   disabled?: boolean;
   why?: string;
+  /** The id of the row that must run before this one can (`Command.first`): listed under it while it can't run. */
+  first?: string;
+  /** The menu it is in, by its name: the line of help says it. */
+  menu?: string;
+  /** Its drawing in the line of help (a block as on the canvas), made for the highlighted row only. */
+  drawing?: () => ReactNode;
+  /** The word beside Enter, where its heading's word doesn't fit. */
+  action?: string;
   run: () => void;
 };
 
@@ -83,46 +95,56 @@ export function lineSide(
 export function Search({
   items,
   scopes = [],
-  placeholder = "Search commands",
+  placeholder = "What do you want to do?",
   at,
   line,
-  action = "run",
+  action,
   extra,
   footer,
   limit,
   empty,
   grouped,
+  start,
+  guide,
   onClose,
 }: {
   items: SearchItem[];
   /** What the list says when it has nothing at all and nothing is typed (why it is empty), for "Nothing matches". */
   empty?: ReactNode;
-  /** e.g. ["All", "Commands", "Files"]: the first shows everything. */
+  /** Where to look, as tabs, where that is a choice of its own (the reader: all guides or this one); the first shows
+   *  everything. */
   scopes?: string[];
   placeholder?: string;
   /** Quick add: where it floats (the cursor, in the viewport); no scrim. */
   at?: { x: number; y: number };
   /** Opens on this line (below it, or above it with the list read upward); no scrim. */
   line?: SearchLine;
-  /** What Enter does, in the footer ("run", "add here"). */
+  /** What Enter does here ("add here"); without it each row's heading says. */
   action?: string;
   /** Rows for what is typed, after the results (a picker's Create “…” when nothing has that name; the pages whose
    *  text holds it), given the scope chosen. */
   extra?: (query: string, scope: string | undefined) => SearchItem[];
-  /** A line for the selected result over the key footer: what Enter will do with it (a splice into a wire, or why it
-   *  can't). None when it gives nothing. */
+  /** What Enter will do with the selected result, in the line of help (a splice into a wire, or why it can't): in
+   *  place of its sentence when it gives something. */
   footer?: (selected: SearchItem | undefined) => ReactNode;
   /** At most this many results (a library's thousands of classes): the best ones. */
   limit?: number;
-  /** The groups stay in the order they first come (the items', then `extra`'s), the best match first within each,
-   *  and keep their heads while typing (the reader's search across guides: this guide's results, then the others'). */
+  /** The groups stay in the order they first come (the items', then `extra`'s), the best match first within each
+   *  (the reader's search across guides: this guide's results, then the others'). */
   grouped?: boolean;
+  /** With nothing typed: these rows, by id, under "First steps", in place of the whole list. */
+  start?: readonly string[];
+  /** The app's guide: the last row of what is typed looks for it there. */
+  guide?: (query: string) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState(scopes[0]);
+  const [only, setOnly] = useState<string>(); // the one heading shown (Tab)
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const byKey = useRef(false); // the selection moved by the keyboard: it is scrolled into view
   const helpId = useHelpId(); // a HelpScope around it: F1 opens its page in the docs
   // the side is chosen once, as it opens with every result shown (its tallest): filtering never moves the field
   // measured on screen and set in the page's own px: at interface scale <html> has CSS zoom (pageZoom), which a
@@ -149,52 +171,89 @@ export function Search({
     () => items.filter((it) => !scope || scope === scopes[0] || it.scope === scope),
     [items, scope, scopes[0]],
   );
-  // the index is made when something is typed, and again only when what it reads changes: a parent may make the same
-  // items anew at any render
+  // the index is made once the box is drawn, or at the first letter if that comes sooner, and again only when what it
+  // reads changes: a parent may make the same items anew at any render
   const words = useMemo(() => itemWords(inScope), [inScope]);
   const typed = !!fold(query);
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDrawn(true));
+    return () => clearTimeout(t);
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `words` is what the index reads of `inScope`
-  const index = useMemo(() => (typed ? indexItems(inScope) : undefined), [words, typed]);
+  const index = useMemo(() => (typed || drawn ? keptIndex(words, inScope) : undefined), [words, typed || drawn]);
 
-  const results = useMemo(() => {
-    const hits = index
-      ? findItems(index, inScope, query, limit)
-      : inScope.slice(0, limit).map((it) => ({ it, at: [] as number[] }));
-    const more = (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] }));
-    const all = [...hits, ...more];
-    if (!grouped) return all;
-    const first = new Map<string, number>();
-    for (const it of [...inScope, ...more.map((m) => m.it)]) if (!first.has(it.group)) first.set(it.group, first.size);
-    return all
-      .map((r, n) => ({ r, n }))
-      .sort((a, b) => first.get(a.r.it.group)! - first.get(b.r.it.group)! || a.n - b.n)
-      .map(({ r }) => r);
-  }, [index, inScope, query, scope, extra, limit, grouped]);
-  const preview = footer?.(results[sel]?.it);
+  const rows = useMemo(
+    () =>
+      panelRows({
+        items: inScope,
+        found: typed && index ? findItems(index, inScope, query, limit ?? 50, only) : undefined,
+        more: (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] })),
+        only,
+        start,
+        limit,
+        grouped,
+        guide: guide && {
+          id: "search.guide",
+          label: `Look for “${query.trim()}” in the guide`,
+          group: "Help",
+          icon: "question",
+          action: "look",
+          run: () => guide(query.trim()),
+        },
+      }),
+    [index, typed, inScope, query, scope, only, extra, start, limit, grouped, guide],
+  );
+  const selected = rows[sel]?.it;
+  const preview = footer?.(selected);
+  const helped = useMemo(() => hasHelp(inScope), [inScope]) || !!footer;
+
+  // one moved to by the keyboard is scrolled to, its heading with it; a new list starts at its top
+  useLayoutEffect(() => {
+    if (byKey.current)
+      list.current?.querySelector('[aria-selected="true"]')?.parentElement?.scrollIntoView?.({ block: "nearest" });
+    byKey.current = false;
+  }, [sel]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what makes it a new list
+  useLayoutEffect(() => {
+    if (list.current && !up) list.current.scrollTop = 0;
+  }, [query, only, scope]);
 
   const run = (n: number) => {
-    const r = results[n];
+    const r = rows[n];
     if (!r || r.it.disabled || commandsHeld()) return;
     onClose();
     r.it.run();
+  };
+  const show = (heading: string | undefined) => {
+    setOnly(heading);
+    setSel(0);
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const d = (e.key === "ArrowDown" ? 1 : -1) * (up ? -1 : 1); // read upward: Up goes to the next result
-      setSel((s) => (results.length ? (s + d + results.length) % results.length : 0));
+      byKey.current = true;
+      setSel((s) => (rows.length ? (s + d + rows.length) % rows.length : 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
       run(sel);
-    } else if (e.key === "Tab" && scopes.length > 1) {
+    } else if (e.key === "Tab") {
       e.preventDefault();
-      const i = scopes.indexOf(scope ?? scopes[0]);
-      setScope(scopes[(i + (e.shiftKey ? -1 : 1) + scopes.length) % scopes.length]);
-      setSel(0);
+      if (scopes.length > 1) {
+        const i = scopes.indexOf(scope ?? scopes[0]);
+        setScope(scopes[(i + (e.shiftKey ? -1 : 1) + scopes.length) % scopes.length]);
+        setSel(0);
+      } else if (only) show(undefined);
+      else if (selected) show(selected.group);
+    } else if (e.key === "Backspace" && !query && only) {
+      e.preventDefault();
+      show(undefined);
     }
   };
 
-  let lastGroup = "";
+  const narrowed = only ?? (scope !== scopes[0] ? scope : undefined);
+  const headings = new Set(rows.map((r) => r.group)).size;
   const style = line
     ? ({
         "--search-x": `${line.left / z}px`,
@@ -210,7 +269,7 @@ export function Search({
       {!floats && <div className="search-scrim" />}
       <div
         ref={box}
-        className="search-box"
+        className={`search-box${helped ? " helped" : ""}`}
         role="dialog"
         aria-label="Search"
         aria-modal={!floats || undefined}
@@ -231,9 +290,9 @@ export function Search({
             role="combobox"
             aria-expanded="true"
             aria-controls="pb-search-list"
-            aria-activedescendant={results[sel] ? `pb-search-${results[sel].it.id}` : undefined}
+            aria-activedescendant={rows[sel] ? `pb-search-${rows[sel].id}` : undefined}
           />
-          {scope && scope !== scopes[0] && <span className="search-scope">{scope}</span>}
+          {narrowed && <span className="search-scope">{narrowed}</span>}
           <kbd className="kbd">Esc</kbd>
         </label>
         {scopes.length > 1 && (
@@ -255,26 +314,18 @@ export function Search({
             ))}
           </div>
         )}
-        <div className="search-list" id="pb-search-list" role="listbox">
-          {results.length === 0 && (
+        <div ref={list} className="search-list" id="pb-search-list" role="listbox">
+          {rows.length === 0 && (
             <div className="search-empty">
               {empty && !query && !items.length ? empty : <>Nothing matches “{query}”</>}
             </div>
           )}
-          {results.map((r, n) => {
+          {rows.map((r, n) => {
             // a group's label sits over its rows as read: over the first one, or, read upward, over the last
-            const head =
-              query && !grouped
-                ? undefined
-                : up
-                  ? results[n + 1]?.it.group !== r.it.group
-                    ? r.it.group
-                    : undefined
-                  : r.it.group !== lastGroup
-                    ? (lastGroup = r.it.group)
-                    : undefined;
+            const next = rows[up ? n + 1 : n - 1];
+            const head = !only && next?.group !== r.group ? r.group : "";
             return (
-              <div key={r.it.id}>
+              <div key={r.id}>
                 {head && (
                   <div className="search-group">
                     {r.it.groupGlyph}
@@ -282,20 +333,31 @@ export function Search({
                     {r.it.groupMeta && <span className="search-group-meta">{r.it.groupMeta}</span>}
                   </div>
                 )}
+                {!r.group && <hr />}
                 <div
-                  id={`pb-search-${r.it.id}`}
+                  id={`pb-search-${r.id}`}
                   className={`search-row${r.it.disabled ? " unavailable" : ""}`}
                   role="option"
                   aria-selected={n === sel}
                   aria-disabled={r.it.disabled || undefined}
                   title={r.it.disabled ? r.it.why : undefined}
-                  onMouseMove={() => setSel(n)}
+                  onMouseMove={() => {
+                    byKey.current = false;
+                    setSel(n);
+                  }}
                   onClick={() => run(n)}
                 >
                   {r.it.glyph ?? (r.it.icon ? <Icon name={r.it.icon} /> : <span />)}
                   <span>
+                    {r.step && <span className="search-step">First: </span>}
                     <Marked text={r.it.label} at={r.at} />
-                    {r.it.detail && <small>{r.it.detail}</small>}
+                    {r.word ? (
+                      <small>
+                        <mark>{r.word}</mark>
+                      </small>
+                    ) : (
+                      r.it.detail && r.it.detail !== r.it.menu && <small>{r.it.detail}</small>
+                    )}
                   </span>
                   {r.it.shortcut ? <kbd className="kbd">{describe(r.it.shortcut)}</kbd> : <span />}
                 </div>
@@ -303,23 +365,43 @@ export function Search({
             );
           })}
         </div>
-        {preview !== undefined && preview !== null && preview !== false && (
-          <div className="search-preview" aria-live="polite">
-            {preview}
+        {helped && (
+          <div className="search-help">
+            <div aria-live="polite">
+              {preview !== undefined && preview !== null && preview !== false ? (
+                <div className="search-preview">{preview}</div>
+              ) : (
+                selected && helpText(selected) && <p>{helpText(selected)}</p>
+              )}
+              {selected?.menu && <p className="search-help-menu">{selected.menu} menu</p>}
+            </div>
+            {selected?.drawing && (
+              <div className="search-help-drawing" aria-hidden="true">
+                {selected.drawing()}
+              </div>
+            )}
           </div>
         )}
         <div className="search-foot">
           <span>
             <kbd>↑</kbd>
-            <kbd>↓</kbd> move
+            <kbd>↓</kbd> <span className="search-move">move</span>
           </span>
-          <span>
-            <kbd>Enter</kbd> {action}
-          </span>
-          {scopes.length > 1 && (
+          {selected && !selected.disabled && (
+            <span>
+              <kbd>Enter</kbd> {enterWord(selected, action)}
+            </span>
+          )}
+          {scopes.length > 1 ? (
             <span>
               <kbd>Tab</kbd> scope
             </span>
+          ) : (
+            (only || (typed && selected && headings > 1)) && (
+              <span className="search-tab">
+                <kbd>Tab</kbd> {only ? "everything" : `only ${selected!.group.toLowerCase()}`}
+              </span>
+            )
           )}
           <span>
             <kbd>Esc</kbd> close

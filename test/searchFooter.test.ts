@@ -70,7 +70,7 @@ test("the preview line follows the selected result, between the list and the key
   });
   assert.equal(preview()?.textContent, "R1.n - [Resistor] - L1.p");
   const kids = [...el.querySelector(".search-box")!.children].map((c) => c.className);
-  assert.deepEqual(kids.slice(-3), ["search-list", "search-preview", "search-foot"]);
+  assert.deepEqual(kids.slice(-3), ["search-list", "search-help", "search-foot"]);
   await key("ArrowDown");
   assert.equal(preview()?.textContent, "R1.n - [Capacitor] - L1.p");
   await act(async () => root.unmount());

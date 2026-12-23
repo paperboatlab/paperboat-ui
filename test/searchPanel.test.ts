@@ -1,0 +1,128 @@
+// What the search panel lists and says (src/commands/panel.ts): the headings and their order, the rows it starts with,
+// the missing step under a row that can't run, what is not installed, the guide last, Enter's word and the sentence.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  enterWord,
+  type Found,
+  hasHelp,
+  helpText,
+  NOT_INSTALLED,
+  type PanelRow,
+  panelRows,
+} from "../src/commands/panel.ts";
+import type { SearchItem } from "../src/commands/Search.tsx";
+
+const item = (id: string, group: string, more: Partial<SearchItem> = {}): SearchItem => ({
+  id,
+  label: id,
+  group,
+  run: () => {},
+  ...more,
+});
+const found = (items: readonly SearchItem[], ...ids: string[]): Found[] =>
+  ids.map((id) => ({ it: items.find((it) => it.id === id)!, at: [] }));
+const lines = (rows: PanelRow[]) => rows.map((r) => `${r.group}/${r.step ? "First: " : ""}${r.it.id}`);
+
+const items = [
+  item("docs", "Help"),
+  item("model.psf", "Files"),
+  item("Sum", "Blocks"),
+  item("run", "Commands"),
+  item("theta", "Variables"),
+  item("save-results", "Commands", { disabled: true, why: "There is no run to save yet.", first: "run" }),
+  item("Kalman", NOT_INSTALLED),
+];
+const guide = item("search.guide", "Help");
+
+test("nothing typed: every heading in the panel's order, what isn't installed left out", () => {
+  assert.deepEqual(lines(panelRows({ items, guide })), [
+    "Commands/run",
+    "Commands/save-results",
+    "Blocks/Sum",
+    "Files/model.psf",
+    "Variables/theta",
+    "Help/docs",
+  ]);
+});
+
+test("nothing typed, with first steps: those rows, in their order; an id that isn't there is no row", () => {
+  assert.deepEqual(lines(panelRows({ items, start: ["Sum", "gone", "run"] })), ["First steps/Sum", "First steps/run"]);
+});
+
+test("typed: the heading with the best row comes first, what isn't installed after all, the guide last", () => {
+  const rows = panelRows({ items, found: found(items, "Kalman", "model.psf", "run", "Sum"), guide });
+  assert.deepEqual(lines(rows), [
+    "Files/model.psf",
+    "Commands/run",
+    "Blocks/Sum",
+    `${NOT_INSTALLED}/Kalman`,
+    "Help/search.guide",
+  ]);
+});
+
+test("what isn't installed: three rows at most, and none found only by a sentence", () => {
+  const more = [1, 2, 3, 4].map((n) => item(`k${n}`, NOT_INSTALLED));
+  const all = [...items, ...more];
+  const rows = panelRows({
+    items: all,
+    found: [{ ...found(all, "Kalman")[0], weak: true }, ...found(all, "k1", "k2", "k3", "k4")],
+  });
+  assert.deepEqual(
+    rows.map((r) => r.id),
+    ["k1", "k2", "k3"],
+  );
+});
+
+test("a row that can't run has the missing step right under it, and it isn't listed again", () => {
+  const rows = panelRows({ items, found: found(items, "save-results", "Sum", "run") });
+  assert.deepEqual(lines(rows), ["Commands/save-results", "Commands/First: run", "Blocks/Sum"]);
+  assert.equal(rows[1].id, "first-run"); // its own id: the list's ids stay one a row
+});
+
+test("the guide under a heading already named, or with one heading in the field, is set off by a rule", () => {
+  const typed = found(items, "docs", "Sum");
+  assert.deepEqual(lines(panelRows({ items, found: typed, guide })), ["Help/docs", "Blocks/Sum", "/search.guide"]);
+  const narrowed = panelRows({ items, found: found(items, "Sum"), only: "Blocks", guide });
+  assert.deepEqual(lines(narrowed), ["Blocks/Sum", "/search.guide"]);
+});
+
+test("one heading shown with nothing typed: its rows only", () => {
+  assert.deepEqual(lines(panelRows({ items, only: "Commands", start: ["Sum"] })), [
+    "Commands/run",
+    "Commands/save-results",
+  ]);
+});
+
+test("grouped: the headings stay as the items name them, and rows added after stay after", () => {
+  const rows = panelRows({
+    items,
+    found: found(items, "run", "docs"),
+    more: [{ it: item("create", "New"), at: [] }],
+    grouped: true,
+  });
+  assert.deepEqual(lines(rows), ["Help/docs", "Commands/run", "New/create"]);
+});
+
+test("Enter's word: the row's own, else the search's, else its heading's; a command that asks for more opens", () => {
+  assert.equal(enterWord(item("Sum", "Blocks")), "add");
+  assert.equal(enterWord(item("a.psf", "Files")), "open");
+  assert.equal(enterWord(item("Kalman", NOT_INSTALLED)), "install and add");
+  assert.equal(enterWord(item("run", "Commands")), "run");
+  assert.equal(enterWord(item("Open…", "Commands")), "open");
+  assert.equal(enterWord(item("Sum", "Blocks"), "add here"), "add here");
+  assert.equal(enterWord(item("a.psf", "Files"), "run"), "open"); // "run" says nothing a heading doesn't say better
+  assert.equal(enterWord(item("guide", "Help", { action: "look" }), "add here"), "look");
+});
+
+test("the line of help: why a row can't run, else what it does, a kit command's by its id", () => {
+  assert.equal(helpText(items[5]), "There is no run to save yet.");
+  assert.equal(helpText(item("Sum", "Blocks", { description: "Adds its inputs." })), "Adds its inputs.");
+  assert.equal(helpText(item("file.save", "Commands")), "Writes the open file.");
+  assert.equal(helpText(item("mine", "Commands")), undefined);
+});
+
+test("a panel has a line of help when some row has something to say", () => {
+  assert.equal(hasHelp([item("mine", "Commands")]), false);
+  assert.equal(hasHelp([item("mine", "Commands"), item("other", "Commands", { menu: "File" })]), true);
+});
