@@ -1,9 +1,8 @@
 // Hub Overview cards (paperboat-ui#514): a responsive 2-column grid pairing File types (SVG pie chart
 // and semantic legend) with Recent modifications (the newest change of each file first, with disambiguated relative
 // paths).
-import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import { shortWhen } from "../values/when.ts";
 import {
   computePieSlices,
@@ -199,7 +198,6 @@ export function HubRecentModifications({
       ) : (
         <ul className="pb-hub-recent-list">
           {rows.map((row) => {
-            const { icon, tone } = fileIconFor(row.name, "file", false, row.container);
             // a change from another year is this year's style with the year added ("18 Dec 2025" beside "14 Dec")
             const year = new Date(row.modifiedAt).getFullYear();
             const dayMonth = shortWhen(row.modifiedAt, { now: today, date: "day-month" });
@@ -212,9 +210,7 @@ export function HubRecentModifications({
             const accessibleLabel = spokenWhen ? `${row.path}, modified ${spokenWhen}` : row.path;
             const inner = (
               <>
-                <span className="pb-hub-recent-icon" style={{ color: `var(--file-${tone})` }} aria-hidden="true">
-                  <Icon name={icon} size={16} />
-                </span>
+                <FileIcon name={row.name} container={row.container} size={16} className="pb-hub-recent-icon" />
                 <span className="pb-hub-recent-text">
                   <span className="pb-hub-recent-name">{row.name}</span>
                   {row.detail && <span className="pb-hub-recent-path">{row.detail}</span>}

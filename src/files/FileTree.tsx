@@ -26,7 +26,7 @@ import { EmojiPicker } from "./EmojiPicker.tsx";
 import { PersonDisc } from "../people/PersonDisc.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { moveTogether, trashTogether } from "./history.ts";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import {
   type ChooseHow,
   bandChain,
@@ -449,12 +449,7 @@ function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
         {entry.icon}
       </span>
     );
-  const { icon, tone } = fileIconFor(entry.name, entry.kind, open, entry.container);
-  return (
-    <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
-      <Icon name={icon} />
-    </span>
-  );
+  return <FileIcon name={entry.name} kind={entry.kind} open={open} container={entry.container} />;
 }
 
 export const FileTree = forwardRef<
