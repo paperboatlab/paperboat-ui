@@ -148,8 +148,21 @@ test("a word is found whole, begun, by its stem, as a shared word, or with one s
   assert.equal(how("scpoe", "Scope"), "slip");
   assert.deepEqual(names(rows, "delete"), ["Delete all", "Remove note"]);
   assert.deepEqual(names(rows, "xyzzy"), []);
-  // a slip only for a word that nothing else finds
+  // no slip for a word that a name or another word holds
   assert.deepEqual(names([row("Scope"), row("Scape")], "scope"), ["Scope"]);
+});
+
+test("a plural is the same stem, and a sentence that holds the odd word hides no name", () => {
+  const rows = [row("Gain"), row("PID", { description: "three gains" }), row("Box")];
+  assert.deepEqual(steps(rows, "gains"), [
+    ["Gain", 4],
+    ["PID", 7],
+  ]);
+  assert.equal(find(rows, "gains")[0].hits[0].how, "stem");
+  assert.deepEqual(names(rows, "boxes"), ["Box"]);
+  // "scpoe" stands in a sentence, so it is a word; the name one slip from it is still found, and first
+  const odd = [row("Scope"), row("Trace", { description: "draws the scpoe" })];
+  assert.deepEqual(names(odd, "scpoe"), ["Scope", "Trace"]);
 });
 
 test("small words that stand alone are left out; names keep them", () => {

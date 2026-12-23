@@ -1,8 +1,9 @@
 // The one search: an index over rows, the rows for what is typed, and their order. Pure: no import from the page, and
 // it names no app, package or runtime; each brings its own rows.
 //
-// Each typed word is looked for as the same word, a beginning, the same stem and a shared word (sharedWords.ts); only
-// a word none of these finds is looked for with one slip. A row then ranks by the first of seven steps it fits:
+// Each typed word is looked for as the same word, a beginning, the same stem and a shared word (sharedWords.ts); one
+// that reaches no name and no other word this way is looked for with one slip too. A row then ranks by the first of
+// seven steps it fits:
 //   1 its name is what was typed       5 another word starts with it
 //   2 another word is what was typed   6 all words are in its name and other words together
 //   3 its name starts with it          7 enough of it is there, a rare word weighing more than a common one
@@ -143,7 +144,7 @@ function slip(a: string, b: string): boolean {
 
 type Posting = { row: number; name: boolean; alias: number; description: boolean };
 type Phrase = { text: string; row: number };
-type Entry<R> = { row: R; name: string; alias: { text: string; folded: string }[] };
+type Entry<R> = { index: number; row: R; name: string; alias: { text: string; folded: string }[] };
 
 /** The words of all rows, so that a key press need not read them all. */
 export type SearchIndex<R extends SearchRow = SearchRow> = {
@@ -203,7 +204,7 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
       if (list) list.push(p);
       else postings.set(term, [p]);
     }
-    return { row, name, alias };
+    return { index: i, row, name, alias };
   });
   const byText = (a: Phrase, b: Phrase) => compare(a.text, b.text);
   return {
@@ -247,10 +248,14 @@ function reach(ix: SearchIndex, w: string, last: boolean, alone: boolean): Map<n
   if (w.length >= 5)
     for (const term of begins(w.slice(0, 5)))
       if (!term.startsWith(w) && common(term, w) / Math.max(term.length, w.length) >= 0.65) take(term, "stem");
+  // the typed word in the plural: "gains" for Gain
+  for (const one of [w.replace(/s$/, ""), w.replace(/es$/, "")])
+    if (one !== w && one.length >= 3 && ix.postings.has(one)) take(one, "stem");
   for (const k of KIN.get(w) ?? [])
     for (const term of begins(k))
       if (term === k || (k.length >= 4 && term.length - k.length <= 3)) take(term, "shared");
-  if (!got.size)
+  // one slip, when no name and no other word is reached: a sentence that holds the odd word hides no row's name
+  if (w.length >= 4 && ![...got.values()].some((r) => r.name || r.alias))
     for (const term of begins(w[0]))
       if (slip(w, term) || (w.length > 4 && term.length > w.length + 1 && slip(w, term.slice(0, w.length))))
         take(term, "slip");
@@ -293,14 +298,21 @@ export function searchRows<R extends SearchRow>(
   for (const n of starting(ix.names, q, textOf)) rows.add(n.row);
   for (const a of starting(ix.aliases, q, textOf)) if (q.length > 1 || a.text === q) rows.add(a.row);
 
-  const found: { at: Entry<R>; f: SearchFound<R> }[] = [];
+  // every row reached is ranked; only those returned are written out
+  type Ranked = { at: Entry<R>; step: SearchStep; score: number; whole: boolean; other?: string };
+  const ranked: Ranked[] = [];
+  const best = (p: Reached) => {
+    let v = 0;
+    for (const where of PLACES) v = Math.max(v, p[where] ? HOW[p[where].how] * WHERE[where] : 0);
+    return v;
+  };
   for (const i of rows) {
     const at = ix.entries[i];
-    const { row, name, alias } = at;
+    const { name, alias } = at;
     const per = reached.map((r) => r.get(i));
     let s = 0;
     per.forEach((p, k) => {
-      if (p) s += weight[k] * Math.max(...PLACES.map((w) => (p[w] ? HOW[p[w].how] * WHERE[w] : 0)));
+      if (p) s += weight[k] * best(p);
     });
     s /= total;
     const all = (...places: Where[]) =>
@@ -324,40 +336,36 @@ export function searchRows<R extends SearchRow>(
                     ? 7
                     : 0;
     if (!step) continue;
-    const hits: SearchHit[] = [];
-    per.forEach((p, k) => {
-      for (const where of PLACES) {
-        const x = p?.[where];
-        if (!x) continue;
-        const other = x.alias === undefined ? {} : { alias: alias[x.alias].text };
-        hits.push({ typed: typed[k], word: x.word, how: x.how, where, ...other });
-      }
-    });
-    const other = step === 2 ? same : step === 5 ? begun : undefined;
-    found.push({
+    ranked.push({
       at,
-      f: {
-        row,
-        step,
-        score: Math.round(s * 20) / 20,
-        whole: typed.length > 0 && per.every(Boolean),
-        hits,
-        ...(other ? { alias: other.text } : {}),
-      },
+      step,
+      score: Math.round(s * 20) / 20,
+      whole: typed.length > 0 && per.every(Boolean),
+      other: step === 2 ? same?.text : step === 5 ? begun?.text : undefined,
     });
   }
-  found.sort(
+  ranked.sort(
     (a, b) =>
-      a.f.step - b.f.step ||
-      (a.f.step >= 6 ? b.f.score - a.f.score : 0) ||
-      (tie ? tie(a.f.row, b.f.row) : order(a.at, b.at)),
+      a.step - b.step || (a.step >= 6 ? b.score - a.score : 0) || (tie ? tie(a.at.row, b.at.row) : order(a.at, b.at)),
   );
-  const sure = found.some(({ f }) => f.step < 7);
+  const sure = ranked.some((r) => r.step < 7);
   let weak = sure ? 2 : 8;
-  return found
-    .map(({ f }) => f)
-    .filter((f) => f.step < 7 || (every && f.whole) || ((!sure || f.score >= 0.5) && weak-- > 0))
-    .slice(0, limit);
+  return ranked
+    .filter((r) => r.step < 7 || (every && r.whole) || ((!sure || r.score >= 0.5) && weak-- > 0))
+    .slice(0, limit)
+    .map(({ at, step, score, whole, other }) => {
+      const hits: SearchHit[] = [];
+      typed.forEach((word, k) => {
+        const p = reached[k].get(at.index);
+        for (const where of PLACES) {
+          const x = p?.[where];
+          if (!x) continue;
+          const phrase = x.alias === undefined ? {} : { alias: at.alias[x.alias].text };
+          hits.push({ typed: word, word: x.word, how: x.how, where, ...phrase });
+        }
+      });
+      return { row: at.row, step, score, whole, hits, ...(other === undefined ? {} : { alias: other }) };
+    });
 }
 
 /** The letters of `name` to mark for a result: what was typed where the name starts with it, else each word of the
