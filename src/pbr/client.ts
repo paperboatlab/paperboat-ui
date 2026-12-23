@@ -1,5 +1,5 @@
 // The pbr service's client (paperboat docs/pbr/api.md, `paperboat-pbr/0`): every route, from a page through its app
-// server's relay (`pbrRelay`, app-server.js) or from Node against the service's own address. No app reads or writes a
+// server's relay or from Node against the service's own address. No app reads or writes a
 // `.pbr` itself: it asks here. A method is a route; its answer is the route's, as the service gives it.
 import { PbrError, type PbrReason } from "./error.ts";
 import { type Frame, type FrameColumn, readFrames, writeFrame } from "./frames.ts";
