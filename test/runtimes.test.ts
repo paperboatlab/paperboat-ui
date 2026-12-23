@@ -57,6 +57,12 @@ test("the key's badge counts the sessions up, ! when one failed; it runs while o
   assert.deepEqual(runtimesSummary([rt("failed"), rt("idle")]), { count: 1, live: false, failed: true });
   assert.equal(runtimesLabel({ count: 0, live: false, failed: false }), "Runtimes");
   assert.equal(runtimesLabel({ count: 2, live: true, failed: true }), "Runtimes: 2 sessions, running, one failed");
+  // an app with a page called Runtimes names the key for what it lists
+  assert.equal(runtimesLabel({ count: 0, live: false, failed: false }, "Running runtimes"), "Running runtimes");
+  assert.equal(
+    runtimesLabel({ count: 1, live: false, failed: false }, "Running runtimes"),
+    "Running runtimes: 1 session",
+  );
 });
 
 test("the runtimes key: the kit's popover, a positioned anchor, the kit's live light and the registry's icon", () => {
