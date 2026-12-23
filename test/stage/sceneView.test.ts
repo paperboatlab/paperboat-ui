@@ -146,3 +146,70 @@ test("SceneView: picks, outline, grid, picked point, projection, orbit, a rebuil
     if (process.env.SCENE_PIXELS) writeFileSync(process.env.SCENE_PIXELS, `${JSON.stringify(pixels, null, 2)}\n`);
   }
 });
+
+// No WebGL (no GPU, a VM, remote desktop): canvases get no WebGL context, as when Chromium can't start one.
+const NO_WEBGL = `{ const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); }; }`;
+// SwiftShader by name: a headless Chromium on a machine with no usable GPU no longer falls back to it by itself.
+const SOFTWARE_GL = ["--allow-file-access-from-files", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const NOTICE = `document.querySelector(".scene [role=status]")?.textContent`;
+const SAYS = "3D view unavailableTurn on hardware acceleration or update the graphics driver.";
+
+test("SceneView without WebGL: the notice in place of the picture, and the page goes on", {
+  skip: NO_CHROMIUM,
+  timeout: 120_000,
+}, async () => {
+  const chrome = await openChromium("scene-view-no-webgl", { width: 900, height: 600, args: SOFTWARE_GL });
+  const { send, ev } = chrome;
+  try {
+    await send("Page.enable"); // without it Chromium takes the script and never runs it
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: NO_WEBGL });
+    await chrome.navigate(await chrome.bundle("test/stage/sceneView.page.tsx"));
+    assert.ok(await chrome.until(`!!${NOTICE}`), "the notice");
+    assert.equal(await ev(NOTICE), SAYS);
+    assert.equal(await ev(`!!document.querySelector(".scene canvas, .view-cube-home")`), false);
+    // the props that fill a scene change with no scene to fill, and a rebuild fails the same way
+    await ev(`window.set({ selected: ["box"], projection: "iso", pickedPoint: [0, 1, 0], background: "#ffffff" })`);
+    await sleep(300);
+    assert.equal(await ev(NOTICE), SAYS);
+    assert.deepEqual(await ev("window.errors"), []);
+  } finally {
+    await chrome.close();
+  }
+});
+
+test("SceneView, its WebGL context lost: the notice over the canvas until it comes back", {
+  skip: NO_CHROMIUM,
+  timeout: 120_000,
+}, async () => {
+  const chrome = await openChromium("scene-view-lost", { width: 900, height: 600, args: SOFTWARE_GL });
+  const { ev } = chrome;
+  try {
+    await chrome.navigate(await chrome.bundle("test/stage/sceneView.page.tsx"));
+    assert.ok(await chrome.until(`!!document.querySelector(".scene canvas")`), "the scene");
+    await sleep(300);
+    assert.equal(await ev(`${NOTICE} ?? null`), null);
+    await ev(`window.keep("before")`);
+    await ev(`window.gl = document.querySelector(".scene canvas").getContext("webgl2").getExtension("WEBGL_lose_context"),
+      window.gl.loseContext()`);
+    assert.ok(await chrome.until(`!!${NOTICE}`), "the notice");
+    assert.equal(await ev(NOTICE), SAYS);
+    // it covers the canvas and the view cube's Home key
+    assert.equal(
+      await ev(`[".scene canvas", ".view-cube-home"].every((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest("[role=status]");
+      })`),
+      true,
+    );
+    await ev("window.gl.restoreContext()");
+    assert.ok(await chrome.until(`!${NOTICE}`), "the notice goes");
+    await sleep(300);
+    await ev(`window.keep("after")`);
+    const changed = await ev<number>(`window.differs("before", "after")`);
+    assert.ok(changed < 30, `the picture is back: ${changed} pixels differ`);
+    assert.deepEqual(await ev("window.errors"), []);
+  } finally {
+    await chrome.close();
+  }
+});

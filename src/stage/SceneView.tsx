@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Entity, View } from "./types.ts";
 import { viewCube } from "./viewCube.ts";
@@ -23,6 +23,9 @@ export type { SceneCameraState, SceneLabel, ScenePlotLayer, ScenePlotPick } from
  * object), `plotLayers.ts` and `labels.ts` (plot layers and text labels), `camera.ts` (the camera and its controls, what
  * they report, and how they are kept across a rebuild) and `picking.ts` (what a click picks, and the pick dot). This
  * file builds the scene and fills it, in one effect a part, and holds what the parts share.
+ *
+ * Without WebGL (no GPU, a VM, remote desktop, a blocklisted driver), and while its context is lost, it says so in
+ * place of the picture: the rest of the page goes on, and an app needs no guard of its own round it.
  */
 export function SceneView({
   entities,
@@ -86,6 +89,8 @@ export function SceneView({
   const floorGrid = useRef<THREE.GridHelper | null>(null);
   const showGrid = useRef(grid);
   const rig = useRef<Rig | null>(null);
+  // WebGL could not start, or its context is lost: the notice stands where the picture would be.
+  const [off, setOff] = useState(false);
   // The camera as the last build left it (orbit, pan, zoom), for the next build of this mount.
   const kept = useRef<KeptCamera | null>(null);
   // What the scene is built from: each build makes a new, empty scene, so the effects that fill it run again after it.
@@ -102,7 +107,19 @@ export function SceneView({
   useEffect(() => {
     const el = host.current!;
     // preserveDrawingBuffer keeps the frame readable for PNG/SVG/PDF/EPS export.
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    } catch {
+      setOff(true); // no scene: the effects that fill it find no world, and do nothing
+      return;
+    }
+    setOff(false);
+    // three.js asks the browser to give a lost context back, and draws again when it does.
+    const lost = () => setOff(true);
+    const restored = () => setOff(false);
+    renderer.domElement.addEventListener("webglcontextlost", lost);
+    renderer.domElement.addEventListener("webglcontextrestored", restored);
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     // The theme's colours (tokens.css); the view is rebuilt when the theme changes.
@@ -196,6 +213,8 @@ export function SceneView({
       }
       pointTexture.current?.dispose();
       pointTexture.current = null;
+      renderer.domElement.removeEventListener("webglcontextlost", lost);
+      renderer.domElement.removeEventListener("webglcontextrestored", restored);
       renderer.dispose();
       el.removeChild(renderer.domElement);
       world.current = null;
@@ -299,5 +318,17 @@ export function SceneView({
     for (const label of labels ?? []) group.add(textSprite(label));
   }, [labels, build]);
 
-  return <div className="scene" ref={host} />;
+  return (
+    <div className="scene" ref={host}>
+      {off && (
+        <p className="empty-state scene-off" role="status">
+          <span>
+            <b>3D view unavailable</b>
+            <br />
+            Turn on hardware acceleration or update the graphics driver.
+          </span>
+        </p>
+      )}
+    </div>
+  );
 }
