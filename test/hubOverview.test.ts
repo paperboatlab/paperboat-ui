@@ -211,6 +211,22 @@ test("a change from another year shows its year; the aria-label has the full dat
   await m.unmount();
 });
 
+// paperboat-ui#522
+test("until its data comes the overview spins: it does not say the hub is empty", async () => {
+  const m = await mount(h(HubOverview, {}));
+  const spinning = () => m.host.querySelectorAll('[role="status"][aria-label="reading hub overview"]').length;
+  assert.equal(spinning(), 2);
+  assert.equal(m.host.textContent, "File typesRecent modifications");
+  await m.render(h(HubOverview, { counts: { notes: 0, models: 0, runs: 0, media: 0, others: 0 }, recent: [] }));
+  assert.equal(spinning(), 0);
+  assert.match(m.host.textContent ?? "", /0 files/);
+  assert.match(m.host.textContent ?? "", /No recent modifications/);
+  // a failure is said, not waited on
+  await m.render(h(HubOverview, { error: "Hub disconnected" }));
+  assert.equal(spinning(), 0);
+  await m.unmount();
+});
+
 test("HubFileTypes prints big counts with thousands set apart, as the rest of the kit does", async () => {
   const m = await mount(
     h(HubFileTypes, { counts: { notes: 1234, models: 0, runs: 1_000_000_000, media: 5, others: 1234 } }),
