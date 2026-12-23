@@ -27,8 +27,9 @@ export type MakeCalls = {
    *  hears its latest line; a refusal throws its words. How many add-ons it put in (its answer's `installed`), which the
    *  toast says; none given: the dry run's count. */
   install: (folder: string, onLine: (line: string) => void) => Promise<number | void>;
-  /** Save as .pbpkg…: `paperboat package pack <folder> --to <to>`; the CLI's line ("packed …"). */
-  pack: (folder: string, to: string) => Promise<string>;
+  /** Save as .pbpkg…: `paperboat package pack <folder> --to <to>`; the CLI's line ("packed …"). A server that wrote it
+   *  under another name, never over a file that is there, answers that `file` too: the toast names it. */
+  pack: (folder: string, to: string) => Promise<string | { line: string; file: string }>;
   /** Show in Packages: the Launcher on its Packages page. None (a shared hub's guest has no Launcher): no such key. */
   openPackages?: () => Promise<void>;
   /** Add files…: the folder's or hub's other files, as `paths` are given (at most 500); the dry run says what takes
@@ -218,7 +219,10 @@ export function MakePackage({
       if (!to) return;
       const id = show({ ...kitToast("kit.msg.package-saving", { file: pbpkg }), state: "working" });
       calls.pack(made.folder, to).then(
-        (line) => show({ id, ...kitToast("kit.msg.package-saved", { file: pbpkg, line }) }),
+        (said) => {
+          const { line, file } = typeof said === "string" ? { line: said, file: pbpkg } : said;
+          show({ id, ...kitToast("kit.msg.package-saved", { file, line }) });
+        },
         (e) => show({ id, ...kitToast("kit.msg.package-not-saved", { file: pbpkg, error: words(e) }) }),
       );
     };
