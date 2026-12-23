@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_CHROMIUM, openChromium, SHIFT, sleep } from "./browser.ts";
+import { CTRL, NO_CHROMIUM, openChromium, SHIFT, sleep } from "./browser.ts";
 
 test("the notch at rest grows with its key's words and shrinks back", { skip: NO_CHROMIUM }, async () => {
   const page = await openChromium("notch-peek", { width: 700, height: 420 });
@@ -102,6 +102,57 @@ test("the focus gone back with Shift+Tab before a late frame stays there, not pu
     await page.ev(`document.getElementById("before").focus()`);
     await page.key("Tab");
     assert.ok(await page.until(`document.activeElement.id === "inside"`));
+  } finally {
+    await page.close();
+  }
+});
+
+test("a click that comes with the pointer's arrival only opens the notch: it presses no key", {
+  skip: NO_CHROMIUM,
+}, async () => {
+  const page = await openChromium("notch-press", { width: 500, height: 320 });
+  try {
+    await page.navigate(await page.bundle("test/notchFocus.page.tsx"));
+    await page.until(`!!document.querySelector(".notch-peek")`);
+    await page.settle();
+    // the clock the notch reads, moved by hand
+    await page.ev(`(() => {
+      let now = 1e12;
+      Date.now = () => now;
+      window.later = (ms) => (now += ms);
+    })()`);
+    const pressed = () => page.ev<number>(`Number(document.getElementById("inside").dataset.pressed ?? 0)`);
+    const open = () => page.ev<boolean>(`document.querySelector(".notch").hasAttribute("data-open")`);
+    // a point of the key at rest where the Run key comes up when it opens
+    const { x, y } = await page.ev<{ x: number; y: number }>(`(() => {
+      const at = document.querySelector(".notch-peek").getBoundingClientRect();
+      const run = document.getElementById("inside").getBoundingClientRect();
+      return { x: run.left + run.width / 2, y: at.top + at.height / 2 };
+    })()`);
+    const move = (x: number, y: number) =>
+      page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, pointerType: "mouse" });
+    const under = () => page.until(`document.elementFromPoint(${x}, ${y})?.id === "inside"`);
+    await move(x, y);
+    assert.ok(await under(), "the key comes up under the pointer");
+    await page.click(x, y);
+    assert.equal(await pressed(), 0);
+    assert.equal(await open(), true);
+    assert.equal(await page.ev("document.activeElement === document.body"), true, "nor does it take the focus");
+    await page.ev("window.later(300)");
+    await page.click(x, y);
+    assert.equal(await pressed(), 1);
+    // opened by its shortcut, the keyboard and the pointer press at once
+    await move(5, 5);
+    await page.key("Escape");
+    await page.until(`!document.querySelector(".notch").hasAttribute("data-open")`);
+    await page.key(".", CTRL);
+    assert.ok(await page.until(`document.activeElement.id === "inside"`));
+    await page.key("Enter");
+    assert.equal(await pressed(), 2);
+    await move(x, y);
+    await under();
+    await page.click(x, y);
+    assert.equal(await pressed(), 3);
   } finally {
     await page.close();
   }

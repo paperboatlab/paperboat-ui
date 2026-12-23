@@ -4,7 +4,7 @@
 // that needs; open, the
 // full content (`children`), as wide as it needs within the room the bay leaves it, scrolling inside rather than ever
 // running past it. It opens on hover, on focus, on its key (Enter, Space, a click), on its shortcut, or when
-// `openOn` changes; it closes `idleMs` after the pointer and focus have left, unless a menu in it is open, or at once on
+// `openOn` changes; opened by hover, a press on what has just appeared under the pointer does nothing (NOTCH_GUARD_MS); it closes `idleMs` after the pointer and focus have left, unless a menu in it is open, or at once on
 // Esc when it is the topmost layer (the kit's dismiss layers: the page doesn't hear that Esc) or a press outside. Opening, it rises, then widens; with reduced motion it
 // switches. It never covers what `avoid` names, nor the cards' rounded feet: it fits between them, and one that may
 // yield steps aside while it is open. Place it inside the bay (anywhere: it finds the bay round it); its layer is
@@ -29,6 +29,7 @@ import {
   type CSSProperties,
   type ReactNode,
   type Ref,
+  type SyntheticEvent,
 } from "react";
 import { ariaShortcut, chordMatches, describe, type Chord } from "../commands/commands.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
@@ -37,6 +38,7 @@ import { PersonDisc } from "../people/PersonDisc.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { Icon } from "../icons/Icon.tsx";
 import {
+  NOTCH_GUARD_MS,
   NOTCH_IDLE_MS,
   NOTCH_SIDE,
   NOTCH_SIZE,
@@ -98,6 +100,11 @@ const CTRL_DOT: Chord = { key: ".", ctrl: true };
 const FOCUSABLE =
   "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex='-1'])";
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const refuse = (e: SyntheticEvent) => {
+  e.preventDefault();
+  e.stopPropagation();
+};
 
 /** A box on the page in CSS px: a browser tab's interface scale is CSS zoom on <html>, which a fixed box's place is multiplied by. */
 const css = (r: DOMRect, z = pageZoom()) => ({
@@ -217,6 +224,9 @@ export function Notch({
     });
   }
   useEffect(() => () => timer.current?.cancel(), []);
+  // when the pointer's arrival opened it, and whether the press that goes on now came too soon after that
+  const hovered = useRef(-Infinity),
+    early = useRef(false);
   useImperativeHandle(handle, () => ({ toggle: () => ctl.current!.shortcut() }), []);
 
   // where it sits: the bay's box, what it avoids and its content's box, again when any of them changes
@@ -378,9 +388,24 @@ export function Notch({
         data-open={open || undefined}
         style={style}
         onPointerEnter={() => {
-          if (!latest.current.open) set(true);
+          if (!latest.current.open) {
+            hovered.current = Date.now();
+            set(true);
+          }
           timer.current?.arm();
         }}
+        onPointerDownCapture={(e) => {
+          early.current =
+            Date.now() - hovered.current < NOTCH_GUARD_MS && !!content.current?.contains(e.target as Node);
+          if (early.current) {
+            refuse(e); // nor does it take the focus
+            timer.current?.arm();
+          }
+        }}
+        onPointerUpCapture={(e) => early.current && refuse(e)}
+        // detail 0: a click from the keyboard, which is never too soon
+        onClickCapture={(e) => early.current && e.detail > 0 && refuse(e)}
+        onDoubleClickCapture={(e) => early.current && refuse(e)}
         onPointerLeave={() => timer.current?.arm()}
         onFocus={(e) => {
           if (!layer.current?.contains(e.relatedTarget as Node))

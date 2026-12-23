@@ -30,6 +30,9 @@ export const NOTCH_PAD = 13;
 export const NOTCH_SIDE = 27;
 /** Open, it rises to its full height first, then widens (closing: narrows, then sinks): the first step's time. */
 export const NOTCH_STEP_MS = 170;
+/** Opened by the pointer arriving, its keys come up under the pointer: a press on them this soon does nothing but keep it
+ *  open, so a click meant to open it runs nothing. */
+export const NOTCH_GUARD_MS = 300;
 /** How long it stays open once the pointer and focus have left it. */
 export const NOTCH_IDLE_MS = 2500;
 

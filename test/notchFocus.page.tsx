@@ -1,4 +1,5 @@
-// The page notchBrowser.test.ts opens for the notch's focus: a button before a notch that has one key.
+// The page notchBrowser.test.ts opens for the notch's focus and its presses: a button before a notch that has one key,
+// which counts its presses.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -11,7 +12,14 @@ function Page() {
         Before
       </button>
       <Notch label="Run controls" peek={{ icon: "play", text: "Idle" }}>
-        <button type="button" id="inside">
+        <button
+          type="button"
+          id="inside"
+          onClick={(e) => {
+            const key = e.currentTarget;
+            key.dataset.pressed = String(Number(key.dataset.pressed ?? 0) + 1);
+          }}
+        >
           Run
         </button>
       </Notch>
