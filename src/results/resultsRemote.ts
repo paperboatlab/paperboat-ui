@@ -14,7 +14,7 @@ import {
 import { parseVersion } from "../pbr/container.ts";
 import { type CsvCell, csvLine, parseCsv } from "../pbr/csv.ts";
 import { PbrError } from "../pbr/error.ts";
-import type { FrameColumn } from "../pbr/frames.ts";
+import type { FrameColumn, Frame as PbrFrame } from "../pbr/frames.ts";
 import { type TomlTable, type TomlValue, tomlDate } from "../pbr/manifest.ts";
 import { formatDouble, readDouble } from "../pbr/numbers.ts";
 import { RESULTS_VERSION, type SignalType, signalColumns } from "./resultsLayout.ts";
@@ -91,6 +91,10 @@ export class RemoteResults {
 
   get manifest(): TomlTable {
     return this.#manifest;
+  }
+  /** The service and root it is read from: two files of one have their difference from it. */
+  get where(): string {
+    return this.#client.where;
   }
   /** The manifest's hash, which an edit takes. */
   get etag(): string {
@@ -207,29 +211,23 @@ export class RemoteResults {
     const parts = new Map<string, ResultsThin[]>(columns.map((c) => [c, []]));
     const { buckets, from, to } = options;
     for await (const frame of this.#file.thin({ table: id, columns, from, to, buckets })) {
-      const t = frame.columns.find((c) => c.id === "t");
-      const v = frame.columns.find((c) => c.id === frame.for);
-      if (t?.type !== "f64" || !v) throw new PbrError("io", "the pbr service sent a thinned frame with no column");
-      const values = v.type === "f64" ? v.values : Float64Array.from(v.values as ArrayLike<number | bigint>, Number);
-      // where cells are missing the service gives a sample with no value: NaN, at which a line breaks
-      v.missing?.forEach((m, i) => m && (values[i] = NaN));
-      parts.get(v.id)?.push({ t: t.values, v: values });
+      const [column, samples] = thinnedOf(frame);
+      parts.get(column)?.push(samples);
     }
-    return Object.fromEntries(
-      [...parts].map(([c, p]) => [
-        c,
-        {
-          t: join(
-            "f64",
-            p.map((x) => ({ type: "f64" as const, values: x.t })),
-          ).values as Float64Array,
-          v: join(
-            "f64",
-            p.map((x) => ({ type: "f64" as const, values: x.v })),
-          ).values as Float64Array,
-        },
-      ]),
-    );
+    return Object.fromEntries([...parts].map(([c, p]) => [c, joinThin(p)]));
+  }
+
+  /** `other`'s column less this file's, on this file's times, thinned as `thin` (api.md 2.6): for two files of one
+   * service and root (`where`). */
+  async difference(
+    other: RemoteResults,
+    column: string,
+    options: { buckets: number; from?: number; to?: number },
+  ): Promise<ResultsThin> {
+    const parts: ResultsThin[] = [];
+    for await (const frame of this.#client.difference(this.path, other.path, column, options))
+      parts.push(thinnedOf(frame)[1]);
+    return joinThin(parts);
   }
 
   /** Each column's value at `t`, by its signal's interpolation; null outside its table's times. */
@@ -360,6 +358,26 @@ export class RemoteResults {
 
 /** Whether a plot's input is a file the service holds. */
 export const isRemote = (r: unknown): r is RemoteResults => r instanceof RemoteResults;
+
+/** A thinned frame's column and samples, NaN where it has no value: a line breaks there. */
+function thinnedOf(frame: PbrFrame): [string, ResultsThin] {
+  const t = frame.columns.find((c) => c.id === "t");
+  const v = frame.columns.find((c) => c.id === frame.for);
+  if (t?.type !== "f64" || !v) throw new PbrError("io", "the pbr service sent a thinned frame with no column");
+  const values = v.type === "f64" ? v.values : Float64Array.from(v.values as ArrayLike<number | bigint>, Number);
+  v.missing?.forEach((m, i) => m && (values[i] = NaN));
+  return [v.id, { t: t.values, v: values }];
+}
+
+/** A column's thinned frames, end to end. */
+function joinThin(parts: readonly ResultsThin[]): ResultsThin {
+  const one = (of: (p: ResultsThin) => Float64Array) =>
+    join(
+      "f64",
+      parts.map((p) => ({ type: "f64" as const, values: of(p) })),
+    ).values as Float64Array;
+  return { t: one((p) => p.t), v: one((p) => p.v) };
+}
 
 /** Blocks of one column, end to end. */
 function join(type: SignalType, parts: readonly ResultsColumn[]): ResultsColumn {

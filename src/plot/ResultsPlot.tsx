@@ -19,7 +19,7 @@ import { useLatest } from "../hooks/useLatest.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
-import { isRemote } from "../results/resultsRemote.ts";
+import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
 import type { Results, ResultsRecord } from "../results/resultsRead.ts";
 import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
@@ -68,6 +68,7 @@ import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
 import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
 import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
 import { convert } from "./resultsplot/units.ts";
+import { DifferenceSource } from "./resultsplot/difference.ts";
 import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
 import { localTick, tickLabels, tickSpace, tickText } from "./ticks.ts";
 
@@ -228,8 +229,10 @@ export function ResultsPlot({
 
   // The traces of the shown signals in every file, and the first file's events.
   const fileKey = files.map((f) => f.results);
-  // x–y, fft and a difference take every sample, of a long table the service holds too.
-  const whole = view.mode !== "time" || diff;
+  // x–y and fft take every sample, of a long table the service holds too; so does a difference it can't give, when a
+  // compared file isn't read from where the first is.
+  const oneService = files.every((f) => isRemote(f.results) && isRemote(main) && f.results.where === main.where);
+  const whole = view.mode !== "time" || (diff && !oneService);
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -252,17 +255,44 @@ export function ResultsPlot({
     };
   }, [main]);
 
-  // Differences: each compared file's trace minus the first file's, of the same column.
-  const differences = useMemo(() => {
-    if (!diff) return [];
-    const out: Trace[] = [];
-    for (const b of traces) {
-      if (b.file === 0) continue;
-      const a = traces.find((t) => t.file === 0 && t.column === b.column && t.signal.id === b.signal.id);
-      if (a) out.push(difference(a, b));
-    }
-    return out;
-  }, [diff, traces]);
+  // Differences: each compared file's trace minus the first file's, of the same column: the service's own where either
+  // is thinned (a long table it holds), else worked out here.
+  const pairs = useMemo(
+    () =>
+      traces.flatMap((b) => {
+        const a = b.file && traces.find((t) => t.file === 0 && t.column === b.column && t.signal.id === b.signal.id);
+        return a ? [{ a, b }] : [];
+      }),
+    [traces],
+  );
+  const differing = useRef(new Map<ResultsInput, DifferenceSource>());
+  const differenceOf = (file: number) => {
+    const [base, other] = [files[0]!.results as RemoteResults, files[file]!.results as RemoteResults];
+    let d = differing.current.get(other);
+    if (!d || d.base !== base) differing.current.set(other, (d = new DifferenceSource(base, other)));
+    return d;
+  };
+  /** The service's differences, by the compared file's trace. */
+  const [served, setServed] = useState<ReadonlyMap<Trace, Trace>>(new Map());
+  useEffect(() => {
+    if (!diff || !oneService) return;
+    let live = true;
+    const long = pairs.filter(({ a, b }) => a.thinned || b.thinned);
+    Promise.all(long.map(async ({ a, b }) => [b, await differenceOf(b.file).trace(a, b)] as const))
+      .then((all) => live && setServed(new Map(all)))
+      .catch((e: Error) => live && setFailed(e.message));
+    return () => {
+      live = false;
+    };
+  }, [diff, oneService, pairs]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the pairs' own
+  const differences = useMemo(
+    () =>
+      diff ? pairs.flatMap(({ a, b }) => (a.thinned || b.thinned ? (served.get(b) ?? []) : [difference(a, b)])) : [],
+    [diff, pairs, served],
+  );
+  /** The sources of the differences drawn: looked at and read out as the files' are. */
+  const differencesOf = () =>
+    diff ? files.flatMap((f) => differing.current.get(f.results) ?? []) : ([] as DifferenceSource[]);
   const filesShown = files.map((_, i) => shownFiles[i] !== false);
   const { drawn, axes } = useMemo(
     () =>
@@ -491,7 +521,8 @@ export function ResultsPlot({
     if (!files.some((f) => isRemote(f.results))) return;
     clearTimeout(lookLater.current);
     lookLater.current = setTimeout(() => {
-      Promise.all(files.map((f, i) => sourceOf(f.results, i).look(x0, x1, pixels)))
+      const shown = [...files.map((f, i) => sourceOf(f.results, i)), ...differencesOf()];
+      Promise.all(shown.map((s) => s.look(x0, x1, pixels)))
         .then((changed) => {
           if (!changed.some(Boolean)) return;
           setLooked((n) => n + 1);
@@ -507,12 +538,13 @@ export function ResultsPlot({
     const later = setTimeout(() => {
       const xs = readAt.split(",").map(Number);
       // without the service's values the readouts keep the ones between the thinned samples
-      Promise.all(files.map((f, i) => sourceOf(f.results, i).read(xs)))
+      const shown = [...files.map((f, i) => sourceOf(f.results, i)), ...differencesOf()];
+      Promise.all(shown.map((s) => s.read(xs)))
         .then((read) => read.some(Boolean) && setLooked((n) => n + 1))
         .catch(() => {});
     }, 60);
     return () => clearTimeout(later);
-  }, [readAt, traces]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the traces' own
+  }, [readAt, traces, differences]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the traces' own
 
   // ---- The plot: made again when what it draws changes shape; redrawn as the view moves ----
   const shape = JSON.stringify([
