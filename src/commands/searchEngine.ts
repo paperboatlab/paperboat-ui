@@ -4,7 +4,7 @@
 // Each typed word is looked for as the same word, a beginning, the same stem and a shared word (sharedWords.ts); one
 // that reaches no name and no other word this way is looked for with one slip too. A row then ranks by the first of
 // seven steps it fits:
-//   1 its name is what was typed       5 another word starts with it
+//   1 its name is what was typed       5 another word starts with it, or it is the initials of the name's words
 //   2 another word is what was typed   6 all words are in its name and other words together
 //   3 its name starts with it          7 enough of it is there, a rare word weighing more than a common one
 //   4 all words are in its name
@@ -38,7 +38,8 @@ export type SearchStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type SearchHit = {
   typed: string;
   word: string;
-  how: "same" | "starts" | "stem" | "shared" | "slip";
+  /** "initials": what was typed is the first letters of `word`, several words of the name in a row. */
+  how: "same" | "starts" | "stem" | "shared" | "slip" | "initials";
   where: "name" | "alias" | "description";
   /** The other word it stands in, when `where` is "alias". */
   alias?: string;
@@ -56,7 +57,7 @@ export type SearchFound<R extends SearchRow = SearchRow> = {
   alias?: string;
 };
 
-type How = SearchHit["how"];
+type How = Exclude<SearchHit["how"], "initials">;
 type Where = SearchHit["where"];
 
 // how good a word of a row is for a typed word, and how much the place it stands in counts
@@ -91,23 +92,42 @@ const split = (folded: string): string[] => folded.match(WORD) ?? [];
 // where a name written in one piece has words of its own: VariableResistor, XMLParser, data2024
 const HUMPS = /(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})|(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})/u;
 
-/** A name's words, each with the letters of the name it is: a word in one piece, then its own words. */
-function nameWords(name: string): { text: string; start: number; end: number }[] {
-  const out: { text: string; start: number; end: number }[] = [];
-  const add = (piece: string, start: number) => {
-    for (const text of split(fold(piece))) out.push({ text, start, end: start + piece.length });
+/** A word of a name and the letters of the name it is. `piece`: not a word that has words of its own. */
+type NameWord = { text: string; start: number; end: number; piece: boolean };
+
+/** A name's words: a word in one piece, then its own words. */
+function nameWords(name: string): NameWord[] {
+  const out: NameWord[] = [];
+  const add = (letters: string, start: number, piece: boolean) => {
+    for (const text of split(fold(letters))) out.push({ text, start, end: start + letters.length, piece });
   };
   for (const m of name.matchAll(WORD)) {
-    add(m[0], m.index);
     const parts = m[0].split(HUMPS);
+    add(m[0], m.index, parts.length < 2);
     if (parts.length < 2) continue;
     let at = m.index;
     for (const part of parts) {
-      add(part, at);
+      add(part, at, true);
       at += part.length;
     }
   }
   return out;
+}
+
+// what may be initials: one word of two to five letters or digits
+const INITIALS = /^[\p{L}\p{N}]{2,5}$/u;
+
+/** The words of a name that `letters` are the first letters of: in a row from the first word on, a small word taken or
+ *  left out. Undefined when they are not. */
+function initialled(words: readonly NameWord[], letters: readonly string[], w = 0, k = 0): NameWord[] | undefined {
+  if (k === letters.length) return [];
+  const word = words[w];
+  if (!word) return undefined;
+  if (word.text.startsWith(letters[k])) {
+    const rest = initialled(words, letters, w + 1, k + 1);
+    if (rest) return [word, ...rest];
+  }
+  return SMALL.has(word.text) ? initialled(words, letters, w + 1, k) : undefined;
 }
 
 /** The words of a text without the small ones that stand alone: "a" of "a.psf" or "flange_a" is a word. */
@@ -144,7 +164,14 @@ function slip(a: string, b: string): boolean {
 
 type Posting = { row: number; name: boolean; alias: number; description: boolean };
 type Phrase = { text: string; row: number };
-type Entry<R> = { index: number; row: R; name: string; alias: { text: string; folded: string }[] };
+type Entry<R> = {
+  index: number;
+  row: R;
+  name: string;
+  alias: { text: string; folded: string }[];
+  /** The name's words, as initials are taken from them. */
+  pieces: NameWord[];
+};
 
 /** The words of all rows, so that a key press need not read them all. */
 export type SearchIndex<R extends SearchRow = SearchRow> = {
@@ -153,6 +180,8 @@ export type SearchIndex<R extends SearchRow = SearchRow> = {
   postings: Map<string, Posting[]>;
   names: Phrase[];
   aliases: Phrase[];
+  /** By a letter, the rows whose initials may begin with it. */
+  initials: Map<string, number[]>;
 };
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -176,6 +205,7 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
   const postings = new Map<string, Posting[]>();
   const names: Phrase[] = [];
   const aliases: Phrase[] = [];
+  const initials = new Map<string, number[]>();
   const entries = rows.map((row, i): Entry<R> => {
     const mine = new Map<string, Posting>();
     const at = (term: string) => {
@@ -185,7 +215,20 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
     };
     const name = fold(row.name);
     names.push({ text: name, row: i });
-    for (const w of nameWords(row.name)) at(w.text).name = true;
+    const words = nameWords(row.name);
+    for (const w of words) at(w.text).name = true;
+    const pieces = words.filter((w) => w.piece);
+    // the first word's letter, and the next one's too while the words before are small ones, which may be left out
+    const letters = new Set<string>();
+    for (const w of pieces) {
+      letters.add(String.fromCodePoint(w.text.codePointAt(0)!));
+      if (!SMALL.has(w.text)) break;
+    }
+    for (const letter of letters) {
+      const list = initials.get(letter);
+      if (list) list.push(i);
+      else initials.set(letter, [i]);
+    }
     const alias = (row.alias ?? []).slice(0, ALIASES).map((a) => {
       const text = [...a].slice(0, ALIAS_LENGTH).join("").trim();
       return { text, folded: fold(text) };
@@ -204,7 +247,7 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
       if (list) list.push(p);
       else postings.set(term, [p]);
     }
-    return { index: i, row, name, alias };
+    return { index: i, row, name, alias, pieces };
   });
   const byText = (a: Phrase, b: Phrase) => compare(a.text, b.text);
   return {
@@ -213,6 +256,7 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
     postings,
     names: names.sort(byText),
     aliases: aliases.sort(byText),
+    initials,
   };
 }
 
@@ -297,9 +341,27 @@ export function searchRows<R extends SearchRow>(
   // a name or another word typed or begun is found even when its words aren't ("+", "to w")
   for (const n of starting(ix.names, q, textOf)) rows.add(n.row);
   for (const a of starting(ix.aliases, q, textOf)) if (q.length > 1 || a.text === q) rows.add(a.row);
+  // and one whose initials are typed: the letters as typed, no slip and no shared word
+  const byInitials = new Map<number, NameWord[]>();
+  if (INITIALS.test(q)) {
+    const letters = [...q];
+    for (const i of ix.initials.get(letters[0]) ?? []) {
+      const words = initialled(ix.entries[i].pieces, letters);
+      if (!words) continue;
+      byInitials.set(i, words);
+      rows.add(i);
+    }
+  }
 
   // every row reached is ranked; only those returned are written out
-  type Ranked = { at: Entry<R>; step: SearchStep; score: number; whole: boolean; other?: string };
+  type Ranked = {
+    at: Entry<R>;
+    step: SearchStep;
+    score: number;
+    whole: boolean;
+    other?: string;
+    initials?: NameWord[];
+  };
   const ranked: Ranked[] = [];
   const best = (p: Reached) => {
     let v = 0;
@@ -328,7 +390,7 @@ export function searchRows<R extends SearchRow>(
             ? 3
             : all("name")
               ? 4
-              : begun
+              : begun || byInitials.has(i)
                 ? 5
                 : all("name", "alias")
                   ? 6
@@ -336,12 +398,14 @@ export function searchRows<R extends SearchRow>(
                     ? 7
                     : 0;
     if (!step) continue;
+    const initials = step === 5 ? byInitials.get(i) : undefined; // all that was typed, so all of it is there
     ranked.push({
       at,
       step,
-      score: Math.round(s * 20) / 20,
-      whole: typed.length > 0 && per.every(Boolean),
+      score: initials ? 1 : Math.round(s * 20) / 20,
+      whole: !!initials || (typed.length > 0 && per.every(Boolean)),
       other: step === 2 ? same?.text : step === 5 ? begun?.text : undefined,
+      initials,
     });
   }
   ranked.sort(
@@ -353,8 +417,10 @@ export function searchRows<R extends SearchRow>(
   return ranked
     .filter((r) => r.step < 7 || (every && r.whole) || ((!sure || r.score >= 0.5) && weak-- > 0))
     .slice(0, limit)
-    .map(({ at, step, score, whole, other }) => {
+    .map(({ at, step, score, whole, other, initials }) => {
       const hits: SearchHit[] = [];
+      if (initials)
+        hits.push({ typed: q, word: initials.map((w) => w.text).join(" "), how: "initials", where: "name" });
       typed.forEach((word, k) => {
         const p = reached[k].get(at.index);
         for (const where of PLACES) {
@@ -368,8 +434,9 @@ export function searchRows<R extends SearchRow>(
     });
 }
 
-/** The letters of `name` to mark for a result: what was typed where the name starts with it, else each word of the
- *  name that was found: the letters typed where the word begins with them, the whole word otherwise. */
+/** The letters of `name` to mark for a result: what was typed where the name starts with it, else the initials typed,
+ *  and each word of the name that was found: the letters typed where the word begins with them, the whole word
+ *  otherwise. */
 export function markedInName(name: string, query: string, { hits }: Pick<SearchFound, "hits">): number[] {
   const q = fold(query);
   const marked = new Set<number>();
@@ -385,6 +452,12 @@ export function markedInName(name: string, query: string, { hits }: Pick<SearchF
     const words = nameWords(name);
     for (const h of hits) {
       if (h.where !== "name") continue;
+      if (h.how === "initials") {
+        const letters = [...h.typed];
+        const pieces = words.filter((x) => x.piece);
+        for (const [k, w] of (initialled(pieces, letters) ?? []).entries()) mark(w.start, w.end, letters[k].length);
+        continue;
+      }
       const w = words.find((x) => x.text === h.word);
       if (w) mark(w.start, w.end, h.how === "same" || h.how === "starts" ? h.typed.length : Infinity);
     }
