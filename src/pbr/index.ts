@@ -1,6 +1,10 @@
 // @paperboatlab/ui/pbr: the Paperboat container (`.pbr`, paperboat docs/pbr/container.md) in TypeScript, held byte for
 // byte to the conformance fixtures (test/fixtures/pbr, pinned to a paperboat commit). No React; runs in a page and in
 // Node alike. Its first kind, results, is @paperboatlab/ui/results.
+//
+// It reads and writes whole files. It does not edit one: edits, their marks and Undo go through the pbr service
+// (`pbr/client.ts`), so that every app marks them the same way. A file that was edited is read with its marks, and
+// writing it again keeps them.
 export { PbrError, type PbrReason } from "./error.ts";
 export { formatDouble, parseDouble, readDouble } from "./numbers.ts";
 export { CsvParser, csvCell, csvLine, parseCsv, type CsvCell } from "./csv.ts";

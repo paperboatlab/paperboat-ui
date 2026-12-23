@@ -148,3 +148,75 @@ test("as a view of Files: a key in its head leads back to the files, and so does
   assert.deepEqual(said, ["back", "back"]);
   await act(async () => root.unmount());
 });
+
+// paperboat#788: a row that leaves takes the focus with it, and Esc is heard only from inside the trash
+test("a key that goes with its row hands the focus on, so Esc still leads back", async () => {
+  let back = 0;
+  let list = LIST;
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const render = () =>
+    act(async () =>
+      root.render(
+        h(Trash, {
+          list,
+          now: NOW,
+          onBack: () => back++,
+          onRestore() {},
+          onDelete() {},
+          onEmpty() {},
+        }),
+      ),
+    );
+  const press = (el: HTMLElement) =>
+    act(async () => {
+      el.focus();
+      el.click();
+    });
+  const gone = async (...ids: string[]) => {
+    list = list.filter((t) => !ids.includes(t.id)); // as the app's answer brings it
+    await render();
+  };
+  const at = () => document.activeElement as HTMLElement;
+  const nameAt = () => at().closest(".trash-row")?.querySelector("b")?.textContent ?? at().textContent;
+  const esc = async () => {
+    const before = back;
+    await act(async () => {
+      at().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+    return back - before;
+  };
+  const key = (row: number, label: string) =>
+    [...host.querySelectorAll(".trash-row")[row].querySelectorAll("button")].find(
+      (b) => (b.getAttribute("aria-label") ?? b.textContent) === label,
+    )!;
+  await render();
+
+  await press(key(1, "Restore"));
+  await gone("2");
+  assert.equal(nameAt(), "draft.md", "the row that came to its place");
+  assert.equal(await esc(), 1);
+
+  await press(key(1, "Delete forever"));
+  await press(document.querySelector<HTMLButtonElement>(".dialog-actions .danger")!);
+  await gone("3");
+  assert.equal(nameAt(), "data.csv", "the last row: the one above");
+  assert.equal(await esc(), 1);
+
+  await press(host.querySelector<HTMLButtonElement>(".trash-foot button")!);
+  await press(document.querySelector<HTMLButtonElement>(".dialog-actions .danger")!);
+  await gone("1");
+  assert.equal(at().title, "Back to the files", "nothing left: the Files key");
+  assert.equal(await esc(), 1);
+
+  // gone elsewhere while the focus was somewhere else: the trash leaves it there
+  list = LIST;
+  await render();
+  await act(async () => key(0, "Restore").focus());
+  const away = document.body.appendChild(document.createElement("button"));
+  await act(async () => away.focus());
+  await gone("1");
+  assert.equal(at(), away);
+  away.remove();
+  await act(async () => root.unmount());
+});

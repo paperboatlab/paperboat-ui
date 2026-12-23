@@ -85,8 +85,11 @@ export type PbrWritten = {
   zip(): ReadableStream<Uint8Array>;
 };
 
-/** A part being written: append its bytes or text as they come. */
-export type PbrPartWriter = { append(data: string | Uint8Array): Promise<void> };
+/** A part being written: append its bytes or text as they come, or write what it holds again. */
+export type PbrPartWriter = {
+  append(data: string | Uint8Array): Promise<void>;
+  rewrite(data: string | Uint8Array): Promise<void>;
+};
 
 /** Writes a container: give the manifest (every key but `format`, `version`, `state` and `[[part]]`; with its
  * `kind` and `kind_version`), add parts, then `finish`. */
@@ -127,6 +130,13 @@ export class PbrWriter {
         w.bytes += b.length;
         await this.store.append(path, b);
       },
+      rewrite: async (data) => {
+        const b = asBytes(data);
+        w.hash = new Sha256();
+        w.hash.update(b);
+        w.bytes = b.length;
+        await this.store.write(path, b);
+      },
     };
   }
 
@@ -165,7 +175,9 @@ export class PbrWriter {
       return Object.assign(entry, w.info.extra);
     });
     const { format: _f, version: _v, state: _s, part: _p, ...rest } = this.#manifest;
-    const m: TomlTable = { format: "paperboat", kind: rest.kind, version: CONTAINER_VERSION, ...rest, state };
+    // a file with edit marks is container 1.1 (container.md 2.8)
+    const version = rest.edit === undefined ? CONTAINER_VERSION : "1.1";
+    const m: TomlTable = { format: "paperboat", kind: rest.kind, version, ...rest, state };
     if (part.length) m.part = part;
     return writeManifest(m, this.#layout);
   }

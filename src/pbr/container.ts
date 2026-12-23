@@ -161,7 +161,7 @@ export class Pbr {
   readonly parts: PbrPart[];
   /** Parts `[[part]]` lists that the container doesn't hold. */
   readonly absent: string[];
-  /** What a container 1.0 reader doesn't know, kept and counted in a "not shown" line: `key <dotted path>`. A kind's
+  /** What a container 1.1 reader doesn't know, kept and counted in a "not shown" line: `key <dotted path>`. A kind's
    * reader adds its own. */
   readonly unknown: string[];
   readonly #open: (path: string) => Promise<ReadableStream<Uint8Array>>;
