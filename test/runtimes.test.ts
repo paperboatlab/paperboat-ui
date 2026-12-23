@@ -43,6 +43,9 @@ test("a runtime's line says its state in words", () => {
   );
   assert.equal(runtimeLine(rt("idle", { up: 9000, idle: 240, memory: 310e6 })), "session · idle 4 min · 310 MB");
   assert.equal(runtimeLine(rt("idle", { up: 30 })), "session · up 30 s");
+  // a row that is up and is not a session says what it is; one that is off or failed says its state
+  assert.equal(runtimeLine(rt("busy", { kind: "station", up: 30 })), "station · up 30 s");
+  assert.equal(runtimeLine(rt("failed", { kind: "station" })), "failed");
   assert.equal(runtimeLine(rt("starting", { via: "podman" })), "starting · podman");
   assert.equal(runtimeLine(rt("failed", { up: 60, cpu: 3 })), "failed");
 });

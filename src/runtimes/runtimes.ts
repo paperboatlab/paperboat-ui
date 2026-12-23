@@ -16,6 +16,8 @@ export type Runtime = {
   state: RuntimeState;
   /** How it runs: "podman", a mode. */
   via?: string;
+  /** What a row that is up is, when it is not a session: "station", "command". */
+  kind?: string;
   up?: number;
   idle?: number;
   memory?: number;
@@ -91,7 +93,7 @@ export function runtimeLine(r: Runtime) {
       : r.up !== undefined && r.state !== "failed"
         ? `up ${duration(r.up)}`
         : "";
-  const head = r.state === "idle" || r.state === "busy" ? "session" : STATE_WORDS[r.state];
+  const head = r.state === "idle" || r.state === "busy" ? (r.kind ?? "session") : STATE_WORDS[r.state];
   return [
     head,
     r.via,
