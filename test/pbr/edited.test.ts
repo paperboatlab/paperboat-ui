@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { memoryBytes } from "../../src/pbr/bytes.ts";
 import { readPbr } from "../../src/pbr/container.ts";
-import { rewritePbr } from "../../src/pbr/write.ts";
+import { memoryStore, rewritePbr } from "../../src/pbr/write.ts";
 import { resultsSubset } from "../../src/results/resultsExport.ts";
 import { RESULTS_LAYOUT } from "../../src/results/resultsLayout.ts";
 import { readResults } from "../../src/results/resultsRead.ts";
@@ -86,4 +86,36 @@ test("results 1.1 is read and written: element names, a start date, events of a 
   assert.match((await plain.finish()).manifest, /^kind_version = "1\.0"$/m);
   const held = new ResultsWriter({ manifest: { kind_version: "1.0", ...manifest() } });
   await assert.rejects(held.event({ t: 0, kind: "mode", name: "n", signal: "x" }), { reason: "manifest" } as object);
+});
+
+test("events sent without waiting are written in the order sent, over a store that is slow to write again", async () => {
+  const store = memoryStore();
+  const slow = {
+    ...store,
+    write: async (path: string, data: Uint8Array) => {
+      await new Promise((r) => setTimeout(r, 20));
+      await store.write(path, data);
+    },
+  };
+  const w = new ResultsWriter({
+    store: slow,
+    manifest: {
+      created: new Date(0),
+      origin: { app: "script" },
+      results: { table: [{ id: "main", kind: "variable" }], signal: [{ id: "x", table: "main" }] },
+    },
+  });
+  await (await w.table("main", ["t", "x"])).row([0, 1]);
+  await Promise.all([
+    w.event({ t: 0, kind: "when", name: "a" }),
+    w.event({ t: 1, kind: "mode", name: "b", signal: "x" }),
+    w.event({ t: 2, kind: "stop", name: "c" }),
+    w.flush(),
+    w.event({ t: 3, kind: "stop", name: "d" }),
+  ]);
+  const r = await readResults(memoryBytes(await zipped(await w.finish())));
+  assert.deepEqual(
+    (await r.events()).map((e) => `${e.name}:${e.signal ?? ""}`),
+    ["a:", "b:x", "c:", "d:"],
+  );
 });

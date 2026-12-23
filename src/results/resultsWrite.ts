@@ -126,6 +126,8 @@ export class ResultsWriter {
   readonly #writer: PbrWriter;
   readonly #tables = new Map<string, { rows: Rows; count: number }>();
   #events?: Events;
+  /** events.csv is written one step after another, in the order asked: an event may have to write the file again. */
+  #eventsDone: Promise<unknown> = Promise.resolve();
   #parameters?: Rows;
   /** The caller said which results version it writes; else the lowest that has everything is written. */
   readonly #versionGiven: boolean;
@@ -241,7 +243,17 @@ export class ResultsWriter {
   }
 
   /** Appends an event to events.csv. */
-  async event(e: ResultsEvent): Promise<void> {
+  event(e: ResultsEvent): Promise<void> {
+    return this.#inTurn(() => this.#addEvent(e));
+  }
+
+  #inTurn(step: () => Promise<void> | undefined): Promise<void> {
+    const done = this.#eventsDone.then(step);
+    this.#eventsDone = done.catch(() => {}); // the one who asked hears it; the next step still has its turn
+    return done;
+  }
+
+  async #addEvent(e: ResultsEvent): Promise<void> {
     await this.begin();
     const signal = e.signal ?? null;
     if (signal !== null && this.#manifest.kind_version === "1.0") {
@@ -290,7 +302,7 @@ export class ResultsWriter {
   /** Writes what is buffered to the store (a run calls it now and then, so a crash loses little). */
   async flush(): Promise<void> {
     for (const t of this.#tables.values()) await t.rows.flush();
-    await this.#events?.flush();
+    await this.#inTurn(() => this.#events?.flush());
     await this.#parameters?.flush();
     await this.#log?.flush();
   }
