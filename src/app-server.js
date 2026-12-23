@@ -8,7 +8,7 @@
 //   names its files by (annotate/shotRule.js);
 // - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`).
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -136,22 +136,35 @@ export function pageFile(root, pathname) {
   }
 }
 
+// A page's module scripts, imports and fetches are CORS requests from an origin of its own (`Origin: null`), and the
+// browser sends no Referer with them: nothing but the address can say whose page asks. So a navigation to
+// `/page/<path>` is sent on to `/page/~<key>/<path>`, which the page's relative links keep. The key is this run's and
+// the open folder's: another site's page has none, and one left from the folder open before gets nothing with its own.
+const PAGE_SECRET = randomBytes(32);
+const PAGE_KEY = /^~[A-Za-z0-9_-]{32}$/;
+const pageKey = (root) =>
+  `~${createHmac("sha256", PAGE_SECRET).update(fs.realpathSync(root)).digest("base64url").slice(0, 32)}`;
+
+/** The request's own address with `key` after its first segment, in place of an old one: the address's, not
+ *  `pathname`'s, so a server's other route through servePage (Malachite's `/site/…`) keeps its own name. */
+function keyed(url, key) {
+  const { pathname, search } = new URL(url, "http://localhost");
+  const [, route, ...rest] = pathname.split("/");
+  if (PAGE_KEY.test(rest[0])) rest.shift();
+  return `/${[route, key, ...rest].join("/")}${search}`;
+}
+
 /** The headers a page file goes with. The page is sandboxed (CSP `sandbox` without allow-same-origin): its scripts run
- *  in an origin of their own, so they can't call the app's API as the app; the files beside it still load. Its module
- *  scripts and fetches are CORS requests from that origin (`Origin: null`): they are let in when the request comes from
- *  one of this server's own pages (its Referer on this host), never from another site's. */
-export function pageHeaders(abs, req) {
+ *  in an origin of their own, so they can't call the app's API as the app; the files beside it still load. `own`: the
+ *  address has the open folder's key, so a CORS request from that origin may read the file. */
+function pageHeaders(abs, req, own) {
   const h = {
     "content-type": PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
     "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
     "x-content-type-options": "nosniff",
     "cache-control": "no-store",
   };
-  let from = "";
-  try {
-    from = new URL(req.headers.referer ?? "").host;
-  } catch {}
-  if (req.headers.origin === "null" && from && from === req.headers.host) h["access-control-allow-origin"] = "null";
+  if (own && req.headers.origin === "null") h["access-control-allow-origin"] = "null";
   return h;
 }
 
@@ -165,21 +178,27 @@ export function isOwnHost(req) {
   return m[2] === undefined ? port === 80 : Number(m[2]) === port;
 }
 
-/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders; 421 for a request
- *  to another host (isOwnHost), 404 for a file it doesn't serve. */
+/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders, a navigation
+ *  first sent on to the address with the folder's key; 421 for a request to another host (isOwnHost), 404 for a file
+ *  it doesn't serve and for a key that isn't this folder's. */
 export function servePage(req, res, root, pathname) {
-  if (!isOwnHost(req)) {
-    res.writeHead(421, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Misdirected request");
+  const plain = (status, text) => {
+    res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
+    res.end(text);
+  };
+  if (!isOwnHost(req)) return plain(421, "Misdirected request");
+  const [first, ...rest] = pathname.slice(PAGE_ROUTE.length).split("/");
+  const key = PAGE_KEY.test(first) ? first : "";
+  const abs = root ? pageFile(root, key ? PAGE_ROUTE + rest.join("/") : pathname) : null;
+  if (!abs) return plain(404, "Not found");
+  const own = key === pageKey(root);
+  if (!own && req.headers["sec-fetch-mode"] === "navigate") {
+    res.writeHead(302, { location: keyed(req.url, pageKey(root)), "cache-control": "no-store" });
+    res.end();
     return;
   }
-  const abs = root ? pageFile(root, pathname) : null;
-  if (!abs) {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Not found");
-    return;
-  }
-  res.writeHead(200, { ...pageHeaders(abs, req), "content-length": fs.statSync(abs).size });
+  if (key && !own) return plain(404, "Not found");
+  res.writeHead(200, { ...pageHeaders(abs, req, own), "content-length": fs.statSync(abs).size });
   if (req.method === "HEAD") res.end();
   else
     fs.createReadStream(abs)
