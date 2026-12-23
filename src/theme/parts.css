@@ -143,6 +143,11 @@ span.msg-source { cursor: default; }
   -webkit-mask: radial-gradient(circle, transparent 4px, black 4.5px); mask: radial-gradient(circle, transparent 4px, black 4.5px); }
 .notch-grab { width: 36px; height: 5px; flex: none; border-radius: 3px; background: var(--line-strong); overflow: hidden; }
 .notch-grab > i { display: block; height: 100%; background: var(--accent); }
+/* somebody else's run: their disc, which on the open notch's line (NotchRider) rides the line's head, centred on it. The
+   line stays in the app's accent: only the disc is in the person's colour */
+.pb-notch-rider { display: contents; }
+.pb-notch-rider.owned { display: inline-flex; flex: 0 1 auto; align-items: center; position: relative; }
+.pb-notch-head { position: absolute; top: 50%; display: inline-flex; transform: translate(-50%, -50%); }
 .notch-key.danger .notch-grab > i { background: var(--danger); }
 .notch-text i { font-style: normal; color: var(--text-muted); }
 /* busy with no known end (a check, a build, a run until stopped): the ring turns; still with reduced motion */

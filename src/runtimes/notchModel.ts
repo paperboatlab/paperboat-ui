@@ -5,6 +5,7 @@
 // measure is in px.
 
 import type { IconName } from "../icons/iconSet.ts";
+import type { PersonState } from "../people/PersonDisc.tsx";
 
 export type NotchEdge = "bottom" | "top";
 
@@ -254,6 +255,20 @@ export type NotchPeek = {
   tone?: "accent" | "danger";
   text?: string;
   unit?: string;
+  /** Whose run it is, when it isn't the reader's own: their disc leads the key. */
+  owner?: NotchOwner;
+};
+
+/** The person a run belongs to, as a progress line shows them (their disc, `PersonDisc`). */
+export type NotchOwner = {
+  name: string;
+  /** Their colour: 1 for the first person. */
+  color?: number;
+  state?: PersonState;
+  /** What the disc says when pointed at and to a screen reader, when it is more than the name ("Ada's run"). */
+  label?: string;
+  /** The names of the others they are shown with: names that start alike get more letters. */
+  others?: readonly string[];
 };
 
 /** The ring a turning key shows when it says no `ring` of its own: a part of it, so its turn is seen. */
