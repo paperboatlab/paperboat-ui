@@ -3,7 +3,7 @@
 // that took its name); Delete forever and Empty trash ask first, since they can't be taken back. From Malachite's
 // TrashList. The app reads the list from its server and passes it in, with the three actions. TrashDialog is the list
 // as Files › ⋯ › Trash (n)… opens it (paperboat-ui#220), with trashMenuItem for the item that opens it.
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -47,13 +47,35 @@ export function Trash({
   onEmpty: () => void;
 }) {
   const [ask, setAsk] = useState<Ask | null>(null);
+  // Restore, Delete forever and Empty trash take away the key that had the focus, and Esc is heard only from inside
+  // (paperboat#788): the focus goes to the row that came to its place, else to the Files key.
+  const box = useRef<HTMLDivElement>(null);
+  const held = useRef<{ el: Element; row: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = held.current;
+    if (!was || was.el.isConnected || document.activeElement !== document.body) return;
+    const rows = box.current?.querySelectorAll(".trash-row") ?? [];
+    const next = rows[Math.max(0, Math.min(was.row, rows.length - 1))]?.querySelector("button");
+    (next ?? box.current?.querySelector<HTMLElement>(".trash-head button"))?.focus();
+  });
   if (!list) return null;
   const t = now ?? Date.now();
   const sub = [where, keep].filter(Boolean).join(" · ");
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Esc from inside the trash leaves it; the keys are the buttons
     <div
+      ref={box}
       className="trash"
+      onFocus={(e) => {
+        // a question over the list gives the focus back by itself
+        const over = e.target.closest(".dialog-scrim");
+        if (over && e.currentTarget.contains(over)) return;
+        const rows = [...e.currentTarget.querySelectorAll(".trash-row")];
+        held.current = { el: e.target, row: rows.indexOf(e.target.closest(".trash-row")!) };
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) held.current = null;
+      }}
       onKeyDown={(e) => {
         if (onBack && e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing) {
           e.preventDefault();

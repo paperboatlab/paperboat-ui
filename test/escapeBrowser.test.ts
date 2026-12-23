@@ -63,3 +63,21 @@ test("Escape as a dialog opens from awaited work closes that one, not the one be
 test("the focus is back in the dialog below, its opening key gone", options, () =>
   rounds("?gone", round("work", 'new Event("seen")'), 10, { above: false, below: true, focus: "below" }),
 );
+
+// paperboat#788: the trash hears Escape only from inside, so the focus may not be left on the page
+for (const [name, keys, rows] of [
+  ["Restore", [".trash-row button"], 2],
+  ["Delete forever", ['.trash-row [aria-label="Delete forever"]', ".dialog-actions .danger"], 2],
+  ["Empty trash", [".trash-foot button", ".dialog-actions .danger"], 0],
+] as const)
+  test(`Escape leaves the trash after ${name} took the key that had the focus`, options, async () => {
+    await page.navigate(`${url}?trash`);
+    await page.until("!!document.querySelector('.trash-row')");
+    for (const key of keys) {
+      await page.ev(`document.querySelector(${JSON.stringify(key)}).focus()`);
+      await page.key("Enter");
+    }
+    assert.ok(await page.until(`document.querySelectorAll(".trash-row").length === ${rows}`), "the row has gone");
+    await page.key("Escape");
+    assert.ok(await page.until("!!document.getElementById('back')"), "Escape led back to the files");
+  });
