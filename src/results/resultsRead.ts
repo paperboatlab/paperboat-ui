@@ -1,6 +1,6 @@
 // Reading a results file (paperboat docs/pbr/results.md) on the container's reader: its tables and signals from the
 // manifest, each table read row by row (or whole, into typed arrays) with every cell decoded by its signal's type, and
-// events.csv, parameters.csv and log.csv as rows. What a results 1.0 reader doesn't know is kept and counted.
+// events.csv, parameters.csv and log.csv as rows. What a results 1.1 reader doesn't know is kept and counted.
 import { type Pbr, type PbrInput, readPbr, sourceState } from "../pbr/container.ts";
 import type { CsvCell } from "../pbr/csv.ts";
 import { PbrError } from "../pbr/error.ts";
@@ -29,6 +29,10 @@ export type ResultsSignal = {
   type: SignalType;
   interpolation: string;
   shape?: number[];
+  /** A vector's or matrix's element names, row-major (results 1.1). */
+  labels?: string[];
+  /** The date and time the signal's `t` counts from (results 1.1). */
+  startDate?: Date;
   columns: string[];
   /** Its `[[results.signal]]` as read, unknown keys too. */
   entry: TomlTable;
@@ -84,7 +88,7 @@ export class Results {
   readonly signals: ResultsSignal[] = [];
   /** The saved views, as read; the first is what a viewer shows first. */
   readonly views: TomlTable[] = [];
-  /** What a results 1.0 reader doesn't know, for a "not shown" line: the container's unknown keys, then `key
+  /** What a results 1.1 reader doesn't know, for a "not shown" line: the container's unknown keys, then `key
    * results…`, `part <path>`, `table <id>`, `signal <id>` (skipped) and `column <table>/<id>`. */
   readonly unknown: string[];
 
@@ -226,7 +230,7 @@ export class Results {
   }
 }
 
-/** The keys of a `[results]` section a results 1.0 reader doesn't know, into `unknown`. */
+/** The keys of a `[results]` section a results 1.1 reader doesn't know, into `unknown`. */
 export function unknownResultsKeys(results: TomlTable, unknown: string[]) {
   const layout = RESULTS_LAYOUT;
   for (const k of Object.keys(results)) if (!layout.keys?.includes(k)) unknown.push(`key results.${k}`);
@@ -239,7 +243,7 @@ export function unknownResultsKeys(results: TomlTable, unknown: string[]) {
         if (!layout.sub?.[name].keys?.includes(k)) unknown.push(`key results.${name}[${i}].${k}`);
 }
 
-/** The tables, signals and views a `[results]` section describes, the defaults filled in; what a results 1.0 reader
+/** The tables, signals and views a `[results]` section describes, the defaults filled in; what a results 1.1 reader
  * doesn't know of them goes into `unknown`. A reader and a live source (resultsLive.ts) both describe a run by it. */
 export function describeResults(
   results: TomlTable,
@@ -281,6 +285,10 @@ export function describeResults(
       entry: e,
     };
     if (shape) s.shape = shape;
+    if (shape && Array.isArray(e.labels) && e.labels.length === s.columns.length) s.labels = e.labels.map(String);
+    // A manifest that came as JSON (from the service, or a host's live run) holds a time as its RFC 3339 string.
+    const start = e.start_date instanceof Date || typeof e.start_date === "string" ? new Date(e.start_date) : undefined;
+    if (start && !Number.isNaN(start.getTime())) s.startDate = start;
     for (const [key, k] of [
       ["name", "name"],
       ["unit", "unit"],

@@ -39,6 +39,7 @@ export const CONTAINER_LAYOUT: ManifestLayout = {
     "component",
     "seed",
     "part",
+    "edit",
   ],
   sub: {
     origin: { keys: ["app", "app_version", "engine_version", "paperboat_version"] },
@@ -52,18 +53,78 @@ export const CONTAINER_LAYOUT: ManifestLayout = {
       sortBy: "path",
       sub: { columns: { keys: ["id", "unit", "display_unit", "type"] } },
     },
+    // the edit marks (container 1.1, container.md 2.8): written back as they were read
+    edit: {
+      // biome-ignore format: in the spec's order
+      keys: ["at", "app", "app_version", "via", "by", "account", "what", "summary", "note", "undoes", "from", "parts",
+        "before", "after", "spans", "undo"],
+      integers: ["undoes"],
+      sub: { from: { keys: ["path", "manifest"] }, spans: { keys: ["table", "from", "to"], doubles: ["from", "to"] } },
+    },
   },
 };
 
 /** The manifest's largest size (container.md 1.5). */
 export const MANIFEST_MAX = 1024 * 1024;
 
-/** A manifest's text as values: integers as `bigint`, doubles as `number`. Throws a `PbrError` for invalid TOML. */
+/** A manifest's text as values: integers as `bigint`, doubles as `number`. Throws a `PbrError` for invalid TOML, and
+ * for the forms only TOML 1.1 has. */
 export function readManifest(text: string): TomlTable {
+  let read: TomlTable;
   try {
-    return parse(text, { integersAsBigInt: true }) as TomlTable;
+    read = parse(text, { integersAsBigInt: true }) as TomlTable;
   } catch (e) {
     throw new PbrError("manifest", `manifest.toml is not valid TOML: ${(e as Error).message.split("\n")[0]}`);
+  }
+  refuseToml11(text);
+  return read;
+}
+
+const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
+
+/** A manifest is TOML 1.0 (container.md 2). The parser reads 1.1 too, so what it read is looked over for the four forms
+ * only 1.1 has: a line break or a trailing comma in an inline table, a time without seconds, and the `\e` and `\x`
+ * escapes. The text is valid TOML by now, so a token's first characters tell it. */
+function refuseToml11(t: string) {
+  const open: string[] = []; // the brackets it is inside: "[" an array or a header, "{" an inline table
+  let line = 1;
+  const refuse = (what: string) => {
+    throw new PbrError("not-container", `${what} on line ${line}: TOML 1.1, and a manifest is TOML 1.0`);
+  };
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "\n") {
+      if (open.at(-1) === "{") refuse("a line break in an inline table");
+      line++;
+    } else if (c === "#") {
+      while (i + 1 < t.length && t[i + 1] !== "\n") i++;
+    } else if (c === '"' || c === "'") {
+      const triple = c.repeat(3);
+      const multi = t.startsWith(triple, i);
+      for (i += multi ? 3 : 1; i < t.length; i++) {
+        if (t[i] === "\n") line++;
+        if (c === '"' && t[i] === "\\") {
+          if (t[i + 1] === "e" || t[i + 1] === "x") refuse(`the escape \\${t[i + 1]}`);
+          if (t[i + 1] === "\n") line++;
+          i++;
+        } else if (t[i] === c && (!multi || t.startsWith(triple, i))) {
+          if (multi) for (i += 2; t[i + 1] === c; ) i++; // up to two quotes may end the string's text
+          break;
+        }
+      }
+    } else if (c === "[" || c === "{") open.push(c);
+    else if (c === "]" || c === "}") open.pop();
+    else if (c === "," && open.at(-1) === "{") {
+      let j = i + 1;
+      while (t[j] === " " || t[j] === "\t") j++;
+      if (t[j] === "}") refuse("a trailing comma in an inline table");
+    } else if (isDigit(c) && isDigit(t[i + 1]) && t[i + 2] === ":" && isDigit(t[i + 3]) && isDigit(t[i + 4])) {
+      // hh:mm starts a time unless it is an offset's (+01:00) or a time's minutes and seconds
+      const before = i ? t[i - 1] : " ";
+      if (before !== "+" && before !== "-" && before !== ":" && !isDigit(before) && t[i + 5] !== ":")
+        refuse("a time without seconds");
+      i += 4;
+    }
   }
 }
 

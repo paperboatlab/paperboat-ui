@@ -73,7 +73,7 @@ export class RemoteResults {
   readonly signals: ResultsSignal[] = [];
   /** The saved views; the first is what a viewer shows first. */
   readonly views: TomlTable[] = [];
-  /** The `results` keys, tables and signals a results 1.0 reader doesn't know. */
+  /** The `results` keys, tables and signals a results 1.1 reader doesn't know. */
   readonly unknown: string[] = [];
   readonly #client: PbrClient;
   readonly #file: PbrFile;
@@ -568,6 +568,7 @@ export class RemoteResultsWriter {
       name: e.name,
       value: e.value ?? null,
       note: e.note ?? null,
+      ...(e.signal == null ? {} : { signal: e.signal }),
     });
   }
 

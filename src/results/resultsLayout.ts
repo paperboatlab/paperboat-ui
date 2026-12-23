@@ -3,8 +3,9 @@
 // are named. The reader and the writer both take them from here.
 import type { ManifestLayout } from "../pbr/manifest.ts";
 
-/** The results kind version this library reads and writes. */
-export const RESULTS_VERSION = "1.0";
+/** The newest results kind version this library knows. A writer writes the lowest that has everything the file uses:
+ * "1.0" without a signal's `labels` or `start_date` and without events of a signal. */
+export const RESULTS_VERSION = "1.1";
 
 const tolerance: ManifestLayout = { keys: ["rtol", "atol"], doubles: ["rtol", "atol"] };
 
@@ -29,6 +30,8 @@ export const RESULTS_LAYOUT: ManifestLayout = {
         "type",
         "interpolation",
         "shape",
+        "labels",
+        "start_date",
         "tolerance",
       ],
       integers: ["shape"],
@@ -41,11 +44,11 @@ export const RESULTS_LAYOUT: ManifestLayout = {
   },
 };
 
-/** The part roles a results 1.0 reader knows: its own and the container's. */
-export const RESULTS_ROLES = ["table", "events", "parameters", "source", "log", "extension"] as const;
-/** The table kinds a results 1.0 reader knows; a table of another kind is still read as a time base. */
+/** The part roles a results 1.1 reader knows: its own and the container's. */
+export const RESULTS_ROLES = ["table", "events", "parameters", "source", "log", "undo", "extension"] as const;
+/** The table kinds a results 1.1 reader knows; a table of another kind is still read as a time base. */
 export const TABLE_KINDS = ["variable", "fixed", "changes"] as const;
-/** The signal types a results 1.0 reader knows; a signal of another type is skipped. */
+/** The signal types a results 1.1 reader knows; a signal of another type is skipped. */
 export type SignalType = "f64" | "i64" | "bool" | "text";
 export const SIGNAL_TYPES: readonly SignalType[] = ["f64", "i64", "bool", "text"];
 /** The roles of the source that decides stale: the first `[[source]]` with one of them (results.md). */
