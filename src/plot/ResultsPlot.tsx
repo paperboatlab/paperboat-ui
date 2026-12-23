@@ -19,6 +19,7 @@ import { useLatest } from "../hooks/useLatest.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
+import { isRemote } from "../results/resultsRemote.ts";
 import type { Results, ResultsRecord } from "../results/resultsRead.ts";
 import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
@@ -220,17 +221,19 @@ export function ResultsPlot({
 
   // The traces of the shown signals in every file, and the first file's events.
   const fileKey = files.map((f) => f.results);
+  // x–y, fft and a difference take every sample, of a long table the service holds too.
+  const whole = view.mode !== "time" || diff;
   useEffect(() => {
     let live = true;
     setLoading(true);
-    Promise.all(fileKey.map((r, i) => sourceOf(r, i).traces(view.signals)))
+    Promise.all(fileKey.map((r, i) => sourceOf(r, i).traces(view.signals, whole)))
       .then((all) => live && (setTraces(all.flat()), setFailed(null)))
       .catch((e: Error) => live && setFailed(e.message))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [view.signals.join("\n"), ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  }, [view.signals.join("\n"), whole, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
   useEffect(() => {
     let live = true;
     main
@@ -471,6 +474,39 @@ export function ResultsPlot({
     setTrigger({ source: d.trace.signal.id, level, edge: "rising" });
   };
 
+  // ---- A long table the service holds: thinned over what is shown, its readouts the service's own values ----
+  /** Counts the times thinned samples or values arrived, so that what React draws of them is drawn again. */
+  const [, setLooked] = useState(0);
+  const lookLater = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Called as the plot draws: a moment after what it shows last moved, the samples there are asked for. */
+  const lookRef = useRef<(x0: number, x1: number, pixels: number) => void>(() => {});
+  lookRef.current = (x0, x1, pixels) => {
+    if (!files.some((f) => isRemote(f.results))) return;
+    clearTimeout(lookLater.current);
+    lookLater.current = setTimeout(() => {
+      Promise.all(files.map((f, i) => sourceOf(f.results, i).look(x0, x1, pixels)))
+        .then((changed) => {
+          if (!changed.some(Boolean)) return;
+          setLooked((n) => n + 1);
+          plot.current?.redraw(true);
+        })
+        .catch((e: Error) => setFailed(e.message));
+    }, 80);
+  };
+  useEffect(() => () => clearTimeout(lookLater.current), []);
+  const readAt = mode === "time" ? (cursors ?? (hover ? [hover.x] : [])).join() : "";
+  useEffect(() => {
+    if (!readAt) return;
+    const later = setTimeout(() => {
+      const xs = readAt.split(",").map(Number);
+      // without the service's values the readouts keep the ones between the thinned samples
+      Promise.all(files.map((f, i) => sourceOf(f.results, i).read(xs)))
+        .then((read) => read.some(Boolean) && setLooked((n) => n + 1))
+        .catch(() => {});
+    }, 60);
+    return () => clearTimeout(later);
+  }, [readAt, traces]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the traces' own
+
   // ---- The plot: made again when what it draws changes shape; redrawn as the view moves ----
   const shape = JSON.stringify([
     mode,
@@ -710,6 +746,7 @@ export function ResultsPlot({
                 }),
               );
             if (mode === "time") {
+              lookRef.current(u.scales.x.min ?? 0, u.scales.x.max ?? 0, u.bbox.width / (devicePixelRatio || 1));
               drawEvents(u, eventsRef.current, ink);
               const tr = triggerRef.current;
               const src = tr && triggerDrawn(tr);
