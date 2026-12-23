@@ -3,6 +3,7 @@
 // the files. Here the pure parts: the workspace, the shared store's shapes (`recent.json`, `settings.json`
 // under $PAPERBOAT_HOME; no file IO here), the File menu's commands, and the Paperboat window's shell.
 import type { Command } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { ago } from "../feedback/toastModel.ts";
 import { fileIconFor } from "../icons/fileTypes.ts";
@@ -123,17 +124,14 @@ export type FileMenuOptions = {
 export function fileMenu(o: FileMenuOptions): Command[] {
   const menu = o.menu ?? "file";
   const noFile = o.file ? { when: "a file is open" } : { enabled: false, why: "no file open", when: "a file is open" };
-  const c = (id: string, label: string, group: string, run: () => void, more: Partial<Command> = {}): Command => ({
-    from: "kit",
-    id: `file.${id}`,
-    label,
-    menu,
-    group,
-    run,
-    ...more,
-  });
+  const c = (id: string, label: string, group: string, run: () => void, more: Partial<Command> = {}): Command =>
+    withKitWords({ from: "kit", id: `file.${id}`, label, menu, group, run, ...more });
   return [
-    c("new", `New ${o.noun}`, "open", o.onNew, { shortcut: "Ctrl N", chord: { key: "n", ctrl: true } }),
+    c("new", `New ${o.noun}`, "open", o.onNew, {
+      shortcut: "Ctrl N",
+      chord: { key: "n", ctrl: true },
+      description: `Starts a new, empty ${o.noun}.`,
+    }),
     c("open", "Open file…", "open", o.onOpenFile, { shortcut: "Ctrl O", chord: { key: "o", ctrl: true } }),
     c("openFolder", "Open folder…", "open", o.onOpenFolder, {
       shortcut: "Ctrl Shift O",

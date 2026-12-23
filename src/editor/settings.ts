@@ -5,6 +5,7 @@ import type { Command, EditorView } from "@codemirror/view";
 import { vim, Vim } from "@replit/codemirror-vim";
 import { helix, commands as helixCommands } from "codemirror-helix";
 import type { Command as AppCommand } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import type { ThemeSpec } from "./themes/index.ts";
 import { KEYMAP_CHOICES } from "../settings/editorChoices.ts";
 
@@ -79,14 +80,16 @@ export const editorKeyCommands = (
   menu = "edit",
   group = "keys",
 ): AppCommand[] =>
-  KEYMAPS.map((k) => ({
-    from: "kit" as const,
-    id: `editor.keys.${k.value}`,
-    label: `Editor keys: ${k.label}`,
-    menu,
-    group,
-    checked: settings.keymap === k.value,
-    run: () => {
-      if (settings.keymap !== k.value) onSettings({ ...settings, keymap: k.value });
-    },
-  }));
+  KEYMAPS.map((k) =>
+    withKitWords({
+      from: "kit" as const,
+      id: `editor.keys.${k.value}`,
+      label: `Editor keys: ${k.label}`,
+      menu,
+      group,
+      checked: settings.keymap === k.value,
+      run: () => {
+        if (settings.keymap !== k.value) onSettings({ ...settings, keymap: k.value });
+      },
+    }),
+  );

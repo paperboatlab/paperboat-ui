@@ -42,6 +42,14 @@ export type Command = {
   why?: string;
   /** Chosen (a page, a mode, a toggle). */
   checked?: boolean;
+  /** Other words people search for it by ("preferences" for Settings…): 4 to 8, each up to 24 letters. */
+  alias?: readonly string[];
+  /** What it does, in one sentence of at most 80 letters. */
+  description?: string;
+  /** What has to be picked for it ("block", "face", "file.mo"). */
+  on?: readonly string[];
+  /** The id of the command that must run before this one can (`why` says why). */
+  first?: string;
   /** Small text at the right, such as a count. */
   meta?: string;
   /** Left out of the command search (the command that opens it). */
@@ -102,6 +110,7 @@ export function exampleCommands(
     menu: "examples",
     group: to ? EXAMPLES_TO_INSTALL : "examples",
     meta: exampleDetail(e),
+    ...(e.description ? { description: e.description } : {}),
     run: () => (to ? offer?.(e) : open(e.id)),
   });
   return [

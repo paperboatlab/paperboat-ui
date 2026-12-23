@@ -2,6 +2,7 @@
 // JSON made from the same command list, settings schema and message catalogue the app runs on, so the reference pages
 // can't drift from the app. Pure: the app's `npm run docs:export` writes what `docsExport` returns.
 import type { Command, Menu } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import { macKeys } from "../commands/keys.ts";
 import type { MessageSpec } from "../feedback/catalogue.ts";
 import { HELP_ID, type HelpEntry } from "../help/helpModel.ts";
@@ -24,7 +25,20 @@ export type KeyEntry = {
   where: string;
   from?: "kit";
 };
-export type CommandEntry = { id: string; label: string; menu: string[]; keys: string[]; when?: string; from?: "kit" };
+export type CommandEntry = {
+  id: string;
+  label: string;
+  menu: string[];
+  keys: string[];
+  when?: string;
+  /** What it does, in one sentence; `alias`: the other words the search finds it by. */
+  description?: string;
+  alias?: readonly string[];
+  /** What has to be picked for it, and the command that must run first. */
+  on?: readonly string[];
+  first?: string;
+  from?: "kit";
+};
 export type SettingEntry = {
   key: string;
   type: "string" | "number" | "boolean" | "object";
@@ -75,7 +89,8 @@ export function keysExport(app: string, version: string, commands: Command[], me
 export function commandsExport(app: string, version: string, commands: Command[], menus: Menu[]) {
   const list: CommandEntry[] = commands
     .filter((c) => !c.quiet)
-    .map((c) => {
+    .map((command) => {
+      const c = withKitWords(command); // a kit command an app lists by hand has the kit's words too
       const m = menuLabel(menus, c.menu);
       return {
         id: c.id,
@@ -83,6 +98,10 @@ export function commandsExport(app: string, version: string, commands: Command[]
         menu: m ? [m] : [],
         keys: keysOf(c),
         ...(c.when ? { when: c.when } : {}),
+        ...(c.description ? { description: c.description } : {}),
+        ...(c.alias?.length ? { alias: c.alias } : {}),
+        ...(c.on?.length ? { on: c.on } : {}),
+        ...(c.first ? { first: c.first } : {}),
         ...kit(c),
       };
     });
