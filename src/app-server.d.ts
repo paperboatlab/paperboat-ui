@@ -71,6 +71,9 @@ export type PbrRelayOptions = {
   spool?: string;
   /** The service's socket (default `pbr.sock` in the runtime folder; paperboatd is started when it isn't there). */
   socket?: string;
+  /** In a shared hub, the name of the guest a request is from, when the server's own sign-in check says it came through
+   *  the share gateway, else undefined: an edit's mark then says that name at this computer. */
+  person?: (req: import("node:http").IncomingMessage) => string | undefined;
   env?: NodeJS.ProcessEnv;
 };
 
