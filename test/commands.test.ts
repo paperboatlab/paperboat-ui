@@ -9,8 +9,8 @@ import {
   examplePackage,
   installOffer,
   offeredAddons,
-  rank,
 } from "../src/commands/commands.ts";
+import { rank } from "../src/commands/rank.ts";
 
 test("examples: Open example: <name> in the command search only, each opening its id", () => {
   const opened: string[] = [];
@@ -27,7 +27,7 @@ test("examples: Open example: <name> in the command search only, each opening it
     ["Open example: 09 Modular Synth", "Open example: 10 Train"],
   );
   assert.deepEqual(byMenu(cmds, [{ id: "file", label: "File" }]), []);
-  rank("example synth", cmds)[0].run();
+  rank(cmds, "example synth", (c) => [c.label])[0].run();
   assert.deepEqual(opened, ["simplicial/09-modular-synth-cpp"]);
 });
 
