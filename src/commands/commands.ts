@@ -191,9 +191,9 @@ export const isEnabled = (c: Command): boolean => (typeof c.enabled === "functio
 /** The key the command search opens with. One place to change it. */
 export const SEARCH_CHORD: Chord = { key: "k", ctrl: true };
 
-/** View › Search… (Ctrl K) for the app's registry: quiet, as Ctrl K doesn't list itself. Its `shortcut`, as every
- *  command's, is written the registry's way and shown through `describe`. */
-export const searchCommand = (toggle: () => void, menu = "view", group = "search"): Command => ({
+/** Help › Search… (Ctrl K) for the app's registry, the first entry of its menu (`byMenu`): quiet, as Ctrl K doesn't
+ *  list itself. Its `shortcut`, as every command's, is written the registry's way and shown through `describe`. */
+export const searchCommand = (toggle: () => void, menu = "help", group = "search"): Command => ({
   from: "kit",
   id: "view.search",
   label: "Search…",
@@ -261,9 +261,13 @@ export function keyAction(
 /** How long a sequence's first stroke waits for its second before it runs its own command. */
 export const SEQUENCE_MS = 1000;
 
-/** The commands by menu, in the menus' order, with their titles. A menu with no commands is left out. */
+/** The commands by menu, in the menus' order, with their titles; Search… is first in the menu it is in, wherever the
+ *  app's registry has it. A menu with no commands is left out. */
 export function byMenu(commands: Command[], menus: Menu[]): (Menu & { items: Command[] })[] {
-  return menus.map((m) => ({ ...m, items: commands.filter((c) => c.menu === m.id) })).filter((m) => m.items.length > 0);
+  const search = (c: Command) => Number(c.id === "view.search");
+  return menus
+    .map((m) => ({ ...m, items: commands.filter((c) => c.menu === m.id).sort((a, b) => search(b) - search(a)) }))
+    .filter((m) => m.items.length > 0);
 }
 
 /** True while the key is for a field (typing), which keeps its own keys: a kit Select's well too, as a native select. */

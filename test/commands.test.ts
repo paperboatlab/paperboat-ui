@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   byMenu,
+  searchCommand,
   EXAMPLES_TO_INSTALL,
   exampleCommands,
   exampleFromUrl,
@@ -156,4 +157,16 @@ test("exampleFromUrl: what paperboat example open put in the URL (paperboat#75)"
     to: "/home/me/my work",
   });
   assert.deepEqual(exampleFromUrl("?example=hubs/lab"), { id: "hubs/lab", name: "hubs/lab" });
+});
+
+test("Search… is in Help, and first there wherever the registry has it", () => {
+  const own = (id: string, menu: string) => ({ id, label: id, menu, group: "docs", run: () => {} });
+  const [help] = byMenu(
+    [own("help.docs", "help"), own("help.about", "help"), searchCommand(() => {})],
+    [{ id: "help", label: "Help" }],
+  );
+  assert.deepEqual(
+    help.items.map((c) => c.id),
+    ["view.search", "help.docs", "help.about"],
+  );
 });
