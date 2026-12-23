@@ -53,6 +53,7 @@ export function panelRows({
   start,
   limit,
   grouped,
+  ordered,
   guide,
 }: {
   items: readonly SearchItem[];
@@ -68,6 +69,8 @@ export function panelRows({
   limit?: number;
   /** The headings stay in the order the items first name them. */
   grouped?: boolean;
+  /** So they do with nothing typed: a menu at the cursor or on a line lists as its items do. */
+  ordered?: boolean;
   /** The last row of what is typed: it looks for it in the guide. */
   guide?: SearchItem;
 }): PanelRow[] {
@@ -101,8 +104,8 @@ export function panelRows({
   const first = new Map<string, number>();
   for (const group of [...(grouped ? items.map((it) => it.group) : []), ...list.map((r) => r.group)])
     if (!first.has(group)) first.set(group, first.size);
-  const place = (group: string) =>
-    (grouped ? 0 : found ? Number(AFTER.includes(group)) : (PLACE[group] ?? 1)) * 1e6 + first.get(group)!;
+  const rank = (group: string) => (found ? Number(AFTER.includes(group)) : ordered ? 0 : (PLACE[group] ?? 1));
+  const place = (group: string) => (grouped ? 0 : rank(group)) * 1e6 + first.get(group)!;
   list.sort((a, b) => place(a.group) - place(b.group));
   if (!grouped) list = [...list, ...after];
   if (!found) return list;

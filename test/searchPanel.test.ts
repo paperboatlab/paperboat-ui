@@ -94,6 +94,15 @@ test("one heading shown with nothing typed: its rows only", () => {
   ]);
 });
 
+test("a menu at the cursor or on a line: nothing typed, the headings as its items name them", () => {
+  assert.deepEqual(lines(panelRows({ items: items.slice(0, 4), ordered: true })), [
+    "Help/docs",
+    "Files/model.psf",
+    "Blocks/Sum",
+    "Commands/run",
+  ]);
+});
+
 test("grouped: the headings stay as the items name them, and rows added after stay after", () => {
   const rows = panelRows({
     items,

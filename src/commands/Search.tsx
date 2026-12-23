@@ -193,6 +193,7 @@ export function Search({
         start,
         limit,
         grouped,
+        ordered: floats,
         guide: guide && {
           id: "search.guide",
           label: `Look for “${query.trim()}” in the guide`,
@@ -202,7 +203,7 @@ export function Search({
           run: () => guide(query.trim()),
         },
       }),
-    [index, typed, inScope, query, scope, only, extra, start, limit, grouped, guide],
+    [index, typed, inScope, query, scope, only, extra, start, limit, grouped, floats, guide],
   );
   const selected = rows[sel]?.it;
   const preview = footer?.(selected);
