@@ -94,7 +94,7 @@ export class Results {
     if (pbr.opens !== "kind") return;
     const section = pbr.manifest.results;
     const results = isTable(section) ? section : {};
-    this.#unknownKeys(results);
+    unknownResultsKeys(results, this.unknown);
     for (const p of pbr.parts)
       if (p.listed && !(RESULTS_ROLES as readonly string[]).includes(p.role ?? "")) this.unknown.push(`part ${p.path}`);
     const d = describeResults(results, this.unknown);
@@ -224,18 +224,19 @@ export class Results {
       }
     }
   }
+}
 
-  #unknownKeys(results: TomlTable) {
-    const layout = RESULTS_LAYOUT;
-    for (const k of Object.keys(results)) if (!layout.keys?.includes(k)) this.unknown.push(`key results.${k}`);
-    if (isTable(results.run))
-      for (const k of Object.keys(results.run))
-        if (!layout.sub?.run.keys?.includes(k)) this.unknown.push(`key results.run.${k}`);
-    for (const name of ["table", "signal", "view"] as const)
-      for (const [i, e] of tables(results[name]).entries())
-        for (const k of Object.keys(e))
-          if (!layout.sub?.[name].keys?.includes(k)) this.unknown.push(`key results.${name}[${i}].${k}`);
-  }
+/** The keys of a `[results]` section a results 1.0 reader doesn't know, into `unknown`. */
+export function unknownResultsKeys(results: TomlTable, unknown: string[]) {
+  const layout = RESULTS_LAYOUT;
+  for (const k of Object.keys(results)) if (!layout.keys?.includes(k)) unknown.push(`key results.${k}`);
+  if (isTable(results.run))
+    for (const k of Object.keys(results.run))
+      if (!layout.sub?.run.keys?.includes(k)) unknown.push(`key results.run.${k}`);
+  for (const name of ["table", "signal", "view"] as const)
+    for (const [i, e] of tables(results[name]).entries())
+      for (const k of Object.keys(e))
+        if (!layout.sub?.[name].keys?.includes(k)) unknown.push(`key results.${name}[${i}].${k}`);
 }
 
 /** The tables, signals and views a `[results]` section describes, the defaults filled in; what a results 1.0 reader
