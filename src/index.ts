@@ -206,6 +206,16 @@ export {
 } from "./offers/ExampleOffer.tsx";
 export { OfferAdds, PackageOffer, type OfferRow } from "./offers/PackageOffer.tsx";
 export { fuzzy } from "./commands/fuzzy.ts";
+export {
+  indexRows,
+  markedInName,
+  searchRows,
+  type SearchFound,
+  type SearchHit,
+  type SearchIndex,
+  type SearchRow,
+  type SearchStep,
+} from "./commands/searchEngine.ts";
 export { formatBytes, formatNumber, minus, MINUS } from "./values/format.ts";
 export { rank } from "./commands/rank.ts";
 export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from "./settings/toml.ts";
