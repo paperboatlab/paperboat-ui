@@ -115,6 +115,7 @@ async function mount(
   file: string,
   value: string,
   states: InstanceType<typeof DocStates>,
+  onChange?: (t: string) => void,
 ) {
   let view: View | null = null;
   await act(async () =>
@@ -124,6 +125,7 @@ async function mount(
         path: file,
         states,
         value,
+        onChange,
         language: kit.plaintext,
         settings: kit.DEFAULT_EDITOR_SETTINGS,
         appTheme: "light",
@@ -187,6 +189,43 @@ test("changed on disk while shown: reloadText makes the same step in place, with
   assert.equal(v.state.selection.main.head, 6, "only the changed part is replaced, so the caret stays");
   kit.undo(v);
   assert.equal(v.state.doc.toString(), "a\nb\nc\n");
+  await act(async () => root.unmount());
+});
+
+// paperboat-ui#488: the document ends every line with "\n"; what the app is handed ends them as the file does
+test("a file's line endings: kept through typing, a tab shown again, and a change on disk", async () => {
+  const states = new kit.DocStates();
+  const root = createRoot(document.getElementById("r")!);
+  let saved = "";
+  const onChange = (t: string) => {
+    saved = t;
+  };
+  let v = await mount(root, "a.jl", "x = 1\r\ny = 2\r\n", states, onChange);
+  type(v, 5, "0");
+  assert.equal(saved, "x = 10\r\ny = 2\r\n");
+  type(v, v.state.doc.length, "z = 3\n");
+  assert.equal(saved, "x = 10\r\ny = 2\r\nz = 3\r\n", "a new line takes the file's endings");
+  v = await mount(root, "b.jl", "", states);
+  v = await mount(root, "a.jl", saved, states, onChange);
+  assert.equal(kit.undoDepth(v.state), 2, "the two typings: no step for a change from elsewhere");
+  type(v, 0, "#");
+  assert.equal(saved, "#x = 10\r\ny = 2\r\nz = 3\r\n");
+
+  assert.equal(kit.reloadText(v, saved), false, "the same text: nothing to do");
+  const steps = kit.undoDepth(v.state);
+  assert.equal(kit.reloadText(v, "#x = 10\ny = 2\nz = 3\n"), true, "the endings alone changed");
+  assert.equal(kit.undoDepth(v.state), steps, "nothing to see, so nothing for Ctrl Z");
+  type(v, 0, "#");
+  assert.equal(saved, "##x = 10\ny = 2\nz = 3\n");
+
+  // another program wrote CR LF and a line more while the file was away
+  v = await mount(root, "b.jl", "", states);
+  v = await mount(root, "a.jl", "##x = 10\r\ny = 2\r\nz = 3\r\nw = 4\r\n", states, onChange);
+  type(v, 0, "%");
+  assert.equal(saved, "%##x = 10\r\ny = 2\r\nz = 3\r\nw = 4\r\n");
+  kit.undo(v);
+  kit.undo(v);
+  assert.equal(saved, "##x = 10\ny = 2\nz = 3\n", "Ctrl Z goes back to what was there, endings too");
   await act(async () => root.unmount());
 });
 
