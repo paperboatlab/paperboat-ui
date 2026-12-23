@@ -1,5 +1,5 @@
 // Ranked search for a list (paperboat-ui#171): Articula's component library and quick add, Simplicial's block
-// library. Where `fuzzy` (the floating search) finds letters in order and marks them, this finds the query whole:
+// library. It finds the query whole:
 // best when an item's name is it, then starts with it, then has a word starting with it, then contains it; after
 // those, items whose other fields contain it, the earlier field first. Case and the query's outer spaces don't count.
 

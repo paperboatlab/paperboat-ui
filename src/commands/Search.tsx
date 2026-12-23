@@ -1,7 +1,7 @@
 // The floating search (REBRAND "Floating search"): one component for command search (Ctrl+K, top
 // centre, over everything) and its scopes. A field, scopes as a segmented choice (Tab steps), grouped
-// results with fuzzy matching (matched letters in the accent text), the selected row tinted, and a
-// fixed key footer. Unavailable commands stay, greyed, with why. Esc closes; focus returns. Given `at`, it is
+// results from the one search (searchList.ts; matched letters in the accent text), the selected row tinted, and a
+// fixed key footer. Unavailable commands stay where they fit, greyed, with why. Esc closes; focus returns. Given `at`, it is
 // quick add: the same search floating at the cursor (no scrim), its Enter saying what it does (`action`). Given
 // `line`, it opens on a line of text (an editor's "/" menu): under the line, its field touching it and the list
 // growing down; or, with no room below, above it, the field at the bottom touching the line and the list over it,
@@ -20,7 +20,8 @@ import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
-import { byMatch, fuzzy } from "./fuzzy.ts";
+import { fold } from "./searchEngine.ts";
+import { findItems, indexItems, itemWords, marksIn } from "./searchList.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { pageZoom } from "../theme/scale.ts";
@@ -29,6 +30,9 @@ import type { IconName } from "../icons/iconSet.ts";
 export type SearchItem = {
   id: string;
   label: string;
+  /** Other words it is found by, and one sentence that says what it does (the kit's commands have theirs by id). */
+  alias?: readonly string[];
+  description?: string;
   group: string;
   /** Drawn before the group's name in its head: a guide's mark (the reader's search across guides). */
   groupGlyph?: ReactNode;
@@ -141,20 +145,23 @@ export function Search({
   const floating = useRef<HTMLElement>(null);
   useModal(floats ? floating : box);
 
+  const inScope = useMemo(
+    () => items.filter((it) => !scope || scope === scopes[0] || it.scope === scope),
+    [items, scope, scopes[0]],
+  );
+  // the index is made when something is typed, and again only when what it reads changes: a parent may make the same
+  // items anew at any render
+  const words = useMemo(() => itemWords(inScope), [inScope]);
+  const typed = !!fold(query);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `words` is what the index reads of `inScope`
+  const index = useMemo(() => (typed ? indexItems(inScope) : undefined), [words, typed]);
+
   const results = useMemo(() => {
-    const inScope = items.filter((it) => !scope || scope === scopes[0] || it.scope === scope);
-    const hits = inScope.flatMap((it, order) => {
-      const m = fuzzy(query, it.label);
-      return m ? [{ it, at: m.at, score: m.score + (it.disabled ? 100 : 0), order }] : [];
-    });
-    if (query) hits.sort(byMatch);
-    const more = (extra?.(query, scope) ?? []).map((it, order) => ({
-      it,
-      at: grouped ? (fuzzy(query, it.label)?.at ?? []) : ([] as number[]),
-      score: 0,
-      order,
-    }));
-    const all = [...(limit === undefined ? hits : hits.slice(0, limit)), ...more];
+    const hits = index
+      ? findItems(index, inScope, query, limit)
+      : inScope.slice(0, limit).map((it) => ({ it, at: [] as number[] }));
+    const more = (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] }));
+    const all = [...hits, ...more];
     if (!grouped) return all;
     const first = new Map<string, number>();
     for (const it of [...inScope, ...more.map((m) => m.it)]) if (!first.has(it.group)) first.set(it.group, first.size);
@@ -162,7 +169,7 @@ export function Search({
       .map((r, n) => ({ r, n }))
       .sort((a, b) => first.get(a.r.it.group)! - first.get(b.r.it.group)! || a.n - b.n)
       .map(({ r }) => r);
-  }, [items, query, scope, scopes, extra, limit, grouped]);
+  }, [index, inScope, query, scope, extra, limit, grouped]);
   const preview = footer?.(results[sel]?.it);
 
   const run = (n: number) => {

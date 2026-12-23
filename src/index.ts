@@ -206,7 +206,6 @@ export {
   type ExampleOfferStep,
 } from "./offers/ExampleOffer.tsx";
 export { OfferAdds, PackageOffer, type OfferRow } from "./offers/PackageOffer.tsx";
-export { fuzzy } from "./commands/fuzzy.ts";
 export {
   indexRows,
   markedInName,

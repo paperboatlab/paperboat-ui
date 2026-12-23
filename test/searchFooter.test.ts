@@ -90,10 +90,15 @@ test("nothing to say, no line: no footer, an empty answer, or no result", async 
 });
 
 test("limit: only the best rows", async () => {
-  const { root, el, type } = await open({ limit: 2 });
+  const many = ["Resistor", "Capacitor", "ResistorArray", "ResistorLadder"].map((label) => ({
+    ...items[0],
+    id: label,
+    label,
+  }));
+  const { root, el, type } = await open({ limit: 2, items: many });
   const rows = () => [...el.querySelectorAll(".search-row")].map((r) => r.id.replace("pb-search-", ""));
   assert.deepEqual(rows(), ["Resistor", "Capacitor"], "unsearched: the first two");
-  await type("or");
-  assert.equal(rows().length, 2);
+  await type("res");
+  assert.deepEqual(rows(), ["Resistor", "ResistorArray"], "typed: the best two of three");
   await act(async () => root.unmount());
 });
