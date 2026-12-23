@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { dismissOnEscape, dismissOnPress, layerAt, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
+import { topModal } from "./modal.ts";
 
 const layers: DismissLayer[] = [];
 let listening = false;
@@ -52,7 +53,9 @@ export function useDismiss(
     counted.current = counts;
   });
 
-  useEffect(() => {
+  // A layout effect, so the stack changes as the page does. A passive one runs some time later when a window is closed or
+  // opened from awaited work: the one that had gone still took the next Escape (paperboat#788).
+  useLayoutEffect(() => {
     if (!enabled || typeof document === "undefined") return;
     const within = (element: { current: HTMLElement | null }) => (target: EventTarget | null) =>
       !!target && target instanceof Node && !!element.current?.contains(target);
@@ -87,8 +90,9 @@ const firstKey = (root: HTMLElement) =>
 /**
  * Focus for a window floating over the page: on open, its first button (the primary
  * `button.primary` before the rest) when `root` is given, unless the window already put focus inside
- * itself (an input it selects), or the element `first` (a selector) names; on close, back to what had focus when it opened. The opener is
- * read while rendering, before the window's own effects move focus.
+ * itself (an input it selects), or the element `first` (a selector) names; on close, back to what had focus when it opened,
+ * and if that has gone, to the dialog still open below. The opener is read while rendering, before the window's own effects
+ * move focus.
  */
 export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: string) {
   const opener = useRef<{ root?: RefObject<HTMLElement | null>; el: HTMLElement | null } | null>(null);
@@ -108,6 +112,10 @@ export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: str
     const before = opener.current?.el;
     return () => {
       if (before?.isConnected) before.focus?.();
+      // the opener gone as well (a menu's row, a key the work took away): the dialog below takes the focus
+      const below = topModal();
+      const at = document.activeElement;
+      if (below && (!at || at === document.body)) firstKey(below)?.focus();
     };
   }, [root, first]);
 }
