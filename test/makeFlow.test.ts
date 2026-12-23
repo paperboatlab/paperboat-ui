@@ -293,6 +293,35 @@ test("the flow: what takes each file, then made into the folder chosen last time
   await d.done();
 });
 
+test("a file the server saved under another name is the one the toast names; no Launcher, no Show in Packages", async () => {
+  const s = stand();
+  const { openPackages: _, ...calls } = s.calls;
+  const d = await mount({
+    paths: ["Valve.mo"],
+    root: "/w",
+    hub: "Pump study",
+    installWhy: "Only the host can install it.",
+    calls: { ...calls, pack: async () => ({ line: "packed", file: "mytools-0.1.0-2.pbpkg" }) },
+    show: s.show,
+    pickFolder: async () => ".",
+    folderKey: "app.make.folder",
+    onClose: () => {},
+  });
+  await d.type("mytools");
+  await d.click(d.key("Make package")!);
+  await sleep(20);
+  const made = s.toasts.at(-1)! as Toast & { actions: { label: string; run: () => void }[] };
+  assert.deepEqual(
+    made.actions.map((a) => a.label),
+    ["Save as .pbpkg…"],
+  );
+  assert.ok(!s.said.some((l) => l.startsWith("install")), "nothing is installed");
+  await act(async () => made.actions[0].run());
+  await sleep(20);
+  assert.equal(s.toasts.at(-1)!.title, "Saved mytools-0.1.0-2.pbpkg");
+  await d.done();
+});
+
 test("the flow in a hub: its packages/ first, no folder; a refusal is make's words and the dialog stays", async () => {
   localStorage.clear();
   const s = stand(true);
