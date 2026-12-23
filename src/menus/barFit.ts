@@ -19,7 +19,7 @@
 // the bar's width or its content changes, the bar is laid out at each step in turn and keeps the first that fits.
 import { useCallback, useEffect, useRef } from "react";
 import { describe } from "../commands/keys.ts";
-import { tips } from "./tips.ts";
+import { ROOT, tips } from "./tips.ts";
 
 /** The kit's steps, after an app's folds. */
 export const BAR_FITS = ["icons", "bare"] as const;
@@ -247,10 +247,13 @@ export function useBarFit({ least }: { least?: number } = {}): (bar: HTMLElement
 }
 
 /** The tooltips of a bar showing icons only, or of its parts folded: its icon-only keys and those whose title is kept
- *  aside (tips.ts). */
+ *  aside (tips.ts). A part of the bar with tooltips of its own (`tipsRef`) keeps them. */
 const barTips = (bar: HTMLElement) =>
   tips(bar, KEYS, (el) =>
-    folded(bar, el) && el.getAttribute("aria-expanded") !== "true" && (el.hasAttribute(STASH) || iconOnly(el))
+    folded(bar, el) &&
+    el.closest(`[${ROOT}]`) === bar &&
+    el.getAttribute("aria-expanded") !== "true" &&
+    (el.hasAttribute(STASH) || iconOnly(el))
       ? tipOf(el)
       : null,
   );

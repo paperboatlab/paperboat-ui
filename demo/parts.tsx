@@ -7,6 +7,7 @@ import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { MessageList } from "../src/feedback/Messages.tsx";
 import { DebugDock, Dock } from "../src/runtimes/Dock.tsx";
 import { Key } from "../src/controls/Key.tsx";
+import { Icon } from "../src/icons/Icon.tsx";
 import { MenuKey, type MenuEntry } from "../src/menus/Menu.tsx";
 import { Search, type SearchItem } from "../src/commands/Search.tsx";
 import { Notch, NotchChip, NotchError, NotchRider, NotchSep, NotchTime, useTicker } from "../src/runtimes/Notch.tsx";
@@ -323,6 +324,13 @@ function DemoSettings({ theme, onClose }: { theme: Theme; onClose: () => void })
   );
 }
 
+const OUTDATED = {
+  background: "var(--outdated-bg)",
+  color: "var(--outdated-ink)",
+  boxShadow: "none",
+  fontFamily: "var(--font-mono)",
+};
+
 function Parts() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
   useTheme(theme);
@@ -383,6 +391,15 @@ function Parts() {
           ]}
           groupTitles={{ theme: "Theme" }}
         />
+        {/* an app's own pair in the workspace well's shape, its second part in the outdated roles (the Launcher's) */}
+        <span className="well-pair" style={{ marginLeft: "auto" }}>
+          <button type="button" className="well-part">
+            release
+          </button>
+          <button type="button" className="well-part" style={OUTDATED}>
+            0.12.1 <Icon name="refresh" size={14} />
+          </button>
+        </span>
       </header>
       <div className="panel">
         {settingsOpen && <DemoSettings theme={theme} onClose={() => setSettingsOpen(false)} />}

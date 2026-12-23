@@ -527,3 +527,31 @@ test("theme scope classes: .theme-light and .theme-dark set every token the them
     );
   }
 });
+
+test("the outdated roles: one value each per theme, and the ink reads at 4.5:1 on both fills", () => {
+  const t = css("tokens.css");
+  // each block that sets them, in the order tokens.css writes: light, dark, the system's dark, .theme-light, .theme-dark
+  const sets = [...t.matchAll(/--outdated-bg: (#\w{6});\s*--outdated-ink: (#\w{6});\s*--outdated-hover: (#\w{6});/g)];
+  assert.equal(sets.length, 5, "the two themes, the system's dark and the two scopes");
+  const [light, dark, system, themeLight, themeDark] = sets.map((m) => m.slice(1));
+  assert.deepEqual(system, dark);
+  assert.deepEqual(themeLight, light);
+  assert.deepEqual(themeDark, dark);
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+    const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  };
+  for (const [theme, [bg, ink, hover]] of [
+    ["light", light],
+    ["dark", dark],
+  ] as const)
+    for (const [name, ground] of [
+      ["fill", bg],
+      ["hover", hover],
+    ] as const) {
+      const [a, b] = [lum(ink), lum(ground)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      assert.ok(ratio >= 4.5, `${theme}: the ink on the ${name} reads at ${ratio.toFixed(2)}:1`);
+    }
+});
