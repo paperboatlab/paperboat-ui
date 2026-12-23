@@ -279,3 +279,29 @@ test("the lightbox is modal as a dialog is: the app's keys wait while a picture 
   await act(async () => root.render(null));
   assert.equal(dialogOpen(), false);
 });
+
+test("Esc is the canvas's only when it has something to do with it: else it goes on to the page", async () => {
+  let said: boolean | undefined = true;
+  let asked = 0;
+  const reached: boolean[] = [];
+  const page = (e: Event) => reached.push(e.defaultPrevented);
+  function App() {
+    kit.useCanvasHotkeys({
+      onEscape: () => {
+        asked++;
+        return said;
+      },
+    });
+    return null;
+  }
+  await act(async () => root.render(h(App)));
+  dom.window.addEventListener("keydown", page);
+  for (const answer of [true, false, undefined]) {
+    said = answer;
+    press({ key: "Escape" }, document.body);
+  }
+  dom.window.removeEventListener("keydown", page);
+  await act(async () => root.render(null));
+  assert.equal(asked, 3);
+  assert.deepEqual(reached, [true, false, true], "one that says nothing takes it, as before");
+});

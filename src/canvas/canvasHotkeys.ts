@@ -20,7 +20,9 @@ export interface CanvasHotkeyHandlers {
   onComment?: () => void;
   onBypass?: () => void;
   onSelectAll?: () => void;
-  onEscape?: () => void;
+  /** Esc on the canvas. Return false when there is nothing for it to do (no selection to clear, nothing open): the key
+   *  then goes on to the page's own, a run's Stop say. */
+  onEscape?: () => boolean | void;
   onHelp?: () => void;
 }
 
@@ -61,8 +63,7 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
       // its first: it folds, and the next Esc comes here
       if (e.key === "Escape") {
         if (panelOverlayOpen()) return;
-        e.preventDefault();
-        h.onEscape?.();
+        if (h.onEscape?.() !== false) e.preventDefault();
         return;
       }
 
