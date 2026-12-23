@@ -245,7 +245,10 @@ export function ResultsPlot({
   };
   // x–y and fft take every sample, of a long table the service holds too; so does a difference it can't give, when a
   // compared file isn't read from where the first is.
-  const oneService = files.every((f) => isRemote(f.results) && isRemote(main) && f.results.where === main.where);
+  const oneService =
+    isRemote(main) &&
+    main.serves("difference") &&
+    files.every((f) => isRemote(f.results) && f.results.where === main.where);
   const whole = view.mode !== "time" || (diff && !oneService);
   useEffect(() => {
     let live = true;
