@@ -47,6 +47,7 @@ export function About({
   info,
   repo,
   credits = [],
+  kit,
   onCheckUpdates,
   onClose,
 }: {
@@ -62,6 +63,8 @@ export function About({
   repo: string;
   /** Its own libraries and runtimes; the kit's and the fonts follow. */
   credits?: Credit[];
+  /** The kit's libraries this app's build ships (of KIT_CREDITS); left out, all of them. */
+  kit?: Credit[];
   /** The app's own check; without it, the key opens the releases page. */
   onCheckUpdates?: () => void;
   onClose: () => void;
@@ -110,13 +113,15 @@ export function About({
         </div>
       </div>
       <div className="about-made">
-        <b>Made by the Paperboat Lab contributors</b> · free software under{" "}
+        <b>
+          Made by the Paperboat Lab{" "}
+          <a href={`${url}/graphs/contributors`} target="_blank" rel="noreferrer">
+            contributors
+          </a>
+        </b>{" "}
+        · free software under{" "}
         <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noreferrer">
           GPL-3.0-only
-        </a>{" "}
-        ·{" "}
-        <a href={`${url}/graphs/contributors`} target="_blank" rel="noreferrer">
-          contributors
         </a>{" "}
         ·{" "}
         <a href="https://paperboatlab.github.io" target="_blank" rel="noreferrer">
@@ -128,7 +133,7 @@ export function About({
         </a>
       </div>
       <div>
-        <Credits title="Built on" rows={builtOn(credits)} />
+        <Credits title="Built on" rows={builtOn(credits, kit)} />
         <Credits title="Fonts and icons" rows={FONT_CREDITS} />
       </div>
       <div className="about-foot">
