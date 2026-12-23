@@ -280,11 +280,13 @@ const readBody = async (req) => {
 /** The relay of this server's pages' `.pbr` requests (`/__paperboat/pbr/…`) to the pbr service, on the open folder or
  *  hub and no other: the page's `root` is replaced by it, `roots` is refused, and of the kept runs only `spool`'s are
  *  reached (none without it). `folder`: the open folder, or a function answering it (none: every route answers 404);
- *  `write`: whether it may be written (an example may not). Call it first in the server's request handler: it answers
- *  true when the request is its own. */
+ *  `write`: whether it may be written (an example may not). `person`: in a shared hub, the name of the guest a request
+ *  is from, when the server's own sign-in check says it came through the share gateway, else undefined: an edit's mark
+ *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. Call it first in the
+ *  server's request handler: it answers true when the request is its own. */
 export function pbrRelay(
   server,
-  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, env = process.env },
+  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, env = process.env },
 ) {
   const sock = socket ?? path.join(runtimeDir(env), "pbr.sock");
   const current = () => ({
@@ -375,6 +377,8 @@ export function pbrRelay(
 
     const headers = {};
     for (const h of PBR_FORWARD) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
+    const guest = person?.(req);
+    if (guest) headers["x-paperboat-person-name"] = encodeURIComponent(guest);
     if (checked.body) headers["content-length"] = checked.body.length;
     const search = query.toString();
     const up = http.request(
