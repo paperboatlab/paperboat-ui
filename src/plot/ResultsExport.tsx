@@ -13,6 +13,7 @@ import { type MatParameter, type MatSignal, dsresResults, resultsMat } from "../
 import { resultsSubset } from "../results/resultsExport.ts";
 import { figureSvg, SVG_INKS, type SvgFigure, type SvgInks } from "../results/svg.ts";
 import { isLive } from "../results/resultsLive.ts";
+import { isRemote } from "../results/resultsRemote.ts";
 import { readDouble } from "../pbr/numbers.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { usePickSave } from "../workspace/Workspace.tsx";
@@ -166,7 +167,7 @@ export function useResultsExport(
     );
   };
   const pbr = (all: boolean) => {
-    if (!r || isLive(r)) return;
+    if (!r || isLive(r) || isRemote(r)) return;
     const range = all ? null : src.visible();
     const signals = [...new Set(shownOf(src.drawn()).map((d) => d.trace.signal.id))];
     return saveAs(
@@ -243,6 +244,11 @@ export function useResultsExport(
 
   const nothing = !r || !shownOf(src.drawn()).length;
   const live = !!r && isLive(r);
+  // a file the service holds isn't here to cut a subset from, and thinned traces aren't every sample
+  const held = !!r && isRemote(r);
+  const thinned = src.drawn().some((d) => d.trace.thinned);
+  const why = live ? "while it runs" : held ? "not for this file yet" : undefined;
+  const samplesWhy = thinned ? "not for a file this large yet" : undefined;
   const timeMode = src.visible() !== null;
   const items: MenuEntry[] = [
     { group: "Export" },
@@ -250,20 +256,32 @@ export function useResultsExport(
       id: "export-results",
       label: "Results (.pbr), visible range…",
       meta: "the shown signals",
-      disabled: nothing || live || !timeMode,
-      why: live ? "while it runs" : undefined,
+      disabled: nothing || live || held || !timeMode,
+      why,
       run: () => void pbr(false),
     },
     {
       id: "export-results-all",
       label: "Results (.pbr), all…",
-      disabled: nothing || live,
-      why: live ? "while it runs" : undefined,
+      disabled: nothing || live || held,
+      why,
       run: () => void pbr(true),
     },
-    { id: "export-csv", label: "CSV, visible range", disabled: nothing || !timeMode, run: () => void csv(false) },
-    { id: "export-csv-all", label: "CSV, all", disabled: nothing, run: () => void csv(true) },
-    { id: "export-mat", label: "MAT…", disabled: nothing, run: () => void mat() },
+    {
+      id: "export-csv",
+      label: "CSV, visible range",
+      disabled: nothing || thinned || !timeMode,
+      why: samplesWhy,
+      run: () => void csv(false),
+    },
+    {
+      id: "export-csv-all",
+      label: "CSV, all",
+      disabled: nothing || thinned,
+      why: samplesWhy,
+      run: () => void csv(true),
+    },
+    { id: "export-mat", label: "MAT…", disabled: nothing || thinned, why: samplesWhy, run: () => void mat() },
     { id: "export-png", label: "Picture, PNG", disabled: nothing, run: () => void pngFile() },
     { id: "export-svg", label: "Picture, SVG", disabled: nothing, run: () => void svgFile() },
     { id: "copy-picture", label: "Copy picture", shortcut: "Ctrl Shift C", disabled: nothing, run: copyPicture },

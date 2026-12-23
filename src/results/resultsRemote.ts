@@ -348,6 +348,9 @@ export class RemoteResults {
   }
 }
 
+/** Whether a plot's input is a file the service holds. */
+export const isRemote = (r: unknown): r is RemoteResults => r instanceof RemoteResults;
+
 /** Blocks of one column, end to end. */
 function join(type: SignalType, parts: readonly ResultsColumn[]): ResultsColumn {
   const n = parts.reduce((sum, p) => sum + p.values.length, 0);
