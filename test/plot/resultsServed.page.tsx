@@ -1,0 +1,87 @@
+// The page resultsServedBrowser.test.ts drives: ResultsPlot over a results file the pbr service holds, the service a
+// fake one in the page. window.served says what it was asked, what was saved and what Import opened.
+import { createRoot } from "react-dom/client";
+import "../../src/tokens.css";
+import "../../src/ui.css";
+import { pbrClient, type PbrEventSource } from "../../src/pbr/client.ts";
+import { writeFrame } from "../../src/pbr/frames.ts";
+import { ResultsPlot } from "../../src/plot/ResultsPlot.tsx";
+import { openResults } from "../../src/results/resultsRemote.ts";
+
+type Asked = { method: string; route: string; query: Record<string, string>; body?: string };
+const served = {
+  asked: [] as Asked[],
+  saved: [] as { path: string; text: string }[],
+  imported: [] as { path: string | null; where: string }[],
+  errors: [] as string[],
+};
+(window as unknown as { served: typeof served }).served = served;
+window.addEventListener("error", (e) => served.errors.push(String(e.message)));
+(window as { paperboatShell?: unknown }).paperboatShell = {
+  pickSave: async (name?: string) => `/home/demo/${name}`,
+  pickFile: async () => null,
+  pickFolder: async () => null,
+  reveal: () => {},
+};
+
+const N = 101;
+const T = Float64Array.from({ length: N }, (_, i) => i / 100);
+/** The files of its folder: the one shown, and one already there under the name an import of motor.csv would take. */
+const files = new Set(["runs/step.pbr", "runs/motor.pbr"]);
+
+const client = pbrClient({
+  base: "http://pbr.test/pbr/0",
+  eventSource: () => ({ addEventListener() {}, close() {}, onerror: null }) as unknown as PbrEventSource,
+  fetch: (async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const route = url.pathname.replace("/pbr/0/", "");
+    const query = Object.fromEntries(url.searchParams);
+    const body = init?.body instanceof Blob ? await init.body.text() : undefined;
+    served.asked.push({ method: init?.method ?? "GET", route, query, body });
+    const missing = () => Response.json({ error: { code: "missing", message: "no such file" } }, { status: 404 });
+    if (route === "head") return files.has(query.path!) ? Response.json({ path: query.path }) : missing();
+    if (route === "import") {
+      files.add(query.target!);
+      return Response.json({ path: query.target });
+    }
+    if (route === "manifest")
+      return Response.json({
+        kind: "results",
+        kind_version: "1.0",
+        title: "Step",
+        results: {
+          table: [{ id: "main" }],
+          signal: [{ id: "x", table: "main", name: "Speed", unit: "rad/s" }],
+        },
+      });
+    if (route === "state") return Response.json({ state: "complete", stale: "none" });
+    if (route === "results/signals") return Response.json({ tables: [{ id: "main", rows: N, first: 0, last: 1 }] });
+    if (route === "results/rows")
+      return new Response(
+        writeFrame([
+          { id: "t", type: "f64", values: T },
+          { id: "x", type: "f64", values: Float64Array.from(T, (t) => Math.sin(6 * t)) },
+        ]) as BodyInit,
+      );
+    if (route === "results/records") return Response.json({ part: query.part, rows: [], next: null });
+    if (route === "export")
+      return new Response(`the service's ${query.as}`, {
+        headers: { "Content-Disposition": `attachment; filename="step.${query.as}"` },
+      });
+    return missing();
+  }) as typeof fetch,
+});
+
+void openResults("runs/step.pbr", { client }).then((results) =>
+  createRoot(document.getElementById("root")!).render(
+    <div id="plot" style={{ width: 900, height: 500, display: "flex" }}>
+      <ResultsPlot
+        results={[results]}
+        save={async (path, data) => {
+          served.saved.push({ path, text: await data.text() });
+        }}
+        onImport={(r, path) => served.imported.push({ path, where: "where" in r ? String(r.where) : "" })}
+      />
+    </div>,
+  ),
+);

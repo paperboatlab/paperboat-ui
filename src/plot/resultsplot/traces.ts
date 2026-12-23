@@ -4,11 +4,17 @@
 // per element. Numbers, integers and booleans plot; text does not. Each trace keeps its samples whole and a `MinMax`
 // to thin them for the screen. A live source's traces are its growing columns, made current by `refresh`.
 
-/** What a plot draws: a results file as read, or a live source with its shape. */
-export type ResultsInput = Results | LiveResults;
+/** What a plot draws: a results file as read or as the service holds it, or a live source with its shape. */
+export type ResultsInput = Results | LiveResults | RemoteResults;
 import { isLive, type LiveResults } from "../../results/resultsLive.ts";
 import type { Results, ResultsColumn, ResultsSignal } from "../../results/resultsRead.ts";
+import { isRemote, type RemoteResults } from "../../results/resultsRemote.ts";
 import { MinMax, upperBound } from "../core/thin.ts";
+import { type Origin, OVERVIEW, Thinned } from "./thinned.ts";
+
+/** A table of a file the service holds with more rows than this is drawn from the service's thinned columns; a shorter
+ * one is read whole, as a file is, so its gaps and every sample show. */
+export const THIN_OVER = 200_000;
 
 /** How a trace is drawn between its samples. */
 export type TraceStyle = "linear" | "hold" | "none";
@@ -30,6 +36,10 @@ export type Trace = {
   /** The table it comes from: its time base. */
   table: string;
   minmax: MinMax;
+  /** Its samples are the service's thinned ones, not every sample. */
+  thinned?: boolean;
+  /** A thinned trace's values as the service has them, at the times its readouts ask for. */
+  exact?: Map<number, number | null>;
 };
 
 /** The types a trace can plot. */
@@ -96,29 +106,60 @@ export function timeSpan(traces: readonly Trace[]): [number, number] | null {
   return a <= b ? [a, b] : null;
 }
 
+/** Where a long table's thinned traces are asked for again: together, of its file. */
+const originOf = (r: RemoteResults, table: string): Origin => ({
+  group: table,
+  span: () => r.span(table),
+  thin: async (traces, q) => {
+    const columns = await r.thin(table, { columns: traces.map((t) => t.column), ...q });
+    return traces.map((t) => columns[t.column]!);
+  },
+});
+
 /** A file's traces, read on demand and kept: each table read once (the first time a signal on it is asked for), each
- * column's pyramid built once. What a plot holds for each file it shows. */
+ * column's pyramid built once. What a plot holds for each file it shows. A long table of a file the service holds is
+ * not read: its traces are thinned by the service, made fine over what is shown (`look`). */
 export class TraceSource {
   readonly results: ResultsInput;
   readonly file: number;
+  readonly #thinOver: number;
+  readonly #thinned = new Thinned(async (x, traces) => {
+    const values = await (this.results as RemoteResults).at(x, { columns: traces.map((t) => t.column) });
+    return traces.map((t) => values[t.column]);
+  });
   readonly #tables = new Map<string, Promise<Record<string, ResultsColumn>>>();
   readonly #traces = new Map<string, Trace[]>();
   /** Each live trace's table rewrites (`replace`) as it last read them. */
   readonly #writes = new WeakMap<Trace, number>();
 
-  constructor(results: ResultsInput, file = 0) {
+  constructor(results: ResultsInput, file = 0, thinOver = THIN_OVER) {
     this.results = results;
     this.file = file;
+    this.#thinOver = thinOver;
   }
 
-  /** The traces of these signals (those the file has and that plot), in the order asked. */
-  async traces(ids: readonly string[]): Promise<Trace[]> {
+  /** The traces of these signals (those the file has and that plot), in the order asked. `whole` reads every sample
+   * of a long table too, for what thinned ones can't give: x–y, fft and a difference. */
+  async traces(ids: readonly string[], whole = false): Promise<Trace[]> {
     const out: Trace[] = [];
     for (const id of ids) {
       const s = this.results.signal(id);
       if (!s || !plots(s)) continue;
-      let mine = this.#traces.get(id);
       const r = this.results;
+      const thin = !whole && isRemote(r) && (r.table(s.table)?.rows ?? 0) > this.#thinOver;
+      const key = thin ? `~${id}` : id;
+      let mine = this.#traces.get(key);
+      if (!mine && thin) {
+        const table = r.table(s.table)!;
+        const overview = await r.thin(table.id, { columns: s.columns, buckets: OVERVIEW });
+        mine = s.columns.map((column) => {
+          const { t, v } = overview[column]!;
+          const tr = { ...this.#trace(s, column, table, new MinMax(t, v)), thinned: true };
+          this.#thinned.add(tr, { t, v }, originOf(r, table.id));
+          return tr;
+        });
+        this.#traces.set(key, mine);
+      }
       if (!mine && isLive(r)) {
         const table = r.table(s.table);
         if (!table) continue;
@@ -129,7 +170,7 @@ export class TraceSource {
           this.#writes.set(tr, col.writes);
           return [tr];
         });
-        this.#traces.set(id, mine);
+        this.#traces.set(key, mine);
       }
       if (!mine) {
         const table = this.results.table(s.table);
@@ -139,11 +180,22 @@ export class TraceSource {
         const c = await cols;
         const t = c.t.values as Float64Array;
         mine = s.columns.map((column) => this.#trace(s, column, table, new MinMax(t, asDoubles(c[column]))));
-        this.#traces.set(id, mine);
+        this.#traces.set(key, mine);
       }
       out.push(...mine);
     }
     return out;
+  }
+
+  /** The thinned traces made fine over what is shown, [x0, x1] drawn over `pixels`. True when any changed. */
+  look(x0: number, x1: number, pixels: number): Promise<boolean> {
+    return this.#thinned.look(x0, x1, pixels);
+  }
+
+  /** The service's own values of the thinned traces at `xs`, into each one's `exact`, for the readouts. True when
+   * they were asked for and are the last asked. */
+  read(xs: readonly number[]): Promise<boolean> {
+    return this.#thinned.read(xs);
   }
 
   /** A live source's traces made current: each one's samples as the source has them now (grown, or cut at the

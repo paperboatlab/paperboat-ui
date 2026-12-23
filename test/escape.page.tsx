@@ -1,10 +1,36 @@
 // A dialog over another (escapeBrowser.test.ts): the one above is opened or closed as an app does it once its work is done,
-// from a timer, not in the press itself. `?gone`: the key that opened it leaves the dialog below meanwhile.
+// from a timer, not in the press itself. `?gone`: the key that opened it leaves the dialog below meanwhile. `?trash`: the
+// trash as a view, its rows leaving as the server answers; the way back says so.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Trash, type TrashItem } from "../src/files/index.ts";
 import { Dialog } from "../src/index.ts";
 
 const gone = new URLSearchParams(location.search).has("gone");
+const trash = new URLSearchParams(location.search).has("trash");
+
+const TRASHED: TrashItem[] = ["a.md", "b.md", "c.md"].map((path) => ({
+  id: path,
+  path,
+  kind: "file",
+  time: "2026-12-06T12:00:00Z",
+}));
+
+function View() {
+  const [list, setList] = useState(TRASHED);
+  const [back, setBack] = useState(false);
+  const drop = (t: TrashItem) => setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), 0);
+  if (back) return <p id="back">The files</p>;
+  return (
+    <Trash
+      list={list}
+      onBack={() => setBack(true)}
+      onRestore={drop}
+      onDelete={drop}
+      onEmpty={() => setTimeout(() => setList([]), 0)}
+    />
+  );
+}
 
 function Page() {
   const [below, setBelow] = useState(true);
@@ -39,4 +65,4 @@ function Page() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Page />);
+createRoot(document.getElementById("root")!).render(trash ? <View /> : <Page />);

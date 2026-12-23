@@ -423,7 +423,11 @@ export async function resultsSvg(
   const files = Array.isArray(results) ? (results as readonly ResultsInput[]) : [results as ResultsInput];
   const main = files[0];
   const view = viewFrom(opts.view ?? main.views[0], main);
-  const traces: Trace[] = (await Promise.all(files.map((r, i) => new TraceSource(r, i).traces(view.signals)))).flat();
+  const sources = files.map((r, i) => new TraceSource(r, i));
+  const whole = view.mode !== "time";
+  const traces: Trace[] = (await Promise.all(sources.map((s) => s.traces(view.signals, whole)))).flat();
+  const shown = view.x;
+  if (shown) await Promise.all(sources.map((s) => s.look(shown[0], shown[1], opts.width ?? 720)));
   const { drawn, axes } = drawnOf(traces, view, { layout: opts.layout });
   const span = timeSpan(traces) ?? [0, 1];
   const y: Record<string, Range> = {};

@@ -19,6 +19,7 @@ import { useLatest } from "../hooks/useLatest.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
+import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
 import type { Results, ResultsRecord } from "../results/resultsRead.ts";
 import { drawnFigure, type SvgFigure } from "../results/svg.ts";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
@@ -61,11 +62,13 @@ import {
   strokeOnly,
   timePaths,
 } from "./resultsplot/draw.ts";
+import { useFollowed } from "./resultsplot/follow.ts";
 import { DEFAULT_WINDOW, type LiveSpan, type LiveTrigger, liveRange, liveStatus } from "./resultsplot/live.ts";
 import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
 import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
 import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
 import { convert } from "./resultsplot/units.ts";
+import { DifferenceSource } from "./resultsplot/difference.ts";
 import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
 import { localTick, tickLabels, tickSpace, tickText } from "./ticks.ts";
 
@@ -109,7 +112,7 @@ export type ResultsPlotProps = {
   home?: string;
   /** ⋯ › Import › CSV or MAT made this `.pbr` (saved at `path`; null: downloaded): the app opens it. Without it, no
    * Import. */
-  onImport?: (results: Results, path: string | null) => void;
+  onImport?: (results: Results | RemoteResults, path: string | null) => void;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
   className?: string;
@@ -143,7 +146,13 @@ export function ResultsPlot({
   onImport,
   onNotice,
 }: ResultsPlotProps) {
-  const files = results.map(fileOf);
+  // A file the service is still writing is drawn as a live source that follows it.
+  const given = results.map(fileOf);
+  const followed = useFollowed(
+    given.map((f) => f.results),
+    (e) => setFailed(e.message),
+  );
+  const files = given.map((f) => ({ ...f, results: followed(f.results) }));
   const main = files[0]?.results;
   // Each file's traces, read on demand and kept while the file is the same.
   const sources = useRef(new Map<ResultsInput, TraceSource>());
@@ -205,11 +214,11 @@ export function ResultsPlot({
   /** The trigger's level while its handle is dragged. */
   const dragLevel = useRef<number | null>(null);
 
-  // A new first file starts again from its own view.
-  const first = useRef(main);
+  // A new first file starts again from its own view; the live source that follows the same file keeps it.
+  const first = useRef(given[0]?.results);
   useEffect(() => {
-    if (first.current === main || !main) return;
-    first.current = main;
+    if (first.current === given[0]?.results || !main) return;
+    first.current = given[0]?.results;
     const v = viewFrom(initial ?? main.views[0], main);
     setView(v);
     if (!screen) setCursors(v.cursors);
@@ -220,17 +229,21 @@ export function ResultsPlot({
 
   // The traces of the shown signals in every file, and the first file's events.
   const fileKey = files.map((f) => f.results);
+  // x–y and fft take every sample, of a long table the service holds too; so does a difference it can't give, when a
+  // compared file isn't read from where the first is.
+  const oneService = files.every((f) => isRemote(f.results) && isRemote(main) && f.results.where === main.where);
+  const whole = view.mode !== "time" || (diff && !oneService);
   useEffect(() => {
     let live = true;
     setLoading(true);
-    Promise.all(fileKey.map((r, i) => sourceOf(r, i).traces(view.signals)))
+    Promise.all(fileKey.map((r, i) => sourceOf(r, i).traces(view.signals, whole)))
       .then((all) => live && (setTraces(all.flat()), setFailed(null)))
       .catch((e: Error) => live && setFailed(e.message))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [view.signals.join("\n"), ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  }, [view.signals.join("\n"), whole, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
   useEffect(() => {
     let live = true;
     main
@@ -242,17 +255,44 @@ export function ResultsPlot({
     };
   }, [main]);
 
-  // Differences: each compared file's trace minus the first file's, of the same column.
-  const differences = useMemo(() => {
-    if (!diff) return [];
-    const out: Trace[] = [];
-    for (const b of traces) {
-      if (b.file === 0) continue;
-      const a = traces.find((t) => t.file === 0 && t.column === b.column && t.signal.id === b.signal.id);
-      if (a) out.push(difference(a, b));
-    }
-    return out;
-  }, [diff, traces]);
+  // Differences: each compared file's trace minus the first file's, of the same column: the service's own where either
+  // is thinned (a long table it holds), else worked out here.
+  const pairs = useMemo(
+    () =>
+      traces.flatMap((b) => {
+        const a = b.file && traces.find((t) => t.file === 0 && t.column === b.column && t.signal.id === b.signal.id);
+        return a ? [{ a, b }] : [];
+      }),
+    [traces],
+  );
+  const differing = useRef(new Map<ResultsInput, DifferenceSource>());
+  const differenceOf = (file: number) => {
+    const [base, other] = [files[0]!.results as RemoteResults, files[file]!.results as RemoteResults];
+    let d = differing.current.get(other);
+    if (!d || d.base !== base) differing.current.set(other, (d = new DifferenceSource(base, other)));
+    return d;
+  };
+  /** The service's differences, by the compared file's trace. */
+  const [served, setServed] = useState<ReadonlyMap<Trace, Trace>>(new Map());
+  useEffect(() => {
+    if (!diff || !oneService) return;
+    let live = true;
+    const long = pairs.filter(({ a, b }) => a.thinned || b.thinned);
+    Promise.all(long.map(async ({ a, b }) => [b, await differenceOf(b.file).trace(a, b)] as const))
+      .then((all) => live && setServed(new Map(all)))
+      .catch((e: Error) => live && setFailed(e.message));
+    return () => {
+      live = false;
+    };
+  }, [diff, oneService, pairs]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the pairs' own
+  const differences = useMemo(
+    () =>
+      diff ? pairs.flatMap(({ a, b }) => (a.thinned || b.thinned ? (served.get(b) ?? []) : [difference(a, b)])) : [],
+    [diff, pairs, served],
+  );
+  /** The sources of the differences drawn: looked at and read out as the files' are. */
+  const differencesOf = () =>
+    diff ? files.flatMap((f) => differing.current.get(f.results) ?? []) : ([] as DifferenceSource[]);
   const filesShown = files.map((_, i) => shownFiles[i] !== false);
   const { drawn, axes } = useMemo(
     () =>
@@ -470,6 +510,41 @@ export function ResultsPlot({
     const level = e ? +((e[0] + e[1]) / 2).toPrecision(3) : 0;
     setTrigger({ source: d.trace.signal.id, level, edge: "rising" });
   };
+
+  // ---- A long table the service holds: thinned over what is shown, its readouts the service's own values ----
+  /** Counts the times thinned samples or values arrived, so that what React draws of them is drawn again. */
+  const [, setLooked] = useState(0);
+  const lookLater = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Called as the plot draws: a moment after what it shows last moved, the samples there are asked for. */
+  const lookRef = useRef<(x0: number, x1: number, pixels: number) => void>(() => {});
+  lookRef.current = (x0, x1, pixels) => {
+    if (!files.some((f) => isRemote(f.results))) return;
+    clearTimeout(lookLater.current);
+    lookLater.current = setTimeout(() => {
+      const shown = [...files.map((f, i) => sourceOf(f.results, i)), ...differencesOf()];
+      Promise.all(shown.map((s) => s.look(x0, x1, pixels)))
+        .then((changed) => {
+          if (!changed.some(Boolean)) return;
+          setLooked((n) => n + 1);
+          plot.current?.redraw(true);
+        })
+        .catch((e: Error) => setFailed(e.message));
+    }, 80);
+  };
+  useEffect(() => () => clearTimeout(lookLater.current), []);
+  const readAt = mode === "time" ? (cursors ?? (hover ? [hover.x] : [])).join() : "";
+  useEffect(() => {
+    if (!readAt) return;
+    const later = setTimeout(() => {
+      const xs = readAt.split(",").map(Number);
+      // without the service's values the readouts keep the ones between the thinned samples
+      const shown = [...files.map((f, i) => sourceOf(f.results, i)), ...differencesOf()];
+      Promise.all(shown.map((s) => s.read(xs)))
+        .then((read) => read.some(Boolean) && setLooked((n) => n + 1))
+        .catch(() => {});
+    }, 60);
+    return () => clearTimeout(later);
+  }, [readAt, traces, differences]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the traces' own
 
   // ---- The plot: made again when what it draws changes shape; redrawn as the view moves ----
   const shape = JSON.stringify([
@@ -710,6 +785,7 @@ export function ResultsPlot({
                 }),
               );
             if (mode === "time") {
+              lookRef.current(u.scales.x.min ?? 0, u.scales.x.max ?? 0, u.bbox.width / (devicePixelRatio || 1));
               drawEvents(u, eventsRef.current, ink);
               const tr = triggerRef.current;
               const src = tr && triggerDrawn(tr);

@@ -1,5 +1,5 @@
 // The pbr service's client (paperboat docs/pbr/api.md, `paperboat-pbr/0`): every route, from a page through its app
-// server's relay or from Node against the service's own address. No app reads or writes a
+// server's relay (`pbrRelay`, app-server.js) or from Node against the service's own address. No app reads or writes a
 // `.pbr` itself: it asks here. A method is a route; its answer is the route's, as the service gives it.
 import { PbrError, type PbrReason } from "./error.ts";
 import { type Frame, type FrameColumn, readFrames, writeFrame } from "./frames.ts";
@@ -93,7 +93,11 @@ function downloadName(disposition: string | null): string {
 }
 
 /** A client of the pbr service. */
-export function pbrClient(options: PbrClientOptions = {}) {
+export function pbrClient(options: PbrClientOptions = {}): PbrClient {
+  return { ...routes(options), spool: (app) => pbrClient({ ...options, root: `spool:${app}` }) };
+}
+
+function routes(options: PbrClientOptions) {
   const base = (options.base ?? "/__paperboat/pbr").replace(/\/$/, "");
   const fetcher = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
 
@@ -230,6 +234,8 @@ export function pbrClient(options: PbrClientOptions = {}) {
   }
 
   return {
+    /** The service and root it asks: two files of one have their difference from it. */
+    where: `${base}?${options.root ?? ""}`,
     hello: () => json<Hello>("GET", "hello"),
     limits: () => json<Record<string, number>>("GET", "limits"),
     kinds: () => json<{ kinds: PbrKindEntry[] }>("GET", "kinds").then((a) => a.kinds),
@@ -302,6 +308,9 @@ export function pbrClient(options: PbrClientOptions = {}) {
   };
 }
 
-export type PbrClient = ReturnType<typeof pbrClient>;
+export interface PbrClient extends ReturnType<typeof routes> {
+  /** The same service on `app`'s kept runs: its routes read them, a path being a kept run's name. */
+  spool(app: string): PbrClient;
+}
 export type PbrFile = ReturnType<PbrClient["open"]>;
 export type PbrWriting = Awaited<ReturnType<PbrClient["write"]>>;

@@ -4,6 +4,7 @@
 // x–y and fft data.
 import type { TomlTable, TomlValue } from "../../pbr/manifest.ts";
 import { isLive } from "../../results/resultsLive.ts";
+import { isRemote, type RemoteResults } from "../../results/resultsRemote.ts";
 import type { Results, ResultsSignal } from "../../results/resultsRead.ts";
 import { spectrum } from "../../scope/math.ts";
 import { MinMax, upperBound } from "../core/thin.ts";
@@ -172,7 +173,8 @@ export function drawnOf(
 
 /** A drawn trace's value at `x`, in its unit as shown; `end` is the run's last time (a `hold` trace's value lasts). */
 export function shownAt(d: Drawn, x: number, end?: number): number | null {
-  const y = valueAt(d.trace, x, end);
+  const known = d.trace.exact?.get(x);
+  const y = known !== undefined ? known : valueAt(d.trace, x, end);
   return y === null ? null : convert(y, d.conv);
 }
 
@@ -236,10 +238,13 @@ function sameTimes(a: ArrayLike<number>, b: ArrayLike<number>, n: number, m: num
  * in its manifest. Null when a table has no hash to compare (and for a live run, which has none yet). */
 export function bitIdentical(a: ResultsInput, b: ResultsInput): boolean | null {
   if (isLive(a) || isLive(b)) return null;
-  const hashes = (r: Results) =>
+  const hashes = (r: Results | RemoteResults) =>
     new Map(
       r.tables.map((t) => {
-        const h = r.pbr.part(t.part)?.entry?.sha256;
+        const part = isRemote(r)
+          ? (r.manifest.part as TomlTable[] | undefined)?.find((p) => p.path === t.part)
+          : r.pbr.part(t.part)?.entry;
+        const h = part?.sha256;
         return [t.id, typeof h === "string" ? h.replace(/^sha256:/, "") : undefined];
       }),
     );

@@ -7,6 +7,7 @@ export {
   type EditorProps,
   type EditorSettings,
 } from "./Editor.tsx";
+export { fileText } from "./lineEndings.ts";
 export { DocStates, DOC_LIMITS, type DocLimits, type Kept, type Snapshot } from "./history.ts";
 export * from "./language.ts";
 export * from "./lang/index.ts";
