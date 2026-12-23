@@ -108,15 +108,30 @@ export function timeSpan(traces: readonly Trace[]): [number, number] | null {
   return a <= b ? [a, b] : null;
 }
 
-/** The fine samples of [from, to] in their place among the overview's. */
+/** The fine samples of [from, to] in their place among the overview's. The service breaks a line only between two
+ * samples of one answer, so where cells are missing across an end of [from, to] the overview's break there stays:
+ * its NaNs before the first fine sample and after the last. */
 function spliced(over: ResultsThin, fine: ResultsThin, from: number, to: number): ResultsThin {
   const a = lowerBound(over.t, from);
   const b = upperBound(over.t, to);
+  const first = fine.t[0] ?? Number.POSITIVE_INFINITY;
+  const last = fine.t.at(-1) ?? Number.POSITIVE_INFINITY;
+  const before: number[] = [],
+    after: number[] = [];
+  for (let i = a; i < b; i++) {
+    if (!Number.isNaN(over.v[i])) continue;
+    if (over.t[i]! <= first) before.push(i);
+    else if (over.t[i]! >= last) after.push(i);
+  }
   const put = (o: Float64Array, f: Float64Array) => {
-    const out = new Float64Array(a + f.length + o.length - b);
-    out.set(o.subarray(0, a));
-    out.set(f, a);
-    out.set(o.subarray(b), a + f.length);
+    const kept = (at: number[]) => at.map((i) => o[i]!);
+    const parts = [o.subarray(0, a), kept(before), f, kept(after), o.subarray(b)];
+    const out = new Float64Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      out.set(p, at);
+      at += p.length;
+    }
     return out;
   };
   return { t: put(over.t, fine.t), v: put(over.v, fine.v) };
