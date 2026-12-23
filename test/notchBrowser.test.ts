@@ -34,7 +34,7 @@ test("the notch at rest grows with its key's words and shrinks back", { skip: NO
   }
 });
 
-test("somebody else's run: their disc rides the line's head, and the line and the grabber take their colour", {
+test("somebody else's run: their disc rides the line's head, and only the disc takes their colour", {
   skip: NO_CHROMIUM,
 }, async () => {
   const page = await openChromium("notch-rider", { width: 500, height: 320 });
@@ -55,7 +55,7 @@ test("somebody else's run: their disc rides the line's head, and the line and th
       return {
         disc: [disc.left + disc.width / 2, disc.top + disc.height / 2],
         head: [line.left + line.width * 0.4, line.top + line.height / 2],
-        colours: [fill(".pb-notch-head .pb-person"), fill(".pb-notch-rider.owned .pb-notch-done"), fill(".notch-key .notch-grab > i"), fill(".mine .pb-notch-done")],
+        colours: [fill(".pb-notch-head .pb-person"), fill(".mine i"), fill(".pb-notch-rider.owned i"), fill(".notch-key .notch-grab > i")],
         said: document.querySelector(".pb-notch-head .pb-person").getAttribute("aria-label"),
         widths: [line.width, box(".mine .line").width],
       };
@@ -64,10 +64,10 @@ test("somebody else's run: their disc rides the line's head, and the line and th
       Math.abs(seen.disc[0] - seen.head[0]) < 1 && Math.abs(seen.disc[1] - seen.head[1]) < 1,
       `${seen.disc} at ${seen.head}`,
     );
-    const [theirs, done, grab, mine] = seen.colours;
-    assert.equal(done, theirs);
-    assert.equal(grab, theirs);
-    assert.notEqual(mine, theirs);
+    const [theirs, accent, line, grabber] = seen.colours;
+    assert.notEqual(theirs, accent);
+    assert.equal(line, accent);
+    assert.equal(grabber, accent);
     assert.equal(seen.said, "Ada’s run");
     assert.deepEqual(seen.widths, [200, 200]);
   } finally {

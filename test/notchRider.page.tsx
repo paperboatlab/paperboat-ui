@@ -10,7 +10,7 @@ document.documentElement.dataset.theme = new URLSearchParams(location.search).ge
 const ada = { name: "Ada", color: 2, label: "Ada’s run" };
 const line = (
   <span className="line" style={{ position: "relative", display: "inline-block", width: 200, height: 18 }}>
-    <i className="pb-notch-done" style={{ position: "absolute", left: 0, top: 8, height: 3, width: "40%" }} />
+    <i style={{ position: "absolute", left: 0, top: 8, height: 3, width: "40%", background: "var(--accent)" }} />
   </span>
 );
 

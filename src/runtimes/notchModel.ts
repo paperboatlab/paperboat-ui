@@ -255,7 +255,7 @@ export type NotchPeek = {
   tone?: "accent" | "danger";
   text?: string;
   unit?: string;
-  /** Whose run it is, when it isn't the reader's own: their disc leads the key and the grabber takes their colour. */
+  /** Whose run it is, when it isn't the reader's own: their disc leads the key. */
   owner?: NotchOwner;
 };
 

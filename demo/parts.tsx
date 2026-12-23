@@ -68,7 +68,7 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
           <NotchTime value={t.toFixed(1)} unit="/ 6 s" />
           <NotchRider owner={owner} at={t / 6}>
             <span className="demo-line">
-              <i className="pb-notch-done" style={{ width: `${(t / 6) * 100}%` }} />
+              <i style={{ width: `${(t / 6) * 100}%` }} />
             </span>
           </NotchRider>
         </>

@@ -133,24 +133,21 @@ test("Notch takes the key at rest as data, drops a narrow room's parts in turn, 
     assert.ok(index.includes(name), name);
 });
 
-test("somebody else's run says whose: their disc leads the key and rides the open notch's line, in their colour", () => {
+test("somebody else's run says whose: their disc leads the key and rides the open notch's line", () => {
   const owner = { name: "Ada", color: 2, label: "Ada’s run" };
   const key: string = html(h(NotchKey, { owner, progress: 0.4, text: "2.4", unit: "s" }));
-  assert.match(
-    key,
-    /^<span class="notch-key owned" style="--whose:var\(--person-2\)"><span class="pb-person here small"/,
-  );
+  assert.match(key, /^<span class="notch-key"><span class="pb-person here small" style="--person:var\(--person-2\)"/);
   assert.match(key, /aria-label="Ada’s run" title="Ada’s run">A<\/span><span class="notch-grab">/);
 
-  const line = h("i", { className: "pb-notch-done" });
+  const line = h("i", { className: "done" });
   const ridden: string = html(h(NotchRider, { owner: { ...owner, state: "lost" }, at: 0.4, children: line }));
   assert.match(
     ridden,
-    /^<span class="pb-notch-rider owned" style="--whose:var\(--person-2\)"><i class="pb-notch-done"><\/i><span class="pb-notch-head" style="left:40%"><span class="pb-person lost small"/,
+    /^<span class="pb-notch-rider owned"><i class="done"><\/i><span class="pb-notch-head" style="left:40%"><span class="pb-person lost small"/,
   );
   // nobody's but the reader's: the line as it was
   assert.equal(
     html(h(NotchRider, { at: 0.4, children: line })),
-    '<span class="pb-notch-rider"><i class="pb-notch-done"></i></span>',
+    '<span class="pb-notch-rider"><i class="done"></i></span>',
   );
 });
