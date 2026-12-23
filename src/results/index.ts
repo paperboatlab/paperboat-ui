@@ -1,6 +1,7 @@
 // @paperboatlab/ui/results: the results kind of the Paperboat container (paperboat docs/pbr/results.md), on
 // @paperboatlab/ui/pbr: `readResults` (tables row by row or whole, events, parameters, the log), `ResultsWriter`, and
-// `LiveResults`, a running simulation's results with a reader's shape; import and export (CSV, MAT, a subset, an SVG).
+// `LiveResults`, a running simulation's results with a reader's shape; `openResults` and `createResults`, a file read
+// and written through the pbr service; import and export (CSV, MAT, a subset, an SVG).
 // No React; runs in a page and in Node alike. Held to the conformance fixtures in test/fixtures/pbr.
 export * from "./resultsLayout.ts";
 export { isLive, type LiveColumn, LiveResults } from "./resultsLive.ts";
@@ -14,6 +15,7 @@ export {
   type ResultsSignal,
   type ResultsTable,
 } from "./resultsRead.ts";
+export { createResults, openResults, RemoteResults, RemoteResultsWriter, type ResultsThin } from "./resultsRemote.ts";
 export {
   COPY_LIMIT,
   LOG_FIRST,
