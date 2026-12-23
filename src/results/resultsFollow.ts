@@ -41,9 +41,9 @@ export function followResults(
       source.append(table.id, rows);
       have.set(table.id, n + rows.length);
     }
-    const all = await remote.events();
-    for (const e of all.slice(events)) source.event(e);
-    events = all.length;
+    const added = await remote.events(events);
+    for (const e of added) source.event(e);
+    events += added.length;
     if (stopped) return;
     if (!running) source.finish();
     if (fresh) {

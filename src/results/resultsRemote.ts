@@ -245,8 +245,9 @@ export class RemoteResults {
     return this.#file.edits();
   }
 
-  events(): Promise<ResultsRecord[]> {
-    return this.#records("events.csv");
+  /** The run's events, from the record `from` on: one who follows the file asks only for those it hasn't. */
+  events(from = 0): Promise<ResultsRecord[]> {
+    return this.#records("events.csv", from);
   }
   parameters(): Promise<ResultsRecord[]> {
     return this.#records("parameters.csv");
@@ -336,9 +337,9 @@ export class RemoteResults {
     }
   }
 
-  async #records(part: "events.csv" | "parameters.csv" | "log.csv"): Promise<ResultsRecord[]> {
+  async #records(part: "events.csv" | "parameters.csv" | "log.csv", from = 0): Promise<ResultsRecord[]> {
     const out: ResultsRecord[] = [];
-    let offset: number | null = 0;
+    let offset: number | null = from;
     while (offset !== null) {
       const page: { rows: Record<string, PbrValue>[]; next: number | null } = await this.#file
         .records(part, { offset, limit: 10_000 })

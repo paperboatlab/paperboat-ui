@@ -13,6 +13,7 @@ async function run() {
   const file = { rows: 3, state: "writing", tables: ["main"], events: [{ t: 0, kind: "start", name: "go" }] };
   const listeners = new Map<string, (e: { data: string }) => void>();
   const asked: string[] = [];
+  const offsets: number[] = [];
   let closed = false;
   const client = pbrClient({
     base: "http://pbr.test/pbr/0",
@@ -39,7 +40,11 @@ async function run() {
         return Response.json({
           tables: file.tables.map((id) => ({ id, rows: file.rows, first: 0, last: file.rows - 1 })),
         });
-      if (route === "results/records") return Response.json({ rows: file.events, next: null });
+      if (route === "results/records") {
+        const from = Number(url.searchParams.get("offset"));
+        offsets.push(from);
+        return Response.json({ rows: file.events.slice(from), next: null });
+      }
       const [a, b] = url.searchParams.get("rows")!.split("-").map(Number);
       const t = Float64Array.from({ length: b! - a! + 1 }, (_, i) => a! + i);
       const column = url.searchParams.get("columns")!.split(",")[1]!;
@@ -53,7 +58,7 @@ async function run() {
   });
   const emit = (event: string, data: object = {}) =>
     listeners.get(`pbr.${event}`)!({ data: JSON.stringify({ path: "run.pbr", ...data }) });
-  return { remote: await openResults("run.pbr", { client }), file, emit, asked, closed: () => closed };
+  return { remote: await openResults("run.pbr", { client }), file, emit, asked, offsets, closed: () => closed };
 }
 
 const until = async (ok: () => boolean) => {
@@ -63,7 +68,7 @@ const until = async (ok: () => boolean) => {
 const values = async (live: LiveResults) => Array.from((await live.readTable("main")).x!.values as Float64Array);
 
 test("a file being written is followed row by row until its run ends", async () => {
-  const { remote, file, emit, asked, closed } = await run();
+  const { remote, file, emit, asked, offsets, closed } = await run();
   const sources: LiveResults[] = [];
   followResults(remote, (live) => sources.push(live), { every: 60_000 });
   await until(() => sources.length === 1);
@@ -80,6 +85,7 @@ test("a file being written is followed row by row until its run ends", async () 
   assert.deepEqual(await values(live!), [0, 2, 4, 6, 8]);
   await until(() => asked.includes("results/records"));
   assert.equal((await live!.events()).length, 2);
+  assert.deepEqual(offsets, [0, 1], "only the events it did not have are asked for");
 
   [file.rows, file.state] = [6, "complete"];
   emit("finished");
