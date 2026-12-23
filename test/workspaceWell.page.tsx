@@ -1,6 +1,6 @@
 // Test page for workspaceWellBrowser.test.ts: the bar's workspace well in every form the apps draw it (a folder or a hub,
-// with and without onFiles, and a shared hub's page, whose menu has only the sign-out), and the Hub pill in each of its
-// states. Data is synthetic.
+// with and without onFiles, and a shared hub's page, whose menu has only the sign-out), an app's own pair of its shape
+// (`.well-pair`), and the Hub pill in each of its states. Data is synthetic.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -60,6 +60,10 @@ const FORMS: [string, string, Record<string, unknown> & { workspace: Workspace }
   ["shared-long", "A shared hub with a long name", { workspace: sharedHub(LONG_NAME), ...SHARED }],
   ["trouble", "A hub whose hub.toml can't be read: a long problem", { workspace: LONG_RIG, hubs: TROUBLE }],
 ];
+const PAIRS: [string, string, string[]][] = [
+  ["pair", "An app's own pair", ["release", "0.12.1"]],
+  ["pair-alone", "Its second part on its own", ["0.12.1"]],
+];
 const PILLS: [string, string, Parameters<typeof HubButton>[0]][] = [
   ["pill-connect", "Hub pill: not connected", { hub: null }],
   ["pill-peek", "Hub pill: with its Recently connected hubs peek", { hub: HUBS[0], recentHubs: RECENT }],
@@ -95,6 +99,22 @@ function Page() {
           <div className="win" style={{ display: "block", height: "auto" }}>
             <header id={`form-${id}`} className="bar">
               <HubButton {...props} />
+            </header>
+          </div>
+        </div>
+      ))}
+      {PAIRS.map(([id, label, parts]) => (
+        <div key={id} style={{ display: "grid", gap: 4 }}>
+          <small style={{ color: "var(--text-muted)", font: "11px var(--font-sans)" }}>{label}</small>
+          <div className="win" style={{ display: "block", height: "auto" }}>
+            <header id={`form-${id}`} className="bar">
+              <span className="well-pair">
+                {parts.map((words) => (
+                  <button key={words} type="button" className="well-part">
+                    {words}
+                  </button>
+                ))}
+              </span>
             </header>
           </div>
         </div>

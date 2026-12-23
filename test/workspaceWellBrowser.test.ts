@@ -1,7 +1,8 @@
 // The bar's workspace well in headless Chromium, in every form the apps draw it: whichever parts of it are present, its
-// first part is rounded on the left and its last on the right, with no app CSS. Then the two parts' looks and keys (with
-// onFiles the glyph's key opens and the name is Files; a hub's key opens its window, a folder's its menu), and a shared
-// hub's page. The Hub pill, one rounded button, is checked in each of its states too.
+// first part is rounded on the left and its last on the right, with no app CSS. An app's own pair (`.well-pair`) is of
+// the same shape. Then the two parts' looks and keys (with onFiles the glyph's key opens and the name is Files; a hub's
+// key opens its window, a folder's its menu), and a shared hub's page. The Hub pill, one rounded button, is checked in
+// each of its states too.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { ICONS } from "../src/icons/iconSet.ts";
@@ -23,7 +24,7 @@ type Form = { parts: Part[]; chevron: boolean; glyph: string | null; md: number 
 // the parts of the well in a form (the menu's key, then the well), their four corners in px, and the md radius
 const probe = (id: string) => `(() => {
   const bar = document.querySelector("#form-${id}");
-  const parts = [...bar.querySelectorAll(".ws-menu-key, .ws-well, .pb-hub-pill")];
+  const parts = [...bar.querySelectorAll(".ws-menu-key, .ws-well, .well-part, .pb-hub-pill")];
   const px = (el, side) => parseFloat(getComputedStyle(el)["border" + side + "Radius"]);
   const md = document.createElement("i");
   md.style.borderRadius = "var(--radius-md)"; bar.append(md);
@@ -52,6 +53,8 @@ const WELLS: [string, number][] = [
   ["hub-open", 2],
   ["shared", 2],
   ["shared-long", 2],
+  ["pair", 2],
+  ["pair-alone", 1],
 ];
 
 test(
@@ -168,6 +171,47 @@ test(
       for (const part of [".ws-menu-key", ".ws-well"])
         assert.deepEqual(await look(`#form-shared ${part}`), await look(`#form-hub-files ${part}`), `${theme} ${part}`);
     }
+  },
+);
+
+test(
+  "an app's own pair is the well's shape: the same grey, height and gap, the tint and the ring",
+  options,
+  async () => {
+    const shape = (selector: string) =>
+      page.ev<Look & { height: number; gap: string; outline: string }>(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)}), s = getComputedStyle(el);
+      return {
+        color: s.color, background: s.backgroundColor, shadow: s.boxShadow, outline: s.outlineStyle + " " + s.outlineWidth,
+        height: el.getBoundingClientRect().height, gap: getComputedStyle(el.parentElement).columnGap,
+      };
+    })()`);
+    // the pair is at the foot of the page, the well's forms near its head
+    const show = (selector: string) =>
+      page.ev(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "center" })`);
+    const pairs = [
+      ["#form-pair .well-part:first-child", "#form-hub-files .ws-menu-key"],
+      ["#form-pair .well-part:last-child", "#form-hub-files .ws-well"],
+    ];
+    for (const theme of ["light", "dark"]) {
+      await open(theme);
+      for (const [mine, well] of pairs) {
+        const at = { mine: await shape(mine), well: await shape(well) };
+        for (const what of ["background", "shadow", "height", "gap"] as const)
+          assert.equal(at.mine[what], at.well[what], `${theme} ${mine}: ${what} as the well's`);
+        await show(mine);
+        await pointAt(mine);
+        const tint = (await shape(mine)).background;
+        await show(well);
+        await pointAt(well);
+        assert.equal(tint, (await shape(well)).background, `${theme} ${mine}: the well's tint under the pointer`);
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 690, y: 890, pointerType: "mouse" });
+      }
+    }
+    await page.ev('document.querySelector("#form-pair .well-part").focus()');
+    await page.key("Tab");
+    assert.equal(await active(), "form-pair well-part", "Tab: the other part");
+    assert.equal((await shape("#form-pair .well-part:last-child")).outline, "solid 2px", "with the kit's ring");
   },
 );
 
