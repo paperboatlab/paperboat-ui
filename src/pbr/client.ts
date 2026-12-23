@@ -93,7 +93,11 @@ function downloadName(disposition: string | null): string {
 }
 
 /** A client of the pbr service. */
-export function pbrClient(options: PbrClientOptions = {}) {
+export function pbrClient(options: PbrClientOptions = {}): PbrClient {
+  return { ...routes(options), spool: (app) => pbrClient({ ...options, root: `spool:${app}` }) };
+}
+
+function routes(options: PbrClientOptions) {
   const base = (options.base ?? "/__paperboat/pbr").replace(/\/$/, "");
   const fetcher = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
 
@@ -304,6 +308,9 @@ export function pbrClient(options: PbrClientOptions = {}) {
   };
 }
 
-export type PbrClient = ReturnType<typeof pbrClient>;
+export interface PbrClient extends ReturnType<typeof routes> {
+  /** The same service on `app`'s kept runs: its routes read them, a path being a kept run's name. */
+  spool(app: string): PbrClient;
+}
 export type PbrFile = ReturnType<PbrClient["open"]>;
 export type PbrWriting = Awaited<ReturnType<PbrClient["write"]>>;
