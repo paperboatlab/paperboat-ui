@@ -256,3 +256,78 @@ test("the letters marked in a name are those typed, or the whole word where it i
   assert.equal(marks("Crème brûlée", "creme bru"), "Crème brû···");
   assert.equal(marks("Laplace", "s domain", { alias: ["s domain"] }), "·······");
 });
+
+const commands = [
+  "Save As…",
+  "Heading 1",
+  "Heading 2",
+  "Open Folder…",
+  "VariableResistor",
+  "Save a Picture",
+  "Close the Workspace",
+  "The Block Library",
+].map((name) => row(name));
+
+test("initials: two to five letters or digits that are the first letters of the name's words, from the first on", () => {
+  assert.deepEqual(names(commands, "sa"), ["Save As…", "Save a Picture"], "both start with it besides");
+  assert.deepEqual(names(commands, "h1"), ["Heading 1"]);
+  assert.deepEqual(names(commands, "of"), ["Open Folder…"]);
+  assert.deepEqual(names(commands, "vr"), ["VariableResistor"], "the words a word in one piece is made of");
+  // a small word taken or left out, the first one too
+  for (const [typed, name] of [
+    ["sap", "Save a Picture"],
+    ["sp", "Save a Picture"],
+    ["cw", "Close the Workspace"],
+    ["ctw", "Close the Workspace"],
+    ["tbl", "The Block Library"],
+    ["bl", "The Block Library"],
+  ])
+    assert.deepEqual(names(commands, typed), [name], typed);
+  const rows = [row("Save big picture"), row("Auto save picture"), row("A B C D E F")];
+  assert.deepEqual(names(rows, "sp"), [], "no word of weight left out, and from the first word on");
+  assert.deepEqual(names(rows, "abcde"), ["A B C D E F"]);
+  assert.deepEqual(names(rows, "abcdef"), [], "six letters are not initials");
+  const two = find([row("Open Folder…")], "o f");
+  assert.ok(!two.some((f) => f.hits.some((h) => h.how === "initials")), "two words are words, not initials");
+});
+
+test("initials rank with another word that starts with it, after a name that starts with what was typed", () => {
+  const rows = [
+    row("Select All"),
+    row("Sample rate"),
+    row("Stop", { alias: ["sandbox off"] }),
+    row("Run the sandbox"),
+    row("Sum", { description: "Adds what sa gives" }),
+  ];
+  assert.deepEqual(steps(rows, "sa"), [
+    ["Sample rate", 3],
+    ["Run the sandbox", 4],
+    ["Stop", 5],
+    ["Select All", 5],
+    ["Sum", 7],
+  ]);
+  const [found] = find([row("Open Folder…")], "of");
+  assert.deepEqual(found.hits, [{ typed: "of", word: "open folder", how: "initials", where: "name" }]);
+  assert.deepEqual([found.step, found.score, found.whole], [5, 1, true]);
+});
+
+test("initials are the letters typed: no slip and no shared word", () => {
+  assert.deepEqual(names([row("Alpha Bravo Charlie Delta")], "abcd"), ["Alpha Bravo Charlie Delta"]);
+  assert.deepEqual(names([row("Alpha Bravo Charlie Delta")], "abxd"), []);
+  // "copy" is a shared word of "duplicate", but no other word's letters are tried as initials
+  assert.deepEqual(names([row("Draw Under Paper Lines In Colour And Turn Everything")], "copy"), []);
+  assert.deepEqual(names([row("Package add")], "pkg"), []);
+});
+
+test("initials: the letters marked are those", () => {
+  const marks = (name: string, q: string) => {
+    const [f] = find([row(name)], q);
+    const on = new Set(markedInName(name, q, f));
+    return [...name].map((ch, i) => (on.has(i) ? ch : "·")).join("");
+  };
+  assert.equal(marks("Open Folder…", "of"), "O····F······");
+  assert.equal(marks("Heading 1", "h1"), "H·······1");
+  assert.equal(marks("VariableResistor", "vr"), "V·······R·······");
+  assert.equal(marks("Save a Picture", "sp"), "S······P······");
+  assert.equal(marks("Étude de Cas", "edc"), "É·····d··C··");
+});
