@@ -21,6 +21,8 @@ import { Spinner } from "../icons/Spinner.tsx";
 export type RuntimesKeyProps = {
   /** The rows; undefined while the app still asks paperboatd (a spinner line). */
   runtimes?: Runtime[];
+  /** The key's name, in its hint and for a screen reader: "Runtimes", unless the app has a page of that name. */
+  name?: string;
   /** Whose runtimes, in the peek's head: "this folder", "this hub". */
   scope?: string;
   /** A failed call, in words, under the head. */
@@ -35,7 +37,7 @@ export type RuntimesKeyProps = {
   onOpenChange?: (open: boolean) => void;
 };
 
-export function RuntimesKey({ runtimes, scope, error, footer, onOpenChange, ...key }: RuntimesKeyProps) {
+export function RuntimesKey({ runtimes, name, scope, error, footer, onOpenChange, ...key }: RuntimesKeyProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const set = (o: boolean) => {
@@ -48,7 +50,7 @@ export function RuntimesKey({ runtimes, scope, error, footer, onOpenChange, ...k
     live: key.live ?? own.live,
     failed: key.failed ?? own.failed,
   };
-  const label = runtimesLabel(s);
+  const label = runtimesLabel(s, name);
   return (
     <span className="runtimes-key">
       <button

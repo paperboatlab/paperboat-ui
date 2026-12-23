@@ -114,11 +114,11 @@ export function runtimesSummary(rs: readonly Runtime[]): RuntimesSummary {
 }
 
 /** The key's name for a screen reader and its tooltip: "Runtimes: 2 sessions, running". */
-export function runtimesLabel({ count, live, failed }: RuntimesSummary) {
+export function runtimesLabel({ count, live, failed }: RuntimesSummary, name = "Runtimes") {
   const parts = [
     count && `${count} session${count === 1 ? "" : "s"}`,
     live && "running",
     failed && "one failed",
   ].filter(Boolean);
-  return parts.length ? `Runtimes: ${parts.join(", ")}` : "Runtimes";
+  return parts.length ? `${name}: ${parts.join(", ")}` : name;
 }
