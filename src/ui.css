@@ -1122,7 +1122,10 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-foot kbd { font: var(--size-3xs) var(--font-mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 3px; }
 /* too narrow for all of them: the Tab hint gives way, never Esc */
 .search-foot > * { flex: none; }
-.search-foot .search-tab { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.search-foot .search-tab {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  padding-block: 2px; margin-block: -2px; /* the key cap's border is not clipped with the words */
+}
 @media (max-width: 520px) {
   .search-foot { gap: 10px; }
   .search-foot .search-move { display: none; }  /* the arrows say it */
