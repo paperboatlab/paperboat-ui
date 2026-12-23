@@ -120,7 +120,7 @@ function Peek({
       {!runtimes && !error && (
         <p className="runtimes-wait">
           <Spinner size={12} />
-          asking paperboatd…
+          reading the runtimes…
         </p>
       )}
       {runtimes?.map((r) => (
