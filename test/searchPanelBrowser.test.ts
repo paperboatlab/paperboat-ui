@@ -192,6 +192,7 @@ test(
       }
     }
     await open("?quick");
+    assert.deepEqual((await heights()).slice(1), [232, 72]); // a shorter list and two lines of help, not the panel's 244 and 92
     const headings = () => page.ev('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
     assert.deepEqual(await headings(), ["Continuous", "Math", "Sinks", "Sources"]);
     assert.equal((await seen()).enter, "Enter add here");
