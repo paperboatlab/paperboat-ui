@@ -24,7 +24,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-und
 await build({
   stdin: {
     contents:
-      'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } from "./src/files/index.ts";',
+      'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } from "./src/files/index.ts"; export { moveTogether } from "./src/files/history.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -36,7 +36,9 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } = await import(pathToFileURL(out).href);
+const { FileHistory, FileTree, editUndoLabels, moveTogether, trackUndoFocus, undoFocus } = await import(
+  pathToFileURL(out).href
+);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -157,5 +159,32 @@ test("Delete on a row (paperboat-ui#232): once it is gone, the row in its place 
   entries = [];
   await draw();
   assert.equal(document.activeElement, document.querySelector(".pb-editor textarea"), "a focus taken meanwhile stays");
+  await act(async () => root.unmount());
+});
+
+// paperboat-ui#486: an app's Rename may ask for a whole path, so it can move a row to another folder
+test("asking to rename ends a drag left open: what Rename then moves isn't joined to it", async () => {
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const entries = ["x", "y"].map((p) => ({ path: p, name: p, depth: 0, kind: "file" }));
+  const asked: string[] = [];
+  const actions = { onRename: (e: { path: string }) => asked.push(e.path) };
+  await act(async () => root.render(h(FileTree, { entries, actions })));
+  const steps = new FileHistory({
+    move: async () => {},
+    trash: async () => ({ id: "1", path: "" }),
+    restore: async () => ({ path: "" }),
+  });
+  moveTogether(["x", "y"]); // as the drop does; the app's question is cancelled
+  for (const p of ["x", "y"]) {
+    await act(async () => {
+      host
+        .querySelector(`.file-row[data-path="${p}"]`)!
+        .dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "F2", bubbles: true, cancelable: true }));
+    });
+    steps.record({ kind: "move", items: [{ from: p, to: `old/${p}` }] });
+  }
+  assert.deepEqual(asked, ["x", "y"]);
+  assert.equal(steps.size, 2);
   await act(async () => root.unmount());
 });
