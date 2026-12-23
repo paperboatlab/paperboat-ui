@@ -46,10 +46,10 @@ export type HubHolds = { notes: number; runs: number; models: number; files: num
 /** A hub's counts: five across, two rows where the view is narrow. */
 export function HubStats({ holds }: { holds: HubHolds }) {
   const counts: [string, ReactNode][] = [
-    ["notes", holds.notes],
-    ["runs", holds.runs],
-    ["models", holds.models],
-    ["files", holds.files],
+    [holds.notes === 1 ? "note" : "notes", holds.notes],
+    [holds.runs === 1 ? "run" : "runs", holds.runs],
+    [holds.models === 1 ? "model" : "models", holds.models],
+    [holds.files === 1 ? "file" : "files", holds.files],
     ["on disk", formatBytes(holds.bytes)],
   ];
   return (
