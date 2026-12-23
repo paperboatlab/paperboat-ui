@@ -29,8 +29,8 @@ export type MakeCalls = {
   install: (folder: string, onLine: (line: string) => void) => Promise<number | void>;
   /** Save as .pbpkg…: `paperboat package pack <folder> --to <to>`; the CLI's line ("packed …"). */
   pack: (folder: string, to: string) => Promise<string>;
-  /** Show in Packages: the Launcher on its Packages page. */
-  openPackages: () => Promise<void>;
+  /** Show in Packages: the Launcher on its Packages page. None (a shared hub's guest has no Launcher): no such key. */
+  openPackages?: () => Promise<void>;
   /** Add files…: the folder's or hub's other files, as `paths` are given (at most 500); the dry run says what takes
    *  them. None: no Add files…. */
   others?: () => Promise<string[]>;
@@ -83,6 +83,10 @@ export type MakePackageProps = {
   pickFolder: (title: string) => Promise<string | null>;
   /** Where this browser remembers the last folder made into ("articula.make.folder"). */
   folderKey: string;
+  /** What isn't the person's to do here (a shared hub's guest), with why: Install it for me now, greyed and off. */
+  installWhy?: string;
+  /** Likewise making it in a folder of their choosing. */
+  folderWhy?: string;
   /** Made (and installed, when it was): the app loads what it can (Articula's loadModel). */
   onMade?: (made: { name: string; folder: string; addons: MakeDry["addons"]; installed: boolean }) => void;
   onClose: () => void;
@@ -102,6 +106,8 @@ export function MakePackage({
   show,
   pickFolder,
   folderKey,
+  installWhy,
+  folderWhy,
   onMade,
   onClose,
 }: MakePackageProps) {
@@ -216,15 +222,20 @@ export function MakePackage({
         (e) => show({ id, ...kitToast("kit.msg.package-not-saved", { file: pbpkg, error: words(e) }) }),
       );
     };
+    const { openPackages } = calls;
     const actions = [
-      {
-        label: "Show in Packages",
-        run: () =>
-          void calls.openPackages().catch((e) => show(kitToast("kit.msg.launcher-not-opened", { error: words(e) }))),
-      },
+      ...(openPackages
+        ? [
+            {
+              label: "Show in Packages",
+              run: () =>
+                void openPackages().catch((e) => show(kitToast("kit.msg.launcher-not-opened", { error: words(e) }))),
+            },
+          ]
+        : []),
       { label: "Save as .pbpkg…", run: () => void save() },
     ];
-    if (!installNow) {
+    if (!installNow || installWhy) {
       show({ ...kitToast("kit.msg.package-made", { name: named, place, count }), actions });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
@@ -288,6 +299,8 @@ export function MakePackage({
       }
       installNow={installNow}
       onInstallNow={setInstallNow}
+      installWhy={installWhy}
+      folderWhy={folderWhy}
       busy={busy}
       onMake={() => void make()}
       onClose={onClose}

@@ -36,6 +36,8 @@ export function MakePackageDialog({
   onPickFolder,
   installNow,
   onInstallNow,
+  installWhy,
+  folderWhy,
   busy,
   onMake,
   onClose,
@@ -68,6 +70,10 @@ export function MakePackageDialog({
   onPickFolder: () => void;
   installNow: boolean;
   onInstallNow: (on: boolean) => void;
+  /** Why installing isn't the person's to do here ("Only the host can install it."): the switch is greyed and off. */
+  installWhy?: string;
+  /** Likewise a folder of their choosing: Where's "In a folder…" is greyed. */
+  folderWhy?: string;
   busy?: boolean;
   onMake: () => void;
   onClose: () => void;
@@ -164,7 +170,7 @@ export function MakePackageDialog({
                 return {
                   key: f.path,
                   head: f.path.slice(dir ? dir.length + 1 : 0),
-                  sub: f.takes ?? `nothing takes ${ext(f.path)}`,
+                  sub: f.takes ?? f.why ?? `nothing takes ${ext(f.path)}`,
                   icon: "file",
                   title: f.path,
                   disabled: !f.takes,
@@ -236,23 +242,37 @@ export function MakePackageDialog({
                 </span>
               </label>
             )}
-            <label>
-              <input type="radio" name="make-where" checked={where === "folder"} onChange={() => onWhere("folder")} />
+            <label className={folderWhy ? "off" : undefined}>
+              <input
+                type="radio"
+                name="make-where"
+                checked={where === "folder"}
+                onChange={() => onWhere("folder")}
+                disabled={!!folderWhy}
+              />
               <span>
-                <b>{folder ? `${folder}/${name || "…"}` : "In a folder…"}</b>
-                <small>to share as a file or a git repository</small>
+                <b>{folder && !folderWhy ? `${folder}/${name || "…"}` : "In a folder…"}</b>
+                <small>{folderWhy ?? "to share as a file or a git repository"}</small>
               </span>
-              <Key size="sm" kind="quiet" onClick={onPickFolder}>
-                {folder ? "Change…" : "Choose…"}
+              <Key size="sm" kind="quiet" onClick={onPickFolder} disabled={!!folderWhy}>
+                {folder && !folderWhy ? "Change…" : "Choose…"}
               </Key>
             </label>
           </div>
         </div>
         <div className="make-field">
           <span />
-          <label className="make-install">
-            <Switch label="Install it for me now" checked={installNow} onChange={onInstallNow} />
-            Install it for me now
+          <label className={installWhy ? "make-install off" : "make-install"}>
+            <Switch
+              label="Install it for me now"
+              checked={installNow && !installWhy}
+              onChange={onInstallNow}
+              disabled={!!installWhy}
+            />
+            <span>
+              Install it for me now
+              {installWhy && <small>{installWhy}</small>}
+            </span>
           </label>
         </div>
       </div>

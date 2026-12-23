@@ -38,6 +38,13 @@ test("the files: each with what takes it, in the folder's words; one nothing tak
   ]);
 });
 
+test("the files: one the dry run says why about keeps the words", () => {
+  const held = { file: "/hub/a.runtime.toml", kind: null, label: null, by: null, why: "needs host permission" };
+  assert.deepEqual(makeFilesOf({ ...dry, files: [held] }, "/hub"), [
+    { path: "a.runtime.toml", takes: null, chosen: false, why: "needs host permission" },
+  ]);
+});
+
 test("it becomes: a subsystem library by the shelf's names, a runtime's module by the CLI's, going to who takes it", () => {
   const files = makeFilesOf(dry, "/hub");
   assert.deepEqual(makeBecomesOf(dry, files, "/hub", { simplicial: "Simplicial" }), [

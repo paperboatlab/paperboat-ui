@@ -1,7 +1,8 @@
 // What a file needs and Make a package (`@paperboatlab/ui/packages`, paperboat#259): `npm run demo`, then open
-// demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown; live through useNeeds), of a .mo (one met beside two
-// unmet, one an update), of a hub (Install all from one), a need's states (installing, done, refused, a range it can't read); the Make dialog
-// as an app opens it (?make=app), as the Launcher does (?make=launcher), and with a name that is taken (?make=taken).
+// demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown; live through useNeeds), of a .mo
+// (one met beside two unmet, one an update), of a hub (Install all from one), a need's states (installing, done,
+// refused, a range it can't read); the Make dialog as an app opens it (?make=app), as the Launcher does
+// (?make=launcher), with a name that is taken (?make=taken) and for a shared hub's guest (?make=guest).
 // &theme=dark.
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { Key } from "../src/controls/Key.tsx";
@@ -190,6 +191,9 @@ function Make({ as }: { as: string }) {
       : [
           { path: "level-controller.pss", takes: "Subsystems", chosen: true },
           { path: "tank.pss", takes: "Subsystems", chosen: true },
+          ...(as === "guest"
+            ? [{ path: "tank.runtime.toml", takes: null, chosen: false, why: "needs host permission" }]
+            : []),
         ],
   );
   const [name, setName] = useState(as === "taken" ? "control" : "mytools");
@@ -250,6 +254,8 @@ function Make({ as }: { as: string }) {
       needs={[{ what: "control ^0.3.1", from: "from level-controller.pss" }]}
       installNow={now}
       onInstallNow={setNow}
+      installWhy={as === "guest" ? "Only the host can install it." : undefined}
+      folderWhy={as === "guest" ? "Only the host can choose another folder." : undefined}
       onMake={() => {}}
       onClose={() => {}}
     />
