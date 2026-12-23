@@ -109,11 +109,11 @@ export function withKitWords<T extends CommandWords>(entry: T): T {
  * before the row's own and says its sentence in place of the row's. An app adds words to a command it didn't make, or
  * replaces its sentence, with `{ id, alias, description }`; one for an id that nothing runs is left out.
  */
-export function oneRowPerId<T extends CommandWords & { run: () => void }>(entries: readonly (T | CommandWords)[]): T[] {
-  const rows = new Map<string, T>();
+export function oneRowPerId<E extends CommandWords>(entries: readonly E[]): Extract<E, { run: () => void }>[] {
+  const rows = new Map<string, Extract<E, { run: () => void }>>();
   const more = new Map<string, CommandWords[]>();
   for (const e of entries)
-    if ("run" in e && !rows.has(e.id)) rows.set(e.id, e);
+    if ("run" in e && !rows.has(e.id)) rows.set(e.id, e as Extract<E, { run: () => void }>);
     else more.set(e.id, [...(more.get(e.id) ?? []), e]);
   return [...rows.values()].map((row) => {
     const added = more.get(row.id);
