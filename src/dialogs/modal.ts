@@ -2,7 +2,7 @@
 // inside the topmost dialog instead of out to the page; the app's shortcuts (`useShortcuts`) and the browser's reload
 // (Ctrl R, Cmd R, F5) are off while one is open. Dialog registers its scrim with `useModal`, the command search its box;
 // the rest asks `dialogOpen()`.
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { commandKey } from "../commands/keys.ts";
 
 const TABBABLE =
@@ -13,6 +13,9 @@ const open: HTMLElement[] = [];
 
 /** True while a Dialog is open: the app's shortcuts run nothing then. */
 export const dialogOpen = (): boolean => open.length > 0;
+
+/** The topmost open dialog's scrim. */
+export const topModal = (): HTMLElement | undefined => open[open.length - 1];
 
 /** True while the dialog on top is the search (`data-search`), which its own key, Ctrl K, still closes. */
 export const searchOpen = (): boolean => !!open[open.length - 1]?.hasAttribute("data-search");
@@ -61,9 +64,10 @@ const onKey = (e: KeyboardEvent) => {
   to.focus();
 };
 
-/** While the calling dialog is mounted: its scrim is the topmost, Tab stays in it, and the reload is off. */
+/** While the calling dialog is mounted: its scrim is the topmost, Tab stays in it, and the reload is off. A layout effect,
+ *  as `useDismiss`'s: the list is right as soon as the page is. */
 export function useModal(scrim: RefObject<HTMLElement | null>) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scrim.current;
     if (!el) return;
     // a dialog inside another (rendered in its children) mounts first, yet is the one over it
