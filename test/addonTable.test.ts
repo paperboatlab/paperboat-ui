@@ -1,4 +1,4 @@
-// The Packages page's table of app packages: its column is "Targets", and each target shows the app's small mark as the
+// The Packages page's table of app packages: its column is "For", and each target shows the app's small mark as the
 // file tree draws it (in the app's tone), then what they are; a kind not in the owner's list has words only.
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -26,7 +26,7 @@ const { AddonTable } = await import(pathToFileURL(out).href);
 const { createElement: h } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 
-test("the table says Targets, with the app's file-tree mark before the words", () => {
+test("the table says For, with the app's file-tree mark before the words", () => {
   const html = renderToStaticMarkup(
     h(AddonTable, {
       addons: [
@@ -36,7 +36,7 @@ test("the table says Targets, with the app's file-tree mark before the words", (
       ],
     }),
   );
-  assert.match(html, /<th>Targets<\/th>/);
+  assert.match(html, /<th>For<\/th>/);
   assert.ok(!html.includes("Goes to"));
   assert.match(html, /aria-label="Simplicial"[^>]*>.*?<\/span>toolkits · waiting/);
   assert.match(html, /var\(--file-julix\)/);
