@@ -22,8 +22,11 @@ export const FONT_CREDITS: Credit[] = [
 
 export const appName = (app: App) => app[0].toUpperCase() + app.slice(1);
 
-/** The app's own credits first, then the kit's it doesn't already name. */
-export const builtOn = (own: Credit[]) => [...own, ...KIT_CREDITS.filter(([n]) => !own.some(([o]) => o === n))];
+/** The app's own credits first, then the kit's it doesn't already name. `kit`: those of the kit's it ships. */
+export const builtOn = (own: Credit[], kit: Credit[] = KIT_CREDITS) => [
+  ...own,
+  ...kit.filter(([n]) => !own.some(([o]) => o === n)),
+];
 
 /** One line for a bug report: the app, its version, Paperboat's, and what it talks to. */
 export function versionInfo(app: App, version: string, paperboat?: string | null, info?: string) {

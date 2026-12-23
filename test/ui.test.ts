@@ -396,6 +396,15 @@ test("about: the app's credits first, the kit's after without repeats; one line 
   );
   assert.equal(all.filter(([n]) => n === "React").length, 1);
   assert.equal(all.length, 2 + KIT_CREDITS.length - 1);
+  // an app that ships only some of the kit's libraries lists those
+  const few = builtOn(
+    own,
+    KIT_CREDITS.filter(([n]) => n === "React" || n === "smol-toml"),
+  );
+  assert.deepEqual(
+    few.map(([n]) => n),
+    ["three.js", "React", "smol-toml"],
+  );
   assert.equal(
     versionInfo("articula", "0.1.0", "0.1.0-alpha.3", "omc 1.24.0"),
     "Articula 0.1.0 · Paperboat 0.1.0-alpha.3 · omc 1.24.0",
