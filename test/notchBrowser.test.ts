@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_CHROMIUM, openChromium } from "./browser.ts";
+import { NO_CHROMIUM, openChromium, SHIFT, sleep } from "./browser.ts";
 
 test("the notch at rest grows with its key's words and shrinks back", { skip: NO_CHROMIUM }, async () => {
   const page = await openChromium("notch-peek", { width: 700, height: 420 });
@@ -70,6 +70,38 @@ test("somebody else's run: their disc rides the line's head, and only the disc t
     assert.equal(grabber, accent);
     assert.equal(seen.said, "Ada’s run");
     assert.deepEqual(seen.widths, [200, 200]);
+  } finally {
+    await page.close();
+  }
+});
+
+test("the focus gone back with Shift+Tab before a late frame stays there, not pulled into the notch", {
+  skip: NO_CHROMIUM,
+}, async () => {
+  const page = await openChromium("notch-focus", { width: 500, height: 320 });
+  try {
+    await page.navigate(await page.bundle("test/notchFocus.page.tsx"));
+    await page.until(`!!document.querySelector(".notch-peek")`);
+    await page.settle();
+    // frames come late, as on a busy machine
+    await page.ev(`(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (f) => setTimeout(() => frame(f), 200);
+    })()`);
+    const focused = () => page.ev<string>("document.activeElement.id || document.activeElement.className");
+    await page.ev(`document.getElementById("before").focus()`);
+    await page.key("Tab");
+    assert.equal(await focused(), "notch-peek");
+    await page.key("Tab", SHIFT);
+    assert.equal(await focused(), "before");
+    await sleep(500);
+    assert.equal(await focused(), "before");
+    // and left alone, the focus goes on into the notch
+    await page.key("Escape");
+    await sleep(500);
+    await page.ev(`document.getElementById("before").focus()`);
+    await page.key("Tab");
+    assert.ok(await page.until(`document.activeElement.id === "inside"`));
   } finally {
     await page.close();
   }
