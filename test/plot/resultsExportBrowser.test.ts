@@ -1,25 +1,22 @@
-// ResultsPlot's ⋯ › Export and Import in Chromium (demo/results.tsx?shell, the first plot): each export saved where
-// the save dialog says and written by the app (window.results.exported): Results of the shown signals (the visible
-// range, all), CSV (the visible range, all), MAT, Picture PNG and SVG; Copy picture on Ctrl Shift C; Import › CSV and
-// MAT make a .pbr the app opens. Light and dark; RESULTS_SHOTS=<folder> keeps a screenshot of the menus.
+// ResultsPlot's ⋯ › Export in Chromium over a file the page read itself (demo/results.tsx?shell, the first plot), with
+// no pbr service: each export saved where the save dialog says and written by the app (window.results.exported): CSV
+// (the visible range, all), MAT, Picture PNG and SVG; Copy picture on Ctrl Shift C. A `.pbr` is the service's to make,
+// so those two are off. resultsServedBrowser.test.ts has them, and Import. Light and dark; RESULTS_SHOTS=<folder> keeps
+// a screenshot of the menus.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { type Chromium, MOD, NO_CHROMIUM, openChromium, SHIFT, sleep } from "../browser.ts";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Exported = { path: string; type: string; head: string; size: number };
 
-const DSRES = readFileSync(new URL("../fixtures/import/dymola_dsres.mat", import.meta.url)).toString("base64");
-
-test("ResultsPlot: ⋯ › Export (Results, CSV, MAT, PNG, SVG), Copy picture and ⋯ › Import (CSV, MAT)", {
+test("ResultsPlot: ⋯ › Export (CSV, MAT, PNG, SVG) and Copy picture, with no pbr service", {
   skip: NO_CHROMIUM,
   timeout: 150_000,
 }, async () => {
   const c: Chromium = await openChromium("results-export", { width: 1200, height: 1000 });
   const { ev, send } = c;
   try {
-    await send("Page.setInterceptFileChooserDialog", { enabled: true });
     for (const theme of ["light", "dark"]) {
       const url = await c.bundle("demo/results.tsx", { body: "margin:0" });
       await c.navigate(`${url}?theme=${theme}&shell&still`);
@@ -39,9 +36,8 @@ test("ResultsPlot: ⋯ › Export (Results, CSV, MAT, PNG, SVG), Copy picture an
         await sleep(150);
       };
       // An item of ⋯, by its label (the meta at its right left out).
-      const menu = async (item: string, shot?: string) => {
+      const menu = async (item: string) => {
         await clickOn("#main-plot .pb-results-bar .menu-key button");
-        if (shot) c.save("RESULTS_SHOTS", `${theme}-${shot}`, await c.shot());
         await clickOn(".menu .menu-item > span:first-child", item);
       };
       const count = () => ev<number>("window.results.exported.length");
@@ -57,16 +53,23 @@ test("ResultsPlot: ⋯ › Export (Results, CSV, MAT, PNG, SVG), Copy picture an
       await clickOn("#main-plot .pb-results-bar .menu-key button");
       await clickOn(".menu .menu-item", "Speed and command");
       let n = await count();
+      let e: Exported;
 
-      await menu("Results (.pbr), visible range…", "export-menu");
-      let e = await last(++n);
-      assert.equal(e.path, "/home/demo/motor-step-pole-placed-gain-detail.pbr");
-      assert.equal(e.head.slice(0, 2), "PK");
-      assert.match(e.head, /manifest\.toml/);
-
-      await menu("Results (.pbr), all…");
-      e = await last(++n);
-      assert.equal(e.path, "/home/demo/motor-step-pole-placed-gain.pbr");
+      await clickOn("#main-plot .pb-results-bar .menu-key button");
+      c.save("RESULTS_SHOTS", `${theme}-export-menu`, await c.shot());
+      assert.deepEqual(
+        await ev(
+          "[...document.querySelectorAll('.menu .menu-item[aria-disabled=\\\"true\\\"]')].map((e) => e.textContent)",
+        ),
+        ["Results (.pbr), visible range…needs Paperboat", "Results (.pbr), all…needs Paperboat"],
+      );
+      await send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        key: "Escape",
+        code: "Escape",
+        windowsVirtualKeyCode: 27,
+      });
+      await sleep(150);
 
       await menu("CSV, visible range");
       e = await last(++n);
@@ -118,32 +121,6 @@ test("ResultsPlot: ⋯ › Export (Results, CSV, MAT, PNG, SVG), Copy picture an
       assert.ok(await c.until("window.results.copied > 1000"), "a PNG copied");
       assert.ok(await ev("window.results.notices.includes('Picture copied')"));
 
-      // Import › CSV and MAT: the file picked, a .pbr made, saved and opened.
-      const give = (name: string, body: string) =>
-        ev(`(() => {
-          const input = document.querySelector("#main-plot input[type=file]");
-          const dt = new DataTransfer();
-          dt.items.add(new File([${body}], ${JSON.stringify(name)}));
-          input.files = dt.files;
-          input.dispatchEvent(new Event("change", { bubbles: true }));
-        })()`);
-      await menu("CSV…");
-      await give("bench.csv", JSON.stringify('"t (s)","x (m)"\n0,1\n1,2\n2,-0\n'));
-      assert.ok(await c.until("window.results.imported.length === 1"), "imported a CSV");
-      assert.deepEqual(await ev("window.results.imported[0]"), {
-        title: "bench",
-        signals: ["x"],
-        path: "/home/demo/bench.pbr",
-      });
-      assert.ok(await c.until("!!document.querySelector('#imported-plot canvas')"));
-      await menu("MAT (dsres)…");
-      await give("dsres.mat", `Uint8Array.from(atob(${JSON.stringify(DSRES)}), (ch) => ch.charCodeAt(0))`);
-      assert.ok(await c.until("window.results.imported.length === 2"), "imported a dsres file");
-      const mat = await ev<{ title: string; signals: string[] }>("window.results.imported[1]");
-      assert.equal(mat.title, "dsres");
-      assert.ok(mat.signals.length > 1, `its signals: ${mat.signals.join(", ")}`);
-      await sleep(300);
-      c.save("RESULTS_SHOTS", `${theme}-imported`, await c.shot());
       assert.deepEqual(await ev("window.results.errors"), []);
     }
   } finally {

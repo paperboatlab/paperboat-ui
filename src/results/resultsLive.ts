@@ -14,7 +14,7 @@ import {
   type ResultsRecord,
   type ResultsSignal,
   type ResultsTable,
-} from "./resultsRead.ts";
+} from "./resultsShape.ts";
 import type { SignalType } from "./resultsLayout.ts";
 
 const isTable = (v: TomlValue | undefined): v is TomlTable =>
