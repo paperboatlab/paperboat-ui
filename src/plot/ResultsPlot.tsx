@@ -22,6 +22,7 @@ import { isLive, type LiveResults } from "../results/resultsLive.ts";
 import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
 import type { ResultsRecord } from "../results/resultsRead.ts";
 import { drawnFigure, type SvgFigure } from "../results/svg.ts";
+import { EditedChip } from "./EditedChip.tsx";
 import { type ResultsSave, useResultsExport } from "./ResultsExport.tsx";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
@@ -50,6 +51,7 @@ import {
 } from "./resultsplot/model.ts";
 import {
   drawCursors,
+  drawEdited,
   drawEvents,
   drawHoverLine,
   drawLanes,
@@ -110,6 +112,9 @@ export type ResultsPlotProps = {
   save?: ResultsSave;
   /** The home folder, for the typed path's ~. */
   home?: string;
+  /** The app, for an edit's Undo in the Edited chip's list: a file the pbr service holds. Without it, no Undo. */
+  app?: string;
+  appVersion?: string;
   /** ⋯ › Import › CSV or MAT made this `.pbr` (saved at `path`; null: downloaded): the app opens it. Without it, no
    * Import. */
   onImport?: (results: RemoteResults, path: string) => void;
@@ -143,6 +148,8 @@ export function ResultsPlot({
   screen,
   save,
   home: homeFolder,
+  app,
+  appVersion,
   onImport,
   onNotice,
 }: ResultsPlotProps) {
@@ -229,6 +236,13 @@ export function ResultsPlot({
 
   // The traces of the shown signals in every file, and the first file's events.
   const fileKey = files.map((f) => f.results);
+  // A file edited under the plot (an undo in its Edited chip) is the same object with other data: read all again.
+  const [edition, setEdition] = useState(0);
+  const readAgain = () => {
+    sources.current.clear();
+    differing.current.clear();
+    setEdition((n) => n + 1);
+  };
   // x–y and fft take every sample, of a long table the service holds too; so does a difference it can't give, when a
   // compared file isn't read from where the first is.
   const oneService =
@@ -246,7 +260,7 @@ export function ResultsPlot({
     return () => {
       live = false;
     };
-  }, [view.signals.join("\n"), whole, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  }, [view.signals.join("\n"), whole, edition, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
   useEffect(() => {
     let live = true;
     main
@@ -256,7 +270,7 @@ export function ResultsPlot({
     return () => {
       live = false;
     };
-  }, [main]);
+  }, [main, edition]);
 
   // Differences: each compared file's trace minus the first file's, of the same column: the service's own where either
   // is thinned (a long table it holds), else worked out here.
@@ -297,6 +311,26 @@ export function ResultsPlot({
   const differencesOf = () =>
     diff ? files.flatMap((f) => differing.current.get(f.results) ?? []) : ([] as DifferenceSource[]);
   const filesShown = files.map((_, i) => shownFiles[i] !== false);
+  // What data edits of the shown files changed, shaded on the time axis (files the service holds).
+  const [edited, setEdited] = useState<readonly (readonly [number, number])[]>([]);
+  useEffect(() => {
+    let live = true;
+    const of = files.flatMap((f, i) => (filesShown[i] && isRemote(f.results) && f.results.edited ? [f.results] : []));
+    Promise.all(of.map((r) => r.edits()))
+      .then((all) => {
+        const marks = all.flat().filter((m) => m.what === "data" && m.in_force);
+        if (live) setEdited(marks.flatMap((m) => (m.spans ?? []).map((s) => [s.from, s.to] as const)));
+      })
+      .catch(() => live && setEdited([]));
+    return () => {
+      live = false;
+    };
+  }, [filesShown.join(), edition, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  /** The chip of a file the service holds: nothing while no data edit of it is in force. */
+  const chipOf = (r: ResultsInput) =>
+    isRemote(r) ? (
+      <EditedChip results={r} app={app} appVersion={appVersion} onChange={readAgain} onNotice={onNotice} />
+    ) : undefined;
   const { drawn, axes } = useMemo(
     () =>
       drawnOf(
@@ -316,6 +350,7 @@ export function ResultsPlot({
   const axesRef = useLatest(axes);
   const spanRef = useLatest(span);
   const eventsRef = useLatest(events);
+  const editedRef = useLatest(edited);
   const cursorsRef = useLatest(cursors);
   const hoverRef = useLatest(hover);
   const toolRef = useLatest(tool);
@@ -356,6 +391,7 @@ export function ResultsPlot({
       ink: token("--line-ink", "#161616", el),
       bg: token("--surface-panel", "#f4f4f2", el),
       font: token("--font-mono", "monospace", el),
+      edited: token("--edited", "#b03d0a", el),
     };
   };
 
@@ -754,6 +790,11 @@ export function ResultsPlot({
         ],
         drawAxes: [
           (u) => {
+            // behind the traces; how many spans are drawn, for a test or a host that asks
+            if (mode === "time") {
+              const n = drawEdited(u, editedRef.current, ink);
+              u.root.parentElement?.closest(".pb-results")?.setAttribute("data-edited", String(n));
+            }
             if (laned)
               drawLanes(
                 u,
@@ -834,7 +875,7 @@ export function ResultsPlot({
   // Redraw on what doesn't change its shape: cursors, the hover, new x–y or fft data, the view's y.
   useEffect(() => {
     plot.current?.redraw(true);
-  }, [cursors, xy, fft, view.y, events]);
+  }, [cursors, xy, fft, view.y, events, edited, drawn]);
   useEffect(() => {
     plot.current?.redraw(false);
   }, [hover]);
@@ -1087,6 +1128,8 @@ export function ResultsPlot({
       {!small && main && (
         <ResultsBar
           results={main}
+          // with files compared, each has its chip beside its name instead
+          edited={files.length > 1 ? undefined : chipOf(main)}
           view={view}
           onView={(v) => setView(v)}
           mode={mode}
@@ -1162,6 +1205,7 @@ export function ResultsPlot({
             label: f.label ?? String(f.results.manifest.title ?? (i ? `compared ${i}` : "this run")),
             shown: filesShown[i],
             identical: identical[i],
+            edited: files.length > 1 ? chipOf(f.results) : undefined,
           }))}
           onFile={(i) => {
             const next = files.map((_, j) => filesShown[j]);
