@@ -89,7 +89,7 @@ test("disambiguateRecentPaths: sorts a copy newest first and tells apart files w
       ["b/notes/overview.md", "overview.md", "b/notes"],
       ["a/notes/overview.md", "overview.md", "a/notes"],
       ["models/tank.mo", "tank.mo", "models"],
-      ["overview.md", "overview.md", "."],
+      ["overview.md", "overview.md", ""], // at the root: no folder to show
       ["README.md", "README.md", ""],
     ],
   );
