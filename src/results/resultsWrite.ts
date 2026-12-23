@@ -24,7 +24,15 @@ import {
  * boolean, text; null (or undefined) is missing. */
 export type ResultsValue = number | bigint | boolean | string | null | undefined;
 
-export type ResultsEvent = { t: number; kind: string; name: string; value?: string | null; note?: string | null };
+export type ResultsEvent = {
+  t: number;
+  kind: string;
+  name: string;
+  value?: string | null;
+  note?: string | null;
+  /** The id of the signal it belongs to (results 1.1); absent for the run's. */
+  signal?: string | null;
+};
 export type ResultsParameter = {
   kind: string;
   name: string;
@@ -100,6 +108,34 @@ class Rows {
   }
 }
 
+/** events.csv. Its `signal` column comes with the first event that has one, the rows before it written again. */
+class Events {
+  #part: Promise<PbrPartWriter>;
+  /** The rows so far while none belongs to a signal; null once the column is there. */
+  #plain: (string | null)[][] | null = [];
+  #buffer = csvLine(EVENTS_COLUMNS);
+  constructor(part: Promise<PbrPartWriter>) {
+    this.#part = part;
+  }
+  async add(row: (string | null)[], signal: string | null) {
+    if (signal !== null && this.#plain) {
+      const all = [[...EVENTS_COLUMNS, "signal"], ...this.#plain.map((r) => [...r, null])];
+      this.#plain = null;
+      this.#buffer = "";
+      await (await this.#part).rewrite(all.map(csvLine).join(""));
+    }
+    this.#plain?.push(row);
+    this.#buffer += csvLine(this.#plain ? row : [...row, signal]);
+    if (this.#buffer.length > 65536) await this.flush();
+  }
+  async flush() {
+    if (!this.#buffer) return;
+    const text = this.#buffer;
+    this.#buffer = "";
+    await (await this.#part).append(text);
+  }
+}
+
 /** Writes a results file. `manifest` is what the caller knows (origin, environment, sources, components, seeds, the
  * `[results]` section with its tables and signals, views, title, extensions): no `format`, `kind`, versions, `state` or
  * `[[part]]`, no table's `part` or `rows`, no copied source's hash or size: the writer adds them. */
@@ -107,8 +143,10 @@ export class ResultsWriter {
   readonly #manifest: TomlTable;
   readonly #writer: PbrWriter;
   readonly #tables = new Map<string, { rows: Rows; count: number }>();
-  #events?: Rows;
+  #events?: Events;
   #parameters?: Rows;
+  /** The caller said which results version it writes; else the lowest that has everything is written. */
+  readonly #versionGiven: boolean;
   #log?: Rows;
   #logCount = 0;
   #logTail: { wall: string; line: string }[] = [];
@@ -120,10 +158,25 @@ export class ResultsWriter {
 
   constructor(options: { manifest: TomlTable; store?: PbrStore; copyLimit?: number }) {
     const m = clone(options.manifest) as TomlTable;
-    this.#manifest = { kind: "results", kind_version: RESULTS_VERSION, ...m };
+    this.#versionGiven = m.kind_version !== undefined;
+    this.#manifest = { kind: "results", kind_version: "1.0", ...m };
     if (!isTable(this.#manifest.results)) this.#manifest.results = {};
+    const signals = (this.#manifest.results as TomlTable).signal;
+    if (
+      Array.isArray(signals) &&
+      signals.filter(isTable).some((s) => s.labels !== undefined || s.start_date !== undefined)
+    )
+      this.#needs11();
     this.#copyLimit = options.copyLimit ?? COPY_LIMIT;
     this.#writer = new PbrWriter({ manifest: this.#manifest, layout: RESULTS_LAYOUT, store: options.store });
+  }
+
+  /** The file uses something of results 1.1. */
+  #needs11() {
+    const given = String(this.#manifest.kind_version);
+    if (given === "1.0" && this.#versionGiven)
+      throw new PbrError("manifest", "signal labels, start_date and events of a signal need kind_version 1.1");
+    if (given === "1.0") this.#manifest.kind_version = RESULTS_VERSION;
   }
 
   get store(): PbrStore {
@@ -208,8 +261,13 @@ export class ResultsWriter {
   /** Appends an event to events.csv. */
   async event(e: ResultsEvent): Promise<void> {
     await this.begin();
-    this.#events ??= new Rows(this.#writer.part("events.csv", { type: "text/csv", role: "events" }), EVENTS_COLUMNS);
-    await this.#events.add(csvLine([formatDouble(e.t), e.kind, e.name, e.value ?? null, e.note ?? null]));
+    const signal = e.signal ?? null;
+    if (signal !== null && this.#manifest.kind_version === "1.0") {
+      this.#needs11();
+      await this.#writer.begin(); // a run that stops must say 1.1 before the column is there
+    }
+    this.#events ??= new Events(this.#writer.part("events.csv", { type: "text/csv", role: "events" }));
+    await this.#events.add([formatDouble(e.t), e.kind, e.name, e.value ?? null, e.note ?? null], signal);
   }
 
   /** Appends a parameter, initial state, variable, prop or setting to parameters.csv. */
