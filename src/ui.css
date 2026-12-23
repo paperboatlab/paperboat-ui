@@ -1080,9 +1080,11 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-group .app-mark { width: 16px; height: 16px; cursor: inherit; }
 .search-group-meta { margin-left: auto; font: var(--size-3xs) var(--font-mono); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .search-row {
-  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px;
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 0 10px;
+  height: 32px; box-sizing: border-box; /* one height, with a key, a mark or neither */
   border-radius: 8px; font-size: var(--size-sm); cursor: pointer; transition: background var(--motion);
 }
+.search-icon { display: grid; place-items: center; width: 22px; height: 22px; } /* one box: the marks stand on one line */
 .search-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
 .search-row .pb-icon { color: var(--text-muted); }
 .search-row[aria-selected="true"] .pb-icon { color: var(--accent-text); }

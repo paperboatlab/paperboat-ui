@@ -149,6 +149,26 @@ test("narrow or short, the panel fits the window and Esc is never cut off", opti
   }
 });
 
+test("rows are one height, their marks in one line, and Esc is said once", options, async () => {
+  await open();
+  for (const q of ["", "add", "kalman"]) {
+    await type(q);
+    const [heights, centres, escs] = await page.ev<[number[], number[], number]>(`(() => {
+      const rows = [...document.querySelectorAll('.search [role="option"]')];
+      return [
+        [...new Set(rows.map((r) => r.getBoundingClientRect().height))],
+        [...new Set(rows.map((r) => { const b = r.firstElementChild.getBoundingClientRect(); return b.left + b.width / 2; }))],
+        [...document.querySelectorAll(".search kbd")].filter((k) => k.textContent === "Esc").length,
+      ];
+    })()`);
+    assert.deepEqual(heights, [32], q);
+    assert.equal(centres.length, 1, q);
+    assert.equal(escs, 1, q);
+  }
+  await type("kalman");
+  assert.match(await page.ev(`document.querySelector(".search-tab").textContent`), /^Tab only: Not installed$/);
+});
+
 test("10,000 rows: a key press draws a few of them, and is quick", options, async (t) => {
   await open("?rows=10000&all");
   await type("run"); // the first letter makes the index, if opening hasn't

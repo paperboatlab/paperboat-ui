@@ -217,13 +217,13 @@ const ITEMS: SearchItem[] = [
 ];
 // what a note's "/" menu lists
 const NOTE: SearchItem[] = [
-  ["Heading 1", "Basic"],
-  ["Bulleted list", "Basic"],
-  ["Table", "Basic"],
-  ["Julia cell", "Code"],
-  ["Equation", "Code"],
-  ["Picture", "Media"],
-].map(([label, group]) => ({ id: label, label, group, icon: "add", run: done }));
+  ["Heading 1", "Basic", "heading-1"],
+  ["Bulleted list", "Basic", "list-unordered"],
+  ["Table", "Basic", "table"],
+  ["Julia cell", "Code", "lang-julia"],
+  ["Equation", "Code", "equation"],
+  ["Picture", "Media", "file-media"],
+].map(([label, group, icon]) => ({ id: label, label, group, icon: icon as SearchItem["icon"], run: done }));
 const START = q.has("all") ? undefined : ["b:sum", "b:scope", "run.start", "help.docs"];
 const QUICK = q.has("quick");
 const INSERT = q.has("insert");

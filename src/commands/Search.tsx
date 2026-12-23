@@ -294,7 +294,6 @@ export function Search({
             aria-activedescendant={rows[sel] ? `pb-search-${rows[sel].id}` : undefined}
           />
           {narrowed && <span className="search-scope">{narrowed}</span>}
-          <kbd className="kbd">Esc</kbd>
         </label>
         {scopes.length > 1 && (
           <div className="tabs" role="tablist" aria-label="Scope" style={{ height: 34 }}>
@@ -348,7 +347,7 @@ export function Search({
                   }}
                   onClick={() => run(n)}
                 >
-                  {r.it.glyph ?? (r.it.icon ? <Icon name={r.it.icon} /> : <span />)}
+                  <span className="search-icon">{r.it.glyph ?? (r.it.icon && <Icon name={r.it.icon} />)}</span>
                   <span>
                     {r.step && <span className="search-step">First: </span>}
                     <Marked text={r.it.label} at={r.at} />
@@ -400,7 +399,7 @@ export function Search({
           ) : (
             (only || (typed && selected && headings > 1)) && (
               <span className="search-tab">
-                <kbd>Tab</kbd> {only ? "everything" : `only ${selected!.group.toLowerCase()}`}
+                <kbd>Tab</kbd> {only ? "everything" : `only: ${selected!.group}`}
               </span>
             )
           )}
