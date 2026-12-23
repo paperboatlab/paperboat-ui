@@ -1,3 +1,17 @@
+import {
+  manhattanLength,
+  rectOf,
+  routeSearch,
+  segmentHitsRect,
+  segmentsCollinearOverlap,
+  segmentsOf,
+  simplify,
+  type Lanes,
+  type PlacedSegment,
+} from "./routeSearch.ts";
+
+export { simplify };
+
 export type Side = "left" | "right" | "top" | "bottom";
 export type Point = [number, number];
 
@@ -39,8 +53,8 @@ export type WireRoute = {
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** `a` before `b`, comparing the first entry that differs. */
 const lexLess = (a: readonly number[], b: readonly number[]) => {
-  const i = a.findIndex((x, k) => x !== b[k]);
-  return i >= 0 && a[i] < b[i];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
 };
 
 /** Wires grouped by the port they leave (`source`) or reach (`target`), each group in input order. */
@@ -128,33 +142,7 @@ const DIR: Record<Side, [number, number]> = {
 const STUB = 16;
 const CLEARANCE = 12;
 const LANE_PITCH = 12;
-const OVERLAP_TOL = 8;
 const horizontal = (side: Side) => side === "left" || side === "right";
-
-type Rect = { left: number; top: number; right: number; bottom: number };
-
-const rectOf = (o: Obstacle, pad = 0): Rect => ({
-  left: o.x - pad,
-  top: o.y - pad,
-  right: o.x + o.width + pad,
-  bottom: o.y + o.height + pad,
-});
-
-function segmentHitsRect(a: Point, b: Point, r: Rect): boolean {
-  if (a[1] === b[1]) {
-    const y = a[1];
-    const minX = Math.min(a[0], b[0]);
-    const maxX = Math.max(a[0], b[0]);
-    return y > r.top && y < r.bottom && maxX > r.left && minX < r.right;
-  }
-  if (a[0] === b[0]) {
-    const x = a[0];
-    const minY = Math.min(a[1], b[1]);
-    const maxY = Math.max(a[1], b[1]);
-    return x > r.left && x < r.right && maxY > r.top && minY < r.bottom;
-  }
-  return false;
-}
 
 function blockingObstacles(
   points: readonly Point[],
@@ -180,70 +168,6 @@ function blockingObstacles(
     if (hit) hits.push(o);
   }
   return hits;
-}
-
-type PlacedSegment = {
-  wireId: string;
-  sourceKey: string;
-  targetKey: string;
-  isFirst: boolean;
-  isLast: boolean;
-  axis: "h" | "v";
-  pos: number;
-  min: number;
-  max: number;
-};
-
-function segmentsOf(points: readonly Point[], wireId: string, sourceKey: string, targetKey: string): PlacedSegment[] {
-  const out: PlacedSegment[] = [];
-  for (let i = 0; i + 1 < points.length; i++) {
-    const [a, b] = [points[i], points[i + 1]];
-    if (a[0] === b[0] && a[1] === b[1]) continue;
-    const axis: "h" | "v" = a[1] === b[1] ? "h" : "v";
-    const pos = axis === "h" ? a[1] : a[0];
-    const min = axis === "h" ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]);
-    const max = axis === "h" ? Math.max(a[0], b[0]) : Math.max(a[1], b[1]);
-    out.push({
-      wireId,
-      sourceKey,
-      targetKey,
-      isFirst: i === 0,
-      isLast: i === points.length - 2,
-      axis,
-      pos,
-      min,
-      max,
-    });
-  }
-  return out;
-}
-
-function segmentsCollinearOverlap(a: PlacedSegment, b: PlacedSegment): boolean {
-  if (a.axis !== b.axis) return false;
-  if (Math.abs(a.pos - b.pos) >= OVERLAP_TOL) return false;
-  if (Math.min(a.max, b.max) - Math.max(a.min, b.min) <= 2) return false;
-  // Wires from one port carry one signal: where they run together they are one line (a trunk that branches).
-  if (a.sourceKey === b.sourceKey) return false;
-  if (a.targetKey === b.targetKey && a.isLast && b.isLast) return false;
-  return true;
-}
-
-function countOverlaps(segs: readonly PlacedSegment[], placed: readonly PlacedSegment[]): number {
-  let overlaps = 0;
-  for (const s of segs) {
-    for (const p of placed) {
-      if (segmentsCollinearOverlap(s, p)) overlaps++;
-    }
-  }
-  return overlaps;
-}
-
-function manhattanLength(points: readonly Point[]): number {
-  let len = 0;
-  for (let i = 0; i + 1 < points.length; i++) {
-    len += Math.abs(points[i + 1][0] - points[i][0]) + Math.abs(points[i + 1][1] - points[i][1]);
-  }
-  return len;
 }
 
 export type RouteScore = {
@@ -300,23 +224,6 @@ export function scoreWireRoutes(
   }
 
   return { insideBlocks, clearanceHits, collinearOverlaps, crossings, bends, length };
-}
-
-/** Drop repeated corners and corners on a straight run (but keep a turn back). */
-export function simplify(points: readonly Point[]): Point[] {
-  const out: Point[] = [];
-  for (const p of points) {
-    if (out.length && out[out.length - 1][0] === p[0] && out[out.length - 1][1] === p[1]) continue;
-    if (out.length >= 2) {
-      const [a, b] = [out[out.length - 2], out[out.length - 1]];
-      const straight =
-        (a[0] === b[0] && b[0] === p[0] && (b[1] - a[1]) * (p[1] - b[1]) >= 0) ||
-        (a[1] === b[1] && b[1] === p[1] && (b[0] - a[0]) * (p[0] - b[0]) >= 0);
-      if (straight) out.pop();
-    }
-    out.push([p[0], p[1]]);
-  }
-  return out;
 }
 
 /**
@@ -456,7 +363,7 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
     });
   }
 
-  const placedSegments: PlacedSegment[] = [];
+  const search = routeSearch(forwardWires, obstacles, CLEARANCE);
 
   // Wires out of one port (left to right) share a trunk: one channel for them all, so they run as one line
   // and branch off it, as in a block diagram. The channel sits halfway to the nearest reader, moved aside
@@ -483,13 +390,10 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
       const ch = Math.max(lo, Math.min(hi, center + delta));
       const cost = [0, 0, 0];
       for (const w of list) {
-        const pts = orthoPoints([w.sx, w.sy], "right", [w.tx, w.ty], "left", ch);
-        cost[0] += blockingObstacles(pts, w.source, w.target, obstacles, 0).length;
-        cost[1] += blockingObstacles(pts, w.source, w.target, obstacles, CLEARANCE).length;
-        cost[2] += countOverlaps(
-          segmentsOf(pts, w.id, `${w.source}:${w.sourceHandle ?? ""}`, `${w.target}:${w.targetHandle ?? ""}`),
-          placedSegments,
-        );
+        const met = search.meets(w, orthoPoints([w.sx, w.sy], "right", [w.tx, w.ty], "left", ch));
+        cost[0] += met.through;
+        cost[1] += met.close;
+        cost[2] += met.over;
       }
       if (!bestCost || lexLess(cost, bestCost)) {
         best = ch;
@@ -512,8 +416,6 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
   for (const w of orderedForward) {
     const sSide = w.sourcePosition ?? "right";
     const tSide = w.targetPosition ?? "left";
-    const sKey = `${w.source}:${w.sourceHandle ?? ""}`;
-    const tKey = `${w.target}:${w.targetHandle ?? ""}`;
     const tree = treeOf.get(w.id);
     const baseChannel = tree ? channelFor(tree) : baseChannelByWire.get(w.id);
 
@@ -546,8 +448,9 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
     }
 
     // 2. Horizontal jogs if direct horizontal run overlaps another wire on the same y
-    const directHits = blockingObstacles(candidates[0], w.source, w.target, obstacles, CLEARANCE);
-    const directOverlaps = countOverlaps(segmentsOf(candidates[0], w.id, sKey, tKey), placedSegments);
+    const { close: directHits, over: directOverlaps } = search.meets(w, candidates[0]);
+    // the lanes of a side-port wire's detours: searched, not listed (routeSearch.ts)
+    let lanes: Lanes | null = null;
 
     if (directOverlaps > 0 && sSide === "right" && tSide === "left" && w.tx - w.sx >= 2 * STUB) {
       const x1 = w.sx + STUB;
@@ -566,7 +469,7 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
     }
 
     // 3. Obstacle-avoiding detours when any obstacle blocks or parallel lanes collide
-    if (directHits.length > 0 || directOverlaps > 0) {
+    if (directHits > 0 || directOverlaps > 0) {
       const spanMinX = Math.min(w.sx, w.tx) - STUB * 2;
       const spanMaxX = Math.max(w.sx, w.tx) + STUB * 2;
       // the blocks across the wire's span; its own two (`ends`) too, for a wire whose port faces away from its
@@ -621,22 +524,9 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
           }
         }
 
-        const exitXs = Array.from({ length: 6 }, (_, k) => w.sx + DIR[sSide][0] * (STUB + k * LANE_PITCH));
-        const entryXs = Array.from({ length: 6 }, (_, k) => w.tx + DIR[tSide][0] * (STUB + k * LANE_PITCH));
-        for (const ex of exitXs) {
-          for (const nx of entryXs) {
-            for (const dy of ys) {
-              addCandidate([
-                [w.sx, w.sy],
-                [ex, w.sy],
-                [ex, dy],
-                [nx, dy],
-                [nx, w.ty],
-                [w.tx, w.ty],
-              ]);
-            }
-          }
-        }
+        const exits = Array.from({ length: 6 }, (_, k) => w.sx + DIR[sSide][0] * (STUB + k * LANE_PITCH));
+        const entries = Array.from({ length: 6 }, (_, k) => w.tx + DIR[tSide][0] * (STUB + k * LANE_PITCH));
+        lanes = { exits, entries, ys: [...ys] };
       } else if (!horizontal(sSide) || !horizontal(tSide)) {
         const spanMinY = Math.min(w.sy, w.ty) - STUB * 2;
         const spanMaxY = Math.max(w.sy, w.ty) + STUB * 2;
@@ -671,28 +561,8 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
       }
     }
 
-    let bestPoints = candidates[0];
-    let bestTuple: [number, number, number, number] | null = null;
-    for (const pts of candidates) {
-      const rawHits = blockingObstacles(pts, w.source, w.target, obstacles, 0).length;
-      const padHits = blockingObstacles(pts, w.source, w.target, obstacles, CLEARANCE).length;
-      const overlaps = countOverlaps(segmentsOf(pts, w.id, sKey, tKey), placedSegments);
-      const cost = Math.round(manhattanLength(pts)) + 18 * Math.max(0, pts.length - 2); // whole pixels: float noise picks no route
-      const tuple: [number, number, number, number] = [rawHits, padHits, overlaps, cost];
-      if (
-        !bestTuple ||
-        tuple[0] < bestTuple[0] ||
-        (tuple[0] === bestTuple[0] &&
-          (tuple[1] < bestTuple[1] ||
-            (tuple[1] === bestTuple[1] &&
-              (tuple[2] < bestTuple[2] || (tuple[2] === bestTuple[2] && tuple[3] < bestTuple[3])))))
-      ) {
-        bestTuple = tuple;
-        bestPoints = pts;
-      }
-    }
-
-    placedSegments.push(...segmentsOf(bestPoints, w.id, sKey, tKey));
+    const bestPoints = search.pick(w, candidates, lanes);
+    search.place(w, bestPoints);
     const [labelX, labelY] = middleOf(bestPoints);
     results.set(w.id, {
       id: w.id,

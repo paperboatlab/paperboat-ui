@@ -2,7 +2,7 @@
 // `openResults` has a reader's shape (`Results`: the manifest, tables, signals, views, `rows`, `readTable`, the
 // events, parameters and log), so what takes a file takes it too, and adds what the service works out: `thin`, `at`,
 // `edits` and `subscribe`. `createResults` has `ResultsWriter`'s shape, for a run written as it goes.
-import type { EditMark, FileHead, FileState, PbrValue, Start } from "../pbr/answers.ts";
+import type { Change, EditMark, FileHead, FileState, PbrValue, Start } from "../pbr/answers.ts";
 import {
   pbrClient,
   PbrServiceError,
@@ -267,9 +267,19 @@ export class RemoteResults {
     return importResults(this.#client, as, file, stem, title, dir);
   }
 
-  /** The file's marks, what each did and what may be done with it. */
+  /** The file's marks, newest first: what each did and what may be done with it. */
   edits(): Promise<EditMark[]> {
     return this.#file.edits();
+  }
+
+  /** Puts back what mark `edit` replaced, itself a mark, and reads the file again. A file changed since it was read
+   * is refused (412) and read again, so that what may be done with it can be asked anew. */
+  async undo(edit: number, change: Change): Promise<void> {
+    try {
+      await this.#client.undo(this.path, change, { edit, etag: this.#etag });
+    } finally {
+      await this.refresh();
+    }
   }
 
   /** The run's events, from the record `from` on: one who follows the file asks only for those it hasn't. */
