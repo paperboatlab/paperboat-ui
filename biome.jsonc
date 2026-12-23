@@ -11,6 +11,8 @@
       "!docs/export",
       // the pbr conformance fixtures: a byte-for-byte copy of paperboat's, checked against its PIN
       "!test/fixtures/pbr",
+      // the search study's rows and words, a row or a case a line
+      "!test/fixtures/search",
       // a 5 MB snapshot page with its assets inlined
       "!ui-example.html"
     ]
