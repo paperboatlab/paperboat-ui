@@ -62,7 +62,7 @@ const clone = (v: TomlValue): TomlValue =>
       : v;
 
 /** One cell's text by its type. */
-function spell(v: ResultsValue, type: SignalType): string | null {
+export function spell(v: ResultsValue, type: SignalType): string | null {
   if (v === null || v === undefined) return null;
   if (type === "f64") {
     if (typeof v !== "number") throw new PbrError("number", `${String(v)} is not a double`);
