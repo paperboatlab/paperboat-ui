@@ -211,6 +211,8 @@ export class RemoteResults {
       const v = frame.columns.find((c) => c.id === frame.for);
       if (t?.type !== "f64" || !v) throw new PbrError("io", "the pbr service sent a thinned frame with no column");
       const values = v.type === "f64" ? v.values : Float64Array.from(v.values as ArrayLike<number | bigint>, Number);
+      // where cells are missing the service gives a sample with no value: NaN, at which a line breaks
+      v.missing?.forEach((m, i) => m && (values[i] = NaN));
       parts.get(v.id)?.push({ t: t.values, v: values });
     }
     return Object.fromEntries(

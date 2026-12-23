@@ -1,10 +1,10 @@
 // A plot's traces of a results file the pbr service holds (src/plot/resultsplot/traces.ts): a short table read whole,
 // a long one thinned by the service, made fine over what is shown and read out by the service's own values. The
-// service is a fake one that thins as api.md 2.2 says.
+// service is a fake one that thins as api.md 2.2 says, a break where cells are missing with it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bitIdentical, drawnOf, shownAt, viewFrom } from "../../src/plot/resultsplot/model.ts";
-import { timeSpan, TraceSource } from "../../src/plot/resultsplot/traces.ts";
+import { timeSpan, TraceSource, valueAt } from "../../src/plot/resultsplot/traces.ts";
 import { pbrClient } from "../../src/pbr/client.ts";
 import { writeFrame } from "../../src/pbr/frames.ts";
 import { openResults } from "../../src/results/resultsRemote.ts";
@@ -15,14 +15,20 @@ const X = Float64Array.from(T, (t) => Math.sin(40 * t));
 
 type Asked = { route: string; query: Record<string, string> };
 
-/** Each bucket's first, lowest, highest and last sample, in row order, none twice. */
-function thinned(from: number, to: number, buckets: number) {
+/** Rows first..last, with no value. */
+type Gap = [number, number];
+const gone = (i: number, gap?: Gap) => gap !== undefined && i >= gap[0] && i <= gap[1];
+
+/** Each bucket's first, lowest, highest and last sample, in row order, none twice; between two with missing cells
+ * between them, the first of those. */
+function thinned(from: number, to: number, buckets: number, gap?: Gap) {
   const kept: number[] = [];
   const width = (to - from) / buckets;
   for (let b = 0, i = 0; b < buckets; b++) {
     while (i < N && T[i]! < from + b * width) i++;
     let [first, lo, hi, last] = [-1, -1, -1, -1];
     for (; i < N && (T[i]! < from + (b + 1) * width || (b === buckets - 1 && T[i]! <= to)); i++) {
+      if (gone(i, gap)) continue;
       if (first < 0) [first, lo, hi] = [i, i, i];
       if (X[i]! < X[lo]!) lo = i;
       if (X[i]! > X[hi]!) hi = i;
@@ -30,10 +36,10 @@ function thinned(from: number, to: number, buckets: number) {
     }
     if (first >= 0) kept.push(...[...new Set([first, lo, hi, last])].sort((a, c) => a - c));
   }
-  return kept;
+  return kept.flatMap((i, k) => (gap && k && kept[k - 1]! < gap[0] && i > gap[1] ? [gap[0], i] : [i]));
 }
 
-async function opened(hash = "a", hold?: (asked: Asked) => Promise<void> | undefined) {
+async function opened(hash = "a", hold?: (asked: Asked) => Promise<void> | undefined, gap?: Gap) {
   const asked: Asked[] = [];
   const client = pbrClient({
     base: "http://pbr.test/pbr/0",
@@ -57,12 +63,13 @@ async function opened(hash = "a", hold?: (asked: Asked) => Promise<void> | undef
       if (route === "results/at") return Response.json({ t: Number(query.t), values: { x: 7 } });
       const keep =
         route === "results/thin"
-          ? thinned(Number(query.from ?? 0), Number(query.to ?? T[N - 1]), Number(query.buckets))
+          ? thinned(Number(query.from ?? 0), Number(query.to ?? T[N - 1]), Number(query.buckets), gap)
           : [...T.keys()];
       const column = (id: string, of: Float64Array) => ({
         id,
         type: "f64" as const,
         values: Float64Array.from(keep, (i) => of[i]!),
+        ...(of === X && gap && { missing: Uint8Array.from(keep, (i) => (gone(i, gap) ? 1 : 0)) }),
       });
       const frame = writeFrame([column("t", T), column("x", X)]);
       if (route !== "results/thin") return new Response(frame as BodyInit);
@@ -139,6 +146,26 @@ test("an answer a later look overtook changes nothing", async () => {
   release();
   assert.equal(await first, false);
   assert.equal(x!.minmax.n, n);
+});
+
+test("a long table with a gap draws like a short one: the line breaks there, zoomed into it too", async () => {
+  const gap: Gap = [3000, 6000]; // 3 s to 6 s
+  const { results } = await opened("a", undefined, gap);
+  const [short] = await new TraceSource(results).traces(["x"]);
+  const source = new TraceSource(results, 0, 1000);
+  const [long] = await source.traces(["x"]);
+  const at = (tr: typeof long) => [2.5, 3, 4.5, 6, 6.5].map((x) => valueAt(tr!, x) === null);
+  assert.deepEqual(at(short), [false, true, true, true, false]);
+  assert.deepEqual(at(long), at(short));
+  // the view's samples end where the gap begins, or begin where it ends: the break stays beside them
+  for (const [x0, x1] of [
+    [2.9, 3.1],
+    [5.9, 6.1],
+    [4, 4.2],
+  ] as const) {
+    await source.look(x0, x1, 400);
+    assert.deepEqual(at(long), at(short), `${x0} to ${x1}`);
+  }
 });
 
 test("a thinned trace's readouts are the service's values; x–y and fft read every sample", async () => {
