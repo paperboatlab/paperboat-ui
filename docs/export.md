@@ -148,7 +148,8 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
   "commands": [
     { "id": "kernel.run", "label": "Run the script", "menu": ["Kernel"], "keys": ["F5", "Ctrl Shift Enter"] },
     { "id": "files.makePackage", "label": "Make a package from these…", "menu": [], "keys": [], "when": "files are chosen in Files" },
-    { "id": "file.save", "label": "Save", "menu": ["File"], "keys": ["Ctrl S"], "when": "a file is open", "from": "kit" }
+    { "id": "file.save", "label": "Save", "menu": ["File"], "keys": ["Ctrl S"], "when": "a file is open",
+      "description": "Writes the open file.", "alias": ["write", "keep changes", "store", "save changes"], "from": "kit" }
   ] }
 ```
 
@@ -157,6 +158,11 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `menu`: the menu path, outermost first (`["View", "Theme"]`); `[]` for one only Ctrl K lists.
 - `keys`: its shortcuts, as in `keys.json`.
 - `when` (optional): when it can run, in plain words ("a .jl script is open", "a debug run waits"). Without it: always.
+- `description` (optional): what it does, in one sentence of at most 80 letters.
+- `alias` (optional): the other words the search finds it by, 4 to 8. The kit's commands have theirs; an app adds to
+  them, or says the sentence its own way, with an entry `{ id, alias, description }` through `oneRowPerId`.
+- `on` (optional): what has to be picked for it (`block`, `face`, `file.mo`).
+- `first` (optional): the id of the command that must run before it can.
 - Commands Ctrl K leaves out (`quiet`) and those made from data (one per example) are not listed.
 
 ## Settings: `settings.json` (`paperboat-settings/1`)

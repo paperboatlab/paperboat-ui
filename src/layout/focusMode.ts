@@ -11,6 +11,7 @@
 // dialogs.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chordMatches, type Chord, type Command } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
 import { readStored, writeStored } from "../settings/storage.ts";
 
@@ -117,13 +118,14 @@ export const focusCommand = ({
   onToggle: () => void;
   menu?: string;
   group?: string;
-}): Command => ({
-  from: "kit",
-  id: "view.focus",
-  label: "Focus mode",
-  menu,
-  group,
-  shortcut: FOCUS_KEYS,
-  checked: on,
-  run: onToggle,
-});
+}): Command =>
+  withKitWords({
+    from: "kit",
+    id: "view.focus",
+    label: "Focus mode",
+    menu,
+    group,
+    shortcut: FOCUS_KEYS,
+    checked: on,
+    run: onToggle,
+  });

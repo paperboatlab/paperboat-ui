@@ -3,6 +3,7 @@
 // sessions, `paperboat session list --json`) and its recent files (the store every app shares). Pure: the app draws
 // them with WorkspaceWell's `onFiles`, HubFiles and AppSwitcher.
 import type { Chord, Command } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import type { RecentEntry } from "./workspaceModel.ts";
 
 /** One running app as `paperboat session list --json` gives it: `project`, the folder or hub it works in. */
@@ -30,28 +31,29 @@ export const hubCommands = ({
   group?: string;
   onFiles: () => void;
   onSwitch: () => void;
-}): Command[] => [
-  {
-    from: "kit",
-    id: "hub.files",
-    label: "Show files",
-    menu,
-    group,
-    shortcut: "Ctrl Shift E",
-    chord: FILES_CHORD,
-    run: onFiles,
-  },
-  {
-    from: "kit",
-    id: "hub.switch",
-    label: "Switch app…",
-    menu,
-    group,
-    shortcut: "Alt A",
-    chord: SWITCH_CHORD,
-    run: onSwitch,
-  },
-];
+}): Command[] =>
+  [
+    {
+      from: "kit" as const,
+      id: "hub.files",
+      label: "Show files",
+      menu,
+      group,
+      shortcut: "Ctrl Shift E",
+      chord: FILES_CHORD,
+      run: onFiles,
+    },
+    {
+      from: "kit" as const,
+      id: "hub.switch",
+      label: "Switch app…",
+      menu,
+      group,
+      shortcut: "Alt A",
+      chord: SWITCH_CHORD,
+      run: onSwitch,
+    },
+  ].map(withKitWords);
 
 const trim = (p: string) => p.replace(/[\\/]+$/, "");
 /** `abs` as a path in the folder `root` ("a/b.md"), or null when it lies outside. */

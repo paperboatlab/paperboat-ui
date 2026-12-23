@@ -12,6 +12,7 @@
 // double click, Pin, a run or Keep open keeps it, in place. A preview is never unsaved (its first edit keeps it)
 // and never pinned, so replacing it loses nothing.
 import type { Command } from "../commands/commands.ts";
+import { withKitWords } from "../commands/commandWords.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
 
 export type TabClose = "this" | "others" | "right" | "saved" | "all";
@@ -89,7 +90,7 @@ export function keepCommand(
   group = "tabs",
 ): Command {
   const on = preview !== null && preview === current;
-  return {
+  return withKitWords({
     from: "kit",
     id: "tab.keep",
     label: "Keep open",
@@ -101,7 +102,7 @@ export function keepCommand(
     run: () => {
       if (on) keep(preview);
     },
-  };
+  });
 }
 
 /** The tabs a close removes, in strip order. */

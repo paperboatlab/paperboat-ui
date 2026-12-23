@@ -189,6 +189,7 @@ export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./t
 export { useDismiss, useFocusReturn } from "./dialogs/dismiss.tsx";
 export { dialogOpen } from "./dialogs/modal.ts";
 export * from "./commands/commands.ts";
+export { oneRowPerId, type CommandWords } from "./commands/commandWords.ts";
 export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
