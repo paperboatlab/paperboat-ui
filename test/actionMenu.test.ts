@@ -241,3 +241,16 @@ test("ActionKey: an entry runs, the menu closes, and the focus is back on the ke
   assert.equal(document.activeElement, key, "the focus is back on the key that opened it");
   await act(async () => root.unmount());
 });
+
+test("an entry's hint shows on hover; a disabled one says why instead", async () => {
+  const { root, menu } = await open({
+    point: { x: 300, y: 200 },
+    entries: [
+      { id: "from", label: "Install from…", hint: "A Git address or a folder", run: () => {} },
+      { id: "make", label: "Make…", hint: "Make one", disabled: true, why: "No files", run: () => {} },
+    ],
+  });
+  const titles = [...menu()!.querySelectorAll(".menu-item")].map((b) => b.getAttribute("title"));
+  assert.deepEqual(titles, ["A Git address or a folder", "No files"]);
+  await act(async () => root.unmount());
+});

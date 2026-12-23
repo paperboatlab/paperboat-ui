@@ -166,7 +166,7 @@
 .make-becomes { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-panel); }
 .make-becomes th, .make-becomes td { padding-left: var(--space-3); padding-right: var(--space-3); }
 .make-becomes td.v { font-size: var(--size-2xs); }
-.make-becomes td { white-space: nowrap; }  /* one line each: Targets and From as wide as they are, Name the rest */
+.make-becomes td { white-space: nowrap; }  /* one line each: For and From as wide as they are, Name the rest */
 .make-becomes td.from { max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
 .make-becomes td.name { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* cut short, the whole on hover */
 .make-licence { display: flex; align-items: center; gap: 10px; }

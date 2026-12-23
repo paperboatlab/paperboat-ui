@@ -21,6 +21,8 @@ export type MenuItem = {
   checked?: boolean;
   disabled?: boolean;
   why?: string;
+  /** What it does, on hover (a disabled item says `why` instead). */
+  hint?: string;
   /** Small text at the right, such as a count or where it lives. */
   meta?: string;
   /** The meta in the accent's text (a version's "unreleased"). */
@@ -170,7 +172,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: (run:
             role={it.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
             aria-checked={it.checked}
             aria-disabled={it.disabled || undefined}
-            title={it.disabled ? it.why : undefined}
+            title={it.disabled ? it.why : it.hint}
             onClick={() => {
               if (!it.disabled && !commandsHeld()) onPick(it.run);
             }}

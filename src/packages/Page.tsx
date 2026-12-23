@@ -282,7 +282,7 @@ export function AddonTable({
     <table className="pp-addons">
       <thead>
         <tr>
-          <th>Targets</th>
+          <th>For</th>
           <th>Name</th>
           <th>{third}</th>
         </tr>
