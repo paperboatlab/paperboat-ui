@@ -95,8 +95,9 @@ const KIT_WORDS: Readonly<Record<string, { description: string; alias: string[] 
 /** `entry` with the kit's words when its id is a kit command's: its own other words first (the first 8 count), its own
  *  sentence when it has one. */
 export function withKitWords<T extends CommandWords>(entry: T): T {
+  // hasOwn: a row's id may be any string, "constructor" too
+  if (!Object.hasOwn(KIT_WORDS, entry.id)) return entry;
   const kit = KIT_WORDS[entry.id];
-  if (!kit) return entry;
   return {
     ...entry,
     alias: [...new Set([...(entry.alias ?? []), ...kit.alias])],

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { screenshotCommands } from "../src/annotate/screenshotModel.ts";
-import { oneRowPerId } from "../src/commands/commandWords.ts";
+import { oneRowPerId, withKitWords } from "../src/commands/commandWords.ts";
 import { exampleCommands, type Command } from "../src/commands/commands.ts";
 import { indexRows, searchRows } from "../src/commands/searchEngine.ts";
 import { editorKeyCommands } from "../src/editor/settings.ts";
@@ -85,6 +85,13 @@ test("an app adds words to a command and says its sentence its own way, by its i
   assert.equal(save.description, "Writes the open flow.");
   assert.equal(save.label, "Save");
   assert.equal(rows[0], commands[0]); // a row nothing adds to is the command itself
+});
+
+test("a row whose id is no kit command's is left as it is, whatever the id", () => {
+  for (const id of ["constructor", "toString", "__proto__", "f:help"]) {
+    const row = { id, label: id, run: none };
+    assert.equal(withKitWords(row), row, id);
+  }
 });
 
 test("two commands of one id are one row: the first runs", () => {
