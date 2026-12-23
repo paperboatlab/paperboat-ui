@@ -159,8 +159,9 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
   }
   const placeLabel = hub.place === "local" ? "local" : PLACE_NAMES[hub.place];
   const label = `${hub.name} · ${placeLabel}`;
-  const baseTitle = hub.path ? `${hub.name} · ${placeLabel} (${hub.path})` : label;
-  const title = trouble ? `${baseTitle} · ${trouble}` : baseTitle;
+  // the words the pill shows come first and together, so its spoken name holds what the eye reads; the folder after
+  const shown = trouble ? `${label} · ${trouble}` : label;
+  const title = hub.path ? `${shown} (${hub.path})` : shown;
   return {
     connected: true,
     kind: "local",

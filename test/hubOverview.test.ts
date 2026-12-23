@@ -89,7 +89,7 @@ test("disambiguateRecentPaths: sorts a copy newest first and tells apart files w
       ["b/notes/overview.md", "overview.md", "b/notes"],
       ["a/notes/overview.md", "overview.md", "a/notes"],
       ["models/tank.mo", "tank.mo", "models"],
-      ["overview.md", "overview.md", "."],
+      ["overview.md", "overview.md", ""], // at the root: no folder to show
       ["README.md", "README.md", ""],
     ],
   );
@@ -208,6 +208,7 @@ test("a change from another year shows its year; the aria-label has the full dat
   assert.ok(label("last-year").startsWith("notes/last-year.md, modified ") && label("last-year").includes("2025"));
   assert.ok(label("last-week").includes("2026"), "the full date, not the short one");
   assert.ok(label("today").includes("today"), "and today says so");
+  assert.equal(row("today").getAttribute("role"), "group", "a row that opens nothing has a role to carry its label");
   await m.unmount();
 });
 
@@ -313,10 +314,17 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
   assert.ok(m.host.querySelector(".pb-hub-peek"), "focus opens Recently connected hubs peek");
   assert.match(m.host.querySelector(".pb-hub-peek-head")?.textContent ?? "", /Recently connected hubs/);
+  // a screen reader gets the list from the pill: what it controls, and its heading as the pill's description
+  const tied = (attr: string) => dom.window.document.getElementById(btn().getAttribute(attr) ?? "");
+  // compared as a boolean: a failing assert.equal prints both nodes in full, and never ends
+  assert.ok(tied("aria-controls") === m.host.querySelector(".pb-hub-peek"), "the pill controls the list");
+  assert.equal(tied("aria-describedby")?.textContent, "Recently connected hubs");
 
   // Escape in the pill closes and suppresses peek
   await act(async () => btn().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   assert.equal(m.host.querySelector(".pb-hub-peek"), null);
+  assert.equal(btn().hasAttribute("aria-controls"), false, "nothing tied while no list shows");
+  assert.equal(btn().hasAttribute("aria-describedby"), false);
 
   // Blur resets suppression, then focus re-opens, then click suppresses
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true })));
@@ -352,7 +360,9 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   const words = hubStatus({ ...oldRig, missing: true })?.text;
   assert.equal(words, "can't find the folder");
   assert.equal(btn().querySelector(".pb-hub-pill-status.is-missing")?.textContent, words);
-  assert.ok((btn().getAttribute("title") ?? "").endsWith(` · ${words}`));
+  // the spoken name holds the words shown, together and in order; the folder comes after them
+  assert.equal(btn().getAttribute("aria-label"), `old-rig · local · ${words} (~/hubs/old-rig)`);
+  assert.equal(btn().getAttribute("title"), btn().getAttribute("aria-label"));
 
   // Focus-triggered peek stays suppressed when Hub Manager dialog closes and returns focus to HubButton
   await m.render(h("div", null, h(HubButton, { hub: null, recentHubs, managerOpen: false })));
