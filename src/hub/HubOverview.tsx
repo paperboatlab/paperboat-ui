@@ -239,7 +239,9 @@ export function HubRecentModifications({
                     {inner}
                   </button>
                 ) : (
-                  <div className="pb-hub-recent-row" title={row.path} aria-label={accessibleLabel}>
+                  // a group, so that the label is allowed: a plain div's name may be passed over
+                  // biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form's controls
+                  <div className="pb-hub-recent-row" role="group" title={row.path} aria-label={accessibleLabel}>
                     {inner}
                   </div>
                 )}

@@ -208,6 +208,7 @@ test("a change from another year shows its year; the aria-label has the full dat
   assert.ok(label("last-year").startsWith("notes/last-year.md, modified ") && label("last-year").includes("2025"));
   assert.ok(label("last-week").includes("2026"), "the full date, not the short one");
   assert.ok(label("today").includes("today"), "and today says so");
+  assert.equal(row("today").getAttribute("role"), "group", "a row that opens nothing has a role to carry its label");
   await m.unmount();
 });
 
