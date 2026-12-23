@@ -53,3 +53,30 @@ export declare function servePage(
   root: string | null | undefined,
   pathname: string,
 ): void;
+
+/** Where a server relays its pages' `.pbr` requests to the pbr service (pbrClient's default base). */
+export declare const PBR_ROUTE: "/__paperboat/pbr/";
+
+/** Paperboat's runtime folder, as paperboatd resolves it. */
+export declare function runtimeDir(env?: NodeJS.ProcessEnv): string;
+
+export type PbrRelayOptions = {
+  /** The open folder or hub, or a function answering it; none: every route answers 404. */
+  folder: string | (() => string | null | undefined);
+  /** Whether it may be written (default yes; an example may not). */
+  write?: boolean | (() => boolean);
+  /** Paths in it never written (default `.paperboat`). */
+  readonlyPaths?: readonly string[];
+  /** The app whose kept runs the page may reach (none without it). */
+  spool?: string;
+  /** The service's socket (default `pbr.sock` in the runtime folder; paperboatd is started when it isn't there). */
+  socket?: string;
+  env?: NodeJS.ProcessEnv;
+};
+
+/** The relay of this server's pages' `.pbr` requests to the pbr service, on the open folder only. Call the function it
+ *  answers first in the request handler: true when the request was `/__paperboat/pbr/…`, which it then answers. */
+export declare function pbrRelay(
+  server: import("node:http").Server | null | undefined,
+  options: PbrRelayOptions,
+): (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => boolean;
