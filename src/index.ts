@@ -90,6 +90,7 @@ export {
 } from "./layout/focusMode.ts";
 export { fitPanels, openedOrder, panelOverlayOpen, usePanelFit, RAIL_BREAK, SLIM_WIDTH } from "./layout/panelFit.ts";
 export { Pill, Tag, type PillState } from "./controls/Pill.tsx";
+export { NameTags } from "./controls/NameTags.tsx";
 export { textPointers, type TextPointer } from "./people/textPointers.ts";
 export { PersonDisc, type PersonState } from "./people/PersonDisc.tsx";
 export { seriesColor } from "./theme/drawTokens.ts";

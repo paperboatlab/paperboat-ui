@@ -114,7 +114,7 @@ test("a hub package that Malachite also pins: its row and head show Malachite, n
   await m.done();
 });
 
-test("a hub package with an update: the row still shows the hub, the head the new version and the From hub badge", async () => {
+test("a hub package with an update: the row still shows the hub, the head the From hub badge and no newer version", async () => {
   const updating = pkg("mytools", { fromHub: { id: "h1", name: "Pump study" }, update: "0.4.0" });
   let m = await mount(PackageRow, { pkg: updating });
   const end = m.host.querySelector(".pp-end")!;
@@ -123,8 +123,24 @@ test("a hub package with an update: the row still shows the hub, the head the ne
   assert.ok(!m.host.textContent!.includes("→"), "no arrow in the row");
   await m.done();
   m = await mount(PackageHead, { pkg: updating });
-  assert.equal(m.host.querySelector(".pp-newer")?.textContent, "→ 0.4.0");
+  assert.ok(!m.host.textContent!.includes("→"), "no arrow in the head: the app's Update key says the version");
   assert.ok(drawn(m.host.querySelector(".pp-badge svg"), "hub"));
+  await m.done();
+});
+
+test("a package head keeps only its warning in view: what describes it is in its name's hint", async () => {
+  const m = await mount(PackageHead, {
+    pkg: pkg("bench-kit", { license: "MIT" }),
+    tags: "from a folder",
+    warning: "unverified",
+  });
+  const name = m.host.querySelector(".pp-name")!,
+    hint = m.host.querySelector("[role=tooltip]")!;
+  assert.equal(name.getAttribute("aria-describedby"), hint.id);
+  assert.equal(name.getAttribute("tabindex"), "0", "reached with the keyboard");
+  assert.ok(hint.textContent!.includes("MIT") && hint.textContent!.includes("from a folder"), hint.textContent!);
+  assert.ok(!hint.textContent!.includes("unverified"), "the warning is not tucked away");
+  assert.ok(m.host.querySelector(".pp-head")!.textContent!.includes("unverified"));
   await m.done();
 });
 

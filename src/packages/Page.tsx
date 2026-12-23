@@ -4,6 +4,7 @@
 // actions are the app's: the Launcher runs `paperboat package …`. Beside PackagePanel (one runtime's package manager
 // inside an app), sharing the toolkits' card styles.
 import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { NameTags } from "../controls/NameTags.tsx";
 import { AppMark } from "../icons/AppMark.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -206,16 +207,19 @@ export function LicenceBadge({ pkg }: { pkg: Pick<PackageItem, "license" | "enti
   return <span className={`tag pp-licence${pkg.entitlement ? " paid" : ""}`}>{licenceWords(pkg)}</span>;
 }
 
-/** One package's head: its big icon, name and version, the Comes with badge, the licence, `tags`, the newer version,
- *  and the keys at the end. A package that comes with an app has no keys: "updates with Julix" stands there. */
+/** One package's head: its big icon, name and version, `warning` beside them, and the keys at the end. What only
+ *  describes it is in the name's hint: Comes with or From hub, the licence, `tags`. A package that comes with an app has
+ *  no keys. The newer version is said by the app's Update key, not here. */
 export function PackageHead({
   pkg,
   tags,
+  warning,
   actions,
   absent,
 }: {
   pkg: PackageItem;
   tags?: ReactNode;
+  warning?: ReactNode;
   actions?: ReactNode;
   absent?: boolean;
 }) {
@@ -223,28 +227,26 @@ export function PackageHead({
     <div className="pp-head">
       <PackageIcon src={pkg.icon} app={appOf(pkg)} big absent={absent} />
       <div className="pp-head-text">
-        <div className="pp-name">
-          {pkg.name}
-          <small>{pkg.version}</small>
-        </div>
-        <div className="pp-tags">
-          {pkg.pinnedBy && <ComesWithBadge pinnedBy={pkg.pinnedBy} />}
-          {!pkg.pinnedBy && pkg.fromHub && <FromHubBadge hub={pkg.fromHub} />}
-          <LicenceBadge pkg={pkg} />
-          {tags}
-          {pkg.update && !pkg.pinnedBy && <span className="pp-newer">→ {pkg.update}</span>}
-        </div>
+        <NameTags
+          className="pp-name"
+          name={
+            <>
+              {pkg.name}
+              <small>{pkg.version}</small>
+            </>
+          }
+          tags={
+            <>
+              {pkg.pinnedBy && <ComesWithBadge pinnedBy={pkg.pinnedBy} />}
+              {!pkg.pinnedBy && pkg.fromHub && <FromHubBadge hub={pkg.fromHub} />}
+              <LicenceBadge pkg={pkg} />
+              {tags}
+            </>
+          }
+          keep={warning}
+        />
       </div>
-      <span className="pp-keys">
-        {pkg.pinnedBy ? (
-          <span className="pp-pinned">updates with {pkg.pinnedBy.label}</span>
-        ) : (
-          <>
-            {pkg.fromHub && <span className="pp-pinned">updates with the hub</span>}
-            {actions}
-          </>
-        )}
-      </span>
+      <span className="pp-keys">{!pkg.pinnedBy && actions}</span>
     </div>
   );
 }
