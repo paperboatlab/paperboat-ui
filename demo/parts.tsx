@@ -1,4 +1,5 @@
-// The ported parts on one page, light and dark: `npm run demo`, then open demo/parts.html.
+// The ported parts on one page, light and dark: `npm run demo`, then open demo/parts.html (?toolkits: the package
+// window as a guest of a shared hub sees it).
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -26,6 +27,7 @@ import {
   type TrashItem,
 } from "../src/files/index.ts";
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
+import { HostOnly, PackagePanel, PackageWindow } from "../src/packages/index.ts";
 import { ImageInstrument, Instrument, Plot2D, Scope } from "../src/plot/index.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import { GeneralSettings, Settings } from "../src/settings/Settings.tsx";
@@ -305,6 +307,22 @@ const PARTS: SearchItem[] = [
 });
 
 /** Settings › General (?settings, or View › Settings…). */
+function DemoToolkits({ onClose }: { onClose: () => void }) {
+  return (
+    <PackageWindow title="Toolkits" tags={["engine 0.14.1"]} onClose={onClose}>
+      <HostOnly why="Only the host can install or remove toolkits, or restart the station." off>
+        <PackagePanel
+          noun="toolkit"
+          busy=""
+          runtime={{ title: "Simplicial engine", tag: "0.14.1", hint: "Toolkits build against this engine." }}
+          environment={{ packages: [{ name: "control", version: "0.3.1" }], remove: () => {} }}
+          registry={{ title: "GitHub", items: [], add: () => {} }}
+        />
+      </HostOnly>
+    </PackageWindow>
+  );
+}
+
 function DemoSettings({ theme, onClose }: { theme: Theme; onClose: () => void }) {
   const [settings, setSettings] = useState(() => parseSettings({ theme }));
   const set = (key: string, value: unknown) => setSettings((s) => parseSettings({ ...s, [key]: value }));
@@ -347,6 +365,7 @@ function Parts() {
   const [trashed, setTrashed] = useState(TRASHED);
   const [trashOpen, setTrashOpen] = useState(q.has("trash"));
   const [settingsOpen, setSettingsOpen] = useState(q.has("settings"));
+  const [toolkitsOpen, setToolkitsOpen] = useState(q.has("toolkits"));
   // the filter (Important files only): ?filter opens with it on, to see the mark on ⋯ and the chip
   const [important, setImportant] = useState(q.has("filter"));
   const shownFiles = important
@@ -403,6 +422,7 @@ function Parts() {
       </header>
       <div className="panel">
         {settingsOpen && <DemoSettings theme={theme} onClose={() => setSettingsOpen(false)} />}
+        {toolkitsOpen && <DemoToolkits onClose={() => setToolkitsOpen(false)} />}
         {trashOpen && <DemoTrash list={trashed} setList={setTrashed} onClose={() => setTrashOpen(false)} />}
         <FileRail
           label="Files"

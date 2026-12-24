@@ -1,6 +1,8 @@
 // One hub identity and one set of destinations across the gateway's mounted
 // apps. A page reports a location, never a name, colour or target URL.
 import { useEffect, useMemo, useState } from "react";
+import type { Command } from "../commands/commands.ts";
+import type { HubData } from "../hub/HubWindow.tsx";
 import { PeopleMenu } from "../people/PeopleMenu.tsx";
 import { hubView, type HubView, type SharedHub } from "./hubView.ts";
 export type { SharedHub } from "./hubView.ts";
@@ -50,12 +52,41 @@ export function useSharedHub(app: string | undefined, path: string | null) {
 }
 
 export function HubPeople({ hub, open }: { hub: SharedHub; open: (path: string) => void }) {
-  const rows = hub.entries.map(({ disc, path, place }) => ({
-    key: JSON.stringify([disc.id, path, place]),
-    personId: disc.id ?? disc.name,
-    disc,
-    path,
-    place,
-  }));
-  return <PeopleMenu rows={rows} open={open} />;
+  return <PeopleMenu rows={hub.entries} open={open} />;
+}
+
+/** What a page of a shared hub asks of the hub itself (paperboat-ui#668). `base`: the hub's address, "/h/<id>/", or the
+ *  way to it from the page ("../"). `hubData` and `signOut` are WorkspaceWell's `hubData` and `onSignOut`;
+ *  `signOutCommand` is File › Sign out of shared hub. An app that settles unsaved work first gives the command, and the
+ *  well, a `run` of its own that ends in `signOut`. */
+export function sharedHubPage(base: string): {
+  /** What the hub holds, from the Paperboat that shares it. */
+  hubData: () => Promise<HubData>;
+  /** Leaves the page for the hub's sign-in. */
+  signOut: () => void;
+  signOutCommand: Command;
+} {
+  const hub = base.replace(/\/*$/, "/");
+  const signOut = () => {
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = `${hub}auth/sign-out`;
+    document.body.append(form);
+    form.submit();
+  };
+  return {
+    hubData: async () => {
+      const r = await fetch(`${hub}api/launcher/overview`);
+      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+      return r.json();
+    },
+    signOut,
+    signOutCommand: {
+      id: "file.signOut",
+      label: "Sign out of shared hub",
+      menu: "file",
+      group: "session",
+      run: signOut,
+    },
+  };
 }
