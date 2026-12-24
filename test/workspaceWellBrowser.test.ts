@@ -368,6 +368,22 @@ test("the hub glyph is ink in the Open asks dialog's row; the rows' other icons 
   }
 });
 
+test("a row to pick wears the focus ring when Tab reaches it (paperboat-ui#610)", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await page.resize(700, 900);
+    await page.navigate(`${url}?theme=${theme}&show=ask`);
+    await page.until('!!document.querySelector(".hub-pick")');
+    for (let i = 0; i < 9 && !(await page.ev('document.activeElement.matches(".hub-pick")')); i++)
+      await page.key("Tab");
+    const ring = await page.ev<Record<string, string>>(`(() => {
+      const row = document.activeElement, s = getComputedStyle(row), ink = document.createElement("i");
+      ink.style.color = "var(--focus)"; row.append(ink);
+      return { row: row.className, line: s.outlineStyle + " " + s.outlineWidth, colour: s.outlineColor, ink: getComputedStyle(ink).color };
+    })()`);
+    assert.deepEqual(ring, { row: "hub-pick", line: "solid 2px", colour: ring.ink, ink: ring.ink }, theme);
+  }
+});
+
 test("the hub glyph on each row of the Hub pill's peek is ink, as the pill's own", options, async () => {
   for (const theme of ["light", "dark"]) {
     await page.resize(700, 900);

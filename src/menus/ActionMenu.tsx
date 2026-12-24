@@ -134,7 +134,11 @@ export function ActionMenu({
     }
     if (focused.current || !placed) return;
     focused.current = true;
-    box.current?.querySelector<HTMLElement>('.menu-item:not([aria-disabled="true"])')?.focus();
+    // the ring only for who came by the keyboard: a right-click with nothing focused before would draw it too
+    const byKey = !!document.activeElement?.matches(":focus-visible");
+    box.current
+      ?.querySelector<HTMLElement>('.menu-item:not([aria-disabled="true"])')
+      ?.focus({ focusVisible: byKey } as FocusOptions);
   }, [open, placed]);
   const wasOpen = useRef(false);
   useEffect(() => {

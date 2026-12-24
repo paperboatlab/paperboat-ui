@@ -67,6 +67,51 @@ for (const f of STYLES) {
   });
 }
 
+// A control that drops the browser's focus ring has the kit's instead, in ink and 2 px (paperboat-ui#610). What has none
+// of its own, and why.
+const NO_RING: Record<string, string> = {
+  ".well input": "the well round it has the ring",
+  ".well select": "the well round it has the ring",
+  ".pb-results-picker .well input": "the well round it has the ring",
+  ".tk-search input": "the field round it has the ring",
+  ".page-rail-item": "its chip has the ring",
+  ".instrument.scope": "its screen has the ring",
+  ".editor-tab-pin": "a picture, unless it is a button, which has the ring",
+  ".pb-reader-toc .file-row .caret": "has the ring, in one rule with .nm",
+  ".pb-reader-toc .file-row .nm": "has the ring, in one rule with .caret",
+  ".search-field input": "the only field of its window, with the caret in it",
+  ".board-deco-edit": "a text being written, with the caret in it",
+  ".ve-grid": "the cell the keys are on is tinted",
+  ".ve-grid td input": "the cell being written, with the caret in it",
+  ".pb-editor .cm-editor.cm-focused": "the editor shows its caret",
+  ".pb-plot2d-plot": "the plot round it takes the focus",
+  ".dialog": "a window, not a control",
+  ".panel.side.hidden.overlay > .panel-inner": "a panel, not a control",
+  "[data-pb-held]": "a main view, not a control",
+  ".pb-reader-body": "the page, not a control",
+  ".react-flow .react-flow__nodesselection-rect": "drawn nowhere: each chosen block has its outline",
+};
+test("a control without the browser's focus ring has the kit's", () => {
+  const files = fs.readdirSync(new URL("../src/", import.meta.url), { recursive: true, encoding: "utf8" });
+  const rules = files
+    .filter((f) => f.endsWith(".css"))
+    .flatMap((f) => [...css(f).matchAll(/([^{}]+)\{([^{}]*)\}/g)])
+    .map(([, selectors, body]) => ({ of: selectors.split(/,(?![^(]*\))/).map((s) => s.trim()), body }));
+  const FOCUS = /:focus(-visible|-within)?/;
+  const rings = rules
+    .filter((r) => /outline: 2px solid var\(--focus\)|box-shadow: inset 0 0 0 2px var\(--focus\)/.test(r.body))
+    .flatMap((r) => r.of.filter((s) => FOCUS.test(s)).map((s) => s.replace(FOCUS, "")));
+  const dropped = rules
+    .filter((r) => /all: unset|outline: (none|0)/.test(r.body))
+    .flatMap((r) => r.of.map((s) => s.replace(FOCUS, "")));
+  assert.ok(dropped.length > 50 && rings.length > 50, "the stylesheets were read");
+  const ringed = (s: string) => rings.some((r) => r.startsWith(s) && !/^[\w-]/.test(r.slice(s.length)));
+  assert.deepEqual(
+    [...new Set(dropped)].filter((s) => !ringed(s) && !NO_RING[s]),
+    [],
+  );
+});
+
 test("the top-left icon rests at least 10 s, at random", () => {
   assert.equal(
     restMs(() => 0),

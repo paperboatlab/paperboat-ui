@@ -6,6 +6,7 @@
   flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: var(--radius-md);
   background: var(--surface-screen); color: var(--text-on-screen);
 }
+.instrument:not(.idle) > .screen { --focus: var(--text-on-screen); }  /* a control on the black screen: its ring is light in both themes */
 .instrument > figcaption {
   flex: none; position: relative; display: flex; align-items: center; gap: 8px; height: 18px;
   font: var(--size-2xs) var(--font-sans); color: var(--text-muted); white-space: nowrap;
@@ -36,7 +37,7 @@
 .scope-entry b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .scope-entry i { font-style: normal; color: var(--text-on-screen-muted); }
 .scope-entry.off { opacity: 0.4; text-decoration: line-through; }
-.scope-entry:focus-visible { outline: 1px solid var(--text-on-screen); }
+.scope-entry:focus-visible { outline: 2px solid var(--focus); }
 .scope-plot { flex: 1; min-height: 0; position: relative; touch-action: none; cursor: grab; }
 .scope-plot:active { cursor: grabbing; }
 .scope-plot.tool-zoom, .scope-plot.tool-zoom .u-over, .scope-plot.tool-zoom:active { cursor: crosshair !important; }
@@ -64,7 +65,7 @@
 .scope-keys button:hover:not(:disabled) { color: var(--text); }
 .scope-keys button.on { color: var(--text); font-weight: 600; }
 .scope-keys button:disabled { opacity: 0.45; cursor: default; }
-.scope-keys button:focus-visible { outline: 1px solid var(--line-ink); }
+.scope-keys button:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
 .scope-sep { width: 1px; height: 12px; background: var(--line); margin: 0 4px; }
 /* The plot's tools (pan, zoom, A/B, grid, fit): Plot2D's keys at the caption's height, always in view; a tile too
    narrow for them keeps them in ⋯. Chosen: raised, never a fill. */
@@ -87,6 +88,7 @@
 .scope-pop .opt { all: unset; cursor: pointer; padding: 3px 5px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: pre; }
 .scope-pop .opt.on { color: var(--text); font-weight: 600; }
 .scope-pop .opt:hover:not(:disabled) { color: var(--text); }
+.scope-pop .opt:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
 .scope-pop .opt:disabled { opacity: 0.4; cursor: default; }
 .scope-pop .opt i { font-style: normal; color: var(--text-muted); }
 .scope-pop .scope-group { padding: 2px 5px 0; font: var(--size-2xs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }

@@ -30,7 +30,7 @@
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-sunken);
   color: var(--text-muted);
 }
-.tk-search:focus-within { border-color: var(--line-strong); }
+.tk-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
 .tk-search input { all: unset; flex: 1; min-width: 0; font: var(--size-md) var(--font-sans); color: var(--text); }
 .tk-search input::placeholder { color: var(--text-muted); }
 .tk-search small { font: var(--size-2xs) var(--font-mono); }

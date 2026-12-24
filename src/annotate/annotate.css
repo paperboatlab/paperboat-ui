@@ -242,7 +242,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
 .shot-frame { position: relative; box-shadow: 0 0 0 1px var(--line), var(--shadow-1); }
 .shot-image { position: absolute; inset: 0; }
-.shot-image:focus-visible { outline: 2px solid var(--accent-select); outline-offset: 2px; }
+.shot-image:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .shot-frame { touch-action: none; }
 .shot-image svg { display: block; }
 .shot-image.placing { cursor: crosshair; }
@@ -281,7 +281,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   cursor: move; outline: none; touch-action: none;
 }
 .shot-crop.whole { pointer-events: none; box-shadow: none; }
-.shot-crop:focus-visible { border-color: var(--accent-select); }
+.shot-crop:focus-visible { outline: 2px solid var(--focus); }  /* beside its white line, so it shows on a picture of any colour */
 .shot-crop .grid { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(to right, transparent calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
               linear-gradient(to bottom, transparent calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% - 0.5px), color-mix(in srgb, var(--white) 50%, transparent) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)); }
