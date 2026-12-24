@@ -282,25 +282,26 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
     const [inputs, outputs] = namePorts(out.inputs, out.outputs, param(def.ports_from), param("units"));
     out = { ...out, inputs, outputs };
   } else if (def.ports_from) {
+    // The param decides the inputs for values, each like the form's first. Beside those, the port a path comes in by (a
+    // step form's `in`) stays. The engine's with_ports_from does the same.
+    const first = out.inputs.find((p) => p.type !== "step");
+    const path = first ? out.inputs.filter((p) => p.type === "step") : [];
+    const proto = first ?? out.inputs[0] ?? { id: "a" };
     if (def.ports_from === "template") {
       const tmpl = params.template ?? def.params.find((p) => p.id === "template")?.default ?? "Hello {name}";
       const names = parsePlaceholders(tmpl);
-      out = { ...out, inputs: names.map((name) => ({ id: name, type: "any" })) };
+      out = { ...out, inputs: [...path, ...names.map((name) => ({ id: name, type: "any" }))] };
     } else if (def.ports_from === "inputs" || typeof params[def.ports_from] === "number") {
       const raw = params[def.ports_from] ?? def.params?.find((p) => p.id === def.ports_from)?.default;
       const countVal = typeof raw === "number" ? Number(raw) : 2;
       const count = Math.max(1, Math.min(26, Math.floor(countVal)));
-      const proto = def.inputs[0] ?? { id: "a" };
       out = {
         ...out,
-        inputs: Array.from({ length: count }, (_, i) => ({ ...proto, id: String.fromCharCode(97 + i) })),
+        inputs: [...path, ...Array.from({ length: count }, (_, i) => ({ ...proto, id: String.fromCharCode(97 + i) }))],
       };
     } else {
-      const proto = def.inputs[0] ?? { id: "a" };
-      out = {
-        ...out,
-        inputs: parseSigns(params[def.ports_from]).map((_, i) => ({ ...proto, id: String.fromCharCode(97 + i) })),
-      };
+      const signs = parseSigns(params[def.ports_from]);
+      out = { ...out, inputs: [...path, ...signs.map((_, i) => ({ ...proto, id: String.fromCharCode(97 + i) }))] };
     }
   }
   if (def.series_from) out = { ...out, outputs: seriesPorts(out.outputs, param(def.series_from), param("unit")) };

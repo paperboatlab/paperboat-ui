@@ -129,6 +129,49 @@ test("inForm with ports_from inputs allows 1 input port (pb#189)", () => {
   );
 });
 
+test("a param that sets the number of inputs leaves the port a path comes in by, as the engine does", () => {
+  const signal = (id: string) => ({ id, type: "signal" });
+  const step = (id: string) => ({ id, type: "step" });
+  const def = (ports_from: string, form: BlockDef["inputs"]): BlockDef => ({
+    type: "and",
+    label: "And",
+    kind: "function",
+    inputs: [signal("a"), signal("b")],
+    outputs: [signal("y")],
+    params: [{ id: "inputs", type: "number", default: 2 }],
+    forms: [
+      { name: "signal", inputs: [signal("a"), signal("b")], outputs: [signal("y")] },
+      { name: "step", inputs: form, outputs: [step("yes"), step("no")] },
+    ],
+    ports_from,
+  });
+  const inputs = (d: BlockDef, params: Parameters<typeof inForm>[1]) =>
+    inForm(d, { form: "step", ...params }).inputs.map((p) => `${p.id}:${p.type}`);
+  const and = def("inputs", [step("in"), signal("a"), signal("b")]);
+  assert.deepEqual(inputs(and, { inputs: 3 }), ["in:step", "a:signal", "b:signal", "c:signal"]);
+  assert.deepEqual(inputs(and, {}), ["in:step", "a:signal", "b:signal"]);
+  assert.deepEqual(inputs(and, { form: "signal", inputs: 3 }), ["a:signal", "b:signal", "c:signal"]);
+  // the ports of signs and of a template's names, too
+  assert.deepEqual(inputs(def("signs", and.forms![1].inputs), { signs: "+-+" }), [
+    "in:step",
+    "a:signal",
+    "b:signal",
+    "c:signal",
+  ]);
+  assert.deepEqual(inputs(def("template", and.forms![1].inputs), { template: "{x} of {n}" }), [
+    "in:step",
+    "x:any",
+    "n:any",
+  ]);
+  // each is like the form's first port for a value; a form with ports for paths alone has that many of those
+  assert.deepEqual(inputs(def("inputs", [step("in"), { id: "a", type: "any" }]), { inputs: 2 }), [
+    "in:step",
+    "a:any",
+    "b:any",
+  ]);
+  assert.deepEqual(inputs(def("inputs", [step("a"), step("b")]), { inputs: 3 }), ["a:step", "b:step", "c:step"]);
+});
+
 test("hasIconPorts distinguishes icons with connector ports from curve icons without ports (pb#195)", () => {
   assert.equal(hasIconPorts(Resistor), true);
   assert.equal(hasIconPorts(Ground), true);
