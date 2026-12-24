@@ -1117,6 +1117,13 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-preview { font: var(--size-xs) var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .search-preview .refused { color: var(--danger-text); font-family: var(--font-sans); }
 .search.line.above .search-help { border-top: 0; border-bottom: 1px solid var(--line); }
+/* a menu at the cursor or on a line is the same panel with fewer rows: a shorter list, two lines of help */
+.search.at .search-box.helped .search-list { flex-basis: 232px; height: 232px; }
+.search.at .search-help { height: 72px; padding-block: 6px; }
+.search.at .search-help p { -webkit-line-clamp: 2; }
+.search.at .search-foot { gap: 10px; } /* 400 px: room for the Tab hint */
+.search.at .search-move { display: none; }
+.search.at:not(.line) .search-box.helped { top: max(8px, min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 396px))); }
 .search-foot {
   display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: var(--size-meta);
   color: var(--text-muted); background: var(--surface-panel); white-space: nowrap; overflow: hidden;

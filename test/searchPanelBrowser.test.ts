@@ -169,6 +169,43 @@ test("rows are one height, their marks in one line, and Esc is said once", optio
   assert.match(await page.ev(`document.querySelector(".search-tab").textContent`), /^Tab only: Not installed$/);
 });
 
+test(
+  "quick add and the insert menu are the panel with fewer rows: kinds, one line of help, inside",
+  options,
+  async () => {
+    const inside = () =>
+      page.ev(`(() => {
+      const r = document.querySelector(".search-box").getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+    })()`);
+    const heights = () =>
+      page.ev<number[]>(`[".search-box", ".search-list", ".search-help"].map((s) =>
+    Math.round(document.querySelector(s).getBoundingClientRect().height))`);
+    for (const query of ["?quick", "?insert", "?quick&low", "?insert&low"]) {
+      for (const height of [800, 420]) {
+        await open(query, 1280, height);
+        assert.ok(await inside(), `${query} ${height}`);
+        const before = await heights();
+        await type(query.startsWith("?quick") ? "s" : "e"); // a letter some row starts with: Sum, Equation
+        assert.deepEqual(await heights(), before, `${query} ${height}: nothing moves while typing`);
+        assert.ok((await seen()).help, query);
+      }
+    }
+    await open("?quick");
+    assert.deepEqual((await heights()).slice(1), [232, 72]); // a shorter list and two lines of help, not the panel's 244 and 92
+    const headings = () => page.ev('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
+    assert.deepEqual(await headings(), ["Continuous", "Math", "Sinks", "Sources"]);
+    assert.equal((await seen()).enter, "Enter add here");
+    await press("ArrowDown");
+    await press("Tab");
+    assert.deepEqual((await seen()).rows, ["Sum", "Gain"]); // the highlighted row's kind alone, and no guide row
+    await open("?insert&low");
+    const [field, row] = await page.ev<number[]>(`[".search-field", '.search [aria-selected="true"]'].map(
+    (s) => document.querySelector(s).getBoundingClientRect().top)`);
+    assert.ok(row < field, "above its line, the list is read upward from the field");
+  },
+);
+
 test("10,000 rows: a key press draws a few of them, and is quick", options, async (t) => {
   await open("?rows=10000&all");
   await type("run"); // the first letter makes the index, if opening hasn't
