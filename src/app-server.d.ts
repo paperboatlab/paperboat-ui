@@ -44,11 +44,12 @@ export declare function isOwnHost(req: import("node:http").IncomingMessage): boo
  *  `sandbox` without allow-same-origin, so the page is never the app's and can't call its API as the app. A request to
  *  another host (isOwnHost) gets 421.
  *
- *  Unless `scripts` is true the page is only shown: no script runs, no form is sent and nothing is loaded from another
- *  host; the pictures, styles, fonts, media and pages of the folder show.
+ *  Its scripts run and load what another host gives any page (a library from a CDN), but read no other file of the
+ *  folder: a plot that is one file draws, one that loads its data, a module or a font from beside it goes without. The
+ *  folder's styles, pictures, media, pages and plain `.js` files show and run.
  *
- *  With `scripts: true` its scripts run and may read the folder, but no hidden file: a navigation is first sent on to
- *  `/page/~<key>/<path>`, a key of this run and that folder, and only a request with it reads a file by script
+ *  With `scripts: true` they read the folder too, but no hidden file: a navigation is first sent on to
+ *  `/page/~<key>/<path>`, a key of this run and that folder, and only a request with it is let read a file
  *  (`Access-Control-Allow-Origin: null`, for the page's module scripts, imports and fetches). */
 export declare function servePage(
   req: import("node:http").IncomingMessage,
@@ -56,7 +57,7 @@ export declare function servePage(
   root: string | null | undefined,
   pathname: string,
   options?: {
-    /** The page's scripts run and read the folder: only for a folder the user trusts. Left out, no. */
+    /** The page's scripts read the folder's files: only for a folder the user trusts. Left out, they run and read none. */
     scripts?: boolean;
   },
 ): void;

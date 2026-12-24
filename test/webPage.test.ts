@@ -99,7 +99,7 @@ test("servePage answers with the file's type, sandboxed, and only to a request t
     assert.equal(page.status, 200);
     assert.equal(page.headers["content-type"], "text/html; charset=utf-8");
     assert.match(String(page.headers["content-security-policy"]), /^sandbox /);
-    assert.doesNotMatch(String(page.headers["content-security-policy"]), /allow-same-origin|allow-scripts/);
+    assert.doesNotMatch(String(page.headers["content-security-policy"]), /allow-same-origin/);
     assert.equal(page.body, "<script type=module src=app.js></script>");
     assert.equal((await get("/page/missing.html")).status, 404);
     assert.equal((await get("/page/missing.html", NAVIGATE)).status, 404);
@@ -115,24 +115,35 @@ test("servePage answers with the file's type, sandboxed, and only to a request t
   }
 });
 
-test("an app that doesn't say a page's scripts may run gets a page that runs, sends and reads nothing", async () => {
+test("without the app's word no answer lets a page's scripts read it, whatever the request says of itself", async () => {
   const root = folder();
   fs.writeFileSync(path.join(root, "face.woff2"), "font");
-  for (const options of [undefined, {}, { scripts: false }, { scripts: "no" as unknown as boolean }]) {
-    const { server, get } = await pages(() => root, options);
-    try {
-      const at = String((await get("/page/index.html", NAVIGATE)).headers.location);
-      const csp = String((await get(at, NAVIGATE)).headers["content-security-policy"]);
-      assert.match(csp, /^sandbox allow-popups allow-downloads; default-src 'none';/, JSON.stringify(options));
-      assert.doesNotMatch(csp, /allow-scripts|allow-forms|allow-same-origin|script-src|connect-src|https?:|\*/);
-      const beside = (name: string) => get(at.replace("index.html", name), SCRIPT);
-      assert.equal((await beside("app.js")).headers["access-control-allow-origin"], undefined);
-      // a stylesheet's font is asked for as a script's file is: it shows
-      assert.equal((await beside("face.woff2")).headers["access-control-allow-origin"], "null");
-      assert.equal((await get("/page/face.woff2", SCRIPT)).headers["access-control-allow-origin"], undefined);
-    } finally {
-      server.close();
+  fs.writeFileSync(path.join(root, "data.json"), "{}");
+  const options: { scripts?: boolean } = { scripts: true };
+  const { server, port, get } = await pages(() => root, options);
+  const at = `http://127.0.0.1:${port}`;
+  try {
+    // the address a page had while its folder was trusted
+    const kept = String((await get("/page/index.html", NAVIGATE)).headers.location);
+    for (const said of [undefined, false, "yes", 1]) {
+      options.scripts = said as boolean;
+      for (const origin of ["null", at, "https://elsewhere.example"])
+        for (const referer of [`${at}/page/index.html`, at + kept, "https://elsewhere.example/"])
+          for (const file of ["index.html", "app.js", "data.json", "face.woff2"])
+            for (const dir of ["/page/", kept.replace("index.html", "")]) {
+              const r = await get(dir + file, { ...SCRIPT, origin, referer });
+              assert.equal(r.status, 200);
+              assert.equal(r.headers["access-control-allow-origin"], undefined, `${file} ${origin} ${referer}`);
+            }
+      // its scripts run; a navigation stays at the plain address, or is sent back to it
+      const page = await get("/page/index.html?x=1", NAVIGATE);
+      assert.equal(page.status, 200);
+      assert.match(String(page.headers["content-security-policy"]), /^sandbox allow-scripts /);
+      const old = await get(`${kept}?x=1`, NAVIGATE);
+      assert.deepEqual([old.status, old.headers.location], [302, "/page/index.html?x=1"]);
     }
+  } finally {
+    server.close();
   }
 });
 

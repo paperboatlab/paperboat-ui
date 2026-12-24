@@ -1,6 +1,6 @@
 // A page of the open folder in a real browser (app-server.js servePage), sandboxed in an origin of its own: where the
-// app says its scripts run, it loads its module script, what that imports and the files it fetches (paperboat-ui#331,
-// #347); where it doesn't, the page shows and no more.
+// app says its scripts read the folder, it loads its module script, what that imports and the files it fetches
+// (paperboat-ui#331, #347); where it doesn't, its scripts run and read no other file.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { servePage } from "../src/app-server.js";
-import { NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { NO_CHROMIUM, openChromium } from "./browser.ts";
 
 /** A folder of its own, and a writer into it. */
 function folder() {
@@ -65,82 +65,105 @@ document.querySelector("#out").textContent = [name, data.n, later.word, self.ori
   }
 });
 
-test("a page opened without the app's word shows, and runs, sends and reads nothing", {
+test("without the app's word a page draws what it brings itself, and reads no other file of the folder", {
   skip: NO_CHROMIUM,
 }, async () => {
-  // another host, which counts what it is asked for
-  const asked: string[] = [];
-  const outside = http.createServer((req, res) => {
-    asked.push(req.url!);
-    res.end("<p>elsewhere</p>");
+  // a host that gives libraries away, as a CDN
+  const cdn = http.createServer((req, res) => {
+    res.writeHead(200, { "content-type": "text/javascript", "access-control-allow-origin": "*" });
+    res.end(req.url === "/module.js" ? 'export const word = "module";' : 'globalThis.Lib = { word: "library" };');
   });
-  const there = `http://127.0.0.1:${await listen(outside)}`;
+  const there = `http://127.0.0.1:${await listen(cdn)}`;
   const { root, write } = folder();
   const fonts = path.join(import.meta.dirname, "../src/fonts");
   write("face.woff2", fs.readFileSync(path.join(fonts, "ibm-plex-mono-400.woff2")));
   write("dot.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>');
-  write(
-    "style.css",
-    `@import url(${there}/import.css);
-@font-face { font-family: Face; src: url(face.woff2); }
-h1 { font-family: Face; color: rgb(1, 2, 3); }
-body { background: url(${there}/background.png); }`,
-  );
-  write("data.json", '{"n":7}');
-  write("app.js", "document.title = 'ran';");
+  write("style.css", "@font-face { font-family: Face; src: url(face.woff2); } h1 { color: rgb(1, 2, 3); }");
+  write("data.json", '{ "word": "data" }');
+  write("notes.txt", "a note");
+  write("table.csv", "a,b");
+  write("more.js", 'export const word = "more";');
+  write("other.html", "<p>other</p>");
   write(
     "index.html",
-    `<!doctype html><title>shown</title><link rel="stylesheet" href="style.css">
-<meta http-equiv="refresh" content="0; url=${there}/refresh">
-<h1>Lab</h1><img id="dot" src="dot.svg">
-<script>document.title = "ran"; fetch("${there}/inline");</script>
-<script src="app.js"></script><script type="module" src="app.js"></script><script src="${there}/script.js"></script>
-<img src="${there}/img.png" onerror="document.title = 'ran'">
-<link rel="stylesheet" href="${there}/sheet.css"><link rel="prefetch" href="${there}/prefetch">
-<iframe src="${there}/frame"></iframe><object data="${there}/object"></object><video src="${there}/video"></video>
-<form action="${there}/form"><button id="send">Send</button></form>
-<a id="ping" href="#here" ping="${there}/ping">ping</a> <a id="away" href="${there}/link">a link</a>`,
+    `<!doctype html><title>Plot</title><link rel="stylesheet" href="style.css"><h1>Plot</h1>
+<img id="dot" src="dot.svg"><canvas id="plot" width="9" height="9"></canvas><p id="out"></p>
+<script src="${there}/library.js"></script>
+<script type="module">
+  import { word } from "${there}/module.js";
+  const pen = document.querySelector("#plot").getContext("2d");
+  pen.fillStyle = "rgb(9, 8, 7)";
+  pen.fillRect(0, 0, 9, 9);
+  const no = () => "refused";
+  // an element that asks for a file: what it says of it
+  const tag = (name, set, read) => new Promise((r) => {
+    const el = Object.assign(document.createElement(name), set);
+    el.onload = () => { try { r(read(el)); } catch { r("refused"); } };
+    el.onerror = () => r("refused");
+    document.body.append(el);
+  });
+  const worker = (code) => new Promise((r) => {
+    const w = new Worker(URL.createObjectURL(new Blob([code])));
+    w.onmessage = (e) => r(e.data);
+    w.onerror = () => r("refused");
+  });
+  const at = (f) => new URL(f, location.href).href;
+  const out = {
+    fetch: await fetch("notes.txt").then((r) => r.text(), no),
+    xhr: await new Promise((r) => {
+      const x = new XMLHttpRequest();
+      x.open("GET", "data.json");
+      x.onload = () => r(x.responseText);
+      x.onerror = () => r("refused");
+      x.send();
+    }),
+    module: await import("./more.js").then((m) => m.word, no),
+    json: await import("./data.json", { with: { type: "json" } }).then((m) => m.default.word, no),
+    text: await import("./notes.txt", { with: { type: "text" } }).then((m) => m.default, no),
+    css: await import("./style.css", { with: { type: "css" } }).then(() => "read", no),
+    script: await tag("script", { src: "data.json" }, () => "ran"),
+    text_script: await tag("script", { src: "notes.txt" }, () => "ran"),
+    sheet: await tag("link", { rel: "stylesheet", href: "table.csv" }, (el) => String(el.sheet.cssRules.length)),
+    rules: await tag("link", { rel: "stylesheet", href: "style.css" }, (el) => String(el.sheet.cssRules.length)),
+    picture: await tag("img", { src: "dot.svg" }, (el) => {
+      const c = document.createElement("canvas").getContext("2d");
+      c.drawImage(el, 0, 0);
+      return String(c.getImageData(0, 0, 1, 1).data);
+    }),
+    frame: await tag("iframe", { src: "other.html" }, (el) => el.contentWindow.document.body.textContent),
+    font: await new FontFace("Mine", "url(face.woff2)").load().then(() => "read", no),
+    worker_fetch: await worker(\`fetch("\${at("notes.txt")}").then((r) => r.text()).then(postMessage, () => postMessage("refused"))\`),
+    worker_script: await worker(\`try { importScripts("\${at("notes.txt")}"); postMessage("ran") } catch { postMessage("refused") }\`),
+    stored: (() => { try { return String(localStorage.length); } catch { return "refused"; } })(),
+  };
+  document.querySelector("#out").textContent = JSON.stringify({ plot: [...pen.getImageData(1, 1, 1, 1).data].join(), library: Lib.word, word, ...out });
+</script>`,
   );
   const server = http.createServer((req, res) => servePage(req, res, root, new URL(req.url!, "http://x").pathname));
   const at = `http://localhost:${await listen(server)}`;
-  const browser = await openChromium("webPageStill");
-  const press = async (id: string) => {
-    const [x, y, hit] = await browser.ev<[number, number, boolean]>(`(() => {
-      const el = document.getElementById("${id}");
-      el.scrollIntoView({ block: "center" });
-      const { x, y, width, height } = el.getBoundingClientRect(), at = [x + width / 2, y + height / 2];
-      return [...at, document.elementFromPoint(...at) === el];
-    })()`);
-    assert.ok(hit, `${id} is under the pointer`);
-    await browser.click(x, y);
-    await sleep(300);
-  };
+  const browser = await openChromium("webPageAlone");
   try {
     await browser.navigate(`${at}/page/index.html`);
-    assert.ok(await browser.until("location.pathname.includes('~') && !!document.querySelector('#away')"));
-    // it shows: the folder's picture, style and font
-    assert.ok(await browser.until("document.querySelector('#dot').naturalWidth === 8"), "the picture");
-    assert.equal(await browser.ev("getComputedStyle(document.querySelector('h1')).color"), "rgb(1, 2, 3)");
-    assert.equal(await browser.ev("document.fonts.load('16px Face').then((f) => f.length)"), 1, "the font");
-    await press("send");
-    await press("ping");
-    await sleep(500);
-    assert.equal(await browser.ev("document.title"), "shown", "no script ran");
-    // the answer's policy holds it, not only that no script of the page runs
-    const refused = (url: string) => browser.ev(`fetch("${url}").then(() => "read", () => "refused")`);
-    assert.equal(await refused("data.json"), "refused");
-    assert.equal(await refused(`${there}/fetch`), "refused");
-    assert.deepEqual(asked, []);
-    // a link the reader presses still goes where it says
-    await press("away");
-    assert.ok(await browser.until(`location.href === "${there}/link"`), "the link");
-    assert.deepEqual(
-      asked.filter((u) => u !== "/favicon.ico"),
-      ["/link"],
+    assert.ok(
+      await browser.until("document.querySelector('#out').textContent !== ''", 100),
+      "its script ran to its end",
     );
+    const { plot, library, word, ...out } = JSON.parse(
+      await browser.ev<string>("document.querySelector('#out').textContent"),
+    );
+    assert.deepEqual([plot, library, word], ["9,8,7,255", "library", "module"], "what it brings itself");
+    assert.deepEqual(
+      Object.entries(out).filter(([, said]) => said !== "refused"),
+      [],
+      "every other file of the folder, each way a script has",
+    );
+    // it shows as it is: the folder's style and picture
+    assert.equal(await browser.ev("getComputedStyle(document.querySelector('h1')).color"), "rgb(1, 2, 3)");
+    assert.equal(await browser.ev("document.querySelector('#dot').naturalWidth"), 8);
+    assert.equal(await browser.ev("location.pathname + self.origin"), "/page/index.htmlnull");
   } finally {
     await browser.close();
     server.close();
-    outside.close();
+    cdn.close();
   }
 });
