@@ -32,7 +32,8 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/hub-files-tra
 await build({
   stdin: {
     contents: `export { fileStepMenu, trashMenuItem, useFileHistory } from "./src/files/index.ts";
-      export { HubFiles } from "./src/workspace/HubFiles.tsx";`,
+      export { HubFiles } from "./src/workspace/HubFiles.tsx";
+      export { useCanvasHotkeys } from "./src/canvas/canvasHotkeys.ts";`,
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -44,7 +45,9 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { HubFiles, fileStepMenu, trashMenuItem, useFileHistory } = await import(pathToFileURL(out).href);
+const { HubFiles, fileStepMenu, trashMenuItem, useCanvasHotkeys, useFileHistory } = await import(
+  pathToFileURL(out).href
+);
 const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -55,7 +58,7 @@ const settle = () => act(async () => void (await new Promise((r) => setTimeout(r
 async function app({ open = true } = {}) {
   let files = ["a.psf", "b.psf", "c.csv"];
   const trash = new Map<string, string>(),
-    seen = { lists: 0, closed: 0, dialog: 0, trash: [] as string[] };
+    seen = { lists: 0, closed: 0, dialog: 0, trash: [] as string[], canvas: [] as string[] };
   const ops = {
     move: async () => {},
     trash: async (p: string) => {
@@ -78,6 +81,13 @@ async function app({ open = true } = {}) {
     show = setShown;
     const again = () => setVersion((n: number) => n + 1);
     const steps = useFileHistory(ops, { follow: { done: again } });
+    // the canvas under the card, with a block picked
+    useCanvasHotkeys({
+      hasSelection: true,
+      onDelete: () => seen.canvas.push("delete"),
+      onSelectAll: () => seen.canvas.push("all"),
+      onRotateCW: () => seen.canvas.push("rotate"),
+    });
     const remove = async (e: { path: string }) => {
       const r = await ops.trash(e.path);
       steps.record({ kind: "trash", items: [{ path: r.path, id: r.id }] });
@@ -180,5 +190,18 @@ test("files listed again take no focus from where it is; the card takes it only 
   await settle();
   assert.equal(t.seen.lists, lists + 1);
   assert.equal(document.activeElement!.id, "q");
+  await act(async () => t.root.unmount());
+});
+
+test("a key in the files is not the canvas's too: Delete there leaves the picked block", async () => {
+  const t = await app();
+  t.row("b.psf").focus();
+  await t.key({ key: "r" });
+  await t.key({ key: "Delete" });
+  await t.key({ key: "a", ctrlKey: true });
+  assert.deepEqual([t.seen.trash, t.seen.canvas], [["b.psf"], []]);
+  (document.activeElement as HTMLElement).blur();
+  await t.key({ key: "Delete" });
+  assert.deepEqual(t.seen.canvas, ["delete"], "the canvas's again once the focus is out of the files");
   await act(async () => t.root.unmount());
 });
