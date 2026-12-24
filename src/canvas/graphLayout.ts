@@ -31,33 +31,48 @@ export function countCrossings(
   yMap: ReadonlyMap<string, number>,
   sizes: ReadonlyMap<string, Size>,
 ): number {
-  let total = 0;
-  for (let c = 0; c < columns.length - 1; c++) {
-    const leftCol = new Set(columns[c]);
-    const rightCol = new Set(columns[c + 1]);
-    const channelEdges: { y1: number; y2: number }[] = [];
+  const columnOf = new Map<string, number>();
+  columns.forEach((column, c) => {
+    for (const id of column) columnOf.set(id, c);
+  });
+  return channelsOf(columns.length, edges, columnOf).reduce(
+    (total, channel) => total + channelCrossings(channel, yMap, sizes),
+    0,
+  );
+}
 
-    for (const e of edges) {
-      if (leftCol.has(e.source) && rightCol.has(e.target)) {
-        const sSize = sizes.get(e.source) ?? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
-        const tSize = sizes.get(e.target) ?? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
-        const y1 = (yMap.get(e.source) ?? 0) + (e.sourceOffset ?? sSize.height / 2);
-        const y2 = (yMap.get(e.target) ?? 0) + (e.targetOffset ?? tSize.height / 2);
-        channelEdges.push({ y1, y2 });
-      }
-    }
-
-    for (let i = 0; i < channelEdges.length; i++) {
-      for (let j = i + 1; j < channelEdges.length; j++) {
-        const a = channelEdges[i];
-        const b = channelEdges[j];
-        if ((a.y1 < b.y1 && a.y2 > b.y2) || (a.y1 > b.y1 && a.y2 < b.y2)) {
-          total++;
-        }
-      }
-    }
+/** The edges between each column and the next one, by the left column: the channel they cross in. */
+function channelsOf<E extends LayoutEdge>(count: number, edges: readonly E[], columnOf: ReadonlyMap<string, number>) {
+  const channels: E[][] = Array.from({ length: Math.max(0, count - 1) }, () => []);
+  for (const e of edges) {
+    const left = columnOf.get(e.source);
+    if (left !== undefined && columnOf.get(e.target) === left + 1) channels[left].push(e);
   }
-  return total;
+  return channels;
+}
+
+/** How many pairs of a channel's edges cross. */
+function channelCrossings(
+  edges: readonly LayoutEdge[],
+  yMap: ReadonlyMap<string, number>,
+  sizes: ReadonlyMap<string, Size>,
+): number {
+  const ends = edges.map((e) => {
+    const sSize = sizes.get(e.source) ?? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
+    const tSize = sizes.get(e.target) ?? { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT };
+    return {
+      y1: (yMap.get(e.source) ?? 0) + (e.sourceOffset ?? sSize.height / 2),
+      y2: (yMap.get(e.target) ?? 0) + (e.targetOffset ?? tSize.height / 2),
+    };
+  });
+  let crossings = 0;
+  for (let i = 0; i < ends.length; i++)
+    for (let j = i + 1; j < ends.length; j++) {
+      const a = ends[i];
+      const b = ends[j];
+      if ((a.y1 < b.y1 && a.y2 > b.y2) || (a.y1 > b.y1 && a.y2 < b.y2)) crossings++;
+    }
+  return crossings;
 }
 
 /**
@@ -273,12 +288,31 @@ export function layoutGraph(
     return changed;
   };
 
+  // The crossings of each channel, kept as columns move: a column that is placed anew changes only the two beside it,
+  // so a trial swap counts those and not the whole graph (100 blocks in a chain took 16 s).
+  const channels = channelsOf(columns.length, segmentedEdges, layerOf);
+  let crossings: number[] = [];
+  const countAll = () => {
+    crossings = channels.map((channel) => channelCrossings(channel, y, sizes));
+    return crossings.reduce((a, b) => a + b, 0);
+  };
+  const recount = (total: number, c: number) => {
+    for (const at of [c - 1, c]) {
+      if (!channels[at]) continue;
+      const now = channelCrossings(channels[at], y, sizes);
+      total += now - crossings[at];
+      crossings[at] = now;
+    }
+    return total;
+  };
+
   let bestColumns = columns.map((col) => [...col]);
-  let minCrossings = countCrossings(columns, segmentedEdges, y, sizes);
+  let minCrossings = countAll();
 
   for (let round = 0; round < 6 && minCrossings > 0; round++) {
     sweep(true);
     sweep(false);
+    let total = countAll();
 
     // Transpose pass: test swapping adjacent pairs in each column
     for (let c = 0; c < columns.length; c++) {
@@ -288,22 +322,22 @@ export function layoutGraph(
         columns[c][i] = v;
         columns[c][i + 1] = u;
         placeColumn(c);
-        const cr = countCrossings(columns, segmentedEdges, y, sizes);
-        if (cr < minCrossings) {
-          minCrossings = cr;
+        total = recount(total, c);
+        if (total < minCrossings) {
+          minCrossings = total;
           bestColumns = columns.map((col) => [...col]);
         } else {
           // Revert swap
           columns[c][i] = u;
           columns[c][i + 1] = v;
           placeColumn(c);
+          total = recount(total, c);
         }
       }
     }
 
-    const currentCr = countCrossings(columns, segmentedEdges, y, sizes);
-    if (currentCr < minCrossings) {
-      minCrossings = currentCr;
+    if (total < minCrossings) {
+      minCrossings = total;
       bestColumns = columns.map((col) => [...col]);
     }
   }
