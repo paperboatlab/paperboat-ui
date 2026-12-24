@@ -3,7 +3,8 @@
 // its bar only and puts this in the space below. The app's tile (120 px) plays its fold, with two lines: what
 // is happening (sentence case, no trailing "…") and the specifics in mono. Working: it unfolds to rest,
 // holds, folds back, repeats. `ready`: it finishes the unfold (a fold under way turns back at once, never cut),
-// then `onReady` (the app fades in). Failed: it folds back to the parcel and stays, the line in red, with Retry
+// then `onReady` (the app fades in), at most one unfold after `ready` however seldom the browser draws the window,
+// and at once in a hidden one. Failed: it folds back to the parcel and stays, the line in red, with Retry
 // and Show log. Slow (8 s on one step): "Taking longer than usual". It shows only after 350 ms, so a fast start
 // never flashes; reduced motion shows the rest pose (the parcel when failed).
 import { useEffect, useRef, useState } from "react";
@@ -41,6 +42,12 @@ export function Splash({
   const img = useRef<HTMLImageElement>(null);
   const live = useRef({ failed, ready, onReady });
   live.current = { failed, ready, onReady };
+  const over = useRef(false); // handed over, once
+  const handOver = useRef(() => {
+    if (over.current) return;
+    over.current = true;
+    live.current.onReady?.();
+  }).current;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);
@@ -48,6 +55,14 @@ export function Splash({
     const t = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(t);
   }, [say, detail, failed, ready]);
+
+  // By time as well as by the frames below: a window behind another is drawn once a second and a hidden tab never, so
+  // an app that is ready would wait there until somebody looks at it.
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(handOver, document.hidden ? 0 : FOLD_MS[app]);
+    return () => clearTimeout(t);
+  }, [ready, app, handOver]);
 
   useEffect(() => {
     const one = FOLD_MS[app],
@@ -70,11 +85,11 @@ export function Splash({
     const tick = (now: number) => {
       const dt = Math.min(now - (last || now), 50);
       last = now;
-      const { failed, ready, onReady } = live.current;
-      if (ready && (reduce || now - born < SHOW_MS)) {
+      const { failed, ready } = live.current;
+      if (over.current || (ready && (reduce || now - born < SHOW_MS))) {
         p = 1;
         draw();
-        return onReady?.();
+        return handOver();
       } // never shown: no flash
       if (reduce) {
         p = failed ? 0 : 1;
@@ -93,7 +108,7 @@ export function Splash({
         p = Math.min(1, Math.max(0, p + (dir * dt) / one));
         draw();
         if (p === 1 && dir === 1) {
-          if (ready) return onReady?.();
+          if (ready) return handOver();
           dir = -1;
           wait = HOLD_REST;
         } else if (p === 0 && dir === -1) {
@@ -108,7 +123,7 @@ export function Splash({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [app]);
+  }, [app, handOver]);
 
   return (
     <div className={`splash-stage${failed ? " failed" : ""}`}>
