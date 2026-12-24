@@ -78,3 +78,59 @@ test("a type typed in capitals is saved as the app spells it; a file replaced ke
   assert.deepEqual(saved, ["new.psf", "OLD.PSF"]);
   await act(async () => root.unmount());
 });
+
+test("it opens in the folder the app names, and at the top when that folder is gone", async () => {
+  const saved: string[] = [];
+  const entry = (path: string, kind: "file" | "folder") => ({
+    path,
+    name: path.split("/").at(-1)!,
+    kind,
+    depth: path.split("/").length - 1,
+  });
+  const list = async () => [
+    entry("flows", "folder"),
+    entry("flows/first-try.psf", "file"),
+    entry("flows/swing-up", "folder"),
+    entry("flows/swing-up/energy.psf", "file"),
+    entry("models", "folder"),
+  ];
+  const text = (selector: string) => document.querySelector(selector)?.textContent;
+  // the picker's crumb, the row chosen in the tree, the key's words, and where that key saves
+  const opened = async (folder: string | undefined, name: string) => {
+    const root = createRoot(document.getElementById("r")!);
+    await act(async () =>
+      root.render(
+        h(SaveFile, {
+          what: "flow",
+          types: ["psf"],
+          hub: { id: "lab", name: "Furuta Lab", path: "/lab", place: "local" },
+          list,
+          name,
+          folder,
+          onSave: (p: string) => saved.push(p),
+          onClose() {},
+        }),
+      ),
+    );
+    const key = [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      /^(Save|Replace)$/.test(b.textContent?.trim() ?? ""),
+    )!;
+    await act(async () => key.click());
+    const seen = [text(".open-crumb")?.trim(), text(".file-row.on"), key.textContent, saved.pop()];
+    await act(async () => root.unmount());
+    return seen;
+  };
+  assert.deepEqual(await opened("flows/swing-up", "balance"), [
+    "Furuta Lab / flows / swing-up /",
+    "swing-up",
+    "Save",
+    "flows/swing-up/balance.psf",
+  ]);
+  assert.deepEqual(
+    await opened("flows/swing-up", "energy"),
+    ["Furuta Lab / flows / swing-up /", "energy.psf", "Replace", "flows/swing-up/energy.psf"],
+    "a file of that name there is shown, and the key says what it does",
+  );
+  assert.deepEqual(await opened("flows/gone", "energy"), ["Furuta Lab /", undefined, "Save", "energy.psf"]);
+  assert.deepEqual(await opened(undefined, "energy"), ["Furuta Lab /", undefined, "Save", "energy.psf"]);
+});
