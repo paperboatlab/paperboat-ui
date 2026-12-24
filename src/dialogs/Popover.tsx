@@ -91,8 +91,12 @@ export function useFloat(
       el = float.current;
     if (!r || !el) return;
     const z = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || pageZoom();
-    const b = el.getBoundingClientRect(),
-      width = minWidth ? Math.max(b.width, r.width) : b.width;
+    // at its own height, not the one it was given last time: else what grew past its side would lose its room again
+    const given = el.style.getPropertyValue("--float-room");
+    el.style.removeProperty("--float-room");
+    const b = el.getBoundingClientRect();
+    if (given) el.style.setProperty("--float-room", given);
+    const width = minWidth ? Math.max(b.width, r.width) : b.width;
     const p = placeFloat(
       r,
       { width, height: b.height },

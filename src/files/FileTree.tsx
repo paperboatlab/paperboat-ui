@@ -17,9 +17,11 @@ import {
   useRef,
   useState,
   type DragEvent,
+  type HTMLAttributes,
 } from "react";
 
 import { onMac } from "../commands/keys.ts";
+import { inWindow, useInWindow } from "../dialogs/inWindow.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
 import { EmojiPicker } from "./EmojiPicker.tsx";
@@ -58,11 +60,18 @@ import {
 
 export type { FileEntry, FilePerson };
 
-/** A menu at the pointer (screen pixels), kept on screen; `w`, `h` its room in the page's pixels. */
-const placed = ({ x, y }: { x: number; y: number }, w: number, h: number, z = pageZoom()) => ({
-  left: Math.min(x / z, innerWidth / z - w),
-  top: Math.min(y / z, innerHeight / z - h),
-});
+/** The menu at the pointer (screen pixels), kept in the window. */
+function PointerMenu({
+  at,
+  own,
+  ...box
+}: { at: { x: number; y: number }; own?: boolean } & HTMLAttributes<HTMLDivElement>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useInWindow(ref, at);
+  return (
+    <div ref={ref} className={`file-menu${own ? " own" : ""}`} onPointerDown={(e) => e.stopPropagation()} {...box} />
+  );
+}
 
 export type FileLabels = {
   newFile?: string;
@@ -746,8 +755,13 @@ export const FileTree = forwardRef<
     const r = el.getBoundingClientRect();
     setMenu(null);
     const x = name ? name.getBoundingClientRect().left : r.left + 8 + indentOf(row.depth);
-    const place = placed({ x, y: r.bottom }, 300, 380);
-    setPicking({ entry, x: place.left, y: place.top });
+    const z = pageZoom(),
+      place = inWindow(
+        { left: x, top: r.bottom },
+        { width: 300 * z, height: 380 * z },
+        { width: innerWidth, height: innerHeight },
+      );
+    setPicking({ entry, x: place.left / z, y: place.top / z });
   };
   const collapseRef = useRef(collapseAll);
   collapseRef.current = collapseAll;
@@ -1367,7 +1381,7 @@ export const FileTree = forwardRef<
       {menu && menuFor && (
         // its presses stay in it: the tree closes the menu on a press anywhere in the document, which would take the item
         // away before its click (as the tree's own menu below does)
-        <div className="file-menu own" style={placed(menu, 290, 460)} onPointerDown={(e) => e.stopPropagation()}>
+        <PointerMenu at={menu} own>
           {menu.entry && (
             <div className="file-menu-head">
               {menu.entry.glyph ?? <TypeIcon entry={menu.entry} open={false} />}
@@ -1379,18 +1393,12 @@ export const FileTree = forwardRef<
             items={ownMenu(menu.entry)}
             onClose={close}
           />
-        </div>
+        </PointerMenu>
       )}
       {menu && !menuFor && (
         <>
           <div className="file-menu-scrim" onPointerDown={close} />
-          <div
-            className="file-menu"
-            role="menu"
-            aria-label="File actions"
-            style={placed(menu, 230, 280)}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
+          <PointerMenu at={menu} role="menu" aria-label="File actions">
             {actions.onNewFile && item(labels.newFile ?? "New file…", () => actions.onNewFile?.(parentOf(menu.entry)))}
             {actions.onNewFolder &&
               item(labels.newFolder ?? "New folder…", () => actions.onNewFolder?.(parentOf(menu.entry)))}
@@ -1430,7 +1438,7 @@ export const FileTree = forwardRef<
                 true,
                 onMac() ? "⌘ Backspace" : "Delete",
               )}
-          </div>
+          </PointerMenu>
         </>
       )}
     </div>

@@ -27,6 +27,7 @@
 //   red while an unseen one failed), so one that left unread can be found again.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useInWindow } from "../dialogs/inWindow.ts";
 import { useLearnMore } from "../help/HelpScope.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
@@ -471,6 +472,7 @@ export function Notifications({
   const pop = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
+  useInWindow(pop, "title", open);
   const unseen = open ? [] : log.filter((n) => n.at > seenAt);
   const failed = unseen.some((n) => n.state === "failed");
   const label = unseen.length

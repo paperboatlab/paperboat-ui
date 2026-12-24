@@ -1,9 +1,9 @@
 // A tab's right-click menu, drawn like the file tree's (REBRAND "File menu"): a head naming the file over
 // the menu (a preview's name in italic, "· preview" after it). The items come from tabMenu (tabs.ts); the host keeps the tab tinted while the menu is open.
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useInWindow } from "../dialogs/inWindow.ts";
 import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { FileIcon } from "../icons/FileIcon.tsx";
-import { pageZoom } from "../theme/scale.ts";
 
 export function TabMenu({
   path,
@@ -27,12 +27,10 @@ export function TabMenu({
   onClose: () => void;
 }) {
   const name = label ?? path.slice(path.lastIndexOf("/") + 1);
-  const z = pageZoom(); // the pointer is in screen pixels
+  const box = useRef<HTMLDivElement>(null);
+  useInWindow(box, { x, y });
   return (
-    <div
-      className="file-menu own"
-      style={{ left: Math.min(x / z, innerWidth / z - 290), top: Math.min(y / z, innerHeight / z - 420) }}
-    >
+    <div ref={box} className="file-menu own">
       <div className="file-menu-head">
         <FileIcon name={path} className="file-menu-icon">
           {own}

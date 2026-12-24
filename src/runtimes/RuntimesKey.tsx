@@ -1,8 +1,9 @@
 // The runtimes key (ui-example.html "Runtimes key"; REBRAND: one key, never a row of pills) and its peek: a
 // badge counts the sessions up, ! when one failed, and the border runs while one works; the peek lists each
 // runtime with its state, what it runs and its keys. Pure: the app fetches, polls and acts in its callbacks.
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
+import { useInWindow } from "../dialogs/inWindow.ts";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { Key } from "../controls/Key.tsx";
@@ -15,7 +16,6 @@ import {
   type Runtime,
   type RuntimesSummary,
 } from "./runtimes.ts";
-import { pageZoom } from "../theme/scale.ts";
 import { Spinner } from "../icons/Spinner.tsx";
 
 export type RuntimesKeyProps = {
@@ -103,15 +103,7 @@ function Peek({
   useDismiss(pop, onClose, { triggerRef: trigger });
   useFocusReturn();
   // never off-screen: the peek hangs from the key's right edge; a key near the left shifts it back in
-  // ponytail: placed once on open, not on a resize while open
-  useLayoutEffect(() => {
-    const el = pop.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect(),
-      m = 8;
-    const dx = r.left < m ? m - r.left : r.right > innerWidth - m ? innerWidth - m - r.right : 0;
-    if (dx) el.style.translate = `${dx / pageZoom()}px 0`;
-  }, []);
+  useInWindow(pop, "title", `${runtimes?.length}`); // again as the list comes
   return (
     <div ref={pop} className="popover runtimes" role="dialog" aria-label="Runtimes">
       <div className="runtimes-head">
