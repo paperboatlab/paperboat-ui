@@ -76,6 +76,30 @@ export function fitPanels({
   }
 }
 
+/**
+ * The widest panel `id` can be before the window folds a panel for it, as `fitPanels` counts them: `room` less the main
+ * view's minimum and what the other panels take (an open one its width; a folded or hidden one its slim bar, as does one
+ * lying over a docked panel). None for a panel that takes no room of its own now: the row doesn't limit its drag.
+ */
+export function widestFit({
+  id,
+  folded,
+  room,
+  main,
+  panels,
+  hidden,
+  floats = {},
+  slim = SLIM_WIDTH,
+}: Omit<Parameters<typeof fitPanels>[0], "order"> & { id: string; folded: Set<string> }): number | undefined {
+  const off = (p: string) => !!hidden[p] || folded.has(p);
+  const docked = (p: string) => !off(p) && !(p in floats && floats[p] in panels && !off(floats[p]));
+  if (!(id in panels) || !docked(id)) return undefined;
+  return Object.keys(panels).reduce(
+    (left, p) => (p === id ? left : left - (docked(p) ? Math.max(slim, panels[p]) : slim)),
+    room - main,
+  );
+}
+
 /** The order the panels were opened in, the last opened last: those opened just now (shown in `now`, hidden in
  *  `was`) move to the end, keeping their order among themselves. */
 export const openedOrder = (order: readonly string[], was: PanelsHidden, now: PanelsHidden): string[] => {
@@ -100,8 +124,10 @@ export function useWindowWidth() {
 /**
  * Fits the app's side panels to the window. The app renders its panels from what it returns: `hidden` (the user's
  * own state, with the folded panels collapsed too) and `overlay` (the folded panel shown over the main view, its Panel's
- * `onFold` calling `fold`; `panel(id)` gives all four of a Panel's props), and sends every show or hide of a side panel through `set` or `toggle` (its hide key and slim bar, Ctrl B, the Panels
- * key, the View menu) so a folded panel opens as it can. Panels not in `panels` pass `set` straight to `onHidden`.
+ * `onFold` calling `fold`; `panel(id)` gives these as a Panel's props, and `roomWidth`, where a drag of its edge stops
+ * so it folds no other panel), and sends every show or hide of a side panel through `set` or `toggle` (its hide key and
+ * slim bar, Ctrl B, the Panels key, the View menu) so a folded panel opens as it can. Panels not in `panels` pass `set`
+ * straight to `onHidden`.
  */
 export function usePanelFit({
   hidden,
@@ -211,6 +237,7 @@ export function usePanelFit({
     overlay: overlay === id,
     onFold: () => fold(id),
     onHidden: (h: boolean) => set(id, h),
+    roomWidth: widestFit({ id, folded, room, main, panels, hidden, floats }),
   });
   return { hidden: shownHidden, overlay, folded, set, toggle, fold, shown: isShown, panel };
 }
