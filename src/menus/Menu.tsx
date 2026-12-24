@@ -31,6 +31,9 @@ export type MenuItem = {
   accent?: boolean;
   /** A submenu: the item opens it instead of running. */
   sub?: MenuEntry[];
+  /** What Ctrl K finds a submenu's entry by (commandItems.ts): its other words, and a sentence that says what it does. */
+  alias?: readonly string[];
+  description?: string;
   run: () => void;
 };
 

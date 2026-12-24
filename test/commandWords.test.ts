@@ -70,11 +70,10 @@ test("the kit's commands are found by their other words", () => {
 
 test("an app adds words to a command and says its sentence its own way, by its id", () => {
   const commands = files("flow");
-  const rows = oneRowPerId([
-    ...commands,
-    { id: "file.save", alias: ["write station", "write"], description: "Writes the open flow." },
-    { id: "file.nowhere", alias: ["lost"] },
-  ]);
+  const rows = oneRowPerId(commands, {
+    "file.save": { alias: ["write station", "write"], description: "Writes the open flow." },
+    "file.nowhere": { alias: ["lost"] },
+  });
   assert.deepEqual(
     rows.map((c) => c.id),
     commands.map((c) => c.id),
@@ -106,7 +105,7 @@ test("two commands of one id are one row: the first runs", () => {
   });
   const rows = oneRowPerId([command("first", "one"), command("second", "two")]);
   assert.equal(rows.length, 1);
-  assert.deepEqual(rows[0].alias, ["two", "one"]);
+  assert.deepEqual(rows[0].alias, ["one", "two"]);
   rows[0].run();
   assert.deepEqual(ran, ["first"]);
 });
