@@ -242,7 +242,7 @@ export function Start({
         </div>
         {opening && !listed && (opening.error || slow) && (
           <div className={`start-opening${opening.error ? " bad" : ""}`} role={opening.error ? "alert" : "status"}>
-            {opening.error ? <Icon name="error" size={16} /> : <Spinner size={16} />}
+            {opening.error ? <Icon name="error" /> : <Spinner size={16} />}
             <span>
               <b>{opening.error ? `Couldn't open ${opening.name}` : `Opening ${opening.name}…`}</b>
               {opening.error && <small>{opening.error}</small>}
@@ -400,7 +400,7 @@ export function WorkspaceWell({
       ? "shared hub" // the page's root is the hub's name
       : tilde(workspace.root, home);
   const glyph = inHub ? <HubMark /> : <FileIcon name={workspace.root} kind="folder" className="ws-glyph" />;
-  const chevron = !inHub && <Icon name="chevron-down" size={14} className="chev" />;
+  const chevron = !inHub && <Icon name="chevron-down" className="chev" />;
   // what the key says it leads to; the Launcher's window always lists the hubs and can close this one
   const does = inHub
     ? [showHubs ? "switch" : "", showHubs || onClose ? "close" : "", onSignOut ? "sign out" : ""].filter(Boolean)
@@ -484,7 +484,7 @@ export function WorkspaceWell({
         title={split ? (opened ?? `Files (${describe("Ctrl Shift E")})`) : (opened ?? menuName)}
         onClick={split ? onFiles : press}
       >
-        {busy && slow ? <Spinner size={14} /> : split ? <Icon name="folder" size={14} className="ws-pic" /> : glyph}
+        {busy && slow ? <Spinner size={14} /> : split ? <Icon name="folder" className="ws-pic" /> : glyph}
         <span className="nm">{name}</span>
         {opening?.error ? (
           <span className="st" role="alert">
@@ -570,14 +570,14 @@ export function AskOpen({
     >
       <div className="hub-picks" onKeyDown={(e) => arrows(e, ".hub-pick:not(:disabled)")}>
         <PickRow
-          glyph={<Icon name="folder" size={20} />}
+          glyph={<Icon name="folder" />}
           name="Open a local file…"
           line={shell() ? "Your system's file dialog" : "Type its path"}
           fact={ext}
           onPick={onLocal}
         />
         <PickRow
-          glyph={<HubMark size={20} />}
+          glyph={<HubMark />}
           name="Connect to a hub…"
           line="Work in a hub: open from it, save into it, Malachite keeps the history"
           fact={hubs === 1 ? "1 hub" : `${hubs} hubs`}
@@ -723,7 +723,7 @@ export function TypedPath({
         instead.
       </p>
       <label className={`well ws-path${tried && !whole ? " error" : ""}`}>
-        <Icon name={what === "folder" && !save ? "folder" : "file"} size={14} />
+        <Icon name={what === "folder" && !save ? "folder" : "file"} />
         <input
           aria-label={save ? "Where to save, a whole path" : `The ${what}'s path`}
           autoFocus

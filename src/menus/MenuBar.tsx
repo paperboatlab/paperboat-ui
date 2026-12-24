@@ -148,7 +148,7 @@ export function MenuBar({
                   const radio = c.group in groupTitles;
                   const slot = m.items.some((x) => x.checked !== undefined);
                   const icon = c.icon ? (
-                    <Icon name={c.icon} size={14} />
+                    <Icon name={c.icon} />
                   ) : (
                     m.items.some((x) => x.icon) && <span className="menu-icon-slot" />
                   );
@@ -173,7 +173,7 @@ export function MenuBar({
                           onClick={() => activate(c)}
                         >
                           <span className="menu-label">
-                            {slot && <Icon name="chosen" className="check" size={14} />}
+                            {slot && <Icon name="chosen" className="check" />}
                             {icon}
                             {c.label}
                           </span>

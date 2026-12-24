@@ -20,7 +20,7 @@ export function HubHead({ name, status, facts = [], children }: HubHeadProps) {
   return (
     <div className="detail-head pb-hub-head">
       <span className="item-mark big">
-        <Icon name="hub" size={24} />
+        <Icon name="hub" />
       </span>
       <div className="detail-head-text">
         <div className="detail-name-row">

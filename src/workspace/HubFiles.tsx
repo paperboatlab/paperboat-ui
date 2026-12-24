@@ -133,7 +133,7 @@ export function HubFiles({
   return (
     <aside ref={card} className="hub-fly panel" aria-label={`Files: ${name}`}>
       <div className="hub-fly-head">
-        <Icon name="folder" size={14} />
+        <Icon name="folder" />
         <b>{name}</b>
         {rows && !error && <FilesHeadKeys collapseAll={() => tree.current?.collapseAll()} />}
         <Key

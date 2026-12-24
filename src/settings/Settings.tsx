@@ -42,7 +42,7 @@ export function Settings({
               aria-current={p.id === shown?.id ? "page" : undefined}
               onClick={() => setPage(p.id)}
             >
-              <Icon name={p.icon} size={16} />
+              <Icon name={p.icon} />
               {p.label}
             </button>
           ))}

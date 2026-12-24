@@ -217,7 +217,7 @@ const Band = forwardRef<
       aria-label={here ? `${f.name} (the folder you are in)` : `Up to ${f.name}`}
       onClick={() => onCrumb(f)}
     >
-      {here && <Icon name="folder-opened" size={14} />}
+      {here && <Icon name="folder-opened" />}
       <CutName name={f.name} cut={cut} className="file-crumb-nm" />
     </button>
   );
@@ -1325,7 +1325,7 @@ export const FileTree = forwardRef<
                 />
               )}
               <span className="caret">
-                {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
+                {entry.kind === "folder" && <Icon name={open ? "chevron-down" : "chevron-right"} />}
               </span>
               <span className="file-icon">{entry.glyph ?? <TypeIcon entry={entry} open={open} />}</span>
               {entry.chain ? (
@@ -1348,7 +1348,7 @@ export const FileTree = forwardRef<
               ) : null}
               {entry.warn ? (
                 <span className="file-warn" title={entry.warn}>
-                  <Icon name="warning" size={12} />
+                  <Icon name="warning" />
                   {entry.warn}
                 </span>
               ) : (

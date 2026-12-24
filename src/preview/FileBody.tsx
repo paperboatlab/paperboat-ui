@@ -130,7 +130,7 @@ export function FileBody({
     );
   return (
     <div className="pb-preview-none">
-      <Icon name={fileIconFor(name, "file").icon} size={28} />
+      <Icon name={fileIconFor(name, "file").icon} />
       <b>
         {state.as === "big"
           ? "This file is too big to show here"

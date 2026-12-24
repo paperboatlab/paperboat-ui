@@ -210,7 +210,7 @@ export function HubRecentModifications({
             const accessibleLabel = spokenWhen ? `${row.path}, modified ${spokenWhen}` : row.path;
             const inner = (
               <>
-                <FileIcon name={row.name} container={row.container} size={16} className="pb-hub-recent-icon" />
+                <FileIcon name={row.name} container={row.container} className="pb-hub-recent-icon" />
                 <span className="pb-hub-recent-text">
                   <span className="pb-hub-recent-name">{row.name}</span>
                   {row.detail && <span className="pb-hub-recent-path">{row.detail}</span>}

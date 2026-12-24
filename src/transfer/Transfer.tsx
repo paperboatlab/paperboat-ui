@@ -200,8 +200,8 @@ function KindRow({ k, on, onPick }: { k: TransferKind; on: boolean; onPick: () =
       title={k.why}
       onClick={() => !k.why && onPick()}
     >
-      <FileIcon name={`x.${k.types[0] ?? ""}`} size={20} className="transfer-icon">
-        {k.icon && <Icon name={k.icon} size={20} />}
+      <FileIcon name={`x.${k.types[0] ?? ""}`} className="transfer-icon">
+        {k.icon && <Icon name={k.icon} />}
       </FileIcon>
       <b>
         {k.name}

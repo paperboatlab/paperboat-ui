@@ -123,7 +123,7 @@ export function SubMenu({
           {icon}
           {label}
         </span>
-        <Icon name="chevron-right" size={12} className="menu-sub-chev" />
+        <Icon name="chevron-right" className="menu-sub-chev" />
       </button>
       {open && (
         <div
@@ -183,7 +183,7 @@ export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: (run:
             }}
           >
             <span>
-              {checkable && <Icon name="chosen" className="check" size={14} />}
+              {checkable && <Icon name="chosen" className="check" />}
               {icon}
               {it.label}
             </span>

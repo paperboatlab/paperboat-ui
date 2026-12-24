@@ -129,9 +129,9 @@ const act = (icon: IconName, label: string, run?: () => void) =>
   run && <Key key={icon} size="sm" kind="quiet" round icon={icon} label={label} onClick={run} />;
 
 /** A runtime's logo: its language's icon, or two letters for a language without one. Its square is the app's. */
-export function RuntimeMark({ lang, size }: { lang: string; size?: number }) {
+export function RuntimeMark({ lang }: { lang: string }) {
   const icon = runtimeIcon(lang);
-  return icon ? <Icon name={icon} size={size} /> : <>{runtimeLogo(lang)}</>;
+  return icon ? <Icon name={icon} /> : <>{runtimeLogo(lang)}</>;
 }
 
 function Row({ r }: { r: Runtime }) {

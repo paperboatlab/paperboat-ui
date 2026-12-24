@@ -155,7 +155,7 @@ export function Select<T extends string | number>({
         <span id={valueId} className="select-value">
           {shown}
         </span>
-        {!readOnly && <Icon name="chevron-down" size={14} className="chev" />}
+        {!readOnly && <Icon name="chevron-down" className="chev" />}
       </button>
       {open &&
         createPortal(

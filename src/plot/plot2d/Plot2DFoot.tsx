@@ -40,7 +40,7 @@ export function Plot2DFoot(p: Plot2DFootProps) {
           aria-label="Pan"
           onClick={p.onPan}
         >
-          <Icon name="move" size={14} />
+          <Icon name="move" />
         </button>
         <button
           type="button"
@@ -49,7 +49,7 @@ export function Plot2DFoot(p: Plot2DFootProps) {
           aria-label="Box zoom"
           onClick={p.onZoom}
         >
-          <Icon name="zoom-in" size={14} />
+          <Icon name="zoom-in" />
         </button>
         <button
           type="button"
@@ -74,7 +74,7 @@ export function Plot2DFoot(p: Plot2DFootProps) {
           aria-label="Home view"
           onClick={p.onHome}
         >
-          <Icon name="screen-full" size={14} />
+          <Icon name="screen-full" />
         </button>
       </div>
       <div className={`pb-plot2d-readout${cursors ? " cursors" : ""}${pinned ? " pinned" : ""}`}>
