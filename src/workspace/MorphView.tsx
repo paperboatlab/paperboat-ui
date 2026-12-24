@@ -447,11 +447,13 @@ export function Morph({
       stop = false;
     const anims: Animation[] = [];
     const t0 = performance.now();
-    // the card goes first: undone, its animations would draw it full size again for a frame
+    // the card goes first: undone, its animations would draw it full size again for a frame. Unless the window leaves
+    // already: a switch that began meanwhile has the card now, and takes it to its end (#658)
     const done = () => {
-      if (root.current) root.current.hidden = true;
+      const leaves = !!going.current;
+      if (root.current && !leaves) root.current.hidden = true;
       anims.forEach((a) => a.cancel());
-      setCard(null);
+      if (!leaves) setCard(null);
     };
     const land = () => {
       if (stop) return;
