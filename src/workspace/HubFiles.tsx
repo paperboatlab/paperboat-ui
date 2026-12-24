@@ -3,7 +3,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useGivesWay } from "../dialogs/giveWay.ts";
-import { FileTree, type FileEntry, type FilePerson, type FileTreeHandle } from "../files/FileTree.tsx";
+import {
+  FileTree,
+  type FileActions,
+  type FileEntry,
+  type FilePerson,
+  type FileTreeHandle,
+} from "../files/FileTree.tsx";
 import { FilesHeadKeys } from "../files/FilesHead.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -47,6 +53,9 @@ export function HubFiles({
   onOpen,
   menu,
   onSelect,
+  actions,
+  more,
+  version,
   keep,
   trigger = ".ws-well",
 }: {
@@ -68,6 +77,12 @@ export function HubFiles({
   menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
   /** Several rows chosen (FileTree's `onSelect`): given, the card chooses them with Shift and Ctrl or Cmd. */
   onSelect?: (chosen: FileEntry[]) => void;
+  /** What else its tree does (FileTree's `actions`): Move to trash with Delete, and `useFileHistory`'s undo and redo. */
+  actions?: Omit<FileActions, "onOpen">;
+  /** What goes in the head's ⋯ after Collapse all: `fileStepMenu`'s undo and redo, the trash (`trashMenuItem`). */
+  more?: MenuEntry[];
+  /** Another value lists the files again while the card is open: after a file went to the trash or came back. */
+  version?: number;
   /** Keeps which folders are open on this machine (FileTree's `keep`): the workspace's id. */
   keep?: string;
   /** The key that opens it (the well's name): a press there toggles, and the focus goes back to it. */
@@ -110,9 +125,13 @@ export function HubFiles({
     return () => {
       live = false;
     };
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the focus goes to the tree as the card opens; files listed again leave it where it is, unless its row went with them
+  const focused = useRef(false);
   useEffect(() => {
-    if (open && rows) focusFiles(card.current ?? undefined);
+    if (open && rows && (!focused.current || document.activeElement === document.body))
+      focusFiles(card.current ?? undefined);
+    focused.current = open && !!rows;
   }, [open, rows]);
 
   // its room in the bay: what steps past it, and the Notch measuring again
@@ -135,7 +154,7 @@ export function HubFiles({
       <div className="hub-fly-head">
         <Icon name="folder" />
         <b>{name}</b>
-        {rows && !error && <FilesHeadKeys collapseAll={() => tree.current?.collapseAll()} />}
+        {rows && !error && <FilesHeadKeys actions={more} collapseAll={() => tree.current?.collapseAll()} />}
         <Key
           size="sm"
           kind="quiet"
@@ -162,6 +181,7 @@ export function HubFiles({
           menu={menu}
           onSelect={onSelect}
           actions={{
+            ...actions,
             onOpen: (e) => {
               if (e.kind === "file" && onOpen(e.path) !== true) close(true);
             },
