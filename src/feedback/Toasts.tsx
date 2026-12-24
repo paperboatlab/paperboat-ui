@@ -6,7 +6,8 @@
 // - warning: the warning mark in ink (never red: nothing failed), leaves after --toast-stay-long;
 // - failed: the error mark in red, a red border, read out as an alert, leaves after --toast-stay-long;
 // - actions: up to two keys under the words (E2's Save, E3's Review), a follow-up, never a question; a toast
-//   with one leaves after --toast-stay-long, using it dismisses the toast, and its entry in the bell keeps them;
+//   with one leaves after --toast-stay-long, using it dismisses the toast, and its entry in the bell keeps them. One
+//   that says the first line of a longer refusal has Details before them (details.ts), all of it in a dialog;
 // - none stays more than 10 s of its own time, the fade included (held, its time stops), and with more than two on
 //   screen or waiting each stays shorter, a done toast never under 2 s, a failed or warning one never under 5 s;
 // - at most four show, and the ones past that wait their turn, unseen and unannounced until they show: none is dropped
@@ -29,6 +30,8 @@
 // - every toast is kept in the history, the bar's Notifications key (a bell; a dot while some are unseen,
 //   red while an unseen one failed), so one that left unread can be found again.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Dialog } from "../dialogs/Dialog.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { giveWay, onSurfaces, surfacesNow, zoomOf } from "../dialogs/giveWay.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
@@ -54,6 +57,7 @@ import {
   type NoteAction,
   type ToastState,
 } from "./toastModel.ts";
+import { type Details, onDetails } from "./details.ts";
 import { onKitNews } from "./kitNews.ts";
 
 export type Toast = {
@@ -481,7 +485,10 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
     return () => void (el && giveWay(el, 0));
   }, []);
 
-  return (
+  const [details, setDetails] = useState<Details | null>(null);
+  useEffect(() => onDetails(setDetails), []);
+
+  const box = (
     <div
       ref={stack}
       id={id}
@@ -501,6 +508,23 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
         />
       ))}
     </div>
+  );
+  return (
+    <>
+      {box}
+      {details &&
+        createPortal(
+          <Dialog
+            title={details.title}
+            wide
+            onClose={() => setDetails(null)}
+            actions={<Key onClick={() => setDetails(null)}>Close</Key>}
+          >
+            <pre className="toast-details">{details.text}</pre>
+          </Dialog>,
+          document.body, // over the dialog that is open, wherever the app draws its toasts
+        )}
+    </>
   );
 }
 

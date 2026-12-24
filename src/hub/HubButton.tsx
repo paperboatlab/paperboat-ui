@@ -1,7 +1,7 @@
 // Top-bar Hub pill (Launcher and shared app bars): centered 28px pill showing the connected hub
 // (or "connect"), local missing-folder warning or remote availability status after a hairline divider,
 // and a hover/focus peek of recently connected hubs.
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -34,6 +34,9 @@ export type HubButtonProps = {
   onSelectRecent?: (hub: RecentHubItem) => void;
   /** Optional aria-expanded state for the controlled Hub Manager surface. */
   expanded?: boolean;
+  /** Its place among the app's parts of the bar that fold before the kit's icons only (`data-bar-fold`, useBarFit): the
+   *  place or address goes first, then the name gives up its width; the glyph and a status stay. */
+  barFold?: number;
   className?: string;
 };
 
@@ -51,6 +54,7 @@ export function HubButton({
   onClick,
   onSelectRecent,
   expanded,
+  barFold,
   className = "",
 }: HubButtonProps) {
   const [peekOpen, setPeekOpen] = useState(false);
@@ -144,6 +148,7 @@ export function HubButton({
     <span
       ref={wrapRef}
       className={`pb-hub-pill-wrap${className ? ` ${className}` : ""}`}
+      data-bar-fold={barFold}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onFocus={handleFocus}
@@ -169,7 +174,9 @@ export function HubButton({
             {/* its first letters always show, however little room a missing folder's words leave */}
             <span
               className="pb-hub-pill-name"
-              style={model.missing ? { minWidth: `${Math.min(5, model.name!.length)}ch` } : undefined}
+              style={
+                model.missing ? ({ "--least": `${Math.min(5, model.name!.length)}ch` } as CSSProperties) : undefined
+              }
             >
               {model.name}
             </span>

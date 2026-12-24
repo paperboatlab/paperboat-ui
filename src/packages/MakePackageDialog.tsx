@@ -24,6 +24,7 @@ export function MakePackageDialog({
   name,
   onName,
   taken,
+  there,
   becomes,
   needs = [],
   licence,
@@ -54,6 +55,8 @@ export function MakePackageDialog({
   onName: (name: string) => void;
   /** An installed package from another source has the name: where it is from ("paperboat-index"). Warned, not refused. */
   taken?: string;
+  /** A folder of that name is where it would go: said in place of `taken`, and Make is off. */
+  there?: boolean;
   becomes: MakeBecomes[];
   /** "control ^0.3.1", read from a .pss's own toolkits, with where from. */
   needs?: { what: string; from: string }[];
@@ -107,7 +110,7 @@ export function MakePackageDialog({
             kind="primary"
             icon="package"
             busy={busy}
-            disabled={!chosen.length || !nameOk || busy || (where === "folder" && !folder)}
+            disabled={!chosen.length || !nameOk || there || busy || (where === "folder" && !folder)}
             onClick={onMake}
           >
             Make package
@@ -142,7 +145,16 @@ export function MakePackageDialog({
         ) : (
           <p className="make-hint">0.1.0 to start; a change you share later is a new version.</p>
         )}
-        {taken && nameOk && (
+        {there && nameOk && (
+          <div className="make-taken" role="status">
+            <Icon name="warning" />
+            <p>
+              <b>{name} is already in this folder.</b>
+              <small>Choose another name or place.</small>
+            </p>
+          </div>
+        )}
+        {taken && nameOk && !there && (
           <div className="make-taken" role="status">
             <Icon name="warning" />
             <p>
