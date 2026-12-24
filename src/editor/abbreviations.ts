@@ -2,6 +2,7 @@
 // into its symbol, as Julia's REPL does, and typing `\al` offers the names that start so. Both work with no
 // runtime session, so Unicode can be typed before Julia starts.
 import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { EditorSelection } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 
 export type Abbreviations = ReadonlyMap<string, string>;
@@ -24,22 +25,21 @@ export function abbreviationAt(text: string, pos: number): { from: number; name:
   return m ? { from: pos - m[0].length, name: m[0] } : null;
 }
 
-/** Tab: the name before the cursor becomes its symbol. False when it isn't one (Tab indents instead). */
+/** Tab: the name before each cursor becomes its symbol. False when no cursor has one (Tab indents instead). */
 export function expandAbbreviation(view: EditorView, table: Abbreviations): boolean {
   const { state } = view;
-  const sel = state.selection.main;
-  if (!sel.empty) return false;
-  const line = state.doc.lineAt(sel.head);
-  const at = abbreviationAt(line.text, sel.head - line.from);
-  const symbol = at && table.get(at.name);
-  if (!at || !symbol) return false;
-  const from = line.from + at.from;
-  view.dispatch({
-    changes: { from, to: sel.head, insert: symbol },
-    selection: { anchor: from + symbol.length },
-    userEvent: "input.complete",
+  let expanded = false;
+  const spec = state.changeByRange((range) => {
+    const line = state.doc.lineAt(range.head);
+    const at = range.empty ? abbreviationAt(line.text, range.head - line.from) : null;
+    const symbol = at && table.get(at.name);
+    if (!at || !symbol) return { range };
+    expanded = true;
+    const from = line.from + at.from;
+    return { changes: { from, to: range.head, insert: symbol }, range: EditorSelection.cursor(from + symbol.length) };
   });
-  return true;
+  if (expanded) view.dispatch({ ...spec, userEvent: "input.complete" });
+  return expanded;
 }
 
 const LIMIT = 200;

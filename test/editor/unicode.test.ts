@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CompletionContext } from "@codemirror/autocomplete";
-import { EditorState, type TransactionSpec } from "@codemirror/state";
+import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
   abbreviationAt,
@@ -69,6 +69,31 @@ test("Julia's table: \\alpha, \\:smile:, sub- and superscripts, combining marks"
       ["\\b", "β"],
     ]),
   );
+});
+
+test("Tab turns the \\name before each of several cursors into its symbol", () => {
+  const table = julia.abbreviations!();
+  const doc = "\\alpha + \\beta + x";
+  let state = EditorState.create({
+    doc,
+    selection: EditorSelection.create([6, 14, doc.length].map((at) => EditorSelection.cursor(at))),
+    extensions: EditorState.allowMultipleSelections.of(true),
+  });
+  const view = {
+    get state() {
+      return state;
+    },
+    dispatch: (t: TransactionSpec) => {
+      state = state.update(t).state;
+    },
+  } as unknown as EditorView;
+  assert.equal(expandAbbreviation(view, table), true);
+  assert.equal(state.doc.toString(), "α + β + x");
+  assert.deepEqual(
+    state.selection.ranges.map((r) => r.head),
+    [1, 5, 9],
+  );
+  assert.equal(expandAbbreviation(view, table), false, "no name before any of them: Tab indents");
 });
 
 test("the \\name before the cursor", () => {
