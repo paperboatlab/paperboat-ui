@@ -2,7 +2,14 @@
 // (move, trash, restore) that check the disk first. The stack, its labels and its toasts, against a fake disk.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FileHistory, fileStepMenu, stepLabel, type FileOps, type FileStep } from "../src/files/history.ts";
+import {
+  FileHistory,
+  fileStepMenu,
+  moveTogether,
+  stepLabel,
+  type FileOps,
+  type FileStep,
+} from "../src/files/history.ts";
 import type { ToastNews } from "../src/feedback/toastModel.ts";
 
 /** A folder in memory: path → content; the trash by id. Each file's stamp is its content. */
@@ -223,6 +230,26 @@ test("several rows moved: counted as items, and an undo names their folder only 
     assert.equal(said.at(-1)!.title, `Moved 3 items back to ${back}`);
     assert.deepEqual([...d.fs.keys()].sort(), [...froms].sort());
   }
+});
+
+// paperboat-ui#486: the tree names the dragged rows before the app moves them, and the app may cancel
+test("a cancelled drag of several rows joins nothing that follows", () => {
+  const { h } = history(disk({}).ops);
+  const move = (from: string, to: string) => h.record({ kind: "move", items: [{ from, to }] });
+  moveTogether(["a/x", "a/y"]); // dragged, and the app's question cancelled
+  move("a/x", "a/x2");
+  move("a/y", "a/y2");
+  assert.equal(h.size, 2, "two renames, two steps");
+  moveTogether(["a/x", "a/y"]);
+  h.record({ kind: "create", items: [{ path: "n.md" }] }); // anything else done since: the drag is over
+  move("a/x", "b/x");
+  move("a/y", "b/y");
+  assert.equal(h.size, 5);
+  moveTogether(["a/x", "a/y"]); // a drag the app goes through with is still one step
+  move("a/x", "c/x");
+  move("a/y", "c/y");
+  assert.equal(h.size, 6);
+  assert.equal(h.label().undo, "Undo move of 2 items");
 });
 
 // a refusal changes nothing (the review of #207): what ran before it is put back, so the toast's "nothing changed" is true

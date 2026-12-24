@@ -10,7 +10,7 @@ import { Segmented, Switch } from "../controls/controls.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
 import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub } from "./hubModel.ts";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
 export function HubMark({ size = 16 }: { size?: number }) {
@@ -294,9 +294,11 @@ function Pick({
   const ext = types.map((t) => `.${t}`).join(" · ");
   const rows = entries ? pickable(entries, types, all === "all", find) : [];
   // saving: the folder of the picked row, and the file name with the app's first type
-  const fileName = saveName(name, types);
-  const target = fileName && (folder ? `${folder}/${fileName}` : fileName);
-  const taken = !!target && !!entries?.some((e) => e.path === target);
+  const at = (n: string) => (folder ? `${folder}/${n}` : n);
+  const there = (n: string) => !!entries?.some((e) => e.path === at(n));
+  const fileName = saveName(name, types, there);
+  const target = fileName && at(fileName);
+  const taken = !!target && there(fileName);
   const ok = save ? !!fileName && !/[\\/]/.test(name) : !!sel && sel.kind === "file" && opens(sel.name, types);
   const done = () => {
     if (!ok) return;
@@ -499,7 +501,6 @@ function Nested({
   const row = (e: FileEntry, depth: number, kids?: number) => {
     const open = !shut.has(e.path);
     const side = [e.badge, folderOf(e.path) && `${folderOf(e.path)}/`].filter(Boolean).join(" · ");
-    const { icon, tone } = fileIconFor(e.name, "file");
     return (
       <button
         key={e.path}
@@ -542,13 +543,7 @@ function Nested({
         >
           {!!kids && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
         </span>
-        <span className="file-icon">
-          {e.glyph ?? (
-            <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
-              <Icon name={icon} />
-            </span>
-          )}
-        </span>
+        <span className="file-icon">{e.glyph ?? <FileIcon name={e.name} />}</span>
         <span className="nm">{e.name}</span>
         {e.warn ? (
           <span className="file-warn" title={e.warn}>

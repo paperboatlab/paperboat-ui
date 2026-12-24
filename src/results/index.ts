@@ -1,47 +1,35 @@
 // @paperboatlab/ui/results: the results kind of the Paperboat container (paperboat docs/pbr/results.md), on
-// @paperboatlab/ui/pbr: `readResults` (tables row by row or whole, events, parameters, the log), `ResultsWriter`, and
-// `LiveResults`, a running simulation's results with a reader's shape; `openResults` and `createResults`, a file read
-// and written through the pbr service; import and export (CSV, MAT, a subset, an SVG).
-// No React; runs in a page and in Node alike. Held to the conformance fixtures in test/fixtures/pbr.
+// @paperboatlab/ui/pbr: `openResults` and `createResults`, a file read and written through the pbr service;
+// `LiveResults`, a running simulation's results with a reader's shape; a live run's CSV and MAT, and the SVG picture.
+// No React; runs in a page and in Node alike. The files' own reader and writer are @paperboatlab/ui/pbr/node.
 export * from "./resultsLayout.ts";
 export { isLive, type LiveColumn, LiveResults } from "./resultsLive.ts";
 export {
   describeResults,
-  readResults,
-  Results,
   type ResultsCell,
   type ResultsColumn,
   type ResultsRecord,
   type ResultsSignal,
   type ResultsTable,
-} from "./resultsRead.ts";
+} from "./resultsShape.ts";
+export type { Results } from "./resultsRead.ts";
 export { createResults, openResults, RemoteResults, RemoteResultsWriter, type ResultsThin } from "./resultsRemote.ts";
-export {
-  COPY_LIMIT,
-  LOG_FIRST,
-  LOG_LAST,
-  ResultsWriter,
-  type ResultsEvent,
-  type ResultsLogLine,
-  type ResultsParameter,
-  type ResultsTableWriter,
-  type ResultsValue,
+export type {
+  ResultsEvent,
+  ResultsLogLine,
+  ResultsParameter,
+  ResultsTableWriter,
+  ResultsValue,
 } from "./resultsWrite.ts";
-export { type CsvSignal, csvHeader, csvResults, signalsCsv } from "./csv.ts";
+export { type CsvSignal, csvHeader, signalsCsv } from "./csv.ts";
 export {
-  type Dsres,
-  type DsresVariable,
-  dsresResults,
   type MatParameter,
   type MatSignal,
   type MatValue,
   matName,
-  readDsres,
-  unitOf,
   resultsMat,
   writeMat,
 } from "./mat.ts";
-export { resultsSubset, type ResultsSubsetOptions } from "./resultsExport.ts";
 export {
   drawnFigure,
   figureSvg,

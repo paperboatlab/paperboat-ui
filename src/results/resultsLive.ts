@@ -14,7 +14,7 @@ import {
   type ResultsRecord,
   type ResultsSignal,
   type ResultsTable,
-} from "./resultsRead.ts";
+} from "./resultsShape.ts";
 import type { SignalType } from "./resultsLayout.ts";
 
 const isTable = (v: TomlValue | undefined): v is TomlTable =>
@@ -38,7 +38,7 @@ export class LiveResults {
   readonly tables: ResultsTable[];
   readonly signals: ResultsSignal[];
   readonly views: TomlTable[];
-  /** What a results 1.0 reader doesn't know of the manifest (as a reader counts it). */
+  /** What a results 1.1 reader doesn't know of the manifest (as a reader counts it). */
   readonly unknown: string[] = [];
   readonly #stores = new Map<string, Store>();
   readonly #events: ResultsRecord[] = [];

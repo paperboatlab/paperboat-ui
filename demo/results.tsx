@@ -6,9 +6,10 @@
 // live mode). Narrow the window to see the bar and legend wrap.
 // resultsBrowser.test.ts opens this page too: window.results says what the plots did, and window.results.live drives
 // the live run (stop its clock, advance it, finish it, cut it at a playhead); window.results.scope is the Scope's
-// settings as it last set them. ?still keeps the live run's clock off. The first plot's ⋯ › Export and Import (stage 8)
-// save into window.results.exported (each file's path, type and bytes), as an app writes them; ?shell gives the page
-// a Paperboat window's save dialog that answers at once (~/<the name>), else the path is typed.
+// settings as it last set them. ?still keeps the live run's clock off. The first plot's ⋯ › Export (stage 8) saves into
+// window.results.exported (each file's path, type and bytes), as an app writes them; ?shell gives the page a Paperboat
+// window's save dialog that answers at once (~/<the name>), else the path is typed. The page reads its files itself,
+// with no pbr service, so no `.pbr` is exported or imported here.
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -35,11 +36,10 @@ const w = window as unknown as {
     triggers: (LiveTrigger | undefined)[];
     scope?: ScopeSettings;
     exported: { path: string; type: string; bytes: Uint8Array }[];
-    imported: { title: string; signals: string[]; path: string | null }[];
     notices: string[];
   };
 };
-w.results = { saved: [], ready: false, compared: 0, errors: [], triggers: [], exported: [], imported: [], notices: [] };
+w.results = { saved: [], ready: false, compared: 0, errors: [], triggers: [], exported: [], notices: [] };
 if (q.has("shell"))
   (window as { paperboatShell?: unknown }).paperboatShell = {
     pickSave: async (name?: string) => `/home/demo/${name ?? "results"}`,
@@ -64,7 +64,6 @@ const CSS = `
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
   const [runs, setRuns] = useState<ResultsPlotFile[] | null>(null);
-  const [imported, setImported] = useState<ResultsPlotFile | null>(null);
   const link = useMemo(() => new PlotLink(), []);
   useEffect(() => {
     void Promise.all([motorStep(), motorStep({ title: "Motor step, from Julix" })]).then(([a, b]) => {
@@ -97,26 +96,10 @@ function Page() {
             save={async (path, data) => {
               w.results.exported.push({ path, type: data.type, bytes: new Uint8Array(await data.arrayBuffer()) });
             }}
-            onImport={(r, path) => {
-              w.results.imported.push({
-                title: String(r.manifest.title ?? ""),
-                signals: r.signals.map((x) => x.id),
-                path,
-              });
-              setImported({ results: r, label: path ?? "imported" });
-            }}
             onNotice={(text) => w.results.notices.push(text)}
           />
         </div>
       </section>
-      {imported && (
-        <section>
-          <h2>Imported</h2>
-          <div className="card short" id="imported-plot">
-            <ResultsPlot results={[imported]} />
-          </div>
-        </section>
-      )}
       <section>
         <h2>Linked x · a lane per unit</h2>
         <div className="row">

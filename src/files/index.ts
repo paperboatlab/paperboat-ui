@@ -15,6 +15,7 @@ export {
 export type { FileActions, FileEntry, FileLabels, FilePerson, FileTreeHandle, OpenWay } from "./FileTree.tsx";
 export { EmojiPicker, recentEmoji, rememberEmoji } from "./EmojiPicker.tsx";
 export { EMOJI, EMOJI_GROUPS, findEmoji, type Emoji, type EmojiGroup } from "./emoji.ts";
+export { FileIcon } from "../icons/FileIcon.tsx";
 export { extOf, fileIconFor, mediaOf, AUDIO_EXTS, IMAGE_EXTS, VIDEO_EXTS, type FileTone } from "../icons/fileTypes.ts";
 export {
   bandChain,

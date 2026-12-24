@@ -164,21 +164,15 @@ function newestPerPath<T extends HubRecentModification>(items: readonly T[]): T[
 
 /**
  * The rows of Recent modifications: `items` as a sorted copy, one per path at its latest change, newest first (the
- * caller's list is left as it was), each with its `name` (basename) and a relative parent `detail`. Files with the same
- * name in different folders get their full relative parent directory path, so identical basenames (even under
- * identically named immediate folders like `a/notes/x.md` and `b/notes/x.md`) stay distinct.
+ * caller's list is left as it was), each with its `name` (basename) and its folder as `detail`: the whole relative
+ * parent path, so identical basenames (even under identically named immediate folders like `a/notes/x.md` and
+ * `b/notes/x.md`) stay distinct. A file at the root has none.
  */
 export function disambiguateRecentPaths<T extends HubRecentModification>(
   items: readonly T[],
 ): DisambiguatedRecentModification<T>[] {
-  const parsed = newestPerPath(items).map((item) => ({ item, ...splitPosixPath(item.path) }));
-  const countsByName = new Map<string, number>();
-  for (const entry of parsed) {
-    countsByName.set(entry.name, (countsByName.get(entry.name) ?? 0) + 1);
-  }
-  return parsed.map(({ item, name, dir }) => {
-    const duplicate = (countsByName.get(name) ?? 0) > 1;
-    const detail = dir || (duplicate ? "." : "");
-    return { ...item, name, detail };
+  return newestPerPath(items).map((item) => {
+    const { name, dir } = splitPosixPath(item.path);
+    return { ...item, name, detail: dir };
   });
 }

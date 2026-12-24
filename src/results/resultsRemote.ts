@@ -2,7 +2,7 @@
 // `openResults` has a reader's shape (`Results`: the manifest, tables, signals, views, `rows`, `readTable`, the
 // events, parameters and log), so what takes a file takes it too, and adds what the service works out: `thin`, `at`,
 // `edits` and `subscribe`. `createResults` has `ResultsWriter`'s shape, for a run written as it goes.
-import type { EditMark, FileHead, FileState, PbrValue, Start } from "../pbr/answers.ts";
+import type { Change, EditMark, FileHead, FileState, PbrValue, Start } from "../pbr/answers.ts";
 import {
   pbrClient,
   PbrServiceError,
@@ -11,13 +11,13 @@ import {
   type PbrFile,
   type PbrWriting,
 } from "../pbr/client.ts";
-import { parseVersion } from "../pbr/container.ts";
+import { parseVersion } from "../pbr/version.ts";
 import { type CsvCell, csvLine, parseCsv } from "../pbr/csv.ts";
 import { PbrError } from "../pbr/error.ts";
 import type { FrameColumn, Frame as PbrFrame } from "../pbr/frames.ts";
 import { type TomlTable, type TomlValue, tomlDate } from "../pbr/manifest.ts";
 import { formatDouble, readDouble } from "../pbr/numbers.ts";
-import { RESULTS_VERSION, type SignalType, signalColumns } from "./resultsLayout.ts";
+import { RESULTS_VERSION, type SignalType, signalColumns, spell } from "./resultsLayout.ts";
 import {
   describeResults,
   type ResultsCell,
@@ -26,14 +26,13 @@ import {
   type ResultsSignal,
   type ResultsTable,
   unknownResultsKeys,
-} from "./resultsRead.ts";
-import {
-  type ResultsEvent,
-  type ResultsLogLine,
-  type ResultsParameter,
-  type ResultsTableWriter,
-  type ResultsValue,
-  spell,
+} from "./resultsShape.ts";
+import type {
+  ResultsEvent,
+  ResultsLogLine,
+  ResultsParameter,
+  ResultsTableWriter,
+  ResultsValue,
 } from "./resultsWrite.ts";
 
 /** A thinned column's samples, in time order. */
@@ -73,7 +72,7 @@ export class RemoteResults {
   readonly signals: ResultsSignal[] = [];
   /** The saved views; the first is what a viewer shows first. */
   readonly views: TomlTable[] = [];
-  /** The `results` keys, tables and signals a results 1.0 reader doesn't know. */
+  /** The `results` keys, tables and signals a results 1.1 reader doesn't know. */
   readonly unknown: string[] = [];
   readonly #client: PbrClient;
   readonly #file: PbrFile;
@@ -81,6 +80,7 @@ export class RemoteResults {
   #etag = "";
   #opens: "kind" | "container" = "container";
   #state?: FileState;
+  #serves?: readonly string[];
   readonly #spans = new Map<string, [number, number]>();
 
   constructor(path: string, client: PbrClient) {
@@ -122,8 +122,24 @@ export class RemoteResults {
     return stale === "none" ? undefined : stale;
   }
 
+  /** Whether its service has `feature` (`difference`, `export`, `import`): an earlier one has none of them, and is
+   * to be asked for none. */
+  serves(feature: "difference" | "export" | "import"): boolean {
+    return this.#serves?.includes(feature) === true;
+  }
+
   async refresh(): Promise<void> {
-    const [{ manifest, etag }, state] = await Promise.all([this.#file.manifest(), this.#file.state()]);
+    const [{ manifest, etag }, state, serves] = await Promise.all([
+      this.#file.manifest(),
+      this.#file.state(),
+      // asked once; a service that doesn't say is taken to have none, and is asked again next time
+      this.#serves ??
+        this.#client.hello().then(
+          (h) => h.features ?? [],
+          () => undefined,
+        ),
+    ]);
+    this.#serves = serves;
     const m = manifest as unknown as TomlTable;
     const version = parseVersion(m.kind_version);
     const opens = m.kind === "results" && version?.[0] === parseVersion(RESULTS_VERSION)![0] ? "kind" : "container";
@@ -245,27 +261,25 @@ export class RemoteResults {
     return (await this.#client.export(this.path, { as, ...q })).blob;
   }
 
-  /** A CSV or MAT file of the reader's computer, made a `.pbr` by the service beside this one, and opened: at
-   * `<stem>.pbr`, or the first `<stem> (n).pbr` with nothing there, so that no file is written over. */
-  async import(as: "csv" | "mat", file: Blob, stem: string, title: string) {
-    const dir = this.path.slice(0, this.path.lastIndexOf("/") + 1);
-    const there = (path: string) =>
-      this.#client.head(path).then(
-        () => true,
-        (e) => {
-          if (e instanceof PbrServiceError && e.status === 404) return false;
-          throw e;
-        },
-      );
-    let path = `${dir}${stem}.pbr`;
-    for (let n = 2; await there(path); n++) path = `${dir}${stem} (${n}).pbr`;
-    await this.#client.import({ as, file, target: path, title });
-    return { results: await openResults(path, { client: this.#client }), path };
+  /** `importResults` beside this file. */
+  import(as: "csv" | "mat", file: Blob, stem: string, title: string) {
+    const dir = this.path.slice(0, Math.max(0, this.path.lastIndexOf("/")));
+    return importResults(this.#client, as, file, stem, title, dir);
   }
 
-  /** The file's marks, what each did and what may be done with it. */
+  /** The file's marks, newest first: what each did and what may be done with it. */
   edits(): Promise<EditMark[]> {
     return this.#file.edits();
+  }
+
+  /** Puts back what mark `edit` replaced, itself a mark, and reads the file again. A file changed since it was read
+   * is refused (412) and read again, so that what may be done with it can be asked anew. */
+  async undo(edit: number, change: Change): Promise<void> {
+    try {
+      await this.#client.undo(this.path, change, { edit, etag: this.#etag });
+    } finally {
+      await this.refresh();
+    }
   }
 
   /** The run's events, from the record `from` on: one who follows the file asks only for those it hasn't. */
@@ -423,6 +437,20 @@ function join(type: SignalType, parts: readonly ResultsColumn[]): ResultsColumn 
   return { type, values, ...(missing && { missing }) } as ResultsColumn;
 }
 
+/** A CSV or MAT file of the reader's computer, made a `.pbr` by the service in `dir` (its folder for runs when none is
+ * given) and opened. The service names it (`<stem> <date time>.pbr`, the naming rule), so no file is written over. */
+export async function importResults(
+  client: PbrClient,
+  as: "csv" | "mat",
+  file: Blob,
+  stem: string,
+  title: string,
+  dir?: string,
+) {
+  const { path } = await client.import({ as, file, name: stem, dir, title });
+  return { results: await openResults(path, { client }), path };
+}
+
 // ── writing ──
 
 /** A manifest as JSON takes it: the kit's integers as numbers (a `Date` turns into its string by itself). */
@@ -551,6 +579,7 @@ export class RemoteResultsWriter {
       name: e.name,
       value: e.value ?? null,
       note: e.note ?? null,
+      ...(e.signal == null ? {} : { signal: e.signal }),
     });
   }
 

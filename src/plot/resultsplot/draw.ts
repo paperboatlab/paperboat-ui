@@ -21,6 +21,8 @@ export type Inks = {
   ink: string;
   bg: string;
   font: string;
+  /** What a data edit changed. */
+  edited: string;
 };
 
 const r = () => (typeof devicePixelRatio === "number" && devicePixelRatio) || 1;
@@ -188,6 +190,40 @@ export function drawEvents(u: uPlot, events: readonly ResultsRecord[], inks: Ink
     }
   }
   ctx.restore();
+}
+
+/** The time ranges data edits changed, shaded behind the traces between dashed edges; one of a single time is as
+ * wide as a line. Answers how many are in the span. */
+export function drawEdited(u: uPlot, spans: readonly (readonly [number, number])[], inks: Inks): number {
+  const { left, top, width, height } = u.bbox;
+  const x0 = u.scales.x.min ?? 0,
+    x1 = u.scales.x.max ?? 1;
+  const k = r();
+  const { ctx } = u;
+  let drawn = 0;
+  ctx.save();
+  ctx.fillStyle = inks.edited;
+  ctx.strokeStyle = inks.edited;
+  ctx.lineWidth = k;
+  ctx.setLineDash([3 * k, 3 * k]);
+  for (const [from, to] of spans) {
+    if (!(to >= x0 && from <= x1)) continue;
+    const a = Math.max(left, Math.round(u.valToPos(Math.max(from, x0), "x", true)));
+    const b = Math.min(left + width, Math.round(u.valToPos(Math.min(to, x1), "x", true)));
+    const wide = Math.max(b - a, 2 * k);
+    ctx.globalAlpha = 0.14;
+    ctx.fillRect(a, top, wide, height);
+    ctx.globalAlpha = 1;
+    for (const x of [a, a + wide]) {
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, top);
+      ctx.lineTo(x + 0.5, top + height);
+      ctx.stroke();
+    }
+    drawn++;
+  }
+  ctx.restore();
+  return drawn;
 }
 
 /** What an event's marker says: its name, and its value when it has one (a mode's new mode). */

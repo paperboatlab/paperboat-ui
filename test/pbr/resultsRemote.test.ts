@@ -12,7 +12,7 @@ import type { TomlTable } from "../../src/pbr/manifest.ts";
 import { formatDouble } from "../../src/pbr/numbers.ts";
 import { type Results, type ResultsColumn, type ResultsRecord, readResults } from "../../src/results/resultsRead.ts";
 import { createResults, openResults } from "../../src/results/resultsRemote.ts";
-import { diskFolder, FIXTURES, notYet } from "./fixtures.ts";
+import { diskFolder, FIXTURES, notRun } from "./fixtures.ts";
 
 type Asked = { method: string; route: string; query: Record<string, string>; body: Uint8Array | string | undefined };
 type Answer = (asked: Asked) => unknown;
@@ -139,7 +139,7 @@ const described = (r: { signals: Results["signals"]; tables: Results["tables"] }
   tables: r.tables.map(({ entry, signals, rows, ...t }) => ({ ...t, signals: signals.map((s) => s.id) })),
 });
 
-const CASES = readdirSync(join(FIXTURES, "read/results")).filter((name) => !notYet(`read/results/${name}`));
+const CASES = readdirSync(join(FIXTURES, "read/results")).filter((name) => !notRun(`read/results/${name}`));
 
 for (const name of CASES)
   test(`a results file through the service reads as the file does: ${name}`, async () => {

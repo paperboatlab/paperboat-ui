@@ -2,6 +2,7 @@
 // URL by Range, bytes in memory or a folder's listing. `readPbr` reads the directory and the manifest and checks the
 // paths (refusing what 1.2 and 1.5 forbid); each part is then read on its own, as a stream, as text, or row by row as
 // CSV, its hash checked as it goes by. A kind's reader (results) builds on it.
+import { parseVersion } from "./version.ts";
 import { type PbrBytes, type PbrFolder, blobBytes, memoryBytes, urlBytes } from "./bytes.ts";
 import { type CsvCell, CsvParser } from "./csv.ts";
 import { PbrError } from "./error.ts";
@@ -11,6 +12,7 @@ import { Sha256 } from "./sha256.ts";
 import { checkMethod, readZipDirectory, zipEntryStream } from "./zip.ts";
 
 /** The container version this library reads and writes. */
+export { parseVersion };
 export const CONTAINER_VERSION = "1.0";
 
 /** Where a container comes from: a URL (read by Range), a `Blob` or `File`, bytes, zip bytes at any offset, or the
@@ -39,12 +41,6 @@ export type PbrPart = {
   entry?: TomlTable;
   hash?: PbrHash;
 };
-
-/** `"1.0"` as `[1, 0]`, or undefined when it isn't major.minor. */
-export function parseVersion(v: unknown): [number, number] | undefined {
-  const m = typeof v === "string" ? /^(\d+)\.(\d+)$/.exec(v) : null;
-  return m ? [Number(m[1]), Number(m[2])] : undefined;
-}
 
 /** Reads a container's directory and manifest. Throws a `PbrError` when it is refused: `not-container`, `path`,
  * `link`, `method`, `version` (with `needs`), or `zip`, `manifest`, `io` for a damaged file. */
@@ -161,7 +157,7 @@ export class Pbr {
   readonly parts: PbrPart[];
   /** Parts `[[part]]` lists that the container doesn't hold. */
   readonly absent: string[];
-  /** What a container 1.0 reader doesn't know, kept and counted in a "not shown" line: `key <dotted path>`. A kind's
+  /** What a container 1.1 reader doesn't know, kept and counted in a "not shown" line: `key <dotted path>`. A kind's
    * reader adds its own. */
   readonly unknown: string[];
   readonly #open: (path: string) => Promise<ReadableStream<Uint8Array>>;

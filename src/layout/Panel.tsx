@@ -91,6 +91,9 @@ type Frame = {
   defaultWidth?: number;
   /** The room the main view keeps: the panel never grows past the window's width less this. */
   mainMin?: number;
+  /** The widest the row has room for beside the other panels (usePanelFit's, spread with `panel(id)`): a drag, an arrow
+   *  key or a double click on the edge stops there, so it folds none of them. It only ever narrows `maxWidth`. */
+  roomWidth?: number;
   className?: string;
 };
 
@@ -115,6 +118,7 @@ export function Panel({
   maxWidth = WIDTH_RANGE.maxWidth,
   defaultWidth = 250,
   mainMin = WIDTH_RANGE.mainMin,
+  roomWidth,
   icon: ownIcon,
   head,
   tools,
@@ -136,12 +140,14 @@ export function Panel({
   const [resizing, setResizing] = useState(false);
   const drag = useRef<{ at: number; width: number } | null>(null);
   const windowWidth = useWindowWidth();
-  const limits = (): SplitLimits => panelLimits({ minWidth, maxWidth, mainMin }, window.innerWidth / pageZoom());
   // a width kept from a wide window is held to the limits of this one too, not only while it is dragged; the kept
   // width stays, so a wide window gets it back. Docked, it leaves the main view its minimum; lying over the main view
   // (a panel folded for want of room, opened again) it takes the width it has, the window's room less what the card
   // leaves of the view (`--over-room`) being its only limit
   const shown = onWidth ? clampWidth(width, { minWidth, maxWidth, mainMin: over ? 0 : mainMin }, windowWidth) : width;
+  // how far a drag goes: the panel's own most, or less where the row has no more room; never narrower than it is
+  const most = Math.min(maxWidth, Math.max(shown, roomWidth ?? maxWidth));
+  const limits = (): SplitLimits => panelLimits({ minWidth, maxWidth: most, mainMin }, window.innerWidth / pageZoom());
   const grows = side === "right" ? "ArrowLeft" : "ArrowRight";
   const apply = (wanted: number) => {
     const w = resolveSize(wanted, limits(), false).size;
@@ -156,7 +162,7 @@ export function Panel({
       aria-label={`${name} width`}
       aria-valuenow={shown}
       aria-valuemin={minWidth}
-      aria-valuemax={maxWidth}
+      aria-valuemax={most}
       tabIndex={0}
       title={`${name} width: drag, or double-click for the default`}
       onPointerDown={(e: ReactPointer<HTMLDivElement>) => {

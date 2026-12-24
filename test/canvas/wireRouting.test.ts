@@ -382,3 +382,36 @@ test("a wire whose port faces away from its target goes round its own blocks, no
   const shared = a.filter((p) => b.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1));
   assert.ok(shared.length <= 2, `a and b share a run: ${JSON.stringify(routes.get("b")!.points)}`);
 });
+
+test("in a big flow a wire looks at the blocks near its way, not at all of them again for every way it could take", () => {
+  // 61 blocks in rows of 20, each fed by the one before it and by the one ten before it: wires that cross blocks
+  let looks = 0;
+  const obstacles: Obstacle[] = Array.from({ length: 61 }, (_, i) => ({
+    id: `b${i}`,
+    x: 220 * (i % 20),
+    y: 160 * Math.floor(i / 20),
+    height: 56,
+    get width() {
+      looks++; // read each time the router looks at this block
+      return 56;
+    },
+  }));
+  const wire = (from: number, to: number, port: string, dy: number): RouteInput => ({
+    id: `${from}-${to}${port}`,
+    source: `b${from}`,
+    target: `b${to}`,
+    targetHandle: port,
+    sx: 220 * (from % 20) + 56,
+    sy: 160 * Math.floor(from / 20) + 28,
+    tx: 220 * (to % 20),
+    ty: 160 * Math.floor(to / 20) + dy,
+  });
+  const wires = Array.from({ length: 60 }, (_, i) => [
+    wire(i, i + 1, "a", 18),
+    wire(Math.max(0, i - 9), i + 1, "b", 38),
+  ]);
+  const routes = routeWires(wires.flat(), obstacles);
+  assert.equal(routes.size, 120);
+  // about 124,000; listing every way and holding each against every block took 8 million
+  assert.ok(looks < 500_000, `${looks} looks at a block`);
+});

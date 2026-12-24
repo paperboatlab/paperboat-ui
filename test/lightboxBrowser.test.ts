@@ -239,9 +239,10 @@ for (const playing of [true, false])
         assert.ok(await page.until('!document.querySelector(".pb-lightbox")'), "closed");
         const back = await video("#vid");
         assert.equal(back.paused, !playing, playing ? "it plays on" : "it stays paused");
-        // a playing one has gone on since; a paused one is exactly there (to the media clock's microsecond)
+        // a playing one has gone on since, though Chromium's media clock may step back a few ms as it plays on: what
+        // it must not do is start again or jump. A paused one is exactly there (to the media clock's microsecond)
         assert.ok(
-          playing ? back.time > left.time - 0.001 : Math.abs(back.time - left.time) < 0.001,
+          playing ? back.time > left.time - 0.1 : Math.abs(back.time - left.time) < 0.001,
           `left at ${left.time}, back at ${back.time}`,
         );
       } finally {
