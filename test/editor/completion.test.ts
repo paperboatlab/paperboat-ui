@@ -3,7 +3,15 @@ import { test } from "node:test";
 import { CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState, Text } from "@codemirror/state";
 import { completionOf } from "../../src/editor/completion.ts";
-import { COMPLETE_LINES, completionText, fromBytes, runtimeComplete, toBytes } from "../../src/editor/language.ts";
+import {
+  COMPLETE_LINES,
+  completionText,
+  fromBytes,
+  type Language,
+  runtimeComplete,
+  runtimeLint,
+  toBytes,
+} from "../../src/editor/language.ts";
 import { julia, python } from "../../src/editor/lang/index.ts";
 
 const doc = (s: string) => Text.of(s.split("\n"));
@@ -85,4 +93,32 @@ test("without a session nothing is asked", async () => {
   assert.equal(await runtimeComplete("pri", 3), null);
   const state = EditorState.create({ doc: "pri", selection: { anchor: 3 } });
   assert.equal(await completionOf(julia)!(new CompletionContext(state, 3, false)), null);
+});
+
+// a runtime is a manifest's: the kit names none that an app may use (paperboat-ui#115)
+test("an app's own language is linted and completed by a runtime the kit has never heard of", async () => {
+  const octave: Language = {
+    id: "octave",
+    label: "Octave",
+    extensions: ["m"],
+    runtime: "octave",
+    grammar: () => [],
+    lint: runtimeLint,
+    complete: runtimeComplete,
+  };
+  const asked: string[] = [];
+  const sessions: Record<string, { request: (op: string) => Promise<unknown> }> = {
+    octave: {
+      request: async (op) => {
+        asked.push(op);
+        return op === "lint"
+          ? { problems: [{ from: 0, to: 2, severity: "error", message: "undefined" }] }
+          : { matches: ["linspace"], start: 0, end: 3 };
+      },
+    },
+  };
+  const session = sessions[octave.runtime!];
+  assert.equal((await octave.lint!("xx", session))[0].message, "undefined");
+  assert.equal((await octave.complete!("lin", 3, session))!.options[0].label, "linspace");
+  assert.deepEqual(asked, ["lint", "complete"]);
 });

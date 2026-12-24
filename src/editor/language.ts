@@ -21,8 +21,9 @@ export type Language = {
   /** File endings it takes ("jl"), and whole file names. */
   extensions: string[];
   names?: string[];
-  /** The runtime that lints and completes it, when it needs one. */
-  runtime?: "julia" | "python" | "omc";
+  /** The runtime that lints and completes it, when it needs one, by its name in the manifests ("julia"): the app has the
+   *  list and gives that runtime's session. */
+  runtime?: string;
   grammar: () => Extension;
   lint?: (code: string, session?: Session) => Promise<Problem[]>;
   /** `code` is what completion needs, not the file: the statement the cursor is in, from its first line up
