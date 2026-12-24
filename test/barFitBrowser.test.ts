@@ -394,3 +394,94 @@ test("wide again: the full bar, the titles back as they were, and Alt opens noth
   await key("Alt");
   assert.equal(await menu(), null, "the full bar: Alt as before");
 });
+
+/** The hub pill in the bar: its width, its name's (cut or whole), its glyph's, the words in view after it, and whether
+ *  its parts keep clear of each other and inside it. */
+const PILL = `(() => {
+  const pill = document.querySelector(".pb-hub-pill"), box = pill.getBoundingClientRect();
+  const parts = [...pill.children].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());
+  const seen = (name) => { const el = pill.querySelector(".pb-hub-pill-" + name); return !!el && el.checkVisibility(); };
+  const name = pill.querySelector(".pb-hub-pill-name"), words = pill.querySelector(".pb-hub-pill-status > :last-child");
+  return {
+    width: box.width, glyph: parts[0].width, name: seen("name"), cut: name.scrollWidth > name.clientWidth,
+    place: seen("place") || seen("address") || seen("sep"),
+    status: words ? words.checkVisibility() && words.scrollWidth <= words.clientWidth + 1 : null,
+    marks: [...pill.querySelectorAll(".pb-hub-pill-status > :first-child")].filter((el) => el.checkVisibility()).length,
+    apart: parts.every((r, i) => r.right <= box.right && (!i || r.left > parts[i - 1].right)),
+  };
+})()`;
+type Pill = {
+  width: number;
+  glyph: number;
+  name: boolean;
+  cut: boolean;
+  place: boolean;
+  status: boolean | null;
+  marks: number;
+  apart: boolean;
+};
+
+test(
+  "the hub pill gives up its place or address, then its name's width, as the well; never its glyph or its status",
+  options,
+  async () => {
+    for (const hub of ["local", "missing", "available", "unavailable", "signin"]) {
+      const status = hub === "local" ? null : true;
+      await open(1600, true, "light", `&hub=${hub}`);
+      const full = await ev<Pill>(PILL);
+      assert.equal((await measure()).fit, "", `${hub}: the full bar at 1600`);
+      assert.ok(full.name && !full.cut && full.place && full.status === status, `${hub}: all of it in the full bar`);
+      const seen: Record<string, Pill[]> = {};
+      for (let width = 1590; width >= 560 && !seen["fold1 icons"]; width -= 10) {
+        await page.resize(width, HEIGHT);
+        await page.settle();
+        const m = await measure();
+        const pill = await ev<Pill>(PILL);
+        assert.deepEqual(m.past, [], `${hub} at ${width} every key is inside the bar (${m.fit})`);
+        assert.ok(pill.apart, `${hub} at ${width} (${m.fit}) the pill's parts are apart and inside it`);
+        assert.equal(pill.glyph, 16, `${hub} at ${width} (${m.fit}) the glyph is whole`);
+        seen[m.fit] = [...(seen[m.fit] ?? []), pill];
+      }
+      const folded = seen.fold1 ?? [];
+      assert.ok(folded.length > 3, `${hub}: the pill's fold comes first (${Object.keys(seen).join(", ")})`);
+      assert.ok(
+        folded.every((p) => p.name && !p.place && p.status === status),
+        `${hub}: folded, its name and its status are there, its place or address is not`,
+      );
+      assert.ok(!folded[0].cut, `${hub}: with the place gone the name is whole at first`);
+      const least = folded.at(-1)!;
+      assert.ok(least.cut, `${hub}: then it ends in an ellipsis (${least.width} px)`);
+      if (hub === "local")
+        assert.ok(least.width >= 72 && least.width < 82, `down to the well's 72 px (${least.width}, in steps of 10)`);
+      const icons = seen["fold1 icons"]?.[0];
+      assert.ok(icons, `${hub}: the kit's icons only come after it`);
+      assert.ok(!icons.name && !icons.place, `${hub}: there the glyph stands alone`);
+      if (status) {
+        assert.equal(icons.marks, 1, `${hub}: with its status's mark`);
+        assert.equal(icons.status, hub === "signin", `${hub}: whose words stay only where there is no mark`);
+      }
+    }
+  },
+);
+
+test("a folded hub pill names itself in the kit's tooltip, never over its recent hubs", options, async () => {
+  const full = "Furuta Lab Rotary Pendulum · local (/home/ada/Furuta Lab Rotary Pendulum)";
+  const pill = 'document.querySelector(".pb-hub-pill")';
+  await open(1000, true, "light", "&hub=local");
+  assert.equal((await measure()).fit, "fold1");
+  await hover(".pb-hub-pill");
+  assert.equal(await tip(), full, "its whole name, and its place");
+  assert.deepEqual(
+    await ev(`[${pill}.getAttribute("aria-label"), ${pill}.hasAttribute("title")]`),
+    [full, false],
+    "the same for a screen reader, and no native title beside it",
+  );
+  await open(1000, true, "light", "&hub=local&recent=1");
+  await hover(".pb-hub-pill");
+  assert.deepEqual(
+    await ev(`[!!document.querySelector(".pb-hub-peek"), ${pill}.hasAttribute("title")]`),
+    [true, false],
+    "its recent hubs are open under it",
+  );
+  assert.equal(await tip(), null, "with no tooltip over them");
+});

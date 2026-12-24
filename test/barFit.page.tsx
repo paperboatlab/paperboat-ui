@@ -4,7 +4,9 @@
 // window keys), fitted to the window by useBarFit. `?fit=0` draws the same bar without it (the bar as it was),
 // `?theme=dark`; `?scale=0.75` (or 1.25) the interface scale in a browser tab; `?folds=1`: an app's own folds first, as Simplicial's (no runtimes key, and 560 px its least width), the well shrinking (barFold 1), then a view
 // switch to its pictures (data-bar-fold 2). `?shared=1`: a shared hub's page in a browser (no window keys), with a long
-// hub name and only the sign-out in the well's menu. window.ran names the last command run from a menu.
+// hub name and only the sign-out in the well's menu. `?hub=local` (or another of HUBS): the hub pill in the well's place,
+// folding first (barFold 1), as the Launcher has it; `&recent=1`: with recent hubs under it. window.ran names the last
+// command run from a menu.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -25,6 +27,7 @@ import {
   type Command,
   type CommandMenu,
 } from "../src/index.ts";
+import { HubButton, type Hub } from "../src/hub/index.ts";
 import { WorkspaceWell } from "../src/workspace/index.ts";
 
 const q = new URLSearchParams(location.search);
@@ -74,6 +77,32 @@ const COMMANDS: Command[] = [
   { id: "help.about", label: "About Malachite", menu: "help", group: "about", run: run("help.about") },
 ];
 
+const local: Hub = {
+  id: "h1",
+  name: "Furuta Lab Rotary Pendulum",
+  place: "local",
+  path: "/home/ada/Furuta Lab Rotary Pendulum",
+};
+const remote: Hub = {
+  id: "h2",
+  name: "Furuta Lab Rotary Pendulum",
+  place: "remote",
+  path: "https://hubs.example.org/h/furuta",
+  address: "hubs.example.org",
+};
+const HUBS: Record<string, Hub | null> = {
+  none: null,
+  local,
+  missing: { ...local, missing: true },
+  available: { ...remote, remoteStatus: "available" },
+  connecting: { ...remote, remoteStatus: "connecting" },
+  unavailable: { ...remote, remoteStatus: "unavailable" },
+  // the Launcher's own word for a hub that asks for a sign-in: a status with no mark
+  signin: { ...remote, remoteStatus: "sign in" as Hub["remoteStatus"] },
+};
+const pill = q.get("hub");
+const RECENT = [local, remote].map((h) => ({ ...h, connectedAt: "2026-12-20T09:00:00Z" }));
+
 const hubName = shared ? "Furuta Lab, rotary inverted pendulum swing-up and balance" : "Lab notebook";
 
 function Page() {
@@ -107,15 +136,19 @@ function Page() {
           <span className="wm">Malachite</span>
         </span>
         <MenuBar commands={COMMANDS} menus={MENUS} />
-        <WorkspaceWell
-          workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: hubName, hub: "h1" }}
-          recent={[]}
-          onOpenFolder={() => {}}
-          onClose={shared ? undefined : () => {}}
-          onSignOut={shared ? run("ws.signOut") : undefined}
-          onFiles={() => {}}
-          barFold={folds ? 1 : undefined}
-        />
+        {pill ? (
+          <HubButton hub={HUBS[pill]} recentHubs={q.get("recent") === "1" ? RECENT : []} barFold={1} />
+        ) : (
+          <WorkspaceWell
+            workspace={{ kind: "hub", root: "/home/a/Lab notebook", name: hubName, hub: "h1" }}
+            recent={[]}
+            onOpenFolder={() => {}}
+            onClose={shared ? undefined : () => {}}
+            onSignOut={shared ? run("ws.signOut") : undefined}
+            onFiles={() => {}}
+            barFold={folds ? 1 : undefined}
+          />
+        )}
         <span className="bend">
           {folds && (
             <span data-bar-fold="2">
