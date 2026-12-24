@@ -28,6 +28,7 @@ import { findItems, itemWords, keptIndex, marksIn } from "./searchList.ts";
 import { keepUse, usedLately, usesOf } from "./used.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { hasTile, TileMark } from "../icons/TileMark.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import type { IconName } from "../icons/iconSet.ts";
 
@@ -46,6 +47,8 @@ export type SearchItem = {
   icon?: IconName;
   /** Drawn instead of `icon`: an app's mark (Switch app…). */
   glyph?: ReactNode;
+  /** The app whose mark is drawn, by its manifest name; `icon` for one the kit has no mark for. */
+  mark?: string;
   /** Small text after the label (a usage, a path). */
   detail?: string;
   shortcut?: string;
@@ -58,6 +61,11 @@ export type SearchItem = {
   first?: string;
   /** The menu it is in, by its name: the line of help says it. */
   menu?: string;
+  /** What Enter does with it where its word doesn't say all, in the line of help: "Installs the package control". */
+  note?: string;
+  /** How near it is: 3 this app (without it), 2 this hub, 1 installed, 0 not installed. Of rows that fit as well, the
+   *  nearer comes first. */
+  near?: number;
   /** Its drawing in the line of help (a block as on the canvas), made for the highlighted row only. */
   drawing?: () => ReactNode;
   /** The word beside Enter, where its heading's word doesn't fit. */
@@ -367,7 +375,14 @@ export function Search({
                   }}
                   onClick={() => run(n)}
                 >
-                  <span className="search-icon">{r.it.glyph ?? (r.it.icon && <Icon name={r.it.icon} />)}</span>
+                  <span className="search-icon">
+                    {r.it.glyph ??
+                      (r.it.mark && hasTile(r.it.mark) ? (
+                        <TileMark app={r.it.mark} />
+                      ) : (
+                        r.it.icon && <Icon name={r.it.icon} />
+                      ))}
+                  </span>
                   <span>
                     {r.step && <span className="search-step">First: </span>}
                     <Marked text={r.it.label} at={r.at} />
@@ -393,7 +408,9 @@ export function Search({
               ) : (
                 selected && helpText(selected) && <p>{helpText(selected)}</p>
               )}
-              {selected?.menu && <p className="search-help-menu">{selected.menu} menu</p>}
+              {selected && (selected.note || selected.menu) && (
+                <p className="search-help-menu">{selected.note ?? `${selected.menu} menu`}</p>
+              )}
             </div>
             {selected?.drawing && (
               <div className="search-help-drawing" aria-hidden="true">

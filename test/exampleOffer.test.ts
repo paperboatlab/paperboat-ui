@@ -1,5 +1,6 @@
 // A package's examples (paperboat#296, the P8 mockup): the offer to install one of a package you don't have, and the
-// package on the ExampleBanner of one that is open. Driven in jsdom.
+// package on the ExampleBanner of one that is open. Driven in jsdom, with
+// the offer of what else Ctrl K lists as not installed.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -22,7 +23,7 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/example-offer-test.mjs");
 await build({
   stdin: {
-    contents: 'export { ExampleBanner, ExampleOffer, PackageOffer } from "./src/index.ts";',
+    contents: 'export { ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer } from "./src/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -34,7 +35,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { ExampleBanner, ExampleOffer, PackageOffer } = await import(pathToFileURL(out).href);
+const { ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -49,23 +50,21 @@ async function render(el: unknown) {
   return { host, root, click };
 }
 
-test("the offer: what the package adds, Install and open first, Cancel last; Install closes, then installs", async () => {
+test("the offer: what the package adds, Install and open first, Cancel last, which installs nothing", async () => {
   const said: string[] = [];
   const adds = [
     { what: "Simplicial toolkit", name: "optimization" },
     { what: "Julia package", name: "JulixOptim" },
     { what: "Examples", name: "4" },
   ];
+  const offer = {
+    name: "LQR cart",
+    pkg: "optimization",
+    adapter: { install: async () => void said.push("install"), open: async () => void said.push("open") },
+    onClose: () => said.push("close"),
+  };
   const { host, root, click } = await render(
-    h(ExampleOffer, {
-      name: "LQR cart",
-      pkg: "optimization",
-      version: "0.2.0",
-      index: "paperboatlab",
-      adds,
-      onInstall: () => said.push("install"),
-      onClose: () => said.push("close"),
-    }),
+    h(ExampleOffer, { ...offer, version: "0.2.0", index: "paperboatlab", adds }),
   );
   assert.equal(host.querySelector(".dialog h2")?.textContent, "Open LQR cart?");
   assert.match(
@@ -77,30 +76,17 @@ test("the offer: what the package adds, Install and open first, Cancel last; Ins
     ["Simplicial toolkitoptimization", "Julia packageJulixOptim", "Examples4"],
   );
   assert.equal(host.querySelector(".dialog-foot")?.textContent, "From paperboatlab's index");
-  const keys = [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
+  const keys = () => [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
   assert.deepEqual(
-    keys.map((k) => k.firstChild?.textContent),
+    keys().map((k) => k.firstChild?.textContent),
     ["Install and open", "Cancel"],
   );
-  assert.match(keys[0].className, /\bprimary\b/);
-  await click(keys[0]);
-  assert.deepEqual(said, ["close", "install"]);
-  await act(async () => root.unmount());
-});
-
-test("the offer while the dry run is read: a spinner, and Cancel installs nothing", async () => {
-  const said: string[] = [];
-  const { host, root, click } = await render(
-    h(ExampleOffer, {
-      name: "Beam",
-      pkg: "optimization",
-      onInstall: () => said.push("install"),
-      onClose: () => said.push("close"),
-    }),
-  );
+  assert.match(keys()[0].className, /\bprimary\b/);
+  // while the dry run is read: a spinner, and no line where no index is named
+  await act(async () => root.render(h(ExampleOffer, offer)));
   assert.match(host.querySelector(".offer-wait")!.textContent!, /Reading what it adds/);
-  assert.equal(host.querySelector(".dialog-foot"), null, "no index named: no line");
-  await click([...host.querySelectorAll(".dialog-actions button")][1]);
+  assert.equal(host.querySelector(".dialog-foot"), null);
+  await click(keys()[1]);
   assert.deepEqual(said, ["close"]);
   await act(async () => root.unmount());
 });
@@ -127,7 +113,6 @@ test("the adapter flow installs before opening, keeps failures in the offer, ret
       onClose: () => closed++,
     }),
   );
-  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   await click([...host.querySelectorAll(".dialog-actions button")][0]);
   await settle();
   assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Install failed: offline/);
@@ -161,6 +146,96 @@ test("the adapter flow installs before opening, keeps failures in the offer, ret
   await c.click([...c.host.querySelectorAll(".dialog-actions button")][1]);
   assert.deepEqual(cancelled, ["close"], "Cancel never starts install or open");
   await act(async () => c.root.unmount());
+});
+
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+type Ask = (o: unknown) => void;
+/** A window with the offer of what Ctrl K lists as not installed, and what it did. */
+async function installs(plan: () => Promise<unknown>, install: (line: (s: string) => void) => Promise<void>) {
+  const did: string[] = [];
+  let ask: Ask = () => {};
+  function Window() {
+    const o = useInstallOffer({
+      plan,
+      install: (pkg: string, version: string, line: (s: string) => void) => {
+        did.push(`install ${pkg} ${version}`.trim());
+        return install(line);
+      },
+      show: (news: { title: string }) => did.push(news.title),
+    });
+    ask = o.ask as Ask;
+    return o.element as never;
+  }
+  const { host, root, click } = await render(h(Window));
+  const keys = () => [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
+  const text = (at: string) => host.querySelector(at)?.textContent;
+  return { did, ask: (o: unknown) => act(async () => ask(o)), host, root, click, keys, text };
+}
+const KALMAN = { id: "block:control/kalman", kind: "block", label: "kalman", installed: false, package: "control" };
+const PLAN = {
+  package: { version: "0.3.1" },
+  addons: [{ kind: "toolkit", name: "control", state: "install", handler: { label: "Simplicial toolkit" } }],
+};
+
+test("a block of a package you don't have: the window says what comes, installs, then adds it", async () => {
+  let failing = true;
+  let done: () => void = () => {};
+  const w = await installs(
+    async () => PLAN,
+    (line) => (line("Fetching control 0.3.1"), new Promise((resolve) => (done = resolve))),
+  );
+  const use = {
+    is: "a block",
+    verb: "add",
+    doing: "Adding…",
+    does: "adds the block",
+    also: "The station starts again before that.",
+    run: async () => {
+      w.did.push("add");
+      if (failing) throw Error("the station is down");
+    },
+  };
+  await w.ask({ row: KALMAN, package: "control", use });
+  assert.equal(w.text(".dialog h2"), "Add kalman?");
+  assert.equal(
+    w.text(".dialog p"),
+    "kalman is a block in the package control 0.3.1, which you don't have. Install it, then add the block? The station starts again before that.",
+  );
+  assert.equal(w.text(".offer-adds"), "Simplicial toolkitcontrol");
+  assert.equal(w.keys()[0].textContent, "Install and add");
+  await w.click(w.keys()[0]);
+  assert.match(w.keys()[0].textContent!, /Installing…/);
+  assert.equal(w.text(".dialog-foot"), "Fetching control 0.3.1", "the install's latest line");
+  await w.click(w.keys()[1]);
+  assert.ok(w.host.querySelector(".dialog"), "not closed while it installs");
+  await act(async () => done());
+  await settle();
+  assert.equal(w.text('[role="alert"]'), "Installed, but the next step failed: the station is down");
+  assert.equal(w.keys()[0].textContent, "Add");
+  failing = false;
+  await w.click(w.keys()[0]);
+  await settle();
+  assert.equal(w.host.querySelector(".dialog"), null);
+  assert.deepEqual(w.did, ["install control 0.3.1", "control 0.3.1 installed", "add", "add"], "installed once");
+  await act(async () => w.root.unmount());
+});
+
+test("a package, and a thing this app can't use: only installed; no answer about what it adds is no fault", async () => {
+  const w = await installs(
+    async () => Promise.reject(Error("no answer")),
+    async () => {},
+  );
+  await w.ask({ row: KALMAN, package: "control" });
+  assert.equal(w.text(".dialog h2"), "Install control?");
+  assert.equal(w.text(".dialog p"), "kalman is in the package control, which you don't have. Install the package?");
+  await w.ask({ row: { ...KALMAN, id: "package:control", kind: "package", label: "control" }, package: "control" });
+  assert.equal(w.text(".dialog p"), "You don't have the package control. Install it?");
+  assert.equal(w.keys()[0].textContent, "Install");
+  await w.click(w.keys()[0]);
+  await settle();
+  assert.equal(w.host.querySelector(".dialog"), null);
+  assert.deepEqual(w.did, ["install control", "control installed"]);
+  await act(async () => w.root.unmount());
 });
 
 test("the banner: a package's example has its package after the name; one without has none", async () => {

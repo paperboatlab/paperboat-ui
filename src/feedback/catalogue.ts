@@ -244,6 +244,19 @@ export const KIT_MESSAGES = [
     fix: "Read the reason. If part of it was done, look at the files in Files; the step leaves the history.",
   },
 
+  // ── What the search lists as not installed ──
+  {
+    id: "kit.msg.offer-installed",
+    level: "done",
+    from: "page",
+    title: "{package} installed",
+    detail: "for you, in every app",
+    params: { package: "the package and its version" },
+    meaning:
+      "The package of something chosen in the search is installed: what it brings is in every app that takes it.",
+    fix: "Nothing to do. The Launcher's Packages page lists it, and removes it.",
+  },
+
   // ── Make a package ──
   {
     id: "kit.msg.make-files-unreadable",
