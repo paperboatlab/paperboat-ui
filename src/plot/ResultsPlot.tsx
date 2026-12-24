@@ -17,6 +17,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import uPlot from "uplot";
 import { useLatest } from "../hooks/useLatest.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
+import type { PbrClient } from "../pbr/client.ts";
 import type { TomlTable } from "../pbr/manifest.ts";
 import { isLive, type LiveResults } from "../results/resultsLive.ts";
 import { isRemote, type RemoteResults } from "../results/resultsRemote.ts";
@@ -117,6 +118,9 @@ export type ResultsPlotProps = {
   appVersion?: string;
   /** ⋯ › Import › CSV or MAT: the service made this `.pbr`, at `path`; the app opens it. Without it, no Import. */
   onImport?: (results: RemoteResults, path: string) => void;
+  /** The service an import goes to while the run shown isn't one it holds: an app whose page isn't at its server's root
+   * (a shared hub's) gives the client it opens files with. */
+  client?: PbrClient;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
   className?: string;
@@ -150,6 +154,7 @@ export function ResultsPlot({
   app,
   appVersion,
   onImport,
+  client,
   onNotice,
 }: ResultsPlotProps) {
   // A file the service is still writing is drawn as a live source that follows it.
@@ -1059,7 +1064,7 @@ export function ResultsPlot({
       },
       element: () => host.current,
     },
-    { save, home: homeFolder, onImport, onNotice },
+    { save, home: homeFolder, onImport, client, onNotice },
   );
 
   const readouts = drawn
