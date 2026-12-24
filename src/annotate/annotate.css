@@ -273,8 +273,9 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
   position: absolute; bottom: var(--space-2); left: 50%; transform: translateX(-50%); padding: 4px var(--space-3);
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1); font-size: var(--size-2xs); color: var(--text-muted); white-space: nowrap;
+  pointer-events: none; /* a press on it is the picture's, whose lower edge it lies over */
 }
-.shot-hint:empty { opacity: 0; pointer-events: none; } /* always there, so what it says is announced */
+.shot-hint:empty { opacity: 0; } /* always there, so what it says is announced */
 /* the crop box (CropBox.tsx): the picture's crop with its handles, the rest of it dimmed */
 .shot-crop {
   position: absolute; box-sizing: border-box; border: 1px solid var(--white); box-shadow: 0 0 0 9999px var(--scrim);
@@ -303,6 +304,20 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-marks h3 { margin: 0; font: 600 var(--size-sm) var(--font-sans); }
 .shot-marks small { font: var(--size-meta) var(--font-mono); color: var(--text-muted); }
 .shot-empty, .shot-waiting-note { margin: 0; font-size: var(--size-2xs); color: var(--text-muted); }
+/* narrow (a phone's width): the list goes under the picture, at most a third as high as it, as the settings' pages go
+   above a page; beside it the tools would have no room */
+@media (max-width: 640px) {
+  .shot-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) fit-content(30%); gap: var(--space-2); }
+  .shot-hint { box-sizing: border-box; width: max-content; max-width: calc(100% - 2 * var(--space-2)); white-space: normal; text-align: center; }
+}
+/* and too low for all of it: the whole body scrolls as one, the picture at a height one can draw on and the list at its
+   full height, over a foot that stays free */
+@media (max-width: 640px) and (max-height: 680px) {
+  .shot-editor { grid-template-rows: minmax(max-content, 1fr) max-content; overflow: auto; }
+  .shot-main { min-height: auto; }
+  .shot-stage { flex: 1 0 220px; }
+  .shot-marks { overflow: visible; }
+}
 .dialog.shot-save { width: min(520px, 94vw); }
 .shot-folder { font: var(--size-xs) var(--font-mono); }
 .shot-writes {
