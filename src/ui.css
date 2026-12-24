@@ -30,6 +30,7 @@
 @import "./reader/lightbox.css";
 @import "./theme/parts.css";
 @import "./controls/color.css";
+@import "./controls/pictureCard.css";
 @import "./theme/themeTransition.css";
 @import "./settings/openArt.css";
 @import "./preview/preview.css";

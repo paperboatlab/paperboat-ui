@@ -25,6 +25,7 @@ import {
   moveItems,
   moves,
   pressItem,
+  pressOf,
   shownItems,
   stepTo,
   type ItemPress,
@@ -332,8 +333,7 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
                 dragged.current = false;
                 if (after || !own(e.target, e.currentTarget)) return;
                 if (item.items) return setOpen(item, !isOpen(item));
-                const mod = e.ctrlKey || e.metaKey;
-                choose(item.id, e.shiftKey ? (mod ? "add" : "range") : mod ? "toggle" : "one");
+                choose(item.id, pressOf(e));
               }}
               onKeyDown={(e) => onKey(e, at)}
             >
