@@ -106,12 +106,15 @@ export function NoteGraph({
   const prepared = useMemo(() => prepareLinks(ids, links), [ids, links]);
   const degree = useMemo(() => linkDegrees(ids, prepared), [ids, prepared]);
   const radius = (id: string) => (compact ? 7 : 8) + Math.sqrt(degree.get(id) ?? 0) * (compact ? 1.4 : 2);
-  const r = useRef(radius);
-  r.current = radius;
+  /** The tree's dots are smaller, so that a row holds them. */
+  const treeRadius = (n: TreeNode) =>
+    n === tree.current?.tree.roots[0] ? 19 : 9 + Math.min(4, Math.sqrt(degree.get(n.id) ?? 0) / 2);
+  const r = useRef({ graph: radius, tree: treeRadius });
+  r.current = { graph: radius, tree: treeRadius };
   /** What is drawn, where it stands (the layout's units), and the size of a dot of it. */
   const drawn = (): (SimNode | TreeNode)[] =>
     (shown.current === "tree" ? tree.current?.tree.nodes : sim.current?.nodes) ?? [];
-  const dotOf = (n: SimNode | TreeNode) => n.r ?? r.current(n.id);
+  const dotOf = (n: SimNode | TreeNode) => n.r ?? r.current.graph(n.id);
 
   // ── drawing: one frame at most per animation frame, whatever asked for it
   const frame = useRef(0);
@@ -468,7 +471,7 @@ export function NoteGraph({
       const text = new Map(nodes.map((n) => [n.id, n.label]));
       label = (id) => ({ w: ctx.measureText(text.get(id) ?? "").width, h: size * 1.25 });
     }
-    const f = (sim.current = new Force(ids, prepared, kept, (id) => r.current(id) + (compact ? 0 : 6), label));
+    const f = (sim.current = new Force(ids, prepared, kept, (id) => r.current.graph(id) + (compact ? 0 : 6), label));
     cancelAnimationFrame(moving.current);
     moving.current = 0;
     const first = { force: f, fit: !nodes.every((n) => kept.has(n.id)) };
@@ -495,7 +498,7 @@ export function NoteGraph({
     t.place = placeTree(t.tree, {
       width: el.clientWidth,
       height: el.clientHeight,
-      radius: (n) => (n === first ? 19 : 9 + Math.min(4, Math.sqrt(degree.get(n.id) ?? 0) / 2)),
+      radius: r.current.tree,
       name: (n) => nameRoom(n, t.file.get(n)!.label, n === first, t.measure),
     });
     t.low = Math.min(0.05, wholeTree().k * 0.8);

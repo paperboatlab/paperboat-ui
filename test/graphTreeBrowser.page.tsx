@@ -1,5 +1,5 @@
 // The note graph's tree on a made-up lab's hub, for graphTreeBrowser.test.ts. ?hub=institute is the hub of 7 073
-// files. `window.tree` says what the last frame wrote and lets the test change the layout, the root and the theme.
+// files; with ?late its links come a moment after its files. `window.tree` says what the last frame wrote and lets the test change the layout, the root and the theme.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type GraphLayout, NoteGraph } from "../src/graph/index.ts";
@@ -83,14 +83,16 @@ for (const [name, real] of Object.entries({ stroke, fill, drawImage }))
 function App() {
   const [layout, setLayout] = useState<GraphLayout>("tree"),
     [root, setRoot] = useState<string>();
+  const [links, setLinks] = useState(new URLSearchParams(location.search).has("late") ? [] : hub.links);
   useEffect(() => {
+    setTimeout(() => setLinks(hub.links), 300);
     seen.layout = setLayout;
     seen.root = (name) => setRoot(hub.nodes.find((n) => n.label === name)!.id);
   }, []);
   return (
     <NoteGraph
       nodes={hub.nodes}
-      links={hub.links}
+      links={links}
       focus={hub.root}
       layout={layout}
       root={root}

@@ -31,6 +31,7 @@ const atRest = async () =>
     await b.until("new Promise((r) => setTimeout(() => r(!tree.waiting && !document.querySelector('.laying')), 60))"),
     "it comes to rest",
   );
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const names = () => b.ev<Written[]>("tree.names");
 const named = async (text: string) => {
   const name = (await names()).find((n) => n.text === text);
@@ -125,6 +126,24 @@ test("a click on a file or its name opens it, and the view zooms and moves as th
   await atRest();
   const back = await named("Hydraulics");
   assert.ok(Math.abs(back.x - x) < 1 && Math.abs(back.y - y) < 1, "Fit shows it whole again");
+});
+
+test("the tree takes the shape of a view that changes size, with the links as they are now", options, async () => {
+  try {
+    await b.resize(700, 700);
+    await open();
+    const wanted = await names();
+    await b.resize(WIDTH, HEIGHT);
+    await open("?late");
+    assert.ok(await b.until("tree.names.some((n) => n.text === 'Hydraulics')"), "the links came");
+    await atRest();
+    await b.resize(700, 700);
+    await pause(200);
+    await atRest();
+    assert.deepEqual(await names(), wanted, "as a tree opened at that size");
+  } finally {
+    await b.resize(WIDTH, HEIGHT);
+  }
 });
 
 for (const motion of ["no-preference", "reduce"])
