@@ -24,7 +24,8 @@ export type HubButtonProps = {
   missing?: boolean;
   /** Recently connected hubs listed in the hover/focus peek popover. */
   recentHubs?: readonly RecentHubItem[];
-  /** True while the Hub Manager surface is open; suppresses the peek popover and focus restore peek. */
+  /** Whether the Hub Manager surface the pill opens is open, which the pill says to a screen reader (`aria-expanded`);
+   *  while it is, no peek popover and no focus restore peek. Left out: the pill opens none. */
   managerOpen?: boolean;
   /** Reference time for relative formatting of recent connections. */
   now?: Date;
@@ -32,8 +33,6 @@ export type HubButtonProps = {
   onClick?: () => void;
   /** Optional callback when a recent hub in the peek popover is chosen. */
   onSelectRecent?: (hub: RecentHubItem) => void;
-  /** Optional aria-expanded state for the controlled Hub Manager surface. */
-  expanded?: boolean;
   /** Its place among the app's parts of the bar that fold before the kit's icons only (`data-bar-fold`, useBarFit): the
    *  place or address goes first, then the name gives up its width; the glyph and a status stay. */
   barFold?: number;
@@ -49,11 +48,10 @@ export function HubButton({
   hub,
   missing,
   recentHubs = [],
-  managerOpen = false,
+  managerOpen,
   now,
   onClick,
   onSelectRecent,
-  expanded,
   barFold,
   className = "",
 }: HubButtonProps) {
@@ -160,7 +158,7 @@ export function HubButton({
         className={`pb-hub-pill is-${model.kind}${model.status ? ` status-${model.status}` : ""}${model.missing ? " is-missing" : ""}`}
         aria-label={model.title}
         title={model.title}
-        aria-expanded={expanded ?? (managerOpen ? true : undefined)}
+        aria-expanded={managerOpen}
         // the recent hubs while they show: tied to the pill, and named after it
         aria-controls={showPeek ? peekId : undefined}
         aria-describedby={showPeek ? `${peekId}-head` : undefined}

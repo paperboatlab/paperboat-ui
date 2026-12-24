@@ -359,8 +359,14 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   await act(async () => recentBtn.click());
   assert.deepEqual(picked, ["1"]);
 
+  // the pill says whether the manager it opens is open; one that opens none says nothing
+  assert.equal(btn().hasAttribute("aria-expanded"), false);
+  await m.render(h(HubButton, { hub: null, recentHubs, managerOpen: false }));
+  assert.equal(btn().getAttribute("aria-expanded"), "false");
+
   // managerOpen suppresses peek
   await m.render(h(HubButton, { hub: null, recentHubs, managerOpen: true }));
+  assert.equal(btn().getAttribute("aria-expanded"), "true");
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
   assert.equal(m.host.querySelector(".pb-hub-peek"), null);
 

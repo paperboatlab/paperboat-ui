@@ -107,7 +107,6 @@ export type HubButtonModel = {
   address?: string;
   status?: RemoteHubStatus;
   missing?: boolean;
-  label: string;
   title: string;
 };
 
@@ -124,7 +123,6 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
     return {
       connected: false,
       kind: "disconnected",
-      label: "connect",
       title: "Connect to a hub",
     };
   }
@@ -151,14 +149,13 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
       address,
       status,
       missing: isMissing,
-      label: title,
       title,
     };
   }
   const placeLabel = hub.place === "local" ? "local" : PLACE_NAMES[hub.place];
-  const label = `${hub.name} · ${placeLabel}`;
+  const where = `${hub.name} · ${placeLabel}`;
   // the words the pill shows come first and together, so its spoken name holds what the eye reads; the folder after
-  const shown = trouble ? `${label} · ${trouble}` : label;
+  const shown = trouble ? `${where} · ${trouble}` : where;
   const title = hub.path ? `${shown} (${hub.path})` : shown;
   return {
     connected: true,
@@ -166,7 +163,6 @@ export function describeHubButton(hub?: Hub | null, missingOverride?: boolean): 
     name: hub.name,
     placeLabel,
     missing: isMissing,
-    label,
     title,
   };
 }

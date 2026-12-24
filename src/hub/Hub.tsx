@@ -9,7 +9,7 @@ import { Key } from "../controls/Key.tsx";
 import { Segmented, Switch } from "../controls/controls.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
-import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub } from "./hubModel.ts";
+import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub, type HubPlace } from "./hubModel.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
@@ -65,7 +65,7 @@ export type HubSettingsValues = { author: string; keep: "90d" | "1y" | "always";
 /**
  * A hub's Settings pane (the Launcher's Hubs page, Malachite's Settings › Hub): `hub.toml` is never
  * shown as a file; it is set here. `commands` shows the `paperboat hub …` command under each row.
- * For a hub on this computer or a cloud one: a remote hub has no pane here.
+ * For a hub on this computer or a cloud one: a remote hub has no pane here, so the type takes none.
  */
 export function HubSettings({
   hub,
@@ -77,7 +77,7 @@ export function HubSettings({
   onMove,
   onRemove,
 }: {
-  hub: Hub;
+  hub: Hub & { place: Exclude<HubPlace, "remote"> };
   values: HubSettingsValues;
   /** A cloud hub's account ("you@example.com"). */
   account?: string;
