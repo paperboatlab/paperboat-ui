@@ -396,3 +396,20 @@ test("a line break in the detail is kept, in the toast and in the bell's list", 
     page.save("TOAST_SHOTS", `lines-${theme}`, await page.shot());
   }
 });
+
+test("Learn more stands under the detail, in the toast and in the bell's list", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(`?bell&theme=${theme}`);
+    await ev(`window.show({ id: 1, title: "New app releases not checked", state: "warn",
+      detail: "GitHub limit reached, retrying at 05:23 AM", help: "https://example.org/help" })`);
+    await page.settle();
+    const under = (at: string) =>
+      ev<boolean>(`document.querySelector("${at} .toast-more").getBoundingClientRect().top >=
+        document.querySelector("${at} small").getBoundingClientRect().bottom`);
+    assert.ok(await under(".toast"), "the toast");
+    await ev('document.querySelector(".notes-anchor button").click()');
+    await page.until('!!document.querySelector(".notifications .toast-more")');
+    page.save("TOAST_SHOTS", `more-${theme}`, await page.shot());
+    assert.ok(await under(".notifications li"), "the bell's list");
+  }
+});

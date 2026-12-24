@@ -595,7 +595,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .popover.notifications li > div { flex: 1; min-width: 0; }
 .popover.notifications li b { display: block; font-weight: 600; font-size: var(--size-xs); }
 .popover.notifications li small {
-  color: var(--text-muted); font: var(--size-3xs) var(--font-mono); overflow-wrap: anywhere; white-space: pre-line;
+  display: block; color: var(--text-muted); font: var(--size-3xs) var(--font-mono); overflow-wrap: anywhere; white-space: pre-line;
 }
 .popover.notifications li.failed b, .popover.notifications li.failed .toast-mark { color: var(--danger-text); }
 .popover.notifications li .toast-mark { color: var(--accent-text); }
