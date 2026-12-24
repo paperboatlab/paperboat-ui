@@ -306,8 +306,17 @@ function reach(ix: SearchIndex, w: string, last: boolean, alone: boolean): Map<n
   return got;
 }
 
+/** Two ids that are paths, in their tree's order: what stands in a folder or package itself before what stands in one
+ *  inside it (`Joints.Revolute` before `Joints.Constraints.Revolute`); else the alphabet. */
+const byPath = (a: string, b: string) => {
+  const [one, two] = [a.split(/[./]/), b.split(/[./]/)];
+  const at = one.findIndex((part, i) => part !== two[i]);
+  const deeper = (path: string[]) => Number(path.length - 1 > at);
+  return deeper(one) - deeper(two) || compare(a, b);
+};
+
 /** Among rows of one rank: what can run, what is made for what is picked, the nearer, the more used, the shorter name,
- *  the alphabet. The same on every computer, whatever was loaded first. */
+ *  the alphabet, the id. The same on every computer, whatever was loaded first. */
 const order = (a: Entry<SearchRow>, b: Entry<SearchRow>) =>
   Number(a.row.can === false) - Number(b.row.can === false) ||
   (b.row.fits ?? 0) - (a.row.fits ?? 0) ||
@@ -315,7 +324,7 @@ const order = (a: Entry<SearchRow>, b: Entry<SearchRow>) =>
   (b.row.used ?? 0) - (a.row.used ?? 0) ||
   a.row.name.length - b.row.name.length ||
   compare(a.name, b.name) ||
-  compare(a.row.id, b.row.id);
+  byPath(a.row.id, b.row.id);
 
 /**
  * The rows for what is typed, best first; nothing typed gives none. Rows that only have enough of it (step 7) are few:

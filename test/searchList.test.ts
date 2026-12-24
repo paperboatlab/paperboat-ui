@@ -30,6 +30,16 @@ test("a row that can't run stays where it fits, after those of its rank that can
   assert.deepEqual(labels(items, "run"), ["Run", "Run all", "Run one"]);
 });
 
+test("parts with one name stand in their tree's order, however they come", () => {
+  const paths = ["Joints.Constraints.Revolute", "Joints.Revolute", "Units.Revolute"];
+  const items = paths.map((path) => item(path, "Revolute"));
+  for (const list of [items, [...items].reverse()])
+    assert.deepEqual(
+      find(list, "revolute").map((r) => r.it.id),
+      ["Joints.Revolute", "Joints.Constraints.Revolute", "Units.Revolute"],
+    );
+});
+
 test("a command's own row before an example's (#238)", () => {
   const items = [item("example:x", "Open example: package add"), item("p", "Package add")];
   assert.deepEqual(labels(items, "package"), ["Package add", "Open example: package add"]);
