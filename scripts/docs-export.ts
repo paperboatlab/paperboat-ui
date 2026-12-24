@@ -55,7 +55,6 @@ const files = docsExport({
   menus,
   ids: [],
   messages: KIT_MESSAGES,
-  preview: true,
 });
 
 process.exit(

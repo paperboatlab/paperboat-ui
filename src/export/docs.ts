@@ -120,20 +120,18 @@ export function commandsExport(
 const PAGES: Record<string, string> = { general: "General", editor: "Editor" };
 /** settings.json: the settings the app's Settings shows: every app's ("general", and "editor" in an app with an
  *  editor) and its own pages, `pages` by their labels; `false` leaves a page out (`editor: false`: no code editor, as
- *  Simplicial and the Launcher). `app` is "all" for every app's. `preview`: the app shows another app's file in a
- *  preview, as `GeneralSettings` is told; without it the setting for that isn't listed. */
+ *  Simplicial and the Launcher). `app` is "all" for every app's. */
 export function settingsExport(
   app: string,
   version: string,
   pages: Record<string, string | false> = {},
   settings: readonly SettingSpec[] = SETTINGS,
-  preview = false,
 ) {
   const label = Object.fromEntries(
     Object.entries({ ...PAGES, ...pages }).filter((e): e is [string, string] => e[1] !== false),
   );
   const list: SettingEntry[] = settings
-    .filter((s) => s.page in label && (preview || s.needs !== "preview"))
+    .filter((s) => s.page in label)
     .map((s) => ({
       key: s.key,
       type: typeof s.default as SettingEntry["type"],
@@ -213,8 +211,6 @@ export function docsExport(o: {
   kitCommands?: KitCommandsAt;
   pages?: Record<string, string | false>;
   settings?: readonly SettingSpec[];
-  /** The app shows another app's file in a preview (`GeneralSettings`'s `preview`). */
-  preview?: boolean;
 }): Record<string, string> {
   const all = [...o.ids, ...o.messages, ...(o.kitMessages ?? [])];
   const problems = helpIdProblems(o.app, all);
@@ -224,7 +220,7 @@ export function docsExport(o: {
     "help-ids.json": helpIdsExport(o.app, o.version, o.ids, [...o.messages, ...(o.kitMessages ?? [])]),
     "keys.json": keysExport(o.app, o.version, commands, o.menus),
     "commands.json": commandsExport(o.app, o.version, commands, o.menus, o.groupTitles),
-    "settings.json": settingsExport(o.app, o.version, o.pages, o.settings, o.preview),
+    "settings.json": settingsExport(o.app, o.version, o.pages, o.settings),
     "messages.json": messagesExport(o.app, o.version, o.messages, o.kitMessages),
   };
   return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, `${JSON.stringify(v, null, 2)}\n`]));

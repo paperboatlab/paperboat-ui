@@ -166,20 +166,16 @@ test("settings: every app's and the app's own page, with type, values or range, 
   );
 });
 
-test("settings: what a click on another app's file does is listed only for an app with the preview", () => {
-  const listed = (preview?: boolean) =>
+test("settings: every app and the Launcher list the same rows under General", () => {
+  const general = (app: string) =>
     (
-      JSON.parse(
-        docsExport({ app: "julix", version: "0", commands: [], menus: [], ids: [], messages: [], preview })[
-          "settings.json"
-        ],
-      ).settings as { key: string }[]
-    ).map((s) => s.key);
-  assert.ok(listed(true).includes("otherFiles"));
-  for (const without of [listed(), listed(false)]) {
-    assert.ok(!without.includes("otherFiles"));
-    assert.ok(without.includes("open") && without.includes("keepMinutes"));
-  }
+      JSON.parse(docsExport({ app, version: "0", commands: [], menus: [], ids: [], messages: [] })["settings.json"])
+        .settings as { key: string; page: string }[]
+    )
+      .filter((s) => s.page === "General")
+      .map((s) => s.key);
+  for (const app of ["julix", "malachite", "articula", "simplicial", "launcher"])
+    assert.deepEqual(general(app), ["theme", "scale", "otherFiles", "open", "keepMinutes"], app);
 });
 
 test("settings: an app without a code editor leaves the Editor page out", () => {
