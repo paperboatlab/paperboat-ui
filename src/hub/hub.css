@@ -128,9 +128,10 @@
 .pb-hub-pill-icon { flex: none; color: var(--text); }
 .pb-hub-pill-connect { font-weight: 500; }
 /* In a slot too narrow for the pill, the address gives way first (it has no size of its own, only what is left),
-   then the name with an ellipsis, with the words of a missing folder; the place and a status never. The whole name
-   stays in the pill's title and aria-label. */
-.pb-hub-pill-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
+   then the name with an ellipsis, then the words of a missing folder (the name's share of the shrinking is so large
+   that theirs is nothing until it is at its least); the place and a status never. The whole name stays in the pill's
+   title and aria-label. */
+.pb-hub-pill-name { flex: 0 100000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
 .pb-hub-pill-sep { flex: 0 0 auto; color: var(--text-muted); }
 .pb-hub-pill-place { flex: 0 0 auto; color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }
 .pb-hub-pill-address {
@@ -167,9 +168,13 @@
   padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line);
   font: 600 var(--size-2xs) var(--font-display); color: var(--text);
 }
-.pb-hub-peek-list { list-style: none; margin: 0; padding: var(--space-1); display: flex; flex-direction: column; gap: 2px; }
+/* as high as the bell's list at most, then it scrolls */
+.pb-hub-peek-list {
+  list-style: none; margin: 0; padding: var(--space-1); display: flex; flex-direction: column; gap: 2px;
+  max-height: min(60vh / var(--page-zoom, 1), 420px); box-sizing: border-box; overflow: auto;
+}
 .pb-hub-peek-row {
-  all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto;
+  all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center; gap: var(--space-2); padding: 6px 8px; border-radius: var(--radius-md);
   font: var(--size-2xs) var(--font-sans); color: var(--text); min-width: 0;
 }

@@ -96,8 +96,6 @@ export type RecentHubItem = {
   address?: string;
   path?: string;
   connectedAt?: Date | number | string;
-  lastConnectedLabel?: string;
-  remoteStatus?: RemoteHubStatus;
 };
 
 /** Resolved display state for the top-bar Hub pill. */

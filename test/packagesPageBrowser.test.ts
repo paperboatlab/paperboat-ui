@@ -103,6 +103,37 @@ test(
   },
 );
 
+// paperboat-ui#522
+test("the line under the name gives way before the end of the row does", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(theme);
+    for (const [name, end] of [
+      ["notes-kit", "with Malachite"],
+      ["pump-tools", "Pump study 2026"],
+    ]) {
+      const g = await page.ev<Geometry & { lineCut: boolean; apart: number }>(`(() => {
+        const row = document.querySelector('#list-sub .pp-row[data-package="${name}"]'), line = row.querySelector("small");
+        return Object.assign(${rowProbe("list-sub", name)}, { lineCut: line.scrollWidth > line.clientWidth,
+          apart: row.querySelector(".pp-end").getBoundingClientRect().left - line.getBoundingClientRect().right });
+      })()`);
+      assert.equal(g.row.end, end);
+      assert.equal(g.end.cut, false, `${theme}: "${end}" is shown whole`);
+      assert.equal(g.row.nameClipped, false, `${theme}: so is ${name}`);
+      assert.equal(g.lineCut, true, `${theme}: the line under it is cut`);
+      assert.ok(Math.abs(g.apart - 10) < 0.5, `${theme}: it takes all that is left (${g.apart} px from the end)`);
+      assert.ok(g.row.endRight <= g.row.inner + 0.5, `${theme}: the end stays in the row`);
+    }
+    // however short the name and long the hub's, the version can be read: it ends before the line's ellipsis
+    const version = await page.ev<{ right: number; room: number }>(`(() => {
+      const line = document.querySelector('#list-sub .pp-row[data-package="fem"] small'), range = document.createRange();
+      range.setStart(line.firstChild, 0); range.setEnd(line.firstChild, "0.3.0".length);
+      const text = range.getBoundingClientRect();
+      return { right: text.right, room: line.getBoundingClientRect().right - text.width / 5 };
+    })()`);
+    assert.ok(version.right <= version.room, `${theme}: the version is whole (${version.right} > ${version.room})`);
+  }
+});
+
 test(
   "both names long: both end in an ellipsis, each keeps room, nothing leaves the row or the list",
   options,

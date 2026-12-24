@@ -14,8 +14,6 @@ export type HubFileTypeCounts = Record<HubFileCategory, number>;
 export type HubRecentModification = {
   path: string;
   modifiedAt: Date | number | string;
-  category?: HubFileCategory;
-  size?: number;
   container?: string;
   onOpen?: () => void;
 };

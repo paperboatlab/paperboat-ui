@@ -241,3 +241,73 @@ test("HubButton leaves Escape to the page unless the focus is in the pill or its
   assert.equal(await page.ev(peek), false, "Escape closes the peek when the focus is in the pill");
   assert.equal(await escapes(), "1", "an Escape the peek took is not also the page's");
 });
+
+// paperboat-ui#522
+test("a missing folder's words stay whole until the name is down to its first letters", options, async () => {
+  await page.resize(1024, 760);
+  await page.navigate(`${url}?theme=light`);
+  await page.until('!!document.querySelector("#pill-missing-220 .pb-hub-pill")');
+  await page.ev("document.fonts.ready.then(() => true)");
+  const at = (width: number) =>
+    page.ev<{ name: number; least: number; nameCut: boolean; wordsCut: boolean; spill: number }>(`(() => {
+      const pill = document.querySelector("#pill-missing-${width} .pb-hub-pill"), name = pill.querySelector(".pb-hub-pill-name");
+      const words = pill.querySelector(".pb-hub-pill-status > span"), probe = name.cloneNode();
+      // its text's own width: a cut of less than a pixel still ends in an ellipsis
+      const cut = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.01; };
+      Object.assign(probe.style, { position: "absolute", width: "5ch", minWidth: "0" });
+      name.parentElement.append(probe);
+      const least = probe.getBoundingClientRect().width;
+      probe.remove();
+      return { name: name.getBoundingClientRect().width, least, nameCut: cut(name),
+        wordsCut: cut(words), spill: pill.scrollWidth - pill.clientWidth };
+    })()`);
+  const roomy = await at(340);
+  assert.equal(roomy.nameCut, true, "340 px: the name gives way");
+  assert.equal(roomy.wordsCut, false, "340 px: the words are whole");
+  const tight = await at(220);
+  assert.ok(Math.abs(tight.name - tight.least) < 1, `220 px: five letters' room for the name (${tight.name} px)`);
+  assert.equal(tight.wordsCut, true, "220 px: the words end in an ellipsis");
+  assert.ok(tight.spill <= 0, "nothing runs past the pill");
+});
+
+test("forty recent hubs: the list stays in reach and scrolls to the last one", options, async () => {
+  for (const [height, most] of [
+    [1000, 420],
+    [500, 300],
+  ]) {
+    await page.resize(1024, height);
+    await page.navigate(`${url}?theme=light`);
+    await page.until('!!document.querySelector("#pill-many .pb-hub-pill")');
+    await page.ev(`(() => { const p = document.querySelector("#pill-many .pb-hub-pill");
+      Object.assign(p.closest("div").style, { position: "fixed", top: "8px", left: "200px" }); p.focus(); })()`);
+    assert.ok(await page.until('!!document.querySelector("#pill-many .pb-hub-peek")'), "the list shows");
+    await page.settle();
+    const m = await page.ev<{ list: number; foot: number; last: boolean; head: boolean }>(`(() => {
+      const peek = document.querySelector("#pill-many .pb-hub-peek"), list = peek.querySelector("ul");
+      const rows = [...peek.querySelectorAll("button")], last = rows.at(-1);
+      last.focus();
+      const seen = (e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+      return { list: list.getBoundingClientRect().height, foot: peek.getBoundingClientRect().bottom,
+        last: seen(last), head: seen(peek.querySelector(".pb-hub-peek-head b")) };
+    })()`);
+    assert.ok(m.list <= most + 1, `${height} px: the list is ${m.list} px high`);
+    assert.ok(m.foot <= height, `${height} px: it ends in the window`);
+    assert.ok(m.last && m.head, `${height} px: the last hub can be reached, under its heading`);
+  }
+});
+
+test("a hub's glyph has the room it is drawn in: 16 px, in the pill and in its list", options, async () => {
+  await page.resize(1024, 760);
+  await page.navigate(`${url}?theme=light`);
+  await page.until('!!document.querySelector("#pill-many .pb-hub-pill")');
+  await page.ev('document.querySelector("#pill-many .pb-hub-pill").focus()');
+  assert.ok(await page.until('!!document.querySelector("#pill-many .pb-hub-peek")'), "the list shows");
+  const m = await page.ev<{ pill: number; row: number; attr: string | null; gap: number }>(`(() => {
+    const w = (e) => e.getBoundingClientRect(), row = document.querySelector("#pill-many .pb-hub-peek-row");
+    const pill = document.querySelector("#pill-many .pb-hub-pill-icon"), icon = row.querySelector("svg");
+    return { pill: w(pill).width, row: w(icon).width, attr: pill.getAttribute("width"),
+      gap: w(row.querySelector(".pb-hub-peek-main")).left - w(icon).right - parseFloat(getComputedStyle(row).columnGap) };
+  })()`);
+  assert.deepEqual([m.pill, m.row, m.attr], [16, 16, null]);
+  assert.ok(Math.abs(m.gap) < 0.5, `it doesn't run into the name's gap (${m.gap} px)`);
+});

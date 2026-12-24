@@ -12,15 +12,24 @@ const q = new URLSearchParams(location.search);
 const theme = q.get("theme") === "dark" ? "dark" : "light";
 
 const RECENT_HUBS: RecentHubItem[] = [
-  { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab", lastConnectedLabel: "2 h ago" },
+  { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab", connectedAt: Date.now() },
   {
     id: "r1",
     name: "lab-cluster",
     place: "remote",
     address: "hub.example.org:4100",
-    lastConnectedLabel: "yesterday",
+    connectedAt: Date.now() - 86_400_000,
   },
 ];
+
+// more than a window holds, as after a year of work
+const MANY_HUBS: RecentHubItem[] = Array.from({ length: 40 }, (_, i) => ({
+  id: `m${i}`,
+  name: `pump-study-${i + 1}`,
+  place: "local",
+  path: `~/hubs/pump-study-${i + 1}`,
+  connectedAt: Date.now() - i * 86_400_000,
+}));
 
 const REMOTE_HUB: Hub = {
   id: "r1",
@@ -82,6 +91,15 @@ function Page() {
       </div>
       <div id="pill-long-missing" style={{ width: 220, minWidth: 0 }}>
         <HubButton hub={LONG_LOCAL} missing />
+      </div>
+      {/* room for a missing folder's words, but not for all of the name too; then for neither */}
+      {[340, 220].map((width) => (
+        <div key={width} id={`pill-missing-${width}`} style={{ width, maxWidth: "100%" }}>
+          <HubButton hub={{ ...LONG_LOCAL, name: "thermal-rig-pump" }} missing />
+        </div>
+      ))}
+      <div id="pill-many">
+        <HubButton hub={LONG_LOCAL} recentHubs={MANY_HUBS} onSelectRecent={() => {}} />
       </div>
       <div id="pill-long-remote" style={{ width: 220, minWidth: 0 }}>
         <HubButton hub={LONG_REMOTE} />

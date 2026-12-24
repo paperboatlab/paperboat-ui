@@ -23,6 +23,11 @@ const pkg = (name: string, more: Partial<PackageItem> = {}): PackageItem => ({
 });
 const MALACHITE = { app: "malachite", label: "Malachite" };
 const LONG_LABEL = { app: "malachite", label: "Thermal Systems Laboratory Workbench" };
+// "0.3.0 · 3 app packages · 4 examples"
+const LONG_LINE: Partial<PackageItem> = {
+  addons: ["a", "b", "c"].map((name) => ({ kind: "julia-package", name, version: "0.3.0" })),
+  examples: 4,
+};
 const LONG_HUB = pkg("mytools", { fromHub: { id: "h2", name: LONG } });
 const PACKAGES = [
   pkg("optimization"),
@@ -63,6 +68,17 @@ function Page() {
           pkg(LONG_NAME, { fromHub: { id: "h2", name: LONG } }),
           pkg("pinned-hub", { fromHub: { id: "h2", name: LONG }, pinnedBy: MALACHITE }),
           pkg("updating", { fromHub: { id: "h2", name: LONG }, update: "0.4.0" }),
+        ]}
+      />
+      {/* under the name a line longer than the row: it gives way before the end does */}
+      <List
+        id="list-sub"
+        width={320}
+        packages={[
+          pkg("notes-kit", { pinnedBy: MALACHITE, ...LONG_LINE }),
+          pkg("pump-tools", { fromHub: { id: "h1", name: "Pump study 2026" }, ...LONG_LINE }),
+          // a name shorter than its version, beside a hub's name longer than the row
+          pkg("fem", { fromHub: { id: "h2", name: LONG }, ...LONG_LINE }),
         ]}
       />
       {/* rows whose end the app supplies (the Launcher's Available tab): the kit does not change them */}

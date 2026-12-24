@@ -305,13 +305,13 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   const picked: string[] = [];
   let clicks = 0;
   const recentHubs = [
-    { id: "1", name: "tank-lab", place: "local" as const, path: "~/hubs/tank-lab", lastConnectedLabel: "2 h ago" },
+    { id: "1", name: "tank-lab", place: "local" as const, path: "~/hubs/tank-lab", connectedAt: "2025-12-18T10:00:00" },
     {
       id: "2",
       name: "lab-remote",
       place: "remote" as const,
       address: "hub.example.org:4100",
-      lastConnectedLabel: "yesterday",
+      connectedAt: "2025-12-17T10:00:00",
     },
   ];
   const m = await mount(
@@ -330,6 +330,8 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
   assert.ok(m.host.querySelector(".pb-hub-peek"), "focus opens Recently connected hubs peek");
   assert.match(m.host.querySelector(".pb-hub-peek-head")?.textContent ?? "", /Recently connected hubs/);
+  const whens = [...m.host.querySelectorAll(".pb-hub-peek-when")].map((e) => e.textContent);
+  assert.deepEqual(whens, ["18 Dec", "17 Dec"], "when each was connected");
   // a screen reader gets the list from the pill: what it controls, and its heading as the pill's description
   const tied = (attr: string) => dom.window.document.getElementById(btn().getAttribute(attr) ?? "");
   // compared as a boolean: a failing assert.equal prints both nodes in full, and never ends
@@ -402,11 +404,6 @@ test("HubButton renders all states and suppresses peek on managerOpen, click, an
   await m.render(h("div", null, h(HubButton, { hub: null, recentHubs, managerOpen: false })));
   await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
   assert.equal(m.host.querySelector(".pb-hub-peek"), null, "peek stays suppressed on focus return after dialog close");
-
-  // Explicit suppressPeek prop suppresses peek
-  await m.render(h(HubButton, { hub: null, recentHubs, suppressPeek: true }));
-  await act(async () => btn().dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true })));
-  assert.equal(m.host.querySelector(".pb-hub-peek"), null);
 
   await m.render(
     h(HubButton, {

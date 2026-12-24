@@ -13,8 +13,8 @@ const theme = q.get("theme") === "dark" ? "dark" : "light";
 
 const HUBS: Hub[] = [{ id: "h1", name: "Furuta Lab", place: "local", path: "~/hubs/furuta-lab" }];
 const RECENT: RecentHubItem[] = [
-  { id: "h1", name: "Furuta Lab", place: "local", path: "~/hubs/furuta-lab", lastConnectedLabel: "2 h ago" },
-  { id: "r1", name: "Pump Study", place: "remote", address: "hub.example.org:4100", lastConnectedLabel: "yesterday" },
+  { id: "h1", name: "Furuta Lab", place: "local", path: "~/hubs/furuta-lab", connectedAt: Date.now() },
+  { id: "r1", name: "Pump Study", place: "remote", address: "hub.example.org:4100", connectedAt: 0 },
 ];
 // a hub whose hub.toml can't be read, with a problem as long as Paperboat's real ones (113 characters), beside a good one
 const LONG_PROBLEM =
