@@ -11,7 +11,8 @@
 // (`.bar-icon`), and the parts that fold before the kit's icons only, in order (`data-bar-fold="1"` first, then "2"…):
 // a folded part (`data-bar-folded` on it) hides its labels for a screen reader only, shows its pictures, and its keys
 // name themselves in the kit's tooltip; the workspace well folded (WorkspaceWell's `barFold`) gives up its width, down to
-// 72 px. Its least width, if the bar can't fit below it, is `useBarFit({ least })`.
+// 72 px, and the hub pill (HubButton's) its place or address, then its width as the well. The app's least width, if the
+// bar can't fit below it, is `useBarFit({ least })`.
 //
 // The fit is on the bar as `data-fit`, a list of the steps taken: none (the full bar), then the app's folds ("fold1",
 // "fold2"…), then "icons", then "bare" (icons, no wordmark); each step keeps those before it ("fold1 icons"), so CSS
@@ -247,12 +248,14 @@ export function useBarFit({ least }: { least?: number } = {}): (bar: HTMLElement
 }
 
 /** The tooltips of a bar showing icons only, or of its parts folded: its icon-only keys and those whose title is kept
- *  aside (tips.ts). A part of the bar with tooltips of its own (`tipsRef`) keeps them. */
+ *  aside (tips.ts), but none over what a key has open under it (a menu; the hub pill's recent hubs, which it controls
+ *  while they show). A part of the bar with tooltips of its own (`tipsRef`) keeps them. */
 const barTips = (bar: HTMLElement) =>
   tips(bar, KEYS, (el) =>
     folded(bar, el) &&
     el.closest(`[${ROOT}]`) === bar &&
     el.getAttribute("aria-expanded") !== "true" &&
+    !el.hasAttribute("aria-controls") &&
     (el.hasAttribute(STASH) || iconOnly(el))
       ? tipOf(el)
       : null,
