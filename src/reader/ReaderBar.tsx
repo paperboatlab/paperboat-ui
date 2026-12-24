@@ -5,7 +5,8 @@
 // names itself (`.paperboat/reader.toml`'s `title` and `icon`, or an embed's attributes) takes the lockup's place, its
 // icon and its title in Funnel Display, and the well goes, as it would only say the name again. Nothing on it edits.
 // In a narrow window the kit's bar fit folds it: the well first, then the keys to their icons (useBarFit).
-// On the docs site (`docs`, paperboat-ui#330) the lockup is the guides' key and the version key follows it.
+// On the docs site (`docs`, paperboat-ui#330) the lockup is the guides' key and the version key follows it. A hub's own
+// links (`links`) are keys of an icon each after Contents, at any width.
 import type { ReactNode } from "react";
 import { describe } from "../commands/keys.ts";
 import { HubMark } from "../hub/Hub.tsx";
@@ -14,7 +15,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { WindowKeys } from "../layout/WindowKeys.tsx";
 import { useBarFit } from "../menus/barFit.ts";
 import { GuidesKey, VersionKey } from "./ReaderDocs.tsx";
-import { guideName, lockupOf, type ReaderDocs } from "./readerModel.ts";
+import { guideName, lockupOf, type ReaderDocs, type ReaderLink, readerLinks } from "./readerModel.ts";
 
 /** The lockup alone: the mark and the name, and the well with the hub's name when it is the default. With guides
  *  (`docs`, the docs site), the mark and the name are the guides' key, opening the guides. */
@@ -77,6 +78,7 @@ export function ReaderBar({
   onSearch,
   windowKeys = true,
   docs,
+  links,
   children,
 }: {
   /** The hub's name (the guide's), in the well beside the default lockup. */
@@ -94,6 +96,8 @@ export function ReaderBar({
   windowKeys?: boolean;
   /** The docs site's guides (the lockup opens them) and versions (the version key after the lockup). */
   docs?: ReaderDocs;
+  /** The hub's own links (reader.toml, three at most), after Contents: another site opens in a new tab. */
+  links?: readonly ReaderLink[];
   /** More keys at the right end, before the window keys. */
   children?: ReactNode;
 }) {
@@ -125,6 +129,18 @@ export function ReaderBar({
           <Icon name="layout-sidebar-left" />
           <span className="bar-label">Contents</span>
         </button>
+        {readerLinks(links).map((l) => (
+          <a
+            key={l.url}
+            className="key pb-reader-link"
+            href={l.url}
+            title={l.title}
+            aria-label={l.title}
+            {...(/^mailto:/i.test(l.url) ? {} : { target: "_blank", rel: "noreferrer" })}
+          >
+            <Icon name={l.icon} />
+          </a>
+        ))}
         {children}
         {windowKeys && <WindowKeys />}
       </span>

@@ -30,7 +30,9 @@
   background: var(--surface-well); box-shadow: var(--well-shadow); border-color: transparent;
 }
 .pb-reader-bar .pb-reader-search kbd { margin-left: auto; }
+.pb-reader-bar .pb-reader-link { text-decoration: none; }
 .win > .bar[data-fit~="icons"] .pb-reader-search { min-width: 0; }
+.win > .bar[data-fit~="icons"] .pb-reader-link { padding: 0 7px; }  /* as the keys whose label went */
 .win > .bar[data-fit~="icons"] .pb-reader-search kbd { display: none; }
 
 /* the contents: the file tree's rows, named by title in the UI face; a chapter semibold, an Other page muted */

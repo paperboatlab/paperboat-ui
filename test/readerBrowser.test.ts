@@ -129,6 +129,55 @@ test("the hub's own bar, and Other pages hidden", options, async () => {
   await shoot("reader-480-hub-dark");
 });
 
+// a hub's own colour and links: the page is Malachite's, green; the reader's parts take the hub's accent
+const ACCENTS = {
+  vermilion: ["rgb(139, 75, 49)", "rgb(243, 183, 139)"],
+  blue: ["rgb(67, 96, 153)", "rgb(171, 198, 237)"],
+  purple: ["rgb(103, 84, 146)", "rgb(205, 187, 246)"],
+  green: ["rgb(57, 103, 89)", "rgb(153, 208, 186)"],
+  slate: ["rgb(56, 56, 61)", "rgb(201, 201, 206)"],
+};
+for (const [i, theme] of ["light", "dark"].entries())
+  test(`the hub's accent and links, ${theme}: every accent, and the links at 1280 and 390 px`, options, async () => {
+    const colour = (sel: string, prop = "color") =>
+      ev<string>(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).getPropertyValue("${prop}")`);
+    await open(1280, `bar=hub&theme=${theme}`);
+    const plain = await page.shot();
+    assert.equal(await colour(".pb-reader-pn b"), ACCENTS.green[i], "without one, the page's green");
+    await open(1280, `bar=hub&theme=${theme}&accent=green`);
+    assert.equal(await page.shot(), plain, "green asked for is the page as it was, pixel for pixel");
+    for (const [accent, shades] of Object.entries(ACCENTS)) {
+      await open(1280, `bar=hub&links&theme=${theme}&accent=${accent}`);
+      assert.equal(await colour(".pb-reader-pn b"), shades[i], `${accent}: next and previous`);
+      assert.equal(await colour(".pb-reader-doc a"), shades[i], `${accent}: a link of the page`);
+      await shoot(`accent-1280-${theme}-${accent}`);
+    }
+    const right = async () => {
+      const [contents, ...links] = await ev<number[][]>(
+        `[...document.querySelectorAll(".pb-reader-contents-key, .pb-reader-link")].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.right, r.width, r.height]; })`,
+      );
+      assert.equal(links.length, 2);
+      assert.ok(links[0][0] >= contents[1] && links[1][0] >= links[0][1], "after Contents, side by side");
+      return links;
+    };
+    await right();
+    await open(390, `bar=hub&links&theme=${theme}&accent=purple`);
+    await fitsWidth(390);
+    for (const [, , w, h] of await right()) assert.ok(w >= 24 && h >= 24, "a link is a key to press on a phone too");
+    await shoot(`links-390-${theme}`);
+    // the docs site's bar holds the guides and the version too
+    await open(390, `docs&links&theme=${theme}&accent=purple`);
+    await fitsWidth(390);
+    await right();
+  });
+
+test("a link's title is its hint: the kit's tooltip in a bar of icons", options, async () => {
+  await open(390, "bar=hub&links");
+  const b = (await box(".pb-reader-link:last-child"))!;
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  assert.ok(await page.until('document.querySelector(".bar-tip")?.textContent === "Simplicial on GitHub"'));
+});
+
 // group captions in the contents (paperboat-ui#417): over the first row of a group, no link, no stop of the keys
 test(
   "the contents: a group's caption over its first row, named for a screen reader, no stop of Tab",
