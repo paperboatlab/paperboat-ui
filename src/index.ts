@@ -188,6 +188,7 @@ export { TransferDialog, TransferPreview, type TransferTarget } from "./transfer
 export * from "./transfer/transferModel.ts";
 export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./theme/scale.ts";
 export { useDismiss, useFocusReturn } from "./dialogs/dismiss.tsx";
+export { useInWindow } from "./dialogs/inWindow.ts";
 export { dialogOpen } from "./dialogs/modal.ts";
 export * from "./commands/commands.ts";
 export { oneRowPerId, type CommandWords } from "./commands/commandWords.ts";
