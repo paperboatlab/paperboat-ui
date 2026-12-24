@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitPanels, openedOrder } from "../src/layout/panelFit.ts";
+import { fitPanels, openedOrder, widestFit } from "../src/layout/panelFit.ts";
 
 // Julix's row: Files 250, the Figure 320, the Workspace 300, the script at least 320
 const panels = { l: 250, f: 320, r: 300 };
@@ -81,4 +81,36 @@ test("a panel floating over another needs no room while that one is docked, and 
   // Simulate hidden by the user: the sheet is a panel like any other
   assert.deepEqual(f(420 + 272 + 396 + SLIM, { l: false, r: true, v: false }), []);
   assert.deepEqual(f(420 + 272 + 2 * SLIM, { l: false, r: true, v: false }), ["v"]);
+});
+
+test("the widest a panel goes is what the script and the others leave it: one pixel more would fold one", () => {
+  const order = ["r", "l", "f"];
+  const room = 320 + 250 + 320 + 300 + 100;
+  const widest = (id: string, hidden: Record<string, boolean> = open, w = room) => {
+    const args = { room: w, main: 320, panels, hidden };
+    return widestFit({ ...args, id, folded: fitPanels({ ...args, order }) });
+  };
+  assert.equal(widest("l"), 350);
+  const folds = (l: number) => fitPanels({ room, main: 320, panels: { ...panels, l }, hidden: open, order }).size;
+  assert.deepEqual([folds(350), folds(351)], [0, 1]);
+  // a hidden one counts as its slim bar, and has no drag to limit
+  assert.equal(widest("l", { ...open, f: true }), 350 + 320 - SLIM);
+  assert.equal(widest("f", { ...open, f: true }), undefined);
+  // nor has a folded one, which may lie over the script, nor a panel the fit doesn't hold
+  assert.equal(widest("r", open, 320 + card(320) + card(250) + SLIM), undefined);
+  assert.equal(widest("l", open, 320 + card(320) + card(250) + SLIM), 250);
+  assert.equal(widest("b"), undefined);
+});
+
+test("a panel lying over a docked one takes no room from the others, and has no limit of the row's", () => {
+  const ps = { l: 272, r: 420, v: 396 };
+  const widest = (id: string, hidden: Record<string, boolean>) => {
+    const args = { room: 420 + 272 + 420 + SLIM + 50, main: 420, panels: ps, hidden, floats: { v: "r" } };
+    return widestFit({ ...args, id, folded: fitPanels({ ...args, order: ["l", "r", "v"] }) });
+  };
+  const all = { l: false, r: false, v: false };
+  assert.equal(widest("l", all), 272 + 50);
+  assert.equal(widest("v", all), undefined);
+  // Simulate hidden, the sheet is a panel like any other
+  assert.equal(widest("l", { ...all, r: true }), 420 + 272 + 420 + SLIM + 50 - 420 - SLIM - 396);
 });
