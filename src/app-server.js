@@ -6,6 +6,7 @@
 //   started with PAPERBOAT_SESSION, and a file manager this starts is the user's, not the session's (QA S1);
 // - Screenshot and annotate's Save written into the open folder (`writeShots`, paperboat-ui#277), by the rule the page
 //   names its files by (annotate/shotRule.js);
+// - what a folder's own `.paperboat/hub.toml` says, in three answers: a hub, no hub, or one that can't be read (`hubAt`);
 // - whether the open hub is one the user trusts, from the list Paperboat and Malachite keep (`isTrustedHub`);
 // - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`).
 import { spawn } from "node:child_process";
@@ -237,6 +238,52 @@ function dataDir(env) {
   if (env.PAPERBOAT_HOME) return env.PAPERBOAT_HOME;
   if (process.platform === "win32" && env.LOCALAPPDATA) return path.join(env.LOCALAPPDATA, "paperboat");
   return path.join(env.XDG_DATA_HOME || path.join(env.HOME || os.homedir(), ".local", "share"), "paperboat");
+}
+
+/** A hub's own file, `.paperboat/hub.toml`, is there and can't be read: no access, a drive that is busy or gone, or an
+ *  empty file (a sync client's placeholder). `dir`: the hub's folder; `why`: the reason in words; `code`: the system's. */
+export class HubUnreadable extends Error {
+  constructor(dir, why, code) {
+    super(`${path.join(dir, ".paperboat", "hub.toml")} can't be read: ${why}`);
+    this.dir = dir;
+    this.why = why;
+    this.code = code;
+  }
+}
+
+/** What the system said of a failed read, in its words: "permission denied" (not "EACCES: permission denied, open …"). */
+const reasonOf = (e) => /^[A-Z0-9_]+: ([^,]+)/.exec(e.message)?.[1] ?? e.code ?? "it failed";
+
+/** The text of `dir`'s own `.paperboat/hub.toml`, in three answers (paperboat#751): the text; `undefined` when it isn't
+ *  there; a thrown `HubUnreadable` for any other error and an empty file. A folder whose hub.toml can't be read may be a
+ *  hub on a cloud or network drive that hasn't loaded it yet: never a plain folder, nor one to make a hub of. */
+export function hubToml(dir) {
+  let text;
+  try {
+    text = fs.readFileSync(path.join(dir, ".paperboat", "hub.toml"), "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT" || e.code === "ENOTDIR") return undefined;
+    throw new HubUnreadable(dir, reasonOf(e), e.code);
+  }
+  if (!text.trim()) throw new HubUnreadable(dir, "the file is empty");
+  return text;
+}
+
+/** The hub `dir` is by its own hub.toml: its id, name (else the folder's) and folder; `undefined` when it is none, with no
+ *  such file or no id in it (a folder of notes with its own settings). Throws `HubUnreadable`, as `hubToml` does. */
+export function hubAt(dir) {
+  const top = hubToml(dir)?.split(/^\s*\[/m)[0]; // its own settings end at the first table
+  const value = (key) => {
+    const m = new RegExp(`^\\s*${key}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"\\s*(?:#.*)?$`, "m").exec(top);
+    if (!m) return undefined;
+    try {
+      return JSON.parse(`"${m[1]}"`);
+    } catch {
+      return m[1];
+    }
+  };
+  const id = top === undefined ? undefined : value("id");
+  return id ? { id, name: value("name") || path.basename(dir), path: dir } : undefined;
 }
 
 /** Whether the hub in `root`, whose hub.toml claims `id`, is one the user trusts: it is in Paperboat's list

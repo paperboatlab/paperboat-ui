@@ -61,6 +61,27 @@ export declare function servePage(
   },
 ): void;
 
+/** A hub's own file, `.paperboat/hub.toml`, is there and can't be read: no access, a drive that is busy or gone, or an
+ *  empty file (a sync client's placeholder). `message` names the file and why. */
+export declare class HubUnreadable extends Error {
+  constructor(dir: string, why: string, code?: string);
+  /** The hub's folder. */
+  readonly dir: string;
+  /** The reason in words: what the system said, or that the file is empty. */
+  readonly why: string;
+  /** The system's error code; none for an empty file. */
+  readonly code?: string;
+}
+
+/** The text of `dir`'s own `.paperboat/hub.toml`, in three answers (paperboat#751): the text; `undefined` when it isn't
+ *  there; a thrown `HubUnreadable` when it is and can't be read, or is empty. A folder with such a file is never a plain
+ *  folder, nor one to make a hub of: say what is wrong, and open and write nothing. */
+export declare function hubToml(dir: string): string | undefined;
+
+/** The hub `dir` is by its own hub.toml: its id, name (else the folder's) and folder; `undefined` when it is none (no such
+ *  file, or no id in it). Throws `HubUnreadable`, as `hubToml` does. */
+export declare function hubAt(dir: string): { id: string; name: string; path: string } | undefined;
+
 /** Whether the hub in `root`, whose hub.toml claims `id`, is one the user trusts: Paperboat's list
  *  (`$PAPERBOAT_HOME/trusted-hubs.json`) has it with that id and that folder, links resolved. Reads the list afresh and
  *  never writes it; false when it is missing or can't be read, and for a folder that is no hub (no `id`). What
