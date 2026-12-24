@@ -139,3 +139,31 @@ test("a diagram renamed or trashed while it shows: its history follows the renam
   assert.deepEqual(states.paths(), [], "nothing kept for the trashed one");
   await act(async () => root.unmount());
 });
+
+test("Ctrl Z right after an edit keeps the redo, where the canvas comes back later (a server makes the undo)", async () => {
+  let api!: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
+  let set!: (nodes: N[]) => void;
+  let shown: N[] = [];
+  function Host() {
+    const [nodes, setNodes] = useState([node("a1")]);
+    const [, setEdges] = useState<never[]>([]);
+    set = setNodes;
+    shown = nodes;
+    api = useUndo(nodes, [], (to: N[]) => void setTimeout(() => setNodes(to), 400), setEdges, "a");
+    return null;
+  }
+  const div = document.createElement("div");
+  const root = createRoot(div);
+  await act(async () => root.render(h(Host)));
+  await settle();
+  const ids = () => shown.map((n) => n.id);
+  const later = () => act(async () => void (await new Promise((r) => setTimeout(r, 800))));
+  await act(async () => set([node("a1"), node("a2")]));
+  await act(async () => api.undo()); // the edit hasn't settled yet
+  await later();
+  assert.deepEqual([ids(), api.canUndo, api.canRedo], [["a1"], false, true]);
+  await act(async () => api.redo());
+  await later();
+  assert.deepEqual([ids(), api.canUndo, api.canRedo], [["a1", "a2"], true, false]);
+  await act(async () => root.unmount());
+});
