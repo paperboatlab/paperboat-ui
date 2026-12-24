@@ -234,6 +234,71 @@ test("Ctrl Z at once after going back to a diagram: its history is there (#650)"
   await act(async () => root.unmount());
 });
 
+test("back within 0.3 s to a diagram that changed meanwhile: its history is there, the change one more step (#663)", async () => {
+  const states = new DocStates();
+  let api!: { undo: () => void; canUndo: boolean };
+  let set!: (s: { file: string; nodes: N[] }) => void;
+  let shown: N[] = [];
+  function Host() {
+    const [s, setS] = useState({ file: "a", nodes: [node("a1")] });
+    set = setS;
+    shown = s.nodes;
+    api = useUndo(
+      s.nodes,
+      [],
+      (nodes: N[]) => setS((o) => ({ ...o, nodes })),
+      () => undefined,
+      s.file,
+      true,
+      states,
+    );
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  const show = (file: string, ...ids: string[]) => act(async () => set({ file, nodes: ids.map((id) => node(id)) }));
+  const ids = () => shown.map((n) => n.id).join();
+  await act(async () => root.render(h(Host)));
+  await settle();
+  await show("a", "a1", "a2");
+  await settle();
+
+  await show("b", "b1");
+  await show("a", "a1"); // its changes were let go of (Don't save)
+  await settle();
+  assert.equal(api.canUndo, true, "its history is there");
+  await act(async () => api.undo());
+  assert.equal(ids(), "a1,a2", "what was let go of, as one step");
+  await settle();
+  await act(async () => api.undo());
+  assert.equal(ids(), "a1", "and further back");
+  await settle();
+
+  // the canvas of the other file still shows after the path has changed, with an edit of a moment ago
+  await show("a", "a1", "a2");
+  await settle();
+  await show("b", "b1");
+  await settle();
+  await show("b", "b1", "b2");
+  await show("a", "b1", "b2");
+  await settle();
+  await show("a", "a1", "a2");
+  await settle();
+  await act(async () => api.undo());
+  assert.equal(ids(), "a1", "nothing of the other file came in");
+  await settle();
+
+  // a rename right after an edit: the same canvas goes on
+  await show("a", "a1", "a3");
+  await settle();
+  await show("a", "a1", "a3", "a4");
+  states.rename("a", "c");
+  await show("c", "a1", "a3", "a4");
+  await settle();
+  await act(async () => api.undo());
+  assert.equal(ids(), "a1,a3", "the edit is a step");
+  await act(async () => root.unmount());
+});
+
 test("Ctrl Z twice before the first is there takes back two steps, and each comes again", async () => {
   let api!: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
   let set!: (nodes: N[]) => void;

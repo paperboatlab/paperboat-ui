@@ -71,6 +71,10 @@ export function useUndo<N extends Node, E extends Edge>(
   const waiting = useRef<KeptCanvas<N, E> | null>(null);
   // the canvas of the file before (still showing until this one's loads): not yet this file's
   const before = useRef<string | null>(null);
+  // the canvas drawn last: as `reset` changes, `current` may be the next file's already
+  const drawn = useRef<string | null>(null);
+  // what the file before has just left, which a rename takes again under its new path
+  const left = useRef<KeptCanvas<N, E> | null>(null);
   const keyOf = (r: unknown) => (typeof r === "string" ? `${r}#canvas` : null);
   /** The kept history comes back once its file's canvas shows. False with none, or while the file before still shows. */
   const back = useCallback(() => {
@@ -98,6 +102,8 @@ export function useUndo<N extends Node, E extends Edge>(
   useLayoutEffect(() => {
     const key = keyOf(reset);
     waiting.current = key && states ? (states.take<KeptCanvas<N, E>>(key, "")?.data ?? null) : null;
+    // a rename: the canvas that shows is this file's, with a change not yet settled too
+    before.current = waiting.current && waiting.current === left.current ? null : drawn.current;
     past.current = [];
     future.current = [];
     settled.current = null;
@@ -107,17 +113,22 @@ export function useUndo<N extends Node, E extends Edge>(
     const detach =
       key && states
         ? states.attach(key, () => {
-            const at = settled.current ?? current.current;
-            return past.current.length || future.current.length
-              ? { text: at.key, data: { past: past.current, future: future.current, at } satisfies KeptCanvas<N, E> }
-              : undefined;
+            const at = settled.current; // there is one as soon as there are steps
+            if (!at || !(past.current.length || future.current.length)) return undefined;
+            left.current = { past: past.current, future: future.current, at };
+            return { text: at.key, data: left.current };
           })
         : undefined;
     return () => {
-      before.current = (settled.current ?? current.current).key;
+      left.current = null;
       detach?.();
     };
   }, [reset, sync, states]);
+
+  // after the one above, which needs the canvas drawn before this one
+  useLayoutEffect(() => {
+    drawn.current = now.key;
+  }, [now.key]);
 
   // as it is drawn too: a step asked for right after must not find an edit's canvas taken for its own
   useLayoutEffect(() => {
