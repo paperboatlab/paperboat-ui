@@ -92,6 +92,7 @@ export function useUndo<N extends Node, E extends Edge>(
       return;
     }
     const timer = window.setTimeout(() => {
+      if (restoring.current) return; // an undo or a redo is on its way: what it leaves is no step
       const kept = waiting.current;
       if (kept && kept.at.key === current.current.key) {
         // the file's canvas, as it was left: its history comes back
