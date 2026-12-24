@@ -542,6 +542,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .menu-item > span { display: flex; align-items: center; gap: 8px; }
 .menu-item > span .pb-icon { color: var(--text-muted); }
 .menu-item:hover, .menu-item:focus-visible { background: var(--surface-sunken); }
+.menu-item:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .menu-item[aria-disabled="true"] { color: var(--text-muted); opacity: 0.6; cursor: default; }
 .menu-item .check { visibility: hidden; color: var(--text); }
 .menu-item[aria-checked="true"] { font-weight: 600; }
@@ -847,6 +848,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 }
 .panel.side.hidden .panel-slim { opacity: 1; visibility: visible; transition: opacity var(--glide) 0.25s, color var(--motion); }
 .panel-slim:hover { color: var(--text); }
+.panel-slim:focus-visible { color: var(--text); outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-lg); }
 .panel-slim .name { writing-mode: vertical-rl; transform: rotate(180deg); font: 500 var(--size-xs) var(--font-sans); }
 /* a bottom panel: hidden, it keeps its head (set its height; it slides to the head) and the key flips up */
 .panel.bottom { flex: none; transition: height var(--slide); }
@@ -1018,6 +1020,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   cursor: pointer; transition: opacity var(--motion), background var(--motion);
 }
 .rail-toggle:hover { opacity: 1; background: var(--surface-sunken); }
+.rail-toggle:focus-visible { opacity: 1; outline: 2px solid var(--focus); outline-offset: -2px; }
 .rail-toggle svg { transform: scaleX(-1); transition: transform var(--slide); }
 .rail.wide .rail-toggle { align-self: flex-end; }
 .rail.wide .rail-toggle svg { transform: none; }
@@ -1161,6 +1164,7 @@ html[data-theme="dark"] :is(.paperboat-logo, .paperboat-mark) { color-scheme: da
   cursor: pointer;
 }
 .cm-live .cm-lp-run:hover { border-color: var(--line-ink); }
+.cm-live .cm-lp-run:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .cm-live .cm-lp-embed { padding: 6px 0; font-family: var(--font-sans); white-space: normal; cursor: text; }
 .cm-live .cm-lp-math { cursor: text; }
 .cm-live .cm-lp-math-src, .cm-live .cm-lp-math-src * { font-family: var(--font-mono); color: var(--text-muted) !important; }

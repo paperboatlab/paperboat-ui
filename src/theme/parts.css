@@ -326,7 +326,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 }
 .choice-list.line .choice-group .pb-icon { width: 14px; height: 14px; flex: none; }
 .choice-list.line .choice-set .choice-row { padding-left: 22px; }
-/* pick: one chosen, no radio: the chosen row tinted (never a bar beside it), its focus the selection's outline */
+/* pick: one chosen, no radio: the chosen row tinted (never a bar beside it), the focused one with the ring */
 .choice-list.pick, .choice-list.pick .choice-set { display: flex; flex-direction: column; gap: 2px; }
 .choice-list.pick .choice-group {
   display: flex; align-items: center; gap: 6px; padding: 8px 8px 2px; margin-bottom: -2px; font-size: var(--size-3xs);
@@ -338,7 +338,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
   padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer;
 }
 .choice-list.pick .choice-row input { position: absolute; opacity: 0; pointer-events: none; }
-.choice-list.pick .choice-row:has(input:focus-visible) { outline: var(--select-outline); outline-offset: 1px; }
+.choice-list.pick .choice-row:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .choice-list.pick .choice-head { font-weight: 500; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choice-list.pick small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .choice-list.pick .choice-row .pb-icon { width: 15px; height: 15px; color: var(--text-muted); }

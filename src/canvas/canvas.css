@@ -57,7 +57,7 @@
 /* ---- Compact blocks (#70): a plate with a glyph, the name and value in a caption. ----- */
 .compact-block {
   position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text);
-  font-size: var(--size-xs);
+  font-size: var(--size-xs); border-radius: var(--radius-md);  /* its focus ring's corners */
 }
 .plate {
   position: relative; display: flex; align-items: center; justify-content: center; width: 64px; height: 56px;
@@ -70,6 +70,8 @@
 .compact-block.failed .plate { border-color: var(--danger); }
 .compact-block.commented .plate { opacity: 0.45; border-style: dashed; }  /* commented out: faded and dashed, as its card */
 .plate:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* the block itself, reached with Tab: React Flow takes its ring away */
+.react-flow .react-flow__node.selectable:focus-visible > :first-child { outline: 2px solid var(--focus); outline-offset: 3px; }
 .glyph { width: 30px; height: 30px; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .glyph .ax { stroke: var(--line-strong); stroke-width: 1; }
 .glyph text { fill: var(--text); stroke: none; font: 500 var(--size-lg) var(--font-mono); }

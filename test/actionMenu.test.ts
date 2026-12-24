@@ -130,6 +130,20 @@ test("a menu at the pointer: it floats out to the page, on the context layer, at
   await act(async () => root.unmount());
 });
 
+test("at the pointer with nothing focused before: its first entry takes the focus, without the ring", async () => {
+  const focus = dom.window.HTMLElement.prototype.focus;
+  const asked: unknown[] = [];
+  dom.window.HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
+    asked.push(options);
+    focus.call(this, options);
+  };
+  const { root, menu } = await open({ point: { x: 300, y: 200 } });
+  dom.window.HTMLElement.prototype.focus = focus;
+  assert.equal(document.activeElement, menu()!.querySelector(".menu-item"), "the arrows work at once");
+  assert.deepEqual(asked, [{ focusVisible: false }]);
+  await act(async () => root.unmount());
+});
+
 test("under a key: the menu hangs under it", async () => {
   const host = document.getElementById("r")!;
   const anchor = document.createElement("button");
