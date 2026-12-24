@@ -1,5 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DocStates } from "../editor/history.ts";
 import { commandKey } from "../commands/keys.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
@@ -24,6 +24,8 @@ function strip<N extends Node, E extends Edge>(nodes: N[], edges: E[]): Snapshot
  * Undo and redo for a canvas: Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y (⌘ on a Mac), except while
  * typing in a field, which keeps its own. A step is the canvas once it settles: adding or
  * removing blocks and wires, moving, editing params, grouping. Selecting is not a step.
+ * A host that asks a server may show what `setNodes` got later, in the order it was asked: each Ctrl Z is one step from
+ * where the one before it goes, there or not.
  * `reset` changing (the station loaded another graph) clears the history. While not `enabled`
  * (a run is in progress) the keys and the two steps do nothing.
  * With `states` (the window's `DocStates`) and a path as `reset`, the history is kept by that path when another file
@@ -43,7 +45,8 @@ export function useUndo<N extends Node, E extends Edge>(
   const past = useRef<Snapshot<N, E>[]>([]);
   const future = useRef<Snapshot<N, E>[]>([]);
   const settled = useRef<Snapshot<N, E> | null>(null);
-  const restoring = useRef(false);
+  // where undo and redo are on their way to, in order: a host that asks a server shows it later
+  const asked = useRef<Snapshot<N, E>[]>([]);
   const on = useRef(enabled);
   on.current = enabled;
   const shown = useRef(true); // false in a panel's content that is off: Ctrl Z is not this canvas's then
@@ -62,12 +65,27 @@ export function useUndo<N extends Node, E extends Edge>(
   // the canvas of the file before (still showing until this one's loads): not yet this file's
   const before = useRef<string | null>(null);
   const keyOf = (r: unknown) => (typeof r === "string" ? `${r}#canvas` : null);
-  useEffect(() => {
+  /** The kept history comes back once its file's canvas shows. False with none, or while the file before still shows. */
+  const back = useCallback(() => {
+    const kept = waiting.current;
+    const { key } = current.current;
+    const same = kept?.at.key === key;
+    if (!kept || (!same && key === before.current)) return false;
+    waiting.current = null;
+    // changed while away (on disk): the change is one more step
+    past.current = same ? kept.past : [...kept.past, kept.at].slice(-DEPTH);
+    future.current = same ? kept.future : [];
+    settled.current = current.current;
+    return true;
+  }, []);
+  // before the browser hands over a key that waited while it drew: Ctrl Z then would put the file before into this one
+  useLayoutEffect(() => {
     const key = keyOf(reset);
     waiting.current = key && states ? (states.take<KeptCanvas<N, E>>(key, "")?.data ?? null) : null;
     past.current = [];
     future.current = [];
     settled.current = null;
+    asked.current = [];
     sync();
     // live in the store while it shows: a rename moves it, a trash means it keeps nothing
     const detach =
@@ -86,32 +104,16 @@ export function useUndo<N extends Node, E extends Edge>(
   }, [reset, sync, states]);
 
   useEffect(() => {
-    if (restoring.current) {
-      restoring.current = false;
+    if (asked.current.length) {
+      // one of them is here: this very canvas, or the next one with something of the host's in it
+      const at = asked.current.findIndex((one) => one.key === current.current.key);
+      asked.current = asked.current.slice(Math.max(at, 0) + 1);
       settled.current = current.current;
       return;
     }
     const timer = window.setTimeout(() => {
-      if (restoring.current) return; // an undo or a redo is on its way: what it leaves is no step
-      const kept = waiting.current;
-      if (kept && kept.at.key === current.current.key) {
-        // the file's canvas, as it was left: its history comes back
-        waiting.current = null;
-        past.current = kept.past;
-        future.current = kept.future;
-        settled.current = current.current;
-        sync();
-        return;
-      }
-      if (kept && current.current.key !== before.current) {
-        // changed while away (on disk): its history, and the change as one more step
-        waiting.current = null;
-        past.current = [...kept.past, kept.at].slice(-DEPTH);
-        future.current = [];
-        settled.current = current.current;
-        sync();
-        return;
-      }
+      if (asked.current.length) return; // an undo or a redo is on its way: what it leaves is no step
+      if (back()) return sync();
       const last = settled.current;
       if (last && last.key !== current.current.key) {
         past.current = [...past.current.slice(-(DEPTH - 1)), last];
@@ -121,28 +123,29 @@ export function useUndo<N extends Node, E extends Edge>(
       sync();
     }, SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [now.key, reset, sync]); // a new file (a rename too, the same canvas) settles: its kept history is checked
+  }, [now.key, reset, sync, back]); // a new file (a rename too, the same canvas) settles: its kept history is checked
 
   const step = useCallback(
     (redo: boolean) => {
       if (!on.current) return;
-      waiting.current = null; // the history here is the one being walked now
+      if (waiting.current && !back()) return; // the canvas is another file's yet
       const restore = (to: Snapshot<N, E>) => {
-        restoring.current = true;
+        asked.current.push(to);
         setNodes(to.nodes);
         setEdges(to.edges);
       };
-      const here = current.current;
-      const pending = settled.current && settled.current.key !== here.key ? settled.current : null;
+      const next = asked.current.at(-1);
+      const here = next ?? current.current;
+      const pending = !next && settled.current && settled.current.key !== here.key ? settled.current : null;
       if (!redo && pending) {
         // A change that hasn't settled yet: undo it first.
         future.current.push(here);
         restore(pending);
       } else if (redo) {
-        const next = future.current.pop();
-        if (!next) return;
+        const then = future.current.pop();
+        if (!then) return;
         past.current.push(here);
-        restore(next);
+        restore(then);
       } else {
         const prev = past.current.pop();
         if (!prev) return;
@@ -151,7 +154,7 @@ export function useUndo<N extends Node, E extends Edge>(
       }
       sync();
     },
-    [setNodes, setEdges, sync],
+    [setNodes, setEdges, sync, back],
   );
 
   useEffect(() => {
