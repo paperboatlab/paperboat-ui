@@ -79,6 +79,15 @@ const tabKey = (language: Language): Extension => {
   );
 };
 
+/** Shift with Caps Lock on types a small letter, and CodeMirror tries Ctrl Z for a small `z` before it looks at Shift. So a
+ *  letter with Ctrl and Shift held is made the capital it is without Caps Lock, before a mode or a keymap reads it. */
+const capsLockShift = EditorView.domEventObservers({
+  keydown: (e) => {
+    if (e.shiftKey && (e.ctrlKey || e.metaKey) && /^[a-z]$/.test(e.key))
+      Object.defineProperty(e, "key", { value: e.key.toUpperCase() });
+  },
+});
+
 /** The app's keys run first, ahead of a mode that would take them (vim's own keydown handler included). */
 const appKeysFirst = Prec.highest(
   EditorView.domEventHandlers({ keydown: (e, view) => runScopeHandlers(view, e, "pb-app") }),
@@ -247,6 +256,7 @@ export function Editor({
   useEffect(() => {
     const extensions: Extension[] = [
       c.mode.of(keymapMode(settings.keymap)), // first: ahead of the keymaps below
+      capsLockShift,
       appKeysFirst,
       keymap.of((keys ?? []).map((k) => ({ ...k, scope: "pb-app" }))),
       saveKey.of(keys?.find((k) => k.key === "Mod-s")?.run ?? (() => false)),
