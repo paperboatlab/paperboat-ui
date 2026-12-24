@@ -1,5 +1,5 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
-// (?show=ask|open|save|nothub|unsaved|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
+// (?show=ask|open|save|nothub|unsaved|changed|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
 // well's forms: ?files makes the name Files and the glyph the menu's key, ?ws=hub&guest is a shared hub's page in a
 // browser).
 import { StrictMode, useState } from "react";
@@ -29,6 +29,7 @@ import {
   addRecent,
   AskOpen,
   baseName,
+  ChangedOnDisk,
   eventStream,
   fileMenu,
   NotAHub,
@@ -419,6 +420,17 @@ function Demo() {
           }}
           onClose={() => setShow("")}
         />
+      )}
+      {show === "changed" && (
+        <ChangedOnDisk
+          name="level-loop.psf"
+          onLoad={() => setShow("")}
+          onKeep={() => setShow("")}
+          onNotNow={() => setShow("")}
+        >
+          It was changed outside Simplicial while it has unsaved changes here. Load from disk drops yours; Keep mine
+          saves yours over it. Not now saves neither: Simplicial asks again when you save.
+        </ChangedOnDisk>
       )}
       <ServerGone app={hubOnly ? "Malachite" : "Simplicial"} url={DEMO_EVENTS} />
       {show === "path" && (

@@ -35,7 +35,6 @@
 .file-row:focus .pb-join-name.up .pb-join-text {
   outline: 2px solid var(--focus); outline-offset: -1px;
 }
-.pb-files-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* a folder's own icon (FileEntry.icon, paperboat-ui#358): an emoji where the folder icon goes, at 16 px */
 .file-emoji { font: 16px/16px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; width: 16px; height: 16px; display: inline-grid; place-items: center; overflow: visible; }
 .file-row { position: relative; }

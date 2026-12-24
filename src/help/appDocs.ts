@@ -7,6 +7,7 @@
 //
 // With `reader` (where the app's docs export is, Malachite reader's site export), F1 opens the docs panel
 // (reader/DocsPanel.tsx) at the page of the id with the focus, and `panel` is its state for DocsPanel and the Docs key.
+import { keyWords } from "../commands/keys.ts";
 import { docsPanel, type DocsReader } from "./docsPanelModel.ts";
 import { HELP_DOCS, helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
 import { messageToast, type MessageParams, type MessageSpec } from "../feedback/catalogue.ts";
@@ -37,7 +38,14 @@ export function appDocs<
 }) {
   type Id = M[number]["id"];
   let version = o.version || "next";
-  const { spec, say } = catalogue(o.messages);
+  // the file keeps "Ctrl", which the docs show; a Mac's toast says ⌘
+  const { spec, say } = catalogue(
+    o.messages.map((m) => ({
+      ...m,
+      title: keyWords(m.title),
+      ...(m.detail !== undefined ? { detail: keyWords(m.detail) } : {}),
+    })),
+  );
   const docsAt = (): DocsAt => ({ app: o.app, version });
   const panel = o.reader ? docsPanel(o.reader) : undefined;
   /** A catalogue message as a toast, its words filled in and Learn more on its page. */

@@ -2,6 +2,7 @@
 // workspace well, the dialogs, the shell client and the shared store's shapes.
 export {
   AskOpen,
+  ChangedOnDisk,
   isAbsolute,
   NotAHub,
   Start,

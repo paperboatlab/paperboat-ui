@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { keyWords } from "../src/commands/keys.ts";
 import { appDocs } from "../src/help/appDocs.ts";
 import { catalogue } from "../src/messages-server.js";
 import { cppMessages, docsVersion, runDocsExport } from "../src/export/files.js";
@@ -103,6 +104,39 @@ test("appDocs: the ids by name, the docs' version, toasts with Learn more, a ser
   );
   d.setVersion(undefined);
   assert.equal(d.docsAt().version, "next");
+});
+
+test("appDocs: on a Mac a message says ⌘ where the catalogue has Ctrl, and elsewhere what the catalogue has", () => {
+  const messages = [
+    {
+      id: "demo.msg.keys",
+      level: "done",
+      from: "page",
+      title: "Ctrl Z brings {name} back",
+      detail: "Ctrl Shift Z takes it away; Ctrl+click both. Controls stay",
+      meaning: "m",
+      fix: "f",
+      params: { name: "n" },
+    },
+  ] as const satisfies readonly MessageSpec[];
+  const docs = () => appDocs({ app: "demo", ids: IDS, messages });
+  const said = (d: ReturnType<typeof docs>) => {
+    const { title, detail } = d.toast("demo.msg.keys", { name: "a.md" });
+    return [title, detail];
+  };
+  const ctrl = ["Ctrl Z brings a.md back", "Ctrl Shift Z takes it away; Ctrl+click both. Controls stay"];
+  const mac = ["⌘ Z brings a.md back", "⌘ Shift Z takes it away; ⌘+click both. Controls stay"];
+  assert.deepEqual(said(docs()), ctrl);
+  Object.assign(globalThis, { window: { paperboatWindow: { platform: "darwin" } } });
+  try {
+    const d = docs();
+    assert.deepEqual(said(d), mac);
+    assert.equal(d.say("demo.msg.keys", { name: "a.md" }).title, mac[0]);
+    assert.equal(keyWords(mac[1]), mac[1], "words an app changed itself before stay");
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+  assert.equal(messages[0].title, "Ctrl Z brings {name} back", "the catalogue keeps Ctrl, for the docs");
 });
 
 test("docsVersion: the package's version at its release's tag, else next", () => {

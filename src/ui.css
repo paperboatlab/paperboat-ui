@@ -55,6 +55,9 @@ html[data-theme="dark"] .app-articula { --accent: var(--blue-300); --accent-text
 html[data-theme="dark"] .app-julix { --accent: var(--purple-300); --accent-text: var(--purple-300); }
 html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-text: var(--green-300); }
 
+/* words only a screen reader hears: what a live region says, a name for what is only drawn. The apps' too */
+.pb-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 .pb-icon { width: 16px; height: 16px; flex: none; fill: currentColor; }
 /* our own line icons (rail set A, brand glyphs): 1 px, square caps, sharp joins */
 .pb-icon .ri-l, .pb-icon.line { fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: square; stroke-linejoin: miter; }
@@ -190,7 +193,6 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
   z-index: 2; background: var(--surface-raised); border-color: var(--line-strong); box-shadow: var(--shadow-2);
   pointer-events: none;
 }
-.pb-items-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* one item at the right: its head (big mark, name and version, tags, keys at the end), then its cards */
 .detail-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; }

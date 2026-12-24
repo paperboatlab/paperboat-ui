@@ -190,7 +190,7 @@ async function mount(
     [...host.querySelectorAll<HTMLElement>(".file-menu [role=menuitem]")].find((b) =>
       b.textContent!.startsWith(label),
     )!;
-  const said = () => host.querySelector(".pb-files-said")!.textContent;
+  const said = () => host.querySelector(".pb-said")!.textContent;
   return {
     host,
     root,
