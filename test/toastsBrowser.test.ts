@@ -388,6 +388,24 @@ test(
   },
 );
 
+test("a line break in the detail is kept, in the toast and in the bell's list", options, async () => {
+  for (const theme of ["light", "dark"]) {
+    await open(`?bell&theme=${theme}`);
+    await show(1, "Starting Julia", "working", "JulixPlot 2 of 9\nonce only");
+    await page.settle();
+    // how many different heights the detail's text starts at: its lines
+    const lines = (sel: string) =>
+      ev<number>(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector("${sel}"));
+        return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })()`);
+    assert.equal(await lines(".toast small"), 2, "the toast");
+    await ev('document.querySelector(".notes-anchor button").click()');
+    await page.until('!!document.querySelector(".notifications li small")');
+    // the popover rises in under the key at the window's corner: its two lines are still two
+    assert.equal(await lines(".notifications li small"), 2, "the bell's list");
+    page.save("TOAST_SHOTS", `lines-${theme}`, await page.shot());
+  }
+});
+
 test("Learn more stands under the detail, in the toast and in the bell's list", options, async () => {
   for (const theme of ["light", "dark"]) {
     await open(`?bell&theme=${theme}`);
