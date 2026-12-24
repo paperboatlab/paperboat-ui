@@ -6,6 +6,7 @@
 //   started with PAPERBOAT_SESSION, and a file manager this starts is the user's, not the session's (QA S1);
 // - Screenshot and annotate's Save written into the open folder (`writeShots`, paperboat-ui#277), by the rule the page
 //   names its files by (annotate/shotRule.js);
+// - whether the open hub is one the user trusts, from the list Paperboat and Malachite keep (`isTrustedHub`);
 // - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`).
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -227,6 +228,30 @@ export function servePage(req, res, root, pathname, { scripts } = {}) {
     fs.createReadStream(abs)
       .on("error", () => res.destroy())
       .pipe(res);
+}
+
+// ── the hubs the user trusts ──
+
+/** Paperboat's data folder, as Paperboat resolves it (paperboat src/lib/paths.cpp): an empty variable is unset. */
+function dataDir(env) {
+  if (env.PAPERBOAT_HOME) return env.PAPERBOAT_HOME;
+  if (process.platform === "win32" && env.LOCALAPPDATA) return path.join(env.LOCALAPPDATA, "paperboat");
+  return path.join(env.XDG_DATA_HOME || path.join(env.HOME || os.homedir(), ".local", "share"), "paperboat");
+}
+
+/** Whether the hub in `root`, whose hub.toml claims `id`, is one the user trusts: it is in Paperboat's list
+ *  (`trusted-hubs.json` in its data folder) with that id and that folder, links resolved. A hub can claim any id, and a
+ *  copy of a trusted hub is not trusted. The list is only read here, afresh each time; one that is missing or can't be
+ *  read trusts nothing. */
+export function isTrustedHub(id, root, env = process.env) {
+  if (!id || !root) return false;
+  try {
+    const at = fs.realpathSync(root);
+    const { hubs } = JSON.parse(fs.readFileSync(path.join(dataDir(env), "trusted-hubs.json"), "utf8"));
+    return hubs.some((h) => h?.id === id && h.path === at);
+  } catch {
+    return false;
+  }
 }
 
 // ── the pbr service, for this server's pages (paperboat docs/pbr/api.md 1.1) ──
