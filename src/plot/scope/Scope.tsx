@@ -18,7 +18,6 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import { useDismiss } from "../../dialogs/dismiss.tsx";
 import { valueAt } from "../../scope/math.ts";
 import { formatCoord as fmt, readCoord } from "../core/interact.ts";
 import { isCopyPicture } from "../core/keys.ts";
@@ -103,13 +102,13 @@ export function Scope({
   const [cursors, setCursors] = useState<[number, number] | null>(null);
   const [tool, setTool] = useState<ScopeTool>(settings.tool ?? "pan");
   const [menu, setMenu] = useState<"" | "more" | "trigger" | "tap">("");
-  const [menuBelow, setMenuBelow] = useState(false);
+  const byKey = useRef(false); // the keyboard opened the menu
+  const opener = useRef<HTMLElement | null>(null); // where the focus goes back to
   const [tapQuery, setTapQuery] = useState("");
   /** The live state as the screen has it: following, held, armed or fired. */
   const [plotStatus, setPlotStatus] = useState<LiveStatus>("live");
   const frame = useRef<HTMLElement>(null);
   const caption = useRef<HTMLElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
   const keys = useRef<HTMLSpanElement>(null);
   const screen = useRef<ScreenHandle | null>(null);
   const timeSpanMode = settings.timeSpanMode ?? (settings.window ? "tracking" : "squishing");
@@ -136,19 +135,23 @@ export function Scope({
   ]);
   const compact = small || folded;
 
-  /** Open a caption menu on the side with room: below near the top, above near the bottom. */
-  const openMenu = (name: "more" | "trigger" | "tap", element?: HTMLElement | null) => {
-    if (menu === name) {
-      setMenu("");
-      return;
-    }
-    const rect = (element ?? caption.current)?.getBoundingClientRect();
-    setMenuBelow(Boolean(rect && rect.top < window.innerHeight / 2));
+  /** The menu closes, by any key or press; the focus goes back to what opened it when it was in the menu. */
+  const closeMenu = () => {
+    const inside = document.activeElement?.closest(".pop-float");
+    setMenu("");
+    if (inside) opener.current?.focus();
+  };
+  /** Opens a caption menu, or closes it when it is open. `from`: the key pressed (none: from inside another menu). */
+  const openMenu = (
+    name: "more" | "trigger" | "tap",
+    from?: HTMLElement | null,
+    keyboard = !!document.activeElement?.matches(":focus-visible"),
+  ) => {
+    if (menu === name) return closeMenu();
+    if (from) opener.current = from;
+    byKey.current = keyboard;
     setMenu(name);
   };
-
-  // A press outside the open menu, or Escape, closes it; a press on a caption key is left to that key.
-  useDismiss(pop, () => setMenu(""), { enabled: menu !== "", triggerRef: keys });
 
   // ---- Fit and freeze: the screen's ----
   const autoscale = () => screen.current?.home();
@@ -178,16 +181,13 @@ export function Scope({
     const k = e.key.toLowerCase();
     if (k === "f") toggleFreeze();
     else if (k === "c") toggleCursors();
-    else if (k === "t") {
-      const rect = caption.current?.getBoundingClientRect();
-      setMenuBelow(Boolean(rect && rect.top < window.innerHeight / 2));
-      setMenu((m) => (m === "trigger" ? "" : "trigger"));
-    } else if (k === "a") autoscale();
+    else if (k === "t") openMenu("trigger", frame.current, true);
+    else if (k === "a") autoscale();
     else if (k === "g") toggleGrid();
     else if (k === "z") toggleZoom();
     else if (k === "escape") {
       if (tool === "zoom") setTool("pan");
-      setMenu("");
+      closeMenu();
     } else return;
     e.preventDefault();
     e.stopPropagation();
@@ -227,7 +227,7 @@ export function Scope({
   const copyCursors = () => {
     if (!cursors) return;
     void navigator.clipboard?.writeText(cursorLines(cursors, shown, timeSpanShown()));
-    setMenu("");
+    closeMenu();
   };
 
   const trig = settings.trigger;
@@ -327,8 +327,9 @@ export function Scope({
         />
         {menu === "more" && (
           <ScopeMoreMenu
-            pop={pop}
-            below={menuBelow}
+            keys={keys}
+            byKey={byKey.current}
+            onClose={closeMenu}
             settings={settings}
             set={set}
             mode={mode}
@@ -344,7 +345,7 @@ export function Scope({
             canTap={!!onTap}
             onFit={() => {
               autoscale();
-              setMenu("");
+              closeMenu();
             }}
             onSpan={(m) => {
               if (m === "track") set({ timeSpanMode: "tracking", window: settings.window ?? 10 });
@@ -357,17 +358,17 @@ export function Scope({
             exports={screen.current?.exports() ?? []}
             saveResults={saveResults}
             onSaveResults={() => {
-              setMenu("");
+              closeMenu();
               saveResults?.run(shownSpan());
             }}
-            onExport={() => setMenu("")}
             onCopyCursors={copyCursors}
           />
         )}
         {menu === "trigger" && (
           <ScopeTriggerMenu
-            pop={pop}
-            below={menuBelow}
+            keys={keys}
+            byKey={byKey.current}
+            onClose={closeMenu}
             settings={settings}
             set={set}
             channels={channels}
@@ -375,20 +376,21 @@ export function Scope({
             onRearm={autoscale}
             onOff={() => {
               set({ trigger: undefined });
-              setMenu("");
+              closeMenu();
             }}
           />
         )}
         {menu === "tap" && (
           <ScopeTapMenu
-            pop={pop}
-            below={menuBelow}
+            keys={keys}
+            byKey={byKey.current}
+            onClose={closeMenu}
             taps={taps ?? []}
             query={tapQuery}
             onQuery={setTapQuery}
             onPick={(id) => {
               onTap?.(id);
-              setMenu("");
+              closeMenu();
               setTapQuery("");
             }}
           />

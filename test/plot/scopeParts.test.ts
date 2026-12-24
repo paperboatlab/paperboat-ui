@@ -150,7 +150,7 @@ test("the Scope's component imports only React, uPlot, the plot's own files, the
         from === "../../results/resultsLive.ts" || // the channels as a live source
         [
           "../../theme/drawTokens.ts",
-          "../../dialogs/dismiss.tsx",
+          "../../dialogs/Popover.tsx",
           "../../icons/Icon.tsx",
           "../../controls/Select.tsx",
           "../../values/format.ts",

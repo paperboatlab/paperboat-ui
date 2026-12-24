@@ -2,6 +2,7 @@
 // a Board would keep them. window.settings is the last onSettings, window.live() runs it as a live source,
 // window.downloads, window.copied and window.pictures are what its exports gave, window.saved each Save results…'s range, window.pixels() hashes what the canvas drew, and an
 // error the page throws lands in window.errors (the test opens Chromium with file access, so its message is kept).
+// `?panel`: the Scope in a low panel at the window's foot that hides what is past its edge (scopeMenusBrowser.test.ts).
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
@@ -67,13 +68,23 @@ const channels: ScopeChannel[] = [
   { id: "i", label: "i", unit: "A", buf: { times: t, values: t.map((s) => 0.1 * s) } },
 ];
 
+const inPanel = new URLSearchParams(location.search).has("panel");
+
 function Page() {
   const [settings, setSettings] = useState<ScopeSettings>({});
   const [live, setLive] = useState(false);
   window.settings = settings;
   window.live = setLive;
   return (
-    <div style={{ width: 900, height: 420, display: "grid" }}>
+    <div
+      className={inPanel ? "panel" : undefined}
+      style={{
+        width: 900,
+        height: 420,
+        display: "grid",
+        ...(inPanel ? { position: "fixed", bottom: 0, height: 240, overflow: "hidden" } : {}),
+      }}
+    >
       <Scope
         name="scope1"
         channels={channels}
