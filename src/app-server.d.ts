@@ -33,7 +33,7 @@ export declare function writeShots(root: string, files: readonly { path: string;
 export declare const PAGE_ROUTE: "/page/";
 
 /** The file `pathname` (`/page/<path>`) names under `root`, or null: never a hidden name (`.paperboat`, `.git`), never
- *  out of `root` (through a link neither), only a file. */
+ *  out of `root` (through a link neither), only a file. Both hold for where a link leads, too. */
 export declare function pageFile(root: string, pathname: string): string | null;
 
 /** Whether the request names this server by its own host (localhost, 127.0.0.1 or [::1], with the port it came in on;
@@ -41,15 +41,24 @@ export declare function pageFile(root: string, pathname: string): string | null;
 export declare function isOwnHost(req: import("node:http").IncomingMessage): boolean;
 
 /** Answer a GET (or HEAD) for `/page/<path>` from `root`, the open folder or hub (none: 404). The file goes with a CSP
- *  `sandbox` without allow-same-origin, so its scripts can't call the app's API as the app. A navigation is first sent
- *  on to `/page/~<key>/<path>`, a key of this run and that folder: only a request with it may read a file by script
- *  (`Access-Control-Allow-Origin: null`, for the page's module scripts, imports and fetches). A request to another
- *  host (isOwnHost) gets 421. */
+ *  `sandbox` without allow-same-origin, so the page is never the app's and can't call its API as the app. A request to
+ *  another host (isOwnHost) gets 421.
+ *
+ *  Unless `scripts` is true the page is only shown: no script runs, no form is sent and nothing is loaded from another
+ *  host; the pictures, styles, fonts, media and pages of the folder show.
+ *
+ *  With `scripts: true` its scripts run and may read the folder, but no hidden file: a navigation is first sent on to
+ *  `/page/~<key>/<path>`, a key of this run and that folder, and only a request with it reads a file by script
+ *  (`Access-Control-Allow-Origin: null`, for the page's module scripts, imports and fetches). */
 export declare function servePage(
   req: import("node:http").IncomingMessage,
   res: import("node:http").ServerResponse,
   root: string | null | undefined,
   pathname: string,
+  options?: {
+    /** The page's scripts run and read the folder: only for a folder the user trusts. Left out, no. */
+    scripts?: boolean;
+  },
 ): void;
 
 /** Where a server relays its pages' `.pbr` requests to the pbr service (pbrClient's default base). */
