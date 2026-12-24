@@ -26,8 +26,6 @@ export type HubButtonProps = {
   recentHubs?: readonly RecentHubItem[];
   /** True while the Hub Manager surface is open; suppresses the peek popover and focus restore peek. */
   managerOpen?: boolean;
-  /** Explicit guard to suppress the hover/focus peek popover. */
-  suppressPeek?: boolean;
   /** Reference time for relative formatting of recent connections. */
   now?: Date;
   /** Invoked when the pill is clicked. */
@@ -49,7 +47,6 @@ export function HubButton({
   missing,
   recentHubs = [],
   managerOpen = false,
-  suppressPeek = false,
   now,
   onClick,
   onSelectRecent,
@@ -72,11 +69,10 @@ export function HubButton({
   prevManagerOpenRef.current = managerOpen;
 
   const model = describeHubButton(hub, missing);
-  const blocked = managerOpen || suppressPeek;
-  const showPeek = peekOpen && !blocked && !suppressed && recentHubs.length > 0;
+  const showPeek = peekOpen && !managerOpen && !suppressed && recentHubs.length > 0;
 
   useEffect(() => {
-    if (blocked) {
+    if (managerOpen) {
       setPeekOpen(false);
       return;
     }
@@ -84,12 +80,12 @@ export function HubButton({
       setSuppressed(true);
       setPeekOpen(false);
     }
-  }, [blocked]);
+  }, [managerOpen]);
 
   useInWindow(peekRef, "title", showPeek);
 
   const handleMouseEnter = () => {
-    if (!blocked && !suppressed && !suppressFocusRef.current && recentHubs.length > 0) setPeekOpen(true);
+    if (!managerOpen && !suppressed && !suppressFocusRef.current && recentHubs.length > 0) setPeekOpen(true);
   };
 
   const handleMouseLeave = () => {
@@ -107,7 +103,7 @@ export function HubButton({
       setPeekOpen(false);
       return;
     }
-    if (!blocked && !suppressed && recentHubs.length > 0) setPeekOpen(true);
+    if (!managerOpen && !suppressed && recentHubs.length > 0) setPeekOpen(true);
   };
 
   const handleBlur = (e: FocusEvent<HTMLSpanElement>) => {
@@ -165,12 +161,18 @@ export function HubButton({
         aria-describedby={showPeek ? `${peekId}-head` : undefined}
         onClick={handlePillClick}
       >
-        <Icon name="hub" size={14} className="pb-hub-pill-icon" />
+        <Icon name="hub" className="pb-hub-pill-icon" />
         {!model.connected ? (
           <span className="pb-hub-pill-connect">connect</span>
         ) : model.kind === "local" ? (
           <>
-            <span className="pb-hub-pill-name">{model.name}</span>
+            {/* its first letters always show, however little room a missing folder's words leave */}
+            <span
+              className="pb-hub-pill-name"
+              style={model.missing ? { minWidth: `${Math.min(5, model.name!.length)}ch` } : undefined}
+            >
+              {model.name}
+            </span>
             <span className="pb-hub-pill-sep" aria-hidden="true">
               ·
             </span>
@@ -179,7 +181,7 @@ export function HubButton({
               <>
                 <span className="pb-hub-pill-divider" aria-hidden="true" />
                 <span className="pb-hub-pill-status is-missing">
-                  <Icon name="warning" size={12} />
+                  <Icon name="warning" />
                   <span>{(hub && hubTrouble(hub)) || MISSING_FOLDER}</span>
                 </span>
               </>
@@ -225,11 +227,10 @@ export function HubButton({
           <ul className="pb-hub-peek-list">
             {recentHubs.map((item) => {
               const place = recentHubPlaceLabel(item);
-              const recency =
-                item.lastConnectedLabel ?? (item.connectedAt !== undefined ? shortWhen(item.connectedAt, { now }) : "");
+              const recency = item.connectedAt === undefined ? "" : shortWhen(item.connectedAt, { now });
               const content = (
                 <>
-                  <Icon name="hub" size={14} className="pb-hub-peek-icon" />
+                  <Icon name="hub" className="pb-hub-peek-icon" />
                   <span className="pb-hub-peek-main">
                     <span className="pb-hub-peek-name">{item.name}</span>
                     <span className="pb-hub-peek-sep" aria-hidden="true">
