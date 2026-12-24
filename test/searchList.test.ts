@@ -11,7 +11,8 @@ const item = (id: string, label: string, more: Partial<SearchItem> = {}): Search
   run,
   ...more,
 });
-const find = (items: SearchItem[], query: string, limit?: number) => findItems(indexItems(items), items, query, limit);
+const find = (items: SearchItem[], query: string, opts?: Parameters<typeof findItems>[3]) =>
+  findItems(indexItems(items), items, query, opts);
 const labels = (items: SearchItem[], query: string) => find(items, query).map((r) => r.it.label);
 const marked = (label: string, at: number[]) => at.map((i) => label[i]).join("");
 
@@ -28,6 +29,22 @@ test("a row that can't run stays where it fits, after those of its rank that can
   const items = [item("a", "Run all"), item("b", "Run", { disabled: true }), item("c", "Run one", { disabled: true })];
   // "Run" is the name typed; "Run one" and "Run all" both start with it, and the one that can run comes first
   assert.deepEqual(labels(items, "run"), ["Run", "Run all", "Run one"]);
+});
+
+test("among rows that fit as well, one made for what is picked comes first", () => {
+  const items = [item("all", "Copy all"), item("block", "Copy block", { on: ["wire", "block"] })];
+  const ids = (kind?: string) => find(items, "copy", { kind }).map((r) => r.it.id);
+  assert.deepEqual(ids(), ["all", "block"]);
+  assert.deepEqual(ids("block"), ["block", "all"]);
+  assert.deepEqual(ids("scope"), ["all", "block"]);
+});
+
+test("among rows that fit as well, the one used most lately comes first; a better match stays before it", () => {
+  const items = [item("run", "Run"), item("all", "Run all"), item("cell", "Run cell")];
+  const ids = (lately: Record<string, number>) =>
+    find(items, "run", { lately: new Map(Object.entries(lately)) }).map((r) => r.it.id);
+  assert.deepEqual(ids({}), ["run", "all", "cell"]);
+  assert.deepEqual(ids({ all: 1, cell: 2 }), ["run", "cell", "all"]);
 });
 
 test("parts with one name stand in their tree's order, however they come", () => {
@@ -57,7 +74,7 @@ test("the letters marked: what was typed, in each word of the label that was fou
 
 test("at most the limit, and the index keeps for the same items made anew", () => {
   const make = (disabled = false) => [item("a", "Gain", { disabled }), item("b", "Gain table"), item("c", "Sum")];
-  assert.equal(find(make(), "gain", 1).length, 1);
+  assert.equal(find(make(), "gain", { limit: 1 }).length, 1);
   assert.equal(itemWords(make()), itemWords(make()));
   assert.notEqual(itemWords(make()), itemWords(make(true)));
   // an index made of the first list serves the second: the rows come out as the second's own items

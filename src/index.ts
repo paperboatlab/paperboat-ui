@@ -130,7 +130,7 @@ export {
   type NotchPlace,
 } from "./runtimes/notchModel.ts";
 export { Search, type SearchItem } from "./commands/Search.tsx";
-export { NOT_INSTALLED } from "./commands/panel.ts";
+export { NOT_INSTALLED, type Picked } from "./commands/panel.ts";
 export { Spinner } from "./icons/Spinner.tsx";
 export { Splash } from "./icons/Splash.tsx";
 export { GLYPH_FRAMES, GLYPH_FALLBACK, GLYPH_FRAME_MS, glyphFrame } from "./glyphs.ts";

@@ -86,6 +86,61 @@ test("the list, the highlighted row and its line of help are told, and moving on
   assert.equal(await isOpen(), false);
 });
 
+test(
+  "with a block picked the search starts with its actions, and typing looks through everything",
+  options,
+  async () => {
+    await open("?picked");
+    const headings = () => page.ev('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
+    assert.deepEqual(await headings(), ["For Gain", "First steps"]);
+    let now = await seen();
+    assert.deepEqual(now.rows.slice(0, 3), ["BypassCtrl Shift Y", "Comment outCtrl /", "Sum"]); // Subsystem can't run now
+    assert.equal(now.told, "BypassCtrl Shift Y");
+    assert.match(now.help, /Lets the signal through.*Edit menu/);
+    assert.equal(now.enter, "Enter run");
+    await type("subsystem");
+    now = await seen();
+    assert.equal(now.selected, "Subsystem"); // typed, it is found and says why
+    assert.match(now.help, /Pick blocks in the same place/);
+    await type("");
+    await press("Enter");
+    assert.equal(await isOpen(), false);
+  },
+);
+
+test(
+  "what is chosen is there the next time, under Lately; a file is not, and nothing else is kept",
+  options,
+  async () => {
+    await open("?used");
+    await page.ev("localStorage.clear()");
+    await open("?used");
+    const choose = async (text: string) => {
+      await type(text);
+      const { selected } = await seen();
+      await press("Enter");
+      assert.equal(await isOpen(), false);
+      await page.ev('document.querySelector("button").click()'); // Search… again
+      await page.until('!!document.querySelector(".search input")');
+      return selected;
+    };
+    const headings = () => page.ev('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
+    assert.deepEqual(await headings(), ["First steps"]);
+    assert.match((await choose("swing up"))!, /Swing up\.md/i);
+    assert.deepEqual(await headings(), ["First steps"]);
+    await choose("toolkits");
+    assert.deepEqual(await headings(), ["Lately", "First steps"]);
+    assert.equal((await seen()).selected, "Toolkits…");
+    for (const text of ["undo", "gain", "scope"]) await choose(text);
+    assert.deepEqual(await headings(), ["Lately"]); // four rows: the first steps are gone
+    assert.deepEqual((await seen()).rows.sort(), ["Gain", "Scope", "Toolkits…", "UndoCtrl Z"]);
+    const stored = await page.ev<string>("JSON.stringify({ ...localStorage })");
+    assert.deepEqual(Object.keys(JSON.parse(stored)), ["pb.search.demo"]);
+    assert.doesNotMatch(stored, /swing/i);
+    await page.ev("localStorage.clear()");
+  },
+);
+
 test("Tab shows the highlighted row's heading alone; Tab or Backspace brings the rest back", options, async () => {
   await open();
   await type("add");
