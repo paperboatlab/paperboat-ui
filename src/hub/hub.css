@@ -144,7 +144,7 @@
   color: var(--text-muted);
 }
 .pb-hub-pill-status.is-missing { flex: 0 1 auto; min-width: 0; }
-.pb-hub-pill-status.is-missing > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pb-hub-pill-status.is-missing > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pb-hub-pill-status.is-missing .pb-icon { flex: none; color: var(--text); }
 .pb-hub-pill-status.is-connecting { color: var(--accent-text); }
 .pb-hub-pill-status.is-unavailable, .pb-hub-pill-status.is-missing { color: var(--danger-text); }

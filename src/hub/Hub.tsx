@@ -276,6 +276,7 @@ function Pick({
   // read once per hub: an inline `list` (a new function each render) mustn't read it again
   const lister = useRef(list);
   lister.current = list;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another hub has another list
   useEffect(() => {
     let live = true;
     setEntries(null);
@@ -344,6 +345,7 @@ function Pick({
         </>
       }
     >
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter anywhere in the picker does what its key says */}
       <div
         className="open-hub"
         onKeyDown={(e) => {
@@ -398,6 +400,7 @@ function Pick({
           )}
         </div>
         <div className="open-body">
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: a double click on a row; Enter does the same */}
           <div className="open-tree" onDoubleClick={done}>
             {failed ? (
               <p className="files-empty bad">
@@ -525,6 +528,7 @@ function Nested({
           }
         }}
       >
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: a pointer's corner of the row; ← and → on it do the same */}
         <span
           className="caret"
           onClick={
@@ -572,7 +576,6 @@ function Nested({
       if (b.dataset.path === next.path) b.focus();
   };
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the rows are buttons; this only carries the arrow keys between them
     <div className="files-tree" role="tree" aria-label="By parent" onKeyDown={go}>
       {!g.parents.length && !g.orphans.length && <p className="files-empty">{empty}</p>}
       {g.parents.map(({ entry, children }) => [
