@@ -1,16 +1,34 @@
 // The Scope's caption menus: ⋯ (fit, the span, tool and draw style, window, grid, log y, what a folded caption hides,
 // and the plot's Export), the trigger (edge, source, level, position, auto or single), and + tap (an output to wire in).
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { describe } from "../../commands/keys.ts";
 import { Select } from "../../controls/Select.tsx";
+import { Popover } from "../../dialogs/Popover.tsx";
 import type { MenuEntry, MenuItem } from "../../menus/Menu.tsx";
 import type { Shown } from "./data.ts";
 import { DRAWS, MODES } from "./traces.ts";
 import type { ScopeChannel, ScopeMode, ScopeSettings, ScopeTool, TapPort, TimeSpanMode } from "./types.ts";
 
-type Pop = { pop: RefObject<HTMLDivElement | null>; below: boolean };
+/** The keys a menu hangs from, whether the keyboard opened it (the focus then goes into it), and what closes it. */
+type Hangs = { keys: RefObject<HTMLElement | null>; byKey: boolean; onClose: () => void };
 
-export type ScopeMoreMenuProps = Pop & {
+/** A menu's box, in the kit's Popover: the panel, tile or canvas the Scope is in doesn't cut it. */
+const Box = ({
+  keys,
+  byKey,
+  onClose,
+  role,
+  label,
+  children,
+}: Hangs & { role: string; label: string; children: ReactNode }) => (
+  <Popover anchor={keys} label={label} align="end" gap={8} bare autoFocus={byKey} onClose={onClose}>
+    <div className="scope-pop" role={role} aria-label={label}>
+      {children}
+    </div>
+  </Popover>
+);
+
+export type ScopeMoreMenuProps = Hangs & {
   settings: ScopeSettings;
   set: (patch: Partial<ScopeSettings>) => void;
   mode: ScopeMode;
@@ -37,8 +55,6 @@ export type ScopeMoreMenuProps = Pop & {
   /** Save results… in their place, when the app keeps the run's results whole. */
   saveResults?: { shortcut?: string; disabled?: boolean; why?: string };
   onSaveResults: () => void;
-  /** An Export item ran: the menu closes. */
-  onExport: () => void;
   onCopyCursors: () => void;
 };
 
@@ -54,7 +70,7 @@ export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
   const { settings, set, mode, tool, compact } = p;
   const draw = settings.draw ?? "line";
   return (
-    <div ref={p.pop} className={`scope-pop${p.below ? " below" : ""}`} role="menu">
+    <Box keys={p.keys} byKey={p.byKey} onClose={p.onClose} role="menu" label="More">
       <button className="opt" disabled={!p.hasChannels} onClick={p.onFit}>
         Fit graph <i>A, double-click</i>
       </button>
@@ -184,7 +200,7 @@ export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
           disabled={!p.hasChannels || e.disabled}
           title={e.disabled ? e.why : undefined}
           onClick={() => {
-            p.onExport();
+            p.onClose();
             e.run();
           }}
         >
@@ -195,11 +211,11 @@ export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
       <button className="opt" onClick={p.onCopyCursors} disabled={!p.cursors}>
         Copy cursor values
       </button>
-    </div>
+    </Box>
   );
 }
 
-export type ScopeTriggerMenuProps = Pop & {
+export type ScopeTriggerMenuProps = Hangs & {
   settings: ScopeSettings;
   set: (patch: Partial<ScopeSettings>) => void;
   channels: readonly ScopeChannel[];
@@ -210,19 +226,10 @@ export type ScopeTriggerMenuProps = Pop & {
   onOff: () => void;
 };
 
-export function ScopeTriggerMenu({
-  pop,
-  below,
-  settings,
-  set,
-  channels,
-  shown,
-  onRearm,
-  onOff,
-}: ScopeTriggerMenuProps) {
+export function ScopeTriggerMenu({ settings, set, channels, shown, onRearm, onOff, ...hangs }: ScopeTriggerMenuProps) {
   const trig = settings.trigger;
   return (
-    <div ref={pop} className={`scope-pop${below ? " below" : ""}`} role="dialog" aria-label="Trigger">
+    <Box {...hangs} role="dialog" label="Trigger">
       <div className="scope-row">
         {(["rising", "falling"] as const).map((edge) => (
           <button
@@ -296,28 +303,22 @@ export function ScopeTriggerMenu({
       <button className="opt" disabled={!trig} onClick={onOff}>
         No trigger
       </button>
-    </div>
+    </Box>
   );
 }
 
-export type ScopeTapMenuProps = Pop & {
+export type ScopeTapMenuProps = Hangs & {
   taps: readonly TapPort[];
   query: string;
   onQuery: (q: string) => void;
   onPick: (id: string) => void;
 };
 
-export function ScopeTapMenu({ pop, below, taps, query, onQuery, onPick }: ScopeTapMenuProps) {
+export function ScopeTapMenu({ taps, query, onQuery, onPick, ...hangs }: ScopeTapMenuProps) {
   const list = taps.filter((t) => t.label.toLowerCase().includes(query.toLowerCase()));
   return (
-    <div ref={pop} className={`scope-pop${below ? " below" : ""}`} role="dialog" aria-label="Tap an output">
-      <input
-        className="well"
-        autoFocus
-        placeholder="/ search outputs"
-        value={query}
-        onChange={(e) => onQuery(e.target.value)}
-      />
+    <Box {...hangs} byKey role="dialog" label="Tap an output">
+      <input className="well" placeholder="/ search outputs" value={query} onChange={(e) => onQuery(e.target.value)} />
       <div className="scope-taps">
         {list.length === 0 && <span className="muted">no outputs</span>}
         {list.slice(0, 40).map((t) => (
@@ -327,6 +328,6 @@ export function ScopeTapMenu({ pop, below, taps, query, onQuery, onPick }: Scope
           </button>
         ))}
       </div>
-    </div>
+    </Box>
   );
 }
