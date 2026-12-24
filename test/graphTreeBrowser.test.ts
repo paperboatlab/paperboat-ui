@@ -147,6 +147,34 @@ test("the tree takes the shape of a view that changes size, with the links as th
   }
 });
 
+test(
+  "no name runs onto the dots beside it, however far the tree is once its dots can be told apart",
+  options,
+  async () => {
+    await open();
+    const { x, y } = await named("Fault detection");
+    for (const zoom of [0.36, 0.42, 0.48, 0.55]) {
+      await wheel(x, y, -1e5); // to the nearest, 4
+      await wheel(x, y, Math.log(4 / zoom) / 0.0015);
+      const all = await names(),
+        dots = await b.ev<{ x: number; y: number; r: number }[]>("tree.dots");
+      assert.ok(all.length > 5 && dots.length > 5, `zoom ${zoom}: ${all.length} names, ${dots.length} dots`);
+      const over = all.filter((n) =>
+        dots.some((d) => d.x + d.r > n.x && d.x - d.r < n.x + n.width && Math.abs(d.y - n.y) < n.size * 0.4 + d.r),
+      );
+      assert.deepEqual(
+        over.map((n) => n.text),
+        [],
+        `zoom ${zoom}`,
+      );
+      // the names don't come and go: runs with files beside them are named at every zoom, with their number
+      const runs = all.filter((n) => /^Run \d+$/.test(n.text)).length;
+      assert.ok(runs > 1, `zoom ${zoom}: ${runs} runs are named`);
+      b.save("GRAPH_SHOTS", `tree-zoom-${zoom}`, await b.shot());
+    }
+  },
+);
+
 const lab = furutaLab();
 /** The names of the files linked to the one of that name (one only has it), whichever way. */
 const linkedTo = (label: string) => {
