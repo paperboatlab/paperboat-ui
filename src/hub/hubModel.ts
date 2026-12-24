@@ -181,10 +181,14 @@ const ext = (name: string) => (name.includes(".") ? name.slice(name.lastIndexOf(
 /** Whether an app opens this file (`types` are extensions without the dot). */
 export const opens = (name: string, types: readonly string[]) => types.includes(ext(name));
 
-/** The file name Save as writes: the name typed, with the app's first type unless it has one of its types. */
-export function saveName(name: string, types: readonly string[]) {
+/** The file name Save as writes: the name typed, with the app's first type unless it has one of its types. That one is
+ *  written as the app writes it (`new.PSF` is new.psf: an app's server may take no other spelling, simplicial#609), but a
+ *  file that is `there` already keeps its name, as saving replaces it. */
+export function saveName(name: string, types: readonly string[], there: (name: string) => boolean = () => false) {
   const n = name.trim();
-  return n === "" ? "" : opens(n, types) ? n : `${n}.${types[0]}`;
+  if (n === "") return "";
+  if (!opens(n, types)) return `${n}.${types[0]}`;
+  return there(n) ? n : n.slice(0, n.lastIndexOf(".") + 1) + ext(n);
 }
 
 /**

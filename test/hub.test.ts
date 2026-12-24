@@ -101,6 +101,15 @@ test("Save as adds the app's type unless the name has one of its types", () => {
   assert.equal(saveName("  ", ["psf"]), "");
 });
 
+test("Save as spells the type as the app does, but a file that is there keeps its name (simplicial#609)", () => {
+  assert.equal(saveName("new.PSF", ["psf", "pst"]), "new.psf");
+  assert.equal(saveName("Cart.V2.Pst", ["psf", "pst"]), "Cart.V2.pst");
+  assert.equal(
+    saveName("old.PSF", ["psf"], (n) => n === "old.PSF"),
+    "old.PSF",
+  );
+});
+
 test("By station: each station with its flows under it, the lost ones last", () => {
   const F = (path: string, parent?: string | null, warn?: string): FileEntry => ({ ...E(path), parent, warn });
   const entries = [
