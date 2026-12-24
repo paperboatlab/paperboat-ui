@@ -120,13 +120,42 @@ type HeldKey = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "alt
  * without, they are dropped (what they were for didn't come). After `ms` they are dropped and the hold ends by itself,
  * so a hold the app forgets doesn't take the keyboard. Call it in the key's own handler (Enter on a name): that key
  * isn't held.
+ *
+ * An input method can't be stopped, nor held key by key: it writes where the focus is. So the focus waits in a field of
+ * the hold's own, and what is written there is held in its turn. An app that gives something the focus releases in the
+ * same task, as what gets it earlier has it again only at the release.
  */
 export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean) => void {
-  const keys: HeldKey[] = [];
+  const held: (HeldKey | string)[] = [];
+  const own = document.createElement("textarea");
+  own.tabIndex = -1;
+  // in sight, as an input method shows its words beside it; on a phone, large enough not to be zoomed to
+  own.style.cssText =
+    "position:fixed;top:40%;left:50%;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px";
+  let done = false,
+    back: (() => void) | undefined;
+  const takeFocus = () => {
+    const at = document.activeElement;
+    if (done || at === own || at?.closest("[role=dialog]")) return; // a dialog closing gives it back first
+    back = focusOf(at);
+    document.body.append(own);
+    own.focus({ preventScroll: true });
+  };
+  const later = (e?: Event) => e?.target !== own && setTimeout(takeFocus);
+  /** What an input method, or a list of emoji, has written until now. */
+  const written = () => {
+    if (own.value) held.push(own.value);
+    own.value = "";
+  };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (MODIFIERS.has(e.key) || e.isComposing) return;
+    if (MODIFIERS.has(e.key)) return;
+    if (e.isComposing || e.keyCode === 229) {
+      takeFocus();
+      return e.stopImmediatePropagation();
+    }
     stop(e);
-    keys.push({
+    written();
+    held.push({
       key: e.key,
       code: e.code,
       ctrlKey: e.ctrlKey,
@@ -135,11 +164,18 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
       shiftKey: e.shiftKey,
     });
   };
-  const onInput = (e: Event) => stop(e); // nothing typed reaches a field meanwhile (a key the browser types itself)
+  // nothing typed reaches another field meanwhile (a key the browser types itself, words without a key)
+  const onInput = (e: Event) => {
+    if (e.target === own) return e.stopImmediatePropagation();
+    stop(e);
+    const { data } = e as InputEvent;
+    if (data) held.push(data);
+  };
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keypress", onInput, true);
   window.addEventListener("beforeinput", onInput, true);
-  let done = false;
+  window.addEventListener("focusin", later, true);
+  later();
   const release = (replay = true) => {
     if (done) return;
     done = true;
@@ -147,10 +183,33 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
     window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keypress", onInput, true);
     window.removeEventListener("beforeinput", onInput, true);
-    if (replay) for (const k of keys) press(k);
+    window.removeEventListener("focusin", later, true);
+    if (document.activeElement === own) back?.();
+    written();
+    own.remove();
+    if (replay) for (const k of held) typeof k === "string" ? give(k) : press(k);
   };
   const timer = setTimeout(() => release(false), ms);
   return release;
+}
+
+/** Gives `el` the focus it has now again, the caret where it is. */
+function focusOf(el: Element | null) {
+  const selection = document.getSelection(),
+    range = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  return () => {
+    if (!(el instanceof HTMLElement) || !el.isConnected) return;
+    el.focus({ preventScroll: true });
+    if (!range || !el.isContentEditable) return;
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
+}
+
+/** Held words, typed into what has the focus now. */
+function give(text: string) {
+  const el = document.activeElement as HTMLElement | null;
+  if (el && el !== document.body) typeInto(el, text);
 }
 
 /** A held key, given to what has the focus now: a character typed into it, any other key pressed on it (an editor's
