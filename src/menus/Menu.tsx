@@ -40,9 +40,9 @@ export type MenuEntry =
   /** A group's name over its items, in mono caps (the owning app's group in a file or tab menu). */
   | { group: string };
 
-/** ↑/↓ among the enabled items of the menu the focus is in (not its submenu's). */
+/** ↑/↓ among the enabled items of the menu the focus is in (not its submenu's), Home and End to its first and last. */
 export function menuArrows(e: KeyboardEvent<HTMLElement>) {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
   const here =
     (document.activeElement as HTMLElement | null)?.closest(".menu") ?? e.currentTarget.querySelector(".menu");
   if (!here) return;
@@ -51,7 +51,9 @@ export function menuArrows(e: KeyboardEvent<HTMLElement>) {
     (i) => i.closest(".menu") === here,
   );
   const i = items.indexOf(document.activeElement as HTMLElement);
-  items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  const to =
+    e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : i + (e.key === "ArrowDown" ? 1 : -1) + items.length;
+  items[to % items.length]?.focus();
 }
 
 /** The right-hand side of an item: its key, else its meta, else why it is unavailable. */

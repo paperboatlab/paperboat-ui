@@ -276,6 +276,19 @@ test("Alt or F10 opens the Menu key; Alt in a chord opens nothing", options, asy
     "Menu",
     "the focus back on the Menu key",
   );
+  // Home and End, in the folded key's menu and in one of the bar's menus inside it
+  await key("Alt");
+  await key("End");
+  assert.equal(await ev("document.activeElement?.textContent"), "Help", "End: the last menu");
+  await key("Home");
+  assert.equal(await ev("document.activeElement?.textContent"), "File", "Home: the first");
+  await key("ArrowRight");
+  await key("End");
+  assert.equal(await ev("document.activeElement?.textContent"), "SaveCtrl S", "End in File: its last item");
+  await key("Home");
+  assert.equal(await ev("document.activeElement?.textContent"), "New noteCtrl N", "Home in File: its first");
+  await key("Escape");
+  assert.equal(await menu(), null, "Esc closes it");
   // Alt as part of a chord opens nothing
   await keyDown("Alt");
   await key("x");
