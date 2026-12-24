@@ -534,6 +534,62 @@ test(
   },
 );
 
+test("at 480 px the tools stay off the foot, and the picture and the list have room", options, async () => {
+  // as the image editor is opened, and in the screenshot window's dialog
+  for (const query of ["", "?shot"])
+    for (const height of [700, 681, 680, 400]) {
+      const at = `480 × ${height} px${query}`;
+      await page.resize(480, height);
+      await open(query);
+      // the tool's own row is one to three rows high: each key can be pressed, scrolled to if need be, and the foot's too
+      for (const t of ["Select", "Pen", "Crop"]) {
+        await tool(t);
+        const covered = await page.ev<string[]>(`(() => {
+          const free = (b) => { const r = b.getBoundingClientRect();
+            return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+          const editor = document.querySelector(".shot-editor");
+          const foot = [...document.querySelectorAll(".pb-imgedit-foot button")].filter((b) => !free(b));
+          const keys = [...document.querySelectorAll(".shot-main button")].filter((b) => {
+            const r = b.getBoundingClientRect(), box = editor.getBoundingClientRect();
+            if (r.bottom > box.bottom) editor.scrollTop += r.bottom - box.bottom;
+            return !free(b);
+          });
+          editor.scrollTop = 0;
+          return [...foot, ...keys].map((b) => b.textContent || b.getAttribute("aria-label"));
+        })()`);
+        assert.deepEqual(covered, [], `${at}, ${t}: every key can be pressed`);
+      }
+      // the picture is whole on its stage, large enough to draw on; a mark lands where the pointer is, scrolled or not
+      await tool("Number");
+      await page.ev('document.querySelector(".shot-stage").scrollIntoView({ block: "end" })');
+      const room = await page.ev<{ stage: number[]; picture: number[] }>(`(() => {
+        const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.right, r.bottom]; };
+        return { stage: box(".shot-stage"), picture: box(".shot-frame") };
+      })()`);
+      const [x, y, right, bottom] = room.picture;
+      assert.ok(x >= room.stage[0] && y >= room.stage[1], `${at}: the picture is whole (${JSON.stringify(room)})`);
+      assert.ok(right <= room.stage[2] && bottom <= room.stage[3], `${at}: the picture is whole`);
+      assert.ok(right - x >= 220 && bottom - y >= 150, `${at}: it is ${right - x} by ${bottom - y} px`);
+      for (const p of [0.2, 0.35, 0.5, 0.65, 0.8]) await draw([[p, 0.5]]);
+      const list = await page.ev<{ rows: string[]; last: boolean; own: boolean }>(`(() => {
+        const list = document.querySelector(".shot-marks"), rows = [...list.querySelectorAll(".item-row")];
+        const last = rows.at(-1); last.scrollIntoView({ block: "nearest" });
+        const r = last.getBoundingClientRect();
+        return { rows: rows.map((e) => e.textContent), own: list.scrollHeight > list.clientHeight + 1,
+          last: last.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) };
+      })()`);
+      assert.equal(list.rows.length, 5, `${at}: five marks`);
+      assert.ok(
+        /at 1[45]\d\d, (9[89]\d|10[01]\d)/.test(list.rows[2]),
+        `${at}: the third in the middle (${list.rows[2]})`,
+      );
+      assert.ok(list.last, `${at}: the list's last row can be reached`);
+      // too low for both: the body scrolls as one, not the list in a box of its own
+      if (height <= 680) assert.equal(list.own, false, `${at}: the list has its full height`);
+      if (!query) await snap(`narrow-480x${height}`);
+    }
+});
+
 test("closing with unsaved marks asks first, whichever way out; with none it closes at once", options, async () => {
   const closed = () => page.ev<boolean>("!!window.cancelled");
   const asked = () => page.ev<boolean>(`!!document.querySelector('[aria-label="Discard the changes?"]')`);
