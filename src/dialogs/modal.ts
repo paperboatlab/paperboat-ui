@@ -1,9 +1,11 @@
 // What a modal dialog needs besides its scrim (paperboat-ui#387, found in Simplicial's Save results): Tab goes round
 // inside the topmost dialog instead of out to the page; the app's shortcuts (`useShortcuts`) and the browser's reload
 // (Ctrl R, Cmd R, F5) are off while one is open. Dialog registers its scrim with `useModal`, the command search its box;
-// the rest asks `dialogOpen()`.
+// the rest asks `dialogOpen()`. The toasts stand over a dialog and are part of it meanwhile: Tab goes on to their keys
+// after its own, and a screen reader, which reads nothing outside a modal dialog, finds them in it.
 import { useLayoutEffect, type RefObject } from "react";
 import { commandKey } from "../commands/keys.ts";
+import { commandsHeld } from "../menus/holdKeys.ts";
 
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -35,15 +37,36 @@ export function tabbables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(TABBABLE)].filter((el) => shown(el, root));
 }
 
-/** Where Tab (or Shift Tab, `back`) must go from `at` among `list` to stay inside: the first or last at an end, or
- *  from something not in the list; `undefined` when the browser's own step stays inside. */
-export function tabTarget<T>(list: readonly T[], at: unknown, back: boolean): T | undefined {
-  if (!list.length) return undefined;
-  const i = list.indexOf(at as T);
-  if (i < 0) return back ? list[list.length - 1] : list[0];
-  if (!back && i === list.length - 1) return list[0];
-  if (back && i === 0) return list[list.length - 1];
-  return undefined;
+/** Where Tab (or Shift Tab, `back`) must go from `at` among `list`, then `after` (elsewhere in the page), to stay
+ *  inside: the first or last at an end, or from something in neither; the other list's end from one to the other;
+ *  `undefined` when the browser's own step stays inside. */
+export function tabTarget<T>(list: readonly T[], at: unknown, back: boolean, after: readonly T[] = []): T | undefined {
+  const all = [...list, ...after];
+  const i = all.indexOf(at as T),
+    last = all.length - 1;
+  if (i < 0) return all[back ? last : 0];
+  if (i === (back ? 0 : last)) return all[back ? last : 0];
+  const next = back ? i - 1 : i + 1;
+  return i < list.length === next < list.length ? undefined : all[next];
+}
+
+/** The page's toasts (`setToasts`): their box, whether or not it holds any now. */
+let toasts: HTMLElement | null = null;
+/** The toasts' keys Tab reaches from the topmost dialog. In a window that can't carry on (holdWindow) only their ×;
+ *  none from the search, which lies over them and has a Tab of its own. */
+const toastKeys = (): HTMLElement[] =>
+  !toasts || searchOpen() ? [] : tabbables(toasts).filter((el) => !commandsHeld() || el.classList.contains("remove"));
+/** The toasts belong to the topmost dialog, for a screen reader. */
+const ownToasts = () =>
+  open.forEach((el, i) => {
+    const box = el.matches("[aria-modal]") ? el : el.querySelector("[aria-modal]");
+    if (toasts && i === open.length - 1 && !searchOpen()) box?.setAttribute("aria-owns", toasts.id);
+    else box?.removeAttribute("aria-owns");
+  });
+/** Toasts.tsx says which box is the toasts' as it is mounted, and null as it goes. */
+export function setToasts(el: HTMLElement | null) {
+  toasts = el;
+  ownToasts();
 }
 
 /** Ctrl R, Cmd R and F5: the browser's reload. */
@@ -58,7 +81,7 @@ const onKey = (e: KeyboardEvent) => {
   const at = (scrim.getRootNode() as Document | ShadowRoot).activeElement; // a lightbox may be in a shadow root
   // a menu or list floating over the dialog (a portal) takes its own Tab
   if (at && !scrim.contains(at) && at.closest("[data-own-keys]")) return;
-  const to = tabTarget(tabbables(scrim), at, e.shiftKey);
+  const to = tabTarget(tabbables(scrim), at, e.shiftKey, toastKeys());
   if (!to) return;
   e.preventDefault();
   to.focus();
@@ -74,10 +97,12 @@ export function useModal(scrim: RefObject<HTMLElement | null>) {
     const inner = open.filter((o) => el.contains(o));
     for (const o of inner) open.splice(open.indexOf(o), 1);
     open.push(el, ...inner);
+    ownToasts();
     if (open.length === 1) document.addEventListener("keydown", onKey, true);
     return () => {
       const i = open.indexOf(el);
       if (i >= 0) open.splice(i, 1);
+      ownToasts();
       if (!open.length) document.removeEventListener("keydown", onKey, true);
     };
   }, [scrim]);

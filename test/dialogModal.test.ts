@@ -161,6 +161,14 @@ test("tabTarget: the ends wrap, the middle is the browser's", () => {
   assert.equal(tabTarget(["a", "b", "c"], "x", false), "a");
   assert.equal(tabTarget(["a", "b", "c"], "x", true), "c");
   assert.equal(tabTarget([], "x", false), undefined);
+  // the toasts' keys come after the dialog's own, wherever they stand in the page
+  const toasts = ["t", "u"];
+  assert.equal(tabTarget(["a", "b"], "a", false, toasts), undefined);
+  assert.equal(tabTarget(["a", "b"], "b", false, toasts), "t");
+  assert.equal(tabTarget(["a", "b"], "t", false, toasts), undefined);
+  assert.equal(tabTarget(["a", "b"], "u", false, toasts), "a");
+  assert.equal(tabTarget(["a", "b"], "t", true, toasts), "b");
+  assert.equal(tabTarget(["a", "b"], "a", true, toasts), "u");
 });
 
 test("a Dialog whose only action before Cancel is red opens on Cancel, not on the red key or the ×", async () => {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Tabs } from "../controls/controls.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useGivesWay } from "../dialogs/giveWay.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
@@ -123,6 +124,7 @@ export function ConsoleWindow({
   const help = useHelpId(); // a HelpScope around it gives its help id (F1)
   useFocusBack();
   useDismiss(root, onClose, { triggerRef });
+  useGivesWay(root);
   const [own, setOwn] = useState(tabs?.[0]?.value);
   const all: ConsoleWindowTab[] = tabs ?? [
     {

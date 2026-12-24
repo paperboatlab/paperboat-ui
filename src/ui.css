@@ -559,7 +559,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .toast {
   display: flex; gap: 12px; align-items: center; background: var(--surface-raised); border: 1px solid var(--line);
   border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-1); animation: pb-toast-in var(--glide);
-}
+  box-sizing: border-box; max-height: calc(40vh / var(--page-zoom, 1));
+} /* long words scroll in it (room for a key's focus ring at the edges), so its × and what is beside it stay in reach */
 /* leaving: fade on --motion, then the slot closes up on --glide so the stack slides down */
 /* one that leaves fades on --motion, then those above slide down on --glide (a transform Toasts.tsx sets) */
 .toast-slot { margin-top: var(--toast-gap); }
@@ -567,7 +568,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .toast-slot.out { pointer-events: none; }
 .toast-slot.out .toast { opacity: 0; transition: opacity var(--motion); }
 @keyframes pb-toast-in { from { opacity: 0; transform: translateY(var(--toast-rise)); } }
-.toast > div { flex: 1; min-width: 0; }
+.toast > div { flex: 1; min-width: 0; max-height: 100%; overflow: auto; margin: -4px; padding: 4px; }
 .toast b { display: block; font-weight: 600; font-size: var(--size-sm); overflow-wrap: anywhere; }
 /* a long path or URL wraps, and a line break in the words is kept, here and in the bell's list (paperboat-ui#427) */
 .toast small {

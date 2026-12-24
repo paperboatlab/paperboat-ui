@@ -3,6 +3,7 @@
 // dialog's: the file, what it is, Open in its app, ×.
 import { useLayoutEffect, useState, type RefObject } from "react";
 import { DialogHead } from "../dialogs/Dialog.tsx";
+import { useGivesWay } from "../dialogs/giveWay.ts";
 import type { EditorSettings } from "../editor/Editor.tsx";
 import { FileIcon } from "../icons/FileIcon.tsx";
 import { pageZoom } from "../theme/scale.ts";
@@ -89,6 +90,7 @@ export function FilePreview({
   boxRef: RefObject<HTMLElement | null>;
 }) {
   const at = usePlace();
+  useGivesWay(boxRef);
   const { path, app, words } = file;
   const name = path.split(/[\\/]/).pop()!;
   const kind = `${kindWords(path)}, read only`;
