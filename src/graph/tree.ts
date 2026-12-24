@@ -400,14 +400,24 @@ export function placeTree(tree: Tree, room: TreeRoom): TreePlace {
     for (let i = linked.length; i-- > 0; ) build(linked[i]);
     width = main ? of(main).width : 0;
     height = main ? of(main).height : 0;
+    // what comes after keeps clear of the root's name and leaves room for its own words, as large as they are written
+    const apart = main ? Math.max(SIDE, 22 / zoom) : 0;
+    if (main && tree.nodes.length > main.size) {
+      width = Math.max(width, of(main).head / zoom);
+      height = Math.max(height, ROW / zoom);
+    }
     if (others.length) {
       // the other trees go under the first or beside it, whichever keeps the picture nearer to the view's shape
       const tall = (n: TreeNode) => of(n).height + ROW,
         wide = (g: TreeNode[]) => span(g).width,
-        under = columnsOf(others, tall, wide, { shape, width, top: height + SIDE }),
-        beside = columnsOf(others, tall, wide, { shape, height, left: width + 50 }),
+        under = columnsOf(others, tall, wide, { shape, width, top: height + apart }),
+        beside = columnsOf(others, tall, wide, { shape, height, left: width + apart }),
         best = beside.cost < under.cost ? beside : under;
-      after = { left: best === under ? 0 : width + 50, top: best === under ? height + SIDE : 0, columns: best.columns };
+      after = {
+        left: best === under ? 0 : width + apart,
+        top: best === under ? height + apart : 0,
+        columns: best.columns,
+      };
       ({ width, height } = best);
     }
     if (tree.lone.length) {
@@ -416,13 +426,13 @@ export function placeTree(tree: Tree, room: TreeRoom): TreePlace {
         across = Math.max(Math.floor(width / cell), Math.round(Math.sqrt((many * ROW * shape) / cell)), 1);
       grid = side
         ? {
-            left: width + 50,
-            top: of(main).top || ROW,
+            left: width + apart,
+            top: Math.max(of(main).top, apart),
             rows: Math.max(8, Math.min(many, Math.floor((height * 0.9) / ROW))),
           }
         : {
             left: main ? Math.min(width * 0.1, 100 / zoom) : 0,
-            top: main ? height + SIDE : ROW,
+            top: height + Math.max(ROW, apart),
             rows: Math.ceil(many / across),
           };
       width = Math.max(width, grid.left + Math.ceil(many / grid.rows) * cell);

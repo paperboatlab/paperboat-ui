@@ -85,6 +85,31 @@ test("files not linked to the root are trees of their own, and one without any l
   assert.equal(new Set(t.nodes.map((n) => `${n.x} ${n.y}`)).size, t.nodes.length, "each file has its own place");
 });
 
+test("a root linked to nothing keeps its name clear of the hub beside it, and Not linked has its own room", () => {
+  const { nodes, links } = furutaLab(),
+    ids = nodes.map((n) => n.id),
+    room = { ...ROOM, width: 1100, height: 620 },
+    whole = (t: Tree) => {
+      const { box, lone } = placeTree(t, room);
+      return { zoom: Math.min(1100 / box.width, 620 / box.height), lone: lone! };
+    };
+  const alone = treeOf(ids, links, ids.at(-1)),
+    [root, next] = alone.roots,
+    { zoom } = whole(alone);
+  assert.equal(next.size, nodes.length - alone.lone.length - 1, "the hub is the next tree");
+  const right = (next.x - next.r - root.x) * zoom,
+    down = (next.y - root.y) * zoom;
+  assert.ok(right > 90 || down > 14, `the hub starts ${right.toFixed(0)} px to the right, ${down.toFixed(0)} px down`);
+
+  // seen from a project the picture is wide, and the files that aren't linked stand under it
+  const wide = treeOf(ids, links, nodes.find((n) => n.label === "Pendulums")!.id),
+    { lone, zoom: k } = whole(wide),
+    lowest = Math.max(
+      ...wide.nodes.filter((n) => n.level >= 0 && n.x > lone.x && n.x < lone.x + 90 / k).map((n) => n.y),
+    );
+  assert.ok((lone.y - lowest) * k > 8, `the words stand ${((lone.y - lowest) * k).toFixed(0)} px under the last file`);
+});
+
 test("with no root, or one that isn't there, the tree starts at the file whose links lead to the most files", () => {
   // `list` has more links, `start` leads to more files
   const l = links("list>a b c d", "start>area", "area>list e", "e>f g");
