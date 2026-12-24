@@ -241,7 +241,14 @@ export function OpenFile(
  * replace it; the old file stays in the hub's history.
  * ponytail: no New folder here yet; the app's file tree makes folders.
  */
-export function SaveFile(props: PickProps & { name: string; onSave: (path: string) => void }) {
+export function SaveFile(
+  props: PickProps & {
+    name: string;
+    /** The folder it opens in, from the hub's top ("flows/2026"). Left out, or no longer in the hub: the top. */
+    folder?: string;
+    onSave: (path: string) => void;
+  },
+) {
   return <Pick {...props} mode="save" />;
 }
 
@@ -260,6 +267,7 @@ function Pick({
   byParent?: { label: string; orphans: string };
   onOpen?: (path: string) => void;
   name?: string;
+  folder?: string;
   onSave?: (path: string) => void;
 }) {
   const save = mode === "save";
@@ -270,7 +278,8 @@ function Pick({
   const [view, setView] = useState<"parent" | "folders">(nest ? "parent" : "folders");
   const [find, setFind] = useState("");
   const [sel, setSel] = useState<FileEntry | null>(null);
-  const [folder, setFolder] = useState("");
+  const first = rest.folder ?? "";
+  const [folder, setFolder] = useState(first);
   const [name, setName] = useState(rest.name ?? "");
 
   // read once per hub: an inline `list` (a new function each render) mustn't read it again
@@ -281,9 +290,17 @@ function Pick({
     setEntries(null);
     setFailed("");
     setSel(null);
-    setFolder("");
+    setFolder(first);
     lister.current().then(
-      (e) => live && setEntries(e),
+      (e) => {
+        if (!live) return;
+        setEntries(e);
+        if (!first) return;
+        const has = (path: string) => e.find((f) => f.path === path);
+        if (has(first)?.kind !== "folder") return setFolder("");
+        // a file of the offered name in it is the one saving replaces: shown as if it was picked
+        setSel(has(`${first}/${saveName(rest.name ?? "", types, (n) => !!has(`${first}/${n}`))}`) ?? null);
+      },
       (err: unknown) => live && setFailed(String((err as Error)?.message ?? err)),
     );
     return () => {
@@ -424,7 +441,7 @@ function Pick({
                     ? pickable(entries, types, true).filter((e) => e.kind === "folder" || opens(e.name, types))
                     : rows
                 }
-                active={sel?.path}
+                active={sel?.path ?? (first && folder === first ? first : undefined)}
                 rootName={hub.name}
                 ariaLabel={`Files in ${hub.name}`}
                 menu={() => []}
