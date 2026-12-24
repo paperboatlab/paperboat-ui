@@ -3,7 +3,7 @@
 // Julix shows Julia (juliaup, the workspace project, General), Simplicial its toolkits,
 // Articula the Modelica libraries. The app owns loading and the actions; this owns layout,
 // the switch between the two, its words, search and the detail card.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Select } from "../controls/Select.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -109,6 +109,8 @@ export type PackagePanelProps = {
   registry: PackageRegistry;
   /** One operation at a time: what is running, in words ("adding Plots"); "" when idle. */
   busy: string;
+  /** Why the last operation failed. After a package's add, remove or update it is about that package and stands on its
+   *  card or row; any other is the panel's own, at its foot. An app clears it as the next operation starts. */
   error?: string;
   /** The last command's output tail. */
   output?: string;
@@ -141,7 +143,8 @@ const fromWords = (from: NonNullable<InstalledPackage["from"]>) =>
 
 /** One package's card, in the registry (a package to add) and under the environment (an installed one): its name and a
  *  tag, what it is, its facts, versions and repository, then its keys. `wait`: what is being read (the spinner stands
- *  in place of the description); `quiet`: a line in the description's place when there is nothing more to say. */
+ *  in place of the description); `quiet`: a line in the description's place when there is nothing more to say;
+ *  `error`: why it couldn't be added. */
 function PackageCard({
   detail,
   from,
@@ -149,6 +152,7 @@ function PackageCard({
   versions = true,
   wait,
   quiet,
+  error,
   onClose,
   children,
 }: {
@@ -159,6 +163,7 @@ function PackageCard({
   versions?: boolean;
   wait?: string;
   quiet?: string;
+  error?: string;
   onClose: () => void;
   children?: ReactNode;
 }) {
@@ -199,6 +204,7 @@ function PackageCard({
         </a>
       )}
       {children && <div className="pk-actions">{children}</div>}
+      {error && <div className="pk-error">{error}</div>}
     </div>
   );
 }
@@ -317,6 +323,27 @@ export function PackagePanel({
     }
   }, [look, chosen]);
 
+  // An `error` after a package's add, remove or update is about that package: it stands on its card or row, in the view
+  // it was asked in, and nowhere else (paperboat-ui#600). One that comes while neither shows (`away`) stands at the foot
+  // with the package's name, until the search, the view or the open card changes.
+  const about = useRef<{ name: string; view: View } | null>(null);
+  const [refusal, setRefusal] = useState<{ name: string; view: View; away: boolean } | null>(null);
+  const ask = (name: string, run: () => void) => {
+    about.current = { name, view };
+    run();
+  };
+  const refused = (name: string) => (refusal?.name === name && refusal.view === view ? error : undefined);
+  useLayoutEffect(() => {
+    const of = error ? about.current : null;
+    if (error) about.current = null; // the next one is the next operation's
+    const there = view === "installed" ? environment?.packages : detail ? [detail] : shown;
+    setRefusal(of && { ...of, away: of.view !== view || !there?.some((p) => p.name === of.name) });
+  }, [error]); // eslint-disable-line react-hooks/exhaustive-deps -- where the person is as it comes
+  useEffect(() => {
+    if (!busy && !error) about.current = null; // done, with nothing to say
+  }, [busy, error]);
+  useEffect(() => setRefusal((r) => (r?.away ? { ...r, away: false } : r)), [view, text, detail?.name]);
+
   return (
     <div className="pk">
       {runtime && (
@@ -410,48 +437,50 @@ export function PackagePanel({
             )}
             <div className="pk-list">
               {environment.packages.map((p) => (
-                <div
-                  className={`pk-pkg${p.update && environment.update ? " has-update" : ""}${look?.name === p.name ? " picked" : ""}`}
-                  key={p.name}
-                >
-                  {environment.info ? (
-                    <button
-                      className="pk-name"
-                      type="button"
-                      aria-pressed={look?.name === p.name}
-                      title={`About ${p.name}`}
-                      onClick={() => choose(p)}
-                    >
+                <Fragment key={p.name}>
+                  <div
+                    className={`pk-pkg${p.update && environment.update ? " has-update" : ""}${look?.name === p.name ? " picked" : ""}`}
+                  >
+                    {environment.info ? (
+                      <button
+                        className="pk-name"
+                        type="button"
+                        aria-pressed={look?.name === p.name}
+                        title={`About ${p.name}`}
+                        onClick={() => choose(p)}
+                      >
+                        <span className="nm">{p.name}</span>
+                      </button>
+                    ) : (
                       <span className="nm">{p.name}</span>
-                    </button>
-                  ) : (
-                    <span className="nm">{p.name}</span>
-                  )}
-                  <span className="ver">
-                    {p.status ?? p.version ?? "—"}
-                    {!p.status && p.update && <span className="upd has"> → {p.update}</span>}
-                  </span>
-                  {p.update && environment.update && !p.status && (
-                    <button
-                      type="button"
-                      className="key sm"
-                      disabled={Boolean(busy)}
-                      title={`Update ${p.name} to ${p.update}`}
-                      onClick={() => environment.update!(p.name, p.update!)}
-                    >
-                      Update
-                    </button>
-                  )}
-                  {environment.remove ? (
-                    <Remove
-                      label={p.keep ?? `Remove ${p.name}`}
-                      disabled={Boolean(busy) || Boolean(p.keep)}
-                      onClick={() => environment.remove!(p.name)}
-                    />
-                  ) : (
-                    <span />
-                  )}
-                </div>
+                    )}
+                    <span className="ver">
+                      {p.status ?? p.version ?? "—"}
+                      {!p.status && p.update && <span className="upd has"> → {p.update}</span>}
+                    </span>
+                    {p.update && environment.update && !p.status && (
+                      <button
+                        type="button"
+                        className="key sm"
+                        disabled={Boolean(busy)}
+                        title={`Update ${p.name} to ${p.update}`}
+                        onClick={() => ask(p.name, () => environment.update!(p.name, p.update!))}
+                      >
+                        Update
+                      </button>
+                    )}
+                    {environment.remove ? (
+                      <Remove
+                        label={p.keep ?? `Remove ${p.name}`}
+                        disabled={Boolean(busy) || Boolean(p.keep)}
+                        onClick={() => ask(p.name, () => environment.remove!(p.name))}
+                      />
+                    ) : (
+                      <span />
+                    )}
+                  </div>
+                  {refused(p.name) && <div className="pk-error">{error}</div>}
+                </Fragment>
               ))}
               {environment.packages.length === 0 && (
                 <p className="hint">{environment.empty ?? `No ${many(noun)} yet.`}</p>
@@ -524,6 +553,7 @@ export function PackagePanel({
               from={registry.from ? { name: registry.from, source: registry.source } : undefined}
               tag={detail.latest || "—"}
               versions={!registry.pickVersion}
+              error={refused(detail.name)}
               onClose={() => setDetail(null)}
             >
               {registry.pickVersion && detail.versions && detail.versions.length > 0 && (
@@ -543,7 +573,9 @@ export function PackagePanel({
                   className="key sm"
                   type="button"
                   disabled={Boolean(busy)}
-                  onClick={() => registry.add(detail.name, registry.pickVersion ? version : undefined)}
+                  onClick={() =>
+                    ask(detail.name, () => registry.add(detail.name, registry.pickVersion ? version : undefined))
+                  }
                 >
                   {installed.has(detail.name) ? `Switch to ${version}` : `Add ${detail.name}`}
                 </button>
@@ -555,25 +587,30 @@ export function PackagePanel({
             <div className="pk-results">
               {heading && <div className="pk-heading">{heading}</div>}
               {shown.map((item) => (
-                <div className="pk-row" key={item.name}>
-                  <button className="pk-name" type="button" onClick={() => open(item)}>
-                    <span className="nm">{item.name}</span>
-                    {(item.note ?? item.description) && <span className="note">{item.note ?? item.description}</span>}
-                  </button>
-                  {item.latest ? <span className="tag pk-latest">{item.latest}</span> : <span />}
-                  {installed.has(item.name) ? (
-                    <span className="tag pk-installed">added</span>
-                  ) : (
-                    <button
-                      className="key sm"
-                      type="button"
-                      disabled={Boolean(busy)}
-                      onClick={() => (registry.pickVersion ? open(item) : registry.add(item.name))}
-                    >
-                      Add
+                <Fragment key={item.name}>
+                  <div className="pk-row">
+                    <button className="pk-name" type="button" onClick={() => open(item)}>
+                      <span className="nm">{item.name}</span>
+                      {(item.note ?? item.description) && <span className="note">{item.note ?? item.description}</span>}
                     </button>
-                  )}
-                </div>
+                    {item.latest ? <span className="tag pk-latest">{item.latest}</span> : <span />}
+                    {installed.has(item.name) ? (
+                      <span className="tag pk-installed">added</span>
+                    ) : (
+                      <button
+                        className="key sm"
+                        type="button"
+                        disabled={Boolean(busy)}
+                        onClick={() =>
+                          registry.pickVersion ? open(item) : ask(item.name, () => registry.add(item.name))
+                        }
+                      >
+                        Add
+                      </button>
+                    )}
+                  </div>
+                  {refused(item.name) && <div className="pk-error">{error}</div>}
+                </Fragment>
               ))}
               {/* a registry with a search and no shelf has nothing to say before one */}
               {(local || searched) &&
@@ -607,7 +644,9 @@ export function PackagePanel({
 
       {/* While nothing is known yet the loading line already says it. */}
       {busy && (environment || view === "add") && <Busy what={busy} />}
-      {error && <div className="pk-error">{error}</div>}
+      {error && (!refusal || refusal.away) && (
+        <div className="pk-error">{refusal ? `${refusal.name}: ${error}` : error}</div>
+      )}
       {output && (
         <pre className="pk-log" aria-label="Last command output">
           {output.slice(-2400)}
