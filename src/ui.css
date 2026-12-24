@@ -578,7 +578,12 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .toast-mark { flex: none; color: var(--accent-text); }
 .toast-mark.warn, .popover.notifications li .toast-mark.warn { color: var(--text); } /* a warning: ink, never red */
 .toast:has(.toast-acts) { align-items: flex-start; }
-.toast-acts { display: flex; gap: 6px; margin-top: 8px; }
+.toast-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* a toast's Details: all of what a command said, as it said it */
+.toast-details {
+  margin: 0; padding: 10px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); color: var(--text);
+  font: var(--size-xs)/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .toast-more { display: inline-block; margin-top: 4px; font-size: var(--size-meta); color: var(--accent-text); }
 .popover.notifications .toast-acts { margin-top: 6px; }
 .popover.notifications li:has(.toast-acts) { align-items: flex-start; }

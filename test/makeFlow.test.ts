@@ -14,6 +14,7 @@ import {
   makeFilesOf,
   makeItem,
   makeTakenFrom,
+  makeThere,
   type MakeDry,
 } from "../src/packages/make.ts";
 
@@ -123,6 +124,18 @@ test("the menu item: how many files; none chosen, the app's words for how to cho
   });
 });
 
+test("a folder that is there: the answer for this name and this folder only, never one from another folder", () => {
+  const said = { ...dry, folder: "/out/mytools", there: true };
+  assert.equal(makeThere(said, "mytools", "/out"), true);
+  assert.equal(makeThere(said, "mytools", "/out/"), true);
+  assert.equal(makeThere(said, "tools", "/out"), false, "asked for another name");
+  assert.equal(makeThere(said, "mytools", "/other"), false, "a server that drops `to` looked in its own folder");
+  assert.equal(makeThere(said, "mytools"), true, "in the hub: the server's own folder is the one");
+  assert.equal(makeThere({ ...said, there: false }, "mytools", "/out"), false);
+  assert.equal(makeThere(dry, "mytools"), false, "a server that leaves it out");
+  assert.equal(makeThere(null, "mytools"), false);
+});
+
 // ---- the flow, in jsdom
 const dom = new JSDOM("<!doctype html><div id=r></div>", { pretendToBeVisual: true, url: "http://localhost/" });
 Object.assign(globalThis, {
@@ -131,16 +144,19 @@ Object.assign(globalThis, {
   HTMLElement: dom.window.HTMLElement,
   Node: dom.window.Node,
   localStorage: dom.window.localStorage,
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+  cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 for (const k of ["innerWidth", "innerHeight"] as const)
   Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
-for (const k of ["addEventListener", "removeEventListener"] as const)
+for (const k of ["addEventListener", "removeEventListener", "getComputedStyle"] as const)
   Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
 const out = path.join(import.meta.dirname, "../node_modules/.cache/make-flow-test.mjs");
 await build({
   stdin: {
-    contents: 'export { MakePackage } from "./src/packages/index.ts";',
+    contents:
+      'export { MakePackage } from "./src/packages/index.ts"; export { Toasts, useToasts } from "./src/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -153,7 +169,7 @@ await build({
   logLevel: "silent",
   loader: { ".css": "empty" },
 });
-const { MakePackage } = await import(pathToFileURL(out).href);
+const { MakePackage, Toasts, useToasts } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const sleep = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
@@ -163,7 +179,10 @@ function stand(
   refuse = false,
   installed: MakeDry["installed"] = null,
   slow = 0,
-  o: { put?: number | void; version?: string } = { put: 2, version: "0.1.0" },
+  o: { put?: number | void; version?: string; there?: string[]; listed?: string; notInstalled?: string } = {
+    put: 2,
+    version: "0.1.0",
+  },
 ) {
   const said: string[] = [],
     toasts: Toast[] = [],
@@ -180,11 +199,14 @@ function stand(
         `make ${b.name} ${b.files.join(" ")}${b.dry ? " --dry-run" : ""}${b.to ? ` --to ${b.to}` : ""}${b.license ? ` --license ${b.license}` : ""}`,
       );
       if (!b.dry && refuse) throw new Error("a package folder mytools is already there\nmore");
+      // as the CLI's dry run for a hub whose settings have the package
+      if (b.dry && !b.to && o.listed === b.name) throw new Error(`Furuta Lab already has ${b.name} in its [packages]`);
       const files = b.files.map((f) => `/w/${f}`);
       if (slow && b.dry && b.name === "slow") await new Promise((r) => setTimeout(r, slow));
       return {
         name: b.name,
         folder: `${b.to ?? "/w/packages"}/${b.name}`,
+        ...(b.dry ? { there: !!o.there?.includes(`${b.to ?? "/w/packages"}/${b.name}`) } : {}),
         ...(b.dry || !o.version ? {} : { version: o.version }),
         files: files.map(mo),
         installed: b.dry && installed?.name === b.name ? installed : null,
@@ -200,6 +222,7 @@ function stand(
     install: async (folder: string, onLine: (l: string) => void) => {
       said.push(`install --from ${folder}`);
       onLine("installing");
+      if (o.notInstalled) throw new Error(o.notInstalled);
       return o.put;
     },
     pack: async () => "packed",
@@ -224,6 +247,11 @@ async function mount(props: Record<string, unknown>) {
     root = createRoot(host);
   await act(async () => root.render(h(MakePackage as never, props as never)));
   await sleep(10);
+  return { host, ...drive(host), done: () => act(async () => root.unmount()) };
+}
+
+/** The dialog's name field, and the keys in `host`, as a person uses them. */
+function drive(host: HTMLElement) {
   const key = (words: string) =>
     [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === words);
   const type = async (text: string) => {
@@ -238,7 +266,7 @@ async function mount(props: Record<string, unknown>) {
     act(async () => {
       el.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     });
-  return { host, key, type, click, done: () => act(async () => root.unmount()) };
+  return { key, type, click };
 }
 
 test("the flow: what takes each file, then made into the folder chosen last time, installed for you, one toast", async () => {
@@ -345,14 +373,124 @@ test("the flow in a hub: its packages/ first, no folder; a refusal is make's wor
     "no --to: the app's server makes it in the hub",
   );
   assert.equal(closed, 0);
-  assert.deepEqual(s.toasts.at(-1), {
+  const { actions, ...toast } = s.toasts.at(-1)!;
+  assert.deepEqual(toast, {
     title: "mytools can't be made",
     detail: "a package folder mytools is already there · nothing was written",
     state: "failed",
     msg: "kit.msg.package-not-made",
   });
+  assert.deepEqual(
+    actions?.map((a) => a.label),
+    ["Details"],
+    "its other lines",
+  );
   assert.ok(!s.said.some((l) => l.startsWith("install")));
   await d.done();
+});
+
+test("a folder that is there: said before Make, which is off until the name or the place changes; paths from ~", async () => {
+  localStorage.setItem("app.make.folder", "/home/me/out");
+  const there = ["/home/me/out/mytools", "/w/packages/hubtools", "/w/packages/stray"];
+  const s = stand(false, { name: "mytools", source: "index:paperboat-index", hub: null }, 0, {
+    put: 1,
+    version: "0.1.0",
+    there,
+    listed: "hubtools",
+  });
+  const d = await mount({
+    paths: ["Valve.mo"],
+    root: "/w",
+    hub: "Furuta Lab",
+    home: "/home/me",
+    calls: s.calls,
+    show: s.show,
+    pickFolder: async () => "/home/me/other",
+    folderKey: "app.make.folder",
+    onClose: () => {},
+  });
+  const warned = () => [...d.host.querySelectorAll(".make-taken")].map((w) => w.textContent!.trim());
+  const [inHub, inFolder] = d.host.querySelectorAll<HTMLInputElement>("input[name=make-where]");
+  const said = "is already in this folder.Choose another name or place.";
+  await d.type("stray");
+  assert.deepEqual(warned(), [`stray ${said}`], "a folder in the hub's packages/ that its settings don't have");
+  await d.type("hubtools");
+  assert.deepEqual(warned(), [`hubtools ${said}`], "a package of the hub's");
+  assert.equal(d.key("Make package")!.disabled, true);
+  await d.click(inFolder);
+  assert.deepEqual(warned(), [], "another place: gone at once, before its own answer");
+  await sleep(300);
+  assert.deepEqual(warned(), []);
+  assert.equal(d.key("Make package")!.disabled, false);
+  assert.match(d.host.textContent!, /~\/out\/hubtools/, "Where: the folder from ~");
+  assert.ok(s.said.includes("make hubtools Valve.mo --dry-run --to /home/me/out"), "the dry run is asked there");
+  await d.type("mytools");
+  assert.deepEqual(warned(), [`mytools ${said}`], "in the folder; the name that is installed too isn't said beside it");
+  assert.equal(d.key("Make package")!.disabled, true);
+  await d.click(inHub);
+  await sleep(300);
+  assert.match(warned().join(), /^A package named mytools is installed/, "not in the hub, where Make is on");
+  assert.equal(d.key("Make package")!.disabled, false);
+  await d.click(d.key("Change…")!);
+  await sleep(300);
+  await d.click(d.key("Make package")!);
+  await sleep(20);
+  assert.equal(s.toasts.at(-1)!.detail, "in ~/other/mytools · installed for you · 1 app package");
+  assert.ok(s.said.includes("install --from /home/me/other/mytools"), "the CLI is given the whole path");
+  await d.done();
+});
+
+test("Details: all of a refused install, in a dialog, though Make a package is closed; none for one line", async () => {
+  const all = "mytools can't be installed; nothing was changed:\n  PumpLib needs Fluids 4\n  you have 3.2";
+  for (const why of [all, "no space left on the disk\n"]) {
+    localStorage.setItem("app.make.folder", "/out");
+    const s = stand(false, null, 0, { notInstalled: why, version: "0.1.0" });
+    let close = () => {};
+    // the app: its toasts, and the dialog until it closes
+    const { createElement, useState } = await import("react");
+    function App() {
+      const { toasts, show, dismiss } = useToasts();
+      const [open, setOpen] = useState(true);
+      close = () => setOpen(false);
+      return createElement(
+        "div",
+        null,
+        open &&
+          createElement(MakePackage, {
+            paths: ["Valve.mo"],
+            root: "/w",
+            calls: s.calls,
+            show,
+            pickFolder: async () => null,
+            folderKey: "app.make.folder",
+            onClose: () => close(),
+          }),
+        createElement(Toasts, { toasts, onDismiss: dismiss }),
+      );
+    }
+    const host = document.getElementById("r")!,
+      root = createRoot(host);
+    await act(async () => root.render(createElement(App)));
+    const d = drive(host);
+    await d.type("mytools");
+    await d.click(d.key("Make package")!);
+    await sleep(20);
+    assert.equal(document.querySelector(".make-package"), null, "made: the dialog is closed");
+    const keys = [...host.querySelectorAll(".toast-acts button")].map((b) => b.textContent);
+    if (why !== all) {
+      assert.deepEqual(keys, ["Show in Packages", "Save as .pbpkg…"]);
+      assert.match(host.querySelector(".toast small")!.textContent!, /not installed: no space left on the disk$/);
+    } else {
+      assert.deepEqual(keys, ["Details", "Show in Packages", "Save as .pbpkg…"]);
+      await d.click(d.key("Details")!);
+      const dialog = document.querySelector(".dialog")!;
+      assert.equal(dialog.querySelector("h2")!.textContent, "mytools 0.1.0 can't be installed");
+      assert.equal(dialog.querySelector("pre")!.textContent, all);
+      await d.click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Close")!);
+      assert.equal(document.querySelector(".dialog"), null);
+    }
+    await act(async () => root.unmount());
+  }
 });
 
 test("the name taken is warned of, never refused; Add files… adds what something takes, unticked", async () => {

@@ -1,12 +1,15 @@
 // Make a package from these… in an app (paperboat#259, P7): the files chosen in its files panel, in MakePackageDialog,
 // and what follows, the same in every app. What takes each file and what it becomes are `paperboat package make
-// --dry-run`'s, asked again as the name and the files change. Make runs `package make` (into the hub's packages/ when the
-// app works in a hub, else a folder you choose, the last one remembered), then `package install --from` it when Install
-// it for me now is on. One toast says how it went, with Show in Packages and Save as .pbpkg… (`package pack`); a refusal
-// is make's own words, and nothing is written. The app gives its words (the lead, Needs) and its server's calls.
+// --dry-run`'s, asked again as the name, the files and the place change. Make runs `package make` (into the hub's
+// packages/ when the app works in a hub, else a folder you choose, the last one remembered), then `package install
+// --from` it when Install it for me now is on. One toast says how it went, with Show in Packages and Save as .pbpkg…
+// (`package pack`); a refusal is make's own words, all of them behind Details, and nothing is written. The app gives its
+// words (the lead, Needs) and its server's calls.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Toast } from "../feedback/Toasts.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
+import { detailsAction } from "../feedback/details.ts";
+import { tilde, untilde } from "../workspace/workspaceModel.ts";
 import { MakePackageDialog, type MakeFile } from "./MakePackageDialog.tsx";
 import {
   defaultLicence,
@@ -14,6 +17,7 @@ import {
   makeBecomesOf,
   makeFilesOf,
   makeTakenFrom,
+  makeThere,
   packageNameWhy,
   type MakeDry,
 } from "./make.ts";
@@ -21,7 +25,8 @@ import {
 /** What the flow asks of the app's server: each runs the CLI on this computer. */
 export type MakeCalls = {
   /** `paperboat package make <name> <files> [--dry-run] [--to <to> | --hub] [--license <licence>] --json`. With no
-   *  `to`, the app's server makes it in the hub it works in. A refusal throws the CLI's words. */
+   *  `to`, the app's server makes it in the hub it works in. The dry run has `to` as well: its answer says whether the
+   *  package's folder is there already. A refusal throws the CLI's words. */
   make: (body: { name: string; files: string[]; dry?: boolean; to?: string; license?: string }) => Promise<MakeDry>;
   /** `paperboat package install --from <folder>` (with `--hub` when it is in the hub's packages/), to its end; `onLine`
    *  hears its latest line; a refusal throws its words. How many add-ons it put in (its answer's `installed`), which the
@@ -63,6 +68,8 @@ export type MakePackageProps = {
   root: string;
   /** The hub's name, when the app works in one: Where offers its packages/ first. */
   hub?: string;
+  /** The home folder on this computer: a path in it is said from ~. */
+  home?: string;
   /** The files are offered to pick, none chosen, under their folders and with no count in the title, as the
    *  Launcher's (Malachite's Settings › Hub › Packages: the hub's files something takes). Else they are the files
    *  chosen in the files panel. */
@@ -97,6 +104,7 @@ export function MakePackage({
   paths,
   root,
   hub,
+  home,
   pick = false,
   apps = {},
   lead,
@@ -128,6 +136,11 @@ export function MakePackage({
   const [installNow, setInstallNow] = useState(true);
   const [busy, setBusy] = useState(false);
   const chosen = files.filter((f) => f.chosen && f.takes).map((f) => f.path);
+  const inHub = where === "hub" && !!hub;
+  const to = inHub || !folder ? undefined : untilde(folder, home);
+  /** The folder it would be, and the last one the dry run said is there already. */
+  const target = inHub || to ? JSON.stringify([to, name]) : "";
+  const [thereAt, setThereAt] = useState("");
 
   // what takes each file: once, as they were chosen; none (a folder of files nothing takes) asks nothing, and the dialog
   // opens empty with Add files… (Malachite QA N4: not "Can't read the files" over make's "no files to make it from")
@@ -156,23 +169,34 @@ export function MakePackage({
   useEffect(() => {
     setWhere(hub ? "hub" : "folder");
   }, [hub]);
-  // what it becomes, named as make names it: asked again as the name and the files change; only the latest answer counts
+  // what it becomes, named as make names it, and whether its folder is there: asked again as the name, the files and the
+  // place change; only the latest answer counts
   const asked = useRef(0);
   useEffect(() => {
     const n = ++asked.current;
     if (!chosen.length) return void setDry(null);
+    const ask = { name: askName(name), files: chosen, dry: true };
     const t = setTimeout(
       () =>
-        void calls.make({ name: askName(name), files: chosen, dry: true }).then(
-          (d) => {
-            if (n === asked.current) setDry(d);
-          },
-          () => {},
-        ),
+        void calls
+          .make({ ...ask, ...(to ? { to } : {}) })
+          // a package made in the hub is in its settings too, and for one of those the CLI refuses the dry run: asked for
+          // the hub's packages/ as a folder, it answers
+          .catch((e) =>
+            inHub ? calls.make({ ...ask, to: `${root.replace(/\/+$/, "")}/packages` }) : Promise.reject(e),
+          )
+          .then(
+            (d) => {
+              if (n !== asked.current) return;
+              setDry(d);
+              setThereAt(target && makeThere(d, name, to) ? target : "");
+            },
+            () => {},
+          ),
       250,
     );
     return () => clearTimeout(t);
-  }, [name, chosen.join("\n")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [name, chosen.join("\n"), target]); // eslint-disable-line react-hooks/exhaustive-deps
   // Add files…: the folder's other files something takes, unticked, after the files listed
   const others = calls.others;
   const addFiles = async () => {
@@ -192,7 +216,6 @@ export function MakePackage({
   );
   const kinds = [...new Set((dry?.addons ?? []).map((a) => a.kind))];
   const lic = licence ?? defaultLicence(kinds);
-  const inHub = where === "hub" && !!hub;
 
   const make = async () => {
     setBusy(true);
@@ -201,13 +224,17 @@ export function MakePackage({
       made = await calls.make({ name, files: chosen, license: lic, ...(inHub ? {} : { to: folder }) });
     } catch (e) {
       setBusy(false);
-      return void show(kitToast("kit.msg.package-not-made", { name, error: words(e).split("\n")[0] }));
+      const why = words(e).trim();
+      return void show({
+        ...kitToast("kit.msg.package-not-made", { name, error: why.split("\n")[0] }),
+        actions: detailsAction(`${name} can't be made`, why),
+      });
     }
     setBusy(false);
     if (!inHub && folder) keep(folderKey, folder);
     onClose();
     const addons = made.addons ?? dry?.addons ?? [];
-    const place = inHub ? `${hub}/packages/${name}` : made.folder;
+    const place = inHub ? `${hub}/packages/${name}` : tilde(made.folder, home);
     const addOns = (n: number) => `${n} app package${n === 1 ? "" : "s"}`;
     const n = addons.length || kinds.length,
       count = addOns(n);
@@ -250,10 +277,11 @@ export function MakePackage({
         show({ id, ...kitToast("kit.msg.package-installing", { name, place, line }), state: "working" }),
       );
     } catch (e) {
+      const why = words(e).trim();
       show({
         id,
-        ...kitToast("kit.msg.package-not-installed", { name: named, place, error: words(e).split("\n")[0] }),
-        actions,
+        ...kitToast("kit.msg.package-not-installed", { name: named, place, error: why.split("\n")[0] }),
+        actions: [...detailsAction(`${named} can't be installed`, why), ...actions],
       });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });
     }
@@ -284,6 +312,7 @@ export function MakePackage({
       name={name}
       onName={setName}
       taken={makeTakenFrom(dry, askName(name) === name ? name : "")}
+      there={!!target && thereAt === target}
       becomes={becomes}
       needs={needs}
       licence={lic}
@@ -292,7 +321,7 @@ export function MakePackage({
       hub={hub}
       where={inHub ? "hub" : "folder"}
       onWhere={setWhere}
-      folder={folder}
+      folder={folder && tilde(folder, home)}
       onPickFolder={() =>
         void pickFolder("Where to make the package").then((f) => {
           if (f) {

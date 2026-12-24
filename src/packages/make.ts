@@ -48,6 +48,8 @@ export type MakeDry = {
   /** The app's server's, on a dry run: the package of that name you have already (`package list --json`'s row), or
    *  null. A server that leaves it out has no warning. */
   installed?: { name: string; source: string; hub?: string | null } | null;
+  /** The dry run's: `folder` is there already, so make would refuse it. */
+  there?: boolean;
 };
 
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
@@ -82,6 +84,13 @@ export function makeTakenFrom(dry: MakeDry | null, name: string): string | undef
   if (!have) return undefined;
   if (have.hub) return `hub ${have.hub}`;
   return /^index:(\S+)/.exec(have.source)?.[1] ?? (have.source || "elsewhere");
+}
+
+/** The package's folder is there already (MakePackageDialog's warning, Make off), as the dry run asked for `name` in
+ *  `to` said; no `to`: in the hub. One that looked in another folder, as a server that drops `to` does, doesn't count. */
+export function makeThere(dry: MakeDry | null, name: string, to?: string): boolean {
+  if (!dry?.there || dry.name !== name) return false;
+  return to === undefined || dry.folder === `${to.replace(/\/+$/, "")}/${name}`;
 }
 
 /** It becomes: one row per add-on, going to what takes it and who declares that ("Subsystems · Simplicial",

@@ -2,7 +2,8 @@
 // demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown; live through useNeeds), of a .mo
 // (one met beside two unmet, one an update), of a hub (Install all from one), a need's states (installing, done,
 // refused, a range it can't read); the Make dialog as an app opens it (?make=app), as the Launcher does
-// (?make=launcher), with a name that is taken (?make=taken) and for a shared hub's guest (?make=guest).
+// (?make=launcher), with a name that is taken (?make=taken), one whose folder is there (?make=there) and for a shared
+// hub's guest (?make=guest).
 // &theme=dark.
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { Key } from "../src/controls/Key.tsx";
@@ -235,6 +236,7 @@ function Make({ as }: { as: string }) {
       name={name}
       onName={setName}
       taken={as === "taken" && name === "control" ? "paperboat-index" : undefined}
+      there={as === "there" && name === "mytools"}
       licence={licence}
       onLicence={setLicence}
       hub="Pump study"
