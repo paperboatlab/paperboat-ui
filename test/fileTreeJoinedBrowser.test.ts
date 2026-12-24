@@ -207,7 +207,7 @@ for (const theme of ["light", "dark"]) {
     await page.key("ArrowLeft");
     assert.deepEqual(await ringed(), ["reports/2026"]);
     assert.equal(
-      await ev(`document.querySelector(".pb-files-said").textContent`),
+      await ev(`document.querySelector(".pb-said").textContent`),
       "2026, folder 2 of 3 in reports/2026/quarter-four",
     );
     await shot(`keys-middle-name-${theme}`);

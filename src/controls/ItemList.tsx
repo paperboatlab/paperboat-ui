@@ -365,7 +365,7 @@ export function ItemList({ label, items, chosen, onChoose, onMove, single = fals
         })}
       </div>
       {onMove && (
-        <span className="pb-items-said" aria-live="polite">
+        <span className="pb-said" aria-live="polite">
           {said}
         </span>
       )}

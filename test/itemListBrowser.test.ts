@@ -243,7 +243,9 @@ test(
     assert.equal(await order(), "a c b d e");
     assert.deepEqual(await moves(), [{ ids: ["b"], to: 3 }]);
     assert.equal(await chosen(), "", "the release chose nothing");
-    assert.equal(await ev("document.querySelector('.pb-items-said').textContent"), "b moved to 3 of 5");
+    assert.equal(await ev("document.querySelector('.pb-said').textContent"), "b moved to 3 of 5");
+    const heard = "document.querySelector('.pb-said').getBoundingClientRect()";
+    assert.deepEqual([await ev(`${heard}.width`), await ev(`${heard}.height`)], [1, 1], "heard, never seen");
     await drag("b", 6);
     let at = await grab("a", 120);
     await mouse("mouseMoved", at.x, at.y - 120, { buttons: 1 });

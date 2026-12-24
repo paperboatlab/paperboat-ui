@@ -18,6 +18,7 @@ export {
   commandKey,
   ctrlHeld,
   describe,
+  keyWords,
   MAC_CONTROL_KEYS,
   macKeys,
   onMac,

@@ -58,6 +58,10 @@ export function describe(c: Chord | string, mac = onMac()): string {
   return describe(c.then ? `${one} ${describe(c.then, false)}` : one, mac);
 }
 
+/** A sentence with its keys as this machine shows them: "Press Ctrl S" is "Press ⌘ S" on a Mac. Words that went through
+ *  here before stay as they are. */
+export const keyWords = (text: string, mac = onMac()): string => text.replace(/\bCtrl\b/g, () => describe("Ctrl", mac));
+
 /** `aria-keyshortcuts` for one stroke, a chord or written the registry's way: "Ctrl Shift K" → "Control+Shift+K"
  *  ("Meta+Shift+K" on a Mac, where a key in MAC_CONTROL_KEYS keeps Control). */
 export function ariaShortcut(c: Chord | string, mac = onMac()): string {

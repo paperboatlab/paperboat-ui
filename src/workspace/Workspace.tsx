@@ -663,6 +663,52 @@ export function Unsaved({
   );
 }
 
+/** A file with unsaved changes that also changed outside the window: which stays. Nothing is written until it is
+ *  answered. What each key does with the two is the app's own sentence (`children`). */
+export function ChangedOnDisk({
+  name,
+  help,
+  refused,
+  onLoad,
+  onKeep,
+  onNotNow,
+  children,
+}: {
+  /** The file's name. */
+  name: string;
+  /** Its help id (F1). */
+  help?: string;
+  /** Why Keep mine, pressed before, wrote nothing. */
+  refused?: string;
+  onLoad: () => void;
+  onKeep: () => void;
+  /** Not now or Esc: neither is saved, and the app asks again later. */
+  onNotNow: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog
+      help={help}
+      title={`${name} changed on disk`}
+      wait
+      onClose={onNotNow}
+      actions={
+        <>
+          <Key onClick={onLoad}>Load from disk</Key>
+          <Key onClick={onKeep}>Keep mine</Key>
+          {/* focused, not the first key: it opens as someone types, and Enter or Space must lose nothing */}
+          <Key shortcut="Esc" autoFocus onClick={onNotNow}>
+            Not now
+          </Key>
+        </>
+      }
+    >
+      <p>{children}</p>
+      {refused && <p role="alert">Yours isn't saved: {refused}. What you typed is still here.</p>}
+    </Dialog>
+  );
+}
+
 /** A path as typed: absolute (/…, ~/…, C:\…). */
 export const isAbsolute = (p: string) => /^(\/|~(\/|$)|[A-Za-z]:[\\/])/.test(p.trim());
 

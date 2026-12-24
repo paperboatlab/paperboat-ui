@@ -196,6 +196,7 @@ export { oneRowPerId, type CommandWords } from "./commands/commandWords.ts";
 export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
+export { download } from "./controls/download.ts";
 export { DraftKeys } from "./controls/DraftKeys.tsx";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
 export { Banner } from "./feedback/Banner.tsx";

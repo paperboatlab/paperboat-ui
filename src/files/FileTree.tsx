@@ -1359,7 +1359,7 @@ export const FileTree = forwardRef<
         })}
       </div>
       {/* not a status role: an app has its own, and this one only speaks the name ← → landed on */}
-      <span className="pb-files-said" aria-live="polite" aria-atomic="true">
+      <span className="pb-said" aria-live="polite" aria-atomic="true">
         {said}
       </span>
       {tip && (
