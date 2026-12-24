@@ -26,7 +26,7 @@ import { EmojiPicker } from "./EmojiPicker.tsx";
 import { PersonDisc } from "../people/PersonDisc.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import { moveTogether, trashTogether } from "./history.ts";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import {
   type ChooseHow,
   bandChain,
@@ -449,12 +449,7 @@ function TypeIcon({ entry, open }: { entry: FileEntry; open: boolean }) {
         {entry.icon}
       </span>
     );
-  const { icon, tone } = fileIconFor(entry.name, entry.kind, open, entry.container);
-  return (
-    <span style={{ color: `var(--file-${tone})`, display: "inline-flex" }}>
-      <Icon name={icon} />
-    </span>
-  );
+  return <FileIcon name={entry.name} kind={entry.kind} open={open} container={entry.container} />;
 }
 
 export const FileTree = forwardRef<
@@ -859,6 +854,11 @@ export const FileTree = forwardRef<
     }
   };
 
+  // an app's Rename may move too: what it moves is no part of a drag its question left open
+  const rename = (entry: FileEntry) => {
+    moveTogether([]);
+    actions.onRename?.(entry);
+  };
   const parentOf = (entry?: FileEntry) => (entry?.kind === "folder" ? entry : undefined);
   const menuAt = (entry: FileEntry | undefined, x: number, y: number) => setMenu({ entry, x, y });
   // a ghost's press: its menu, under the row (a ghost has nothing to open)
@@ -1270,7 +1270,7 @@ export const FileTree = forwardRef<
                   else actions.onOpen?.(entry, { keep: false });
                 } else if (e.key === "F2" && actions.onRename && !entry.ghost) {
                   e.preventDefault();
-                  actions.onRename(name);
+                  rename(name);
                 } else if (e.key === "ArrowRight" && entry.kind === "folder" && shut(entry.path)) {
                   e.preventDefault();
                   toggle(entry.path);
@@ -1397,7 +1397,7 @@ export const FileTree = forwardRef<
               menu.entry.kind === "file" &&
               item(labels.open ?? "Open", () => actions.onOpen?.(menu.entry!, { keep: false }))}
             {menu.entry && actions.onRename && <hr />}
-            {menu.entry && actions.onRename && item(labels.rename ?? "Rename…", () => actions.onRename?.(menu.entry!))}
+            {menu.entry && actions.onRename && item(labels.rename ?? "Rename…", () => rename(menu.entry!))}
             {menu.entry?.kind === "folder" &&
               !menu.entry.ghost &&
               actions.onSetIcon &&

@@ -1,4 +1,4 @@
-// Writing results against the conformance fixtures (write/minimal … write/made-of): given input.json, the writer
+// Writing results against the conformance fixtures (write/minimal … write/series): given input.json, the writer
 // writes the expected folder byte for byte, the canonical manifest included; the zip reads back and passes unzip -t.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { ResultsWriter } from "../../src/results/resultsWrite.ts";
 import { FIXTURES, fromBits, fromInput } from "./fixtures.ts";
 import { sameAsExpected } from "./written.ts";
 
-const CASES = ["minimal", "two-rates", "changes", "events", "numbers", "types", "blanks", "made-of"];
+const CASES = ["minimal", "two-rates", "changes", "events", "numbers", "types", "blanks", "made-of", "series"];
 const nullable = (v: unknown) => (v === null ? null : fromBits(v as string));
 
 for (const name of CASES) {

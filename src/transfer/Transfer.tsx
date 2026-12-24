@@ -6,7 +6,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Segmented } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
 import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
@@ -189,7 +189,6 @@ export function TransferDialog({
 }
 
 function KindRow({ k, on, onPick }: { k: TransferKind; on: boolean; onPick: () => void }) {
-  const file = fileIconFor(`x.${k.types[0] ?? ""}`, "file");
   return (
     <button
       type="button"
@@ -201,9 +200,9 @@ function KindRow({ k, on, onPick }: { k: TransferKind; on: boolean; onPick: () =
       title={k.why}
       onClick={() => !k.why && onPick()}
     >
-      <span className="transfer-icon" style={{ color: k.icon ? undefined : `var(--file-${file.tone})` }}>
-        <Icon name={k.icon ?? file.icon} size={20} />
-      </span>
+      <FileIcon name={`x.${k.types[0] ?? ""}`} size={20} className="transfer-icon">
+        {k.icon && <Icon name={k.icon} size={20} />}
+      </FileIcon>
       <b>
         {k.name}
         <em title={typesText(k.types)}>{typesText(k.types)}</em>

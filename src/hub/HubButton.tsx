@@ -1,7 +1,7 @@
 // Top-bar Hub pill (Launcher and shared app bars): centered 28px pill showing the connected hub
 // (or "connect"), local missing-folder warning or remote availability status after a hairline divider,
 // and a hover/focus peek of recently connected hubs.
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { pageZoom } from "../theme/scale.ts";
@@ -58,6 +58,7 @@ export function HubButton({
 }: HubButtonProps) {
   const [peekOpen, setPeekOpen] = useState(false);
   const [suppressed, setSuppressed] = useState(false);
+  const peekId = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const peekRef = useRef<HTMLDivElement>(null);
   const prevManagerOpenRef = useRef(managerOpen);
@@ -167,6 +168,9 @@ export function HubButton({
         aria-label={model.title}
         title={model.title}
         aria-expanded={expanded ?? (managerOpen ? true : undefined)}
+        // the recent hubs while they show: tied to the pill, and named after it
+        aria-controls={showPeek ? peekId : undefined}
+        aria-describedby={showPeek ? `${peekId}-head` : undefined}
         onClick={handlePillClick}
       >
         <Icon name="hub" size={14} className="pb-hub-pill-icon" />
@@ -216,9 +220,15 @@ export function HubButton({
       </button>
 
       {showPeek && (
-        <div ref={peekRef} className="popover pb-hub-peek" role="region" aria-label="Recently connected hubs">
+        <div
+          ref={peekRef}
+          id={peekId}
+          className="popover pb-hub-peek"
+          role="region"
+          aria-label="Recently connected hubs"
+        >
           <div className="pb-hub-peek-head">
-            <b>Recently connected hubs</b>
+            <b id={`${peekId}-head`}>Recently connected hubs</b>
           </div>
           <ul className="pb-hub-peek-list">
             {recentHubs.map((item) => {

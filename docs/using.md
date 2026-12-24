@@ -353,6 +353,7 @@ written by the app; without `save`, it is a browser download.
   save={(path, data) => writeFile(path, data)} // the app writes each export and import at the path picked
   home={homeFolder} // the typed path's ~
   onImport={(results, path) => openResults(path)} // ⋯ › Import made this .pbr
+  client={client} // where an import goes; needed when the page isn't at its server's root (a shared hub's)
   onNotice={(text, failed) => toasts.show(text, failed)} // "Saved …", "Picture copied", or why it failed
 />
 ```

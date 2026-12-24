@@ -1,5 +1,5 @@
-// A .pst (a station package) is an archive: the registry gives it file-zip, not the flow's mark. FileGlyph, the glyph
-// of a file or folder as the Start page's recent rows draw it, is the kit's to share (Simplicial's station page repeats it).
+// A .pst (a station package) is an archive: the registry gives it file-zip, not the flow's mark. FileIcon, the mark
+// of a file or folder wherever one is listed, is the kit's to share (paperboat-ui#105).
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -20,7 +20,7 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/file-pst-test.mjs");
 await build({
   stdin: {
-    contents: 'export { FileGlyph, Start } from "./src/workspace/index.ts";',
+    contents: 'export { FileIcon } from "./src/files/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -50,11 +50,11 @@ test("a .pst is an archive (file-zip) in the Simplicial tone; a .psf keeps the f
   assert.equal(fileIconFor("models/pb.fmu", "file").icon, "file-zip", "as the other archives");
 });
 
-test("FileGlyph draws a .pst with file-zip in the Simplicial tone, a flow with its mark, a folder as a folder", async () => {
+test("FileIcon draws a .pst with file-zip in the Simplicial tone, a flow with its mark, a folder as a folder", async () => {
   const host = document.getElementById("r")!;
   const root = createRoot(host);
   const glyph = async (p: string, kind: "file" | "folder") => {
-    await act(async () => root.render(h(mod.FileGlyph, { path: p, kind })));
+    await act(async () => root.render(h(mod.FileIcon, { name: p, kind, className: "ws-glyph" })));
     return host.querySelector<HTMLElement>(".ws-glyph")!;
   };
   const pst = await glyph("stations/tank-rig-0.2.0.pst", "file");
@@ -62,5 +62,11 @@ test("FileGlyph draws a .pst with file-zip in the Simplicial tone, a flow with i
   assert.equal(pst.style.color, "var(--file-simplicial)");
   assert.ok(drawn((await glyph("flows/level-loop.psf", "file")).querySelector("svg"), "mark-simplicial"));
   assert.ok(drawn((await glyph("stations", "folder")).querySelector("svg"), "folder"));
+  // its own glyph goes in the type icon's place, without the type's tone; without a class the span fits the icon
+  await act(async () => root.render(h(mod.FileIcon, { name: "a.pst" }, h("b", null, "lock"))));
+  const own = host.querySelector("span")!;
+  assert.equal(own.textContent, "lock");
+  assert.equal(own.style.color, "");
+  assert.equal(own.style.display, "inline-flex");
   await act(async () => root.unmount());
 });

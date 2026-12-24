@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Icon } from "../icons/Icon.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import { TabMenu } from "./TabMenu.tsx";
 import { revealDelta } from "./tabs.ts";
 
@@ -160,7 +160,6 @@ export function EditorTabs({
         {tabs.map((t) => {
           const name = t.label ?? nameOf(t.id),
             on = t.id === current;
-          const { icon, tone } = fileIconFor(nameOf(t.id), "file");
           return (
             <div
               key={t.id}
@@ -183,9 +182,9 @@ export function EditorTabs({
                 })
               }
             >
-              <span className="editor-tab-icon" style={t.icon ? undefined : { color: `var(--file-${tone})` }}>
-                {t.icon ?? <Icon name={icon} size={14} />}
-              </span>
+              <FileIcon name={nameOf(t.id)} size={14} className="editor-tab-icon">
+                {t.icon}
+              </FileIcon>
               <span className="editor-tab-name">{name}</span>
               {t.dirty && <i className="editor-tab-dirty" title="Not saved" />}
               {t.pinned ? (

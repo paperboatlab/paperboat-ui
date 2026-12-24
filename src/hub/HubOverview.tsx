@@ -1,8 +1,8 @@
 // Hub Overview cards (paperboat-ui#514): a responsive 2-column grid pairing File types (SVG pie chart
 // and semantic legend) with Recent modifications (the newest change of each file first, with disambiguated relative
 // paths).
-import { Icon } from "../icons/Icon.tsx";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { Spinner } from "../icons/Spinner.tsx";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import { shortWhen } from "../values/when.ts";
 import {
   computePieSlices,
@@ -13,14 +13,24 @@ import {
   type HubRecentModification,
 } from "./hubOverviewModel.ts";
 
-const EMPTY_COUNTS: HubFileTypeCounts = { notes: 0, models: 0, runs: 0, media: 0, others: 0 };
-
 /** A count of files with thousands set apart, as the kit prints numbers (`ResultsPicker`). */
 const num = (n: number) => n.toLocaleString("en");
 
+/** A card whose data is still being read: it says nothing of the hub until it knows. */
+const reading = (className: string, title: string) => (
+  <section className={className} aria-label={title}>
+    <div className="detail-card-head">
+      <b>{title}</b>
+    </div>
+    <div className="empty-state">
+      <Spinner label="reading hub overview" />
+    </div>
+  </section>
+);
+
 /** Props for HubFileTypes. */
 export type HubFileTypesProps = {
-  /** Counts per category (`notes`, `models`, `runs`, `media`, `others`). */
+  /** Counts per category (`notes`, `models`, `runs`, `media`, `others`); left out while they are read. */
   counts?: HubFileTypeCounts;
   /** `"unavailable"` shows an error message instead of the chart. */
   state?: "ready" | "unavailable";
@@ -35,8 +45,6 @@ export type HubFileTypesProps = {
  */
 export function HubFileTypes({ counts, state = "ready", error, className = "" }: HubFileTypesProps) {
   const unavailable = state === "unavailable" || Boolean(error);
-  const resolvedCounts = counts ?? EMPTY_COUNTS;
-  const pie = computePieSlices(resolvedCounts);
   const rootClass = `detail-card pb-hub-file-types${className ? ` ${className}` : ""}`;
 
   if (unavailable) {
@@ -52,10 +60,12 @@ export function HubFileTypes({ counts, state = "ready", error, className = "" }:
     );
   }
 
+  if (!counts) return reading(rootClass, "File types");
+  const pie = computePieSlices(counts);
   const totalLabel = pie.total === 1 ? "1 file" : `${num(pie.total)} files`;
   const chartSummary = pie.empty
     ? "No files in this hub yet"
-    : `File types: ${HUB_FILE_CATEGORIES.map((c) => `${num(resolvedCounts[c] ?? 0)} ${HUB_FILE_CATEGORY_META[c].label.toLowerCase()}`).join(", ")}`;
+    : `File types: ${HUB_FILE_CATEGORIES.map((c) => `${num(counts[c] ?? 0)} ${HUB_FILE_CATEGORY_META[c].label.toLowerCase()}`).join(", ")}`;
 
   return (
     <section className={rootClass} aria-label="File types">
@@ -108,7 +118,7 @@ export function HubFileTypes({ counts, state = "ready", error, className = "" }:
         <ul className="pb-hub-legend">
           {HUB_FILE_CATEGORIES.map((category) => {
             const meta = HUB_FILE_CATEGORY_META[category];
-            const raw = resolvedCounts[category];
+            const raw = counts[category];
             const count = typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : 0;
             return (
               <li
@@ -130,7 +140,8 @@ export function HubFileTypes({ counts, state = "ready", error, className = "" }:
 
 /** Props for HubRecentModifications. */
 export type HubRecentModificationsProps = {
-  /** Recently modified files, in any order: the card lists each path once, at its latest change, the newest first. */
+  /** Recently modified files, in any order: the card lists each path once, at its latest change, the newest first.
+   *  Left out while they are read. */
   items?: readonly HubRecentModification[];
   /** `"unavailable"` shows an error message instead of the list. */
   state?: "ready" | "unavailable";
@@ -149,7 +160,7 @@ export type HubRecentModificationsProps = {
  * formatted timestamp.
  */
 export function HubRecentModifications({
-  items = [],
+  items,
   state = "ready",
   error,
   now,
@@ -172,6 +183,7 @@ export function HubRecentModifications({
     );
   }
 
+  if (!items) return reading(rootClass, "Recent modifications");
   const rows = disambiguateRecentPaths(items);
   const today = now ?? new Date();
 
@@ -186,7 +198,6 @@ export function HubRecentModifications({
       ) : (
         <ul className="pb-hub-recent-list">
           {rows.map((row) => {
-            const { icon, tone } = fileIconFor(row.name, "file", false, row.container);
             // a change from another year is this year's style with the year added ("18 Dec 2025" beside "14 Dec")
             const year = new Date(row.modifiedAt).getFullYear();
             const dayMonth = shortWhen(row.modifiedAt, { now: today, date: "day-month" });
@@ -199,9 +210,7 @@ export function HubRecentModifications({
             const accessibleLabel = spokenWhen ? `${row.path}, modified ${spokenWhen}` : row.path;
             const inner = (
               <>
-                <span className="pb-hub-recent-icon" style={{ color: `var(--file-${tone})` }} aria-hidden="true">
-                  <Icon name={icon} size={16} />
-                </span>
+                <FileIcon name={row.name} container={row.container} size={16} className="pb-hub-recent-icon" />
                 <span className="pb-hub-recent-text">
                   <span className="pb-hub-recent-name">{row.name}</span>
                   {row.detail && <span className="pb-hub-recent-path">{row.detail}</span>}
@@ -226,7 +235,9 @@ export function HubRecentModifications({
                     {inner}
                   </button>
                 ) : (
-                  <div className="pb-hub-recent-row" title={row.path} aria-label={accessibleLabel}>
+                  // a group, so that the label is allowed: a plain div's name may be passed over
+                  // biome-ignore lint/a11y/useSemanticElements: a fieldset is for a form's controls
+                  <div className="pb-hub-recent-row" role="group" title={row.path} aria-label={accessibleLabel}>
                     {inner}
                   </div>
                 )}

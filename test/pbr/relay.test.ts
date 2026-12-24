@@ -138,6 +138,27 @@ test("the page's root is replaced by the server's folder, registered once; roots
   svc.close();
 });
 
+test("only the server's own word names a guest: the page's header never passes", async () => {
+  const sock = join(dir, "g.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked);
+  const forged = { "x-paperboat-person-name": "the%20host" };
+  const plain = await app(sock);
+  await plain.ask("/__paperboat/pbr/head?path=a.pbr", { headers: forged });
+  assert.equal(asked.at(-1)!.headers["x-paperboat-person-name"], undefined);
+  // a server in a shared hub: it knows whom a request is from by its own sign-in check
+  const shared = await app(sock, {
+    person: (req) => (req.headers["x-test-gateway"] === "token" ? "Zoë 李" : undefined),
+  });
+  await shared.ask("/__paperboat/pbr/head?path=a.pbr", { headers: forged });
+  assert.equal(asked.at(-1)!.headers["x-paperboat-person-name"], undefined, "not through the gateway");
+  await shared.ask("/__paperboat/pbr/head?path=a.pbr", { headers: { ...forged, "x-test-gateway": "token" } });
+  assert.equal(decodeURIComponent(String(asked.at(-1)!.headers["x-paperboat-person-name"])), "Zoë 李");
+  plain.close();
+  shared.close();
+  svc.close();
+});
+
 test("another folder is another root, and an example's is not written", async () => {
   const sock = join(dir, "b.sock");
   const asked: Asked[] = [];

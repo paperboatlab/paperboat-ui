@@ -1465,3 +1465,23 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .pb-format-btn.strike { text-decoration: line-through; }
 .pb-format-btn.mono { font-family: var(--font-mono); font-size: var(--size-3xs); }
 .pb-format-sep { width: 1px; height: 14px; margin: 0 3px; background: var(--line); flex: none; }
+
+/* The Edited chip of a results file and its list of marks (plot/EditedChip.tsx). */
+.pb-edited {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; padding: 0 9px;
+  height: 20px; flex: none; border: 1px solid var(--edited); border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--edited) var(--tint), transparent); color: var(--edited);
+  font: 600 var(--size-3xs) var(--font-sans);
+}
+.pb-edited:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pb-edits { display: grid; gap: 4px; width: min(360px, 90vw); font: var(--size-xs) var(--font-sans); color: var(--text); }
+.pb-edits small { display: block; font-size: var(--size-2xs); color: var(--text-muted); }
+.pb-edits small.field-error { color: var(--danger-text); }
+.pb-edits ul {
+  list-style: none; margin: 4px 0 0; padding: 0; max-height: min(320px, var(--float-room, 60vh)); overflow: auto;
+}
+.pb-edits li {
+  display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.pb-edits li > span { min-width: 0; overflow-wrap: anywhere; }

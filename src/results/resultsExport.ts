@@ -90,12 +90,18 @@ export async function resultsSubset(results: Results, options: ResultsSubsetOpti
     }
   }
 
+  const cut = !!range || dropped.size > 0;
+  if (cut) for (const p of results.pbr.parts) if (p.role === "undo") parts[p.path] = null;
+
   return rewritePbr(
     results.pbr,
     {
       parts,
       layout: RESULTS_LAYOUT,
       manifest: (m) => {
+        // A part of an edited file keeps its marks, without what undoes them: the values that would be put back are
+        // of rows and columns this file may not have (container.md 5.7).
+        if (cut) for (const mark of entries(m.edit)) delete mark.undo;
         const r = m.results;
         if (!isTable(r)) return;
         const tables = entries(r.table).filter((e) => keptIds.has(String(e.id)));

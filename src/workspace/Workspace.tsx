@@ -9,7 +9,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { SAY_AFTER, SPIN_AFTER, Spinner, useAfter } from "../icons/Spinner.tsx";
-import { fileIconFor } from "../icons/fileTypes.ts";
+import { FileIcon } from "../icons/FileIcon.tsx";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
 import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
 import { HubWindow, type HubData } from "../hub/HubWindow.tsx";
@@ -25,17 +25,6 @@ import {
   type RecentEntry,
   type Workspace,
 } from "./workspaceModel.ts";
-
-/** A file's or folder's glyph as the Start page's recent rows and the well draw it: its icon in its type's tone (a `.pst`
- *  is an archive, a `.psf` has the flow's mark). */
-export function FileGlyph({ path, kind }: { path: string; kind: "file" | "folder" }) {
-  const { icon, tone } = fileIconFor(path, kind);
-  return (
-    <span className="ws-glyph" style={{ color: `var(--file-${tone})` }}>
-      <Icon name={icon} />
-    </span>
-  );
-}
 
 /**
  * The open of a workspace, for `Start` and `WorkspaceWell` (`opening`): `open(what, work)` shows
@@ -79,7 +68,11 @@ function OpenMore({ opening, className }: { opening: Opening; className: string 
 }
 
 const glyphOf = (e: RecentEntry) =>
-  e.kind === "hub" ? <HubMark /> : <FileGlyph path={e.path} kind={e.kind === "folder" ? "folder" : "file"} />;
+  e.kind === "hub" ? (
+    <HubMark />
+  ) : (
+    <FileIcon name={e.path} kind={e.kind === "folder" ? "folder" : "file"} className="ws-glyph" />
+  );
 
 /**
  * The Start page, in the bay while the app has no workspace: what it can open (one primary: Open folder…;
@@ -406,7 +399,7 @@ export function WorkspaceWell({
     : inHub && onSignOut
       ? "shared hub" // the page's root is the hub's name
       : tilde(workspace.root, home);
-  const glyph = inHub ? <HubMark /> : <FileGlyph path={workspace.root} kind="folder" />;
+  const glyph = inHub ? <HubMark /> : <FileIcon name={workspace.root} kind="folder" className="ws-glyph" />;
   const chevron = !inHub && <Icon name="chevron-down" size={14} className="chev" />;
   // what the key says it leads to; the Launcher's window always lists the hubs and can close this one
   const does = inHub
@@ -446,7 +439,7 @@ export function WorkspaceWell({
       className="ws-menu"
       head={
         <>
-          <FileGlyph path={workspace.root} kind="folder" />
+          <FileIcon name={workspace.root} kind="folder" className="ws-glyph" />
           <span>{where}</span>
         </>
       }

@@ -4,7 +4,8 @@ import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 
 // A resizable side panel's edge (Panel `onWidth`, panelResize.page.tsx), in Chromium with a long list: the handle lies
 // beside the body's scroll bar, not over it, so the scroll bar can still be dragged and the last key of a row clicked;
-// dragging the edge sizes the panel. PANEL_SHOTS=<dir> saves the screenshots. Skipped where no Chromium is installed.
+// dragging the edge sizes the panel. Fitted to the window (usePanelFit), the edge stops where the other panel would
+// fold. PANEL_SHOTS=<dir> saves the screenshots. Skipped where no Chromium is installed.
 let page: Chromium, url: string;
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
 before(async () => {
@@ -27,13 +28,13 @@ const mouse = (type: string, x: number, y: number) =>
     buttons: type === "mouseReleased" ? 0 : 1,
     clickCount: 1,
   });
-const open = async (theme: string, width = 260) => {
-  await page.navigate(`${url}?theme=${theme}&w=${width}`);
+const open = async (theme: string, width = 260, more = "") => {
+  await page.navigate(`${url}?theme=${theme}&w=${width}${more}`);
   await page.ev("localStorage.clear()"); // the width the last test kept
-  await page.navigate(`${url}?theme=${theme}&w=${width}`);
+  await page.navigate(`${url}?theme=${theme}&w=${width}${more}`);
   await page.until('!!document.querySelector(".panel-handle")');
   await page.ev("document.fonts.ready.then(() => true)");
-  await page.settle(500);
+  await page.settle();
 };
 
 for (const theme of ["light", "dark"])
@@ -81,9 +82,64 @@ for (const theme of ["light", "dark"])
       await mouse("mouseMoved", hx + 60, hy);
       await mouse("mouseMoved", hx + 120, hy);
       await mouse("mouseReleased", hx + 120, hy);
-      await page.settle(500);
+      await page.settle();
       const panel = await rect(".panel[data-side=left]");
       assert.ok(Math.abs(panel.w - 380) <= 2, `the panel is ${panel.w} px wide`);
       page.save("PANEL_SHOTS", `panel-wider-${theme}`, await page.shot());
+    },
+  );
+
+for (const theme of ["light", "dark"])
+  test(
+    `fitted, ${theme}: an edge stops where the other panel would fold: a drag, End, a double click`,
+    options,
+    async () => {
+      await page.resize(1000, 560);
+      await open(theme, 260, "&fit=1");
+      const widths = async () => [
+        Math.round((await rect(".panel[data-side=left]")).w),
+        Math.round((await rect(".bay")).w),
+        Math.round((await rect(".panel[data-side=right]")).w),
+      ];
+      const drag = async (by: number) => {
+        const h = await rect(".panel[data-side=left] .panel-handle");
+        const x = h.x + h.w / 2,
+          y = h.y + h.h / 2;
+        await mouse("mousePressed", x, y);
+        await mouse("mouseMoved", x + by / 2, y);
+        await mouse("mouseMoved", x + by, y);
+        await mouse("mouseReleased", x + by, y);
+        await page.settle();
+      };
+      // 1000 px less the frame's 56, the bay's 320 and the Workspace's 300
+      assert.deepEqual(await widths(), [260, 384, 300]);
+      await drag(200);
+      page.save("PANEL_SHOTS", `panel-fit-drag-${theme}`, await page.shot());
+      assert.deepEqual(await widths(), [324, 320, 300], "the drag stops, the Workspace stays");
+      await page.ev(`document.querySelector(".panel[data-side=left] .panel-handle").focus()`);
+      await page.key("Home");
+      await page.key("End");
+      await page.settle();
+      assert.deepEqual(await widths(), [324, 320, 300], "End");
+      await page.key("Home");
+      await page.settle();
+      const h = await rect(".panel[data-side=left] .panel-handle");
+      for (const clickCount of [1, 2])
+        for (const type of ["mousePressed", "mouseReleased"])
+          await page.send("Input.dispatchMouseEvent", {
+            type,
+            x: h.x + h.w / 2,
+            y: h.y + h.h / 2,
+            button: "left",
+            clickCount,
+          });
+      await page.settle();
+      assert.deepEqual(await widths(), [324, 320, 300], "a double click, its default 600");
+      // narrower, the Workspace is folded: it counts as its slim bar
+      await page.resize(760, 560);
+      await page.settle();
+      assert.equal((await widths())[2], 38);
+      await drag(200);
+      assert.deepEqual(await widths(), [760 - 56 - 320 - 38, 320, 38]);
     },
   );

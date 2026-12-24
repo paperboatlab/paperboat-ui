@@ -256,14 +256,23 @@ export class FileHistory {
   // the steps joined into an earlier one: their toast is that one's
   private joined = new WeakMap<FileStep, FileStep>();
 
-  /** A step of rows deleted or moved together: the first is recorded as usual, the rest go into it (true). */
+  /** A step of rows deleted or moved together: the first is recorded as usual, the rest go into it (true). Any other
+   *  step ends the group, which an app that cancels its question leaves open. A rename is never of one. */
   private join(step: FileStep) {
     const group = together;
-    if (!group || (step.kind !== "trash" && step.kind !== "move") || step.kind !== group.kind) return false;
-    if (Date.now() > group.until) return false;
-    const paths = step.kind === "move" ? step.items.map((m) => m.from) : step.items.map((t) => t.path);
+    if (!group) return false;
+    const paths =
+      step.kind === "trash"
+        ? step.items.map((t) => t.path)
+        : step.kind === "move" && !isRename(step)
+          ? step.items.map((m) => m.from)
+          : [];
     const rows = paths.map((path) => [...group.rows].find((row) => sameFile(row, path)));
-    if (rows.some((row) => row === undefined)) return false;
+    const ofIt = paths.length && !rows.includes(undefined) && Date.now() <= group.until;
+    if (!ofIt || (step.kind !== "trash" && step.kind !== "move") || step.kind !== group.kind) {
+      together = null;
+      return false;
+    }
     for (const row of rows) group.rows.delete(row!);
     const into = group.step;
     if (!into || into !== this.past.at(-1) || this.future.length) {

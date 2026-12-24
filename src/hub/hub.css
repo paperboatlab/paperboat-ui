@@ -57,7 +57,7 @@
 .open-prev small.bad { color: var(--danger-text); }
 
 /* ── Hub Overview (paperboat-ui#514): File types & Recent modifications ── */
-.pb-hub-overview { container-type: inline-size; min-width: 0; }
+.pb-hub-overview { width: 100%; container-type: inline-size; min-width: 0; }
 .pb-hub-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); min-width: 0; }
 @container (max-width: 600px) { .pb-hub-overview-grid { grid-template-columns: minmax(0, 1fr); } }
 .pb-hub-overview-grid > .detail-card { min-width: 0; display: flex; flex-direction: column; }
