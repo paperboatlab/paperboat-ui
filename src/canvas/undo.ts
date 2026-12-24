@@ -1,5 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DocStates } from "../editor/history.ts";
 import { commandKey } from "../commands/keys.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
@@ -78,7 +78,8 @@ export function useUndo<N extends Node, E extends Edge>(
     settled.current = current.current;
     return true;
   }, []);
-  useEffect(() => {
+  // before the browser hands over a key that waited while it drew: Ctrl Z then would put the file before into this one
+  useLayoutEffect(() => {
     const key = keyOf(reset);
     waiting.current = key && states ? (states.take<KeptCanvas<N, E>>(key, "")?.data ?? null) : null;
     past.current = [];

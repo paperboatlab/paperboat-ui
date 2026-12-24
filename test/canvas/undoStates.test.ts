@@ -31,7 +31,7 @@ await build({
   logLevel: "silent",
 });
 const { useUndo, DocStates } = await import(pathToFileURL(out).href);
-const { act, createElement: h, useState } = await import("react");
+const { act, createElement: h, useLayoutEffect, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 type N = { id: string; position: { x: number; y: number }; data: object };
@@ -278,5 +278,39 @@ test("Ctrl Z twice before the first is there takes back two steps, and each come
   await settle();
   assert.deepEqual([api.canUndo, api.canRedo], [true, false]);
   assert.deepEqual(await press("undo"), ["a1,a2", true, true]);
+  await act(async () => root.unmount());
+});
+
+test("Ctrl Z as another file's canvas is drawn takes nothing of the file before", async () => {
+  const states = new DocStates();
+  let api!: { undo: () => void; canUndo: boolean };
+  let set!: (file: string, nodes: N[]) => void;
+  let press = false;
+  const asked: string[] = [];
+  function Host() {
+    const [s, setS] = useState({ file: "a", nodes: [node("a1")] });
+    set = (file, nodes) => setS({ file, nodes });
+    const setNodes = (nodes: N[]) => {
+      asked.push(`${s.file}: ${nodes.map((n) => n.id).join()}`);
+      setS((o) => ({ ...o, nodes }));
+    };
+    api = useUndo(s.nodes, [], setNodes, () => undefined, s.file, true, states);
+    // a key that waited while the browser drew comes right after, before React has run the effects
+    useLayoutEffect(() => {
+      if (press) api.undo();
+    }, [s.file]);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(h(Host)));
+  await settle();
+  await act(async () => set("a", [node("a1"), node("a2")]));
+  await settle();
+  press = true;
+  await act(async () => set("b", [node("b1")])); // has no history
+  await settle();
+  assert.deepEqual([asked, api.canUndo], [[], false]);
+  await act(async () => set("a", [node("a1"), node("a2")])); // has its own
+  assert.deepEqual(asked, ["a: a1"]);
   await act(async () => root.unmount());
 });
