@@ -88,7 +88,17 @@ async function app(o: Record<string, unknown>) {
   const byText = (text: string, sel = "button") =>
     [...host.querySelectorAll(sel)].find((b) => b.textContent?.trim().startsWith(text));
   const dialog = (name: string) => host.querySelector(`[role=dialog][aria-label="${name}"]`);
-  return { host, root, seen, told, run, click, byText, dialog, unmount: () => act(async () => root.unmount()) };
+  /** What a capture ends with is there: the annotate window, why nothing was captured, or the panels to pick from. */
+  const captured = async () => {
+    for (let i = 0; i < 1000 && !dialog("Screenshot and annotate") && !host.querySelector(".shot-picker"); i++)
+      await act(() => new Promise((r) => setTimeout(r, 10)));
+  };
+  const capture = async (el: Element | null | undefined) => {
+    await click(el);
+    await captured();
+  };
+  const unmount = () => act(async () => root.unmount());
+  return { host, root, seen, told, run, click, captured, capture, byText, dialog, unmount };
 }
 
 /** The browser's capture, stood in for: each frame says which theme the window showed when it was taken. */
@@ -155,7 +165,7 @@ test("the command asks what to capture; Capture takes both themes from one strea
     assert.doesNotMatch(words, /skips|Alt S|Julix/, "no foot line about a key, no app name");
     await a.click(a.byText("Light and dark"));
     assert.match(ask?.textContent ?? "", /the window switches for a moment, then back/);
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     assert.deepEqual(src.calls, [{ pointer: false }], "one stream, the pointer left out");
     assert.deepEqual(src.frames, ["light", "dark"], "the theme showing first, then the other");
     assert.equal(document.documentElement.dataset.theme, "light", "and back");
@@ -203,7 +213,7 @@ test("it asks every time, the last choices filled in, from New… too; Retake as
     await a.run("screenshot.annotate");
     assert.deepEqual(checked(), ["The window", "Light (as it is)", "The window's"]);
     await a.click(a.byText("Light and dark"));
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     await a.click(a.byText("Close"));
 
     await a.run("screenshot.annotate");
@@ -211,10 +221,10 @@ test("it asks every time, the last choices filled in, from New… too; Retake as
     assert.equal(src.calls.length, 1, "and nothing is captured before it is answered");
     assert.deepEqual(checked(), ["The window", "Light and dark", "The window's"], "the last choices");
     await a.click(a.byText("Dark"));
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     assert.deepEqual(src.frames.slice(2), ["dark"]);
 
-    await a.click(a.byText("Retake"));
+    await a.capture(a.byText("Retake"));
     assert.equal(a.dialog("Screenshot"), null, "Retake asks nothing");
     assert.deepEqual(src.frames.slice(3), ["dark"], "and keeps the screenshot's choices");
 
@@ -226,8 +236,8 @@ test("it asks every time, the last choices filled in, from New… too; Retake as
       a.dialog("Screenshot")
         ?.querySelector(".shot-form")
         ?.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      await new Promise((r) => setTimeout(r, 400));
     });
+    await a.captured();
     assert.equal(src.calls.length, 4);
     assert.ok(a.dialog("Screenshot and annotate"));
   } finally {
@@ -245,11 +255,11 @@ test("the prompt refused: nothing was captured, with Try again", async () => {
   });
   try {
     await a.run("screenshot.annotate");
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     const t = a.dialog("Screenshot and annotate");
     assert.match(t?.textContent ?? "", /The browser didn't share the window/);
     assert.match(t?.textContent ?? "", /shots run <scene>/);
-    await a.click(a.byText("Try again"));
+    await a.capture(a.byText("Try again"));
     assert.equal(n, 2, "Try again asks the browser again");
   } finally {
     await a.unmount();
@@ -302,8 +312,8 @@ test("another tab, a window or the screen shared: the track stopped, nothing cap
       stopped = 0;
       if (i === 0) {
         await a.run("screenshot.annotate");
-        await a.click(a.byText("Capture"));
-      } else await a.click(a.byText("Try again"));
+        await a.capture(a.byText("Capture"));
+      } else await a.capture(a.byText("Try again"));
       const t = a.dialog("Screenshot and annotate");
       const words = t?.textContent ?? "";
       assert.ok(
@@ -333,7 +343,7 @@ test("Save… in an app with a folder open: the name, the format, and what it wr
   const a = await app({ source: src.open, save: async () => {}, folder: "tank-level" });
   try {
     await a.run("screenshot.annotate");
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     await a.click(a.byText("Save…"));
     const d = a.dialog("Save into the open folder");
     assert.ok(d);
@@ -380,7 +390,7 @@ const openSave = async (a: Awaited<ReturnType<typeof app>>) => {
 };
 const newShot = async (a: Awaited<ReturnType<typeof app>>) => {
   await a.click(a.byText("New…"));
-  await a.click(a.byText("Capture"));
+  await a.capture(a.byText("Capture"));
 };
 
 test("Save twice: the second name offered is another; the screenshot's own name, typed, is replaced without asking; a new screenshot's asks", async () => {
@@ -393,7 +403,7 @@ test("Save twice: the second name offered is another; the screenshot's own name,
   });
   try {
     await a.run("screenshot.annotate");
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     const first = await openSave(a);
     await pressSave(a);
     const second = await openSave(a);
@@ -441,7 +451,7 @@ test("an app that lists its files: the name offered is free, and a typed name th
   });
   try {
     await a.run("screenshot.annotate");
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     const d = await openSave(a);
     assert.match(d.offered, /^julix-\d{4}-\d\d-\d\d-\d{4}-3$/);
     await d.type("rig");
@@ -476,7 +486,7 @@ test("a folder that can't be read at Save: nothing is written, and the toast say
   });
   try {
     await a.run("screenshot.annotate");
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     const d = await openSave(a);
     assert.match(d.offered, /-\d{6}$/, "offered with the seconds");
     await pressSave(a);
@@ -583,7 +593,7 @@ test("picking a panel is a window over the app: the app's keys wait", async () =
     assert.equal(ran, 1);
     await a.run("screenshot.annotate");
     await a.click(a.byText("A panel"));
-    await a.click(a.byText("Capture"));
+    await a.capture(a.byText("Capture"));
     assert.ok(a.host.querySelector(".shot-picker"), "picking");
     await ctrlB();
     assert.equal(ran, 1, "nothing behind it");

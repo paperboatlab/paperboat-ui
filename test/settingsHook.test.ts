@@ -147,6 +147,7 @@ test("a write that never answers fails after its timeout: back to the file's val
   assert.equal(p.now(), 1, "never written: the file's value");
   await p.set("scale", 0.75);
   assert.equal(srv.writes.length, 2, "the key's next pick goes out");
+  await p.step(() => srv.apply(1)); // answered, else its timeout is said while a later test listens
   p.root.unmount();
 });
 
@@ -162,6 +163,7 @@ test("the page going: picks not yet in the file are flushed in a way that outliv
     window.dispatchEvent(new window.Event("pagehide"));
   });
   assert.deepEqual(flushed, [{ scale: 0.75, theme: "dark" }], "the newest pick of each key not yet written");
+  for (const i of [0, 1, 2]) await p.step(() => srv.apply(i)); // answered: none waits out its 15 s after the tests
   p.root.unmount();
 });
 
