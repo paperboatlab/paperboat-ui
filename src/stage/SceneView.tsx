@@ -25,7 +25,8 @@ export type { SceneCameraState, SceneLabel, ScenePlotLayer, ScenePlotPick } from
  * file builds the scene and fills it, in one effect a part, and holds what the parts share.
  *
  * Without WebGL (no GPU, a VM, remote desktop, a blocklisted driver), and while its context is lost, it says so in
- * place of the picture: the rest of the page goes on, and an app needs no guard of its own round it.
+ * place of the picture, on the scene's own `background`: the rest of the page goes on, and an app needs no guard of its
+ * own round it.
  */
 export function SceneView({
   entities,
@@ -321,7 +322,7 @@ export function SceneView({
   return (
     <div className="scene" ref={host}>
       {off && (
-        <p className="empty-state scene-off" role="status">
+        <p className="empty-state scene-off" role="status" style={{ background }}>
           <span>
             <b>3D view unavailable</b>
             <br />

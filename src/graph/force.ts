@@ -18,9 +18,10 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 
-export type SimNode = SimulationNodeDatum & { id: string; x: number; y: number };
-export type SimLink = { source: string; target: string; count?: number };
-export type PreparedLink = { source: string; target: string; count: number; strength: number };
+/** `r`: its dot's size on its way from the tree; else NoteGraph's own. */
+export type SimNode = SimulationNodeDatum & { id: string; x: number; y: number; r?: number };
+export type SimLink = { source: string; target: string; count?: number; back?: boolean };
+export type PreparedLink = { source: string; target: string; count: number; strength: number; back: boolean };
 export type LinkPair = { source: SimNode; target: SimNode; count: number; strength: number };
 type ForceLinkData = { source: string | SimNode; target: string | SimNode; count: number; strength: number };
 
@@ -41,7 +42,8 @@ function countStrength(count: number) {
 
 const pairKey = (a: string, b: string) => JSON.stringify(a < b ? [a, b] : [b, a]);
 
-/** One link per undirected pair; repeated entries and both directions contribute their counts once. */
+/** One link per pair, named as its first entry is; repeated entries and both directions contribute their counts once.
+ *  `back`: the target links to the source as well. */
 export function prepareLinks(ids: readonly string[], links: readonly SimLink[]): PreparedLink[] {
   const known = new Set(ids),
     pairs = new Map<string, PreparedLink>();
@@ -50,8 +52,10 @@ export function prepareLinks(ids: readonly string[], links: readonly SimLink[]):
     const key = pairKey(link.source, link.target),
       count = safeCount(link.count),
       pair = pairs.get(key);
-    if (pair) pair.count = Math.min(MAX_COUNT, pair.count + count);
-    else pairs.set(key, { source: link.source, target: link.target, count, strength: 0 });
+    if (pair) {
+      pair.count = Math.min(MAX_COUNT, pair.count + count);
+      pair.back ||= link.back === true || link.source !== pair.source;
+    } else pairs.set(key, { source: link.source, target: link.target, count, strength: 0, back: link.back === true });
   }
   return [...pairs.values()].map((pair) => ({ ...pair, strength: countStrength(pair.count) }));
 }

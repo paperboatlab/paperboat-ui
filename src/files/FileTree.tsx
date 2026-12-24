@@ -462,8 +462,9 @@ export const FileTree = forwardRef<
     ariaLabel?: string;
     /** The app's own file menu (REBRAND "File menu": the shared groups, its own group under its name, an
      *  unavailable item greyed with why); without it the tree offers the actions it was given. `chosen`: the rows
-     *  it acts on, the chosen ones when the press was on one of them, else the row pressed. With several, the tree takes
-     *  over the item with id `trash` or `delete`: it counts them and moves them all. */
+     *  it acts on, the chosen ones when the press was on one of them, else the row pressed. The tree takes over the
+     *  item with id `trash` or `delete` where it has `onDelete` or `onDeleteMany`: it calls those in place of the
+     *  item's `run`, and with several rows it counts them in the label and moves them all. */
     menu?: (entry?: FileEntry, chosen?: FileEntry[]) => MenuEntry[];
     /** The chosen rows changed (Shift and Ctrl or Cmd click, Shift ↑ ↓, Space, Ctrl A; a plain press or Escape
      *  lets them go: []). Only a tree given it chooses several rows (a picker of one file doesn't). A plain press opens
@@ -1066,7 +1067,8 @@ export const FileTree = forwardRef<
     return out;
   };
 
-  // the menu's Move to trash with several rows: it counts and moves them all, an app's own item too
+  // the menu's Move to trash, an app's own item too: with several rows it counts and moves them all, and the focus goes
+  // on to the row in their place, as after the Del key
   const many = (entry: FileEntry | undefined) => (entry && picked.has(entry.path) ? goingWith(entry) : []);
   const manyWords = (n: number, one: string) => (n > 1 ? `Move ${n} items to trash` : one);
   const ownMenu = (entry: FileEntry | undefined) => {
@@ -1074,7 +1076,7 @@ export const FileTree = forwardRef<
       entry,
       entry && !picked.has(entry.path) ? [entry] : entriesOf(chosen.length ? chosen : entry ? [entry.path] : []),
     );
-    if (!entry || chosen.length < 2 || !many(entry).length || !canDelete) return items;
+    if (!entry || !canDelete || !goingWith(entry).length) return items;
     return items.map((m) =>
       typeof m === "object" && "id" in m && (m.id === "trash" || m.id === "delete")
         ? { ...m, label: manyWords(many(entry).length, m.label), run: () => deleting(entry) }

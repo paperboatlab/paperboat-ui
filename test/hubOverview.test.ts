@@ -120,6 +120,22 @@ test("disambiguateRecentPaths: one row per path, at its latest change", () => {
   );
 });
 
+test("disambiguateRecentPaths: a path with backslashes and the same path with slashes are one file", () => {
+  const out = disambiguateRecentPaths([
+    { path: "notes/spec.md", modifiedAt: "2026-12-20T09:00:00Z" },
+    { path: "notes\\spec.md", modifiedAt: "2026-12-21T09:00:00Z" },
+    { path: "./notes/spec.md", modifiedAt: "2026-12-19T09:00:00Z" },
+    { path: "runs/spec.md", modifiedAt: "2026-12-18T09:00:00Z" },
+  ]);
+  assert.deepEqual(
+    out.map((r) => [r.path, r.name, r.detail]),
+    [
+      ["notes\\spec.md", "spec.md", "notes"], // the caller's own path of the latest change: what onOpen is given
+      ["runs/spec.md", "spec.md", "runs"],
+    ],
+  );
+});
+
 test("disambiguateRecentPaths: a time that is no time is the oldest, and loses to a real one", () => {
   const out = disambiguateRecentPaths([
     { path: "broken.md", modifiedAt: "not a time" },

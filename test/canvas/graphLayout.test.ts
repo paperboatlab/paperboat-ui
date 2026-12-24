@@ -163,3 +163,22 @@ test("countCrossings counts each pair of wires that cross between two columns, a
   );
   assert.equal(countCrossings([["a"], ["c"]], wires("c>a"), y, sizes), 0, "a wire back isn't between the two");
 });
+
+test("a long chain of blocks is laid out without counting every crossing again for each trial swap", () => {
+  // each block feeds the next one and the one ten on: ten long wires pass over every column
+  const ids = Array.from({ length: 60 }, (_, i) => `s${String(i).padStart(2, "0")}`);
+  const edges = ids.flatMap((id, i) => [i + 1, i + 10].filter((j) => ids[j]).map((j) => wires(`${id}>${ids[j]}`)[0]));
+  // the work is counted, never timed, so it holds on a busy computer: a block's place and size are looked up in maps
+  const get = Map.prototype.get;
+  let lookups = 0;
+  Map.prototype.get = function (key) {
+    lookups++;
+    return get.call(this, key);
+  };
+  try {
+    layoutGraph(nodes(...ids), edges);
+  } finally {
+    Map.prototype.get = get;
+  }
+  assert.ok(lookups < 1_500_000, `${lookups} lookups`);
+});

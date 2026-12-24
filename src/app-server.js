@@ -455,6 +455,10 @@ export function pbrRelay(
           if (answer.errored || answer.aborted) return res.destroy();
           const out = { "x-content-type-options": "nosniff" };
           for (const h of PBR_ANSWERS) if (answer.headers[h] !== undefined) out[h] = answer.headers[h];
+          // a trailer goes only after a body in chunks: Node throws on one said for any other answer (a HEAD, an HTTP/1.0
+          // client), and nothing here would catch it: the app's server would end
+          if (req.method === "HEAD" || req.httpVersion !== "1.1" || !answer.headers["transfer-encoding"])
+            delete out.trailer;
           res.writeHead(answer.statusCode ?? 502, out);
           res.flushHeaders();
           answer.pipe(res, { end: false });

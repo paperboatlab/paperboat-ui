@@ -273,6 +273,45 @@ test("the hub's own bar: its title and icon, no well; no Search key without sear
   await r.close();
 });
 
+test("the hub's own links: an icon each after Contents, named by their title; a wrong icon or address is left out", async () => {
+  const links = [
+    { title: "Lab site", icon: "github", url: "https://example.org/lab" },
+    { title: "Write to us", icon: "comment", url: "mailto:lab@example.org" },
+    { title: "No such icon", icon: "toString", url: "https://example.org/a" },
+    { title: "A script", icon: "github", url: "javascript:alert(1)" },
+    { title: "A file here", icon: "github", url: "/etc/hosts" },
+  ];
+  const r = await open(1280, { onSearch: () => {}, links });
+  const keys = r.$$(".pb-reader-bar .bend > *");
+  assert.deepEqual(
+    keys.map((k) => k.getAttribute("aria-label") ?? k.querySelector(".bar-label")?.textContent),
+    ["Search", "Contents", "Lab site", "Write to us"],
+  );
+  const [site, mail] = keys.slice(2);
+  assert.equal(site.textContent, "", "its icon alone");
+  assert.ok(site.querySelector("svg.pb-icon"));
+  assert.deepEqual(
+    ["href", "title", "target", "rel"].map((k) => site.getAttribute(k)),
+    ["https://example.org/lab", "Lab site", "_blank", "noreferrer"],
+  );
+  assert.equal(mail.getAttribute("href"), "mailto:lab@example.org");
+  assert.equal(mail.hasAttribute("target"), false, "a letter opens no tab");
+  await r.close();
+  const none = await open(1280);
+  assert.equal(none.$(".pb-reader-link"), null);
+  await none.close();
+});
+
+test("the hub's accent is on the reader's frame, and nothing of it without one", async () => {
+  const r = await open(1280, { accent: "purple" });
+  assert.equal(r.$(".pb-reader")?.dataset.accent, "purple");
+  await r.close();
+  const none = await open(1280);
+  assert.equal(none.$(".pb-reader")?.hasAttribute("data-accent"), false);
+  assert.equal(document.documentElement.hasAttribute("data-accent"), false, "the page keeps its own");
+  await none.close();
+});
+
 test("the contents: Introduction, the chapters, the page shown, Other pages apart", async () => {
   const r = await open(1280);
   const names = () => r.$$(".pb-reader-toc .file-row .nm").map((e) => e.textContent);

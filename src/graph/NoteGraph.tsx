@@ -4,20 +4,34 @@
 // (none with reduced motion), so it reads as live. Labels keep clear of other notes; where they still meet (a
 // dense hub zoomed out a little) the better-linked note's label wins. Hover a note and the rest
 // dims to its neighbours; drag one and the others follow; the focus (the note open) carries the accent ring.
+// Its other layout is a tree read from one note, the root (tree.ts, drawTree.ts): the same notes, view and pointer,
+// and the notes glide from one layout to the other, and from one root to the next. There pointing at a note lights up
+// all its links, and those that end out of view get a key at that edge that goes there.
 // Compact, it is the local graph beside a note: labels only for the focus and what the pointer is on, no wheel
 // zoom, no keys. One quiet key fits it to view.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ICONS, type IconName } from "../icons/iconSet.ts";
 import { Key } from "../controls/Key.tsx";
+import { drawDot, type GraphNode, inkOf } from "./dots.ts";
+import {
+  drawTree,
+  type Measure,
+  measurer,
+  nameRoom,
+  outOfView,
+  type Side,
+  type TreeName,
+  type TreePicture,
+  type View,
+} from "./drawTree.ts";
 import { Force, linkDegrees, prepareLinks, type SimNode } from "./force.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
+import { placeTree, pointAt, type Pointed, type TreeNode, treeOf } from "./tree.ts";
 
-/** A note or file: its label, and its type as the file tree shows it (`fileIconFor`: the icon and its tone,
- *  the --file-* colours, brand.html §11), so a note, a table, a Julia script or a Simplicial station reads
- *  as what it is. */
-export type GraphNode = { id: string; label: string; icon?: IconName; tone?: string; missing?: boolean };
-/** Count defaults to one; finite positives are floored, invalid values use one, and pair totals cap at 64. */
-export type GraphLink = { source: string; target: string; count?: number };
+export type { GraphNode };
+/** Count defaults to one; finite positives are floored, invalid values use one, and pair totals cap at 64. `back`: the
+ *  target links to the source as well (or give the pair twice, once each way). */
+export type GraphLink = { source: string; target: string; count?: number; back?: boolean };
+export type GraphLayout = "graph" | "tree";
 
 type Props = {
   nodes: readonly GraphNode[];
@@ -25,9 +39,15 @@ type Props = {
   /** The note open: the accent ring. */
   focus?: string;
   onOpen?: (id: string) => void;
+  /** A right-click on a note, at this point of the window: the app shows its menu there. */
+  onMenu?: (id: string, at: { x: number; y: number }) => void;
   /** The local graph beside a note: small, labels only where the pointer is, no keys, no wheel zoom. */
   compact?: boolean;
   ariaLabel: string;
+  /** How the notes stand: by a force, or as a tree from `root`. The local graph has no tree. */
+  layout?: GraphLayout;
+  /** The note the tree starts from; without one, the note whose links lead to the most notes. */
+  root?: string;
   /** A name to keep the layout under between visits (the hub's id), so a big hub's graph opens at once. */
   keep?: string;
 };
@@ -63,30 +83,29 @@ function keepPlaces(name: string, keep: string | undefined, m: Places) {
     }
 }
 
-// an icon as a picture in one colour, drawn once and reused (the kit's icon rules, ui.css .pb-icon, inlined)
-const pictures = new Map<string, HTMLImageElement>();
-function picture(name: IconName, colour: string, redraw: () => void) {
-  const key = `${name} ${colour}`;
-  let img = pictures.get(key);
-  if (!img) {
-    const [box, body, line] = ICONS[name] as readonly [string, string, true?];
-    const stroke = `fill:none;stroke:${colour};stroke-width:1;stroke-linecap:square;stroke-linejoin:miter`;
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="32" height="32" style="fill:${colour}${line ? `;${stroke}` : ""}">` +
-      `<style>.ri-l{${stroke}}.ri-v{fill:none;stroke:${colour};stroke-width:1;stroke-dasharray:1.5 1}.ri-fl{fill-opacity:.32}.ri-fd{fill-opacity:.9}</style>${body}</svg>`;
-    img = new Image();
-    img.onload = redraw;
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    pictures.set(key, img);
-  }
-  return img.complete && img.naturalWidth ? img : null;
-}
-
-type View = { x: number; y: number; k: number }; // screen = world × k + (x, y)
 type Label = [text: string, x: number, y: number, colour: string, state: string, id: string];
+const GLIDE = 560, // ms, from one layout to another
+  FLY = 420; // ms, from one view to another
+const EDGES: Record<Side, [arrow: string, where: string]> = {
+  up: ["↑", "above"],
+  down: ["↓", "below"],
+  left: ["←", "to the left"],
+  right: ["→", "to the right"],
+};
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLabel, keep }: Props) {
+export function NoteGraph({
+  nodes,
+  links,
+  focus,
+  onOpen,
+  onMenu,
+  compact = false,
+  ariaLabel,
+  keep,
+  layout = "graph",
+  root,
+}: Props) {
   const box = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null);
   const sim = useRef<Force | null>(null);
@@ -97,13 +116,29 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
   const busy = useRef(false); // laying, for the frames (they outlive a render)
   const live = useRef({ nodes, focus, compact });
   live.current = { nodes, focus, compact };
+  const asTree = layout === "tree" && !compact;
+  // the layout drawn: the graph takes over from the tree once it is laid out
+  const shown = useRef<GraphLayout>(asTree ? "tree" : "graph");
+  const tree = useRef<(TreePicture & { at: string | undefined; low: number }) | null>(null);
+  const names = useRef<ReadonlyMap<TreeNode, TreeName>>(new Map());
+  const measure = useRef<Measure | null>(null);
+  const pointed = useRef<Pointed | null>(null); // the tree's note under the pointer, with its links
+  const [edges, setEdges] = useState<{ side: Side; count: number; to: string }[]>([]);
+  const edgesNow = useRef("");
 
   const ids = useMemo(() => nodes.map((node) => node.id), [nodes]);
   const prepared = useMemo(() => prepareLinks(ids, links), [ids, links]);
   const degree = useMemo(() => linkDegrees(ids, prepared), [ids, prepared]);
   const radius = (id: string) => (compact ? 7 : 8) + Math.sqrt(degree.get(id) ?? 0) * (compact ? 1.4 : 2);
-  const r = useRef(radius);
-  r.current = radius;
+  /** The tree's dots are smaller, so that a row holds them. */
+  const treeRadius = (n: TreeNode) =>
+    n === tree.current?.tree.roots[0] ? 19 : 9 + Math.min(4, Math.sqrt(degree.get(n.id) ?? 0) / 2);
+  const r = useRef({ graph: radius, tree: treeRadius });
+  r.current = { graph: radius, tree: treeRadius };
+  /** What is drawn, where it stands (the layout's units), and the size of a dot of it. */
+  const drawn = (): (SimNode | TreeNode)[] =>
+    (shown.current === "tree" ? tree.current?.tree.nodes : sim.current?.nodes) ?? [];
+  const dotOf = (n: SimNode | TreeNode) => n.r ?? r.current.graph(n.id);
 
   // ── drawing: one frame at most per animation frame, whatever asked for it
   const frame = useRef(0);
@@ -133,13 +168,28 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
     }
-    const css = getComputedStyle(el),
-      v = (p: string) => css.getPropertyValue(p).trim();
+    const ink = inkOf(el),
+      { v, sunken, muted, text } = ink;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, w, h);
-    if (!f || busy.current) return;
     const { nodes: ns, focus: fo, compact: small } = live.current,
       { k } = view.current;
+    if (shown.current === "tree") {
+      if (tree.current)
+        names.current = drawTree(ctx, tree.current, ink, view.current, {
+          width: w,
+          height: h,
+          focus: fo,
+          pointed: pointed.current,
+          moving: !!gliding.current,
+          redraw,
+        });
+      const out = pointed.current ? outOfView(pointed.current, view.current, w, h) : [];
+      keysAt(out.map(({ side, count, nearest }) => ({ side, count, to: nearest.id })));
+      return;
+    }
+    if (!f || busy.current) return;
     ctx.translate(view.current.x, view.current.y);
     ctx.scale(k, k);
     // what is on screen, in the layout's units (with a margin for labels)
@@ -187,22 +237,10 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
         if (drawn) ctx.stroke();
       }
 
-    // dots: the type's icon on a disc tinted in the type's colour (as the file tree's glyphs)
-    const raised = v("--surface-raised"),
-      sunken = v("--surface-sunken"),
-      muted = v("--text-muted"),
-      text = v("--text");
-    const tones = new Map<string, string>(),
-      tone = (t?: string) => {
-        if (!t) return muted;
-        let c = tones.get(t);
-        if (!c) tones.set(t, (c = v(`--file-${t}`) || muted));
-        return c;
-      };
     const showAll = !small && k >= 0.7;
-    const size = parseFloat(v("--size-3xs")) || 11;
+    const size = ink.size("--size-3xs", 11);
     // labels keep their own size at every zoom: readable zoomed out, and zooming in makes room between them
-    ctx.font = `${(small ? 10 : size) / k}px ${v("--font-sans") || "sans-serif"}`;
+    ctx.font = `${(small ? 10 : size) / k}px ${ink.face}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const byId = new Map(f.nodes.map((n) => [n.id, n]));
@@ -210,40 +248,10 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     for (const g of ns) {
       const n = byId.get(g.id);
       if (!n || !seen(n)) continue;
-      const rr = r.current(g.id),
-        far = !!near && !near.has(g.id),
-        colour = g.missing ? muted : tone(g.tone);
-      ctx.globalAlpha = far ? 0.2 : 1;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, rr, 0, 2 * Math.PI);
-      ctx.fillStyle = g.missing ? sunken : raised;
-      ctx.fill();
-      if (!g.missing) {
-        ctx.globalAlpha *= 0.16;
-        ctx.fillStyle = colour;
-        ctx.fill();
-        ctx.globalAlpha = far ? 0.2 : 1;
-      }
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = g.missing ? v("--line-strong") : colour;
-      ctx.setLineDash(g.missing ? [3, 2] : []);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      if (g.id === fo) {
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = sunken;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, rr + 1.5, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = v("--accent-select");
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, rr + 4, 0, 2 * Math.PI);
-        ctx.stroke();
-      }
-      const s = rr * 1.1,
-        img = g.icon && s * k >= 6 ? picture(g.icon, colour, redraw) : null; // too small to read: just the disc
-      if (img) ctx.drawImage(img, n.x - s / 2, n.y - s / 2, s, s);
+      const rr = dotOf(n),
+        far = !!near && !near.has(g.id);
+      drawDot(ctx, ink, g, { x: n.x, y: n.y, r: rr }, { k, far, ring: g.id === fo, redraw });
+      if (gliding.current) continue; // names wait until the notes stand
       const state = g.id === fo ? "focus" : near?.has(g.id) ? "near" : far ? "far" : "";
       if (showAll ? !far : g.id === fo || g.id === at || state === "near")
         labels.push([
@@ -277,11 +285,27 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     }
   }
 
-  // fits the layout to the view; a small hub opens at its own size, never blown up past 1.25
-  const fit = () => {
+  /** The keys at the edges, for the links that end out of view. */
+  const keysAt = (now: typeof edges) => {
+    const key = JSON.stringify(now);
+    if (key === edgesNow.current) return;
+    edgesNow.current = key;
+    setEdges(now);
+  };
+
+  /** The view that shows the tree whole, with room for the key under it. */
+  const wholeTree = (): View => {
+    const { x, y, width, height } = tree.current!.place.box,
+      { clientWidth: w, clientHeight: h } = box.current!,
+      k = Math.max(0.002, Math.min(1.1, (w - 16) / width, (h - 50) / height));
+    return { k, x: w / 2 - (x + width / 2) * k, y: (h - 34) / 2 - (y + height / 2) * k };
+  };
+  /** The view that shows the layout whole; a small hub opens at its own size, never blown up past 1.25. */
+  const whole = (): View => {
     const ns = sim.current?.nodes,
       el = box.current;
-    if (!ns?.length || !el) return;
+    if (el && shown.current === "tree" && tree.current) return wholeTree();
+    if (!ns?.length || !el) return view.current;
     let x0 = Infinity,
       x1 = -Infinity,
       y0 = Infinity,
@@ -300,20 +324,124 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       0.05,
       Math.min(1.25, (w - 2 * pad) / Math.max(1, x1 - x0), (h - 2 * pad) / Math.max(1, y1 - y0)),
     );
-    view.current = { x: w / 2 - ((x0 + x1) / 2) * k, y: h / 2 - ((y0 + y1) / 2) * k, k };
+    return { x: w / 2 - ((x0 + x1) / 2) * k, y: h / 2 - ((y0 + y1) / 2) * k, k };
+  };
+  const fit = () => {
+    land();
+    view.current = whole();
     redraw();
   };
 
+  // ── from one view to another, the layout standing still; the wheel or a press ends it where it is
+  const flying = useRef(0);
+  const land = () => {
+    cancelAnimationFrame(flying.current);
+    flying.current = 0;
+  };
+  /** Moves the view there; at once with reduced motion. */
+  const fly = (to: View) => {
+    land();
+    const from = view.current,
+      start = performance.now();
+    const step = () => {
+      const t = still() || !drawing.current ? 1 : Math.min(1, (performance.now() - start) / FLY),
+        e = 1 - (1 - t) ** 3,
+        k = from.k * (to.k / from.k) ** e,
+        way = Math.abs(to.k - from.k) < 1e-6 ? e : (k - from.k) / (to.k - from.k); // straight, whatever the zoom
+      view.current = t < 1 ? { k, x: from.x + (to.x - from.x) * way, y: from.y + (to.y - from.y) * way } : to;
+      draw();
+      flying.current = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    step();
+  };
+  /** The view with that note of the tree in its middle, as near as now. */
+  const flyTo = (id: string) => {
+    const n = tree.current?.tree.nodes.find((o) => o.id === id),
+      { clientWidth: w, clientHeight: h } = box.current!,
+      { k } = view.current;
+    if (!n) return;
+    touched.current = true;
+    fly({ k, x: w / 2 - n.x * k, y: h / 2 - n.y * k });
+  };
+
+  // ── from one layout to another: the notes glide from where they stand on the screen to their new places
+  const gliding = useRef<{ frame: number; end: () => void } | null>(null);
+  /** Where everything stands on the screen now, to glide on from. */
+  const standing = () => {
+    const { x, y, k } = view.current,
+      at = new Map<string, { x: number; y: number; r: number }>();
+    if (shown.current === "tree" || !busy.current)
+      for (const n of drawn()) at.set(n.id, { x: x + n.x * k, y: y + n.y * k, r: dotOf(n) * k });
+    return at;
+  };
+  /** From there to where the layout shown has them; `then` once they stand. At once with reduced motion. */
+  const glideFrom = (was: ReturnType<typeof standing>, then?: () => void) => {
+    const { x, y, k } = view.current,
+      graph = shown.current === "graph";
+    const moves = drawn().flatMap((n) => {
+      const o = was.get(n.id);
+      if (!o) return [];
+      return { n, from: { x: (o.x - x) / k, y: (o.y - y) / k, r: o.r / k }, to: { x: n.x, y: n.y, r: dotOf(n) } };
+    });
+    const put = (e: number) => {
+      for (const { n, from, to } of moves) {
+        n.x = from.x + (to.x - from.x) * e;
+        n.y = from.y + (to.y - from.y) * e;
+        n.r = from.r + (to.r - from.r) * e;
+      }
+    };
+    const end = () => {
+      cancelAnimationFrame(gliding.current?.frame ?? 0);
+      gliding.current = null;
+      for (const { n, to } of moves) {
+        Object.assign(n, to);
+        if (graph) delete n.r;
+      }
+      redraw();
+      then?.();
+    };
+    const far = moves.some(({ from, to }) => Math.hypot(from.x - to.x, from.y - to.y) * k > 1);
+    if (still() || !far || !drawing.current) return end();
+    const start = performance.now();
+    const step = () => {
+      const t = (performance.now() - start) / GLIDE;
+      if (t >= 1 || !drawing.current) return end();
+      put(t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+      draw();
+      gliding.current!.frame = requestAnimationFrame(step);
+    };
+    put(0);
+    gliding.current = { frame: requestAnimationFrame(step), end };
+  };
+  /** The graph is laid out: it takes the tree's place, if that shows. */
+  const leaveTree = () => {
+    if (shown.current === "graph") return false;
+    const was = standing();
+    gliding.current?.end();
+    point(null);
+    keysAt([]);
+    shown.current = "graph";
+    names.current = new Map();
+    fit();
+    glideFrom(was, () => !still() && animate());
+    return true;
+  };
+
   // A topology edit keeps known places in a new layout; a weight-only edit updates the existing springs in place.
-  const topologyKey = JSON.stringify([
-    ids,
-    prepared.map(({ source, target }) => JSON.stringify(source < target ? [source, target] : [target, source])).sort(),
-  ]);
-  const linkKey = JSON.stringify(prepared.map(({ source, target, count }) => [source, target, count]));
-  const key = `${topologyKey}\n--\n${linkKey}`;
+  const { topologyKey, linkKey, key } = useMemo(() => {
+    const topologyKey = JSON.stringify([
+      ids,
+      prepared
+        .map(({ source, target }) => JSON.stringify(source < target ? [source, target] : [target, source]))
+        .sort(),
+    ]);
+    const linkKey = JSON.stringify(prepared.map(({ source, target, count, back }) => [source, target, count, back]));
+    return { topologyKey, linkKey, key: `${topologyKey}\n--\n${linkKey}` };
+  }, [ids, prepared]);
   const currentTopology = useRef<string | null>(null);
   const initial = useRef<{ force: Force; fit: boolean } | null>(null);
   useEffect(() => {
+    if (asTree) return; // the force rests while the tree shows
     const name = `${keep ?? ""} ${ariaLabel}`;
     const remember = (f: Force) => {
       const m = new Map<string, { x: number; y: number }>();
@@ -346,6 +474,7 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       remember(f);
       busy.current = false;
       setLaying(false);
+      if (leaveTree()) return;
       if (first.fit || !touched.current) fit();
       else redraw();
       if (!still()) {
@@ -365,6 +494,14 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
         busy.current = true;
         setLaying(true);
         settle(f, () => finishInitial(f, first));
+        return cleanup;
+      }
+      if (shown.current === "tree") {
+        if (changed) f.settleLinks();
+        settle(f, () => {
+          if (changed) remember(f);
+          leaveTree();
+        });
         return cleanup;
       }
       if (changed || busy.current) {
@@ -404,7 +541,7 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
       const text = new Map(nodes.map((n) => [n.id, n.label]));
       label = (id) => ({ w: ctx.measureText(text.get(id) ?? "").width, h: size * 1.25 });
     }
-    const f = (sim.current = new Force(ids, prepared, kept, (id) => r.current(id) + (compact ? 0 : 6), label));
+    const f = (sim.current = new Force(ids, prepared, kept, (id) => r.current.graph(id) + (compact ? 0 : 6), label));
     cancelAnimationFrame(moving.current);
     moving.current = 0;
     const first = { force: f, fit: !nodes.every((n) => kept.has(n.id)) };
@@ -419,21 +556,105 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     return cleanup;
     // `key` covers normalized nodes, pairs and counts
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, asTree]);
+
+  /** Gives the tree's notes their places in the box as it is. */
+  const placeAll = () => {
+    const t = tree.current!,
+      el = box.current!,
+      first = t.tree.roots[0];
+    measure.current ??= measurer(inkOf(el).face);
+    t.measure = measure.current;
+    t.place = placeTree(t.tree, {
+      width: el.clientWidth,
+      height: el.clientHeight,
+      radius: r.current.tree,
+      name: (n) => nameRoom(n, t.file.get(n)!.label, n === first, t.measure),
+    });
+    t.low = Math.min(0.05, wholeTree().k * 0.8);
+  };
+  const treeKey = useMemo(
+    () => asTree && JSON.stringify([root, linkKey, nodes.map((n) => [n.id, n.label])]),
+    [asTree, root, linkKey, nodes],
+  );
+  // `treeKey` covers the root, the notes' names and the links
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const grown = useMemo(() => (treeKey ? treeOf(ids, prepared, root) : null), [treeKey]);
+  const start = grown?.roots[0]?.id,
+    from = start === undefined ? undefined : nodes.find((n) => n.id === start)?.label;
+  useEffect(() => {
+    if (!grown) return;
+    const was = standing(),
+      by = new Map(live.current.nodes.map((n) => [n.id, n])),
+      leads = (n: TreeNode) => (n === grown.roots[0] ? Infinity : n.kids.length ? n.size : 0);
+    gliding.current?.end();
+    land();
+    point(null);
+    if (shown.current !== "tree" || tree.current?.at !== root) touched.current = false;
+    cancelAnimationFrame(moving.current);
+    moving.current = 0;
+    busy.current = false;
+    setLaying(false);
+    shown.current = "tree";
+    tree.current = {
+      tree: grown,
+      at: root,
+      low: 0,
+      file: new Map(grown.nodes.map((n) => [n, by.get(n.id)!])),
+      rank: [...grown.nodes].sort((a, b) => leads(b) - leads(a) || degree.get(b.id)! - degree.get(a.id)!),
+      place: { box: { x: 0, y: 0, width: 1, height: 1 }, lone: null },
+      measure: () => 0,
+    };
+    placeAll();
+    if (!touched.current) fit();
+    glideFrom(was);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on another tree
+  }, [grown]);
+  // an icon, a colour: what the page says of a note, on the tree as it stands
+  useEffect(() => {
+    const by = new Map(nodes.map((n) => [n.id, n])),
+      t = tree.current;
+    if (t && asTree) for (const n of t.tree.nodes) t.file.set(n, by.get(n.id) ?? t.file.get(n)!);
+  }, [nodes, asTree]);
   useEffect(redraw); // focus, labels, a new laying state
 
   // the size of the box, and the theme (colours are read from the page's tokens at each frame)
   useEffect(() => {
     const el = box.current!;
-    const ro = new ResizeObserver(() => (touched.current ? redraw() : fit()));
+    let size = `${el.clientWidth} ${el.clientHeight}`;
+    const ro = new ResizeObserver(() => {
+      const now = `${el.clientWidth} ${el.clientHeight}`;
+      if (touched.current) return redraw();
+      if (now !== size && shown.current === "tree" && tree.current) {
+        gliding.current?.end();
+        placeAll(); // the tree takes the view's shape
+      }
+      size = now;
+      fit();
+    });
     ro.observe(el);
+    // names measured before the page's face came get their room again
+    let here = true;
+    if (document.fonts?.status === "loading")
+      void document.fonts.ready.then(() => {
+        measure.current = null;
+        if (!here || !tree.current || shown.current !== "tree") return;
+        gliding.current?.end();
+        placeAll();
+        if (touched.current) redraw();
+        else fit();
+      });
     const mo = new MutationObserver(redraw);
     mo.observe(document.documentElement, { attributes: true });
     return () => {
+      here = false;
       ro.disconnect();
       mo.disconnect();
       cancelAnimationFrame(frame.current);
       cancelAnimationFrame(moving.current);
+      cancelAnimationFrame(gliding.current?.frame ?? 0);
+      cancelAnimationFrame(flying.current);
+      clearTimeout(leaving.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -469,25 +690,54 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     return { x: (e.clientX - b.left - x) / k, y: (e.clientY - b.top - y) / k };
   };
   const nodeAt = (e: { clientX: number; clientY: number }) => {
+    if (gliding.current) return null;
     const p = world(e),
-      slack = 3 / view.current.k;
-    let best: SimNode | null = null,
+      { x, y, k } = view.current,
+      least = shown.current === "tree" ? 8 / k : 0; // a small dot of the tree still takes the pointer
+    let best: SimNode | TreeNode | null = null,
       bd = Infinity;
-    for (const n of sim.current?.nodes ?? []) {
+    for (const n of drawn()) {
       const d = Math.hypot(n.x - p.x, n.y - p.y);
-      if (d < r.current(n.id) + slack && d < bd) {
+      if (d < Math.max(dotOf(n) + 3 / k, least) && d < bd) {
         best = n;
         bd = d;
       }
     }
+    // in the tree a name stands for its note too, unless a dot is nearer
+    for (const o of names.current.values()) {
+      const dx = p.x * k + x - o.x,
+        dy = Math.abs(p.y * k + y - o.y);
+      if (dx > -4 && dx < o.width + 3 && dy < o.height / 2 + 1 && (dy + 6) / k < bd) {
+        best = o.n;
+        bd = (dy + 6) / k;
+      }
+    }
     return best;
+  };
+  /** The pointer is on this note, or on none. */
+  const point = (id: string | null) => {
+    clearTimeout(leaving.current);
+    if (id === hover.current) return;
+    hover.current = id;
+    const t = shown.current === "tree" ? tree.current : null;
+    pointed.current = id && t ? pointAt(t.rank, prepared, id) : null;
+    redraw();
+  };
+  // off a note of the tree its links stay lit for a moment, long enough to reach the key at an edge
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const leave = (ms: number) => {
+    if (!hover.current) return;
+    clearTimeout(leaving.current);
+    if (shown.current === "graph") point(null);
+    else leaving.current = setTimeout(() => point(null), ms);
   };
   const press = useRef<{ id: string | null; sx: number; sy: number; vx: number; vy: number; moved: boolean } | null>(
     null,
   );
   const down = (e: React.PointerEvent) => {
-    if (e.button !== 0 || busy.current) return;
+    if (e.button !== 0 || (busy.current && shown.current === "graph") || gliding.current) return;
     canvas.current!.setPointerCapture(e.pointerId);
+    land();
     press.current = {
       id: nodeAt(e)?.id ?? null,
       sx: e.clientX,
@@ -500,17 +750,15 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
   const move = (e: React.PointerEvent) => {
     const p = press.current;
     if (!p) {
-      const id = nodeAt(e)?.id ?? null;
+      const id = nodeAt(e)?.id;
       canvas.current!.style.cursor = id ? "pointer" : "grab";
-      if (id !== hover.current) {
-        hover.current = id;
-        redraw();
-      }
+      if (id) point(id);
+      else leave(450);
       return;
     }
     if (!p.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 3) return;
     p.moved = touched.current = true;
-    if (p.id) {
+    if (p.id && shown.current === "graph") {
       const w = world(e);
       sim.current?.hold(p.id, w.x, w.y);
       animate();
@@ -525,22 +773,26 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
     press.current = null;
     if (!p) return;
     canvas.current!.style.cursor = p.id ? "pointer" : "grab";
-    if (p.id && p.moved) {
+    if (p.id && !p.moved) onOpen?.(p.id);
+    else if (p.id && shown.current === "graph") {
       sim.current?.release(p.id);
       animate();
-    } else if (p.id && !p.moved) onOpen?.(p.id);
+    }
   };
   useEffect(() => {
     const c = canvas.current!;
     if (compact) return;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (gliding.current) return;
       touched.current = true;
+      land();
       const b = c.getBoundingClientRect(),
         mx = e.clientX - b.left,
         my = e.clientY - b.top,
         v = view.current;
-      const k = Math.min(4, Math.max(0.05, v.k * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
+      const low = shown.current === "tree" ? tree.current!.low : 0.05;
+      const k = Math.min(4, Math.max(low, v.k * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))));
       view.current = { k, x: mx - ((mx - v.x) / v.k) * k, y: my - ((my - v.y) / v.k) * k };
       redraw();
     };
@@ -549,20 +801,23 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
   }, [compact]);
 
   return (
-    <div ref={box} className={`note-graph${compact ? " compact" : ""}`}>
+    <div ref={box} className={`note-graph${compact ? " compact" : ""}${laying ? " laying" : ""}`}>
       <canvas
         ref={canvas}
         role="img"
-        aria-label={`${ariaLabel}: ${nodes.length} note${nodes.length === 1 ? "" : "s"}, ${prepared.length} link${prepared.length === 1 ? "" : "s"}`}
+        aria-label={`${ariaLabel}: ${nodes.length} note${nodes.length === 1 ? "" : "s"}, ${prepared.length} link${prepared.length === 1 ? "" : "s"}${from ? `, a tree from ${from}` : ""}`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
         onPointerLeave={() => {
-          if (!press.current && hover.current) {
-            hover.current = null;
-            redraw();
-          }
+          if (!press.current) leave(200);
+        }}
+        onContextMenu={(e) => {
+          const n = onMenu && nodeAt(e);
+          if (!n) return;
+          e.preventDefault();
+          onMenu(n.id, { x: e.clientX, y: e.clientY });
         }}
       />
       {laying && <span className="note-graph-wait">Laying out {nodes.length} notes…</span>}
@@ -576,11 +831,25 @@ export function NoteGraph({ nodes, links, focus, onOpen, compact = false, ariaLa
             label="Fit to view"
             onClick={() => {
               touched.current = false;
-              fit();
+              point(null);
+              fly(whole());
             }}
           />
         </span>
       )}
+      {edges.map(({ side, count, to }) => (
+        <Key
+          key={side}
+          size="sm"
+          className={`note-graph-edge ${side}`}
+          aria-label={`${count} linked ${EDGES[side][1]}`}
+          onPointerEnter={() => clearTimeout(leaving.current)}
+          onPointerLeave={() => leave(200)}
+          onClick={() => flyTo(to)}
+        >
+          {EDGES[side][0]} {count} linked
+        </Key>
+      ))}
     </div>
   );
 }

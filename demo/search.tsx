@@ -2,17 +2,21 @@
 // some of which can't run yet, blocks with their drawings, files and a variable of a Furuta lab, and two blocks of a
 // package that isn't installed. ?theme=dark, ?all (no first steps), ?rows=10000 (that many files more), ?quick (quick
 // add at a point), ?insert (a note's insert menu on a line; ?plain: its rows with no sentence), ?low (quick add in the
-// window's corner, the insert menu on a line at its foot). test/searchPanelBrowser.test.ts drives it.
+// window's corner, the insert menu on a line at its foot), ?empty (the menus over an empty canvas).
+// test/searchPanelBrowser.test.ts drives it.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
+import "../src/canvas/canvas.css";
 import { BlockIcon } from "../src/canvas/BlockIcon.tsx";
+import { EmptyCanvas } from "../src/canvas/EmptyCanvas.tsx";
 import type { IconDef } from "../src/canvas/types.ts";
 import { Search, type SearchItem } from "../src/commands/Search.tsx";
-import { searchCommand, useShortcuts } from "../src/commands/commands.ts";
+import { searchCommand, useShortcuts, type Command } from "../src/commands/commands.ts";
 import { NOT_INSTALLED } from "../src/commands/panel.ts";
 import { Key } from "../src/controls/Key.tsx";
+import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
 const q = new URLSearchParams(location.search);
@@ -248,6 +252,27 @@ const NOTE: SearchItem[] = [
   icon: icon as SearchItem["icon"],
   run: done,
 }));
+// ?empty: an app's menus over an empty canvas
+const EMPTY = q.has("empty");
+const MENUS = [
+  { id: "file", label: "File" },
+  { id: "help", label: "Help" },
+];
+const entry = (id: string, label: string, menu: string, group: string, shortcut?: string): Command => ({
+  id,
+  label,
+  menu,
+  group,
+  shortcut,
+  run: done,
+});
+const COMMANDS = [
+  entry("file.new", "New", "file", "new", "Ctrl N"),
+  entry("file.open", "Open…", "file", "new", "Ctrl O"),
+  entry("help.docs", "Docs", "help", "docs", "F1"),
+  entry("help.report", "Report an issue…", "help", "docs"),
+  entry("help.about", "About the app", "help", "about"),
+];
 const START = q.has("all") ? undefined : ["b:sum", "b:scope", "run.start", "help.docs"];
 const QUICK = q.has("quick");
 const INSERT = q.has("insert");
@@ -258,9 +283,11 @@ const LINE = LOW ? { top: innerHeight - 44, bottom: innerHeight - 24, left: 64 }
 
 function Demo() {
   useTheme((q.get("theme") as Theme) || "light");
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!EMPTY);
   const toggle = () => setOpen((o) => !o);
-  useShortcuts([searchCommand(toggle)]);
+  // Search… is listed last here: the menu bar still puts it first
+  const commands = [...COMMANDS, searchCommand(toggle)];
+  useShortcuts(commands);
   return (
     <div
       style={{
@@ -272,7 +299,16 @@ function Demo() {
         color: "var(--text)",
       }}
     >
-      <Key onClick={toggle}>Search…</Key>
+      {EMPTY ? (
+        <>
+          <MenuBar commands={commands} menus={MENUS} />
+          <div style={{ position: "relative", height: "calc(100% - 48px)", marginTop: 12 }}>
+            <EmptyCanvas />
+          </div>
+        </>
+      ) : (
+        <Key onClick={toggle}>Search…</Key>
+      )}
       {INSERT && (
         <p style={{ position: "absolute", top: LINE.top, left: LINE.left, margin: 0 }}>
           The arm swings until the pendulum stands. /

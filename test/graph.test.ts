@@ -168,7 +168,7 @@ test("counts make one undirected spring, and one neighbour degree", () => {
       { source: "a", target: "missing", count: 20 },
     ],
   );
-  assert.deepEqual(links, [{ source: "a", target: "b", count: 6, strength: Math.log2(6) / 6 }]);
+  assert.deepEqual(links, [{ source: "a", target: "b", count: 6, strength: Math.log2(6) / 6, back: true }]);
   assert.deepEqual(
     [...linkDegrees(["a", "b", "c"], links)],
     [

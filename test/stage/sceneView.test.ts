@@ -153,6 +153,7 @@ const NO_WEBGL = `{ const get = HTMLCanvasElement.prototype.getContext;
 // SwiftShader by name: a headless Chromium on a machine with no usable GPU no longer falls back to it by itself.
 const SOFTWARE_GL = ["--allow-file-access-from-files", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const NOTICE = `document.querySelector(".scene [role=status]")?.textContent`;
+const GROUND = `getComputedStyle(document.querySelector(".scene [role=status]")).backgroundColor`;
 const SAYS = "3D view unavailableTurn on hardware acceleration or update the graphics driver.";
 
 test("SceneView without WebGL: the notice in place of the picture, and the page goes on", {
@@ -168,10 +169,16 @@ test("SceneView without WebGL: the notice in place of the picture, and the page 
     assert.ok(await chrome.until(`!!${NOTICE}`), "the notice");
     assert.equal(await ev(NOTICE), SAYS);
     assert.equal(await ev(`!!document.querySelector(".scene canvas, .view-cube-home")`), false);
+    const themes = await ev<string>(GROUND);
     // the props that fill a scene change with no scene to fill, and a rebuild fails the same way
     await ev(`window.set({ selected: ["box"], projection: "iso", pickedPoint: [0, 1, 0], background: "#ffffff" })`);
     await sleep(300);
     assert.equal(await ev(NOTICE), SAYS);
+    // the notice stands on the scene's own background, as the picture would: its words take that paper's ink
+    assert.equal(await ev(GROUND), "rgb(255, 255, 255)");
+    await ev(`window.set({ background: undefined })`);
+    assert.ok(await chrome.until(`${GROUND} === ${JSON.stringify(themes)}`), "the theme's again");
+    assert.notEqual(themes, "rgb(255, 255, 255)");
     assert.deepEqual(await ev("window.errors"), []);
   } finally {
     await chrome.close();

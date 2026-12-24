@@ -171,7 +171,13 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
     const { data } = e as InputEvent;
     if (data) held.push(data);
   };
+  // words composed with no key before them (dictation) go into the hold's field from their first letter on: they come
+  // before the timer has moved the focus there
+  const onCompose = (e: Event) => {
+    if (e.target !== own) takeFocus();
+  };
   window.addEventListener("keydown", onKeyDown, true);
+  window.addEventListener("compositionstart", onCompose, true);
   window.addEventListener("keypress", onInput, true);
   window.addEventListener("beforeinput", onInput, true);
   window.addEventListener("focusin", later, true);
@@ -181,6 +187,7 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
     done = true;
     clearTimeout(timer);
     window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("compositionstart", onCompose, true);
     window.removeEventListener("keypress", onInput, true);
     window.removeEventListener("beforeinput", onInput, true);
     window.removeEventListener("focusin", later, true);

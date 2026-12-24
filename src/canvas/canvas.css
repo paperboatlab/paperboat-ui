@@ -323,6 +323,13 @@
 .block.object.joint { border-top: 5px double var(--line-ink); }
 .plate-cap .spinner { margin-right: 4px; vertical-align: -1px; }
 
+/* an empty canvas names its two keys (EmptyCanvas), in the middle; the canvas under it takes the pointer */
+.empty-canvas {
+  position: absolute; inset: 0; margin: 0; padding: 16px; display: grid; place-content: center; text-align: center;
+  font-size: var(--size-sm); line-height: 2; color: var(--text-muted); pointer-events: none;
+}
+.empty-canvas .kbd { margin-right: 2px; }
+
 /* ---- The canvas tools (CanvasTools): round keys bottom-left; the gestures above them, raised like a menu ---- */
 .react-flow__panel.canvas-tools { display: flex; gap: 4px; margin: 12px; }
 .canvas-tools > div { position: relative; }

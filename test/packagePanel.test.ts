@@ -113,3 +113,119 @@ test("reduced motion: the kit's spinner holds still, as the kit says for every s
   const still = [...css.matchAll(rule)].some((m) => /\.spinner i, \.spinner em[^{]*\{ animation: none; \}/.test(m[1]));
   assert.ok(still, "ui.css stops .spinner i and .spinner em under prefers-reduced-motion");
 });
+
+/** The panel in an app that adds, removes and reloads: each clears the last error, says it is busy, and `refuse` ends it
+ *  with words. */
+async function refusing(pickVersion = true) {
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const items = ["Buildings", "ThermoPower", "Physiolibrary"].map((name) => ({
+    name,
+    latest: "1.0",
+    versions: ["1.0"],
+  }));
+  let app = { busy: "", error: "" };
+  const draw = (next: typeof app) => {
+    app = next;
+    return act(async () =>
+      root.render(
+        h(PackagePanel, {
+          runtime: null,
+          environment: {
+            packages: [{ name: "Modelica" }, { name: "ThermoPower" }],
+            remove: () => void draw({ busy: "removing", error: "" }),
+            actions: [{ label: "Reload", run: () => void draw({ busy: "reading", error: "" }) }],
+          },
+          registry: { items, pickVersion, add: () => void draw({ busy: "adding", error: "" }) },
+          ...app,
+        }),
+      ),
+    );
+  };
+  await draw(app);
+  const press = (words: string) =>
+    act(async () =>
+      [...host.querySelectorAll("button")]
+        .find((b) => (b.getAttribute("aria-label") ?? b.textContent) === words)!
+        .click(),
+    );
+  const search = (text: string) =>
+    act(async () => {
+      const input = host.querySelector<HTMLInputElement>(".pk-find input")!;
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+  const refuse = (error: string) => draw({ busy: "", error });
+  /** Each error shown: where it stands and its words. */
+  const errors = () =>
+    [...host.querySelectorAll(".pk-error")].map((e) => {
+      const row = e.previousElementSibling?.querySelector(".nm")?.textContent;
+      const at = e.closest(".pk-card") ? `${e.closest(".pk-card")!.querySelector("b")!.textContent}'s card` : row;
+      return `${e.parentElement!.classList.contains("pk") ? "foot" : at}: ${e.textContent}`;
+    });
+  return { press, search, refuse, errors, done: () => act(async () => root.unmount()) };
+}
+
+test("a refused add stands on its package's card, not under the next search, another card or the other tab", async () => {
+  const p = await refusing();
+  await p.press("Add packages");
+  await p.press("Buildings");
+  await p.press("Add Buildings");
+  await p.refuse("no such version");
+  assert.deepEqual(p.errors(), ["Buildings's card: no such version"]);
+  await p.search("thermo");
+  assert.deepEqual(p.errors(), [], "a new search");
+  await p.press("ThermoPower");
+  assert.deepEqual(p.errors(), [], "another card");
+  await p.press("Installed");
+  assert.deepEqual(p.errors(), [], "the other tab");
+  await p.press("Add packages");
+  await p.search("");
+  await p.press("Buildings");
+  assert.deepEqual(p.errors(), ["Buildings's card: no such version"], "its own card, opened again");
+  await p.press("Add Buildings");
+  assert.deepEqual(p.errors(), [], "asked again");
+  await p.refuse("no such version");
+  assert.deepEqual(p.errors(), ["Buildings's card: no such version"], "the same words, refused again");
+  await p.done();
+});
+
+test("with no card open a refusal stands under its row: an add from the list, a remove", async () => {
+  const p = await refusing(false);
+  await p.press("Remove Modelica");
+  await p.refuse("in use");
+  assert.deepEqual(p.errors(), ["Modelica: in use"]);
+  await p.press("Add packages");
+  assert.deepEqual(p.errors(), []);
+  await p.press("Add"); // the first row's: Buildings
+  await p.refuse("no network");
+  assert.deepEqual(p.errors(), ["Buildings: no network"]);
+  await p.done();
+});
+
+test("a refusal that comes while its package is out of view is said at the foot, by name, until the person goes on", async () => {
+  const p = await refusing();
+  await p.press("Add packages");
+  await p.press("Buildings");
+  await p.press("Add Buildings");
+  await p.search("thermo");
+  await p.refuse("no such version");
+  assert.deepEqual(p.errors(), ["foot: Buildings: no such version"]);
+  await p.search("physio");
+  assert.deepEqual(p.errors(), []);
+  await p.done();
+});
+
+test("an error about no package stays at the foot, whatever is searched or opened", async () => {
+  const p = await refusing();
+  await p.press("Remove Modelica");
+  await p.refuse("in use");
+  await p.press("Reload");
+  await p.refuse("not connected");
+  assert.deepEqual(p.errors(), ["foot: not connected"], "a reload's own, after a refused remove");
+  await p.press("Add packages");
+  await p.search("thermo");
+  await p.press("ThermoPower");
+  assert.deepEqual(p.errors(), ["foot: not connected"]);
+  await p.done();
+});

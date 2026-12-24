@@ -27,8 +27,10 @@ import {
   READER_WIDTHS,
   versionOf,
   versionWords,
+  type ReaderAccent,
   type ReaderContents as Contents,
   type ReaderDocs,
+  type ReaderLink,
   type ReaderMargin,
 } from "./readerModel.ts";
 import { commandKey } from "../commands/keys.ts";
@@ -52,6 +54,8 @@ export function Reader({
   width,
   help,
   docs,
+  links,
+  accent,
   margin = "normal",
   outline: outlineDefault = "shown",
   outlineStore,
@@ -88,6 +92,11 @@ export function Reader({
   /** The docs site (paperboat-ui#330): the guides and the version in the bar, the Unreleased banner on a next build,
    *  the version in the foot. */
   docs?: ReaderDocs;
+  /** The hub's own links in the bar (reader.toml `[[links]]`), an icon each. */
+  links?: readonly ReaderLink[];
+  /** The reader in another of the kit's accents than the page's (reader.toml `accent`); left out, the page's. What the
+   *  app draws beside the reader (Search, a menu) keeps the page's, unless the page has `data-accent` itself. */
+  accent?: ReaderAccent;
   /** The note column's margin (paperboat-ui#348): "zen", "normal" (the default) or "fill". */
   margin?: ReaderMargin;
   /** Whether a page opens with On this page shown (the default) or hidden (reader.toml `on_this_page`): hidden, it is
@@ -170,6 +179,7 @@ export function Reader({
       ref={frame}
       className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}${banner ? " has-banner" : ""}`}
       data-help={help}
+      data-accent={accent}
       style={readerMarginStyle(normalizeReaderMargin(margin)) as CSSProperties}
     >
       {bar && (
@@ -182,6 +192,7 @@ export function Reader({
           onSearch={onSearch}
           windowKeys={windowKeys}
           docs={docs}
+          links={links}
         />
       )}
       {banner && docs && <UnreleasedBanner docs={docs} name={title?.trim() || hub} />}
