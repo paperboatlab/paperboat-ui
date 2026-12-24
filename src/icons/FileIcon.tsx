@@ -9,7 +9,6 @@ export function FileIcon({
   kind = "file",
   open,
   container,
-  size,
   className,
   children,
 }: {
@@ -20,7 +19,6 @@ export function FileIcon({
   open?: boolean;
   /** A `.pbr`'s manifest `kind` (fileIconFor). */
   container?: string;
-  size?: number;
   /** The span's class, which lays it out; without one the span fits the icon. */
   className?: string;
   /** In place of the type's icon, and without its tone (a read-only tab's lock, a row's own glyph). */
@@ -35,7 +33,7 @@ export function FileIcon({
         display: className ? undefined : "inline-flex",
       }}
     >
-      {children ?? <Icon name={icon} size={size} />}
+      {children ?? <Icon name={icon} />}
     </span>
   );
 }

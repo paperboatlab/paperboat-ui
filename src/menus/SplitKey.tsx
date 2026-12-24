@@ -65,7 +65,7 @@ export function SplitKey({
         aria-expanded={!!open}
         onClick={() => setOpen(open ? false : "pointer")}
       >
-        <Icon name="chevron-down" size={key.size === "sm" ? 12 : 14} />
+        <Icon name="chevron-down" />
       </button>
       {open && (
         <Popover

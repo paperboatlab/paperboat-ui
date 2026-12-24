@@ -13,8 +13,8 @@ import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub } 
 import { FileIcon } from "../icons/FileIcon.tsx";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
-export function HubMark({ size = 16 }: { size?: number }) {
-  return <Icon name="hub" size={size} className="hub-mark" />;
+export function HubMark() {
+  return <Icon name="hub" className="hub-mark" />;
 }
 
 /** Arrow keys between a list's enabled buttons (a menu, the picker's rows). */
@@ -54,7 +54,7 @@ export function PickRow({
         <small>{line}</small>
       </span>
       <em className={bad ? "bad" : ""}>{fact ?? ""}</em>
-      <Icon name="chevron-right" size={12} />
+      <Icon name="chevron-right" />
     </button>
   );
 }
@@ -148,7 +148,7 @@ export function HubSettings({
             : "On this computer",
           <>
             <span className="well wide" title={hub.path}>
-              {cloud ? <Icon name="cloud" size={14} /> : <Icon name="folder" size={14} />}
+              {cloud ? <Icon name="cloud" /> : <Icon name="folder" />}
               <span>{`\u200e${hub.path}`}</span>
             </span>
             <Key size="sm" onClick={onMove}>
@@ -356,12 +356,12 @@ function Pick({
       >
         <div className="open-bar">
           <span className="open-crumb">
-            <HubMark size={14} />
+            <HubMark />
             <b>{hub.name}</b>
             {` / ${where ? `${where.split("/").join(" / ")} /` : ""}`}
           </span>
           <label className="well find">
-            <Icon name="search" size={14} />
+            <Icon name="search" />
             <input
               aria-label="Find a file"
               placeholder="Find…"
@@ -462,7 +462,7 @@ function Pick({
                 {ok && rest.describe?.(sel)}
                 {sel.warn && (
                   <small className="open-warn">
-                    <Icon name="warning" size={12} />
+                    <Icon name="warning" />
                     {sel.warn}
                   </small>
                 )}
@@ -541,13 +541,13 @@ function Nested({
               : undefined
           }
         >
-          {!!kids && <Icon name={open ? "chevron-down" : "chevron-right"} size={14} />}
+          {!!kids && <Icon name={open ? "chevron-down" : "chevron-right"} />}
         </span>
         <span className="file-icon">{e.glyph ?? <FileIcon name={e.name} />}</span>
         <span className="nm">{e.name}</span>
         {e.warn ? (
           <span className="file-warn" title={e.warn}>
-            <Icon name="warning" size={12} />
+            <Icon name="warning" />
             {e.warn}
           </span>
         ) : (

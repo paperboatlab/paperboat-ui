@@ -88,7 +88,7 @@ export function ScopeKeys(p: ScopeKeysProps) {
           aria-label="Pan"
           onClick={p.onPan}
         >
-          <Icon name="move" size={13} />
+          <Icon name="move" />
         </button>
         <button
           className={`pb-plot2d-btn${tool === "zoom" ? " on" : ""}`}
@@ -97,7 +97,7 @@ export function ScopeKeys(p: ScopeKeysProps) {
           aria-label="Box zoom"
           onClick={p.onZoom}
         >
-          <Icon name="zoom-in" size={13} />
+          <Icon name="zoom-in" />
         </button>
         <button
           className={`pb-plot2d-btn${p.cursors ? " on" : ""}`}
@@ -123,7 +123,7 @@ export function ScopeKeys(p: ScopeKeysProps) {
           aria-label="Fit the graph"
           onClick={p.onFit}
         >
-          <Icon name="screen-full" size={13} />
+          <Icon name="screen-full" />
         </button>
       </span>
       <button

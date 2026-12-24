@@ -16,7 +16,7 @@ function Page() {
         <span ref={tipsRef} className="well-pair">
           <button type="button" className="well-part" id="own" data-tip={says} aria-label="Version 0.12.1">
             <span className="bar-label">0.12.1</span>
-            <Icon name="refresh" size={14} />
+            <Icon name="refresh" />
           </button>
         </span>
         <span className="bend">

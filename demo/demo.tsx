@@ -680,7 +680,7 @@ function Demo() {
                   { id: "b", label: "Stations", checked: false, run: () => {} },
                 ]}
               >
-                Show <Icon name="chevron-down" size={12} />
+                Show <Icon name="chevron-down" />
               </MenuKey>
               {/* SplitKey: New note's press makes a blank note; its caret has the other ways */}
               <SplitKey

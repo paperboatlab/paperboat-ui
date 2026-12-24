@@ -397,7 +397,7 @@ function Parts() {
             release
           </button>
           <button type="button" className="well-part" style={OUTDATED}>
-            0.12.1 <Icon name="refresh" size={14} />
+            0.12.1 <Icon name="refresh" />
           </button>
         </span>
       </header>

@@ -26,7 +26,7 @@ export function ToolkitMark({
       className={`item-mark${big ? " big" : ""}${installed ? "" : " absent"}${art ? " art" : ""}`}
       aria-hidden="true"
     >
-      {art ?? <Icon name={icon} size={big ? 22 : undefined} />}
+      {art ?? <Icon name={icon} />}
     </span>
   );
 }
