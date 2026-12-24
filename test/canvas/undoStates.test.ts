@@ -167,3 +167,116 @@ test("Ctrl Z right after an edit keeps the redo, where the canvas comes back lat
   assert.deepEqual([ids(), api.canUndo, api.canRedo], [["a1", "a2"], true, false]);
   await act(async () => root.unmount());
 });
+
+test("Ctrl Z at once after going back to a diagram: its history is there (#650)", async () => {
+  const states = new DocStates();
+  let api!: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
+  let set!: (file: string, nodes: N[]) => void;
+  let shown: N[] = [];
+  function Host() {
+    const [s, setS] = useState({ file: "a", nodes: [node("a1")] });
+    set = (file, nodes) => setS({ file, nodes });
+    shown = s.nodes;
+    const setNodes = (nodes: N[]) => setS((o) => ({ ...o, nodes }));
+    api = useUndo(s.nodes, [], setNodes, () => undefined, s.file, true, states);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  const is = () => [shown.map((n) => n.id).join(), api.canUndo, api.canRedo];
+  const go = (file: string, ...ids: string[]) =>
+    act(async () =>
+      set(
+        file,
+        ids.map((id) => node(id)),
+      ),
+    );
+  await act(async () => root.render(h(Host)));
+  await settle();
+  await go("a", "a1", "a2");
+  await settle();
+  await go("b", "b1");
+  await settle();
+
+  await go("a", "a1", "a2");
+  await act(async () => api.undo()); // the canvas hasn't settled yet
+  assert.deepEqual(is(), ["a1", false, true]);
+  await settle();
+  await act(async () => api.redo());
+  await settle();
+  assert.deepEqual(is(), ["a1,a2", true, false]);
+
+  await go("b", "b1");
+  await settle();
+  await go("a", "a1", "a2", "a3"); // changed while away: the change is a step
+  await act(async () => api.undo());
+  assert.deepEqual(is(), ["a1,a2", true, true]);
+  await settle();
+  await act(async () => api.undo());
+  await settle();
+  assert.deepEqual(is(), ["a1", false, true]);
+
+  // a host that has the path first and the canvas later: the one still there is another file's
+  await go("b", "b1");
+  await settle();
+  await go("a", "b1");
+  await act(async () => api.undo());
+  assert.deepEqual(is(), ["b1", false, false]);
+  await go("a", "a1");
+  await settle();
+  assert.deepEqual(is(), ["a1", false, true], "and its history still comes");
+  await act(async () => root.unmount());
+});
+
+test("Ctrl Z twice before the first is there takes back two steps, and each comes again", async () => {
+  let api!: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean };
+  let set!: (nodes: N[]) => void;
+  const seen: string[] = [];
+  function Host() {
+    const [nodes, setNodes] = useState([node("a1")]);
+    set = setNodes;
+    const ids = nodes.map((n) => n.id).join();
+    if (seen.at(-1) !== ids) seen.push(ids);
+    api = useUndo(
+      nodes,
+      [],
+      (to: N[]) => void setTimeout(() => setNodes(to), 400),
+      () => undefined,
+      "a",
+    );
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(h(Host)));
+  await settle();
+  for (const ids of [
+    ["a1", "a2"],
+    ["a1", "a2", "a3"],
+  ]) {
+    await act(async () => set(ids.map((id) => node(id))));
+    await settle();
+  }
+  /** Pressed 50 ms apart; what showed since, once all of it is there and settled. */
+  const press = async (...steps: ("undo" | "redo")[]) => {
+    seen.splice(0, seen.length - 1);
+    for (const one of steps)
+      await act(async () => {
+        api[one]();
+        await new Promise((r) => setTimeout(r, 50));
+      });
+    // in short turns, as each canvas is drawn by itself
+    for (let i = 0; i < 40; i++) await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    return [...seen.slice(1), api.canUndo, api.canRedo];
+  };
+  assert.deepEqual(await press("undo", "undo"), ["a1,a2", "a1", false, true]);
+  assert.deepEqual(await press("redo"), ["a1,a2", true, true]);
+  assert.deepEqual(await press("redo"), ["a1,a2,a3", true, false]);
+  assert.deepEqual(await press("undo", "undo", "undo"), ["a1,a2", "a1", false, true], "no more than there is");
+  assert.deepEqual(await press("redo", "redo"), ["a1,a2", "a1,a2,a3", true, false]);
+  assert.deepEqual(await press("undo", "redo"), ["a1,a2", "a1,a2,a3", true, false]);
+  assert.deepEqual(await press("undo"), ["a1,a2", true, true]);
+  await act(async () => set([node("a1"), node("b")])); // the next change is a step, and not taken for an undo's
+  await settle();
+  assert.deepEqual([api.canUndo, api.canRedo], [true, false]);
+  assert.deepEqual(await press("undo"), ["a1,a2", true, true]);
+  await act(async () => root.unmount());
+});
