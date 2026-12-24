@@ -31,6 +31,7 @@ import { useInWindow } from "../dialogs/inWindow.ts";
 import { useLearnMore } from "../help/HelpScope.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { Spinner } from "../icons/Spinner.tsx";
 import {
   ago,
@@ -472,6 +473,7 @@ export function Notifications({
   const pop = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
+  useFocusBack(open);
   useInWindow(pop, "title", open);
   const unseen = open ? [] : log.filter((n) => n.at > seenAt);
   const failed = unseen.some((n) => n.state === "failed");

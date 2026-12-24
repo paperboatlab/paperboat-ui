@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
 import { editorOf } from "../editor/useEditorSettings.ts";
 import { openInApp } from "../workspace/MorphView.tsx";
@@ -99,6 +100,7 @@ export function useFilePreview(options: FilePreviewOptions) {
 
   const shown = file !== null;
   useDismiss(box, close, { enabled: shown, over: true, counts: onMainView });
+  useFocusBack(shown); // the row it was asked for from may be gone by then
 
   // asked for from a list, the list keeps the focus; from anywhere else, the window takes it
   useEffect(() => {

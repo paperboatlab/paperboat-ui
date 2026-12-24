@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { dismissOnEscape, dismissOnPress, layerAt, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
-import { topModal } from "./modal.ts";
+import { firstKey, focusBackTo, focusPlace } from "./focusBack.ts";
 
 const layers: DismissLayer[] = [];
 let listening = false;
@@ -78,30 +78,16 @@ export function useDismiss(
   }, [enabled, ref, triggerRef, outside, escape, over, under]);
 }
 
-/** The key a window opens on: the primary one, else its first action that isn't red (a confirm of a danger key opens
- *  on Cancel, so Enter never deletes), else any button that isn't; never the head's × before the actions, and never a
- *  red key (querySelector with a list takes the first in the document, which the × was). */
-const firstKey = (root: HTMLElement) =>
-  root.querySelector<HTMLElement>("button.primary:not(:disabled)") ??
-  root.querySelector<HTMLElement>(".dialog-actions button:not(:disabled, .danger)") ??
-  root.querySelector<HTMLElement>("button:not(:disabled, .danger)") ??
-  root.querySelector<HTMLElement>("button");
-
 /**
  * Focus for a window floating over the page: on open, its first button (the primary
  * `button.primary` before the rest) when `root` is given, unless the window already put focus inside
  * itself (an input it selects), or the element `first` (a selector) names; on close, back to what had focus when it opened,
- * and if that has gone, to the dialog still open below. The opener is read while rendering, before the window's own effects
- * move focus.
+ * and if that has gone, to what is still there under it (focusBack.ts). The opener is read while rendering, before the
+ * window's own effects move focus.
  */
 export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: string) {
-  const opener = useRef<{ root?: RefObject<HTMLElement | null>; el: HTMLElement | null } | null>(null);
-  if (!opener.current || opener.current.root !== root) {
-    opener.current = {
-      root,
-      el: typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
-    };
-  }
+  const opener = useRef<{ root?: RefObject<HTMLElement | null>; place: HTMLElement[] } | null>(null);
+  if (!opener.current || opener.current.root !== root) opener.current = { root, place: focusPlace() };
   useEffect(() => {
     const el = root?.current;
     const named = first ? el?.querySelector<HTMLElement>(first) : null;
@@ -109,13 +95,10 @@ export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: str
       named.focus();
       if (named instanceof HTMLInputElement || named instanceof HTMLTextAreaElement) named.select();
     } else if (el && !el.contains(document.activeElement)) firstKey(el)?.focus();
-    const before = opener.current?.el;
+    const place = opener.current?.place ?? [];
     return () => {
-      if (before?.isConnected) before.focus?.();
-      // the opener gone as well (a menu's row, a key the work took away): the dialog below takes the focus
-      const below = topModal();
-      const at = document.activeElement;
-      if (below && (!at || at === document.body)) firstKey(below)?.focus();
+      if (place[0]?.isConnected) place[0].focus();
+      focusBackTo(place);
     };
   }, [root, first]);
 }
