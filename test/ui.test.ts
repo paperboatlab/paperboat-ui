@@ -502,6 +502,46 @@ test("theme scope classes: .theme-light and .theme-dark set every token the them
   }
 });
 
+test("data-accent: each accent by name is its app's own in both themes, and all the root draws from it is drawn again", () => {
+  const t = css("tokens.css").replace(/\s+/g, " ");
+  const blocks = [...t.matchAll(/([^{}]+) \{([^{}]*)\}/g)].map((m) => ({
+    of: m[1].split(",").map((x) => x.replace(/^.*\*\/ /, "").trim()),
+    body: m[2].trim(),
+  }));
+  /** The block that sets a selector's accent (or, for `[data-accent]`, what is drawn from it). */
+  const body = (selector: string) => {
+    const b = blocks.find((x) => x.of.includes(selector) && /--(accent|signal):/.test(x.body));
+    assert.ok(b, selector);
+    return b.body;
+  };
+  const APPS = { vermilion: "simplicial", blue: "articula", purple: "julix", green: "malachite" };
+  for (const [accent, app] of Object.entries(APPS)) {
+    const own = body(`:root[data-accent="${accent}"]`);
+    assert.ok(own.startsWith(body(`:root[data-app="${app}"]`)), `${accent}, light: ${app}'s`);
+    assert.ok(own.includes(`--accent-on-screen: var(--${accent}-300);`), `${accent} on the black screen`);
+    assert.equal(
+      body(`:root[data-theme="dark"][data-accent="${accent}"]`),
+      body(`:root[data-theme="dark"][data-app="${app}"]`),
+      `${accent}, dark: ${app}'s`,
+    );
+  }
+  // slate is the page's with no app: the root's own
+  assert.match(body(':root[data-accent="slate"]'), /^--accent: var\(--slate-700\); --accent-text: var\(--slate-700\);/);
+  assert.equal(
+    body(':root[data-theme="dark"][data-accent="slate"]'),
+    "--accent: var(--slate-300); --accent-text: var(--slate-300);",
+  );
+  // every token of the root drawn from the accent: a var() there is the root's accent, not the part's
+  const drawn = new Map<string, string>();
+  for (const [, block] of t.matchAll(/:root \{([^{}]*)\}/g))
+    for (const [, k, v] of block.matchAll(/(--[\w-]+): ([^;]+);/g)) drawn.set(k, v);
+  const need = [...drawn].filter(([, v]) => /var\(--(accent|accent-text|signal)\)/.test(v)).map(([k]) => k);
+  assert.ok(need.includes("--accent-select") && need.includes("--signal"));
+  const again = new Map([...body("[data-accent]").matchAll(/(--[\w-]+): ([^;]+);/g)].map((m) => [m[1], m[2]] as const));
+  assert.deepEqual([...again.keys()].sort(), need.sort());
+  for (const [k, v] of again) assert.equal(v, drawn.get(k), k);
+});
+
 test("the outdated roles: one value each per theme, and the ink reads at 4.5:1 on both fills", () => {
   const t = css("tokens.css");
   // each block that sets them, in the order tokens.css writes: light, dark, the system's dark, .theme-light, .theme-dark

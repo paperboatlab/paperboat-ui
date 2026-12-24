@@ -6,6 +6,7 @@
 // ?docs: the docs site (paperboat-ui#330; the mockup malachite-reader-docs-3fa5): Simplicial's own bar with the guides'
 // key and the version key, ?version=next for a next build (the Unreleased line), and Search over every guide (type
 // "wire"; other guides' results come from the fixture's merged search).
+// ?links: a hub's own links in the bar; ?accent=purple (vermilion, blue, green, slate): the hub's accent.
 // readerBrowser.test.ts opens this page too: window.reader says where it is.
 import { useState } from "react";
 import type { SearchItem } from "../src/commands/Search.tsx";
@@ -13,7 +14,13 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { Reader, ReaderSearch } from "../src/reader/index.ts";
-import { findPage, readingOrder, type GuideHit, type ReaderDocs } from "../src/reader/readerModel.ts";
+import {
+  findPage,
+  type GuideHit,
+  type ReaderAccent,
+  type ReaderDocs,
+  readingOrder,
+} from "../src/reader/readerModel.ts";
 import { useTheme } from "../src/theme/theme.tsx";
 import { GUIDE, GUIDES, OTHER_PAGES, VERSIONS, pageOf } from "../test/fixtures/readerGuide.ts";
 
@@ -122,6 +129,15 @@ function Page() {
         headings={headings}
         onSearch={() => setSearching(true)}
         docs={docs}
+        links={
+          q.has("links")
+            ? [
+                { title: "paperboatlab.org", icon: "mark-paperboat", url: "https://paperboatlab.org" },
+                { title: "Simplicial on GitHub", icon: "github", url: "https://github.com/paperboatlab/simplicial" },
+              ]
+            : undefined
+        }
+        accent={(q.get("accent") as ReaderAccent) ?? undefined}
         windowKeys={false}
         outline={q.get("outline") === "hidden" ? "hidden" : "shown"}
         outlineStore="pb-demo-outline"

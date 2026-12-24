@@ -7,6 +7,7 @@
 import type { SearchItem } from "../commands/Search.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import type { ReaderContentsFile } from "../help/docsPanelModel.ts";
+import { ICONS, type IconName } from "../icons/iconSet.ts";
 
 /** A page of the contents: a note, named by its title (never its file name), with its pages if it is a chapter or a
  *  section (a folder's index note). `id` is the app's (a path without `.md`, as the site export names its pages). */
@@ -283,3 +284,27 @@ export function guideSearch(
     });
   return [...mine, ...theirs];
 }
+
+/** The accents a hub can ask for by name (reader.toml's `accent`): the kit's five, each tuned for light and dark
+ *  (tokens.css `data-accent`), so no other colour. */
+export const READER_ACCENTS = [
+  { value: "vermilion", label: "Vermilion" },
+  { value: "blue", label: "Blue" },
+  { value: "purple", label: "Purple" },
+  { value: "green", label: "Green" },
+  { value: "slate", label: "Slate" },
+] as const;
+export type ReaderAccent = (typeof READER_ACCENTS)[number]["value"];
+
+/** A key at the right end of the bar that goes somewhere else (reader.toml's `[[links]]`): its icon alone, `title` its
+ *  hint and its name for a screen reader. */
+export interface ReaderLink {
+  title: string;
+  icon: IconName;
+  /** http, https or mailto. */
+  url: string;
+}
+/** The links that can be drawn: they come from a file, so an icon the kit doesn't have or another kind of address
+ *  (`javascript:`) is left out. */
+export const readerLinks = (links: readonly ReaderLink[] = []) =>
+  links.filter((l) => Object.hasOwn(ICONS, l.icon) && /^(https?:\/\/|mailto:)/i.test(l.url));
