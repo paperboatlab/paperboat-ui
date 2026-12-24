@@ -58,6 +58,45 @@ test("a failure of several lines: the toast has the first, and Details all of it
   assert.ok(!("actions" in failedToast(new Error("no space left on the disk\n"))), "one line: the toast says it");
 });
 
+test("a refused install says why, in Paperboat's words as it refused, and Details has all it said", () => {
+  const step = "checking RigidBodyDynamics against your packages (julia)…\n",
+    index =
+      "paperboat: index lab: offline: using the cache from 2026-12-24T08:10:00Z (could not fetch https://example.invalid/lab.git: Could not resolve host: example.invalid)\n",
+    conflict =
+      "robotics-lab 1.0.0 was not installed: RigidBodyDynamics can't be installed: it conflicts with your packages, or can't be resolved; nothing was changed",
+    why = "RigidBodyDynamics needs StaticArrays 2; you have 1.9 (from control)\n";
+  for (const [what, all, line] of [
+    ["a step before it", `${step}paperboat: ${conflict}:\n${why}`, conflict],
+    ["a word about an index before it", `${index}${step}paperboat: ${conflict}:\n${why}`, conflict],
+    [
+      "one line after a word about an index",
+      `${index}paperboat: no package robotic in lab\n`,
+      "no package robotic in lab",
+    ],
+    ["the server's own lead-in", `paperboat package install: ${conflict}:\n${why}`, conflict],
+    [
+      "the server's before the command's",
+      `paperboat package install: ${step}paperboat: ${conflict}:\n${why}`,
+      conflict,
+    ],
+    ["a refusal as --json has it", `${conflict}:\n${why}`, conflict],
+  ]) {
+    const { detail, actions } = failedToast(new Error(all), "Couldn't install it");
+    assert.equal(detail, line, what);
+    const opened: Details[] = [];
+    const stop = onDetails((d) => void opened.push(d));
+    actions![0].run();
+    stop();
+    assert.equal(opened[0].text, all.trim(), what);
+  }
+  const running = failedToast("paperboat: an update of robotics-lab is running; try again when it is done\n", "x");
+  assert.deepEqual(running, {
+    title: "x",
+    detail: "an update of robotics-lab is running; try again when it is done",
+    state: "failed",
+  });
+});
+
 test("a failure says what failed in the error's words; a copy says what was copied, cut at 80", () => {
   assert.deepEqual(failedToast(new Error("no such file")), {
     title: "Couldn't do that",

@@ -171,6 +171,7 @@ export {
 export { useEngineNotices } from "./runtimes/useEngineNotices.ts";
 export { clockTime, shortWhen, type ShortWhenOptions, type WhenDate } from "./values/when.ts";
 export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./feedback/toastModel.ts";
+export { firstLine } from "./feedback/details.ts";
 export { applyTheme } from "./theme/themeTransition.ts";
 export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme/theme.tsx";
 export {
