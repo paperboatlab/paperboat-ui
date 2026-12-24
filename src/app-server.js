@@ -143,54 +143,38 @@ export function pageFile(root, pathname) {
 }
 
 // A page's module scripts, imports and fetches are CORS requests from an origin of its own (`Origin: null`), and the
-// browser sends no Referer with them: nothing but the address can say whose page asks. So a navigation to
-// `/page/<path>` is sent on to `/page/~<key>/<path>`, which the page's relative links keep. The key is this run's and
-// the open folder's: another site's page has none, and one left from the folder open before gets nothing with its own.
+// browser sends no Referer with them: nothing but the address can say whose page asks. So for a folder whose pages may
+// read it, a navigation to `/page/<path>` is sent on to `/page/~<key>/<path>`, which the page's relative links keep.
+// The key is this run's and the open folder's: another site's page has none, and one left from the folder open before
+// gets nothing with its own.
 const PAGE_SECRET = randomBytes(32);
 const PAGE_KEY = /^~[A-Za-z0-9_-]{32}$/;
 const pageKey = (root) =>
   `~${createHmac("sha256", PAGE_SECRET).update(fs.realpathSync(root)).digest("base64url").slice(0, 32)}`;
 
-/** The request's own address with `key` after its first segment, in place of an old one: the address's, not
+/** The request's own address with `key` (none: "") after its first segment, in place of an old one: the address's, not
  *  `pathname`'s, so a server's other route through servePage (Malachite's `/site/…`) keeps its own name. */
 function keyed(url, key) {
   const { pathname, search } = new URL(url, "http://localhost");
   const [, route, ...rest] = pathname.split("/");
   if (PAGE_KEY.test(rest[0])) rest.shift();
-  return `/${[route, key, ...rest].join("/")}${search}`;
+  return `/${[route, ...(key ? [key] : []), ...rest].join("/")}${search}`;
 }
 
 // What a page may do, said in the answer itself, so it holds wherever the page is opened: in a tab or in a frame.
-// Both are sandboxed without allow-same-origin: the page is in an origin of its own, never the app's.
-// Its scripts run, for a folder the app says it trusts.
-const RUNS = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
-// Otherwise the page is shown and nothing more: no script, no form, nothing asked of another host, and only the
-// pictures, styles, fonts, media and pages this server has.
-const STILL = [
-  "sandbox allow-popups allow-downloads",
-  "default-src 'none'",
-  "img-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "media-src 'self' data:",
-  "frame-src 'self'",
-  "form-action 'none'",
-].join("; ");
+// Its scripts run, sandboxed without allow-same-origin: the page is in an origin of its own, never the app's, and reads
+// no file of the folder but what is said to it below.
+const SANDBOX = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
 
-/** The headers a page file goes with. `own`: the address has the open folder's key. A request from the page's own
- *  origin is let read the file then: any file where its scripts run, else a font, which a stylesheet asks for so. */
-function pageHeaders(abs, req, own, scripts) {
-  const type = PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream";
-  const h = {
-    "content-type": type,
-    "content-security-policy": scripts ? RUNS : STILL,
-    "x-content-type-options": "nosniff",
-    "cache-control": "no-store",
-  };
-  if (own && req.headers.origin === "null" && (scripts || type.startsWith("font/")))
-    h["access-control-allow-origin"] = "null";
-  return h;
-}
+/** The headers a page file goes with. `read`: a request from the page's own origin is let read the file. */
+const pageHeaders = (abs, req, read) => ({
+  "content-type": PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
+  "content-security-policy": SANDBOX,
+  // a file that is no script or no style is never run or read as one
+  "x-content-type-options": "nosniff",
+  "cache-control": "no-store",
+  ...(read && req.headers.origin === "null" && { "access-control-allow-origin": "null" }),
+});
 
 /** Whether the request names this server by its own host: localhost, 127.0.0.1 or [::1], with the port it came in on
  *  (none only on port 80). Anything else is refused: a site the user visits can point its own name at 127.0.0.1 (DNS
@@ -202,10 +186,10 @@ export function isOwnHost(req) {
   return m[2] === undefined ? port === 80 : Number(m[2]) === port;
 }
 
-/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders, a navigation
- *  first sent on to the address with the folder's key; 421 for a request to another host (isOwnHost), 404 for a file
- *  it doesn't serve and for a key that isn't this folder's. `scripts`: the page's scripts run and read the folder;
- *  only `true` says so (app-server.d.ts). */
+/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders; 421 for a request
+ *  to another host (isOwnHost), 404 for a file it doesn't serve and for a key that isn't this folder's. `scripts`: the
+ *  page's scripts read the folder too, by its key, to which a navigation is first sent on; only `true` says so
+ *  (app-server.d.ts). Without, they run and read nothing of it. */
 export function servePage(req, res, root, pathname, { scripts } = {}) {
   const plain = (status, text) => {
     res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
@@ -216,14 +200,15 @@ export function servePage(req, res, root, pathname, { scripts } = {}) {
   const key = PAGE_KEY.test(first) ? first : "";
   const abs = root ? pageFile(root, key ? PAGE_ROUTE + rest.join("/") : pathname) : null;
   if (!abs) return plain(404, "Not found");
-  const own = key === pageKey(root);
-  if (!own && req.headers["sec-fetch-mode"] === "navigate") {
-    res.writeHead(302, { location: keyed(req.url, pageKey(root)), "cache-control": "no-store" });
+  const reads = scripts === true,
+    own = key === pageKey(root);
+  if ((reads ? !own : key) && req.headers["sec-fetch-mode"] === "navigate") {
+    res.writeHead(302, { location: keyed(req.url, reads ? pageKey(root) : ""), "cache-control": "no-store" });
     res.end();
     return;
   }
   if (key && !own) return plain(404, "Not found");
-  res.writeHead(200, { ...pageHeaders(abs, req, own, scripts === true), "content-length": fs.statSync(abs).size });
+  res.writeHead(200, { ...pageHeaders(abs, req, reads && own), "content-length": fs.statSync(abs).size });
   if (req.method === "HEAD") res.end();
   else
     fs.createReadStream(abs)
