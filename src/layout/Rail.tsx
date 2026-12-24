@@ -155,7 +155,7 @@ export function Rail({
           aria-label={wide ? "Narrow the rail" : "Widen the rail"}
           onClick={() => onWide(!wide)}
         >
-          <Icon name="hide-left" size={14} />
+          <Icon name="hide-left" />
           <span className="rail-tip">
             {wide ? "Narrow" : "Widen"}
             <kbd>{describe("Ctrl \\")}</kbd>

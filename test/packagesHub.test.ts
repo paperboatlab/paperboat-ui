@@ -62,7 +62,7 @@ test("a package from a hub: its row ends with the hub glyph and the hub's name, 
   const glyph = end.querySelector("svg");
   assert.ok(drawn(glyph, "hub"), "the hub glyph");
   assert.ok(!glyph!.classList.contains("hub-mark"), "in ink: the text's colour, not Malachite's");
-  assert.equal(glyph!.getAttribute("width"), "16", "the size the kit draws (.pb-icon is 16 px), not one it overrides");
+  assert.equal(glyph!.getAttribute("width"), null, "no size of its own, which .pb-icon (16 px) would override");
   assert.equal(end.getAttribute("title"), "From hub Pump study: it updates with the hub");
   await m.done();
 });

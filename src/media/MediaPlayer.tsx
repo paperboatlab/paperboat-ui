@@ -141,7 +141,7 @@ export function MediaPlayer({ src, kind = "video", title }: { src: string; kind?
       />
       {kind === "video" && !started && !error && (
         <button type="button" className="pb-player-start" aria-label="Play" onClick={toggle}>
-          <Icon name="play" size={22} />
+          <Icon name="play" />
         </button>
       )}
       {error && <div className="pb-player-error">{error}</div>}

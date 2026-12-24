@@ -182,7 +182,7 @@ export function EditorTabs({
                 })
               }
             >
-              <FileIcon name={nameOf(t.id)} size={14} className="editor-tab-icon">
+              <FileIcon name={nameOf(t.id)} className="editor-tab-icon">
                 {t.icon}
               </FileIcon>
               <span className="editor-tab-name">{name}</span>
@@ -199,11 +199,11 @@ export function EditorTabs({
                       onUnpin(t.id);
                     }}
                   >
-                    <Icon name="pin" size={12} />
+                    <Icon name="pin" />
                   </button>
                 ) : (
                   <span className="editor-tab-pin" title="Pinned">
-                    <Icon name="pin" size={12} label="Pinned" />
+                    <Icon name="pin" label="Pinned" />
                   </span>
                 )
               ) : (
