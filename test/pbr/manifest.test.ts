@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { byUtf8, readManifest, tomlDouble, tomlString, writeManifest } from "../../src/pbr/manifest.ts";
-import { FIXTURES, notYet } from "./fixtures.ts";
+import { FIXTURES, notRun } from "./fixtures.ts";
 
 function manifests(dir: string): string[] {
   const out: string[] = [];
@@ -17,15 +17,19 @@ function manifests(dir: string): string[] {
   return out;
 }
 
-const all = manifests(FIXTURES).filter((p) => !notYet(relative(FIXTURES, p)));
+const all = manifests(FIXTURES).filter((p) => !notRun(relative(FIXTURES, p)));
 
 test("the fixtures hold manifests", () => assert.ok(all.length > 40, `${all.length}`));
 
+// The one manifest that isn't TOML 1.0 is refused, so there is nothing to write again.
+const TOML_1_1 = "read/container/toml-1-1/";
+
 for (const path of all) {
-  test(`read and written again: ${relative(FIXTURES, path)}`, () => {
-    const text = readFileSync(path, "utf8");
-    assert.equal(writeManifest(readManifest(text)), text);
-  });
+  const name = relative(FIXTURES, path);
+  const text = () => readFileSync(path, "utf8");
+  if (name.startsWith(TOML_1_1))
+    test(`refused: ${name}`, () => assert.throws(() => readManifest(text()), { reason: "not-container" }));
+  else test(`read and written again: ${name}`, () => assert.equal(writeManifest(readManifest(text())), text()));
 }
 
 test("the container's keys come in the spec's order, whatever order they are given in", () => {

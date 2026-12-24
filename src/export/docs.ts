@@ -85,17 +85,25 @@ export function keysExport(app: string, version: string, commands: Command[], me
   return { ...head("paperboat-keys/1", app, version), keys };
 }
 
-/** commands.json: what Ctrl K lists (not the quiet ones), with the menu it sits in, its keys and when it can run. */
-export function commandsExport(app: string, version: string, commands: Command[], menus: Menu[]) {
+/** commands.json: what Ctrl K lists (not the quiet ones), with its menu path (the menu, then the heading over its group
+ *  in the bar, `groupTitles`), its keys and when it can run. */
+export function commandsExport(
+  app: string,
+  version: string,
+  commands: Command[],
+  menus: Menu[],
+  groupTitles: Record<string, string> = {},
+) {
   const list: CommandEntry[] = commands
     .filter((c) => !c.quiet)
     .map((command) => {
       const c = withKitWords(command); // a kit command an app lists by hand has the kit's words too
       const m = menuLabel(menus, c.menu);
+      const heading = groupTitles[c.group];
       return {
         id: c.id,
         label: c.label,
-        menu: m ? [m] : [],
+        menu: m ? (heading ? [m, heading] : [m]) : [],
         keys: keysOf(c),
         ...(c.when ? { when: c.when } : {}),
         ...(c.description ? { description: c.description } : {}),
@@ -197,6 +205,8 @@ export function docsExport(o: {
   version: string;
   commands: Command[];
   menus: Menu[];
+  /** The headings over groups of a menu's items, as the app gives its `MenuBar`. */
+  groupTitles?: Record<string, string>;
   ids: HelpEntry[];
   messages: readonly MessageSpec[];
   kitMessages?: readonly MessageSpec[];
@@ -213,7 +223,7 @@ export function docsExport(o: {
   const files = {
     "help-ids.json": helpIdsExport(o.app, o.version, o.ids, [...o.messages, ...(o.kitMessages ?? [])]),
     "keys.json": keysExport(o.app, o.version, commands, o.menus),
-    "commands.json": commandsExport(o.app, o.version, commands, o.menus),
+    "commands.json": commandsExport(o.app, o.version, commands, o.menus, o.groupTitles),
     "settings.json": settingsExport(o.app, o.version, o.pages, o.settings, o.preview),
     "messages.json": messagesExport(o.app, o.version, o.messages, o.kitMessages),
   };

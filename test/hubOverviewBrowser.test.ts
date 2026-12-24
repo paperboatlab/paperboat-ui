@@ -55,6 +55,19 @@ test(
   },
 );
 
+// paperboat-ui#522: a container sizes nothing by its content, so in a row it had no width at all
+test("HubOverview takes the width of a flex row it is put in", options, async () => {
+  await page.resize(1024, 760);
+  await page.navigate(`${url}?theme=light`);
+  await page.until('!!document.querySelector("#in-row .pb-hub-overview")');
+  const widths = await page.ev<[number, number]>(`(() => {
+    const row = document.getElementById("in-row");
+    return [row.getBoundingClientRect().width, row.firstElementChild.getBoundingClientRect().width];
+  })()`);
+  assert.ok(widths[0] > 600, "the row is wide");
+  assert.equal(widths[1], widths[0]);
+});
+
 test(
   "HubButton keeps name visible while truncating only address on narrow viewports and manages hover peek",
   options,

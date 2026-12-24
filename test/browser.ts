@@ -118,6 +118,9 @@ export type Chromium = {
   resize: (width: number, height: number, deviceScaleFactor?: number) => Promise<void>;
   /** Waits until no CSS transition or animation runs on the page (a panel's slide, a fade), at most `ms`. */
   settle: (ms?: number) => Promise<void>;
+  /** The middle of the element an expression finds, once a pointer reaches it there: its box the same for three frames,
+   *  on top and not hidden. A canvas draws a block first at zoom 1 and hidden, and only then where it belongs. */
+  middle: (element: string, ms?: number) => Promise<[number, number]>;
   /** A left click at a point of the viewport. */
   click: (x: number, y: number) => Promise<void>;
   /** A key pressed and let go: Chromium's own keydown (with the text it types) and keyup. */
@@ -262,6 +265,23 @@ function connect(dir: string, sock: WebSocket, close: () => Promise<void>): Chro
       // a spinner's endless one never ends, so only those that do count
       const running = `document.getAnimations().some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity)`;
       await until(`!${running}`, Math.ceil(ms / 50), 50);
+    },
+    async middle(element, ms = 10_000) {
+      const at = await ev<[number, number] | null>(`(async () => {
+        let was = "", same = 0;
+        for (const end = performance.now() + ${ms}; performance.now() < end; ) {
+          await new Promise((r) => requestAnimationFrame(r));
+          const e = ${element}, r = e?.getBoundingClientRect();
+          const box = r ? [r.x, r.y, r.width, r.height].join() : "";
+          const x = r ? r.x + r.width / 2 : 0, y = r ? r.y + r.height / 2 : 0;
+          same = r && box === was && e.contains(document.elementFromPoint(x, y)) ? same + 1 : 0;
+          was = box;
+          if (same === 3) return [x, y];
+        }
+        return null;
+      })()`);
+      assert.ok(at, `stands still where a pointer reaches it: ${element}`);
+      return at;
     },
     async click(x, y) {
       for (const type of ["mousePressed", "mouseReleased"])

@@ -124,6 +124,29 @@ test("commands: what Ctrl K lists, its menu path, keys and when; the quiet ones 
   assert.equal(file.find((x) => x.id === "file.save")?.when, "a file is open");
 });
 
+test("commands under a group's heading in the bar have it in their menu path (paperboat-ui#266)", () => {
+  const view = [{ id: "view", label: "View" }];
+  const grouped: Command[] = [
+    { id: "view.files", label: "Files", menu: "view", group: "panels", run: none },
+    { id: "view.light", label: "Light", menu: "view", group: "theme", run: none },
+    { id: "theme.nowhere", label: "Dark", menu: "gone", group: "theme", run: none },
+  ];
+  const made = docsExport({
+    app: "julix",
+    version: "0",
+    commands: grouped,
+    menus: view,
+    groupTitles: { theme: "Theme" },
+    ids: [],
+    messages: [],
+    kitCommands: false,
+  });
+  assert.deepEqual(
+    JSON.parse(made["commands.json"]).commands.map((c: { menu: string[] }) => c.menu),
+    [["View"], ["View", "Theme"], []],
+  );
+});
+
 test("settings: every app's and the app's own page, with type, values or range, owner and when it applies", () => {
   const s = settingsExport("julix", "0.3.0", { julix: "Julix" }).settings;
   assert.ok(s.some((x) => x.key === "theme") && s.some((x) => x.key === "editor.keymap"));

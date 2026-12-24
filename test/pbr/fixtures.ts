@@ -9,24 +9,22 @@ import { type TomlValue, tomlDate } from "../../src/pbr/manifest.ts";
 
 export const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "pbr");
 
-// Cases of container 1.1 and results 1.1 and 1.2 (edit marks, TOML 1.1 refused, series), which the TypeScript library
-// doesn't read or write yet: it moves to /pbr/node (paperboat-ui#367), which takes them up and empties this list.
-const NOT_YET = [
-  "read/container/edited",
-  "read/container/toml-1-1",
-  "read/container/undone",
-  "read/results/series",
+// The cases this library doesn't run: edits go through the service, so their writes are not the library's. Each is
+// named, so that a new case is run (and fails) rather than skipped unseen.
+const EDITS_GO_THROUGH_THE_SERVICE = [
   "write/edit-data",
   "write/edit-meta",
   "write/edit-twice",
   "write/edit-whole",
-  "write/series",
   "write/subset",
   "write/undo",
   "write/undo-whole",
 ];
-/** Whether a fixture's path is in a case the library doesn't take yet. */
-export const notYet = (path: string) => NOT_YET.some((c) => path === c || path.startsWith(`${c}/`));
+/** Whether a fixture's path is in a case the library doesn't run. */
+export const notRun = (path: string) =>
+  EDITS_GO_THROUGH_THE_SERVICE.some((c) => path === c || path.startsWith(`${c}/`));
+/** Those cases, for the test that each is still a fixture. */
+export const NOT_RUN = EDITS_GO_THROUGH_THE_SERVICE;
 
 /** A fixture file's text. */
 export const fixtureText = (path: string) => readFileSync(join(FIXTURES, path), "utf8");
@@ -68,7 +66,7 @@ export const casesOf = (dir: string) =>
   readdirSync(join(FIXTURES, dir), { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name)
-    .filter((name) => !notYet(`${dir}/${name}`))
+    .filter((name) => !notRun(`${dir}/${name}`))
     .sort();
 
 /** A manifest's values as the fixtures' expected.json writes them: doubles by their bits, dates as `{datetime}`. */

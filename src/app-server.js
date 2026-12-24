@@ -6,9 +6,10 @@
 //   started with PAPERBOAT_SESSION, and a file manager this starts is the user's, not the session's (QA S1);
 // - Screenshot and annotate's Save written into the open folder (`writeShots`, paperboat-ui#277), by the rule the page
 //   names its files by (annotate/shotRule.js);
+// - whether the open hub is one the user trusts, from the list Paperboat and Malachite keep (`isTrustedHub`);
 // - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`).
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -116,8 +117,11 @@ const PAGE_TYPES = {
   ".ogg": "audio/ogg",
 };
 
+const hidden = (names) => names.some((n) => n.startsWith("."));
+
 /** The file `pathname` (`/page/<path>`, as the request has it) names under `root`, or null: never a hidden name (a
- *  segment starting with a dot: `.paperboat`, `.git`), never out of `root`, through a link neither, only a file. */
+ *  segment starting with a dot: `.paperboat`, `.git`), never out of `root`, through a link neither, only a file. Both
+ *  hold for where a link leads, too. */
 export function pageFile(root, pathname) {
   if (!pathname.startsWith(PAGE_ROUTE)) return null;
   let parts;
@@ -126,32 +130,64 @@ export function pageFile(root, pathname) {
   } catch {
     return null;
   }
-  if (!parts.length || parts.some((p) => !p || p.startsWith(".") || p.includes("\\") || p.includes("\0"))) return null;
+  if (hidden(parts) || parts.some((p) => !p || /[/\\\0]/.test(p))) return null; // one name each: no encoded separator
   try {
     const real = fs.realpathSync(root),
       abs = fs.realpathSync(path.join(real, ...parts));
-    return abs.startsWith(real + path.sep) && fs.statSync(abs).isFile() ? abs : null;
+    if (!abs.startsWith(real + path.sep) || hidden(abs.slice(real.length + 1).split(path.sep))) return null;
+    return fs.statSync(abs).isFile() ? abs : null;
   } catch {
     return null;
   }
 }
 
-/** The headers a page file goes with. The page is sandboxed (CSP `sandbox` without allow-same-origin): its scripts run
- *  in an origin of their own, so they can't call the app's API as the app; the files beside it still load. Its module
- *  scripts and fetches are CORS requests from that origin (`Origin: null`): they are let in when the request comes from
- *  one of this server's own pages (its Referer on this host), never from another site's. */
-export function pageHeaders(abs, req) {
+// A page's module scripts, imports and fetches are CORS requests from an origin of its own (`Origin: null`), and the
+// browser sends no Referer with them: nothing but the address can say whose page asks. So a navigation to
+// `/page/<path>` is sent on to `/page/~<key>/<path>`, which the page's relative links keep. The key is this run's and
+// the open folder's: another site's page has none, and one left from the folder open before gets nothing with its own.
+const PAGE_SECRET = randomBytes(32);
+const PAGE_KEY = /^~[A-Za-z0-9_-]{32}$/;
+const pageKey = (root) =>
+  `~${createHmac("sha256", PAGE_SECRET).update(fs.realpathSync(root)).digest("base64url").slice(0, 32)}`;
+
+/** The request's own address with `key` after its first segment, in place of an old one: the address's, not
+ *  `pathname`'s, so a server's other route through servePage (Malachite's `/site/…`) keeps its own name. */
+function keyed(url, key) {
+  const { pathname, search } = new URL(url, "http://localhost");
+  const [, route, ...rest] = pathname.split("/");
+  if (PAGE_KEY.test(rest[0])) rest.shift();
+  return `/${[route, key, ...rest].join("/")}${search}`;
+}
+
+// What a page may do, said in the answer itself, so it holds wherever the page is opened: in a tab or in a frame.
+// Both are sandboxed without allow-same-origin: the page is in an origin of its own, never the app's.
+// Its scripts run, for a folder the app says it trusts.
+const RUNS = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
+// Otherwise the page is shown and nothing more: no script, no form, nothing asked of another host, and only the
+// pictures, styles, fonts, media and pages this server has.
+const STILL = [
+  "sandbox allow-popups allow-downloads",
+  "default-src 'none'",
+  "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "media-src 'self' data:",
+  "frame-src 'self'",
+  "form-action 'none'",
+].join("; ");
+
+/** The headers a page file goes with. `own`: the address has the open folder's key. A request from the page's own
+ *  origin is let read the file then: any file where its scripts run, else a font, which a stylesheet asks for so. */
+function pageHeaders(abs, req, own, scripts) {
+  const type = PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream";
   const h = {
-    "content-type": PAGE_TYPES[path.extname(abs).toLowerCase()] ?? "application/octet-stream",
-    "content-security-policy": "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+    "content-type": type,
+    "content-security-policy": scripts ? RUNS : STILL,
     "x-content-type-options": "nosniff",
     "cache-control": "no-store",
   };
-  let from = "";
-  try {
-    from = new URL(req.headers.referer ?? "").host;
-  } catch {}
-  if (req.headers.origin === "null" && from && from === req.headers.host) h["access-control-allow-origin"] = "null";
+  if (own && req.headers.origin === "null" && (scripts || type.startsWith("font/")))
+    h["access-control-allow-origin"] = "null";
   return h;
 }
 
@@ -165,26 +201,57 @@ export function isOwnHost(req) {
   return m[2] === undefined ? port === 80 : Number(m[2]) === port;
 }
 
-/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders; 421 for a request
- *  to another host (isOwnHost), 404 for a file it doesn't serve. */
-export function servePage(req, res, root, pathname) {
-  if (!isOwnHost(req)) {
-    res.writeHead(421, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Misdirected request");
+/** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders, a navigation
+ *  first sent on to the address with the folder's key; 421 for a request to another host (isOwnHost), 404 for a file
+ *  it doesn't serve and for a key that isn't this folder's. `scripts`: the page's scripts run and read the folder;
+ *  only `true` says so (app-server.d.ts). */
+export function servePage(req, res, root, pathname, { scripts } = {}) {
+  const plain = (status, text) => {
+    res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
+    res.end(text);
+  };
+  if (!isOwnHost(req)) return plain(421, "Misdirected request");
+  const [first, ...rest] = pathname.slice(PAGE_ROUTE.length).split("/");
+  const key = PAGE_KEY.test(first) ? first : "";
+  const abs = root ? pageFile(root, key ? PAGE_ROUTE + rest.join("/") : pathname) : null;
+  if (!abs) return plain(404, "Not found");
+  const own = key === pageKey(root);
+  if (!own && req.headers["sec-fetch-mode"] === "navigate") {
+    res.writeHead(302, { location: keyed(req.url, pageKey(root)), "cache-control": "no-store" });
+    res.end();
     return;
   }
-  const abs = root ? pageFile(root, pathname) : null;
-  if (!abs) {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Not found");
-    return;
-  }
-  res.writeHead(200, { ...pageHeaders(abs, req), "content-length": fs.statSync(abs).size });
+  if (key && !own) return plain(404, "Not found");
+  res.writeHead(200, { ...pageHeaders(abs, req, own, scripts === true), "content-length": fs.statSync(abs).size });
   if (req.method === "HEAD") res.end();
   else
     fs.createReadStream(abs)
       .on("error", () => res.destroy())
       .pipe(res);
+}
+
+// ── the hubs the user trusts ──
+
+/** Paperboat's data folder, as Paperboat resolves it (paperboat src/lib/paths.cpp): an empty variable is unset. */
+function dataDir(env) {
+  if (env.PAPERBOAT_HOME) return env.PAPERBOAT_HOME;
+  if (process.platform === "win32" && env.LOCALAPPDATA) return path.join(env.LOCALAPPDATA, "paperboat");
+  return path.join(env.XDG_DATA_HOME || path.join(env.HOME || os.homedir(), ".local", "share"), "paperboat");
+}
+
+/** Whether the hub in `root`, whose hub.toml claims `id`, is one the user trusts: it is in Paperboat's list
+ *  (`trusted-hubs.json` in its data folder) with that id and that folder, links resolved. A hub can claim any id, and a
+ *  copy of a trusted hub is not trusted. The list is only read here, afresh each time; one that is missing or can't be
+ *  read trusts nothing. */
+export function isTrustedHub(id, root, env = process.env) {
+  if (!id || !root) return false;
+  try {
+    const at = fs.realpathSync(root);
+    const { hubs } = JSON.parse(fs.readFileSync(path.join(dataDir(env), "trusted-hubs.json"), "utf8"));
+    return hubs.some((h) => h?.id === id && h.path === at);
+  } catch {
+    return false;
+  }
 }
 
 // ── the pbr service, for this server's pages (paperboat docs/pbr/api.md 1.1) ──
@@ -280,11 +347,13 @@ const readBody = async (req) => {
 /** The relay of this server's pages' `.pbr` requests (`/__paperboat/pbr/…`) to the pbr service, on the open folder or
  *  hub and no other: the page's `root` is replaced by it, `roots` is refused, and of the kept runs only `spool`'s are
  *  reached (none without it). `folder`: the open folder, or a function answering it (none: every route answers 404);
- *  `write`: whether it may be written (an example may not). Call it first in the server's request handler: it answers
- *  true when the request is its own. */
+ *  `write`: whether it may be written (an example may not). `person`: in a shared hub, the name of the guest a request
+ *  is from, when the server's own sign-in check says it came through the share gateway, else undefined: an edit's mark
+ *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. Call it first in the
+ *  server's request handler: it answers true when the request is its own. */
 export function pbrRelay(
   server,
-  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, env = process.env },
+  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, env = process.env },
 ) {
   const sock = socket ?? path.join(runtimeDir(env), "pbr.sock");
   const current = () => ({
@@ -375,6 +444,8 @@ export function pbrRelay(
 
     const headers = {};
     for (const h of PBR_FORWARD) if (req.headers[h] !== undefined) headers[h] = req.headers[h];
+    const guest = person?.(req);
+    if (guest) headers["x-paperboat-person-name"] = encodeURIComponent(guest);
     if (checked.body) headers["content-length"] = checked.body.length;
     const search = query.toString();
     const up = http.request(

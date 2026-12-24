@@ -74,3 +74,67 @@ test("a hold the app forgets ends by itself, dropping what it held", async () =>
   release();
   assert.equal(old.value, "old note");
 });
+
+/** What an input method does in a browser: its keys say nothing, its words go in where the focus is, and can't be
+ *  stopped. */
+function compose(words: string[]) {
+  const at = () => document.activeElement as HTMLTextAreaElement;
+  let was = "";
+  for (const word of words) {
+    key(at(), "Process", { keyCode: 229, isComposing: was !== "" });
+    at().dispatchEvent(
+      new w.InputEvent("beforeinput", { bubbles: true, data: word, inputType: "insertCompositionText" }),
+    );
+    at().value = at().value.slice(0, at().value.length - was.length) + word;
+    was = word;
+  }
+}
+
+test("an input method's words are held in their turn among the keys, and none go to the old editor", async () => {
+  const { old, made, heard } = fields();
+  const release = holdKeys();
+  await new Promise((r) => setTimeout(r));
+  key(document.activeElement!, "a");
+  compose(["に", "にほ", "日本"]);
+  key(document.activeElement!, " ");
+  compose(["ご", "語"]);
+  made.focus();
+  release();
+  assert.equal(made.value, "a日本 語");
+  assert.equal(old.value, "old note");
+  assert.deepEqual(heard, []);
+  assert.equal(document.querySelectorAll("textarea").length, 2, "nothing of the hold is left");
+});
+
+test("an input method's first key right after the focus came back to the old editor writes nothing there", () => {
+  const { old, made } = fields();
+  const release = holdKeys();
+  compose(["日本"]);
+  made.focus();
+  release();
+  assert.deepEqual([old.value, made.value], ["old note", "日本"]);
+});
+
+test("words that come without a key (a list of emoji, dictation) are held", () => {
+  const { old, made } = fields();
+  const release = holdKeys();
+  const e = new w.InputEvent("beforeinput", { bubbles: true, cancelable: true, data: "🚀", inputType: "insertText" });
+  assert.equal(old.dispatchEvent(e), false);
+  made.focus();
+  release();
+  assert.deepEqual([old.value, made.value], ["old note", "🚀"]);
+});
+
+test("what has the focus has it again after the hold, whether what was typed is given or dropped", async () => {
+  for (const replay of [true, false]) {
+    const { old } = fields();
+    old.setSelectionRange(3, 3);
+    const release = holdKeys();
+    await new Promise((r) => setTimeout(r));
+    assert.notEqual(document.activeElement, old);
+    key(document.activeElement!, "x");
+    release(replay);
+    assert.equal(document.activeElement, old);
+    assert.equal(old.value, replay ? "oldx note" : "old note");
+  }
+});

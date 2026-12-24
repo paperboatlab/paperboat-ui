@@ -166,6 +166,9 @@ async function answerAt(url: string): Promise<"nothing" | "stream" | "other"> {
   }
 }
 
+/** Whether anything answers at `url` now, whatever it says. */
+export const answers = async (url: string) => (await answerAt(url)) !== "nothing";
+
 /** How many times in a row a stream that ended for good is opened again while an event stream answers there, before
  *  the page takes it for another's. */
 const REOPENS = 3;

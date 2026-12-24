@@ -16,9 +16,7 @@ test("a matrix caption's hover is drawn over the blocks and wires after it", {
     const val = `document.querySelector('.react-flow__node[data-id="a"] .plate-val')`;
     for (let i = 0; i < 50 && !(await ev<boolean>(`!!${val}`)); i++) await sleep(100);
     assert.equal(await ev<string>(`${val}.firstChild.textContent`), "[20×30]");
-    const [x, y] = await ev<[number, number]>(
-      `(() => { const r = ${val}.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
-    );
+    const [x, y] = await chrome.middle(val);
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
     await sleep(200);
     // what is on top across the hover: it takes no pointer, so ask with it taking one, at points over what follows it

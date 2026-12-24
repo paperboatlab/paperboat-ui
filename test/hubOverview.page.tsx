@@ -106,6 +106,10 @@ function Page() {
         ]}
         onOpenFile={() => {}}
       />
+      {/* an app may lay it out in a row: it takes the width there too */}
+      <div id="in-row" style={{ display: "flex" }}>
+        <HubOverview />
+      </div>
     </div>
   );
 }

@@ -23,9 +23,7 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
       await sleep(60);
     };
     const click = async (expression: string) => {
-      const [x, y] = await ev<[number, number]>(
-        `(() => { const r = (${expression}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
-      );
+      const [x, y] = await chrome.middle(expression);
       for (const type of ["mousePressed", "mouseReleased"])
         await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
       await sleep(100);

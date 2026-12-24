@@ -171,9 +171,7 @@ for (const app of ["simplicial", "malachite", "articula", "julix"])
 test("a hovered plate's border is ink, not the accent", options, async () => {
   await page.navigate(`${url}?app=simplicial`);
   assert.ok(await page.until('document.querySelectorAll(".compact-block").length === 3'));
-  const [x, y] = await page.ev<[number, number]>(
-    `(() => { const r = document.querySelectorAll(".compact-block .plate")[2].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
-  );
+  const [x, y] = await page.middle(`document.querySelectorAll(".compact-block .plate")[2]`);
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   await page.settle();
   const [border, ink] = await page.ev<[string, string]>(`(() => {

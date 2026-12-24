@@ -77,14 +77,14 @@ test("the words and the function are exported from the hub entry, for the apps t
 });
 
 test("the Hub pill's tooltip and label say it too, and `missing` alone still says the folder is gone", () => {
-  assert.equal(describeHubButton(NOT_HUB).title, `tank-lab · local (~/hubs/tank-lab) · ${NOT_A_HUB}`);
-  assert.equal(describeHubButton(BROKEN).title, `tank-lab · local (~/hubs/tank-lab) · ${WHY}`);
-  assert.equal(describeHubButton(GONE).title, `tank-lab · local (~/hubs/tank-lab) · ${MISSING_FOLDER}`);
+  assert.equal(describeHubButton(NOT_HUB).title, `tank-lab · local · ${NOT_A_HUB} (~/hubs/tank-lab)`);
+  assert.equal(describeHubButton(BROKEN).title, `tank-lab · local · ${WHY} (~/hubs/tank-lab)`);
+  assert.equal(describeHubButton(GONE).title, `tank-lab · local · ${MISSING_FOLDER} (~/hubs/tank-lab)`);
   assert.equal(describeHubButton(NOT_HUB).missing, true);
   assert.equal(describeHubButton(NOT_HUB).name, "tank-lab", "the name is the hub's own, with no suffix");
   // the app's own override: true says the same words the hub carries; false says nothing is wrong
-  assert.equal(describeHubButton(NOT_HUB, true).title.endsWith(NOT_A_HUB), true);
-  assert.equal(describeHubButton(hub(), true).title.endsWith(MISSING_FOLDER), true);
+  assert.equal(describeHubButton(NOT_HUB, true).title.includes(` · ${NOT_A_HUB} (`), true);
+  assert.equal(describeHubButton(hub(), true).title.includes(` · ${MISSING_FOLDER} (`), true);
   assert.equal(describeHubButton(NOT_HUB, false).missing, false);
 });
 
@@ -106,7 +106,7 @@ test("the Hub pill says it isn't a hub, or the problem, and the folder is gone o
     assert.equal(pill.querySelector(".pb-hub-pill-status.is-missing")?.textContent, words);
     assert.equal(pill.querySelector(".pb-hub-pill-name")?.textContent, "tank-lab", "the name has no suffix");
     assert.ok(pill.classList.contains("is-missing"));
-    assert.ok((pill.getAttribute("aria-label") ?? "").endsWith(words));
+    assert.ok((pill.getAttribute("aria-label") ?? "").startsWith(`tank-lab · local · ${words}`));
     await m.done();
   }
   // the app's `missing` override on a hub that carries nothing: the folder is gone
