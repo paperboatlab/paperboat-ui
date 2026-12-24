@@ -191,9 +191,9 @@ test("with room a menu opens at the pointer, and a submenu beside its item", opt
   await rightClick(100, 200);
   assert.deepEqual(await place(".file-menu"), [100, 200], "the tree's own menu");
   await load("bar=0");
-  const tab = await middle("#tab");
-  await rightClick(...tab);
-  assert.deepEqual(await place(".file-menu"), tab.map(Math.round), "a tab's menu");
+  const [x, y] = (await middle("#tab")).map(Math.floor); // whole pixels, as the page is told where the pointer is
+  await rightClick(x, y);
+  assert.deepEqual(await place(".file-menu"), [x, y], "a tab's menu");
   await load("bar=0");
   await click('[data-menu="file"]');
   await over("Open recent");
