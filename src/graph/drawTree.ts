@@ -66,6 +66,7 @@ const BIG = 150; // a branch of more files is a large one: a heavier line, a lar
 const CLOSE = 0.8, // the zoom from which names have the size the layout gave them room for
   DOTS = 0.5, // from which the dots are more than points
   ARROWS = 0.35,
+  CURVE = 12, // kept from a name to the files it fans out to, for the lines between them
   CROWD = 60, // a file with more links than this keeps the names of the root's branches...
   NAMED = 26; // ...and names only so many of the files it is linked to
 const crowded = (pointed?: Pointed | null) => !!pointed && pointed.links.length > CROWD;
@@ -93,13 +94,14 @@ function placeNames(p: TreePicture, view: View, width: number, height: number, {
     let text = k < DOTS ? label : as.text,
       w = p.measure(text, weight) * size;
     if (!root && !whole) {
-      // no further than its room, nor onto the files it fans out to
-      let room = view.x + n.room * k - x - 2;
-      if (!close && k >= DOTS && leads && !n.columns)
-        room = Math.min(room, view.x + (n.kids[0].x - n.kids[0].r) * k - x - 20);
-      if (w > room) {
+      // no further than its room, nor onto the files it fans out to while these are more than points
+      const fan = !close && k > ARROWS && leads && !n.columns,
+        end = fan ? Math.min(n.room, n.kids[0].x - n.kids[0].r - CURVE) : n.room,
+        room = view.x + end * k - x - 2;
+      // one that is only a little too long stays whole, up to the dots: "Run 4…" would say nothing
+      if (w > room + (fan ? CURVE * k : 0)) {
         const letters = Math.floor((text.length * room) / w) - 1;
-        if (letters < (close ? 5 : 11)) return false;
+        if (letters < (close || fan ? 5 : 11)) return false;
         text = `${text.slice(0, letters).trimEnd()}…`;
         w = p.measure(text, weight) * size;
       }

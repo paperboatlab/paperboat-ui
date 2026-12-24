@@ -17,6 +17,8 @@ export type TreeTest = {
   /** The notes right-clicked, by name, and where. */
   menus: { name: string; x: number; y: number }[];
   names: Written[];
+  /** The dots of the last frame, but for those that are only points. */
+  dots: { x: number; y: number; r: number }[];
   /** When each frame was drawn, ms. */
   frames: number[];
   /** The strokes, fills, texts and pictures of the last frame. */
@@ -33,6 +35,7 @@ const seen: TreeTest = {
   opened: [],
   menus: [],
   names: [],
+  dots: [],
   frames: [],
   work: 0,
   waiting: 0,
@@ -59,12 +62,19 @@ window.cancelAnimationFrame = (id) => {
 };
 
 const draw = CanvasRenderingContext2D.prototype,
-  { clearRect, fillText, stroke, fill, drawImage } = draw;
+  { clearRect, fillText, arc, stroke, fill, drawImage } = draw;
 draw.clearRect = function (...at) {
   seen.names = [];
+  seen.dots = [];
   seen.work = 0;
   seen.frames.push(performance.now());
   clearRect.apply(this, at);
+};
+draw.arc = function (x, y, r, ...turn) {
+  const m = this.getTransform(),
+    dpr = devicePixelRatio;
+  seen.dots.push({ x: (m.e + x * m.a) / dpr, y: (m.f + y * m.d) / dpr, r: (r * m.a) / dpr });
+  arc.call(this, x, y, r, ...turn);
 };
 draw.fillText = function (text, x, y) {
   const m = this.getTransform(),
