@@ -129,6 +129,10 @@ test("the line of help: why a row can't run, else what it does, a kit command's 
   assert.equal(helpText(item("Sum", "Blocks", { description: "Adds its inputs." })), "Adds its inputs.");
   assert.equal(helpText(item("file.save", "Commands")), "Writes the open file.");
   assert.equal(helpText(item("mine", "Commands")), undefined);
+  // a reason an app wrote for a tooltip is a sentence here; a file's name keeps its letters
+  const off = (why: string) => helpText(item("off", "Commands", { disabled: true, why }));
+  assert.equal(off("open a note first"), "Open a note first.");
+  assert.equal(off("fit.jl isn't saved"), "fit.jl isn't saved.");
 });
 
 test("a panel has a line of help when some row has something to say", () => {

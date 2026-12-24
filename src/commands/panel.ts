@@ -153,8 +153,15 @@ const WORDS: Record<string, string> = {
 export const enterWord = (it: SearchItem, action?: string): string =>
   it.action ?? (action && action !== "run" ? action : (WORDS[it.group] ?? (it.label.endsWith("…") ? "open" : "run")));
 
+// a reason as a sentence, where an app wrote it for a tooltip ("open a note first"); a file's name keeps its letters
+const sentence = (why: string) => {
+  const said = /^\p{Ll}[\p{L}']*(?=[\s,:;]|$)/u.test(why) ? why[0].toUpperCase() + why.slice(1) : why;
+  return /[.!?…]$/.test(said) ? said : `${said}.`;
+};
+
 /** What the line of help says of a row: why it can't run, else what it does (the kit's commands have theirs). */
-export const helpText = (it: SearchItem): string | undefined => (it.disabled && it.why) || withKitWords(it).description;
+export const helpText = (it: SearchItem): string | undefined =>
+  it.disabled && it.why ? sentence(it.why) : withKitWords(it).description;
 
 /** Whether the panel has a line of help for these rows: then it, and the list, keep one height. */
 export const hasHelp = (items: readonly SearchItem[]): boolean =>

@@ -1,7 +1,7 @@
 // The search panel (Ctrl K): `npm run demo`, then open demo/search.html. Its rows are made up for this page: commands,
 // some of which can't run yet, blocks with their drawings, files and a variable of a Furuta lab, and two blocks of a
 // package that isn't installed. ?theme=dark, ?all (no first steps), ?rows=10000 (that many files more), ?quick (quick
-// add at a point), ?insert (a note's insert menu on a line), ?low (quick add in the
+// add at a point), ?insert (a note's insert menu on a line; ?plain: its rows with no sentence), ?low (quick add in the
 // window's corner, the insert menu on a line at its foot). test/searchPanelBrowser.test.ts drives it.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -244,7 +244,7 @@ const NOTE: SearchItem[] = [
   id: label,
   label,
   group,
-  description,
+  description: q.has("plain") ? undefined : description,
   icon: icon as SearchItem["icon"],
   run: done,
 }));

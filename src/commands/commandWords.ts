@@ -52,7 +52,7 @@ const KIT_WORDS: Readonly<Record<string, { description: string; alias: string[] 
     "stop preview",
     "hold open",
   ),
-  "hub.files": words("Shows or hides the files at the left.", "file tree", "explorer", "sidebar", "browser"),
+  "hub.files": words("Goes to the files, shown at the left.", "file tree", "explorer", "sidebar", "browser"),
   "hub.switch": words(
     "Goes to another app on these files, or to a file opened lately.",
     "other app",

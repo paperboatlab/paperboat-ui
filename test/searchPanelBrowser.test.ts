@@ -149,6 +149,22 @@ test("narrow or short, the panel fits the window and Esc is never cut off", opti
   }
 });
 
+test("a menu on a line with little room under it keeps its last line whole; the list scrolls", options, async () => {
+  for (const [menu, height] of [
+    ["?insert", 800],
+    ["?insert", 440],
+    ["?insert&plain", 440],
+    ["?insert&plain", 330],
+  ] as const) {
+    await open(menu, 1280, height);
+    const [foot, words] = await page.ev<[number, number]>(`(() => {
+      const foot = document.querySelector(".search-foot");
+      return [foot.clientHeight, foot.scrollHeight];
+    })()`);
+    assert.ok(words <= foot, `${menu} at ${height} px: ${words} px of keys in ${foot} px`);
+  }
+});
+
 test("rows are one height, their marks in one line, and Esc is said once", options, async () => {
   await open();
   for (const q of ["", "add", "kalman"]) {
