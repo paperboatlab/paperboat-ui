@@ -2,8 +2,9 @@
 // file, the dots (dots.ts, as the graph's), and as many names as there is room for. The lines and the names keep their
 // size on the screen at every zoom, so this works in screen px; only the dots grow with it. The names go by the size of
 // the branch, the largest first, and one that would meet a name already placed waits until zooming in makes room.
+// Pointing at a file lights all its links up, the chains and the others, with its chain from the root, and dims the rest.
 import { drawDot, drawRing, type GraphNode, type Ink } from "./dots.ts";
-import type { Tree, TreeNode, TreePlace } from "./tree.ts";
+import type { Pointed, Tree, TreeNode, TreePlace } from "./tree.ts";
 
 export type View = { x: number; y: number; k: number }; // screen = layout × k + (x, y)
 
@@ -64,25 +65,24 @@ export function nameRoom(n: TreeNode, label: string, root: boolean, measure: Mea
 const BIG = 150; // a branch of more files is a large one: a heavier line, a larger name
 const CLOSE = 0.8, // the zoom from which names have the size the layout gave them room for
   DOTS = 0.5, // from which the dots are more than points
-  ARROWS = 0.35;
+  ARROWS = 0.35,
+  CROWD = 60, // a file with more links than this keeps the names of the root's branches...
+  NAMED = 26; // ...and names only so many of the files it is linked to
+const crowded = (pointed?: Pointed | null) => !!pointed && pointed.links.length > CROWD;
 
-/** The names there is room for, the most important first. `first`: those before all others. */
-function placeNames(
-  p: TreePicture,
-  view: View,
-  width: number,
-  height: number,
-  first: readonly TreeNode[],
-  focus?: string,
-) {
+type About = { focus?: string; pointed?: Pointed | null };
+
+/** The names there is room for, the most important first: what the pointer is about, or else the open note. */
+function placeNames(p: TreePicture, view: View, width: number, height: number, { focus, pointed }: About) {
   const { k } = view,
     close = k >= CLOSE,
     placed = new Map<TreeNode, TreeName>(),
     rows = new Map<number, TreeName[]>();
-  const place = (n: TreeNode) => {
+  /** Whether it is written now; `whole`: not cut to its room, over names that are dimmed. */
+  const place = (n: TreeNode, whole = false) => {
     const x0 = view.x + n.x * k,
       y = view.y + n.y * k;
-    if (x0 < -260 || x0 > width + 20 || y < -20 || y > height + 20 || placed.has(n)) return;
+    if (x0 < -260 || x0 > width + 20 || y < -20 || y > height + 20 || placed.has(n)) return false;
     const root = n === p.tree.roots[0],
       leads = n.kids.length > 0,
       label = p.file.get(n)!.label,
@@ -92,14 +92,14 @@ function placeNames(
       x = x0 + Math.max(n.r * k, 2) + (close ? 8 * k : n.id === focus ? 9 : 4); // clear of the open note's ring
     let text = k < DOTS ? label : as.text,
       w = p.measure(text, weight) * size;
-    if (!root) {
+    if (!root && !whole) {
       // no further than its room, nor onto the files it fans out to
       let room = view.x + n.room * k - x - 2;
       if (!close && k >= DOTS && leads && !n.columns)
         room = Math.min(room, view.x + (n.kids[0].x - n.kids[0].r) * k - x - 20);
       if (w > room) {
         const letters = Math.floor((text.length * room) / w) - 1;
-        if (letters < (close ? 5 : 11)) return;
+        if (letters < (close ? 5 : 11)) return false;
         text = `${text.slice(0, letters).trimEnd()}…`;
         w = p.measure(text, weight) * size;
       }
@@ -108,14 +108,22 @@ function placeNames(
       h = size * 1.12;
     for (let r = row - 2; r <= row + 2; r++)
       for (const o of rows.get(r) ?? [])
-        if (Math.abs(o.y - y) < (h + o.height) / 2 && x < o.x + o.width + 5 && o.x < x + w + 5) return;
+        if (Math.abs(o.y - y) < (h + o.height) / 2 && x < o.x + o.width + 5 && o.x < x + w + 5) return false;
     const name = { n, x, y, width: w, height: h, text, size, weight };
     placed.set(n, name);
     const same = rows.get(row);
     if (same) same.push(name);
     else rows.set(row, [name]);
+    return true;
   };
-  for (const n of first) place(n);
+  if (pointed) {
+    for (let n: TreeNode | null = pointed.n; n; n = n.parent) place(n, true);
+    const crowd = crowded(pointed);
+    if (crowd) for (const n of p.rank) if (n.parent === p.tree.roots[0]) place(n);
+    let left = crowd ? NAMED : Infinity;
+    for (const { to } of pointed.links) if (left > 0 && place(to, true)) left--;
+    if (crowd) return placed;
+  } else for (const n of p.rank) if (n.id === focus) place(n);
   for (const n of p.rank) place(n);
   return placed;
 }
@@ -127,18 +135,18 @@ export function drawTree(
   p: TreePicture,
   ink: Ink,
   view: View,
-  o: { width: number; height: number; focus?: string; moving: boolean; redraw: () => void },
+  o: About & { width: number; height: number; moving: boolean; redraw: () => void },
 ): Map<TreeNode, TreeName> {
   const { k } = view,
-    { width, height } = o,
+    { width, height, pointed } = o,
+    dim = pointed ? 0.2 : 1, // what the pointer isn't about
     { nodes } = p.tree,
     X = (x: number) => view.x + x * k,
     Y = (y: number) => view.y + y * k,
-    focus = nodes.filter((n) => n.id === o.focus),
-    names = o.moving ? new Map<TreeNode, TreeName>() : placeNames(p, view, width, height, focus, o.focus);
+    names = o.moving ? new Map<TreeNode, TreeName>() : placeNames(p, view, width, height, o);
 
   const point = Math.min(1.5, 27 * k * 0.46), // the least a dot shows: rows of them never touch
-    dot = (n: TreeNode) => Math.max(n.r * k, point),
+    dot = (n: TreeNode) => Math.max(n.r * k, pointed?.keep.has(n) ? 2.6 : point),
     off = (x0: number, y0: number, x1: number, y1: number) =>
       Math.max(x0, x1) < -9 || Math.min(x0, x1) > width + 9 || Math.max(y0, y1) < -9 || Math.min(y0, y1) > height + 9,
     arrow = Math.min(1, Math.max(0.45, k * 1.15)),
@@ -191,10 +199,19 @@ export function drawTree(
     ctx.lineTo(x, to);
   };
 
+  /** The arrows of the link a file hangs on, at its end. */
+  const heads = (n: TreeNode) => {
+    const x = into(n),
+      y = Y(n.y);
+    if (k <= ARROWS || off(x, y, x, y)) return;
+    if (n.out) head(ctx, x, y, arrow);
+    if (n.back) head(ctx, x - (n.out ? 14 : 7) * arrow, y, -arrow);
+  };
+
   // the chains: one stroke for all of them keeps 7 000 cheap
   ctx.lineJoin = "round";
   ctx.strokeStyle = ctx.fillStyle = ink.v("--graph-chain");
-  ctx.globalAlpha = k < 0.12 ? 0.6 : k < 0.2 ? 0.75 : 1;
+  ctx.globalAlpha = (pointed ? 0.16 : 1) * (k < 0.12 ? 0.6 : k < 0.2 ? 0.75 : 1);
   const line = k < CLOSE ? Math.max(0.55, Math.min(1, k * 2.4)) : 1.5;
   ctx.lineWidth = line;
   ctx.beginPath();
@@ -217,31 +234,98 @@ export function drawTree(
       }
       ctx.stroke();
     }
-    if (k > ARROWS) {
-      ctx.beginPath();
-      for (const n of nodes) {
-        if (!n.parent) continue;
-        const x = into(n),
-          y = Y(n.y);
-        if (off(x, y, x, y)) continue;
-        if (n.out) head(ctx, x, y, arrow);
-        if (n.back) head(ctx, x - (n.out ? 14 : 7) * arrow, y, -arrow);
-      }
-      ctx.fill();
-    }
+    ctx.beginPath();
+    for (const n of nodes) if (n.parent) heads(n);
+    ctx.fill();
   }
 
-  // the files: far out as points, a stroke of each colour
-  ctx.globalAlpha = 1;
-  if (k < DOTS) {
+  if (pointed) {
+    const { n, links } = pointed,
+      many = links.length,
+      tips: [x: number, y: number, size: number][] = [];
+    /** The whole line from a file's parent to it, with its part of the column's line. */
+    const way = (c: TreeNode) => {
+      if (c.stem !== null) {
+        const parent = c.parent!,
+          x = X(c.stem),
+          to = Y(c.y) - bend / 2;
+        if (x > from(parent)) {
+          ctx.moveTo(from(parent), Y(parent.y));
+          ctx.lineTo(x, Y(parent.y));
+          ctx.lineTo(x, to);
+        } else stem(parent, x, to);
+      }
+      chain(c);
+    };
+    ctx.strokeStyle = ctx.fillStyle = ink.v("--accent");
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let c = n; c.parent; c = c.parent) way(c);
+    ctx.stroke();
+    // its links: thinner and lighter the more there are
+    ctx.lineWidth = many > CROWD ? 0.8 : many > 20 ? 1.1 : 1.4;
+    ctx.globalAlpha = many > 200 ? 0.32 : many > CROWD ? 0.5 : many > 20 ? 0.85 : 1;
+    ctx.beginPath();
+    for (const { to, out, back } of links) {
+      if (to === n.parent) continue; // on its chain
+      if (to.parent === n) {
+        way(to);
+        continue;
+      }
+      // from the end of the left one's name to the right one, or round the left of both where one stands over the other
+      const [a, b, there, here] = into(to) > from(n) ? [n, to, out, back] : [to, n, back, out],
+        y0 = Y(a.y),
+        y1 = Y(b.y);
+      if (into(b) > from(a) + 24) {
+        const x0 = from(a) + 1,
+          x1 = into(b),
+          reach = Math.max(26, Math.min(260, (x1 - x0) / 2));
+        ctx.moveTo(x0 + (here ? 5 : 0), y0);
+        ctx.bezierCurveTo(x0 + reach, y0, x1 - reach, y1, x1 - (there ? 5 : 0), y1);
+        if (there) tips.push([x1, y1, 1.15]);
+        if (here) tips.push([x0, y0, -1.15]);
+      } else {
+        const x0 = into(a),
+          x1 = into(b),
+          left = Math.min(x0, x1) - 16 - Math.min(90, Math.abs(y0 - y1) * 0.3);
+        ctx.moveTo(x0 - (here ? 5 : 0), y0);
+        ctx.bezierCurveTo(left, y0, left, y1, x1 - (there ? 5 : 0), y1);
+        if (there) tips.push([x1, y1, 1.15]);
+        if (here) tips.push([x0, y0, 1.15]);
+      }
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    for (let c = n; c.parent; c = c.parent) heads(c);
+    for (const c of n.kids) heads(c);
+    for (const [x, y, size] of tips) head(ctx, x, y, size);
+    ctx.fill();
+  }
+
+  // the files: far out as points, a stroke of each colour; what the pointer is about over the rest
+  for (const on of pointed ? [false, true] : [true]) {
+    const some = pointed ? nodes.filter((n) => pointed.keep.has(n) === on) : nodes;
+    if (k >= DOTS) {
+      ctx.save();
+      ctx.translate(view.x, view.y);
+      ctx.scale(k, k);
+      for (const n of some)
+        if (!off(X(n.x - n.r), Y(n.y - n.r), X(n.x + n.r), Y(n.y + n.r)))
+          drawDot(ctx, ink, p.file.get(n)!, n, { k, far: !on, ring: n.id === o.focus, redraw: o.redraw });
+      ctx.restore();
+      continue;
+    }
     const tones = new Map<string, TreeNode[]>();
-    for (const n of nodes) {
+    for (const n of some) {
       const g = p.file.get(n)!,
         colour = g.missing ? ink.muted : ink.tone(g.tone),
         same = tones.get(colour);
       if (same) same.push(n);
       else tones.set(colour, [n]);
     }
+    ctx.globalAlpha = on ? 1 : dim;
     for (const [colour, same] of tones) {
       ctx.fillStyle = colour;
       ctx.beginPath();
@@ -258,15 +342,7 @@ export function drawTree(
       }
       ctx.fill();
     }
-    for (const n of focus) drawRing(ctx, ink, { x: X(n.x), y: Y(n.y), r: dot(n) }, true);
-  } else {
-    ctx.save();
-    ctx.translate(view.x, view.y);
-    ctx.scale(k, k);
-    for (const n of nodes)
-      if (!off(X(n.x - n.r), Y(n.y - n.r), X(n.x + n.r), Y(n.y + n.r)))
-        drawDot(ctx, ink, p.file.get(n)!, n, { k, far: false, ring: n.id === o.focus, redraw: o.redraw });
-    ctx.restore();
+    for (const n of some) if (n.id === o.focus) drawRing(ctx, ink, { x: X(n.x), y: Y(n.y), r: dot(n) }, true);
   }
 
   // the names over them, ringed in the ground's colour, so no line crosses a letter
@@ -275,16 +351,19 @@ export function drawTree(
   ctx.textBaseline = "alphabetic";
   ctx.strokeStyle = ink.sunken;
   for (const { n, x, y, size, weight, text } of names.values()) {
+    const on = !pointed || crowded(pointed) || pointed.keep.has(n);
+    ctx.globalAlpha = on ? 1 : dim;
     ctx.font = `${weight} ${size}px ${ink.face}`;
     ctx.lineWidth = size * (n.kids.length ? 0.5 : 0.34);
-    ctx.strokeText(text, x, y + size * 0.35);
-    ctx.fillStyle = p.file.get(n)!.icon === "markdown" ? ink.text : ink.muted;
+    if (on) ctx.strokeText(text, x, y + size * 0.35);
+    ctx.fillStyle = n === pointed?.n || p.file.get(n)!.icon === "markdown" ? ink.text : ink.muted;
     ctx.fillText(text, x, y + size * 0.35);
   }
   const { lone } = p.place;
   if (lone && !o.moving && X(lone.x) < width - 20) {
     const words = "Not linked",
       size = 12;
+    ctx.globalAlpha = dim;
     ctx.font = `600 ${size}px ${ink.face}`;
     ctx.fillStyle = ink.muted;
     ctx.fillText(
@@ -294,6 +373,27 @@ export function drawTree(
     );
   }
   return names;
+}
+
+export type Side = "up" | "down" | "left" | "right";
+
+/** The linked files that are out of view: on which side, how many, and the nearest of them. */
+export function outOfView({ n, links }: Pointed, view: View, width: number, height: number) {
+  const sides = new Map<Side, { side: Side; count: number; nearest: TreeNode }>(),
+    way = (to: TreeNode) => Math.hypot(to.x - n.x, to.y - n.y);
+  for (const { to } of links) {
+    const x = view.x + to.x * view.k,
+      y = view.y + to.y * view.k,
+      side = y < 4 ? "up" : y > height - 4 ? "down" : x < 4 ? "left" : x > width - 4 ? "right" : null;
+    if (!side) continue;
+    const s = sides.get(side);
+    if (!s) sides.set(side, { side, count: 1, nearest: to });
+    else {
+      s.count++;
+      if (way(to) < way(s.nearest)) s.nearest = to;
+    }
+  }
+  return [...sides.values()];
 }
 
 /** An arrow head with its tip at (x, y), pointing right; left with a size below 0. */

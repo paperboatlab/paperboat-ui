@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
+import { furutaLab } from "./fixtures/labHub.ts";
 import type { Written } from "./graphTreeBrowser.page.tsx";
 
 // The note graph as a tree, in a browser: what it writes and how much it draws on the made-up lab hubs, the pointer on
-// its files, and the glide between places and layouts.
+// its files and their links, the keys at the edges, and the glide between places and layouts.
 
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
 const WIDTH = 1100,
@@ -144,6 +145,139 @@ test("the tree takes the shape of a view that changes size, with the links as th
   } finally {
     await b.resize(WIDTH, HEIGHT);
   }
+});
+
+const lab = furutaLab();
+/** The names of the files linked to the one of that name (one only has it), whichever way. */
+const linkedTo = (label: string) => {
+  const name = new Map(lab.nodes.map((n) => [n.id, n.label])),
+    { id } = lab.nodes.find((n) => n.label === label)!;
+  return lab.links.flatMap((l) =>
+    l.source === id ? [name.get(l.target)!] : l.target === id ? [name.get(l.source)!] : [],
+  );
+};
+const pointAt = (x: number, y: number) =>
+  b.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, pointerType: "mouse" });
+
+test(
+  "pointing at a file lights its links and its chain, for a moment longer than it is pointed at",
+  options,
+  async () => {
+    await open();
+    assert.ok((await names()).every((n) => !n.dim));
+    const vision = await named("Vision");
+    await pointAt(vision.x + 5, vision.y);
+    await atRest();
+    let lit = (await names()).filter((n) => !n.dim).map((n) => n.text);
+    const linked = linkedTo("Vision");
+    assert.ok(lit.includes("Vision") && lit.includes("Furuta Lab"), "the file and the root");
+    assert.ok(lit.length > 5, `${lit.length} names`);
+    for (const text of lit)
+      assert.ok([...linked, "Vision", "Furuta Lab"].includes(text), `${text} is linked to Vision`);
+    assert.deepEqual(met(await names()), [], "no name stands on another");
+    b.save("GRAPH_SHOTS", "tree-links", await b.shot());
+
+    await pointAt(WIDTH - 5, HEIGHT - 5);
+    await pause(150);
+    assert.ok(
+      (await names()).some((n) => n.dim),
+      "still lit, so the pointer can go to a key at an edge",
+    );
+    await pause(500);
+    assert.ok((await names()).every((n) => !n.dim));
+
+    // a list that everybody links to: the names of the branches stay, and only the largest linked files get theirs
+    assert.ok(linkedTo("Safety rules").length > 100);
+    const rules = await named("Safety rules");
+    await pointAt(rules.x + 5, rules.y);
+    await atRest();
+    const crowd = (await names()).filter((n) => n.text !== "Not linked");
+    lit = crowd.map((n) => n.text);
+    assert.ok(crowd.every((n) => !n.dim) && lit.length <= 26 + 20, `${lit.length} names`);
+    for (const text of ["Pendulums", "Hydraulics", "Safety rules"]) assert.ok(lit.includes(text), `${text} is named`);
+    assert.deepEqual(met(crowd), []);
+    b.save("GRAPH_SHOTS", "tree-crowd", await b.shot());
+  },
+);
+
+for (const motion of ["no-preference", "reduce"])
+  test(`a key at an edge goes to a linked file out of view, with motion: ${motion}`, options, async () => {
+    await open("", motion);
+    const { x, y } = await named("Vision"),
+      all = linkedTo("Vision").length;
+    await wheel(x + 5, y, -1600);
+    const near = await named("Vision");
+    await pointAt(near.x + 5, near.y);
+    await atRest();
+    type Edge = { text: string; name: string; x: number; y: number };
+    const keys = () =>
+      b.ev<Edge[]>(
+        `[...document.querySelectorAll(".note-graph-edge")].map((k) => { const r = k.getBoundingClientRect();
+          return { text: k.textContent, name: k.getAttribute("aria-label"), x: r.x + r.width / 2, y: r.y + r.height / 2 }; })`,
+      );
+    const count = (e: Edge[]) => e.reduce((n, k) => n + parseInt(k.name, 10), 0);
+    const edges = await keys(),
+      up = edges.find((k) => k.text.startsWith("↑"));
+    assert.ok(up, `there is a key at the top: ${edges.map((k) => k.text)}`);
+    assert.match(up.text, /^↑ \d+ linked$/);
+    assert.match(up.name, /^\d+ linked above$/);
+    const stands = { "↑": [WIDTH / 2, 20], "↓": [WIDTH / 2, HEIGHT - 24], "←": [45, 20], "→": [WIDTH - 45, 20] };
+    for (const k of edges) {
+      const [left, top] = stands[k.text[0] as keyof typeof stands];
+      assert.ok(Math.abs(k.x - left) < 10 && Math.abs(k.y - top) < 10, `${k.text} stands at ${k.x}, ${k.y}`);
+    }
+    assert.ok(count(edges) > 1 && count(edges) <= all, `${count(edges)} of ${all} links end out of view`);
+    b.save("GRAPH_SHOTS", `tree-edges-${motion}`, await b.shot());
+
+    // the links stay lit while the pointer is on the key
+    await pointAt(up.x, up.y);
+    await pause(600);
+    assert.equal(count(await keys()), count(edges));
+    await b.ev("tree.frames.length = 0");
+    await b.click(up.x, up.y);
+    await atRest();
+    const frames = await b.ev<number[]>("tree.frames");
+    if (motion === "reduce") assert.ok(frames.length <= 4, `at once: ${frames.length} frames`);
+    else assert.ok(frames.length > 4 && frames.at(-1)! - frames[0] > 300, `it glides: ${frames.length} frames`);
+    const middle = (await names()).filter((n) => Math.abs(n.y - HEIGHT / 2) < 2 && Math.abs(n.x - WIDTH / 2) < 30);
+    assert.equal(middle.length, 1, "a file stands in the middle");
+    assert.ok(linkedTo("Vision").includes(middle[0].text) && !middle[0].dim, `${middle[0].text} is linked to Vision`);
+
+    await b.ev("document.querySelector('.note-graph-keys button').click()");
+    await atRest();
+    const back = await named("Vision");
+    assert.ok(Math.abs(back.x - x) < 1 && Math.abs(back.y - y) < 1, "Fit shows it whole again");
+    assert.deepEqual(await keys(), []);
+  });
+
+test("a right-click on a file asks for its menu, in both layouts", options, async () => {
+  await open();
+  const right = async (x: number, y: number) => {
+    for (const type of ["mousePressed", "mouseReleased"])
+      await b.send("Input.dispatchMouseEvent", { type, x, y, button: "right", clickCount: 1, pointerType: "mouse" });
+  };
+  const menus = () => b.ev<{ name: string; x: number; y: number }[]>("tree.menus");
+  const { x, y } = await named("Hydraulics");
+  await right(Math.round(x + 9), Math.round(y));
+  await right(WIDTH - 5, HEIGHT - 5);
+  assert.deepEqual(
+    await menus(),
+    [{ name: "Hydraulics", x: Math.round(x + 9), y: Math.round(y) }],
+    "not on the ground",
+  );
+  assert.deepEqual(await b.ev("tree.opened"), []);
+
+  await b.ev("tree.menus.length = tree.frames.length = 0; tree.layout('graph')");
+  assert.ok(await b.until("tree.frames.length > 0", 200, 50));
+  await atRest();
+  let note = await named("Furuta Lab"); // the open note, its name under its dot
+  await wheel(note.x + note.width / 2, note.y - 8, -1600); // nearer, or another dot stands over it
+  note = await named("Furuta Lab");
+  await right(note.x + note.width / 2, note.y - 12);
+  assert.deepEqual(
+    (await menus()).map((m) => m.name),
+    ["Furuta Lab"],
+  );
 });
 
 for (const motion of ["no-preference", "reduce"])

@@ -7,13 +7,15 @@ import { furutaInstitute, furutaLab } from "./fixtures/labHub.ts";
 import "../src/tokens.css";
 import "../src/ui.css";
 
-/** A text of the last frame: its left end and middle on the page, in px. */
-export type Written = { text: string; x: number; y: number; width: number; size: number };
+/** A text of the last frame: its left end and middle on the page, in px, and whether it is dimmed. */
+export type Written = { text: string; x: number; y: number; width: number; size: number; dim: boolean };
 export type TreeTest = {
   layout: (l: GraphLayout) => void;
   root: (label: string) => void;
   /** The notes opened by a click, by name. */
   opened: string[];
+  /** The notes right-clicked, by name, and where. */
+  menus: { name: string; x: number; y: number }[];
   names: Written[];
   /** When each frame was drawn, ms. */
   frames: number[];
@@ -25,7 +27,16 @@ export type TreeTest = {
 
 const hub = new URLSearchParams(location.search).get("hub") === "institute" ? furutaInstitute() : furutaLab();
 const label = new Map(hub.nodes.map((n) => [n.id, n.label]));
-const seen: TreeTest = { layout: () => {}, root: () => {}, opened: [], names: [], frames: [], work: 0, waiting: 0 };
+const seen: TreeTest = {
+  layout: () => {},
+  root: () => {},
+  opened: [],
+  menus: [],
+  names: [],
+  frames: [],
+  work: 0,
+  waiting: 0,
+};
 Object.assign(window, { tree: seen });
 
 const waiting = new Set<number>(),
@@ -68,6 +79,7 @@ draw.fillText = function (text, x, y) {
     y: m.f / dpr + y * k - (this.textBaseline === "top" ? 0 : size * 0.35),
     width,
     size,
+    dim: this.globalAlpha < 1,
   });
   seen.work++;
   fillText.call(this, text, x, y);
@@ -98,6 +110,7 @@ function App() {
       root={root}
       ariaLabel="Lab"
       onOpen={(id) => seen.opened.push(label.get(id)!)}
+      onMenu={(id, at) => seen.menus.push({ name: label.get(id)!, ...at })}
     />
   );
 }
