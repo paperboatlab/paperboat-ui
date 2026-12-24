@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -268,6 +268,42 @@ test("a part's hash trailer and an event stream pass through, and a page that le
   assert.equal(left, true);
   web.close();
   svc.close();
+});
+
+test("a HEAD and an HTTP/1.0 request of a part are answered without its trailer, and the server goes on", async () => {
+  const sock = join(dir, "h.sock");
+  const pbr = await service(sock, [], (req, res) => {
+    // as the service answers a HEAD: it says the trailer and chunks, and none come
+    if (req.method === "HEAD") {
+      req.socket.end("HTTP/1.1 200 OK\r\nTrailer: Paperboat-Hash\r\nTransfer-Encoding: chunked\r\n\r\n");
+      return true;
+    }
+    res.writeHead(200, { "content-type": "text/csv", trailer: "Paperboat-Hash" });
+    res.write("t,x\n");
+    res.addTrailers({ "Paperboat-Hash": "sha256:abc" });
+    res.end();
+    return true;
+  });
+  const a = await app(sock);
+  for (const [method, version] of [
+    ["HEAD", "1.1"],
+    ["GET", "1.0"],
+  ]) {
+    const socket = net.connect(a.port, "127.0.0.1");
+    let answer = "";
+    socket.on("data", (d) => {
+      answer += d;
+    });
+    socket.write(
+      `${method} /__paperboat/pbr/part HTTP/${version}\r\nHost: 127.0.0.1:${a.port}\r\nConnection: close\r\n\r\n`,
+    );
+    await once(socket, "close");
+    assert.match(answer, /^HTTP\/1\.1 200 OK\r\n/);
+    assert.doesNotMatch(answer, /trailer:/i);
+  }
+  assert.equal((await a.ask("/__paperboat/pbr/part")).trailers["paperboat-hash"], "sha256:abc");
+  a.close();
+  pbr.close();
 });
 
 test("a service started again is asked for a root again", async () => {
