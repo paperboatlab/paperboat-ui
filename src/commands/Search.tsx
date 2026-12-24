@@ -22,7 +22,7 @@ import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
-import { enterWord, hasHelp, helpText, panelRows } from "./panel.ts";
+import { enterWord, hasHelp, helpText, panelRows, type Picked } from "./panel.ts";
 import { fold } from "./searchEngine.ts";
 import { findItems, itemWords, keptIndex, marksIn } from "./searchList.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
@@ -51,6 +51,8 @@ export type SearchItem = {
   scope?: string;
   disabled?: boolean;
   why?: string;
+  /** What has to be picked for it (`Command.on`: "block"): while that is `picked`, it is listed first. */
+  on?: readonly string[];
   /** The id of the row that must run before this one can (`Command.first`): listed under it while it can't run. */
   first?: string;
   /** The menu it is in, by its name: the line of help says it. */
@@ -104,6 +106,7 @@ export function Search({
   limit,
   empty,
   grouped,
+  picked,
   start,
   guide,
   onClose,
@@ -132,6 +135,9 @@ export function Search({
   /** The groups stay in the order they first come (the items', then `extra`'s), the best match first within each
    *  (the reader's search across guides: this guide's results, then the others'). */
   grouped?: boolean;
+  /** What is picked in the app. With nothing typed the rows made for it (`on`) that can run come first, under
+   *  "For Gain"; typed, they come first among rows that fit as well. */
+  picked?: Picked;
   /** With nothing typed: these rows, by id, under "First steps", in place of the whole list. */
   start?: readonly string[];
   /** The app's guide: the last row of what is typed looks for it there. */
@@ -187,9 +193,13 @@ export function Search({
     () =>
       panelRows({
         items: inScope,
-        found: typed && index ? findItems(index, inScope, query, limit ?? 50, only) : undefined,
+        found:
+          typed && index
+            ? findItems(index, inScope, query, { limit: limit ?? 50, only, kind: picked?.kind })
+            : undefined,
         more: (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] })),
         only,
+        picked,
         start,
         limit,
         grouped,
@@ -203,7 +213,7 @@ export function Search({
           run: () => guide(query.trim()),
         },
       }),
-    [index, typed, inScope, query, scope, only, extra, start, limit, grouped, floats, guide],
+    [index, typed, inScope, query, scope, only, extra, picked, start, limit, grouped, floats, guide],
   );
   const selected = rows[sel]?.it;
   const preview = footer?.(selected);

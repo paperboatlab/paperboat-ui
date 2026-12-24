@@ -208,6 +208,26 @@ const ITEMS: SearchItem[] = [
     alias: ["add-ons", "packages", "extensions"],
     description: "Adds blocks to the station from a package.",
   }),
+  // ?picked: a block is picked on the canvas; these are made for it, and one of them can't run
+  ...(q.has("picked")
+    ? [
+        command("block.bypass", "Bypass", "Edit", {
+          on: ["block"],
+          shortcut: "Ctrl Shift Y",
+          description: "Lets the signal through as if the picked blocks were not there.",
+        }),
+        command("block.comment", "Comment out", "Edit", {
+          on: ["block"],
+          shortcut: "Ctrl /",
+          description: "Leaves the picked blocks out of the run.",
+        }),
+        command("block.subsystem", "Subsystem", "Edit", {
+          on: ["block"],
+          disabled: true,
+          why: "Pick blocks in the same place.",
+        }),
+      ]
+    : []),
   ...BLOCKS.map((b) => block(b, "Blocks")),
   file("swing_up.jl"),
   file("furuta.psf"),
@@ -321,7 +341,7 @@ function Demo() {
             ? { line: LINE, action: "insert", placeholder: "Type to filter blocks" }
             : QUICK
               ? { at: AT, action: "add here", placeholder: "Add a block here" }
-              : { start: START, guide: done })}
+              : { picked: q.has("picked") ? { kind: "block", name: "Gain" } : undefined, start: START, guide: done })}
           onClose={() => setOpen(false)}
         />
       )}

@@ -86,6 +86,28 @@ test("the list, the highlighted row and its line of help are told, and moving on
   assert.equal(await isOpen(), false);
 });
 
+test(
+  "with a block picked the search starts with its actions, and typing looks through everything",
+  options,
+  async () => {
+    await open("?picked");
+    const headings = () => page.ev('[...document.querySelectorAll(".search-group")].map((e) => e.textContent)');
+    assert.deepEqual(await headings(), ["For Gain", "First steps"]);
+    let now = await seen();
+    assert.deepEqual(now.rows.slice(0, 3), ["BypassCtrl Shift Y", "Comment outCtrl /", "Sum"]); // Subsystem can't run now
+    assert.equal(now.told, "BypassCtrl Shift Y");
+    assert.match(now.help, /Lets the signal through.*Edit menu/);
+    assert.equal(now.enter, "Enter run");
+    await type("subsystem");
+    now = await seen();
+    assert.equal(now.selected, "Subsystem"); // typed, it is found and says why
+    assert.match(now.help, /Pick blocks in the same place/);
+    await type("");
+    await press("Enter");
+    assert.equal(await isOpen(), false);
+  },
+);
+
 test("Tab shows the highlighted row's heading alone; Tab or Backspace brings the rest back", options, async () => {
   await open();
   await type("add");

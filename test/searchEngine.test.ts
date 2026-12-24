@@ -204,16 +204,19 @@ test("among rows of one rank: what can run, what fits the pick, the nearer, the 
     row("Run all", { id: "short" }),
     row("Run tests", { id: "used", used: 2 }),
     row("Run files", { id: "near", near: 3 }),
-    row("Run block", { id: "fits", fits: 1 }),
-    row("Run other", { id: "off", fits: 1, near: 3, used: 9, can: false }),
+    row("Run block", { id: "fits" }),
+    row("Run other", { id: "off", near: 3, used: 9, can: false }),
     row("Run a2", { id: "b" }),
     row("Run a1", { id: "a" }),
   ];
+  const fits = (r: SearchRow) => r.id === "fits" || r.id === "off";
   assert.deepEqual(
-    find(all, "run").map((f) => f.row.id),
+    find(all, "run", { fits }).map((f) => f.row.id),
     // the pick, the nearer, the more used; then "Run a1" before "Run a2" by the alphabet, both before the longer names
     ["fits", "near", "used", "a", "b", "short", "long", "off"],
   );
+  // a row that fits better what was typed stays before one made for the pick
+  assert.deepEqual(names([row("Run"), row("Run block", { id: "fits" })], "run", { fits }), ["Run", "Run block"]);
 });
 
 test("a row that can't run stays where it fits, not at the end", () => {

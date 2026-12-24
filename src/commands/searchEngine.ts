@@ -24,8 +24,6 @@ export type SearchRow = {
   description?: string;
   /** False: it can't run now. It stays where it fits, after those of its rank that can. */
   can?: boolean;
-  /** Higher: made for what is picked. */
-  fits?: number;
   /** Higher: nearer (3 this app, 2 this hub, 1 installed, 0 not installed). */
   near?: number;
   /** Higher: used more lately. */
@@ -317,11 +315,11 @@ const byPath = (a: string, b: string) => {
   return deeper(one) - deeper(two) || compare(a, b);
 };
 
-/** Among rows of one rank: what can run, what is made for what is picked, the nearer, the more used, the shorter name,
- *  the alphabet, the id. The same on every computer, whatever was loaded first. */
-const order = (a: Entry<SearchRow>, b: Entry<SearchRow>) =>
+/** Among rows of one rank: what can run, what is made for what is picked (`fits`), the nearer, the more used, the
+ *  shorter name, the alphabet, the id. The same on every computer, whatever was loaded first. */
+const order = <R extends SearchRow>(a: Entry<R>, b: Entry<R>, fits?: (row: R) => boolean) =>
   Number(a.row.can === false) - Number(b.row.can === false) ||
-  (b.row.fits ?? 0) - (a.row.fits ?? 0) ||
+  (fits ? Number(fits(b.row)) - Number(fits(a.row)) : 0) ||
   (b.row.near ?? 0) - (a.row.near ?? 0) ||
   (b.row.used ?? 0) - (a.row.used ?? 0) ||
   a.row.name.length - b.row.name.length ||
@@ -333,7 +331,8 @@ const order = (a: Entry<SearchRow>, b: Entry<SearchRow>) =>
  * two beside better ones, and only with half of it or more; eight when there is nothing better.
  *
  * `every`: a list being filtered keeps each row that has every typed word, however weak. `tie` orders rows of one rank
- * in place of the usual order. `keep`: only the rows it says, as if the others were not there.
+ * in place of the usual order. `keep`: only the rows it says, as if the others were not there. `fits`: the rows made for
+ * what is picked now; it is asked at each search, so the index stays while the pick changes.
  */
 export function searchRows<R extends SearchRow>(
   ix: SearchIndex<R>,
@@ -343,7 +342,14 @@ export function searchRows<R extends SearchRow>(
     every,
     tie,
     keep,
-  }: { limit?: number; every?: boolean; tie?: (a: R, b: R) => number; keep?: (row: R) => boolean } = {},
+    fits,
+  }: {
+    limit?: number;
+    every?: boolean;
+    tie?: (a: R, b: R) => number;
+    keep?: (row: R) => boolean;
+    fits?: (row: R) => boolean;
+  } = {},
 ): SearchFound<R>[] {
   const q = fold(query);
   if (!q) return [];
@@ -427,7 +433,9 @@ export function searchRows<R extends SearchRow>(
   }
   ranked.sort(
     (a, b) =>
-      a.step - b.step || (a.step >= 6 ? b.score - a.score : 0) || (tie ? tie(a.at.row, b.at.row) : order(a.at, b.at)),
+      a.step - b.step ||
+      (a.step >= 6 ? b.score - a.score : 0) ||
+      (tie ? tie(a.at.row, b.at.row) : order(a.at, b.at, fits)),
   );
   const sure = ranked.some((r) => r.step < 7);
   let weak = sure ? 2 : 8;

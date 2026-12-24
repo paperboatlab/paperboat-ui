@@ -44,17 +44,17 @@ export function foundWord({ hits, alias }: Pick<SearchFound, "hits" | "alias">):
   return alias ?? unsaid.find((h) => h.where === "alias")?.alias ?? unsaid[0].word;
 }
 
-/** The items found for `query`, best first; with `only`, those of that heading. `items` are those of the index, or
- *  made again with the same words. */
+/** The items found for `query`, best first; with `only`, those of that heading; `kind`, what is picked. `items` are
+ *  those of the index, or made again with the same words. */
 export function findItems(
   index: SearchIndex<ItemRow>,
   items: readonly SearchItem[],
   query: string,
-  limit?: number,
-  only?: string,
+  { limit, only, kind }: { limit?: number; only?: string; kind?: string } = {},
 ): Found[] {
   const keep = only === undefined ? undefined : (row: ItemRow) => items[row.n].group === only;
-  return searchRows(index, query, { limit, keep }).map((found) => ({
+  const fits = kind === undefined ? undefined : (row: ItemRow) => !!items[row.n].on?.includes(kind);
+  return searchRows(index, query, { limit, keep, fits }).map((found) => ({
     it: items[found.row.n],
     at: markedInName(found.row.name, query, found),
     word: foundWord(found),

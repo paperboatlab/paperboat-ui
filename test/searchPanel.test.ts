@@ -50,6 +50,31 @@ test("nothing typed, with first steps: those rows, in their order; an id that is
   assert.deepEqual(lines(panelRows({ items, start: ["Sum", "gone", "run"] })), ["First steps/Sum", "First steps/run"]);
 });
 
+test("nothing typed, with something picked: first what is made for it and can run, each row once", () => {
+  const picked = { kind: "block", name: "Gain" };
+  const list = [
+    item("frame", "Commands", { on: ["block", "group"], disabled: true }),
+    item("bypass", "Commands", { on: ["block"] }),
+    item("split", "Commands", { on: ["wire"] }),
+    ...items,
+  ];
+  assert.deepEqual(lines(panelRows({ items: list, picked, start: ["bypass", "Sum"] })), [
+    "For Gain/bypass",
+    "First steps/Sum",
+  ]);
+  // with no first steps, the whole list comes after it
+  assert.deepEqual(lines(panelRows({ items: list, picked })).slice(0, 4), [
+    "For Gain/bypass",
+    "Commands/frame",
+    "Commands/split",
+    "Commands/run",
+  ]);
+  // nothing here is made for it, or one heading is shown: as without it
+  const face = { kind: "face", name: "a face" };
+  assert.deepEqual(lines(panelRows({ items: list, picked: face, start: ["Sum"] })), ["First steps/Sum"]);
+  assert.equal(lines(panelRows({ items: list, picked, only: "Commands" }))[1], "Commands/bypass");
+});
+
 test("typed: the heading with the best row comes first, what isn't installed after all, the guide last", () => {
   const rows = panelRows({ items, found: found(items, "Kalman", "model.psf", "run", "Sum"), guide });
   assert.deepEqual(lines(rows), [
