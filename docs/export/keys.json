@@ -71,7 +71,7 @@
       "mac": "⌘ K",
       "command": "view.search",
       "label": "Search…",
-      "menu": "View",
+      "menu": "Help",
       "where": "window",
       "from": "kit"
     },

@@ -206,6 +206,30 @@ test(
   },
 );
 
+test(
+  "Search… is the first entry of Help, and an empty canvas names its two keys, with no button",
+  options,
+  async () => {
+    await page.resize(1280, 800);
+    await page.navigate(`${url}?empty`);
+    await page.until('!!document.querySelector(".empty-canvas")');
+    assert.equal(
+      await page.ev('document.querySelector(".empty-canvas").textContent'),
+      "/ adds a block · Ctrl K finds everything",
+    );
+    assert.equal(await page.ev('document.querySelectorAll(".empty-canvas kbd").length'), 2);
+    assert.equal(await page.ev('document.querySelector(".empty-canvas button")'), null);
+    await page.ev(`[...document.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent === "Help").click()`);
+    await page.until(`document.querySelectorAll('[role="menu"] [role="menuitem"]').length > 1`);
+    const entries = await page.ev<string[]>(
+      `[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((e) => e.textContent)`,
+    );
+    assert.match(entries[0], /^Search…/);
+    await page.ev(`document.querySelector('[role="menu"] [role="menuitem"]').click()`);
+    await page.until('!!document.querySelector(".search input")');
+  },
+);
+
 test("10,000 rows: a key press draws a few of them, and is quick", options, async (t) => {
   await open("?rows=10000&all");
   await type("run"); // the first letter makes the index, if opening hasn't
