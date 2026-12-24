@@ -153,6 +153,39 @@ export function treeOf(ids: readonly string[], links: readonly TreeLink[], root?
   };
 }
 
+/** The file a tree starts from when none is asked for: the one whose links lead to the most files. */
+export const firstRoot = (ids: readonly string[], links: readonly TreeLink[]) => treeOf(ids, links).roots[0]?.id;
+
+/** What pointing at a file is about. */
+export type Pointed = {
+  n: TreeNode;
+  /** Its links, in the order given to `pointAt`: it links to the file (`out`), the file links to it (`back`), or both. */
+  links: { to: TreeNode; out: boolean; back: boolean }[];
+  /** The files the rest dims to: it, the files it is linked to, and its chain from the root. */
+  keep: ReadonlySet<TreeNode>;
+};
+
+/** What pointing at the file `id` is about; `files` in the order their names matter. */
+export function pointAt(files: readonly TreeNode[], links: readonly TreeLink[], id: string): Pointed | null {
+  const n = files.find((f) => f.id === id),
+    ways = new Map<string, { out: boolean; back: boolean }>();
+  if (!n) return null;
+  for (const l of links) {
+    const out = l.source === id;
+    if (out === (l.target === id)) continue;
+    const other = out ? l.target : l.source,
+      known = ways.get(other);
+    ways.set(other, { out: out || !!l.back || !!known?.out, back: !out || !!l.back || !!known?.back });
+  }
+  const linked = files.flatMap((to) => {
+      const way = ways.get(to.id);
+      return way ? [{ to, ...way }] : [];
+    }),
+    keep = new Set([n, ...linked.map((l) => l.to)]);
+  for (let up = n.parent; up; up = up.parent) keep.add(up);
+  return { n, links: linked, keep };
+}
+
 /** The files linked to each other, whichever way, group by group; those `done`, and those with no link, left out. */
 function groups(out: Way[][], into: Way[][], done: (i: number) => boolean) {
   const seen = out.map((_, i) => done(i)),

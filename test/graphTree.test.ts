@@ -3,7 +3,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { prepareLinks } from "../src/graph/force.ts";
-import { placeTree, treeOf, type Tree, type TreeLink, type TreeNode, type TreeRoom } from "../src/graph/tree.ts";
+import {
+  firstRoot,
+  placeTree,
+  pointAt,
+  treeOf,
+  type Tree,
+  type TreeLink,
+  type TreeNode,
+  type TreeRoom,
+} from "../src/graph/tree.ts";
 import { furutaInstitute, furutaLab, type LabHub } from "./fixtures/labHub.ts";
 
 /** "a>b c" links a to b and to c; "a=b" links both ways. */
@@ -65,6 +74,26 @@ test("a file hangs on its shortest chain of links out, and only one that no chai
 test("another root: the same files, on their chains from there", () => {
   const l = links("root>a b", "a>c", "b>c", "c>d");
   assert.deepEqual(hung(treeOf(idsOf(l), l, "c")), { d: "c 1", a: "c 1", b: "c 1", root: "a 2" });
+});
+
+test("pointing at a file is about all its links, whichever way they go, and its chain from the root", () => {
+  const l = links("root>area list", "area>run", "run>list data", "other>run", "run=twin"),
+    t = treeOf(idsOf(l), l, "root"),
+    about = (id: string) => pointAt(t.nodes, l, id)!,
+    ways = (id: string) =>
+      about(id).links.map(({ to, out, back }) => `${to.id}${out ? " out" : ""}${back ? " back" : ""}`);
+  assert.deepEqual(ways("run").sort(), ["area back", "data out", "list out", "other back", "twin out back"]);
+  assert.deepEqual([...about("run").keep].map((n) => n.id).sort(), [
+    "area",
+    "data",
+    "list",
+    "other",
+    "root",
+    "run",
+    "twin",
+  ]);
+  assert.deepEqual(ways("list"), ["root back", "run back"], "in the order of the files given");
+  assert.equal(pointAt(t.nodes, l, "none"), null);
 });
 
 test("files not linked to the root are trees of their own, and one without any link stands at the end", () => {
@@ -218,4 +247,5 @@ for (const [name, hub, files, count] of [
     for (const n of t.nodes) if (level.has(n.id)) assert.equal(n.level, level.get(n.id), `${n.id}'s chain`);
     assert.ok(level.size > files * 0.98 && level.size < files, "most files, not all, are reached by links out");
     assert.equal(treeOf(ids, prepared).roots[0].id, root, "left to itself it starts there too");
+    assert.equal(firstRoot(ids, prepared), root);
   });
