@@ -26,8 +26,6 @@ export type SearchRow = {
   can?: boolean;
   /** Higher: nearer (3 this app, 2 this hub, 1 installed, 0 not installed). */
   near?: number;
-  /** Higher: used more lately. */
-  used?: number;
 };
 
 export type SearchStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -315,13 +313,17 @@ const byPath = (a: string, b: string) => {
   return deeper(one) - deeper(two) || compare(a, b);
 };
 
-/** Among rows of one rank: what can run, what is made for what is picked (`fits`), the nearer, the more used, the
- *  shorter name, the alphabet, the id. The same on every computer, whatever was loaded first. */
-const order = <R extends SearchRow>(a: Entry<R>, b: Entry<R>, fits?: (row: R) => boolean) =>
+/** What the order asks of a row at each search, so that the index stays while the pick and the uses change: whether it
+ *  is made for what is picked, and how much it was used lately. */
+type Now<R> = { fits?: (row: R) => boolean; used?: (row: R) => number };
+
+/** Among rows of one rank: what can run, what is made for what is picked, the nearer, the more used, the shorter name,
+ *  the alphabet, the id. Whatever was loaded first, the same order. */
+const order = <R extends SearchRow>(a: Entry<R>, b: Entry<R>, { fits, used }: Now<R>) =>
   Number(a.row.can === false) - Number(b.row.can === false) ||
   (fits ? Number(fits(b.row)) - Number(fits(a.row)) : 0) ||
   (b.row.near ?? 0) - (a.row.near ?? 0) ||
-  (b.row.used ?? 0) - (a.row.used ?? 0) ||
+  (used ? used(b.row) - used(a.row) : 0) ||
   a.row.name.length - b.row.name.length ||
   compare(a.name, b.name) ||
   byPath(a.row.id, b.row.id);
@@ -331,8 +333,8 @@ const order = <R extends SearchRow>(a: Entry<R>, b: Entry<R>, fits?: (row: R) =>
  * two beside better ones, and only with half of it or more; eight when there is nothing better.
  *
  * `every`: a list being filtered keeps each row that has every typed word, however weak. `tie` orders rows of one rank
- * in place of the usual order. `keep`: only the rows it says, as if the others were not there. `fits`: the rows made for
- * what is picked now; it is asked at each search, so the index stays while the pick changes.
+ * in place of the usual order. `keep`: only the rows it says, as if the others were not there. `fits`
+ * and `used`: see `Now`.
  */
 export function searchRows<R extends SearchRow>(
   ix: SearchIndex<R>,
@@ -343,12 +345,12 @@ export function searchRows<R extends SearchRow>(
     tie,
     keep,
     fits,
-  }: {
+    used,
+  }: Now<R> & {
     limit?: number;
     every?: boolean;
     tie?: (a: R, b: R) => number;
     keep?: (row: R) => boolean;
-    fits?: (row: R) => boolean;
   } = {},
 ): SearchFound<R>[] {
   const q = fold(query);
@@ -435,7 +437,7 @@ export function searchRows<R extends SearchRow>(
     (a, b) =>
       a.step - b.step ||
       (a.step >= 6 ? b.score - a.score : 0) ||
-      (tie ? tie(a.at.row, b.at.row) : order(a.at, b.at, fits)),
+      (tie ? tie(a.at.row, b.at.row) : order(a.at, b.at, { fits, used })),
   );
   const sure = ranked.some((r) => r.step < 7);
   let weak = sure ? 2 : 8;

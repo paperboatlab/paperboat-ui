@@ -10,6 +10,9 @@ import type { SearchItem } from "./Search.tsx";
 export const NOT_INSTALLED = "Not installed";
 /** The heading of the rows the panel starts with, when nothing is typed. */
 export const FIRST_STEPS = "First steps";
+/** The heading of what was used lately, before them. */
+export const LATELY = "Lately";
+const LATELY_ROWS = 4; // with four of them, no first steps
 /** What is picked in the app: its kind, as rows name it in `on` ("block"), and its name, as the heading says it
  *  ("Gain", "3 blocks", "a face"). */
 export type Picked = { kind: string; name: string };
@@ -27,6 +30,10 @@ const PLACE: Record<string, number> = {
   [HELP]: 6,
 };
 const AFTER = [NOT_INSTALLED, EXAMPLES_TO_INSTALL_LABEL];
+// what the hub holds, not the app: that one was chosen isn't kept, so no file's name is
+const HUB = "Files Notes Stations Tags Diagrams Headings Recent Running Variables Figures".split(" ");
+/** Whether choosing this row counts for `LATELY`. */
+export const countsAsUsed = (it: SearchItem): boolean => !HUB.includes(it.group);
 // a list is read, not scrolled for ever, and a key press draws no more than this
 const PER_HEADING = 100;
 const NARROWED = 300;
@@ -54,6 +61,7 @@ export function panelRows({
   more = [],
   only,
   picked,
+  lately,
   start,
   limit,
   grouped,
@@ -69,6 +77,8 @@ export function panelRows({
   only?: string;
   /** With nothing typed: first the rows made for it that can run now, under "For <its name>". */
   picked?: Picked;
+  /** With nothing typed: then those used most lately (by id, how much) that can run now, under "Lately". */
+  lately?: ReadonlyMap<string, number>;
   /** With nothing typed: these rows, by id, in place of the list. */
   start?: readonly string[];
   /** With nothing typed: at most this many rows. */
@@ -89,7 +99,12 @@ export function panelRows({
   } else {
     const made = items.filter((it) => picked && !only && !it.disabled && it.on?.includes(picked.kind));
     const begin = only ? [] : (start ?? []).flatMap((id) => items.find((it) => it.id === id) ?? []);
-    const others = (list: readonly SearchItem[]) => list.filter((it) => !made.includes(it));
+    const use = (it: SearchItem) => lately?.get(it.id) ?? 0;
+    const again = items
+      .filter((it) => use(it) && !only && !ordered && !it.disabled && !AFTER.includes(it.group) && !made.includes(it))
+      .sort((a, b) => use(b) - use(a))
+      .slice(0, LATELY_ROWS);
+    const others = (list: readonly SearchItem[]) => list.filter((it) => !made.includes(it) && !again.includes(it));
     const count = new Map<string, number>();
     const fits = (it: SearchItem) => {
       if (only) return it.group === only && limitTo(it.group, limit ?? NARROWED);
@@ -101,8 +116,9 @@ export function panelRows({
     };
     list = [
       ...made.map((it) => row({ it, at: [] }, forPicked)),
+      ...again.map((it) => row({ it, at: [] }, LATELY)),
       ...(begin.length
-        ? others(begin).map((it) => row({ it, at: [] }, FIRST_STEPS))
+        ? others(again.length < LATELY_ROWS ? begin : []).map((it) => row({ it, at: [] }, FIRST_STEPS))
         : others(items)
             .filter(fits)
             .slice(0, limit)
@@ -117,7 +133,13 @@ export function panelRows({
   for (const group of [...(grouped ? items.map((it) => it.group) : []), ...list.map((r) => r.group)])
     if (!first.has(group)) first.set(group, first.size);
   const rank = (group: string) =>
-    found ? Number(AFTER.includes(group)) : group === forPicked ? -1 : ordered ? 0 : (PLACE[group] ?? 1);
+    found
+      ? Number(AFTER.includes(group))
+      : group === forPicked || group === LATELY
+        ? -1
+        : ordered
+          ? 0
+          : (PLACE[group] ?? 1);
   const place = (group: string) => (grouped ? 0 : rank(group)) * 1e6 + first.get(group)!;
   list.sort((a, b) => place(a.group) - place(b.group));
   if (!grouped) list = [...list, ...after];

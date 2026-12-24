@@ -202,16 +202,17 @@ test("among rows of one rank: what can run, what fits the pick, the nearer, the 
   const all = [
     row("Run all the cells", { id: "long" }),
     row("Run all", { id: "short" }),
-    row("Run tests", { id: "used", used: 2 }),
+    row("Run tests", { id: "used" }),
     row("Run files", { id: "near", near: 3 }),
     row("Run block", { id: "fits" }),
-    row("Run other", { id: "off", near: 3, used: 9, can: false }),
+    row("Run other", { id: "off", near: 3, can: false }),
     row("Run a2", { id: "b" }),
     row("Run a1", { id: "a" }),
   ];
   const fits = (r: SearchRow) => r.id === "fits" || r.id === "off";
+  const used = (r: SearchRow) => ({ used: 2, off: 9 })[r.id] ?? 0;
   assert.deepEqual(
-    find(all, "run", { fits }).map((f) => f.row.id),
+    find(all, "run", { fits, used }).map((f) => f.row.id),
     // the pick, the nearer, the more used; then "Run a1" before "Run a2" by the alphabet, both before the longer names
     ["fits", "near", "used", "a", "b", "short", "long", "off"],
   );

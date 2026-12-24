@@ -39,6 +39,14 @@ test("among rows that fit as well, one made for what is picked comes first", () 
   assert.deepEqual(ids("scope"), ["all", "block"]);
 });
 
+test("among rows that fit as well, the one used most lately comes first; a better match stays before it", () => {
+  const items = [item("run", "Run"), item("all", "Run all"), item("cell", "Run cell")];
+  const ids = (lately: Record<string, number>) =>
+    find(items, "run", { lately: new Map(Object.entries(lately)) }).map((r) => r.it.id);
+  assert.deepEqual(ids({}), ["run", "all", "cell"]);
+  assert.deepEqual(ids({ all: 1, cell: 2 }), ["run", "cell", "all"]);
+});
+
 test("parts with one name stand in their tree's order, however they come", () => {
   const paths = ["Joints.Constraints.Revolute", "Joints.Revolute", "Units.Revolute"];
   const items = paths.map((path) => item(path, "Revolute"));

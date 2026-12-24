@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  countsAsUsed,
   enterWord,
   type Found,
   hasHelp,
@@ -73,6 +74,46 @@ test("nothing typed, with something picked: first what is made for it and can ru
   const face = { kind: "face", name: "a face" };
   assert.deepEqual(lines(panelRows({ items: list, picked: face, start: ["Sum"] })), ["First steps/Sum"]);
   assert.equal(lines(panelRows({ items: list, picked, only: "Commands" }))[1], "Commands/bypass");
+});
+
+test("nothing typed: what was used most lately comes next, four rows at most, then the first steps", () => {
+  const list = [...items, ...["a", "b", "c"].map((id) => item(id, "Commands", { on: ["block"] }))];
+  const start = ["Sum", "run"];
+  const used = (use: Record<string, number>) => new Map(Object.entries(use));
+  // the most used first; what can't run now, isn't there or isn't installed is no row
+  const some = used({ run: 1, a: 3, "save-results": 5, gone: 5, Kalman: 5 });
+  assert.deepEqual(lines(panelRows({ items: list, lately: some, start })), [
+    "Lately/a",
+    "Lately/run",
+    "First steps/Sum",
+  ]);
+  // four of them: no first steps
+  const many = used({ docs: 1, run: 2, a: 3, b: 4, c: 5 });
+  assert.deepEqual(lines(panelRows({ items: list, lately: many, start })), [
+    "Lately/c",
+    "Lately/b",
+    "Lately/a",
+    "Lately/run",
+  ]);
+  // after what is made for the pick, each row once
+  const picked = { kind: "block", name: "Gain" };
+  assert.deepEqual(lines(panelRows({ items: list, picked, lately: some, start })), [
+    "For Gain/a",
+    "For Gain/b",
+    "For Gain/c",
+    "Lately/run",
+    "First steps/Sum",
+  ]);
+  // not in a menu at the cursor, nor under one heading
+  assert.equal(lines(panelRows({ items: list, lately: some, ordered: true }))[0], "Help/docs");
+  assert.equal(lines(panelRows({ items: list, lately: some, only: "Commands" }))[0], "Commands/run");
+});
+
+test("what the hub holds doesn't count as used: no file's or variable's name is kept", () => {
+  assert.deepEqual(
+    items.filter(countsAsUsed).map((it) => it.id),
+    ["docs", "Sum", "run", "save-results", "Kalman"],
+  );
 });
 
 test("typed: the heading with the best row comes first, what isn't installed after all, the guide last", () => {
