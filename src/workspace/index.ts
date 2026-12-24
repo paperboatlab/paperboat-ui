@@ -74,6 +74,7 @@ export {
   type OpenMode,
 } from "./morph.ts";
 export {
+  browserSettingsIO,
   httpSettingsIO,
   legacyPatch,
   loadSettings,
