@@ -17,6 +17,7 @@ import { searchCommand, useShortcuts, type Command } from "../src/commands/comma
 import { NOT_INSTALLED } from "../src/commands/panel.ts";
 import { Key } from "../src/controls/Key.tsx";
 import { MenuBar } from "../src/menus/MenuBar.tsx";
+import { writeStored } from "../src/settings/storage.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
 const q = new URLSearchParams(location.search);
@@ -208,6 +209,26 @@ const ITEMS: SearchItem[] = [
     alias: ["add-ons", "packages", "extensions"],
     description: "Adds blocks to the station from a package.",
   }),
+  // ?picked: a block is picked on the canvas; these are made for it, and one of them can't run
+  ...(q.has("picked")
+    ? [
+        command("block.bypass", "Bypass", "Edit", {
+          on: ["block"],
+          shortcut: "Ctrl Shift Y",
+          description: "Lets the signal through as if the picked blocks were not there.",
+        }),
+        command("block.comment", "Comment out", "Edit", {
+          on: ["block"],
+          shortcut: "Ctrl /",
+          description: "Leaves the picked blocks out of the run.",
+        }),
+        command("block.subsystem", "Subsystem", "Edit", {
+          on: ["block"],
+          disabled: true,
+          why: "Pick blocks in the same place.",
+        }),
+      ]
+    : []),
   ...BLOCKS.map((b) => block(b, "Blocks")),
   file("swing_up.jl"),
   file("furuta.psf"),
@@ -274,6 +295,13 @@ const COMMANDS = [
   entry("help.about", "About the app", "help", "about"),
 ];
 const START = q.has("all") ? undefined : ["b:sum", "b:scope", "run.start", "help.docs"];
+// ?used: what is chosen is kept; ?used=<id>,<id>: these were, the last of them now
+const USED = q.get("used")?.split(",").filter(Boolean);
+if (USED?.length)
+  writeStored(
+    "pb.search.demo",
+    USED.map((id, i) => ({ id, at: Date.now() - (USED.length - i) * 60_000 })),
+  );
 const QUICK = q.has("quick");
 const INSERT = q.has("insert");
 // ?low: the cursor in the window's corner, the line at its foot
@@ -321,7 +349,12 @@ function Demo() {
             ? { line: LINE, action: "insert", placeholder: "Type to filter blocks" }
             : QUICK
               ? { at: AT, action: "add here", placeholder: "Add a block here" }
-              : { start: START, guide: done })}
+              : {
+                  app: USED && "demo",
+                  picked: q.has("picked") ? { kind: "block", name: "Gain" } : undefined,
+                  start: START,
+                  guide: done,
+                })}
           onClose={() => setOpen(false)}
         />
       )}

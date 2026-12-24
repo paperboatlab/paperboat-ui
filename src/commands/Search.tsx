@@ -22,9 +22,10 @@ import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
-import { enterWord, hasHelp, helpText, panelRows } from "./panel.ts";
+import { countsAsUsed, enterWord, hasHelp, helpText, panelRows, type Picked } from "./panel.ts";
 import { fold } from "./searchEngine.ts";
 import { findItems, itemWords, keptIndex, marksIn } from "./searchList.ts";
+import { keepUse, usedLately, usesOf } from "./used.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { pageZoom } from "../theme/scale.ts";
@@ -51,6 +52,8 @@ export type SearchItem = {
   scope?: string;
   disabled?: boolean;
   why?: string;
+  /** What has to be picked for it (`Command.on`: "block"): while that is `picked`, it is listed first. */
+  on?: readonly string[];
   /** The id of the row that must run before this one can (`Command.first`): listed under it while it can't run. */
   first?: string;
   /** The menu it is in, by its name: the line of help says it. */
@@ -104,6 +107,8 @@ export function Search({
   limit,
   empty,
   grouped,
+  picked,
+  app,
   start,
   guide,
   onClose,
@@ -132,6 +137,12 @@ export function Search({
   /** The groups stay in the order they first come (the items', then `extra`'s), the best match first within each
    *  (the reader's search across guides: this guide's results, then the others'). */
   grouped?: boolean;
+  /** What is picked in the app. With nothing typed the rows made for it (`on`) that can run come first, under
+   *  "For Gain"; typed, they come first among rows that fit as well. */
+  picked?: Picked;
+  /** The app's name ("simplicial"): what is chosen here is kept in this browser for it (used.ts; nothing of the hub's
+   *  is). With nothing typed the most used comes next, under "Lately"; typed, it goes first among rows that fit as well. */
+  app?: string;
   /** With nothing typed: these rows, by id, under "First steps", in place of the whole list. */
   start?: readonly string[];
   /** The app's guide: the last row of what is typed looks for it there. */
@@ -142,6 +153,7 @@ export function Search({
   const [scope, setScope] = useState(scopes[0]);
   const [only, setOnly] = useState<string>(); // the one heading shown (Tab)
   const [sel, setSel] = useState(0);
+  const [lately] = useState(() => (app ? usedLately(usesOf(app), Date.now(), picked?.kind) : undefined));
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const byKey = useRef(false); // the selection moved by the keyboard: it is scrolled into view
@@ -187,9 +199,14 @@ export function Search({
     () =>
       panelRows({
         items: inScope,
-        found: typed && index ? findItems(index, inScope, query, limit ?? 50, only) : undefined,
+        found:
+          typed && index
+            ? findItems(index, inScope, query, { limit: limit ?? 50, only, kind: picked?.kind, lately })
+            : undefined,
         more: (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] })),
         only,
+        picked,
+        lately,
         start,
         limit,
         grouped,
@@ -203,7 +220,7 @@ export function Search({
           run: () => guide(query.trim()),
         },
       }),
-    [index, typed, inScope, query, scope, only, extra, start, limit, grouped, floats, guide],
+    [index, typed, inScope, query, scope, only, extra, picked, lately, start, limit, grouped, floats, guide],
   );
   const selected = rows[sel]?.it;
   const preview = footer?.(selected);
@@ -224,6 +241,9 @@ export function Search({
     const r = rows[n];
     if (!r || r.it.disabled || commandsHeld()) return;
     onClose();
+    // before it runs, as it may leave the page
+    if (app && countsAsUsed(r.it) && items.includes(r.it))
+      keepUse(app, { id: r.it.id, at: Date.now(), on: picked?.kind });
     r.it.run();
   };
   const show = (heading: string | undefined) => {
