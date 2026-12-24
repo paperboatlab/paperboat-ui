@@ -18,6 +18,7 @@ export * from "./undo.ts";
 export * from "./canvasHotkeys.ts";
 export * from "./wireSnap.tsx";
 export * from "./portLayout.tsx";
+export { usePortsMeasured } from "./portsMeasured.ts";
 export * from "./faces.ts";
 export { CompactBlock, Glyph, captionMatrix, captionValue } from "./Compact.tsx";
 export { BlockIcon } from "./BlockIcon.tsx";

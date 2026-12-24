@@ -1,6 +1,7 @@
-import { Position, useUpdateNodeInternals } from "@xyflow/react";
-import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Position } from "@xyflow/react";
+import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { movePort, placePorts, portHint, resetPort, SIDES, type Placed, type PortSides, type Side } from "./ports.ts";
+import { usePortsMeasured } from "./portsMeasured.ts";
 import type { BlockDef, PortDef } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 
@@ -44,12 +45,11 @@ export function usePortLayout(options: {
     inputs: options.def.inputs,
     outputs: options.def.outputs,
   } as BlockDef;
-  const updateNodeInternals = useUpdateNodeInternals();
   const [moving, setMoving] = useState<{ id: string; sides: PortSides | undefined } | null>(null);
   const sides = moving ? moving.sides : saved;
   const placed = placePorts(def, sides);
   const key = JSON.stringify(Object.values(placed).map((list) => list.map((e) => e.port.id)));
-  useEffect(() => updateNodeInternals(id), [id, key, updateNodeInternals]);
+  usePortsMeasured(id, key);
 
   const startMove = (e: ReactPointerEvent, port: string) => {
     // A press on the dot draws a wire; only the name moves the port.

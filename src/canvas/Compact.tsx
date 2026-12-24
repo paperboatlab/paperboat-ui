@@ -1,4 +1,4 @@
-import { Position, useUpdateNodeInternals } from "@xyflow/react";
+import { Position } from "@xyflow/react";
 import { Fragment, useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { matrixOf, matrixPeek } from "../values/matrix.ts";
 import { isRef } from "./bindings.ts";
@@ -22,6 +22,7 @@ import {
   type PortSides,
   type Side,
 } from "./ports.ts";
+import { usePortsMeasured } from "./portsMeasured.ts";
 import type { BlockDef, Connectors, IconDef, ParamValue } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -156,8 +157,7 @@ export function CompactBlock({
         .map((p) => `${p.port.id}:${p.port.side}:${p.at}:${p.hidden}`)
         .join()
     : SIDES.map((side) => `${side}:${placedPorts[side].map((e) => e.port.id).join("+")}`).join();
-  const updateNodeInternals = useUpdateNodeInternals();
-  useEffect(() => updateNodeInternals(id), [id, layout, size.w, size.h, updateNodeInternals]);
+  usePortsMeasured(id, `${size.w}x${size.h} ${layout}`);
   return (
     <div
       ref={root}
