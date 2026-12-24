@@ -4,6 +4,7 @@
 // and the picker stays open for the next one. Each panel also hides from the key in its own head.
 import { useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { describe } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -38,6 +39,7 @@ export function PanelsKey({
   const pop = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
+  useFocusBack(open);
   useInWindow(pop, "title", open);
   return (
     <span className="theme-picker panels-key">

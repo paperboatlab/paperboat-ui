@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons/Icon.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { useModal } from "../dialogs/modal.ts";
 import { captionOf, fitSize, zoomable, type LightboxItem } from "./lightboxModel.ts";
 
@@ -193,6 +194,7 @@ export function Lightbox({
   const latest = useRef(done);
   latest.current = done;
 
+  useFocusBack(); // the picture it shows may be drawn anew meanwhile (a live note), so its opener has gone
   useLayoutEffect(() => closeKey.current?.focus({ preventScroll: true }), []);
   // The larger video takes over from the page's at once, before its metadata is there: the time is kept as where it
   // starts, and `play()` ends its pause now. So closing at any moment hands back where it was, and playing only if it

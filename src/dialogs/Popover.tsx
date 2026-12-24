@@ -15,6 +15,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useDismiss } from "./dismiss.tsx";
+import { useFocusBack } from "./focusBack.ts";
 import { usePanelShown } from "../layout/panelShown.ts";
 import { pageZoom } from "../theme/scale.ts";
 
@@ -187,6 +188,7 @@ export function Popover({
   const box = useRef<HTMLDivElement>(null);
   const style = useFloat(anchor, box, { side, align, gap, onLeave: () => onClose("leave") });
   useDismiss(box, (reason) => onClose(reason), { triggerRef: anchor });
+  useFocusBack();
   // opened from a panel's content that goes off: it goes with it
   const shown = usePanelShown();
   useEffect(() => {

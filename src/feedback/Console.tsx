@@ -4,6 +4,7 @@ import { Tabs } from "../controls/controls.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 /** One Console line; `node` names the block it is about. */
 export type Log = { level: string; text: string; node?: string };
 type Logs = Log[];
@@ -120,6 +121,7 @@ export function ConsoleWindow({
 }) {
   const root = useRef<HTMLElement>(null);
   const help = useHelpId(); // a HelpScope around it gives its help id (F1)
+  useFocusBack();
   useDismiss(root, onClose, { triggerRef });
   const [own, setOwn] = useState(tabs?.[0]?.value);
   const all: ConsoleWindowTab[] = tabs ?? [

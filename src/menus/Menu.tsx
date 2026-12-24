@@ -4,6 +4,7 @@
 // the page under the key.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { commandsHeld } from "./holdKeys.ts";
 import { describe } from "../commands/keys.ts";
@@ -212,6 +213,7 @@ export function Menu({
 }) {
   const box = useRef<HTMLDivElement>(null);
   useDismiss(box, () => onClose(), { triggerRef });
+  useFocusBack();
   return (
     <div
       ref={box}

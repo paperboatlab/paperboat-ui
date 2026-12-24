@@ -3,6 +3,7 @@
 // run on different ports): the app passes the setting in and saves the choice through `onChange`.
 import { useEffect, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { applyTheme } from "./themeTransition.ts";
@@ -114,6 +115,7 @@ export function ThemePicker({ theme, onChange }: { theme: Theme; onChange: (t: T
   const pop = useRef<HTMLDivElement>(null);
   const key = useRef<HTMLButtonElement>(null);
   useDismiss(pop, () => setOpen(false), { enabled: open, triggerRef: key });
+  useFocusBack(open);
   useInWindow(pop, "title", open);
   const pick = (t: Theme) => {
     if (t !== theme) {

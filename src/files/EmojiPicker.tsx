@@ -3,6 +3,7 @@
 // images, so nothing can go missing or need a tint in dark.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useFocusBack } from "../dialogs/focusBack.ts";
 import { EMOJI, EMOJI_GROUPS, findEmoji, type Emoji } from "./emoji.ts";
 
 const RECENT = "pb-emoji-recent";
@@ -65,6 +66,7 @@ export function EmojiPicker({
   const [query, setQuery] = useState("");
   const [recent] = useState(recentEmoji);
   useDismiss(box, onClose);
+  useFocusBack();
   const found = useMemo(() => findEmoji(query), [query]);
   useEffect(() => box.current?.querySelector<HTMLInputElement>("input")?.focus(), []);
   const pick = (emoji: string) => {
