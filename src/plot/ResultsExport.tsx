@@ -10,7 +10,7 @@
 import { type ReactNode, useRef } from "react";
 import { download } from "../controls/download.ts";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import { pbrClient } from "../pbr/client.ts";
+import { type PbrClient, pbrClient } from "../pbr/client.ts";
 import { type CsvSignal, signalsCsv } from "../results/csv.ts";
 import { type MatParameter, type MatSignal, resultsMat } from "../results/mat.ts";
 import { figureSvg, SVG_INKS, type SvgFigure, type SvgInks } from "../results/svg.ts";
@@ -48,6 +48,8 @@ export type ResultsExportOptions = {
   /** Import › CSV and MAT: the `.pbr` the service made, opened, and its path in the service's folder. Without it, no
    * Import. */
   onImport?: (results: RemoteResults, path: string) => void;
+  /** The service an import goes to while the run shown isn't one it holds; by default the relay at the server's root. */
+  client?: PbrClient;
   /** What an export did, or why it failed: for the app's toast. */
   onNotice?: (text: string, failed?: boolean) => void;
 };
@@ -234,7 +236,7 @@ export function useResultsExport(
     try {
       const made = held
         ? await held.import(kind, file, fileStem(title), title)
-        : await importResults(pbrClient(), kind, file, fileStem(title), title);
+        : await importResults(o.client ?? pbrClient(), kind, file, fileStem(title), title);
       notice(`Imported ${made.path}`);
       o.onImport?.(made.results, made.path);
     } catch (e) {
