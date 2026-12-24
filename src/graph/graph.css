@@ -1,8 +1,12 @@
 /* The note graph (brand.html §10 tokens only): dots on the sunken grey, links as hairlines, the open note
-   in the accent ring, a hovered note's neighbourhood lit and the rest dimmed. It is drawn on a canvas from
-   these tokens (NoteGraph.tsx reads them each frame); its one key is the kit's. */
-.note-graph { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--surface-sunken); }
+   in the accent ring, a hovered note's neighbourhood lit and the rest dimmed; as a tree, chains in muted ink.
+   It is drawn on a canvas from these tokens (dots.ts reads them each frame); its one key is the kit's. */
+.note-graph {
+  position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--surface-sunken);
+  --graph-chain: color-mix(in srgb, var(--text-muted) 78%, var(--surface-sunken));  /* the tree's lines at rest */
+}
 .note-graph > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.note-graph.laying > canvas { opacity: 0.25; }  /* the tree, while the graph is laid out to take its place */
 .note-graph-wait {
   position: absolute; inset: 0; display: grid; place-items: center; font: var(--size-2xs) var(--font-sans);
   color: var(--text-muted); pointer-events: none;

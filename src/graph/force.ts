@@ -18,7 +18,8 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 
-export type SimNode = SimulationNodeDatum & { id: string; x: number; y: number };
+/** `r`: its dot's size on its way from the tree; else NoteGraph's own. */
+export type SimNode = SimulationNodeDatum & { id: string; x: number; y: number; r?: number };
 export type SimLink = { source: string; target: string; count?: number; back?: boolean };
 export type PreparedLink = { source: string; target: string; count: number; strength: number; back: boolean };
 export type LinkPair = { source: SimNode; target: SimNode; count: number; strength: number };
