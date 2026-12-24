@@ -291,12 +291,12 @@ export function placeTree(tree: Tree, room: TreeRoom): TreePlace {
     if (!more) return;
     const next = columnsOf(
       more,
-      (k) => of(k).height + GAP,
+      (k) => of(k).height + 2 * GAP,
       (g) => JOINT + span(g).width,
-      { shape: BRANCH, width: b.width, top: b.height + GAP },
+      { shape: BRANCH, width: b.width, top: b.height + 2 * GAP },
     );
     b.rows = next.columns;
-    b.under = b.height + GAP;
+    b.under = b.height + 2 * GAP;
     b.width = next.width;
     b.height = next.height;
   };
@@ -379,8 +379,8 @@ export function placeTree(tree: Tree, room: TreeRoom): TreePlace {
         for (const k of c.kids) {
           at.set(k, { left: x, top: y, end: x + c.width });
           k.stem = null;
-          k.turn = y;
-          y += of(k).height + GAP;
+          k.turn = y - 1.5 * GAP;
+          y += of(k).height + 2 * GAP;
         }
         x += c.width + SIDE;
       }
