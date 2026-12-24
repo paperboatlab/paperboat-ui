@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
+import { detailsAction, firstLine } from "../src/feedback/details.ts";
 import { copiedToast, failedToast } from "../src/feedback/toastModel.ts";
 import type { useToasts as UseToasts } from "../src/feedback/Toasts.tsx";
 import type { FileHistory as History } from "../src/files/history.ts";
@@ -36,6 +37,17 @@ const kit = await import(pathToFileURL(out).href);
 const { useToasts, FileHistory }: { useToasts: typeof UseToasts; FileHistory: typeof History } = kit;
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
+
+test("a command's words: a toast has the first line, and Details when there are more", () => {
+  const all = "\nrig-tools was not installed: make failed (exit 1):\nERROR: no compiler\n";
+  assert.equal(firstLine(all), "rig-tools was not installed: make failed (exit 1)");
+  assert.deepEqual(
+    detailsAction("rig-tools isn't installed", all).map((a) => a.label),
+    ["Details"],
+  );
+  assert.equal(firstLine("no space left on the disk\n"), "no space left on the disk");
+  assert.deepEqual(detailsAction("rig-tools isn't installed", "no space left on the disk\n"), []);
+});
 
 test("a failure says what failed in the error's words; a copy says what was copied, cut at 80", () => {
   assert.deepEqual(failedToast(new Error("no such file")), {

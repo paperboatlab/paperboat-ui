@@ -11,6 +11,9 @@ const opens: ((d: Details) => void)[] = [];
 export const detailsAction = (title: string, text: string): NoteAction[] =>
   text.trim().includes("\n") ? [{ label: "Details", run: () => opens.at(-1)?.({ title, text: text.trim() }) }] : [];
 
+/** What a toast says of `text` beside its Details key: the first line, without the colon before the rest. */
+export const firstLine = (text: string) => text.trim().split("\n")[0].trim().replace(/\s*:$/, "");
+
 /** Takes what a Details key opens, in the last window's Toasts mounted; returns the stop. */
 export function onDetails(open: (d: Details) => void) {
   opens.push(open);

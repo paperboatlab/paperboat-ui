@@ -27,13 +27,15 @@
 // - none lies over a key of a dialog, the file preview, the hub's files or the Console: those that don't fit under it
 //   wait, at once as it opens, and for the one that always shows it gets lower (dialogs/giveWay.ts). From a dialog Tab
 //   goes on to a toast's keys, and closing one gives the focus back where it was;
+// - its words stay in its box: the box is as high as they need while there is room, then they scroll in it, over its
+//   Learn more and its keys, which stay in view (how high: dialogs/giveWay.ts, one rule with the room for them all);
 // - every toast is kept in the history, the bar's Notifications key (a bell; a dot while some are unseen,
 //   red while an unseen one failed), so one that left unread can be found again.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
-import { giveWay, onSurfaces, surfacesNow, zoomOf } from "../dialogs/giveWay.ts";
+import { giveWay, onSurfaces, slotRoom, surfacesNow } from "../dialogs/giveWay.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { useLearnMore } from "../help/HelpScope.tsx";
 import { setToasts, topModal } from "../dialogs/modal.ts";
@@ -215,8 +217,10 @@ function ToastView({
       >
         <Mark state={toast.state} />
         <div>
-          <b>{toast.title}</b>
-          {toast.detail && <small>{toast.detail}</small>}
+          <div className="toast-text">
+            <b>{toast.title}</b>
+            {toast.detail && <small>{toast.detail}</small>}
+          </div>
           <More note={toast} />
           <Actions actions={toast.actions} after={onLeave} />
         </div>
@@ -231,8 +235,6 @@ const order = (slots: Map<number, HTMLDivElement>) =>
   [...slots.entries()]
     .filter(([, el]) => el.style.display !== "none")
     .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & a.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-/** The room a toast takes in the stack: its height and the gap above it. */
-const room = (el: HTMLDivElement) => el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0);
 
 /** What a glide asks of some toasts: each element's offset goes from `from` (set at once, as the layout moved) by `by`
  *  (px). A close-up (`gone`: the toasts that faded out) goes from 0 down by their heights; then they are dismissed,
@@ -374,7 +376,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       const moves = new Map<HTMLDivElement, { from: number; by: number }>();
       let down = 0;
       for (const [k, el] of order(slots.current).reverse()) {
-        if (k === id) down = room(el);
+        if (k === id) down = slotRoom(el);
         else if (down) moves.set(el, { from: 0, by: down });
       }
       // nothing above it: nothing to glide, it is gone at once
@@ -448,6 +450,17 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       }
   });
 
+  // the toasts drawn now, those that fade out too, fit in their room, and what floats over the page stays clear of them;
+  // before a glide measures them
+  useLayoutEffect(() => {
+    const drawn = order(slots.current).map(([, el]) => el);
+    setMost(stack.current ? Math.min(SHOWN_MAX, giveWay(stack.current, drawn)) : SHOWN_MAX);
+  });
+  useEffect(() => {
+    const el = stack.current;
+    return () => void (el && giveWay(el, []));
+  }, []);
+
   // a toast that came in at the bottom: the ones above it are laid out higher by its room now, so they start where
   // they were and glide up, before this frame is painted
   const seen = useRef(new Set<number>());
@@ -459,7 +472,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
     const moves = new Map<HTMLDivElement, { from: number; by: number }>();
     let up = 0;
     for (const [id, el] of [...all].reverse()) {
-      if (fresh.some(([k]) => k === id)) up += room(el);
+      if (fresh.some(([k]) => k === id)) up += slotRoom(el);
       else if (up) moves.set(el, { from: up, by: -up });
     }
     if (!moves.size) return;
@@ -473,17 +486,6 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       }
     }
   });
-
-  // what floats over the page stays clear of the toasts drawn now, those that fade out too
-  useLayoutEffect(() => {
-    const drawn = order(slots.current).map(([, el]) => el);
-    const height = stack.current ? drawn.reduce((sum, el) => sum + room(el), 0) * zoomOf(stack.current) : 0;
-    setMost(stack.current ? Math.min(SHOWN_MAX, giveWay(stack.current, height)) : SHOWN_MAX);
-  });
-  useEffect(() => {
-    const el = stack.current;
-    return () => void (el && giveWay(el, 0));
-  }, []);
 
   const [details, setDetails] = useState<Details | null>(null);
   useEffect(() => onDetails(setDetails), []);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { toastHeight } from "../src/dialogs/giveWay.ts";
 import { type Chromium, NO_CHROMIUM, openChromium, SHIFT } from "./browser.ts";
 
 // No toast lies over a key of what floats over the page (toastRoom.page.tsx; simplicial#574, malachite#541): a question,
@@ -34,13 +35,17 @@ const FLOATS = ".dialog, .pb-preview, .hub-fly, .console-window";
 /** Every fault of what is on screen: a toast over what floats, past the window's edge, or whose × something covers. */
 const faults = () =>
   ev<string[]>(`(() => {
-    const out = [], box = [...document.querySelectorAll("${FLOATS}")].at(-1).getBoundingClientRect();
+    const out = [], box = [...document.querySelectorAll("${FLOATS}")].at(-1)?.getBoundingClientRect() ?? { left: 1e9, height: 1e9 };
     const toasts = [...document.querySelectorAll(".toast")];
     if (!toasts.length) out.push("no toast shows");
     for (const t of toasts) {
       const r = t.getBoundingClientRect(), x = t.querySelector(".remove"), k = x.getBoundingClientRect();
       if (r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) out.push("over it");
       if (r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) out.push("past the window");
+      for (const e of t.querySelectorAll(".toast-text, .toast-more, .toast-acts, .toast-acts button, .remove")) {
+        const w = e.getBoundingClientRect();
+        if (w.top < r.top || w.bottom > r.bottom || w.left < r.left || w.right > r.right) out.push(e.className + " out of the box");
+      }
       if (!x.contains(document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2))) out.push("its × is covered");
     }
     if (box.height < 100) out.push("what floats is " + box.height + " px high");
@@ -81,7 +86,7 @@ test("at another interface scale, and with one long failure, too", options, asyn
       assert.deepEqual(await faults(), [], `${what} at ${scale}`);
       // its words are cut nowhere: they scroll
       assert.ok(
-        await ev(`(() => { const d = document.querySelector(".toast > div"); d.scrollTop = 1e6;
+        await ev(`(() => { const d = document.querySelector(".toast-text"); d.scrollTop = 1e6;
           return d.querySelector("small").getBoundingClientRect().bottom <= d.getBoundingClientRect().bottom + 1; })()`),
       );
     }
@@ -175,4 +180,112 @@ test("a window that stopped lets a toast be closed, and still runs none of its k
   assert.deepEqual([...seen, await focused()], ["Reload", "Dismiss", "Reload"], "Tab passes the key that runs nothing");
   await page.click(...(await page.middle('document.querySelector(".toast .remove")')));
   assert.ok(await page.until('!document.querySelector(".toast")'), "closed");
+});
+
+// ── words that need more than the box has (malachite#694) ──
+
+const KEYS = ["Details", "Show in Packages", "Save as .pbpkg…"];
+/** What `julia` says of a package that doesn't compile, and words with nowhere to break. */
+const WORDS = {
+  lines: `rig-tools 0.1.0 was not installed (exit 1):\nERROR: The following 1 direct dependency failed to precompile:\n\nRigTools\n\n${"  @ RigTools/src/RigTools.jl:3 in expression starting at RigTools/src/RigTools.jl:3\n".repeat(8)}`,
+  word: "x".repeat(900),
+  path: `/home/ada/${"furuta-lab/packages/".repeat(30)}rig-tools`,
+};
+const long = (id: number, title: string, detail: string, keys = KEYS) =>
+  ev(`window.show({ id: ${id}, title: ${JSON.stringify(title)}, detail: ${JSON.stringify(detail)}, state: "failed",
+    help: "https://example.org", actions: ${JSON.stringify(keys)}.map((label) => ({ label, run: () => {} })) })`);
+/** What of the toasts on screen can't be read or pressed: their last words are scrolled to, their keys are in view. */
+const lost = () =>
+  ev<string[]>(`[...document.querySelectorAll(".toast")].flatMap((t) => {
+    const text = t.querySelector(".toast-text"), out = [];
+    for (const k of t.querySelectorAll("button, a")) {
+      const r = k.getBoundingClientRect();
+      if (!k.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) out.push(k.textContent + " is out of view");
+    }
+    text.scrollTop = 1e6;
+    if (text.lastElementChild.getBoundingClientRect().bottom > text.getBoundingClientRect().bottom + 1) out.push("its last words");
+    if (text.scrollWidth > text.clientWidth) out.push("wider than its box");
+    text.scrollTop = 0;
+    return out;
+  })`);
+const heights = () =>
+  ev<number[]>('[...document.querySelectorAll(".toast")].map((t) => t.getBoundingClientRect().height)');
+
+for (const [kind, words] of Object.entries(WORDS))
+  test(`its words stay in its box, whatever they are: ${kind}`, options, async () => {
+    for (const what of ["opens", "question", "rows"]) {
+      await open(what, 1280, 800);
+      for (const title of ["rig-tools 0.1.0 made", words]) {
+        await long(1, title, words);
+        for (const [width, height] of SIZES) {
+          await page.resize(width, height);
+          await page.settle();
+          const at = `${what}, ${width} × ${height}, ${title === words ? "its title too" : "its detail"}`;
+          assert.deepEqual([await faults(), await lost()], [[], []], at);
+          assert.ok((await heights())[0] <= height * 0.4 + 1, at);
+        }
+      }
+    }
+  });
+
+test(
+  "a toast is as high as its words while there is room, and long ones share it, under the bar",
+  options,
+  async () => {
+    await open("opens", 1280, 800);
+    const four = Array.from({ length: 4 }, (_, i) => `line ${i + 1}`).join("\n");
+    await long(1, "Four lines", four, ["Details"]);
+    assert.ok(
+      await ev(
+        '(({ scrollHeight, clientHeight }) => scrollHeight === clientHeight)(document.querySelector(".toast-text"))',
+      ),
+      "four lines scroll nowhere",
+    );
+    const short = (await heights())[0];
+    await long(2, "One", WORDS.lines);
+    assert.deepEqual((await heights())[0], short);
+    assert.ok((await heights())[1] <= 320 && (await heights())[1] > 250, "40 % of the window at most");
+    await long(3, "Two", WORDS.lines);
+    await long(4, "Three", WORDS.lines);
+    await page.settle();
+    const [first, ...rest] = await heights();
+    assert.equal(first, short, "the short one is as it was");
+    assert.ok(Math.max(...rest) - Math.min(...rest) <= 1, "the long ones are alike");
+    const top = await ev<number>('document.querySelector(".toast").getBoundingClientRect().top');
+    assert.ok(top >= 56 && top < 62, `they end under the bar (${top})`);
+    assert.deepEqual([await faults(), await lost()], [[], []]);
+  },
+);
+
+test(
+  "a dialog gives way to a long toast's first lines and keys, no more, and one beside it to none",
+  options,
+  async () => {
+    await open("rows", 800, 600);
+    const was = await box(".dialog");
+    await long(1, "rig-tools 0.1.0 made", WORDS.lines, ["Details"]);
+    await page.settle();
+    assert.ok((await heights())[0] <= 120);
+    assert.ok((await box(".dialog")).bottom >= 600 - 14 - 120 - 10 - 1, "as high as the toast leaves it");
+    assert.equal((await box(".dialog")).top, was.top);
+    assert.deepEqual([await faults(), await lost()], [[], []]);
+    // a question has room under it: the toast takes that, and the question stays where it is
+    await open("question", 800, 600);
+    const asked = await box(".dialog");
+    await long(1, "rig-tools 0.1.0 made", WORDS.lines, ["Details"]);
+    await page.settle();
+    assert.deepEqual(await box(".dialog"), asked);
+    assert.ok((await heights())[0] > 120);
+    await page.resize(1280, 800); // beside it
+    await page.settle();
+    assert.ok((await heights())[0] > 250);
+  },
+);
+
+test("how high a toast may be: the room it has, shared by the long ones, and never over 40 % of the window", () => {
+  assert.equal(toastHeight([64], 700, 320), 320); // no limit but the greatest
+  assert.equal(toastHeight([900], 200, 320), 200);
+  assert.equal(toastHeight([900, 900], 210, 320), 100); // 10 between them
+  assert.equal(toastHeight([60, 900, 900], 500, 320), 210);
+  assert.equal(toastHeight([900, 60], 700, 320), 320);
 });

@@ -140,6 +140,7 @@ export { PickKey, type PickOption } from "./controls/PickKey.tsx";
 export { ColorKey, ColorWheel, type ColorChange, type ReadyColor } from "./controls/ColorWheel.tsx";
 export { colorTone, parseColor } from "./controls/colorModel.ts";
 export { colorOf } from "./controls/colorOf.ts";
+export { detailsAction, firstLine } from "./feedback/details.ts";
 export { Notifications, Toasts, useToasts, type Note, type Toast } from "./feedback/Toasts.tsx";
 export { RuntimeMark, RuntimesKey, type RuntimesKeyProps } from "./runtimes/RuntimesKey.tsx";
 export {

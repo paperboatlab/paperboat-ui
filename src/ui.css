@@ -559,8 +559,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .toast {
   display: flex; gap: 12px; align-items: center; background: var(--surface-raised); border: 1px solid var(--line);
   border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-1); animation: pb-toast-in var(--glide);
-  box-sizing: border-box; max-height: calc(40vh / var(--page-zoom, 1));
-} /* long words scroll in it (room for a key's focus ring at the edges), so its × and what is beside it stay in reach */
+  box-sizing: border-box; max-height: var(--toast-height);
+} /* --toast-height: giveWay.ts sets it on the stack, from the room there is */
 /* leaving: fade on --motion, then the slot closes up on --glide so the stack slides down */
 /* one that leaves fades on --motion, then those above slide down on --glide (a transform Toasts.tsx sets) */
 .toast-slot { margin-top: var(--toast-gap); }
@@ -568,7 +568,14 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .toast-slot.out { pointer-events: none; }
 .toast-slot.out .toast { opacity: 0; transition: opacity var(--motion); }
 @keyframes pb-toast-in { from { opacity: 0; transform: translateY(var(--toast-rise)); } }
-.toast > div { flex: 1; min-width: 0; max-height: 100%; overflow: auto; margin: -4px; padding: 4px; }
+/* its words scroll in it, over Learn more and its keys; with room for not even that (a very low window) all of it
+   scrolls (with room for a key's focus ring at the edges). The × stays beside it. Stretched: its height is the box's */
+.toast > div {
+  flex: 1; align-self: stretch; min-width: 0; display: flex; flex-direction: column; justify-content: safe center;
+  overflow: auto; margin: -4px; padding: 4px;
+}
+.toast > div > * { flex: none; }
+.toast > div > .toast-text { flex: 0 1 auto; min-height: 18px; overflow: auto; margin-right: -4px; padding-right: 4px; }
 .toast b { display: block; font-weight: 600; font-size: var(--size-sm); overflow-wrap: anywhere; }
 /* a long path or URL wraps, and a line break in the words is kept, here and in the bell's list (paperboat-ui#427) */
 .toast small {
@@ -584,7 +591,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   margin: 0; padding: 10px 12px; background: var(--surface-sunken); border-radius: var(--radius-md); color: var(--text);
   font: var(--size-xs)/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.toast-more { display: inline-block; margin-top: 4px; font-size: var(--size-meta); color: var(--accent-text); }
+.toast-more { display: inline-block; align-self: flex-start; margin-top: 4px; font-size: var(--size-meta); color: var(--accent-text); }
 .popover.notifications .toast-acts { margin-top: 6px; }
 .popover.notifications li:has(.toast-acts) { align-items: flex-start; }
 .toast.failed { border-color: var(--danger); }

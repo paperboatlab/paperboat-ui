@@ -2,12 +2,17 @@
 // the hub's files, the Console. The toasts keep their corner (Toasts.tsx). Where they would lie over one of these, those
 // that don't fit under it wait, and for the one that always shows it gets lower: its head stays where it is and what it
 // holds scrolls. One with nothing to scroll in it, a question with its keys, moves up before that.
+// How high a toast may be is told here too: high enough for its words, up to 40 % of the window, and no higher than the
+// room there is, under what it would lie over or else under the bar; the words then scroll in it. The long ones share
+// that room, the short ones stay as they are. No surface gives way to more than a long one's first lines and its keys.
 import { useLayoutEffect, type RefObject } from "react";
 import { pageZoom } from "../theme/scale.ts";
 
 const GAP = 10; // between a toast and what is over it, as between two toasts (--toast-gap)
 const MARGIN = 8; // from the window's edge
 const USUAL = 64; // a toast with a line under its title: how many have room is told by it, whatever each of them holds
+const LEAST = 120; // a long one with its first lines, Learn more and a row of keys: what a surface gives way to
+const TALL = 0.4; // of the window's height: no toast is higher
 
 type Edges = { left: number; right: number; top: number; bottom: number };
 
@@ -20,6 +25,19 @@ export const roomUnder = (box: Edges, corner: Edges): number | undefined =>
 
 /** How many toasts show where they have this height: one at least. */
 export const toastsIn = (room: number): number => Math.max(1, Math.floor((room + GAP) / (USUAL + GAP)));
+
+/** The height none of these toasts may pass (`wants`: each one's with all its words in view) to have this room
+ *  together: the long ones share what the short ones leave, and none is higher than `tall`. */
+export function toastHeight(wants: number[], room: number, tall: number): number {
+  const by = wants.map((w) => Math.min(w, tall)).sort((a, b) => a - b);
+  let left = room - GAP * (by.length - 1);
+  for (const [i, want] of by.entries()) {
+    const share = left / (by.length - i);
+    if (want > share) return share;
+    left -= want;
+  }
+  return tall;
+}
 
 type Surface = { el: HTMLElement; undo?: () => void };
 const surfaces = new Set<Surface>();
@@ -104,19 +122,41 @@ function lower(el: HTMLElement, foot: number): () => void {
   return () => Object.assign(s, before);
 }
 
-/** Has every surface stay clear of the toasts in `stack` (its place, whatever it holds), `height` high in all, and
- *  says how many of them have room: called as they or the surfaces change, before the page is drawn. */
-export function giveWay(stack: HTMLElement, height: number): number {
-  let shown = Number.POSITIVE_INFINITY;
-  const corner = stack.getBoundingClientRect();
+/** A toast's height with all its words in view: what it has, and what scrolls in it. */
+const wanted = (slot: HTMLElement) =>
+  [...slot.querySelectorAll(".toast > div, .toast-text")].reduce(
+    (sum, el) => sum + el.scrollHeight - el.clientHeight,
+    slot.offsetHeight,
+  );
+
+/** Fits the toasts in `stack` (its place, whatever it holds; `slots`: each toast's) into the room there is, has every
+ *  surface stay clear of them, and says how many have room: called as they or the surfaces change, before the page is
+ *  drawn. */
+export function giveWay(stack: HTMLElement, slots: HTMLElement[]): number {
+  const corner = stack.getBoundingClientRect(),
+    z = zoomOf(stack),
+    rooms = new Map<Surface, number>();
   for (const surface of surfaces) {
     surface.undo?.(); // measured as it is without toasts
     surface.undo = undefined;
-    if (!corner.width) continue; // nothing is laid out (a test's page)
-    const room = roomUnder(surface.el.getBoundingClientRect(), corner);
-    if (room === undefined) continue;
-    shown = Math.min(shown, toastsIn(room));
-    if (height && height > room) surface.undo = lower(surface.el, corner.bottom - height - GAP);
+    const room = corner.width ? roomUnder(surface.el.getBoundingClientRect(), corner) : undefined; // 0: nothing is laid out (a test's page)
+    if (room !== undefined) rooms.set(surface, room);
   }
-  return shown;
+  const least = Math.min(...rooms.values()); // Infinity where they meet none
+  if (!slots.length || !corner.width) return toastsIn(least);
+  const wants = slots.map(wanted),
+    tall = (window.innerHeight * TALL) / z,
+    bar = parseFloat(getComputedStyle(stack).getPropertyValue("--bar-height")) || 0,
+    high = toastHeight(wants, corner.bottom / z - bar, tall);
+  stack.style.setProperty(
+    "--toast-height",
+    `${Math.floor(Math.min(high, Math.max(LEAST, toastHeight(wants, least / z, tall))))}px`,
+  );
+  const height = slots.reduce((sum, el) => sum + slotRoom(el), 0) * z;
+  for (const [surface, room] of rooms)
+    if (height > room) surface.undo = lower(surface.el, corner.bottom - height - GAP);
+  return toastsIn(least);
 }
+
+/** The room a toast takes in the stack: its height and the gap above it. */
+export const slotRoom = (el: HTMLElement) => el.offsetHeight + (parseFloat(getComputedStyle(el).marginTop) || 0);
