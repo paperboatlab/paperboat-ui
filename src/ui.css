@@ -1049,8 +1049,10 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search.at { pointer-events: none; }  /* quick add: at the cursor, no scrim */
 .search.at .search-box {
   pointer-events: auto; left: min(var(--search-x), calc(100vw / var(--page-zoom, 1) - 416px));
-  top: min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 460px)); transform: none; width: 400px;
+  top: max(8px, min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 460px))); transform: none; width: 400px;
+  max-height: calc(100vh / var(--page-zoom, 1) - 16px);
 }
+.search.at .search-list { min-height: 0; }
 /* on a line: under it (the field touching it, the list growing down), or above it: the box's bottom on the line, the
    field at the bottom, the list over it read bottom to top, so filtering grows or shrinks it upward only */
 .search.line .search-box { max-height: var(--search-room, none); }   /* no room either side: capped to the larger, the list scrolls */
@@ -1078,9 +1080,11 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-group .app-mark { width: 16px; height: 16px; cursor: inherit; }
 .search-group-meta { margin-left: auto; font: var(--size-3xs) var(--font-mono); text-transform: none; letter-spacing: 0; color: var(--text-muted); }
 .search-row {
-  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px;
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 0 10px;
+  height: 32px; box-sizing: border-box; /* one height, with a key, a mark or neither */
   border-radius: 8px; font-size: var(--size-sm); cursor: pointer; transition: background var(--motion);
 }
+.search-icon { display: grid; place-items: center; width: 22px; height: 22px; } /* one box: the marks stand on one line */
 .search-row[aria-selected="true"] { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
 .search-row .pb-icon { color: var(--text-muted); }
 .search-row[aria-selected="true"] .pb-icon { color: var(--accent-text); }
@@ -1089,17 +1093,52 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search-row > :nth-child(2) {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }  /* a long detail (a class's package) ends in "…" inside the box (articula#208) */
-.search-row.unavailable { opacity: 0.5; }
+.search-row small mark { font-weight: 600; }  /* the word that found the row, beside its name */
+.search-row.unavailable { color: var(--text-muted); }
+.search-row.unavailable mark { color: inherit; font-weight: 600; }
+.search-step { color: var(--text-muted); }
+.search-list hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 .search-empty { padding: 18px 12px; font-size: var(--size-sm); color: var(--text-muted); }
-/* the selected result's preview (`footer`): what Enter will do with it; a refusal in words, in the danger text */
-.search-preview { padding: 7px 14px; border-top: 1px solid var(--line); font: var(--size-xs) var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+/* one line of help under the list, of one height, as the list is: nothing moves while typing */
+.search-box.helped { max-height: calc(100vh / var(--page-zoom, 1) - 13vh - 8px); }
+.search-box.helped .search-list { flex: 0 1 244px; height: 244px; min-height: 0; box-sizing: border-box; }
+.search-help {
+  flex: none; display: flex; align-items: center; gap: 16px; height: 92px; box-sizing: border-box; padding: 10px 16px;
+  border-top: 1px solid var(--line); overflow: hidden;
+}
+.search-help > :first-child { flex: 1; min-width: 0; }
+.search-help p {
+  margin: 0; font-size: var(--size-sm); line-height: 1.4; overflow: hidden; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+}
+.search-help p.search-help-menu { margin-top: 4px; font-size: var(--size-meta); color: var(--text-muted); }
+.search-help-drawing { flex: none; }
+/* `footer`: what Enter will do with the selected result; a refusal in words, in the danger text */
+.search-preview { font: var(--size-xs) var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
 .search-preview .refused { color: var(--danger-text); font-family: var(--font-sans); }
-.search.line.above .search-preview { border-top: 0; border-bottom: 1px solid var(--line); }
+.search.line.above .search-help { border-top: 0; border-bottom: 1px solid var(--line); }
 .search-foot {
   display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: var(--size-meta);
-  color: var(--text-muted); background: var(--surface-panel);
+  color: var(--text-muted); background: var(--surface-panel); white-space: nowrap; overflow: hidden;
 }
 .search-foot kbd { font: var(--size-3xs) var(--font-mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+/* too narrow for all of them: the Tab hint gives way, never Esc */
+.search-foot > * { flex: none; }
+.search-foot .search-tab {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  padding-block: 2px; margin-block: -2px; /* the key cap's border is not clipped with the words */
+}
+@media (max-width: 520px) {
+  .search-foot { gap: 10px; }
+  .search-foot .search-move { display: none; }  /* the arrows say it */
+}
+@media (max-height: 620px) {
+  .search:not(.at) .search-box.helped { top: 7vh; max-height: calc(100vh / var(--page-zoom, 1) - 7vh - 8px); }
+  .search-box.helped .search-list { flex-basis: 220px; height: 220px; }
+  .search-help { height: 64px; }
+  .search-help p { -webkit-line-clamp: 2; }
+  .search-help-menu, .search-help-drawing { display: none; }
+}
 
 /* ── the splash: the space below the bar while the app can't draw yet; it shows after 350 ms ── */
 .splash-stage { flex: 1; height: 100%; min-height: 0; display: grid; place-items: center; }

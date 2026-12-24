@@ -1,0 +1,194 @@
+// The search panel in Chromium, on its preview page (demo/search.tsx): nothing moves while typing, what a screen reader
+// is told, Tab and Backspace, a row that can't run and its missing step, a narrow and a short window, 10,000 rows.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
+
+let page: Chromium, url: string;
+const options = { skip: NO_CHROMIUM, timeout: 120_000 };
+before(async () => {
+  if (NO_CHROMIUM) return;
+  page = await openChromium("search-panel", { width: 1280, height: 800 });
+  url = await page.bundle("demo/search.tsx");
+});
+after(() => page?.close());
+
+async function open(query = "", width = 1280, height = 800) {
+  await page.resize(width, height);
+  await page.navigate(`${url}${query}`);
+  await page.until('!!document.querySelector(".search input")');
+  await page.until("document.getAnimations().length === 0"); // it rises into place as it opens
+}
+/** Types `text` over what is in the field, as React hears it, and lets the panel be drawn. */
+const type = (text: string) =>
+  page.ev(`(async () => {
+    const input = document.querySelector(".search input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 30));
+  })()`);
+const press = async (key: string) => {
+  await page.key(key);
+  await page.ev("new Promise((r) => setTimeout(r, 30))");
+};
+type Seen = { rows: string[]; selected: string | null; told: string; help: string; enter: string; scope: string };
+const seen = () =>
+  page.ev<Seen>(`(() => {
+    const text = (e) => e?.textContent ?? "";
+    const on = document.querySelector('.search [role="option"][aria-selected="true"]');
+    const input = document.querySelector(".search input");
+    return {
+      rows: [...document.querySelectorAll('.search [role="option"]')].map(text),
+      selected: on && on.textContent,
+      told: text(document.getElementById(input?.getAttribute("aria-activedescendant"))),
+      help: text(document.querySelector('.search-help [aria-live="polite"]')),
+      enter: text([...document.querySelectorAll(".search-foot span")].find((s) => s.textContent.startsWith("Enter"))),
+      scope: text(document.querySelector(".search-scope")),
+    };
+  })()`);
+const isOpen = () => page.ev<boolean>('!!document.querySelector(".search")');
+
+test("nothing moves while typing: the panel, the list and the line of help keep their place", options, async () => {
+  await open();
+  const places = () =>
+    page.ev(`[".search-box", ".search-list", ".search-help", ".search-foot"].map((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return [s, r.top, r.height];
+    })`);
+  const first = await places();
+  for (const q of ["a", "add", "delete", "save results", "kalman", "xyzzy", ""]) {
+    await type(q);
+    assert.deepEqual(await places(), first, q);
+  }
+});
+
+test("the list, the highlighted row and its line of help are told, and moving only moves", options, async () => {
+  await open();
+  const roles = await page.ev(`[
+    document.querySelector(".search input").getAttribute("role"),
+    document.querySelector(".search input").getAttribute("aria-controls"),
+    document.getElementById("pb-search-list").getAttribute("role"),
+  ]`);
+  assert.deepEqual(roles, ["combobox", "pb-search-list", "listbox"]);
+  let now = await seen();
+  assert.equal(now.selected, "Sum");
+  assert.equal(now.told, "Sum");
+  assert.match(now.help, /Adds its inputs/);
+  assert.equal(now.enter, "Enter add");
+  await press("ArrowDown");
+  await press("ArrowDown");
+  now = await seen();
+  assert.equal(now.told, now.selected);
+  assert.match(now.help, /Runs the model.*Run menu/);
+  assert.equal(now.enter, "Enter run");
+  assert.ok(await isOpen());
+  await press("Escape");
+  assert.equal(await isOpen(), false);
+});
+
+test("Tab shows the highlighted row's heading alone; Tab or Backspace brings the rest back", options, async () => {
+  await open();
+  await type("add");
+  const all = (await seen()).rows;
+  assert.ok(all.length > 2, all.join());
+  await press("Tab");
+  let now = await seen();
+  assert.deepEqual(now.rows, ["Sumadd", "Look for “add” in the guide"]); // the word that found it is beside Sum
+  assert.equal(now.scope, "Blocks");
+  await press("Tab");
+  assert.deepEqual((await seen()).rows, all);
+  await press("Tab");
+  await type("");
+  now = await seen();
+  assert.equal(now.scope, "Blocks"); // every block, with nothing typed
+  assert.deepEqual(now.rows, ["Sum", "Gain", "1/sIntegrator", "Step", "Scope"]);
+  await press("Backspace");
+  assert.equal((await seen()).scope, "");
+});
+
+test("a row that can't run stays, says why, and has the missing step under it", options, async () => {
+  await open();
+  await type("save results");
+  let now = await seen();
+  assert.equal(now.selected, "Save results…");
+  assert.equal(await page.ev(`document.querySelector('[aria-selected="true"]').getAttribute("aria-disabled")`), "true");
+  assert.match(now.rows[1], /^First: Run/);
+  assert.match(now.help, /There is no run to save yet\..*Run menu/);
+  assert.equal(now.enter, "");
+  await press("Enter");
+  assert.ok(await isOpen());
+  await press("ArrowDown");
+  now = await seen();
+  assert.equal(now.enter, "Enter run");
+  await press("Enter");
+  assert.equal(await isOpen(), false);
+});
+
+test("narrow or short, the panel fits the window and Esc is never cut off", options, async () => {
+  const out = () =>
+    page.ev<string>(`(() => {
+      const box = document.querySelector(".search-box").getBoundingClientRect();
+      const foot = document.querySelector(".search-foot").getBoundingClientRect();
+      const esc = document.querySelector(".search-foot > :last-child").getBoundingClientRect();
+      const fits = box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && esc.right <= foot.right;
+      return fits ? "" : JSON.stringify({ box, window: [innerWidth, innerHeight], esc: esc.right, foot: foot.right });
+    })()`);
+  for (const [query, width, height] of [
+    ["", 480, 800],
+    ["", 1280, 420],
+    ["?quick", 480, 420],
+    ["?insert", 1280, 420],
+    ["", 360, 420],
+  ] as const) {
+    await open(query, width, height);
+    assert.equal(await out(), "", `${query} ${width}×${height}`);
+    if (!query) {
+      await type("kalman");
+      assert.equal(await out(), "", `kalman ${width}×${height}`);
+    }
+  }
+});
+
+test("rows are one height, their marks in one line, and Esc is said once", options, async () => {
+  await open();
+  for (const q of ["", "add", "kalman"]) {
+    await type(q);
+    const [heights, centres, escs] = await page.ev<[number[], number[], number]>(`(() => {
+      const rows = [...document.querySelectorAll('.search [role="option"]')];
+      return [
+        [...new Set(rows.map((r) => r.getBoundingClientRect().height))],
+        [...new Set(rows.map((r) => { const b = r.firstElementChild.getBoundingClientRect(); return b.left + b.width / 2; }))],
+        [...document.querySelectorAll(".search kbd")].filter((k) => k.textContent === "Esc").length,
+      ];
+    })()`);
+    assert.deepEqual(heights, [32], q);
+    assert.equal(centres.length, 1, q);
+    assert.equal(escs, 1, q);
+  }
+  await type("kalman");
+  assert.match(await page.ev(`document.querySelector(".search-tab").textContent`), /^Tab only: Not installed$/);
+});
+
+test("10,000 rows: a key press draws a few of them, and is quick", options, async (t) => {
+  await open("?rows=10000&all");
+  await type("run"); // the first letter makes the index, if opening hasn't
+  const times: number[] = [];
+  for (const q of ["r", "ru", "run ", "run 1", "run 12", "pen", "pendulum", "su", "add", "ru", "run", "run 4"]) {
+    times.push(
+      await page.ev<number>(`(async () => {
+        const input = document.querySelector(".search input");
+        const t = performance.now();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(q)});
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await Promise.resolve();
+        document.body.offsetHeight;
+        return performance.now() - t;
+      })()`),
+    );
+    assert.ok((await seen()).rows.length <= 60, q);
+  }
+  const median = times.sort((a, b) => a - b)[times.length >> 1];
+  t.diagnostic(`key press median ${median.toFixed(1)} ms (a development build)`);
+  // loose floors, so that a busy machine passes: the limit of the plan is 16 ms a key press
+  assert.ok(median < 250, `median ${median}`);
+});

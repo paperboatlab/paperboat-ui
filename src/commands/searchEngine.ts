@@ -88,6 +88,7 @@ export const fold = (text: string): string =>
 const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}";
 const WORD = new RegExp(`[${UNSPACED}]|(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{N}+*#%<>=^])+`, "gu");
 const split = (folded: string): string[] => folded.match(WORD) ?? [];
+const FIRST_WORD = new RegExp(WORD.source, "u"); // where only it is wanted, of ten thousand names at one letter
 
 // where a name written in one piece has words of its own: VariableResistor, XMLParser, data2024
 const HUMPS = /(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})|(?<=\p{L})(?=\p{N})|(?<=\p{N})(?=\p{L})/u;
@@ -284,7 +285,8 @@ function reach(ix: SearchIndex, w: string, last: boolean, alone: boolean): Map<n
     // one letter typed alone finds the word it is and the names it starts, and reads no sentence; after other words it
     // may also be the start of the next one
     take(w, "same", !alone);
-    if (alone) for (const n of starting(ix.names, w, textOf)) put(n.row, "name", split(n.text)[0] ?? w, "starts");
+    if (alone)
+      for (const n of starting(ix.names, w, textOf)) put(n.row, "name", n.text.match(FIRST_WORD)?.[0] ?? w, "starts");
     else if (last) for (const term of begins(w)) take(term, term === w ? "same" : "starts", false);
     return got;
   }
@@ -322,12 +324,17 @@ const order = (a: Entry<SearchRow>, b: Entry<SearchRow>) =>
  * two beside better ones, and only with half of it or more; eight when there is nothing better.
  *
  * `every`: a list being filtered keeps each row that has every typed word, however weak. `tie` orders rows of one rank
- * in place of the usual order.
+ * in place of the usual order. `keep`: only the rows it says, as if the others were not there.
  */
 export function searchRows<R extends SearchRow>(
   ix: SearchIndex<R>,
   query: string,
-  { limit, every, tie }: { limit?: number; every?: boolean; tie?: (a: R, b: R) => number } = {},
+  {
+    limit,
+    every,
+    tie,
+    keep,
+  }: { limit?: number; every?: boolean; tie?: (a: R, b: R) => number; keep?: (row: R) => boolean } = {},
 ): SearchFound<R>[] {
   const q = fold(query);
   if (!q) return [];
@@ -370,6 +377,7 @@ export function searchRows<R extends SearchRow>(
   };
   for (const i of rows) {
     const at = ix.entries[i];
+    if (keep && !keep(at.row)) continue;
     const { name, alias } = at;
     const per = reached.map((r) => r.get(i));
     let s = 0;
