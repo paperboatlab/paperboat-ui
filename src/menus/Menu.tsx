@@ -4,6 +4,7 @@
 // the page under the key.
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useInWindow } from "../dialogs/inWindow.ts";
 import { commandsHeld } from "./holdKeys.ts";
 import { describe } from "../commands/keys.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -80,6 +81,7 @@ export function SubMenu({
   const byKey = useRef(false);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  useInWindow(box, "item", open);
   useEffect(() => {
     if (open && byKey.current) {
       byKey.current = false;

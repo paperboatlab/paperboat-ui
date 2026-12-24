@@ -2,7 +2,7 @@
 // The kit draws the menu and runs the entries; the app says which entries there are: MenuEntry[] in, menu out, with
 // nothing of an app's own meaning here. The menu floats on the --z-context layer (a menu at the pointer), held
 // inside the window; Esc, a press outside it, or a scroll closes it, and the focus goes back to what opened it.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Key } from "../controls/Key.tsx";
 import { useFloat } from "../dialogs/Popover.tsx";
@@ -164,18 +164,11 @@ export function ActionMenu({
     return () => removeEventListener("scroll", off, true);
   }, [open, point, onClose]);
   if (!open) return null;
-  const room = (style as Record<string, string | undefined>)["--float-room"];
   return createPortal(
     <div
       ref={box}
       className="pop-float"
-      style={
-        {
-          ...style,
-          zIndex: "var(--z-context)",
-          ...(room ? { maxHeight: room, overflow: "auto" } : {}),
-        } as CSSProperties
-      }
+      style={{ ...style, zIndex: "var(--z-context)" }}
       data-own-keys
       onKeyDown={(e) => e.stopPropagation()}
     >

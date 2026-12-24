@@ -107,7 +107,8 @@
 
 /* The emoji picker under a folder's row (Set icon…, paperboat-ui#358): search, the recent ones, the set in groups. */
 .pb-emoji-picker {
-  position: fixed; z-index: var(--z-context); width: 300px; max-height: 380px; box-sizing: border-box; display: flex;
+  position: fixed; z-index: var(--z-context); width: 300px; box-sizing: border-box; display: flex;
+  max-height: min(380px, calc(100vh / var(--page-zoom, 1) - 16px));
   flex-direction: column; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md);
   box-shadow: var(--shadow-1);
 }
@@ -164,9 +165,13 @@
 .file-menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 /* the app's own menu: the kit's Menu under a head that names the file */
 .file-menu.own { padding: 0; background: none; border: 0; box-shadow: none; width: 280px; }
-.file-menu.own .menu { position: static; width: 100%; box-sizing: border-box; border-top-left-radius: 0; border-top-right-radius: 0; }
+.file-menu.own > .menu {
+  position: static; width: 100%; min-height: 0; overflow: hidden auto; box-sizing: border-box;
+  border-top-left-radius: 0; border-top-right-radius: 0;
+}
+.file-menu.own[data-scrolls] { overflow: visible; }  /* its list scrolls under the head */
 .file-menu-head {
-  display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface-raised);
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--surface-raised);
   border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-md) var(--radius-md) 0 0;
   font: var(--size-meta) var(--font-mono); color: var(--text-muted); box-shadow: var(--shadow-1);
 }

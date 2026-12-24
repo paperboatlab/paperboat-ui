@@ -5,6 +5,7 @@ import { dialogOpen } from "../dialogs/modal.ts";
 
 type MenuId = string;
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useInWindow } from "../dialogs/inWindow.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { itemSide, MenuKey, SubMenu, type MenuEntry } from "./Menu.tsx";
 
@@ -33,6 +34,8 @@ export function MenuBar({
   const [open, setOpen] = useState<MenuId | null>(null);
   const [rover, setRover] = useState(0); // the one title Tab lands on
   const root = useRef<HTMLDivElement>(null);
+  const shown = useRef<HTMLDivElement>(null); // the open menu
+  useInWindow(shown, "title", open);
   const focusFirst = useRef(false); // opened with the keyboard: move into the menu
 
   const titles = () => [...(root.current?.querySelectorAll<HTMLButtonElement>(".menu-title") ?? [])];
@@ -138,7 +141,7 @@ export function MenuBar({
               {menuLabels?.[m.id] ?? m.label}
             </button>
             {open === m.id && (
-              <div className="menu" role="menu" aria-label={m.label}>
+              <div ref={shown} className="menu" role="menu" aria-label={m.label}>
                 {m.items.map((c, j) => {
                   const first = j === 0 || m.items[j - 1].group !== c.group;
                   const on = isEnabled(c);

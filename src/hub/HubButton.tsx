@@ -1,10 +1,10 @@
 // Top-bar Hub pill (Launcher and shared app bars): centered 28px pill showing the connected hub
 // (or "connect"), local missing-folder warning or remote availability status after a hairline divider,
 // and a hover/focus peek of recently connected hubs.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useInWindow } from "../dialogs/inWindow.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
-import { pageZoom } from "../theme/scale.ts";
 import { shortWhen } from "../values/when.ts";
 import {
   describeHubButton,
@@ -86,15 +86,7 @@ export function HubButton({
     }
   }, [blocked]);
 
-  useLayoutEffect(() => {
-    const el = peekRef.current;
-    if (!showPeek || !el) return;
-    el.style.translate = "";
-    const r = el.getBoundingClientRect();
-    const margin = 8;
-    const dx = r.left < margin ? margin - r.left : r.right > innerWidth - margin ? innerWidth - margin - r.right : 0;
-    if (dx) el.style.translate = `${dx / pageZoom()}px 0`;
-  }, [showPeek]);
+  useInWindow(peekRef, "title", showPeek);
 
   const handleMouseEnter = () => {
     if (!blocked && !suppressed && !suppressFocusRef.current && recentHubs.length > 0) setPeekOpen(true);
