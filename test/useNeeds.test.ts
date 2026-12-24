@@ -90,6 +90,14 @@ test("refusedWork: the resolver's reason between the mockup's words, not the CLI
     "can't be installed · nothing was changed",
     "no reason given: not an empty one",
   );
+  // the steps before it, and a word about an index, are no reason; Details keeps them
+  const before =
+    "paperboat: index lab is being fetched by another command: using the copy from 2026-12-24T08:10:00Z\nchecking PolynomialRoots against your packages (julia)…\npaperboat: control can't be installed: ControlSystems 1.10 needs Polynomials 4\n";
+  assert.deepEqual(refusedWork("control", before), {
+    state: "failed",
+    text: "can't be installed · ControlSystems 1.10 needs Polynomials 4 · nothing was changed",
+    why: before,
+  });
 });
 
 test("keepWork: an install at work goes on; a refusal stays while unmet; a row's own work wins", () => {
