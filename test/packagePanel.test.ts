@@ -20,7 +20,8 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/package-panel-test.mjs");
 await build({
   stdin: {
-    contents: 'export { PackagePanel } from "./src/packages/PackagePanel.tsx";',
+    contents:
+      'export { PackagePanel } from "./src/packages/PackagePanel.tsx"; export { HostOnly } from "./src/packages/HostOnly.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -32,7 +33,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { PackagePanel } = await import(pathToFileURL(out).href);
+const { HostOnly, PackagePanel } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -228,4 +229,28 @@ test("an error about no package stays at the foot, whatever is searched or opene
   await p.press("ThermoPower");
   assert.deepEqual(p.errors(), ["foot: not connected"]);
   await p.done();
+});
+
+test("what only the host may change: a line why, and no key to press; the panel stays the same one (#673)", async () => {
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const panel = h(PackagePanel, {
+    runtime: null,
+    environment: { packages: [{ name: "control", version: "0.3.1" }], remove: () => {} },
+    registry,
+    busy: "",
+  });
+  const draw = (off: boolean) =>
+    act(async () => root.render(h(HostOnly, { why: "Only the host can install toolkits.", off }, panel)));
+  await draw(true);
+  const list = host.querySelector(".pk");
+  assert.equal(host.querySelector(".pb-host-only-why")?.textContent, "Only the host can install toolkits.");
+  const keys = [...host.querySelectorAll("button")];
+  assert.ok(keys.length > 1);
+  assert.ok(keys.every((k) => k.matches(":disabled")));
+  await draw(false);
+  assert.equal(host.querySelector(".pb-host-only-why"), null);
+  assert.ok([...host.querySelectorAll("button")].some((k) => !k.matches(":disabled")));
+  assert.equal(host.querySelector(".pk"), list);
+  await act(async () => root.unmount());
 });

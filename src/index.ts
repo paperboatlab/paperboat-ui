@@ -95,6 +95,7 @@ export { textPointers, type TextPointer } from "./people/textPointers.ts";
 export { PersonDisc, type PersonState } from "./people/PersonDisc.tsx";
 export { seriesColor } from "./theme/drawTokens.ts";
 export { PeopleMenu, type PeopleMenuRow } from "./people/PeopleMenu.tsx";
+export { filePeople, peopleRows, type PersonAt } from "./people/peopleRows.ts";
 export { INITIALS_MAX, PERSON_COLORS, personColor, personInitials } from "./people/personModel.ts";
 export { Rail, type RailItem } from "./layout/Rail.tsx";
 export { PageRail, type PageRailItem } from "./layout/PageRail.tsx";

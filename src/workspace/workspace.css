@@ -159,6 +159,8 @@
 /* why an item can't run is all it has to say: whole, on two lines if it must, never cut (articula#209) */
 .menu-item .menu-meta.why { max-width: 240px; overflow: visible; white-space: normal; text-align: right; line-height: 1.35; }
 .menu-item[aria-disabled="true"] .menu-meta.why { opacity: 1; }
+/* since when somebody is gone, before the file they had open: the time is never cut (paperboat-ui#669) */
+.menu-item:has(.pb-person.lost) .menu-meta { max-width: min(260px, 60vw); }
 
 /* the short dialogs (Open asks, a typed path) */
 .dialog.ws-ask { width: min(540px, 92vw); }
