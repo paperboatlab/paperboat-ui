@@ -23,12 +23,17 @@
 //   and their text and borders shimmer). Glides that start while one runs join it: each toast goes on from where it
 //   is, at the speed it has, to where all of them take it, so the stack moves on as one, never stopping or pulsing in
 //   between;
+// - none lies over a key of a dialog, the file preview, the hub's files or the Console: those that don't fit under it
+//   wait, at once as it opens, and for the one that always shows it gets lower (dialogs/giveWay.ts). From a dialog Tab
+//   goes on to a toast's keys, and closing one gives the focus back where it was;
 // - every toast is kept in the history, the bar's Notifications key (a bell; a dot while some are unseen,
 //   red while an unseen one failed), so one that left unread can be found again.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { giveWay, onSurfaces, surfacesNow, zoomOf } from "../dialogs/giveWay.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { useLearnMore } from "../help/HelpScope.tsx";
+import { setToasts, topModal } from "../dialogs/modal.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -265,6 +270,15 @@ const easeToken = () => easing(getComputedStyle(document.documentElement).getPro
  *  only then is it dismissed and the next waiting one shows. Glides add up, so toasts that leave or come while one
  *  runs move the stack on as one. */
 export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
+  const stack = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useLayoutEffect(() => {
+    setToasts(stack.current);
+    return () => setToasts(null);
+  }, []);
+  useSyncExternalStore(onSurfaces, surfacesNow, surfacesNow);
+  /** How many have room beside what floats over the page. */
+  const [most, setMost] = useState(SHOWN_MAX);
   const [out, setOut] = useState<ReadonlySet<number>>(new Set());
   const leaving = useRef(new Set<number>());
   const aside = useRef(new Set<number>()); // working toasts stepping aside for one that waits: not dismissed
@@ -365,9 +379,17 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
     [glide, finish],
   );
 
+  // where the focus was before it came to a toast: back there from one that is closed
+  const before = useRef<Element | null>(null);
+  const giveBack = () => {
+    const to = before.current?.isConnected ? before.current : topModal()?.querySelector("[tabindex]");
+    (to as HTMLElement | null | undefined)?.focus({ preventScroll: true });
+  };
+
   const leave = useCallback(
     (id: number) => {
       if (leaving.current.has(id)) return;
+      if (slots.current.get(id)?.contains(document.activeElement)) giveBack();
       leaving.current.add(id);
       setOut(new Set(leaving.current));
       later(() => close(id), token("--motion", 150));
@@ -385,25 +407,32 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
     for (const id of leaveOf.current.keys()) if (!toasts.some((t) => t.id === id)) leaveOf.current.delete(id);
   }, [toasts]);
 
-  // at most SHOWN_MAX on screen; the rest wait, not rendered (so not announced) until one goes. The ones on screen keep
-  // their places: only free places are filled from the queue (onScreen)
+  // at most SHOWN_MAX on screen, fewer where there is no room; the rest wait, not rendered (so not announced) until one
+  // goes. The ones on screen keep their places: only free places are filled from the queue (onScreen)
   const on = useRef<ReadonlySet<number>>(new Set());
   const have = toasts.filter((t) => out.has(t.id) || slots.current.has(t.id)); // drawn now: leaving ones until gone
   const want = onScreen(
     toasts.filter((t) => !out.has(t.id)),
     on.current,
-    SHOWN_MAX,
+    most,
     have.filter((t) => out.has(t.id)).length,
   );
   const wanted = new Set(want.shown.map((t) => t.id));
   // a working toast onScreen no longer wants is still drawn, and steps aside below, as one that leaves does
   const drawn = new Set(have.map((t) => t.id));
-  for (const t of want.entering.slice(0, Math.max(0, SHOWN_MAX - have.length))) drawn.add(t.id);
+  for (const t of want.entering.slice(0, Math.max(0, most - have.length))) drawn.add(t.id);
   const shown = toasts.filter((t) => drawn.has(t.id));
   const waiting = toasts.length - shown.length;
   const staying = shown.filter((t) => !out.has(t.id));
   useLayoutEffect(() => {
     on.current = new Set(staying.map((t) => t.id));
+  });
+  // a dialog opened over them, or their room got less: those it has no room for are gone in the same frame, and wait
+  useLayoutEffect(() => {
+    const over = shown.filter((t) => !wanted.has(t.id) && !leaving.current.has(t.id));
+    if (shown.length - out.size <= most || !over.length) return;
+    for (const t of over) aside.current.add(t.id);
+    finish(over.map((t) => t.id));
   });
   // a working toast onScreen no longer wants steps aside, as one that leaves does, but isn't dismissed
   useEffect(() => {
@@ -440,8 +469,26 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
     }
   });
 
+  // what floats over the page stays clear of the toasts drawn now, those that fade out too
+  useLayoutEffect(() => {
+    const drawn = order(slots.current).map(([, el]) => el);
+    const height = stack.current ? drawn.reduce((sum, el) => sum + room(el), 0) * zoomOf(stack.current) : 0;
+    setMost(stack.current ? Math.min(SHOWN_MAX, giveWay(stack.current, height)) : SHOWN_MAX);
+  });
+  useEffect(() => {
+    const el = stack.current;
+    return () => void (el && giveWay(el, 0));
+  }, []);
+
   return (
-    <div className="toasts">
+    <div
+      ref={stack}
+      id={id}
+      className="toasts"
+      onFocus={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) before.current = e.relatedTarget;
+      }}
+    >
       {shown.map((t) => (
         <ToastView
           key={`${t.id}:${back.current.get(t.id) ?? 0}`}

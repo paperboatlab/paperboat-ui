@@ -7,6 +7,7 @@
 // its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
+import { useGivesWay } from "./giveWay.ts";
 import { useModal } from "./modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
@@ -119,6 +120,7 @@ export function Dialog({
   useDismiss(box, close, { outside: !wait });
   useFocusReturn(box, focus);
   useModal(scrim);
+  useGivesWay(box);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
     <div

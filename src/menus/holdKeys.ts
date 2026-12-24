@@ -64,10 +64,10 @@ function guard() {
 guard();
 
 /**
- * The window takes nothing but `within`'s own keys (a dialog's Reload and Close window) and the window keys until the
- * returned function is called: every key and press elsewhere is stopped before the page hears it (the app's shortcuts,
- * Ctrl K, the Menu key's Alt, a toast's Undo, typing into an editor behind), and so is any chord. F5 and Ctrl R run
- * `reload`. Heard by the kit's capture listeners on the window, added as it loaded, so before any of the page's own.
+ * The window takes nothing but `within`'s own keys (a dialog's Reload and Close window), the window keys and a toast's ×
+ * until the returned function is called: every key and press elsewhere is stopped before the page hears it (the app's
+ * shortcuts, Ctrl K, the Menu key's Alt, a toast's Undo, typing into an editor behind), and so is any chord. F5 and
+ * Ctrl R run `reload`. Heard by the kit's capture listeners on the window, added as it loaded, so before any of the page's own.
  */
 export function holdWindow(
   within: () => Element | null | undefined,
@@ -75,11 +75,11 @@ export function holdWindow(
 ): () => void {
   guard();
   // `within`, or the window's own keys floating over its scrim (WindowKeys): the window can still be made small or
-  // large, or closed (paperboat#698)
+  // large, or closed (paperboat#698). And a toast's ×, so that none stays over it for good
   const inside = (t: EventTarget | null): Element | null | undefined => {
     if (!(t instanceof Node)) return null;
     const own = within();
-    return own?.contains(t) ? own : (t as Element).closest?.(".window-keys");
+    return own?.contains(t) ? own : (t as Element).closest?.(".window-keys, .toasts .remove");
   };
   const onKey = (e: Event) => {
     const k = e as KeyboardEvent;

@@ -2,6 +2,7 @@
 // HubFiles flyout for one without (Simplicial), and AppSwitcher (Switch app…, Alt A). switch.ts has the rules (the file is HubFiles.tsx: switch.ts and Switch.tsx would be one file on a case-blind disk).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
+import { useGivesWay } from "../dialogs/giveWay.ts";
 import { FileTree, type FileEntry, type FilePerson, type FileTreeHandle } from "../files/FileTree.tsx";
 import { FilesHeadKeys } from "../files/FilesHead.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
@@ -96,6 +97,7 @@ export function HubFiles({
     if (back) key.current?.focus();
   };
   useDismiss(card, (why) => close(why === "escape"), { enabled: open, triggerRef: key, under: true });
+  useGivesWay(card, open);
 
   useEffect(() => {
     if (!open) return;
