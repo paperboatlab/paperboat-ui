@@ -34,7 +34,7 @@ const open = async (theme: string, width = 260, more = "") => {
   await page.navigate(`${url}?theme=${theme}&w=${width}${more}`);
   await page.until('!!document.querySelector(".panel-handle")');
   await page.ev("document.fonts.ready.then(() => true)");
-  await page.settle(500);
+  await page.settle();
 };
 
 for (const theme of ["light", "dark"])
@@ -82,7 +82,7 @@ for (const theme of ["light", "dark"])
       await mouse("mouseMoved", hx + 60, hy);
       await mouse("mouseMoved", hx + 120, hy);
       await mouse("mouseReleased", hx + 120, hy);
-      await page.settle(500);
+      await page.settle();
       const panel = await rect(".panel[data-side=left]");
       assert.ok(Math.abs(panel.w - 380) <= 2, `the panel is ${panel.w} px wide`);
       page.save("PANEL_SHOTS", `panel-wider-${theme}`, await page.shot());
@@ -109,7 +109,7 @@ for (const theme of ["light", "dark"])
         await mouse("mouseMoved", x + by / 2, y);
         await mouse("mouseMoved", x + by, y);
         await mouse("mouseReleased", x + by, y);
-        await page.settle(500);
+        await page.settle();
       };
       // 1000 px less the frame's 56, the bay's 320 and the Workspace's 300
       assert.deepEqual(await widths(), [260, 384, 300]);
@@ -119,10 +119,10 @@ for (const theme of ["light", "dark"])
       await page.ev(`document.querySelector(".panel[data-side=left] .panel-handle").focus()`);
       await page.key("Home");
       await page.key("End");
-      await page.settle(500);
+      await page.settle();
       assert.deepEqual(await widths(), [324, 320, 300], "End");
       await page.key("Home");
-      await page.settle(500);
+      await page.settle();
       const h = await rect(".panel[data-side=left] .panel-handle");
       for (const clickCount of [1, 2])
         for (const type of ["mousePressed", "mouseReleased"])
@@ -133,11 +133,11 @@ for (const theme of ["light", "dark"])
             button: "left",
             clickCount,
           });
-      await page.settle(500);
+      await page.settle();
       assert.deepEqual(await widths(), [324, 320, 300], "a double click, its default 600");
       // narrower, the Workspace is folded: it counts as its slim bar
       await page.resize(760, 560);
-      await page.settle(500);
+      await page.settle();
       assert.equal((await widths())[2], 38);
       await drag(200);
       assert.deepEqual(await widths(), [760 - 56 - 320 - 38, 320, 38]);
