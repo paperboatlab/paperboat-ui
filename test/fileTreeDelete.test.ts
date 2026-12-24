@@ -232,6 +232,29 @@ test("a row not chosen keeps the menu's own words", async () => {
   await t.end();
 });
 
+test("one row gone by an app's own Move to trash: the row now in its place has the focus, and Ctrl Z there undoes", async () => {
+  // c.jl alone; then e.jl, not one of the two chosen
+  for (const { chosen, gone, next } of [
+    { chosen: [], gone: "c.jl", next: "d.jl" },
+    { chosen: ["c.jl", "d.jl"], gone: "e.jl", next: "d.jl" },
+  ]) {
+    const t = await app({ menu: true });
+    await t.choose(...chosen);
+    await t.rightClick(gone);
+    const item = t.menuItem("Move to trash");
+    item.focus(); // as a press on it does
+    await t.fire(item, new dom.window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    assert.deepEqual(t.asked, [gone]);
+    await t.answer();
+    assert.equal(document.activeElement?.getAttribute("data-path"), next, `the focus after ${gone} went`);
+    await t.key(next, { key: "z", ctrlKey: true });
+    await act(async () => t.steps.idle());
+    await t.draw();
+    assert.ok(t.shown().includes(gone), `Ctrl Z brings ${gone} back`);
+    await t.end();
+  }
+});
+
 test("onDeleteMany takes the whole set; rows with whole paths and a trash with folder paths are one step too", async () => {
   const t = await app({ root: "/home/me/ws/", many: true });
   await t.choose("c.jl", "d.jl");
