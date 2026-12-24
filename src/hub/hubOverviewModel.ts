@@ -135,8 +135,11 @@ export type DisambiguatedRecentModification<T extends HubRecentModification = Hu
   detail: string;
 };
 
+/** A path as every list writes it: with slashes, no "./" before it and none after it. */
+const posixPath = (rawPath: string) => rawPath.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
+
 function splitPosixPath(rawPath: string): { name: string; dir: string } {
-  const normalized = rawPath.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  const normalized = posixPath(rawPath);
   if (!normalized) return { name: rawPath, dir: "" };
   const slash = normalized.lastIndexOf("/");
   if (slash < 0) return { name: normalized, dir: "" };
@@ -156,8 +159,9 @@ function newestPerPath<T extends HubRecentModification>(items: readonly T[]): T[
   const latest = new Map<string, { item: T; at: number }>();
   for (const item of items) {
     const at = timeOf(item.modifiedAt);
-    const seen = latest.get(item.path);
-    if (!seen || at > seen.at) latest.set(item.path, { item, at });
+    const path = posixPath(item.path); // one file, whichever way its slashes lean
+    const seen = latest.get(path);
+    if (!seen || at > seen.at) latest.set(path, { item, at });
   }
   return [...latest.values()].sort((a, b) => (a.at === b.at ? 0 : a.at > b.at ? -1 : 1)).map((e) => e.item);
 }

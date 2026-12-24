@@ -151,8 +151,8 @@ const REMOTE_HUBS: Hub[] = [
     id: "r3",
     name: "edge-node",
     place: "remote",
-    path: "edge-node.local:4100",
-    address: "edge-node.local:4100",
+    path: "edge-node.example.org:4100",
+    address: "edge-node.example.org:4100",
     remoteStatus: "unavailable",
   },
 ];
