@@ -270,20 +270,8 @@ function SchemaSection({
 }
 
 /** A page's settings as the schema declares them: under their headings, each with its control from what it takes. */
-function SchemaSettings({
-  page,
-  preview,
-  settings,
-  set,
-}: {
-  page: string;
-  preview?: boolean;
-  settings: SharedSettings;
-  set: SetOne;
-}) {
-  const rows = (SETTINGS as readonly SettingSpec[]).filter(
-    (s) => s.page === page && (preview || s.needs !== "preview"),
-  );
+function SchemaSettings({ page, settings, set }: { page: string; settings: SharedSettings; set: SetOne }) {
+  const rows = (SETTINGS as readonly SettingSpec[]).filter((s) => s.page === page);
   const sections = [...new Set(rows.map((s) => s.section))];
   return (
     <>
@@ -297,18 +285,10 @@ function SchemaSettings({
   );
 }
 
-/** Settings › General, the same in every app and the Launcher: the schema's general page (theme, size, other apps).
- *  `preview`: this app shows another app's file in a preview, so the row that chooses that shows. Without it the row
- *  would do nothing there. */
-export const GeneralSettings = ({
-  settings,
-  set,
-  preview,
-}: {
-  settings: SharedSettings;
-  set: SetOne;
-  preview?: boolean;
-}) => <SchemaSettings page="general" preview={preview} settings={settings} set={set} />;
+/** Settings › General, the same in every app and the Launcher: the schema's general page (theme, size, other apps). */
+export const GeneralSettings = ({ settings, set }: { settings: SharedSettings; set: SetOne }) => (
+  <SchemaSettings page="general" settings={settings} set={set} />
+);
 
 /** An app's own settings: the schema's page named for it (`<app>.*`), nothing when it declares none. */
 export const AppSettings = ({ app, settings, set }: { app: string; settings: SharedSettings; set: SetOne }) => (

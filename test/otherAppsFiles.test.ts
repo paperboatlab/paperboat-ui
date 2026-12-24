@@ -154,15 +154,14 @@ test("Switch app… names the app: its recent file is handed on as explicit", as
   await act(async () => root.unmount());
 });
 
-/** General, drawn: its "Other apps" rows by name, and each row's choices with the one checked. `preview`: the app
- *  says it has the preview. */
-async function general(settings: unknown, preview = true) {
+/** General, drawn: its "Other apps" rows by name, and each row's choices with the one checked. */
+async function general(settings: unknown) {
   const host = document.getElementById("r")!,
     root = createRoot(host),
     set: unknown[][] = [];
   const draw = (v: unknown) =>
     act(async () =>
-      root.render(h(GeneralSettings, { settings: parseSettings(v), set: (...a: unknown[]) => set.push(a), preview })),
+      root.render(h(GeneralSettings, { settings: parseSettings(v), set: (...a: unknown[]) => set.push(a) })),
     );
   await draw(settings);
   const rows = () => {
@@ -180,19 +179,6 @@ async function general(settings: unknown, preview = true) {
   return { host, root, rows, set, draw };
 }
 
-test("General › Other apps in an app without the preview: no row for the click, and its key is left alone", async () => {
-  const { host, root, rows, set } = await general({ otherFiles: "app" }, false);
-  assert.deepEqual(
-    rows().map((r) => r.name),
-    ["Where the other app opens", "Keep the previous app running"],
-  );
-  assert.doesNotMatch(host.textContent!, /another app's file|Preview first|Straight to the app/);
-  const where = host.querySelector('[role="radiogroup"][aria-label="Where the other app opens"]')!;
-  await act(async () => where.querySelectorAll<HTMLElement>("button")[1].click());
-  assert.deepEqual(set, [["open", "window"]]);
-  await act(async () => root.unmount());
-});
-
 test("General › Other apps: three rows, in the order things happen, each hint saying what is chosen", async () => {
   const { root, rows, draw } = await general({ open: "window" });
   assert.deepEqual(
@@ -204,7 +190,10 @@ test("General › Other apps: three rows, in the order things happen, each hint 
     ],
   );
   assert.match(rows()[0].hint!, /Some apps allow edits in text previews; others show read-only previews/);
-  assert.match(SETTINGS.find((s) => s.key === "otherFiles")?.hint ?? "", /Some apps allow edits in text previews/);
+  // the Launcher shows the row too: the words don't say "here", which is no app there
+  const spec = SETTINGS.find((s) => s.key === "otherFiles")!;
+  assert.match(spec.hint ?? "", /Some apps allow edits in text previews/);
+  for (const words of [spec.hint, ...(spec.hints ?? [])]) assert.doesNotMatch(words ?? "", /\bhere\b/);
   assert.match(rows()[1].hint!, /gets its own window/);
   await draw({ otherFiles: "app" });
   assert.match(rows()[0].hint!, /opens at once/);
