@@ -1,9 +1,11 @@
 // $PAPERBOAT_HOME/settings.json in a page (paperboat-ui#124): read through the schema in settingsSchema.ts (a value it
 // doesn't take falls back to its default), written as a patch of the keys that changed (last writer wins per key),
-// through the app's server (httpSettingsIO) or the host's own, and kept live in useSettings.
+// through the app's server (httpSettingsIO) or the host's own, and kept live in useSettings. A guest's of a shared hub
+// stay in their own browser (browserSettingsIO).
 // The app's server, which reads and writes the file for the page, is reached through server.ts.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SETTINGS, type SettingSpec, type SharedSettings, type Value } from "../settings/settingsSchema.ts";
+import { readStored, writeStored } from "../settings/storage.ts";
 import { type Listen, serverFetch } from "./server.ts";
 import { kitToast } from "../feedback/catalogue.ts";
 import { tellWindow } from "../feedback/kitNews.ts";
@@ -166,7 +168,40 @@ export function httpSettingsIO({
   };
 }
 
-/** Loaded settings: the newest copy so far, and every newer one as it comes. */
+const isTable = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const revOf = (v: Record<string, unknown>) => Number(v.rev) || 0;
+
+/** The settings of a shared hub's guest: what they pick (the theme, the sizes, the editor) stays in their own browser
+ *  under `key`, and the host's settings.json is neither read nor written. A write answers all that is kept, never its
+ *  patch alone: a key the answer lacks would go back to its default (paperboat-ui#664). Make one for the page's life. */
+export function browserSettingsIO(key: string): SettingsIO {
+  // in memory too: with storage blocked or full, the picks last as long as the page
+  let kept: Record<string, unknown> = {};
+  /** The newest copy: another tab of this browser may have written since. */
+  const newest = () => {
+    const stored = readStored(key, isTable);
+    if (stored && revOf(stored) >= revOf(kept)) kept = stored;
+    return kept;
+  };
+  return {
+    get: async () => newest(),
+    // `$fill` (loadSettings' move of this browser's older copies): only what isn't kept yet
+    put: async ({ $fill, ...patch }) => {
+      const was = newest();
+      kept = { ...was, ...patch, ...($fill ? was : {}), rev: revOf(was) + 1 };
+      writeStored(key, kept);
+      return kept;
+    },
+    watch: (on) => {
+      const heard = (e: StorageEvent) => {
+        if (e.key === key) on(newest());
+      };
+      window.addEventListener("storage", heard);
+      return () => window.removeEventListener("storage", heard);
+    },
+  };
+}
+
 /** Loaded settings: the newest copy so far, every newer one as it comes, and `offer` for a copy this page got itself
  *  (a write's answer: the file as written). */
 export type LoadedSettings = {
