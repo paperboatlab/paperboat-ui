@@ -1071,7 +1071,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
   box-shadow: var(--shadow-2); overflow: hidden; display: flex; flex-direction: column; animation: pb-rise var(--glide);
 }
 @keyframes pb-rise { from { opacity: 0; transform: translate(-50%, -6px) scale(0.98); } }
-.search-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--text-muted); }
+.search-field { flex: none; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--text-muted); }
 .search-field input { all: unset; flex: 1; min-width: 0; font: var(--size-md) var(--font-sans); color: var(--text); }
 .search-scope {
   font: var(--size-meta) var(--font-mono); padding: 2px 8px; border-radius: 6px;
@@ -1128,6 +1128,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search.at .search-move { display: none; }
 .search.at:not(.line) .search-box.helped { top: max(8px, min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 396px))); }
 .search-foot {
+  flex: none; /* in a box with less room, the list gives way */
   display: flex; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--line); font-size: var(--size-meta);
   color: var(--text-muted); background: var(--surface-panel); white-space: nowrap; overflow: hidden;
 }
