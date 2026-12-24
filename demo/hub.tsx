@@ -54,7 +54,8 @@ if (q.has("shell"))
     reveal: (p: string) => alert(`reveal ${p}`),
   };
 const HOME = "/home/me";
-const HUBS: Hub[] = [
+/** On this computer or a cloud: the ones with a Settings pane. */
+const HUBS: Parameters<typeof HubSettings>[0]["hub"][] = [
   { id: "1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" },
   {
     id: "2",

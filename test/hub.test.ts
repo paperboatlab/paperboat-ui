@@ -171,7 +171,6 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
   assert.deepEqual(describeHubButton(null), {
     connected: false,
     kind: "disconnected",
-    label: "connect",
     title: "Connect to a hub",
   });
   assert.deepEqual(describeHubButton({ id: "l1", name: "tank-lab", place: "local", path: "~/hubs/tank-lab" }), {
@@ -180,7 +179,6 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
     name: "tank-lab",
     placeLabel: "local",
     missing: false,
-    label: "tank-lab · local",
     title: "tank-lab · local (~/hubs/tank-lab)",
   });
   assert.deepEqual(
@@ -191,7 +189,6 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
       name: "old-rig",
       placeLabel: "local",
       missing: true,
-      label: "old-rig · local",
       title: "old-rig · local · can't find the folder (~/hubs/old-rig)",
     },
   );
@@ -202,7 +199,6 @@ test("remote hubs and HubButton model describe disconnected, local, and remote s
     address: "hub.example.org:4100",
     status: "connecting",
     missing: false,
-    label: "lab-cluster · hub.example.org:4100 · connecting",
     title: "lab-cluster · hub.example.org:4100 · connecting",
   });
   assert.equal(recentHubPlaceLabel({ id: "1", name: "tank-lab", place: "local" }), "local");
