@@ -76,7 +76,7 @@ test("closing: the toasts above slide down smoothly and land where the layout pu
 });
 
 const titles = () =>
-  ev<string[]>('[...document.querySelectorAll(".toast-slot:not(.out) .toast > div > b")].map((b) => b.textContent)');
+  ev<string[]>('[...document.querySelectorAll(".toast-slot:not(.out) .toast-text > b")].map((b) => b.textContent)');
 
 test(
   "at most four show; the others wait, unrendered, and come in as those go: none dropped unseen",
@@ -197,7 +197,7 @@ const watch = (act: string, ms: number) =>
     ${act};
     const frame = () => {
       out.push({ t: performance.now() - t0, slots: [...document.querySelectorAll(".toast-slot")].map((s) => ({
-        title: s.querySelector(".toast > div > b")?.textContent ?? "", out: s.classList.contains("out"),
+        title: s.querySelector(".toast-text > b")?.textContent ?? "", out: s.classList.contains("out"),
         opacity: +getComputedStyle(s.firstElementChild).opacity, hidden: s.style.display === "none" })) });
       if (performance.now() - t0 < ${ms}) requestAnimationFrame(frame); else done(out);
     };

@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Toast } from "../feedback/Toasts.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
-import { detailsAction } from "../feedback/details.ts";
+import { detailsAction, firstLine, withDetails } from "../feedback/details.ts";
 import { tilde, untilde } from "../workspace/workspaceModel.ts";
 import { MakePackageDialog, type MakeFile } from "./MakePackageDialog.tsx";
 import {
@@ -224,11 +224,7 @@ export function MakePackage({
       made = await calls.make({ name, files: chosen, license: lic, ...(inHub ? {} : { to: folder }) });
     } catch (e) {
       setBusy(false);
-      const why = words(e).trim();
-      return void show({
-        ...kitToast("kit.msg.package-not-made", { name, error: why.split("\n")[0] }),
-        actions: detailsAction(`${name} can't be made`, why),
-      });
+      return void show(withDetails(words(e), (error) => kitToast("kit.msg.package-not-made", { name, error })));
     }
     setBusy(false);
     if (!inHub && folder) keep(folderKey, folder);
@@ -277,10 +273,10 @@ export function MakePackage({
         show({ id, ...kitToast("kit.msg.package-installing", { name, place, line }), state: "working" }),
       );
     } catch (e) {
-      const why = words(e).trim();
+      const why = words(e);
       show({
         id,
-        ...kitToast("kit.msg.package-not-installed", { name: named, place, error: why.split("\n")[0] }),
+        ...kitToast("kit.msg.package-not-installed", { name: named, place, error: firstLine(why) }),
         actions: [...detailsAction(`${named} can't be installed`, why), ...actions],
       });
       return void onMade?.({ name, folder: made.folder, addons, installed: false });

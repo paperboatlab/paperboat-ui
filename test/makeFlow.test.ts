@@ -482,6 +482,7 @@ test("Details: all of a refused install, in a dialog, though Make a package is c
       assert.match(host.querySelector(".toast small")!.textContent!, /not installed: no space left on the disk$/);
     } else {
       assert.deepEqual(keys, ["Details", "Show in Packages", "Save as .pbpkg…"]);
+      assert.match(host.querySelector(".toast small")!.textContent!, /can't be installed; nothing was changed$/);
       await d.click(d.key("Details")!);
       const dialog = document.querySelector(".dialog")!;
       assert.equal(dialog.querySelector("h2")!.textContent, "mytools 0.1.0 can't be installed");

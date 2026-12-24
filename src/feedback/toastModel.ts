@@ -1,4 +1,5 @@
 // The toast rules that are logic, not looks (Toasts.tsx draws them).
+import { withDetails } from "./details.ts";
 
 /** A duration token (`5s`, `5000ms`, `150ms cubic-bezier(…)` as --motion computes) in ms; `fallback` when it isn't
  *  set. Only its first word counts: an easing after it is no part of the time. */
@@ -151,8 +152,9 @@ export type ToastNews = {
   msg?: string;
 };
 
-/** Something the user asked for failed: `title` ("Couldn't do that"), and the error's own words under it. With the
- *  kit's title it is the kit's message `kit.msg.failed` (catalogue.ts), whose Learn more a DocsScope gives. */
+/** Something the user asked for failed: `title` ("Couldn't do that"), and the error's own words under it, the first
+ *  line of several with Details for all. With the kit's title it is the kit's message `kit.msg.failed` (catalogue.ts),
+ *  whose Learn more a DocsScope gives. */
 export function failedToast(e: unknown, title = FAILED): ToastNews {
   const why = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
   // an error that names its docs page (a catalogue message from the app's server) keeps it: Learn more
@@ -160,12 +162,12 @@ export function failedToast(e: unknown, title = FAILED): ToastNews {
     e && typeof e === "object" && "help" in e && typeof (e as { help: unknown }).help === "string"
       ? (e as { help: string }).help
       : undefined;
-  return {
+  return withDetails(why, (detail) => ({
     title,
-    detail: why,
+    detail,
     state: "failed",
     ...(help ? { help } : title === FAILED ? { msg: "kit.msg.failed" } : {}),
-  };
+  }));
 }
 const FAILED = "Couldn't do that";
 
