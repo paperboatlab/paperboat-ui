@@ -61,7 +61,7 @@ export function HubButton({
   const [suppressed, setSuppressed] = useState(false);
   const peekId = useId();
   const wrapRef = useRef<HTMLSpanElement>(null);
-  const peekRef = useRef<HTMLDivElement>(null);
+  const peekRef = useRef<HTMLElement>(null);
   const prevManagerOpenRef = useRef(managerOpen);
   const suppressFocusRef = useRef(false);
 
@@ -175,7 +175,9 @@ export function HubButton({
             <span
               className="pb-hub-pill-name"
               style={
-                model.missing ? ({ "--least": `${Math.min(5, model.name!.length)}ch` } as CSSProperties) : undefined
+                model.missing
+                  ? ({ "--least": `${Math.min(5, model.name?.length ?? 0)}ch` } as CSSProperties)
+                  : undefined
               }
             >
               {model.name}
@@ -221,13 +223,7 @@ export function HubButton({
       </button>
 
       {showPeek && (
-        <div
-          ref={peekRef}
-          id={peekId}
-          className="popover pb-hub-peek"
-          role="region"
-          aria-label="Recently connected hubs"
-        >
+        <section ref={peekRef} id={peekId} className="popover pb-hub-peek" aria-label="Recently connected hubs">
           <div className="pb-hub-peek-head">
             <b id={`${peekId}-head`}>Recently connected hubs</b>
           </div>
@@ -268,7 +264,7 @@ export function HubButton({
               );
             })}
           </ul>
-        </div>
+        </section>
       )}
     </span>
   );

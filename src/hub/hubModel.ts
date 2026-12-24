@@ -26,7 +26,7 @@ export type Hub = {
   place: HubPlace;
   /** Where it lives, as the user knows it: `~/hubs/tank-lab`, `My Drive/Paperboat/pump-rig`, or remote host/path. */
   path: string;
-  /** Host/address for a remote hub (`lab.local:4100`). Falls back to `path` when omitted. */
+  /** Host/address for a remote hub (`example.org:4100`). Falls back to `path` when omitted. */
   address?: string;
   /** Availability status for a remote hub (`available`, `connecting`, `unavailable`). */
   remoteStatus?: RemoteHubStatus;
@@ -43,7 +43,7 @@ export type Hub = {
   conflicts?: number;
 };
 
-/** Where a hub lives, in one line: "Local · ~/hubs/tank-lab", "Remote · lab.local:4100". */
+/** Where a hub lives, in one line: "Local · ~/hubs/tank-lab", "Remote · example.org:4100". */
 export const hubWhere = (h: Hub) => `${PLACE_NAMES[h.place]} · ${h.place === "remote" ? h.address || h.path : h.path}`;
 
 /** What a hub whose folder is gone says, in the bar's well and the top-bar pill. */
