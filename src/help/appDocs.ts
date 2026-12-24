@@ -11,6 +11,7 @@ import { docsPanel, type DocsReader } from "./docsPanelModel.ts";
 import { HELP_DOCS, helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
 import { messageToast, type MessageParams, type MessageSpec } from "../feedback/catalogue.ts";
 import { catalogue, type Said } from "../messages-server.js";
+import { withDetails } from "../feedback/details.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 
 type Name<A extends string, T extends string> = T extends `${A}.${string}.${infer N}` ? N : never;
@@ -81,12 +82,12 @@ export function appDocs<
       const m = spec(id);
       return m ? { ...messageToast(m, {}, docsAt()), title: words } : { title: words, state: "failed" };
     },
-    /** A failure as a toast of a catalogue message (`{error}`: its words); Learn more is the server's message when the
-     *  error carries one (its `help`, and its `msg`), else this one's. */
+    /** A failure as a toast of a catalogue message (`{error}`: its words, the first line of several, with Details for
+     *  all); Learn more is the server's message when the error carries one (its `help`, and its `msg`), else this one's. */
     failed: (id: Id, e: unknown, params: MessageParams = {}): ToastNews => {
       const err = e as (Error & { help?: string; msg?: string }) | undefined;
       return {
-        ...toast(id, { ...params, error: err?.message ?? String(e) }),
+        ...withDetails(err?.message ?? String(e), (error) => toast(id, { ...params, error })),
         ...(err?.help ? { help: err.help, ...(err.msg ? { msg: err.msg } : {}) } : {}),
       };
     },

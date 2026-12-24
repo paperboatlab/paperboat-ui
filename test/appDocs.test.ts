@@ -89,6 +89,10 @@ test("appDocs: the ids by name, the docs' version, toasts with Learn more, a ser
   // a failure is its own message; an error that names its message keeps that one's Learn more
   assert.equal(d.failed("demo.msg.save-failed", new Error("disk full")).detail, "disk full");
   assert.equal(d.failed("demo.msg.save-failed", new Error("x")).help, `${DOCS}1.2.0/help/demo.msg.save-failed.html`);
+  // of several lines, the first, and Details for all
+  const lines = d.failed("demo.msg.save-failed", new Error("the disk refused:\n  full"));
+  assert.deepEqual([lines.detail, lines.actions?.map((a) => a.label)], ["the disk refused", ["Details"]]);
+  assert.equal(d.failed("demo.msg.save-failed", new Error("disk full")).actions, undefined);
   const said = Object.assign(new Error("no file /q"), {
     help: `${DOCS}1.2.0/help/demo.msg.no-file.html`,
     msg: "demo.msg.no-file",
