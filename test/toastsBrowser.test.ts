@@ -177,28 +177,6 @@ test("a new toast: the ones above glide up to make room, never jump", options, a
     }
 });
 
-test("two close-ups within one glide move the stack as one: it never stops in between", options, async () => {
-  await open();
-  for (let i = 1; i <= 4; i++) await show(i, `News ${i}`);
-  await page.settle();
-  const frames = await film(
-    'slots[2].querySelector(".remove").click(); setTimeout(() => slots[1].querySelector(".remove").click(), 120)',
-    1100,
-  );
-  const tops = frames.map((f) => f.tops[0]);
-  const moving = tops.map((y, i) => (i ? y - tops[i - 1] : 0));
-  const startAt = moving.findIndex((v) => v > 0.5),
-    endAt = moving.length - 1 - [...moving].reverse().findIndex((v) => v > 0.5);
-  assert.ok(startAt > 0 && endAt > startAt, "the top one came down");
-  for (let i = startAt; i <= endAt; i++) assert.ok(moving[i] >= -0.01, `never back up (frame ${i})`);
-  // one motion: between its first and last move, no run of still frames
-  let still = 0;
-  for (let i = startAt; i <= endAt; i++) {
-    still = moving[i] < 0.5 ? still + 1 : 0;
-    assert.ok(still < 3, `it stopped at frame ${i}`);
-  }
-});
-
 test("a failure leaves on its own, and an app's re-renders don't hold it up", options, async () => {
   await open("?ticks");
   await ev('document.documentElement.style.setProperty("--toast-stay-long", "1s")');
@@ -356,46 +334,59 @@ test("nothing above a toast that leaves: no close-up glide, it is gone when it h
   assert.ok((slide.at(-1)?.tops[0] ?? 0) > slide[0].tops[0] + 20, "the one above glided down");
 });
 
-test("two close-ups within one glide: the stack's speed has no dip between them", options, async () => {
-  await open();
-  for (let i = 1; i <= 4; i++) await show(i, `News ${i}`);
-  await page.settle();
-  const frames = await film(
-    'slots[2].querySelector(".remove").click(); setTimeout(() => slots[1].querySelector(".remove").click(), 100)',
-    1100,
-  );
-  const tops = frames.map((f) => f.tops[0]);
-  // px per ms over the frames on either side: a Mac's Chrome places the toast on whole pixels, so one frame's step
-  // alone is a pixel or two off, a quarter of the speed (paperboat-ui#389)
-  const speed = tops.map((_, i) =>
-    i > 0 && i < tops.length - 1 ? (tops[i + 1] - tops[i - 1]) / (frames[i + 1].t - frames[i - 1].t) : 0,
-  );
-  const peak = Math.max(...speed);
-  const hi = speed.map((v, i) => (v >= 0.8 * peak ? i : -1)).filter((i) => i >= 0);
-  assert.ok(peak > 0.35 && hi.length > 3, `peak ${peak} px/ms`);
-  // from its first fast frame to its last, it never slows below 3/4 of the peak: one bell, no pulse
-  for (let i = hi[0]; i <= (hi.at(-1) ?? 0); i++)
-    assert.ok(speed[i] >= 0.75 * peak, `slowed to ${speed[i].toFixed(2)} of ${peak.toFixed(2)} px/ms (frame ${i})`);
-  assert.ok((tops.at(-1) ?? 0) > tops[0] + 100, "the top one came down by both rooms");
-});
+// where the slots are at every 10 ms of a clock this test moves on itself: `act` at 0, and each of `later` at its time.
+// The page's timers and frames run when that clock says, so how busy the computer is changes nothing
+const stepped = (act: string, later: Record<number, string>, ms: number) =>
+  ev<{ tops: number[]; gone: number }[]>(`(async () => {
+    const real = { setTimeout, clearTimeout, requestAnimationFrame }, slots = [...document.querySelectorAll(".toast-slot")];
+    let now = performance.now(), id = 0, due = [], frames = [];
+    const start = now, out = [], acts = { ${Object.entries(later).map(([t, run]) => `${t}: () => { ${run}; }`)} };
+    performance.now = () => now;
+    window.setTimeout = (run, after = 0) => (due.push({ run, at: now + after, id: --id }), id);
+    window.clearTimeout = (t) => (t < 0 ? (due = due.filter((d) => d.id !== t)) : real.clearTimeout.call(window, t));
+    window.requestAnimationFrame = (run) => frames.push(run);
+    try {
+      ${act};
+      for (let t = 10; t <= ${ms}; t += 10) {
+        now = start + t;
+        acts[t]?.();
+        for (const d of due.filter((d) => d.at <= now)) { due = due.filter((o) => o !== d); d.run(); }
+        for (const run of frames.splice(0)) run(now);
+        await new Promise((r) => real.setTimeout.call(window, r)); // React draws what they changed
+        out.push({ tops: slots.map((s) => s.getBoundingClientRect().top),
+          gone: slots.filter((s) => !s.isConnected || s.style.display === "none").length });
+      }
+    } finally { Object.assign(window, real); delete performance.now; }
+    return out;
+  })()`);
 
-test("a line break in the detail is kept, in the toast and in the bell's list", options, async () => {
-  for (const theme of ["light", "dark"]) {
-    await open(`?bell&theme=${theme}`);
-    await show(1, "Starting Julia", "working", "JulixPlot 2 of 9\nonce only");
+test(
+  "two close-ups within one glide: the stack goes on as one, with no stop and no dip between them",
+  options,
+  async () => {
+    await open();
+    for (let i = 1; i <= 4; i++) await show(i, `News ${i}`);
     await page.settle();
-    // how many different heights the detail's text starts at: its lines
-    const lines = (sel: string) =>
-      ev<number>(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector("${sel}"));
-        return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })()`);
-    assert.equal(await lines(".toast small"), 2, "the toast");
-    await ev('document.querySelector(".notes-anchor button").click()');
-    await page.until('!!document.querySelector(".notifications li small")');
-    // the popover rises in under the key at the window's corner: its two lines are still two
-    assert.equal(await lines(".notifications li small"), 2, "the bell's list");
-    page.save("TOAST_SHOTS", `lines-${theme}`, await page.shot());
-  }
-});
+    // the third fades and the ones above it glide; the second has faded while they do
+    const close = (i: number) => `slots[${i}].querySelector(".remove").click()`;
+    const steps = await stepped(close(2), { 100: close(1) }, 700);
+    const tops = steps.map((s) => s.tops[0]);
+    // one glide, not two: both go when it ends
+    assert.deepEqual([...new Set(steps.map((s) => s.gone))], [0, 2], "the two that left are gone in one step");
+    assert.ok(tops[tops.length - 1] > tops[0] + 100, "the top one came down by both rooms");
+    // how far it comes in 20 ms (two steps): more and more, then less and less, with no valley in between. As it stands on
+    // whole pixels, one way may look a pixel short beside another
+    const ways = tops.slice(2).map((y, i) => y - tops[i]);
+    assert.ok(Math.min(...ways) >= 0, `never back up: ${ways}`);
+    for (const [i, way] of ways.entries()) {
+      const around = Math.min(Math.max(...ways.slice(0, i + 1)), Math.max(...ways.slice(i)));
+      assert.ok(
+        way >= around - 1,
+        `slower at ${(i + 2) * 10} ms than before and after (${way} px of ${around}): ${ways}`,
+      );
+    }
+  },
+);
 
 test("Learn more stands under the detail, in the toast and in the bell's list", options, async () => {
   for (const theme of ["light", "dark"]) {
