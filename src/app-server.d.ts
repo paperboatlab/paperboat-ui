@@ -61,6 +61,16 @@ export declare function servePage(
   },
 ): void;
 
+/** Whether the hub in `root`, whose hub.toml claims `id`, is one the user trusts: Paperboat's list
+ *  (`$PAPERBOAT_HOME/trusted-hubs.json`) has it with that id and that folder, links resolved. Reads the list afresh and
+ *  never writes it; false when it is missing or can't be read, and for a folder that is no hub (no `id`). What
+ *  `servePage`'s `scripts` asks. */
+export declare function isTrustedHub(
+  id: string | null | undefined,
+  root: string | null | undefined,
+  env?: NodeJS.ProcessEnv,
+): boolean;
+
 /** Where a server relays its pages' `.pbr` requests to the pbr service (pbrClient's default base). */
 export declare const PBR_ROUTE: "/__paperboat/pbr/";
 

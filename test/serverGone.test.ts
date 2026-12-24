@@ -17,6 +17,7 @@ Object.assign(globalThis, {
   HTMLElement: dom.window.HTMLElement,
   Node: dom.window.Node,
   IS_REACT_ACT_ENVIRONMENT: true,
+  location: { href: "/events-page" }, // the page's address: the stubbed fetch answers it as it does the streams'
 });
 for (const k of ["innerWidth", "innerHeight"] as const)
   Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
@@ -295,8 +296,10 @@ test("ServerGone: nothing until the server is another, then Reload and Close win
     keys.map((k) => k.textContent),
     ["Reload", "Close window"],
   );
+  answer = () => new Response("<html>"); // something answers at the page's address again
   await act(async () => {
     keys[0].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    await settle();
   });
   await act(async () => {
     keys[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
@@ -359,7 +362,9 @@ test("ServerGone holds the window: no shortcut, press or typing of the page, onl
   const reload = host.querySelector<HTMLButtonElement>(".dialog-actions button")!;
   assert.equal(key(reload, "Tab"), true, "the dialog's own keys work");
   assert.equal(key(reload, "k", { ctrlKey: true }), false, "but no chord in it");
+  answer = () => new Response("<html>");
   key(editor, "F5");
+  await settle();
   assert.deepEqual(did, ["reload"], "F5 is Reload");
   await act(async () => root.unmount());
   assert.equal(commandsHeld(), false);
@@ -434,6 +439,41 @@ test("ServerGone for a server that stopped with nothing in its place says so (QA
   const dialog = host.querySelector(".dialog");
   assert.ok(dialog, "within the second");
   assert.match(dialog.textContent!, /Malachite stopped.*nothing answers at its address/);
+  await act(async () => root.unmount());
+  stop();
+});
+
+test("ServerGone's Reload and F5 do nothing while nothing answers at the page's address (paperboat#539)", async () => {
+  FakeSource.made = [];
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const did: string[] = [];
+  const stop = eventStream("/events-p")(() => {});
+  await act(async () =>
+    root.render(h(ServerGone, { app: "Julix", url: "/events-p", reload: () => did.push("reload") })),
+  );
+  await act(async () => {
+    FakeSource.made[0].send('{"type":"server","id":"one"}');
+    FakeSource.made[0].send('{"type":"server","id":"two"}');
+  });
+  const reload = host.querySelector<HTMLButtonElement>(".dialog-actions button")!;
+  const press = () =>
+    act(async () => {
+      reload.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+      document.body.dispatchEvent(
+        new dom.window.KeyboardEvent("keydown", { key: "F5", bubbles: true, cancelable: true }),
+      );
+      await settle();
+    });
+  answer = () => {
+    throw new TypeError("Failed to fetch"); // still down: a reload would be the browser's error page
+  };
+  await press();
+  assert.deepEqual(did, []);
+  assert.ok(host.querySelector(".dialog"), "the card stays");
+  answer = () => new Response("<html>", { status: 503 }); // anything that answers has a page of its own to show
+  await press();
+  assert.deepEqual(did, ["reload", "reload"]);
   await act(async () => root.unmount());
   stop();
 });

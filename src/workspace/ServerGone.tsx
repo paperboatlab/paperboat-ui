@@ -3,6 +3,8 @@
 // Neither knows anything of the folder this window shows, so the window doesn't carry on with it: it says so within a
 // second (a moment's refusal or bad answer is the same server coming back, N3b: eventStream asks again first), and
 // offers Reload (the page as the server then serves it, Recent at hand) and, in a Paperboat window, Close window.
+// Reload does nothing until something answers at the page's address: with the server still down it would leave the
+// window on the browser's error page, without the card or the window's keys (paperboat#539).
 // Meanwhile the window takes nothing else (holdWindow, QA K1): no shortcut, menu, search or press of the app's runs,
 // so nothing of the old folder is shown or sent to another server. Put it once in the page.
 import { useEffect, useState } from "react";
@@ -10,7 +12,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { holdWindow } from "../menus/holdKeys.ts";
 import { Key } from "../controls/Key.tsx";
 import { windowControls } from "../layout/WindowKeys.tsx";
-import { onServerReplaced, serverStopped } from "./server.ts";
+import { answers, onServerReplaced, serverStopped } from "./server.ts";
 
 export function ServerGone({
   app,
@@ -25,6 +27,7 @@ export function ServerGone({
   reload?: () => void;
 }) {
   const [gone, setGone] = useState<"stopped" | "replaced" | null>(null);
+  const again = () => void answers(location.href).then((yes) => yes && reload());
   const urls = typeof url === "string" ? [url] : url,
     key = urls.join(" ");
   useEffect(() => {
@@ -35,7 +38,7 @@ export function ServerGone({
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- the same URLs in a new array
   useEffect(() => {
     if (!gone) return;
-    return holdWindow(() => document.querySelector(".dialog.server-gone"), { reload });
+    return holdWindow(() => document.querySelector(".dialog.server-gone"), { reload: again });
   }, [!!gone]); // eslint-disable-line react-hooks/exhaustive-deps -- held from the moment it shows, for good
   if (!gone) return null;
   const win = windowControls();
@@ -47,7 +50,7 @@ export function ServerGone({
       onClose={() => {}}
       actions={
         <>
-          <Key kind="primary" onClick={reload}>
+          <Key kind="primary" onClick={again}>
             Reload
           </Key>
           {win && <Key onClick={() => win.close()}>Close window</Key>}
