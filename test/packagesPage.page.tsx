@@ -77,6 +77,8 @@ function Page() {
         packages={[
           pkg("notes-kit", { pinnedBy: MALACHITE, ...LONG_LINE }),
           pkg("pump-tools", { fromHub: { id: "h1", name: "Pump study 2026" }, ...LONG_LINE }),
+          // a name shorter than its version, beside a hub's name longer than the row
+          pkg("fem", { fromHub: { id: "h2", name: LONG }, ...LONG_LINE }),
         ]}
       />
       {/* rows whose end the app supplies (the Launcher's Available tab): the kit does not change them */}

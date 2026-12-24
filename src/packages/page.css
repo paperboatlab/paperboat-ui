@@ -23,9 +23,9 @@
 .pp-end { display: inline-flex; align-items: center; gap: 5px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: nowrap; }
 /* a row that draws its own end (the app's `end` is left as it is): the name and the end share the room, each up to what it
    needs and half each when both need more, so a long hub name ends in an ellipsis and the package name keeps its half.
-   The line under the name asks for no room of its own: it takes what the two leave, and gives way first */
+   The line under the name asks for its version's room only: it takes what the two leave, and gives way first */
 .pp-row.has-end { grid-template-columns: 32px minmax(0, auto) fit-content(100%); }
-.pp-row.has-end small { width: 0; min-width: 100%; }
+.pp-row.has-end small { width: 10ch; min-width: 100%; max-width: 100%; }
 .pp-row.has-end > .pp-end { justify-content: flex-end; min-width: 0; overflow: hidden; }
 .pp-end-text, .pp-badge-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pp-hub-glyph { flex: none; }  /* the hub glyph beside text, in the text's colour; 16 px, as .pb-icon draws it */
