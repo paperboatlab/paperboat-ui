@@ -29,8 +29,6 @@ const changed = () => {
   changes++;
   for (const f of listeners) f();
 };
-// one that opens lower or grows (a list that loads), and the window's size
-let sizes: ResizeObserver | undefined;
 
 /** For the toasts: told when a surface opens, closes or changes its size. */
 export function onSurfaces(listener: () => void): () => void {
@@ -51,12 +49,13 @@ export function useGivesWay(ref: RefObject<HTMLElement | null>, open = true) {
     if (!open || !el) return;
     const surface: Surface = { el };
     surfaces.add(surface);
-    if (typeof ResizeObserver !== "undefined") sizes ??= new ResizeObserver(changed);
+    // one that opens lower or grows (a list that loads)
+    const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(changed);
     sizes?.observe(el);
     changed();
     return () => {
       surfaces.delete(surface);
-      sizes?.unobserve(el);
+      sizes?.disconnect();
       surface.undo?.();
       changed();
     };
