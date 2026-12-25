@@ -93,6 +93,8 @@ export function HelpWindow({
   // other guides are asked for once somebody types, not for the word Help opened on
   const [typed, setTyped] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  // the words the list on show answers: nothing is said not to match before it was searched for
+  const [answered, setAnswered] = useState<{ query: string; provider: HelpProvider } | null>(null);
   const shortcuts = useMemo<HelpItem>(
     () => ({ id: SHORTCUTS, title: "Keyboard shortcuts", kind: "guide", summary: "every key the menus know" }),
     [],
@@ -104,6 +106,7 @@ export function HelpWindow({
     const list = (got: HelpItem[]) => {
       const all = helpOrder([...got, ...(commands.length && matches(shortcuts, query) ? [shortcuts] : [])]);
       setItems(all);
+      setAnswered({ query, provider });
       setChosen((prev) => {
         if (prev && all.some((i) => i.id === prev)) return prev;
         const named = all.find((i) => i.title === q) ?? all.find((i) => i.title.toLowerCase() === q.toLowerCase());
@@ -192,9 +195,11 @@ export function HelpWindow({
               {item.summary && <small>{item.summary}</small>}
             </li>
           ))}
-          {items.length === 0 && !waiting && query.trim() !== "" && (
-            <li className="help-empty">Nothing matches “{query}”.</li>
-          )}
+          {items.length === 0 &&
+            !waiting &&
+            answered?.query === query &&
+            answered.provider === provider &&
+            query.trim() && <li className="help-empty">Nothing matches “{query}”.</li>}
         </ul>
         <article className="help-page" aria-live="polite" aria-busy={loading}>
           {page ? (
