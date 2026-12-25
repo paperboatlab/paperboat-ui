@@ -65,7 +65,9 @@ tarball without the rest of the kit copies what they import too (each with its `
   plain words, with its reason and HTTP status. `check` runs right before the file is replaced (changed on disk).
   A link in the file's place is replaced. With `followLink` it stays and the file it points to is saved (its
   permissions checked, its mode kept); a link to no file is refused, and with `within` one that leads out of that
-  folder, also when the link is changed while saving. `writeShots` never follows a link.
+  folder, also when the link is changed while saving. `writeShots` never follows a link. `readWithin(within, file)`
+  gives a file's bytes and `openWithin` its descriptor: files are opened beneath their folder, a link that stays in it
+  is followed, and what is no file (a pipe) is refused without waiting. `check` gets where the opened file is.
 - `@paperboatlab/ui/app-server`: `serverHello()`, the `{type: "server", id}` a server writes first on each
   event-stream connection (the page's `ServerGone` uses it), and `reveal(dir)`, which opens a folder in the OS file
   manager outside the Paperboat session, so stopping the session leaves the file manager open; `writeShots(root,

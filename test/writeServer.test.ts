@@ -1,11 +1,22 @@
 // A file saved by an app's server (@paperboatlab/ui/write-server): whole or not at all, never over a read-only file,
 // its mode kept, and a failure in plain words. On a real folder; a full disk is stood in for.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { mock, test } from "node:test";
-import { WriteError, checkWithin, checkWritable, removeWithin, writeNew, writeWhole } from "../src/write-server.js";
+import { Worker } from "node:worker_threads";
+import {
+  WriteError,
+  checkWithin,
+  checkWritable,
+  openWithin,
+  readWithin,
+  removeWithin,
+  writeNew,
+  writeWhole,
+} from "../src/write-server.js";
 
 const inFolder = (run: (dir: string, at: (name: string) => string) => void) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pb-write-"));
@@ -345,4 +356,225 @@ test("removeWithin: removes what is in the folder, and only that", linked, () =>
     assert.deepEqual(fs.readdirSync(ws), []);
     assert.deepEqual(outside(), AS_IT_WAS);
   });
+});
+
+/** Runs `run` as on a system that doesn't say where an open file is (macOS). */
+const untold = (run: () => void) => {
+  const ask = fs.readlinkSync;
+  const silent = mock.method(fs, "readlinkSync", (p: fs.PathLike) => {
+    if (String(p).startsWith("/proc/")) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+    return ask(p);
+  });
+  try {
+    run();
+  } finally {
+    silent.mock.restore();
+  }
+};
+const eachWay = (run: () => void) => {
+  run();
+  untold(run);
+};
+/** Runs `call` while `at` is a link to `to`. */
+const meanwhile = <T>(at: string, to: string, call: () => T): T => {
+  fs.renameSync(at, `${at}.aside`);
+  fs.symlinkSync(to, at);
+  try {
+    return call();
+  } finally {
+    fs.unlinkSync(at);
+    fs.renameSync(`${at}.aside`, at);
+  }
+};
+/** How many files this process has open. */
+const opened = () => fs.readdirSync(process.platform === "linux" ? "/proc/self/fd" : "/dev/fd").length;
+
+test("readWithin reads a file of the folder, by a link in it too", linked, () => {
+  eachWay(() =>
+    twoFolders((ws) => {
+      const at = (rel: string) => path.join(ws, rel);
+      fs.mkdirSync(at("d/e"), { recursive: true });
+      fs.writeFileSync(at("d/e/a.jl"), "é\n");
+      fs.symlinkSync("e/a.jl", at("d/link.jl"));
+      fs.symlinkSync("d/e", at("short"));
+      const here = process.cwd(),
+        before = opened();
+      for (const rel of ["d/e/a.jl", "d/link.jl", "short/a.jl", "d/../d/e/a.jl"])
+        assert.equal(readWithin(ws, at(rel)).toString("utf8"), "é\n", rel);
+      const fd = openWithin(ws, at("d/e/a.jl"));
+      assert.equal(fs.fstatSync(fd).size, 3);
+      fs.closeSync(fd);
+      assert.equal(process.cwd(), here);
+      assert.equal(opened(), before);
+    }),
+  );
+});
+
+test("readWithin refuses what lies outside the folder, what isn't there and what is no file", linked, () => {
+  eachWay(() =>
+    twoFolders((ws, out) => {
+      const at = (rel: string) => path.join(ws, rel);
+      fs.symlinkSync(path.join(out, "b.jl"), at("b.jl"));
+      fs.symlinkSync("loop.jl", at("loop.jl"));
+      fs.mkdirSync(at("d.jl"));
+      fs.writeFileSync(at("a.jl"), "a");
+      execFileSync("mkfifo", [at("pipe.jl")]);
+      const here = process.cwd(),
+        before = opened();
+      for (const rel of ["b.jl", "lin/b.jl", "lin/sub/c.jl", "loop.jl"])
+        refused(() => readWithin(ws, at(rel)), `${rel} is outside the folder`, "link", 403);
+      const far = path.join(out, "b.jl");
+      refused(() => readWithin(ws, far), `${far} is outside the folder`, "link", 403);
+      for (const rel of ["d.jl", "pipe.jl"]) // the pipe has no writer: nothing waits for one
+        refused(() => readWithin(ws, at(rel)), `${rel} isn't a file`, "failed", 500);
+      refused(() => readWithin("/dev", "/dev/null"), "null isn't a file", "failed", 500);
+      refused(
+        () => readWithin(ws, at("d.jl/none.jl")),
+        "none.jl couldn't be read: no such file or directory",
+        "failed",
+        404,
+      );
+      refused(() => readWithin(ws, at("a.jl/none.jl")), "none.jl couldn't be read: not a directory", "failed", 404);
+      assert.equal(process.cwd(), here);
+      assert.equal(opened(), before);
+    }),
+  );
+});
+
+test("readWithin: a check gets where the opened file is, and what it throws arrives as it is", linked, () => {
+  eachWay(() =>
+    twoFolders((ws) => {
+      const at = (rel: string) => path.join(ws, rel);
+      fs.mkdirSync(at("d/.kept"), { recursive: true });
+      for (const rel of ["d/a.jl", "d/.kept/a.jl"]) fs.writeFileSync(at(rel), rel);
+      fs.symlinkSync(".kept/a.jl", at("d/link.jl"));
+      const here = opened();
+      const check = (rel: string) => {
+        if (rel.split("/").some((part) => part.startsWith("."))) throw new Error(`not ${rel}`);
+      };
+      assert.equal(readWithin(ws, at("d/a.jl"), { check }).toString(), "d/a.jl");
+      assert.throws(() => readWithin(ws, at("d/link.jl"), { check }), { name: "Error", message: "not d/.kept/a.jl" });
+      // the file replaced once it is open: where it was
+      const open = fs.openSync;
+      const during = mock.method(fs, "openSync", (p: fs.PathLike, flags: number) => {
+        const fd = open(p, flags);
+        if (path.basename(String(p)) === "a.jl") {
+          fs.writeFileSync(at("d/b.jl"), "d/a.jl");
+          fs.renameSync(at("d/b.jl"), at("d/a.jl"));
+        }
+        return fd;
+      });
+      const seen: string[] = [];
+      try {
+        assert.equal(readWithin(ws, at("d/a.jl"), { check: (rel) => void seen.push(rel) }).toString(), "d/a.jl");
+      } finally {
+        during.mock.restore();
+      }
+      assert.deepEqual(seen, ["d/a.jl"]);
+      assert.equal(opened(), here);
+    }),
+  );
+});
+
+/** A file, what of its path is another one meanwhile, and what that leads to. */
+const others: [file: string, moved: string, to: string][] = [
+  ["d/b.jl", "d", ""],
+  ["d/sub/c.jl", "d", ""],
+  ["d/sub/c.jl", "d/sub", "sub"],
+  ["d/b.jl", "d/b.jl", "b.jl"],
+];
+const withOthers = (run: (ws: string, at: (rel: string) => string, out: string) => void) =>
+  twoFolders((ws, out) => {
+    fs.mkdirSync(path.join(ws, "d/sub"), { recursive: true });
+    for (const rel of ["d/b.jl", "d/sub/c.jl"]) fs.writeFileSync(path.join(ws, rel), "mine");
+    const here = process.cwd(),
+      before = opened();
+    run(ws, (rel) => path.join(ws, rel), out);
+    assert.equal(process.cwd(), here);
+    assert.equal(opened(), before);
+  });
+const no = (e: unknown) => e instanceof WriteError && [403, 404].includes(e.status);
+
+test("readWithin: a file or a folder that is another one only while it is opened is refused", linked, () => {
+  eachWay(() =>
+    withOthers((ws, at, out) => {
+      for (const [file, moved, to] of others) {
+        const open = fs.openSync;
+        const during = mock.method(fs, "openSync", (p: fs.PathLike, flags: number) =>
+          meanwhile(at(moved), path.join(out, to), () => open(p, flags)),
+        );
+        try {
+          assert.throws(() => readWithin(ws, at(file)), no, `${file} by ${moved}`);
+        } finally {
+          during.mock.restore();
+        }
+        assert.equal(readWithin(ws, at(file)).toString(), "mine");
+      }
+    }),
+  );
+});
+
+test("readWithin: so is a folder that is another one only while it is gone into", linked, () => {
+  untold(() =>
+    withOthers((ws, at, out) => {
+      for (const [file, moved, to] of others.slice(0, 3)) {
+        const go = process.chdir;
+        const during = mock.method(process, "chdir", (p: string) =>
+          path.isAbsolute(p) ? go(p) : meanwhile(at(moved), path.join(out, to), () => go(p)),
+        );
+        try {
+          assert.throws(() => readWithin(ws, at(file)), no, `${file} by ${moved}`);
+        } finally {
+          during.mock.restore();
+        }
+        assert.equal(readWithin(ws, at(file)).toString(), "mine");
+      }
+    }),
+  );
+});
+
+test("readWithin while a folder and a file change places: the folder's own bytes, or none", linked, async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pb-write-")));
+  const ws = path.join(dir, "ws"),
+    out = path.join(dir, "out");
+  for (const [at, text] of [
+    [path.join(ws, "d"), "mine"],
+    [out, "other"],
+  ]) {
+    fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(at, "a.jl"), text);
+  }
+  fs.writeFileSync(path.join(ws, "b.jl"), "mine");
+  fs.symlinkSync(out, path.join(ws, "d.link"));
+  fs.symlinkSync(path.join(out, "a.jl"), path.join(ws, "b.jl.link"));
+  // each in turn moved aside, a link put in its place, and back
+  const busy = new Worker(
+    `const fs = require("node:fs");
+    const { workerData: at } = require("node:worker_threads");
+    for (;;)
+      for (const p of at) {
+        fs.renameSync(p, p + ".aside"); fs.renameSync(p + ".link", p);
+        fs.renameSync(p, p + ".link"); fs.renameSync(p + ".aside", p);
+      }`,
+    { eval: true, workerData: [path.join(ws, "d"), path.join(ws, "b.jl")] },
+  );
+  try {
+    await new Promise((started) => busy.once("online", started));
+    const read = { mine: 0, refused: 0 };
+    eachWay(() => {
+      for (const until = Date.now() + 1500; Date.now() < until; )
+        for (const rel of ["d/a.jl", "b.jl"])
+          try {
+            assert.equal(readWithin(ws, path.join(ws, rel)).toString(), "mine");
+            read.mine++;
+          } catch (e) {
+            if (!(e instanceof WriteError)) throw e;
+            read.refused++;
+          }
+    });
+    assert.ok(read.mine > 0 && read.refused > 0, JSON.stringify(read));
+  } finally {
+    await busy.terminate();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
