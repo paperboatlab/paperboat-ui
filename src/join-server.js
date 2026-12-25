@@ -82,6 +82,8 @@ function page() {
   let busy = false;
   let asked = 0;
   let waiting = 0;
+  // the timer that keeps Join off after too many tries
+  let held = 0;
 
   const tidy = (raw) => {
     const c = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -168,8 +170,9 @@ function page() {
       $("by").textContent = d.by ? `${d.by} invites you` : "You are invited";
       $("disc").textContent = Array.from(d.by || "").find((c) => /[\p{L}\p{N}]/u.test(c)) || "?";
     }
-    // the app takes https addresses only, and a phone has no Paperboat
-    $("app").hidden = !window.isSecureContext || matchMedia("(hover: none) and (pointer: coarse)").matches;
+    // the app takes https addresses only (a browser calls 127.0.0.1 secure over plain http too), and a phone has no
+    // Paperboat
+    $("app").hidden = location.protocol !== "https:" || matchMedia("(hover: none) and (pointer: coarse)").matches;
     $("app").href = `paperboat://join/${location.host}#${code}`;
     // on a phone it would bring the keyboard up unasked
     if (!matchMedia("(pointer: coarse)").matches) input.focus();
@@ -184,6 +187,8 @@ function page() {
   const look = async () => {
     const mine = ++asked;
     busy = false;
+    clearTimeout(held);
+    held = 0;
     join.disabled = !input.value.trim();
     join.textContent = "Join";
     why.hidden = true;
@@ -211,7 +216,7 @@ function page() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = input.value.trim();
-    if (!name || busy) return;
+    if (!name || busy || held) return;
     busy = true;
     join.disabled = true;
     join.textContent = "Joining…";
@@ -222,6 +227,13 @@ function page() {
     busy = false;
     join.disabled = false;
     join.textContent = "Join";
+    if (a.status === 429 && a.wait > 0) {
+      join.disabled = true;
+      held = setTimeout(() => {
+        held = 0;
+        join.disabled = !input.value.trim();
+      }, a.wait * 1000);
+    }
     const state = a.data.state;
     if (state === "used" || state === "off" || state === "full") return ended({ ...looked, ...a.data });
     if (a.status === 400 && a.data.error === "name") return refuse("That name can't be used. Try another.", true);
@@ -231,9 +243,9 @@ function page() {
     refuse(a.status === 429 ? "Too many tries. Wait a moment, then try again." : "Couldn't join. Try again.");
   });
   input.addEventListener("input", () => {
-    join.disabled = busy || !input.value.trim();
+    join.disabled = busy || !!held || !input.value.trim();
     input.removeAttribute("aria-invalid");
-    why.hidden = true;
+    if (!held) why.hidden = true;
   });
   $("again").addEventListener("click", look);
   // another link pasted into the same tab's address bar changes the # without loading the page again
