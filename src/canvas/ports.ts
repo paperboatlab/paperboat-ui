@@ -270,28 +270,26 @@ function namePorts(
 }
 
 /**
- * `def` with the ports and the settings its switches show (`shown_if`); `def` itself when none has one. A switch bound
- * to a variable reads as its default: the page doesn't know the variable's value here. The engine's `shown` does the
- * same for the ports of a run.
+ * `def` with the ports its switches show (a port's `if`, an icon's `wide_if`); `def` itself when it has none. A switch
+ * bound to a variable reads as its default: the page doesn't know the variable's value here.
  */
 export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
-  const there = ({ shown_if }: { shown_if?: string }) => {
-    if (!shown_if) return true;
-    const off = shown_if.startsWith("!");
-    const id = off ? shown_if.slice(1) : shown_if;
+  const icon = def.view?.icon;
+  if (!icon?.wide_if && ![...def.inputs, ...def.outputs].some((p) => p.if)) return def;
+  const on = (id: string) => {
     const value = typeof params[id] === "object" ? undefined : params[id];
-    return truthy(value ?? def.params.find((p) => p.id === id)?.default) !== off;
+    return truthy(value ?? def.params.find((p) => p.id === id)?.default);
   };
-  if (![...def.inputs, ...def.outputs, ...def.params].some((x) => x.shown_if)) return def;
+  const there = (p: PortDef) => !p.if || on(p.if);
   return {
     ...def,
     inputs: def.inputs.filter(there),
     outputs: def.outputs.filter(there),
-    params: def.params.filter(there),
+    ...(icon?.wide_if && on(icon.wide_if) && { view: { ...def.view!, icon: { ...icon, w: 2 as const } } }),
   };
 }
 
-/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression; without the ports and settings whose switch is off (`shown_if`). */
+/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression; without the ports whose switch is off (`if`). */
 export function inForm(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
   const form = def.forms?.find((f) => f.name === params.form);
   let out = form ? { ...def, inputs: form.inputs, outputs: form.outputs } : def;

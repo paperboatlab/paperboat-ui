@@ -302,31 +302,30 @@ test("a series' columns make the outputs: a number, a vector, or a port each", (
   assert.deepEqual(outputs({ form: "columns" }), [{ id: "y", type: "signal" }]);
 });
 
-test("a port and a setting behind a switch are there only while it is on", () => {
-  const signal = (id: string, shown_if?: string) => ({ id, type: "signal", ...(shown_if && { shown_if }) });
+test("a port behind a switch is there only while it is on, and the plate has room for it", () => {
+  const signal = (id: string, port: object = {}) => ({ id, type: "signal", ...port });
   const def: BlockDef = {
     type: "pid",
     label: "PID",
     kind: "function",
-    inputs: [signal("e", "!r_and_y"), signal("r", "r_and_y"), signal("y", "r_and_y"), signal("reset", "reset")],
+    inputs: [signal("e"), signal("kp", { if: "external_gains" }), signal("ki", { if: "external_gains" })],
     outputs: [signal("u")],
     params: [
       { id: "kp", type: "number", default: 1 },
-      { id: "r_and_y", type: "boolean", default: false },
-      { id: "b", type: "number", default: 1, shown_if: "r_and_y" },
-      { id: "reset", type: "boolean", default: false },
+      { id: "external_gains", type: "boolean", default: false },
     ],
+    view: { compact: true, icon: { wide_if: "external_gains", g: [] } },
   };
   const has = (params: Parameters<typeof inForm>[1]) => {
     const d = inForm(def, params);
-    return [...d.inputs, ...d.params].map((x) => x.id).join(" ");
+    return `${d.inputs.map((p) => p.id).join(" ")} / ${d.view!.icon!.w ?? 1}`;
   };
-  assert.equal(has({}), "e kp r_and_y reset");
-  assert.equal(has({ r_and_y: true }), "r y kp r_and_y b reset");
-  assert.equal(has({ r_and_y: 1, reset: 1 }), "r y reset kp r_and_y b reset"); // a file may say 1
-  assert.equal(has({ r_and_y: false }), "e kp r_and_y reset");
-  assert.equal(has({ r_and_y: { var: "two" } }), "e kp r_and_y reset"); // bound: as its default
+  assert.equal(has({}), "e / 1");
+  assert.equal(has({ external_gains: false }), "e / 1");
+  assert.equal(has({ external_gains: true }), "e kp ki / 2");
+  assert.equal(has({ external_gains: 1 }), "e kp ki / 2"); // a file may say 1
+  assert.equal(has({ external_gains: { var: "on" } }), "e / 1"); // bound: as its default
   // a block with no switch is the same object, not a copy
-  const plain: BlockDef = { ...def, inputs: [signal("e")], params: [{ id: "kp", type: "number", default: 1 }] };
+  const plain: BlockDef = { ...def, inputs: [signal("e")], view: { compact: true, icon: { g: [] } } };
   assert.equal(shown(plain, {}), plain);
 });
