@@ -150,6 +150,10 @@
       "types": "./src/stage/index.ts",
       "default": "./src/stage/index.ts"
     },
+    "./stage/build": {
+      "types": "./src/stage/build.d.ts",
+      "default": "./src/stage/build.js"
+    },
     "./workspace": {
       "types": "./src/workspace/index.ts",
       "default": "./src/workspace/index.ts"

@@ -8,3 +8,15 @@ export type { Entity, View, Vec3, NumberArray } from "./types.ts";
 export { AXIS_COLORS, viewCube, type ViewCubeOptions } from "./viewCube.ts";
 export { viewAxes } from "./viewAxes.ts";
 export { fieldColors, meshGeometry, meshLook, paintField, srgbToLinear } from "./meshes.ts";
+export { meshFiles, type Bring, type MeshFiles } from "./mesh/meshFiles.ts";
+export {
+  MESH_LIMITS,
+  MeshError,
+  meshKind,
+  type MeshBounds,
+  type MeshBytes,
+  type MeshFile,
+  type MeshKind,
+  type MeshPart,
+  type MeshTrouble,
+} from "./mesh/types.ts";
