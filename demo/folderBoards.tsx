@@ -168,6 +168,7 @@ const folder = (root: string): BoardServer => {
     dir: `${root}/boards`,
     scratch: q.get("boards") === "scratch",
   });
+  if (q.has("down")) made.set({ down: true });
   if (RUNS_APP)
     made.pins.set("compare-inertia/c1", {
       runs: RUNS.slice(0, 2).map(({ n, sub, curve }) => ({ n, sub, curve })),
