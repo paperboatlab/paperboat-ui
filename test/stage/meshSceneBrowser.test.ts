@@ -240,6 +240,26 @@ test("no frame is empty: the view built again for another ground or theme, and a
   await noErrors();
 });
 
+test("a view in a place with a theme of its own has that theme's colours", options, async () => {
+  const [x, y] = px(0, 0);
+  // no background, and no colour of its own nor the file's: both are the theme's
+  await show([arm("a", "arm.stl", 0, 0)], { background: null });
+  await settled();
+  const around = `document.querySelector(".scene").parentElement.style`;
+  await chrome.ev(
+    `${around}.setProperty("--scene-bg", "#204060"), ${around}.setProperty("--text-muted", "#ff0000"), null`,
+  );
+  await chrome.ev(`document.documentElement.dataset.theme = "dark", null`);
+  assert.ok(await chrome.until(`window.colour(2, 2)?.join() === "32,64,96"`), "the ground");
+  assert.ok(
+    await chrome.until(`window.colour(${x}, ${y})?.[0] > 150 && window.colour(${x}, ${y})[1] < 60`),
+    "the mesh",
+  );
+  await chrome.ev(`${around}.removeProperty("--scene-bg"), ${around}.removeProperty("--text-muted"), null`);
+  await chrome.ev("delete document.documentElement.dataset.theme, null");
+  await noErrors();
+});
+
 test("see-through, wires, the selection's box, and a 2D view", options, async () => {
   const bar = (more: object = {}) => [arm("bar", "arm.stl", 0, 0, { color: "#0040d0", ...more })];
   await show(bar());

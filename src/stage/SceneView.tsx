@@ -6,7 +6,7 @@ import { viewAxes } from "./viewAxes.ts";
 import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
 import { usePanelShown } from "../layout/panelShown.ts";
 import type { MeshFiles } from "./mesh/meshFiles.ts";
-import { applyEntity, createObject, dispose, lookOf } from "./scene/entities.ts";
+import { applyEntity, createObject, dispose, lookOf, type Token } from "./scene/entities.ts";
 import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
@@ -144,9 +144,10 @@ export function SceneView({
     };
     renderer.domElement.addEventListener("wheel", scrolls, { capture: true, passive: true });
     const scene = new THREE.Scene();
-    // The theme's colours (tokens.css); the view is rebuilt when the theme changes.
-    const css = getComputedStyle(document.documentElement);
-    const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+    // The theme's colours (tokens.css), as they are where the view stands: a reader on somebody's website has a theme
+    // and the page round it has none. The view is rebuilt when the theme changes.
+    const css = getComputedStyle(el);
+    const token: Token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
     scene.background = new THREE.Color(background ?? token("--scene-bg", "#e3e3df"));
     // Light is white in both themes: it is physics, not theme.
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -166,6 +167,7 @@ export function SceneView({
     rig.current = r;
     const { controls } = r;
     const files = fileMeshes({
+      token,
       flat: view.mode === "2d",
       mark: (view.mode === "2d" ? view.height : r.camera.position.distanceTo(controls.target)) / 15,
       tell: (list) => {
@@ -175,7 +177,7 @@ export function SceneView({
         onMeshesRef.current?.(list);
       },
     });
-    world.current = { scene, objects: new Map(), files };
+    world.current = { scene, objects: new Map(), files, token };
     const emitCamera = cameraReporter(r, () => onCameraChangeRef.current);
     controls.addEventListener("change", emitCamera);
 
@@ -275,7 +277,7 @@ export function SceneView({
     for (const e of Object.values(entities)) {
       let entry = w.objects.get(e.id);
       if (!entry) {
-        const obj = fromFile(e) ? w.files.create(e, meshes) : createObject(e, view.mode === "2d");
+        const obj = fromFile(e) ? w.files.create(e, meshes) : createObject(e, w.token, view.mode === "2d");
         entry = { obj, look: lookOf(e), store: storeOf(e) };
         entry.obj.userData.entityId = e.id;
         w.objects.set(e.id, entry);
@@ -290,9 +292,7 @@ export function SceneView({
   useEffect(() => {
     const w = world.current;
     if (!w) return;
-    const ink = new THREE.Color(
-      getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#c2410c",
-    );
+    const ink = new THREE.Color(w.token("--accent", "#c2410c"));
     const want = new Set((selected ?? []).filter((id) => w.objects.has(id)));
     for (const [id, box] of outlines.current) {
       if (want.has(id) && box.object === w.objects.get(id)?.obj) continue;

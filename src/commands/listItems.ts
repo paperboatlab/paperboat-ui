@@ -19,6 +19,8 @@ export type ListRow = {
   app?: string;
   /** The package it is in; a package's own name. */
   package?: string;
+  /** Not installed, and it can't be on this computer yet: what is missing. */
+  why?: string;
 };
 
 /** The rows of an answer: none when it is no list (an older Paperboat), and none of what isn't a row. */
@@ -70,6 +72,9 @@ export type ListItemsOptions = {
   /** Asks to install what the row is in (`useInstallOffer`). */
   install: (o: ToInstall) => void;
 };
+
+/** In place of what the install does, where it can't be done yet. */
+const stopped = (r: ListRow) => (r.why ? { action: "show", note: `Can't be installed yet: ${r.why}` } : {});
 
 const fold = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -126,6 +131,7 @@ export function listItems(rows: readonly ListRow[], o: ListItemsOptions): Search
           detail: `package ${pkg}`,
           action: "install and open",
           note: `Installs the package ${pkg}, then opens the example in ${at.label}`,
+          ...stopped(r),
           run: () => o.offerExample({ id, name: r.label, pkg }),
         },
       ];
@@ -145,6 +151,7 @@ export function listItems(rows: readonly ListRow[], o: ListItemsOptions): Search
         detail: whole ? "package" : `package ${pkg}`,
         action: use ? `install and ${use.verb}` : "install",
         note: `Installs the package ${pkg}${use ? `, then ${use.does}` : ""}`,
+        ...stopped(r),
         run: () => o.install({ row: r, package: pkg, use }),
       },
     ];

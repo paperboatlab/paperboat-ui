@@ -29,6 +29,7 @@ export function InstallOffer({
   index,
   adds,
   className,
+  why,
   install,
   next,
   error = words,
@@ -42,6 +43,8 @@ export function InstallOffer({
   /** What the package adds; undefined while the dry run is read. */
   adds?: readonly OfferedAddon[];
   className?: string;
+  /** What keeps it from this computer, said before it is tried. */
+  why?: string;
   /** Installs it as every install does; it says its latest line, and rejects when it fails or is cancelled. */
   install: (line: (text: string) => void) => Promise<void>;
   next?: OfferNext;
@@ -53,7 +56,7 @@ export function InstallOffer({
   const [doing, setDoing] = useState<"install" | "next">();
   const [installed, setInstalled] = useState(false);
   const [line, setLine] = useState("");
-  const [failure, setFailure] = useState("");
+  const [failure, setFailure] = useState(why ? `Can't be installed yet: ${why}` : "");
 
   const accept = async () => {
     if (running.current) return;
@@ -165,6 +168,7 @@ export function useInstallOffer({
             </>
           )
         }
+        why={row.why}
         pkg={pkg}
         adds={at.adds}
         install={async (line) => {
