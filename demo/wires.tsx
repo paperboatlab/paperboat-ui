@@ -1,7 +1,8 @@
 // The canvas's wires (useCanvasWires and WireEdge), light and dark (?theme=dark): `npm run demo`, then open
 // demo/wires.html. One output into three inputs, and one electrical port with three wires, of which two name it second.
 // Drag from a port for a new wire, Ctrl-drag or right-drag a wire for a branch, drag a wire's end to move it, click a
-// wire for its remove key and segments. ?mode=loose is React Flow's loose connection mode, ?locked takes nothing.
+// wire for its remove key and segments. ?mode=loose is React Flow's loose connection mode, ?locked takes nothing, and
+// ?thick pulls wires 2 px in red, to see that a pulled one looks as the app says.
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -160,6 +161,7 @@ function Demo() {
     remove: (edge) => setEdges((all) => all.filter((e) => e.id !== edge.id)),
     refused: say,
     pulled: (from) => {
+      if (q.has("thick")) return { kind: "net-20", color: "rgb(255, 0, 0)" };
       const c = connectorAt(nodes, from.nodeId, from.handleId);
       return { kind: netWireType(c), color: c?.kind === "acausal" ? c.color : undefined };
     },

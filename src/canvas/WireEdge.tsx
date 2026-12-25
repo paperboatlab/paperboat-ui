@@ -61,7 +61,9 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", off);
   };
-  const pulled = canvas.line?.wire === id ? canvas.line : null;
+  const branching = canvas.line?.wire === id ? canvas.line : null;
+  // as the app says a pulled wire looks (ConnectionLine), else in the ink of the wire it leaves
+  const as = branching && canvas.pulled?.(branching.anchor, branching.onto);
   const arrow = wire?.kind === "step" ? stepArrow(points) : null;
   const [x, y] = route && !wire?.bends && points === routed ? [route.labelX, route.labelY] : middleOf(points);
   return (
@@ -87,11 +89,15 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
         onPointerDown={grab}
         onContextMenu={(e) => !canvas.locked && e.preventDefault()}
       />
-      {pulled && (
+      {branching && (
         <path
-          className="wire-branching"
-          style={ink}
-          d={roundedPolyline([pulled.from, [pulled.from[0], pulled.to[1]], pulled.to], 8)}
+          className={
+            as
+              ? `react-flow__edge-path wire-${as.kind ?? "signal"} wire-branching${as.look ? ` ${as.look}` : ""}`
+              : "wire-branching"
+          }
+          style={as ? (as.color ? ({ "--wire-ink": as.color } as CSSProperties) : undefined) : ink}
+          d={roundedPolyline([branching.from, [branching.from[0], branching.to[1]], branching.to], 8)}
         />
       )}
       {selected && !canvas.locked && (

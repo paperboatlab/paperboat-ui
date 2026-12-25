@@ -186,6 +186,31 @@ test(
   },
 );
 
+test(
+  "a branch being pulled looks as a wire pulled from a port does, also out of the chosen wire",
+  options,
+  async () => {
+    await open("?mode=loose&thick");
+    await page.click(...(await along("gnd.p|r.n", 0.3)));
+    await page.settle();
+    const look = (selector: string) =>
+      page.ev<{ width: string; color: string; dash: string }>(`(() => {
+      const s = getComputedStyle(document.querySelector("${selector}"));
+      return { width: s.strokeWidth, color: s.stroke, dash: s.strokeDasharray };
+    })()`);
+    const at = await along("gnd.p|r.n", 0.6);
+    const to: Point = [at[0] + 90, at[1] + 70];
+    await drag(at, to, { button: "right", keep: true });
+    assert.deepEqual(await look(".wire-branching"), { width: "2px", color: "rgb(255, 0, 0)", dash: "4px, 3px" });
+    await mouse("mouseReleased", to, false, "right");
+    await page.settle();
+    await drag(await port("c", "n"), to, { keep: true });
+    const pulled = await look(".react-flow__connection .react-flow__edge-path");
+    assert.deepEqual([pulled.width, pulled.color], ["2px", "rgb(255, 0, 0)"]);
+    await mouse("mouseReleased", to, false, "left");
+  },
+);
+
 test("a wire's end moves to another port, or goes when let go on none", options, async () => {
   await open();
   // a wire's end is grabbed just beside its port (SNAP.reconnect), outside the port's own square
