@@ -1,7 +1,8 @@
 // The page turnedPorts.test.ts drives: two plates on a real React Flow canvas, wired a.n to b.p and b.n to a.p, as an
-// app draws a part from its catalog. window.place(rotation, mirror) turns and flips plate a (rotateIcon); its plate
-// stays the same size, so React Flow sees no resize. As Articula does, the page hands React Flow each node with the
-// size it measured (`measured`), so a changed node isn't hidden and measured again.
+// app draws a part from its catalog. window.place(rotation, mirror, handle) turns and flips plate a (rotateIcon) and
+// gives the ports of both a shape; the plate stays the same size, so React Flow sees no resize. As Articula does, the
+// page hands React Flow each node with the size it measured (`measured`), so a changed node isn't hidden and measured
+// again.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { applyNodeChanges, ReactFlow, type Edge, type Node, type NodeChange, type NodeProps } from "@xyflow/react";
@@ -11,9 +12,10 @@ import "../../src/ui.css";
 import "../../src/canvas/canvas.css";
 import { CompactBlock } from "../../src/canvas/Compact.tsx";
 import { rotateIcon, type RotationDeg } from "../../src/canvas/geometry.ts";
-import type { Connectors, IconDef } from "../../src/canvas/types.ts";
+import type { ConnectorDef, Connectors, IconDef } from "../../src/canvas/types.ts";
 
-const connectors: Connectors = { Pin: { kind: "acausal", handle: "square", size: 8, weight: 1.2 } };
+type Handle = ConnectorDef["handle"];
+const connectors = (handle: Handle): Connectors => ({ Pin: { kind: "acausal", handle, size: 8, weight: 1.2 } });
 const icon: IconDef = {
   g: [
     {
@@ -29,7 +31,7 @@ const icon: IconDef = {
     { id: "n", class: "Pin", side: "right", at: 50 },
   ],
 };
-type Data = { icon: IconDef };
+type Data = { icon: IconDef; handle: Handle };
 function Plate({ id, data }: NodeProps<Node<Data>>) {
   return (
     <CompactBlock
@@ -45,7 +47,7 @@ function Plate({ id, data }: NodeProps<Node<Data>>) {
       }}
       params={{}}
       selected={false}
-      connectors={connectors}
+      connectors={connectors(data.handle)}
     />
   );
 }
@@ -55,9 +57,12 @@ const edges: Edge[] = [
 ];
 
 function Page() {
-  const [turned, setTurned] = useState(icon);
-  (window as unknown as { place: (r: RotationDeg, m: boolean) => void }).place = (rotation, mirror) =>
-    setTurned(rotateIcon(icon, { rotation, mirror }));
+  const [{ turned, handle }, setLook] = useState({ turned: icon, handle: "square" as Handle });
+  (window as unknown as { place: (r: RotationDeg, m: boolean, h: Handle) => void }).place = (
+    rotation,
+    mirror,
+    handle,
+  ) => setLook({ turned: rotateIcon(icon, { rotation, mirror }), handle });
   const [nodes, setNodes] = useState<Node<Data>[]>([]);
   useEffect(
     () =>
@@ -72,10 +77,10 @@ function Page() {
           type: "plate",
           position: { x, y },
           measured: prev.find((n) => n.id === id)?.measured,
-          data: { icon: look },
+          data: { icon: look, handle },
         })),
       ),
-    [turned],
+    [turned, handle],
   );
   return (
     <div style={{ width: 900, height: 600 }}>

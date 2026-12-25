@@ -1,5 +1,6 @@
 // A plate turned or flipped while wired, in Chromium (turnedPorts.page.tsx): its port squares go where rotateIcon puts
-// them, at iconPortPoint, and its wires follow them, at all four rotations with and without a mirror. The plate keeps
+// them, at iconPortPoint, and its wires end on them, in their middle, at all four rotations with and without a mirror, whether
+// the class draws its port as a square or as a diamond, and each is painted as what it is. The plate keeps
 // its size when it turns (a square one), so React Flow sees no resize and only CompactBlock can say its ports moved.
 // Skipped where no Chromium is installed (CHROME names one).
 import assert from "node:assert/strict";
@@ -28,6 +29,20 @@ const MEASURE = `(() => {
   }
   return { wires, ports };
 })()`;
+/** Whether a port's side, turned by 45°, and its corner are painted in ink, in each of its four quarters: from a PNG of
+ *  the 16 px square round the port, four times as large, and half the port's width. Both are half a px inside its edge. */
+const painted = (png: string, half: number) => `(async () => {
+  const b = await createImageBitmap(await (await fetch("data:image/png;base64,${png}")).blob());
+  const g = new OffscreenCanvas(b.width, b.height).getContext("2d");
+  g.drawImage(b, 0, 0);
+  const ink = getComputedStyle(document.querySelector(".react-flow__handle")).borderTopColor.match(/\\d+/g).map(Number);
+  const [side, corner] = [${(half - 0.5) / Math.SQRT2}, ${half - 0.5}].map((off) =>
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => {
+      const px = g.getImageData(Math.floor((8 + x * off) * 4), Math.floor((8 + y * off) * 4), 1, 1).data;
+      return ink.every((c, i) => Math.abs(c - px[i]) < 60);
+    }));
+  return { side, corner };
+})()`;
 const OUT = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] } as const;
 
 test("a wired plate turned or flipped: its port squares go round with it and its wires end on them", {
@@ -49,10 +64,12 @@ test("a wired plate turned or flipped: its port squares go round with it and its
     };
     await chrome.navigate(url);
     await until("the plates", `document.querySelectorAll(".react-flow__edge-path").length === 2`);
-    for (const rotation of [0, 90, 180, 270] as const)
+    for (const [handle, rotation] of (["square", "diamond"] as const).flatMap((h) =>
+      ([0, 90, 180, 270] as const).map((r) => [h, r] as const),
+    ))
       for (const mirror of [false, true]) {
-        const what = `${rotation}°${mirror ? " mirrored" : ""}`;
-        await ev(`window.place(${rotation}, ${mirror})`);
+        const what = `${handle}, ${rotation}°${mirror ? " mirrored" : ""}`;
+        await ev(`window.place(${rotation}, ${mirror}, "${handle}")`);
         await sleep(200);
         type Port = {
           x: number;
@@ -77,6 +94,17 @@ test("a wired plate turned or flipped: its port squares go round with it and its
             );
           }
         }
+        // a square is painted in its corners, a diamond isn't, but along a slanted side in each quarter
+        for (const [id, [h]] of Object.entries(seen.ports)) {
+          const clip = { x: h.x - 8, y: h.y - 8, width: 16, height: 16, scale: 4 };
+          const { data } = await chrome.send("Page.captureScreenshot", { format: "png", clip });
+          const { side, corner } = await ev<Record<"side" | "corner", boolean[]>>(painted(data, h.hw));
+          const diamond = handle === "diamond";
+          assert.ok(
+            side.every((ink) => ink === diamond) && corner.every((ink) => ink !== diamond),
+            `${what}: ${id} isn't painted as a ${handle} (ink on its slanted sides: ${side}, in its corners: ${corner})`,
+          );
+        }
         for (const [id, w] of Object.entries(seen.wires)) {
           const [s, t] = id.split("|");
           for (const [end, at, next] of [
@@ -87,6 +115,8 @@ test("a wired plate turned or flipped: its port squares go round with it and its
             const off = Math.hypot(Math.max(0, Math.abs(at.x - h.x) - h.hw), Math.max(0, Math.abs(at.y - h.y) - h.hh));
             assert.ok(off <= 1, `${what}: ${id} ends ${off.toFixed(1)} px off ${end}'s square`);
             const [ox, oy] = OUT[h.side];
+            const aside = Math.abs((at.x - h.x) * oy + (at.y - h.y) * ox);
+            assert.ok(aside <= 0.5, `${what}: ${id} ends ${aside.toFixed(1)} px beside the middle of ${end}`);
             assert.ok((next.x - at.x) * ox + (next.y - at.y) * oy > 2, `${what}: ${id} leaves ${end} outwards`);
           }
         }
