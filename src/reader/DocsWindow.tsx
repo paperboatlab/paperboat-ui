@@ -14,6 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { typing } from "../commands/commands.ts";
+import { Key } from "../controls/Key.tsx";
 import { DialogHead } from "../dialogs/Dialog.tsx";
 import { focusBackTo, focusPlace } from "../dialogs/focusBack.ts";
 import { onSurfaces, surfacesNow, useGivesWay } from "../dialogs/giveWay.ts";
@@ -23,16 +24,17 @@ import {
   DOCS_BAR,
   DOCS_CLOSE,
   DOCS_NARROW,
+  drawDocs,
   EDGES,
   isRect,
   moveRect,
   pageFromMessage,
   placeWindow,
   resizeRect,
+  type DocsContents,
   type DocsWindowState,
   type DocsWindowStore,
   type Edge,
-  type ReaderContentsFile,
   type Rect,
   type View,
 } from "../help/docsWindowModel.ts";
@@ -51,12 +53,16 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, STEP],
 };
 
-/** The docs window, once in the app's window. Nothing until it is first opened. */
-export function DocsWindow({ docs }: { docs: DocsWindowStore }) {
+/** The docs window, once in the app's window. Nothing until it is first opened. While it is on the page, a toast's
+ *  Learn more opens it too. `shortcuts`: shows the app's keyboard shortcuts, offered by a copy without docs. */
+export function DocsWindow({ docs, shortcuts }: { docs: DocsWindowStore; shortcuts?: () => void }) {
   const state = useSyncExternalStore(docs.subscribe, docs.get);
   const opened = useRef(false);
   opened.current ||= state.open;
-  return opened.current ? createPortal(<Floating docs={docs} state={state} />, document.body) : null;
+  useEffect(() => drawDocs(docs), [docs]);
+  return opened.current
+    ? createPortal(<Floating docs={docs} state={state} shortcuts={shortcuts} />, document.body)
+    : null;
 }
 
 /** The app's window as the docs window sees it, in the page's own pixels. */
@@ -111,10 +117,18 @@ function inside(frame: HTMLIFrameElement | null): Document | null {
 const plainEscape = (e: KeyboardEvent) =>
   e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.isComposing;
 
-function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowState }) {
+function Floating({
+  docs,
+  state,
+  shortcuts,
+}: {
+  docs: DocsWindowStore;
+  state: DocsWindowState;
+  shortcuts?: () => void;
+}) {
   const box = useRef<HTMLElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [file, setFile] = useState<ReaderContentsFile | null>();
+  const [file, setFile] = useState<DocsContents>();
   // the reader in the frame draws a bar of its own, with ×: the window then has no head. Counted, as each page says it
   const [bars, setBars] = useState(0);
   // the arrow keys pressed in the frame's page, with the window as it is now
@@ -124,7 +138,7 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
 
   // its contents (the guide's name), read on the first opening; a failed read is tried again on the next
   useEffect(() => {
-    if (!state.open || file) return;
+    if (!state.open || typeof file === "object") return;
     let live = true;
     void docs.contents().then((f) => live && setFile(f));
     return () => {
@@ -355,7 +369,7 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
     e.stopPropagation();
   };
 
-  const guide = file?.title?.trim() || file?.contents.root.title || "";
+  const guide = typeof file === "object" ? file.title?.trim() || file.contents.root.title || "" : "";
   const classes = [
     "pb-docs-window",
     !state.open && "closed",
@@ -390,7 +404,7 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
           <DialogHead title="Docs" closeLabel="Close the docs (Esc)" onClose={docs.hide} />
         </div>
       )}
-      {file ? (
+      {typeof file === "object" ? (
         <iframe
           ref={frame}
           className="pb-docs-frame"
@@ -402,10 +416,29 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
         <div className="pb-docs-wait">
           {file === undefined ? (
             <Spinner size={24} label="reading the docs" />
-          ) : (
+          ) : file === "unread" ? (
             <p role="alert">
               Couldn't read the docs at <code>{docs.base}</code>
             </p>
+          ) : (
+            // a build from source that couldn't make its docs: how to, and what it can still show
+            <>
+              <p role="alert">
+                This copy has no docs.
+                <br />
+                Make them with <code>npm run build</code>.
+              </p>
+              {shortcuts && (
+                <Key
+                  onClick={() => {
+                    docs.hide();
+                    shortcuts();
+                  }}
+                >
+                  Keyboard shortcuts
+                </Key>
+              )}
+            </>
           )}
         </div>
       )}

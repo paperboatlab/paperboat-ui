@@ -11,6 +11,7 @@ import { Dialog } from "../src/dialogs/Dialog.tsx";
 import { Key } from "../src/controls/Key.tsx";
 import { DEFAULT_EDITOR_SETTINGS, Editor, languageFor } from "../src/editor/index.ts";
 import { appDocs } from "../src/help/appDocs.ts";
+import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import { AppMark } from "../src/icons/AppMark.tsx";
 import { DocsWindow } from "../src/reader/index.ts";
 import { useTheme } from "../src/theme/theme.tsx";
@@ -23,7 +24,8 @@ const app = code ? "julix" : "simplicial";
 const real = q.get("docs");
 document.documentElement.dataset.app = app;
 
-const w = window as unknown as { docs: { opened: string[] } };
+// `said`: a failed message's toast, as an app says one, with Learn more for `id` (a server's, under the app's `msg`)
+const w = window as unknown as { docs: { opened: string[]; said?: (id: string, msg?: string) => void } };
 w.docs = { opened: [] };
 // a website opened, noted: the docs never open one
 window.open = ((url?: string | URL) => {
@@ -31,7 +33,7 @@ window.open = ((url?: string | URL) => {
   return null;
 }) as typeof window.open;
 
-const { f1Key, docsWindow } = appDocs({
+const { f1Key, docsWindow, docsUrl } = appDocs({
   app,
   ids: [{ id: "simplicial.panel.canvas", kind: "panel", title: "Canvas" }],
   messages: [],
@@ -119,6 +121,9 @@ function Code() {
 function App() {
   useTheme(theme);
   const [settings, setSettings] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const { toasts, show, dismiss } = useToasts();
+  w.docs.said = (id, msg = id) => show({ title: "Couldn't save the flow", state: "failed", help: docsUrl(id), msg });
   useEffect(() => {
     const key = f1Key();
     window.addEventListener("keydown", key);
@@ -167,7 +172,15 @@ function App() {
           </label>
         </Dialog>
       )}
-      <DocsWindow docs={docsWindow} />
+      {shortcuts && (
+        <Dialog title="Keyboard shortcuts" onClose={() => setShortcuts(false)}>
+          <p>
+            <kbd>F1</kbd> the docs
+          </p>
+        </Dialog>
+      )}
+      <DocsWindow docs={docsWindow} shortcuts={() => setShortcuts(true)} />
+      <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }

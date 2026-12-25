@@ -38,6 +38,8 @@ import { useDismiss } from "../dialogs/dismiss.tsx";
 import { giveWay, onSurfaces, slotRoom, surfacesNow } from "../dialogs/giveWay.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
 import { useLearnMore } from "../help/HelpScope.tsx";
+import { drawnDocs, watchDrawnDocs } from "../help/docsWindowModel.ts";
+import { helpIdOf } from "../help/helpModel.ts";
 import { setToasts, topModal } from "../dialogs/modal.ts";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
@@ -121,14 +123,24 @@ function Mark({ state }: { state?: ToastState }) {
   return null;
 }
 
-/** Learn more: the message's page in the docs, in the browser (its `help`, or its `msg` in the DocsScope's docs). */
+/** Learn more: the message's page in the docs (its `help`, or its `msg` in the DocsScope's docs). With a docs window it
+ *  opens there, from the app's own export, as F1 does for that id; else in the browser. A link that is no help page of
+ *  the docs stays a link. */
 function More({ note }: { note: { help?: string; msg?: string } }) {
   const help = useLearnMore(note);
-  return help ? (
+  const docs = useSyncExternalStore(watchDrawnDocs, drawnDocs, drawnDocs);
+  if (!help) return null;
+  // by the link, not `msg`: a failure the server refused keeps the app's `msg` and links the server's message
+  const id = helpIdOf(help);
+  return docs && id ? (
+    <button type="button" className="toast-more" onClick={() => void docs.open(id)}>
+      Learn more
+    </button>
+  ) : (
     <a className="toast-more" href={help} target="_blank" rel="noopener noreferrer">
       Learn more
     </a>
-  ) : null;
+  );
 }
 
 function Actions({ actions, after }: { actions?: NoteAction[]; after?: () => void }) {

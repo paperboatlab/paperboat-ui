@@ -70,6 +70,10 @@ export type ReaderContentsFile = {
  *  each time something sends the frame there (so the same place sent twice scrolls it back). */
 export type DocsWindowState = { open: boolean; at: DocsPlace | null; go: number };
 
+/** The export's contents.json. "none": there is no export (nothing at its address, or something else than the file: a
+ *  build without its docs). "unread": it couldn't be asked for (the server is gone, or refuses). */
+export type DocsContents = ReaderContentsFile | "none" | "unread";
+
 export type DocsWindowStore = ReturnType<typeof docsWindowStore>;
 
 /** The window's state and the export it reads, one per app (appDocs makes it from its `reader`): F1 shows it at a help
@@ -81,7 +85,8 @@ export function docsWindowStore(reader: DocsReader = DOCS_BASE) {
     r.load ??
     (async (file: string) => {
       const res = await fetch(`${base}${file}`);
-      if (!res.ok) throw new Error(`${file}: ${res.status}`);
+      // 404: it isn't there. Another refusal left it unread, as a server that is gone does (fetch's TypeError)
+      if (!res.ok) throw new (res.status === 404 ? Error : TypeError)(`${file}: ${res.status}`);
       return res.json();
     });
   const files = new Map<string, Promise<unknown>>();
@@ -97,18 +102,17 @@ export function docsWindowStore(reader: DocsReader = DOCS_BASE) {
     }
     return p;
   };
-  /** The export's contents.json, or null when it can't be read. */
-  const contents = async () => {
+  const contents = async (): Promise<DocsContents> => {
     try {
       return (await file("reader/contents.json")) as ReaderContentsFile;
-    } catch {
-      return null;
+    } catch (e) {
+      return e instanceof TypeError ? "unread" : "none";
     }
   };
   /** The page the docs open on: contents.json's `start`, else the root. */
   const start = async (): Promise<DocsPlace> => {
     const f = await contents();
-    return { page: f?.start || f?.contents.root.id || "index" };
+    return { page: (typeof f === "object" && (f.start || f.contents.root.id)) || "index" };
   };
   let state: DocsWindowState = { open: false, at: null, go: 0 };
   const seen = new Set<() => void>();
@@ -123,6 +127,14 @@ export function docsWindowStore(reader: DocsReader = DOCS_BASE) {
     if (!state.at) void start().then((s) => state.at || set({ ...state, at: s, go: state.go + 1 }));
   };
   const hide = () => set({ ...state, open: false });
+  /** A help id's place in the export, or null: none documents it, or the export has no `help.json`. */
+  const place = async (id: string): Promise<DocsPlace | null> => {
+    try {
+      return helpPlace((await file("reader/help.json")) as ReaderHelp, id);
+    } catch {
+      return null;
+    }
+  };
   return {
     base,
     /** For useSyncExternalStore. */
@@ -141,15 +153,33 @@ export function docsWindowStore(reader: DocsReader = DOCS_BASE) {
       if (page !== state.at?.page) set({ ...state, at: { page } });
     },
     start,
-    /** A help id's place in the export, or null: none documents it, or the export has no `help.json`. */
-    place: async (id: string): Promise<DocsPlace | null> => {
-      try {
-        return helpPlace((await file("reader/help.json")) as ReaderHelp, id);
-      } catch {
-        return null;
-      }
-    },
+    place,
+    /** Shows a help id's page and heading; the start page for one no note documents (F1, a toast's Learn more). */
+    open: async (id: string) => show((await place(id)) ?? (await start())),
     contents,
+  };
+}
+
+// The window the app draws (DocsWindow), for what opens it without being handed it: a toast's Learn more.
+let drawn: DocsWindowStore | undefined;
+const watching = new Set<() => void>();
+const tell = () => {
+  for (const f of watching) f();
+};
+export const drawnDocs = () => drawn;
+/** For useSyncExternalStore. */
+export const watchDrawnDocs = (f: () => void) => {
+  watching.add(f);
+  return () => void watching.delete(f);
+};
+/** `docs`' window is on the page, until what this returns is called. */
+export function drawDocs(docs: DocsWindowStore) {
+  drawn = docs;
+  tell();
+  return () => {
+    if (drawn !== docs) return;
+    drawn = undefined;
+    tell();
   };
 }
 

@@ -147,7 +147,7 @@ html:has(.pb-reader-window) * { scrollbar-width: thin; }
 .pb-docs-window.dragging .pb-docs-frame { pointer-events: none; }  /* the pointer stays with what it drags */
 .pb-docs-grip { position: absolute; cursor: move; touch-action: none; user-select: none; }
 .pb-docs-wait {
-  flex: 1; display: grid; place-content: center; justify-items: center; padding: var(--panel-pad); text-align: center;
+  flex: 1; display: grid; gap: var(--space-2); place-content: center; justify-items: center; padding: var(--panel-pad); text-align: center;
   font-size: var(--size-sm); color: var(--text-muted);
 }
 .pb-docs-edge { position: absolute; margin: 0; padding: 0; border: 0; background: none; touch-action: none; }

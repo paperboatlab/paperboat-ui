@@ -595,6 +595,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   font: var(--size-xs)/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .toast-more { display: inline-block; align-self: flex-start; margin-top: 4px; font-size: var(--size-meta); color: var(--accent-text); }
+button.toast-more { padding: 0; border: 0; background: none; font-family: inherit; line-height: inherit; text-decoration: underline; cursor: pointer; }
+button.toast-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .popover.notifications .toast-acts { margin-top: 6px; }
 .popover.notifications li:has(.toast-acts) { align-items: flex-start; }
 .toast.failed { border-color: var(--danger); }

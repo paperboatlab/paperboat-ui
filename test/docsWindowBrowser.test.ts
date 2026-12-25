@@ -313,6 +313,32 @@ test("F1 in a dialog brings it over the dialog, beside it where there is room", 
     await page.resize(1280, 900);
   }
 });
+test("a toast's Learn more opens the message's page in the window, and never a website", options, async () => {
+  await fresh();
+  // the server's message is the one to open, not the app's own around it
+  await ev('window.docs.said("simplicial.msg.not-saved", "simplicial.msg.workspace-not-changed")');
+  assert.ok(await page.until('!!document.querySelector("button.toast-more")'));
+  assert.equal(await ev('!!document.querySelector("a.toast-more")'), false);
+  await clickOn("button.toast-more");
+  assert.ok(await at("stations%2Fplacing"), await where());
+  assert.equal(await has("closed"), false);
+  assert.deepEqual(await ev("window.docs.opened"), []);
+});
+
+test("a copy built without its docs says so, how to make them, and shows the keyboard shortcuts", options, async () => {
+  await fresh("?docs=/nothing/");
+  await toggle();
+  assert.ok(await page.until('!!document.querySelector(".pb-docs-wait [role=alert]")'));
+  assert.equal(
+    await ev('document.querySelector(".pb-docs-wait [role=alert]").innerText'),
+    "This copy has no docs.\nMake them with npm run build.",
+  );
+  assert.equal(await ev(`!!${FRAME}`), false);
+  await clickOn(".pb-docs-wait button");
+  assert.ok(await has("closed"));
+  assert.ok(await page.until('document.querySelector(".dialog")?.textContent.includes("Keyboard shortcuts")'));
+});
+
 test("a phone's width: the window under the bar, the whole width, with nothing to drag", options, async () => {
   await page.resize(390, 800);
   try {

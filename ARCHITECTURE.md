@@ -116,8 +116,8 @@ flowchart LR
 - **Pages and servers.** Everything an app's page imports is TypeScript the app bundles. The modules for a Node server
   are plain JavaScript, because Node does not strip types inside a package and the servers run unbundled.
 - **Docs.** Each app's `npm run docs:export` calls `runDocsExport` with its own command list, menus and message
-  catalogue; the kit's own export is in `docs/export/`. F1 and Learn more link into the published docs by help id.
-  [docs/export.md](docs/export.md) has the file shapes.
+  catalogue; the kit's own export is in `docs/export/`. F1 and Learn more open a help id's page in the docs window,
+  from the docs shipped beside the app's page. [docs/export.md](docs/export.md) has the file shapes.
 
 ## Where to change
 

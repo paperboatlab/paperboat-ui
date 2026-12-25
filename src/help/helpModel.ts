@@ -70,6 +70,12 @@ export function helpUrl(app: string, version: string, id: string, base = HELP_DO
   return `${base}${encodeURIComponent(app)}/${encodeURIComponent(version || "next")}/help/${encodeURIComponent(id)}.html`;
 }
 
+/** The help id whose page on the docs site `url` is (helpUrl), or undefined for another address. */
+export function helpIdOf(url: string): string | undefined {
+  const id = url.startsWith(HELP_DOCS) ? /\/help\/([^/]+)\.html$/.exec(url)?.[1] : undefined;
+  return id && HELP_ID.test(id) ? id : undefined;
+}
+
 /** The help id of what has the focus: the nearest panel, dialog or page around `el` that carries one
  *  (`data-help`), or null. */
 export function helpIdAt(el: Element | null): string | null {
@@ -94,5 +100,5 @@ export function helpAtFocus(
   if (el && keep?.(el)) return fallback();
   const id = helpIdAt(el);
   if (!id) return docs.toggle();
-  return docs.place(id).then(async (at) => docs.show(at ?? (await docs.start())));
+  return docs.open(id);
 }

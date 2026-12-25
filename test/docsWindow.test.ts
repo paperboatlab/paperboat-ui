@@ -12,6 +12,8 @@ import {
   DOCS_MIN,
   READER_PAGE,
   docsWindowStore,
+  drawDocs,
+  drawnDocs,
   helpPlace,
   moveRect,
   pageFromMessage,
@@ -21,7 +23,7 @@ import {
   type DocsReader,
   type View,
 } from "../src/help/docsWindowModel.ts";
-import { HELP_ID, helpAtFocus } from "../src/help/helpModel.ts";
+import { HELP_ID, helpAtFocus, helpIdOf, helpUrl } from "../src/help/helpModel.ts";
 import { helpIdProblems } from "../src/export/docs.ts";
 import { CONTENTS_JSON, EXPORT_FILES, HELP_JSON } from "./fixtures/docsExport.ts";
 
@@ -95,7 +97,8 @@ test("the window's state: the start page first, a place, hidden and back where i
   fail.clear();
   assert.deepEqual(await w.place("simplicial.block.lag"), { page: "stations/wiring", heading: "lag" });
   assert.equal(await w.place("simplicial.block.scope"), null);
-  assert.equal((await w.contents())?.contents.root.title, "Simplicial user guide");
+  const read = await w.contents();
+  assert.equal(typeof read === "object" && read.contents.root.title, "Simplicial user guide");
   assert.deepEqual(reads, ["reader/contents.json", "reader/help.json", "reader/help.json"]);
 });
 
@@ -156,6 +159,45 @@ test("block is a help id's kind (a canvas's block, documented in the docs hub)",
   assert.ok(HELP_ID.test("simplicial.block.first-order-lag"));
   assert.deepEqual(helpIdProblems("simplicial", [{ id: "simplicial.block.lag" }]), []);
   assert.ok(!HELP_ID.test("simplicial.blocks.lag"));
+});
+
+test("no export, or one that can't be read: a copy built without its docs is told from a server that is gone", async () => {
+  const real = globalThis.fetch;
+  const answers = (fetched: () => Promise<Response>) => {
+    globalThis.fetch = fetched;
+    return docsWindowStore().contents();
+  };
+  try {
+    assert.equal(await answers(async () => new Response("not found", { status: 404 })), "none");
+    // a server that answers a missing file with its app's own page
+    assert.equal(await answers(async () => new Response("<!doctype html>")), "none");
+    assert.equal(await answers(async () => new Response("bad gateway", { status: 502 })), "unread");
+    assert.equal(
+      await answers(async () => {
+        throw new TypeError("fetch failed");
+      }),
+      "unread",
+    );
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("Learn more's way in: a message's page, the start page for one the export lacks, and only while a window is drawn", async () => {
+  const w = docsWindowStore(fixture().reader);
+  await w.open("simplicial.msg.not-saved");
+  assert.deepEqual(w.get().at, { page: "stations/placing" });
+  await w.open("simplicial.msg.unknown");
+  assert.deepEqual(w.get(), { open: true, at: { page: CONTENTS_JSON.contents.root.id }, go: 2 });
+  assert.equal(drawnDocs(), undefined);
+  const gone = drawDocs(w);
+  assert.equal(drawnDocs(), w);
+  gone();
+  assert.equal(drawnDocs(), undefined);
+  const id = "simplicial.msg.not-saved";
+  assert.equal(helpIdOf(helpUrl("simplicial", "1.2.0", id)), id);
+  assert.equal(helpIdOf(`https://example.org/help/${id}.html`), undefined);
+  assert.equal(helpIdOf("https://paperboatlab.org/docs/simplicial/next/"), undefined);
 });
 
 // ── F1, with the focus somewhere in a page ──
