@@ -53,9 +53,11 @@ export function NeedsNotice<T extends NeedRow>({
         )}
         <RemoveKey label="Hide until the file opens again" onClick={onHide} />
       </div>
-      {rows.map((r) => (
-        <NeedLine key={`${r.kind}/${r.name}`} need={r} onInstall={onInstall} onFind={onFind} onDetails={onDetails} />
-      ))}
+      <div className="needs-rows">
+        {rows.map((r) => (
+          <NeedLine key={`${r.kind}/${r.name}`} need={r} onInstall={onInstall} onFind={onFind} onDetails={onDetails} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -85,23 +87,25 @@ function NeedLine<T extends NeedRow>({
         <span>{needWhat(r)}</span>
         <small>{r.sub ?? kindLabel(r.kind)}</small>
       </span>
-      <span className="needs-why">{w ? w.text : (r.detail ?? needWords(r))}</span>
-      <span className="needs-keys">
-        {w?.state === "failed" && w.why && onDetails && (
-          <Key size="sm" onClick={() => onDetails(r)}>
-            Details
-          </Key>
-        )}
-        {!w && key && (
-          <Key size="sm" kind="primary" icon="cloud-download" onClick={() => onInstall(r)}>
-            {key}
-          </Key>
-        )}
-        {!w && r.state === "unknown" && onFind && (
-          <Key size="sm" kind="quiet" onClick={() => onFind(r)}>
-            Find in Packages…
-          </Key>
-        )}
+      <span className="needs-rest">
+        <span className="needs-why">{w ? w.text : (r.detail ?? needWords(r))}</span>
+        <span className="needs-keys">
+          {w?.state === "failed" && w.why && onDetails && (
+            <Key size="sm" onClick={() => onDetails(r)}>
+              Details
+            </Key>
+          )}
+          {!w && key && (
+            <Key size="sm" kind="primary" icon="cloud-download" onClick={() => onInstall(r)}>
+              {key}
+            </Key>
+          )}
+          {!w && r.state === "unknown" && onFind && (
+            <Key size="sm" kind="quiet" onClick={() => onFind(r)}>
+              Find in Packages…
+            </Key>
+          )}
+        </span>
       </span>
     </div>
   );
