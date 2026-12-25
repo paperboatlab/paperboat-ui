@@ -10,6 +10,7 @@
 // is taken off this page too, with a note, and nothing of it is written again. A change the server can't take now (it
 // is out of reach) is kept and sent again; one it refuses is said in a note and taken back. A Board the server can't
 // write is said in a note, which says again when it is saved; until then the Board shows it isn't saved (`unsaved`).
+// Boards that can't be read are not taken for none: that is said, what shows stays, and they are read again.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
@@ -52,9 +53,11 @@ const same = (a: KeptBoard, b: KeptBoard) => a === b || JSON.stringify(a) === JS
 
 /** Refused this often in a row because the Board moved on, a change is given up. */
 const CONFLICTS = 8;
-/** A change the server can't take now is sent again after this, then twice as long each time, up to `RETRY_MAX_MS`. */
+/** A change the server can't take now is sent again after this, then twice as long each time, up to `RETRY_MAX_MS`. The
+ *  Boards are read again so too, when they can't be. */
 const RETRY_MS = 1000;
 const RETRY_MAX_MS = 10_000;
+const retryAfter = (tries: number) => Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** tries);
 
 /** A note's id for a Board's file: its write's notes replace one another. */
 export const writeNoteId = (file: string) => {
@@ -83,6 +86,7 @@ export function useBoards<C extends KeptCard>({
   const [list, setList] = useState<BoardFile<C>[]>([]);
   const [bad, setBad] = useState<BoardProblem[]>([]);
   const [where, setWhere] = useState<{ dir?: string; scratch?: boolean }>({});
+  // whether the folder's Boards were read
   const [loaded, setLoaded] = useState(false);
   // a Board not yet in a file: the one the key shows in a folder with none, until something is done with it
   const [draft, setDraft] = useState<BoardFile<C> | null>(null);
@@ -97,14 +101,16 @@ export function useBoards<C extends KeptCard>({
   useEffect(() => {
     setLastFile((lastKey && readStored(lastKey, (v): v is string => typeof v === "string")) || null);
   }, [lastKey]);
-  const now = useRef({ list, bad, draft, spare, last, app, store, show, fail });
-  now.current = { ...now.current, bad, draft, spare, last, app, store, show, fail };
+  const now = useRef({ list, bad, draft, spare, last, loaded, app, store, show, fail });
+  now.current = { ...now.current, bad, draft, spare, last, loaded, app, store, show, fail };
   const entries = useRef(new Map<string, Entry<C>>());
   // each file's requests, one after the other (a removal never overtakes a put, nor a put a removal)
   const chains = useRef(new Map<string, Promise<unknown>>());
   // requests on their way: the list read meanwhile may be older than what shows, so it waits for them
   const sending = useRef(0);
   const stale = useRef(false);
+  // the readings that failed in a row, and the next one
+  const unread = useRef<{ tries: number; wait?: ReturnType<typeof setTimeout> }>({ tries: 0 });
   const failing = useRef(new Set<string>());
   // the files Boards renamed here went to, by the file they were in: a note's Show or Undo follows its Board
   const moved = useRef(new Map<string, string>());
@@ -156,9 +162,13 @@ export function useBoards<C extends KeptCard>({
       return;
     }
     const mine = entries.current;
-    now.current.store.list().then(
+    const { store } = now.current;
+    clearTimeout(unread.current.wait);
+    store.list().then(
       (r) => {
         if (entries.current !== mine) return; // another folder's
+        clearTimeout(unread.current.wait);
+        unread.current.tries = 0;
         if (sending.current > 0) {
           stale.current = true;
           return;
@@ -197,9 +207,19 @@ export function useBoards<C extends KeptCard>({
         const cant = new Map((r.failing ?? []).map((f) => [f.file, f.error]));
         for (const [file, error] of cant) if (!failing.current.has(file)) writeNews(file, nameOf(file), error);
         for (const file of [...failing.current]) if (!cant.has(file)) writeNews(file, nameOf(file), null);
+        // the Board the key showed before these were read is none of them, and nothing was done with it
+        if (next.length && !now.current.loaded) setDraft(null);
         setLoaded(true);
       },
-      () => setLoaded(true),
+      (err: BoardRefusal<C>) => {
+        // on another folder or hub than the page's: read when its own is open again (`resume`)
+        if (entries.current !== mine || store.away?.(err)) return;
+        const u = unread.current;
+        // said once: that the server is out of reach only while nothing was read, as the app says it too
+        if (!u.tries && (err.status || !now.current.loaded)) now.current.fail(err);
+        clearTimeout(u.wait);
+        u.wait = setTimeout(reload, retryAfter(u.tries++));
+      },
     );
   }, [root, lists, writeNews]);
   useEffect(() => {
@@ -214,8 +234,13 @@ export function useBoards<C extends KeptCard>({
     setDraft(null);
     setSpare(null);
     setLoaded(false);
+    unread.current.tries = 0;
     reload();
-    return now.current.store.listen({ changed: reload, write: writeNews });
+    const stop = now.current.store.listen({ changed: reload, write: writeNews });
+    return () => {
+      stop();
+      clearTimeout(unread.current.wait);
+    };
   }, [reload, writeNews, lists]);
 
   const setLast = useCallback(
@@ -297,7 +322,7 @@ export function useBoards<C extends KeptCard>({
                   e.wait = undefined;
                   pump(file);
                 },
-                Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** e.tries++),
+                retryAfter(e.tries++),
               );
             }
           },

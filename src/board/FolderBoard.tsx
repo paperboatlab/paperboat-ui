@@ -274,17 +274,25 @@ function Shown<C extends KeptCard, D, P>({
           given: "The cards are in the automatic order",
         }}
         empty={
-          <>
-            <b>Nothing on this Board yet.</b>
-            <br />
-            {scratch ? (
-              <>Its cards are kept in a scratch folder, in {scratch}.</>
-            ) : (
-              <>
-                Its cards are kept in the folder, in {keptIn}/{file}.toml.
-              </>
-            )}
-          </>
+          boards.loaded ? (
+            <>
+              <b>Nothing on this Board yet.</b>
+              <br />
+              {scratch ? (
+                <>Its cards are kept in a scratch folder, in {scratch}.</>
+              ) : (
+                <>
+                  Its cards are kept in the folder, in {keptIn}/{file}.toml.
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <b>The folder's Boards aren't read yet.</b>
+              <br />
+              They show here as soon as they are.
+            </>
+          )
         }
       />
     </section>

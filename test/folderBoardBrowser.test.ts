@@ -384,6 +384,30 @@ test("two pages: a change made on an older Board is made again on the newer one,
   assert.equal(await text(".board-title b"), "Energy");
 });
 
+test("Boards that can't be read are not shown as none: it is said, and they are read again", options, async () => {
+  await page.navigate("about:blank");
+  await page.navigate(`${url}?app=figures&down`);
+  await until(`!!document.body.dataset.ready && !!${note("The server is out of reach")}`, "said");
+  // the key shows a Board of no file, which says so, and not that the folder has none
+  await toBoard();
+  assert.match(await text(`${BOARD} .board-empty`), /^The folder's Boards aren't read yet\.\nThey show here/);
+  await ev("window.demo.server.set({ down: false })");
+  await until(`(${tab("Compare damping")})?.ariaSelected === "true"`, "read again by itself, and shown");
+  assert.equal(await ev("window.demo.boards.loaded"), true);
+  assert.equal(await ev(`document.querySelectorAll("${BOARD} [role=tab]").length`), 2, "the empty one is gone");
+  assert.deepEqual(await files(), ["compare-damping", "energy"], "nothing was written");
+
+  // read once, they stay while the server is away
+  await press(note("The server is out of reach"), "Dismiss");
+  await until(`!${note("The server is out of reach")}`, "the note is gone");
+  await ev("window.demo.server.set({ down: true }); window.demo.server.edit('energy', 'name = \"Power\"\\n')");
+  await sleep(300);
+  assert.equal(await ev(`!!${note("The server is out of reach")}`), false, "the app says that itself");
+  assert.equal(await ev(`!!${tab("Energy")}`), true);
+  await ev("window.demo.server.set({ down: false })");
+  await until(`!!${tab("Power")}`, "read again by itself");
+});
+
 test("the server away: changes are kept and sent when it is back; refused: said, and taken back", options, async () => {
   await open("figures");
   await toBoard();
