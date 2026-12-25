@@ -11,7 +11,7 @@ import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { checkGltf, checkObj, checkPly, checkStl, type Gltf } from "./check.ts";
-import { besideName } from "./names.ts";
+import { besideName, unescaped } from "./names.ts";
 import { MeshError, type MeshFile, type MeshPart, meshErrors, meshKind } from "./types.ts";
 
 /** A file as the worker reads it: as MeshFile, its pictures still the bytes of their files, for the page to open. */
@@ -191,14 +191,6 @@ async function gltf(name: string, bytes: Uint8Array<ArrayBuffer>, side: Side): P
   });
   return pieces;
 }
-
-const unescaped = (uri: string) => {
-  try {
-    return decodeURIComponent(uri); // glTF writes "my%20arm.bin"
-  } catch {
-    return uri;
-  }
-};
 
 /** Takes out of a glTF what the stage doesn't draw, so the app isn't asked for its pictures: every map but the colour,
  *  movement and changing shapes. */
