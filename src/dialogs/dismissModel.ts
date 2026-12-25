@@ -32,6 +32,17 @@ export type DismissOptions = {
   under?: boolean;
 };
 
+/** Marks a list that floats out of its field's surface (a portal): a press on it is inside that surface. */
+export const FLOATS_FROM_FIELD = "data-floats-from-field";
+
+/** A press that is no surface's business, wherever in the page it lands: on a list a field floats out (picking from it
+ *  must not close the card it is on: ParamField's variables are portaled to the body so the canvas can't clip them), on
+ *  a toast (it lies over whatever is open, so closing one, or using its key, closes nothing under it: paperboat-ui#473,
+ *  a failed Save's toast, closed, asked the picture editor to discard) or in a window read beside the work (the docs,
+ *  DocsWindow: moving or sizing it leaves what is open). */
+export const passesSurfacesBy = (target: EventTarget | null) =>
+  [`[${FLOATS_FROM_FIELD}]`, ".toasts", "[data-beside]"].some((s) => (target as Element | null)?.closest?.(s));
+
 /** Where a new layer goes: on top, but an `under` one below an `over` window. */
 export function layerAt(open: readonly DismissLayer[], under: boolean): number {
   const over = under ? open.findIndex((l) => l.over) : -1;
@@ -47,12 +58,7 @@ export function layerAt(open: readonly DismissLayer[], under: boolean): number {
 export function dismissOnPress(open: readonly DismissLayer[], target: EventTarget | null): number[] {
   // A press that may start dragging something (a variable from the sheet) onto a surface keeps it open.
   if ((target as Element | null)?.closest?.('[draggable="true"]')) return [];
-  // A press on a list a field floats out of its surface (ParamField's variables, portaled to the body so the
-  // canvas can't clip it) is a press in that field's surface: picking from it must not close the card it is on.
-  if ((target as Element | null)?.closest?.(`[${FLOATS_FROM_FIELD}]`)) return [];
-  // A toast lies over whatever is open and is none of its business: closing one (or using its key) closes nothing
-  // under it (paperboat-ui#473: a failed Save's toast, closed, asked the picture editor to discard).
-  if ((target as Element | null)?.closest?.(".toasts")) return [];
+  if (passesSurfacesBy(target)) return [];
   const closing: number[] = [];
   for (let i = open.length - 1; i >= 0; i--) {
     const layer = open[i];
@@ -63,9 +69,6 @@ export function dismissOnPress(open: readonly DismissLayer[], target: EventTarge
   }
   return closing;
 }
-
-/** Marks a list that floats out of its field's surface (a portal): a press on it is inside that surface. */
-export const FLOATS_FROM_FIELD = "data-floats-from-field";
 
 /** The layer Escape closes: only the topmost, never a dialog under it. Escape in a field whose list is open
  *  (a combobox, `aria-expanded`) is the field's: it closes that list, and the surface stays. */

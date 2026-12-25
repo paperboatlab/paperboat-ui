@@ -19,6 +19,11 @@ const onKeyDown = (event: KeyboardEvent) => {
   layers[i].close("escape");
 };
 
+/** Whether a press landed in a surface open over `under` (a menu, a popover, a dialog that doesn't hold it): for what
+ *  folds on a press elsewhere without being a surface itself (VariableRow). */
+export const pressedOver = (target: EventTarget | null, under: Node) =>
+  layers.some((l) => l.contains(target) && !l.contains(under));
+
 function listen() {
   if (listening) return;
   listening = true;
