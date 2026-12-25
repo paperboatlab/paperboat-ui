@@ -1,7 +1,7 @@
 /* The Board's instrument faces (InstrumentFaces.tsx), on the Instrument frame's black screen (scope.css). Tokens only:
    no hex, no --signal. A host cell with size-large / size-xlarge grows the readouts. */
 
-.instrument.graph svg { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+.instrument.graph .screen svg { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
 .instrument.graph .trace { stroke-width: 1.5; stroke: var(--trace-1); }
 /* A vector's traces: one per component, each its trace colour, dashed past the fourth. */
 .instrument.graph .trace-1 { stroke: var(--trace-2); }

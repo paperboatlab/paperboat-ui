@@ -1,14 +1,14 @@
 // The types of write-server.js (`@paperboatlab/ui/write-server`): server code, Node only, in plain JavaScript.
 /// <reference types="node" />
 
-/** Why a file wasn't saved: `read-only` (the file has no write permission), `no-permission` (the system said no: the
- *  file or its folder, or a read-only disk), `disk-full`, `link` (it lies outside `within`; with `followLink`: a link to
- *  no file, or one changed while saving), `failed` (another of the system's reasons). */
+/** Why a file wasn't saved or read: `read-only` (the file has no write permission), `no-permission` (the system said
+ *  no: the file or its folder, or a read-only disk), `disk-full`, `link` (it lies outside `within`; with `followLink`:
+ *  a link to no file, or one changed while saving), `failed` (another of the system's reasons, or no file at all). */
 export type WriteReason = "read-only" | "no-permission" | "disk-full" | "link" | "failed";
 
 export declare class WriteError extends Error {
   readonly reason: WriteReason;
-  /** The HTTP status a server answers with: 403, 403, 507, 403, 500. */
+  /** The HTTP status a server answers with: 403, 403, 507, 403, 500; 404 for a file to read that isn't there. */
   readonly status: number;
   /** The system's code, when the system said no (`ENOSPC`, `EEXIST`…). */
   readonly code?: string;
@@ -50,3 +50,18 @@ export declare function checkWithin(within: string, at: string): void;
 /** Removes the file or folder at `at` inside `within`, never through a link: a link in its place is taken away itself.
  *  Refused as `checkWithin` refuses; nothing there is nothing to do. */
 export declare function removeWithin(within: string, at: string): void;
+
+export interface ReadOptions {
+  /** Called with where the opened file is, from the folder and with `/`: not the path asked for when a link leads
+   *  there. What it throws refuses the file, and arrives as it is. */
+  check?: (at: string) => void;
+}
+
+/** Opens a file in the folder `within` to read it, and answers its descriptor, which the caller closes: what is read
+ *  from it is the file that was opened, in that folder, whatever changes at its name meanwhile. A link is followed when
+ *  it stays in the folder. Refused (`WriteError`): a file outside it (`link`), one that isn't there (404), and what is
+ *  no file, a pipe or a device, without waiting for it. */
+export declare function openWithin(within: string, file: string, options?: ReadOptions): number;
+
+/** The bytes of a file in the folder `within`, opened as `openWithin` opens it. */
+export declare function readWithin(within: string, file: string, options?: ReadOptions): Buffer;
