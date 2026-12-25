@@ -22,10 +22,11 @@ export function helpPlace(help: ReaderHelp | null | undefined, id: string): Docs
   return page ? (heading ? { page, heading } : { page }) : null;
 }
 
-/** Where an app's docs export is when the app doesn't say: the folder its own server serves. */
-export const DOCS_BASE = "/docs/";
+/** Where an app's docs export is when the app doesn't say: beside its page. So it is the app's own server's `/docs/`,
+ *  also under a shared hub, where the page is at `/h/<hub>/<app>/`. */
+export const DOCS_BASE = "docs/";
 
-/** Where an app's docs export is. A string is its folder's URL (`/docs/`, served by the app's own server); the object
+/** Where an app's docs export is. A string is its folder's URL (`docs/`, served by the app's own server); the object
  *  can also say how its files are read and how a page is addressed (a demo, a test). */
 export type DocsReader =
   | string

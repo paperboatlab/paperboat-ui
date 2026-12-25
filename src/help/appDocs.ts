@@ -6,7 +6,7 @@
 //   export const { HELP, docsAt, toast, failed, f1Key } = appDocs({ app: "articula", version: __DOCS__, ids: INTERFACE, messages: MESSAGES, keep });
 //
 // F1 opens the docs window (reader/DocsWindow.tsx) at the page of the id with the focus, from the app's own docs export
-// (`reader`, its `/docs/` unless it says); `docsWindow` is that window's state, for DocsWindow.
+// (`reader`, `docs/` beside its page unless it says); `docsWindow` is that window's state, for DocsWindow.
 import { keyWords } from "../commands/keys.ts";
 import { docsWindowStore, type DocsReader } from "./docsWindowModel.ts";
 import { helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
@@ -32,7 +32,7 @@ export function appDocs<
   messages: M;
   /** Where F1 stays the app's own (a script's text): helpAtFocus's `keep`. */
   keep?: (el: Element) => boolean;
-  /** Where its docs export is (its own server's copy of its docs hub's site export): `/docs/` unless it says. */
+  /** Where its docs export is (its own server's copy of its docs hub's site export): `docs/` beside its page unless it says. */
   reader?: DocsReader;
 }) {
   type Id = M[number]["id"];

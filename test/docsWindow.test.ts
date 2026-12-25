@@ -40,7 +40,7 @@ test("a page's address in the export: the reader with its bar (?embed), the head
   assert.equal(pageUrl("/docs/", { page: "stations/wiring", heading: "lag" }), "/docs/stations/wiring.html?embed#lag");
   assert.equal(pageUrl("/docs/", { page: "a b/c" }), "/docs/a%20b/c.html?embed");
   assert.equal(docsWindowStore("/docs").url({ page: "index" }), "/docs/index.html?embed", "a base without its /");
-  assert.equal(docsWindowStore().base, "/docs/", "the app's own /docs/ unless it says");
+  assert.equal(docsWindowStore().base, "docs/", "beside the app's page unless it says: under a shared hub too");
 });
 
 test("the reader's message: the page it shows, nothing for any other message", () => {
@@ -210,5 +210,11 @@ test("appDocs: the window, F1 and Help › Docs on the app's own export", async 
   d.openDocs();
   assert.equal(d.docsWindow.get().open, true);
   const usual = appDocs({ app: "simplicial", ids, messages: [] });
-  assert.equal(usual.docsWindow.url({ page: "stations/wiring" }), "/docs/stations/wiring.html?embed");
+  const page = usual.docsWindow.url({ page: "stations/wiring" });
+  assert.equal(page, "docs/stations/wiring.html?embed");
+  // a guest of a shared hub has the app under /h/<hub>/<app>/: its docs are asked of the same app, not of the hub
+  assert.equal(
+    new URL(page, "https://hub.example/h/lab/simplicial/").pathname,
+    "/h/lab/simplicial/docs/stations/wiring.html",
+  );
 });
