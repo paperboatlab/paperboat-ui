@@ -1,8 +1,8 @@
 // The page meshFilesBrowser.test.ts drives: mesh files read by mesh-worker.js, beside the page as in an app.
 // window.read(name, files) reads one from the sample files, or from `files` in their place (text, or base64 after
-// "base64:"; null: the app says no); its answer is short enough to come back over DevTools. window.asked is what the
+// "base64:"; "250 MB": the app refuses it by its size; null: the app says no); its answer is short enough to come back over DevTools. window.asked is what the
 // app was asked for, window.longest how long the page stood still at most, in ms.
-import { MESH_LIMITS, meshFiles, type MeshError } from "../../src/stage/index.ts";
+import { checkMeshSize, MESH_LIMITS, meshFiles, type MeshError } from "../../src/stage/index.ts";
 import { largeStl, meshSamples } from "../fixtures/meshSamples.ts";
 
 type Given = Record<string, string | null>;
@@ -35,6 +35,7 @@ const bytes = (text: string) =>
 const bring = (name: string, askedBy?: string) => {
   window.asked.push(askedBy === undefined ? [name] : [name, askedBy]);
   if (name === "ball.stl") samples[name] ??= largeStl(300);
+  if (given[name] === "250 MB") checkMeshSize(name, 250e6);
   if (name in given) return given[name] === null ? null : bytes(given[name]!);
   return samples[name] ?? null;
 };
