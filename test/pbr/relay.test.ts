@@ -211,6 +211,10 @@ test("of the kept runs only this app's are reached, by query or by body", async 
   assert.equal((await post("write", { spool: "articula" })).status, 403);
   assert.equal((await post("subset", { source: { spool: "articula", run: "a" } })).status, 403);
   assert.equal((await post("export", { source: { spool: "articula", run: "a" } })).status, 403);
+  for (const text of ["{", "\uFEFF{}", "x"]) {
+    const bad = await web.ask("/__paperboat/pbr/subset", { method: "POST", body: text });
+    assert.deepEqual([bad.status, JSON.parse(bad.body).error.code], [422, "invalid"], "a body that is not JSON");
+  }
   assert.equal(asked.length, n, "nothing of them reached the service");
   const big = await web.ask("/__paperboat/pbr/write", { method: "POST", body: "x".repeat(9 << 20) });
   assert.equal(big.status, 413);
