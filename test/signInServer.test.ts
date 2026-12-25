@@ -483,6 +483,7 @@ test("assetsDir override and real unbundled Node ESM import from node_modules/@p
       }),
     );
     fs.copyFileSync("src/sign-in-server.js", path.join(kit, "src/sign-in-server.js"));
+    fs.copyFileSync("src/page-look.js", path.join(kit, "src/page-look.js"));
     fs.writeFileSync(path.join(dist, "fonts/schibsted-grotesk-ABC123.woff2"), Buffer.from("wOF2grotesk"));
     fs.writeFileSync(path.join(dist, "fonts/ibm-plex-mono-500-DEF456.woff2"), Buffer.from("wOF2mono"));
     fs.writeFileSync(

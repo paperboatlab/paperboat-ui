@@ -20,7 +20,7 @@ where to make the common changes. Every source file starts with a comment that s
 ## Subpaths
 
 What an app imports. `package.json`'s `exports` is the source of truth; the source is TypeScript, shipped as is (no
-build step), except the Node-only modules, which are plain JavaScript with a `.d.ts` beside them.
+build step), except the Node-only modules and `qr.js`, which Node runs too: plain JavaScript with a `.d.ts` beside them.
 
 | Import | Source | What |
 | --- | --- | --- |
@@ -59,12 +59,14 @@ build step), except the Node-only modules, which are plain JavaScript with a `.d
 | `/versions` | `src/offers/versions.ts` | No React: `compareVersions` (SemVer's order, a nightly above its betas) and `newerRelease`, for a plain Node test or server as much as a page. |
 | `/app-packages` | `src/packages/appPackages.ts` | No React: `appPackageName`, the owner's names for what a package brings to the apps ("Julix: Julia packages"), for the Launcher's page and the terminal UI. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
+| `/qr` | `src/qr.js` | No React: a text as a QR code, for a page (`qrSvg`) and a terminal (`qrBlocks`, half blocks). |
 | `/guide-pages` | `src/guide-pages.js` | Node only, for an app's build: the pages of its docs folder (title, first sentence, headings), written into the page for Ctrl K's guide rows (`help/guideItems.ts`) |
 | `/docs-site` | `src/docs-site.js` | Node only, for an app's build: its docs folder exported beside its page, for F1's window (`docsSite`), by the one released Malachite named there for every app (`READER`) |
 | `/docs-offline` | `src/docs-offline.js` | Node only, for an app's CI: the check that its docs export reads with no connection (`docsOffline`): nothing loads from another host, and the reader, in Chrome through the app's playwright-core, goes to the pages and headings the app names. |
 | `/export`, `/export/files` | `src/export/docs.ts`, `src/export/files.js` | Builds and writes an app's docs export ([docs/export.md](docs/export.md)). |
 | `/messages-server` | `src/messages-server.js` | A message catalogue's lookups, for a page and a Node server alike. |
 | `/trash-server`, `/write-server`, `/boards-server`, `/app-server`, `/sign-in-server` | `src/trash-server.js`, `src/write-server.js`, `src/boards-server.js`, `src/app-server.js`, `src/sign-in-server.js` | Node only, for the apps' servers: the trash and disk checks; a file saved whole, never over a read-only one, and what a server reads or changes kept in its folder; a folder's Boards on disk (`Boards`: gathered writes, revisions, pinned copies, a watch); the server hello, `reveal`, `writeShots`, `servePage` (a web page at `/page/<path>` for the browser), `hubAt` (the hub a folder is by its own hub.toml: a hub, none, or one that can't be read), `isTrustedHub` (whether the user trusts the open hub, read from Paperboat's list), `ownUserOnly` (a server answers its own user's programs only, by whose each connection is) and `pbrRelay` (its pages' `/__paperboat/pbr/` requests to the pbr service, on the open folder only, paperboatd started when it isn't there) with `withPbrFolder` (the same service on another folder, for one thing the server itself does there, closed after it); and the self-contained Paperboat Launcher developer-code sign-in page (`renderSignInPage`, `renderSignInTemplate`, `renderSignInStatusPage`, `sendSignInPage`, `sendSignInStatusPage`, `signInHeaders`). |
+| `/join-server` | `src/join-server.js` | Node only: the self-contained page a link to a shared hub opens (`sendJoinPage`, `renderJoinPage`, `joinHeaders`, `JOIN_PATH`). One page for every code, which reads the code after the `#` itself and asks its own host. |
 
 ## The base, by folder
 
@@ -91,7 +93,7 @@ modules' names differ only by case or one letter.
 | `transfer/` | Export and import | `Transfer.tsx` / `transferModel.ts` |
 | `hooks/` | Hooks | `useLatest.ts` (a ref to this render's value, for a callback made once) |
 | `widgets/` | A shared widget's public mark | `widgetMeta.ts` (`WidgetMeta`) |
-| `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`; Node only: `trash-server.js`, `write-server.js`, `boards-server.js`, `app-server.js`, `sign-in-server.js`, `guide-pages.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts` |
+| `src/` itself | Subpaths | `index.ts`, `tokens.css`, `ui.css`, `glyphs.ts`, `palette.ts`, `flowfile.ts`, `qr.js`; Node only: `trash-server.js`, `write-server.js`, `boards-server.js`, `app-server.js`, `sign-in-server.js`, `join-server.js`, `guide-pages.js`, `messages-server.js` (the server's and the page's), each with its `.d.ts`; and `page-look.js`, the look and the inlined fonts that the sign-in and join pages share |
 
 ## How the pieces connect
 
@@ -101,6 +103,7 @@ flowchart LR
   kit["src/ components"] --> page
   page -- "loadWebParts" --> parts["toolkits' web parts"]
   server["an app's server"] -- "trash-server, write-server, boards-server, app-server, sign-in-server, messages-server" --> page
+  gateway["the gateway"] -- "join-server" --> page
   app["the app's commands, menus, messages"] -- "export/docs.ts" --> json["docs/export/*.json"] --> site["docs on paperboatlab.org"]
   registry["icon registry"] -- "npm run icons" --> icons["src/icons/iconSet.ts"]
   marks["src/marks/"] -- "npm run marks" --> marksts["src/icons/marks.ts"]
@@ -152,6 +155,7 @@ flowchart LR
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 | How a server saves a file | `src/write-server.js` and `src/write-server.d.ts` together | `test/writeServer.test.ts` |
 | The developer-code sign-in page | `src/sign-in-server.js` and `src/sign-in-server.d.ts` together | `test/signInServer.test.ts` |
+| The page a link to a shared hub opens | `src/join-server.js` and `src/join-server.d.ts` together; what it shares with the sign-in page in `src/page-look.js` | `test/joinServer.test.ts`, and `test/joinPageBrowser.test.ts` against the stand-in gateway of `test/hubStandIn.ts` (`KIT_SHOTS=<dir>` saves screenshots, light and dark) |
 
 ## Tests
 

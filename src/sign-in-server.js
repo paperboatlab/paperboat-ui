@@ -5,10 +5,7 @@
 // - shows only the intended shared hub's escaped display name before sign-in (never paths, files, contents or people);
 // - no <script>, no inline event handlers, and no external network requests (fonts and wordmark SVG are inlined);
 // - strictly presentation: authentication, verification, cookies, rate limits and sessions stay in the server.
-import fs from "node:fs";
-import path from "node:path";
-
-const KIT_SRC = import.meta.dirname;
+import { inlineWordmark, KIT_SRC, pageFonts, THEME_DARK, THEME_LIGHT, varsCss } from "./page-look.js";
 
 /** Default form submission path for developer-code sign-in. */
 export const SIGN_IN_PATH = "/share/sign-in";
@@ -31,45 +28,6 @@ export const SIGN_IN_PLACEHOLDERS = Object.freeze({
 
 const PLACEHOLDER_RE =
   /\{\{PB_(?:TITLE|HUB_NAME|RETURN_TO_FIELD|CODE_ATTRS|CODE_ERROR|NAME_VALUE|NAME_ATTRS|NAME_ERROR)\}\}/g;
-
-// Paperboat Launcher (data-app="paperboat") tokens from src/tokens.css; test/signInServer.test.ts holds every value to tokens.css.
-const THEME_LIGHT = {
-  "--surface-ground": "#dcdcd8",
-  "--surface-panel": "#eaeae6",
-  "--surface-raised": "#f2f2ef",
-  "--surface-well": "#dcdcd7",
-  "--well-shadow": "inset 0 1px 2px rgb(0 0 0 / 0.08)",
-  "--line": "#cfcfca",
-  "--text": "#161616",
-  "--text-muted": "#4f4f4a",
-  "--focus": "#161616",
-  "--accent": "#38383d",
-  "--accent-text": "#38383d",
-  "--tint": "14%",
-  "--danger": "#d92d20",
-  "--danger-text": "#b42318",
-  "--shadow-key": "0 1px 0 rgb(0 0 0 / 0.06)",
-  "--logo": "#0b0b0c",
-};
-
-const THEME_DARK = {
-  "--surface-ground": "#111111",
-  "--surface-panel": "#1a1a1a",
-  "--surface-raised": "#222222",
-  "--surface-well": "#111111",
-  "--well-shadow": "inset 0 1px 2px rgb(0 0 0 / 0.5)",
-  "--line": "#2e2e2e",
-  "--text": "#e3e3de",
-  "--text-muted": "#bdbdb8",
-  "--focus": "#e3e3de",
-  "--accent": "#c9c9ce",
-  "--accent-text": "#c9c9ce",
-  "--tint": "20%",
-  "--danger": "#ff5c4d",
-  "--danger-text": "#ff5c4d",
-  "--shadow-key": "0 1px 0 rgb(0 0 0 / 0.4)",
-  "--logo": "#f4f4f5",
-};
 
 const FIELD_NAME_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: rejects ASCII control bytes in relative paths
@@ -111,54 +69,9 @@ function resolveMaxLength(n) {
   return n;
 }
 
-// Per-process cache of inlined fonts and wordmark SVG by absolute file path so repeated requests avoid disk I/O.
-const assetCache = new Map();
-
-function readCached(file, read) {
-  const cached = assetCache.get(file);
-  if (cached !== undefined) return cached;
-  const value = read(file);
-  assetCache.set(file, value);
-  return value;
-}
-
-function findFile(dirs, subdir, pattern) {
-  for (const base of dirs) {
-    if (!base) continue;
-    const dir = path.join(base, subdir);
-    try {
-      const name = fs.readdirSync(dir).find((entry) => pattern.test(entry));
-      if (name) return path.join(dir, name);
-    } catch {
-      /* folder missing (unbuilt app or stripped assets): try fallback */
-    }
-  }
-  return null;
-}
-
-function fontFace(dirs, family, weight, pattern) {
-  const file = findFile(dirs, "fonts", pattern);
-  if (!file) return "";
-  const url = readCached(file, (f) => `data:font/woff2;base64,${fs.readFileSync(f).toString("base64")}`);
-  return `@font-face{font-family:"${family}";font-weight:${weight};src:url(${url}) format("woff2")}`;
-}
-
-function inlineWordmark(dirs) {
-  const file = findFile(dirs, path.join("marks", "paperboat"), /^horizontal\.svg$/);
-  if (!file) return '<span class="pb-logo-fallback">paperboat</span>';
-  return readCached(file, (f) => fs.readFileSync(f, "utf8").trim());
-}
-
-const varsCss = (tokens) =>
-  Object.entries(tokens)
-    .map(([k, v]) => `${k}:${v}`)
-    .join(";");
-
 function buildStyles(assetsDir) {
   const dirs = assetsDir ? [assetsDir, KIT_SRC] : [KIT_SRC];
-  const fonts =
-    fontFace(dirs, "Schibsted Grotesk", "400 900", /^schibsted-grotesk(?:-[\w-]+)?\.woff2$/) +
-    fontFace(dirs, "IBM Plex Mono", "500", /^ibm-plex-mono-500(?:-[\w-]+)?\.woff2$/);
+  const fonts = pageFonts(dirs);
   const lightVars = varsCss(THEME_LIGHT);
   const darkVars = varsCss(THEME_DARK);
   return `${fonts}

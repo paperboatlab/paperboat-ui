@@ -78,6 +78,14 @@
       "types": "./src/sign-in-server.d.ts",
       "default": "./src/sign-in-server.js"
     },
+    "./join-server": {
+      "types": "./src/join-server.d.ts",
+      "default": "./src/join-server.js"
+    },
+    "./qr": {
+      "types": "./src/qr.d.ts",
+      "default": "./src/qr.js"
+    },
     "./preview": {
       "types": "./src/preview/index.ts",
       "default": "./src/preview/index.ts"
@@ -247,6 +255,7 @@
     "codemirror-helix": "^0.6.1",
     "d3-force": "^3.0.1",
     "katex": "^0.19.1",
+    "qrcode-generator": "^2.0.4",
     "smol-toml": "^1.9.1",
     "three": "^0.187.0",
     "uplot": "^1.6.32"
@@ -266,6 +275,7 @@
     "@xyflow/react": "^12.12.1",
     "esbuild": "^0.25.0",
     "jsdom": "^31.0.1",
+    "jsqr": "^1.4.0",
     "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
