@@ -384,11 +384,12 @@ const readBody = async (req) => {
  *  reached (none without it). `folder`: the open folder, or a function answering it (none: every route answers 404);
  *  `write`: whether it may be written (an example may not). `person`: in a shared hub, the name of the guest a request
  *  is from, when the server's own sign-in check says it came through the share gateway, else undefined: an edit's mark
- *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. Call it first in the
- *  server's request handler: it answers true when the request is its own. */
+ *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. `letIn`: whether the
+ *  server has itself let in this request, which names another host than its own (a page on another computer). Call it
+ *  first in the server's request handler: it answers true when the request is its own. */
 export function pbrRelay(
   server,
-  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, env = process.env },
+  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, letIn, env = process.env },
 ) {
   const sock = socket ?? path.join(runtimeDir(env), "pbr.sock");
   const current = () => ({
@@ -460,7 +461,7 @@ export function pbrRelay(
   }
 
   async function relay(req, res, url) {
-    if (!isOwnHost(req)) return sent(res, 421, "refused", "misdirected request");
+    if (!isOwnHost(req) && letIn?.(req) !== true) return sent(res, 421, "refused", "misdirected request");
     const route = url.pathname.slice(PBR_ROUTE.length);
     if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(route)) return sent(res, 404, "missing", "no such route");
     if (route === "roots" || route.startsWith("roots/")) return sent(res, 403, "refused", "the folder is the server's");
