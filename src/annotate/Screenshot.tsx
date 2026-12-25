@@ -496,7 +496,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       setTrouble({ refused, why: (e as Error).message, options, other });
       return null;
     } finally {
-      source?.stop();
+      await source?.stop();
       setCapturing(false);
     }
   }, []);

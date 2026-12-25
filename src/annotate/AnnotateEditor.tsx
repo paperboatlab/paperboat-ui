@@ -296,12 +296,14 @@ export function AnnotateEditor({
     if (picked.some((i) => i >= marks.length)) setPicked(picked.filter((i) => i < marks.length));
   }, [picked, marks.length]);
 
-  useEffect(() => {
+  // measured before the first paint: the picture is never shown, and clicked, at another size first
+  useLayoutEffect(() => {
     const el = stage.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() =>
-      setRoom([Math.max(200, el.clientWidth - 32), Math.max(150, el.clientHeight - 32)]),
-    );
+    if (!el) return;
+    const fit = () => setRoom([Math.max(200, el.clientWidth - 32), Math.max(150, el.clientHeight - 32)]);
+    if (el.clientWidth) fit(); // no layout (jsdom): the room it starts with
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
