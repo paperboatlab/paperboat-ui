@@ -59,6 +59,8 @@ test("Escape in a floating card's field sets nothing; Enter and a press outside 
     await open();
     await into("k", "k");
     assert.ok(await c.until(`!!document.querySelector(".param-hints")`), "the variables");
+    const { first, last } = await c.opening(".param-hints");
+    assert.deepEqual(first.box, last.box, "the list opens where it stands");
     await press("Escape");
     assert.ok(await c.ev(`!document.querySelector(".param-hints") && !!document.querySelector(".block-float")`));
     await press("Escape");

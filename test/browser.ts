@@ -118,6 +118,8 @@ export type Chromium = {
   resize: (width: number, height: number, deviceScaleFactor?: number) => Promise<void>;
   /** Waits until no CSS transition or animation runs on the page (a panel's slide, a fade), at most `ms`. */
   settle: (ms?: number) => Promise<void>;
+  /** Plays an element's opening animation again: its box and opacity in the first frame, and once it is over. */
+  opening: (selector: string) => Promise<Record<"first" | "last", { box: number[]; opacity: number }>>;
   /** The middle of the element an expression finds, once a pointer reaches it there: its box the same for three frames,
    *  on top and not hidden. A canvas draws a block first at zoom 1 and hidden, and only then where it belongs. */
   middle: (element: string, ms?: number) => Promise<[number, number]>;
@@ -283,6 +285,17 @@ function connect(dir: string, sock: WebSocket, close: () => Promise<void>): Chro
       assert.ok(at, `stands still where a pointer reaches it: ${element}`);
       return at;
     },
+    opening: (selector) =>
+      ev(`(() => {
+        const e = document.querySelector(${JSON.stringify(selector)});
+        const look = () => { const r = e.getBoundingClientRect(); return { box: [r.x, r.y, r.width, r.height], opacity: +getComputedStyle(e).opacity }; };
+        e.style.animation = "none"; look(); e.style.animation = "";
+        const [plays] = e.getAnimations();
+        plays.pause(); plays.currentTime = 0;
+        const first = look();
+        plays.finish();
+        return { first, last: look() };
+      })()`),
     async click(x, y) {
       for (const type of ["mousePressed", "mouseReleased"])
         await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, pointerType: "mouse" });

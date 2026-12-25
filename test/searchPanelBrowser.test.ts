@@ -62,6 +62,23 @@ test("nothing moves while typing: the panel, the list and the line of help keep 
   }
 });
 
+test(
+  "it fades in where it stands: at a point and on a line not a px beside it, in the middle only from above",
+  options,
+  async () => {
+    for (const query of ["?quick", "?quick&low", "?insert", "?insert&low"]) {
+      await open(query);
+      const { first, last } = await page.opening(".search-box");
+      assert.deepEqual(first.box, last.box, query);
+      assert.deepEqual([first.opacity, last.opacity], [0, 1], query);
+    }
+    await open();
+    const { first, last } = await page.opening(".search-box");
+    const middle = ({ box: [x, , w] }: typeof first) => x + w / 2;
+    assert.ok(Math.abs(middle(first) - middle(last)) < 0.01, `from ${middle(first)} to ${middle(last)}`);
+  },
+);
+
 test("the list, the highlighted row and its line of help are told, and moving only moves", options, async () => {
   await open();
   const roles = await page.ev(`[
