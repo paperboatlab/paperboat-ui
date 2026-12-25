@@ -1,0 +1,70 @@
+// The page resultsNoteBrowser.test.ts drives: plots as a note holds them. A run of two signals, one named as its id,
+// opened in x–y with that one alone (#two, its wheel taking Ctrl); a run of one signal in x–y (#one); and two Plot2Ds,
+// one with its wheel taking Ctrl, as a CSV's plot in a note. window.views counts what each Plot2D told of its view.
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "../../src/tokens.css";
+import "../../src/ui.css";
+import { memoryStore } from "../../src/pbr/write.ts";
+import { Plot2D } from "../../src/plot/Plot2D.tsx";
+import { ResultsPlot } from "../../src/plot/ResultsPlot.tsx";
+import { readResults, type Results } from "../../src/results/resultsRead.ts";
+import { ResultsWriter } from "../../src/results/resultsWrite.ts";
+
+const page = window as unknown as { ready: boolean; views: Record<string, number> };
+page.views = { ctrl: 0, any: 0 };
+
+async function run(signals: [id: string, name: string][]): Promise<Results> {
+  const w = new ResultsWriter({
+    store: memoryStore(),
+    manifest: {
+      created: new Date("2026-12-09T14:42:09Z"),
+      title: "Pendulum",
+      results: {
+        guaranteed: true,
+        run: { status: "finished", start: 0, stop: 1 },
+        table: [{ id: "main", kind: "fixed", dt: 0.01 }],
+        signal: signals.map(([id, name]) => ({ id, table: "main", name, unit: "rad", path: id })),
+        view: [{ name: "Phase", mode: "xy", signals: ["theta"] }],
+      },
+    },
+  });
+  const main = await w.table("main", ["t", ...signals.map(([id]) => id)]);
+  for (let k = 0; k <= 100; k++) await main.row([k / 100, ...signals.map((_, i) => Math.sin(k / 10 + i))]);
+  return readResults(await new Response((await w.finish()).zip()).blob());
+}
+
+const THETA: [string, string] = ["theta", "theta"];
+const box = { height: 260, display: "grid", marginBottom: 12 };
+
+function Page() {
+  const [runs, setRuns] = useState<Results[] | null>(null);
+  useEffect(() => {
+    void Promise.all([run([THETA, ["w", "Speed"]]), run([THETA])]).then((r) => {
+      setRuns(r);
+      page.ready = true;
+    });
+  }, []);
+  if (!runs) return null;
+  return (
+    <div style={{ width: 640 }}>
+      <div id="two" style={{ ...box, height: 320 }}>
+        <ResultsPlot results={[runs[0]!]} wheel="ctrl" />
+      </div>
+      <div id="one" style={box}>
+        <ResultsPlot results={[runs[1]!]} />
+      </div>
+      {(["ctrl", "any"] as const).map((id) => (
+        <div key={id} id={id} style={box}>
+          <Plot2D
+            series={[{ x: [0, 1, 2], y: [0, 1, 0], label: "y" }]}
+            wheel={id === "ctrl" ? "ctrl" : undefined}
+            onViewChange={() => page.views[id]!++}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Page />);

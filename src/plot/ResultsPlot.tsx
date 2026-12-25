@@ -375,6 +375,8 @@ export function ResultsPlot({
     () => (mode === "xy" ? xyPairs(drawn).map((p) => ({ ...p, data: xyData(p.x, p.y) })) : null),
     [mode, drawn, liveVersion], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // x–y draws a trace against its file's first: with one signal shown there is no pair, and a sentence says so
+  const unpaired = !screen && !!xy && !xy.length;
   const [fftSpan, setFftSpan] = useState<Range | null>(null);
   const fft = useMemo(() => {
     if (mode !== "fft" || !span) return null;
@@ -604,7 +606,7 @@ export function ResultsPlot({
   ]);
   useLayoutEffect(() => {
     const el = host.current;
-    if (!el || !drawn.length || !span) return;
+    if (!el || !drawn.length || unpaired || !span) return;
     const ink = inks();
     const font = `${screen ? 11 : 10}px ${ink.font}`;
     // A screen's grid is dotted, as an oscilloscope's graticule.
@@ -1033,7 +1035,7 @@ export function ResultsPlot({
   };
   const visible = (): Range | null => (mode === "time" ? (scaleRange("x") ?? span) : null);
   const figure = (): SvgFigure | null => {
-    if (!drawn.length || !span) return null;
+    if (!drawn.length || unpaired || !span) return null;
     const y: Record<string, Range> = {};
     for (const a of axes) {
       // In lanes a scale's range spans every lane: only a zoom the user made is a lane's own.
@@ -1142,6 +1144,7 @@ export function ResultsPlot({
           onCursors={toggleCursors}
           tool={tool}
           onTool={setTool}
+          wheel={wheel}
           atHome={atHome}
           onHome={home}
           layout={layout}
@@ -1187,9 +1190,16 @@ export function ResultsPlot({
           onPointerLeave={pointer.onPointerLeave}
           onDoubleClick={pointer.onDoubleClick}
         />
-        {(loading || failed || !drawn.length) && (
+        {(loading || failed || !drawn.length || unpaired) && (
           <output className={`pb-results-note${failed ? " failed" : ""}`}>
-            {failed ?? (loading ? "Reading…" : "No signal shown: pick one in Signals")}
+            {failed ??
+              (loading
+                ? "Reading…"
+                : !drawn.length
+                  ? "No signal shown: pick one in Signals"
+                  : (main?.signals.length ?? 0) > 1
+                    ? "x–y takes two signals: pick another in Signals"
+                    : "x–y takes two signals")}
           </output>
         )}
         {cursors && mode === "time" && drawn.length > 0 && (

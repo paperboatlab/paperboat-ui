@@ -56,6 +56,7 @@ export function Plot2D({
   title,
   className,
   interactive = true,
+  wheel = "always",
   viewLimits,
   onViewChange,
 }: Plot2DProps) {
@@ -493,6 +494,7 @@ export function Plot2D({
     plot,
     host,
     interactive,
+    wheel,
     axes,
     hasY2,
     view: viewRef,
@@ -680,6 +682,7 @@ export function Plot2D({
       ) : null}
       {interactive && (
         <Plot2DFoot
+          wheel={wheel}
           tool={tool}
           onPan={() => setTool("pan")}
           onZoom={() => setTool((t) => (t === "zoom" ? "pan" : "zoom"))}

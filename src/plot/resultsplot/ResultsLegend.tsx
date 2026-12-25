@@ -60,7 +60,7 @@ export function ResultsLegend({
               {s.name ?? s.id}
             </button>
             <span className="u">
-              {s.name ? `${s.id} · ` : ""}
+              {s.name && s.name !== s.id ? `${s.id} · ` : ""}
               {choices.length > 1 ? (
                 <MenuKey
                   plain

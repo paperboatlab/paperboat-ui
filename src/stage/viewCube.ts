@@ -41,6 +41,8 @@ export type ViewCubeOptions = {
   up?: UpAxis;
   /** Where Home leads, for a cube that takes another's place; absent, where the camera is now. */
   home?: Home;
+  /** The colour behind it (default the theme's --scene-bg): on a dark one its letters are drawn lighter. */
+  ground?: THREE.ColorRepresentation;
 };
 
 /**
@@ -89,19 +91,43 @@ export function viewCube(
   });
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(cube.geometry), edgeMat);
 
+  // The axes' blue and green are deep for letters this small: over a dark ground they are drawn lighter.
+  const ground = new THREE.Color(options?.ground ?? token("--scene-bg", "#e3e3df"));
+  const dark = 0.2126 * ground.r + 0.7152 * ground.g + 0.0722 * ground.b < 0.18;
   const label = (text: string, color: string): THREE.Sprite => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 64;
     const g = canvas.getContext("2d")!;
-    g.fillStyle = color;
-    g.font = `600 30px ${token("--font-mono", "ui-monospace, monospace")}`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(text, 32, 34);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
+    const face = `600 44px ${token("--font-mono", "ui-monospace, monospace")}`;
+    // The letter is a mask over one colour. Drawn in its colour, a smaller copy of the texture would mix the canvas's
+    // clear pixels, which are black, into it, and a dim letter is the result.
+    const write = () => {
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "#fff";
+      g.font = face;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 32, 34);
+    };
+    write();
+    const mask = new THREE.CanvasTexture(canvas);
+    // A page's first view can come before its mono font has: the letter is written again once it is in. The browser's
+    // own `fonts.check` can't be asked first: it says yes while the font is still loading.
+    void document.fonts.load(face, text).then(() => {
+      write();
+      mask.needsUpdate = true;
+    });
+    const ink = new THREE.Color(color);
+    if (dark) ink.lerp(new THREE.Color("#ffffff"), 0.25);
     const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: idleAlpha, depthTest: false }),
+      new THREE.SpriteMaterial({
+        color: ink,
+        alphaMap: mask,
+        transparent: true,
+        opacity: idleAlpha,
+        depthTest: false,
+      }),
     );
     sprite.scale.set(0.28, 0.28, 1);
     return sprite;
@@ -364,7 +390,7 @@ export function viewCube(
       headGeom.dispose();
       for (const { mat, sprite } of axes) {
         mat.dispose();
-        sprite.material.map?.dispose();
+        sprite.material.alphaMap?.dispose();
         sprite.material.dispose();
       }
       mark.geometry.dispose();

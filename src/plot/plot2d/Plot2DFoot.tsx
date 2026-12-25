@@ -9,6 +9,7 @@ import type { AxisSpans, HoverReadout } from "./types.ts";
 export type CursorSample = { label: string; color: string; yA: number | null; yB: number | null; y2?: boolean };
 
 export type Plot2DFootProps = {
+  wheel: "always" | "ctrl";
   tool: "pan" | "zoom";
   /** The pan tool. */
   onPan: () => void;
@@ -105,7 +106,7 @@ export function Plot2DFoot(p: Plot2DFootProps) {
         )}
       </div>
       <div className="pb-plot2d-help" role="note">
-        drag pan · wheel zoom · ctrl+drag box · click pin · dblclick home
+        drag pan · {p.wheel === "ctrl" ? "ctrl+wheel" : "wheel"} zoom · ctrl+drag box · click pin · dblclick home
       </div>
     </div>
   );
