@@ -21,7 +21,7 @@ export * from "./wireSnap.tsx";
 export * from "./portLayout.tsx";
 export { usePortsMeasured } from "./portsMeasured.ts";
 export * from "./faces.ts";
-export { CardSign, CompactBlock, Glyph, captionMatrix, captionValue } from "./Compact.tsx";
+export { CardSign, CompactBlock, Glyph, captionMatrix, captionValue, plateCaption } from "./Compact.tsx";
 export { BlockIcon } from "./BlockIcon.tsx";
 export { BlockCard } from "./BlockCard.tsx";
 export { ParamRow } from "./ParamRow.tsx";
