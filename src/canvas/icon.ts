@@ -1,3 +1,4 @@
+import { fitText } from "./fit.ts";
 import type { IconDef, Prim } from "./types.ts";
 
 /**
@@ -125,6 +126,15 @@ export function iconNodes(
   const sy = (h - 2 * PAD) / 100;
   const X = (x: number) => r(PAD + x * sx);
   const Y = (y: number) => r(PAD + y * sy);
+  // The px a text centred at x, y may take: a box it stands in (a keycap), else the plate, clear of its ports' dots.
+  const roomAt = (x: number, y: number) => {
+    const boxes = icon.g.flatMap((p) =>
+      p.t === "rect" && p.x < x && x < p.x + p.w && p.y < y && y < p.y + p.h
+        ? [2 * Math.min(x - p.x, p.x + p.w - x) * sx - 6]
+        : [],
+    );
+    return Math.min(2 * Math.min(X(x), w - X(x)) - 14, ...boxes);
+  };
   return icon.g
     .filter((p) => !p.when || (p.when === "on") === on)
     .map((p): SvgNode => {
@@ -177,7 +187,8 @@ export function iconNodes(
             attrs: { ...body, d: `M${at(p.a0)}A${r(rx * sx)},${r(ry * sy)} 0 ${sweep > 180 ? 1 : 0} 0 ${at(p.a1)}` },
           };
         }
-        case "text":
+        case "text": {
+          const fit = fitText(fill(p.s), roomAt(p.x, p.y), p.size ?? 12, p.font === "mono" ? "mono" : "sans");
           return {
             tag: "text",
             attrs: {
@@ -188,10 +199,11 @@ export function iconNodes(
               "text-anchor": "middle",
               "dominant-baseline": "central",
               "font-family": FONT[p.font ?? "sans"],
-              "font-size": p.size ?? 12,
+              "font-size": fit.size,
             },
-            text: fill(p.s),
+            text: fit.text,
           };
+        }
       }
     });
 }

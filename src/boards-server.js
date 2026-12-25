@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { BoardInvalid, boardFile, isBoardFile, TomlError } from "./board/boardFile.js";
 import { under } from "./trash-server.js";
-import { checkWithin, checkWritable, removeWithin, writeWhole } from "./write-server.js";
+import { checkWithin, checkWritable, readWithin, removeWithin, WriteError, writeWhole } from "./write-server.js";
 
 /** How long a write waits for the rest of a burst of changes. */
 const GATHER_MS = 150;
@@ -150,8 +150,7 @@ export class Boards {
     for (const file of names.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
       try {
         if (!isBoardFile(file)) throw new BoardInvalid("the file's name can't be a Board's");
-        const board =
-          this.pending.get(file) ?? this.files.parseBoard(fs.readFileSync(path.join(this.dir, file + EXT), "utf8"));
+        const board = this.pending.get(file) ?? this.files.parseBoard(this.text(path.join(this.dir, file + EXT)));
         out.boards.push({ file, board, rev: this.revOf(board) });
       } catch (e) {
         out.bad.push({ file, error: this.tells(why(e)) });
@@ -171,11 +170,17 @@ export class Boards {
     }
   }
 
-  /** A file's text. In a shared hub what a link leads to outside the folder reads as no file. */
+  /** A file's text. In a shared hub it is read beneath the folder, as it is written: what a link leads to outside it
+   *  reads as no file. */
   text(p) {
-    if (this.closed && !this.fileInside(p))
-      throw Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
-    return fs.readFileSync(p, "utf8");
+    if (!this.closed || !this.within) return fs.readFileSync(p, "utf8");
+    const none = () => Object.assign(new Error(`${p}: not a file of the folder`), { code: "ENOENT" });
+    if (!this.fileInside(p)) throw none();
+    try {
+      return readWithin(this.within, p).toString("utf8");
+    } catch (e) {
+      throw e instanceof WriteError && (e.reason === "link" || e.status === 404) ? none() : e;
+    }
   }
 
   /** One Board, as the server holds it (what is waiting to be written goes first). */

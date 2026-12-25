@@ -91,3 +91,36 @@
 .board-switch > .board-layer { grid-area: 1 / 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; transition: opacity var(--glide), transform var(--glide); }
 .board-switch > .board-layer-board, .board-switch[data-board] > .board-layer-work { opacity: 0; transform: scale(0.985); pointer-events: none; }
 .board-switch[data-board] > .board-layer-board { opacity: 1; transform: none; pointer-events: auto; }
+
+/* a folder's Board in place of the app's work (FolderBoard.tsx; julix#224 stage 5, moved from Julix's app.css) */
+.board-view { flex: 1; min-height: 0; }
+.board-view:focus { outline: none; }
+.board-head { gap: 8px; }
+/* the Boards' tabs, in a span that takes a drop on them */
+.board-tabs-drop { display: flex; flex: 0 1 auto; min-width: 0; align-self: stretch; }
+.board-tabs-drop > .tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; height: auto; align-self: stretch; padding: 0; border-bottom: 0; }
+.board-head .tabs button { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.board-head > .tools { flex: none; }
+.board-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); }
+.board-title b { color: var(--text); }
+.board-head .board-name { height: 26px; min-width: 0; width: 240px; padding: 0 8px; font: var(--size-sm) var(--font-sans); }
+/* a Board is one page: its tabs are the folder's Boards, so Arrange offers none of its own */
+.board-view .board-arrange [role="group"][aria-label="Tabs"] { display: none; }
+/* its head's keys (its ⋯, its tabs) at least 32 px for a finger, as a card's are (Board's `touch`) */
+.board-view .board-head .key, .board-view .board-head .tabs button { min-width: 32px; min-height: 32px; }
+
+/* where its file is, when that isn't in the folder; a Board that can't be written; a file that isn't a Board */
+.board-where, .board-unsaved, .board-bad li { display: flex; align-items: flex-start; gap: 6px; margin: 8px 12px 0; font-size: var(--size-2xs); color: var(--text-muted); overflow-wrap: anywhere; }
+:is(.board-where, .board-unsaved, .board-bad) .pb-icon { flex: none; margin-top: 1px; }
+.board-where code { font: var(--size-3xs) var(--font-mono); color: var(--text); }
+.board-bad { margin: 0; padding: 0; list-style: none; }
+.board-bad li, .board-unsaved { color: var(--text); }
+
+/* a pinned card: its key, and the run it keeps in its caption (PinnedRun) */
+.board-view .key.board-pin.on { color: var(--accent-text); border-color: var(--accent); }
+.board-pinned { display: inline-flex; align-items: center; gap: 3px; color: var(--text); }
+
+/* the strip above the Board during a drag: let go over it to cancel */
+.board-cancel { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 34px; margin: 10px 12px 0; border: 1.5px dashed var(--line-strong); border-radius: var(--radius-md); font-size: var(--size-2xs); color: var(--text-muted); }
+.board-cancel.over { border-color: var(--text); color: var(--text); background: var(--surface-sunken); }
+.board-cancel kbd { font: var(--size-3xs) var(--font-mono); }
