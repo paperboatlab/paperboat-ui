@@ -322,3 +322,37 @@ test("a block's own ports from a catalogue: drawn in order with no wire on them,
     ],
   );
 });
+
+// as Simplicial saves a flow with a subsystem linked from a .pss: the group alone, and the wires to its port blocks
+const LINKED: FlowFileGraph = {
+  nodes: [
+    { id: "reference", type: "step", pos: [0, 0] },
+    { id: "plant", type: "motor", pos: [480, 0] },
+  ],
+  edges: [
+    { from: ["reference", "y"], to: ["controller/setpoint", "u"] },
+    { from: ["plant", "speed"], to: ["controller/speed", "u"] },
+    { from: ["controller/voltage", "y"], to: ["plant", "u"] },
+  ],
+  groups: [
+    {
+      id: "controller",
+      kind: "subsystem",
+      label: "Speed controller",
+      nodes: [],
+      pos: [240, 0],
+      source: { path: "speed-controller.pss" },
+    },
+  ],
+};
+
+test("a subsystem linked from a .pss is one block at its place, with its wires", () => {
+  const l = previewLayout(LINKED);
+  const sub = l.plates.find((p) => p.id === "controller")!;
+  assert.deepEqual(
+    [sub.label, sub.group, sub.x, sub.y, sub.ins, sub.outs],
+    ["Speed controller", "subsystem", 240, 0, ["setpoint", "speed"], ["voltage"]],
+  );
+  assert.equal(l.wires.length, 3);
+  assert.equal(flowPreviewSvg(LINKED).match(/class="fp-svg-wire/g)?.length, 3);
+});

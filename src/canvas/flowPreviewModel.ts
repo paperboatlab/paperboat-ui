@@ -59,32 +59,50 @@ function within(g: FlowFileGraph, top: FlowFileGroup): { groups: Set<string>; bl
   return { groups, blocks: new Set((g.groups ?? []).filter((x) => groups.has(x.id)).flatMap((x) => x.nodes)) };
 }
 
+/** `g` with each subsystem or story linked from a `.pss` as one block of its own, its wires on it: the flow keeps none
+ *  of its blocks, only the wires that reach them, a port each. */
+function withLinked(g: FlowFileGraph): FlowFileGraph {
+  const linked = (g.groups ?? []).filter((x) => x.source && x.kind !== "visual" && !x.nodes.length);
+  if (!linked.length) return g;
+  const end = ([id, port]: [string, string]): [string, string] => {
+    const x = linked.find((y) => id.startsWith(`${y.id}/`));
+    return x ? [x.id, id.slice(x.id.length + 1)] : [id, port];
+  };
+  return {
+    ...g,
+    nodes: [...g.nodes, ...linked.map((x) => ({ id: x.id, type: x.kind, pos: x.pos }))],
+    edges: g.edges.map((e) => ({ ...e, from: end(e.from), to: end(e.to) })),
+    groups: g.groups?.map((x) => (linked.includes(x) ? { ...x, nodes: [x.id] } : x)),
+  };
+}
+
 /** What the preview draws for the flow, or for its part `scope`: plates at the flow's own places, with each block's
  *  own ports first when `ports` knows them. */
 export function previewLayout(g: FlowFileGraph, scope?: FlowFileGroup, ports?: PreviewPorts): PreviewLayout {
-  const inn = scope ? within(g, scope) : null,
+  const flow = withLinked(g);
+  const inn = scope ? within(flow, scope) : null,
     isIn = (id: string) => !inn || inn.blocks.has(id);
-  const groups = (g.groups ?? []).filter((x) => x.id !== scope?.id && (!inn || inn.groups.has(x.id)));
+  const groups = (flow.groups ?? []).filter((x) => x.id !== scope?.id && (!inn || inn.groups.has(x.id)));
   // a subsystem or story is one block; nested ones fold into the outermost shown
   const folded = new Map<string, FlowFileGroup>();
   const level = (x: FlowFileGroup) => {
     let n = 0;
-    for (let p = x.parent; p && n < 64; n++) p = (g.groups ?? []).find((y) => y.id === p)?.parent;
+    for (let p = x.parent; p && n < 64; n++) p = (flow.groups ?? []).find((y) => y.id === p)?.parent;
     return n;
   };
   for (const x of groups.filter((y) => y.kind !== "visual").sort((a, b) => level(b) - level(a))) {
-    for (const id of within(g, x).blocks) folded.set(id, x);
+    for (const id of within(flow, x).blocks) folded.set(id, x);
   }
   const at = (id: string) => folded.get(id)?.id ?? id;
   const name = (id: string) => {
-    const x = (g.groups ?? []).find((y) => y.kind !== "visual" && y.id !== scope?.id && y.nodes.includes(id));
+    const x = (flow.groups ?? []).find((y) => y.kind !== "visual" && y.id !== scope?.id && y.nodes.includes(id));
     return x?.label ?? id;
   };
   const placed = (n: { pos?: [number, number] }, i: number): [number, number] =>
     n.pos ?? [(i % 6) * 160, Math.floor(i / 6) * 120]; // a starter graph may leave pos out
   const plates: PreviewPlate[] = [],
     seen = new Set<string>();
-  g.nodes.forEach((n, i) => {
+  flow.nodes.forEach((n, i) => {
     if (!isIn(n.id)) return;
     const x = folded.get(n.id),
       [px, py] = placed(n, i);
@@ -123,7 +141,7 @@ export function previewLayout(g: FlowFileGraph, scope?: FlowFileGroup, ports?: P
   };
   const wires: PreviewWire[] = [],
     stubs: PreviewStub[] = [];
-  for (const e of g.edges) {
+  for (const e of flow.edges) {
     const a = isIn(e.from[0]),
       b = isIn(e.to[0]);
     const from: [string, string] = [at(e.from[0]), e.from[1]],
@@ -145,7 +163,7 @@ export function previewLayout(g: FlowFileGraph, scope?: FlowFileGroup, ports?: P
     .map((x) => ({
       id: x.id,
       label: x.label ?? x.id,
-      plates: [...new Set([...within(g, x).blocks].filter(isIn).map(at))].filter((id) => by.has(id)),
+      plates: [...new Set([...within(flow, x).blocks].filter(isIn).map(at))].filter((id) => by.has(id)),
     }))
     .filter((f) => f.plates.length);
   return { plates, wires, stubs, frames };
