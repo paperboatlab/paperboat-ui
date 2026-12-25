@@ -384,6 +384,42 @@ test("export, import, compare and difference, a kept run's find, and a client wi
   fake.close();
 });
 
+test("kept runs: counted by group, saved into the folder where nothing is, and removed", async () => {
+  const fake = await service((a) => {
+    if (a.path === "write") return { body: '{"id":"w1","path":"5f1d/a.pbr","root":"spool:articula"}' };
+    if (a.path === "runs") return { body: '{"removed":["5f1d/a.pbr"]}' };
+    return { status: 409, body: '{"error":{"code":"exists","message":"runs/a.pbr is there already"}}' };
+  });
+  const client = pbrClient({ base: fake.base });
+  const runs = client.spool("articula");
+  const manifest = { origin: { app: "articula" } };
+  await client.write({ kind: "results", manifest, name: "a", spool: "articula", keep: 20, group: "Tank.Level" });
+  await assert.rejects(
+    client.subset({
+      app: "articula",
+      source: { spool: "articula", run: "5f1d/a.pbr" },
+      to: { path: "runs/a.pbr", over: false },
+      drop_parameters: ["variable"],
+    }),
+    (e: PbrServiceError) => e.reason === "exists" && e.status === 409 && e.message === "runs/a.pbr is there already",
+  );
+  assert.deepEqual(await runs.removeRuns({ path: "5f1d/a.pbr" }), ["5f1d/a.pbr"]);
+  await runs.removeRuns({ group: "" });
+  assert.deepEqual(
+    fake.asked.map((a) => `${a.method} ${a.path} ${new URLSearchParams(a.query)}`),
+    [
+      "POST write ",
+      "POST subset ",
+      "DELETE runs root=spool%3Aarticula&path=5f1d%2Fa.pbr",
+      "DELETE runs root=spool%3Aarticula&group=",
+    ],
+  );
+  assert.equal(JSON.parse(fake.asked[0]!.body.toString()).group, "Tank.Level");
+  assert.deepEqual(JSON.parse(fake.asked[1]!.body.toString()).to, { path: "runs/a.pbr", over: false });
+  assert.equal(fake.asked[2]!.headers["paperboat-pbr"], "0");
+  fake.close();
+});
+
 test("events: each of the service's names, told with what it says, until closed", () => {
   const listeners: Record<string, (e: { data: string }) => void> = {};
   let url = "";
