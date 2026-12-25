@@ -4,7 +4,7 @@
 // shortcuts page is built here from the app's command registry, so it can't drift from the menus.
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { describe, type Command } from "../commands/commands.ts";
-import { matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
+import { matches, openTopic, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
 
 const DROP = "script, style, iframe, object, embed, link, meta, form, input, button, textarea, select, base";
@@ -100,14 +100,7 @@ export function HelpWindow({
       if (!live) return;
       const list = [...got, ...(commands.length && matches(shortcuts, query) ? [shortcuts] : [])];
       setItems(list);
-      setChosen((prev) => {
-        if (prev && list.some((i) => i.id === prev)) return prev;
-        const q = query.trim();
-        return (
-          (list.find((i) => i.title === q) ?? list.find((i) => i.title.toLowerCase() === q.toLowerCase()) ?? list[0])
-            ?.id ?? null
-        );
-      });
+      setChosen((prev) => openTopic(list, query, prev));
     });
     return () => {
       live = false;
