@@ -6,10 +6,10 @@ import "../../src/tokens.css";
 import "../../src/ui.css";
 import "../../src/canvas/canvas.css";
 import { BlockCard } from "../../src/canvas/BlockCard.tsx";
-import { Glyph } from "../../src/canvas/Compact.tsx";
+import { CardSign } from "../../src/canvas/Compact.tsx";
 import { ParamRow } from "../../src/canvas/ParamRow.tsx";
 import { usePortLayout } from "../../src/canvas/portLayout.tsx";
-import type { ParamDef } from "../../src/canvas/types.ts";
+import type { IconDef, ParamDef } from "../../src/canvas/types.ts";
 
 const ports = (names: string) =>
   names
@@ -18,7 +18,13 @@ const ports = (names: string) =>
     .map((id) => ({ id, type: "signal" }));
 const typed = (id: string, value: string, type: "matrix" | "text" = "text"): ParamDef => ({ id, type, default: value });
 const list = (id: string, ...options: string[]): ParamDef => ({ id, type: "enum", default: options[0], options });
-type Card = { sign?: string; in: string; out: string; params?: ParamDef[]; bound?: Record<string, string> };
+type Card = {
+  sign?: string | IconDef;
+  in: string;
+  out: string;
+  params?: ParamDef[];
+  bound?: Record<string, string>;
+};
 const cards: Record<string, Card> = {
   FFT: { sign: "FFT", in: "u", out: "magnitude peak_hz", params: [list("window", "none", "hann")] },
   Split: { sign: "a,b", in: "text delimiter", out: "parts count" },
@@ -53,10 +59,22 @@ const cards: Record<string, Card> = {
       name: "1 2",
     },
   },
+  // a drawing is as faint as a sign of letters
+  "Signal → Step": {
+    sign: {
+      g: [
+        { t: "ellipse", x: 10, y: 40, w: 20, h: 25 },
+        { t: "rect", x: 70, y: 40, w: 20, h: 25, fill: "ink" },
+      ],
+    },
+    in: "signal",
+    out: "next",
+  },
   "A long list": { in: "u", out: "y", params: [list("choice", "a choice whose name goes on and on and on")] },
 };
 function Face({ data }: { data: { name: string } }) {
   const card = cards[data.name];
+  const view = typeof card.sign === "string" ? { glyph: card.sign } : { icon: card.sign };
   const layout = usePortLayout({
     id: data.name,
     def: { inputs: ports(card.in), outputs: ports(card.out) },
@@ -67,7 +85,14 @@ function Face({ data }: { data: { name: string } }) {
     <BlockCard
       name={data.name}
       kind="function"
-      glyph={card.sign && <Glyph name={card.sign} />}
+      glyph={
+        card.sign && (
+          <CardSign
+            def={{ type: data.name, label: data.name, kind: "function", inputs: [], outputs: [], params: [], view }}
+            params={{}}
+          />
+        )
+      }
       ports={layout}
       params={card.params?.map((def) => (
         <ParamRow

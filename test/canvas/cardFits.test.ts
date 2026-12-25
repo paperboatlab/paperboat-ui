@@ -5,12 +5,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium } from "../browser.ts";
 
-type Seen = { id: string; under: string[]; cut: string[]; card: number; dots: number[]; fields: Field[] };
+type Seen = {
+  id: string;
+  under: string[];
+  cut: string[];
+  card: number;
+  dots: number[];
+  faint: string;
+  tall: number;
+  fields: Field[];
+};
 type Field = { name: string; gap: number; end: number; whole: boolean; cut: string };
 const LOOK = `[...document.querySelectorAll(".block")].map((b) => {
   const box = (e) => e.getBoundingClientRect(), c = box(b);
   const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return box(r); };
-  const sign = b.querySelector(".port-rows > .glyph text");
+  const sign = b.querySelector(".port-rows > .glyph text, .port-rows > .card-drawing svg");
   const meet = (x, y) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
   return {
     id: b.closest(".react-flow__node").dataset.id,
@@ -24,6 +33,8 @@ const LOOK = `[...document.querySelectorAll(".block")].map((b) => {
         whole: well.scrollWidth <= well.clientWidth, cut: getComputedStyle(well).textOverflow,
       };
     }),
+    faint: getComputedStyle(b.querySelector(".port-rows > :is(.glyph, .card-drawing)") ?? b).opacity,
+    tall: Math.round(b.querySelector(".card-drawing svg")?.getBoundingClientRect().height ?? 0),
     dots: [...new Set([...b.querySelectorAll(".react-flow__handle")].map((h) => box(h)).map((h) => Math.round(Math.min(Math.abs(h.left + h.width / 2 - c.left), Math.abs(h.left + h.width / 2 - c.right)))))],
   };
 })`;
@@ -35,7 +46,7 @@ test("a card's list shows the picked choice whole, and its sign stands clear of 
   const chrome = await openChromium("card-fits", { width: 860, height: 700 });
   try {
     await chrome.navigate(await chrome.bundle("test/canvas/cardFits.page.tsx"));
-    assert.ok(await chrome.until(`document.querySelectorAll(".block").length === 8`));
+    assert.ok(await chrome.until(`document.querySelectorAll(".block").length === 9`));
     await chrome.ev(`document.fonts.ready.then(() => 0)`);
     const seen = await chrome.ev<Seen[]>(LOOK);
     const of = (id: string) => seen.find((s) => s.id === id)!;
@@ -46,6 +57,12 @@ test("a card's list shows the picked choice whole, and its sign stands clear of 
       if (s.id !== "A long list") assert.deepEqual(s.cut, [], `${s.id}: choices cut`);
     }
     assert.equal(of("Delay").card, 176, "a card with room keeps its width");
+    assert.deepEqual(
+      [of("Signal → Step").faint, of("Delay").faint],
+      ["0.3", "0.3"],
+      "a drawing is as faint as letters",
+    );
+    assert.equal(of("Signal → Step").tall, 38);
     const fields = of("LQR").fields;
     assert.deepEqual(
       fields.map((f) => f.name),
