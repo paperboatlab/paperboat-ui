@@ -425,6 +425,24 @@ test("a line moved aside lands on no other name's, also not on one that moves af
   twoWires(routes, ["n1-n0", "n2-n0"], [[540, 330]], 16 + 5);
 });
 
+test("a line moved aside closes no ring with its own element's lines", () => {
+  const down = both("p", 46, 56, "bottom");
+  const circuit = lookup({
+    n0: { at: [32, 482], ...down },
+    n1: { at: [692, 150], ...both("p", 96, 26, "right") },
+    n2: { at: [692, 32], ...down },
+    n3: { at: [32, 32], ...down },
+  });
+  const routes = routeCanvasWires(circuit, [
+    { ...between("n0", "n1"), sourceName: "R[1]" },
+    { ...between("n2", "n0"), targetName: "R[2]" },
+    { ...between("n0", "n3"), sourceName: "R[2]" },
+  ]);
+  // the two wires of R[2] part once
+  const dots = ["n2-n0", "n0-n3"].flatMap((id) => routes.get(id)!.branches ?? []);
+  assert.equal(new Set(dots.map(String)).size, 1, JSON.stringify(dots));
+});
+
 test("wherever a part stands beside a bus, its members read as so many lines", () => {
   for (const members of [4, 8]) {
     let seed = 7;

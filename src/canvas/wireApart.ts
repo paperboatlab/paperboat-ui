@@ -209,6 +209,24 @@ function turns(points: readonly Point[], k: 0 | 1, to: ReadonlyMap<number, numbe
   return false;
 }
 
+/** How far the runs from `a` to `b` and from `c` to `d` lie on each other: nothing unless they are on one line. */
+function together(a: Point, b: Point, c: Point, d: Point) {
+  const k = a[1] === b[1] ? 0 : 1;
+  if (c[1 - k] !== a[1 - k] || d[1 - k] !== a[1 - k]) return 0;
+  return Math.min(Math.max(a[k], b[k]), Math.max(c[k], d[k])) - Math.max(Math.min(a[k], b[k]), Math.min(c[k], d[k]));
+}
+
+/** Does `now`, moved from `was`, come to lie on one of `others` with a run that it didn't have there? */
+function onto(now: readonly Point[], was: readonly Point[], others: readonly Wire[]) {
+  return now.some((b, i) => {
+    if (i === 0) return false;
+    const a = now[i - 1];
+    const length = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+    if (was.some((d, j) => j > 0 && together(a, b, was[j - 1], d) >= length)) return false;
+    return others.some((o) => o.points.some((d, j) => j > 0 && together(a, b, o.points[j - 1], d) > 0));
+  });
+}
+
 /** Does `now` leave both its ports the way `was` does, far enough to be seen? */
 function leaves(was: readonly Point[], now: readonly Point[]) {
   for (const end of [0, 1]) {
@@ -358,15 +376,24 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
         for (const [w, lines] of runs) {
           const wire = group[w];
           if (wire.fixed || turns(wire.points, k, lines)) return null;
-          // off a port where names leave a pixel or two apart, each steps off further along: no two steps lie together
-          const column = (end: 0 | 1, lane: number, to: number) => {
-            const sorted = fan.get(wire.handles[end]);
-            if (!sorted) return stub;
-            const rank = sorted.indexOf(lane);
-            return stub + NEAR * (to < lane ? rank : sorted.length - 1 - rank);
+          const node = group.filter((other, i) => other.net === wire.net && !runs.has(i));
+          /** The wire with its runs moved, the steps off its ports `out` px from them: null if it can't lie so. */
+          const stepped = (out: number) => {
+            // off a port where names leave a pixel or two apart, each steps off further along: no two steps lie together
+            const column = (end: 0 | 1, lane: number, to: number) => {
+              const sorted = fan.get(wire.handles[end]);
+              if (!sorted) return out;
+              const rank = sorted.indexOf(lane);
+              return stub + NEAR * (to < lane ? rank : sorted.length - 1 - rank);
+            };
+            const points = moved(wire.points, k, (i) => lines.get(i), column);
+            if (!points || points.length < 2 || !leaves(wire.points, points)) return null;
+            // nor onto its own node's lines, which would close a ring
+            return node.length && onto(points, wire.points, node) ? null : points;
           };
-          const points = moved(wire.points, k, (i) => lines.get(i), column);
-          if (!points || points.length < 2 || !leaves(wire.points, points)) return null;
+          // sooner off the port where the usual step doesn't do
+          const points = stepped(stub) ?? stepped(stub / 2);
+          if (!points) return null;
           // only a part between the old line and the new one can come to be run under
           const hit = moves.some(([s, to]) => under.between(k, s.at, to, s.lo, s.hi)) ? under(points) : [];
           if (hit.length) {
