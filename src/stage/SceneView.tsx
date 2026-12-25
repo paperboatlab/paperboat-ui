@@ -10,6 +10,7 @@ import { applyEntity, createObject, dispose, lookOf, type Token } from "./scene/
 import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
+import { menuOnClick } from "./scene/menuClick.ts";
 import { entityAt, listenForClicks, pickDotMesh, pickDotScale, plotPointAt } from "./scene/picking.ts";
 import { buildPlotObject, disposePlotObject, makeDiscTexture } from "./scene/plotLayers.ts";
 import type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick, World } from "./scene/types.ts";
@@ -22,9 +23,11 @@ export type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlot
  * rebuild in place (a theme switch, a new background) keeps the camera where the user left it.
  *
  * Its parts are in `scene/`: `types.ts` (the types its props take and give), `entities.ts` (an entity as a three.js
- * object), `fileMeshes.ts` (the mesh files entities name), `plotLayers.ts` and `labels.ts` (plot layers and text labels), `camera.ts` (the camera and its controls, what
- * they report, and how they are kept across a rebuild) and `picking.ts` (what a click picks, and the pick dot). This
- * file builds the scene and fills it, in one effect a part, and holds what the parts share.
+ * object), `fileMeshes.ts` (the mesh files entities name), `plotLayers.ts` and `labels.ts` (plot layers and text
+ * labels), `camera.ts` (the camera and its controls, what they report, and how they are kept across a rebuild),
+ * `picking.ts` (what a click picks, and the pick dot) and `menuClick.ts` (a right click, which asks for a menu, and a
+ * right drag, which doesn't). This file builds the scene and fills it, in one effect a part, and holds what the parts
+ * share.
  *
  * Without WebGL (no GPU, a VM, remote desktop, a blocklisted driver), and while its context is lost, it says so in
  * place of the picture, on the scene's own `background`: the rest of the page goes on, and an app needs no guard of its
@@ -210,6 +213,7 @@ export function SceneView({
         onPlotPickRef.current?.(hit ? { point: [hit.point.x, hit.point.y, hit.point.z], layerId: hit.layerId } : null);
       },
     );
+    const stopMenus = menuOnClick(renderer.domElement);
 
     const draw = () => {
       if (!shownRef.current) return; // its panel content is off: nothing is drawn
@@ -236,6 +240,7 @@ export function SceneView({
       rig.current = null;
       controls.removeEventListener("change", emitCamera);
       stopClicks();
+      stopMenus();
       renderer.setAnimationLoop(null);
       resize.disconnect();
       cube?.dispose();
