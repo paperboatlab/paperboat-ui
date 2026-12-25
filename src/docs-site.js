@@ -8,8 +8,8 @@ import os from "node:os";
 import path from "node:path";
 
 export const READER = {
-  version: "0.17.0",
-  sha256: "0897a247ee1a73533aa962e774ff34c2f73930bdc457971b069cb45672be6126",
+  version: "0.18.0",
+  sha256: "c83060cac4a70b66b6f92e3e5f56ef4bb00e4bb341bdc1043456c3b8cf1d59c9",
 };
 
 /** A download that isn't the pinned file: it stops the build wherever it runs. */
