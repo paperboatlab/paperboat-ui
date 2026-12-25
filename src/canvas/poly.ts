@@ -1,8 +1,9 @@
 // Coefficients as a polynomial, for a block's caption or icon text (`{den:poly}`): "1 2 1" in s is
 // "s² + 2s + 1". Highest power first, as a transfer function's num and den are written.
+import { readNumber } from "../values/format.ts";
+
 const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const sup = (n: number) => (n === 1 ? "" : String(n).replace(/\d/g, (d) => SUP[+d]));
-const num = (v: number) => String(+v.toFixed(4));
 
 /** `text` (numbers split by spaces or commas) as a polynomial in `x`; the text itself when it isn't numbers. */
 export function polynomial(text: string, x = "s"): string {
@@ -16,8 +17,8 @@ export function polynomial(text: string, x = "s"): string {
     const power = cs.length - 1 - i;
     if (c === 0) return;
     const mag = Math.abs(c);
-    const coeff = power > 0 && mag === 1 ? "" : num(mag);
-    const term = power === 0 ? num(mag) : `${coeff}${x}${sup(power)}`;
+    const coeff = power > 0 && mag === 1 ? "" : readNumber(mag);
+    const term = power === 0 ? readNumber(mag) : `${coeff}${x}${sup(power)}`;
     terms.push(terms.length ? `${c < 0 ? "−" : "+"} ${term}` : `${c < 0 ? "−" : ""}${term}`);
   });
   return terms.length ? terms.join(" ") : "0";

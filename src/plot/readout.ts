@@ -2,15 +2,13 @@
 // latest value as a host sends it (Simplicial: run.cpp matrix_text / points_text); and the Graph's caption.
 // Pure, so tests and apps agree.
 import type { ScopeChannel } from "./scope/types.ts";
-import { minus } from "../values/format.ts";
+import { minus, readNumber } from "../values/format.ts";
 
 /** How many values a Display lists, by card size, before it shows only the first ones and an ellipsis (#24, #349). */
 export const SHOWN = 6;
 const SHOWN_BY_SIZE: Record<string, number> = { compact: SHOWN, normal: SHOWN, large: 16, xlarge: 32 };
 /** How much of a matrix's corner a card shows as a grid; smaller cards show the one-line preview. */
 export const GRID_BY_SIZE: Record<string, number> = { large: 4, xlarge: 8 };
-
-const number = (v: number) => String(+v.toFixed(4));
 
 export interface Grid {
   /** The corner the engine sent, row by row. */
@@ -27,6 +25,8 @@ export interface Readout {
   type?: string;
   /** The values, cut to a preview so a huge matrix or list never floods the card. */
   values: string;
+  /** A single number in full, where `values` has it rounded. */
+  exact?: string;
   /** A matrix's corner, for a card big enough to show it as a grid. */
   grid?: Grid;
 }
@@ -52,12 +52,15 @@ function gridOf(text: string): Grid {
  */
 export function readout(latest: unknown, vector?: string, size = "compact"): Readout {
   const shown = SHOWN_BY_SIZE[size] ?? SHOWN;
-  if (typeof latest === "number") return { type: "scalar", values: number(latest) };
+  if (typeof latest === "number") {
+    const values = readNumber(latest);
+    return { type: "scalar", values, ...(values !== String(latest) && { exact: String(latest) }) };
+  }
   if (Array.isArray(latest)) {
     const nums = latest.filter((v): v is number => typeof v === "number");
     // A labelled vector's parts are one per value: keep the labels of the values shown.
     const labels = vector?.split(", ");
-    const parts = labels?.length === nums.length ? labels : nums.map(number);
+    const parts = labels?.length === nums.length ? labels : nums.map(readNumber);
     const values = nums.length > shown ? `${parts.slice(0, shown).join(", ")}, …` : parts.join(", ");
     return { dims: String(nums.length), type: "vector", values };
   }

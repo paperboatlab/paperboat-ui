@@ -229,7 +229,7 @@ export {
   type SearchRow,
   type SearchStep,
 } from "./commands/searchEngine.ts";
-export { formatBytes, formatNumber, minus, MINUS } from "./values/format.ts";
+export { formatBytes, formatNumber, minus, MINUS, readNumber } from "./values/format.ts";
 export { rank } from "./commands/rank.ts";
 export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from "./settings/toml.ts";
 export { readStored, writeStored } from "./settings/storage.ts";

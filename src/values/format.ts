@@ -18,6 +18,10 @@ export function formatNumber(v: number, digits = 4): string {
   return minus(String(Number(v.toPrecision(digits))));
 }
 
+/** A number read off a block or an instrument: to four decimals, one under 1 to four significant digits, so a small one
+ *  isn't "0" (0.00001234 is "0.00001234", 1.5e-9 "1.5e-9"). */
+export const readNumber = (v: number) => String(+(Math.abs(v) < 1 ? v.toPrecision(4) : v.toFixed(4)));
+
 const step = (x: number) => String(x < 10 ? Number(x.toFixed(1)) : Math.round(x));
 
 /** A byte size in decimal SI steps (1 kB is 1000 B), one decimal under ten: "512 B", "1.5 kB", "310 MB", "1.2 GB";
