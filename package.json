@@ -209,6 +209,10 @@
     "./diff": {
       "types": "./src/diff/index.ts",
       "default": "./src/diff/index.ts"
+    },
+    "./modelica": {
+      "types": "./src/modelica/index.ts",
+      "default": "./src/modelica/index.ts"
     }
   },
   "publishConfig": {
