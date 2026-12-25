@@ -1,6 +1,6 @@
 // What a canvas works out about its wires without drawing them: their routes round the parts, worked out again only when
-// something they depend on changed, the dots where wires part, how many meet at each port, the wires the pointer is on,
-// and where a branch or a moved end starts. CanvasWires.tsx is the hook over it, WireEdge.tsx the wire.
+// something they depend on changed, the wires the pointer is on, and where a branch or a moved end starts.
+// CanvasWires.tsx is the hook over it, WireEdge.tsx the wire.
 
 import type { Edge, ReactFlowState } from "@xyflow/react";
 import type { Anchor } from "./wireSnap.tsx";
@@ -158,22 +158,6 @@ export function routeCache(
     },
   };
   return cache;
-}
-
-/** How many wires meet at each port of each part (CompactBlock's `wires`: three or more draw a junction dot). */
-export function wiresPerPort(edges: readonly WireEnds[]): Map<string, Record<string, number>> {
-  const out = new Map<string, Record<string, number>>();
-  for (const w of edges)
-    for (const [node, handle] of [
-      [w.source, w.sourceHandle],
-      [w.target, w.targetHandle],
-    ] as const) {
-      if (!handle) continue;
-      const c = out.get(node) ?? {};
-      c[handle] = (c[handle] ?? 0) + 1;
-      out.set(node, c);
-    }
-  return out;
 }
 
 /** The wires of what the pointer is on: a port's, the wire itself, a part's. null: on none of these. */
