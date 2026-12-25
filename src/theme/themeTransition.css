@@ -3,6 +3,8 @@
   animation-duration: var(--theme-fade, 300ms);                       /* --glide */
   animation-timing-function: cubic-bezier(.65, 0, .25, 1);   /* --ease */
 }
+/* presses go to what is under the fade; Chromium hits nothing there all the same (themeTransition.ts) */
+::view-transition { pointer-events: none; }
 /* without View Transitions: every colour glides instead */
 html.pb-theme-changing, html.pb-theme-changing * {
   transition: background-color var(--glide), color var(--glide), border-color var(--glide), outline-color var(--glide),
