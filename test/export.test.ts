@@ -22,6 +22,7 @@ import {
   settingsExport,
 } from "../src/export/docs.ts";
 import { F1_DOES, HELP_DOCS, helpAtFocus, helpCommand, helpUrl, helpIdAt } from "../src/help/helpModel.ts";
+import { docsWindowStore } from "../src/help/docsWindowModel.ts";
 import { runDocsExport, staleExport, writeExport } from "../src/export/files.js";
 import { KIT_MESSAGES, fillMessage, messageToast, type MessageSpec } from "../src/feedback/catalogue.ts";
 import { copiedToast, failedToast } from "../src/feedback/toastModel.ts";
@@ -433,10 +434,6 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   assert.equal(helpIdAt(document.getElementById("inpanel")), "julix.panel.figure");
   assert.equal(helpIdAt(document.getElementById("indialog")), "julix.dialog.trash");
   assert.ok(host.querySelector('[data-help="julix.dialog.rename"][role="dialog"]'));
-  assert.equal(
-    helpIdAt(document.getElementById("text"), (el) => !!el.closest(".cm-editor")),
-    null,
-  );
   assert.equal(helpIdAt(document.body), null);
   assert.ok(host.querySelector('.search-box[data-help="julix.dialog.search"]'));
   // the rails take theirs as a prop (a wrapper would break the window's grid, which finds them as its children);
@@ -444,17 +441,15 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
   assert.ok(host.querySelector('nav.rail[data-help="malachite.panel.rail"]'));
   assert.ok(host.querySelector('nav.page-rail[data-help="simplicial.panel.pages"]'));
   assert.ok(host.querySelector('.console-window[data-help="julix.dialog.console"]'));
-  // F1: the focused panel's page, opened in the browser; in a place that keeps F1, the app's Help
-  const opened: string[] = [];
+  // F1: the docs window at the focused panel's page; in a place that keeps F1, the app's Help
   let helped = 0;
-  window.open = ((u: string) => {
-    opened.push(u);
-    return null;
-  }) as typeof window.open;
   Object.assign(globalThis, { window: dom.window });
-  const docs = { app: "julix", version: "next" };
+  const docs = docsWindowStore({
+    base: "/docs/",
+    load: async () => ({ schema: "malachite-reader-help/1", help: { "julix.panel.figure": "figures" } }),
+  });
   (document.getElementById("inpanel") as HTMLElement).focus();
-  helpAtFocus(docs, () => helped++);
+  await helpAtFocus(docs, () => helped++);
   (document.getElementById("text") as HTMLElement).tabIndex = 0;
   (document.getElementById("text") as HTMLElement).focus();
   helpAtFocus(
@@ -462,7 +457,7 @@ test("Dialog and Panel carry their help id; F1's target is the nearest around th
     () => helped++,
     (el) => !!el.closest(".cm-editor"),
   );
-  assert.deepEqual([opened, helped], [["https://paperboatlab.org/docs/julix/next/help/julix.panel.figure.html"], 1]);
+  assert.deepEqual([docs.get().at, docs.get().go, helped], [{ page: "figures" }, 1, 1]);
   // a Dialog given its own help id after a render without one (and back): its hooks stay in order
   const one = (help?: string) =>
     h(HelpScope, { id: "julix.dialog.trash" }, h(Dialog, { title: "Trash", help, onClose: none }));

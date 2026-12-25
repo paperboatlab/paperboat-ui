@@ -114,6 +114,54 @@
 }
 .pb-reader-page { container: pb-reader-page / inline-size; }
 
-/* F1's docs panel (DocsPanel, paperboat-ui#301): the reader's page in a frame filling the body, the foot under it */
-.pb-docs-panel .panel-body { display: flex; flex-direction: column; overflow: hidden; }
+/* the reader in the docs window (WindowReader): one bar, which the window is moved by; the page has the whole width,
+   and the contents and On this page are folded away, not even a slim bar, until their keys lay them over it */
+.pb-reader-window > .bar { cursor: move; touch-action: none; user-select: none; }
+.pb-reader-window > .bar :is(button, input) { cursor: pointer; }
+.pb-reader-move { display: flex; align-items: center; gap: var(--space-2); min-width: 0; border-radius: var(--radius-sm); }
+.pb-reader-move:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pb-reader-window .pb-reader-row { padding-left: var(--gutter); }
+.pb-reader-window .panel.side.hidden { width: 0 !important; border: 0; }
+.pb-reader-window .panel.side.hidden:not(.overlay) { display: none; }
+.pb-reader-window .panel-slim { display: none; }  /* hidden, it would still reach past the window's edge */
+/* scroll bars: a thin thumb on what is behind it, not the browser's light track (inherited: search's list too) */
+html:has(.pb-reader-window) { scrollbar-color: var(--line-strong) transparent; }
+html:has(.pb-reader-window) * { scrollbar-width: thin; }
+
+/* The docs window (DocsWindow, paperboat-ui#380): the reader's pages in a frame, in a window that floats over the app as
+   the Console's does: moved by its head, sized by its edges; closed it is only hidden, so it comes back as it was */
+.pb-docs-window {
+  position: fixed; z-index: var(--z-docs); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-2);
+}
+.pb-docs-window:focus { outline: none; }
+.pb-docs-window.raised { z-index: var(--z-docs-raised); }  /* F1 on a dialog's part: over that dialog */
+.pb-docs-window.closed { visibility: hidden; pointer-events: none; }
+.pb-docs-head {
+  flex: none; padding: 8px 12px 8px var(--panel-pad); border-bottom: 1px solid var(--line);
+  cursor: move; touch-action: none; user-select: none;
+}
+.pb-docs-head .dialog-head h2 { font-size: var(--size-md); }
+.pb-docs-window.narrow .pb-docs-head { cursor: default; touch-action: auto; }
 .pb-docs-frame { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: var(--surface-panel); }
+.pb-docs-window.dragging .pb-docs-frame { pointer-events: none; }  /* the pointer stays with what it drags */
+.pb-docs-wait {
+  flex: 1; display: grid; place-content: center; justify-items: center; padding: var(--panel-pad); text-align: center;
+  font-size: var(--size-sm); color: var(--text-muted);
+}
+.pb-docs-edge { position: absolute; margin: 0; padding: 0; border: 0; background: none; touch-action: none; }
+.pb-docs-edge.n, .pb-docs-edge.s { left: 12px; right: 12px; height: 4px; cursor: ns-resize; }
+.pb-docs-edge.e, .pb-docs-edge.w { top: 12px; bottom: 12px; width: 4px; cursor: ew-resize; }
+.pb-docs-edge.n, .pb-docs-edge.ne, .pb-docs-edge.nw { top: 0; }
+.pb-docs-edge.s, .pb-docs-edge.se, .pb-docs-edge.sw { bottom: 0; }
+.pb-docs-edge.w, .pb-docs-edge.nw, .pb-docs-edge.sw { left: 0; }
+.pb-docs-edge.e, .pb-docs-edge.ne, .pb-docs-edge.se { right: 0; }
+.pb-docs-edge.ne, .pb-docs-edge.nw, .pb-docs-edge.se, .pb-docs-edge.sw { width: 12px; height: 12px; }
+.pb-docs-edge.ne, .pb-docs-edge.sw { cursor: nesw-resize; }
+.pb-docs-edge.nw, .pb-docs-edge.se { cursor: nwse-resize; }
+/* the corner that can be seen and reached by Tab: two short lines in it */
+.pb-docs-edge.se::after {
+  content: ""; position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px;
+  border-right: 1.5px solid var(--line-strong); border-bottom: 1.5px solid var(--line-strong);
+}

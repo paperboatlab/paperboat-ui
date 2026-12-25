@@ -87,6 +87,7 @@ const NO_RING: Record<string, string> = {
   ".pb-editor .cm-editor.cm-focused": "the editor shows its caret",
   ".pb-plot2d-plot": "the plot round it takes the focus",
   ".dialog": "a window, not a control",
+  ".pb-docs-window": "a window, not a control",
   ".panel.side.hidden.overlay > .panel-inner": "a panel, not a control",
   "[data-pb-held]": "a main view, not a control",
   ".pb-reader-body": "the page, not a control",

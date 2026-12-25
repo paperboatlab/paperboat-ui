@@ -16,6 +16,9 @@ const open: HTMLElement[] = [];
 /** True while a Dialog is open: the app's shortcuts run nothing then. */
 export const dialogOpen = (): boolean => open.length > 0;
 
+/** How many are open, one over another. */
+export const dialogCount = (): number => open.length;
+
 /** The topmost open dialog's scrim. */
 export const topModal = (): HTMLElement | undefined => open[open.length - 1];
 

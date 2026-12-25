@@ -68,7 +68,6 @@ test("appDocs: the ids by name, the docs' version, toasts with Learn more, a ser
   assert.equal(d.HELP.files, "demo.panel.files");
   assert.equal(d.HELP.rename, "demo.dialog.rename");
   assert.deepEqual(d.docsAt(), { app: "demo", version: "next" });
-  assert.equal(d.home(), `${DOCS}next/`);
   d.setVersion("1.2.0");
   assert.equal(d.docsUrl("demo.panel.files"), `${DOCS}1.2.0/help/demo.panel.files.html`);
   assert.deepEqual(d.toast("demo.msg.saved", { name: "a.md", place: "notes" }), {

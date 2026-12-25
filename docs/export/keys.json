@@ -107,7 +107,7 @@
       "mac": "F1",
       "command": "help",
       "label": "Help…",
-      "does": "On a panel or dialog: its page in the Interface reference. Elsewhere: Help",
+      "does": "The app's docs at the page of the panel or dialog with the focus; elsewhere, shows or hides them",
       "menu": "View",
       "where": "window",
       "from": "kit"
