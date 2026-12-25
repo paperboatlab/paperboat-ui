@@ -1,7 +1,8 @@
 // The editor theme collection (ui-example.html "Editor colours"): Fleet (the default) and Paperboat, each
-// following the app's light and dark. A user adds their own as a base plus the colours it changes. themeExtension turns a palette into CodeMirror's chrome (drawn to the rebrand: the completion's
-// chosen row is tinted, never a bar beside it; an error is a red wavy line, a warning a dotted ink one) and
-// its syntax highlighting.
+// following the app's light and dark. A user adds their own as a base plus the colours it changes. themeExtension turns
+// a palette into CodeMirror's chrome (drawn to the rebrand: the completion's chosen row is tinted, never a bar beside
+// it; an error is a red wavy line, a warning a dotted ink one, each with a shape beside its line) and its syntax
+// highlighting.
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -99,7 +100,26 @@ function buildTheme(p: EditorPalette): Extension {
         textDecoration: `underline dotted ${p.foreground}`,
         textUnderlineOffset: "3px",
       },
-      ".cm-lint-marker-error": { content: "none" },
+      // the marks beside the lines: a square for a note, a triangle for a warning, a dot for a mistake, centred on the
+      // line's first row (a wrapped line's element is several rows tall)
+      ".cm-gutter-lint .cm-gutterElement": {
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "start",
+        padding: "0",
+      },
+      ".cm-lint-marker": { content: "normal", width: "8px", height: "8px", marginTop: "calc((1lh - 8px) / 2)" },
+      ".cm-lint-marker-info, .cm-lint-marker-hint": {
+        content: "normal",
+        backgroundColor: p.gutterText,
+        borderRadius: "1px",
+      },
+      ".cm-lint-marker-warning": {
+        content: "normal",
+        backgroundColor: p.foreground,
+        clipPath: "polygon(50% 0, 100% 100%, 0 100%)",
+      },
+      ".cm-lint-marker-error": { content: "normal", backgroundColor: "var(--danger)", borderRadius: "50%" },
       // in the editor's flow, not CodeMirror's sticky layer (z-index 300): an editor as tall as its text (a notebook
       // cell) would pin its panels over the page. Relative and z-index 1: above the scroller, for Helix's `:` help
       "&.cm-editor .cm-panels": {

@@ -46,6 +46,7 @@ import { completionOf } from "./completion.ts";
 import type { Language, Session } from "./language.ts";
 import { paletteOf, themeExtension } from "./themes/index.ts";
 import { readOnlyKeys } from "./readOnly.ts";
+import { spokenMarks } from "./spokenMarks.ts";
 import { keymapMode, saveKey, type EditorSettings } from "./settings.ts";
 import type { DocStates } from "./history.ts";
 
@@ -98,6 +99,7 @@ const lintOf = (language: Language, session?: Session): Extension =>
   language.lint
     ? [
         lintGutter(),
+        spokenMarks,
         linter(
           async (view): Promise<Diagnostic[]> => {
             try {
