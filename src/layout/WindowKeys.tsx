@@ -26,6 +26,9 @@ export interface WindowControls {
   /** `run` when "Close hub" is chosen in the Launcher's Hubs window over this one: the app's own Close hub, which asks
    *  about unsaved work. A window on a hub of this computer only. Returns stop. */
   onCloseHub?(run: () => void): () => void;
+  /** The names of the page's files with unsaved work (none: nothing would be lost) and how to save them all, for the
+   *  Launcher's question as the window closes; not in a Launcher older than it. Pages use `useUnsavedFiles`. */
+  unsaved?(files: string[], save?: () => Promise<unknown>): void;
   /** A remote hub's window only: the Launcher's folder chooser, right after a click; nothing comes back. */
   openFolder?(): void;
 }
