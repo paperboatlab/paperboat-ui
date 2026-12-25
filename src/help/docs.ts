@@ -1,10 +1,10 @@
-// The org's docs in Help: every docs site (paperboatlab.github.io) publishes a help.json, its
+// The org's docs in Help: every docs site on paperboatlab.org publishes a help.json, its
 // pages split by section, and the root's sites.json lists them. An app picks the sites it wants
 // (Simplicial: the engine and the toolkits; another app: its own and the engine's) and Help
 // searches them with the app's own topics. docs/site/helpjson.py in paperboat writes the files.
-import type { HelpItem, HelpPage, HelpProvider } from "./helpModel.ts";
+import { DOCS_OFFLINE, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 
-export const DOCS_URL = "https://paperboatlab.github.io/";
+export const DOCS_URL = "https://paperboatlab.org/";
 
 /** `block`: a block's page; Help leaves it out, as the app draws its blocks from the live catalog. */
 export type DocItem = {
@@ -60,7 +60,6 @@ export function rankDoc(words: string[], item: DocItem, text: string): number | 
 
 const MAX = 60;
 const DOC = "doc:";
-const OFFLINE = "doc:offline";
 
 /**
  * Help over loaded docs sites. With no query it lists each page once (a contents); with one, the
@@ -96,7 +95,9 @@ export function docsHelp(
     async items(query) {
       const { sites, all } = await ready();
       if (!sites.length)
-        return [{ id: OFFLINE, title: "Documentation unavailable", kind: "docs", summary: "open the docs online" }];
+        return [
+          { id: DOCS_OFFLINE, title: "Documentation unavailable", kind: "docs", summary: "open the docs online" },
+        ];
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);
       if (!words.length)
         return all
@@ -111,7 +112,7 @@ export function docsHelp(
         .map((x) => topic(x.e));
     },
     async page(id): Promise<HelpPage | null> {
-      if (id === OFFLINE)
+      if (id === DOCS_OFFLINE)
         return {
           title: "Documentation unavailable",
           kind: "docs",
