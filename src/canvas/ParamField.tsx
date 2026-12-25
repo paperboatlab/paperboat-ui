@@ -3,12 +3,14 @@
 // all (one taken then replaces the value). ↑ ↓ pick, Tab, Enter or a click takes one, Esc hides the list (again:
 // undoes the edit). Leaving the field or Enter sets the param: a number, `{ var }` for a variable's name alone,
 // `{ expr }` for anything else. Bound, it shows the name or formula in an ink outline. The list floats on the body
-// (no canvas clips it) yet is the field's surface: a click on it, or Esc while it shows, leaves the card open.
+// (no canvas clips it) yet is the field's surface: a click on it, or Esc while it shows, leaves the card open. Any other
+// Esc undoes the edit, in a floating card too, which closes on it.
 // `matrix`: a matrix param, its rows as typed ("1 0; 0 1") or a matrix variable's name; no formula.
 // `readOnly` (an example opened read-only): the text shows, selectable, out of its well, with no list and no change.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FLOATS_FROM_FIELD } from "../dialogs/dismissModel.ts";
+import { useLatest } from "../hooks/useLatest.ts";
 import { isRef, nameAt, paramText, parseMatrixParam, parseParam, suggestVars, type VarHint } from "./bindings.ts";
 import type { ParamValue } from "./types.ts";
 
@@ -65,6 +67,22 @@ export function ParamField({
     last.current = commit;
   });
   useEffect(() => () => last.current(pending.current), []);
+  // A floating card closes on Escape from `document`, before the field hears the key, and the field sets what was
+  // typed as it goes: hear it on the window, ahead of that, and drop the edit. An Escape for the list isn't one.
+  const editing = text !== null;
+  const before = useLatest(paramText(value ?? fallback));
+  useEffect(() => {
+    if (!editing) return;
+    const drop = (e: KeyboardEvent) => {
+      const field = input.current;
+      if (e.key !== "Escape" || e.isComposing || !field || e.target !== field) return;
+      if (field.getAttribute("aria-expanded") === "true") return;
+      pending.current = null;
+      setText(before.current);
+    };
+    window.addEventListener("keydown", drop, true);
+    return () => window.removeEventListener("keydown", drop, true);
+  }, [editing]);
 
   const edit = (next: string, to: number) => {
     pending.current = next;
@@ -98,7 +116,11 @@ export function ParamField({
         value={shown}
         style={{ width: `${Math.min(24, Math.max(8, shown.length + 2))}ch` }}
         title={isRef(value) ? ("var" in value ? `Bound to ${value.var}` : `ƒ ${value.expr}`) : undefined}
-        onFocus={(e) => (edit(e.currentTarget.value, e.currentTarget.selectionStart ?? 0), setHidden(true))} // the list waits for typing
+        onFocus={(e) => {
+          edit(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+          setHidden(true); // the list waits for typing
+          pending.current = null; // and so does the edit: a field only entered and left sets nothing
+        }}
         onChange={(e) => !readOnly && edit(e.target.value, e.target.selectionStart ?? e.target.value.length)}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
         onBlur={() => {
