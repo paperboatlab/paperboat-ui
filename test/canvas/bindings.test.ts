@@ -23,7 +23,9 @@ test("parseMatrix checks syntax and reports rows and columns", () => {
   assert.deepEqual(parseMatrix("1, 2\n3, 4"), { rows: 2, cols: 2 });
   assert.deepEqual(parseMatrix(""), { rows: 0, cols: 0 });
   assert.deepEqual(parseMatrix("[]"), { rows: 0, cols: 0 });
-  assert.match((parseMatrix("1 2; 3") as { error: string }).error, /row 1 has 1 columns, expected 2/);
+  // a row is counted from 1, as a person does; an empty line is no row
+  assert.match((parseMatrix("1 2; 3") as { error: string }).error, /row 2 has 1 columns, expected 2/);
+  assert.match((parseMatrix("1 2\n\n3 4\n5 6 7") as { error: string }).error, /row 3 has 3 columns, expected 2/);
   assert.match((parseMatrix("1 x") as { error: string }).error, /"x" is not a finite number/);
   assert.match((parseMatrix("[1 2") as { error: string }).error, /unclosed "\["/);
   assert.deepEqual(parseMatrixCells("1 2; 3 4"), {
