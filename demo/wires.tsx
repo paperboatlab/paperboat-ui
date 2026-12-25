@@ -2,7 +2,8 @@
 // demo/wires.html. One output into three inputs, and one electrical port with three wires, of which two name it second.
 // Drag from a port for a new wire, Ctrl-drag or right-drag a wire for a branch, drag a wire's end to move it, click a
 // wire for its remove key and segments. ?mode=loose is React Flow's loose connection mode, ?locked takes nothing, and
-// ?thick pulls wires 2 px in red, to see that a pulled one looks as the app says.
+// ?thick pulls wires 2 px in red, to see that a pulled one looks as the app says. ?heat has a wire at a hidden port,
+// ?elements one that is of a single element of its port.
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -23,7 +24,7 @@ import "../src/ui.css";
 import "../src/canvas/canvas.css";
 // after the kit's styles, as Articula imports it: the kit's wires keep their widths and inks
 import "@xyflow/react/dist/style.css";
-import { CanvasWires, useCanvasWires } from "../src/canvas/CanvasWires.tsx";
+import { CanvasWires, useCanvasWires, type WireOrigin } from "../src/canvas/CanvasWires.tsx";
 import { CompactBlock } from "../src/canvas/Compact.tsx";
 import type { BlockDef, Connectors, IconDef } from "../src/canvas/types.ts";
 import { connectError, netWireType } from "../src/canvas/ports.ts";
@@ -121,6 +122,8 @@ const EDGES: Wire[] = [
   wire("r.n", "c.p"),
   wire("l.p", "r.n"),
   wire("gnd.p", "r.n"),
+  // ?heat: a wire at a port that the params leave hidden, which stays for it
+  ...(q.has("heat") ? [wire("c.heat", "l.n")] : []),
 ];
 
 function Demo() {
@@ -129,7 +132,9 @@ function Demo() {
   const [nodes, setNodes] = useState(NODES);
   const [edges, setEdges] = useState(EDGES);
   const [said, say] = useState("");
-  const check = (c: Connection) => {
+  const [moves, setMoves] = useState(0);
+  const check = (c: Connection, of?: WireOrigin) => {
+    Object.assign(window, { asked: [c, of] }); // for a test
     if (c.source === c.target) return "";
     const from = connectorAt(nodes, c.source, c.sourceHandle);
     const to = connectorAt(nodes, c.target, c.targetHandle);
@@ -143,7 +148,10 @@ function Demo() {
         e.sourceHandle === c.targetHandle &&
         e.target === c.source &&
         e.targetHandle === c.sourceHandle);
-    if (edges.some(same)) return "already wired";
+    const others = edges.filter((e) => e.id !== of?.moved);
+    if (others.some(same)) return "already wired";
+    if (to.kind !== "acausal" && others.some((e) => e.target === c.target && e.targetHandle === c.targetHandle))
+      return "that input has its wire";
     return connectError({ kind: from.kind, cls: "Pin" }, { kind: to.kind, cls: "Pin" });
   };
   const made = (c: Connection) => wire(`${c.source}.${c.sourceHandle}`, `${c.target}.${c.targetHandle}`);
@@ -151,12 +159,25 @@ function Demo() {
     edges,
     wire: (e) => {
       const c = connectorAt(nodes, e.source, e.sourceHandle);
-      return { kind: netWireType(c), color: c?.kind === "acausal" ? c.color : undefined, bends: e.data?.bends };
+      // ?elements: this one is a wire of one element of the port r.n
+      const targetName = q.has("elements") && e.id === "gnd.p|r.n" ? "R[1]" : undefined;
+      return {
+        kind: netWireType(c),
+        color: c?.kind === "acausal" ? c.color : undefined,
+        bends: e.data?.bends,
+        targetName,
+      };
     },
     check,
     locked: q.has("locked"),
-    make: (c) => setEdges((all) => [...all, made(c)]),
-    move: (edge, c) => setEdges((all) => all.map((e) => (e.id === edge.id ? made(c) : e))),
+    make: (c, of) => {
+      Object.assign(window, { made: [c, of] });
+      setEdges((all) => [...all, made(c)]);
+    },
+    move: (edge, c) => {
+      setMoves((n) => n + 1);
+      setEdges((all) => all.map((e) => (e.id === edge.id ? made(c) : e)));
+    },
     bend: (edge, bends) => setEdges((all) => all.map((e) => (e.id === edge.id ? { ...e, data: { bends } } : e))),
     remove: (edge) => setEdges((all) => all.filter((e) => e.id !== edge.id)),
     refused: say,
@@ -183,7 +204,7 @@ function Demo() {
         <p data-said style={{ position: "absolute", left: 12, bottom: 0 }}>
           {said}
         </p>
-        <output data-wires hidden>
+        <output data-wires data-moves={moves} hidden>
           {JSON.stringify(edges.map((e) => e.id))}
         </output>
       </div>

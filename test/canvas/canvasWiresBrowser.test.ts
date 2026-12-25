@@ -5,8 +5,9 @@ import { type Chromium, CTRL, NO_CHROMIUM, openChromium, sleep } from "../browse
 // The canvas's wires (useCanvasWires, WireEdge) on a real React Flow canvas (demo/wires.tsx), in Chromium: a press on a
 // port starts a new wire also where wires end, a drop just beside a port joins it, Ctrl-drag and right-drag pull a
 // branch (at a signal's output, at a physical wire's nearer port), a wire's end moves to another port or goes, the
-// remove key, the dots where wires part, the lit wires, the widths though React Flow's style.css comes after the kit's,
-// and nothing of this on a locked canvas. WIRES_SHOTS=<dir> also saves pictures. Skipped where no Chromium is installed
+// remove key, a drag given up, what the app is told a wire comes from, the dots where wires part, the lit wires, the
+// widths though React Flow's style.css comes after the kit's, and nothing of this on a locked canvas. WIRES_SHOTS=<dir>
+// also saves pictures. Skipped where no Chromium is installed
 // (CHROME names one).
 
 let page: Chromium, url: string;
@@ -62,9 +63,9 @@ async function drag(from: Point, to: Point, { button = "left" as "left" | "right
     await page.settle();
   }
 }
-async function open(query = "") {
+async function open(query = "", edges = 6) {
   await page.navigate(`${url}${query}`);
-  await page.until(`document.querySelectorAll(".react-flow__edge").length === 6`, 100);
+  await page.until(`document.querySelectorAll(".react-flow__edge").length === ${edges}`, 100);
   await page.settle();
   await sleep(150); // ports measured, wires routed round the parts
 }
@@ -224,6 +225,109 @@ test("a wire's end moves to another port, or goes when let go on none", options,
   now = await wires();
   assert.ok(!now.includes("in.y|g2.u"), `gone: ${now}`);
   assert.equal(now.length, 5);
+});
+
+const said = () => page.ev<string>(`document.querySelector("[data-said]").textContent`);
+const moves = () => page.ev<number>(`+document.querySelector("[data-wires]").dataset.moves`);
+/** Just beside a port, on the wire that runs out of it: where its end is grabbed. */
+const endAt = async (node: string, handle: string, dx: number): Promise<Point> => {
+  const [x, y] = await port(node, handle);
+  return [x + dx, y];
+};
+const pressEscape = async () => {
+  for (const type of ["keyDown", "keyUp"])
+    await page.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await page.settle();
+};
+
+test("a drag of a wire's end is given up anywhere but over the empty canvas: the wire stays", options, async () => {
+  await open();
+  const before = await wires();
+  const unchanged = async (what: string) => {
+    assert.deepEqual(await wires(), before, what);
+    assert.equal(await moves(), 0, `${what}: no step`);
+    assert.equal(await count(".react-flow__connection"), 0, `${what}: the drag has ended`);
+  };
+  const target = () => endAt("g3", "u", -24);
+  // the port it came from, from either end
+  await drag(await target(), [200, 260], { keep: true });
+  const back = await port("g3", "u");
+  await mouse("mouseMoved", back, true, "left");
+  await mouse("mouseReleased", back, false, "left");
+  await page.settle();
+  await unchanged("back on its input");
+  const output = await port("in", "y");
+  await drag(await endAt("in", "y", 14), [200, 260], { keep: true });
+  await mouse("mouseMoved", output, true, "left");
+  await mouse("mouseReleased", output, false, "left");
+  await page.settle();
+  await unchanged("back on its output");
+  // Escape, over the empty canvas, and over a port that would take it
+  for (const over of [[200, 260] as Point, await port("g4", "u")]) {
+    await drag(await target(), over, { keep: true });
+    await pressEscape();
+    await unchanged("Escape");
+    await mouse("mouseReleased", over, false, "left");
+    await page.settle();
+    await unchanged("Escape, then let go");
+  }
+  // a port that refuses says why
+  await drag(await target(), await port("g2", "u"));
+  await unchanged("a port that has its wire");
+  assert.equal(await said(), "already wired");
+  await drag(await target(), await port("g1", "u"));
+  await unchanged("another input that has its wire");
+  await drag(await target(), await port("c", "n"));
+  await unchanged("a pin, for a signal");
+  assert.match(await said(), /joins only/);
+  // the wire's other port
+  await drag(await target(), await port("in", "y"));
+  await unchanged("its other port");
+  // off the canvas: outside the window
+  await drag(await target(), [-40, 300]);
+  await unchanged("outside the window");
+  // and over the empty canvas it goes
+  await drag(await target(), [200, 260]);
+  assert.equal((await wires()).length, before.length - 1);
+});
+
+test("the app is told which wire's end is moved: an input that has that wire takes it again", options, async () => {
+  await open();
+  await drag(await endAt("in", "y", 14), await port("g1", "y"));
+  assert.ok((await wires()).includes("g1.y|g3.u"), `${await wires()} ${await said()}`);
+  assert.equal(await moves(), 1);
+  // beside a port that takes it, nearer one that doesn't: that wire is moved there, and no other one made
+  await open();
+  const [u, y] = [await port("g4", "u"), await port("g4", "y")];
+  await drag(await endAt("g3", "u", -24), [u[0] + (y[0] - u[0]) * 0.58, u[1]]);
+  assert.ok((await wires()).includes("in.y|g4.u"), `${await wires()}`);
+  assert.equal((await wires()).length, 6);
+  assert.equal(await moves(), 1);
+});
+
+test("a branch of one element's wire is of that element, also while it is pulled", options, async () => {
+  await open("?mode=loose&elements");
+  const free = await port("l", "n");
+  await drag(await along("gnd.p|r.n", 0.7), free, { button: "right", keep: true });
+  type Told = [{ source: string; sourceHandle: string; sourceName?: string }, { branchOf?: string } | undefined];
+  const [asked, why] = await page.ev<Told>("window.asked");
+  assert.deepEqual(
+    [asked.source, asked.sourceHandle, asked.sourceName, why?.branchOf],
+    ["r", "n", "R[1]", "gnd.p|r.n"],
+  );
+  await mouse("mouseReleased", free, false, "right");
+  await page.settle();
+  const [made, from] = await page.ev<Told>("window.made");
+  assert.deepEqual([made.sourceName, from?.branchOf], ["R[1]", "gnd.p|r.n"]);
+});
+
+test("no branch starts at a hidden port: a wire without a direction branches from its other one", options, async () => {
+  await open("?mode=loose&heat", 7);
+  const before = await wires();
+  // grabbed nearer the hidden port than the other
+  await drag(await along("c.heat|l.n", 0.35), await port("c", "n"), { button: "right" });
+  const made = (await wires()).slice(before.length);
+  assert.deepEqual(made, ["l.n|c.n"]);
 });
 
 test("a chosen wire has the accent and a remove key; a refused drop says why", options, async () => {
