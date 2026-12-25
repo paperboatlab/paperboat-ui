@@ -6,7 +6,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
-import { drawableX, isDrawable, LEAST_X } from "../scope/interact.ts";
 import { AxisTitle } from "./AxisTitle.tsx";
 import { heldWidth, X_SLACK, xEdge, Y_SLACK } from "./core/gutter.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
@@ -18,13 +17,14 @@ import { drawPlotLayers, layersBounds, sampleLayersAtX } from "./layers2d.ts";
 import { TexText } from "./TexText.tsx";
 import { isDarkColor, paperClass } from "./paper.ts";
 import { isLog, plotAxes, plotScales, tickFont } from "./plot2d/axes.ts";
+import { sameCurves, sameValues, tableOf } from "./plot2d/data.ts";
 import { drawFrame, drawHover, drawPin, type PlotInks } from "./plot2d/draw.ts";
 import { legendShown } from "./plot2d/legend.ts";
 import { Plot2DFoot } from "./plot2d/Plot2DFoot.tsx";
 import { Plot2DLegend } from "./plot2d/Plot2DLegend.tsx";
-import { plotSeries, resolveColor } from "./plot2d/style.ts";
+import { isAlone, plotSeries, resolveColor } from "./plot2d/style.ts";
 import type { HoverReadout, Plot2DInput, Plot2DProps, PlotSeries, ViewLimitsRef } from "./plot2d/types.ts";
-import { axisSpans, sampleAt, usePlot2DPointer } from "./plot2d/usePointer.ts";
+import { axisSpans, pinAfter, sampleAt, usePlot2DPointer } from "./plot2d/usePointer.ts";
 
 export type {
   PlotText,
@@ -44,15 +44,6 @@ function placeLegend(host: HTMLElement, left: number, width: number) {
   const at = host.offsetLeft + left;
   main.style.setProperty("--pb-plot-left", `${at}px`);
   main.style.setProperty("--pb-plot-right", `${Math.max(0, main.clientWidth - at - width)}px`);
-}
-
-/** uPlot's data, its x all one value (a first sample alone) given room, 1 to each side: an empty sample at each end,
- * so the range uPlot takes from the data has a width. Of one value it makes its own, 0 to 100 at 0. */
-function withRoomX(data: uPlot.AlignedData, log: boolean): uPlot.AlignedData {
-  const xs = data[0];
-  if (!xs.length || isDrawable(xs[0], xs[xs.length - 1], LEAST_X)) return data;
-  const [lo, hi] = drawableX([xs[0], xs[0]], log ? "log" : "value");
-  return data.map((col, i) => (i ? [null, ...col, null] : [lo, ...col, hi])) as uPlot.AlignedData;
 }
 
 export function Plot2D({
@@ -155,6 +146,7 @@ export function Plot2D({
   );
   const layerBounds1 = useMemo(() => layersBounds(layers, false), [layers]);
   const layerBounds2 = useMemo(() => layersBounds(layers, true), [layers]);
+  const layerBounds = useLatest({ primary: layerBounds1, secondary: layerBounds2 });
 
   // what uPlot's hooks and the pointer read at the time, not as they were when uPlot was built
   const viewRef = useRef<ViewLimitsRef>({ x: null, y: null, y2: null });
@@ -295,6 +287,7 @@ export function Plot2D({
       s.filled,
       s.label,
       s.secondaryY,
+      isAlone(s.x, s.y), // a curve of one point has a dot, which uPlot takes only when it is built
     ]),
     layers.length,
     axes?.xlim,
@@ -328,14 +321,18 @@ export function Plot2D({
     hasY2,
   ]);
 
+  // the numbers uPlot was last given, and the ones the screen and the readouts were last made from
+  const given = useRef({ input, layers });
+  const shown = useRef({ input, layers });
+
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const tables: uPlot.AlignedData[] = input.map((s) => [s.x.slice(), s.y.slice()] as unknown as uPlot.AlignedData);
-    const joined: uPlot.AlignedData = tables.length === 0 ? [[]] : tables.length === 1 ? tables[0] : uPlot.join(tables);
     const axisOff = axes?.axis === "off";
     const xLog = isLog(axes?.xscale);
-    const data = withRoomX(joined, xLog);
+    const data = tableOf(input, xLog);
+    given.current = { input, layers };
+    heatmapCache.current = new WeakMap();
     const yLog = isLog(axes?.yscale);
     const box = !axisOff && axes?.box !== false;
     const inks: PlotInks = { frame: frameInk, cursor: cursorInk, bg: bgColor, dark };
@@ -350,7 +347,7 @@ export function Plot2D({
       padding: axisOff
         ? [8, right, 0, 0]
         : [8, xEdge(held.current.right, right, tickFont()), 0, xEdge(held.current.left, 0, tickFont())],
-      scales: plotScales(axes, viewRef, { primary: layerBounds1, secondary: layerBounds2 }, hasY2, tables.length > 0),
+      scales: plotScales(axes, viewRef, layerBounds, hasY2, input.length > 0),
       axes: axisOff
         ? []
         : plotAxes(
@@ -411,6 +408,46 @@ export function Plot2D({
     };
   }, [shape]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const sample = (u: uPlot, p: { x: number; y: number }) =>
+    sampleAt(u, p, input, hiddenSeriesRef.current, layersRef.current, hiddenLayersRef.current, hasY2);
+
+  // New numbers under the same look go into the plot that is there: a zoom or a pan stays, Home follows them.
+  const [, renumbered] = useState(0);
+  useLayoutEffect(() => {
+    const was = shown.current;
+    if (sameCurves(was.input, input) && sameValues(was.layers, layers)) return;
+    // copies of the layers: an app that puts new values into one it handed over before is heard too
+    shown.current = { input, layers: layers.map((l) => ({ ...l })) };
+    const u = plot.current;
+    if (!u) return;
+    heatmapCache.current = new WeakMap(); // a heatmap's picture is made from its values
+    const pin = pinnedRef.current;
+    const under = hoverRef.current;
+    pinnedRef.current = null;
+    hoverRef.current = null;
+    // at once, not in uPlot's next microtask: the pin and the pointer are read on the new axes
+    u.batch(() => {
+      // a plot just built has them already
+      if (given.current.input !== input || given.current.layers !== layers)
+        u.setData(tableOf(input, isLog(axes?.xscale)));
+      else u.redraw(false);
+    });
+    given.current = { input, layers };
+    if (pin) {
+      const next = pinAfter(u, pin, input, sample);
+      pinnedRef.current = next;
+      setPinned(next);
+    }
+    if (under) {
+      const { left = -1, top = -1 } = u.cursor;
+      const next = left >= 0 && top >= 0 ? sample(u, { x: left, y: top }) : null;
+      hoverRef.current = next;
+      setHover(next);
+    }
+    if (pin || under) u.redraw(false);
+    if (cursorsRef.current) renumbered((n) => n + 1); // A and B's digits go by the axes, which may have moved
+  }, [input, layers]); // eslint-disable-line react-hooks/exhaustive-deps -- the rest changes `shape`, which builds anew
+
   const pointer = usePlot2DPointer({
     plot,
     host,
@@ -425,7 +462,7 @@ export function Plot2D({
     setHover,
     pinned: pinnedRef,
     setPinned,
-    sample: (u, p) => sampleAt(u, p, input, hiddenSeriesRef.current, layersRef.current, hiddenLayersRef.current, hasY2),
+    sample,
     emitView: () => emitView(),
     onHome: resetHome,
   });

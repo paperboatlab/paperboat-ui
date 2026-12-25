@@ -126,6 +126,8 @@ export type HoverReadout = {
   snapX?: number;
   snapY?: number;
   label?: string;
+  /** The curve it snapped to, so that a pinned point can follow its new numbers. */
+  curve?: number;
   /** How much each axis showed there: its readout's digits. */
   spans?: AxisSpans;
 };
