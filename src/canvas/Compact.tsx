@@ -8,7 +8,7 @@ import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { fitText, keyCap, portName, textWidth } from "./fit.ts";
 import { useIntoView } from "./intoView.ts";
 import { PlateValue } from "./PlateValue.tsx";
-import { plateValue } from "./plateValue.ts";
+import { plateReading, plateValue } from "./plateValue.ts";
 import { iconNodes, iconValid, isOn, plateSize } from "./icon.ts";
 import {
   connectorHint,
@@ -67,7 +67,7 @@ export function CardSign({
 }) {
   const view = def.view;
   if (view?.shows) return null;
-  const fill = (t: string) => captionValue(t, params);
+  const fill = signWords(params, live);
   if (iconValid(view?.icon))
     return (
       <span className="card-drawing">
@@ -76,6 +76,10 @@ export function CardSign({
     );
   return view?.glyph ? <Glyph name={fill(view.glyph)} /> : null;
 }
+
+/** The words of a plate's drawing: the block's params, and `{live}` its latest value in a run. */
+const signWords = (params: Record<string, ParamValue>, live: unknown) => (text: string) =>
+  captionValue(text, text.includes("{live}") ? { live: plateReading(live), ...params } : params);
 
 /** A param as the caption shows it: a bound one by its variable's name or formula (#36). */
 const show = (v: ParamValue | undefined) =>
@@ -173,7 +177,7 @@ export function CompactBlock({
   /** What the plate does with what is dragged over it: "take" it as is (`onTake`), "open" the card for a field in it, or nothing. */
   dropTake?: (e: DragEvent) => "take" | "open" | null;
   onTake?: (e: DragEvent) => void;
-  /** The block's latest value in a run, for icon primitives drawn `when` it is on or off. */
+  /** The block's latest value in a run: an icon's `{live}`, and its primitives drawn `when` it is on or off. */
   live?: unknown;
   /** The catalog's connector classes, for `view.icon.ports`. */
   connectors?: Connectors;
@@ -239,7 +243,7 @@ export function CompactBlock({
   ) : icon && art ? (
     art
   ) : icon ? (
-    <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
+    <Icon icon={icon} type={def.type} fill={signWords(params, live)} on={isOn(live)} />
   ) : (
     <Glyph name={glyphName} />
   );

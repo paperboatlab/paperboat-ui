@@ -67,5 +67,5 @@ export type {
   SpeakerInstrumentProps,
   ImageInstrumentProps,
 } from "./InstrumentFaces.tsx";
-export { readout, graphValue, isPicture, SHOWN, GRID_BY_SIZE } from "./readout.ts";
+export { readout, graphValue, isPicture, smallGrid, SHOWN, GRID_BY_SIZE } from "./readout.ts";
 export type { Readout, Grid } from "./readout.ts";

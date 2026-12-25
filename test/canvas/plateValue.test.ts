@@ -2,7 +2,7 @@
 // it stays inside the plate (plateValue.page.tsx). The browser part is skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { plateValue, shortNumber } from "../../src/canvas/plateValue.ts";
+import { plateReading, plateValue, shortNumber } from "../../src/canvas/plateValue.ts";
 import { inForm, type Side } from "../../src/canvas/ports.ts";
 import type { BlockDef, ParamDef, ParamValue } from "../../src/canvas/types.ts";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -15,6 +15,22 @@ const drawn = (type: string, value: ParamValue | undefined, unset?: unknown) => 
     v.kind === "text" ? v.lines : v.kind === "matrix" ? v.cells : v.kind === "shape" ? v.shape : v.on ? "●" : "○";
   return [plate, v.short ? v.text : null];
 };
+
+test("a block's latest value is a word of six characters, a list or a matrix by its size", () => {
+  const said = (v: unknown) => plateReading(v);
+  assert.deepEqual([undefined, null, 0.42, -12345.678, true, "hello"].map(said), [
+    "–",
+    "–",
+    "0.42",
+    "−12346",
+    "on",
+    "hello",
+  ]);
+  assert.deepEqual([[1, 2, 3], Array(1000).fill(0), Array(10_000).fill(0)].map(said), ["3×1", "1000×1", "vector"]);
+  assert.deepEqual(["2 × 2 matrix: 1, 0; 0, 1", "120 × 340 matrix: 1, …; …"].map(said), ["2×2", "matrix"]);
+  assert.deepEqual(["12 points: (0, 1), …", "4000 points: (0, 1), …"].map(said), ["12 pts", "points"]);
+  assert.equal(said("data:image/png;base64,AAAA"), "image");
+});
 
 test("a number takes at most six characters, its value never reads as another one's", () => {
   const all = [5, 0, -9.81, 12345.6789, -12345.6789, 1.23456e-7, 1e21, -1e-300, 0.1 + 0.2, Infinity, -Infinity, NaN];
