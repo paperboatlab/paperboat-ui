@@ -16,6 +16,9 @@ import type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlot
 
 export type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick } from "./scene/types.ts";
 
+/** In a view narrower than this, in px, the view cube is the compact one: the full one would stand over the scene. */
+const NARROW = 480;
+
 /**
  * Renders the station's scene entities. Knows shapes, not domains. The camera is fixed
  * at mount from `view`, so the parent remounts this component when the view changes; a
@@ -63,7 +66,7 @@ export function SceneView({
   orientation?: "cube" | "axes";
   /** Additive triad override for 3D charts. */
   axes?: boolean;
-  /** Compact mode shrinks & dims the CAD view cube until hovered (used by 3D plots). */
+  /** Compact mode shrinks & dims the CAD view cube until hovered (used by 3D plots, and by every narrow view). */
   cube?: "normal" | "compact";
   /** Show the Station floor GridHelper in 3D mode (defaults to true). */
   floorGrid?: boolean;
@@ -182,10 +185,14 @@ export function SceneView({
     controls.addEventListener("change", emitCamera);
 
     // 3D only: the view cube or the orientation triad (hidden in 2D views).
-    const cube =
-      view.mode === "3d" && orientation === "cube"
-        ? viewCube(el, renderer, () => r.camera, controls, token, { compact: cubeMode === "compact" })
-        : null;
+    let cube: ReturnType<typeof viewCube> | null = null;
+    const fitCube = () => {
+      const compact = cubeMode === "compact" || el.clientWidth < NARROW;
+      if (view.mode !== "3d" || orientation !== "cube" || cube?.compact === compact) return;
+      cube?.dispose();
+      cube = viewCube(el, renderer, () => r.camera, controls, token, { compact, home: cube?.home });
+    };
+    fitCube();
     const triad =
       view.mode === "3d" && (orientation === "axes" || axes) ? viewAxes(el, renderer, () => r.camera, token) : null;
     renderer.autoClear = false;
@@ -226,6 +233,7 @@ export function SceneView({
       renderer.setSize(el.clientWidth, el.clientHeight);
       r.fit(el.clientWidth / Math.max(el.clientHeight, 1));
       r.camera.updateProjectionMatrix();
+      fitCube();
       draw();
     });
     resize.observe(el);
