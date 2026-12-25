@@ -154,6 +154,8 @@ export function docsWindowStore(reader: DocsReader = DOCS_BASE) {
     },
     start,
     place,
+    /** The export's search.json (guideHelp.ts), or null: a build without docs. */
+    search: (): Promise<unknown> => file("reader/search.json").catch(() => null),
     /** Shows a help id's page and heading; the start page for one no note documents (F1, a toast's Learn more). */
     open: async (id: string) => show((await place(id)) ?? (await start())),
     contents,

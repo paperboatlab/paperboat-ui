@@ -245,6 +245,7 @@ export { appDocs } from "./help/appDocs.ts";
 export { guideItems, type GuidePage } from "./help/guideItems.ts";
 export { catalogue, type Catalogue, type Said } from "./messages-server.js";
 export * from "./help/docs.ts";
+export * from "./help/guideHelp.ts";
 export { MessageCard, MessageList } from "./feedback/Messages.tsx";
 export * from "./feedback/messagesModel.ts";
 export { VariableEditor } from "./values/ValueTable.tsx";

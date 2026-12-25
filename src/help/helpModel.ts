@@ -3,7 +3,17 @@ import { describe, type Chord, type Command } from "../commands/commands.ts";
 import { withKitWords } from "../commands/commandWords.ts";
 import type { DocsWindowStore } from "./docsWindowModel.ts";
 
-export type HelpItem = { id: string; title: string; kind?: string; summary?: string };
+export type HelpItem = {
+  id: string;
+  title: string;
+  kind?: string;
+  summary?: string;
+  /** A page of a guide: listed after the app's own topics. */
+  guide?: boolean;
+  /** An entry that opens elsewhere: a click or Enter runs it and Help closes (a page of the app's guide, in the docs
+   *  window). */
+  open?: () => void;
+};
 /** A page: `text` is plain paragraphs ("## " headings, "- " lists, `code` in backticks); `html` is sanitized before it's shown. */
 export type HelpPage = {
   title: string;
@@ -16,6 +26,9 @@ export type HelpProvider = {
   /** What matches the query (all of it is the app's: guides, symbols, classes, blocks). */
   items: (query: string) => HelpItem[] | Promise<HelpItem[]>;
   page: (id: string) => HelpPage | null | Promise<HelpPage | null>;
+  /** What takes longer (other guides' pages, from the site): asked for only when somebody types, and listed when it
+   *  comes. */
+  later?: (query: string) => Promise<HelpItem[]>;
   /** A link in a page that stays in Help (`modelica://…`): the query it opens; null leaves it to the browser. */
   link?: (href: string) => string | null;
 };
@@ -42,19 +55,9 @@ export const F1_DOES =
   "The app's docs at the page of the panel or dialog with the focus; elsewhere, shows or hides them";
 
 export const SHORTCUTS = "help:shortcuts";
-/** docsHelp's one entry when no guide loaded. */
-export const DOCS_OFFLINE = "doc:offline";
 
-/** The entry Help opens: the one open before while it is listed, else the one the query names, else the first. The entry
- *  that says the guides didn't load isn't opened while the app has topics of its own. */
-export function openTopic(list: HelpItem[], query: string, before: string | null): string | null {
-  const own = list.some((i) => i.id !== DOCS_OFFLINE && i.id !== SHORTCUTS);
-  const from = own ? list.filter((i) => i.id !== DOCS_OFFLINE) : list;
-  if (from.some((i) => i.id === before)) return before;
-  const q = query.trim();
-  const named = from.find((i) => i.title === q) ?? from.find((i) => i.title.toLowerCase() === q.toLowerCase());
-  return (named ?? from[0])?.id ?? null;
-}
+/** The list's order: the app's own topics (a class, a function, a block) before the guides' pages. */
+export const helpOrder = (items: HelpItem[]) => [...items.filter((i) => !i.guide), ...items.filter((i) => i.guide)];
 
 /** The words of a query, lower-cased; an item matches when every word is in its title or summary. */
 export function matches(item: HelpItem, query: string): boolean {

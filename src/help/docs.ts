@@ -2,7 +2,7 @@
 // pages split by section, and the root's sites.json lists them. An app picks the sites it wants
 // (Simplicial: the engine and the toolkits; another app: its own and the engine's) and Help
 // searches them with the app's own topics. docs/site/helpjson.py in paperboat writes the files.
-import { DOCS_OFFLINE, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
+import type { HelpItem, HelpPage, HelpProvider } from "./helpModel.ts";
 
 export const DOCS_URL = "https://paperboatlab.org/";
 
@@ -18,8 +18,15 @@ export type DocItem = {
 };
 /** One site's help.json. `blocks` is a block's prose by type, for a toolkit. */
 export type DocSite = { site: string; title: string; url: string; items: DocItem[]; blocks?: Record<string, string> };
-/** An entry of sites.json: `help` is its help.json, relative to the root. */
-export type SiteEntry = { site: string; title: string; kind: string; help?: string };
+/** An entry of sites.json: `help` is its help.json, relative to the root; `docs` is a guide's versions there, the newest
+ *  release first (guideHelp.ts). */
+export type SiteEntry = {
+  site: string;
+  title: string;
+  kind: string;
+  help?: string;
+  docs?: { version: string; channel: string; status?: string; url: string; search?: string }[];
+};
 
 type Fetch = (url: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }>;
 
@@ -62,12 +69,11 @@ const MAX = 60;
 const DOC = "doc:";
 
 /**
- * Help over loaded docs sites. With no query it lists each page once (a contents); with one, the
- * sections that have every word, best first. If nothing loaded, one topic says so and links the site.
+ * Help over loaded docs sites (a toolkit's). With no query it lists each page once (a contents); with one, the
+ * sections that have every word, best first.
  */
 export function docsHelp(
   docs: Promise<DocSite[]> | (() => Promise<DocSite[]>),
-  base = DOCS_URL,
 ): HelpProvider & { blockProse: (type: string, group?: string) => Promise<string | undefined> } {
   const index = (sites: DocSite[]) => {
     const all = sites.flatMap((s) =>
@@ -90,14 +96,11 @@ export function docsHelp(
     title: e.item.title,
     kind: e.site.title,
     summary: e.item.page === e.item.title ? e.item.summary : `${e.item.page} · ${e.item.summary}`,
+    guide: true,
   });
   return {
     async items(query) {
-      const { sites, all } = await ready();
-      if (!sites.length)
-        return [
-          { id: DOCS_OFFLINE, title: "Documentation unavailable", kind: "docs", summary: "open the docs online" },
-        ];
+      const { all } = await ready();
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);
       if (!words.length)
         return all
@@ -112,13 +115,6 @@ export function docsHelp(
         .map((x) => topic(x.e));
     },
     async page(id): Promise<HelpPage | null> {
-      if (id === DOCS_OFFLINE)
-        return {
-          title: "Documentation unavailable",
-          kind: "docs",
-          text: "Help couldn't load the documentation. Check the connection, or read it online.",
-          link: { label: "Open the docs", href: base },
-        };
       const e = (await ready()).byId.get(id);
       return e
         ? {
@@ -154,6 +150,9 @@ export function combineHelp(...providers: HelpProvider[]): HelpProvider {
         if (got) return got;
       }
       return null;
+    },
+    async later(query) {
+      return (await Promise.all(providers.map((p) => p.later?.(query) ?? []))).flat();
     },
     link(href) {
       for (const p of providers) {
