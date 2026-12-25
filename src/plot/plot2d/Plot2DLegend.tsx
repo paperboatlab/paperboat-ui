@@ -1,7 +1,7 @@
 // Plot2D's legend: the figure's own entries, else one a labelled curve and layer, each a button that hides and shows
-// what it names, in the corner the figure's location names.
+// what it names, in the corner the figure's location names, or the one the plot chose.
 import type { Plot2DLayer } from "../layers2d.ts";
-import { legendCorner } from "./legend.ts";
+import { choosesCorner, type Corner, legendCorner } from "./legend.ts";
 import { seriesColor } from "../../theme/drawTokens.ts";
 import { TexText, type Interpreter } from "../TexText.tsx";
 import { dashOf, PT, resolveColor } from "./style.ts";
@@ -15,13 +15,25 @@ export type Plot2DLegendProps = {
   hidden: ReadonlySet<string>;
   interactive: boolean;
   interpreter: Interpreter;
+  /** The plot's choice, for a figure that names no place. */
+  corner: Corner;
   /** Hides or shows what a key names; `curve` is its curve's index when it is one. */
   onToggle: (key: string, curve?: number) => void;
 };
 
-export function Plot2DLegend({ axes, input, layers, hidden, interactive, interpreter, onToggle }: Plot2DLegendProps) {
+export function Plot2DLegend({
+  axes,
+  input,
+  layers,
+  hidden,
+  interactive,
+  interpreter,
+  corner,
+  onToggle,
+}: Plot2DLegendProps) {
   const legendEntries = axes?.legend?.entries;
-  const legendAt = legendCorner(axes?.legend?.location);
+  const location = axes?.legend?.location;
+  const legendAt = choosesCorner(location) ? corner : legendCorner(location);
   return (
     <div className={`pb-plot2d-legend ${legendAt}${interactive ? " interactive" : ""}`} role="list">
       {legendEntries?.length

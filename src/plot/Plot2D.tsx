@@ -19,7 +19,7 @@ import { isDarkColor, paperClass } from "./paper.ts";
 import { isLog, plotAxes, plotScales, tickFont } from "./plot2d/axes.ts";
 import { sameCurves, sameValues, tableOf } from "./plot2d/data.ts";
 import { drawFrame, drawHover, drawPin, type PlotInks } from "./plot2d/draw.ts";
-import { legendShown } from "./plot2d/legend.ts";
+import { choosesCorner, type Corner, freeCorner, legendShown } from "./plot2d/legend.ts";
 import { Plot2DFoot } from "./plot2d/Plot2DFoot.tsx";
 import { Plot2DLegend } from "./plot2d/Plot2DLegend.tsx";
 import { isAlone, plotSeries, resolveColor } from "./plot2d/style.ts";
@@ -36,6 +36,9 @@ export type {
   PlotViewState,
   Plot2DProps,
 } from "./plot2d/types.ts";
+
+// Numbers that change again within this are a run that is going: the legend waits for it to stop before it moves.
+const SETTLE_MS = 1000;
 
 /** Tells the legend (beside the host) where the plot's frame is, so it stays inside it and off the tick labels. */
 function placeLegend(host: HTMLElement, left: number, width: number) {
@@ -113,6 +116,15 @@ export function Plot2D({
     [visible, legendLabels],
   );
   const showLegend = legendShown(axes, labels, visible.length, layers);
+  // A legend with no place takes the freest corner: chosen at the next draw at Home once `pick` asks for it, which a
+  // build does, and new numbers; never for a zoom, a pan or a curve hidden.
+  const autoLegend = showLegend && choosesCorner(axes?.legend?.location);
+  const [corner, setCorner] = useState<Corner>("ne");
+  const cornerRef = useLatest(corner);
+  const pick = useRef(true);
+  const renewed = useRef(Number.NEGATIVE_INFINITY);
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(settling.current), []);
   const titleText = axes?.title?.text ?? title ?? "";
   const subtitleText = axes?.subtitle?.text ?? "";
 
@@ -173,6 +185,7 @@ export function Plot2D({
   );
   const hiddenLayersRef = useLatest(hiddenLayers);
   const layersRef = useLatest(layers);
+  const inputRef = useLatest(input);
   const onViewChangeRef = useLatest(onViewChange);
 
   const baseBounds = () => {
@@ -319,6 +332,7 @@ export function Plot2D({
     bgColor,
     interactive,
     hasY2,
+    autoLegend,
   ]);
 
   // the numbers uPlot was last given, and the ones the screen and the readouts were last made from
@@ -337,6 +351,7 @@ export function Plot2D({
     const box = !axisOff && axes?.box !== false;
     const inks: PlotInks = { frame: frameInk, cursor: cursorInk, bg: bgColor, dark };
     fitAgain();
+    pick.current = true;
     const right = hasY2 ? 6 : 7;
 
     const opts: uPlot.Options = {
@@ -378,6 +393,8 @@ export function Plot2D({
         draw: [
           (u: uPlot) => {
             const dpr = devicePixelRatio || 1;
+            // uPlot leaves the last dashed curve's pattern on the canvas: the layers and the frame would take it
+            u.ctx.setLineDash([]);
             drawPlotLayers(u, layersRef.current, hiddenLayersRef.current, xLog, yLog, heatmapCache.current, dpr);
             if (!axisOff && box) drawFrame(u, axes, hasY2, inks, dpr);
             if (cursorsRef.current) {
@@ -391,6 +408,20 @@ export function Plot2D({
             if (hoverRef.current) drawHover(u, hoverRef.current, inks, dpr);
             if (pinnedRef.current) drawPin(u, pinnedRef.current, inks, dpr);
             placeLegend(el, u.bbox.left / dpr, u.bbox.width / dpr);
+            const { x, y, y2 } = viewRef.current;
+            if (pick.current && autoLegend && !x && !y && !y2) {
+              const next = freeCorner(
+                u,
+                el,
+                inputRef.current.filter((_, i) => !hiddenSeriesRef.current.has(i)),
+                layersRef.current.filter((l, i) => !l.hidden && !hiddenLayersRef.current.has(i)),
+                cornerRef.current,
+              );
+              if (next) {
+                pick.current = false;
+                setCorner(next);
+              }
+            }
           },
         ],
       },
@@ -425,6 +456,16 @@ export function Plot2D({
     const under = hoverRef.current;
     pinnedRef.current = null;
     hoverRef.current = null;
+    // the legend chooses again, now if these numbers came alone, else once they stop coming
+    const now = performance.now();
+    clearTimeout(settling.current);
+    pick.current = now - renewed.current > SETTLE_MS;
+    if (!pick.current)
+      settling.current = setTimeout(() => {
+        pick.current = true;
+        plot.current?.redraw(false);
+      }, SETTLE_MS);
+    renewed.current = now;
     // at once, not in uPlot's next microtask: the pin and the pointer are read on the new axes
     u.batch(() => {
       // a plot just built has them already
@@ -624,6 +665,7 @@ export function Plot2D({
             hidden={hiddenSet}
             interactive={interactive}
             interpreter={interpreter}
+            corner={corner}
             onToggle={toggleVisibility}
           />
         ) : null}

@@ -14,7 +14,14 @@ import {
   tickGutterWidth,
 } from "../../src/plot/plot2d/axes.ts";
 import { heldWidth, textWidth } from "../../src/plot/core/gutter.ts";
-import { legendCorner, legendShown } from "../../src/plot/plot2d/legend.ts";
+import {
+  choosesCorner,
+  covered,
+  emptiestCorner,
+  legendCorner,
+  legendShown,
+  type PlotPixels,
+} from "../../src/plot/plot2d/legend.ts";
 import type { PlotAxes, ViewLimitsRef } from "../../src/plot/plot2d/types.ts";
 
 const u = {} as uPlot;
@@ -114,4 +121,37 @@ test("a held width grows at once and shrinks only past its slack, so a live run'
   // a character is 6 px here; a label of two lines is its wider one
   const ctx = { save() {}, restore() {}, measureText: (s: string) => ({ width: 6 * s.length }) };
   assert.equal(textWidth(ctx as unknown as CanvasRenderingContext2D, "11px mono", ["3", null, "-1.5\nV", ""]), 24);
+});
+
+test("a legend with no place: the corner that covers the least, the one it has while none covers less", () => {
+  assert.deepEqual([undefined, "best", "Best", "northeast", "lt"].map(choosesCorner), [true, true, true, false, false]);
+  // a plot of 100 by 100 pixels, values drawn where they say (y down), a box of 10 by 10 in each corner
+  const at: PlotPixels = { x: (v) => v, y: (v) => v, width: 100, height: 100, xRange: [0, 100] };
+  const boxes = [
+    [90, 0],
+    [0, 0],
+    [90, 90],
+    [0, 90],
+  ].map(([left, top]) => ({ left, top, right: left + 10, bottom: top + 10 }));
+  const count = (curves: Parameters<typeof covered>[2], layers: Parameters<typeof covered>[3] = []) =>
+    covered(boxes, at, curves, layers);
+  // a line across two corners with no sample in either; the dots alone cover nothing of them
+  const across = { x: [-10, 110], y: [110, -10], label: "a" };
+  assert.deepEqual(count([across]), [1, 0, 0, 1]);
+  assert.deepEqual(count([{ ...across, mode: "scatter" }]), [0, 0, 0, 0]);
+  assert.deepEqual(count([{ x: [95, 96, Number.NaN], y: [95, 96, 5], label: "a", mode: "scatter" }]), [0, 0, 2, 0]);
+  // a line that passes a box by, though the rectangle around it holds the box
+  assert.deepEqual(count([{ x: [50, 100], y: [0, 50], label: "a" }]), [0, 0, 0, 0]);
+  // a bar fills what it spans; a level line by the plot's width crosses both corners it runs through
+  assert.deepEqual(count([], [{ kind: "barplot", x0: [0], x1: [5], y0: [100], y1: [0] }]), [0, 1, 0, 1]);
+  assert.deepEqual(count([], [{ kind: "hlines", values: [5], min: [0], max: [1] }]), [1, 1, 0, 0]);
+  assert.deepEqual(
+    [
+      emptiestCorner([1, 0, 0, 1], "ne"),
+      emptiestCorner([1, 0, 0, 1], "se"),
+      emptiestCorner([0, 0, 0, 0], "sw"),
+      emptiestCorner([3, 2, 1, 2], "ne"),
+    ],
+    ["nw", "se", "sw", "se"],
+  );
 });
