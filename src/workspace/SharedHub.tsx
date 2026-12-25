@@ -17,7 +17,11 @@ export function useSharedHub(app: string | undefined, path: string | null) {
     const fields = { app, window: id, path: path ?? "" };
     const abort = new AbortController();
     let timer: number | undefined;
+    // refused (signed out, perhaps in another tab): asked again only while the page is in front, as it comes there and
+    // once a minute, so signing in again brings the people back
+    let refused = false;
     async function refresh() {
+      refused = false;
       try {
         const response = await fetch(url, {
           method: "POST",
@@ -25,27 +29,39 @@ export function useSharedHub(app: string | undefined, path: string | null) {
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(7000)]),
         });
         if (response.status === 401 || response.status === 403 || response.status === 404) {
+          refused = true;
           if (!abort.signal.aborted) setView(undefined);
-          return;
+        } else {
+          if (!response.ok) throw Error();
+          const data: HubView = await response.json();
+          if (!abort.signal.aborted)
+            setView((old) => (old && JSON.stringify(data) === JSON.stringify(old) ? old : data));
         }
-        if (!response.ok) throw Error();
-        const data: HubView = await response.json();
-        if (!abort.signal.aborted) setView((old) => (old && JSON.stringify(data) === JSON.stringify(old) ? old : data));
       } catch {
         // Document editing and its recovery channel outlive a roster outage.
         if (!abort.signal.aborted) setView((v) => v && { ...v, people: [] });
       }
-      if (!abort.signal.aborted) timer = window.setTimeout(refresh, 2500);
+      if (!abort.signal.aborted) timer = window.setTimeout(refused ? front : refresh, refused ? 60_000 : 2500);
+    }
+    function front() {
+      if (!refused || document.visibilityState !== "visible") return;
+      refused = false; // one request at a time: a focus and a visibilitychange come together
+      window.clearTimeout(timer);
+      void refresh();
     }
     function leave() {
       navigator.sendBeacon(url, new URLSearchParams({ ...fields, leave: "1" }));
     }
     window.addEventListener("pagehide", leave);
+    window.addEventListener("focus", front);
+    document.addEventListener("visibilitychange", front);
     void refresh();
     return () => {
       window.clearTimeout(timer);
       abort.abort();
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("focus", front);
+      document.removeEventListener("visibilitychange", front);
     };
   }, [app, base, path, id]);
   return useMemo(() => (view && app && base ? hubView(view, app, base) : undefined), [app, base, view]);
