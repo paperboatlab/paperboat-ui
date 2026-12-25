@@ -291,8 +291,16 @@ export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockD
 
 /** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression; without the ports whose switch is off (`if`). */
 export function inForm(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
-  const form = def.forms?.find((f) => f.name === params.form);
-  let out = form ? { ...def, inputs: form.inputs, outputs: form.outputs } : def;
+  const picked = def.forms?.find((f) => f.name === params.form);
+  const form = picked ?? def.forms?.[0]; // none picked: the first, whose ports are the block's
+  let out = def;
+  if (form)
+    out = {
+      ...def,
+      ...(picked && { inputs: picked.inputs, outputs: picked.outputs }),
+      ...(form.params && { params: [...def.params, ...form.params] }),
+      ...(form.view && { view: { ...def.view, ...form.view } }),
+    };
   const param = (id: string) => params[id] ?? def.params.find((p) => p.id === id)?.default;
   if (def.outputs_from) {
     const [outputs, inputs] = namePorts(out.outputs, out.inputs, param(def.outputs_from), param("units"));
