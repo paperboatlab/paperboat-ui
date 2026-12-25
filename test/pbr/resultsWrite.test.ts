@@ -12,7 +12,19 @@ import { ResultsWriter } from "../../src/results/resultsWrite.ts";
 import { FIXTURES, fromBits, fromInput } from "./fixtures.ts";
 import { sameAsExpected } from "./written.ts";
 
-const CASES = ["minimal", "two-rates", "changes", "events", "numbers", "types", "blanks", "made-of", "series"];
+const CASES = [
+  "minimal",
+  "two-rates",
+  "changes",
+  "events",
+  "numbers",
+  "types",
+  "blanks",
+  "made-of",
+  "series",
+  "secrets",
+  "times",
+];
 const nullable = (v: unknown) => (v === null ? null : fromBits(v as string));
 
 for (const name of CASES) {
@@ -96,6 +108,43 @@ test("a source past the copy limit, or binary, is listed by its hash only", asyn
   );
   assert.match(done.manifest, /path = "flows\/b.psf"\nsha256 = "sha256:[0-9a-f]{64}"\nbytes = 4\n/);
   assert.match(done.manifest, /path = "stations\/s.wasm"\nsha256 = "sha256:[0-9a-f]{64}"\nbytes = 4\n/);
+});
+
+test("a password stands in no part, also while the file is written, and a private key over several log lines neither", async () => {
+  const store = memoryStore();
+  const secret = `abc${4711}xyz`; // composed, so that no file of the repository holds one
+  const w = new ResultsWriter({
+    manifest: {
+      created: new Date(0),
+      title: `Run with password=${secret}`,
+      results: { table: [{ id: "main", kind: "changes" }], signal: [{ id: "said", table: "main", type: "text" }] },
+    },
+    store,
+  });
+  await w.source("boards/a.jl", `login("me"; password = "${secret}")\n`);
+  const table = await w.table("main", ["t", "said"]);
+  await table.row([0, `password=${secret}`]);
+  const key = ["-----BEGIN PRIVATE", "KEY-----"].join(" ");
+  const lines = ["before", key, "MIIEvQIBADANBgkqhkiG", "-----END PRIVATE KEY----- after"];
+  for (const text of lines) await w.log({ wall: new Date(1000), level: "info", source: "run", text });
+  await w.flush();
+  const everywhere = () =>
+    [...store.files.keys()].map((path) => new TextDecoder().decode(store.bytes(path))).join("\n");
+  assert.equal(everywhere().includes(secret), false);
+  const back = await readResults(await new Response((await w.finish()).zip()).blob());
+  assert.equal(everywhere().includes(secret), false);
+  assert.deepEqual(
+    (await back.log()).map((l) => l.text),
+    [
+      "before",
+      "[removed]",
+      "[removed]",
+      "[removed] after",
+      "boards/a.jl not copied: it holds what looks like a secret",
+      "3 secrets removed",
+    ],
+  );
+  assert.deepEqual([...store.files.keys()].sort(), ["log.csv", "manifest.toml", "tables/main.csv"]);
 });
 
 test("a copy's media type is by its extension, as container.md 4.1 says", () => {

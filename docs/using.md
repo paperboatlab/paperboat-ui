@@ -266,6 +266,9 @@ live.finish(); // the run ended; live.resume() runs it again
 - **Choices the spec left open**, now in container.md (paperboat#519): a date and time is written in UTC with `Z`, with its milliseconds only
   when they aren't zero (a `Date` holds nothing finer); an empty table keeps its header; a source is plain text when
   it is valid UTF-8 with no NUL byte; the log's line between its first 10 000 and last 1 000 has the wall time of the first line it leaves out. A copy's media type is by its extension, as container.md 4.1 says.
+- **Secrets.** `ResultsWriter` writes what looks like a key, a token or a password as `[removed]` in every text it is
+  given (the manifest, text cells, events, parameters, the log), doesn't copy a source that holds one, and says both in
+  the log's last lines: container.md 5.6, the rule of paperboat's own library. `PbrWriter` alone writes what it is given.
 - **Conformance.** `test/fixtures/pbr/` is paperboat's fixture set at the commit in its `PIN`; `npm test` reads and
   writes every case, and CI checks the copy. To take newer fixtures, see ARCHITECTURE.md's "Where to change".
 

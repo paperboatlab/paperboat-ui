@@ -160,6 +160,8 @@ async function call(client: ReturnType<typeof pbrClient>, s: Step["request"], wr
       return { frames: await all(file.rows(range)) };
     case "GET results/thin":
       return { frames: await all(file.thin({ ...range, buckets: Number(q.buckets) })) };
+    case "GET results/difference":
+      return { frames: await all(client.difference(q.a!, q.b!, q.signal!, { buckets: Number(q.buckets) })) };
     case "GET results/at":
       return { json: await file.at(Number(q.t), { columns: list(q.columns), side: q.side as "left" | "right" }) };
     case "GET results/records":

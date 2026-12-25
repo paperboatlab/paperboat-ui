@@ -1,11 +1,13 @@
 // Writing a results file (paperboat docs/pbr/results.md) on the container's writer: give the manifest, copy the
 // sources, append each table's rows and the events, parameters and log as the run makes them, then finish. While it
 // runs it is the folder form in the store (`state = "writing"`); `finish` writes the canonical manifest, with each
-// table's part and rows and each copied source's hash, and gives the zip.
+// table's part and rows and each copied source's hash, and gives the zip. What looks like a key, a token or a password
+// is written as `[removed]` in every text it is given (container.md 5.6), and the log's last line says how many were.
 import { csvLine } from "../pbr/csv.ts";
 import { PbrError } from "../pbr/error.ts";
 import { type TomlTable, type TomlValue, tomlDate } from "../pbr/manifest.ts";
 import { formatDouble } from "../pbr/numbers.ts";
+import { holdsSecret, removeManifestSecrets, removeSecrets, removeSecretValue } from "../pbr/secrets.ts";
 import { Sha256 } from "../pbr/sha256.ts";
 import { type PbrPartWriter, type PbrStore, type PbrWritten, PbrWriter } from "../pbr/write.ts";
 import {
@@ -135,6 +137,15 @@ export class ResultsWriter {
   #logCount = 0;
   #logTail: { wall: string; line: string }[] = [];
   #logSkipped?: { wall: string; count: number };
+  /** The secrets left out of the rows, and of the manifest as it was last written. */
+  #removed = 0;
+  #manifestRemoved = 0;
+  /** The wall time of the first log line one was left out of. */
+  #removedWall?: string;
+  /** A private key goes on in the log's next line. */
+  #keyOpen = false;
+  /** The sources that hold a secret. */
+  #notCopied: string[] = [];
   #copied = 0;
   readonly #copyLimit: number;
   #begun?: Promise<void>;
@@ -152,7 +163,23 @@ export class ResultsWriter {
     )
       this.#needs11();
     this.#copyLimit = options.copyLimit ?? COPY_LIMIT;
-    this.#writer = new PbrWriter({ manifest: this.#manifest, layout: RESULTS_LAYOUT, store: options.store });
+    this.#writer = new PbrWriter({
+      manifest: this.#manifest,
+      layout: RESULTS_LAYOUT,
+      store: options.store,
+      asWritten: (manifest) => {
+        const said = removeManifestSecrets(manifest);
+        this.#manifestRemoved = said.n;
+        return said.manifest;
+      },
+    });
+  }
+
+  /** A setting as it is written, its secrets counted. */
+  #setting(value: string, name?: string): string {
+    const { text, n } = removeSecretValue(value, name);
+    this.#removed += n;
+    return text;
   }
 
   /** The file uses something of results 1.1. */
@@ -174,8 +201,8 @@ export class ResultsWriter {
   }
 
   /** Copies a source that made the run (container.md 4.1): its `[[source]]` (by `path`, added when the manifest has
-   * none) gets its hash and size, and `copied` when it is plain text within the copy limit; a binary source, or one
-   * past the limit, is listed by its hash only. `copied` defaults to `sources/<path>`. */
+   * none) gets its hash and size, and `copied` when it is plain text within the copy limit; a binary source, one that
+   * holds a secret, or one past the limit, is listed by its hash only. `copied` defaults to `sources/<path>`. */
   async source(path: string, data: string | Uint8Array, copied = `sources/${path}`): Promise<void> {
     await this.begin();
     const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
@@ -197,7 +224,12 @@ export class ResultsWriter {
     this.#manifest.source = list;
     entry.sha256 = `sha256:${new Sha256().update(bytes).hex()}`;
     entry.bytes = BigInt(bytes.length);
-    if (text && this.#copied + bytes.length <= this.#copyLimit) {
+    let fits = text && this.#copied + bytes.length <= this.#copyLimit;
+    if (fits && holdsSecret(data, path)) {
+      this.#notCopied.push(path);
+      fits = false;
+    }
+    if (fits) {
       this.#copied += bytes.length;
       entry.copied = copied;
       await this.#writer.add(copied, { type: textTypeOf(copied), role: "source" }, bytes);
@@ -229,12 +261,20 @@ export class ResultsWriter {
     entry.part = path;
     const state = { rows: new Rows(this.#writer.part(path, { type: "text/csv", role: "table" }), columns), count: 0 };
     this.#tables.set(id, state);
+    /** A text column's last cell and what of it is written: a text is looked at, and counted, as it changes. */
+    const last = columns.map(() => ({ given: "", text: "" }));
+    const written = (v: ResultsValue, i: number) => {
+      const given = spell(v, kinds[i]);
+      if (given === null || kinds[i] !== "text") return given;
+      if (given !== last[i].given) last[i] = { given, text: this.#setting(given, columns[i]) };
+      return last[i].text;
+    };
     return {
       row: async (cells) => {
         if (cells.length !== columns.length)
           throw new PbrError("csv", `a row of ${cells.length} cells for the table ${id} of ${columns.length} columns`);
         state.count++;
-        await state.rows.add(csvLine(cells.map((v, i) => spell(v, kinds[i]))));
+        await state.rows.add(csvLine(cells.map(written)));
       },
       get rows() {
         return state.count;
@@ -261,7 +301,12 @@ export class ResultsWriter {
       await this.#writer.begin(); // a run that stops must say 1.1 before the column is there
     }
     this.#events ??= new Events(this.#writer.part("events.csv", { type: "text/csv", role: "events" }));
-    await this.#events.add([formatDouble(e.t), e.kind, e.name, e.value ?? null, e.note ?? null], signal);
+    const said = (text: string | null | undefined, name?: string) =>
+      text ? this.#setting(text, name) : (text ?? null);
+    await this.#events.add(
+      [formatDouble(e.t), said(e.kind), said(e.name), said(e.value, e.name), said(e.note)],
+      signal,
+    );
   }
 
   /** Appends a parameter, initial state, variable, prop or setting to parameters.csv. */
@@ -271,32 +316,44 @@ export class ResultsWriter {
       this.#writer.part("parameters.csv", { type: "text/csv", role: "parameters" }),
       PARAMETERS_COLUMNS,
     );
-    const value = typeof p.value === "string" ? p.value : spell(p.value, p.type);
-    await this.#parameters.add(
-      csvLine([p.kind, p.name, value, p.type, p.unit ?? null, p.path ?? null, p.description ?? null]),
-    );
+    const given = typeof p.value === "string" ? p.value : spell(p.value, p.type);
+    const value = given !== null && p.type === "text" ? this.#setting(given, p.name) : given;
+    const description = p.description ? this.#setting(p.description) : (p.description ?? null);
+    await this.#parameters.add(csvLine([p.kind, p.name, value, p.type, p.unit ?? null, p.path ?? null, description]));
   }
 
   /** Appends a line to log.csv: the first 10 000 are written as they come, then only the last 1 000 are kept, with a
    * line between (`info`, source `log`, the wall time of the first line left out) that says how many were. */
   async log(l: ResultsLogLine): Promise<void> {
     await this.begin();
-    this.#log ??= new Rows(this.#writer.part("log.csv", { type: "text/csv", role: "log" }), LOG_COLUMNS);
-    const wall = typeof l.wall === "string" ? l.wall : tomlDate(l.wall);
+    const wall = tomlDate(typeof l.wall === "string" ? new Date(l.wall) : l.wall); // in UTC, however it was given
+    const source = removeSecrets(l.source);
+    const text = removeSecrets(l.text, this.#keyOpen);
+    this.#keyOpen = text.open;
+    if (source.n + text.n) {
+      this.#removed += source.n + text.n;
+      this.#removedWall ??= wall;
+    }
     const line = csvLine([
       wall,
       l.t === null || l.t === undefined ? null : formatDouble(l.t),
       l.level,
-      l.source,
-      l.text,
+      source.text,
+      text.text,
     ]);
-    if (this.#logCount++ < LOG_FIRST) return this.#log.add(line);
+    const log = this.#logRows();
+    if (this.#logCount++ < LOG_FIRST) return log.add(line);
     this.#logTail.push({ wall, line });
     if (this.#logTail.length > LOG_LAST) {
       const out = this.#logTail.shift();
       this.#logSkipped ??= { wall: out?.wall ?? wall, count: 0 };
       this.#logSkipped.count++;
     }
+  }
+
+  #logRows(): Rows {
+    this.#log ??= new Rows(this.#writer.part("log.csv", { type: "text/csv", role: "log" }), LOG_COLUMNS);
+    return this.#log;
   }
 
   /** Writes what is buffered to the store (a run calls it now and then, so a crash loses little). */
@@ -307,23 +364,37 @@ export class ResultsWriter {
     await this.#log?.flush();
   }
 
+  /** A line of the writer's own in log.csv. */
+  #logOwn(wall: string, text: string): Promise<void> {
+    return this.#logRows().add(csvLine([wall, null, "info", "log", text]));
+  }
+
   /** Ends the file: the tables' rows counted, the manifest written complete with every part's hash, and the zip.
    * `change` edits the manifest last (the run's status and its end). */
   async finish(change?: (manifest: TomlTable) => void): Promise<PbrWritten> {
     if (this.#finished) throw new PbrError("io", "the results file is finished");
     this.#finished = true;
     await this.begin();
-    if (this.#log && this.#logSkipped) {
-      const n = this.#logSkipped.count;
-      await this.#log.add(csvLine([this.#logSkipped.wall, null, "info", "log", `${n} lines left out`]));
-    }
-    for (const { line } of this.#logTail) await this.#log?.add(line);
-    await this.flush();
     const results = this.#manifest.results as TomlTable;
     for (const t of (Array.isArray(results.table) ? results.table : []).filter(isTable)) {
       const w = this.#tables.get(String(t.id));
       if (w) t.rows = BigInt(w.count);
     }
-    return this.#writer.finish(change);
+    change?.(this.#manifest);
+    await this.#writer.begin(); // the manifest as it stays: its secrets are counted
+    if (this.#log && this.#logSkipped)
+      await this.#logOwn(this.#logSkipped.wall, `${this.#logSkipped.count} lines left out`);
+    for (const { line } of this.#logTail) await this.#log?.add(line);
+    const created = this.#manifest.created instanceof Date ? this.#manifest.created : new Date();
+    for (const path of this.#notCopied)
+      await this.#logOwn(tomlDate(created), `${path} not copied: it holds what looks like a secret`);
+    const removed = this.#removed + this.#manifestRemoved;
+    if (removed)
+      await this.#logOwn(
+        this.#removedWall ?? tomlDate(created),
+        `${removed} secret${removed === 1 ? "" : "s"} removed`,
+      );
+    await this.flush();
+    return this.#writer.finish();
   }
 }
