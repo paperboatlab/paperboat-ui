@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
-import { HUB, type Link, type StandIn, standIn } from "./hubStandIn.ts";
+import { HUB, type Link, type StandIn, standIn, TICKET } from "./hubStandIn.ts";
 
 const CODE = "ABCD-EFGH-JKMN";
 let page: Chromium;
@@ -93,10 +93,6 @@ test("a guest's link: who invites, a name and Join, by the keyboard alone; the c
   assert.equal(await page.ev("history.state.code"), CODE);
   assert.equal(await focused(), "name");
   assert.equal(await page.ev(`document.getElementById("join").disabled`), true);
-  assert.equal(
-    await page.ev(`document.getElementById("app").getAttribute("href")`),
-    `paperboat://join/127.0.0.1:${hub.port}#${CODE}`,
-  );
   await shot("guest");
 
   // a reload has no # any more and reads the code from the tab's history entry
@@ -114,6 +110,14 @@ test("a guest's link: who invites, a name and Join, by the keyboard alone; the c
   assert.equal(await focused(), "join");
   await page.key("Tab");
   assert.equal(await focused(), "app");
+  // the app's link is made when the key is pressed: a ticket in it, never the code
+  await page.ev(`HTMLAnchorElement.prototype.click = function () { (window.opened ||= []).push(this.href) }`);
+  await page.key("Enter");
+  assert.ok(await page.until("window.opened"));
+  assert.deepEqual(await page.ev("window.opened"), [`paperboat://join/127.0.0.1:${hub.port}#${TICKET}`]);
+  const asked = hub.asked.at(-1);
+  assert.deepEqual([asked?.path, asked?.body], ["/join/ticket", { code: CODE, name: "Ada" }]);
+  assert.equal(await page.ev(`document.getElementById("app").disabled`), false);
   await page.ev(`document.getElementById("name").focus()`);
   await page.key("Enter");
   assert.ok(await arrived(`/h/${HUB}/`), "in the hub");
@@ -258,6 +262,44 @@ test("a wait and a server that doesn't answer: Try again, after the time the ser
   assert.equal(await text("says"), "Can't reach the hub. Check your connection, then try again.");
   assert.equal(await page.ev(visible("again")), true);
   await shot("unreachable");
+});
+
+test("Open in Paperboat that gets no ticket says why, and opens nothing", { skip: NO_CHROMIUM }, async () => {
+  const press = async (link: Link) => {
+    await open(CODE, { for: "guest" }, "open");
+    await page.ev(`HTMLAnchorElement.prototype.click = function () { (window.opened ||= []).push(this.href) }`);
+    hub.links.set(CODE, link); // what has become of the link since it was looked at
+    await page.ev(`document.getElementById("app").click()`);
+  };
+  for (const [status, sentence] of [
+    [503, "This hub isn't reachable right now. Try again in a moment."],
+    [429, "Too many tries. Wait a moment, then try again."],
+    [404, "Couldn't open Paperboat. Try again."],
+  ] as const) {
+    await press({ for: "guest", refuseTicket: { status, body: {} } });
+    assert.ok(await page.until(visible("why")));
+    assert.equal(await text("why"), sentence);
+    assert.equal(await page.ev("window.opened"), undefined);
+  }
+  await press({ for: "guest", used: true });
+  assert.ok(await page.until(visible("said")));
+  assert.deepEqual(await says(), ["Furuta Lab", "This link has been used. It worked once.", "Ask Mika for a new one."]);
+  assert.equal(await page.ev("window.opened"), undefined);
+});
+
+test("a hub that can't be reached just now is said, on looking and on joining", { skip: NO_CHROMIUM }, async () => {
+  const away = { status: 503, body: {}, retryAfter: 10 };
+  await open(CODE, { for: "guest", refuseLook: away });
+  assert.equal(await text("says"), "This hub isn't reachable right now. Try again in a moment.");
+  assert.equal(await page.ev(`document.getElementById("again").disabled`), false);
+  await shot("away");
+
+  await open(CODE, { for: "guest", refuse: away }, "open");
+  await type("Ada");
+  await page.key("Enter");
+  assert.ok(await page.until(visible("why")));
+  assert.equal(await text("why"), "This hub isn't reachable right now. Try again in a moment.");
+  assert.equal(await page.ev(`document.getElementById("join").disabled`), false);
 });
 
 test("what the server says is text, never markup", { skip: NO_CHROMIUM }, async () => {
