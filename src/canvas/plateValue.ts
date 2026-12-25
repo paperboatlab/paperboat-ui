@@ -1,6 +1,7 @@
 // What a plate draws of a value it holds (`view.shows`: a constant's), and what its caption then still has to say: a
 // number in up to six characters, a matrix's cells while they can be read, else its shape, a text in up to three
 // lines, a switch on or off. Pure; PlateValue.tsx draws it.
+import { isPicture, readout } from "../plot/readout.ts";
 import { formatNumber, minus } from "../values/format.ts";
 import { matrixLiteral, parseMatrixCells } from "../values/matrix.ts";
 import { isRef } from "./bindings.ts";
@@ -51,6 +52,20 @@ export function shortNumber(v: number): string {
     if (s.length <= 6) return s;
   }
   return minus(v.toExponential(0)).replace("e+", "e");
+}
+
+/**
+ * A block's latest value as a word on its plate (`{live}` in its icon): a number in six characters, a list, a matrix or
+ * points by their size, a text whole, "–" before there is one.
+ */
+export function plateReading(live: unknown): string {
+  if (typeof live === "number") return shortNumber(live);
+  if (typeof live === "boolean") return live ? "on" : "off";
+  if (isPicture(live)) return "image";
+  const { dims, type, values } = readout(live);
+  if (!dims) return values;
+  const size = type === "vector" ? `${dims}×1` : type === "points" ? `${dims} pts` : dims.replaceAll(" ", "");
+  return size.length > 6 ? type! : size;
 }
 
 const words = (
