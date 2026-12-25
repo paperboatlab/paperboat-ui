@@ -51,6 +51,32 @@ export function Glyph({ name }: { name: string }) {
 /** The sign's box, the part of it clear of the ports' dots, and its size (--size-lg). */
 const GLYPH = { w: 54, room: 50, size: 17 };
 
+/**
+ * A block's sign on its card (`BlockCard`'s `glyph`): its drawing or its letters, faint between the ports' names. None
+ * for a block whose plate shows a value: its card has the value in a field.
+ */
+export function CardSign({
+  def,
+  params,
+  live,
+}: {
+  def: BlockDef;
+  params: Record<string, ParamValue>;
+  /** The block's latest value in a run, as `CompactBlock` has it. */
+  live?: unknown;
+}) {
+  const view = def.view;
+  if (view?.shows) return null;
+  const fill = (t: string) => captionValue(t, params);
+  if (iconValid(view?.icon))
+    return (
+      <span className="card-drawing">
+        <Icon icon={view.icon} type={def.type} fill={fill} on={isOn(live)} />
+      </span>
+    );
+  return view?.glyph ? <Glyph name={fill(view.glyph)} /> : null;
+}
+
 /** A param as the caption shows it: a bound one by its variable's name or formula (#36). */
 const show = (v: ParamValue | undefined) =>
   isRef(v)

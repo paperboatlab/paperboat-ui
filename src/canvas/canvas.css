@@ -225,8 +225,9 @@
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-rows: 16px;
   align-content: center; min-height: 54px; padding: 4px 0; white-space: nowrap;
 }
-.port-rows:has(> .glyph) { grid-template-columns: auto minmax(60px, 1fr) auto; }
-.port-rows > .glyph { position: absolute; grid-column: 2 / 3; inset: 0; margin: auto; opacity: 0.3; pointer-events: none; }
+.port-rows:has(> .glyph, > .card-drawing) { grid-template-columns: auto minmax(60px, 1fr) auto; }
+.port-rows > :is(.glyph, .card-drawing) { position: absolute; grid-column: 2 / 3; inset: 0; margin: auto; opacity: 0.3; pointer-events: none; }
+.port-rows > .card-drawing, .card-drawing > .icon-art { width: fit-content; height: 38px; }  /* a plate's drawing at two thirds */
 .port { position: relative; padding: 0 10px; font: 400 var(--size-2xs) / 16px var(--font-mono); color: var(--text); }
 .port .unit { color: var(--text-muted); }
 .port.side-right { text-align: right; }
