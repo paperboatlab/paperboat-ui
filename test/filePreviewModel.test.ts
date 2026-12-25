@@ -17,6 +17,7 @@ test("what a file is, in words, and how it shows", () => {
     ["design/step.png", "Picture", "picture"],
     ["run/clip.mp4", "Video", "none"],
     ["run/out.pbr", "Results", "none"],
+    ["stations/rig.pst", "Station", "none"],
     ["README", "File", "text"],
   ] as const) {
     assert.equal(kindWords(path), kind, path);

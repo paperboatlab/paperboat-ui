@@ -100,6 +100,12 @@ test("an app that isn't installed: its file shows here with today's words, and n
     null,
   );
   assert.equal(openInItem("step.jl", apps, self, () => {})?.label, "Open in Julix");
+  // a file with no text to show isn't promised one: a station is an archive
+  const stations = [{ name: "simplicial", label: "Simplicial", opens: ["pst"], installed: false }];
+  assert.deepEqual(fileClick("stations/rig.pst", { apps: stations, self: "articula" }), {
+    go: "here",
+    words: "Simplicial draws this once it is installed (paperboat app install simplicial).",
+  });
   // a list its app already cut to the installed ones says nothing of it, and they are installed
   const cut = [{ name: "julix", label: "Julix", opens: ["jl"] }];
   assert.deepEqual(fileClick("step.jl", { apps: cut, self }), { go: "app", app: cut[0] });

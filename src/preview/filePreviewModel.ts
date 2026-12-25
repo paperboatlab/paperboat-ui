@@ -37,7 +37,7 @@ export function kindWords(path: string): string {
   return KINDS[ext] ?? "File";
 }
 
-const NOT_SHOWN = new Set(["fmu", "pbr", "pdf", "zip", ...VIDEO_EXTS, ...AUDIO_EXTS]);
+const NOT_SHOWN = new Set(["fmu", "pbr", "pdf", "pst", "zip", ...VIDEO_EXTS, ...AUDIO_EXTS]);
 
 /** How a file is shown: a flow drawn, a picture, or `text` (read it: bytes that are no text are not shown); `none`
  *  isn't read at all. */

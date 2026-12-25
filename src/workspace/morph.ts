@@ -2,6 +2,7 @@
 // this window into that app. The page navigates in place and the kit animates both halves around one shared
 // geometry, the window less a margin: leaving, the app's focus panel grows to it; arriving, the next app's card
 // starts there and shrinks into its own focus panel. Here the pure parts; MorphView.tsx draws.
+import { showsAs } from "../preview/filePreviewModel.ts";
 import type { MenuItem } from "../menus/Menu.tsx";
 import { type ClickMode, isKeepMinutes, KEEP_MINUTES, KEEP_MINUTES_MAX } from "../settings/settingsSchema.ts";
 
@@ -153,9 +154,9 @@ export const ownerFor = <A extends AppEntry>(
 ): A | undefined => (isPbr(path) ? resultsOwner(origin, apps, self) : ownerOf(path, apps, self));
 
 /** What stands in Open in's place for another app's file while that app isn't installed (`self`: the label of the app
- *  that shows the file). */
-export const notInstalledWords = (app: AppEntry, self: string) =>
-  `${app.label} draws this once it is installed (paperboat app install ${app.name}); until then ${self} shows its text.`;
+ *  that shows the file; `text`: whether the file has text for it to show meanwhile). */
+export const notInstalledWords = (app: AppEntry, self: string, text = true) =>
+  `${app.label} draws this once it is installed (paperboat app install ${app.name})${text ? `; until then ${self} shows its text` : ""}.`;
 
 /** What a click on a file does: `go` "app", its app opens it; "here", this app shows it. Here, `app` is the other app
  *  that owns it (Open in <app> goes above it), and `words` say why that app can't open it yet. */
@@ -186,7 +187,7 @@ export function fileClick<A extends AppEntry>(
   if (!app) return { go: "here" };
   if (!isInstalled(app)) {
     const me = apps.find((a) => a.name === self)?.label ?? self.charAt(0).toUpperCase() + self.slice(1);
-    return { go: "here", words: notInstalledWords(app, me) };
+    return { go: "here", words: notInstalledWords(app, me, showsAs(path) === "text") };
   }
   return explicit || click === "app" ? { go: "app", app } : { go: "here", app };
 }
