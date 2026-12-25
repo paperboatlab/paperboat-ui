@@ -98,21 +98,32 @@ export function viewCube(
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 64;
     const g = canvas.getContext("2d")!;
+    const face = `600 44px ${token("--font-mono", "ui-monospace, monospace")}`;
     // The letter is a mask over one colour. Drawn in its colour, a smaller copy of the texture would mix the canvas's
     // clear pixels, which are black, into it, and a dim letter is the result.
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = "#fff";
-    g.font = `600 44px ${token("--font-mono", "ui-monospace, monospace")}`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(text, 32, 34);
+    const write = () => {
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "#fff";
+      g.font = face;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 32, 34);
+    };
+    write();
+    const mask = new THREE.CanvasTexture(canvas);
+    // A page's first view can come before its mono font has: the letter is written again once it is in. The browser's
+    // own `fonts.check` can't be asked first: it says yes while the font is still loading.
+    void document.fonts.load(face, text).then(() => {
+      write();
+      mask.needsUpdate = true;
+    });
     const ink = new THREE.Color(color);
     if (dark) ink.lerp(new THREE.Color("#ffffff"), 0.25);
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         color: ink,
-        alphaMap: new THREE.CanvasTexture(canvas),
+        alphaMap: mask,
         transparent: true,
         opacity: idleAlpha,
         depthTest: false,
