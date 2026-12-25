@@ -27,6 +27,7 @@ export function MakePackageDialog({
   there,
   becomes,
   needs = [],
+  unpackaged = [],
   licence,
   onLicence,
   licenceHint,
@@ -60,6 +61,8 @@ export function MakePackageDialog({
   becomes: MakeBecomes[];
   /** "control ^0.3.1", read from a .pss's own toolkits, with where from. */
   needs?: { what: string; from: string }[];
+  /** What it needs that no package has, each as the CLI's sentence: said, not refused. */
+  unpackaged?: string[];
   licence: string;
   onLicence: (licence: string) => void;
   /** Beside the licence: "subsystems: CC-BY-4.0; free, always". The default says both kinds. */
@@ -233,6 +236,16 @@ export function MakePackageDialog({
             </tbody>
           </table>
         </div>
+        {unpackaged.length > 0 && (
+          <div className="make-taken" role="status">
+            <Icon name="warning" />
+            <p>
+              {unpackaged.map((why) => (
+                <b key={why}>{why}</b>
+              ))}
+            </p>
+          </div>
+        )}
         <div className="make-field">
           <span>Licence</span>
           <span className="make-licence">

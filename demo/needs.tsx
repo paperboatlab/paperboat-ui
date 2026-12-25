@@ -2,8 +2,8 @@
 // demo/needs.html. The NeedsNotice of a .pss (two needs: one to install, one unknown; live through useNeeds), of a .mo
 // (one met beside two unmet, one an update), of a hub (Install all from one), a need's states (installing, done,
 // refused, a range it can't read); the Make dialog as an app opens it (?make=app), as the Launcher does
-// (?make=launcher), with a name that is taken (?make=taken), one whose folder is there (?make=there) and for a shared
-// hub's guest (?make=guest).
+// (?make=launcher), with a name that is taken (?make=taken), one whose folder is there (?make=there), with a need that no
+// package has (?make=alone) and for a shared hub's guest (?make=guest).
 // &theme=dark.
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { Key } from "../src/controls/Key.tsx";
@@ -253,7 +253,15 @@ function Make({ as }: { as: string }) {
             ]
           : [subsystems]
       }
-      needs={[{ what: "control ^0.3.1", from: "from level-controller.pss" }]}
+      needs={[
+        { what: "control ^0.3.1", from: "from level-controller.pss" },
+        ...(as === "alone" ? [{ what: "lab-blocks ^0.1.0", from: "from tank.pss" }] : []),
+      ]}
+      unpackaged={
+        as === "alone"
+          ? [`${name} needs toolkit lab-blocks, which is in no package: who installs ${name} has to add it`]
+          : undefined
+      }
       installNow={now}
       onInstallNow={setNow}
       installWhy={as === "guest" ? "Only the host can install it." : undefined}

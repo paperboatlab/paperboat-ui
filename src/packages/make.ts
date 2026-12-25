@@ -50,7 +50,14 @@ export type MakeDry = {
   installed?: { name: string; source: string; hub?: string | null } | null;
   /** The dry run's: `folder` is there already, so make would refuse it. */
   there?: boolean;
+  /** The app's server's: what `files` need from elsewhere, as it reads it from them and gives it to make's `--needs`. */
+  needs?: MakeNeed[];
+  /** What it needs that no package has, each with the CLI's sentence. A Paperboat before 0.17.0 says none. */
+  unpackaged?: { kind: string; name: string; why: string }[];
 };
+
+/** Something the files need from elsewhere (a toolkit, a Modelica library), at the range they were saved with. */
+export type MakeNeed = { kind: string; name: string; range?: string; files: string[] };
 
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const endingOf = (p: string) => /\.[^./]+$/.exec(p)?.[0] ?? "";
@@ -119,6 +126,13 @@ export function makeBecomesOf(
     };
   });
 }
+
+/** Needs: a row for each thing the files need, with the files that need it ("control ^0.3.1", "from tank.pss"). */
+export const makeNeedsOf = (dry: MakeDry): { what: string; from: string }[] =>
+  (dry.needs ?? []).map((n) => ({
+    what: n.range ? `${n.name} ${n.range}` : n.name,
+    from: `from ${n.files.map(baseName).join(", ")}`,
+  }));
 
 export const MAKE_LABEL = "Make a package from these…";
 
