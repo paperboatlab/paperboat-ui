@@ -247,6 +247,8 @@ export function CompactBlock({
     >
       <div
         className="plate"
+        // what a screenshot's mark holds on to: the plate's own name says the value, which changes
+        data-block={id}
         role="button"
         tabIndex={0}
         aria-expanded={card ? open : undefined}

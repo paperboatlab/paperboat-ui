@@ -885,7 +885,7 @@ export function AnnotateEditor({
                   className="shot-hover-name"
                   style={{ left: at(part.rect)[0], top: at(part.rect)[1] + at(part.rect)[3] + 4 }}
                 >
-                  <b>{partName(part.anchor)}</b>
+                  <b>{partName(part)}</b>
                   <span>
                     {part.tag} · {describe(part.anchor)}
                   </span>
