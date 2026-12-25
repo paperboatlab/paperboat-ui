@@ -340,29 +340,31 @@ const r = await readResults(file);
 
 ### Export and import
 
-The plot's ⋯ menu exports what it shows, the same in every app (Results format, stage 8):
+The plot's ⋯ menu exports what it shows, the same in every app (Results format, stage 8). A page carries no `.pbr`
+writer: of a file the pbr service holds, Results, CSV and MAT are the service's own (every sample, CSV and MAT in the
+file's units); of any other run, CSV and MAT are made in the page from what is drawn.
 
-- **Results (.pbr), visible range… / all…**: a results file of the shown signals (`resultsSubset`, through
-  `rewritePbr`). Only the tables and signals not shown are left out, and for a range the rows and events outside it;
+- **Results (.pbr), visible range… / all…** (only of a file the service holds): a results file of the shown signals
+  (`resultsSubset`). Only the tables and signals not shown are left out, and for a range the rows and events outside it;
   every other part and key, the origin and the sources included, is kept as it was.
-- **CSV, visible range / all**: the shown signals on one time base, `name (unit)` headers in their units as shown, an
-  event's two rows kept two, `-0`, `NaN` and `Inf` spelt as the format spells them (`signalsCsv`).
+- **CSV, visible range / all**: the shown signals on one time base, `name (unit)` headers (made in the page: in their
+  units as shown), an event's two rows kept two, `-0`, `NaN` and `Inf` spelt as the format spells them (`signalsCsv`).
 - **MAT…**: a MATLAB v7 file, each signal a struct `{time, values, unit}` named by its id as MATLAB's
   `makeValidName` would (`motor.w` is `motor_w`), the parameters one struct `parameters` (`resultsMat`).
 - **Picture, PNG / SVG** and **Copy picture** (Ctrl Shift C while the plot has the focus): the plot drawn by the kit,
   in the page's theme, with its title, axes, events and legend. The SVG is `resultsSvg`'s drawing; the PNG is that
   SVG on a canvas; Copy picture puts the PNG on the clipboard, for Screenshot and annotate or any app.
 - **Import › CSV… / MAT (dsres)…** (only with `onImport`): a CSV (the first column the time, units from `name (unit)`
-  headers) or an OpenModelica `_res.mat` or Dymola `dsres.mat` becomes a `.pbr`, saved like an export and given to
-  `onImport` to open.
+  headers) or an OpenModelica `_res.mat` or Dymola `dsres.mat` goes to the service, which writes it as a `.pbr` beside
+  the run shown when the service holds that one, else in its folder for runs; `onImport` gets it to open.
 
-Each file is saved where `usePickSave` says (the system's save dialog in a Paperboat window, else the path typed) and
+Each export is saved where `usePickSave` says (the system's save dialog in a Paperboat window, else the path typed) and
 written by the app; without `save`, it is a browser download.
 
 ```tsx
 <ResultsPlot
   results={[r]}
-  save={(path, data) => writeFile(path, data)} // the app writes each export and import at the path picked
+  save={(path, data) => writeFile(path, data)} // the app writes each export at the path picked
   home={homeFolder} // the typed path's ~
   onImport={(results, path) => openResults(path)} // ⋯ › Import made this .pbr
   client={client} // where an import goes; needed when the page isn't at its server's root (a shared hub's)

@@ -129,7 +129,10 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
     const { cards, show } = options;
     const to = kept.find(file);
     if (!to) return;
-    const note = (id: "kit.msg.board-card-added" | "kit.msg.board-card-there", more: Partial<ToastNews>) =>
+    const note = (
+      id: "kit.msg.board-card-added" | "kit.msg.board-card-there" | "kit.msg.board-cards-there",
+      more: Partial<ToastNews>,
+    ) =>
       show({
         // its words alone: a drop's note has no Learn more
         title: kitToast(id, { card: cards.drag.name(item), board: to.board.name }).title,
@@ -146,7 +149,10 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
     setOn(false);
     // what is on the Board already isn't added again: the note shows where it is
     const there = to.board.cards.find((c) => cards.drag.there?.(c, item));
-    if (there) return note("kit.msg.board-card-there", { actions: [{ label: "Show", run: () => goShow(there.id) }] });
+    if (there) {
+      const said = cards.drag.several?.(item) ? "kit.msg.board-cards-there" : "kit.msg.board-card-there";
+      return note(said, { actions: [{ label: "Show", run: () => goShow(there.id) }] });
+    }
     const fresh = !kept.list.some((b) => b.file === file);
     // the card is made on the Board as it is when the change is made (again, when another page changed it meanwhile)
     let card = droppedCard(to.board, item, cards);

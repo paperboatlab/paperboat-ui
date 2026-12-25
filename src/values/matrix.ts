@@ -74,7 +74,8 @@ export function parseMatrixCells(text: string): { rows: number; cols: number; ce
       row.push(n);
     }
     if (cells.length === 0) cols = row.length;
-    else if (row.length !== cols) return { error: `row ${cells.length} has ${row.length} columns, expected ${cols}` };
+    else if (row.length !== cols)
+      return { error: `row ${cells.length + 1} has ${row.length} columns, expected ${cols}` };
     cells.push(row);
   }
   return { rows: cells.length, cols, cells };

@@ -28,10 +28,10 @@ What an app writes is data: its help ids, its command list and menus, its messag
 kit's:
 
 - The app's own module is its data and one call: `appDocs({ app, version, ids, messages, keep })` (`help/appDocs.ts`)
-  gives `HELP` (the ids by their last part: `HELP.files`), `docsAt()`, `docsUrl(id)`, `home()` and `openDocs()` (its
-  docs at this version), `setVersion(v)` (a version learned at run time), `toast(id, values)`, `news(said)` (words a
-  server filled in), `heard(id, words)` (a server's message by its id), `failed(id, error, values)` (Learn more is the
-  error's own message when it names one), and `f1(fallback)` and `f1Key(fallback)` (F1, below).
+  gives `HELP` (the ids by their last part: `HELP.files`), `docsAt()`, `docsUrl(id)`, `openDocs()` and `docsWindow`
+  (the docs window and its state), `setVersion(v)` (a version learned at run time), `toast(id, values)`, `news(said)`
+  (words a server filled in), `heard(id, words)` (a server's message by its id), `failed(id, error, values)` (Learn
+  more is the error's own message when it names one), and `f1(fallback)` and `f1Key(fallback)` (F1, below).
 - The catalogue's lookups, `catalogue(messages)` → `{ spec, say }` (`@paperboatlab/ui/messages-server`, plain
   JavaScript with no imports), are the page's and a Node server's alike: a server refuses with `say(id, values)`, sent
   as `{error, id}`. A C++ server's are generated: `runDocsExport({ …, cpp: { file, namespace, source } })` writes the
@@ -46,16 +46,12 @@ kit's:
   annotate's three (`kitCommands`). `kitCommands: { menu, group }` puts them where the app's page does (the
   Launcher's `launcher` menu); `kitCommands: false` leaves them out of an export with no window (the platform's CLI
   messages). One the app still lists by hand is not added twice (paperboat-ui#281).
-- F1 is `helpAtFocus({ app, version }, openHelp, keep)`: the page of the panel or dialog with the focus (its
-  `data-help`, from the `help` of `Panel`, `Dialog`, `Notch`, `Rail` and `PageRail`, or a `HelpScope` around a kit
-  dialog or the `ConsoleWindow`), opened in
-  the browser; else, or where `keep` says F1 is the app's own (a script's text), the app's Help. Only the key does
-  this: Help… from a menu or Ctrl K opens Help.
-- With a docs export (`appDocs({ …, reader: "/docs/" })`, below), F1 opens the docs panel instead: the page and heading
-  of the id with the focus, looked up in the export's `reader/help.json`; an id it has no page for (or an export
-  without `help.json`) keeps the browser's page above; with no id at the focus F1 shows or hides the panel, as the
-  Docs key does. `appDocs` then returns `panel`, the panel's state, for `DocsPanel` and `DocsKey`
-  ([reader.md](reader.md#f1s-docs-panel)).
+- F1 is `helpAtFocus(docsWindow, fallback, keep)`: the docs window ([reader.md](reader.md#f1s-docs-window)) at the
+  page of the panel or dialog with the focus (its `data-help`, from the `help` of `Panel`, `Dialog`, `Notch`, `Rail` and
+  `PageRail`, or a `HelpScope` around a kit dialog or the `ConsoleWindow`), looked up in the export's `reader/help.json`;
+  an id it has no page for opens the start page, and with no id at the focus F1 shows or hides the window. Where `keep`
+  says F1 is the app's own (a script's text), `fallback`, the app's Help. Only the key does this: Help… from a menu or
+  Ctrl K opens Help.
 - Learn more is a catalogue message's toast: `messageToast(spec, params, { app, version })` gives it its `help`
   link, and `failedToast` keeps the `help` of an error that carries one (a server's refusal that names its message).
 - The kit's own toasts (`kitToast`, `failedToast`, `copiedToast`) carry their message's id as `msg`; the app wraps its
@@ -86,15 +82,16 @@ kit's:
 Every id the app uses is here and every id here is used (a test in the app). The docs build fails when an id
 has no page: a `panel`, `dialog` or `page` in the Interface reference, a `message` in Messages.
 
-**Where F1 and Learn more go:** `https://paperboatlab.org/docs/<app>/<version>/help/<id>.html`, `<version>`
-being `next` for a build that isn't a release. The docs build writes one small page per id there, which
-redirects to the section that documents it, so the docs can move a section without the apps changing.
+**Where Learn more goes:** the docs window, at the id's page, while the app has it on the page; else
+`https://paperboatlab.org/docs/<app>/<version>/help/<id>.html`, `<version>` being `next` for a build that isn't a
+release. The docs build writes one small page per id there, which redirects to the section that documents it, so the
+docs can move a section without the apps changing.
 
 ## The docs export F1 reads: `reader/help.json` and `reader/contents.json`
 
 An app whose docs are a Malachite hub ships that hub's site export (Malachite reader, malachite#276: `paperboat hub
 site`) in its release and serves it at `/docs/`, so F1 works offline and shows the docs of the version running. The
-kit's docs panel reads two of the export's files; Malachite's export writes them.
+kit's docs window reads these two of the export's files; Malachite's export writes them.
 
 ```json
 { "schema": "malachite-reader-help/1",
@@ -113,10 +110,10 @@ kit's docs panel reads two of the export's files; Malachite's export writes them
 
 - `contents`: the contents as `@paperboatlab/ui/reader` takes them (`ReaderContents`, [reader.md](reader.md)): the
   start note and its chapters in reading order, and the Other pages (left out when the hub hides them).
-- `title`, `icon`: reader.toml's, when the hub sets them. The panel's head names the guide by `title`, else the start
+- `title`, `icon`: reader.toml's, when the hub sets them. The window names the guide by `title`, else the start
   note's title.
 
-A page is `<page>.html` in the export; the panel shows it with `?embed&bare` and `#heading`.
+A page is `<page>.html` in the export; the window shows it with `?embed` and `#heading`.
 
 ## Key bindings: `keys.json` (`paperboat-keys/1`)
 

@@ -1,9 +1,9 @@
 # The reader's parts
 
 `@paperboatlab/ui/reader` draws Malachite reader: a hub read as a book, with nothing to edit and no cell to run. Read
-mode (Ctrl K › Open in reader), the site export and its `<malachite-reader>` embed, and F1's docs panel all show this
-frame. The kit only draws it. Malachite builds the contents from the hub's toctree blocks, renders the notes and loads
-the pages (malachite#276, stages 1, 2 and 5).
+mode (Ctrl K › Open in reader), the site export and its `<malachite-reader>` embed, and F1's docs window all show it
+(the window in a form of its own, below). The kit only draws it. Malachite builds the contents from the hub's toctree
+blocks, renders the notes and loads the pages (malachite#276, stages 1, 2 and 5).
 
 The design is the approved mockup `malachite-reader-4ed7` in the design documents hub (`Malachite/Malachite reader.md`),
 and [ui-example.html](../ui-example.html) draws it in its Reader section. `npm run demo`, then `demo/reader.html`, shows
@@ -35,10 +35,9 @@ import { Reader } from "@paperboatlab/ui/reader";
   (the note's title, never its file name), a `path` shown in the foot, and optionally a `number`.
 - `contents.other` holds the notes that are in no toctree. They are listed apart under Other pages in muted ink and have
   no previous or next. Leave it out when the hub sets `other_pages = "hidden"`.
-- `bar={false}` draws the reader without its bar, for F1's docs panel. `windowKeys={false}` leaves out the window keys,
-  for an embed. `keysOn="frame"` hears Ctrl B only while the focus is inside the reader, for an element on another
-  site's page, where two readers may sit side by side and the page has keys of its own. `margin` picks the note
-  column's measure (below).
+- `windowKeys={false}` leaves out the window keys, for an embed. `keysOn="frame"` hears Ctrl B only while the focus is
+  inside the reader, for an element on another site's page, where two readers may sit side by side and the page has
+  keys of its own. `margin` picks the note column's measure (below).
 
 ## The parts
 
@@ -48,9 +47,9 @@ Each part can also be used on its own:
 | --- | --- |
 | `ReaderBar`, `ReaderLockup` | The bar. By default it shows Malachite's mark and "Malachite reader" (in Funnel Display, with "reader" muted) and the hub's name in a read-only well. A `title` (and `icon`) replaces the lockup, and the well goes. At the right end are Search and the Contents key (Ctrl B), then the window keys. In a narrow window the kit's bar fit folds the well first, then shows the keys as icons. The mark loads from `marks/malachite/` beside the page; a script that draws the reader on another site's page (Malachite's `<malachite-reader>` element) calls `setMarkBase(url)` to load it from beside itself. |
 | `ReaderContents` | The contents tree: Introduction (the start note), the chapters with their carets, the page shown tinted, and Other pages under a rule. |
-| `ReaderPage`, `PrevNext` | The page frame: the crumbs and the "read only" tag, the note, previous and next, and the foot with the path and "page 9 of 17" (or "not in the contents"). `foot={false}` leaves the foot out (a page in F1's docs panel). |
+| `ReaderPage`, `PrevNext` | The page frame: the crumbs and the "read only" tag, the note, previous and next, and the foot with the path and "page 9 of 17" (or "not in the contents"). `foot={false}` leaves the foot out (a page shown alone). |
 | `OnThisPage`, `useActiveHeading` | The page's headings. The one being read is in ink, and a click scrolls the page to its heading. |
-| `DocsPanel`, `DocsKey` | F1's docs panel and the Docs key (below). |
+| `DocsWindow` | F1's docs window (below). |
 | `GuidesKey`, `VersionKey`, `GuideMark` | The docs site's guides (the lockup, a plain `PickKey`) and version key, and a guide's mark (below). |
 | `UnreleasedBanner` | A next build's line under the bar (below). |
 | `ReaderSearch` | Search across guides (below). |
@@ -92,7 +91,7 @@ bar gains the guides and the version:
   "Unreleased. These docs follow Simplicial's main branch, ahead of its next release.", with a key to the released docs
   (the first version that isn't unreleased). It is drawn on the token of the line an opened example shows when it
   offers Copy to workspace (`ExampleBanner`'s `.example-banner`: the raised surface, line, radius and type, the key at
-  the right), not a colour of its own. A bare page (`bar={false}`) shows it too.
+  the right), not a colour of its own.
 - Either half may be left out. A release's own docs (F1, offline) give their version alone, or nothing.
 
 **Search across guides** (`ReaderSearch`) is the kit's Search as one list: this guide's results first, in their groups
@@ -112,39 +111,39 @@ stage 11.9). Without `others` it is this guide's search alone, with no scopes.
 It stands on two things the kit's `Search` gained: `grouped` (the groups keep their order and their heads while
 typing, the best match first in each) and a group head's `groupGlyph` and `groupMeta`; `extra` is given the scope.
 
-## F1's docs panel
+## F1's docs window
 
-An app whose docs are a Malachite hub shows them beside its work: F1 opens the docs panel at the page of what has the
-focus (the approved mockup's section 7 B). The app says where its docs export is, and the kit does the rest:
+An app whose docs are a Malachite hub opens them in a window over its work, from F1, the Help menu's docs entry and
+Ctrl K (paperboat-ui#380):
 
 ```tsx
-import { DocsKey, DocsPanel } from "@paperboatlab/ui/reader";
+import { appDocs } from "@paperboatlab/ui";
+import { DocsWindow } from "@paperboatlab/ui/reader";
 
-export const { f1Key, panel } = appDocs({ app: "simplicial", ids, messages, reader: "/docs/" });
+export const { f1Key, openDocs, docsWindow } = appDocs({ app: "simplicial", ids, messages });
 
-<header className="bar">… <DocsKey panel={panel} /></header>
-<div className="row"><div className="bay">…</div><DocsPanel panel={panel} /></div>
+<DocsWindow docs={docsWindow} />             // once in the app
+window.addEventListener("keydown", f1Key()); // F1
+openDocs();                                  // the Help menu's and Ctrl K's command
 ```
 
-- **The panel** (`DocsPanel`) is a side panel at the window's right, 420 px. Its head says "Docs" and the guide's name,
-  with Open in reader (`window.open` of the page in the whole reader, named "Malachite reader": a Paperboat window) and
-  the hide key. In it is the export's page with `?embed&bare` in a frame, and its foot says the note's path and "page 9
-  of 17". The app lays it out as its other side panels: in the frame beside the bay.
-- **The Docs key** (`DocsKey`, in the bar, `layout-sidebar-right`, F1) shows and hides it, pressed while it shows.
-- **F1** (`appDocs`' `f1`, `helpAtFocus`): the help id with the focus is looked up in the export's `reader/help.json`
-  ([export.md](export.md)), and the panel opens at its page and heading. An id with no page there, or an export
-  without `help.json`, opens the docs' page on paperboatlab.org, as an app without `reader` does. With no id at the
-  focus, F1 shows or hides the panel.
-- **What the export's page does in it.** `?embed&bare` draws the page frame without the reader's bar, contents, On this
-  page or foot (the panel's own head and foot say where it is), and on every page it shows it posts
-  `{ type: "malachite-reader:page", page }` (`READER_PAGE`) to the window around it, so the panel's foot follows a link
-  followed inside. Showing a page again after F1 sends the frame to it; a link followed inside only moves the foot.
-- The panel's state is `panel` (`docsPanel(reader)`, `help/docsPanelModel.ts`): `show(place)`, `hide()`, `toggle()`,
-  `place(id)`, `contents()`. `reader` is the export's URL, or `{ base, load, url }` to read its files and address its
-  pages another way (the demo).
+- **The window** floats over the app; the app's bar has no key for it. It is moved by the reader's bar, sized by its
+  edges and keeps its place; Esc or × closes it, and it keeps its page. Over a dialog it stands beside it where there
+  is room, and in an app window under 640 px it covers all but the app's bar.
+- **In it** is the export's page with `?embed`, where `Reader` draws itself in the window's form: one bar (the mark and
+  the guide's name, Search, On this page where there is room, Contents, ×), the contents and On this page folded away,
+  no "read only", guides or versions, and a foot with the note's path and the version.
+- **F1** (`helpAtFocus`): the help id with the focus is looked up in the export's `reader/help.json`
+  ([export.md](export.md)) and the window opens at its page and heading, or at the start page for an id no note
+  documents. With no id at the focus, F1 shows or hides the window.
+- **Where the export is:** `appDocs`' `reader`, `docs/` beside the app's page unless it says. It is the export's URL, or
+  `{ base, load, url }` to read its files and address its pages another way (the demo). The window's state is
+  `docsWindow` (`help/docsWindowModel.ts`).
+- The reader's page posts `{ type: "malachite-reader:page", page }` (`READER_PAGE`) to the window around it on every
+  page it shows, so the window knows where a link followed inside went.
 
-`npm run demo`, then `demo/docs.html`, shows it in a window on a fixture
-export (`test/fixtures/docsExport.ts`): F1 on the lag block, on the canvas, and on the Scope, which no note documents.
+`npm run demo`, then `demo/docs.html`, shows it on a fixture export (`test/fixtures/docsExport.ts`): F1 on the lag
+block, on the canvas, and on the Scope, which no note documents.
 
 ## The margins
 

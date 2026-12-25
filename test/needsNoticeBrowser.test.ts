@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
+import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 // The names in what a file needs (needsNotice.page.tsx): a name and its version show whole on one line where the notice
 // has room, wrap only where it hasn't, and are never cut; the rows' columns stand under each other.
@@ -59,6 +59,36 @@ test("with room, every name is whole on one line and the columns stand under eac
     }
   }
 });
+
+test(
+  "a screen reader is told the title once and each row's end once, and nothing while a row counts on",
+  options,
+  async () => {
+    await page.navigate(`${url}?said`);
+    const work = async (name: string, state: "working" | "done" | "failed", text: string) => {
+      await page.ev(`window.work(${JSON.stringify(name)}, ${JSON.stringify({ state, text })})`);
+      await sleep(60);
+    };
+    // the line is there empty before it says anything: a line that is born with its words is not read out
+    await page.until("window.said?.length === 2");
+    assert.deepEqual(await page.ev("window.said"), ["", "PumpStation.mo needs 4 libraries."]);
+
+    await work("IBPSA", "working", "installing IBPSA 3.0.0…");
+    await work("IBPSA", "working", "installing IBPSA 3.0.0: 12 of 80");
+    await page.ev(`window.retitle("PumpStation.mo needs 3 libraries.")`);
+    await work("IBPSA", "done", "installed 3.0.0");
+    await work("VehicleInterfaces", "failed", "can't be installed");
+    // tried again, and it fails again: said again
+    await work("VehicleInterfaces", "working", "installing…");
+    await work("VehicleInterfaces", "failed", "can't be installed");
+    assert.deepEqual((await page.ev<string[]>("window.said")).slice(2), [
+      "IBPSA: installed",
+      "VehicleInterfaces: could not be installed",
+      "",
+      "VehicleInterfaces: could not be installed",
+    ]);
+  },
+);
 
 test("too narrow for a name, it wraps and is never cut", options, async () => {
   for (const width of [650, 560, 520, 380, 300]) {

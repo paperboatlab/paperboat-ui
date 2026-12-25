@@ -2,7 +2,7 @@
 // row per need from `paperboat package check`, each with the one install known to fit. It stays until every need is
 // met or it is hidden (until the file opens again: the app's to remember). The installs are the app's: it runs
 // `paperboat package install` and sets each row's work (installing, done, refused with its Details).
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Key, RemoveKey } from "../controls/Key.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -37,10 +37,14 @@ export function NeedsNotice<T extends NeedRow>({
   onHide: () => void;
 }) {
   const rows = needShown(needs);
+  const said = useSaid(title, rows);
   if (!rows.length) return null;
   const all = installable(rows);
   return (
     <div className="needs-notice" role="note" aria-label={title}>
+      <span className="pb-said" role="status">
+        {said}
+      </span>
       <div className="needs-head">
         <Icon name="package" className="needs-mark" />
         <p>
@@ -60,6 +64,42 @@ export function NeedsNotice<T extends NeedRow>({
       </div>
     </div>
   );
+}
+
+/** What the notice tells a screen reader: its title once, as it appears, then each row as its install ends. Never a
+ *  row that counts on. */
+function useSaid(title: string, rows: readonly NeedRow[]) {
+  const [said, setSaid] = useState("");
+  const shown = rows.length > 0;
+  // a moment after the line is there, empty: a screen reader reads what changes in it, not what it is born with
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once as the notice appears, not again when reworded
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setSaid(title), 100);
+    return () => {
+      clearTimeout(timer);
+      setSaid("");
+    };
+  }, [shown]);
+  const ends = rows.flatMap((r) =>
+    r.work?.state === "done"
+      ? [`${r.name}: installed`]
+      : r.work?.state === "failed"
+        ? [`${r.name}: could not be installed`]
+        : [],
+  );
+  // those that had ended before the notice was here are no news
+  const told = useRef(ends);
+  const now = ends.join("\n");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `now` is `ends` as one value
+  useEffect(() => {
+    const news = ends.filter((e) => !told.current.includes(e));
+    // a row at work again: emptied, so that the same end is read out once more
+    if (news.length) setSaid(news.join(". "));
+    else if (told.current.some((e) => !ends.includes(e))) setSaid("");
+    told.current = ends;
+  }, [now]);
+  return said;
 }
 
 function NeedLine<T extends NeedRow>({

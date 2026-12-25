@@ -209,6 +209,11 @@
       "title": "{card} is on {board} already"
     },
     {
+      "id": "kit.msg.board-cards-there",
+      "kind": "message",
+      "title": "{card} are on {board} already"
+    },
+    {
       "id": "kit.msg.board-card-removed",
       "kind": "message",
       "title": "{card} removed from {board}"
