@@ -269,7 +269,29 @@ function namePorts(
   return [ports, other.map((p, i) => (i === v ? { ...p, dimension: names.length, components } : p))];
 }
 
-/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression. */
+/**
+ * `def` with the ports and the settings its switches show (`shown_if`); `def` itself when none has one. A switch bound
+ * to a variable reads as its default: the page doesn't know the variable's value here. The engine's `shown` does the
+ * same for the ports of a run.
+ */
+export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
+  const there = ({ shown_if }: { shown_if?: string }) => {
+    if (!shown_if) return true;
+    const off = shown_if.startsWith("!");
+    const id = off ? shown_if.slice(1) : shown_if;
+    const value = typeof params[id] === "object" ? undefined : params[id];
+    return truthy(value ?? def.params.find((p) => p.id === id)?.default) !== off;
+  };
+  if (![...def.inputs, ...def.outputs, ...def.params].some((x) => x.shown_if)) return def;
+  return {
+    ...def,
+    inputs: def.inputs.filter(there),
+    outputs: def.outputs.filter(there),
+    params: def.params.filter(there),
+  };
+}
+
+/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression; without the ports and settings whose switch is off (`shown_if`). */
 export function inForm(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
   const form = def.forms?.find((f) => f.name === params.form);
   let out = form ? { ...def, inputs: form.inputs, outputs: form.outputs } : def;
@@ -309,7 +331,7 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
     const proto = def.inputs[0] ?? { id: "t", type: "signal" };
     out = { ...out, inputs: parseInputs(params[def.inputs_from]).map((id) => ({ ...proto, id })) };
   }
-  return out;
+  return shown(out, params);
 }
 
 /** One end of a wire, for `connectError`: a connector port of an icon, or a legacy signal port. */

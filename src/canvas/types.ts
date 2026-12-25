@@ -21,6 +21,8 @@ export type PortDef = {
   components?: VectorComponent[];
   /** A signal port of an elementwise block: it also joins a vector port (the block runs element by element). Absent: false. */
   broadcast?: boolean;
+  /** The id of a boolean param, a switch: the port is there only while it is on ("!id": while it is off). Absent: always. */
+  shown_if?: string;
 };
 
 /** A setting on a block, or a property of a station object. number and boolean reach the block as numbers (boolean: a checkbox, 1 or 0); text, key (a KeyboardEvent.code, picked by pressing it) and file (a path, relative to the descriptor) as text; enum (one of options, a dropdown) as its name (and to an expression, its index). */
@@ -31,22 +33,30 @@ export type ParamDef =
       default: number;
       /** Its unit (kg, N/rad…), shown next to the field; a variable bound to it must be in the same unit. */
       unit?: string;
+      /** The id of a boolean param, a switch: the setting is shown only while it is on ("!id": while it is off). Absent: always. */
+      shown_if?: string;
     }
   | {
       id: string;
       type: "boolean";
       default: boolean;
+      /** The id of a boolean param, a switch: the setting is shown only while it is on ("!id": while it is off). Absent: always. */
+      shown_if?: string;
     }
   | {
       id: string;
       type: "text" | "key" | "file" | "variable" | "matrix";
       default: string;
+      /** The id of a boolean param, a switch: the setting is shown only while it is on ("!id": while it is off). Absent: always. */
+      shown_if?: string;
     }
   | {
       id: string;
       type: "enum";
       default: string;
       options: string[];
+      /** The id of a boolean param, a switch: the setting is shown only while it is on ("!id": while it is off). Absent: always. */
+      shown_if?: string;
     };
 
 /** ink = --text, muted = --line-strong, signal = --signal (live state only). */
