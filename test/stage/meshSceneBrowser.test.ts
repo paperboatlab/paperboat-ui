@@ -13,7 +13,11 @@ import { ARM } from "../fixtures/meshSamples.ts";
 
 let chrome: Chromium;
 const options = { skip: NO_CHROMIUM, timeout: 60_000 };
-const frames = () => chrome.ev("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))))");
+/** What was last asked for is drawn: a new view's first frame can take a while on a busy computer. */
+const frames = async () => {
+  await chrome.ev("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null))))");
+  assert.ok(await chrome.until("window.colour(1, 1) !== null"), "a frame");
+};
 const told = () => chrome.ev<SceneMesh[] | undefined>("window.told.at(-1)");
 /** Every file the app was told of has come to an end. */
 const settled = async () => {
@@ -189,7 +193,7 @@ test("another theme, a rebuild and the next run draw the files they have; new fi
   const [light, own] = [await colour(...px(0, -1)), await colour(...px(0, 1))];
   const [brought, heard] = await chrome.ev<number[]>("[window.brought.length, window.told.length]");
   await chrome.ev(`document.documentElement.dataset.theme = "dark", null`);
-  await chrome.until(`window.colour(${px(0, -1)}).join() !== "${light}"`);
+  await chrome.until(`(window.colour(${px(0, -1)}) ?? [${light}]).join() !== "${light}"`);
   assert.notDeepEqual(await colour(...px(0, -1)), light, "a file with no colour takes the theme's");
   await show(both, { background: "#ff00ff" });
   assert.deepEqual(await colour(...px(0, 1)), own, "a file's own colour stays");
@@ -203,6 +207,35 @@ test("another theme, a rebuild and the next run draw the files they have; new fi
   await settled();
   assert.equal(await chrome.ev("window.brought.length"), brought! * 2, "another store's files are other files");
   assert.notDeepEqual(await colour(...px(0, 1)), white);
+  await noErrors();
+});
+
+test("no frame is empty: the view built again for another ground or theme, and another size", options, async () => {
+  await show([arm("a", "arm.stl", 0, 0)]);
+  await settled();
+  for (const change of [
+    `window.show([], { background: "#ff00ff" })`,
+    `document.documentElement.dataset.theme = "dark"`,
+    `delete document.documentElement.dataset.theme`,
+    `document.querySelector(".scene").parentElement.style.width = "700px"`,
+    `document.querySelector(".scene").parentElement.style.width = "800px"`,
+  ]) {
+    // what each frame showed, looked at once it is painted
+    const empty = await chrome.ev<number>(`(async () => {
+      ${change};
+      let empty = 0;
+      for (let i = 0; i < 12; i++) {
+        await new Promise((r) => requestAnimationFrame(() => {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = r;
+          port2.postMessage(0);
+        }));
+        if (!window.colour(1, 1)) empty++;
+      }
+      return empty;
+    })()`);
+    assert.equal(empty, 0, change);
+  }
   await noErrors();
 });
 

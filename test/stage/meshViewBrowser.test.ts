@@ -14,6 +14,7 @@ const options = { skip: NO_CHROMIUM, timeout: 60_000 };
 const says = (view: number) => chrome.ev<string>(`document.querySelectorAll(".mesh-view")[${view}].innerText.trim()`);
 const pixels = async (view: number) => {
   await sleep(300); // the frame loop, and the controls' own easing
+  assert.ok(await chrome.until(`window.picture(${view}).inside > 0`), "drawn");
   return chrome.ev<{ inside: number; edge: number; hash: number }>(`window.picture(${view})`);
 };
 const drawn = (view: number) => `!!document.querySelectorAll(".mesh-view")[${view}].querySelector("canvas")`;
