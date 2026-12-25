@@ -209,13 +209,7 @@ export function SceneView({
       },
     );
 
-    const resize = new ResizeObserver(() => {
-      renderer.setSize(el.clientWidth, el.clientHeight);
-      r.fit(el.clientWidth / Math.max(el.clientHeight, 1));
-      r.camera.updateProjectionMatrix();
-    });
-    resize.observe(el);
-    renderer.setAnimationLoop(() => {
+    const draw = () => {
       if (!shownRef.current) return; // its panel content is off: nothing is drawn
       controls.update();
       for (const box of outlines.current.values()) box.update();
@@ -224,7 +218,16 @@ export function SceneView({
       renderer.render(scene, r.camera);
       cube?.draw(el.clientWidth, el.clientHeight);
       triad?.draw(el.clientWidth, el.clientHeight);
+    };
+    // A canvas is empty once its size is set, a new one too: drawn at once, or the view blinks for a frame.
+    const resize = new ResizeObserver(() => {
+      renderer.setSize(el.clientWidth, el.clientHeight);
+      r.fit(el.clientWidth / Math.max(el.clientHeight, 1));
+      r.camera.updateProjectionMatrix();
+      draw();
     });
+    resize.observe(el);
+    renderer.setAnimationLoop(draw);
 
     return () => {
       kept.current = keepCamera(r);
