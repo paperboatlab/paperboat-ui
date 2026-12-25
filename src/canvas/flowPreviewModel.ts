@@ -170,11 +170,19 @@ export function plateScale(ps: { x: number; y: number; w: number; h: number }[],
 }
 
 /** A wire's path from an output port (ax, ay) to an input port (bx, by): across, down and across when the input is
- *  ahead; otherwise out, round under both by `under`, and in. */
-export const previewWirePath = (ax: number, ay: number, bx: number, by: number, under: number) =>
+ *  ahead; otherwise out to `out`, round under both by `under`, back to `back`, and in. */
+export const previewWirePath = (
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  under: number,
+  out = ax + 8,
+  back = bx - 8,
+) =>
   bx > ax + 4
     ? `M${ax} ${ay}H${(ax + bx) / 2}V${by}H${bx}`
-    : `M${ax} ${ay}h8V${Math.max(ay, by) + under}H${bx - 8}V${by}H${bx}`;
+    : `M${ax} ${ay}h${out - ax}V${Math.max(ay, by) + under}H${back}V${by}H${bx}`;
 
 /** A plate placed on the sheet: its box (the plate, its caption under it), its type's size, and its ports' heights
  *  from the plate's top, in order. */
@@ -203,6 +211,90 @@ export type PreviewDrawing = {
 };
 
 const CAPTION = 14;
+
+/** The room a block's name takes under its plate: centred, about 0.6 of its size a letter. */
+function nameRoom({ plate, left, top, w, h, font }: PlacedPlate) {
+  const size = font * 1.05,
+    half = Math.max(w, plate.label.length * 0.6 * size) / 2,
+    middle = left + w / 2;
+  return { left: middle - half, right: middle + half, bottom: top + h + 3 + size * 1.3 };
+}
+
+/** How far apart two wires from different outputs run, side by side. */
+const LANE = 6;
+/** A straight stretch of a wire from the output `of`: level at height `at`, or upright at `at` across, from `lo` to `hi`. */
+type Leg = { of: string; level: boolean; at: number; lo: number; hi: number };
+const leg = (of: string, level: boolean, at: number, a: number, b: number): Leg => ({
+  of,
+  level,
+  at,
+  lo: Math.min(a, b),
+  hi: Math.max(a, b),
+});
+
+/** Every wire's way between its two ports. A wire back goes round the names, not through them: its upright legs beside
+ *  its own blocks' names, its level leg `drop` under them and under the name of every block it passes. No stretch of it
+ *  lies on a wire from another output, so that two signals are never read as one: the wire that reaches least is placed
+ *  first and lies inside those that reach farther. Wires of one output may share a line. */
+function wireRoutes(
+  wires: PreviewWire[],
+  plates: PlacedPlate[],
+  port: (id: string, name: string, out: boolean) => [number, number],
+  drop: number,
+) {
+  const room = new Map(plates.map((p) => [p.plate.id, nameRoom(p)]));
+  const routes = wires.map((x) => {
+    const [ax, ay] = port(x.from[0], x.from[1], true),
+      [bx, by] = port(x.to[0], x.to[1], false);
+    return {
+      of: x.from.join("\0"),
+      ax,
+      ay,
+      bx,
+      by,
+      isBack: bx <= ax + 4,
+      out: Math.max(ax + 8, room.get(x.from[0])!.right + 4),
+      back: Math.min(bx - 8, room.get(x.to[0])!.left - 4),
+      level: 0,
+      under: drop,
+    };
+  });
+  const taken: Leg[] = [];
+  const lies = (n: Leg) =>
+    taken.some(
+      (t) =>
+        t.of !== n.of &&
+        t.level === n.level &&
+        Math.abs(t.at - n.at) < LANE &&
+        Math.min(t.hi, n.hi) - Math.max(t.lo, n.lo) > 1,
+    );
+  for (const r of routes.filter((x) => !x.isBack)) {
+    const mid = (r.ax + r.bx) / 2;
+    taken.push(leg(r.of, true, r.ay, r.ax, mid), leg(r.of, false, mid, r.ay, r.by), leg(r.of, true, r.by, mid, r.bx));
+  }
+  for (const r of routes.filter((x) => x.isBack).sort((a, b) => a.out - a.back - (b.out - b.back))) {
+    const base = Math.max(r.ay, r.by) + drop;
+    let y = base;
+    // each turn moves one leg a lane further out, so the legs already there run out
+    for (;;) {
+      for (const n of room.values()) if (n.right > r.back && n.left < r.out) y = Math.max(y, n.bottom + 5);
+      if (lies(leg(r.of, true, y, r.back, r.out))) y += LANE;
+      else if (lies(leg(r.of, false, r.out, r.ay, y))) r.out += LANE;
+      else if (lies(leg(r.of, false, r.back, r.by, y))) r.back -= LANE;
+      else break;
+    }
+    r.level = y;
+    r.under = y - Math.max(r.ay, r.by);
+    taken.push(
+      leg(r.of, true, r.ay, r.ax, r.out),
+      leg(r.of, false, r.out, r.ay, y),
+      leg(r.of, true, y, r.back, r.out),
+      leg(r.of, false, r.back, r.by, y),
+      leg(r.of, true, r.by, r.back, r.bx),
+    );
+  }
+  return routes;
+}
 
 /** Where everything of `l` goes on a sheet `width` wide, fitted to `maxHeight` at `zoom` 1. Blocks never shrink past
  *  what their names need (they are placed at the flow's scale, drawn at their own). Null when there is no block. */
@@ -248,37 +340,44 @@ export function previewDrawing(l: PreviewLayout, width: number, maxHeight: numbe
       h: Math.max(...bs.map((b) => b[3])) + 4 - top,
     };
   });
+  const plates = l.plates.map((p) => {
+    const [cx, cy] = mid(p),
+      pw = p.w * kp,
+      ph = p.h * kp;
+    const at = (ports: string[]) => ports.map((_, i) => ph / 2 + portFromMiddle(i, ports.length) * kp);
+    return {
+      plate: p,
+      left: cx - pw / 2,
+      top: cy - ph / 2,
+      w: pw,
+      h: ph,
+      font: Math.max(5.5, 12 * kp),
+      ins: at(p.ins),
+      outs: at(p.outs),
+    };
+  });
+  const routes = wireRoutes(l.wires, plates, port, 30 * kp);
+  // a wire back may reach past the sheet: everything moves right by what it needs, and the sheet grows with it
+  const dx = Math.max(0, Math.ceil(2 - Math.min(2, ...routes.map((r) => r.back))));
+  for (const p of plates) p.left += dx;
+  for (const f of frames) f.left += dx;
+  const wires = l.wires.map((x, i) => {
+    const { ax, ay, bx, by, out, back, under } = routes[i];
+    return {
+      d: previewWirePath(ax + dx, ay, bx + dx, by, under, out + dx, back + dx),
+      step: x.step,
+      ...(x.step ? { arrow: `M${bx + dx - 6} ${by - 4}L${bx + dx} ${by}L${bx + dx - 6} ${by + 4}z` } : {}),
+    };
+  });
   return {
-    w,
-    h,
+    w: Math.max(w, Math.ceil(Math.max(0, ...routes.map((r) => (r.isBack ? r.out : 0))) + 2)) + dx,
+    h: Math.max(h, Math.ceil(Math.max(0, ...routes.map((r) => (r.isBack ? r.level : 0))) + 6)),
     k,
-    plates: l.plates.map((p) => {
-      const [cx, cy] = mid(p),
-        pw = p.w * kp,
-        ph = p.h * kp;
-      const at = (ports: string[]) => ports.map((_, i) => ph / 2 + portFromMiddle(i, ports.length) * kp);
-      return {
-        plate: p,
-        left: cx - pw / 2,
-        top: cy - ph / 2,
-        w: pw,
-        h: ph,
-        font: Math.max(5.5, 12 * kp),
-        ins: at(p.ins),
-        outs: at(p.outs),
-      };
-    }),
-    wires: l.wires.map((x) => {
-      const [ax, ay] = port(x.from[0], x.from[1], true),
-        [bx, by] = port(x.to[0], x.to[1], false);
-      return {
-        d: previewWirePath(ax, ay, bx, by, 30 * kp),
-        step: x.step,
-        ...(x.step ? { arrow: `M${bx - 6} ${by - 4}L${bx} ${by}L${bx - 6} ${by + 4}z` } : {}),
-      };
-    }),
+    plates,
+    wires,
     stubs: l.stubs.map((s) => {
-      const [x, y] = port(s.at[0], s.at[1], s.out);
+      const [px, y] = port(s.at[0], s.at[1], s.out),
+        x = px + dx;
       return { d: s.out ? `M${x} ${y}h36` : `M${x - 36} ${y}H${x}`, x, y, out: s.out, other: s.other };
     }),
     frames,
