@@ -15,15 +15,16 @@ import type { Found } from "./panel.ts";
 import type { SearchItem } from "./Search.tsx";
 
 type ItemRow = SearchRow & { n: number };
+const THIS_APP = 3; // SearchRow's `near`
 
 const rowOf = (it: SearchItem, n: number): ItemRow => {
   const { alias, description } = withKitWords(it);
-  return { id: it.id, name: it.label, alias, description, can: !it.disabled, n };
+  return { id: it.id, name: it.label, alias, description, can: !it.disabled, near: it.near ?? THIS_APP, n };
 };
 
 /** All that the search reads of the items: while this stays the same, so does their index. */
 export const itemWords = (items: readonly SearchItem[]): string =>
-  JSON.stringify(items.map((it) => [it.id, it.label, it.alias, it.description, !!it.disabled]));
+  JSON.stringify(items.map((it) => [it.id, it.label, it.alias, it.description, !!it.disabled, it.near]));
 
 export const indexItems = (items: readonly SearchItem[]): SearchIndex<ItemRow> => indexRows(items.map(rowOf));
 

@@ -8,7 +8,7 @@
 // With `reader` (where the app's docs export is, Malachite reader's site export), F1 opens the docs panel
 // (reader/DocsPanel.tsx) at the page of the id with the focus, and `panel` is its state for DocsPanel and the Docs key.
 import { keyWords } from "../commands/keys.ts";
-import { docsPanel, type DocsReader } from "./docsPanelModel.ts";
+import { docsPanel, type DocsReader, pageUrl } from "./docsPanelModel.ts";
 import { HELP_DOCS, helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
 import { messageToast, type MessageParams, type MessageSpec } from "../feedback/catalogue.ts";
 import { catalogue, type Said } from "../messages-server.js";
@@ -72,6 +72,10 @@ export function appDocs<
     home,
     /** Opens the app's docs (Help › Docs), in the browser. */
     openDocs: () => void window.open(home(), "_blank", "noopener"),
+    /** Opens one page of them (`guides/run/run-code`, a `GuidePage`'s), where F1 opens its pages: the docs panel with
+     *  `reader`, else the browser. */
+    openPage: (page: string) =>
+      panel ? panel.show({ page }) : void window.open(pageUrl(home(), { page }, false), "_blank", "noopener"),
     spec,
     say,
     toast,

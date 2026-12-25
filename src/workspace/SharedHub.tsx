@@ -62,11 +62,18 @@ export function HubPeople({ hub, open }: { hub: SharedHub; open: (path: string) 
 export function sharedHubPage(base: string): {
   /** What the hub holds, from the Paperboat that shares it. */
   hubData: () => Promise<HubData>;
+  /** Paperboat's list as a guest of this hub gets it, for `usePaperboatRows`. */
+  list: () => Promise<unknown>;
   /** Leaves the page for the hub's sign-in. */
   signOut: () => void;
   signOutCommand: Command;
 } {
   const hub = base.replace(/\/*$/, "/");
+  const ask = async (path: string) => {
+    const r = await fetch(`${hub}api/launcher/${path}`);
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    return r.json();
+  };
   const signOut = () => {
     const form = document.createElement("form");
     form.method = "post";
@@ -75,11 +82,8 @@ export function sharedHubPage(base: string): {
     form.submit();
   };
   return {
-    hubData: async () => {
-      const r = await fetch(`${hub}api/launcher/overview`);
-      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-      return r.json();
-    },
+    hubData: () => ask("overview"),
+    list: async () => (await ask("list"))?.rows,
     signOut,
     signOutCommand: {
       id: "file.signOut",

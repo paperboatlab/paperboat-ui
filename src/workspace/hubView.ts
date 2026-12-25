@@ -22,7 +22,7 @@ export function hubView(view: HubView, self: string, base: string) {
     const prev = visible.get(personId);
     if (!prev || disc.state === "here" || (prev.state === "lost" && disc.state === "away")) visible.set(personId, disc);
   }
-  const targets: SwitchItem[] = view.apps
+  const targets: Extract<SwitchItem, { kind: "app" }>[] = view.apps
     .filter((a) => a.name !== self)
     .map((a) => ({ kind: "app", app: a.name, url: base + a.name + "/" }));
   function destination(path: string) {
