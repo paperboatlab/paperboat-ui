@@ -5,6 +5,7 @@ import { isRef } from "./bindings.ts";
 import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
+import { fitText, keyCap, portName, textWidth } from "./fit.ts";
 import { iconValid, isOn, plateSize } from "./icon.ts";
 import {
   connectorHint,
@@ -28,15 +29,24 @@ import { PortHandle } from "./wireSnap.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { minus } from "../values/format.ts";
 
+/** A block's sign: up to five letters at the full size, a longer one smaller (`fitText`). */
 export function Glyph({ name }: { name: string }) {
+  const { text, size } = fitText(name, GLYPH.room, GLYPH.size);
   return (
-    <svg className="glyph" viewBox="0 0 30 30" aria-hidden="true">
-      <text x="15" y="21" textAnchor="middle">
-        {name}
+    <svg className="glyph" viewBox={`0 0 ${GLYPH.w} 30`} aria-hidden="true">
+      <text
+        x={GLYPH.w / 2}
+        y={15 + size * 0.35}
+        textAnchor="middle"
+        style={size < GLYPH.size ? { fontSize: size } : undefined}
+      >
+        {text}
       </text>
     </svg>
   );
 }
+/** The sign's box, the part of it clear of the ports' dots, and its size (--size-lg). */
+const GLYPH = { w: 54, room: 50, size: 17 };
 
 /** A param as the caption shows it: a bound one by its variable's name or formula (#36). */
 const show = (v: ParamValue | undefined) =>
@@ -54,26 +64,30 @@ const show = (v: ParamValue | undefined) =>
 
 /**
  * The caption's value: `{k}` and `{min}…{max}` with the block's params filled in. `{den:poly}` reads
- * a param of coefficients as a polynomial, in the block's `domain` param (s or z) when it has one.
+ * a param of coefficients as a polynomial, in the block's `domain` param (s or z) when it has one, and
+ * `{key:key}` a key's code as its cap ("↑" for ArrowUp). Nothing at all while every param in it is empty.
  */
 export function captionValue(template: string | undefined, params: Record<string, ParamValue>): string {
-  return template
-    ? template.replace(/\{(\w+)(:poly)?\}/g, (_, id: string, poly?: string) => {
-        const m = !poly && matrixOf(params[id]);
-        if (m) return `[${m.length}×${m[0].length}]`;
-        const v = show(params[id]);
-        return poly && !isRef(params[id]) ? polynomial(v, typeof params.domain === "string" ? params.domain : "s") : v;
-      })
-    : "";
+  if (!template) return "";
+  const said: string[] = [];
+  const text = template.replace(PARAM, (_, id: string, as?: string) => {
+    const m = !as && matrixOf(params[id]);
+    const v = m ? `[${m.length}×${m[0].length}]` : show(params[id]);
+    const domain = typeof params.domain === "string" ? params.domain : "s";
+    said.push(isRef(params[id]) || !as ? v : as === "poly" ? polynomial(v, domain) : keyCap(v));
+    return said[said.length - 1];
+  });
+  return said.length && said.every((v) => !v) ? "" : text;
 }
+const PARAM = /\{(\w+)(?::(poly|key))?\}/g;
 
 /** The first matrix the caption's value shows by its shape, for its hover. */
 export function captionMatrix(
   template: string | undefined,
   params: Record<string, ParamValue>,
 ): number[][] | undefined {
-  for (const [, id, poly] of template?.matchAll(/\{(\w+)(:poly)?\}/g) ?? []) {
-    const m = !poly && matrixOf(params[id]);
+  for (const [, id, as] of template?.matchAll(PARAM) ?? []) {
+    const m = !as && matrixOf(params[id]);
     if (m) return m;
   }
   return undefined;
@@ -81,8 +95,8 @@ export function captionMatrix(
 
 /**
  * A simple block as a small plate (#70): a glyph in a box at least 64×56, port dots 16px apart
- * (a side grows to fit them; from 4 on a side their short names show inside), and the block's
- * name and main value as a caption. Double-click (or Enter) floats `card`, the block unfolded,
+ * (a side grows to fit them; from 4 on a side their names show inside, and the plate is wider by them),
+ * and the block's name and main value as a caption, a long value cut (its hover has it whole). Double-click (or Enter) floats `card`, the block unfolded,
  * over the plate to inspect and edit it, its port body exactly on the plate's; it closes when the
  * block is deselected, on Escape or a press outside. A variable dragged from the sheet binds on
  * the plate (`dropTake`): taken as is, or the card opens so one of its fields takes it.
@@ -144,11 +158,38 @@ export function CompactBlock({
   // Inside the 1px border: 54 tall and 62 wide at least, longer as a side's ports need.
   const most = (a: Side, b: Side) => Math.max(placedPorts[a].length, placedPorts[b].length);
   const least = icon ? plateSize(icon) : { w: 64, h: 56 }; // an icon's own size, else the plain plate's
+  // What a dot says inside the plate: its sign (Sum's + and −), else from 4 ports on a side its name.
+  const says = (side: Side) => {
+    const named = (side === "left" || side === "right") && placedPorts[side].length >= 4;
+    return placedPorts[side].map(({ port, dir }) => {
+      const sign = dir === "in" ? signOf(def, params, def.inputs.indexOf(port)) : "";
+      return sign ? { sign } : { sign: named ? portName(port.id) : "", name: named };
+    });
+  };
+  const labels = { left: says("left"), right: says("right"), top: says("top"), bottom: says("bottom") };
+  // The plate is wider by its names, so the drawing stays between them.
+  const room = (side: "left" | "right") =>
+    hasIconPorts(icon)
+      ? 0
+      : Math.max(0, ...labels[side].map((l) => (l.name ? Math.ceil(textWidth(l.sign, 12.5)) + 2 : 0)));
+  const before = room("left"),
+    after = room("right");
   // An icon with ports of its own places them itself; else the plate grows to fit its ports.
   const size = hasIconPorts(icon)
     ? least
-    : { w: sideLength(most("top", "bottom"), least.w - 2) + 2, h: sideLength(most("left", "right"), least.h - 2) + 2 };
+    : {
+        w: Math.max(sideLength(most("top", "bottom"), 0) + 2, Math.ceil((least.w + before + after) / 8) * 8),
+        h: sideLength(most("left", "right"), least.h - 2) + 2,
+      };
   const along = { v: size.h - 2, h: size.w - 2 };
+  const drawing =
+    icon && art ? (
+      art
+    ) : icon ? (
+      <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
+    ) : (
+      <Glyph name={glyphName} />
+    );
   // where every port is: React Flow measures the ports again only when a plate changes size, so a square plate
   // turned or flipped in place (or a port moved to another side) must say so, or its wires and a dragged wire's
   // snap keep the old places
@@ -203,13 +244,7 @@ export function CompactBlock({
           if ((e.key === "Enter" || e.key === " ") && card) setOpen(!open);
         }}
       >
-        {icon && art ? (
-          art
-        ) : icon ? (
-          <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
-        ) : (
-          <Glyph name={glyphName} />
-        )}
+        {before === after ? drawing : <div style={{ translate: `${(before - after) / 2}px` }}>{drawing}</div>}
         {hasIconPorts(icon) ? (
           <IconPorts icon={icon!} size={size} params={params} connectors={connectors} wires={wires} />
         ) : (
@@ -221,11 +256,7 @@ export function CompactBlock({
                 <Fragment key={side}>
                   {list.map((e, i) => {
                     const coord = `${portOffset(list.length, i, isVert ? along.v : along.h)}px`;
-                    const inputIdx = e.dir === "in" ? def.inputs.findIndex((p) => p.id === e.port.id) : -1;
-                    // A sign, else from 4 ports on a side, the port's short name beside its dot.
-                    const sign =
-                      (inputIdx >= 0 ? signOf(def, params, inputIdx) : "") ||
-                      (isVert && list.length >= 4 ? e.port.id.slice(0, 3) : "");
+                    const { sign } = labels[side][i];
                     const signStyle =
                       side === "left"
                         ? { left: 6, top: coord, transform: "translateY(-50%)" }
@@ -269,8 +300,8 @@ export function CompactBlock({
           {word ?? def.label}
         </span>
         {value && (
-          <span className="plate-val" aria-describedby={matrix ? peekId : undefined}>
-            {value}
+          <span className="plate-val" title={matrix ? undefined : value} aria-describedby={matrix ? peekId : undefined}>
+            <span className="plate-val-text">{value}</span>
             {matrix && <MatrixPeek id={peekId} cells={matrix} />}
           </span>
         )}

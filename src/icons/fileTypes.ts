@@ -19,6 +19,9 @@ export const IMAGE_EXTS: ReadonlySet<string> = new Set(["png", "jpg", "jpeg", "g
 export const VIDEO_EXTS: ReadonlySet<string> = new Set(["mp4", "m4v", "webm", "mov", "ogv"]);
 export const AUDIO_EXTS: ReadonlySet<string> = new Set(["mp3", "m4a", "wav", "ogg", "oga", "flac"]);
 
+/** 3D mesh files by extension: what the stage draws (`meshFiles`), and what has the mesh icon. */
+export const MESH_EXTS: ReadonlySet<string> = new Set(["stl", "obj", "ply", "glb", "gltf"]);
+
 /** A path's extension, lower case, from its last name only ("v1.2/README" has none); a dotfile (".gitignore") has none. */
 export function extOf(path: string): string {
   const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
@@ -53,6 +56,7 @@ const BY_EXT: Record<string, [IconName, FileTone]> = {
       ["file-media", "rose"],
     ]),
   ), // pictures, videos, sounds
+  ...Object.fromEntries([...MESH_EXTS].map((e): [string, [IconName, FileTone]] => [e, ["file-mesh", "steel"]])),
   zip: ["file-zip", "slate"],
 };
 
