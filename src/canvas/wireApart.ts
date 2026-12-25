@@ -1,19 +1,18 @@
 // Wires of different names never run on each other (keepApart). The elements of an array port and the members of a bus
 // stand at one handle, each a node of its own (wireNets.ts), and what the router leads from there may share a line: the
-// trunks of two elements turning at one place, one's way into a part on the other's way out. One node keeps its lines;
-// of each next one, whole lines are moved aside, a few pixels at a time, until none is on another name's.
+// trunks of two elements turning at one place, one's way into a part on the other's way out. As in channel routing:
+// where runs of several names lie on one line, each name gets a track of its own, a few pixels from the next.
 
-import { manhattanLength, simplify } from "./routeSearch.ts";
-import { netsOf, underParts, type NetWire } from "./wireNets.ts";
+import { netsOf, straightened, underParts, type NetWire } from "./wireNets.ts";
 import type { Obstacle, Point } from "./wireRouting.ts";
 
 /** Lines of two names closer than this read as one. */
 const NEAR = 4;
 /** Two on one line that end closer than this, two dots wide, read as one too. */
 const GAP = 8;
-/** A line is moved aside by a number of these, at most `MOST` of them to either side. */
-const STEP = 5;
-const MOST = 10;
+const TRACK = 5;
+const BACK = 24;
+const PASSES = 8;
 
 export type NamedWire = NetWire & {
   /** Its two ports as handles, without the names: nodes that meet in one of these are told apart. */
@@ -22,373 +21,418 @@ export type NamedWire = NetWire & {
   fixed?: boolean;
 };
 
-/** A run: along axis `k` (0 level, 1 upright) at `at`, from `lo` to `hi`. */
-type Run = {
-  k: 0 | 1;
+type Wire = NamedWire & { net: number };
+// field by field, not spread: a spread of every wire was a third of the whole separating
+const wireOf = (w: NamedWire, net: number, points: readonly Point[]): Wire => ({
+  id: w.id,
+  ports: w.ports,
+  handles: w.handles,
+  fixed: w.fixed,
+  points,
+  net,
+});
+/** A port a run starts or ends at: its handle, and where along the run. */
+type End = { handle: string; along: number };
+/** What one name draws in one piece on one line, along axis `k` (0 level, 1 upright) at `at`, from `lo` to `hi`. */
+type Stretch = {
+  net: number;
   at: number;
   lo: number;
   hi: number;
-  /** The ports it starts or ends at: the handle, and where along the run. */
-  ports: { handle: string; along: number }[];
+  ports: End[];
+  /** Where its wires leave the line, and to which side of it: what the order of the tracks goes by. */
+  turns: { along: number; side: number }[];
+  /** Its runs: the wire's place in the list, and the segment's in the wire. */
+  runs: [number, number][];
 };
 
-/** A place on a wire that reads as a join if another name's line passes through it: a corner, or a port. */
-type Spot = { p: Point; handle?: string };
+/** How far the runs of two handles' wires may lie on each other from a port they share: the lines start there. */
+type Reach = (handle: string) => number;
 
-function runsOf(wires: readonly NamedWire[]): Run[] {
-  const out: Run[] = [];
-  for (const w of wires)
-    for (let i = 0; i + 1 < w.points.length; i++) {
-      const [a, b] = [w.points[i], w.points[i + 1]];
-      const k = a[1] === b[1] ? 0 : 1;
-      if (a[k] === b[k]) continue;
-      const ports: Run["ports"] = [];
-      if (i === 0) ports.push({ handle: w.handles[0], along: a[k] });
-      if (i + 2 === w.points.length) ports.push({ handle: w.handles[1], along: b[k] });
-      out.push({ k, at: a[1 - k], lo: Math.min(a[k], b[k]), hi: Math.max(a[k], b[k]), ports });
+function stretchesOf(k: 0 | 1, wires: readonly Wire[]): Stretch[] {
+  const runs: Stretch[] = [];
+  for (let w = 0; w < wires.length; w++) {
+    const { points: p, net, handles } = wires[w];
+    for (let i = 0; i + 1 < p.length; i++) {
+      const a = p[i];
+      const b = p[i + 1];
+      if (a[1 - k] !== b[1 - k] || a[k] === b[k]) continue;
+      const run: Stretch = {
+        net,
+        at: a[1 - k],
+        lo: Math.min(a[k], b[k]),
+        hi: Math.max(a[k], b[k]),
+        ports: [],
+        turns: [],
+        runs: [[w, i]],
+      };
+      if (i === 0) run.ports.push({ handle: handles[0], along: a[k] });
+      else run.turns.push({ along: a[k], side: Math.sign(p[i - 1][1 - k] - a[1 - k]) });
+      if (i + 2 === p.length) run.ports.push({ handle: handles[1], along: b[k] });
+      else run.turns.push({ along: b[k], side: Math.sign(p[i + 2][1 - k] - b[1 - k]) });
+      runs.push(run);
     }
-  return out;
-}
-
-const spotsOf = (wires: readonly NamedWire[]): Spot[] => [
-  ...new Map(
-    wires.flatMap((w) =>
-      w.points.map((p, i): [string, Spot] => [
-        `${p}`,
-        { p, handle: i === 0 ? w.handles[0] : i === w.points.length - 1 ? w.handles[1] : undefined },
-      ]),
-    ),
-  ).values(),
-];
-
-/** Runs looked up by their line, and spots by their square of the canvas, so that a big node costs no more for each. */
-function index() {
-  const lines = [new Map<number, Run[]>(), new Map<number, Run[]>()];
-  const squares = new Map<string, Spot[]>();
-  const SQUARE = 32;
-  const into = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
-    const list = map.get(key);
-    if (list) list.push(value);
-    else map.set(key, [value]);
-  };
-  return {
-    add(runs: readonly Run[], spots: readonly Spot[]) {
-      for (const r of runs) into(lines[r.k], Math.floor(r.at / NEAR), r);
-      for (const s of spots) into(squares, `${Math.floor(s.p[0] / SQUARE)},${Math.floor(s.p[1] / SQUARE)}`, s);
-    },
-    /** The runs along axis `k` on a line near `at`. */
-    *near(k: 0 | 1, at: number) {
-      for (let line = Math.floor(at / NEAR) - 1; line <= Math.floor(at / NEAR) + 1; line++)
-        for (const r of lines[k].get(line) ?? []) if (Math.abs(r.at - at) < NEAR) yield r;
-    },
-    /** The spots near a run. */
-    *beside(r: Run) {
-      const [from, to] = [Math.floor(r.lo / SQUARE), Math.floor(r.hi / SQUARE)];
-      for (let across = Math.floor((r.at - NEAR) / SQUARE); across <= Math.floor((r.at + NEAR) / SQUARE); across++)
-        for (let along = from; along <= to; along++)
-          for (const s of squares.get(r.k === 0 ? `${along},${across}` : `${across},${along}`) ?? [])
-            if (Math.abs(s.p[1 - r.k] - r.at) < NEAR && s.p[r.k] >= r.lo - NEAR && s.p[r.k] <= r.hi + NEAR) yield s;
-    },
-  };
-}
-type Index = ReturnType<typeof index>;
-
-/** What is wrong between one node and the others: a run of it, or a spot, and the axis of the line it is on. */
-type Fault = { k: 0 | 1; p: Point };
-
-/**
- * Where a node runs on a line of the nodes in `others`, or a spot of either lies on a line of the other. Within `reach`
- * of a port of one handle they may: there they leave it side by side.
- */
-function faults(
-  runs: readonly Run[],
-  spots: readonly Spot[],
-  others: Index,
-  reach: (handle: string) => number,
-): Fault[] {
-  const out: Fault[] = [];
-  for (const r of runs)
-    for (const o of others.near(r.k, r.at)) {
-      let [from, to] = [Math.max(r.lo, o.lo), Math.min(r.hi, o.hi)];
-      if (to <= from && from - to < GAP) [from, to] = [to - 1, from + 1];
-      let pieces: [number, number][] = [[from, to]];
-      for (const a of r.ports)
-        if (o.ports.some((b) => b.handle === a.handle))
-          pieces = pieces.flatMap(([lo, hi]): [number, number][] => [
-            [lo, Math.min(hi, a.along - reach(a.handle))],
-            [Math.max(lo, a.along + reach(a.handle)), hi],
-          ]);
-      const piece = pieces.find(([lo, hi]) => hi - lo > 1);
-      if (piece)
-        out.push({ k: r.k, p: r.k === 0 ? [(piece[0] + piece[1]) / 2, r.at] : [r.at, piece[0] / 2 + piece[1] / 2] });
-    }
-  /** Is this spot, on a run along `k`, one the two may have: by a port they both leave? */
-  const shared = (s: Spot, run: Run) =>
-    run.ports.some((a) => (!s.handle || s.handle === a.handle) && Math.abs(s.p[run.k] - a.along) < reach(a.handle));
-  // another's spot on a run of this node: that run moves
-  for (const r of runs) for (const s of others.beside(r)) if (!shared(s, r)) out.push({ k: r.k, p: s.p });
-  // a spot of this node on another's line: this node's line through it, the same way, moves
-  const mine = index();
-  mine.add([], spots);
-  for (const k of [0, 1] as const) {
-    const seen = new Set<Run>();
-    for (const r of runs)
-      for (const s of mine.beside(r))
-        for (const o of others.near(k, s.p[1 - k]))
-          if (!seen.has(o) && s.p[k] >= o.lo && s.p[k] <= o.hi && !shared(s, o)) {
-            seen.add(o);
-            out.push({ k, p: s.p });
-          }
+  }
+  // in line order; one name's runs that touch on a line are one
+  runs.sort((s, t) => s.at - t.at || s.net - t.net || s.lo - t.lo);
+  const out: Stretch[] = [];
+  for (const run of runs) {
+    const last = out[out.length - 1];
+    if (last && last.at === run.at && last.net === run.net && run.lo <= last.hi) {
+      last.hi = Math.max(last.hi, run.hi);
+      last.ports.push(...run.ports);
+      last.turns.push(...run.turns);
+      last.runs.push(...run.runs);
+    } else out.push(run);
   }
   return out;
 }
 
-/** The stretches the node's runs make up on each of their lines: what is moved as one. */
-function stretches(runs: readonly Run[]) {
-  const lines = new Map<string, [number, number][]>();
-  for (const r of runs) {
-    let [lo, hi] = [r.lo, r.hi];
-    const key = `${r.k},${r.at}`;
-    const rest = (lines.get(key) ?? []).filter(([c, d]) => {
-      if (d < lo || c > hi) return true;
-      [lo, hi] = [Math.min(lo, c), Math.max(hi, d)];
-      return false;
-    });
-    lines.set(key, [...rest, [lo, hi]]);
+/** Would the two, of different names and on one line, read as one somewhere along it? */
+function meet(s: Stretch, t: Stretch, reach: Reach) {
+  if (s.net === t.net) return false;
+  let from = Math.max(s.lo, t.lo);
+  let to = Math.min(s.hi, t.hi);
+  if (to <= from) {
+    if (from - to >= GAP) return false;
+    [from, to] = [to - 1, from + 1];
   }
-  return lines;
+  // what is left of the stretch they share, without the reach of the ports they share
+  let pieces: number[][] | undefined;
+  for (const a of s.ports)
+    for (const b of t.ports)
+      if (a.handle === b.handle)
+        pieces = (pieces ?? [[from, to]]).flatMap(([lo, hi]) => [
+          [lo, Math.min(hi, a.along - reach(a.handle))],
+          [Math.max(lo, a.along + reach(a.handle)), hi],
+        ]);
+  return pieces ? pieces.some(([lo, hi]) => hi - lo > 1) : to - from > 1;
 }
+
+/** Do they read as one line with `s` on the line at `at`? */
+const clash = (s: Stretch, t: Stretch, at: number, reach: Reach) => Math.abs(at - t.at) < NEAR && meet(s, t, reach);
+
+/** The first of `stretches`, sorted by line, that is not before `at`. */
+function from(stretches: readonly Stretch[], at: number) {
+  let lo = 0;
+  let hi = stretches.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (stretches[mid].at < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** The stretches that clash, those that clash through others with them: one list each. */
+function clashes(stretches: readonly Stretch[], reach: Reach): Stretch[][] {
+  const up: number[] = [];
+  const top = (i: number): number => (up[i] === undefined || up[i] === i ? i : (up[i] = top(up[i])));
+  const found: number[] = [];
+  for (let i = 0; i < stretches.length; i++)
+    for (let j = i + 1; j < stretches.length && stretches[j].at - stretches[i].at < NEAR; j++)
+      if (clash(stretches[i], stretches[j], stretches[i].at, reach)) {
+        const a = top(i);
+        const b = top(j);
+        found.push(i, j);
+        up[a] = up[b] = Math.min(a, b);
+      }
+  if (!found.length) return [];
+  const lists = new Map<number, Stretch[]>();
+  for (const i of [...new Set(found)].sort((a, b) => a - b)) {
+    const list = lists.get(top(i));
+    if (list) list.push(stretches[i]);
+    else lists.set(top(i), [stretches[i]]);
+  }
+  return [...lists.values()];
+}
+
+/** How many crossings it costs to lay the track of `s` before (above, or left of) that of `t`. */
+function crossings(s: Stretch, t: Stretch) {
+  let n = 0;
+  for (const turn of s.turns) if (turn.side > 0 && t.lo < turn.along && turn.along < t.hi) n++;
+  for (const turn of t.turns) if (turn.side < 0 && s.lo < turn.along && turn.along < s.hi) n++;
+  // two that leave one port have their order there
+  if (s.at > t.at && s.ports.some((a) => t.ports.some((b) => a.handle === b.handle))) n++;
+  return n;
+}
+const order = (s: Stretch, t: Stretch) => crossings(s, t) - crossings(t, s) || s.at - t.at || s.net - t.net;
 
 /**
- * The wires of a handle with so many elements or members that they leave it closer than two lines may run turn off it
- * one after another, right behind the port, not all far along: the topmost first where they turn up, the lowest first
- * where they turn down. `reach` is how far the lines of each such handle may run side by side.
- */
-function fanned(wires: readonly NamedWire[], under: (points: readonly Point[]) => number[], stub: number) {
-  const out = [...wires];
-  const reach = new Map<string, number>();
-  type End = { i: number; end: 0 | 1; k: 0 | 1; dir: number; lane: number };
-  const fans = new Map<string, End[]>();
-  for (const [i, w] of wires.entries())
-    for (const end of [0, 1] as const) {
-      const [a, b] = end ? [w.points.at(-1)!, w.points.at(-2)] : [w.points[0], w.points[1]];
-      if (!b) continue;
-      const k = a[1] === b[1] ? 0 : 1;
-      const key = `${w.handles[end]} ${k} ${a[k]}`;
-      const fan = fans.get(key) ?? [];
-      fans.set(key, fan);
-      fan.push({ i, end, k, dir: Math.sign(b[k] - a[k]), lane: a[1 - k] });
-    }
-  for (const fan of fans.values()) {
-    const lanes = [...new Set(fan.map((f) => f.lane))].sort((a, b) => a - b);
-    if (!lanes.some((lane, i) => lane - lanes[i - 1] < NEAR)) continue;
-    for (const { i, end, k, dir, lane } of fan) {
-      const w = out[i];
-      reach.set(w.handles[end], stub + NEAR * (lanes.length - 1));
-      const points = end ? [...w.points].reverse() : [...w.points];
-      const [port, a, b, c] = points;
-      // out of the port, aside, and on the same way: only there can the turn come sooner
-      if (w.fixed || !c || Math.sign(c[k] - b[k]) !== dir) continue;
-      const rank = b[1 - k] < a[1 - k] ? lanes.indexOf(lane) : lanes.length - 1 - lanes.indexOf(lane);
-      const column = port[k] + dir * (stub + NEAR * rank);
-      if ((column - a[k]) * dir >= 0) continue;
-      for (const j of [1, 2]) points[j] = k === 0 ? [column, points[j][1]] : [points[j][0], column];
-      const had = under(w.points);
-      if (under(points).every((o) => had.includes(o))) out[i] = { ...w, points: end ? points.reverse() : points };
-    }
-  }
-  return { wires: out, reach };
-}
-
-/** How far the node's lines are from a tree: its rings, and the places where two of its lines only cross. */
-function tangle(wires: readonly NamedWire[]) {
-  const lines = [...stretches(runsOf(wires))].flatMap(([key, list]) => {
-    const [k, at] = key.split(",").map(Number);
-    return list.map(([lo, hi]) => ({ k, at, lo, hi }));
-  });
-  const points = [...new Map(wires.flatMap((w) => w.points.map((p) => [`${p}`, p] as const))).values()];
-  const up = new Map<string, string>();
-  const find = (p: string): string => {
-    const next = up.get(p);
-    if (next === undefined) return p;
-    const top = find(next);
-    up.set(p, top);
-    return top;
-  };
-  let rings = 0;
-  for (const l of lines) {
-    const on = points
-      .filter((p) => p[1 - l.k] === l.at && p[l.k] >= l.lo && p[l.k] <= l.hi)
-      .sort((a, b) => a[l.k] - b[l.k]);
-    for (let i = 0; i + 1 < on.length; i++) {
-      const [a, b] = [find(`${on[i]}`), find(`${on[i + 1]}`)];
-      if (a === b) rings++;
-      else up.set(a, b);
-    }
-  }
-  let crossings = 0;
-  for (const level of lines)
-    for (const upright of lines)
-      if (
-        level.k === 0 &&
-        upright.k === 1 &&
-        upright.at > level.lo &&
-        upright.at < level.hi &&
-        level.at > upright.lo &&
-        level.at < upright.hi
-      )
-        crossings++;
-  return rings + crossings;
-}
-
-/** How often a route turns back on itself. */
-const turnsBack = (points: readonly Point[]) =>
-  points.filter((p, i) => {
-    const [a, c] = [points[i - 1], points[i + 1]];
-    return !!a && !!c && (p[0] - a[0]) * (c[0] - p[0]) + (p[1] - a[1]) * (c[1] - p[1]) < 0;
-  }).length;
-
-/**
- * `wire` with its runs on the stretch from `lo` to `hi` of line `at` (axis `k`) moved `by` across. A run at a port stays
- * on the port for `jog(handle)` px and steps over there. null if it can't: its saved bends, or no room for the step.
+ * `points` with each segment that `to` names a line for moved to that line of the other axis. A run at a port stays on the
+ * port for `column` px and steps over there; null where it is too short for that.
  */
 function moved(
-  wire: NamedWire,
+  points: readonly Point[],
   k: 0 | 1,
-  at: number,
-  [lo, hi]: [number, number],
-  by: number,
-  jog: (handle: string) => number,
+  to: (segment: number) => number | undefined,
+  column: (end: 0 | 1, lane: number, to: number) => number,
 ): Point[] | null {
-  const { points } = wire;
   const last = points.length - 1;
-  const goes = (i: number) => {
-    const [a, b] = [points[i], points[i + 1]];
-    return (
-      !!a &&
-      !!b &&
-      a[1 - k] === at &&
-      b[1 - k] === at &&
-      a[k] !== b[k] &&
-      Math.min(a[k], b[k]) >= lo &&
-      Math.max(a[k], b[k]) <= hi
-    );
-  };
-  if (!points.some((_, i) => i < last && goes(i))) return points as Point[];
-  if (wire.fixed) return null;
-  const aside = (p: Point): Point => (k === 0 ? [p[0], p[1] + by] : [p[0] + by, p[1]]);
-  const out: Point[] = [];
-  /** The step aside, `far` px along the run from `port` towards `next`, or null where the run is no longer than that. */
-  const step = (port: Point, next: Point, handle: string, room: number): Point | null => {
-    const far = jog(handle);
-    if (Math.abs(next[k] - port[k]) <= far * room) return null;
+  const aside = (p: Point, at: number): Point => (k === 0 ? [p[0], at] : [at, p[1]]);
+  /** Where the run from `port` to `next` steps over to the line `at`. */
+  const step = (end: 0 | 1, port: Point, next: Point, at: number): Point | null => {
+    const far = column(end, port[1 - k], at);
+    // some of the run has to be left to see on the new line, more of it where the wire turns back there: a line on the
+    // other side of the port from where the wire goes on
+    const goes = points[end ? last - 2 : 2]?.[1 - k] ?? at;
+    const back = (at - port[1 - k]) * (goes - port[1 - k]) < 0;
+    if (Math.abs(next[k] - port[k]) < far * (last === 1 ? 2 : 1) + (back ? BACK : GAP)) return null;
     const p: Point = [port[0], port[1]];
     p[k] += Math.sign(next[k] - port[k]) * far;
     return p;
   };
+  const out: Point[] = [];
   for (let i = 0; i <= last; i++) {
     const p = points[i];
-    const [before, after] = [i > 0 && goes(i - 1), i < last && goes(i)];
-    if (i === 0 && after) {
-      const q = step(p, points[1], wire.handles[0], last === 1 ? 2 : 1);
+    const at = (i > 0 ? to(i - 1) : undefined) ?? (i < last ? to(i) : undefined);
+    if (at === undefined) out.push(p);
+    else if (i > 0 && i < last) out.push(aside(p, at));
+    else if (p[1 - k] === at) out.push(p);
+    else {
+      const q = step(i ? 1 : 0, p, points[i ? i - 1 : 1], at);
       if (!q) return null;
-      out.push(p, q, aside(q));
-    } else if (i === last && before) {
-      const q = step(p, points[i - 1], wire.handles[1], last === 1 ? 2 : 1);
-      if (!q) return null;
-      out.push(aside(q), q, p);
-    } else out.push(before || after ? aside(p) : p);
+      if (i) out.push(aside(q, at), q, p);
+      else out.push(p, q, aside(q, at));
+    }
   }
-  return simplify(out);
+  return straightened(out);
+}
+
+/** Would a run beside a moved one come to run the other way, so that the wire winds back and forth? */
+function turns(points: readonly Point[], k: 0 | 1, to: ReadonlyMap<number, number>) {
+  for (const [i, at] of to) {
+    if (i > 0 && (points[i - 1][1 - k] - points[i][1 - k]) * (points[i - 1][1 - k] - at) < 0) return true;
+    if (i + 2 < points.length && (points[i + 2][1 - k] - points[i + 1][1 - k]) * (points[i + 2][1 - k] - at) < 0)
+      return true;
+  }
+  return false;
+}
+
+/** Does `now` leave both its ports the way `was` does, far enough to be seen? */
+function leaves(was: readonly Point[], now: readonly Point[]) {
+  for (const end of [0, 1]) {
+    const a = was[end ? was.length - 1 : 0];
+    const b = was[end ? was.length - 2 : 1];
+    const c = now[end ? now.length - 1 : 0];
+    const d = now[end ? now.length - 2 : 1];
+    const along = (d[0] - c[0]) * Math.sign(b[0] - a[0]) + (d[1] - c[1]) * Math.sign(b[1] - a[1]);
+    if (along < Math.min(8, Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]))) return false;
+  }
+  return true;
 }
 
 /**
  * The corners of the wires that had to move aside, by id, so that no two nodes meeting in one handle share a line or
- * have a spot on each other's. `stub` is how far a wire runs straight out of its port, where they may. Where no place
- * aside does it (saved bends, parts all round), a line stays as it is.
+ * have a corner on each other's. `stub` is how far a wire runs straight out of its port, where they may. Where there is
+ * no track (saved bends, parts all round), a line stays as it is.
  */
 export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[], stub: number): Map<string, Point[]> {
   const out = new Map<string, Point[]>();
   // the nodes that meet in a handle, directly or through others: those of each group that has two or more
   const groups = netsOf(wires.map((wire) => ({ id: wire.id, ports: wire.handles, points: wire.points, wire })))
+    .filter((group) => group.length > 1)
     .map((group) => netsOf(group.map((g) => g.wire)))
     .filter((nets) => nets.length > 1);
   if (!groups.length) return out;
   const under = underParts(parts);
-  const fan = fanned(wires, under, stub);
-  const now = new Map(fan.wires.map((w) => [w.id, w]));
-  for (const [i, w] of fan.wires.entries()) if (w !== wires[i]) out.set(w.id, w.points as Point[]);
-  const reach = (handle: string) => fan.reach.get(handle) ?? stub;
-  for (const nets of groups) {
-    // a port of a handle more than one of them has: they step aside only past the stub there
-    const meet = new Map<string, number>();
-    for (const net of nets) for (const h of new Set(net.flatMap((w) => w.handles))) meet.set(h, (meet.get(h) ?? 0) + 1);
-    const others = index();
-    // the wires of every other name, which a moved line should not come to run on either
-    const rest = index();
-    const ids = new Set(nets.flatMap((net) => net.map((w) => w.id)));
-    rest.add(runsOf(fan.wires.filter((w) => !ids.has(w.id))), []);
-    const onRest = (net: readonly NamedWire[]) =>
-      runsOf(net).filter((r) => [...rest.near(r.k, r.at)].some((o) => Math.min(r.hi, o.hi) - Math.max(r.lo, o.lo) > 1))
-        .length;
-    // in one order, whichever wire is listed first: by their names
-    const named = nets.map((net) => [net.flatMap((w) => w.ports).sort()[0], net] as const);
-    for (const [n, [, routed]] of named.sort(([a], [b]) => (a < b ? -1 : 1)).entries()) {
-      const given = routed.map((w) => now.get(w.id)!);
-      let net = given;
-      let found = n ? faults(runsOf(net), spotsOf(net), others, reach) : [];
-      // each move leaves fewer faults; one that no move helps with is passed over
-      const hopeless = new Set<string>();
-      for (let fault: Fault | undefined = found[0]; fault; fault = found.find((f) => !hopeless.has(`${f.k},${f.p}`))) {
-        const best = better(net, fault, found.length);
-        if (best) [net, found] = best;
-        else hopeless.add(`${fault.k},${fault.p}`);
-      }
-      others.add(runsOf(net), spotsOf(net));
-      for (const [i, w] of net.entries()) if (w !== given[i]) out.set(w.id, w.points as Point[]);
+  // every run of the canvas, by axis and line: a track must not lie on a wire of another handle either
+  const drawn = [new Map<number, { id: string; at: number; lo: number; hi: number }[]>(), new Map()] as const;
+  const draw = (id: string, points: readonly Point[]) => {
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      const k = a[1] === b[1] ? 0 : 1;
+      const line = Math.floor(a[1 - k] / NEAR);
+      const list = drawn[k].get(line) ?? [];
+      drawn[k].set(line, list);
+      list.push({ id, at: a[1 - k], lo: Math.min(a[k], b[k]), hi: Math.max(a[k], b[k]) });
     }
+  };
+  for (const w of wires) draw(w.id, w.points);
 
-    /** The node with one of its lines through the fault moved aside, and what is still wrong: the best that helps. */
-    function better(net: readonly NamedWire[], fault: Fault, before: number): [NamedWire[], Fault[]] | null {
-      const { k, p } = fault;
-      const tries: { net: NamedWire[]; found: Fault[]; cost: number[] }[] = [];
-      for (const [key, list] of stretches(runsOf(net))) {
-        const [axis, at] = key.split(",").map(Number);
-        if (axis !== k || Math.abs(at - p[1 - k]) >= NEAR) continue;
-        for (const stretch of list.filter(([lo, hi]) => p[k] >= lo - NEAR && p[k] <= hi + NEAR))
-          for (let j = 0; j < 4; j++)
-            for (let by = STEP; by <= STEP * MOST; by += STEP)
-              for (const signed of [by, -by]) {
-                const jog = (handle: string) => (meet.get(handle)! > 1 ? reach(handle) + j * STEP : [6, 10, 3, 14][j]);
-                const next: NamedWire[] = [];
-                for (const w of net) {
-                  const points = moved(w, k, at, stretch, signed, jog);
-                  if (!points) break;
-                  next.push(points === w.points ? w : { ...w, points });
-                }
-                if (next.length < net.length) continue;
-                const found = faults(runsOf(next), spotsOf(next), others, reach);
-                if (found.length >= before) continue;
-                const length = next.reduce((sum, w) => sum + manhattanLength(w.points), 0);
-                tries.push({ net: next, found, cost: [found.length, by, j, length] });
-              }
+  for (const nets of groups) {
+    // in one order, whichever wire is listed first
+    const named = nets.map((net): [string, NamedWire[]] => {
+      let first = net[0].ports[0];
+      for (const w of net) for (const port of w.ports) if (port < first) first = port;
+      return [first, net];
+    });
+    named.sort(([a], [b]) => (a < b ? -1 : 1));
+    const given: Wire[] = [];
+    for (let i = 0; i < named.length; i++) for (const w of named[i][1]) given.push(wireOf(w, i, w.points));
+    const group = [...given];
+    const had: number[][] = [];
+    const own = new Set(group.map((w) => w.id));
+    // a handle with so many names that they leave it closer than two lines may run: its lines step off one after another
+    const lanes = new Map<string, number[]>();
+    for (const { points, handles } of group) {
+      if (points.length < 2) continue;
+      for (let end = 0; end < 2; end++) {
+        const a = points[end ? points.length - 1 : 0];
+        const b = points[end ? points.length - 2 : 1];
+        const lane = a[a[1] === b[1] ? 1 : 0];
+        const list = lanes.get(handles[end]);
+        if (!list) lanes.set(handles[end], [lane]);
+        else if (!list.includes(lane)) list.push(lane);
       }
-      tries.sort((a, b) => {
-        const i = a.cost.findIndex((c, i) => c !== b.cost[i]);
-        return i < 0 ? 0 : a.cost[i] - b.cost[i];
-      });
-      const [wasTangled, wasOn] = [tangle(net), onRest(net)];
-      const good = tries.find(
-        (t) =>
-          t.net.every((w, i) => {
-            if (w === net[i]) return true;
-            const had = under(net[i].points);
-            return turnsBack(w.points) <= turnsBack(net[i].points) && under(w.points).every((o) => had.includes(o));
-          }) &&
-          tangle(t.net) <= wasTangled &&
-          onRest(t.net) <= wasOn,
+    }
+    const fan = new Map<string, number[]>();
+    for (const [handle, list] of lanes) {
+      if (list.length < 2) continue;
+      list.sort((a, b) => a - b);
+      if (list.some((lane, i) => lane - list[i - 1] < NEAR)) fan.set(handle, list);
+    }
+    const reach: Reach = (handle) => stub + NEAR * ((fan.get(handle)?.length ?? 1) - 1);
+
+    // upright runs first, which gives the trunks their places, then level ones; a direction is looked at again only after
+    // the other one moved some
+    const due = [true, true];
+    for (let pass = 0; pass < PASSES && (due[0] || due[1]); pass++) {
+      const k = pass % 2 ? 0 : 1;
+      if (!due[k]) continue;
+      due[k] = false;
+      const hopeless = new Set<string>();
+      for (let tries = 4 * group.length; tries > 0; tries--) {
+        const stretches = stretchesOf(k, group);
+        const key = (list: readonly Stretch[]) => list.map((s) => `${s.net},${s.at},${s.lo}`).join();
+        let found = clashes(stretches, reach);
+        if (hopeless.size) found = found.filter((list) => !hopeless.has(key(list)));
+        if (!found.length) break;
+        if (!lay(k, stretches, found[0])) hopeless.add(key(found[0]));
+        else {
+          due[1 - k] = true;
+          // a track is free of every other line: the only one to lay is laid
+          if (found.length === 1) break;
+        }
+      }
+    }
+    for (const [i, w] of group.entries())
+      if (w !== given[i]) {
+        out.set(w.id, w.points as Point[]);
+        draw(w.id, w.points);
+      }
+
+    /**
+     * A track for each piece of `cluster` that has to give way: true if one moved. The tracks follow one another in the
+     * order that crosses least, and two pieces that don't meet may share one. A piece for which there is none stays
+     * where it is, and the others go round it.
+     */
+    function lay(k: 0 | 1, stretches: readonly Stretch[], cluster: readonly Stretch[]): boolean {
+      /** The wires of these pieces with each moved to its line: null if one of them can't go there. */
+      const shift = (moves: readonly (readonly [Stretch, number])[]): [number, Wire][] | null => {
+        const runs = new Map<number, Map<number, number>>();
+        for (const [s, to] of moves) for (const [w, i] of s.runs) runs.set(w, (runs.get(w) ?? new Map()).set(i, to));
+        const next: [number, Wire][] = [];
+        for (const [w, lines] of runs) {
+          const wire = group[w];
+          if (wire.fixed || turns(wire.points, k, lines)) return null;
+          // off a port where names leave a pixel or two apart, each steps off further along: no two steps lie together
+          const column = (end: 0 | 1, lane: number, to: number) => {
+            const sorted = fan.get(wire.handles[end]);
+            if (!sorted) return stub;
+            const rank = sorted.indexOf(lane);
+            return stub + NEAR * (to < lane ? rank : sorted.length - 1 - rank);
+          };
+          const points = moved(wire.points, k, (i) => lines.get(i), column);
+          if (!points || points.length < 2 || !leaves(wire.points, points)) return null;
+          // only a part between the old line and the new one can come to be run under
+          const hit = moves.some(([s, to]) => under.between(k, s.at, to, s.lo, s.hi)) ? under(points) : [];
+          if (hit.length) {
+            had[w] ??= under(given[w].points);
+            if (hit.some((part) => !had[w].includes(part))) return null;
+          }
+          next.push([w, wireOf(wire, wire.net, points)]);
+        }
+        return next;
+      };
+      const members = new Set(cluster);
+      const meets = (some: ReadonlySet<Stretch>, s: Stretch) => {
+        for (const t of some) if (clash(s, t, s.at, reach)) return true;
+        return false;
+      };
+      // a run at a port keeps its place for as long as no other such run has it: first one whose short piece at the
+      // port another reaches into, as that piece stays in any case
+      const stays = new Set<Stretch>();
+      const atPort = cluster.filter((s) => s.ports.some((p) => !fan.has(p.handle)));
+      const reached = atPort.filter((s) =>
+        s.ports.some((p) => cluster.some((t) => t.net !== s.net && t.lo < p.along + stub && t.hi > p.along - stub)),
       );
-      return good ? [good.net, good.found] : null;
+      for (const s of [...reached, ...atPort]) if (!meets(stays, s)) stays.add(s);
+      /** Does `s` lie on a wire of a handle outside this group, on the line `at`? */
+      const onOthers = (s: Stretch, at: number) => {
+        for (let line = Math.floor(at / NEAR) - 1; line <= Math.floor(at / NEAR) + 1; line++)
+          for (const r of drawn[k].get(line) ?? [])
+            if (!own.has(r.id) && Math.abs(r.at - at) < NEAR && Math.min(s.hi, r.hi) - Math.max(s.lo, r.lo) > 1)
+              return true;
+        return false;
+      };
+      /**
+       * The moves that put `s` at `to`, where it may lie: on no line of another name, but for those of this cluster that
+       * move too, and on no other handle's unless it is on one as it is. Where it may not, the next line worth a look.
+       */
+      const free = (s: Stretch, to: number) => {
+        for (let i = from(stretches, to - NEAR); i < stretches.length && stretches[i].at < to + NEAR; i++) {
+          const t = stretches[i];
+          if ((!members.has(t) || stays.has(t)) && clash(s, t, to, reach)) return t.at + NEAR;
+        }
+        // on its own line it stays as it is
+        if (to === s.at) return [];
+        if (onOthers(s, to) && !onOthers(s, s.at)) return to + 1;
+        return shift([[s, to]]) ?? to + TRACK;
+      };
+      for (;;) {
+        const rows = cluster.filter((s) => !stays.has(s)).sort(order);
+        if (!rows.length) return false;
+        const still = [...stays];
+        const middle = Math.floor((rows.length - 1) / 2);
+        const above = still.length ? rows.filter((s) => still.every((t) => order(s, t) < 0)).length : middle;
+        const base = still.length ? still[0].at : rows[middle].at;
+        const tried = rows.map(() => new Map<number, ReturnType<typeof free>>());
+        // how many the best try placed: the next one has no track, and stays
+        let most = 0;
+        // all tracks together, moved to the side that has room for them
+        for (let n = 0; n <= 2 * (rows.length + 10); n++) {
+          const start = base + TRACK * ((n % 2 ? -(n + 1) / 2 : n / 2) - above);
+          const end = start + TRACK * (rows.length + still.length + 4);
+          const tracks: number[] = [];
+          let at = start;
+          let on: Stretch[] = [];
+          for (const [i, s] of rows.entries()) {
+            // the track of the one before it if they don't meet there; else the next line that is free
+            while (at < end) {
+              let next = at + TRACK;
+              if (!on.some((t) => meet(s, t, reach))) {
+                let found = tried[i].get(at);
+                if (found === undefined) tried[i].set(at, (found = free(s, at)));
+                if (typeof found !== "number") break;
+                // a full step off a line that one of them has
+                if (!on.length) next = found;
+              }
+              at = next;
+              on = [];
+            }
+            if (at >= end) break;
+            tracks.push(at);
+            on.push(s);
+          }
+          if (tracks.length === rows.length) {
+            if (rows.every((s, i) => s.at === tracks[i])) return false;
+            // the moves as tried, unless two of them are of one wire
+            const moves: [number, Wire][] = [];
+            for (let i = 0; i < rows.length; i++)
+              for (const move of tried[i].get(tracks[i]) as [number, Wire][]) moves.push(move);
+            const next =
+              new Set(moves.map(([w]) => w)).size === moves.length
+                ? moves
+                : shift(rows.flatMap((s, i) => (s.at === tracks[i] ? [] : [[s, tracks[i]] as const])));
+            if (!next) continue;
+            for (const [w, wire] of next) group[w] = wire;
+            return true;
+          }
+          most = Math.max(most, tracks.length);
+        }
+        stays.add(rows[most] ?? rows[0]);
+      }
     }
   }
   return out;

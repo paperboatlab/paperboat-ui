@@ -2,7 +2,7 @@
 // outwards (joinNets), with a dot wherever three ends of it meet (branchPoints). The router leads each wire on its own
 // (wireRouting.ts) and lets one run along another of its node wherever it likes; here they become one line.
 
-import { blockIndex, manhattanLength, simplify } from "./routeSearch.ts";
+import { manhattanLength, simplify } from "./routeSearch.ts";
 import type { Obstacle, Point } from "./wireRouting.ts";
 
 /** A wire as these rules read it: its two ports (two wires that name a port alike share it) and its corners. */
@@ -24,7 +24,8 @@ export function netsOf<W extends NetWire>(wires: readonly W[]): W[][] {
     return top;
   };
   for (const w of wires) {
-    const [a, b] = w.ports.map(find);
+    const a = find(w.ports[0]);
+    const b = find(w.ports[1]);
     if (a !== b) up.set(a, b);
   }
   const nets = new Map<string, W[]>();
@@ -43,6 +44,21 @@ const on = (p: Point, a: Point, b: Point) =>
   (a[0] === b[0] && p[0] === a[0] && (p[1] - a[1]) * (p[1] - b[1]) <= 0) ||
   (a[1] === b[1] && p[1] === a[1] && (p[0] - a[0]) * (p[0] - b[0]) <= 0);
 
+/** `points` with no run that doubles back or pauses: of three on one line the middle one goes. */
+export function straightened(points: readonly Point[]): Point[] {
+  const out: Point[] = [];
+  for (const p of points) {
+    while (out.length > 1) {
+      const a = out[out.length - 2];
+      const b = out[out.length - 1];
+      if (!(a[0] === p[0] && b[0] === p[0]) && !(a[1] === p[1] && b[1] === p[1])) break;
+      out.pop();
+    }
+    if (!out.length || !same(out[out.length - 1], p)) out.push([p[0], p[1]]);
+  }
+  return out;
+}
+
 /** One level or upright line: the stretches of it that are drawn, and where on it a run turns or ends (sorted). */
 type Line = { drawn: [number, number][]; stops: number[] };
 
@@ -57,11 +73,48 @@ function seek(stops: readonly number[], x: number) {
   return lo;
 }
 
-/** The parts a route runs under, by their place in `parts`. */
+/** The parts a route runs under, by their place in `parts`: each run looks only at those in the band of its line. */
 export function underParts(parts: readonly Obstacle[]) {
-  const hits = blockIndex(parts, 0);
-  return (points: readonly Point[]) =>
-    points.flatMap((b, i) => (i === 0 ? [] : hits(points[i - 1], b, "", "", false).raw));
+  const BAND = 64;
+  /** A part as the runs of one axis see it: the lines it is on (`near` to `far`) and where along them. */
+  type Box = { i: number; near: number; far: number; from: number; to: number };
+  const bands = [new Map<number, Box[]>(), new Map<number, Box[]>()] as const;
+  const add = (k: 0 | 1, box: Box) => {
+    for (let n = Math.floor(box.near / BAND); n <= Math.floor(box.far / BAND); n++) {
+      const band = bands[k].get(n);
+      if (band) band.push(box);
+      else bands[k].set(n, [box]);
+    }
+  };
+  for (const [i, o] of parts.entries()) {
+    add(0, { i, near: o.y, far: o.y + o.height, from: o.x, to: o.x + o.width });
+    add(1, { i, near: o.x, far: o.x + o.width, from: o.y, to: o.y + o.height });
+  }
+  const run = (points: readonly Point[]) => {
+    const out: number[] = [];
+    for (let j = 1; j < points.length; j++) {
+      const a = points[j - 1];
+      const b = points[j];
+      const k = a[1] === b[1] ? 0 : 1;
+      const at = a[1 - k];
+      const band = bands[k].get(Math.floor(at / BAND));
+      if (!band) continue;
+      const lo = Math.min(a[k], b[k]);
+      const hi = Math.max(a[k], b[k]);
+      for (const box of band) if (at > box.near && at < box.far && hi > box.from && lo < box.to) out.push(box.i);
+    }
+    return out;
+  };
+  /** Does a part reach into the strip between the lines `a` and `b` of axis `k`, from `lo` to `hi`? */
+  const between = (k: 0 | 1, a: number, b: number, lo: number, hi: number) => {
+    const near = Math.min(a, b);
+    const far = Math.max(a, b);
+    for (let n = Math.floor(near / BAND); n <= Math.floor(far / BAND); n++)
+      for (const box of bands[k].get(n) ?? [])
+        if (far > box.near && near < box.far && hi > box.from && lo < box.to) return true;
+    return false;
+  };
+  return Object.assign(run, { between });
 }
 type Under = ReturnType<typeof underParts>;
 
@@ -217,6 +270,13 @@ export function joinNets(
     if (net.length < 2) continue;
     const lines = drawnLines(under);
     const reached = new Set<string>();
+    // a route may run out of its port and back up its own line: it goes straight, unless that puts it under a part
+    const tidy = (points: readonly Point[]) => {
+      const straight = straightened(points);
+      if (straight.length === points.length) return straight;
+      const had = under(points);
+      return under(straight).every((part) => had.includes(part)) ? straight : [...points];
+    };
     const draw = (w: NetWire, points: readonly Point[]) => {
       lines.add(points);
       for (const port of w.ports) reached.add(port);
@@ -239,7 +299,8 @@ export function joinNets(
       );
       // led from the end that is drawn to already
       const back = !reached.has(w.ports[0]) && reached.has(w.ports[1]);
-      const points = lines.follow(back ? [...w.points].reverse() : w.points);
+      const own = tidy(w.points);
+      const points = tidy(lines.follow(back ? own.reverse() : own));
       draw(w, points);
       if (back) points.reverse();
       if (`${points}` !== `${w.points}`) out.set(w.id, points);
