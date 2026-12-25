@@ -13,6 +13,7 @@ import {
   makeBecomesOf,
   makeFilesOf,
   makeItem,
+  makeNeedsOf,
   makeTakenFrom,
   makeThere,
   type MakeDry,
@@ -65,6 +66,16 @@ test("it becomes: a subsystem library by the shelf's names, a runtime's module b
   };
   assert.deepEqual(makeBecomesOf(mo, makeFilesOf(mo, "/w"), "/w"), [
     { goesTo: "Modelica library · omc", name: "Mytools", from: "Valve.mo" },
+  ]);
+});
+
+test("needs: a row for each, at its range when it has one, with the files that need it", () => {
+  assert.deepEqual(makeNeedsOf(dry), [], "a server that reads none");
+  const control = { kind: "toolkit", name: "control", range: "^0.3.1", files: dry.addons[0].files };
+  const lib = { kind: "modelica-library", name: "Buildings", files: ["/w/Room.mo"] };
+  assert.deepEqual(makeNeedsOf({ ...dry, needs: [control, lib] }), [
+    { what: "control ^0.3.1", from: "from level-controller.pss, tank.pss" },
+    { what: "Buildings", from: "from Room.mo" },
   ]);
 });
 
@@ -520,6 +531,45 @@ test("the name taken is warned of, never refused; Add files… adds what somethi
     (l) => `${l.querySelector(".choice-head")!.textContent} ${l.querySelector("input")!.checked}`,
   );
   assert.deepEqual(rows, ["Valve.mo true", "Pipe.mo false"]);
+  await d.done();
+});
+
+test("what the files need: of the chosen ones only; one in no package is said once there is a name, and Make stays on", async () => {
+  localStorage.setItem("k", "/out");
+  const s = stand();
+  // as an app's server answers: what these files need, and the CLI's words on the one no package has
+  const make = async (b: Parameters<typeof s.calls.make>[0]) => {
+    const needs = b.files.includes("Room.mo")
+      ? [{ kind: "modelica-library", name: "Buildings", range: "12.0.0", files: ["/w/Room.mo"] }]
+      : [];
+    const why = `${b.name} needs modelica-library Buildings, which is in no package: who installs ${b.name} has to add it`;
+    return { ...(await s.calls.make(b)), needs, unpackaged: needs.map(({ kind, name }) => ({ kind, name, why })) };
+  };
+  const d = await mount({
+    paths: ["Valve.mo", "Room.mo"],
+    root: "/w",
+    calls: { ...s.calls, make },
+    show: s.show,
+    pickFolder: async () => null,
+    folderKey: "k",
+    onClose: () => {},
+  });
+  await sleep(300);
+  const becomes = () => d.host.querySelector(".make-becomes")!.textContent!;
+  assert.match(becomes(), /NeedsBuildings 12\.0\.0from Room\.mo/);
+  assert.equal(d.host.querySelector(".make-taken"), null, "no name yet, so no sentence with one");
+  await d.type("rooms");
+  assert.equal(
+    d.host.querySelector(".make-taken")?.textContent,
+    "rooms needs modelica-library Buildings, which is in no package: who installs rooms has to add it",
+  );
+  assert.equal(d.key("Make package")!.disabled, false);
+  // without the file that needs it, neither is there
+  const room = [...d.host.querySelectorAll(".choice-row")].find((r) => r.textContent!.includes("Room.mo"))!;
+  await d.click(room.querySelector("input")!);
+  await sleep(300);
+  assert.doesNotMatch(becomes(), /Needs/);
+  assert.equal(d.host.querySelector(".make-taken"), null);
   await d.done();
 });
 
