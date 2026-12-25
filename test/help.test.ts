@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chordMatches } from "../src/commands/commands.ts";
-import { DOCS_OFFLINE, HELP_CHORD, helpCommand, matches, openTopic, SHORTCUTS } from "../src/help/helpModel.ts";
+import { HELP_CHORD, helpCommand, helpOrder, matches } from "../src/help/helpModel.ts";
 
 test("help items match every word of the query", () => {
   const item = { id: "svd", title: "svd", kind: "function", summary: "singular value decomposition" };
@@ -86,23 +86,23 @@ test("docs help lists pages, then finds sections by title before text", async ()
   assert.equal(loads, 1, "loaded once");
 });
 
-test("docs that fail to load leave one topic that says so", async () => {
+test("docs that fail to load leave nothing, and nothing says so", async () => {
   const help = docsHelp(Promise.reject(new Error("offline")));
-  const items = await help.items("anything");
-  assert.equal(items[0].id, "doc:offline");
-  assert.match((await help.page("doc:offline"))?.text ?? "", /couldn't load/);
+  assert.deepEqual(await help.items("anything"), []);
+  assert.equal(await help.page("doc:offline"), null);
 });
 
-test("the topic for guides that didn't load isn't opened over the app's own", () => {
-  const off = { id: DOCS_OFFLINE, title: "Documentation unavailable" };
-  const keys = { id: SHORTCUTS, title: "Keyboard shortcuts" };
-  const own = { id: "class:Resistor", title: "Resistor" };
-  assert.equal(openTopic([off, own, keys], "", null), own.id);
-  assert.equal(openTopic([off, own, keys], "res", DOCS_OFFLINE), own.id, "nor kept open once the app has topics");
-  assert.equal(openTopic([off, own, keys], "keyboard shortcuts", null), SHORTCUTS);
-  assert.equal(openTopic([off, own, keys], "", SHORTCUTS), SHORTCUTS, "what was open stays open");
-  assert.equal(openTopic([off, keys], "", null), DOCS_OFFLINE, "with nothing of the app's own it says why");
-  assert.equal(openTopic([], "x", null), null);
+test("the app's own topics come before the guides' pages", () => {
+  const list = [
+    { id: "a", title: "A page", guide: true },
+    { id: "b", title: "A class" },
+    { id: "c", title: "Another page", guide: true },
+    { id: "d", title: "A block" },
+  ];
+  assert.deepEqual(
+    helpOrder(list).map((i) => i.id),
+    ["b", "d", "a", "c"],
+  );
 });
 
 test("loadDocs reads sites.json, takes the sites asked for, skips the ones that fail", async () => {

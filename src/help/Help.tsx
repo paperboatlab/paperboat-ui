@@ -4,7 +4,8 @@
 // shortcuts page is built here from the app's command registry, so it can't drift from the menus.
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { describe, type Command } from "../commands/commands.ts";
-import { matches, openTopic, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
+import { helpOrder, matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
+import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 
 const DROP = "script, style, iframe, object, embed, link, meta, form, input, button, textarea, select, base";
@@ -89,6 +90,9 @@ export function HelpWindow({
   const [chosen, setChosen] = useState<string | null>(null);
   const [page, setPage] = useState<HelpPage | null>(null);
   const [loading, setLoading] = useState(false);
+  // other guides are asked for once somebody types, not for the word Help opened on
+  const [typed, setTyped] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const shortcuts = useMemo<HelpItem>(
     () => ({ id: SHORTCUTS, title: "Keyboard shortcuts", kind: "guide", summary: "every key the menus know" }),
     [],
@@ -96,16 +100,30 @@ export function HelpWindow({
 
   useEffect(() => {
     let live = true;
-    void Promise.resolve(provider.items(query.trim())).then((got) => {
+    const q = query.trim();
+    const list = (got: HelpItem[]) => {
+      const all = helpOrder([...got, ...(commands.length && matches(shortcuts, query) ? [shortcuts] : [])]);
+      setItems(all);
+      setChosen((prev) => {
+        if (prev && all.some((i) => i.id === prev)) return prev;
+        const named = all.find((i) => i.title === q) ?? all.find((i) => i.title.toLowerCase() === q.toLowerCase());
+        return (named ?? all[0])?.id ?? null;
+      });
+    };
+    void Promise.resolve(provider.items(q)).then(async (got) => {
       if (!live) return;
-      const list = [...got, ...(commands.length && matches(shortcuts, query) ? [shortcuts] : [])];
-      setItems(list);
-      setChosen((prev) => openTopic(list, query, prev));
+      const more = typed && q ? provider.later?.(q) : undefined;
+      setWaiting(!!more);
+      list(got);
+      const late = await more?.catch(() => []);
+      if (!live) return;
+      setWaiting(false);
+      if (late?.length) list([...got, ...late]);
     });
     return () => {
       live = false;
     };
-  }, [query, provider]);
+  }, [query, provider, typed]);
 
   useEffect(() => {
     if (!chosen) {
@@ -126,7 +144,16 @@ export function HelpWindow({
 
   const html = useMemo(() => (page?.html ? sanitizeHtml(page.html) : ""), [page]);
   const at = items.findIndex((i) => i.id === chosen);
+  /** Closes Help, then opens the entry: the focus is back where Help was opened from when it does. */
+  const go = (item: HelpItem) => {
+    onClose();
+    setTimeout(() => item.open?.(), 0);
+  };
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && items[at]?.open) {
+      e.preventDefault();
+      go(items[at]);
+    }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const next = items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % Math.max(1, items.length)];
@@ -143,7 +170,10 @@ export function HelpWindow({
           placeholder="Search help"
           aria-label="Search help"
           spellCheck={false}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setTyped(true);
+            setQuery(e.target.value);
+          }}
           onKeyDown={onKey}
         />
       </div>
@@ -155,14 +185,16 @@ export function HelpWindow({
               role="option"
               aria-selected={item.id === chosen}
               className={item.id === chosen ? "on" : ""}
-              onClick={() => setChosen(item.id)}
+              onClick={() => (item.open ? go(item) : setChosen(item.id))}
             >
               <b>{item.title}</b>
               {item.kind && <span className="help-kind">{item.kind}</span>}
               {item.summary && <small>{item.summary}</small>}
             </li>
           ))}
-          {items.length === 0 && query.trim() !== "" && <li className="help-empty">Nothing matches “{query}”.</li>}
+          {items.length === 0 && !waiting && query.trim() !== "" && (
+            <li className="help-empty">Nothing matches “{query}”.</li>
+          )}
         </ul>
         <article className="help-page" aria-live="polite" aria-busy={loading}>
           {page ? (
@@ -186,6 +218,11 @@ export function HelpWindow({
                     }
                   }}
                 />
+              )}
+              {items[at]?.open && (
+                <p>
+                  <Key onClick={() => go(items[at])}>Open</Key>
+                </p>
               )}
               {page.link && (
                 <p>

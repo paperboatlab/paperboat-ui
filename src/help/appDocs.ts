@@ -9,6 +9,7 @@
 // (`reader`, `docs/` beside its page unless it says); `docsWindow` is that window's state, for DocsWindow.
 import { keyWords } from "../commands/keys.ts";
 import { docsWindowStore, type DocsReader } from "./docsWindowModel.ts";
+import { guideHelp } from "./guideHelp.ts";
 import { helpAtFocus, helpUrl, type DocsAt, type HelpEntry } from "./helpModel.ts";
 import { messageToast, type MessageParams, type MessageSpec } from "../feedback/catalogue.ts";
 import { catalogue, type Said } from "../messages-server.js";
@@ -68,6 +69,13 @@ export function appDocs<
     /** The page of a help id on the docs site, at this version (Learn more). */
     docsUrl: (id: string) => helpUrl(o.app, version, id),
     openDocs,
+    /** Help's pages of the guides (guideHelp.ts): this app's from the docs it ships, the others' from the site.
+     *  `installed`: the version installed of another, by its name on the site (`paperboat`, `apps/julix`). */
+    guideHelp: (installed?: Record<string, string>) =>
+      guideHelp({
+        own: { search: docsWindow.search, open: (at) => docsWindow.show(at) },
+        others: { want: (s) => s.site !== o.app && s.site !== `apps/${o.app}`, installed },
+      }),
     /** Shows one page of the docs in the window (`guides/run/run-code`, a `GuidePage`'s: Ctrl K's rows of the guide). */
     openPage: (page: string) => docsWindow.show({ page }),
     spec,
