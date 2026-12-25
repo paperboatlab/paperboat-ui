@@ -223,6 +223,22 @@ test("a block of a package you don't have: the window says what comes, installs,
   await act(async () => w.root.unmount());
 });
 
+test("one that can't be installed yet: the window says what is missing before it is tried, and can be tried", async () => {
+  const w = await installs(
+    async () => PLAN,
+    async () => {},
+  );
+  await w.ask({ row: { ...KALMAN, why: "CMake isn't here: sudo dnf install cmake" }, package: "control" });
+  assert.equal(w.text('[role="alert"]'), "Can't be installed yet: CMake isn't here: sudo dnf install cmake");
+  assert.deepEqual(w.did, []);
+  await w.click(w.keys()[0]); // installed meanwhile
+  await settle();
+  assert.deepEqual(w.did, ["install control 0.3.1", "control 0.3.1 installed"]);
+  await w.ask({ row: KALMAN, package: "control" });
+  assert.equal(w.text('[role="alert"]'), undefined, "not said of the next one");
+  await act(async () => w.root.unmount());
+});
+
 test("a package, and a thing this app can't use: only installed; no answer about what it adds is no fault", async () => {
   const w = await installs(
     async () => Promise.reject(Error("no answer")),

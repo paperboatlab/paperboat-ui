@@ -73,6 +73,17 @@ test("each row says what it is, where it is from and what Enter does", () => {
   assert.equal(items.find((it) => it.id === "block:control/kalman")?.icon, "a-flow");
 });
 
+test("one that can't be installed on this computer yet says what is missing, and Enter shows it", () => {
+  const why = "control is built on this computer, and CMake isn't here: sudo dnf install cmake";
+  const rows = ROWS.map((r) => (r.package === "control" || r.id === "example:solver/beam" ? { ...r, why } : r));
+  const items = listItems(rows, options({ uses: { block: BLOCK } }));
+  for (const id of ["package:control", "block:control/kalman", "example:solver/beam"]) {
+    const it = items.find((x) => x.id === id)!;
+    assert.deepEqual([it.group, enterWord(it), it.note], [NOT_INSTALLED, "show", `Can't be installed yet: ${why}`], id);
+  }
+  assert.equal(enterWord(items.find((x) => x.id === "package:solver")!), "install", "the others as before");
+});
+
 test("this app, its own examples, what is installed and an example of an app that isn't are no rows", () => {
   const ids = listItems(ROWS, options()).map((it) => it.id);
   for (const id of ["app:flow", "example:flow/01-step", "runtime:lua", "block:tank/level", "example:notes/01-hub"])
