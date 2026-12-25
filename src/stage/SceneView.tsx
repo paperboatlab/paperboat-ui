@@ -9,7 +9,7 @@ import type { MeshFiles } from "./mesh/meshFiles.ts";
 import { applyEntity, createObject, dispose, lookOf, sceneLights, type Token } from "./scene/entities.ts";
 import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
 import { viewKey } from "./scene/keys.ts";
-import { textSprite } from "./scene/labels.ts";
+import { fitLabels, textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
 import { menuOnClick } from "./scene/menuClick.ts";
 import { entityAt, listenForClicks, pickDotMesh, pickDotScale, plotPointAt } from "./scene/picking.ts";
@@ -237,6 +237,7 @@ export function SceneView({
       controls.update();
       for (const box of outlines.current.values()) box.update();
       if (pickDot.visible) pickDot.scale.setScalar(pickDotScale(r.camera, controls.target));
+      if (labelGroup.current) fitLabels(labelGroup.current, r.camera, el.clientWidth, el.clientHeight);
       renderer.clear();
       renderer.render(scene, r.camera);
       cube?.draw(el.clientWidth, el.clientHeight);

@@ -121,6 +121,7 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
       const next: [number, number] = [...o.cursors.current];
       next[d.i!] = u.posToVal(p.x, "x");
       o.setCursors(next);
+      o.cursors.current = next; // the redraw reads it now, the state comes later
       u.redraw(false);
       return;
     }

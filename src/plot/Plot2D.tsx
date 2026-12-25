@@ -96,7 +96,7 @@ export function Plot2D({
   const dark = isDarkColor(bgColor);
   const ink = ownBg ? (dark ? "#e5e7eb" : "#262626") : token("--text", "#161616");
   const gridColor = ownBg ? (dark ? "rgba(255, 255, 255, 0.14)" : "#e5e5e5") : token("--line", "#dcdcd8");
-  const cursorInk = token("--line-ink", ink); // cursors A and B in ink, never the accent
+  const cursorInk = ownBg ? ink : token("--line-ink", ink); // cursors A and B in ink, never the accent
   // grid and axes recede: labels muted, the frame and ticks a strong line
   const axisInk = ownBg ? ink : token("--text-muted", "#4f4f4a");
   const frameInk = ownBg ? ink : token("--line-strong", "#cfcfca");
