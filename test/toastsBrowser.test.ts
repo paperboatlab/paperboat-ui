@@ -274,23 +274,29 @@ test("a working toast that steps aside fades and glides out; nothing swaps in on
 });
 
 test("a failure never stays under 5 s, however many are queued; a done toast keeps 2 s", options, async () => {
+  // on the page's held clock: each toast's time starts when it shows, and on a busy computer the eight shows alone
+  // took long enough that the first one had left before a wait started after the last one was over
   await open();
   await ev('document.documentElement.style.setProperty("--toast-stay", "5s")');
   await ev('document.documentElement.style.setProperty("--toast-stay-long", "10s")');
+  await hold();
   for (let i = 1; i <= 8; i++) await show(i, `Pull ${i} failed`, "failed");
-  await sleep(4600);
+  await pass(4600);
   assert.deepEqual(
     await titles(),
     ["Pull 1 failed", "Pull 2 failed", "Pull 3 failed", "Pull 4 failed"],
     "all four still there",
   );
-  await sleep(900);
+  await pass(900);
   assert.equal(await ev<string>('document.querySelector(".toast-slot b").textContent'), "Pull 5 failed");
   // done toasts go sooner: the 2 s floor
   await open();
   await ev('document.documentElement.style.setProperty("--toast-stay", "5s")');
+  await hold();
   for (let i = 1; i <= 8; i++) await show(i, `Saved ${i}`);
-  await sleep(2400);
+  await pass(1800);
+  assert.ok((await titles()).includes("Saved 1"), "a done toast of a long queue still shows at 1.8 s");
+  await pass(600);
   assert.ok(!(await titles()).includes("Saved 1"), "a done toast of a long queue is gone by 2.4 s");
 });
 
@@ -334,31 +340,47 @@ test("nothing above a toast that leaves: no close-up glide, it is gone when it h
   assert.ok((slide.at(-1)?.tops[0] ?? 0) > slide[0].tops[0] + 20, "the one above glided down");
 });
 
-// where the slots are at every 10 ms of a clock this test moves on itself: `act` at 0, and each of `later` at its time.
-// The page's timers and frames run when that clock says, so how busy the computer is changes nothing
-const stepped = (act: string, later: Record<number, string>, ms: number) =>
-  ev<{ tops: number[]; gone: number }[]>(`(async () => {
-    const real = { setTimeout, clearTimeout, requestAnimationFrame }, slots = [...document.querySelectorAll(".toast-slot")];
+// The page's clock held still and moved on by the test: its timers, frames, Date.now and performance.now run when
+// `pass` says, 10 ms at a time, so how busy the computer is changes nothing. It holds until the next `open`
+const hold = () =>
+  ev(`(() => {
+    const real = { setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window) };
+    const epoch = Date.now() - performance.now();
     let now = performance.now(), id = 0, due = [], frames = [];
-    const start = now, out = [], acts = { ${Object.entries(later).map(([t, run]) => `${t}: () => { ${run}; }`)} };
+    const draw = () => new Promise((r) => real.setTimeout(r)); // React draws what a step changed
     performance.now = () => now;
+    Date.now = () => Math.round(epoch + now);
     window.setTimeout = (run, after = 0) => (due.push({ run, at: now + after, id: --id }), id);
-    window.clearTimeout = (t) => (t < 0 ? (due = due.filter((d) => d.id !== t)) : real.clearTimeout.call(window, t));
+    window.clearTimeout = (t) => (t < 0 ? (due = due.filter((d) => d.id !== t)) : real.clearTimeout(t));
     window.requestAnimationFrame = (run) => frames.push(run);
-    try {
-      ${act};
-      for (let t = 10; t <= ${ms}; t += 10) {
-        now = start + t;
-        acts[t]?.();
+    window.pass = async (ms, act) => {
+      for (let t = 0; t < ms; t += 10) {
+        now += 10;
+        if (!t) act?.();
         for (const d of due.filter((d) => d.at <= now)) { due = due.filter((o) => o !== d); d.run(); }
         for (const run of frames.splice(0)) run(now);
-        await new Promise((r) => real.setTimeout.call(window, r)); // React draws what they changed
-        out.push({ tops: slots.map((s) => s.getBoundingClientRect().top),
-          gone: slots.filter((s) => !s.isConnected || s.style.display === "none").length });
+        await draw();
       }
-    } finally { Object.assign(window, real); delete performance.now; }
+      await draw(); // and what that drawing set off
+    };
+  })()`);
+const pass = (ms: number) => ev(`window.pass(${ms})`);
+
+// where the slots are at every 10 ms of the held clock: `act` at 0, and each of `later` at its time
+const stepped = async (act: string, later: Record<number, string>, ms: number) => {
+  await hold();
+  return ev<{ tops: number[]; gone: number }[]>(`(async () => {
+    const slots = [...document.querySelectorAll(".toast-slot")], out = [];
+    const acts = { ${Object.entries(later).map(([t, run]) => `${t}: () => { ${run}; }`)} };
+    ${act};
+    for (let t = 10; t <= ${ms}; t += 10) {
+      await window.pass(10, acts[t]);
+      out.push({ tops: slots.map((s) => s.getBoundingClientRect().top),
+        gone: slots.filter((s) => !s.isConnected || s.style.display === "none").length });
+    }
     return out;
   })()`);
+};
 
 test(
   "two close-ups within one glide: the stack goes on as one, with no stop and no dip between them",

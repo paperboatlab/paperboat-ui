@@ -1,6 +1,7 @@
 // The page scope.test.ts drives: a Scope over three channels in two units (so two lanes), its settings kept here as
 // a Board would keep them. window.settings is the last onSettings, window.live() runs it as a live source,
-// window.downloads, window.copied and window.pictures are what its exports gave, window.saved each Save results…'s range, window.pixels() hashes what the canvas drew, and an
+// window.downloads, window.copied and window.pictures are what its exports gave (window.copying: Copy picture's write,
+// to wait on), window.saved each Save results…'s range, window.pixels() hashes what the canvas drew, and an
 // error the page throws lands in window.errors (the test opens Chromium with file access, so its message is kept).
 // window.run(end, f) hands the Scope another run in one go, as a host that loads a saved one; with `fresh`, to a new one.
 // `?panel`: the Scope in a low panel at the window's foot that hides what is past its edge (scopeMenusBrowser.test.ts).
@@ -19,6 +20,7 @@ declare global {
     downloads: { name: string; text?: string }[];
     copied: string[];
     pictures: number;
+    copying?: Promise<void>;
     saved: ([number, number] | null)[];
     taps: string[];
     pixels: () => string;
@@ -56,10 +58,8 @@ HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
 Object.defineProperty(navigator, "clipboard", {
   value: {
     writeText: async (t: string) => void window.copied.push(t),
-    write: async (items: ClipboardItem[]) => {
-      await items[0].getType("image/png");
-      window.pictures++;
-    },
+    write: (items: ClipboardItem[]) =>
+      (window.copying = items[0].getType("image/png").then(() => void window.pictures++)),
   },
 });
 
