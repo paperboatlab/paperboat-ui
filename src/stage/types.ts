@@ -19,9 +19,12 @@ export type Entity = {
   opacity?: number;
   to?: Vec3;
   color?: string;
-  /** An image's picture: a URL or a data: URL. */
+  /** An image's picture: a URL or a data: URL. A mesh's file, by the name SceneView's `meshes` takes: drawn in the file's
+   *  own numbers (`scale` puts them in the scene's: 0.001 each way for millimetres in a scene of metres), and in the
+   *  file's own colours unless `color` paints it all. `size` is then the box that stands for a file that can't be read. */
   src?: string;
-  /** A mesh's vertices: x, y, z each, in the entity's own frame (pos, rot and scale place it). Shape [n, 3], f32. */
+  /** A mesh's vertices, when it has no file: x, y, z each, in the entity's own frame (pos, rot and scale place it).
+   *  Shape [n, 3], f32. */
   vertices?: NumberArray;
   /** A mesh's triangles: three vertex indices each, counter-clockwise seen from the front. Shape [m, 3], u32 (or i32, u8). */
   indices?: NumberArray;
