@@ -97,12 +97,20 @@ export class PbrWriter {
   readonly store: PbrStore;
   readonly #manifest: TomlTable;
   readonly #layout: ManifestLayout | undefined;
+  readonly #asWritten: (manifest: TomlTable) => TomlTable;
   readonly #parts = new Map<string, Written>();
   #finished = false;
 
-  constructor(options: { manifest: TomlTable; layout?: ManifestLayout; store?: PbrStore }) {
+  /** `asWritten` gives the manifest that is written for the one given, each time it is (its texts less a secret). */
+  constructor(options: {
+    manifest: TomlTable;
+    layout?: ManifestLayout;
+    store?: PbrStore;
+    asWritten?: (manifest: TomlTable) => TomlTable;
+  }) {
     this.#manifest = options.manifest;
     this.#layout = options.layout;
+    this.#asWritten = options.asWritten ?? ((manifest) => manifest);
     this.store = options.store ?? memoryStore();
     if (typeof options.manifest.kind !== "string") throw new PbrError("manifest", "the manifest names no kind");
   }
@@ -174,7 +182,7 @@ export class PbrWriter {
       entry.role = w.info.role;
       return Object.assign(entry, w.info.extra);
     });
-    const { format: _f, version: _v, state: _s, part: _p, ...rest } = this.#manifest;
+    const { format: _f, version: _v, state: _s, part: _p, ...rest } = this.#asWritten(this.#manifest);
     // a file with edit marks, or that says who chose to keep it, is container 1.1 (container.md 2.8, 2.2)
     const saved = (rest.origin as TomlTable | undefined)?.saved;
     const version = rest.edit === undefined && saved === undefined ? CONTAINER_VERSION : "1.1";
