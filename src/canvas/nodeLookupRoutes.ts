@@ -102,6 +102,8 @@ export function routeFromNodeLookup(
 /** How far apart the wires of two elements of one port leave it, and across how much of it all of them at most. */
 const APART = 5;
 const SPREAD = 16;
+/** v[2] before v[10]: the lines then lie as the elements are counted. */
+const byCount = new Intl.Collator("en", { numeric: true }).compare;
 
 /**
  * Where the wires of one port stand for several of its elements or members, those of each leave it beside the others':
@@ -117,13 +119,14 @@ function elementsApart(wires: readonly LookupWire[]) {
       const port = portKey(node, handle);
       names.set(port, (names.get(port) ?? new Set()).add(name ?? ""));
     }
+  const sorted = new Map([...names].map(([port, set]) => [port, [...set].sort(byCount)]));
   return (
     at: { x: number; y: number; side: Side },
     node: string,
     handle: string | null | undefined,
     name: string | undefined,
   ) => {
-    const all = [...names.get(portKey(node, handle))!].sort();
+    const all = sorted.get(portKey(node, handle))!;
     if (all.length < 2) return;
     // one of them keeps the port's centre, so that its wire to a part level with it stays straight
     const place = all.indexOf(name ?? "") - Math.floor((all.length - 1) / 2);
