@@ -89,6 +89,7 @@ const NO_RING: Record<string, string> = {
   ".dialog": "a window, not a control",
   ".panel.side.hidden.overlay > .panel-inner": "a panel, not a control",
   "[data-pb-held]": "a main view, not a control",
+  ".board-view": "a main view, not a control",
   ".pb-reader-body": "the page, not a control",
   ".react-flow .react-flow__nodesselection-rect": "drawn nowhere: each chosen block has its outline",
 };
