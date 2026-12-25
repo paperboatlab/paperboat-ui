@@ -70,6 +70,10 @@
       "types": "./src/docs-site.d.ts",
       "default": "./src/docs-site.js"
     },
+    "./docs-offline": {
+      "types": "./src/docs-offline.d.ts",
+      "default": "./src/docs-offline.js"
+    },
     "./sign-in-server": {
       "types": "./src/sign-in-server.d.ts",
       "default": "./src/sign-in-server.js"
@@ -262,6 +266,7 @@
     "@xyflow/react": "^12.12.1",
     "esbuild": "^0.25.0",
     "jsdom": "^31.0.1",
+    "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2"
