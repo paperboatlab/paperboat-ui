@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { formatText } from "../../src/board/text.ts";
 import { polynomial } from "../../src/canvas/poly.ts";
-import { SHOWN, graphValue, readout } from "../../src/plot/readout.ts";
+import { SHOWN, graphValue, readout, smallGrid } from "../../src/plot/readout.ts";
 
 test("a Display reads out numbers and text as they are", () => {
   assert.deepEqual(readout(2.5), { type: "scalar", values: "2.5" });
@@ -101,4 +101,15 @@ test("a small number is never read as 0", () => {
   assert.equal(readout([1e-5, 2]).values, "0.00001, 2");
   assert.equal(formatText("{leak}", { leak: 1e-5 })[0]["value" as never], "0.00001");
   assert.equal(polynomial("0.00001 1"), "0.00001s + 1");
+});
+
+test("a small matrix fits a small card whole or not at all, in smaller letters where it must", () => {
+  const grid = (text: string) => readout(text).grid!;
+  const eye = grid("2 × 2 matrix: 1, 0; 0, 1");
+  assert.equal(smallGrid(eye, 120), 12);
+  const wide = grid("2 × 2 matrix: -12.3456, 0; 0, -1.2345");
+  assert.deepEqual([smallGrid(wide, 160), smallGrid(wide, 132), smallGrid(wide, 90)], [12, 10, 0]);
+  assert.equal(smallGrid(eye, 0), 0, "not measured yet");
+  assert.equal(smallGrid(grid("5 × 1 matrix: 1; 2; 3; 4; 5"), 400), 0);
+  assert.equal(smallGrid(grid("9 × 9 matrix: 1, 2, …; 3, 4, …; …"), 400), 0);
 });

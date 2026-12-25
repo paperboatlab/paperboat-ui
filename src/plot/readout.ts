@@ -7,7 +7,7 @@ import { minus, readNumber } from "../values/format.ts";
 /** How many values a Display lists, by card size, before it shows only the first ones and an ellipsis (#24, #349). */
 export const SHOWN = 6;
 const SHOWN_BY_SIZE: Record<string, number> = { compact: SHOWN, normal: SHOWN, large: 16, xlarge: 32 };
-/** How much of a matrix's corner a card shows as a grid; smaller cards show the one-line preview. */
+/** How much of a matrix's corner a card shows as a grid; a smaller card shows a small matrix whole (`smallGrid`). */
 export const GRID_BY_SIZE: Record<string, number> = { large: 4, xlarge: 8 };
 
 export interface Grid {
@@ -43,6 +43,20 @@ function gridOf(text: string): Grid {
     return cells;
   });
   return { rows, moreColumns, moreRows };
+}
+
+/**
+ * The letters' size, in px, at which a card of one row (S or M), `width` px inside, shows a matrix whole in its rows:
+ * up to four each way. 0 when it can't: the card has the one-line preview then.
+ */
+export function smallGrid({ rows, moreColumns, moreRows }: Grid, width: number): number {
+  const most = GRID_BY_SIZE.large;
+  if (moreColumns || moreRows || rows.length > most || rows.some((r) => r.length > most)) return 0;
+  const columns = rows[0].map((_, j) => Math.max(...rows.map((r) => (r[j] ?? "").length)));
+  // clear of its margins and of what is after each column (instrumentFaces.css); a mono letter is 0.6 of its size
+  const room = width - 24 - 8 * columns.length;
+  const size = Math.min(12, Math.floor((room / columns.reduce((a, b) => a + b, 0) / 0.6) * 2) / 2);
+  return size >= 10 ? size : 0;
 }
 
 /**
