@@ -1,0 +1,44 @@
+// The page cardInView.test.ts drives: a plate at each corner of the canvas and one in the middle, each with a card.
+import { createRoot } from "react-dom/client";
+import { ReactFlow, type Node } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import "../../src/tokens.css";
+import "../../src/ui.css";
+import "../../src/canvas/canvas.css";
+import { BlockCard } from "../../src/canvas/BlockCard.tsx";
+import { CompactBlock } from "../../src/canvas/Compact.tsx";
+import { ParamRow } from "../../src/canvas/ParamRow.tsx";
+import type { BlockDef } from "../../src/canvas/types.ts";
+
+const def: BlockDef = {
+  type: "zoh",
+  label: "Zero-order hold",
+  kind: "function",
+  inputs: [{ id: "u", type: "signal" }],
+  outputs: [{ id: "y", type: "signal" }],
+  params: ["sample_time", "sample_offset"].map((id) => ({ id, type: "number", default: 0, unit: "s" })),
+  view: { compact: true, glyph: "ZOH" },
+};
+const Face = ({ id }: { id: string }) => (
+  <CompactBlock
+    id={id}
+    def={def}
+    params={{}}
+    selected
+    card={
+      <BlockCard
+        name={def.label}
+        kind="function"
+        ports={{ rows: <div style={{ height: 54 }} /> }}
+        params={def.params.map((p) => <ParamRow key={p.id} def={p} value={undefined} onChange={() => {}} />)}
+      />
+    }
+  />
+);
+const at = { middle: [300, 200], "top left": [10, 5], "bottom right": [620, 400], "off the left": [-20, 200] };
+const nodes: Node[] = Object.entries(at).map(([id, [x, y]]) => ({ id, type: "plate", position: { x, y }, data: {} }));
+createRoot(document.getElementById("root")!).render(
+  <div style={{ width: 700, height: 480, margin: 40 }}>
+    <ReactFlow nodes={nodes} nodeTypes={{ plate: Face }} defaultViewport={{ x: 0, y: 0, zoom: 1 }} />
+  </div>,
+);

@@ -154,8 +154,8 @@ export type BoardProps<C extends BoardCard = BoardCard> = {
   onRemove?: (removed: Removed<C>) => void;
   /** A drop target for drags from elsewhere: off by default. */
   drop?: BoardDrop;
-  /** A card that has just landed (a drop, Show from its note): it settles from 96% as its outline fades. Give another
-   *  id, or null then the same, to play it again. */
+  /** A card that has just landed (a drop, Show from its note): it is brought into view and settles from 96% as its
+   *  outline fades. Give another id, or null then the same, to play it again. */
   landed?: string | null;
 };
 
@@ -308,13 +308,12 @@ export function Board<C extends BoardCard>({
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   useEffect(() => {
+    setLanding(null); // a card that is still landing lands again
     if (!landed) return;
+    grid.current?.querySelector(`:scope > [data-card="${CSS.escape(landed)}"]`)?.scrollIntoView({ block: "nearest" });
     setLanding(landed);
-    const t = window.setTimeout(
-      () => setLanding((l) => (l === landed ? null : l)),
-      tokenMs(root.current, "--glide") + 50,
-    );
-    timers.current.push(t);
+    const t = window.setTimeout(() => setLanding(null), tokenMs(root.current, "--glide") + 50);
+    return () => clearTimeout(t);
   }, [landed]);
 
   const rows = Math.max(rowsOf(arranged, tab), over ? over.row + over.h : 0) + (canEdit || over ? 1 : 0);

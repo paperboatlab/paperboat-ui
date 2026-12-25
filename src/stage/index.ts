@@ -4,6 +4,7 @@
 // import it.
 // The camera is placed from `view` at mount: a parent remounts it (a key) when the view changes.
 export { SceneView } from "./SceneView.tsx";
+export { MeshView } from "./MeshView.tsx";
 export type { SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick, SceneCameraState } from "./SceneView.tsx";
 export type { Entity, View, Vec3, NumberArray } from "./types.ts";
 export { AXIS_COLORS, viewCube, type ViewCubeOptions } from "./viewCube.ts";
