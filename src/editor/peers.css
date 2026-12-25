@@ -10,4 +10,8 @@
   content: attr(data-name); position: absolute; top: -12px; left: 1px; max-width: 13em; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; font: 500 11px / 16px var(--font-sans);
   background: var(--surface-raised); padding: 0 4px; border: 1px solid currentColor; border-radius: 4px;
+  /* over the line above, so only for a while after their caret moves; --pb-still: how long it has stood (peers.ts) */
+  animation: pb-text-peer-name var(--motion) calc(3s - var(--pb-still, 0ms)) forwards;
 }
+.pb-text-peer-caret.pointed::after { animation: none; }
+@keyframes pb-text-peer-name { to { opacity: 0; visibility: hidden; } }
