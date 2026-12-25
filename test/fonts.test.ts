@@ -185,8 +185,8 @@ test("every face tokens.css loads is in src/fonts, with its licence", () => {
 });
 
 // The owner's rule (2026-12-07): every UI string is the body face; Funnel Display (--font-brand) is only the logo (an
-// app's wordmark: the bar's name and the About lockup) and Malachite's note headings, at every level
-test("the UI is set in the body face; Funnel Display is --font-brand, used only by the wordmarks and Malachite's note headings", () => {
+// app's wordmark: the bar's name and the About lockup); Malachite's note headings are its own styles'
+test("the UI is set in the body face; Funnel Display is --font-brand, used only by the wordmarks", () => {
   const tokens = readFileSync("src/tokens.css", "utf8");
   assert.match(tokens, /--font-display: var\(--font-sans\);/);
   const named = tokens.split("\n").filter((l) => l.includes('"Funnel Display"'));
@@ -204,7 +204,7 @@ test("the UI is set in the body face; Funnel Display is --font-brand, used only 
       .split("\n")
       .filter((l) => l.includes("--font-brand"))
       .map((l) => l.split("{")[0].trim()),
-    [".about-lockup", ".win > .bar .wm", '[data-app="malachite"] .cm-live .cm-lp-h', ".pb-reader-bar .wm small"],
+    [".about-lockup", ".win > .bar .wm", ".pb-reader-bar .wm small"],
   );
 });
 

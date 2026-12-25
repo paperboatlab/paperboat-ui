@@ -45,7 +45,6 @@ export {
 } from "./tabs.ts";
 export { TabMenu } from "./TabMenu.tsx";
 export { EditorTabs, type EditorTab, type EditorTabsProps } from "./EditorTabs.tsx";
-export { livePreview, type Embed, type LivePreviewOptions } from "./livePreview.ts";
 export {
   CURSOR_MODES,
   EMPTY_CURSOR_MODE,
