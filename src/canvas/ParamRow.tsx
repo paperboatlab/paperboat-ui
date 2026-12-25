@@ -13,6 +13,8 @@ import { Switch } from "../controls/controls.tsx";
 import { Select } from "../controls/Select.tsx";
 import type { ParamDef, ParamValue } from "./types.ts";
 
+const WIDE = new Set<ParamDef["type"]>(["matrix", "text", "file", "key"]);
+
 export function ParamRow({
   def,
   value,
@@ -141,7 +143,7 @@ export function ParamRow({
       />
     );
   }
-  return (
+  const row = (
     <>
       <label className="param-label">{name}</label>
       <span className="param-field">
@@ -150,4 +152,6 @@ export function ParamRow({
       </span>
     </>
   );
+  // A matrix, a list or a text is as wide as its row lets it: beside a short name it has more room than the column.
+  return WIDE.has(def.type) ? <div className="param-row">{row}</div> : row;
 }

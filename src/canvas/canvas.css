@@ -296,6 +296,10 @@
 }
 .param-label { color: var(--text-muted); font: var(--size-2xs) var(--font-sans); white-space: nowrap; }
 .param-field { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font: var(--size-2xs) var(--font-mono); }
+/* a matrix, a list or a text: its field takes the free width of its row, whatever the longest name leaves the others */
+.param-row { grid-column: 1 / span 2; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.param-row > .param-field { flex: 1; min-width: 0; justify-content: flex-end; }
+.param-row .param-well { flex: 1 1 auto; min-width: 72px; max-width: none; text-align: left; text-overflow: ellipsis; }
 .param-field > .unit { color: var(--text-muted); }
 .param-field > em { font-style: normal; color: var(--text-muted); }
 .param-well {

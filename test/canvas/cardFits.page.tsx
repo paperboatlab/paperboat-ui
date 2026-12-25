@@ -11,7 +11,12 @@ import { ParamRow } from "../../src/canvas/ParamRow.tsx";
 import { usePortLayout } from "../../src/canvas/portLayout.tsx";
 import type { ParamDef } from "../../src/canvas/types.ts";
 
-const ports = (names: string) => names.split(" ").map((id) => ({ id, type: "signal" }));
+const ports = (names: string) =>
+  names
+    .split(" ")
+    .filter(Boolean)
+    .map((id) => ({ id, type: "signal" }));
+const typed = (id: string, value: string, type: "matrix" | "text" = "text"): ParamDef => ({ id, type, default: value });
 const list = (id: string, ...options: string[]): ParamDef => ({ id, type: "enum", default: options[0], options });
 type Card = { sign?: string; in: string; out: string; params?: ParamDef[] };
 const cards: Record<string, Card> = {
@@ -23,6 +28,19 @@ const cards: Record<string, Card> = {
     in: "u1 u2 u3",
     out: "y",
     params: [list("criterion", "u2 >= threshold", "u2 > threshold"), { id: "threshold", type: "number", default: 0 }],
+  },
+  // LQR's settings, one of them of each kind that is typed as text
+  LQR: {
+    in: "",
+    out: "K P",
+    params: [
+      typed("A", "0 1; 0 -0.5"),
+      typed("Q", "10 0; 0 1", "matrix"),
+      typed("R", "0.1"),
+      { id: "integral_action", type: "boolean", default: false },
+      { id: "sample_time", type: "number", default: 1, unit: "s" },
+      typed("long", "100 0 0 0; 0 100 0 0; 0 0 1 0; 0 0 0 1"),
+    ],
   },
   "A long list": { in: "u", out: "y", params: [list("choice", "a choice whose name goes on and on and on")] },
 };
@@ -40,7 +58,9 @@ function Face({ data }: { data: { name: string } }) {
       kind="function"
       glyph={card.sign && <Glyph name={card.sign} />}
       ports={layout}
-      params={card.params?.map((def) => <ParamRow key={def.id} def={def} value={undefined} onChange={() => {}} />)}
+      params={card.params?.map((def) => (
+        <ParamRow key={def.id} def={def} value={undefined} vars={[]} onChange={() => {}} />
+      ))}
     />
   );
 }
@@ -51,7 +71,7 @@ const nodes: Node[] = Object.keys(cards).map((name, i) => ({
   data: { name },
 }));
 createRoot(document.getElementById("root")!).render(
-  <div style={{ width: 830, height: 350 }}>
+  <div style={{ width: 830, height: 540 }}>
     <ReactFlow nodes={nodes} nodeTypes={{ card: Face }} defaultViewport={{ x: 0, y: 0, zoom: 1 }} />
   </div>,
 );
