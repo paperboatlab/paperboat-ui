@@ -411,6 +411,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
   // A port's loops (back wires) drop down that channel too.
   // Wires without a direction that start at one port have a trunk on any of its sides, for those that face it.
   const treeOf = new Map<string, RouteInput[]>();
+  const turnsOf = new Map<readonly RouteInput[], number[]>();
   /** Does `w` leave its port towards a port that faces back, far enough for a channel between them? */
   const facing = (w: RouteInput) => {
     const side = w.sourcePosition ?? "right";
@@ -425,7 +426,13 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     const net = all.filter((w) => w.undirected && facing(w));
     for (const side of new Set(net.map((w) => w.sourcePosition ?? "right"))) {
       const tree = net.filter((w) => (w.sourcePosition ?? "right") === side);
-      if (tree.length > 1) for (const w of tree) treeOf.set(w.id, tree);
+      // the ports of this one that face across the trunk (a top port beside it), each reached by one turn
+      const turns = all
+        .filter((w) => w.undirected && horizontal(w.targetPosition ?? "left") !== horizontal(side))
+        .map((w) => (horizontal(side) ? w.tx : w.ty));
+      if (tree.length + turns.length < 2) continue;
+      for (const w of tree) treeOf.set(w.id, tree);
+      turnsOf.set(tree, turns);
     }
   }
   const treeChannel = new Map<readonly RouteInput[], number>();
@@ -440,7 +447,10 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     const ends = list.map((w) => [w.tx, w.ty][k] * ahead);
     const lo = s + STUB;
     const hi = Math.min(...ends) - STUB;
-    const center = Math.max(lo, Math.min(hi, Math.round(Math.min(...ends.map((t) => (s + t) / 2)))));
+    const half = Math.round(Math.min(...ends.map((t) => (s + t) / 2)));
+    // a turn that would run a few pixels beside the trunk takes it along, so the two are one line
+    const near = turnsOf.get(list)?.find((t) => Math.abs(t * ahead - half) <= 8);
+    const center = Math.max(lo, Math.min(hi, near === undefined ? half : near * ahead));
     let best = center;
     let bestCost: number[] | null = null;
     for (const delta of [0, -12, 12, -24, 24, -36, 36, -48, 48]) {
