@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isDrawable, LEAST_X } from "../../src/scope/interact.ts";
-import { zoomRangeAround } from "../../src/plot/core/interact.ts";
+import { drawXCursors, zoomRangeAround } from "../../src/plot/core/interact.ts";
 import { plotKey } from "../../src/plot/core/keys.ts";
 import { PlotLink } from "../../src/plot/core/link.ts";
 
@@ -51,4 +51,24 @@ test("a zoom in stops at the closest range the plot can draw, at any place, and 
     const out = zoomRangeAround(r[0], r[1], at, 1.2);
     assert.ok(out[1] - out[0] > r[1] - r[0]);
   }
+});
+
+test("a cursor's letter is in the middle of its flag, however the plot left the canvas's text", () => {
+  const drawn: unknown[] = [];
+  const nothing = () => {};
+  const ctx = {
+    textAlign: "right",
+    textBaseline: "middle",
+    ...{ save: nothing, restore: nothing, beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing },
+    ...{ setLineDash: nothing, fillRect: nothing },
+    fillText(text: string, x: number, y: number) {
+      drawn.push([text, this.textAlign, this.textBaseline, x, y]);
+    },
+  };
+  const u = { bbox: { left: 0, top: 10, width: 300, height: 100 }, valToPos: (v: number) => v };
+  drawXCursors(ctx as never, u as never, [100, 200], { labels: ["A", "B"], ink: "#000", screenBg: "#fff" });
+  assert.deepEqual(drawn, [
+    ["A", "center", "alphabetic", 100, 20],
+    ["B", "center", "alphabetic", 200, 20],
+  ]);
 });
