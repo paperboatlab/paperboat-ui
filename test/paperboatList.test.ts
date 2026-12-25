@@ -25,7 +25,7 @@ async function open() {
   let rows: ListRow[] = [];
   function Page({ searching }: { searching: boolean }) {
     // `read` is another function at each render, as a page's is
-    rows = usePaperboatList(() => read(), listen, searching);
+    rows = usePaperboatList(() => read(), listen, searching).rows;
     return null;
   }
   const root = createRoot(document.getElementById("r")!);

@@ -23,7 +23,8 @@ for (const k of ["addEventListener", "removeEventListener"] as const)
 const out = path.join(import.meta.dirname, "../node_modules/.cache/example-offer-test.mjs");
 await build({
   stdin: {
-    contents: 'export { ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer } from "./src/index.ts";',
+    contents: `export { ExampleBanner, ExampleOffer, PackageOffer, usePaperboatRows } from "./src/index.ts";
+      export { useInstallOffer } from "./src/offers/InstallOffer.tsx";`,
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -35,7 +36,9 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer } = await import(pathToFileURL(out).href);
+const { ExampleBanner, ExampleOffer, PackageOffer, useInstallOffer, usePaperboatRows } = await import(
+  pathToFileURL(out).href
+);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -236,6 +239,42 @@ test("a package, and a thing this app can't use: only installed; no answer about
   assert.equal(w.host.querySelector(".dialog"), null);
   assert.deepEqual(w.did, ["install control", "control installed"]);
   await act(async () => w.root.unmount());
+});
+
+test("the search's rows from the list: one that is not installed installs its package, and the list is read again", async () => {
+  let read = 0,
+    installed = false,
+    found: { id: string; run: () => void }[] = [];
+  function Window({ searching }: { searching: boolean }) {
+    const rows = usePaperboatRows({
+      app: "simplicial",
+      read: async () => (read++, [{ ...KALMAN, installed }]),
+      listen: () => () => {},
+      searching,
+      plan: async () => PLAN,
+      install: async () => void (installed = true),
+      show: () => {},
+      openApp: () => {},
+      showApps: () => {},
+      openExample: () => {},
+      offerExample: () => {},
+    });
+    found = rows.items;
+    return rows.offer as never;
+  }
+  const { host, root, click } = await render(h(Window, { searching: false }));
+  await settle();
+  assert.deepEqual([found.length, read], [0, 1], "no rows while the search is closed");
+  await act(async () => root.render(h(Window, { searching: true })));
+  assert.deepEqual(
+    found.map((r) => r.id),
+    ["block:control/kalman"],
+  );
+  await act(async () => found[0].run());
+  await click(host.querySelector(".dialog-actions button")!);
+  await settle();
+  assert.deepEqual([host.querySelector(".dialog"), found.length, read], [null, 0, 2]);
+  await act(async () => root.unmount());
 });
 
 test("the banner: a package's example has its package after the name; one without has none", async () => {

@@ -146,6 +146,12 @@ export const examplePackage = (e: Pick<Example, "package" | "version">) =>
  *  its name or a count ("optimization", "JulixOptim", "4"). */
 export type OfferedAddon = { what: string; name: string };
 
+/** The version an install would put in, from its dry run (`package install <name> --dry-run --json`). */
+export function offeredVersion(plan: unknown): string | undefined {
+  const version = (plan as { package?: { version?: unknown } } | undefined)?.package?.version;
+  return typeof version === "string" ? version : undefined;
+}
+
 const ADDS = new Set(["install", "adopt", "share", "pending"]);
 
 /** What a package adds, from its install's dry run (`package install <name> --dry-run --json`): each add-on that would

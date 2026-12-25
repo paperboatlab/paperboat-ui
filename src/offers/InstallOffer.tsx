@@ -2,7 +2,7 @@
 // (PackageOffer), its two steps in order, a failure kept in it with the step that failed to try again. An example's
 // (ExampleOffer) is this one with an example's words; what Ctrl K lists as not installed comes through `useInstallOffer`.
 import { type ReactNode, useRef, useState } from "react";
-import { type OfferedAddon, offeredAddons } from "../commands/commands.ts";
+import { type OfferedAddon, offeredAddons, offeredVersion } from "../commands/commands.ts";
 import type { ToInstall } from "../commands/listItems.ts";
 import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
@@ -124,6 +124,7 @@ export function useInstallOffer({
 }: {
   /** What installing it would add, by its dry run (`package install <name> --dry-run --json`). */
   plan: (pkg: string) => Promise<unknown>;
+  /** `version`: the one the window names; "" while the dry run hasn't said, or can't. */
   install: (pkg: string, version: string, line: (text: string) => void) => Promise<unknown>;
   /** The window's toasts. */
   show: (news: ToastNews) => unknown;
@@ -133,12 +134,8 @@ export function useInstallOffer({
   const ask = (o: ToInstall) => {
     const n = ++count.current;
     setAt({ n, o });
-    const said = (p: unknown) => {
-      const version = (p as { package?: { version?: unknown } } | undefined)?.package?.version;
-      setAt((x) =>
-        x?.n === n ? { ...x, version: typeof version === "string" ? version : undefined, adds: offeredAddons(p) } : x,
-      );
-    };
+    const said = (p: unknown) =>
+      setAt((x) => (x?.n === n ? { ...x, version: offeredVersion(p), adds: offeredAddons(p) } : x));
     plan(o.package).then(said, () => said(undefined));
   };
   if (!at) return { ask, element: null };
