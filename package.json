@@ -66,6 +66,10 @@
       "types": "./src/guide-pages.d.ts",
       "default": "./src/guide-pages.js"
     },
+    "./docs-site": {
+      "types": "./src/docs-site.d.ts",
+      "default": "./src/docs-site.js"
+    },
     "./sign-in-server": {
       "types": "./src/sign-in-server.d.ts",
       "default": "./src/sign-in-server.js"

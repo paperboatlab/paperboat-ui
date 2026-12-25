@@ -81,6 +81,9 @@ tarball without the rest of the kit copies what they import too (each with its `
   inlined with no `<script>` tags or external requests, and auth/cookies/sessions stay in the server.
 - `@paperboatlab/ui/messages-server`: the message catalogue's lookups, the same on the page and the server
   ([export.md](export.md)).
+- `@paperboatlab/ui/docs-site`: `docsSite(docs, to, version)`, for an app's build: its docs folder exported beside its
+  page, which F1's window reads with no connection. The Malachite that does it is pinned there for every app;
+  `MALACHITE=<folder>` uses another.
 - `@paperboatlab/ui/webparts/build`: see below.
 
 ## Web parts
