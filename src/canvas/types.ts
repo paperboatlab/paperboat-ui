@@ -249,6 +249,8 @@ export type BlockDef = {
     value?: string;
     /** Additive icon definition (§3); absent means plain plate. */
     icon?: IconDef;
+    /** The id of a param whose value the plate draws itself, in place of a glyph or the icon (which then stands for the block where a value can't be read: a search row). The caption says the value only where the plate had to shorten it. A constant's. */
+    shows?: string;
   };
   /** A magic block's forms; its inputs and outputs are the first's, and its form param (an enum) picks one. */
   forms?: Form[];
@@ -298,11 +300,15 @@ export type ParamValue =
       expr: string;
     };
 
-/** One form of a magic block: the ports it has in that form (signal: computes; step: branches on a Step flow's path). The block's form param picks one. */
+/** One form of a magic block: the ports it has in that form (signal: computes; step: branches on a Step flow's path). The block's form param picks one; none picked is the first. */
 export type Form = {
   name: string;
   inputs: PortDef[];
   outputs: PortDef[];
+  /** Settings of this form alone, after the block's own. */
+  params?: ParamDef[];
+  /** The look of this form: its keys over the block's. */
+  view?: BlockDef["view"];
 };
 
 export type { Variable, Variables } from "../values/variables.ts";

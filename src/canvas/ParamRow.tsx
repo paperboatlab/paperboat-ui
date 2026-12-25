@@ -23,6 +23,7 @@ export function ParamRow({
   computed,
   label,
   vars,
+  lines,
 }: {
   def: ParamDef;
   value: ParamValue | undefined;
@@ -38,6 +39,8 @@ export function ParamRow({
   label?: string;
   /** The variables a number param may be typed as (ParamField); without, it takes numbers and binds by `onBound`. */
   vars?: readonly VarHint[];
+  /** A text of several lines: its field is wider and grows with what is in it. */
+  lines?: boolean;
 }) {
   const name = label ?? def.id;
   const unit = "unit" in def && def.unit ? <span className="unit">{def.unit}</span> : null;
@@ -126,6 +129,18 @@ export function ParamRow({
         value={typeof value === "string" ? value : def.default}
         onChange={onChange}
         options={def.options.map((o) => ({ value: o, label: o }))}
+      />
+    );
+  } else if (lines) {
+    field = (
+      <textarea
+        className={`param-well text lines nodrag nowheel${readOnly ? " read-only" : ""}`}
+        aria-label={name}
+        disabled={disabled}
+        readOnly={readOnly}
+        spellCheck={false}
+        value={typeof value === "string" ? value : def.default}
+        onChange={(e) => onChange(e.target.value)}
       />
     );
   } else {

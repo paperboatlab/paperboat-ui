@@ -17,6 +17,17 @@ export type MeshFiles = {
   /** Reads a file: its shapes as triangles, its bounds and its unit. Fails with a MeshError, its message a sentence
    *  for the user. */
   read: (name: string) => Promise<MeshFile>;
+  /** A file kept for whoever draws it: read once and in memory once, however many hold it (SceneView does). */
+  hold: (name: string) => HeldMesh;
+};
+
+export type HeldMesh = {
+  /** The file once it is read, or why it can't be. Neither: it is being read. */
+  readonly now: { file?: MeshFile; error?: MeshError };
+  /** Settles when `now` has one of them; never fails. */
+  ready: Promise<void>;
+  /** Not drawn any more: the last to let go frees it, and the next to hold it reads it again. */
+  release: () => void;
 };
 
 /** Starts mesh-worker.js, which the app's build puts beside its page (`meshWorker` in `@paperboatlab/ui/stage/build`). */
@@ -85,17 +96,49 @@ export function meshFiles({ bring, worker = besidePage }: { bring: Bring; worker
       send({ read: name, bytes });
     });
 
+  const read = async (name: string) => {
+    if (!meshKind(name)) throw meshErrors.kind(name);
+    const bytes = await fetched(name).catch((e: unknown) => {
+      throw meshErrors.absent(name, e instanceof Error ? e.message : String(e));
+    });
+    if (!bytes) throw meshErrors.absent(name);
+    if (bytes.size > MESH_LIMITS.bytes) throw meshErrors.bytes(name, bytes.size);
+    const mine = last.then(() => work(name, bytes));
+    last = mine.catch(() => {});
+    return withPictures(await mine);
+  };
+
+  const kept = new Map<
+    string,
+    { reading: Promise<MeshFile>; ready: Promise<void>; now: HeldMesh["now"]; holders: number }
+  >();
+
   return {
-    async read(name) {
-      if (!meshKind(name)) throw meshErrors.kind(name);
-      const bytes = await fetched(name).catch((e: unknown) => {
-        throw meshErrors.absent(name, e instanceof Error ? e.message : String(e));
-      });
-      if (!bytes) throw meshErrors.absent(name);
-      if (bytes.size > MESH_LIMITS.bytes) throw meshErrors.bytes(name, bytes.size);
-      const mine = last.then(() => work(name, bytes));
-      last = mine.catch(() => {});
-      return withPictures(await mine);
+    read: (name) => kept.get(name)?.reading ?? read(name),
+    hold(name) {
+      let one = kept.get(name);
+      if (!one) {
+        const now: HeldMesh["now"] = {};
+        const reading = read(name);
+        const ready = reading.then(
+          (file) => void (now.file = file),
+          (error: MeshError) => void (now.error = error),
+        );
+        kept.set(name, (one = { reading, ready, now, holders: 0 }));
+      }
+      const mine = one;
+      mine.holders++;
+      let held = true;
+      return {
+        now: mine.now,
+        ready: mine.ready,
+        release() {
+          if (held) mine.holders--;
+          held = false;
+          // a view that is built anew (another theme, the next run) holds it again in a moment
+          setTimeout(() => !mine.holders && kept.get(name) === mine && kept.delete(name), 1000);
+        },
+      };
     },
   };
 }
