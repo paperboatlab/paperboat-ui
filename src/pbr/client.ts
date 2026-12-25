@@ -263,6 +263,10 @@ function routes(options: PbrClientOptions) {
     async write(start: Start) {
       return writing(await json<{ id: string; path: string; root: string }>("POST", "write", { body: start }));
     },
+    /** Removes kept runs (on a `spool(app)` client): the one at `path`, or a group's, `""` those of no group. Answers
+     *  the paths that went; one that is being written stays. */
+    removeRuns: (which: { path: string } | { group: string }) =>
+      json<{ removed: string[] }>("DELETE", "runs", { query: which }).then((a) => a.removed),
     /** Title, description, views and an app's extensions. */
     patch: (path: string, body: Change, etag?: string) => change("PATCH", "file", etag, { query: { path }, body }),
     /** Data edits, all or none (results.md, "Edits"). */

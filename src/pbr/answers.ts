@@ -125,10 +125,13 @@ export type Subset = {
   app_version?: string;
   note?: string;
   source: { path: string } | { spool: string; run: string };
-  to: { path: string } | { name: string; dir?: string };
+  /** `over: false`: only where nothing is, else the service answers `exists` and the file there stays as it was. */
+  to: { path: string; over?: boolean } | { name: string; dir?: string };
   signals?: readonly string[];
   range?: readonly [number, number];
   parameters?: boolean;
+  /** Without the parameters of these kinds (results.md, "parameters.csv"). */
+  drop_parameters?: readonly string[];
   saved?: "user";
 };
 
@@ -142,6 +145,8 @@ export type Start = {
   /** Among this app's kept runs instead of the folder, keeping `keep` of them. */
   spool?: string;
   keep?: number;
+  /** Any text, a model's name: `keep` is then of the runs under it, counted by themselves. */
+  group?: string;
 };
 
 export type Find = {
