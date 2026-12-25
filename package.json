@@ -54,6 +54,10 @@
       "types": "./src/write-server.d.ts",
       "default": "./src/write-server.js"
     },
+    "./boards-server": {
+      "types": "./src/boards-server.d.ts",
+      "default": "./src/boards-server.js"
+    },
     "./app-server": {
       "types": "./src/app-server.d.ts",
       "default": "./src/app-server.js"
@@ -125,6 +129,10 @@
     "./board": {
       "types": "./src/board/index.ts",
       "default": "./src/board/index.ts"
+    },
+    "./board/file": {
+      "types": "./src/board/boardFile.d.ts",
+      "default": "./src/board/boardFile.js"
     },
     "./scope": {
       "types": "./src/plot/scope/index.ts",
