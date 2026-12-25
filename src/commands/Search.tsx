@@ -245,6 +245,25 @@ export function Search({
     if (list.current && !up) list.current.scrollTop = 0;
   }, [query, only, scope]);
 
+  // a heading never stands last: it shows once half of the row under it does. Hidden, not taken out: nothing moves
+  const heads = () => {
+    const l = list.current;
+    if (!l) return;
+    const end = l.getBoundingClientRect().bottom;
+    for (const h of l.querySelectorAll<HTMLElement>(".search-group")) {
+      const row = h.parentElement?.querySelector('[role="option"]')?.getBoundingClientRect();
+      h.style.visibility = row && row.top + row.height / 2 > end ? "hidden" : "";
+    }
+  };
+  useLayoutEffect(heads); // after the scrolls above: any render may bring other rows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `heads` reads only the list
+  useEffect(() => {
+    if (!list.current || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(heads); // a shorter window, a shorter list
+    ro.observe(list.current);
+    return () => ro.disconnect();
+  }, []);
+
   const run = (n: number) => {
     const r = rows[n];
     if (!r || r.it.disabled || commandsHeld()) return;
@@ -342,7 +361,7 @@ export function Search({
             ))}
           </div>
         )}
-        <div ref={list} className="search-list" id="pb-search-list" role="listbox">
+        <div ref={list} className="search-list" id="pb-search-list" role="listbox" onScroll={heads}>
           {rows.length === 0 && (
             <div className="search-empty">
               {empty && !query && !items.length ? empty : <>Nothing matches “{query}”</>}
