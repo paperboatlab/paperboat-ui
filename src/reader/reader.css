@@ -114,10 +114,9 @@
 }
 .pb-reader-page { container: pb-reader-page / inline-size; }
 
-/* the reader in the docs window (WindowReader): one bar, which the window is moved by; the page has the whole width,
-   and the contents and On this page are folded away, not even a slim bar, until their keys lay them over it */
-.pb-reader-window > .bar { cursor: move; touch-action: none; user-select: none; }
-.pb-reader-window > .bar :is(button, input) { cursor: pointer; }
+/* the reader in the docs window (WindowReader): one bar, by whose free part the window is moved (.pb-docs-grip); the
+   page has the whole width, and the contents and On this page are folded away, not even a slim bar, until their keys lay
+   them over it */
 .pb-reader-move { display: flex; align-items: center; gap: var(--space-2); min-width: 0; border-radius: var(--radius-sm); }
 .pb-reader-move:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pb-reader-window .pb-reader-row { padding-left: var(--gutter); }
@@ -146,6 +145,7 @@ html:has(.pb-reader-window) * { scrollbar-width: thin; }
 .pb-docs-window.narrow .pb-docs-head { cursor: default; touch-action: auto; }
 .pb-docs-frame { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: var(--surface-panel); }
 .pb-docs-window.dragging .pb-docs-frame { pointer-events: none; }  /* the pointer stays with what it drags */
+.pb-docs-grip { position: absolute; cursor: move; touch-action: none; user-select: none; }
 .pb-docs-wait {
   flex: 1; display: grid; place-content: center; justify-items: center; padding: var(--panel-pad); text-align: center;
   font-size: var(--size-sm); color: var(--text-muted);

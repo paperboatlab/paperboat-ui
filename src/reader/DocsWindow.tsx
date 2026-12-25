@@ -5,6 +5,7 @@
 // appDocs' `docsWindow` (help/docsWindowModel.ts): F1 sends it to a help id's page and heading.
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -110,22 +111,14 @@ function inside(frame: HTMLIFrameElement | null): Document | null {
 const plainEscape = (e: KeyboardEvent) =>
   e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.isComposing;
 
-/** What a pointer or a key in the frame's page does to the window. */
-type Hand = {
-  start: (at: { x: number; y: number }) => boolean;
-  to: (at: { x: number; y: number }) => void;
-  release: () => void;
-  arrows: (key: string, target: EventTarget | null) => boolean;
-};
-
 function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowState }) {
   const box = useRef<HTMLElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [file, setFile] = useState<ReaderContentsFile | null>();
-  // the reader in the frame draws a bar of its own, with ×: the window then has no head
-  const [bar, setBar] = useState(false);
-  // what the listeners in the frame's page do, with the window as it is now
-  const hand = useRef<Hand>(null);
+  // the reader in the frame draws a bar of its own, with ×: the window then has no head. Counted, as each page says it
+  const [bars, setBars] = useState(0);
+  // the arrow keys pressed in the frame's page, with the window as it is now
+  const arrowed = useRef<(key: string, target: EventTarget | null) => boolean>(null);
   const open = useRef(state.open);
   open.current = state.open;
 
@@ -158,7 +151,7 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
       const page = pageFromMessage(e.data),
         type = (e.data as { type?: unknown } | null)?.type;
       if (page) docs.moved(page);
-      else if (type === DOCS_BAR) setBar(true);
+      else if (type === DOCS_BAR) setBars((n) => n + 1);
       else if (type === DOCS_CLOSE) docs.hide();
     };
     window.addEventListener("message", heard);
@@ -184,9 +177,8 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
       win = frame.current?.contentWindow;
     if (!doc || !win) return;
     // not a page of an export (the server's "not found"): the window's own head again
-    if (!doc.querySelector('meta[name="malachite-reader"], .pb-reader-window')) setBar(false);
+    if (!doc.querySelector('meta[name="malachite-reader"], .pb-reader-window')) setBars(0);
     dress(doc);
-    moves(doc, win);
     // the page sets its theme itself once it has drawn, and again when the system's changes
     new (win as Window & typeof globalThis).MutationObserver(() => dress(doc)).observe(doc.documentElement, {
       attributes: true,
@@ -195,7 +187,7 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
     // keys in the page stay in its document: Esc and F1 close the window, unless the page took them (its search)
     win.addEventListener("keydown", (e) => {
       if (e.defaultPrevented) return;
-      if (hand.current?.arrows(e.key, e.target)) return e.preventDefault();
+      if (arrowed.current?.(e.key, e.target)) return e.preventDefault();
       if (!(plainEscape(e) || e.key === "F1")) return;
       e.preventDefault();
       docs.hide();
@@ -203,24 +195,29 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
     if (open.current && box.current?.contains(document.activeElement)) win.focus();
   };
 
-  // the reader's bar moves the window: the pointer's place in the frame's page made the app's
-  const moves = (doc: Document, win: Window) => {
-    const at = (e: PointerEvent) => {
-      const r = frame.current?.getBoundingClientRect(),
-        k = r ? r.width / win.innerWidth : 1;
-      return { x: (r?.left ?? 0) + e.clientX * k, y: (r?.top ?? 0) + e.clientY * k };
-    };
-    doc.addEventListener("pointerdown", (e) => {
-      const on = e.target as Element;
-      if (e.button !== 0 || !on.closest(".pb-reader-window > .bar") || on.closest("button, a, input")) return;
-      if (!hand.current?.start(at(e))) return;
-      e.preventDefault(); // no text selected on the way
-      on.setPointerCapture(e.pointerId);
-      on.closest<HTMLElement>("[data-window-move]")?.focus({ preventScroll: true });
+  // Where the reader's bar is free of keys, left of them: a handle of the app's own page lies over it and moves the
+  // window. The pointer's place as the frame's page hears it won't do: the frame moves under the pointer.
+  const [grip, setGrip] = useState<Rect>();
+  useLayoutEffect(() => {
+    const f = frame.current,
+      win = f?.contentWindow as (Window & typeof globalThis) | null | undefined,
+      head = bars ? inside(f)?.querySelector(".pb-reader-window > .bar") : null,
+      keys = head?.querySelector(".bend");
+    if (!f || !win || !head || !keys) return setGrip(undefined);
+    const watch = new win.ResizeObserver(() => {
+      const r = head.getBoundingClientRect(),
+        k = f.clientWidth / win.innerWidth;
+      setGrip({
+        x: f.offsetLeft + r.left * k,
+        y: f.offsetTop + r.top * k,
+        w: (keys.getBoundingClientRect().left - r.left) * k,
+        h: r.height * k,
+      });
     });
-    doc.addEventListener("pointermove", (e) => hand.current?.to(at(e)));
-    for (const end of ["pointerup", "pointercancel"] as const) doc.addEventListener(end, () => hand.current?.release());
-  };
+    watch.observe(head);
+    watch.observe(keys);
+    return () => watch.disconnect();
+  }, [bars]);
 
   // opened or sent somewhere: the keys go to it, and back to where they were when it closes
   // where a person left it, and where it stands beside a dialog
@@ -326,14 +323,9 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
     put(edge ? resizeRect(rect, edge, ...by, view) : moveRect(rect, ...by, view), !!edge, true);
     return true;
   };
-  hand.current = {
-    start,
-    to,
-    release,
-    arrows: (key, target) => !!(target as Element | null)?.closest?.("[data-window-move]") && nudge(key),
-  };
+  arrowed.current = (key, target) => !!(target as Element | null)?.closest?.("[data-window-move]") && nudge(key);
 
-  // the head and the edges, the window's own
+  // the head, the handle over the reader's bar and the edges, the window's own
   const press = (e: ReactPointerEvent<HTMLElement>, edge?: Edge) => {
     if (
       e.button !== 0 ||
@@ -350,6 +342,12 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
     onPointerMove: (e: ReactPointerEvent) => to({ x: e.clientX, y: e.clientY }),
     onPointerUp: release,
     onPointerCancel: release,
+  };
+  /** Pressed on the reader's bar: the keys go to its name there, whose arrows move the window too. */
+  const grab = (e: ReactPointerEvent<HTMLElement>) => {
+    press(e);
+    frame.current?.contentWindow?.focus();
+    inside(frame.current)?.querySelector<HTMLElement>("[data-window-move]")?.focus({ preventScroll: true });
   };
   const arrows = (e: ReactKeyboardEvent, edge?: Edge) => {
     if (e.target !== e.currentTarget || !nudge(e.key, edge)) return;
@@ -378,7 +376,7 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
       inert={!state.open}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
     >
-      {!bar && (
+      {!bars && (
         // biome-ignore lint/a11y/noStaticElementInteractions: the head moves the window, by pointer or arrow keys
         <div
           className="pb-docs-head"
@@ -410,6 +408,16 @@ function Floating({ docs, state }: { docs: DocsWindowStore; state: DocsWindowSta
             </p>
           )}
         </div>
+      )}
+      {grip && !narrow && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: moves the window by pointer; the arrow keys, by the name under it
+        <div
+          className="pb-docs-grip"
+          title="Drag or use the arrow keys to move"
+          style={{ left: grip.x, top: grip.y, width: grip.w, height: grip.h }}
+          onPointerDown={grab}
+          {...dragged}
+        />
       )}
       {!narrow &&
         EDGES.map((edge) =>

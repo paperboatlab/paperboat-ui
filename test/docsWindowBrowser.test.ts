@@ -210,11 +210,22 @@ test("moved by the reader's bar and sized by an edge or the keys, the place kept
   await toggle();
   assert.ok(await at("index"), await where());
   assert.ok(await page.until('!document.querySelector(".pb-docs-head")'));
+  // the handle over the free part of the reader's bar: the app's own, so the drag is read where the window stands
+  assert.ok(
+    await page.until(`(() => { const grip = document.querySelector(".pb-docs-grip"), f = ${FRAME};
+      if (!grip) return false;
+      const keys = f.contentDocument.querySelector(".pb-reader-bar .bend").getBoundingClientRect();
+      const r = grip.getBoundingClientRect();
+      return r.width > 100 && Math.abs(r.right - f.getBoundingClientRect().x - keys.x) < 1; })()`),
+    "the handle ends where the keys start",
+  );
   const first = await box(".pb-docs-window");
   assert.deepEqual(first, { x: 646, y: 56, w: 620, h: 760 }, "at the right, under the bar");
   const mark = await framed(".pb-reader-move");
   await drag(mark.x + 8, mark.y + 8, -200, 50);
   assert.deepEqual(await box(".pb-docs-window"), { x: 446, y: 106, w: 620, h: 760 });
+  // the press left the keys on the bar's name, in the page: its arrows move the window too
+  assert.ok(await ev(`${FRAME}.contentDocument.activeElement?.matches("[data-window-move]")`));
   // the west edge, 100 to the right: the east side stays
   await drag(448, 500, 100, 0);
   assert.deepEqual(await box(".pb-docs-window"), { x: 546, y: 106, w: 520, h: 760 });
