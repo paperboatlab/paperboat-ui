@@ -1,5 +1,6 @@
 // The page meshViewBrowser.test.ts drives: a note of twenty mesh files, one under the other, each in a MeshView; and with
-// #paper meshPaperBrowser.test.ts's: three, a screen or more of text between them.
+// #paper meshPaperBrowser.test.ts's: three, a screen or more of text between them; and with #up meshUpBrowser.test.ts's:
+// one file with z up and with y up.
 // window.brought is what the app was asked for, window.changed() gives a store whose arm.stl is another file.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -29,6 +30,11 @@ const store = (more: typeof samples = {}) => {
 };
 // one triangle, 30 by 40
 const small = stl(1, (_, k) => [k === 1 ? 30 : 0, k === 2 ? 40 : 0, 0]);
+// a pyramid on a floor of 20 by 20, its tip at z 60
+const FLOOR = [0, 1, 3, 2].map((i) => [i & 1 ? 20 : 0, i & 2 ? 20 : 0, 0]);
+const SIDES = [0, 1, 2, 3].map((i) => [FLOOR[i]!, FLOOR[(i + 1) % 4]!, [10, 10, 60]]);
+const TRIANGLES = [...SIDES, [FLOOR[0]!, FLOOR[2]!, FLOOR[1]!], [FLOOR[0]!, FLOOR[3]!, FLOOR[2]!]];
+const pyramid = stl(TRIANGLES.length, (t, k) => TRIANGLES[t]![k]!);
 
 /** Of a view's picture: how many pixels differ from its ground, in all and along its edge, and a hash of them. */
 window.picture = (view) => {
@@ -53,6 +59,15 @@ window.picture = (view) => {
 function Note() {
   const [meshes, setMeshes] = useState(store);
   window.changed = () => setMeshes(store({ "arm.stl": small }));
+  if (location.hash === "#up") {
+    const files = store({ "pyramid.stl": pyramid });
+    return (
+      <main style={{ width: 600, padding: 20 }}>
+        <MeshView src="pyramid.stl" meshes={files} up="z" />
+        <MeshView src="pyramid.stl" meshes={files} />
+      </main>
+    );
+  }
   if (location.hash === "#paper")
     return (
       <main style={{ width: 600, padding: 20 }}>

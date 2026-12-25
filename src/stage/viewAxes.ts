@@ -2,6 +2,7 @@
 // renderer draws it in a viewport, and its camera copies the scene camera's orientation, so the
 // x, y and z arrows turn with the view. Simplicial's Station and Julix's 3D figures use it.
 import * as THREE from "three";
+import { axesOf, type UpAxis } from "./viewCube.ts";
 
 const SIZE = 84;
 const MARGIN = 10;
@@ -30,18 +31,12 @@ export function viewAxes(
     | THREE.OrthographicCamera
     | (() => THREE.PerspectiveCamera | THREE.OrthographicCamera),
   token: (name: string, fallback: string) => string,
+  up?: UpAxis,
 ) {
   const getCam = () => (typeof getCamera === "function" ? getCamera() : getCamera);
   const scene = new THREE.Scene();
   // Engineering axes: x red, y green, z blue, in every theme.
-  const colors = { x: "#e5484d", y: "#30a46c", z: "#3e63dd" };
-  const axes: { arrow: THREE.ArrowHelper; sprite: THREE.Sprite }[] = [
-    { dir: [1, 0, 0], name: "x" },
-    { dir: [0, 1, 0], name: "y" },
-    { dir: [0, 0, 1], name: "z" },
-  ].map(({ dir, name }) => {
-    const v = new THREE.Vector3(...dir);
-    const color = colors[name as keyof typeof colors];
+  const axes = axesOf(up).map(({ dir: v, name, color }) => {
     const arrow = new THREE.ArrowHelper(v, new THREE.Vector3(), 1, new THREE.Color(color), 0.18, 0.12);
     const sprite = label(name, color, token("--font-mono", "ui-monospace, monospace"));
     sprite.position.copy(v.clone().multiplyScalar(1.3));

@@ -7,6 +7,19 @@ import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 /** The axes' colours in every 3D view (the stage's view cube and its axes; an app's own 3D view takes these). */
 export const AXIS_COLORS = { x: "#e5484d", y: "#30a46c", z: "#3e63dd" } as const;
 
+/** Which axis of the app's own points up. The scene's y always does. */
+export type UpAxis = "y" | "z";
+
+/** The app's axes as they lie in the scene: with z up, its x, y and z are the scene's x, −z and y. */
+export const axesOf = (up: UpAxis = "y") =>
+  (
+    [
+      ["x", [1, 0, 0]],
+      ["y", up === "z" ? [0, 0, -1] : [0, 1, 0]],
+      ["z", up === "z" ? [0, 1, 0] : [0, 0, 1]],
+    ] as const
+  ).map(([name, dir]) => ({ name, dir: new THREE.Vector3(...dir), color: AXIS_COLORS[name] }));
+
 /** Side of the cube's corner of the scene, and its distance from the edges, in px. */
 const SIZE = 96;
 const MARGIN = 8;
@@ -24,6 +37,8 @@ type Home = { position: THREE.Vector3; target: THREE.Vector3 };
 export type ViewCubeOptions = {
   /** Compact 3D plot mode: smaller & semi-transparent at rest, expanding & brightening on hover. */
   compact?: boolean;
+  /** The axis it names as the one that points up (default y). */
+  up?: UpAxis;
   /** Where Home leads, for a cube that takes another's place; absent, where the camera is now. */
   home?: Home;
 };
@@ -91,19 +106,15 @@ export function viewCube(
     sprite.scale.set(0.28, 0.28, 1);
     return sprite;
   };
-  const origin = new THREE.Vector3(-0.5, -0.5, -0.5);
-  const axisSpecs = [
-    { dir: [1, 0, 0], name: "x", color: AXIS_COLORS.x },
-    { dir: [0, 1, 0], name: "y", color: AXIS_COLORS.y },
-    { dir: [0, 0, 1], name: "z", color: AXIS_COLORS.z },
-  ];
+  const named = axesOf(options?.up);
+  const origin = new THREE.Vector3();
+  for (const { dir } of named) origin.addScaledVector(dir, -0.5);
   const shaftLen = 0.9;
   const headLen = 0.16;
   const shaftGeom = new THREE.CylinderGeometry(0.022, 0.022, shaftLen, 12);
   const headGeom = new THREE.ConeGeometry(0.056, headLen, 12);
   const up = new THREE.Vector3(0, 1, 0);
-  const axes = axisSpecs.map(({ dir, name, color }) => {
-    const v = new THREE.Vector3(...dir);
+  const axes = named.map(({ dir: v, name, color }) => {
     const mat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(color),
       depthTest: false,

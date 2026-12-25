@@ -5,6 +5,7 @@ import type { HeldMesh, MeshFiles } from "./mesh/meshFiles.ts";
 import { drawStill, inTurn } from "./mesh/still.ts";
 import { type SceneCameraState, SceneView } from "./SceneView.tsx";
 import type { Entity, Vec3 } from "./types.ts";
+import type { UpAxis } from "./viewCube.ts";
 import { formatNumber } from "../values/format.ts";
 
 /** Which side a mesh is seen from first, and through which lens. */
@@ -32,11 +33,14 @@ export function MeshView(props: {
   src: string;
   /** Another store reads the file again and keeps the camera where the person left it: for a file that changed. */
   meshes: MeshFiles;
+  /** Which of the file's axes points up, on the screen and on paper (default y, as in every glTF). A part from a CAD
+   *  program or a 3D scanner mostly has z up, and no STL or PLY says so. */
+  up?: UpAxis;
 }) {
   return <OneMesh key={props.src} {...props} />;
 }
 
-function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
+function OneMesh({ src, meshes, up = "y" }: { src: string; meshes: MeshFiles; up?: UpAxis }) {
   const frame = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [seen, setSeen] = useState(false);
@@ -89,7 +93,7 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
           return;
         }
         setCaption(facts(file));
-        const { mesh, camera } = fitted(src, file, SHEET);
+        const { mesh, camera } = fitted(src, file, up, SHEET);
         const picture = await drawStill(meshes, mesh, { ...camera, ...turned }, turned?.aspect ?? SHEET);
         if (live) setStill(picture && URL.createObjectURL(picture));
       } finally {
@@ -99,7 +103,7 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
     return () => {
       live = false;
     };
-  }, [meshes, src, turned]);
+  }, [meshes, src, up, turned]);
   useEffect(() => () => void (still && URL.revokeObjectURL(still)), [still]);
 
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -115,14 +119,14 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
   const scene = useMemo(() => {
     if (!file || !near) return null;
     const { clientWidth, clientHeight } = frame.current!;
-    const { mesh, camera } = fitted(src, file, clientWidth / Math.max(clientHeight, 1));
+    const { mesh, camera } = fitted(src, file, up, clientWidth / Math.max(clientHeight, 1));
     return { entities: { [src]: mesh }, view: { mode: "3d" as const, camera } };
-  }, [src, file, near]);
+  }, [src, file, up, near]);
 
   return (
     <figure className="mesh-view" aria-label={fileName(src)}>
       <div ref={frame} className={error && "failed"}>
-        {scene && <SceneView meshes={meshes} {...scene} grid={false} wheel="ctrl" onCameraChange={onTurn} />}
+        {scene && <SceneView meshes={meshes} {...scene} up={up} grid={false} wheel="ctrl" onCameraChange={onTurn} />}
         {still && <img className="mesh-view-paper" src={still} alt="" />}
         {error && (
           <p className="empty-state" role="status">
@@ -140,21 +144,24 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
   );
 }
 
-/** The mesh in the middle of a scene of its own size, and the camera as near as has all of its box in the frame. */
-function fitted(src: string, { parts, bounds }: MeshFile, aspect: number) {
+/** The mesh in the middle of a scene of its own size, stood up with its `up` axis on the scene's y, and the camera as
+ *  near as has all of its box in the frame. */
+function fitted(src: string, { parts, bounds }: MeshFile, up: UpAxis, aspect: number) {
   const box = new THREE.Box3(new THREE.Vector3(...bounds.min), new THREE.Vector3(...bounds.max));
+  const rot: Vec3 = [up === "z" ? -Math.PI / 2 : 0, 0, 0];
+  box.applyMatrix4(new THREE.Matrix4().makeRotationX(rot[0]));
   const scale = 2 / (box.getSize(new THREE.Vector3()).length() || 2);
   const middle = box.getCenter(new THREE.Vector3());
   const from = new THREE.Vector3(...FROM).normalize();
   const right = new THREE.Vector3(0, 1, 0).cross(from).normalize();
-  const up = from.clone().cross(right);
+  const over = from.clone().cross(right);
   const half = Math.tan((FOV * Math.PI) / 360) * 0.8; // the rest is the margin round it
   let away = 0;
   for (let i = 0; i < 8; i++) {
     const [x, y, z] = [i & 1, i & 2, i & 4].map((far) => (far ? box.max : box.min));
     const corner = new THREE.Vector3(x!.x, y!.y, z!.z).sub(middle).multiplyScalar(scale);
     const wide = Math.abs(corner.dot(right)) / aspect;
-    away = Math.max(away, corner.dot(from) + Math.max(wide, Math.abs(corner.dot(up))) / half);
+    away = Math.max(away, corner.dot(from) + Math.max(wide, Math.abs(corner.dot(over))) / half);
   }
   const coloured = parts.some((p) => p.color || p.colors || p.texture);
   const mesh = {
@@ -162,6 +169,7 @@ function fitted(src: string, { parts, bounds }: MeshFile, aspect: number) {
     shape: "mesh" as const,
     src,
     pos: middle.multiplyScalar(-scale).toArray(),
+    rot,
     scale: [scale, scale, scale],
     ...(coloured ? {} : { color: PLAIN }),
   } satisfies Entity;
