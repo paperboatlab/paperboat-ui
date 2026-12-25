@@ -98,7 +98,8 @@ async function openZip(src: PbrBytes, options: ReadPbrOptions): Promise<Pbr> {
 }
 
 async function openFolder(folder: PbrFolder, options: ReadPbrOptions): Promise<Pbr> {
-  const files = await folder.list();
+  // `.writer` is a run's writer's mark, no part of the container (container.md 1.6)
+  const files = (await folder.list()).filter((f) => f.path !== ".writer");
   checkFiles(files);
   const manifest = files.find((f) => f.path === "manifest.toml");
   if (!manifest) throw new PbrError("not-container", "not a Paperboat container: no manifest.toml");

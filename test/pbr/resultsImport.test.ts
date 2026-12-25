@@ -115,6 +115,19 @@ test("a header's unit", () => {
   assert.deepEqual(csvHeader("motor.w (rad/s)"), { name: "motor.w", unit: "rad/s" });
   assert.deepEqual(csvHeader("speed"), { name: "speed", unit: "" });
   assert.deepEqual(csvHeader(" f(x) (1) "), { name: "f(x)", unit: "1" });
+  // square brackets too: after a space any unit, straight after the name one Paperboat knows
+  for (const [cell, name, unit] of [
+    ["level [cm]", "level", "cm"],
+    ["load [ % ]", "load", "%"],
+    ["R [Ω]", "R", "Ω"],
+    ["T [°C]", "T", "°C"],
+    ["x[1] [mm]", "x[1]", "mm"],
+    ["motor.w[rad/s]", "motor.w", "rad/s"],
+    ["level[m]", "level", "m"],
+  ])
+    assert.deepEqual(csvHeader(cell), { name, unit }, cell);
+  for (const name of ["x[1]", "a[2,3]", "T [1]", "x[i]", "level[cm]", "[cm]", "q [m] n", "v []"])
+    assert.deepEqual(csvHeader(name), { name, unit: "" }, name);
 });
 
 test("Export › CSV: one time base, an event's two rows, -0, NaN and Inf spelt as the format spells them", () => {
