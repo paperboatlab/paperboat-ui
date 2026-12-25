@@ -208,10 +208,10 @@ export function useCanvasWires<E extends Edge>({
   };
 
   // ---- A branch: drawn from where the wire was grabbed to the pointer, joined on release ----
-  const [line, setLine] = useState<CanvasWiresState["line"]>(null);
+  const [line, setLine] = useState<{ wire: string; anchor: Anchor; from: Point; to: Point } | null>(null);
   const branch = (id: string, from: Anchor, at: Point) => {
     startDrag(from);
-    setLine({ wire: id, from: at, to: at });
+    setLine({ wire: id, anchor: from, from: at, to: at });
     const onMove = (e: PointerEvent) => {
       const to = screenToFlowPosition({ x: e.clientX, y: e.clientY });
       setLine((l) => l && { ...l, to: [to.x, to.y] });
@@ -279,13 +279,16 @@ export function useCanvasWires<E extends Edge>({
       routes,
       lit,
       locked,
-      line,
+      line: line && {
+        ...line,
+        onto: target && { ...target, type: line.anchor.type === "source" ? "target" : "source" },
+      },
       branch: calls.branch,
       bend: calls.bend,
       remove: calls.remove,
       pulled: pulls ? calls.pulled : undefined,
     }),
-    [wires, routes, lit, locked, line, pulls, calls],
+    [wires, routes, lit, locked, line, target, pulls, calls],
   );
   return {
     context,

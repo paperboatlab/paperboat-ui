@@ -15,12 +15,12 @@ export type CanvasWiresState = {
   lit: ReadonlySet<string> | null;
   /** The canvas can't be changed: no branch, no bend, no remove key. */
   locked: boolean;
-  /** A branch being pulled out of a wire. */
-  line: { wire: string; from: Point; to: Point } | null;
+  /** A branch being pulled out of a wire: the port it starts at, and the one it would join if let go now. */
+  line: { wire: string; anchor: Anchor; from: Point; to: Point; onto: Anchor | null } | null;
   branch: (wire: string, from: Anchor, at: Point) => void;
   bend: (id: string, bends: Point[]) => void | Promise<void>;
   remove: (id: string) => void;
-  /** The look of the wire being pulled; absent: ink, 1.2 px (ConnectionLine). */
+  /** The look of the wire being pulled; absent: ink, 1.2 px (ConnectionLine, and a branch out of a wire). */
   pulled?: (from: Anchor, onto: Anchor | null) => CanvasWire;
 };
 

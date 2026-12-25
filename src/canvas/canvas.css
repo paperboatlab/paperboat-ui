@@ -26,10 +26,13 @@
 .wire-dot { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; transition: opacity 0.12s; }
 .wire-dot.dim { opacity: 0.18; }
 .wire-dot.wire-commented { opacity: 0.25; }
-/* A branch being drawn out of a wire (Ctrl-drag or right-drag on it). */
+/* A branch being drawn out of a wire (Ctrl-drag or right-drag on it): dashed, in the width and ink the app gives a
+   pulled wire, also out of the selected one. */
 .wire-branching {
   fill: none; stroke: var(--wire-ink, var(--line-ink)); stroke-width: 1.2px; stroke-dasharray: 4 3; pointer-events: none;
 }
+/* five classes: React Flow's own rule for a focused wire has four */
+.react-flow .react-flow__edges .react-flow__edge .react-flow__edge-path.wire-branching { stroke: var(--wire-ink, var(--line-ink)); }
 /* Where a branch is grabbed: a wide stroke that isn't seen. */
 .wire-hit { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
 .wire-arrow.dim { opacity: 0.18; }
@@ -43,7 +46,7 @@
 .react-flow__edge-path.dim, .wire-casing.dim { opacity: 0.18; }
 .react-flow__edge-path.wire-commented, .wire-casing.wire-commented { opacity: 0.25; }
 .wire-image { stroke-dasharray: 5 3; }
-.react-flow__edge.selected .react-flow__edge-path { stroke-width: 2px !important; }
+.react-flow__edge.selected .react-flow__edge-path:not(.wire-branching) { stroke-width: 2px !important; }
 .react-flow__edge.selected .wire-arrow { fill: var(--accent); }
 /* a selected or focused wire takes the accent, 2 px, its arrow too (React Flow's own is #555, grey on the dark
    canvas); its --xy-x wins over --xy-x-default */
