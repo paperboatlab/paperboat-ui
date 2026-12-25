@@ -364,6 +364,8 @@ const PBR_ANSWERS = [
   "trailer",
 ];
 const PBR_JSON_MAX = 8 << 20; // the service's `json_bytes`
+/** The service's codes of what the relay itself refuses of a body. */
+const PBR_REFUSED = { 403: "refused", 413: "limit", 422: "invalid" };
 
 /** A JSON body whole, null when it is over the limit (read to its end all the same, so the answer reaches the page). */
 const readBody = async (req) => {
@@ -450,7 +452,7 @@ export function pbrRelay(
       const j = JSON.parse(body.toString() || "{}");
       asked = route === "write" ? j.spool : j.source?.spool;
     } catch {
-      return { body }; // the service says what is wrong with it
+      return { status: 422, message: "the body is not JSON" }; // only what was read here goes on
     }
     if (asked !== undefined && asked !== spool) return { status: 403, message: "those kept runs are not this app's" };
     return { body, inSpool: route === "write" && asked !== undefined };
@@ -464,7 +466,7 @@ export function pbrRelay(
     const open = current();
     if (!open.dir) return sent(res, 404, "missing", "no folder is open");
     const checked = await spoolOf(route, req);
-    if (checked.status) return sent(res, checked.status, checked.status === 413 ? "limit" : "refused", checked.message);
+    if (checked.status) return sent(res, checked.status, PBR_REFUSED[checked.status], checked.message);
 
     const query = new URLSearchParams(url.search);
     const own = spool !== undefined && query.get("root") === `spool:${spool}`;

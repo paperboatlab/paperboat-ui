@@ -193,6 +193,7 @@ export {
   ThemeSetting,
   type SettingsPage,
 } from "./settings/Settings.tsx";
+export { settingItems, type FindableSetting } from "./settings/settingItems.ts";
 export { TransferDialog, TransferPreview, type TransferTarget } from "./transfer/Transfer.tsx";
 export * from "./transfer/transferModel.ts";
 export { applyScale, isScale, pageZoom, SCALES, useScale, type Scale } from "./theme/scale.ts";
@@ -202,6 +203,8 @@ export { dialogOpen } from "./dialogs/modal.ts";
 export * from "./commands/commands.ts";
 export { oneRowPerId, type RowWords } from "./commands/commandWords.ts";
 export { commandItems, exampleFooter, firstSteps, type CommandItemsOptions } from "./commands/commandItems.ts";
+export type { ListRow, Use } from "./commands/listItems.ts";
+export { usePaperboatRows, type PaperboatRowsOptions } from "./commands/usePaperboatRows.ts";
 export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
@@ -229,7 +232,7 @@ export {
   type SearchRow,
   type SearchStep,
 } from "./commands/searchEngine.ts";
-export { formatBytes, formatNumber, minus, MINUS } from "./values/format.ts";
+export { formatBytes, formatNumber, minus, MINUS, readNumber } from "./values/format.ts";
 export { rank } from "./commands/rank.ts";
 export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from "./settings/toml.ts";
 export { readStored, writeStored } from "./settings/storage.ts";
@@ -238,6 +241,7 @@ export * from "./help/helpModel.ts";
 export { DocsScope, HelpScope, useDocs, useHelpId, useLearnMore } from "./help/HelpScope.tsx";
 export * from "./feedback/catalogue.ts";
 export { appDocs } from "./help/appDocs.ts";
+export { guideItems, type GuidePage } from "./help/guideItems.ts";
 export { catalogue, type Catalogue, type Said } from "./messages-server.js";
 export * from "./help/docs.ts";
 export { MessageCard, MessageList } from "./feedback/Messages.tsx";

@@ -1,6 +1,6 @@
 // The search panel (Ctrl K): `npm run demo`, then open demo/search.html. Its rows are made up for this page: commands,
-// some of which can't run yet, blocks with their drawings, files and a variable of a Furuta lab, and two blocks of a
-// package that isn't installed. ?theme=dark, ?all (no first steps), ?rows=10000 (that many files more), ?quick (quick
+// some of which can't run yet, blocks with their drawings, files and a variable of a Furuta lab, another app, a package
+// that isn't installed, the settings and a page of the guide. ?theme=dark, ?all (no first steps), ?rows=10000 (that many files more), ?quick (quick
 // add at a point), ?insert (a note's insert menu on a line; ?plain: its rows with no sentence), ?low (quick add in the
 // window's corner, the insert menu on a line at its foot), ?empty (the menus over an empty canvas).
 // test/searchPanelBrowser.test.ts drives it.
@@ -14,9 +14,11 @@ import { EmptyCanvas } from "../src/canvas/EmptyCanvas.tsx";
 import type { IconDef } from "../src/canvas/types.ts";
 import { Search, type SearchItem } from "../src/commands/Search.tsx";
 import { searchCommand, useShortcuts, type Command } from "../src/commands/commands.ts";
-import { NOT_INSTALLED } from "../src/commands/panel.ts";
+import { listItems, type ListRow } from "../src/commands/listItems.ts";
 import { Key } from "../src/controls/Key.tsx";
 import { MenuBar } from "../src/menus/MenuBar.tsx";
+import { guideItems } from "../src/help/guideItems.ts";
+import { settingItems } from "../src/settings/settingItems.ts";
 import { writeStored } from "../src/settings/storage.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
@@ -188,6 +190,30 @@ const file = (path: string): SearchItem => {
   };
 };
 
+// Paperboat's list: another app, its example, and a package that isn't installed
+const row = (id: string, label: string, installed: boolean, more: Partial<ListRow> = {}): ListRow => ({
+  id,
+  kind: id.slice(0, id.indexOf(":")),
+  label,
+  installed,
+  ...more,
+});
+const LIST: ListRow[] = [
+  row("app:julix", "Julix", true, { description: "Julia workbench: scripts, a console, variables and figures" }),
+  row("example:julix/01-numerics", "01 Numerics", true, { app: "julix", description: "A damped pendulum." }),
+  row("package:control", "control", false, { package: "control", description: "Filters, observers and tuning." }),
+  row("block:control/kalman", "Kalman filter", false, {
+    package: "control",
+    description: "The best estimate of a state from noisy measurements.",
+    alias: ["state estimator", "sensor fusion"],
+  }),
+  row("block:control/anti_windup", "Anti-windup", false, {
+    package: "control",
+    description: "Holds an integrator while its output is at a limit.",
+    alias: ["saturation", "limit", "windup"],
+  }),
+];
+
 const ITEMS: SearchItem[] = [
   command("file.new", "New", "File", { shortcut: "Ctrl N" }),
   command("file.open", "Open…", "File", { shortcut: "Ctrl O" }),
@@ -234,24 +260,19 @@ const ITEMS: SearchItem[] = [
   file("furuta.psf"),
   file("notes/Swing up.md"),
   { id: "v:theta", label: "theta", detail: "0.42 rad", group: "Variables", icon: "a-variables", run: done },
-  {
-    id: "kalman",
-    label: "Kalman filter",
-    detail: "package control",
-    group: NOT_INSTALLED,
-    description: "The best estimate of a state from noisy measurements.",
-    alias: ["state estimator", "sensor fusion"],
-    run: done,
-  },
-  {
-    id: "anti-windup",
-    label: "Anti-windup",
-    detail: "package control",
-    group: NOT_INSTALLED,
-    description: "Holds an integrator while its output is at a limit.",
-    alias: ["saturation", "limit", "windup"],
-    run: done,
-  },
+  ...listItems(LIST, {
+    app: "demo",
+    uses: {
+      block: { is: "a block", verb: "add", doing: "Adding…", does: "adds the block", icon: "a-flow", run: done },
+    },
+    openApp: done,
+    showApps: done,
+    openExample: done,
+    offerExample: done,
+    install: done,
+  }),
+  ...settingItems([{ id: "general", label: "General" }], done),
+  ...guideItems([{ page: "guides/kalman", title: "Filter noisy measurements", headings: ["Kalman filter"] }], done),
   { id: "help.docs", label: "Docs", menu: "Help", group: "Help", icon: "question", shortcut: "F1", run: done },
   ...Array.from({ length: Number(q.get("rows") ?? 0) }, (_, i) => file(`data/run ${i} of the pendulum.csv`)),
 ];

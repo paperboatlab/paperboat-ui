@@ -6,6 +6,7 @@ import {
   countsAsUsed,
   enterWord,
   type Found,
+  GUIDE,
   hasHelp,
   helpText,
   NOT_INSTALLED,
@@ -204,4 +205,19 @@ test("the line of help: why a row can't run, else what it does, a kit command's 
 test("a panel has a line of help when some row has something to say", () => {
   assert.equal(hasHelp([item("mine", "Commands")]), false);
   assert.equal(hasHelp([item("mine", "Commands"), item("other", "Commands", { menu: "File" })]), true);
+});
+
+test("the guide's pages are the last heading, after what is not installed; looking for it there is its last row", () => {
+  const list = [item("page", GUIDE), item("Kalman", NOT_INSTALLED), item("docs", "Help"), item("Sum", "Blocks")];
+  const typed = (...ids: string[]) => lines(panelRows({ items: list, found: found(list, ...ids), guide }));
+  assert.deepEqual(typed("page", "Kalman", "docs", "Sum"), [
+    "Help/docs",
+    "Blocks/Sum",
+    "Not installed/Kalman",
+    "Guide/page",
+    "Guide/search.guide",
+  ]);
+  assert.deepEqual(typed("page"), ["Guide/page", "Guide/search.guide"]);
+  assert.deepEqual(typed("Sum"), ["Blocks/Sum", "Help/search.guide"]);
+  assert.equal(enterWord(list[0]), "open");
 });

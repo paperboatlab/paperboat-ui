@@ -77,6 +77,7 @@ test("words of another row can't take over: a name goes first, and 8 words of 24
   const long = row("Long", { alias: ["quadratic regulator for every loop"] });
   assert.deepEqual(steps([long], "quadratic regulator for"), [["Long", 2]]); // 24 letters of it
   assert.deepEqual(names([long], "loop"), []);
+  assert.equal(find([long], "quadratic")[0].alias, "quadratic regulator for every loop"); // said whole
 });
 
 test("the order does not depend on what was loaded first", () => {

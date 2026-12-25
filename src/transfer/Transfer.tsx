@@ -8,6 +8,7 @@ import { Segmented } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { FileIcon } from "../icons/FileIcon.tsx";
 import { Icon } from "../icons/Icon.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
 import { Key } from "../controls/Key.tsx";
 import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
 import {
@@ -39,6 +40,7 @@ export function TransferDialog({
   command,
   say,
   busy,
+  onStop,
   onKind,
   onRun,
   onClose,
@@ -60,6 +62,9 @@ export function TransferDialog({
   say?: (mode: TransferMode, kind: string) => string | undefined;
   /** While it runs: the primary key says what is happening, with the spinner. */
   busy?: string;
+  /** Ends what runs, for one that can take minutes: while `busy`, the primary key is Stop, and what is happening stands
+   *  beside it. Closing the dialog leaves it running. */
+  onStop?: () => void;
   /** The kind chosen: the app remembers it for its next open (Ctrl E opens on the last). */
   onKind?: (mode: TransferMode, kind: string) => void;
   onRun: (mode: TransferMode, kind: string) => void;
@@ -90,6 +95,7 @@ export function TransferDialog({
     choose(mode, next.id);
     nav.current?.querySelector<HTMLElement>(`[data-kind="${next.id}"]`)?.focus();
   };
+  const stops = !!busy && !!onStop;
   const to = kind && target?.(mode, kind.id),
     cmd = kind && command?.(mode, kind.id);
   const copy = () => {
@@ -108,20 +114,29 @@ export function TransferDialog({
       onClose={onClose}
       actions={
         <>
-          <span className="transfer-say">{kind && say?.(mode, kind.id)}</span>
+          <span className="transfer-say" role="status">
+            {stops ? (
+              <>
+                <Spinner size={14} />
+                {busy}
+              </>
+            ) : (
+              kind && say?.(mode, kind.id)
+            )}
+          </span>
           {kind && (
             <Key
               kind="primary"
-              icon={mode === "export" ? "desktop-download" : undefined}
-              busy={!!busy}
-              disabled={!!busy}
-              onClick={() => onRun(mode, kind.id)}
+              icon={stops ? "debug-stop" : mode === "export" ? "desktop-download" : undefined}
+              busy={!!busy && !stops}
+              disabled={!!busy && !stops}
+              onClick={() => (stops ? onStop?.() : onRun(mode, kind.id))}
             >
-              {busy || actionLabel(mode, kind)}
+              {stops ? "Stop" : busy || actionLabel(mode, kind)}
             </Key>
           )}
           <Key onClick={onClose} shortcut="Esc">
-            Cancel
+            {stops ? "Close" : "Cancel"}
           </Key>
         </>
       }

@@ -83,7 +83,7 @@
 .plate-prog { display: none; }  /* the rebrand: a running block shows its outline and the spinner, never a progress bar */
 .plate-cap { display: flex; gap: 5px; max-width: 176px; white-space: nowrap; font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .plate-cap > :first-child { flex: none; }
-.plate-val { min-width: 24px; font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
+.plate-val { min-width: 0; font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
 .plate-val-text { display: block; overflow: hidden; text-overflow: ellipsis; }  /* a long value: a card's width at most, the name with it */
 /* a matrix caption is its shape ([4×4]); its values float under it on hover, or with the plate focused: up to 8×8 */
 .plate-val:has(.plate-peek) { position: relative; cursor: default; }
@@ -94,10 +94,10 @@
   box-shadow: var(--shadow-1); font: var(--size-2xs) var(--font-mono); font-variant-numeric: tabular-nums;
   color: var(--text); text-align: right; pointer-events: none;
 }
-.plate-val:hover .plate-peek, .compact-block:has(.plate:focus-visible) .plate-peek { display: grid; }
+:is(.plate-val, .plate):hover > .plate-peek, .compact-block:has(.plate:focus-visible) .plate-peek { display: grid; }
 /* each React Flow node is its own stacking context (an inline z-index): the block showing its values goes over the
    blocks and wires after it, or they would cover them */
-.react-flow__node:has(.plate-val:hover .plate-peek), .react-flow__node:has(.plate:focus-visible):has(.plate-peek) { z-index: 2000 !important; }
+.react-flow__node:has(:is(.plate-val, .plate):hover > .plate-peek), .react-flow__node:has(.plate:focus-visible):has(.plate-peek) { z-index: 2000 !important; }
 .cap-queued { color: var(--text-muted); }
 .cap-running { color: var(--accent-text); font-weight: 500; }
 .cap-cached { color: var(--text-muted); font-weight: 500; }
@@ -220,15 +220,22 @@
   font: var(--size-2xs) / 1.45 var(--font-sans); color: var(--text);
 }
 .block-under textarea:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
-.port-rows { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 54px; padding: 4px 0; }
-.port-rows > .glyph { position: absolute; inset: 0; margin: auto; opacity: 0.3; pointer-events: none; }
+/* three columns: the names on the left, those on the right, and between them the faint sign (absolute in its own cell) */
+.port-rows {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-auto-rows: 16px;
+  align-content: center; min-height: 54px; padding: 4px 0; white-space: nowrap;
+}
+.port-rows:has(> .glyph) { grid-template-columns: auto minmax(60px, 1fr) auto; }
+.port-rows > .glyph { position: absolute; grid-column: 2 / 3; inset: 0; margin: auto; opacity: 0.3; pointer-events: none; }
 .port { position: relative; padding: 0 10px; font: 400 var(--size-2xs) / 16px var(--font-mono); color: var(--text); }
 .port .unit { color: var(--text-muted); }
 .port.side-right { text-align: right; }
 .port[data-side] { cursor: grab; user-select: none; }
 .port[data-side].moving { font-weight: 600; cursor: grabbing; }
 .port:has(.wire-target) { font-weight: 600; }
-.port-row { display: flex; justify-content: space-between; gap: var(--space-3); height: 16px; white-space: nowrap; }
+.port-row { display: contents; }
+.port-row > :first-child { grid-column: 1; }
+.port-row > :last-child { grid-column: 3; }
 .port-strip { display: flex; justify-content: center; gap: var(--space-2); padding: 0 6px; }
 .port-strip.top { border-bottom: 1px solid var(--line); }
 .port-strip.bottom { border-top: 1px solid var(--line); }
@@ -297,11 +304,19 @@
   color: var(--text); text-align: right;
 }
 .param-well.text { text-align: left; }
+.param-well.lines {
+  width: 176px; height: auto; min-height: 20px; max-height: 160px; field-sizing: content; padding: 3px 6px; resize: none; line-height: 1.35;
+}
+.param-label:has(+ .param-field > .lines) { align-self: start; padding-top: 3px; }
+/* a matrix param's cells, under its row */
+.matrix-cells { grid-column: 1 / -1; justify-self: end; display: grid; gap: 2px; }
+.matrix-cells .param-well { width: 44px; }
 .param-well:focus-visible, .param-well:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 .param-well:disabled { opacity: 0.45; }
 .param-well.read-only { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
-/* an enum or variable param: the kit Select, at the param well's size */
-.param-select { width: 72px; }
+/* an enum or variable param: the kit Select, at the param well's size, wider for a long choice */
+.param-select { min-width: 72px; max-width: 160px; }
+.param-select .well.select { flex: 1; }
 .param-select .well.select.sm { min-height: 20px; height: 20px; padding: 0 3px 0 6px; gap: 2px; border-radius: var(--radius-sm); font-size: var(--size-2xs); }
 .param-select .well.select .chev { width: 12px; height: 12px; }
 .param-well.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }

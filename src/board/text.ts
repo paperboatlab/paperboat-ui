@@ -1,6 +1,7 @@
 // A Board's text with values in it (moved from Simplicial's boardLayout.ts, julix#224 stage 1): a label's text or a
 // section's title as a formatted string, `{name}` the latest value of a card (Simplicial: a monitor block) or else a
 // variable.
+import { readNumber } from "../values/format.ts";
 import type { BoardLayout, DecoKind } from "./layout.ts";
 
 /** A piece of a decoration's text: plain, or a live value. */
@@ -10,7 +11,7 @@ export type TextPart = string | { name: string; value: string; variable: boolean
 function showValue(v: unknown, spec: string): string {
   if (v === undefined || v === null) return "–";
   const fixed = /^\.(\d{1,2})f$/.exec(spec);
-  if (typeof v === "number") return fixed ? v.toFixed(+fixed[1]) : String(+v.toFixed(4));
+  if (typeof v === "number") return fixed ? v.toFixed(+fixed[1]) : readNumber(v);
   if (typeof v === "boolean") return v ? "on" : "off";
   return String(v);
 }

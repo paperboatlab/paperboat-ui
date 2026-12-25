@@ -6,6 +6,8 @@ import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { fitText, keyCap, portName, textWidth } from "./fit.ts";
+import { PlateValue } from "./PlateValue.tsx";
+import { plateValue } from "./plateValue.ts";
 import { iconValid, isOn, plateSize } from "./icon.ts";
 import {
   connectorHint,
@@ -27,7 +29,7 @@ import { usePortsMeasured } from "./portsMeasured.ts";
 import type { BlockDef, Connectors, IconDef, ParamValue } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
-import { minus } from "../values/format.ts";
+import { minus, readNumber } from "../values/format.ts";
 
 /** A block's sign: up to five letters at the full size, a longer one smaller (`fitText`). */
 export function Glyph({ name }: { name: string }) {
@@ -55,7 +57,7 @@ const show = (v: ParamValue | undefined) =>
       ? v.var
       : `ƒ ${v.expr}`
     : typeof v === "number"
-      ? minus(String(+v.toFixed(4)))
+      ? minus(readNumber(v))
       : typeof v === "boolean"
         ? v
           ? "on"
@@ -149,12 +151,21 @@ export function CompactBlock({
   }, [selected]);
   useDismiss(root, () => setOpen(false), { enabled: open });
 
-  const value = captionValue(def.view?.value, params);
+  const placedPorts = placePorts(def, sides);
+  // the value the plate draws itself (`view.shows`): the caption has only what the plate left out
+  const held = def.params.find((p) => p.id === def.view?.shows);
+  const face =
+    held &&
+    plateValue(
+      held,
+      params[held.id],
+      SIDES.filter((side) => placedPorts[side].length),
+    );
+  const value = face ? (face.short ? face.text : "") : captionValue(def.view?.value, params);
   const matrix = captionMatrix(def.view?.value, params);
   const peekId = useId();
   const glyphName = def.view?.glyph ? captionValue(def.view.glyph, params) : "const";
   const icon = iconValid(def.view?.icon) ? def.view?.icon : undefined; // else the plain plate
-  const placedPorts = placePorts(def, sides);
   // Inside the 1px border: 54 tall and 62 wide at least, longer as a side's ports need.
   const most = (a: Side, b: Side) => Math.max(placedPorts[a].length, placedPorts[b].length);
   const least = icon ? plateSize(icon) : { w: 64, h: 56 }; // an icon's own size, else the plain plate's
@@ -182,14 +193,15 @@ export function CompactBlock({
         h: sideLength(most("left", "right"), least.h - 2) + 2,
       };
   const along = { v: size.h - 2, h: size.w - 2 };
-  const drawing =
-    icon && art ? (
-      art
-    ) : icon ? (
-      <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
-    ) : (
-      <Glyph name={glyphName} />
-    );
+  const drawing = face ? (
+    <PlateValue value={face} />
+  ) : icon && art ? (
+    art
+  ) : icon ? (
+    <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
+  ) : (
+    <Glyph name={glyphName} />
+  );
   // where every port is: React Flow measures the ports again only when a plate changes size, so a square plate
   // turned or flipped in place (or a port moved to another side) must say so, or its wires and a dragged wire's
   // snap keep the old places
@@ -236,7 +248,8 @@ export function CompactBlock({
         role="button"
         tabIndex={0}
         aria-expanded={card ? open : undefined}
-        aria-label={`${def.label}${value ? ` ${value}` : ""}`}
+        aria-label={`${def.label} ${face?.text ?? value}`.trim()}
+        aria-describedby={face?.kind === "shape" ? peekId : undefined}
         style={{ width: size.w, height: size.h }}
         title={card ? "Double-click to inspect and edit" : undefined}
         onKeyDown={(e) => {
@@ -290,6 +303,7 @@ export function CompactBlock({
             })}
           </>
         )}
+        {face?.kind === "shape" && <MatrixPeek id={peekId} cells={face.rows} />}
         {word === "running" && progress !== undefined && progress < 1 && (
           <i className="plate-prog" style={{ width: `${progress * 100}%` }} />
         )}
