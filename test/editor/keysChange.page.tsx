@@ -2,6 +2,7 @@
 // gets what mine changes, as a live file's would (`window.sent` counts what went). `?keys=` is what mine opens with.
 // My editor keeps its file while it is not shown (`window.show(false)`), as a tab's does.
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { EditorView } from "@codemirror/view";
 import "../../src/tokens.css";
@@ -33,7 +34,8 @@ const TEXT = "abc = 1\ndef = 22\n";
 
 function Page() {
   const [keymap, setKeys] = useState((new URLSearchParams(location.search).get("keys") ?? "standard") as Keys);
-  w.keys = setKeys;
+  // applied before the call returns, as a menu's click applies it
+  w.keys = (keys) => flushSync(() => setKeys(keys));
   const [shown, setShown] = useState(true);
   w.show = setShown;
   return (
