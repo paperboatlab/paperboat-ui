@@ -1,8 +1,9 @@
 // Server code, Node only, in plain JavaScript (its types are join-server.d.ts): the page a link to a shared hub opens,
 // `<address>/join#XXXX-XXXX-XXXX` (`@paperboatlab/ui/join-server`). One page for every code: nothing of the link is in
 // what the server sends, as the code stands after the `#`. The page reads it, takes it out of the address bar, asks
-// `POST /join/look` what the link is worth and shows that; `POST /join` with a name takes it. What the server says is
-// written as text, never as HTML. Its one style and one script are allowed by their hashes; it asks only its own host.
+// `POST /join/look` what the link is worth and shows that; `POST /join` with a name takes it. Open in Paperboat asks
+// `POST /join/ticket` for what the app is handed in place of the code. What the server says is written as text, never as
+// HTML. Its one style and one script are allowed by their hashes; it asks only its own host.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import {
@@ -16,7 +17,7 @@ import {
   varsCss,
 } from "./page-look.js";
 
-/** Where the page is, and where it takes a link: `POST /join` `{ code, name }`, `POST /join/look` `{ code }`. */
+/** Where the page is; under it `POST /join` `{ code, name }`, `/join/look` `{ code }` and `/join/ticket` `{ code, name }`. */
 export const JOIN_PATH = "/join";
 
 // tokens.css's, beside the Launcher's in page-look.js (the test holds them to it): the ground, the key's lines and
@@ -96,6 +97,10 @@ function page() {
     if (hash) history.replaceState({ code: tidy(hash) }, "", location.pathname + location.search);
     return history.state?.code || "";
   };
+  const AWAY = "This hub isn't reachable right now. Try again in a moment.";
+  // why something that was asked for didn't come
+  const failed = (status, otherwise) =>
+    status === 429 ? "Too many tries. Wait a moment, then try again." : status === 503 ? AWAY : otherwise;
   const hubUrl = (url) => (typeof url === "string" && /^\/h\/[A-Za-z0-9_-]+\/$/.test(url) ? url : "");
   const post = async (path, body) => {
     const stop = new AbortController();
@@ -173,7 +178,7 @@ function page() {
     // the app takes https addresses only (a browser calls 127.0.0.1 secure over plain http too), and a phone has no
     // Paperboat
     $("app").hidden = location.protocol !== "https:" || matchMedia("(hover: none) and (pointer: coarse)").matches;
-    $("app").href = `paperboat://join/${location.host}#${code}`;
+    $("app").disabled = false;
     // on a phone it would bring the keyboard up unasked
     if (!matchMedia("(pointer: coarse)").matches) input.focus();
   };
@@ -202,7 +207,7 @@ function page() {
     if (a.status === 200 && a.data.state === "open") return open(a.data);
     if (a.status === 200 && (a.data.state === "used" || a.data.state === "off")) return ended(a.data);
     if (a.status === 429) return retry("Too many tries. Wait a moment, then try again.", a.wait);
-    retry("Can't reach the hub. Check your connection, then try again.", 0);
+    retry(failed(a.status, "Can't reach the hub. Check your connection, then try again."), 0);
   };
 
   const refuse = (text, field) => {
@@ -240,7 +245,25 @@ function page() {
     // the server couldn't write who joined, so nothing of it is kept
     if (a.data.error === "unwritten")
       return refuse("This hub can't keep your sign-in right now. Tell the person who shares it.");
-    refuse(a.status === 429 ? "Too many tries. Wait a moment, then try again." : "Couldn't join. Try again.");
+    refuse(failed(a.status, "Couldn't join. Try again."));
+  });
+  // Paperboat is handed a ticket, good once and for a minute, never the code: a link that the system gives a program is
+  // one of its arguments, which every user of that computer can read
+  $("app").addEventListener("click", async () => {
+    const mine = asked;
+    $("app").disabled = true;
+    why.hidden = true;
+    const a = await post("/join/ticket", { code, name: input.value.trim() });
+    if (mine !== asked) return; // another link came meanwhile
+    $("app").disabled = false;
+    const ticket = typeof a.data.ticket === "string" && /^[A-Za-z0-9_-]+$/.test(a.data.ticket) ? a.data.ticket : "";
+    if (ticket) {
+      const link = document.createElement("a");
+      link.href = `paperboat://join/${location.host}#${ticket}`;
+      return link.click();
+    }
+    if (a.data.state === "used" || a.data.state === "off") return ended({ ...looked, ...a.data });
+    refuse(failed(a.status, "Couldn't open Paperboat. Try again."));
   });
   input.addEventListener("input", () => {
     join.disabled = busy || !!held || !input.value.trim();
@@ -286,7 +309,7 @@ function build(assetsDir) {
 <label for="name">Your name</label><input id="name" name="nickname" type="text" maxlength="30" autocomplete="off" autocapitalize="words" spellcheck="false">
 <p class="err" id="why" role="alert" hidden></p>
 <button class="key primary" id="join" type="submit" disabled>Join</button>
-<a class="key" id="app" hidden>${inline}Open in Paperboat</a></form>
+<button class="key" id="app" type="button" hidden>${inline}Open in Paperboat</button></form>
 <div id="said" role="status" hidden><p class="says" id="says"></p><p class="says dim" id="next"></p>
 <a class="key" id="go" hidden>Open the hub</a><button class="key" id="again" type="button" hidden>Try again</button></div>
 <noscript><p class="says">This page needs JavaScript.</p></noscript></main>

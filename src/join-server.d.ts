@@ -1,7 +1,8 @@
 // The types of join-server.js (`@paperboatlab/ui/join-server`): server code, Node only, in plain JavaScript.
 /// <reference types="node" />
 
-/** The page is at `/join`; it asks `POST /join/look` `{ code }` and takes the link with `POST /join` `{ code, name }`. */
+/** The page is at `/join`; it asks `POST /join/look` `{ code }`, takes the link with `POST /join` `{ code, name }`, and for
+ *  Open in Paperboat asks `POST /join/ticket` `{ code, name }`: the app's link carries the ticket, never the code. */
 export declare const JOIN_PATH: "/join";
 
 export type JoinPageOptions = {

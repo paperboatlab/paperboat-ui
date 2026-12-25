@@ -14,6 +14,8 @@ import type { HubInvitation, HubPerson } from "../src/hub/peopleModel.ts";
 import { sendJoinPage } from "../src/join-server.js";
 
 export const HUB = "5Sd1x7vQk2mN9pRtYb3cWg";
+/** The ticket the stand-in hands the app. */
+export const TICKET = "kT3_wQ9-bZ2mR7xLp4VdA";
 
 /** A link the stand-in knows, by its code. */
 export type Link = {
@@ -27,6 +29,8 @@ export type Link = {
   refuse?: { status: number; body: object; retryAfter?: number };
   /** What `/join/look` answers in place of the link: a wait after wrong codes. */
   refuseLook?: { status: number; body: object; retryAfter?: number };
+  /** What `/join/ticket` answers in place of a ticket. */
+  refuseTicket?: { status: number; body: object; retryAfter?: number };
   /** The invitation in People that this is the link of. */
   invitation?: string;
 };
@@ -227,13 +231,13 @@ export async function standIn({ secure = false } = {}): Promise<StandIn> {
       res.writeHead(200, { "content-type": "text/html" });
       return res.end("<!doctype html><title>In the hub</title><p id=in>In the hub</p>");
     }
-    if (req.method === "POST" && (path === "/join/look" || path === "/join")) {
+    if (req.method === "POST" && (path === "/join/look" || path === "/join" || path === "/join/ticket")) {
       const origin = req.headers.origin;
       if (origin && new URL(origin).host !== req.headers.host) return answer(403, {});
       if (req.headers["content-type"] !== "application/json" || req.headers["content-length"] === undefined)
         return answer(415, {});
       const fields = Object.keys(body ?? {});
-      const known = path === "/join" ? ["code", "name"] : ["code"];
+      const known = path === "/join/look" ? ["code"] : ["code", "name"];
       if (fields.some((f) => !known.includes(f))) return answer(400, {});
       const code = String(body?.code ?? "").toUpperCase();
       const link = links.get(code);
@@ -255,6 +259,12 @@ export async function standIn({ secure = false } = {}): Promise<StandIn> {
           here: inHub,
           ...(inHub ? { url: `/h/${HUB}/` } : {}),
         });
+      }
+      if (path === "/join/ticket") {
+        if (link?.refuseTicket) return refuse(link.refuseTicket);
+        if (!link) return answer(200, { state: "off" });
+        if (link.used && !inHub) return answer(200, { state: "used", for: link.for, hub, by });
+        return answer(200, { ticket: TICKET });
       }
       if (!link) return answer(409, { state: "off" });
       if (!inHub) {
