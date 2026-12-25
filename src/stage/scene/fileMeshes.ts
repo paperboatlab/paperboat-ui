@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { HeldMesh, MeshFiles } from "../mesh/meshFiles.ts";
 import { type MeshError, type MeshFile, type MeshPart, meshErrors } from "../mesh/types.ts";
 import type { Entity } from "../types.ts";
+import type { Token } from "./entities.ts";
 import type { SceneMesh } from "./types.ts";
 
 type Shape = { part: MeshPart; geometry: THREE.BufferGeometry; texture: THREE.Texture | null };
@@ -29,7 +30,17 @@ export type FileMeshes = ReturnType<typeof fileMeshes>;
  * One scene's. `flat`: a 2D view, drawn without light. `mark`: how large the box of wires is for an entity with no
  * `size`. `tell` hears how each file stands, after every `settle` and whenever one is read or can't be.
  */
-export function fileMeshes({ flat, mark, tell }: { flat: boolean; mark: number; tell: (meshes: SceneMesh[]) => void }) {
+export function fileMeshes({
+  token,
+  flat,
+  mark,
+  tell,
+}: {
+  token: Token;
+  flat: boolean;
+  mark: number;
+  tell: (meshes: SceneMesh[]) => void;
+}) {
   const shown: Shown[] = [];
 
   const find = (store: MeshFiles | undefined, src: string): Shown => {
@@ -72,8 +83,8 @@ export function fileMeshes({ flat, mark, tell }: { flat: boolean; mark: number; 
       const s = find(store, e.src);
       const group = new THREE.Group();
       const fill = () => {
-        if (s.error) group.add(wireBox(e, mark));
-        for (const shape of s.shapes) group.add(...drawn(shape, e, flat));
+        if (s.error) group.add(wireBox(e, mark, token));
+        for (const shape of s.shapes) group.add(...drawn(shape, e, flat, token));
       };
       s.users.set(group, fill);
       if (s.file || s.error) fill();
@@ -136,15 +147,12 @@ function read(s: Shown, file: MeshFile) {
   });
 }
 
-const cssColor = (name: string, fallback: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-
 /** A part as an entity shows it: all in the entity's colour or, when it has none, in the file's own, or the theme's. */
-function drawn({ part, geometry, texture }: Shape, e: Entity, flat: boolean): THREE.Mesh[] {
+function drawn({ part, geometry, texture }: Shape, e: Entity, flat: boolean, token: Token): THREE.Mesh[] {
   const own = e.color === undefined;
   const opacity = e.opacity ?? part.opacity ?? 1;
   const options = {
-    color: e.color ?? part.color ?? (part.colors ? "#ffffff" : cssColor("--text-muted", "#888888")),
+    color: e.color ?? part.color ?? (part.colors ? "#ffffff" : token("--text-muted", "#888888")),
     vertexColors: own && !!part.colors,
     map: own ? texture : null,
     side: THREE.DoubleSide,
@@ -163,7 +171,7 @@ function drawn({ part, geometry, texture }: Shape, e: Entity, flat: boolean): TH
   const wires = new THREE.Mesh(
     geometry,
     new THREE.MeshBasicMaterial({
-      color: e.wireframeColor ?? cssColor("--line-ink", "#111111"),
+      color: e.wireframeColor ?? token("--line-ink", "#111111"),
       wireframe: true,
       transparent: true,
       opacity: 0.2,
@@ -174,13 +182,13 @@ function drawn({ part, geometry, texture }: Shape, e: Entity, flat: boolean): TH
 }
 
 /** What stands where a file can't be read: the entity's `size`, or `mark` each way whatever the entity's scale. */
-function wireBox(e: Entity, mark: number): THREE.Mesh {
+function wireBox(e: Entity, mark: number, token: Token): THREE.Mesh {
   const scale = e.matrix
     ? new THREE.Vector3().setFromMatrixScale(new THREE.Matrix4().fromArray(e.matrix))
     : new THREE.Vector3(...(e.scale ?? [1, 1, 1]));
   const size = e.size ?? scale.toArray().map((s) => mark / Math.abs(s || 1));
   return new THREE.Mesh(
     new THREE.BoxGeometry(...size),
-    new THREE.MeshBasicMaterial({ color: cssColor("--text-muted", "#888888"), wireframe: true }),
+    new THREE.MeshBasicMaterial({ color: token("--text-muted", "#888888"), wireframe: true }),
   );
 }
