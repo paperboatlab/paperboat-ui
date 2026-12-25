@@ -245,7 +245,7 @@ export const SETTINGS = [
     page: "malachite",
     section: "Note text",
     label: "Margin",
-    hint: "Zen: a narrow, calm column; Normal: today's column; Fill: the column takes the pane",
+    hint: "Zen: a narrow, calm column; Normal: a wider one; Fill: the column takes the pane",
   },
   {
     key: "simplicial.minimap",

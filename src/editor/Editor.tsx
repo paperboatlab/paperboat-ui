@@ -264,6 +264,8 @@ export function Editor({
       highlightActiveLineGutter(),
       highlightActiveLine(),
       history({ minDepth: DEPTH }),
+      // several cursors (Ctrl D, Ctrl Alt ↓, Ctrl Shift L, Alt drag, Vim's block): off, CodeMirror keeps one
+      EditorState.allowMultipleSelections.of(true),
       drawSelection(),
       dropCursor(),
       rectangularSelection(),
