@@ -27,7 +27,7 @@ import { usePortsMeasured } from "./portsMeasured.ts";
 import type { BlockDef, Connectors, IconDef, ParamValue } from "./types.ts";
 import { PortHandle } from "./wireSnap.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
-import { minus } from "../values/format.ts";
+import { minus, readNumber } from "../values/format.ts";
 
 /** A block's sign: up to five letters at the full size, a longer one smaller (`fitText`). */
 export function Glyph({ name }: { name: string }) {
@@ -55,7 +55,7 @@ const show = (v: ParamValue | undefined) =>
       ? v.var
       : `ƒ ${v.expr}`
     : typeof v === "number"
-      ? minus(String(+v.toFixed(4)))
+      ? minus(readNumber(v))
       : typeof v === "boolean"
         ? v
           ? "on"
