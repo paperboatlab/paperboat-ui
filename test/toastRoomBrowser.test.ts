@@ -23,6 +23,9 @@ async function open(what: string, width: number, height: number, more = "") {
   await page.resize(width, height);
   await page.navigate(`${url}?what=${what}${more}`);
   await page.until("window.show");
+  // every font before anything is measured: one comes when its first words do (swap), with other line heights than the
+  // one shown until then, so on a busy computer a toast measured before and after it came grew by a few pixels
+  await ev("Promise.allSettled([...document.fonts].map((f) => f.load())).then(() => true)");
   await ev(`for (const [name, v] of [["--toast-stay", "600s"], ["--toast-stay-long", "600s"], ["--glide", "0s"]])
     document.documentElement.style.setProperty(name, v)`);
   if (what === "stopped") await ev("window.stop()");
