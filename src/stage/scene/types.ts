@@ -2,6 +2,7 @@
 import type * as THREE from "three";
 import type { MeshFiles } from "../mesh/meshFiles.ts";
 import type { MeshBounds, MeshTrouble } from "../mesh/types.ts";
+import type { Token } from "./entities.ts";
 import type { FileMeshes } from "./fileMeshes.ts";
 
 /** `look` is what the geometry and material were built from; when it changes, rebuild. `store`: where a mesh's file is
@@ -10,6 +11,7 @@ export type World = {
   scene: THREE.Scene;
   objects: Map<string, { obj: THREE.Object3D; look: string; store: MeshFiles | undefined | null }>;
   files: FileMeshes;
+  token: Token;
 };
 
 /** How a mesh file that the scene draws stands: for an app to say which shape misses which file, or how large it is. */

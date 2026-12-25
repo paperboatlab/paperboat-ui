@@ -3,6 +3,9 @@ import * as THREE from "three";
 import type { Entity } from "../types.ts";
 import { meshGeometry, meshLook, paintField } from "../meshes.ts";
 
+/** A colour of the theme where the view stands, by its name in tokens.css; `fallback` where there is none. */
+export type Token = (name: string, fallback: string) => string;
+
 // What the geometry and material are built from: a change to pos, rot, scale or matrix only moves the object (cheap per frame).
 export const lookOf = (e: Entity) =>
   JSON.stringify([
@@ -33,11 +36,9 @@ export function dispose(obj: THREE.Object3D) {
   }
 }
 
-export function createObject(e: Entity, flat = false): THREE.Object3D {
+export function createObject(e: Entity, token: Token, flat = false): THREE.Object3D {
   // An entity with no colour of its own takes the theme's muted ink.
-  const color = new THREE.Color(
-    e.color ?? (getComputedStyle(document.documentElement).getPropertyValue("--text-muted").trim() || "#888888"),
-  );
+  const color = new THREE.Color(e.color ?? token("--text-muted", "#888888"));
   if (e.shape === "line") {
     const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
     const line = new THREE.Line(
@@ -74,9 +75,7 @@ export function createObject(e: Entity, flat = false): THREE.Object3D {
       flat ? new THREE.MeshBasicMaterial(options) : new THREE.MeshStandardMaterial(options),
     );
     if (e.wireframe) {
-      const ink =
-        e.wireframeColor ??
-        (getComputedStyle(document.documentElement).getPropertyValue("--line-ink").trim() || "#111111");
+      const ink = e.wireframeColor ?? token("--line-ink", "#111111");
       mesh.add(
         new THREE.LineSegments(
           new THREE.WireframeGeometry(geometry),
