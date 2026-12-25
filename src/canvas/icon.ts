@@ -126,6 +126,10 @@ export function iconNodes(
   const sy = (h - 2 * PAD) / 100;
   const X = (x: number) => r(PAD + x * sx);
   const Y = (y: number) => r(PAD + y * sy);
+  // A trace or a reading on a display's black takes the accent that reads there in both themes, as the instruments do.
+  const screen = icon.g.some((p) => "fill" in p && p.fill === "screen");
+  const ink = (stroke: Prim["stroke"] = "ink") =>
+    screen && stroke === "signal" ? "var(--accent-on-screen)" : STROKE[stroke];
   // The px a text centred at x, y may take: a box it stands in (a keycap), else the plate, clear of its ports' dots.
   const roomAt = (x: number, y: number) => {
     const boxes = icon.g.flatMap((p) =>
@@ -139,7 +143,7 @@ export function iconNodes(
     .filter((p) => !p.when || (p.when === "on") === on)
     .map((p): SvgNode => {
       const line = {
-        stroke: STROKE[p.stroke ?? "ink"],
+        stroke: ink(p.stroke),
         "stroke-width": WEIGHT[p.weight ?? "normal"],
         "stroke-dasharray": DASH[p.dash ?? "solid"],
         "stroke-linecap": "round",
@@ -194,7 +198,7 @@ export function iconNodes(
             attrs: {
               x: X(p.x),
               y: Y(p.y),
-              fill: STROKE[p.stroke ?? "ink"],
+              fill: ink(p.stroke),
               stroke: "none",
               "text-anchor": "middle",
               "dominant-baseline": "central",
