@@ -30,12 +30,15 @@
 }
 .size-large .instrument.display .list { -webkit-line-clamp: 10; }
 .size-xlarge .instrument.display .list { -webkit-line-clamp: 18; }
-/* A matrix's corner on L and XL: right-aligned mono columns; ⋯ ⋮ where the matrix goes on. */
+/* A matrix's corner on L and XL: right-aligned mono columns; ⋯ ⋮ where the matrix goes on. On S and M a small one
+   whole, its letters as large as the card lets them be (readout.ts `smallGrid`): four rows stand in the screen. */
 .instrument.display .matrix-grid {
   margin: 12px; border-collapse: collapse; font: var(--size-2xs)/1.5 var(--font-mono);
   font-variant-numeric: tabular-nums; color: var(--text-on-screen);
 }
 .instrument.display .matrix-grid td { padding: 0 8px 0 0; text-align: right; white-space: nowrap; }
+.instrument.display .matrix-room { position: absolute; inset: 0; }
+.instrument.display .matrix-grid.small { line-height: 1.4; }
 .instrument.display .matrix-grid td.more { color: var(--text-on-screen-muted); text-align: center; }
 
 /* Lamp: lit, a disc in the accent (red for danger) with a soft glow, the word in the same tone. Off: a dark disc ringed in the

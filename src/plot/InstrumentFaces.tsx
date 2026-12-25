@@ -2,11 +2,11 @@
 // choice, speaker, image. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
 // and hands them in, so any app's dashboard draws the same instruments. The Scope is the one to study (scope/).
 // Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instrumentFaces.css.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Switch } from "../controls/controls.tsx";
 import { minus } from "../values/format.ts";
 import { Instrument } from "./Instrument.tsx";
-import { GRID_BY_SIZE, graphValue, isPicture, readout } from "./readout.ts";
+import { type Grid, GRID_BY_SIZE, graphValue, isPicture, readout, smallGrid } from "./readout.ts";
 import type { ScopeChannel } from "./scope/types.ts";
 
 const W = 300,
@@ -84,17 +84,74 @@ export type DisplayInstrumentProps = {
   vector?: string;
   unit?: string;
   idle?: boolean;
-  /** The host's cell size: a bigger card lists more of a vector and shows a matrix's corner as a grid. */
+  /** The host's cell size: a bigger card lists more of a vector and shows more of a matrix's rows. */
   size?: string;
 };
+
+/** A matrix's rows, up to `n` each way, with ⋯ and ⋮ where it goes on; at `size` px, else the style's. */
+function MatrixRows({ grid, n, label, size }: { grid: Grid; n: number; label: string; size?: number }) {
+  const rows = grid.rows.slice(0, n);
+  const cutColumns = grid.moreColumns || grid.rows.some((r) => r.length > n);
+  const cutRows = grid.moreRows || grid.rows.length > n;
+  return (
+    <table
+      className={size ? "matrix-grid small" : "matrix-grid"}
+      style={size ? { fontSize: size } : undefined}
+      aria-label={label}
+    >
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i}>
+            {r.slice(0, n).map((v, j) => (
+              <td key={j}>{v}</td>
+            ))}
+            {cutColumns && <td className="more">⋯</td>}
+          </tr>
+        ))}
+        {cutRows && (
+          <tr>
+            {rows[0].slice(0, n).map((_, j) => (
+              <td key={j} className="more">
+                ⋮
+              </td>
+            ))}
+            {cutColumns && <td className="more">⋱</td>}
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+}
+
+/** A matrix on a card of one row: its rows where the whole of it fits, else its first values on a line. */
+function SmallMatrix({ grid, values, label }: { grid: Grid; values: string; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const size = smallGrid(grid, width);
+  return (
+    <div ref={box} className="matrix-room">
+      {size ? (
+        <MatrixRows grid={grid} n={GRID_BY_SIZE.large} label={label} size={size} />
+      ) : (
+        <output className="list">{values}</output>
+      )}
+    </div>
+  );
+}
 
 /** A Display: the latest value, large, with its unit, a rounded one in full on hover; a vector or matrix reads out more as its card grows. */
 export function DisplayInstrument({ name, detail, latest, vector, unit, idle, size }: DisplayInstrumentProps) {
   const { dims, type, values, exact, grid } = readout(latest, vector, size);
   const n = GRID_BY_SIZE[size ?? ""];
-  const rows = grid && n ? grid.rows.slice(0, n) : undefined;
-  const cutColumns = !!grid && (grid.moreColumns || grid.rows.some((r) => r.length > n));
-  const cutRows = !!grid && (grid.moreRows || grid.rows.length > n);
   return (
     <Instrument
       name={name}
@@ -108,29 +165,10 @@ export function DisplayInstrument({ name, detail, latest, vector, unit, idle, si
           <output title={exact && minus(exact)}>{minus(values)}</output>
           {unit && <small>{unit}</small>}
         </span>
-      ) : rows ? (
-        <table className="matrix-grid" aria-label={`${name}: ${dims} matrix, top-left corner`}>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                {r.slice(0, n).map((v, j) => (
-                  <td key={j}>{v}</td>
-                ))}
-                {cutColumns && <td className="more">⋯</td>}
-              </tr>
-            ))}
-            {cutRows && (
-              <tr>
-                {rows[0].slice(0, n).map((_, j) => (
-                  <td key={j} className="more">
-                    ⋮
-                  </td>
-                ))}
-                {cutColumns && <td className="more">⋱</td>}
-              </tr>
-            )}
-          </tbody>
-        </table>
+      ) : grid && n ? (
+        <MatrixRows grid={grid} n={n} label={`${name}: ${dims} matrix, top-left corner`} />
+      ) : grid ? (
+        <SmallMatrix grid={grid} values={values} label={`${name}: ${dims} matrix`} />
       ) : (
         <output className="list">{values}</output>
       )}
