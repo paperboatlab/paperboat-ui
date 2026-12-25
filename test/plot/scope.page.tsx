@@ -2,6 +2,7 @@
 // a Board would keep them. window.settings is the last onSettings, window.live() runs it as a live source,
 // window.downloads, window.copied and window.pictures are what its exports gave, window.saved each Save results…'s range, window.pixels() hashes what the canvas drew, and an
 // error the page throws lands in window.errors (the test opens Chromium with file access, so its message is kept).
+// window.run(end, f) hands the Scope another run in one go, as a host that loads a saved one; with `fresh`, to a new one.
 // `?panel`: the Scope in a low panel at the window's foot that hides what is past its edge (scopeMenusBrowser.test.ts).
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,6 +15,7 @@ declare global {
   interface Window {
     settings: ScopeSettings;
     live: (on: boolean) => void;
+    run: (end: number, f: number, fresh?: boolean) => void;
     downloads: { name: string; text?: string }[];
     copied: string[];
     pictures: number;
@@ -68,11 +70,26 @@ const channels: ScopeChannel[] = [
   { id: "i", label: "i", unit: "A", buf: { times: t, values: t.map((s) => 0.1 * s) } },
 ];
 
+/** The three channels over `end` seconds, their waves at `f` rad/s: every run within the same values. */
+const wave = (end: number, f: number): ScopeChannel[] => {
+  const at = Array.from({ length: end * 40 + 1 }, (_, i) => i / 40);
+  const of = (k: number) => ({
+    times: at,
+    values: at.map(
+      k === 2 ? (s) => (1 - Math.cos((f * s) / 4)) / 2 : (s) => (k ? 0.5 * Math.cos(f * s) : Math.sin(f * s)),
+    ),
+  });
+  return channels.map((c, k) => ({ ...c, buf: of(k) }));
+};
+
 const inPanel = new URLSearchParams(location.search).has("panel");
 
 function Page() {
   const [settings, setSettings] = useState<ScopeSettings>({});
   const [live, setLive] = useState(false);
+  const [run, setRun] = useState({ channels, version: 1, mount: 0 });
+  window.run = (end, f, fresh) =>
+    setRun((r) => ({ channels: wave(end, f), version: r.version + 1, mount: r.mount + (fresh ? 1 : 0) }));
   window.settings = settings;
   window.live = setLive;
   return (
@@ -86,9 +103,10 @@ function Page() {
       }}
     >
       <Scope
+        key={run.mount}
         name="scope1"
-        channels={channels}
-        version={1}
+        channels={run.channels}
+        version={run.version}
         live={live}
         settings={settings}
         onSettings={setSettings}

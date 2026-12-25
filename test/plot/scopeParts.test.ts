@@ -97,6 +97,72 @@ test("the channels as a live source: a table and a signal each, appended as they
   assert.notEqual(src.sync([c], false, false), r);
 });
 
+/** What a source holds of its first channel: its samples, and how often they were written anew. */
+function held(r: ReturnType<ScopeSource["sync"]>) {
+  const col = r.doubles("c0", "a")!;
+  return { t: [...col.t.subarray(0, col.n)], v: [...col.v.subarray(0, col.n)], writes: col.writes };
+}
+const channelA = (times: ArrayLike<number>, values: ArrayLike<number>): Shown["c"] => ({
+  id: "a",
+  label: "A",
+  buf: { times, values },
+});
+
+test("another run is drawn, though its count and ends are the last one's", () => {
+  const src = new ScopeSource();
+  const r = src.sync([channelA([0, 1, 2], [0, 1, 0])], false, false);
+  assert.equal(src.span(0, [0, 1, 0]), 1);
+  src.sync([channelA([0, 1, 2], [0, 5, 0])], false, false);
+  assert.deepEqual(held(r), { t: [0, 1, 2], v: [0, 5, 0], writes: 1 });
+  assert.equal(src.span(0, [0, 5, 0]), 5, "the readout's digits are for the new values");
+  // the same values at other times between the same ends
+  src.sync([channelA([0, 1.5, 2], [0, 5, 0])], false, false);
+  assert.deepEqual(held(r), { t: [0, 1.5, 2], v: [0, 5, 0], writes: 2 });
+});
+
+test("a longer run that comes in one go replaces the last one, it isn't added to it", () => {
+  const src = new ScopeSource();
+  const r = src.sync([channelA([0, 1, 2], [1, 2, 3])], false, false);
+  src.sync([channelA([0, 1, 2, 3, 4], [1, 7, 3, 4, 5])], false, false);
+  assert.deepEqual(held(r), { t: [0, 1, 2, 3, 4], v: [1, 7, 3, 4, 5], writes: 1 });
+});
+
+test("a replay's playhead over the same arrays: forward appends, back replaces", () => {
+  const t = Float64Array.from([0, 1, 2, 3, 4, 5]),
+    v = Float64Array.from([10, 11, 12, 13, 14, 15]);
+  // as Simplicial's `until`: another buffer at each step, over the run's own arrays
+  const at = (n: number) => channelA(t.subarray(0, n), v.subarray(0, n));
+  const src = new ScopeSource();
+  const r = src.sync([at(3)], false, true);
+  for (const [n, writes] of [
+    [5, 0],
+    [2, 1],
+    [4, 1],
+    [4, 1],
+    [6, 1],
+    [1, 2],
+  ]) {
+    src.sync([at(n)], false, true);
+    assert.deepEqual(held(r), { t: [...t.subarray(0, n)], v: [...v.subarray(0, n)], writes }, `the playhead at ${n}`);
+  }
+});
+
+test("arrays filled anew in place are read anew; a sample with no value is the same sample still", () => {
+  const times = [0, 1, 2],
+    values = [1, Number.NaN, 3];
+  const src = new ScopeSource();
+  const r = src.sync([channelA(times, values)], true, false);
+  const v = r.version;
+  src.sync([channelA(times, values)], true, false);
+  assert.equal(r.version, v, "nothing new: nothing changes");
+  values[1] = 2;
+  src.sync([channelA(times, values)], true, false);
+  assert.deepEqual(held(r), { t: [0, 1, 2], v: [1, 2, 3], writes: 1 });
+  values[1] = Number.NaN;
+  src.sync([channelA(times, values)], true, false);
+  assert.equal(held(r).writes, 2, "a value that went is another run too");
+});
+
 test("the window, as ResultsPlot works it out: the whole run, the last window of a live run or a replay, the trigger's", async () => {
   assert.deepEqual((await shownBy([sine, ramp])).x, [0, 10], "squishing: the whole run");
   assert.deepEqual((await shownBy([sine, ramp], { live: true, span: "tracking", window: 4 })).x, [6, 10]);
