@@ -18,7 +18,8 @@ export type SearchRow = {
   id: string;
   /** What a person reads. */
   name: string;
-  /** Other words people use for it: the first 8 count, each to 24 letters, so that no row can take over. */
+  /** Other words people use for it: the first 8 count, each to 24 letters, so that no row can take over. A result
+   *  says the whole of the one it was found by. */
   alias?: readonly string[];
   /** One sentence that says what it does. */
   description?: string;
@@ -227,8 +228,8 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
       else initials.set(letter, [i]);
     }
     const alias = (row.alias ?? []).slice(0, ALIASES).map((a) => {
-      const text = [...a].slice(0, ALIAS_LENGTH).join("").trim();
-      return { text, folded: fold(text) };
+      const counts = [...a].slice(0, ALIAS_LENGTH).join("");
+      return { text: a.trim(), folded: fold(counts) }; // found by these letters, shown whole
     });
     alias.forEach((a, k) => {
       if (!a.folded) return;
