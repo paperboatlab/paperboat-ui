@@ -3,7 +3,9 @@
 // gives every theme: the window flips its theme for a frame, then back. For the docs' size the window is resized
 // for the capture, then back. Each frame keeps the boxes of the parts its marks name and the parts it offers, so
 // the marks stay on parts (Retake). Then the marked image as PNG or WebP: the kit's marks (marksSvg) over the frame,
-// painted with the page's own tokens and fonts, cut to the crop. Browser only; Screenshot.tsx drives it.
+// painted with the page's own tokens and fonts, cut to the crop. A frame has its screen's own pixels, two across for
+// each one of the page on a screen of double density, and so has the marked image; boxes, marks and the crop are in
+// the page's. Browser only; Screenshot.tsx drives it.
 import { anchorKey, suggestInPage, type Anchor, type Rect, type Suggestion } from "./anchor.ts";
 import { marksSvg, type Mark as KitMark } from "./marksModel.ts";
 import { cropRect, type Drawn } from "./resolve.ts";
@@ -11,7 +13,8 @@ import { findParts } from "./runner.ts";
 import type { Theme } from "./scene.ts";
 import { inPaperboatWindow } from "../workspace/workspaceModel.ts";
 
-/** One theme's capture: the frame (a PNG data URL, in CSS pixels), its parts' boxes by anchorKey, what it offers. */
+/** One theme's capture: the frame (a PNG data URL, in the screen's pixels), its parts' boxes by anchorKey and what it
+ *  offers, both in CSS pixels. */
 export type ShotFrame = { theme: Theme; image: string; boxes: Record<string, Rect>; parts: Suggestion[] };
 /** A capture: its size in CSS pixels and a frame per theme, the theme first taken first. */
 export type Captured = { size: [number, number]; frames: ShotFrame[] };
@@ -76,7 +79,7 @@ export function notThisTab(track: SharedTrack | undefined, ours: string | null):
 
 /** Where a frame comes from: the tab's stream, or an app's own (Electron's capturePage) or a test's. */
 export type FrameSource = {
-  /** The window now, as a PNG data URL `size` CSS pixels big. */
+  /** The window now, `size` CSS pixels big, as a PNG data URL in the screen's own pixels: the marked image has as many. */
   frame: (size: [number, number]) => Promise<string>;
   stop: () => void;
 };
@@ -151,10 +154,12 @@ export async function tabSource({ pointer = false }: { pointer?: boolean } = {})
     frame: async ([w, h]) => {
       await fresh();
       for (let i = 0; i < 20 && !agree(); i++) await new Promise((r) => setTimeout(r, 50));
+      // the screen's density, as far as the video has it (its sides are even numbers: a pixel or two short of the page)
+      const density = Math.max(1, Math.min(devicePixelRatio, (video.videoWidth + 2) / w));
       const c = document.createElement("canvas");
-      c.width = w;
-      c.height = h;
-      c.getContext("2d")?.drawImage(video, 0, 0, w, h);
+      c.width = Math.round(w * density);
+      c.height = Math.round(h * density);
+      c.getContext("2d")?.drawImage(video, 0, 0, c.width, c.height);
       return c.toDataURL("image/png");
     },
     stop: () => {
@@ -321,30 +326,53 @@ export function marksCss(): Promise<string> {
 /**
  * The marked image as one standalone SVG: the frame with the kit's marks over it, in `app`'s accent and `theme`,
  * painted by `css` (marksCss), cut to the crop (the last crop mark, else the whole frame). The pen's strokes have their
- * thin edge (the window's own background) unless `edge` is false: a picture has no window.
+ * thin edge (the window's own background) unless `edge` is false: a picture has no window. `density` is the frame's
+ * pixels for one of the page, across and down: the SVG is that many times as big, and cut between two of them, so a
+ * frame's pixel is one of the image's. `crop` is in CSS pixels, `pixels` the SVG's own size.
  */
 export function markedSvg(
   size: [number, number],
   drawn: readonly Drawn[],
   image: string | undefined,
-  { app, theme, css, scale, edge }: { app: string; theme: Theme; css: string; scale?: number; edge?: boolean },
-): { svg: string; crop: Rect } {
-  const crop = cropRect(drawn, size);
+  {
+    app,
+    theme,
+    css,
+    scale,
+    edge,
+    density: [across, down] = [1, 1],
+  }: { app: string; theme: Theme; css: string; scale?: number; edge?: boolean; density?: [number, number] },
+): { svg: string; crop: Rect; pixels: [number, number] } {
+  const [x, y, w, h] = cropRect(drawn, size);
+  const [left, top] = [Math.round(x * across), Math.round(y * down)];
+  const pixels: [number, number] = [Math.round((x + w) * across) - left, Math.round((y + h) * down) - top];
+  const crop: Rect = [left / across, top / down, pixels[0] / across, pixels[1] / down];
   const marks = drawn.filter((m): m is KitMark => m.kind !== "crop");
   const inner = marksSvg(size, marks, { app, theme, image, id: `shot-${theme}`, scale, edge });
   const esc = (s: string) => s.replace(/]]>/g, "]]]]><![CDATA[>");
   return {
     crop,
+    pixels,
     svg:
-      `<svg xmlns="http://www.w3.org/2000/svg" data-app="${app}" data-theme="${theme}" width="${crop[2]}" height="${crop[3]}" ` +
-      `viewBox="${crop.join(" ")}"><style><![CDATA[${esc(css)}]]></style>${inner}</svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" data-app="${app}" data-theme="${theme}" width="${pixels[0]}" height="${pixels[1]}" ` +
+      `viewBox="${crop.join(" ")}" preserveAspectRatio="none"><style><![CDATA[${esc(css)}]]></style>${inner}</svg>`,
   };
 }
 
+/** The pixels `image` has for one of `size`'s, across and down: its screen's density. 1 with no image, or a smaller one. */
+async function densityOf(image: string | undefined, [w, h]: [number, number]): Promise<[number, number]> {
+  if (!image) return [1, 1];
+  const img = new Image();
+  img.src = image;
+  await img.decode();
+  return [Math.max(1, img.naturalWidth / w), Math.max(1, img.naturalHeight / h)];
+}
+
 /**
- * The marked image as PNG, WebP or JPEG, at 1:1 pixels: the standalone SVG drawn onto a canvas. `image` is the frame
- * (a URL or data URI); a picture is not embedded in it but painted by `under` onto the canvas first (`crop`: the
- * region it is cut to), at its own resolution; `scale` is the marks' size (editor.ts markScaleFor).
+ * The marked image as PNG, WebP or JPEG, a pixel for each of the frame's: the standalone SVG drawn onto a canvas.
+ * `image` is the frame (a URL or data URI), as dense as its screen; a picture is not embedded in it but painted by
+ * `under` onto the canvas first (`crop`: the region it is cut to), at its own resolution; `scale` is the marks' size
+ * (editor.ts markScaleFor).
  */
 export async function rasterize(
   size: [number, number],
@@ -362,19 +390,20 @@ export async function rasterize(
     under?: (g: CanvasRenderingContext2D, crop: Rect) => void;
   },
 ): Promise<Blob> {
-  const { svg, crop } = markedSvg(size, drawn, image, {
+  const { svg, crop, pixels } = markedSvg(size, drawn, image, {
     app: o.app,
     theme: o.theme,
     css: o.css ?? (await marksCss()),
     scale: o.scale,
     edge: o.edge,
+    density: await densityOf(image, size),
   });
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
   const c = document.createElement("canvas");
-  c.width = crop[2];
-  c.height = crop[3];
+  c.width = pixels[0];
+  c.height = pixels[1];
   const g = c.getContext("2d")!;
   o.under?.(g, crop);
   g.drawImage(img, 0, 0);

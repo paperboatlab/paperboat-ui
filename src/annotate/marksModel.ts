@@ -456,7 +456,7 @@ export function marksSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" class="pb-marks${theme ? ` theme-${theme}` : ""}"${app ? ` data-app="${esc(app)}"` : ""} ` +
     `width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"${scaleStyle(scale)}>` +
     (image
-      ? `<defs><image id="${img}" href="${esc(image)}" x="0" y="0" width="${W}" height="${H}"/></defs><use href="#${img}"/>`
+      ? `<defs><image id="${img}" href="${esc(image)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/></defs><use href="#${img}"/>`
       : "") +
     marks.map(one).join("") +
     "</svg>"
