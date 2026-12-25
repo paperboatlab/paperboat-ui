@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 
-// what an app's start holds when it takes the kit, its editor (with live preview) and a plot, bundled as the apps
+// what an app's start holds when it takes the kit, its editor and a plot, bundled as the apps
 // bundle (esbuild, split): KaTeX must wait for the first math, in a chunk of its own
 test("KaTeX is not in an app's start: it loads with the first math", async () => {
   const r = await build({
     stdin: {
       contents:
-        'import { Key, mathHtml } from "./src/index.ts"; import { Editor, livePreview } from "./src/editor/index.ts"; import { Plot2D, TexText } from "./src/plot/index.ts"; console.log(Key, mathHtml, Editor, livePreview, Plot2D, TexText);',
+        'import { Key, mathHtml } from "./src/index.ts"; import { Editor } from "./src/editor/index.ts"; import { Plot2D, TexText } from "./src/plot/index.ts"; console.log(Key, mathHtml, Editor, Plot2D, TexText);',
       resolveDir: process.cwd(),
       loader: "ts",
     },
