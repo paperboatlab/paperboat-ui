@@ -124,19 +124,47 @@
 .needs-head p { flex: 1 1 22em; min-width: 0; margin: 0; }
 .needs-head b { color: var(--text); font-weight: 600; margin-right: var(--space-1); }
 .needs-mark { width: 14px; height: 14px; color: var(--text); flex: none; }
+/* The rows are one grid, so the words after the names start under each other whatever each row holds: the names'
+   column is as wide as the longest name with its version, and a name wraps only where the notice is too narrow for it.
+   The first column holds a row's left padding too: a subgrid's padding is taken out of its outer columns */
+.needs-rows {
+  display: grid; column-gap: var(--space-3);
+  grid-template-columns: calc(16px + var(--space-3)) minmax(13em, max-content) minmax(10em, 1fr);
+}
 .needs-row {
-  display: grid; grid-template-columns: 16px 13em 1fr auto; gap: var(--space-3); align-items: center;
+  display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: var(--space-3); align-items: center;
   padding: 6px var(--space-2) 6px var(--space-3); border-top: 1px solid var(--line);
 }
 .needs-row > .pb-icon { width: 14px; height: 14px; color: var(--text); }
 .needs-row.ok > .pb-icon, .needs-row.done > .pb-icon { color: var(--accent-text); }
 .needs-row.failed > .pb-icon, .needs-row.failed .needs-why { color: var(--danger-text); }
-.needs-what { font: var(--size-2xs) var(--font-mono); color: var(--text); min-width: 0; }  /* one width in every row: the words line up */
-.needs-what > span, .needs-what small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needs-what small { color: var(--text-muted); font-family: var(--font-sans); }
-.needs-why { min-width: 0; }
-.needs-keys { display: flex; gap: 6px; justify-content: flex-end; }
-@container (max-width: 520px) { .needs-row { grid-template-columns: 16px 1fr auto; } .needs-why { grid-column: 2 / 4; grid-row: 2; } }
+.needs-what { font: var(--size-2xs) var(--font-mono); color: var(--text); min-width: 0; }
+.needs-what > span { display: block; overflow-wrap: anywhere; }
+/* the line under the name takes the column's width and never sets it */
+.needs-what small {
+  display: block; contain: inline-size; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-muted); font-family: var(--font-sans);
+}
+/* the words and the keys: keys that don't fit beside the words go under them, so they take no room from the name */
+.needs-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-3); min-width: 0; }
+/* never narrower than its longest word, so the keys go under instead; a word wider than the whole column breaks */
+.needs-why { flex: 1 1 10em; max-width: 100%; overflow-wrap: break-word; }
+.needs-keys { display: flex; gap: 6px; justify-content: flex-end; margin-left: auto; min-width: 0; max-width: 100%; }
+/* a key says the name again: a long one wraps its words rather than run past the notice */
+.needs-keys .key.sm {
+  height: auto; min-height: 24px; min-width: 0; padding-block: 2px; white-space: normal; overflow-wrap: anywhere;
+  text-align: left;
+}
+/* narrow, the words go under the name; the key stays beside the name where both fit, else it takes a line of its own */
+@container (max-width: 520px) {
+  .needs-rows { display: block; }
+  .needs-row { display: flex; flex-wrap: wrap; }
+  .needs-row > :first-child { flex: none; margin-right: 2px; }
+  .needs-what { flex: 1 1 auto; max-width: calc(100% - 16px - var(--space-3)); }
+  .needs-rest { display: contents; }
+  .needs-why { order: 1; flex: 1 0 100%; box-sizing: border-box; padding-left: calc(16px + var(--space-3)); }
+  .needs-keys:empty { display: none; }
+}
 
 /* Make a package (MakePackageDialog) */
 .dialog.make-package { width: min(760px, 94vw); }
