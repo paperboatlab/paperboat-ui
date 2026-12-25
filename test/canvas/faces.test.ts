@@ -42,7 +42,7 @@ test("the faces follow the rebrand", () => {
   assert.match(css, /--xy-edge-stroke-selected: var\(--accent\)/, "a selected wire takes the accent");
   assert.match(
     css,
-    /\.react-flow__edge\.selected \.react-flow__edge-path \{ stroke-width: 2px/,
+    /\.react-flow__edge\.selected \.react-flow__edge-path:not\(\.wire-branching\) \{ stroke-width: 2px/,
     "a selected wire is 2 px",
   );
   assert.match(css, /\.react-flow__edge\.selected \.wire-arrow \{ fill: var\(--accent\)/, "its arrow takes the accent");

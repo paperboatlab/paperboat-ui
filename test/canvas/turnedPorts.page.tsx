@@ -15,7 +15,10 @@ import { rotateIcon, type RotationDeg } from "../../src/canvas/geometry.ts";
 import type { ConnectorDef, Connectors, IconDef } from "../../src/canvas/types.ts";
 
 type Handle = ConnectorDef["handle"];
-const connectors = (handle: Handle): Connectors => ({ Pin: { kind: "acausal", handle, size: 8, weight: 1.2 } });
+// the ports in an ink of their own, so that the test can tell their pixels from the wires' and the plate's
+const connectors = (handle: Handle): Connectors => ({
+  Pin: { kind: "acausal", handle, size: 8, weight: 1.2, color: "rgb(200, 0, 0)" },
+});
 const icon: IconDef = {
   g: [
     {

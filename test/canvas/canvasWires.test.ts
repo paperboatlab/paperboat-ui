@@ -1,0 +1,424 @@
+// What a canvas works out about its wires (src/canvas/canvasWiresModel.ts): their routes, the dots where they part, the
+// cache that keeps a big canvas quick, and where a branch or a moved end starts.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ReactFlowState } from "@xyflow/react";
+import {
+  bothWays,
+  branchAnchor,
+  noDirection,
+  reconnectAnchor,
+  routeCache,
+  routeCanvasWires,
+  wholePixels,
+  type ShownWire,
+} from "../../src/canvas/canvasWiresModel.ts";
+
+const wire = (s: string, t: string, more: Partial<ShownWire> = {}): ShownWire => ({
+  id: `${s}-${t}`,
+  source: s,
+  sourceHandle: "out",
+  target: t,
+  targetHandle: "in",
+  ...more,
+});
+
+type Box = { id: string; x: number; y: number; position: string };
+/** A node lookup as React Flow keeps it: each part's place, size and port boxes (8 px squares). */
+const lookup = (parts: Record<string, { at: [number, number]; source?: Box[]; target?: Box[] }>) =>
+  new Map(
+    Object.entries(parts).map(([id, p]) => [
+      id,
+      {
+        id,
+        position: { x: p.at[0], y: p.at[1] },
+        measured: { width: 100, height: 60 },
+        internals: {
+          positionAbsolute: { x: p.at[0], y: p.at[1] },
+          handleBounds: {
+            source: (p.source ?? []).map((b) => ({ ...b, width: 8, height: 8 })),
+            target: (p.target ?? []).map((b) => ({ ...b, width: 8, height: 8 })),
+          },
+        },
+      },
+    ]),
+  ) as unknown as ReactFlowState["nodeLookup"];
+const out = { id: "out", x: 96, y: 26, position: "right" };
+const into = { id: "in", x: -4, y: 26, position: "left" };
+
+test("a wire is routed from its source port to its target port", () => {
+  const two = lookup({ a: { at: [0, 0], source: [out] }, b: { at: [300, 0], target: [into] } });
+  const r = routeCanvasWires(two, [wire("a", "b")]).get("a-b")!;
+  assert.deepEqual(r.points[0], [100, 30]);
+  assert.deepEqual(r.points.at(-1), [300, 30]);
+  assert.equal(routeCanvasWires(two, [wire("a", "gone")]).size, 0); // an end that isn't measured: not routed
+});
+
+test("wires out of one port part at a dot; saved bends are taken for where they run", () => {
+  const three = lookup({
+    a: { at: [0, 100], source: [out] },
+    b: { at: [300, 0], target: [into] },
+    c: { at: [300, 200], target: [into] },
+  });
+  const routes = routeCanvasWires(three, [wire("a", "b"), wire("a", "c")]);
+  assert.equal(routes.get("a-b")!.branches!.length, 1);
+  assert.deepEqual(routes.get("a-b")!.branches, routes.get("a-c")!.branches);
+  const bent = routeCanvasWires(three, [
+    wire("a", "b", {
+      bends: [
+        [150, 130],
+        [150, 30],
+      ],
+    }),
+    wire("a", "c", {
+      bends: [
+        [150, 130],
+        [150, 230],
+      ],
+    }),
+  ]);
+  assert.deepEqual(bent.get("a-b")!.branches, [[150, 130]]);
+});
+
+/** A physical port: a source and a target square in one place. */
+const both = (id: string, x: number, y: number, position: string) => ({
+  source: [{ id, x, y, position }],
+  target: [{ id, x, y, position }],
+});
+
+test("a physical port's wires leave it as one line and part at a dot, whichever end stands there", () => {
+  const circuit = lookup({
+    r: { at: [0, 100], ...both("n", 96, 26, "right") },
+    c: { at: [300, 0], ...both("p", -4, 26, "left") },
+    d: { at: [300, 200], ...both("p", -4, 26, "left") },
+    e: { at: [300, 300], ...both("p", -4, 26, "left") },
+  });
+  const net = (s: string, sh: string, t: string, th: string) => ({
+    ...wire(s, t, { kind: "net-12" }),
+    sourceHandle: sh,
+    targetHandle: th,
+  });
+  // two of the three name the shared port second
+  const routes = routeCanvasWires(circuit, [net("r", "n", "c", "p"), net("d", "p", "r", "n"), net("e", "p", "r", "n")]);
+  const trunkEnd = (id: string) => {
+    const points = routes.get(id)!.points;
+    return id.startsWith("r-") ? [points[0], points[1]] : [points.at(-1), points.at(-2)];
+  };
+  // each runs out of r's port along the same line to the same corner
+  const [port, corner] = trunkEnd("r-c");
+  assert.deepEqual(port, [100, 130]);
+  for (const id of ["d-r", "e-r"]) assert.deepEqual(trunkEnd(id), [port, corner], id);
+  // a wire that names it second still runs from its own source port
+  assert.deepEqual(routes.get("d-r")!.points[0], [300, 230]);
+  assert.deepEqual(routes.get("r-c")!.branches, [corner]);
+  assert.equal(routes.get("d-r")!.branches!.length, 2); // where c's leaves it, and where e's does
+});
+
+test("a wire between two physical ports that have more wires has its dots at both ends", () => {
+  const circuit = lookup({
+    a: { at: [0, 0], ...both("p", 96, 26, "right") },
+    b: { at: [400, 0], ...both("p", -4, 26, "left") },
+    c: { at: [400, 200], ...both("p", -4, 26, "left") },
+    d: { at: [0, 200], ...both("p", 96, 26, "right") },
+  });
+  const net = (s: string, t: string) => ({ ...wire(s, t, { kind: "net-20" }), sourceHandle: "p", targetHandle: "p" });
+  const routes = routeCanvasWires(circuit, [net("a", "b"), net("a", "c"), net("d", "b")]);
+  const dots = routes.get("a-b")!.branches!;
+  assert.equal(dots.length, 2, `${JSON.stringify(dots)}`);
+  assert.ok(routes.get("a-c")!.branches!.length > 0);
+  assert.ok(routes.get("d-b")!.branches!.length > 0);
+});
+
+test("a port beside the trunk, facing across it, is reached from the trunk itself, not from a line 1 px off", () => {
+  // the top port's centre is at x = 201, the trunk halfway from r's port (100) to c's (300) would be at 200
+  const circuit = lookup({
+    r: { at: [0, 100], ...both("n", 96, 26, "right") },
+    c: { at: [300, 200], ...both("p", -4, 26, "left") },
+    g: { at: [151, 330], ...both("p", 46, -4, "top") },
+  });
+  const net = (s: string, sh: string, t: string, th: string) => ({
+    ...wire(s, t, { kind: "net-12" }),
+    sourceHandle: sh,
+    targetHandle: th,
+  });
+  const routes = routeCanvasWires(circuit, [net("r", "n", "c", "p"), net("g", "p", "r", "n")]);
+  const turn = (id: string) => routes.get(id)!.points.find(([x, y]) => x !== 100 && y === 130)![0];
+  assert.equal(turn("g-r"), turn("r-c"));
+  // and where the side port's wire leaves that line, a dot
+  assert.deepEqual(routes.get("r-c")!.branches, [[201, 230]]);
+});
+
+/** A wire between the physical ports `p` of two parts. */
+const between = (s: string, t: string) => ({ ...wire(s, t, { kind: "net-12" }), sourceHandle: "p", targetHandle: "p" });
+
+test("a wire that would run on another's line again after leaving it shares it from the port instead", () => {
+  // led on their own, these two made a closed box, and one of its two joins had no dot
+  const circuit = lookup({
+    a: { at: [660, 316], ...both("p", 96, 26, "right") },
+    c: { at: [692, 150], ...both("p", -4, 26, "left") },
+    d: { at: [692, 16], ...both("p", -4, 26, "left") },
+  });
+  const routes = routeCanvasWires(circuit, [between("d", "a"), between("a", "c")]);
+  assert.deepEqual(routes.get("d-a")!.points, [
+    [692, 46],
+    [676, 46],
+    [676, 263],
+    [776, 263],
+    [776, 346],
+    [760, 346],
+  ]);
+  assert.deepEqual(routes.get("d-a")!.branches, [[676, 180]]);
+  assert.deepEqual(routes.get("a-c")!.branches, [[676, 180]]);
+});
+
+test("wherever the parts stand, the wires of a port part once, and every place three ways meet has its dot", () => {
+  let seed = 11;
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const sides = { left: [-4, 26], right: [96, 26], top: [46, -4], bottom: [46, 56] } as const;
+  const names = Object.keys(sides) as (keyof typeof sides)[];
+  /** A route as its steps of 1 px, each written the same from either end. */
+  const steps = (points: [number, number][]) =>
+    points.slice(1).flatMap(([x, y], i) => {
+      const [px, py] = points[i];
+      const [dx, dy] = [Math.sign(x - px), Math.sign(y - py)];
+      return Array.from({ length: Math.abs(x - px) + Math.abs(y - py) }, (_, k) => {
+        const [ax, ay] = [px + dx * k, py + dy * k];
+        return `${Math.min(ax, ax + dx)},${Math.min(ay, ay + dy)},${dx ? "h" : "v"}`;
+      });
+    });
+  for (let layout = 0; layout < 400; layout++) {
+    const taken = new Set<string>();
+    const parts: Parameters<typeof lookup>[0] = {};
+    for (let i = 0; i < 4; ) {
+      const cell = [rnd(4), rnd(4)];
+      if (taken.has(`${cell}`)) continue;
+      taken.add(`${cell}`);
+      const side = names[rnd(4)];
+      parts[`n${i++}`] = {
+        at: [cell[0] * 220 + rnd(3) * 16, cell[1] * 150 + rnd(3) * 16],
+        ...both("p", sides[side][0], sides[side][1], side),
+      };
+    }
+    // three wires at n0's port, each naming it first or second
+    const wires = ["n1", "n2", "n3"].map((n) => (rnd(2) ? between(n, "n0") : between("n0", n)));
+    const routes = routeCanvasWires(lookup(parts), wires);
+    const drawn = wires.map((w) => {
+      const { points } = routes.get(w.id)!;
+      return steps(w.source === "n0" ? points : [...points].reverse());
+    });
+    for (const [i, a] of drawn.entries())
+      for (const b of drawn.slice(i + 1)) {
+        let together = 0;
+        while (together < a.length && a[together] === b[together]) together++;
+        const apart = new Set(b.slice(together));
+        assert.ok(!a.slice(together).some((s) => apart.has(s)), `layout ${layout}: two wires meet again`);
+      }
+    const all = new Set(drawn.flat());
+    const dots = wires.flatMap((w) => routes.get(w.id)!.branches ?? []);
+    for (const [x, y] of wires.flatMap((w) => routes.get(w.id)!.points)) {
+      const ways = [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].filter((s) => all.has(s));
+      if (ways.length >= 3)
+        assert.ok(
+          dots.some(([dx, dy]) => Math.abs(dx - x) + Math.abs(dy - y) < 6),
+          `layout ${layout}: no dot at ${x},${y}`,
+        );
+    }
+  }
+});
+
+test("two elements of one array port don't look joined", () => {
+  const circuit = lookup({
+    r: { at: [0, 100], ...both("p", 96, 26, "right") },
+    x: { at: [300, 0], ...both("p", -4, 26, "left") },
+    y: { at: [300, 200], ...both("p", -4, 26, "left") },
+  });
+  const [toX, toY] = [between("r", "x"), between("r", "y")];
+  // each leaves the port beside the other, and no dot says they meet
+  const apart = routeCanvasWires(circuit, [
+    { ...toX, sourceName: "R[1]" },
+    { ...toY, sourceName: "R[2]" },
+  ]);
+  assert.deepEqual(apart.get("r-x")!.points[0], [100, 130]);
+  assert.deepEqual(apart.get("r-y")!.points[0], [100, 135]);
+  assert.equal(apart.get("r-x")!.branches, undefined);
+  assert.equal(apart.get("r-y")!.branches, undefined);
+  // the wires of one element are one line, whichever end of each names it
+  const one = routeCanvasWires(circuit, [
+    { ...toX, sourceName: "R[1]" },
+    { ...between("y", "r"), targetName: "R[1]" },
+  ]);
+  assert.deepEqual(one.get("r-x")!.points[0], [100, 130]);
+  assert.deepEqual(one.get("y-r")!.points.at(-1), [100, 130]);
+  assert.deepEqual(one.get("r-x")!.branches, [[200, 130]]);
+  assert.deepEqual(one.get("y-r")!.branches, [[200, 130]]);
+  // and a new name is a new route
+  const cache = routeCache();
+  cache.routes(circuit, [toX, toY], "one place");
+  cache.routes(circuit, [{ ...toX, sourceName: "R[1]" }, toY], "one place");
+  assert.equal(cache.passes, 2);
+});
+
+test("a signal wire has a direction; a net wire has none", () => {
+  assert.equal(noDirection("net-12"), true);
+  assert.equal(noDirection("net-12d"), true);
+  assert.equal(noDirection("signal"), false);
+  assert.equal(noDirection(undefined), false);
+});
+
+test("moving a wire's end anchors the other end", () => {
+  const w = { id: "w", source: "sine", sourceHandle: "y", target: "scope", targetHandle: "a" };
+  assert.deepEqual(reconnectAnchor(w, "target"), { nodeId: "sine", handleId: "y", type: "source" });
+  assert.deepEqual(reconnectAnchor(w, "source"), { nodeId: "scope", handleId: "a", type: "target" });
+  assert.deepEqual(reconnectAnchor({ ...w, sourceHandle: undefined }, "target"), {
+    nodeId: "sine",
+    handleId: null,
+    type: "source",
+  });
+});
+
+test("a branch starts at a signal's output; of a wire with no direction, at the nearer port", () => {
+  const points: [number, number][] = [
+    [0, 0],
+    [200, 0],
+  ];
+  const atOutput = { nodeId: "a", handleId: "out", type: "source" };
+  assert.deepEqual(branchAnchor(wire("a", "b"), points, [190, 0]), atOutput);
+  assert.deepEqual(branchAnchor(wire("a", "b", { kind: "net-12" }), points, [190, 0]), {
+    nodeId: "b",
+    handleId: "in",
+    type: "source",
+  });
+  assert.deepEqual(branchAnchor(wire("a", "b", { kind: "net-12" }), points, [40, 0]), atOutput);
+});
+
+test("a port that is a source and a target square in one place has no direction", () => {
+  const node = lookup({
+    a: {
+      at: [0, 0],
+      source: [{ id: "x", x: 96, y: 26, position: "right" }],
+      target: [{ id: "x", x: -4, y: 26, position: "left" }],
+    },
+    b: { at: [300, 0], ...both("p", -4, 26, "left") },
+  });
+  assert.equal(bothWays(node.get("b"), "p"), true);
+  assert.equal(bothWays(node.get("a"), "x"), false); // an input and an output of one name
+  assert.equal(bothWays(undefined, "p"), false);
+});
+
+// Opening a canvas of 200 blocks took minutes: every render, and every one of the 200 measures of a block's ports,
+// worked every route out again. What is counted is the routes worked out, never the time they took.
+test("routes are worked out again only when the wires or the geometry changed", () => {
+  const nodes = new Map() as never;
+  const route = () => new Map();
+  const cache = routeCache(route as never);
+  // the wires shown are a new array, with new wire objects, on every render
+  const wires = () => [wire("a", "b"), wire("b", "c")];
+  const first = cache.routes(nodes, wires(), "a@0,0");
+  for (let i = 0; i < 50; i++) assert.equal(cache.routes(nodes, wires(), "a@0,0"), first);
+  assert.equal(cache.passes, 1);
+  cache.routes(nodes, wires(), "a@10,0");
+  assert.equal(cache.passes, 2, "a part moved");
+  cache.routes(nodes, [wire("a", "b")], "a@10,0");
+  assert.equal(cache.passes, 3, "a wire gone");
+  cache.routes(nodes, [wire("a", "b", { bends: [[5, 5]] })], "a@10,0");
+  assert.equal(cache.passes, 4, "a wire bent");
+  cache.routes(nodes, [wire("a", "b", { bends: [[5, 5]], color: "red", look: "lit" })], "a@10,0");
+  assert.equal(cache.passes, 4, "a wire's look is no change of its route");
+});
+
+test("a row of moves on a big canvas: the first three at once, the others in one pass", () => {
+  let clock = 0;
+  const waiting: (() => void)[] = [];
+  const cache = routeCache(
+    (() => {
+      clock += 100; // a pass that takes long
+      return new Map();
+    }) as never,
+    (again) => waiting.push(again),
+    () => clock,
+  );
+  const nodes = new Map() as never;
+  const wires = [wire("a", "b")];
+  let asked = 0;
+  cache.routes(nodes, wires, "open", () => asked++);
+  clock += 1000;
+  for (const at of ["moved", "measured"]) cache.routes(nodes, wires, at, () => asked++);
+  const first = cache.routes(nodes, wires, "0", () => asked++);
+  assert.equal(cache.passes, 4, "after a still moment, three go at once: parts turned have their wires turned");
+  for (let i = 1; i <= 200; i++)
+    assert.equal(
+      cache.routes(nodes, wires, String(i), () => asked++),
+      first,
+    );
+  assert.equal(cache.passes, 4, "200 more changes in one task: no pass");
+  assert.equal(waiting.length, 1, "asked to look again once");
+  waiting[0]();
+  assert.equal(asked, 1);
+  assert.notEqual(
+    cache.routes(nodes, wires, "200", () => asked++),
+    first,
+  );
+  assert.equal(cache.passes, 5, "the changes of the task are one pass");
+  assert.equal(cache.routes(nodes, wires, "200"), cache.routes(nodes, wires, "200"));
+  assert.equal(cache.passes, 5);
+  cache.routes(nodes, wires, "201", () => asked++);
+  assert.equal(cache.passes, 5, "the row goes on: it waits");
+  waiting[1]();
+  cache.routes(nodes, wires, "201", () => asked++);
+  clock += 101;
+  cache.routes(nodes, wires, "202", () => asked++);
+  assert.equal(cache.passes, 7, "still for a moment: at once again");
+});
+
+test("a canvas of many wires waits in a row of moves however quick its passes are", () => {
+  const waiting: (() => void)[] = [];
+  const cache = routeCache(
+    (() => new Map()) as never,
+    (again) => waiting.push(again),
+    () => 0,
+  );
+  const many = Array.from({ length: 80 }, (_, i) => wire(`a${i}`, `b${i}`));
+  for (let i = 0; i <= 30; i++) cache.routes(new Map() as never, many, String(i));
+  assert.equal(cache.passes, 3);
+  assert.equal(waiting.length, 1);
+  // and a small one, however many changes, goes at once: a dragged part's wires follow it
+  const small = routeCache(
+    (() => new Map()) as never,
+    (again) => waiting.push(again),
+    () => 0,
+  );
+  for (let i = 0; i < 30; i++) small.routes(new Map() as never, [wire("a", "b")], String(i));
+  assert.equal(small.passes, 30);
+});
+
+test("a big canvas opened over another: nothing is routed until its parts are measured, then at once", () => {
+  const cache = routeCache(
+    (() => new Map()) as never,
+    () => {},
+    () => 0,
+  );
+  const block = (id: string, measured: boolean, hidden = false) => [
+    id,
+    { id, hidden, internals: { handleBounds: measured ? { source: [], target: [] } : undefined } },
+  ];
+  const nodes = (...blocks: unknown[][]) => new Map(blocks as [string, unknown][]) as never;
+  const flow = (name: string) => Array.from({ length: 80 }, (_, i) => wire(`${name}${i}`, `${name}${i + 1}`));
+  // a drag in the first canvas has used up what goes at once
+  for (let i = 0; i < 10; i++) cache.routes(nodes(block("a", true)), flow("a"), String(i));
+  assert.equal(cache.passes, 3);
+  cache.routes(nodes(block("b", false), block("c", true)), flow("b"), "opened");
+  assert.equal(cache.passes, 3, "a part is not measured yet, and not shown");
+  cache.routes(nodes(block("b", true), block("c", true)), flow("b"), "measured");
+  assert.equal(cache.passes, 4, "other wires: at once");
+  cache.routes(nodes(block("b", true), block("c", false, true)), flow("b"), "moved");
+  assert.equal(cache.passes, 5, "a hidden part is never measured: it holds nothing up");
+});
+
+test("a port measured again, a hair off, is not a change of the geometry", () => {
+  const a = "g0@220,0,64,78[yright@58.99988806406466,23.999969122805098 uleft@-3.000027931084054,23.999969122805098]";
+  const b = "g0@220,0,64,78[yright@59.00003746884686,24.000028674303113 uleft@-3.0000131713631983,24.000028674303113]";
+  assert.notEqual(a, b);
+  assert.equal(wholePixels(a), wholePixels(b));
+  assert.equal(wholePixels(a), "g0@220,0,64,78[yright@59,24 uleft@-3,24]");
+  assert.notEqual(wholePixels("g0@220,0,64,78[yright@59.6,24]"), wholePixels(b), "a port a pixel off is");
+});

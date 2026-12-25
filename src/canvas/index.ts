@@ -51,6 +51,9 @@ export * from "./bindings.ts";
 export { matrixLiteral, matrixOf, matrixPeek, PEEK_MAX, parseMatrix, parseMatrixCells } from "../values/matrix.ts";
 export { useWireBends } from "./wireBends.tsx";
 export { ConnectionLine } from "./ConnectionLine.tsx";
+export { CanvasWires, useCanvasWires, type CanvasWiresOptions } from "./CanvasWires.tsx";
+export { WireEdge } from "./WireEdge.tsx";
+export type { CanvasWire, WireEnds } from "./canvasWiresModel.ts";
 export {
   GROUP_KIND,
   previewDrawing,

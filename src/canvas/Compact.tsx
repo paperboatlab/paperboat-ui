@@ -160,7 +160,6 @@ export function CompactBlock({
   dropTake,
   onTake,
   connectors,
-  wires,
   live,
   art,
 }: {
@@ -181,8 +180,6 @@ export function CompactBlock({
   live?: unknown;
   /** The catalog's connector classes, for `view.icon.ports`. */
   connectors?: Connectors;
-  /** How many wires meet at each icon port (3 or more draw a junction dot). */
-  wires?: Record<string, number>;
   /** The app's own drawing of the icon, in place of `view.icon`'s token art; the icon still sizes the plate and places its ports. */
   art?: ReactNode;
 }) {
@@ -306,7 +303,7 @@ export function CompactBlock({
       >
         {before === after ? drawing : <div style={{ translate: `${(before - after) / 2}px` }}>{drawing}</div>}
         {hasIconPorts(icon) ? (
-          <IconPorts icon={icon!} size={size} params={params} connectors={connectors} wires={wires} />
+          <IconPorts icon={icon!} size={size} params={params} connectors={connectors} />
         ) : (
           <>
             {SIDES.map((side) => {
@@ -393,20 +390,18 @@ const SIDE_POSITION = {
  * An icon's connector ports (§4): a handle per port in the connector's shape and size, at `side`
  * and `at`. An acausal port has no direction, so it carries a source and a target handle in one
  * place and a wire starts or ends there either way. A port hidden by its `if` keeps an invisible
- * handle so its wires stay. 3 or more wires on a port draw a 4px junction dot.
+ * handle so its wires stay; no new wire starts or ends there.
  */
 function IconPorts({
   icon,
   size,
   params,
   connectors,
-  wires,
 }: {
   icon: IconDef;
   size: { w: number; h: number };
   params: Record<string, ParamValue>;
   connectors?: Connectors;
-  wires?: Record<string, number>;
 }) {
   return (
     <>
@@ -436,15 +431,13 @@ function IconPorts({
                 title={title}
                 className={look}
                 color={c?.color}
+                closed={hidden}
               />
             ))}
             {count !== undefined && !hidden && (
               <span className={`ip-count side-${port.side}`} style={along} aria-hidden="true">
                 {count}
               </span>
-            )}
-            {(wires?.[port.id] ?? 0) >= 3 && (
-              <i className="ip-junction" style={along} data-side={port.side} aria-hidden="true" />
             )}
           </Fragment>
         );

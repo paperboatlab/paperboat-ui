@@ -1,5 +1,6 @@
 import {
   manhattanLength,
+  portKey,
   rectOf,
   routeSearch,
   segmentHitsRect,
@@ -9,6 +10,7 @@ import {
   type Lanes,
   type PlacedSegment,
 } from "./routeSearch.ts";
+import { atDot, branchPoints, joinNets, type NetWire } from "./wireNets.ts";
 
 export { simplify };
 
@@ -21,6 +23,9 @@ export type RouteInput = {
   sourceHandle?: string | null;
   target: string;
   targetHandle?: string | null;
+  /** Which element or member an end stands for, where its port stands for several: only the same ones share a line. */
+  sourceName?: string;
+  targetName?: string;
   sx: number;
   sy: number;
   tx: number;
@@ -28,6 +33,10 @@ export type RouteInput = {
   sourcePosition?: Side;
   targetPosition?: Side;
   step?: boolean;
+  /** Its ports have no input and no output: the wires at one port run as one line, whichever end stands there. */
+  undirected?: boolean;
+  /** Saved corners between its two ports, from the source end: it runs along them (squareUp). */
+  bends?: readonly Point[];
 };
 
 export type Obstacle = {
@@ -46,7 +55,7 @@ export type WireRoute = {
   path: string;
   labelX: number;
   labelY: number;
-  /** Where wires from the same port branch off this one (branchPoints): a dot each, a square corner. */
+  /** Where three ends of its node's wires meet on it (branchPoints): a dot each, a square corner. */
   branches?: Point[];
 };
 
@@ -61,12 +70,43 @@ const lexLess = (a: readonly number[], b: readonly number[]) => {
 function byPort(wires: readonly RouteInput[], end: "source" | "target"): Map<string, RouteInput[]> {
   const groups = new Map<string, RouteInput[]>();
   for (const w of wires) {
-    const key = end === "source" ? `${w.source}:${w.sourceHandle ?? ""}` : `${w.target}:${w.targetHandle ?? ""}`;
+    const key = portKeys(w)[end === "source" ? 0 : 1];
     const list = groups.get(key) ?? [];
     list.push(w);
     groups.set(key, list);
   }
   return groups;
+}
+
+const portKeys = (w: RouteInput) =>
+  [portKey(w.source, w.sourceHandle, w.sourceName), portKey(w.target, w.targetHandle, w.targetName)] as const;
+
+/**
+ * The wires as the router takes them: of those without a direction, one that shares a port with another is turned so that
+ * it starts at the port with more of them, where the trunk and its dot are then made as at an output; `undirected` stays
+ * set only on these. `turned`: those whose route is to be read the other way round.
+ */
+function fromHubs(wires: readonly RouteInput[]): { wires: RouteInput[]; turned: Set<string> } {
+  const at = new Map<string, number>();
+  for (const w of wires) if (w.undirected) for (const k of portKeys(w)) at.set(k, (at.get(k) ?? 0) + 1);
+  const turned = new Set<string>();
+  const out = wires.map((w) => {
+    if (!w.undirected) return w;
+    const [from, to] = portKeys(w).map((k) => at.get(k)!);
+    if (from === 1 && to === 1) return { ...w, undirected: false };
+    if (to <= from) return w;
+    turned.add(w.id);
+    const { source, sourceHandle, sourceName, sx, sy, sourcePosition } = w;
+    const { target, targetHandle, targetName, tx, ty, targetPosition } = w;
+    return {
+      ...w,
+      ...{ source: target, sourceHandle: targetHandle, sourceName: targetName, sx: tx, sy: ty },
+      ...{ target: source, targetHandle: sourceHandle, targetName: sourceName, tx: sx, ty: sy },
+      sourcePosition: targetPosition ?? "left",
+      targetPosition: sourcePosition ?? "right",
+    };
+  });
+  return { wires: out, turned };
 }
 
 /** Spacing between the horizontal tracks used by back-wires. */
@@ -81,8 +121,8 @@ export function backWireExitDistance(lane: number): number {
 
 /**
  * Produce an SVG path string for a sequence of points with rounded corners.
- * Corners use quadratic beziers (Q) connecting tangent lines at radius `r`; a corner in `sharp`
- * (a branch point, where the wire leaves a trunk it shares) stays square.
+ * Corners use quadratic beziers (Q) connecting tangent lines at radius `r`; a corner at a dot of
+ * `sharp` (a branch point, where the wire leaves a trunk it shares) stays square.
  */
 export function roundedPolyline(
   points: readonly [number, number][],
@@ -100,9 +140,7 @@ export function roundedPolyline(
     const [nx, ny] = points[i + 1];
     const d1 = Math.hypot(cx - px, cy - py);
     const d2 = Math.hypot(nx - cx, ny - cy);
-    const ra = sharp.some((p) => Math.abs(p[0] - cx) < 0.5 && Math.abs(p[1] - cy) < 0.5)
-      ? 0
-      : Math.min(radius, d1 / 2, d2 / 2);
+    const ra = sharp.some((p) => atDot(p, [cx, cy])) ? 0 : Math.min(radius, d1 / 2, d2 / 2);
     if (ra < 0.5) {
       d += ` L ${cx},${cy}`;
     } else {
@@ -143,6 +181,7 @@ const STUB = 16;
 const CLEARANCE = 12;
 const LANE_PITCH = 12;
 const horizontal = (side: Side) => side === "left" || side === "right";
+const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 function blockingObstacles(
   points: readonly Point[],
@@ -199,8 +238,7 @@ export function scoreWireRoutes(
     clearanceHits += blockingObstacles(r.points, w.source, w.target, obstacles, 8).length;
     bends += Math.max(0, r.points.length - 2);
     length += manhattanLength(r.points);
-    const sKey = `${w.source}:${w.sourceHandle ?? ""}`;
-    const tKey = `${w.target}:${w.targetHandle ?? ""}`;
+    const [sKey, tKey] = portKeys(w);
     allSegs.push(...segmentsOf(r.points, r.id, sKey, tKey));
   }
 
@@ -338,19 +376,28 @@ export function middleOf(points: readonly Point[]): Point {
  *    and nested so shorter loops sit closer to blocks without overlapping; out of a port with
  *    forward wires they drop down its trunk.
  */
-export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
+export function routeWires(given: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
   const results = new Map<string, WireRoute>();
-  if (wires.length === 0) return results;
+  if (given.length === 0) return results;
+  const { wires, turned } = fromHubs(given);
 
+  // a wire with no direction that shares a port is no loop: it goes the short way
   const isBack = (w: RouteInput) =>
-    (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx < w.sx + 8;
+    !w.undirected &&
+    (w.sourcePosition ?? "right") === "right" &&
+    (w.targetPosition ?? "left") === "left" &&
+    w.tx < w.sx + 8;
 
   const backWires = wires.filter(isBack);
   const forwardWires = wires.filter((w) => !isBack(w));
 
   // --- Forward wires (signal and step): obstacle-aware, parallel-lane separated ---
   const baseChannelByWire = new Map<string, number>();
-  for (const list of byPort(forwardWires, "target").values()) {
+  // (wires without a direction that share a port run into it as one line, not beside each other)
+  for (const list of byPort(
+    forwardWires.filter((w) => !w.undirected),
+    "target",
+  ).values()) {
     list.sort((a, b) => a.sy - b.sy || byText(a.id, b.id));
     const count = list.length;
     list.forEach((w, lane) => {
@@ -369,28 +416,55 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
   // and branch off it, as in a block diagram. The channel sits halfway to the nearest reader, moved aside
   // when that runs through a block or along another wire; chosen when the first of them is routed.
   // A port's loops (back wires) drop down that channel too.
+  // Wires without a direction that start at one port have a trunk on any of its sides, for those that face it.
   const treeOf = new Map<string, RouteInput[]>();
-  for (const list of byPort(wires, "source").values()) {
+  const turnsOf = new Map<readonly RouteInput[], number[]>();
+  /** Does `w` leave its port towards a port that faces back, far enough for a channel between them? */
+  const facing = (w: RouteInput) => {
+    const side = w.sourcePosition ?? "right";
+    const [dx, dy] = DIR[side];
+    return (w.targetPosition ?? "left") === OPPOSITE[side] && (w.tx - w.sx) * dx + (w.ty - w.sy) * dy >= 2 * STUB;
+  };
+  for (const all of byPort(wires, "source").values()) {
+    const list = all.filter((w) => !w.undirected);
     const forward = list.filter((w) => !isBack(w));
-    const wide = (w: RouteInput) =>
-      (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx - w.sx >= 2 * STUB;
+    const wide = (w: RouteInput) => (w.sourcePosition ?? "right") === "right" && facing(w);
     if (list.length > 1 && forward.length && forward.every(wide)) for (const w of list) treeOf.set(w.id, forward);
+    const net = all.filter((w) => w.undirected && facing(w));
+    for (const side of new Set(net.map((w) => w.sourcePosition ?? "right"))) {
+      const tree = net.filter((w) => (w.sourcePosition ?? "right") === side);
+      // the ports of this one that face across the trunk (a top port beside it), each reached by one turn
+      const turns = all
+        .filter((w) => w.undirected && horizontal(w.targetPosition ?? "left") !== horizontal(side))
+        .map((w) => (horizontal(side) ? w.tx : w.ty));
+      if (tree.length + turns.length < 2) continue;
+      for (const w of tree) treeOf.set(w.id, tree);
+      turnsOf.set(tree, turns);
+    }
   }
   const treeChannel = new Map<readonly RouteInput[], number>();
+  /** Where the trunk of `list` turns: an x for a side port, a y for a top or bottom one. */
   const channelFor = (list: readonly RouteInput[]): number => {
     const known = treeChannel.get(list);
     if (known !== undefined) return known;
-    const sx = list[0].sx;
-    const lo = sx + STUB;
-    const hi = Math.min(...list.map((w) => w.tx)) - STUB;
-    const center = Math.max(lo, Math.min(hi, Math.round(Math.min(...list.map((w) => (w.sx + w.tx) / 2)))));
+    const side = list[0].sourcePosition ?? "right";
+    const k = horizontal(side) ? 0 : 1;
+    const ahead = DIR[side][k]; // everything below is measured from the port outwards
+    const s = [list[0].sx, list[0].sy][k] * ahead;
+    const ends = list.map((w) => [w.tx, w.ty][k] * ahead);
+    const lo = s + STUB;
+    const hi = Math.min(...ends) - STUB;
+    const half = Math.round(Math.min(...ends.map((t) => (s + t) / 2)));
+    // a turn that would run a few pixels beside the trunk takes it along, so the two are one line
+    const near = turnsOf.get(list)?.find((t) => Math.abs(t * ahead - half) <= 8);
+    const center = Math.max(lo, Math.min(hi, near === undefined ? half : near * ahead));
     let best = center;
     let bestCost: number[] | null = null;
     for (const delta of [0, -12, 12, -24, 24, -36, 36, -48, 48]) {
       const ch = Math.max(lo, Math.min(hi, center + delta));
       const cost = [0, 0, 0];
       for (const w of list) {
-        const met = search.meets(w, orthoPoints([w.sx, w.sy], "right", [w.tx, w.ty], "left", ch));
+        const met = search.meets(w, orthoPoints([w.sx, w.sy], side, [w.tx, w.ty], OPPOSITE[side], ch * ahead));
         cost[0] += met.through;
         cost[1] += met.close;
         cost[2] += met.over;
@@ -400,8 +474,8 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
         bestCost = cost;
       }
     }
-    treeChannel.set(list, best);
-    return best;
+    treeChannel.set(list, best * ahead);
+    return best * ahead;
   };
 
   const orderedForward = [...forwardWires].sort(
@@ -630,54 +704,28 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
     }
   }
 
-  return results;
-}
-
-/** Where `b` leaves `a`: both start at one port and run together up to here (null: they don't, or one ends). */
-function divergence(a: readonly Point[], b: readonly Point[]): Point | null {
-  if (a.length < 2 || b.length < 2 || a[0][0] !== b[0][0] || a[0][1] !== b[0][1]) return null;
-  let [i, j] = [0, 0];
-  let p: Point = a[0];
-  while (i + 1 < a.length && j + 1 < b.length) {
-    const [qa, qb] = [a[i + 1], b[j + 1]];
-    const da = [Math.sign(qa[0] - p[0]), Math.sign(qa[1] - p[1])];
-    const db = [Math.sign(qb[0] - p[0]), Math.sign(qb[1] - p[1])];
-    if (da[0] !== db[0] || da[1] !== db[1]) return p;
-    const [ra, rb] = [Math.abs(qa[0] - p[0]) + Math.abs(qa[1] - p[1]), Math.abs(qb[0] - p[0]) + Math.abs(qb[1] - p[1])];
-    const step = Math.min(ra, rb);
-    p = [p[0] + da[0] * step, p[1] + da[1] * step];
-    if (ra === step) i++;
-    if (rb === step) j++;
-  }
-  return null;
-}
-
-/**
- * The branch points of wires drawn out of one port: where one leaves a line it shared with another
- * (a block diagram's junction dot). Each wire gets the points on it, so it can draw the dot and keep
- * that corner square; a split right at the port has none.
- */
-export function branchPoints(
-  wires: readonly { id: string; from: string; points: readonly Point[] }[],
-): Map<string, Point[]> {
-  const out = new Map<string, Point[]>();
-  const add = (id: string, p: Point) => {
-    const list = out.get(id) ?? [];
-    if (!list.some((q) => q[0] === p[0] && q[1] === p[1])) list.push(p);
-    out.set(id, list);
+  // a turned wire is drawn from its own source again, and a bent one along its bends
+  const redraw = (r: WireRoute, points: Point[]) => {
+    const [labelX, labelY] = middleOf(points);
+    results.set(r.id, { ...r, points, path: roundedPolyline(points, 8), labelX, labelY });
   };
-  const groups = new Map<string, { id: string; points: Point[] }[]>();
-  for (const w of wires) groups.set(w.from, [...(groups.get(w.from) ?? []), { id: w.id, points: simplify(w.points) }]);
-  for (const list of groups.values()) {
-    const dots: Point[] = []; // one dot for branch points a few pixels apart
-    for (let i = 0; i < list.length; i++)
-      for (let j = i + 1; j < list.length; j++) {
-        const at = divergence(list[i].points, list[j].points);
-        if (!at || (at[0] === list[i].points[0][0] && at[1] === list[i].points[0][1])) continue;
-        const p = dots.find((q) => Math.abs(q[0] - at[0]) + Math.abs(q[1] - at[1]) < 6) ?? (dots.push(at), at);
-        add(list[i].id, p);
-        add(list[j].id, p);
-      }
+  for (const w of given) {
+    const r = results.get(w.id)!;
+    const points = turned.has(w.id) ? [...r.points].reverse() : r.points;
+    if (w.bends) redraw(r, squareUp(points[0], w.bends, points[points.length - 1]));
+    else if (turned.has(w.id)) results.set(w.id, { ...r, points, path: roundedPolyline(points, 8) });
   }
-  return out;
+
+  // one node, one tree, and its dots (wireNets.ts). An output and an input of one name are two ports; a port without a
+  // direction is one.
+  const nodes = (): NetWire[] =>
+    given.map((w) => {
+      const [from, to] = portKeys(w);
+      return { id: w.id, ports: w.undirected ? [from, to] : [`${from}>`, `${to}<`], points: results.get(w.id)!.points };
+    });
+  const fixed = new Set(given.filter((w) => w.bends).map((w) => w.id));
+  for (const [id, points] of joinNets(nodes().map((w) => ({ ...w, fixed: fixed.has(w.id) }))))
+    redraw(results.get(id)!, points);
+  for (const [id, branches] of branchPoints(nodes())) results.set(id, { ...results.get(id)!, branches });
+  return results;
 }
