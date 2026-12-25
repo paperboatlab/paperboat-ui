@@ -4,6 +4,7 @@
 //
 // A card is named by its id, which the layout calls `block` (Simplicial's monitor block, whose flow files already
 // hold layouts in this shape); what exists is the app's (`cards`), where it sits is the layout's.
+import { DEFAULT_COLUMNS, MAX_COLUMNS } from "./boardFile.js";
 
 export type Size = "compact" | "normal" | "large" | "xlarge";
 
@@ -17,11 +18,10 @@ export function sizeOfSpan(w: number, h: number): Size {
 /** What the size picker shows. */
 export const SIZE_LABEL: Record<Size, string> = { compact: "S", normal: "M", large: "L", xlarge: "XL" };
 
-/** Columns of the grid when a layout does not say. */
-export const DEFAULT_COLUMNS = 6;
-/** The most columns a grid has, and the lowest row a saved place may name: a file can hold any number, and a grid
- *  drawn from a huge one (or searched for a free spot) would never end. */
-export const MAX_COLUMNS = 24;
+/** The columns of a grid whose layout doesn't say, and the most it has. */
+export { DEFAULT_COLUMNS, MAX_COLUMNS };
+/** The lowest row a saved place may name: a file can hold any number, and a grid drawn from a huge one (or searched for
+ *  a free spot) would never end; MAX_COLUMNS is there for the same. */
 export const MAX_ROW = 200;
 
 /** The columns a layout asks for, as a grid has them: a whole number from 1 to MAX_COLUMNS. What isn't a count (no
