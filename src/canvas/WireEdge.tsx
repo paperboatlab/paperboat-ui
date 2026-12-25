@@ -3,12 +3,13 @@
 // with its remove key and its movable segments. Wires out of one port run as one line and part at a dot; Ctrl-drag or
 // right-drag on a wire pulls a new branch out of it. It is React Flow's edge type under CanvasWires (useCanvasWires).
 
-import { BaseEdge, EdgeLabelRenderer, Position, useReactFlow, type EdgeProps } from "@xyflow/react";
+import { BaseEdge, EdgeLabelRenderer, Position, useReactFlow, useStoreApi, type EdgeProps } from "@xyflow/react";
 import { useContext, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { RemoveKey } from "../controls/Key.tsx";
 import { CanvasWiresContext } from "./canvasWiresContext.ts";
 import { branchAnchor } from "./canvasWiresModel.ts";
 import { useWireBends } from "./wireBends.tsx";
+import { closedPorts } from "./wireSnap.tsx";
 import {
   middleOf,
   nearestOnRoute,
@@ -25,6 +26,7 @@ const sideOf = (p: Position): Side =>
 
 export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
   const { screenToFlowPosition } = useReactFlow();
+  const store = useStoreApi();
   const canvas = useContext(CanvasWiresContext)!;
   const wire = canvas.wires.get(id);
   const route = canvas.routes.get(id);
@@ -52,7 +54,9 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
       off();
       const at = screenToFlowPosition(down);
       const on = nearestOnRoute(points, [at.x, at.y]);
-      canvas.branch(id, branchAnchor(wire, points, on), on);
+      const closed = closedPorts(store.getState().domNode);
+      const from = branchAnchor(wire, points, on, (n, h) => closed(n, h, "source") || closed(n, h, "target"));
+      if (from) canvas.branch(id, from, on);
     };
     const off = () => {
       window.removeEventListener("pointermove", move);
