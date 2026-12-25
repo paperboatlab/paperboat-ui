@@ -357,3 +357,24 @@ test("a setting behind a switch is there only while it is on", () => {
   assert.equal(has({ integral_action: false, C: "1 0" }), "A integral_action"); // its value stays in the params
   assert.equal(def.params.length, 3, "the block's own definition keeps them all");
 });
+
+test("a setting behind a choice is there at every option but the first", () => {
+  const def: BlockDef = {
+    type: "transfer_fn",
+    label: "Transfer function",
+    kind: "function",
+    inputs: [],
+    outputs: [],
+    params: [
+      { id: "domain", type: "enum", default: "s", options: ["s", "z"] },
+      { id: "sample_time", type: "number", default: 0, if: "domain" },
+    ],
+  };
+  const has = (params: Parameters<typeof inForm>[1]) =>
+    inForm(def, params)
+      .params.map((p) => p.id)
+      .join(" ");
+  assert.equal(has({}), "domain");
+  assert.equal(has({ domain: "s" }), "domain");
+  assert.equal(has({ domain: "z" }), "domain sample_time");
+});
