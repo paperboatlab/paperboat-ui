@@ -154,6 +154,10 @@
       "types": "./src/stage/index.ts",
       "default": "./src/stage/index.ts"
     },
+    "./stage/beside": {
+      "types": "./src/stage/mesh/beside.ts",
+      "default": "./src/stage/mesh/beside.ts"
+    },
     "./stage/build": {
       "types": "./src/stage/build.d.ts",
       "default": "./src/stage/build.js"

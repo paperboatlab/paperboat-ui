@@ -3,6 +3,7 @@
 // empty, too large or made to do harm. The worker round it is tested in Chromium (meshFilesBrowser.test.ts).
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { besideMesh } from "../../src/stage/mesh/beside.ts";
 import { besideName } from "../../src/stage/mesh/names.ts";
 import { type Ask, type ReadMesh, readMesh } from "../../src/stage/mesh/readMesh.ts";
 import { MeshError, meshKind } from "../../src/stage/mesh/types.ts";
@@ -180,6 +181,39 @@ test("what a mesh file names is asked for by a name in the app's own folder, or 
     globalThis.fetch = real;
   }
   assert.deepEqual(loaded, []);
+});
+
+test("besideMesh: the files the reader asks for, by the same names", async () => {
+  const kinds = ["arm.stl", "arm.ply", "arm.obj", "arm.glb", "arm.gltf"];
+  const beside = (name: string, all: Record<string, Uint8Array>) => besideMesh(name, (n) => all[n] ?? null);
+  for (const name of kinds) {
+    const asked: string[] = [];
+    await readMesh(name, files[name]!, app(asked));
+    assert.deepEqual(beside(name, files).sort(), asked.sort(), name);
+    if (/\.gl/.test(name)) assert.deepEqual(beside(name, { [name]: files[name]!.slice(0, 60) }), [], "cut off");
+    assert.deepEqual(beside(name, {}), [], `${name}, gone`);
+  }
+  assert.deepEqual(beside("arm.obj", files), ["arm.mtl", "wood.png"]);
+  assert.deepEqual(beside("arm.gltf", files).sort(), ["arm.bin", "wood.png"]);
+
+  // a folder, an option before a picture's name, a name with spaces and one that is asked for by nobody
+  const parts = {
+    "robot/arm.obj": text("  mtllib looks/my arm.mtl\nmtllib gone.mtl\nmtllib ../../etc/passwd\n"),
+    "robot/looks/my arm.mtl": text("newmtl a\nMap_Kd -s 2 2 1 -bm 1 ../oak wood.png\nmap_Bump bumps.png\n"),
+    "robot/arm.gltf": text(
+      JSON.stringify({
+        buffers: [{ uri: "my%20arm.bin" }, { uri: "data:application/octet-stream;base64,AAAA" }],
+        images: [{ uri: "bumps.png" }, { uri: "https://example.org/x.png" }, { uri: "a.webp" }, { uri: "a.png" }],
+        textures: [{ source: 0 }, { source: 1 }, { source: 3, extensions: { EXT_texture_webp: { source: 2 } } }],
+        materials: [
+          { normalTexture: { index: 0 }, pbrMetallicRoughness: { baseColorTexture: { index: 1 } } },
+          { pbrMetallicRoughness: { baseColorTexture: { index: 2 } } },
+        ],
+      }),
+    ),
+  };
+  assert.deepEqual(beside("robot/arm.obj", parts), ["robot/looks/my arm.mtl", "robot/oak wood.png", "robot/gone.mtl"]);
+  assert.deepEqual(beside("robot/arm.gltf", parts), ["robot/my arm.bin", "robot/a.png", "robot/a.webp"]);
 });
 
 test("a broken, cut off or empty file, or one of another kind: a sentence, whatever the damage", async () => {

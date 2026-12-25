@@ -20,3 +20,12 @@ export function besideName(of: string, beside: string): string | null {
   }
   return path.length > root ? path.join("/") : null;
 }
+
+/** The name in a glTF's address: it writes "my%20arm.bin". */
+export function unescaped(uri: string): string {
+  try {
+    return decodeURIComponent(uri);
+  } catch {
+    return uri;
+  }
+}
