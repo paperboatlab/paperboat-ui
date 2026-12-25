@@ -41,6 +41,19 @@ export const helpCommand = (open: () => void): Command =>
 export const F1_DOES = "On a panel or dialog: its page in the Interface reference. Elsewhere: Help";
 
 export const SHORTCUTS = "help:shortcuts";
+/** docsHelp's one entry when no guide loaded. */
+export const DOCS_OFFLINE = "doc:offline";
+
+/** The entry Help opens: the one open before while it is listed, else the one the query names, else the first. The entry
+ *  that says the guides didn't load isn't opened while the app has topics of its own. */
+export function openTopic(list: HelpItem[], query: string, before: string | null): string | null {
+  const own = list.some((i) => i.id !== DOCS_OFFLINE && i.id !== SHORTCUTS);
+  const from = own ? list.filter((i) => i.id !== DOCS_OFFLINE) : list;
+  if (from.some((i) => i.id === before)) return before;
+  const q = query.trim();
+  const named = from.find((i) => i.title === q) ?? from.find((i) => i.title.toLowerCase() === q.toLowerCase());
+  return (named ?? from[0])?.id ?? null;
+}
 
 /** The words of a query, lower-cased; an item matches when every word is in its title or summary. */
 export function matches(item: HelpItem, query: string): boolean {

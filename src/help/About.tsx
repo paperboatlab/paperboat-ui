@@ -124,7 +124,7 @@ export function About({
           GPL-3.0-only
         </a>{" "}
         ·{" "}
-        <a href="https://paperboatlab.github.io" target="_blank" rel="noreferrer">
+        <a href="https://paperboatlab.org" target="_blank" rel="noreferrer">
           docs
         </a>{" "}
         ·{" "}
