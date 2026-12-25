@@ -206,9 +206,9 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 }
 .help-kind { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); text-transform: lowercase; }
 .help-empty { color: var(--text-muted); font: var(--size-xs) var(--font-sans); cursor: default; }
-.help-page { min-width: 0; overflow: auto; padding: 16px 20px; font: var(--size-sm) / 1.55 var(--font-sans); color: var(--text); }
+.help-page { min-width: 0; overflow: auto; padding: 16px 20px; font: var(--size-sm) / 1.55 var(--font-sans); color: var(--text); overflow-wrap: break-word; }
 .help-page > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
-.help-page h2 { margin: 0; font: 600 18px var(--font-display); }
+.help-page h2 { min-width: 0; margin: 0; font: 600 18px var(--font-display); }
 .help-page p, .help-page ul { margin: 0 0 12px; }
 .help-page > h3 { margin: 16px 0 8px; }
 .help-page code { font: 0.92em var(--font-mono); padding: 0 3px; background: var(--surface-sunken); border-radius: 3px; }
