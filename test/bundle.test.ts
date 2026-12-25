@@ -43,3 +43,34 @@ test("KaTeX is not in an app's start: it loads with the first math", async () =>
     "KaTeX is a chunk loaded later",
   );
 });
+
+// Mesh files are read by mesh-worker.js, a bundle of its own: a page with a 3D view carries only what draws them. An
+// import() of the loaders would not do: they use more of three.js, which the page would share from its start.
+test("a page with the 3D stage carries none of the mesh loaders, and little to draw their files", async () => {
+  const { metafile } = await build({
+    stdin: {
+      contents: 'import { SceneView, meshFiles } from "./src/stage/index.ts"; console.log(SceneView, meshFiles);',
+      resolveDir: process.cwd(),
+      loader: "ts",
+    },
+    bundle: true,
+    splitting: true,
+    format: "esm",
+    outdir: "out",
+    write: false,
+    metafile: true,
+    minify: true,
+    jsx: "automatic",
+    external: ["react", "react-dom"],
+    logLevel: "silent",
+  });
+  const inputs = Object.values(metafile.outputs).flatMap((o) => Object.entries(o.inputs));
+  const loaders = /three\/examples\/jsm\/loaders|mesh\/(readMesh|check|worker)/;
+  assert.deepEqual(
+    inputs.map(([f]) => f).filter((f) => loaders.test(f)),
+    [],
+  );
+  const ours = inputs.filter(([f]) => /src\/stage\/(mesh\/|scene\/fileMeshes)/.test(f));
+  const bytes = ours.reduce((sum, [, i]) => sum + i.bytesInOutput, 0);
+  assert.ok(ours.length > 2 && bytes < 9000, `${bytes} bytes`);
+});
