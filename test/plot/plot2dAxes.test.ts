@@ -79,7 +79,7 @@ test("the axes: x below, y on its side, y2 on the other with no grid; the figure
 
 test("a scale's range: the user's view, else the figure's limits, else the data with the layers", () => {
   const view = home();
-  const bounds = { primary: { x: [0, 20] as [number, number], y: null }, secondary: { y: null } };
+  const bounds = { current: { primary: { x: [0, 20] as [number, number], y: null }, secondary: { y: null } } };
   const scales = plotScales({ ylim: [-1, 1] }, view, bounds, true, true);
   const range = (k: string) => scales[k].range as (u: uPlot, min: number, max: number) => [number, number];
   assert.deepEqual(range("x")(u, 5, 10), [0, 20], "the layer's extent widens the data's");

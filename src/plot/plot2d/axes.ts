@@ -182,11 +182,12 @@ export function plotAxes(
 /** A layer's own extent on an axis, from layersBounds. */
 type LayerLim = [number, number] | null;
 
-/** The x, y and (with a second axis) y2 scales; `hasData` is whether any curve has points. */
+/** The x, y and (with a second axis) y2 scales; `hasData` is whether any curve has points. The layers' extent is read
+ * each time a range is taken: new layers move the axes of a plot that is at Home. */
 export function plotScales(
   axes: PlotAxes | undefined,
   view: { current: ViewLimitsRef },
-  layerBounds: { primary: { x: LayerLim; y: LayerLim }; secondary: { y: LayerLim } },
+  layerBounds: { current: { primary: { x: LayerLim; y: LayerLim }; secondary: { y: LayerLim } } },
   hasY2: boolean,
   hasData: boolean,
 ): uPlot.Scales {
@@ -197,10 +198,11 @@ export function plotScales(
     (
       override: () => [number, number] | null,
       fixed: [number, number] | undefined,
-      layerLim: LayerLim,
+      layers: () => LayerLim,
       log: boolean,
     ): uPlot.Range.Function =>
     (u, min, max) => {
+      const layerLim = layers();
       const ov = override();
       if (ov && Number.isFinite(ov[0]) && Number.isFinite(ov[1])) return ov;
       if (fixed && fixed.length === 2 && Number.isFinite(fixed[0]) && Number.isFinite(fixed[1])) return fixed;
@@ -221,7 +223,12 @@ export function plotScales(
       dir: axes?.xreversed ? -1 : 1,
       ...(xLog ? { distr: 3, log: 10 } : {}),
       range: withRoom(
-        resolveScaleRange(() => view.current.x, axes?.xlim, layerBounds.primary.x, xLog),
+        resolveScaleRange(
+          () => view.current.x,
+          axes?.xlim,
+          () => layerBounds.current.primary.x,
+          xLog,
+        ),
         xLog,
         LEAST_X,
       ),
@@ -231,7 +238,12 @@ export function plotScales(
       dir: axes?.yreversed ? -1 : 1,
       ...(yLog ? { distr: 3, log: 10 } : {}),
       range: withRoom(
-        resolveScaleRange(() => view.current.y, axes?.ylim, layerBounds.primary.y, yLog),
+        resolveScaleRange(
+          () => view.current.y,
+          axes?.ylim,
+          () => layerBounds.current.primary.y,
+          yLog,
+        ),
         yLog,
       ),
     },
@@ -242,7 +254,12 @@ export function plotScales(
       dir: axes?.y2reversed ? -1 : 1,
       ...(y2Log ? { distr: 3, log: 10 } : {}),
       range: withRoom(
-        resolveScaleRange(() => view.current.y2, axes?.y2lim, layerBounds.secondary.y, y2Log),
+        resolveScaleRange(
+          () => view.current.y2,
+          axes?.y2lim,
+          () => layerBounds.current.secondary.y,
+          y2Log,
+        ),
         y2Log,
       ),
     };
