@@ -44,11 +44,15 @@ test("an Image draws its picture to fit the screen, named, and says it is an ima
   const shown: string = html(h(ImageInstrument, { name: "view-raw", src: JPEG }));
   assert.match(shown, /^<figure class="instrument image">/);
   assert.match(shown, new RegExp(`<img src="${JPEG.replace(/[+/]/g, "\\$&")}" alt="view-raw" draggable="false"/>`));
-  assert.match(shown, /<figcaption><b>view-raw<\/b><span class="detail">image<\/span><\/figcaption>/);
+  assert.match(
+    shown,
+    /<figcaption [^>]*><b>view-raw<\/b><span class="detail"><span>image<\/span><\/span><\/figcaption>/,
+  );
+  assert.match(shown, /<figcaption title="view-raw · image">/, "whole on hover, where the card is too narrow for it");
   assert.doesNotMatch(shown, /base64,[^"]*<\/output>/, "the data URL is never text on the screen");
   assert.match(
     html(h(ImageInstrument, { name: "v", detail: "close-1.image", src: JPEG })),
-    /<span class="detail">close-1.image<\/span>/,
+    /<span class="detail"><span>close-1.image<\/span><\/span>/,
   );
 });
 

@@ -11,13 +11,24 @@
   flex: none; position: relative; display: flex; align-items: center; gap: 8px; height: 18px;
   font: var(--size-2xs) var(--font-sans); color: var(--text-muted); white-space: nowrap;
 }
-.instrument > figcaption > b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
-.instrument > figcaption > .detail { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* On a narrow card what it reads gives way first, and goes where a few letters of it are all that fits; then the name. */
+.instrument > figcaption > b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.instrument > figcaption > .detail { flex: 1 1 0; min-width: 0; margin-left: -8px; container-type: inline-size; }  /* its gap goes with it */
+.instrument > figcaption > .detail > span { display: block; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: calc(8px + 3ch)) { .instrument > figcaption > .detail > span { visibility: hidden; } }
 .instrument > figcaption > output {
-  margin-left: auto; font-family: var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums;
+  flex: none; max-width: 50%; margin-left: auto; font-family: var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums;
   overflow: hidden; text-overflow: ellipsis;
 }
-.instrument.idle > .screen { background: transparent; border: 1px dashed var(--line-strong); color: var(--text-muted); }
+/* a Display's value is on its screen, and here only its size: the name comes before that too */
+.instrument.display > figcaption > b { flex: none; max-width: 100%; }
+.instrument.display > figcaption > output { flex: 0 1 auto; }
+/* Idle there is no black screen: what is drawn on it has the page's ink, a toolkit's face too. */
+.instrument.idle > .screen {
+  --surface-screen: var(--surface-panel); --screen-line: var(--line-strong);
+  --text-on-screen: var(--text); --text-on-screen-muted: var(--text-muted);
+  background: transparent; border: 1px dashed var(--line-strong); color: var(--text-muted);
+}
 .instrument.idle > figcaption > output { color: var(--text-muted); }
 /* idle, why it is empty: a muted line at the frame's foot, in its middle when nothing else is drawn */
 .instrument-hint {
