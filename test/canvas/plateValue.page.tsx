@@ -81,6 +81,9 @@ function Settings() {
       <div className="block-params" id="text">
         <ParamRow def={def("text")} value={text} onChange={setText} lines />
       </div>
+      <div className="block-params" id="read-only">
+        <ParamRow def={def("text")} value={text} onChange={setText} lines readOnly />
+      </div>
     </div>
   );
 }

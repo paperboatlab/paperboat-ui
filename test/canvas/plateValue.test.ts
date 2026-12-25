@@ -175,6 +175,15 @@ test("in a browser every value stays in its plate, clear of the port, and its se
     await chrome.click(...(await at("#text textarea")));
     for (const k of " pendulum angular velocity filtered") await chrome.key(k);
     assert.ok((await chrome.ev<number>(height)) > one * 1.7, "two lines");
+
+    // read-only it shows the same text, and typing changes nothing
+    const fixed = `document.querySelector("#read-only textarea")`;
+    const text = await chrome.ev<string>(`${fixed}.value`);
+    assert.match(text, /angular/);
+    await chrome.click(...(await at("#read-only textarea")));
+    await chrome.key("x");
+    assert.equal(await chrome.ev(`${fixed}.value`), text);
+    assert.equal(await chrome.ev(`${fixed}.matches(".read-only")`), true);
   } finally {
     await chrome.close();
   }

@@ -450,9 +450,11 @@ test("the shared fields take readOnly: the value shows, nothing changes it", () 
   const row = read("canvas/ParamRow.tsx");
   assert.equal(
     row.match(/readOnly=\{readOnly\}/g)?.length,
-    6,
-    "every kind of param: formula, variable, number, switch, enum, text",
+    7,
+    "every kind of param: formula, variable, number, switch, enum, text, text of several lines",
   );
+  const lines = row.slice(row.indexOf("<textarea"), row.indexOf("/>", row.indexOf("<textarea")));
+  assert.match(lines, /param-well text lines[^`]*\$\{readOnly \? " read-only" : ""\}/, "and it is out of its well too");
   assert.equal(
     row.match(/<Select\s/g)?.length,
     2,
