@@ -141,7 +141,7 @@
   border-color: var(--ip-color, var(--line-ink));
   box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 3.5px var(--ip-color, var(--line-ink));
 }
-.react-flow__handle.ip-diamond { border-color: var(--ip-color, var(--line-ink)); rotate: 45deg; }
+.react-flow__handle.ip-diamond { border-color: var(--ip-color, var(--line-ink)); border-style: none; background-clip: text !important; }  /* drawn in its ::before, below */
 .react-flow__handle.ip-triangle { background: var(--ip-color, var(--line-ink)); border: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .react-flow__handle.ip-hidden { opacity: 0; pointer-events: none; }
 .ip-count {
@@ -290,6 +290,15 @@
 .block.kind-probe .port .react-flow__handle::before, .compact-block.kind-probe .plate > .react-flow__handle::before, .react-flow__handle.ip::before {
   content: none;
 }  /* acausal connectors have no direction */
+/* A diamond is a turned square drawn inside the port, in the port's own colours and in the place of the chevron. The
+   port itself isn't turned: React Flow puts it on the plate's edge with a transform and measures it for the wires, and
+   a turned one is put, and measured, a few px beside its place. */
+.react-flow__handle.ip.ip-diamond::before {
+  content: ""; position: absolute; inset: 0; margin: 0; width: auto; height: auto; box-sizing: border-box; rotate: 45deg;
+  border: 1.5px solid; border-color: inherit; background: inherit; background-clip: border-box; clip-path: none;
+}
+.react-flow__handle.ip-diamond.wire-target { box-shadow: none; }
+.react-flow__handle.ip-diamond.wire-target::before { box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 3px var(--line-ink); }
 /* params: label left, value right in a 72×20 well; a bound one is its variable's chip */
 .block-params {
   border-top: 1px solid var(--line); padding: 6px 8px 8px 10px; display: grid; grid-template-columns: auto 1fr;
