@@ -130,6 +130,25 @@ test("a wire between two physical ports that have more wires has its dots at bot
   assert.ok(routes.get("d-b")!.branches!.length > 0);
 });
 
+test("a port beside the trunk, facing across it, is reached from the trunk itself, not from a line 1 px off", () => {
+  // the top port's centre is at x = 201, the trunk halfway from r's port (100) to c's (300) would be at 200
+  const circuit = lookup({
+    r: { at: [0, 100], ...both("n", 96, 26, "right") },
+    c: { at: [300, 200], ...both("p", -4, 26, "left") },
+    g: { at: [151, 330], ...both("p", 46, -4, "top") },
+  });
+  const net = (s: string, sh: string, t: string, th: string) => ({
+    ...wire(s, t, { kind: "net-12" }),
+    sourceHandle: sh,
+    targetHandle: th,
+  });
+  const routes = routeCanvasWires(circuit, [net("r", "n", "c", "p"), net("g", "p", "r", "n")]);
+  const turn = (id: string) => routes.get(id)!.points.find(([x, y]) => x !== 100 && y === 130)![0];
+  assert.equal(turn("g-r"), turn("r-c"));
+  // and where the side port's wire leaves that line, a dot
+  assert.deepEqual(routes.get("r-c")!.branches, [[201, 230]]);
+});
+
 test("a signal wire has a direction; a net wire has none", () => {
   assert.equal(noDirection("net-12"), true);
   assert.equal(noDirection("net-12d"), true);
