@@ -1,6 +1,7 @@
 // Escape in a floating card's number or matrix field leaves the param as it was (paramEscape.page.tsx): the card closes
 // on the key before the field hears it, and sets what was typed as it goes. Enter and a press outside still take the
-// edit. In a browser; skipped where no Chromium is installed.
+// edit, and a field only entered and left writes nothing, not even the param's default. In a browser; skipped where no
+// Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -19,6 +20,10 @@ test("Escape in a floating card's field sets nothing; Enter and a press outside 
       await sleep(100);
     };
     const closed = () => c.until(`!document.querySelector(".block-float")`);
+    const outside = async () => {
+      for (const type of ["mousePressed", "mouseReleased"])
+        await c.send("Input.dispatchMouseEvent", { type, x: 760, y: 540, button: "left", clickCount: 1 });
+    };
     /** Into a field of the card, its text replaced by `text` when one is given. */
     const into = async (label: string, text?: string) => {
       await c.ev(
@@ -65,10 +70,20 @@ test("Escape in a floating card's field sets nothing; Enter and a press outside 
     await press("Enter");
     assert.deepEqual(await sets(), [["k", 7]], "Enter sets");
     await into("k", "9");
-    await c.send("Input.dispatchMouseEvent", { type: "mousePressed", x: 760, y: 540, button: "left", clickCount: 1 });
-    await c.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 760, y: 540, button: "left", clickCount: 1 });
+    await outside();
     assert.ok(await closed(), "a press outside closes the card");
     assert.deepEqual(await sets(), [["k", 9]], "and sets");
+
+    // the matrix has no value yet: entered and left by Enter, by another field, by a press outside
+    await open();
+    await into("m");
+    await press("Enter");
+    await into("m");
+    await into("k");
+    await into("m");
+    await outside();
+    assert.ok(await closed());
+    assert.deepEqual(await sets(), [], "a field only entered writes nothing");
   } finally {
     await c.close();
   }

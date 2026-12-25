@@ -116,7 +116,11 @@ export function ParamField({
         value={shown}
         style={{ width: `${Math.min(24, Math.max(8, shown.length + 2))}ch` }}
         title={isRef(value) ? ("var" in value ? `Bound to ${value.var}` : `ƒ ${value.expr}`) : undefined}
-        onFocus={(e) => (edit(e.currentTarget.value, e.currentTarget.selectionStart ?? 0), setHidden(true))} // the list waits for typing
+        onFocus={(e) => {
+          edit(e.currentTarget.value, e.currentTarget.selectionStart ?? 0);
+          setHidden(true); // the list waits for typing
+          pending.current = null; // and so does the edit: a field only entered and left sets nothing
+        }}
         onChange={(e) => !readOnly && edit(e.target.value, e.target.selectionStart ?? e.target.value.length)}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
         onBlur={() => {
