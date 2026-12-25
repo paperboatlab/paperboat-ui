@@ -169,7 +169,7 @@ export function HelpWindow({
               {item.summary && <small>{item.summary}</small>}
             </li>
           ))}
-          {items.length === 0 && <li className="help-empty">Nothing matches “{query}”.</li>}
+          {items.length === 0 && query.trim() !== "" && <li className="help-empty">Nothing matches “{query}”.</li>}
         </ul>
         <article className="help-page" aria-live="polite" aria-busy={loading}>
           {page ? (

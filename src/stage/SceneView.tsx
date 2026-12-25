@@ -5,14 +5,16 @@ import { viewCube } from "./viewCube.ts";
 import { viewAxes } from "./viewAxes.ts";
 import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
 import { usePanelShown } from "../layout/panelShown.ts";
+import type { MeshFiles } from "./mesh/meshFiles.ts";
 import { applyEntity, createObject, dispose, lookOf } from "./scene/entities.ts";
+import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
 import { entityAt, listenForClicks, pickDotMesh, pickDotScale, plotPointAt } from "./scene/picking.ts";
 import { buildPlotObject, disposePlotObject, makeDiscTexture } from "./scene/plotLayers.ts";
-import type { SceneCameraState, SceneLabel, ScenePlotLayer, ScenePlotPick, World } from "./scene/types.ts";
+import type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick, World } from "./scene/types.ts";
 
-export type { SceneCameraState, SceneLabel, ScenePlotLayer, ScenePlotPick } from "./scene/types.ts";
+export type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick } from "./scene/types.ts";
 
 /**
  * Renders the station's scene entities. Knows shapes, not domains. The camera is fixed
@@ -20,7 +22,7 @@ export type { SceneCameraState, SceneLabel, ScenePlotLayer, ScenePlotPick } from
  * rebuild in place (a theme switch, a new background) keeps the camera where the user left it.
  *
  * Its parts are in `scene/`: `types.ts` (the types its props take and give), `entities.ts` (an entity as a three.js
- * object), `plotLayers.ts` and `labels.ts` (plot layers and text labels), `camera.ts` (the camera and its controls, what
+ * object), `fileMeshes.ts` (the mesh files entities name), `plotLayers.ts` and `labels.ts` (plot layers and text labels), `camera.ts` (the camera and its controls, what
  * they report, and how they are kept across a rebuild) and `picking.ts` (what a click picks, and the pick dot). This
  * file builds the scene and fills it, in one effect a part, and holds what the parts share.
  *
@@ -30,6 +32,8 @@ export type { SceneCameraState, SceneLabel, ScenePlotLayer, ScenePlotPick } from
  */
 export function SceneView({
   entities,
+  meshes,
+  onMeshes,
   view,
   grid,
   projection = "persp",
@@ -37,6 +41,7 @@ export function SceneView({
   axes = false,
   cube: cubeMode = "normal",
   floorGrid: showFloorGrid = true,
+  wheel = "zoom",
   background,
   labels,
   plots,
@@ -47,6 +52,10 @@ export function SceneView({
   selected,
 }: {
   entities: Record<string, Entity>;
+  /** Where the files of its meshes come from (an entity of shape "mesh" with a `src`): the app's `meshFiles`. */
+  meshes?: MeshFiles;
+  /** How each of those files stands, told when that or the entities that name it change. */
+  onMeshes?: (meshes: SceneMesh[]) => void;
   view: View;
   grid: boolean;
   projection?: "persp" | "iso";
@@ -58,6 +67,8 @@ export function SceneView({
   cube?: "normal" | "compact";
   /** Show the Station floor GridHelper in 3D mode (defaults to true). */
   floorGrid?: boolean;
+  /** What the wheel does over the view: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. */
+  wheel?: "zoom" | "ctrl";
   /** Override the theme's scene background, e.g. white paper for a chart. */
   background?: string;
   labels?: readonly SceneLabel[];
@@ -85,6 +96,11 @@ export function SceneView({
   onPlotPickRef.current = onPlotPick;
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+  const onMeshesRef = useRef(onMeshes);
+  onMeshesRef.current = onMeshes;
+  const told = useRef("[]"); // the mesh files as the app last heard of them
+  const wheelRef = useRef(wheel);
+  wheelRef.current = wheel;
   const outlines = useRef(new Map<string, THREE.BoxHelper>());
   // The floor grid (3D only) shows or hides without rebuilding the view.
   const floorGrid = useRef<THREE.GridHelper | null>(null);
@@ -122,6 +138,11 @@ export function SceneView({
     renderer.domElement.addEventListener("webglcontextlost", lost);
     renderer.domElement.addEventListener("webglcontextrestored", restored);
     el.appendChild(renderer.domElement);
+    // Kept from the orbit controls, which would hold the page: then it scrolls.
+    const scrolls = (e: WheelEvent) => {
+      if (wheelRef.current === "ctrl" && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation();
+    };
+    renderer.domElement.addEventListener("wheel", scrolls, { capture: true, passive: true });
     const scene = new THREE.Scene();
     // The theme's colours (tokens.css); the view is rebuilt when the theme changes.
     const css = getComputedStyle(document.documentElement);
@@ -144,7 +165,17 @@ export function SceneView({
     const r = sceneRig(view, projection, renderer.domElement, el);
     rig.current = r;
     const { controls } = r;
-    world.current = { scene, objects: new Map() };
+    const files = fileMeshes({
+      flat: view.mode === "2d",
+      mark: (view.mode === "2d" ? view.height : r.camera.position.distanceTo(controls.target)) / 15,
+      tell: (list) => {
+        const now = JSON.stringify(list);
+        if (now === told.current) return;
+        told.current = now;
+        onMeshesRef.current?.(list);
+      },
+    });
+    world.current = { scene, objects: new Map(), files };
     const emitCamera = cameraReporter(r, () => onCameraChangeRef.current);
     controls.addEventListener("change", emitCamera);
 
@@ -178,13 +209,7 @@ export function SceneView({
       },
     );
 
-    const resize = new ResizeObserver(() => {
-      renderer.setSize(el.clientWidth, el.clientHeight);
-      r.fit(el.clientWidth / Math.max(el.clientHeight, 1));
-      r.camera.updateProjectionMatrix();
-    });
-    resize.observe(el);
-    renderer.setAnimationLoop(() => {
+    const draw = () => {
       if (!shownRef.current) return; // its panel content is off: nothing is drawn
       controls.update();
       for (const box of outlines.current.values()) box.update();
@@ -193,7 +218,16 @@ export function SceneView({
       renderer.render(scene, r.camera);
       cube?.draw(el.clientWidth, el.clientHeight);
       triad?.draw(el.clientWidth, el.clientHeight);
+    };
+    // A canvas is empty once its size is set, a new one too: drawn at once, or the view blinks for a frame.
+    const resize = new ResizeObserver(() => {
+      renderer.setSize(el.clientWidth, el.clientHeight);
+      r.fit(el.clientWidth / Math.max(el.clientHeight, 1));
+      r.camera.updateProjectionMatrix();
+      draw();
     });
+    resize.observe(el);
+    renderer.setAnimationLoop(draw);
 
     return () => {
       kept.current = keepCamera(r);
@@ -216,6 +250,7 @@ export function SceneView({
       pointTexture.current = null;
       renderer.domElement.removeEventListener("webglcontextlost", lost);
       renderer.domElement.removeEventListener("webglcontextrestored", restored);
+      files.dispose();
       renderer.dispose();
       el.removeChild(renderer.domElement);
       world.current = null;
@@ -227,25 +262,29 @@ export function SceneView({
   useEffect(() => {
     const w = world.current;
     if (!w) return;
-    for (const [id, { obj, look }] of w.objects) {
+    const storeOf = (e: Entity) => (fromFile(e) ? meshes : null);
+    for (const [id, { obj, look, store }] of w.objects) {
       const e = entities[id];
-      if (!e || lookOf(e) !== look) {
+      if (!e || lookOf(e) !== look || storeOf(e) !== store) {
         w.scene.remove(obj);
-        dispose(obj);
+        if (store === null) dispose(obj);
+        else w.files.drop(obj);
         w.objects.delete(id);
       }
     }
     for (const e of Object.values(entities)) {
       let entry = w.objects.get(e.id);
       if (!entry) {
-        entry = { obj: createObject(e, view.mode === "2d"), look: lookOf(e) };
+        const obj = fromFile(e) ? w.files.create(e, meshes) : createObject(e, view.mode === "2d");
+        entry = { obj, look: lookOf(e), store: storeOf(e) };
         entry.obj.userData.entityId = e.id;
         w.objects.set(e.id, entry);
         w.scene.add(entry.obj);
       }
       applyEntity(entry.obj, e);
     }
-  }, [entities, build]);
+    w.files.settle();
+  }, [entities, meshes, build]);
 
   // The selection's outlines: a box round each selected entity, in the accent; the frame loop keeps them on it.
   useEffect(() => {
@@ -267,7 +306,7 @@ export function SceneView({
       w.scene.add(box);
       outlines.current.set(id, box);
     }
-  }, [selected, entities, build]);
+  }, [selected, entities, meshes, build]);
 
   useEffect(() => {
     const scene = world.current?.scene;

@@ -21,10 +21,15 @@ export type PortDef = {
   components?: VectorComponent[];
   /** A signal port of an elementwise block: it also joins a vector port (the block runs element by element). Absent: false. */
   broadcast?: boolean;
+  /** Param id (a boolean); the port exists while it is on. Absent: always. */
+  if?: string;
 };
 
 /** A setting on a block, or a property of a station object. number and boolean reach the block as numbers (boolean: a checkbox, 1 or 0); text, key (a KeyboardEvent.code, picked by pressing it) and file (a path, relative to the descriptor) as text; enum (one of options, a dropdown) as its name (and to an expression, its index). */
-export type ParamDef =
+export type ParamDef = {
+  /** Param id (a boolean): the setting is on the block's card while it is on, and keeps its value while it is off. Absent: always. */
+  if?: string;
+} & (
   | {
       id: string;
       type: "number";
@@ -47,7 +52,8 @@ export type ParamDef =
       type: "enum";
       default: string;
       options: string[];
-    };
+    }
+);
 
 /** ink = --text, muted = --line-strong, signal = --signal (live state only). */
 export type Stroke =
@@ -180,6 +186,8 @@ export type IconPort = {
 /** A block's custom look: 1x1 (64x56), 2x1 or 1x2 plates only. */
 export type IconDef = {
   w?: 1 | 2;
+  /** Param id (a boolean); the plate is 2 cells wide while it is on: room for the ports it adds. */
+  wide_if?: string;
   h?: 1 | 2;
   g: Prim[];
   ports?: IconPort[];
@@ -241,6 +249,8 @@ export type BlockDef = {
     value?: string;
     /** Additive icon definition (§3); absent means plain plate. */
     icon?: IconDef;
+    /** The id of a param whose value the plate draws itself, in place of a glyph or the icon (which then stands for the block where a value can't be read: a search row). The caption says the value only where the plate had to shorten it. A constant's. */
+    shows?: string;
   };
   /** A magic block's forms; its inputs and outputs are the first's, and its form param (an enum) picks one. */
   forms?: Form[];
@@ -290,11 +300,15 @@ export type ParamValue =
       expr: string;
     };
 
-/** One form of a magic block: the ports it has in that form (signal: computes; step: branches on a Step flow's path). The block's form param picks one. */
+/** One form of a magic block: the ports it has in that form (signal: computes; step: branches on a Step flow's path). The block's form param picks one; none picked is the first. */
 export type Form = {
   name: string;
   inputs: PortDef[];
   outputs: PortDef[];
+  /** Settings of this form alone, after the block's own. */
+  params?: ParamDef[];
+  /** The look of this form: its keys over the block's. */
+  view?: BlockDef["view"];
 };
 
 export type { Variable, Variables } from "../values/variables.ts";

@@ -1,6 +1,7 @@
 // Export and import (TransferDialog): `npm run demo`, then open demo/transfer.html. ?app=malachite (a note out
-// as PDF: export only, no switch) or ?app=articula (export and import); &theme=dark.
-import { StrictMode, useState } from "react";
+// as PDF: export only, no switch) or ?app=articula (export and import; an export takes 20 s and can be stopped);
+// &theme=dark.
+import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -225,6 +226,7 @@ function Demo() {
     q.has("closed") ? null : { mode: (q.get("mode") as TransferMode) || "export", kind: q.get("kind") ?? undefined },
   );
   const [busy, setBusy] = useState("");
+  const runs = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [said, setSaid] = useState("");
   const [menu, setMenu] = useState(q.has("menu"));
   const kinds = app === "malachite" ? { export: NOTE } : MODEL;
@@ -333,12 +335,24 @@ function Demo() {
           onKind={(m, k) => setSaid(`last: ${m} ${k}`)}
           onRun={(m, k) => {
             setBusy(m === "export" ? "Exporting…" : "Importing…");
-            setTimeout(() => {
-              setBusy("");
-              setAt(null);
-              setSaid(`${m}ed ${k}`);
-            }, 1200);
+            runs.current = setTimeout(
+              () => {
+                setBusy("");
+                setAt(null);
+                setSaid(`${m}ed ${k}`);
+              },
+              m === "export" && app === "articula" ? 20_000 : 1200,
+            );
           }}
+          onStop={
+            app === "articula"
+              ? () => {
+                  clearTimeout(runs.current);
+                  setBusy("");
+                  setSaid("Stopped");
+                }
+              : undefined
+          }
           onClose={() => setAt(null)}
         />
       )}

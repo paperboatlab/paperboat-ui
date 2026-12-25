@@ -27,6 +27,7 @@ test("a matrix param shows its shape, not its numbers; others as before", () => 
   assert.equal(captionValue("{k}", { k: eye4 }), "[4×4]");
   assert.equal(captionValue("{value}", { value: [[1, 2, 3]] as never }), "[1×3]");
   assert.equal(captionValue("{k}", { k: 2.5 }), "2.5");
+  assert.equal(captionValue("{k}", { k: 0.00001 }), "0.00001", "a small one isn't 0");
   assert.equal(captionValue("{k}", { k: { var: "K" } }), "K", "a bound one by its variable's name");
   assert.equal(captionValue("{min}…{max}", { min: -1, max: 1 }), "−1…1");
   assert.equal(

@@ -195,6 +195,26 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
   pointer-events: none;
 }
 
+/* a row dragged by its grip to any place among rows that hold rows (gripDrag.ts): the grip, the line where it lands, and
+   the copy that goes with the pointer */
+.row-grip {
+  all: unset; box-sizing: border-box; flex: none; width: 14px; height: 22px; border-radius: var(--radius-sm); cursor: grab;
+  color: var(--text); opacity: 0.35; touch-action: none;
+  background: radial-gradient(currentColor 1.1px, transparent 1.5px) 0 1px / 7px 7px;
+}
+.row-grip:is(:hover, :focus-visible), :hover > .row-grip { opacity: 0.9; }
+.row-grip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.row-grip:disabled { cursor: default; visibility: hidden; }
+.drop-line, .drag-copy { position: fixed; z-index: var(--z-context); left: 0; top: 0; pointer-events: none; }
+.drop-line { height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--accent); }
+.drop-line[hidden] { display: none; }
+.drag-copy {
+  box-sizing: border-box; max-width: 340px; overflow: hidden; padding: 4px 12px; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-2);
+  color: var(--text); font: var(--size-sm) / 1.5 var(--font-sans);
+}
+html[data-dragging], html[data-dragging] * { cursor: grabbing !important; }
+
 /* one item at the right: its head (big mark, name and version, tags, keys at the end), then its cards */
 .detail-head { display: flex; gap: var(--space-4); align-items: center; padding: var(--panel-pad); flex: none; }
 .detail-head.flush { padding: var(--space-2) 0; }  /* in a page that pads its own */
@@ -1431,6 +1451,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .transfer-cli code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: inherit; }
 .dialog.transfer .dialog-actions { align-items: center; }
 .transfer-say { margin-right: auto; font-size: var(--size-2xs); color: var(--text-muted); }
+.transfer-say .spinner { margin-right: 6px; vertical-align: middle; }
 
 /* ── dynamic cursor indicator (CursorIndicator.tsx): a compact 20 px floating chip beside the caret ── */
 .pb-cursor-indicator {

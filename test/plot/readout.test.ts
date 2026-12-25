@@ -2,10 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { formatText } from "../../src/board/text.ts";
+import { polynomial } from "../../src/canvas/poly.ts";
 import { SHOWN, graphValue, readout } from "../../src/plot/readout.ts";
 
 test("a Display reads out numbers and text as they are", () => {
-  assert.deepEqual(readout(1 / 3), { type: "scalar", values: "0.3333" });
+  assert.deepEqual(readout(2.5), { type: "scalar", values: "2.5" });
+  assert.deepEqual(
+    readout(1 / 3),
+    { type: "scalar", values: "0.3333", exact: "0.3333333333333333" },
+    "in full on hover",
+  );
+  assert.equal(readout(12345.678901).values, "12345.6789");
   assert.deepEqual(readout("hello"), { values: "hello" });
   assert.deepEqual(readout(undefined), { values: "–" });
 });
@@ -85,4 +93,12 @@ test("the instruments' faces use only design tokens", () => {
   assert.doesNotMatch(css, /var\(--signal\)/, "the accent, never the retired --signal");
   assert.match(css, /var\(--accent\)/);
   assert.match(css, /var\(--danger\)/);
+});
+
+test("a small number is never read as 0", () => {
+  assert.equal(readout(1e-5).values, "0.00001");
+  assert.equal(readout(-1.23456e-9).values, "-1.235e-9");
+  assert.equal(readout([1e-5, 2]).values, "0.00001, 2");
+  assert.equal(formatText("{leak}", { leak: 1e-5 })[0]["value" as never], "0.00001");
+  assert.equal(polynomial("0.00001 1"), "0.00001s + 1");
 });

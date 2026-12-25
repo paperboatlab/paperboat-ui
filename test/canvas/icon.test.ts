@@ -190,6 +190,25 @@ test("a primitive with `when` draws only while the block is on, or only while it
   assert.ok(isOn(1) && isOn(true) && !isOn(0) && !isOn(0.5) && !isOn(undefined) && !isOn("1"));
 });
 
+test("a trace or a reading on a display's black takes the accent that reads there", () => {
+  const screen: Prim = { t: "rect", x: 5, y: 15, w: 90, h: 70, fill: "screen", stroke: "ink" };
+  const trace: Prim = {
+    t: "line",
+    p: [
+      [10, 50],
+      [90, 50],
+    ],
+    stroke: "signal",
+  };
+  const reading: Prim = { t: "text", x: 50, y: 50, s: "0.00", stroke: "signal" };
+  const drawn = (...g: Prim[]) => iconNodes({ g }, "screen")!.map((n) => n.attrs);
+  const [box, line, text] = drawn(screen, trace, reading);
+  assert.equal(box.stroke, STROKE.ink);
+  assert.equal(line.stroke, "var(--accent-on-screen)", "--signal, the light theme's accent, is 3.95:1 on it");
+  assert.equal(text.fill, "var(--accent-on-screen)");
+  assert.equal(drawn(trace)[0].stroke, STROKE.signal, "on a plate the accent stays");
+});
+
 test("the domain colours are kit tokens, light and dark (paperboat-ui#165): an icon never falls back to plain ink", async () => {
   const fs = await import("node:fs");
   const tokens = fs

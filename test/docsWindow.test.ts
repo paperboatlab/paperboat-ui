@@ -209,6 +209,11 @@ test("appDocs: the window, F1 and Help › Docs on the app's own export", async 
   d.docsWindow.hide();
   d.openDocs();
   assert.equal(d.docsWindow.get().open, true);
+  // Ctrl K's row for a page of the guide
+  d.docsWindow.hide();
+  d.openPage("stations/placing");
+  assert.equal(d.docsWindow.get().open, true);
+  assert.deepEqual(d.docsWindow.get().at, { page: "stations/placing" });
   const usual = appDocs({ app: "simplicial", ids, messages: [] });
   const page = usual.docsWindow.url({ page: "stations/wiring" });
   assert.equal(page, "docs/stations/wiring.html?embed");

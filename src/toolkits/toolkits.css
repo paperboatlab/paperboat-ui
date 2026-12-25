@@ -54,7 +54,7 @@
   color: var(--text-muted);
 }
 .tk-plate svg.icon-art { width: 100%; height: 100%; }
-.tk-plate .glyph { width: 30px; height: 30px; }
+.tk-plate .glyph { width: 46px; height: 30px; }
 .tk-block-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .tk-block-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tk-block-name b { font-weight: 600; font-size: var(--size-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

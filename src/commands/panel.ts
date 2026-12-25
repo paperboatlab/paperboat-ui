@@ -17,6 +17,8 @@ const LATELY_ROWS = 4; // with four of them, no first steps
  *  ("Gain", "3 blocks", "a face"). */
 export type Picked = { kind: string; name: string };
 const HELP = "Help";
+/** The heading of the pages of the app's guide (guideItems.ts): after what is not installed. */
+export const GUIDE = "Guide";
 
 // With nothing typed: Commands, what the app adds, its files and variables, settings, what is not installed, Help
 const PLACE: Record<string, number> = {
@@ -28,8 +30,9 @@ const PLACE: Record<string, number> = {
   [NOT_INSTALLED]: 5,
   [EXAMPLES_TO_INSTALL_LABEL]: 5,
   [HELP]: 6,
+  [GUIDE]: 7,
 };
-const AFTER = [NOT_INSTALLED, EXAMPLES_TO_INSTALL_LABEL];
+const AFTER = [NOT_INSTALLED, EXAMPLES_TO_INSTALL_LABEL, GUIDE];
 // what the hub holds, not the app: that one was chosen isn't kept, so no file's name is
 const HUB = "Files Notes Stations Tags Diagrams Headings Recent Running Variables Figures".split(" ");
 /** Whether choosing this row counts for `LATELY`. */
@@ -134,7 +137,7 @@ export function panelRows({
     if (!first.has(group)) first.set(group, first.size);
   const rank = (group: string) =>
     found
-      ? Number(AFTER.includes(group))
+      ? Number(AFTER.includes(group)) + Number(group === GUIDE)
       : group === forPicked || group === LATELY
         ? -1
         : ordered
@@ -156,8 +159,9 @@ export function panelRows({
   });
   if (guide) {
     // no heading where "Help" is said higher up, or the one heading is in the field: a rule sets it off
-    const said = !!only || (list.some((r) => r.group === HELP) && list[list.length - 1].group !== HELP);
-    list.push({ it: guide, at: [], id: guide.id, group: said ? "" : HELP });
+    const last = list[list.length - 1]?.group;
+    const said = !!only || (list.some((r) => r.group === HELP) && last !== HELP);
+    list.push({ it: guide, at: [], id: guide.id, group: only || last !== GUIDE ? (said ? "" : HELP) : GUIDE });
   }
   return list;
 }
@@ -179,6 +183,7 @@ const WORDS: Record<string, string> = {
   Variables: "show",
   Figures: "show",
   Settings: "change",
+  [GUIDE]: "open",
   [NOT_INSTALLED]: "install and add",
   [EXAMPLES_TO_INSTALL_LABEL]: "install and open",
 };
@@ -200,4 +205,4 @@ export const helpText = (it: SearchItem): string | undefined =>
 
 /** Whether the panel has a line of help for these rows: then it, and the list, keep one height. */
 export const hasHelp = (items: readonly SearchItem[]): boolean =>
-  items.some((it) => !!(it.menu || it.drawing || helpText(it)));
+  items.some((it) => !!(it.menu || it.note || it.drawing || helpText(it)));

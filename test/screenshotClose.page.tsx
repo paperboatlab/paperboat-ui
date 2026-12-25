@@ -6,11 +6,12 @@ import "../src/ui.css";
 import { useScreenshot } from "../src/annotate/index.ts";
 import { useShortcuts } from "../src/commands/commands.ts";
 
-const page = window as unknown as { saves: number };
+const page = window as unknown as { saves: number; copies: number };
 page.saves = 0;
+page.copies = 0;
 document.documentElement.dataset.app = "malachite";
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
-Object.defineProperty(navigator, "clipboard", { value: { write: async () => {} }, configurable: true });
+Object.defineProperty(navigator, "clipboard", { value: { write: async () => void page.copies++ }, configurable: true });
 
 const picture = document.createElement("canvas");
 picture.width = innerWidth;

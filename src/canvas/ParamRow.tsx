@@ -13,6 +13,8 @@ import { Switch } from "../controls/controls.tsx";
 import { Select } from "../controls/Select.tsx";
 import type { ParamDef, ParamValue } from "./types.ts";
 
+const WIDE = new Set<ParamDef["type"]>(["matrix", "text", "file", "key"]);
+
 export function ParamRow({
   def,
   value,
@@ -23,6 +25,7 @@ export function ParamRow({
   computed,
   label,
   vars,
+  lines,
 }: {
   def: ParamDef;
   value: ParamValue | undefined;
@@ -38,6 +41,8 @@ export function ParamRow({
   label?: string;
   /** The variables a number param may be typed as (ParamField); without, it takes numbers and binds by `onBound`. */
   vars?: readonly VarHint[];
+  /** A text of several lines: its field is wider and grows with what is in it. */
+  lines?: boolean;
 }) {
   const name = label ?? def.id;
   const unit = "unit" in def && def.unit ? <span className="unit">{def.unit}</span> : null;
@@ -128,6 +133,18 @@ export function ParamRow({
         options={def.options.map((o) => ({ value: o, label: o }))}
       />
     );
+  } else if (lines) {
+    field = (
+      <textarea
+        className={`param-well text lines nodrag nowheel${readOnly ? " read-only" : ""}`}
+        aria-label={name}
+        disabled={disabled}
+        readOnly={readOnly}
+        spellCheck={false}
+        value={typeof value === "string" ? value : def.default}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
   } else {
     field = (
       <input
@@ -141,7 +158,7 @@ export function ParamRow({
       />
     );
   }
-  return (
+  const row = (
     <>
       <label className="param-label">{name}</label>
       <span className="param-field">
@@ -150,4 +167,6 @@ export function ParamRow({
       </span>
     </>
   );
+  // A matrix, a list or a text is as wide as its row lets it: beside a short name it has more room than the column.
+  return WIDE.has(def.type) ? <div className="param-row">{row}</div> : row;
 }

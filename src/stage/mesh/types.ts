@@ -1,5 +1,6 @@
 // A mesh file as the stage's reader gives it (STL, OBJ, PLY, GLB, glTF), what may go wrong, and how large one may be.
 // No three.js here: an app's page takes these with the store (meshFiles.ts), the worker with the loaders (readMesh.ts).
+import { extOf, MESH_EXTS } from "../../icons/fileTypes.ts";
 import type { Vec3 } from "../types.ts";
 
 /** A file's bytes, as an app hands them over. */
@@ -83,13 +84,12 @@ export class MeshError extends Error {
 /** The file's own name, without its folders. */
 export const fileName = (name: string) => name.slice(Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) + 1);
 
-export const MESH_KINDS = ["stl", "obj", "ply", "glb", "gltf"] as const;
-export type MeshKind = (typeof MESH_KINDS)[number];
+export type MeshKind = "stl" | "obj" | "ply" | "glb" | "gltf";
 
 /** The kind of mesh file a name says it is; null for any other file. */
 export function meshKind(name: string): MeshKind | null {
-  const end = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  return (MESH_KINDS as readonly string[]).includes(end) ? (end as MeshKind) : null;
+  const end = extOf(name);
+  return MESH_EXTS.has(end) ? (end as MeshKind) : null;
 }
 
 const mb = (bytes: number) => `${Math.ceil(bytes / 1e6)} MB`;
