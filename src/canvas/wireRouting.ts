@@ -719,20 +719,31 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
 
   // one node, one tree (wireNets.ts), the trees of different names apart (wireApart.ts), and their dots. An output and
   // an input of one name are two ports; a port without a direction is one.
-  const nodes = (): NamedWire[] =>
-    given.map((w) => {
+  const nodes = new Map(
+    given.map((w): [string, NamedWire] => {
       const [from, to] = portKeys(w);
       const [a, b] = [portKey(w.source, w.sourceHandle), portKey(w.target, w.targetHandle)];
-      return {
+      const wire = {
         id: w.id,
-        ports: w.undirected ? [from, to] : [`${from}>`, `${to}<`],
-        handles: w.undirected ? [a, b] : [`${a}>`, `${b}<`],
+        ports: w.undirected ? ([from, to] as const) : ([`${from}>`, `${to}<`] as const),
+        handles: w.undirected ? ([a, b] as const) : ([`${a}>`, `${b}<`] as const),
         points: results.get(w.id)!.points,
         fixed: !!w.bends,
       };
-    });
-  for (const [id, points] of joinNets(nodes(), obstacles)) redraw(results.get(id)!, points);
-  for (const [id, points] of keepApart(nodes(), obstacles, STUB)) redraw(results.get(id)!, points);
-  for (const [id, branches] of branchPoints(nodes())) results.set(id, { ...results.get(id)!, branches });
+      return [w.id, wire];
+    }),
+  );
+  const move = (moved: ReadonlyMap<string, Point[]>) => {
+    for (const [id, points] of moved) nodes.get(id)!.points = points;
+  };
+  const joined = joinNets([...nodes.values()], obstacles);
+  move(joined);
+  const parted = keepApart([...nodes.values()], obstacles, STUB);
+  move(parted);
+  // what moved is drawn again, once
+  for (const id of new Set([...joined.keys(), ...parted.keys()])) {
+    redraw(results.get(id)!, nodes.get(id)!.points as Point[]);
+  }
+  for (const [id, branches] of branchPoints([...nodes.values()])) results.set(id, { ...results.get(id)!, branches });
   return results;
 }
