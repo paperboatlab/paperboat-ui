@@ -47,6 +47,7 @@ import {
   RuntimesKey,
   Search,
   Segmented,
+  Slider,
   Spinner,
   SplitKey,
   Switch,
@@ -367,6 +368,7 @@ function Demo() {
   const [seg, setSeg] = useState<"all" | "kernels" | "stations">("all");
   const [tab, setTab] = useState<"overview" | "packages" | "logs">("packages");
   const [on, setOn] = useState(true);
+  const [speed, setSpeed] = useState(0.3);
   const [left, setLeft] = useState(new URLSearchParams(location.search).has("hide"));
   const [dialog, setDialog] = useState(new URLSearchParams(location.search).has("dialog"));
   const [editing, setEditing] = useState(new URLSearchParams(location.search).has("full"));
@@ -747,6 +749,14 @@ function Demo() {
             <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <Switch label="Allow network" checked={on} onChange={setOn} /> Allow network
             </label>
+            <div style={{ display: "flex", gap: 24, width: 480 }}>
+              <div style={{ flex: 1 }}>
+                <Slider label="Speed" ends={["slower", "faster"]} value={speed} onChange={setSpeed} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <Slider label="Read-only" ends={["less", "more"]} value={speed} onChange={setSpeed} readOnly />
+              </div>
+            </div>
             <label className="well" style={{ width: 280 }}>
               <input defaultValue="Example@0.5" />
               <em>package</em>
