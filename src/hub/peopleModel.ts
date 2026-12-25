@@ -18,6 +18,8 @@ export type HubPerson = {
   /** When they were last here. */
   seen?: string;
   via?: "app" | "browser";
+  /** For the host: the invitation they came with, while it is there (a link for one person that was used, too). */
+  came?: string;
 };
 
 /** How long a link works: a day, a week, thirty days, or until it is taken back. */
@@ -40,7 +42,8 @@ export type HubInvitation = {
 
 export type InvitationAsk = { many: boolean; may: Access; days: InvitationDays };
 
-/** `me` is the viewer's person id; `invitations` are the host's only (empty for a guest). */
+/** `me` is the viewer's person id; `invitations` are the host's only (empty for a guest), and only the open ones: a
+ *  link for one person that was used isn't among them (`came` says who used it). */
 export type HubPeopleData = {
   me: string;
   people: readonly HubPerson[];
@@ -97,6 +100,13 @@ export function untilOptions(now = new Date()): { value: 1 | 7 | 30; label: stri
     { value: 7, label: on(7) },
     { value: 30, label: on(30) },
   ];
+}
+
+/** Which of Until's choices an invitation's last moment is (the nearest), or null: until it is taken back. */
+export function daysOf(until: string | null, now = new Date()): InvitationDays {
+  if (until === null) return null;
+  const left = (Date.parse(until) - now.getTime()) / DAY;
+  return left < 4 ? 1 : left < 18 ? 7 : 30;
 }
 
 /** The line under an invitation: "until 1 January · may edit · 2 joined". */

@@ -162,6 +162,11 @@ test("a refusal says why in words; taken out says who did it; what is gone alrea
   assert.deepEqual(await refused(401, { gone: { by: "Mika" } }), ["Mika has taken you out of this hub.", 401, "Mika"]);
   assert.deepEqual(await refused(403), ["Only the host can do that.", 403, undefined]);
   assert.deepEqual(await refused(409, { state: "full" }), ["This hub is full.", 409, undefined]);
+  assert.deepEqual(await refused(409, { error: "full" }), [
+    "This hub has 100 open invitations. Take one back first.",
+    409,
+    undefined,
+  ]);
   assert.deepEqual(await refused(500), ["The hub refused this (500).", 500, undefined]);
   assert.deepEqual(await refused(500, { error: "unwritten" }), [
     "The hub couldn't save the change, so nothing changed.",

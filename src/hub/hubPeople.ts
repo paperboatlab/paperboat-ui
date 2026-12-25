@@ -3,24 +3,22 @@
 // Launcher asks with the hub's whole address and a fetch of its own, which signs the request.
 import type { Access, HubInvitation, HubPeopleData, HubPerson, InvitationAsk } from "./peopleModel.ts";
 
+function refusal(status: number, data: { state?: string; error?: string; gone?: { by: string } }) {
+  if (data.gone) return `${data.gone.by} has taken you out of this hub.`;
+  if (data.error === "unwritten") return "The hub couldn't save the change, so nothing changed.";
+  if (data.error === "full") return "This hub has 100 open invitations. Take one back first.";
+  if (data.state === "full") return "This hub is full.";
+  if (status === 0) return "Can't reach the hub.";
+  if (status === 403) return "Only the host can do that.";
+  return `The hub refused this (${status}).`;
+}
+
 /** A request the hub refused, or that never got to it (`status` 0). `gone`: the host took this person out. */
 export class HubRefusal extends Error {
   readonly status: number;
   readonly gone?: { by: string };
   constructor(status: number, data: { state?: string; error?: string; gone?: { by: string } } = {}) {
-    super(
-      data.gone
-        ? `${data.gone.by} has taken you out of this hub.`
-        : data.error === "unwritten"
-          ? "The hub couldn't save the change, so nothing changed."
-          : data.state === "full"
-            ? "This hub is full."
-            : status === 0
-              ? "Can't reach the hub."
-              : status === 403
-                ? "Only the host can do that."
-                : `The hub refused this (${status}).`,
-    );
+    super(refusal(status, data));
     this.name = "HubRefusal";
     this.status = status;
     this.gone = data.gone;

@@ -273,6 +273,95 @@ test("taking out somebody who came with a link for several says the link still l
   assert.equal(hub.people.invitations.length, 0);
 });
 
+test("a link for one person that was used shows as used, with the name of who came with it", options, async () => {
+  await open();
+  await invite();
+  // somebody else turns up first, by another way: not with this link
+  hub.people.people.push(person("jonas", "Jonas", { color: 3 }));
+  await waitFor(`document.querySelectorAll('[aria-label="People"] > li').length === 2`, "Jonas is there");
+  assert.equal((await visit("/join", { name: "Ada" })).status, 200);
+  await waitFor(`${DIALOG}.textContent.includes("has joined with it.")`, "used");
+  assert.ok(await page.ev(`${DIALOG}.textContent.includes("Ada has joined with it.")`), "the name of who came with it");
+  // the link is dead: nothing of it is offered, and nothing of it can be changed
+  assert.equal(await page.ev(`${button("Copy link", DIALOG)}.disabled`), true);
+  assert.equal(await page.ev(`!!${DIALOG}.querySelector(".pb-invite-qr")`), false);
+  const controls = `[...${DIALOG}.querySelectorAll('[role="radio"], [aria-label^="Until"]')]`;
+  assert.deepEqual(await page.ev(`${controls}.map((e) => e.disabled)`), [true, true, true, true, true]);
+  await press("Done", DIALOG);
+  await closed();
+  await sleep(500);
+  assert.deepEqual(
+    changes().filter(([method]) => method === "DELETE"),
+    [],
+  );
+});
+
+const chosen = () =>
+  page.ev<string[]>(`[...${DIALOG}.querySelectorAll('[role="radio"][aria-checked="true"]')].map((e) => e.textContent)`);
+
+test(
+  "changes are sent one after the other, and after each answer the window shows what the hub holds",
+  options,
+  async () => {
+    await open();
+    await invite();
+    // the first change waits for the test, then fails
+    await page.ev(`(() => {
+    const real = window.fetch;
+    window.patches = 0;
+    window.fetch = async (url, init) => {
+      if (init?.method !== "PATCH" || ++window.patches > 1) return real(url, init);
+      await new Promise((go) => (window.answer = go));
+      return new Response('{"error":"unwritten"}', { status: 500 });
+    };
+  })()`);
+    await press("Several people", DIALOG);
+    await press("Edit and run code", DIALOG);
+    await sleep(300);
+    assert.equal(await page.ev("window.patches"), 1, "the second waits for the first's answer");
+    assert.deepEqual(await chosen(), ["Several people", "Edit and run code"], "both as pressed meanwhile");
+    await page.ev("window.answer()");
+    for (let i = 0; i < 60 && hub.people.invitations[0]!.may !== "run"; i++) await sleep(100);
+    await sleep(500);
+    assert.deepEqual([hub.people.invitations[0]!.many, hub.people.invitations[0]!.may], [false, "run"]);
+    assert.deepEqual(await chosen(), ["One person", "Edit and run code"]);
+  },
+);
+
+test("a narrow window wraps the lines of People and cuts none", options, async () => {
+  const long = "Jonas Alexander Lindqvist-Berg";
+  const here = [
+    { app: "malachite", file: null },
+    { app: "julix", file: null },
+  ];
+  hub.people.people.push(person("jonas", long, { color: 3, may: "run", here }));
+  hub.people.invitations.push({
+    id: "class",
+    link: `https://${NAMED}/join#ABCD-EFGH-JKMN`,
+    many: true,
+    may: "run",
+    until: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    used: 2,
+    looked: true,
+  });
+  await page.resize(400, 760);
+  try {
+    await open("?browser");
+    await page.settle();
+    const cut = await page.ev<string[]>(
+      `[...document.querySelectorAll(".pb-people-name > *")].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)`,
+    );
+    assert.deepEqual(cut, []);
+    const outside = await page.ev<number>(
+      `[...document.querySelectorAll(".pb-people-row")].filter((row) => [...row.querySelectorAll("button")].some((b) => b.getBoundingClientRect().right > row.getBoundingClientRect().right)).length`,
+    );
+    assert.equal(outside, 0, "every key inside its row");
+    await shot("narrow");
+  } finally {
+    await page.resize(1000, 720);
+  }
+});
+
 test("a guest sees who is there and nothing to change", options, async () => {
   Object.assign(hub.people, {
     me: "ada",

@@ -90,34 +90,37 @@ export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleSt
                   </span>
                   <small>{placeOf(p)}</small>
                 </span>
-                {p.role === "host" ? (
-                  <span className="pb-people-may">Host</span>
-                ) : host ? (
-                  <Select
-                    label={`${name} may`}
-                    size="sm"
-                    value={p.may}
-                    options={ACCESS_OPTIONS}
-                    onChange={(may) => void actions.setMay(p.id, may)}
-                  />
-                ) : (
-                  <span className="pb-people-may">{accessName(p.may)}</span>
-                )}
-                {host &&
-                  (p.role === "host" ? (
-                    <span className="pb-people-end" />
-                  ) : (
-                    <MenuKey
-                      menu={name}
+                {/* together, under the name where the line has no room for both */}
+                <span className="pb-people-keys">
+                  {p.role === "host" ? (
+                    <span className="pb-people-may">Host</span>
+                  ) : host ? (
+                    <Select
+                      label={`${name} may`}
                       size="sm"
-                      kind="quiet"
-                      round
-                      icon="kebab-vertical"
-                      label={`${name}: more`}
-                      align="end"
-                      items={[{ id: "remove", label: "Remove…", icon: "trash", run: () => remove(p) }]}
+                      value={p.may}
+                      options={ACCESS_OPTIONS}
+                      onChange={(may) => void actions.setMay(p.id, may)}
                     />
-                  ))}
+                  ) : (
+                    <span className="pb-people-may">{accessName(p.may)}</span>
+                  )}
+                  {host &&
+                    (p.role === "host" ? (
+                      <span className="pb-people-end" />
+                    ) : (
+                      <MenuKey
+                        menu={name}
+                        size="sm"
+                        kind="quiet"
+                        round
+                        icon="kebab-vertical"
+                        label={`${name}: more`}
+                        align="end"
+                        items={[{ id: "remove", label: "Remove…", icon: "trash", run: () => remove(p) }]}
+                      />
+                    ))}
+                </span>
               </li>
             );
           })}
@@ -140,15 +143,17 @@ export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleSt
                   </span>
                   <small>{invitationLine(i)}</small>
                 </span>
-                <CopyLinkKey small link={i.link} />
-                <Key
-                  size="sm"
-                  kind="quiet"
-                  round
-                  icon="trash"
-                  label="Take back"
-                  onClick={() => void actions.takeBack(i.id)}
-                />
+                <span className="pb-people-keys">
+                  <CopyLinkKey small link={i.link} />
+                  <Key
+                    size="sm"
+                    kind="quiet"
+                    round
+                    icon="trash"
+                    label="Take back"
+                    onClick={() => void actions.takeBack(i.id)}
+                  />
+                </span>
               </li>
             ))}
           </ul>

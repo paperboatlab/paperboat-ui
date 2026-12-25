@@ -1,7 +1,7 @@
 // A hub on a server, part of demo/hub.html: `?people` is its host's Hubs window (the groups, People, Invite…), and
 // `?people=guest` the hub's own window as a guest's browser draws it. The people are made up and kept here; an app has
 // them from `useHubPeople`.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Tabs } from "../src/controls/controls.tsx";
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import {
@@ -38,6 +38,8 @@ function usePretend(me: string): HubPeopleState {
       looked: true,
     },
   ]);
+  const kept = useRef(invitations);
+  kept.current = invitations;
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const change = (id: string, more: Partial<HubInvitation>) =>
     setInvitations((all) => all.map((i) => (i.id === id ? { ...i, ...more } : i)));
@@ -63,8 +65,11 @@ function usePretend(me: string): HubPeopleState {
       },
       change: async (id, { days, ...ask }) => {
         const more = { ...ask, ...(days === undefined ? {} : { until: days === null ? null : soon(days) }) };
+        // from the newest: the window sends one change after the other, before this page has drawn the last
+        const now = { ...kept.current.find((i) => i.id === id)!, ...more };
+        kept.current = kept.current.map((i) => (i.id === id ? now : i));
         change(id, more);
-        return { ...invitations.find((i) => i.id === id)!, ...more };
+        return now;
       },
       takeBack: async (id) => setInvitations((all) => all.filter((i) => i.id !== id)),
       setMay: async (id, may) => setPeople((all) => all.map((p) => (p.id === id ? { ...p, may } : p))),

@@ -110,6 +110,13 @@ export async function standIn({ secure = false } = {}): Promise<StandIn> {
   /** The invitation each person joined with. */
   const came = new Map<string, string>();
   const until = (days: number | null) => (days === null ? null : new Date(Date.now() + days * DAY).toISOString());
+  // as the gateway answers: the open invitations only (a link for one person that was used isn't one), and for the host
+  // each person says which one they came with, while it is there
+  const isOpen = (i: HubInvitation) => (i.many || !i.used) && !(i.until && Date.parse(i.until) < Date.now());
+  const withCame = (p: HubPerson) => {
+    const id = came.get(p.id);
+    return id && state.invitations.some((i) => i.id === id) ? { ...p, came: id } : p;
+  };
 
   /** The requests under `/h/<id>/auth/`: what they answer, or undefined for one there is none of. */
   const auth = (req: http.IncomingMessage, what: string, body: any): [number, object?] | undefined => {
@@ -126,8 +133,10 @@ export async function standIn({ secure = false } = {}): Promise<StandIn> {
     const host = me.role === "host";
     const [kind, id] = what.split("/");
     const known = (fields: string[]) => Object.keys(body ?? {}).every((f) => fields.includes(f));
-    if (req.method === "GET" && what === "people")
-      return [200, { me: me.id, people: state.people, invitations: host ? state.invitations : [] }];
+    if (req.method === "GET" && what === "people") {
+      const people = host ? state.people.map(withCame) : state.people;
+      return [200, { me: me.id, people, invitations: host ? state.invitations.filter(isOpen) : [] }];
+    }
     if (req.method === "POST" && what === "leave") return [204];
     if (!host) return [403, {}];
     if (kind === "invitations" && req.method === "POST" && !id) {

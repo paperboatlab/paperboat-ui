@@ -243,12 +243,14 @@
 .pb-people-left .pb-banner-keys { align-items: center; }  /* its × is lower than the key beside it */
 .pb-people-list { list-style: none; margin: 0; padding: 0; }
 .pb-people-row {
-  display: flex; align-items: center; gap: var(--space-3); min-height: 54px; padding: var(--space-2) var(--space-4);
-  box-sizing: border-box; border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 54px;
+  padding: var(--space-2) var(--space-4); box-sizing: border-box; border-bottom: 1px solid var(--line);
 }
 .pb-people-row:last-child { border-bottom: 0; }
-.pb-people-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--size-sm); }
-.pb-people-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nothing is cut: where it gets narrow the keys go under the name, and then the words wrap. */
+.pb-people-name { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; font-size: var(--size-sm); }
+.pb-people-name > * { overflow-wrap: anywhere; }
+.pb-people-keys { flex: none; display: flex; align-items: center; gap: var(--space-3); margin-left: auto; }
 .pb-people-name b { font-weight: 600; }
 .pb-people-name i { font-style: normal; color: var(--text-muted); }
 .pb-people-name small { font-size: var(--size-2xs); color: var(--text-muted); }
@@ -276,6 +278,7 @@
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono);
   user-select: all;
 }
+.pb-invite-link.used code { color: var(--text-muted); text-decoration: line-through; user-select: none; }
 /* dark on white in both themes, as cameras read a code */
 .pb-invite-qr {
   flex: none; width: 164px; height: 164px; margin: 0 auto; box-sizing: border-box; overflow: hidden;
