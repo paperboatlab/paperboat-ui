@@ -11,7 +11,7 @@ import { incoming, outgoing, type PeerSession, type Person, through } from "./pe
 
 export type { PeerSession, Person };
 
-type Peer = Person & { value: TextPresence; seen: number };
+type Peer = Person & { value: TextPresence; seen: number; moved: number };
 
 /** The layer for one view of `session`'s text, over `channel`; `people` hears who is in the file when that changes. */
 export function peerLayer(session: PeerSession, channel: PresenceChannel, people: (p: Person[]) => void) {
@@ -26,6 +26,8 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
       gutter: () => view.scrollDOM.querySelector(".cm-gutters-before")?.getBoundingClientRect().right ?? 0,
     });
     let pointer: TextPresence["pointer"] = null;
+    /** Whose caret this window's pointer is on: their name shows again. */
+    let under = new Set<string>();
     let timer: number | undefined,
       disposed = false,
       sent = false;
@@ -41,12 +43,25 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
     function schedule() {
       if (timer === undefined) timer = window.setTimeout(publish, 45);
     }
+    function point(e?: PointerEvent) {
+      const on = new Set<string>();
+      for (const el of e ? layer.querySelectorAll<HTMLElement>(".pb-text-peer-caret") : []) {
+        const r = el.getBoundingClientRect();
+        if (e!.clientX > r.left - 6 && e!.clientX < r.right + 6 && e!.clientY > r.top && e!.clientY < r.bottom)
+          on.add(el.dataset.by!);
+      }
+      if (on.size === under.size && [...on].every((by) => under.has(by))) return;
+      under = on;
+      draw();
+    }
     function move(e: PointerEvent) {
+      point(e);
       const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
       pointer = pos === null ? null : { pos };
       schedule();
     }
     function leave() {
+      point();
       pointer = null;
       schedule();
     }
@@ -81,6 +96,12 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
         for (const box of RectangleMarker.forRange(v, `pb-text-peer-${kind}`, range)) {
           const el = box.draw();
           el.dataset.name = peer.name;
+          if (kind === "caret") {
+            el.dataset.by = peer.by;
+            // peers.css: the name goes a while after their caret last moved, however often the layer is drawn again
+            el.style.setProperty("--pb-still", `${Date.now() - peer.moved}ms`);
+            if (under.has(peer.by)) el.classList.add("pointed");
+          }
           el.style.color = personColor(peer.color);
           el.style.left = `${box.left - v.scrollDOM.scrollLeft}px`;
           el.style.top = `${box.top - v.scrollDOM.scrollTop}px`;
@@ -129,7 +150,8 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
       const value = incoming(session, event);
       if (!value) return;
       const old = peers.get(event.by);
-      peers.set(event.by, { name: event.name, color: event.color, by: event.by, value, seen: Date.now() });
+      const moved = old && old.value.selection?.head === value.selection?.head ? old.moved : Date.now();
+      peers.set(event.by, { name: event.name, color: event.color, by: event.by, value, seen: Date.now(), moved });
       if (!old || old.name !== event.name || old.color !== event.color) changed();
       else draw();
     });
