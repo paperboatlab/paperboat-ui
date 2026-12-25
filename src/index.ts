@@ -144,6 +144,7 @@ export { Spinner } from "./icons/Spinner.tsx";
 export { Splash } from "./icons/Splash.tsx";
 export { GLYPH_FRAMES, GLYPH_FALLBACK, GLYPH_FRAME_MS, glyphFrame } from "./glyphs.ts";
 export { Segmented, Tabs, Switch } from "./controls/controls.tsx";
+export { Slider } from "./controls/Slider.tsx";
 export { Select, type SelectOption } from "./controls/Select.tsx";
 export { PickKey, type PickOption } from "./controls/PickKey.tsx";
 export { ColorKey, ColorWheel, type ColorChange, type ReadyColor } from "./controls/ColorWheel.tsx";
