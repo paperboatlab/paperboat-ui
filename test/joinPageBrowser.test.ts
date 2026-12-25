@@ -1,6 +1,7 @@
-// The page a link opens (@paperboatlab/ui/join-server) in a browser, against hubStandIn.ts: each thing it says, the
-// code gone from the address bar and kept for a reload, names written as text, the keyboard alone, a phone, dark, and
-// no request past its own host or past its policy. KIT_SHOTS=<folder> keeps a picture of each state, light and dark.
+// The page a link opens (@paperboatlab/ui/join-server) in a browser, against hubStandIn.ts over https: each thing it
+// says, the code gone from the address bar and kept for a reload, names written as text, the keyboard alone, a phone,
+// dark, and no request past its own host or past its policy. KIT_SHOTS=<folder> keeps a picture of each state, light
+// and dark.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
@@ -9,15 +10,18 @@ import { HUB, type Link, type StandIn, standIn } from "./hubStandIn.ts";
 const CODE = "ABCD-EFGH-JKMN";
 let page: Chromium;
 let hub: StandIn;
+/** The same over plain http, which the app doesn't take. */
+let plain: StandIn;
 
 before(
   async () => {
     if (NO_CHROMIUM) return;
-    hub = await standIn();
+    hub = await standIn({ secure: true });
+    plain = await standIn();
     page = await openChromium("join", {
       width: 900,
       height: 700,
-      args: ["--host-resolver-rules=MAP furuta-lab.example.ts.net 127.0.0.1"],
+      args: ["--host-resolver-rules=MAP furuta-lab.example.ts.net 127.0.0.1", "--ignore-certificate-errors"],
     });
     await page.send("Page.enable");
     // before the page's own script, so a refusal of the policy is seen
@@ -30,6 +34,7 @@ before(
 after(async () => {
   await page?.close();
   await hub?.close();
+  await plain?.close();
 });
 
 const visible = (id: string) =>
@@ -37,6 +42,14 @@ const visible = (id: string) =>
 const text = (id: string) => page.ev<string>(`document.getElementById(${JSON.stringify(id)}).textContent`);
 const focused = () => page.ev<string>("document.activeElement.id || document.activeElement.tagName");
 const look = () => hub.asked.filter((a) => a.path === "/join/look").length;
+/** Waits until the page is at `path`: asked while it is on its way there, the browser has nobody to answer. */
+const arrived = async (path: string) => {
+  for (let i = 0; i < 80; i++) {
+    if (await page.ev(`location.pathname === ${JSON.stringify(path)}`).catch(() => false)) return true;
+    await sleep(100);
+  }
+  return false;
+};
 
 /** Opens a link on a page loaded afresh, and waits for what it says. */
 async function open(code: string, link: Link | undefined, ready = "said", host = hub.url) {
@@ -103,7 +116,7 @@ test("a guest's link: who invites, a name and Join, by the keyboard alone; the c
   assert.equal(await focused(), "app");
   await page.ev(`document.getElementById("name").focus()`);
   await page.key("Enter");
-  assert.ok(await page.until(`location.pathname === "/h/${HUB}/"`), "in the hub");
+  assert.ok(await arrived(`/h/${HUB}/`), "in the hub");
   assert.deepEqual(hub.asked.filter((a) => a.path === "/join" && a.method === "POST").at(-1)?.body, {
     code: CODE,
     name: "Ada",
@@ -115,12 +128,12 @@ test("in the hub already: the link takes you there, and isn't used", { skip: NO_
   await open(CODE, { for: "guest" }, "open");
   await type("Ada");
   await page.key("Enter");
-  assert.ok(await page.until(`location.pathname === "/h/${HUB}/"`));
+  assert.ok(await arrived(`/h/${HUB}/`));
   const joins = hub.asked.filter((a) => a.path === "/join" && a.method === "POST").length;
   // the cookie is kept: the same link again, though it is used now
   await page.navigate("about:blank");
   await page.navigate(`${hub.url}/join#${CODE}`);
-  assert.ok(await page.until(`location.pathname === "/h/${HUB}/"`), "back in the hub");
+  assert.ok(await arrived(`/h/${HUB}/`), "back in the hub");
   assert.equal(hub.asked.filter((a) => a.path === "/join" && a.method === "POST").length, joins);
 });
 
@@ -206,6 +219,29 @@ test("joining that doesn't go through: a full hub, a name it won't have, a wait"
   await shot("unwritten");
 });
 
+test("after too many tries Join waits as long as the server says", { skip: NO_CHROMIUM }, async () => {
+  await open(CODE, { for: "guest", refuse: { status: 429, body: {}, retryAfter: 2 } }, "open");
+  const joins = () => hub.asked.filter((a) => a.path === "/join" && a.method === "POST").length;
+  const off = () => page.ev<boolean>(`document.getElementById("join").disabled`);
+  const before = joins();
+  await type("Ada");
+  await page.key("Enter");
+  assert.ok(await page.until(visible("why")));
+  assert.equal(joins(), before + 1);
+  assert.equal(await off(), true);
+  // neither typing nor Enter gets past it, and the reason stays
+  await type("m");
+  await page.key("Enter");
+  await sleep(300);
+  assert.equal(await off(), true);
+  assert.equal(await page.ev(visible("why")), true);
+  assert.equal(joins(), before + 1);
+  assert.ok(await page.until(`!document.getElementById("join").disabled`, 60), "on again");
+  await page.key("Enter");
+  for (let i = 0; i < 40 && joins() === before + 1; i++) await sleep(50);
+  assert.equal(joins(), before + 2);
+});
+
 test("a wait and a server that doesn't answer: Try again, after the time the server asks", {
   skip: NO_CHROMIUM,
 }, async () => {
@@ -249,10 +285,17 @@ test("nothing is asked of another host, and the policy refuses nothing of the pa
   assert.ok(await page.until(`(sessionStorage.getItem("csp") || "").includes("connect-src")`), "the listener hears");
 });
 
-test("over http by a name, there is no Open in Paperboat; dark follows the system", { skip: NO_CHROMIUM }, async () => {
-  await open(CODE, { for: "guest" }, "open", `http://furuta-lab.example.ts.net:${hub.port}`);
-  assert.equal(await page.ev("window.isSecureContext"), false);
-  assert.equal(await page.ev(visible("app")), false);
+test("over plain http there is no Open in Paperboat, on this computer either; dark follows the system", {
+  skip: NO_CHROMIUM,
+}, async () => {
+  plain.links.set(CODE, { for: "guest" });
+  // 127.0.0.1 and localhost count as secure to the browser, and the app still takes https only
+  for (const host of ["127.0.0.1", "localhost", "furuta-lab.example.ts.net"]) {
+    await page.navigate("about:blank");
+    await page.navigate(`http://${host}:${plain.port}/join#${CODE}`);
+    assert.ok(await page.until(visible("open")), host);
+    assert.equal(await page.ev(visible("app")), false, host);
+  }
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
   assert.equal(await page.ev("getComputedStyle(document.body).backgroundColor"), "rgb(21, 21, 21)");
   await page.send("Emulation.setEmulatedMedia", { features: [] });

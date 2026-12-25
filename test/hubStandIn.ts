@@ -2,10 +2,13 @@
 // the join page, `POST /join/look` and `POST /join`, the requests under `/h/<id>/auth/`, with their cookie, their
 // refusals and what they ask of a request that changes something (its own Origin and application/json; a
 // Content-Length for one with a body). The links and the people are what a test gives it; `serve` names a folder whose
-// files are the hub's page.
+// files are the hub's page. `secure`: over https, with a key made as it starts and kept nowhere.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import type { AddressInfo } from "node:net";
+import os from "node:os";
 import path_ from "node:path";
 import type { HubInvitation, HubPerson } from "../src/hub/peopleModel.ts";
 import { sendJoinPage } from "../src/join-server.js";
@@ -74,7 +77,30 @@ const newCode = () =>
     .map(() => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(""))
     .join("-");
 
-export async function standIn(): Promise<StandIn> {
+/** A self-signed key for this run only (openssl makes it): the browser is told to take it. */
+function throwawayKey() {
+  const dir = fs.mkdtempSync(path_.join(os.tmpdir(), "stand-in-"));
+  try {
+    const [key, cert] = [path_.join(dir, "key.pem"), path_.join(dir, "cert.pem")];
+    const ask = [
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-days",
+      "1",
+      "-subj",
+      "/CN=furuta-lab.example.ts.net",
+    ];
+    execFileSync("openssl", [...ask, "-keyout", key, "-out", cert], { stdio: "ignore" });
+    return { key: fs.readFileSync(key), cert: fs.readFileSync(cert) };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export async function standIn({ secure = false } = {}): Promise<StandIn> {
   const links = new Map<string, Link>();
   const asked: StandIn["asked"] = [];
   const sessions = new Set<string>();
@@ -155,7 +181,7 @@ export async function standIn(): Promise<StandIn> {
     return undefined;
   };
 
-  const server = http.createServer(async (req, res) => {
+  const handle = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
     const text = await read(req);
     let body: any;
@@ -249,11 +275,12 @@ export async function standIn(): Promise<StandIn> {
       return answer(200, { url: `/h/${HUB}/` }, { "set-cookie": [cookie(`/h/${HUB}/`), cookie("/join")] });
     }
     answer(404, {});
-  });
+  };
+  const server = secure ? https.createServer(throwawayKey(), handle) : http.createServer(handle);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
   return Object.assign(out, {
-    url: `http://127.0.0.1:${port}`,
+    url: `${secure ? "https" : "http"}://127.0.0.1:${port}`,
     port,
     links,
     people: state,
