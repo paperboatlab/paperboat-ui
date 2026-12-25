@@ -45,6 +45,7 @@
 @property --pb-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes pb-turn { to { --pb-angle: 360deg; } }
 @keyframes pb-blink { 50% { opacity: 0; } }
+@keyframes pb-fade { from { opacity: 0; } }
 
 /* an app's accent inside Paperboat's own surfaces (the Launcher's app cards and live pills) */
 .app-simplicial { --accent: var(--vermilion-600); --accent-text: var(--vermilion-700); }
@@ -956,7 +957,7 @@ body:has(.panel.bottom.pb-foot) .toasts { bottom: calc(var(--panel-foot-height) 
   max-width: min(calc(100vw / var(--page-zoom, 1) - 2 * var(--gutter) - 2px), var(--over-room, 100vw));
   box-sizing: content-box; opacity: 1; visibility: visible; background: var(--surface-panel);
   border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-2); overflow: hidden;
-  animation: pb-panel-over var(--glide); transition: opacity var(--motion);
+  animation: pb-fade var(--glide); transition: opacity var(--motion);
 }
 .panel.side.hidden.overlay[data-side="left"] > .panel-inner { left: -1px; }
 .panel.side.hidden.overlay[data-side="right"] > .panel-inner { right: -1px; }
@@ -964,7 +965,6 @@ body:has(.panel.bottom.pb-foot) .toasts { bottom: calc(var(--panel-foot-height) 
 .panel.side.hidden.overlay > .panel-slim { opacity: 0; visibility: hidden; }
 .frame .panel.side.hidden.overlay > .panel-inner > .panel-head { border-bottom-color: var(--line); }
 .panel.side.hidden.overlay > .panel-inner:focus { outline: none; }
-@keyframes pb-panel-over { from { opacity: 0; } }
 
 /* ── the frame (REBRAND "Frame"): the bar, the rail and the side panels are one panel-grey surface wrapped
    round the work, no edges between them; the work sits in a bay cut into it, its cards the only cards.
@@ -1127,7 +1127,7 @@ html[data-window="darwin"] .frame > .bar { padding-left: 80px; }
 .search.at .search-box {
   pointer-events: auto; left: min(var(--search-x), calc(100vw / var(--page-zoom, 1) - 416px));
   top: max(8px, min(var(--search-y), calc(100vh / var(--page-zoom, 1) - 460px))); transform: none; width: 400px;
-  max-height: calc(100vh / var(--page-zoom, 1) - 16px);
+  max-height: calc(100vh / var(--page-zoom, 1) - 16px); animation-name: pb-fade;  /* where it belongs from its first frame */
 }
 .search.at .search-list { min-height: 0; }
 /* on a line: under it (the field touching it, the list growing down), or above it: the box's bottom on the line, the
