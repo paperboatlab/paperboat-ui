@@ -9,7 +9,14 @@ export { Dialog } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
 export { ChoiceList, type Choice, type ChoiceFind } from "./controls/ChoiceList.tsx";
 export { ItemList, type ItemListProps, type ListItem } from "./controls/ItemList.tsx";
-export { moveItems } from "./controls/itemListModel.ts";
+export { moveItems, type ItemPress } from "./controls/itemListModel.ts";
+export {
+  PictureCard,
+  PictureCardGroup,
+  useCardPicks,
+  type PictureCardProps,
+  type PictureCardState,
+} from "./controls/PictureCard.tsx";
 export { About } from "./help/About.tsx";
 export { appName, builtOn, versionInfo, KIT_CREDITS, FONT_CREDITS, type Credit } from "./help/aboutModel.ts";
 export { Icon } from "./icons/Icon.tsx";

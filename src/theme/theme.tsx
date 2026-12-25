@@ -24,6 +24,7 @@ export function useTheme(theme: Theme): "light" | "dark" {
     if (!m) return;
     const on = () => setOs(m.matches ? "dark" : "light");
     m.addEventListener("change", on);
+    on(); // the system's theme may have changed since the first render read it
     return () => m.removeEventListener("change", on);
   }, []);
   const shown = theme === "system" ? os : theme;

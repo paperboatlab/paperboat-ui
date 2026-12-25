@@ -60,8 +60,10 @@ export type ListItemsOptions = {
   guest?: { apps: readonly string[] };
   /** Opens another app on what is open here. */
   openApp: (app: string) => void;
-  /** Shows the Launcher where an app is installed. */
-  showApps: () => void;
+  /** Shows the Launcher's Apps, where an app is installed. */
+  showApps: (app: string) => void;
+  /** This window is the Launcher. */
+  launcher?: boolean;
   /** Opens an example in its app; one that is not installed is offered first (ExampleOffer). */
   openExample: (id: string) => void;
   offerExample: (o: { id: string; name: string; pkg: string }) => void;
@@ -85,8 +87,10 @@ export function listItems(rows: readonly ListRow[], o: ListItemsOptions): Search
         return [
           { ...words, group: "Apps", near: 1, mark: name, icon: "a-apps", action: "open", run: () => o.openApp(name) },
         ];
-      const note = "Opens Paperboat, where you install it";
-      return [{ ...away, mark: name, icon: "a-apps", detail: "app", action: "open Paperboat", note, run: o.showApps }];
+      const says = o.launcher
+        ? { action: "show", note: "Shows it in Apps, where you install it" }
+        : { action: "open Paperboat", note: "Opens Paperboat, where you install it" };
+      return [{ ...away, ...says, mark: name, icon: "a-apps", detail: "app", run: () => o.showApps(name) }];
     }
     if (o.guest) return [];
     if (r.kind === "example") {

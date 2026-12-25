@@ -45,7 +45,7 @@ const BLOCK: Use = {
 const options = (more: Partial<ListItemsOptions> = {}): ListItemsOptions => ({
   app: "flow",
   openApp: (app) => did.push(`app ${app}`),
-  showApps: () => did.push("apps"),
+  showApps: (app) => did.push(`apps at ${app}`),
   openExample: (id) => did.push(`example ${id}`),
   offerExample: (o) => did.push(`offer ${o.id} of ${o.pkg}`),
   install: (o) => did.push(`install ${o.package} for ${o.row.id}${o.use ? ` then ${o.use.verb}` : ""}`),
@@ -65,6 +65,10 @@ test("each row says what it is, where it is from and what Enter does", () => {
     "Commands | Open example: 01 Bracket | Cad | open | Opens in Cad",
     "Not installed | Open example: beam | package solver | install and open | Installs the package solver, then opens the example in Cad",
   ]);
+  assert.equal(
+    said(listItems(ROWS, options({ launcher: true })).find((it) => it.id === "app:notes")!),
+    "Not installed | Notes | app | show | Shows it in Apps, where you install it",
+  );
   assert.equal(helpText(items[3]), "Filters and observers.");
   assert.equal(items.find((it) => it.id === "block:control/kalman")?.icon, "a-flow");
 });
@@ -81,7 +85,7 @@ test("choosing one does its step; in an app that can't use the thing, its packag
   for (const it of listItems(ROWS, options())) it.run();
   assert.deepEqual(did, [
     "app cad",
-    "apps",
+    "apps at notes",
     "install rust for runtime:rust",
     "install control for package:control",
     "install control for block:control/kalman",
