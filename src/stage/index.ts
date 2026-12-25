@@ -7,7 +7,7 @@ export { SceneView } from "./SceneView.tsx";
 export { MeshView } from "./MeshView.tsx";
 export type { SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick, SceneCameraState } from "./SceneView.tsx";
 export type { Entity, View, Vec3, NumberArray } from "./types.ts";
-export { AXIS_COLORS, viewCube, type ViewCubeOptions } from "./viewCube.ts";
+export { AXIS_COLORS, type UpAxis, viewCube, type ViewCubeOptions } from "./viewCube.ts";
 export { viewAxes } from "./viewAxes.ts";
 export { fieldColors, meshGeometry, meshLook, paintField, srgbToLinear } from "./meshes.ts";
 export { meshFiles, type Bring, type HeldMesh, type MeshFiles } from "./mesh/meshFiles.ts";
