@@ -71,7 +71,9 @@ tarball without the rest of the kit copies what they import too (each with its `
 - `@paperboatlab/ui/app-server`: `serverHello()`, the `{type: "server", id}` a server writes first on each
   event-stream connection (the page's `ServerGone` uses it), and `reveal(dir)`, which opens a folder in the OS file
   manager outside the Paperboat session, so stopping the session leaves the file manager open; `writeShots(root,
-  files)`, Screenshot and annotate's Save written into the open folder (below).
+  files)`, Screenshot and annotate's Save written into the open folder (below). `ownUserOnly(server, app)`, called before
+  `listen`, makes a server on 127.0.0.1 answer only the programs of the user it runs as: it asks the system whose each
+  connection is (`isOwnConnection(socket)`), on Linux and macOS.
 - `@paperboatlab/ui/sign-in-server`: the self-contained Paperboat Launcher developer-code sign-in page
   (`renderSignInPage`, `sendSignInPage`), its companion status card (`renderSignInStatusPage`, `sendSignInStatusPage`),
   a build-time template (`renderSignInTemplate`) for non-Node servers, and its CSP/no-store headers (`signInHeaders`,
