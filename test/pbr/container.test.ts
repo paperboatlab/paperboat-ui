@@ -109,3 +109,17 @@ test("a writing container's text parts end at their last whole line", async () =
   assert.equal(await pbr.text("tables/main.csv"), raw.slice(0, raw.lastIndexOf("\n") + 1));
   assert.equal(pbr.opens, "container");
 });
+
+test("the folder of a run with its writer's mark: the mark is no part (container.md 1.6)", async () => {
+  const folder = diskFolder(join(FIXTURES, "read/results/crashed/folder"));
+  const marked = {
+    list: async () => [...(await folder.list()), { path: ".writer", size: 16 }],
+    open: folder.open,
+  };
+  const pbr = await readPbr(marked, { kinds: { results: "1.0" } });
+  assert.deepEqual(
+    pbr.parts.map((p) => p.path),
+    ["tables/main.csv"],
+  );
+  await assert.rejects(pbr.bytes(".writer"), (e) => e instanceof PbrError && e.reason === "missing");
+});
