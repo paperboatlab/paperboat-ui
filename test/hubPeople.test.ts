@@ -163,6 +163,11 @@ test("a refusal says why in words; taken out says who did it; what is gone alrea
   assert.deepEqual(await refused(403), ["Only the host can do that.", 403, undefined]);
   assert.deepEqual(await refused(409, { state: "full" }), ["This hub is full.", 409, undefined]);
   assert.deepEqual(await refused(500), ["The hub refused this (500).", 500, undefined]);
+  assert.deepEqual(await refused(500, { error: "unwritten" }), [
+    "The hub couldn't save the change, so nothing changed.",
+    500,
+    undefined,
+  ]);
   const away = hubPeople("/h/abc/", (async () => {
     throw new TypeError("no network");
   }) as unknown as typeof fetch);
@@ -170,7 +175,11 @@ test("a refusal says why in words; taken out says who did it; what is gone alrea
   // a page that isn't the hub's answer (a proxy's) is no list of people
   await assert.rejects(hubPeople("/h/abc/", answers([200, {}]).fetcher).list(), HubRefusal);
   await hubPeople("/h/abc/", answers([404]).fetcher).takeBack("1");
-  await hubPeople("/h/abc/", answers([404]).fetcher).remove("p");
+  assert.equal(await hubPeople("/h/abc/", answers([404]).fetcher).remove("p"), undefined);
+  // somebody who came with a link for several people that still lets people in: the hub says which
+  const link = invitation("1");
+  assert.deepEqual(await hubPeople("/h/abc/", answers([200, { invitation: link }]).fetcher).remove("p"), link);
+  assert.equal(await hubPeople("/h/abc/", answers([204]).fetcher).remove("p"), undefined);
   await assert.rejects(hubPeople("/h/abc/", answers([404]).fetcher).setMay("p", "run"));
 });
 

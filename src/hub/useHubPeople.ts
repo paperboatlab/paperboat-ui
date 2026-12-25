@@ -125,8 +125,8 @@ export function useHubPeople(base: string | undefined, options: HubPeopleOptions
         await refresh();
       }
     };
-    const quietly = (failed: KitMessageId, run: (c: HubPeopleClient) => Promise<void>, name?: string) =>
-      after(failed, run, name).catch(() => {});
+    const quietly = <T>(failed: KitMessageId, run: (c: HubPeopleClient) => Promise<T>, name?: string) =>
+      after(failed, run, name).catch(() => undefined);
     return {
       invite: (ask) => after("kit.msg.hub-invitation-not-made", (c) => c.invite(ask)),
       change: (id, ask) => after("kit.msg.hub-invitation-not-changed", (c) => c.change(id, ask)),

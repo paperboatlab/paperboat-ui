@@ -68,7 +68,11 @@ function usePretend(me: string): HubPeopleState {
       },
       takeBack: async (id) => setInvitations((all) => all.filter((i) => i.id !== id)),
       setMay: async (id, may) => setPeople((all) => all.map((p) => (p.id === id ? { ...p, may } : p))),
-      remove: async (id) => setPeople((all) => all.filter((p) => p.id !== id)),
+      remove: async (id) => {
+        setPeople((all) => all.filter((p) => p.id !== id));
+        // Jonas came with the link for several people, which still lets people in
+        return id === "jonas" ? invitations.find((i) => i.id === "class") : undefined;
+      },
     },
   };
 }

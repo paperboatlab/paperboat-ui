@@ -1,9 +1,10 @@
 // The People tab of a hub on a server: who belongs to it and where they are, what each may do, and the host's
 // invitations. A guest sees who is there and nothing to change.
 import { useState } from "react";
-import { Key } from "../controls/Key.tsx";
+import { Key, RemoveKey } from "../controls/Key.tsx";
 import { Select } from "../controls/Select.tsx";
 import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
+import { Banner } from "../feedback/Banner.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { MenuKey } from "../menus/Menu.tsx";
@@ -24,6 +25,8 @@ import type { HubPeopleState } from "./useHubPeople.ts";
 /** `hub`: the hub's name. `people`: what `useHubPeople` holds for it. */
 export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleState }) {
   const [ask, setAsk] = useState<Ask | null>(null);
+  // somebody taken out who came with a link for several people: it still lets people in, them too
+  const [left, setLeft] = useState<{ name: string; invitation: string }>();
   const { data, gone, error, actions } = people;
   if (gone)
     return (
@@ -51,10 +54,28 @@ export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleSt
       note: `${p.name} leaves ${hub} at once and needs a new invitation to come back. What ${p.name} wrote stays.`,
       ok: "Remove",
       danger: true,
-      run: () => actions.remove(p.id),
+      run: async () => {
+        const link = await actions.remove(p.id);
+        setLeft(link && { name: p.name, invitation: link.id });
+      },
     });
   return (
     <>
+      {left && invitations.some((i) => i.id === left.invitation) && (
+        <Banner
+          className="pb-people-left"
+          keys={
+            <>
+              <Key size="sm" onClick={() => void actions.takeBack(left.invitation)}>
+                Take it back
+              </Key>
+              <RemoveKey label="Dismiss" onClick={() => setLeft(undefined)} />
+            </>
+          }
+        >
+          The link {left.name} came with still lets people in.
+        </Banner>
+      )}
       <div className="detail-card">
         <ul className="pb-people-list" aria-label="People">
           {data.people.map((p) => {

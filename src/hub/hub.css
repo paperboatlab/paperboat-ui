@@ -240,6 +240,7 @@
 
 /* ── A hub on a server: People and Invitation (People.tsx, Invitation.tsx) ── */
 .pb-hub-window > .tabs { flex: none; border-bottom: 1px solid var(--line); }
+.pb-people-left .pb-banner-keys { align-items: center; }  /* its × is lower than the key beside it */
 .pb-people-list { list-style: none; margin: 0; padding: 0; }
 .pb-people-row {
   display: flex; align-items: center; gap: var(--space-3); min-height: 54px; padding: var(--space-2) var(--space-4);

@@ -50,7 +50,13 @@ beforeEach(() => {
   if (NO_CHROMIUM) return;
   hub.links.clear();
   hub.asked.length = 0;
-  Object.assign(hub.people, { me: "mika", people: [{ ...MIKA }], invitations: [], gone: undefined, refuse: undefined });
+  Object.assign(hub.people, {
+    me: "mika",
+    people: [{ ...MIKA }],
+    invitations: [],
+    gone: undefined,
+    unwritten: undefined,
+  });
 });
 
 /** The page afresh, once it has read the people. */
@@ -210,16 +216,16 @@ test(
     await waitFor(`${button("Ada may")}.textContent.includes("Edit and run code")`, "may run");
     assert.deepEqual(changes().at(-1), ["PATCH", { may: "run" }]);
 
-    // a change the hub refuses is said, and the row keeps what the hub holds
-    hub.people.refuse = 500;
+    // a change the hub can't write is said, and the row keeps what the hub holds
+    hub.people.unwritten = true;
     await press("Ada may");
     await press("Edit");
     await waitFor(
-      `[...document.querySelectorAll(".toast")].some((t) => t.textContent.includes("Couldn't change what Ada may do"))`,
+      `[...document.querySelectorAll(".toast")].some((t) => t.textContent.includes("Couldn't change what Ada may do") && t.textContent.includes("The hub couldn't save the change, so nothing changed."))`,
       "said",
     );
     assert.match(await page.ev(`${button("Ada may")}.textContent`), /Edit and run code/);
-    hub.people.refuse = undefined;
+    hub.people.unwritten = false;
     await press("Dismiss", `[...document.querySelectorAll(".toast")].find((t) => t.textContent.includes("Couldn't"))`);
     await waitFor(
       `![...document.querySelectorAll(".toast")].some((t) => t.textContent.includes("Couldn't"))`,
@@ -241,6 +247,31 @@ test(
     assert.equal(hub.people.people.length, 1);
   },
 );
+
+test("taking out somebody who came with a link for several says the link still lets people in", options, async () => {
+  await open();
+  await invite();
+  await press("Several people", DIALOG);
+  for (let i = 0; i < 50 && !hub.people.invitations[0]!.many; i++) await sleep(100);
+  await press("Copy link", DIALOG);
+  assert.equal((await visit("/join", { name: "Ada" })).status, 200);
+  await press("Done", DIALOG);
+  await closed();
+  await waitFor(`document.querySelectorAll('[aria-label="People"] > li').length === 2`, "two people");
+  await press("Ada: more");
+  await press("Remove…");
+  await press("Remove", `document.querySelector('[role="dialog"][aria-label="Remove Ada"]')`);
+  const banner = `document.querySelector(".pb-banner")`;
+  await waitFor(`!!${banner}`, "said");
+  assert.equal(
+    await page.ev(`${banner}.querySelector("p").textContent`),
+    "The link Ada came with still lets people in.",
+  );
+  await shot("removed-link-open");
+  await press("Take it back", banner);
+  await waitFor(`!${banner} && !document.querySelector('[aria-label="Invitations"]')`, "taken back");
+  assert.equal(hub.people.invitations.length, 0);
+});
 
 test("a guest sees who is there and nothing to change", options, async () => {
   Object.assign(hub.people, {

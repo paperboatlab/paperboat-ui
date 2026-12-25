@@ -35,8 +35,8 @@ export type StandInPeople = {
   invitations: HubInvitation[];
   /** The viewer was taken out: every request says who did it. */
   gone?: { by: string };
-  /** Every change is answered with this status. */
-  refuse?: number;
+  /** No change can be written: each is answered so. */
+  unwritten?: boolean;
 };
 
 export type StandIn = {
@@ -81,6 +81,8 @@ export async function standIn(): Promise<StandIn> {
   const state: StandInPeople = { me: "", people: [], invitations: [] };
   const out: Pick<StandIn, "serve"> = {};
   let made = 0;
+  /** The invitation each person joined with. */
+  const came = new Map<string, string>();
   const until = (days: number | null) => (days === null ? null : new Date(Date.now() + days * DAY).toISOString());
 
   /** The requests under `/h/<id>/auth/`: what they answer, or undefined for one there is none of. */
@@ -91,7 +93,7 @@ export async function standIn(): Promise<StandIn> {
       if (!req.headers.origin || new URL(req.headers.origin).host !== req.headers.host) return [403, {}];
       if (req.headers["content-type"] !== "application/json") return [415, {}];
       if (req.headers["transfer-encoding"]) return [411, {}];
-      if (state.refuse) return [state.refuse, {}];
+      if (state.unwritten) return [500, { error: "unwritten" }];
     }
     const me = state.people.find((p) => p.id === state.me);
     if (!me) return [401, {}];
@@ -140,7 +142,9 @@ export async function standIn(): Promise<StandIn> {
       if (p.role === "host") return [403, {}];
       if (req.method === "DELETE") {
         state.people.splice(state.people.indexOf(p), 1);
-        return [204];
+        // the link they came with, when it is for several people, still lets people in
+        const link = state.invitations.find((i) => i.id === came.get(p.id));
+        return link?.many ? [200, { invitation: link }] : [204];
       }
       if (req.method === "PATCH") {
         if (!known(["may"])) return [400, {}];
@@ -226,8 +230,9 @@ export async function standIn(): Promise<StandIn> {
         link.used = !invitation?.many;
         if (invitation) {
           invitation.used++;
+          came.set(`p${++made}`, invitation.id);
           state.people.push({
-            id: `p${++made}`,
+            id: `p${made}`,
             name,
             color: state.people.length + 1,
             role: "guest",

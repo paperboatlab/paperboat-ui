@@ -7,17 +7,19 @@ import type { Access, HubInvitation, HubPeopleData, HubPerson, InvitationAsk } f
 export class HubRefusal extends Error {
   readonly status: number;
   readonly gone?: { by: string };
-  constructor(status: number, data: { state?: string; gone?: { by: string } } = {}) {
+  constructor(status: number, data: { state?: string; error?: string; gone?: { by: string } } = {}) {
     super(
       data.gone
         ? `${data.gone.by} has taken you out of this hub.`
-        : data.state === "full"
-          ? "This hub is full."
-          : status === 0
-            ? "Can't reach the hub."
-            : status === 403
-              ? "Only the host can do that."
-              : `The hub refused this (${status}).`,
+        : data.error === "unwritten"
+          ? "The hub couldn't save the change, so nothing changed."
+          : data.state === "full"
+            ? "This hub is full."
+            : status === 0
+              ? "Can't reach the hub."
+              : status === 403
+                ? "Only the host can do that."
+                : `The hub refused this (${status}).`,
     );
     this.name = "HubRefusal";
     this.status = status;
@@ -33,8 +35,9 @@ export type HubPeopleClient = {
   /** Its link stops working. One that is gone already is no failure. */
   takeBack: (invitation: string) => Promise<void>;
   setMay: (person: string, may: Access) => Promise<void>;
-  /** Takes a person out of the hub. One who is gone already is no failure. */
-  remove: (person: string) => Promise<void>;
+  /** Takes a person out of the hub. Answers the invitation they came with, when it is one for several people that
+   *  still lets people in. One who is gone already is no failure. */
+  remove: (person: string) => Promise<HubInvitation | undefined>;
   /** Ends this browser's own session. */
   leave: () => Promise<void>;
 };
@@ -83,7 +86,7 @@ export function hubPeople(base: string, fetcher: typeof fetch = fetch): HubPeopl
     change: (id, a) => ask("PATCH", one("invitations", id), a),
     takeBack: (id) => ask("DELETE", one("invitations", id), undefined, true),
     setMay: async (id, may) => void (await ask("PATCH", one("people", id), { may })),
-    remove: (id) => ask("DELETE", one("people", id), undefined, true),
+    remove: async (id) => (await ask("DELETE", one("people", id), undefined, true))?.invitation,
     leave: () => ask("POST", "leave"),
   };
 }
