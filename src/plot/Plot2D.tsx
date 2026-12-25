@@ -393,6 +393,8 @@ export function Plot2D({
         draw: [
           (u: uPlot) => {
             const dpr = devicePixelRatio || 1;
+            // uPlot leaves the last dashed curve's pattern on the canvas: the layers and the frame would take it
+            u.ctx.setLineDash([]);
             drawPlotLayers(u, layersRef.current, hiddenLayersRef.current, xLog, yLog, heatmapCache.current, dpr);
             if (!axisOff && box) drawFrame(u, axes, hasY2, inks, dpr);
             if (cursorsRef.current) {
