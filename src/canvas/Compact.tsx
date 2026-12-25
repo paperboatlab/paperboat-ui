@@ -9,7 +9,7 @@ import { fitText, keyCap, portName, textWidth } from "./fit.ts";
 import { useIntoView } from "./intoView.ts";
 import { PlateValue } from "./PlateValue.tsx";
 import { plateValue } from "./plateValue.ts";
-import { iconValid, isOn, plateSize } from "./icon.ts";
+import { iconNodes, iconValid, isOn, plateSize } from "./icon.ts";
 import {
   connectorHint,
   hasIconPorts,
@@ -51,6 +51,32 @@ export function Glyph({ name }: { name: string }) {
 /** The sign's box, the part of it clear of the ports' dots, and its size (--size-lg). */
 const GLYPH = { w: 54, room: 50, size: 17 };
 
+/**
+ * A block's sign on its card (`BlockCard`'s `glyph`): its drawing or its letters, faint between the ports' names. None
+ * for a block whose plate shows a value: its card has the value in a field.
+ */
+export function CardSign({
+  def,
+  params,
+  live,
+}: {
+  def: BlockDef;
+  params: Record<string, ParamValue>;
+  /** The block's latest value in a run, as `CompactBlock` has it. */
+  live?: unknown;
+}) {
+  const view = def.view;
+  if (view?.shows) return null;
+  const fill = (t: string) => captionValue(t, params);
+  if (iconValid(view?.icon))
+    return (
+      <span className="card-drawing">
+        <Icon icon={view.icon} type={def.type} fill={fill} on={isOn(live)} />
+      </span>
+    );
+  return view?.glyph ? <Glyph name={fill(view.glyph)} /> : null;
+}
+
 /** A param as the caption shows it: a bound one by its variable's name or formula (#36). */
 const show = (v: ParamValue | undefined) =>
   isRef(v)
@@ -83,6 +109,18 @@ export function captionValue(template: string | undefined, params: Record<string
   return said.length && said.every((v) => !v) ? "" : text;
 }
 const PARAM = /\{(\w+)(?::(poly|key))?\}/g;
+
+/** The caption's value beside a plate's name: nothing when a word of its sign is that value already, whole. */
+export function plateCaption(def: BlockDef, params: Record<string, ParamValue>): string {
+  const value = captionValue(def.view?.value, params);
+  if (!value) return "";
+  const fill = (t: string) => captionValue(t, params);
+  const icon = def.view?.icon;
+  const said = iconValid(icon)
+    ? iconNodes(icon, def.type, fill)!.map((n) => n.text)
+    : [fitText(fill(def.view?.glyph ?? ""), GLYPH.room, GLYPH.size).text];
+  return said.includes(value) ? "" : value;
+}
 
 /** The first matrix the caption's value shows by its shape, for its hover. */
 export function captionMatrix(
@@ -154,7 +192,7 @@ export function CompactBlock({
   useIntoView(root, open);
 
   const placedPorts = placePorts(def, sides);
-  // the value the plate draws itself (`view.shows`): the caption has only what the plate left out
+  // the value the plate says itself (`view.shows`, or its sign): the caption has only what the plate left out
   const held = def.params.find((p) => p.id === def.view?.shows);
   const face =
     held &&
@@ -163,7 +201,8 @@ export function CompactBlock({
       params[held.id],
       SIDES.filter((side) => placedPorts[side].length),
     );
-  const value = face ? (face.short ? face.text : "") : captionValue(def.view?.value, params);
+  const whole = face?.text ?? captionValue(def.view?.value, params);
+  const value = face ? (face.short ? whole : "") : art ? whole : plateCaption(def, params);
   const matrix = captionMatrix(def.view?.value, params);
   const peekId = useId();
   const glyphName = def.view?.glyph ? captionValue(def.view.glyph, params) : "const";
@@ -252,7 +291,7 @@ export function CompactBlock({
         role="button"
         tabIndex={0}
         aria-expanded={card ? open : undefined}
-        aria-label={`${def.label} ${face?.text ?? value}`.trim()}
+        aria-label={`${def.label} ${whole}`.trim()}
         aria-describedby={face?.kind === "shape" ? peekId : undefined}
         style={{ width: size.w, height: size.h }}
         title={card ? "Double-click to inspect and edit" : undefined}

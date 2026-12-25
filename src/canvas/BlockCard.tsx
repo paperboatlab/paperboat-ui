@@ -40,7 +40,7 @@ export function BlockCard({
   keys?: ReactNode;
   /** What opens under the head: the note's well while it is edited. */
   under?: ReactNode;
-  /** A glyph block's glyph, faint in the middle of the port body. */
+  /** The block's sign (`CardSign`), faint in the middle of the port body. */
   glyph?: ReactNode;
   /** From `usePortLayout`: the strips above and below, and the rows between. */
   ports: { top?: ReactNode; rows: ReactNode; bottom?: ReactNode };
