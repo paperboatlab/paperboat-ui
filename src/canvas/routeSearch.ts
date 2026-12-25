@@ -4,6 +4,10 @@
 
 import type { Obstacle, Point, RouteInput } from "./wireRouting.ts";
 
+/** A port as wires share it: a part's handle and, where that stands for several elements or members, which of them. */
+export const portKey = (node: string, handle: string | null | undefined, name?: string) =>
+  `${node}:${handle ?? ""}:${name ?? ""}`;
+
 export function manhattanLength(points: readonly Point[]): number {
   let len = 0;
   for (let i = 0; i + 1 < points.length; i++) {
@@ -205,7 +209,10 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
   const blocks = blockIndex(obstacles, clearance);
   const placed = placedIndex();
   const keys = new Map(
-    wires.map((w) => [w, [`${w.source}:${w.sourceHandle ?? ""}`, `${w.target}:${w.targetHandle ?? ""}`]]),
+    wires.map((w) => [
+      w,
+      [portKey(w.source, w.sourceHandle, w.sourceName), portKey(w.target, w.targetHandle, w.targetName)],
+    ]),
   );
   const seen = new Int32Array(obstacles.length);
   let stamp = 0;

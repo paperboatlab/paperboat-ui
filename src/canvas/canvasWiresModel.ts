@@ -16,6 +16,11 @@ export type CanvasWire = {
   color?: string;
   /** Saved corners between the two ports, from the edge's source end. */
   bends?: Point[];
+  /** Which element or member an end stands for, where its port stands for several (an array's, a bus's): wires share a
+   *  line and a dot only where this is the same too, and leave such a port a few pixels apart. A branch pulled out of a
+   *  wire reaches `make` without it, as a wire pulled from the port does. */
+  sourceName?: string;
+  targetName?: string;
   /** More classes for it: "wire-commented", "wire-missing", "lit". */
   look?: string;
 };
@@ -55,6 +60,8 @@ export function routeCanvasWires(
       step: w.kind === "step",
       undirected: noDirection(w.kind),
       bends: w.bends,
+      sourceName: w.sourceName,
+      targetName: w.targetName,
     })),
     { unmeasured: { width: 190, height: 130 }, acausal: either },
   );
@@ -65,7 +72,7 @@ const wiresKey = (wires: readonly ShownWire[]) =>
   wires
     .map(
       (w) =>
-        `${w.id}|${w.source}|${w.sourceHandle ?? ""}|${w.target}|${w.targetHandle ?? ""}|${w.kind}|${JSON.stringify(w.bends ?? "")}`,
+        `${w.id}|${w.source}|${w.sourceHandle ?? ""}|${w.target}|${w.targetHandle ?? ""}|${w.kind}|${JSON.stringify([w.bends, w.sourceName, w.targetName])}`,
     )
     .join(";");
 
