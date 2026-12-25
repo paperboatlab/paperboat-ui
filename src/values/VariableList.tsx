@@ -2,8 +2,11 @@
 // Variables card): by group, a row per variable with its name in mono, the type line under it in muted 12 px
 // (`typeLine`), and its value at the right (a live one in the accent's text). Hover tints the row; the selected
 // row is tinted, the open one a soft outline round it and what it holds (an editor, its uses), never a side bar.
-// What a variable is and how it is edited stay the app's. An open row folds (`onDismiss`) on a click anywhere else.
+// What a variable is and how it is edited stay the app's. An open row folds (`onDismiss`) on a click anywhere else but
+// on what is used with it open: a list or a menu that floats over the page, a toast, the docs window.
 import { useEffect, useRef, type DragEvent, type ReactNode } from "react";
+import { pressedOver } from "../dialogs/dismiss.tsx";
+import { passesSurfacesBy } from "../dialogs/dismissModel.ts";
 
 /** The scroll of groups and rows. */
 export function VariableList({ label = "Variables", children }: { label?: string; children: ReactNode }) {
@@ -69,7 +72,8 @@ export function VariableRow({
   /** What is wrong with it, in words, under the type line. */
   error?: string;
   onOpen?: () => void;
-  /** Open: a click outside the row folds it; a field being edited in it is left first, so its edit is kept. */
+  /** Open: a click outside the row folds it (not one on a menu, a toast or the docs window over the page); a field being
+   *  edited in it is left first, so its edit is kept. */
   onDismiss?: () => void;
   /** The pointer came onto the row (true) or left it: the app may show where the variable is used. */
   onHover?: (on: boolean) => void;
@@ -86,9 +90,11 @@ export function VariableRow({
   useEffect(() => {
     if (!open || !dismiss.current) return;
     const away = (e: MouseEvent) => {
-      if (row.current?.contains(e.target as Node)) return;
+      const el = row.current;
+      // a field's list and a menu are portaled out of the row: folding would take them away before they get the click
+      if (!el || el.contains(e.target as Node) || passesSurfacesBy(e.target) || pressedOver(e.target, el)) return;
       const field = document.activeElement;
-      if (field instanceof HTMLElement && row.current?.contains(field)) field.blur(); // its onBlur saves the edit
+      if (field instanceof HTMLElement && el.contains(field)) field.blur(); // its onBlur saves the edit
       dismiss.current?.();
     };
     document.addEventListener("click", away, true);
