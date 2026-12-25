@@ -1,5 +1,5 @@
-// A results file that was edited (container 1.1) and one that uses results 1.1, in the TypeScript library: it doesn't
-// edit (edits go through the pbr service), and writing a file again keeps its edit marks.
+// A results file that was edited, one that says who chose to keep it (container 1.1) and one that uses results 1.1, in
+// the TypeScript library: it doesn't edit (edits go through the pbr service), and writing a file again keeps its marks.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -50,6 +50,17 @@ test("a part of an edited file keeps its marks, without what would undo them", a
   assert.ok(!cut.parts.some((p) => p.role === "undo"));
   assert.ok(!cut.manifest.includes("edits/"));
   assert.deepEqual((await readResults(memoryBytes(await zipped(cut)))).unknown, []);
+});
+
+test("a file that says who chose to keep it is container 1.1, and is read without an unknown key", async () => {
+  for (const saved of ["user", "auto", undefined]) {
+    const origin = { app: "script", ...(saved && { saved }) };
+    const w = new ResultsWriter({ manifest: { created: new Date(0), origin, results: {} } });
+    const back = await readPbr(memoryBytes(await zipped(await w.finish())));
+    assert.match(back.manifestText, saved ? /^version = "1\.1"$/m : /^version = "1\.0"$/m);
+    assert.equal((back.manifest.origin as { saved?: string }).saved, saved);
+    assert.deepEqual(back.unknown, []);
+  }
 });
 
 test("results 1.1 is read and written: element names, a start date, events of a signal", async () => {
