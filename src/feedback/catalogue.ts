@@ -59,8 +59,8 @@ export function messageToast(
 }
 
 /** The kit's own messages, shown the same in every app: failedToast and copiedToast, Files' undo history
- *  (files/history.ts), Make a package (packages/MakePackage.tsx), a folder's Boards (board/) and the container engine's
- *  (engineMessages.ts). */
+ *  (files/history.ts), Make a package (packages/MakePackage.tsx), a folder's Boards (board/), the people of a hub on
+ *  a server (hub/useHubPeople.ts) and the container engine's (engineMessages.ts). */
 export const KIT_MESSAGES = [
   {
     id: "kit.msg.failed",
@@ -550,6 +550,67 @@ export const KIT_MESSAGES = [
     meaning:
       "A file where the folder's Boards are kept doesn't read as a Board (it was edited by hand, or by another version). It isn't changed or replaced, so nothing in it is lost.",
     fix: "Correct the file, or remove it; the Board's file is a plain TOML file.",
+  },
+
+  // ── The people of a hub on a server (hub/useHubPeople.ts) ──
+  {
+    id: "kit.msg.hub-joined",
+    level: "done",
+    from: "page",
+    title: "{name} has joined",
+    params: { name: "the name they gave" },
+    meaning: "Somebody new is in this hub: they opened the link of an invitation and joined.",
+    fix: "Nothing to do. People, in the hub's window, lists who is here, and the host can remove somebody there.",
+  },
+  {
+    id: "kit.msg.hub-invitation-not-made",
+    level: "error",
+    from: "page",
+    title: "Couldn't make the invitation",
+    detail: "{error}",
+    params: { error: "why" },
+    meaning: "Invite… got no link from the hub, so nobody was invited.",
+    fix: "Read the reason, then try again.",
+  },
+  {
+    id: "kit.msg.hub-invitation-not-changed",
+    level: "error",
+    from: "page",
+    title: "Couldn't change the invitation",
+    detail: "{error}",
+    params: { error: "why" },
+    meaning: "The invitation is as it was: for how many people, what they may do and until when.",
+    fix: "Read the reason, then choose again.",
+  },
+  {
+    id: "kit.msg.hub-invitation-not-taken-back",
+    level: "error",
+    from: "page",
+    title: "Couldn't take the invitation back",
+    detail: "{error}",
+    params: { error: "why" },
+    meaning: "The invitation's link still works.",
+    fix: "Read the reason, then use Take back under People, in Invitations.",
+  },
+  {
+    id: "kit.msg.hub-access-not-changed",
+    level: "error",
+    from: "page",
+    title: "Couldn't change what {name} may do",
+    detail: "{error}",
+    params: { name: "who", error: "why" },
+    meaning: "That person may do what they could before.",
+    fix: "Read the reason, then choose again under People.",
+  },
+  {
+    id: "kit.msg.hub-not-removed",
+    level: "error",
+    from: "page",
+    title: "Couldn't remove {name}",
+    detail: "{error}",
+    params: { name: "who", error: "why" },
+    meaning: "That person is still in the hub.",
+    fix: "Read the reason, then use Remove… under People again.",
   },
 
   // ── The container engine (engineMessages.ts; runtimes/engineNotices.ts says when each shows) ──

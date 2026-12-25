@@ -5,6 +5,22 @@ export { HubMark, HubSettings, OpenFile, PickRow, SaveFile, type HubSettingsValu
 export { HubButton, type HubButtonProps } from "./HubButton.tsx";
 export { HubHead, HubStats, type HubHeadProps, type HubHolds } from "./HubView.tsx";
 export { HubWindow, type HubData, type HubWindowProps } from "./HubWindow.tsx";
+// A hub on a server: the Hubs window's groups, the People tab, Invite… and the one client that asks the hub
+export { HubList, type HubListRow } from "./HubList.tsx";
+export { HubPeopleTab } from "./People.tsx";
+export { CopyLinkKey, copyText, HubInvite } from "./Invitation.tsx";
+export { useHubPeople, type HubPeopleOptions, type HubPeopleState } from "./useHubPeople.ts";
+export { hubPeople, HubRefusal, type HubPeopleClient } from "./hubPeople.ts";
+export {
+  isHost,
+  peopleCount,
+  type Access,
+  type HubInvitation,
+  type HubPeopleData,
+  type HubPerson,
+  type InvitationAsk,
+  type InvitationDays,
+} from "./peopleModel.ts";
 export {
   HubFileTypes,
   HubOverview,
@@ -17,6 +33,7 @@ export {
   byParent,
   describeHubButton,
   folderOf,
+  hubGroups,
   HUB_OWN,
   MISSING_FOLDER,
   NOT_A_HUB,

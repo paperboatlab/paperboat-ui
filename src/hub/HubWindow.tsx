@@ -1,12 +1,16 @@
 // The hub's window a page draws for itself where no Launcher draws the Hubs window (a shared hub in a browser): this
-// hub only, so no list of hubs. Its head and keys, then what it holds.
+// hub only, so no list of hubs. Its head and keys, then what it holds. A hub on a server has People first.
 import { useEffect, useRef, useState } from "react";
+import { Tabs } from "../controls/controls.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { HubOverview } from "./HubOverview.tsx";
+import { HubInvite } from "./Invitation.tsx";
+import { HubPeopleTab } from "./People.tsx";
 import { HubHead, HubStats, type HubHolds } from "./HubView.tsx";
 import type { HubFileTypeCounts, HubRecentModification } from "./hubOverviewModel.ts";
+import type { HubPeopleState } from "./useHubPeople.ts";
 
 /** What a hub holds and what changed in it (a shared hub's `overview` route answers this). */
 export type HubData = { holds: HubHolds; fileTypes: HubFileTypeCounts; recent: HubRecentModification[] };
@@ -18,13 +22,16 @@ export type HubWindowProps = {
   where: string;
   /** Reads what it holds, once; without it the window has its name and keys only. */
   load?: () => Promise<HubData>;
+  /** A hub on a server: its People (`useHubPeople`), with Invite… for the host. */
+  people?: HubPeopleState;
   onCloseHub?: () => void;
   onSignOut?: () => void;
   onClose: () => void;
 };
 
-export function HubWindow({ name, where, load, onCloseHub, onSignOut, onClose }: HubWindowProps) {
+export function HubWindow({ name, where, load, people, onCloseHub, onSignOut, onClose }: HubWindowProps) {
   const [data, setData] = useState<HubData | Error>();
+  const [tab, setTab] = useState<"overview" | "people">("people");
   const read = useRef(load);
   useEffect(() => {
     let on = true;
@@ -38,7 +45,20 @@ export function HubWindow({ name, where, load, onCloseHub, onSignOut, onClose }:
   }, []);
   return (
     <Dialog title="Hub" wide className="pb-hub-window" onClose={onClose}>
-      <HubHead name={name} status={{ state: "live", label: "active" }} facts={[where]}>
+      {people && (
+        <Tabs
+          label="Hub"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "overview", label: "Overview" },
+            { value: "people", label: "People", count: people.data?.people.length },
+          ]}
+        />
+      )}
+      {/* somebody taken out is no longer in it */}
+      <HubHead name={name} status={people?.gone ? undefined : { state: "live", label: "active" }} facts={[where]}>
+        {people && <HubInvite people={people} />}
         {onCloseHub && (
           <Key size="sm" onClick={onCloseHub}>
             Close hub
@@ -50,7 +70,9 @@ export function HubWindow({ name, where, load, onCloseHub, onSignOut, onClose }:
           </Key>
         )}
       </HubHead>
+      {people && tab === "people" && <HubPeopleTab hub={name} people={people} />}
       {load &&
+        !(people && tab === "people") &&
         (data === undefined ? (
           <div className="empty-state">
             <Spinner /> reading hub overview

@@ -12,6 +12,7 @@ export const KIT_CREDITS: Credit[] = [
   ["uPlot", "plots", "MIT", "https://github.com/leeoniya/uPlot"],
   ["KaTeX", "maths", "MIT", "https://katex.org"],
   ["smol-toml", "TOML files", "BSD-3-Clause", "https://github.com/squirrelchat/smol-toml"],
+  ["qrcode-generator", "QR codes", "MIT", "https://github.com/kazuhikoarase/qrcode-generator"],
 ];
 export const FONT_CREDITS: Credit[] = [
   ["Schibsted Grotesk", "interface", "OFL-1.1", "https://github.com/schibsted/schibsted-grotesk"],
