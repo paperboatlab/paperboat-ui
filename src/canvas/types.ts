@@ -26,7 +26,10 @@ export type PortDef = {
 };
 
 /** A setting on a block, or a property of a station object. number and boolean reach the block as numbers (boolean: a checkbox, 1 or 0); text, key (a KeyboardEvent.code, picked by pressing it) and file (a path, relative to the descriptor) as text; enum (one of options, a dropdown) as its name (and to an expression, its index). */
-export type ParamDef =
+export type ParamDef = {
+  /** Param id (a boolean): the setting is on the block's card while it is on, and keeps its value while it is off. Absent: always. */
+  if?: string;
+} & (
   | {
       id: string;
       type: "number";
@@ -49,7 +52,8 @@ export type ParamDef =
       type: "enum";
       default: string;
       options: string[];
-    };
+    }
+);
 
 /** ink = --text, muted = --line-strong, signal = --signal (live state only). */
 export type Stroke =

@@ -329,3 +329,26 @@ test("a port behind a switch is there only while it is on, and the plate has roo
   const plain: BlockDef = { ...def, inputs: [signal("e")], view: { compact: true, icon: { g: [] } } };
   assert.equal(shown(plain, {}), plain);
 });
+
+test("a setting behind a switch is there only while it is on", () => {
+  const def: BlockDef = {
+    type: "lqr",
+    label: "LQR",
+    kind: "source",
+    inputs: [],
+    outputs: [{ id: "K", type: "signal" }],
+    params: [
+      { id: "A", type: "matrix", default: "0" },
+      { id: "integral_action", type: "boolean", default: false },
+      { id: "C", type: "matrix", default: "1", if: "integral_action" },
+    ],
+  };
+  const has = (params: Parameters<typeof inForm>[1]) =>
+    inForm(def, params)
+      .params.map((p) => p.id)
+      .join(" ");
+  assert.equal(has({}), "A integral_action");
+  assert.equal(has({ integral_action: true }), "A integral_action C");
+  assert.equal(has({ integral_action: false, C: "1 0" }), "A integral_action"); // its value stays in the params
+  assert.equal(def.params.length, 3, "the block's own definition keeps them all");
+});
