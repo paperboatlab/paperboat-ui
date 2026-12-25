@@ -1,0 +1,193 @@
+// The canvas's wires (useCanvasWires and WireEdge), light and dark (?theme=dark): `npm run demo`, then open
+// demo/wires.html. One output into three inputs, and one electrical port with three wires, of which two name it second.
+// Drag from a port for a new wire, Ctrl-drag or right-drag a wire for a branch, drag a wire's end to move it, click a
+// wire for its remove key and segments. ?mode=loose is React Flow's loose connection mode, ?locked takes nothing.
+import {
+  applyEdgeChanges,
+  applyNodeChanges,
+  ConnectionMode,
+  ReactFlow,
+  ReactFlowProvider,
+  type Connection,
+  type Edge,
+  type EdgeChange,
+  type Node,
+  type NodeChange,
+  type NodeProps,
+} from "@xyflow/react";
+import { StrictMode, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "../src/tokens.css";
+import "../src/ui.css";
+import "../src/canvas/canvas.css";
+// after the kit's styles, as Articula imports it: the kit's wires keep their widths and inks
+import "@xyflow/react/dist/style.css";
+import { CanvasWires, useCanvasWires } from "../src/canvas/CanvasWires.tsx";
+import { CompactBlock } from "../src/canvas/Compact.tsx";
+import type { BlockDef, Connectors, IconDef } from "../src/canvas/types.ts";
+import { connectError, netWireType } from "../src/canvas/ports.ts";
+import { WireEdge } from "../src/canvas/WireEdge.tsx";
+import type { Point } from "../src/canvas/wireRouting.ts";
+import { useTheme, type Theme } from "../src/theme/theme.tsx";
+
+const q = new URLSearchParams(location.search);
+if (q.get("app")) document.documentElement.dataset.app = q.get("app")!;
+
+const CONNECTORS: Connectors = {
+  Pin: { kind: "acausal", handle: "square", size: 8, weight: 1.2, color: "var(--series-1)" },
+  In: { kind: "input", handle: "circle", size: 8, weight: 1.2 },
+  Out: { kind: "output", handle: "circle", size: 8, weight: 1.2 },
+};
+type Port = [id: string, cls: keyof typeof CONNECTORS, side: "left" | "right" | "top" | "bottom"];
+const icon = (ports: Port[]): IconDef => ({
+  g: [
+    {
+      t: "line",
+      p: [
+        [20, 50],
+        [80, 50],
+      ],
+    },
+  ],
+  ports: ports.map(([id, cls, side]) => ({ id, class: cls, side, at: 50 })),
+});
+const PARTS: Record<string, Port[]> = {
+  source: [["y", "Out", "right"]],
+  gain: [
+    ["u", "In", "left"],
+    ["y", "Out", "right"],
+  ],
+  resistor: [
+    ["p", "Pin", "left"],
+    ["n", "Pin", "right"],
+  ],
+  ground: [["p", "Pin", "top"]],
+};
+
+function Plate({ id, data, selected }: NodeProps<Node<{ part: string }>>) {
+  const def: BlockDef = {
+    type: data.part,
+    label: id,
+    kind: "function",
+    inputs: [],
+    outputs: [],
+    params: [],
+    view: { compact: true, icon: icon(PARTS[data.part]) },
+  };
+  return <CompactBlock id={id} def={def} params={{}} selected={!!selected} connectors={CONNECTORS} />;
+}
+
+const at = (id: string, part: string, x: number, y: number): Node => ({
+  id,
+  type: "plate",
+  position: { x, y },
+  data: { part },
+});
+const NODES: Node[] = [
+  at("in", "source", 40, 120),
+  at("g1", "gain", 280, 24),
+  at("g2", "gain", 280, 120),
+  at("g3", "gain", 280, 216),
+  at("g4", "gain", 460, 168),
+  at("r", "resistor", 40, 360),
+  at("c", "resistor", 280, 320),
+  at("l", "resistor", 280, 440),
+  at("gnd", "ground", 160, 480),
+];
+
+/** The connector of a port, for the fit rules and the wire's look. */
+const connectorAt = (nodes: Node[], node: string, handle: string | null | undefined) => {
+  const part = nodes.find((n) => n.id === node)?.data.part as string;
+  const port = PARTS[part]?.find((p) => p[0] === handle);
+  return port && CONNECTORS[port[1]];
+};
+type Wire = Edge<{ bends?: Point[] }>;
+const wire = (a: string, b: string): Wire => {
+  const [source, sourceHandle] = a.split(".");
+  const [target, targetHandle] = b.split(".");
+  return { id: `${a}|${b}`, source, sourceHandle, target, targetHandle, type: "wire", data: {} };
+};
+const EDGES: Wire[] = [
+  wire("in.y", "g1.u"),
+  wire("in.y", "g2.u"),
+  wire("in.y", "g3.u"),
+  // the port r.n: named first once, second twice
+  wire("r.n", "c.p"),
+  wire("l.p", "r.n"),
+  wire("gnd.p", "r.n"),
+];
+
+function Demo() {
+  const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
+  useTheme(theme);
+  const [nodes, setNodes] = useState(NODES);
+  const [edges, setEdges] = useState(EDGES);
+  const [said, say] = useState("");
+  const check = (c: Connection) => {
+    if (c.source === c.target) return "";
+    const from = connectorAt(nodes, c.source, c.sourceHandle);
+    const to = connectorAt(nodes, c.target, c.targetHandle);
+    if (!from || !to) return "";
+    const same = (e: Wire) =>
+      (e.source === c.source &&
+        e.sourceHandle === c.sourceHandle &&
+        e.target === c.target &&
+        e.targetHandle === c.targetHandle) ||
+      (e.source === c.target &&
+        e.sourceHandle === c.targetHandle &&
+        e.target === c.source &&
+        e.targetHandle === c.sourceHandle);
+    if (edges.some(same)) return "already wired";
+    return connectError({ kind: from.kind, cls: "Pin" }, { kind: to.kind, cls: "Pin" });
+  };
+  const made = (c: Connection) => wire(`${c.source}.${c.sourceHandle}`, `${c.target}.${c.targetHandle}`);
+  const wires = useCanvasWires<Wire>({
+    edges,
+    wire: (e) => {
+      const c = connectorAt(nodes, e.source, e.sourceHandle);
+      return { kind: netWireType(c), color: c?.kind === "acausal" ? c.color : undefined, bends: e.data?.bends };
+    },
+    check,
+    locked: q.has("locked"),
+    make: (c) => setEdges((all) => [...all, made(c)]),
+    move: (edge, c) => setEdges((all) => all.map((e) => (e.id === edge.id ? made(c) : e))),
+    bend: (edge, bends) => setEdges((all) => all.map((e) => (e.id === edge.id ? { ...e, data: { bends } } : e))),
+    remove: (edge) => setEdges((all) => all.filter((e) => e.id !== edge.id)),
+    refused: say,
+    pulled: (from) => {
+      const c = connectorAt(nodes, from.nodeId, from.handleId);
+      return { kind: netWireType(c), color: c?.kind === "acausal" ? c.color : undefined };
+    },
+  });
+  return (
+    <CanvasWires wires={wires}>
+      <div {...wires.canvas} style={{ width: "100vw", height: "100vh", background: "var(--surface-panel)" }}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={{ plate: Plate }}
+          edgeTypes={{ wire: WireEdge }}
+          connectionMode={q.get("mode") === "loose" ? ConnectionMode.Loose : ConnectionMode.Strict}
+          onNodesChange={(c: NodeChange[]) => setNodes((n) => applyNodeChanges(c, n))}
+          onEdgesChange={(c: EdgeChange[]) => setEdges((e) => applyEdgeChanges(c, e as Wire[]) as Wire[])}
+          {...wires.flow}
+          proOptions={{ hideAttribution: true }}
+        />
+        <p data-said style={{ position: "absolute", left: 12, bottom: 0 }}>
+          {said}
+        </p>
+        <output data-wires hidden>
+          {JSON.stringify(edges.map((e) => e.id))}
+        </output>
+      </div>
+    </CanvasWires>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <ReactFlowProvider>
+      <Demo />
+    </ReactFlowProvider>
+  </StrictMode>,
+);

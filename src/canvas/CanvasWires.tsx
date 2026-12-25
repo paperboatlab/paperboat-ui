@@ -1,0 +1,282 @@
+// The wires of a canvas (React Flow), the same in every app: one hook and one edge (WireEdge). The app hands in its wires,
+// whether two ports fit and the words when they don't, and what to do when a wire is made, moved, bent or deleted. The
+// hook routes them, draws the dot where they part, pulls a new wire or a branch, moves an end, raises the port a drop
+// would join and dims those that can't take it, joins a drop that just missed, and lights the wires under the pointer.
+// The app spreads `canvas` on the canvas's element and `flow` on <ReactFlow>, both inside <CanvasWires>:
+//
+//   const wires = useCanvasWires({ edges, wire, check, make, move, bend, remove });
+//   <CanvasWires wires={wires}>
+//     <div {...wires.canvas}><ReactFlow edges={edges} edgeTypes={{ wire: WireEdge }} {...wires.flow} /></div>
+//   </CanvasWires>
+
+import {
+  ConnectionMode,
+  useReactFlow,
+  useStore,
+  useStoreApi,
+  type Connection,
+  type Edge,
+  type HandleType,
+  type IsValidConnection,
+  type Node,
+  type OnConnectEnd,
+  type OnConnectStart,
+  type ReactFlowState,
+} from "@xyflow/react";
+import { useEffect, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { CanvasWiresContext, type CanvasWiresState } from "./canvasWiresContext.ts";
+import {
+  bothWays,
+  reconnectAnchor,
+  routeCache,
+  wholePixels,
+  wiresUnder,
+  type CanvasWire,
+  type ShownWire,
+} from "./canvasWiresModel.ts";
+import { ConnectionLine } from "./ConnectionLine.tsx";
+import { nodeGeometry } from "./nodeLookupRoutes.ts";
+import type { Point } from "./wireRouting.ts";
+import { connectionOf, nearestAccepting, SNAP, WireDragContext, type Anchor, type WireDrag } from "./wireSnap.tsx";
+
+export type CanvasWiresOptions<E extends Edge> = {
+  /** The wires shown, as they are passed to <ReactFlow>; the chosen one is `selected`. */
+  edges: E[];
+  /** What the kit reads of a wire: its kind, ink, saved bends and look. */
+  wire: (edge: E) => CanvasWire;
+  /** Whether two ports fit: null when they do, else why not, in words ("" for none). */
+  check: (c: Connection) => string | null;
+  /** The canvas can't be changed: no wire, no branch, no move, no bend, no remove key. */
+  locked?: boolean;
+  /** A wire was made: pulled from a port, branched off a wire, or let go just beside a port that takes it. */
+  make: (c: Connection) => void;
+  /** A wire's end was moved to another port. */
+  move: (edge: E, c: Connection) => void;
+  /** A wire's segments were dragged: its new corners, from the edge's source end. */
+  bend: (edge: E, bends: Point[]) => void | Promise<void>;
+  /** A wire is to go: its remove key, or an end let go on no port. */
+  remove: (edge: E) => void;
+  /** A wire was let go on a port that doesn't take it, with no other near: why. */
+  refused?: (why: string) => void;
+  /** How the wire being pulled looks: from its port, and onto the port it stands on, if that takes it. */
+  pulled?: (from: Anchor, onto: Anchor | null) => CanvasWire;
+  /** The nodes that wires go round: all of them when left out. */
+  obstacle?: (node: Node) => boolean;
+  /** The wires the pointer lights, when they are not those shown (a closed group's ports stand in for its blocks'). */
+  followed?: readonly Edge[];
+};
+
+/** The wires of one canvas: called in the component that draws it, inside React Flow's provider. */
+export function useCanvasWires<E extends Edge>({
+  edges,
+  wire,
+  check,
+  locked = false,
+  make,
+  move,
+  bend,
+  remove,
+  refused,
+  pulled,
+  obstacle,
+  followed,
+}: CanvasWiresOptions<E>) {
+  const store = useStoreApi();
+  const { screenToFlowPosition } = useReactFlow();
+  // a loose canvas lets a wire end on either square of a port, so no port's side rules another's out
+  const loose = useStore((st) => st.connectionMode === ConnectionMode.Loose);
+
+  // ---- Routes: one pass for the canvas, and only when what it depends on changed ----
+  const routable = (all: ReactFlowState["nodeLookup"]) =>
+    obstacle ? new Map([...all].filter(([, n]) => obstacle(n))) : all;
+  // `geometry` stands for the lookup, which React Flow changes in place
+  const geometry = useStore((st) => wholePixels(nodeGeometry(routable(st.nodeLookup))));
+  const [routing] = useState(routeCache);
+  const [, askAgain] = useReducer((n: number) => n + 1, 0);
+  const shown = new Map<string, ShownWire>();
+  const byId = new Map<string, E>();
+  for (const e of edges) {
+    const { id, source, sourceHandle, target, targetHandle } = e;
+    shown.set(id, { id, source, sourceHandle, target, targetHandle, ...wire(e) });
+    byId.set(id, e);
+  }
+  const routes = routing.routes(routable(store.getState().nodeLookup), [...shown.values()], geometry, askAgain, loose);
+
+  // ---- Pulling a wire or moving an end: the port it would join is raised, ports that can't take it dim ----
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [target, setTarget] = useState<{ nodeId: string; handleId: string | null } | null>(null);
+  const targetNow = useRef(target); // what a drop would join, read when the pointer is released
+  const both = (nodeId: string, handleId: string | null) => bothWays(store.getState().nodeLookup.get(nodeId), handleId);
+  const fits: IsValidConnection = (c) => check(c as Connection) === null;
+  useEffect(() => {
+    if (!anchor) return;
+    const onMove = (e: PointerEvent) => {
+      const next = nearestAccepting(
+        store.getState(),
+        screenToFlowPosition({ x: e.clientX, y: e.clientY }),
+        SNAP.connect,
+        anchor,
+        fits,
+        loose || both(anchor.nodeId, anchor.handleId),
+      );
+      if (next?.nodeId === targetNow.current?.nodeId && next?.handleId === targetNow.current?.handleId) return;
+      targetNow.current = next;
+      setTarget(next); // re-render only when the target changes, not on every move
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }); // eslint-disable-line react-hooks/exhaustive-deps -- check follows the nodes: bind again on each render
+  const startDrag = (a: Anchor) => {
+    targetNow.current = null;
+    setTarget(null);
+    setAnchor(a);
+  };
+  const endDrag = () => {
+    targetNow.current = null;
+    setTarget(null);
+    setAnchor(null);
+  };
+  /** May a port on `side` take the end being dragged at all: the other side, or a port with no direction. */
+  const open = (a: Anchor, nodeId: string, handleId: string | null, side: HandleType) =>
+    loose || side !== a.type || both(nodeId, handleId) || both(a.nodeId, a.handleId);
+  const drag: WireDrag | null = anchor
+    ? {
+        target,
+        accepts: (nodeId, handleId, side) =>
+          open(anchor, nodeId, handleId, side) && check(connectionOf(anchor, nodeId, handleId)) === null,
+        why: (nodeId, handleId, side) =>
+          open(anchor, nodeId, handleId, side) ? check(connectionOf(anchor, nodeId, handleId)) || null : null,
+      }
+    : null;
+
+  /** A wire let go on a port that doesn't take it: the app is told why. */
+  const say = (from: Anchor, onto: { nodeId: string; id?: string | null } | null) => {
+    const why = onto && check(connectionOf(from, onto.nodeId, onto.id ?? null));
+    if (why) refused?.(why);
+  };
+  /** A drop that missed every port that accepts the wire, but one does within reach: that one is joined. */
+  const settle = (
+    state: { isValid: boolean | null; toHandle: Parameters<OnConnectEnd>[1]["toHandle"] },
+    join: (c: Connection) => void,
+  ) => {
+    if (state.isValid || !anchor) return false;
+    const near = targetNow.current;
+    if (near) join(connectionOf(anchor, near.nodeId, near.handleId));
+    else say(anchor, state.toHandle);
+    return !!near;
+  };
+
+  // Dragging a wire's end onto another port moves it; dropping it anywhere else deletes it.
+  const moved = useRef(true);
+  const onReconnect = (old: E, c: Connection) => {
+    moved.current = true;
+    move(old, c);
+  };
+  const onReconnectStart = (_: unknown, edge: E, end: HandleType) => {
+    moved.current = false;
+    startDrag(reconnectAnchor(edge, end));
+  };
+  const onReconnectEnd = (_: unknown, edge: E, __: HandleType, state: Parameters<OnConnectEnd>[1]) => {
+    settle(state, (c) => onReconnect(edge, c));
+    if (!moved.current) remove(edge);
+    moved.current = true;
+    endDrag();
+  };
+  const onConnectStart: OnConnectStart = (_, from) =>
+    from.nodeId &&
+    from.handleType &&
+    startDrag({ nodeId: from.nodeId, handleId: from.handleId, type: from.handleType });
+  const onConnectEnd: OnConnectEnd = (_, state) => {
+    settle(state, make);
+    endDrag();
+  };
+  // a click on one port and then on another makes a wire too
+  const onClickConnectEnd: OnConnectEnd = (_, state) => {
+    const from = state.fromHandle;
+    if (!state.isValid && from)
+      say({ nodeId: from.nodeId, handleId: from.id ?? null, type: from.type }, state.toHandle);
+  };
+
+  // ---- A branch: drawn from where the wire was grabbed to the pointer, joined on release ----
+  const [line, setLine] = useState<CanvasWiresState["line"]>(null);
+  const branch = (id: string, from: Anchor, at: Point) => {
+    startDrag(from);
+    setLine({ wire: id, from: at, to: at });
+    const onMove = (e: PointerEvent) => {
+      const to = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      setLine((l) => l && { ...l, to: [to.x, to.y] });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      if (targetNow.current) make(connectionOf(from, targetNow.current.nodeId, targetNow.current.handleId));
+      setLine(null);
+      endDrag();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  // ---- Following wires: hovering a wire, a port or a part lights its wires and fades the rest ----
+  const [lit, setLit] = useState<ReadonlySet<string> | null>(null);
+  const follow = (e: SyntheticEvent) => {
+    const ids = wiresUnder(followed ?? edges, e.target as Element);
+    setLit((prev) => {
+      if (!ids?.length) return prev === null ? prev : null;
+      return prev && prev.size === ids.length && ids.every((i) => prev.has(i)) ? prev : new Set(ids);
+    });
+  };
+
+  const context: CanvasWiresState = {
+    wires: shown,
+    routes,
+    lit,
+    locked,
+    line,
+    branch,
+    bend: (id, bends) => bend(byId.get(id)!, bends),
+    remove: (id) => remove(byId.get(id)!),
+    pulled,
+  };
+  return {
+    context,
+    drag,
+    /** For the element around <ReactFlow>: the wires that light up, and the count of routing passes, for a test. */
+    canvas: { onMouseOver: follow, onMouseLeave: () => setLit(null), "data-wire-passes": routing.passes },
+    /** For <ReactFlow>. */
+    flow: {
+      connectionLineComponent: ConnectionLine,
+      connectionRadius: SNAP.connect,
+      reconnectRadius: SNAP.reconnect,
+      isValidConnection: fits,
+      nodesConnectable: !locked,
+      edgesReconnectable: !locked,
+      ...(locked
+        ? {}
+        : {
+            onConnect: make,
+            onReconnect,
+            onReconnectStart,
+            onReconnectEnd,
+            onConnectStart,
+            onConnectEnd,
+            ...(refused && { onClickConnectEnd }),
+          }),
+    },
+  };
+}
+
+/** Gives the wires and the ports of the canvas inside it what `useCanvasWires` worked out. */
+export function CanvasWires({
+  wires,
+  children,
+}: {
+  wires: { context: CanvasWiresState; drag: WireDrag | null };
+  children: ReactNode;
+}) {
+  return (
+    <WireDragContext.Provider value={wires.drag}>
+      <CanvasWiresContext.Provider value={wires.context}>{children}</CanvasWiresContext.Provider>
+    </WireDragContext.Provider>
+  );
+}
