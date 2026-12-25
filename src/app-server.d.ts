@@ -122,3 +122,17 @@ export declare function pbrRelay(
   server: import("node:http").Server | null | undefined,
   options: PbrRelayOptions,
 ): (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => boolean;
+
+/** Whether a program of the user this server runs as, or of root's, has the other end of `socket`, a connection within
+ *  this computer (127.0.0.1 or ::1), as the system lists it: Linux in /proc/net/tcp, macOS through lsof, which shows
+ *  root's programs only to root. False when no program has it any more. Rejects with the reason when the system gives no
+ *  answer. */
+export declare function isOwnConnection(socket: import("node:net").Socket): Promise<boolean>;
+
+/** `server` answers only the connections `isOwnConnection` is true for, whatever they ask: a page, a stream, a
+ *  WebSocket. The system is asked once for each connection, before a byte of it is read. Another gets a 403 with a
+ *  sentence that names `app`, and so does one the system says nothing about; the log has the reason, each once.
+ *
+ *  Call it before `listen`, for a server on 127.0.0.1: a connection from another computer, or through a proxy that runs
+ *  as a user of its own, is not this user's. Linux and macOS; elsewhere it changes nothing. */
+export declare function ownUserOnly(server: import("node:http").Server, app: string): void;

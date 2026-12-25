@@ -8,8 +8,9 @@
 //   names its files by (annotate/shotRule.js);
 // - what a folder's own `.paperboat/hub.toml` says, in three answers: a hub, no hub, or one that can't be read (`hubAt`);
 // - whether the open hub is one the user trusts, from the list Paperboat and Malachite keep (`isTrustedHub`);
-// - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`).
-import { spawn } from "node:child_process";
+// - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`);
+// - whose program has the other end of a connection, as the system says (`isOwnConnection`, `ownUserOnly`).
+import { execFile, spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -524,4 +525,132 @@ export function pbrRelay(
     });
     return true;
   };
+}
+
+// ── whose connection it is ──
+
+/** A loopback address without IPv6's prefix for an IPv4 one: both ends of a connection within this computer have one. */
+function loopback(address) {
+  const plain = address.replace(/^::ffff:/i, "");
+  if (plain !== "::1" && !/^127(\.\d+){3}$/.test(plain)) throw new Error(`${plain} is no loopback address`);
+  return plain;
+}
+
+/** An address and port as /proc/net/tcp writes them: each 32 bits a number of this machine's, in hex. */
+function procEnd(address, port, six) {
+  const v4 = address === "::1" ? [0, 0, 0, 1] : address.split(".").map(Number);
+  const b = Buffer.from(six ? [...Array(10).fill(0), ...(address === "::1" ? [0, 0] : [255, 255]), ...v4] : v4);
+  if (os.endianness() === "LE") b.swap32();
+  return `${b.toString("hex")}:${port.toString(16).padStart(4, "0")}`.toUpperCase();
+}
+
+/** Linux: the user in the row the kernel's table has for the client's end, read only as far as that row. A row without
+ *  a socket (its inode is 0) is of a connection its program has closed: it is listed as root's, and is nobody's. */
+function linuxUser(client, clientPort, server, serverPort) {
+  // a program that speaks IPv6 to 127.0.0.1 has its end in the second table
+  for (const six of client === "::1" ? [true] : [false, true]) {
+    const ends = ` ${procEnd(client, clientPort, six)} ${procEnd(server, serverPort, six)} `;
+    let fd;
+    try {
+      fd = fs.openSync(six ? "/proc/net/tcp6" : "/proc/net/tcp", "r");
+    } catch (e) {
+      if (six && e.code === "ENOENT") continue; // a computer without IPv6
+      throw e;
+    }
+    try {
+      const some = Buffer.alloc(1 << 16);
+      for (let rest = "", n = fs.readSync(fd, some); n > 0; n = fs.readSync(fd, some)) {
+        const lines = (rest + some.latin1Slice(0, n)).split("\n");
+        rest = lines.pop();
+        const row = lines
+          .find((l) => l.includes(ends))
+          ?.trim()
+          .split(/\s+/);
+        if (row) return row[9] === "0" ? undefined : Number(row[7]);
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+}
+
+/** The TCP connections this user's programs have open, as lsof names them: "127.0.0.1:50000->127.0.0.1:7707". */
+const lsof = () =>
+  new Promise((ok, no) => {
+    const args = ["-nPw", "-a", "-u", String(process.geteuid()), "-iTCP", "-Fn"];
+    execFile("/usr/sbin/lsof", args, { timeout: 2000, maxBuffer: 1 << 26 }, (e, out, err) => {
+      // it ends with 1 and no word when there is none
+      if (e && (e.code !== 1 || err))
+        no(new Error(e.killed ? "lsof took too long" : (err.trim() || e.message).split("\n")[0]));
+      else ok(new Set(out.split("\n").flatMap((l) => (l.startsWith("n") ? [l.slice(1)] : []))));
+    });
+  });
+/** The lsof about to start, for every connection met by then: a page's several, a moment apart, wait for one. */
+let next;
+function connectionsOfMine() {
+  next ??= new Promise((ok) => {
+    setTimeout(() => {
+      next = undefined;
+      ok(lsof());
+    }, 5);
+  });
+  return next;
+}
+
+/** macOS shows a program only what its own user has open, so the answer is this user or nobody: root's aren't seen. */
+async function macUser(client, clientPort, server, serverPort) {
+  const end = (address, port) => `${address === "::1" ? "[::1]" : address}:${port}`;
+  const mine = (await connectionsOfMine()).has(`${end(client, clientPort)}->${end(server, serverPort)}`);
+  return mine ? process.geteuid() : undefined;
+}
+
+const USER_OF = { linux: linuxUser, darwin: macUser };
+
+/** The user whose program has the other end of `socket`; undefined when the system lists none. */
+async function userOf(socket) {
+  const ask = USER_OF[process.platform];
+  if (!ask) throw new Error(`nothing to ask on ${process.platform}`);
+  const { remoteAddress, remotePort, localAddress, localPort } = socket;
+  if (!remoteAddress || !localAddress) return undefined; // cut off already
+  const ends = [loopback(remoteAddress), remotePort, loopback(localAddress), localPort];
+  // Linux's table can move under its reader, past the one row: only a second look without it says it isn't there
+  return (await ask(...ends)) ?? (process.platform === "linux" ? ask(...ends) : undefined);
+}
+const passes = (user) => user !== undefined && (user === process.geteuid() || user === 0);
+
+/** Whether a program of this server's own user, or of root's, has the other end of `socket`. */
+export const isOwnConnection = async (socket) => passes(await userOf(socket));
+
+/** `server` answers its own user's programs and root's: `app-server.d.ts`. */
+export function ownUserOnly(server, app) {
+  if (!USER_OF[process.platform]) return;
+  const said = new Set();
+  const refuse = (socket, words, why) => {
+    if (!said.has(why)) console.error(`${app} refused a connection: ${why}`);
+    said.add(why);
+    const body = `${words}\n`;
+    const head = `Content-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(body)}`;
+    socket.end(`HTTP/1.1 403 Forbidden\r\n${head}\r\nConnection: close\r\n\r\n${body}`);
+    socket.resume(); // what it sends is read and dropped, or it might lose the answer
+    setTimeout(() => socket.destroy(), 1000).unref();
+  };
+  const own = server.listeners("connection");
+  server.removeAllListeners("connection");
+  server.pauseOnConnect = true; // not a byte is read before the system has answered
+  server.on("connection", async (socket) => {
+    socket.on("error", () => {});
+    let user;
+    try {
+      user = await userOf(socket);
+    } catch (e) {
+      const words = `${app} can't tell whose connection this is, so it doesn't answer. Its log says why.`;
+      return refuse(socket, words, `the system doesn't say whose it is (${e.message})`);
+    }
+    if (!passes(user)) {
+      const why = user === undefined ? "no program of this user has its other end" : `user ${user} has its other end`;
+      return refuse(socket, `This ${app} belongs to another user of this computer.`, why);
+    }
+    for (const listener of own) listener.call(server, socket);
+    socket.resume();
+  });
 }
