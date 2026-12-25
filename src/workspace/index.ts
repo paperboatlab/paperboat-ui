@@ -99,6 +99,7 @@ export {
   type ServerHello,
 } from "./server.ts";
 export { ServerGone } from "./ServerGone.tsx";
+export { useUnsavedFiles } from "./useUnsavedFiles.ts";
 export { isOpening, type Opening } from "../hub/hubModel.ts";
 export { SETTINGS, type SettingSpec, type SharedSettings } from "../settings/settingsSchema.ts";
 export { sharedHubPage, useSharedHub, HubPeople, type SharedHub } from "./SharedHub.tsx";
