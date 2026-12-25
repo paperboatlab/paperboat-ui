@@ -220,17 +220,18 @@ test("no frame is empty: the view built again for another ground or theme, and a
     `document.querySelector(".scene").parentElement.style.width = "700px"`,
     `document.querySelector(".scene").parentElement.style.width = "800px"`,
   ]) {
-    // what each frame showed, looked at once it is painted
+    // what each frame showed, looked at once it is painted: a canvas put there since then shows in the next one
     const empty = await chrome.ev<number>(`(async () => {
       ${change};
+      const canvas = () => document.querySelector(".scene canvas");
       let empty = 0;
       for (let i = 0; i < 12; i++) {
-        await new Promise((r) => requestAnimationFrame(() => {
-          const { port1, port2 } = new MessageChannel();
-          port1.onmessage = r;
+        const shown = await new Promise((r) => requestAnimationFrame(() => {
+          const { port1, port2 } = new MessageChannel(), shown = canvas();
+          port1.onmessage = () => r(shown);
           port2.postMessage(0);
         }));
-        if (!window.colour(1, 1)) empty++;
+        if (canvas() === shown && !window.colour(1, 1)) empty++;
       }
       return empty;
     })()`);
