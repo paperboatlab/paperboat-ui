@@ -138,6 +138,29 @@ test("the page's root is replaced by the server's folder, registered once; roots
   svc.close();
 });
 
+test("a page on another computer is answered where the server says it has let it in, and nowhere else", async () => {
+  const sock = join(dir, "guest.sock");
+  const asked: Asked[] = [];
+  const pbr = await service(sock, asked);
+  let answer: unknown = true;
+  const web = await app(sock, {
+    write: false,
+    letIn: (req) => (req.headers["x-test-session"] === "signed in" ? (answer as boolean) : false),
+  });
+  const host = "192.0.2.7:7707";
+  const signedIn = { "x-test-session": "signed in" };
+  const head = "/__paperboat/pbr/head?path=a.pbr";
+  assert.equal((await web.ask(head, { host })).status, 421);
+  assert.equal(asked.length, 0, "nothing was asked of the service");
+  assert.equal((await web.ask(head, { host, headers: signedIn })).status, 200);
+  assert.deepEqual(JSON.parse(asked[0].body), { dir: join(dir, "hub"), write: false, readonly_paths: [".paperboat"] });
+  answer = "yes"; // only true says so
+  assert.equal((await web.ask(head, { host, headers: signedIn })).status, 421);
+  assert.equal((await web.ask(head)).status, 200, "the server's own host needs no word");
+  web.close();
+  pbr.close();
+});
+
 test("only the server's own word names a guest: the page's header never passes", async () => {
   const sock = join(dir, "g.sock");
   const asked: Asked[] = [];
