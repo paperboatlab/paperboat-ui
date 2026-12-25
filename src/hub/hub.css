@@ -237,3 +237,48 @@
   .hub-stats > div:nth-child(3) { border-right: 0; }
   .hub-stats > div:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
 }
+
+/* ── A hub on a server: People and Invitation (People.tsx, Invitation.tsx) ── */
+.pb-hub-window > .tabs { flex: none; border-bottom: 1px solid var(--line); }
+.pb-people-list { list-style: none; margin: 0; padding: 0; }
+.pb-people-row {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 54px; padding: var(--space-2) var(--space-4);
+  box-sizing: border-box; border-bottom: 1px solid var(--line);
+}
+.pb-people-row:last-child { border-bottom: 0; }
+.pb-people-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--size-sm); }
+.pb-people-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-people-name b { font-weight: 600; }
+.pb-people-name i { font-style: normal; color: var(--text-muted); }
+.pb-people-name small { font-size: var(--size-2xs); color: var(--text-muted); }
+.pb-people-may { flex: none; font-size: var(--size-xs); color: var(--text-muted); }
+.pb-people-end { flex: none; width: 24px; }  /* the host's row has no ⋮, and keeps its room */
+.pb-people-invite {
+  flex: none; width: 22px; height: 22px; box-sizing: border-box; display: grid; place-items: center;
+  border: 1px dashed var(--line-strong); border-radius: var(--radius-round); color: var(--text-muted);
+}
+.pb-people-invite .pb-icon { width: 13px; height: 13px; }
+.pb-people-gone { padding: var(--space-4); }
+.pb-people-gone p { margin: 0; font-size: var(--size-sm); }
+.pb-people-gone p + p { margin-top: var(--space-1); color: var(--text-muted); }
+.key.pb-copy-link { min-width: 112px; justify-content: center; }  /* Copied takes the room Copy link had */
+
+.dialog.pb-invite-dialog { width: min(720px, calc(100% - 32px)); }
+.pb-invite { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+.pb-invite-form {
+  flex: 1 1 340px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  gap: 14px 18px;
+}
+.pb-invite-form > span:not(.pb-invite-label) { min-width: 0; }
+.pb-invite-label { font-size: var(--size-sm); color: var(--text-muted); }
+.pb-invite-link code {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--size-xs) var(--font-mono);
+  user-select: all;
+}
+/* dark on white in both themes, as cameras read a code */
+.pb-invite-qr {
+  flex: none; width: 164px; height: 164px; margin: 0 auto; box-sizing: border-box; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface-paper);
+}
+.pb-invite-qr svg { display: block; width: 100%; height: 100%; }
+.pb-invite-qr path { fill: var(--paper-ink); }

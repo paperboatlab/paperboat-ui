@@ -13,6 +13,7 @@ import { FileIcon } from "../icons/FileIcon.tsx";
 import { arrows, HubMark, PickRow } from "../hub/Hub.tsx";
 import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/hubModel.ts";
 import { HubWindow, type HubData } from "../hub/HubWindow.tsx";
+import type { HubPeopleState } from "../hub/useHubPeople.ts";
 import { hubsWindow, windowControls } from "../layout/WindowKeys.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import {
@@ -317,6 +318,7 @@ export function WorkspaceWell({
   onClose,
   onSignOut,
   hubData,
+  people,
   onLeave,
   onFiles,
   filesOpen,
@@ -344,6 +346,8 @@ export function WorkspaceWell({
   onSignOut?: () => void;
   /** What the hub holds, for the page's own hub window (a shared hub's page: its `overview` route). */
   hubData?: () => Promise<HubData>;
+  /** The People of a hub on a server (`useHubPeople`), for the page's own hub window. */
+  people?: HubPeopleState;
   /** Before the Launcher takes this window to another hub: ask about unsaved work, then `go`. Without it the window
    *  goes at once (a page that holds unsaved work still asks, with beforeunload). */
   onLeave?: (go: () => void) => void;
@@ -522,6 +526,7 @@ export function WorkspaceWell({
             name={workspace.name}
             where={where}
             load={hubData}
+            people={people}
             onCloseHub={then(onClose)}
             onSignOut={then(onSignOut)}
             onClose={() => setShown(false)}

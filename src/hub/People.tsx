@@ -1,0 +1,139 @@
+// The People tab of a hub on a server: who belongs to it and where they are, what each may do, and the host's
+// invitations. A guest sees who is there and nothing to change.
+import { useState } from "react";
+import { Key } from "../controls/Key.tsx";
+import { Select } from "../controls/Select.tsx";
+import { AskDialog, type Ask } from "../dialogs/AskDialog.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Spinner } from "../icons/Spinner.tsx";
+import { MenuKey } from "../menus/Menu.tsx";
+import { PersonDisc } from "../people/PersonDisc.tsx";
+import { CopyLinkKey } from "./Invitation.tsx";
+import {
+  ACCESS_OPTIONS,
+  accessName,
+  invitationLine,
+  isHost,
+  listedInvitations,
+  personName,
+  placeOf,
+  type HubPerson,
+} from "./peopleModel.ts";
+import type { HubPeopleState } from "./useHubPeople.ts";
+
+/** `hub`: the hub's name. `people`: what `useHubPeople` holds for it. */
+export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleState }) {
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const { data, gone, error, actions } = people;
+  if (gone)
+    return (
+      <div className="detail-card pb-people-gone">
+        <p>{gone.by} has taken you out of this hub.</p>
+        <p>To come back, ask for a new invitation.</p>
+      </div>
+    );
+  if (!data)
+    return (
+      <div className="empty-state">
+        {error ?? (
+          <>
+            <Spinner /> reading the people
+          </>
+        )}
+      </div>
+    );
+  const host = isHost(data);
+  const names = data.people.map((p) => personName(p, data.me));
+  const invitations = host ? listedInvitations(data, people.held) : [];
+  const remove = (p: HubPerson) =>
+    setAsk({
+      title: `Remove ${p.name}`,
+      note: `${p.name} leaves ${hub} at once and needs a new invitation to come back. What ${p.name} wrote stays.`,
+      ok: "Remove",
+      danger: true,
+      run: () => actions.remove(p.id),
+    });
+  return (
+    <>
+      <div className="detail-card">
+        <ul className="pb-people-list" aria-label="People">
+          {data.people.map((p) => {
+            const name = personName(p, data.me);
+            return (
+              <li className="pb-people-row" key={p.id}>
+                <PersonDisc name={name} color={p.color} others={names} state={p.here.length ? "here" : "away"} />
+                <span className="pb-people-name">
+                  <span>
+                    <b>{name}</b>
+                    {p.id === data.me && p.name && <i> you</i>}
+                  </span>
+                  <small>{placeOf(p)}</small>
+                </span>
+                {p.role === "host" ? (
+                  <span className="pb-people-may">Host</span>
+                ) : host ? (
+                  <Select
+                    label={`${name} may`}
+                    size="sm"
+                    value={p.may}
+                    options={ACCESS_OPTIONS}
+                    onChange={(may) => void actions.setMay(p.id, may)}
+                  />
+                ) : (
+                  <span className="pb-people-may">{accessName(p.may)}</span>
+                )}
+                {host &&
+                  (p.role === "host" ? (
+                    <span className="pb-people-end" />
+                  ) : (
+                    <MenuKey
+                      menu={name}
+                      size="sm"
+                      kind="quiet"
+                      round
+                      icon="kebab-vertical"
+                      label={`${name}: more`}
+                      align="end"
+                      items={[{ id: "remove", label: "Remove…", icon: "trash", run: () => remove(p) }]}
+                    />
+                  ))}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {invitations.length > 0 && (
+        <div className="detail-card">
+          <div className="detail-card-head">
+            <b>Invitations</b>
+          </div>
+          <ul className="pb-people-list" aria-label="Invitations">
+            {invitations.map((i) => (
+              <li className="pb-people-row" key={i.id}>
+                <span className="pb-people-invite" aria-hidden="true">
+                  <Icon name="person" />
+                </span>
+                <span className="pb-people-name">
+                  <span>
+                    <b>{i.many ? "Several people" : "One person"}</b>
+                  </span>
+                  <small>{invitationLine(i)}</small>
+                </span>
+                <CopyLinkKey small link={i.link} />
+                <Key
+                  size="sm"
+                  kind="quiet"
+                  round
+                  icon="trash"
+                  label="Take back"
+                  onClick={() => void actions.takeBack(i.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}
+    </>
+  );
+}

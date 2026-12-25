@@ -1,7 +1,7 @@
 // The one file workflow and the hub parts: `npm run demo`, then open demo/hub.html
 // (?show=ask|open|save|nothub|unsaved|changed|path|gone, ?ws=folder|hub, ?hubonly, ?nohubs, ?shell, ?theme=dark; the
 // well's forms: ?files makes the name Files and the glyph the menu's key, ?ws=hub&guest is a shared hub's page in a
-// browser).
+// browser). A hub on a server is hubServer.tsx: ?people, ?people=guest.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -9,6 +9,7 @@ import "../src/ui.css";
 import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { useShortcuts } from "../src/commands/commands.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
+import { ServerHub } from "./hubServer.tsx";
 import type { FileEntry } from "../src/files/index.ts";
 import {
   HubButton,
@@ -650,8 +651,6 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Demo />
-  </StrictMode>,
+  <StrictMode>{q.has("people") ? <ServerHub guest={q.get("people") === "guest"} /> : <Demo />}</StrictMode>,
 );
 if (new URLSearchParams(location.search).get("show") === "gone") setTimeout(replaceServer, 100);

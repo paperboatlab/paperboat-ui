@@ -1,8 +1,13 @@
-// A stand-in for the gateway that shares a hub, for the tests and pictures of the pages a link opens: the join page,
-// `POST /join/look` and `POST /join`, with their cookie, their refusals and what they ask of a request that changes
-// something (its own Origin, application/json, a Content-Length). The links are what a test gives it.
+// A stand-in for the gateway that shares a hub, for the tests and pictures of the pages a link opens and of its People:
+// the join page, `POST /join/look` and `POST /join`, the requests under `/h/<id>/auth/`, with their cookie, their
+// refusals and what they ask of a request that changes something (its own Origin and application/json; a
+// Content-Length for one with a body). The links and the people are what a test gives it; `serve` names a folder whose
+// files are the hub's page.
+import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import path_ from "node:path";
+import type { HubInvitation, HubPerson } from "../src/hub/peopleModel.ts";
 import { sendJoinPage } from "../src/join-server.js";
 
 export const HUB = "5Sd1x7vQk2mN9pRtYb3cWg";
@@ -19,12 +24,28 @@ export type Link = {
   refuse?: { status: number; body: object; retryAfter?: number };
   /** What `/join/look` answers in place of the link: a wait after wrong codes. */
   refuseLook?: { status: number; body: object; retryAfter?: number };
+  /** The invitation in People that this is the link of. */
+  invitation?: string;
+};
+
+/** The hub's People, and who the requests under `auth/` come from. */
+export type StandInPeople = {
+  me: string;
+  people: HubPerson[];
+  invitations: HubInvitation[];
+  /** The viewer was taken out: every request says who did it. */
+  gone?: { by: string };
+  /** Every change is answered with this status. */
+  refuse?: number;
 };
 
 export type StandIn = {
   url: string;
   port: number;
   links: Map<string, Link>;
+  people: StandInPeople;
+  /** The folder the hub's page is served from (`page.html` and what it loads). */
+  serve?: string;
   /** Every request seen, newest last. */
   asked: { method: string; path: string; body: unknown; headers: http.IncomingHttpHeaders }[];
   close: () => Promise<void>;
@@ -37,10 +58,98 @@ const read = (req: http.IncomingMessage) =>
     req.on("end", () => done(text));
   });
 
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
+  ".svg": "image/svg+xml",
+};
+const DAY = 86_400_000;
+const LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+const newCode = () =>
+  [0, 1, 2]
+    .map(() => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join(""))
+    .join("-");
+
 export async function standIn(): Promise<StandIn> {
   const links = new Map<string, Link>();
   const asked: StandIn["asked"] = [];
   const sessions = new Set<string>();
+  const state: StandInPeople = { me: "", people: [], invitations: [] };
+  const out: Pick<StandIn, "serve"> = {};
+  let made = 0;
+  const until = (days: number | null) => (days === null ? null : new Date(Date.now() + days * DAY).toISOString());
+
+  /** The requests under `/h/<id>/auth/`: what they answer, or undefined for one there is none of. */
+  const auth = (req: http.IncomingMessage, what: string, body: any): [number, object?] | undefined => {
+    if (state.gone) return [401, { gone: state.gone }];
+    if (req.method !== "GET") {
+      // a change needs the gateway's own Origin and says its type, also without a body
+      if (!req.headers.origin || new URL(req.headers.origin).host !== req.headers.host) return [403, {}];
+      if (req.headers["content-type"] !== "application/json") return [415, {}];
+      if (req.headers["transfer-encoding"]) return [411, {}];
+      if (state.refuse) return [state.refuse, {}];
+    }
+    const me = state.people.find((p) => p.id === state.me);
+    if (!me) return [401, {}];
+    const host = me.role === "host";
+    const [kind, id] = what.split("/");
+    const known = (fields: string[]) => Object.keys(body ?? {}).every((f) => fields.includes(f));
+    if (req.method === "GET" && what === "people")
+      return [200, { me: me.id, people: state.people, invitations: host ? state.invitations : [] }];
+    if (req.method === "POST" && what === "leave") return [204];
+    if (!host) return [403, {}];
+    if (kind === "invitations" && req.method === "POST" && !id) {
+      if (!known(["many", "may", "days"])) return [400, {}];
+      const code = newCode();
+      const i: HubInvitation = {
+        id: `i${++made}`,
+        link: `https://furuta-lab.example.ts.net/join#${code}`,
+        many: !!body.many,
+        may: body.may,
+        until: until(body.days),
+        used: 0,
+        looked: false,
+      };
+      state.invitations.push(i);
+      links.set(code, { for: "guest", may: i.may, invitation: i.id });
+      return [200, i];
+    }
+    if (kind === "invitations" && id) {
+      const i = state.invitations.find((x) => x.id === id);
+      if (!i) return [404, {}];
+      if (req.method === "DELETE") {
+        state.invitations.splice(state.invitations.indexOf(i), 1);
+        for (const [code, link] of links) if (link.invitation === id) links.delete(code);
+        return [204];
+      }
+      if (req.method === "PATCH") {
+        if (!known(["many", "may", "days"])) return [400, {}];
+        if (body.many !== undefined) i.many = body.many;
+        if (body.may !== undefined) i.may = body.may;
+        if (body.days !== undefined) i.until = until(body.days);
+        return [200, i];
+      }
+    }
+    if (kind === "people" && id) {
+      const p = state.people.find((x) => x.id === id);
+      if (!p) return [404, {}];
+      if (p.role === "host") return [403, {}];
+      if (req.method === "DELETE") {
+        state.people.splice(state.people.indexOf(p), 1);
+        return [204];
+      }
+      if (req.method === "PATCH") {
+        if (!known(["may"])) return [400, {}];
+        p.may = body.may;
+        return [200, p];
+      }
+    }
+    return undefined;
+  };
 
   const server = http.createServer(async (req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
@@ -61,7 +170,21 @@ export async function standIn(): Promise<StandIn> {
     const here = (req.headers.cookie ?? "").split(/; */).some((c) => sessions.has(c.split("=")[1] ?? ""));
 
     if (req.method === "GET" && path === "/join") return sendJoinPage(res);
-    if (req.method === "GET" && path === `/h/${HUB}/`) {
+    const under = path.startsWith(`/h/${HUB}/`) ? path.slice(`/h/${HUB}/`.length) : undefined;
+    if (under?.startsWith("auth/")) {
+      const a = auth(req, under.slice("auth/".length), body);
+      if (!a) return answer(404, {});
+      if (a[0] !== 204) return answer(a[0], a[1]!);
+      res.writeHead(204, { "cache-control": "no-store" });
+      return res.end();
+    }
+    if (req.method === "GET" && under !== undefined) {
+      const file = out.serve && path_.join(out.serve, path_.basename(under) || "page.html");
+      if (file && fs.existsSync(file)) {
+        res.writeHead(200, { "content-type": TYPES[path_.extname(file)] ?? "application/octet-stream" });
+        return res.end(fs.readFileSync(file));
+      }
+      if (under) return answer(404, {});
       res.writeHead(200, { "content-type": "text/html" });
       return res.end("<!doctype html><title>In the hub</title><p id=in>In the hub</p>");
     }
@@ -78,10 +201,12 @@ export async function standIn(): Promise<StandIn> {
       const hub = { name: link?.hub ?? "Furuta Lab" };
       const by = link?.by ?? "Mika";
       const inHub = here && !!link && link.for === "guest";
+      const invitation = state.invitations.find((i) => i.id === link?.invitation);
       if (path === "/join/look") {
         if (link?.refuseLook) return refuse(link.refuseLook);
         if (!link) return answer(200, { state: "off" });
         if (link.used && !inHub) return answer(200, { state: "used", for: link.for, hub, by });
+        if (invitation && !inHub) invitation.looked = true;
         return answer(200, {
           state: "open",
           for: link.for,
@@ -98,7 +223,20 @@ export async function standIn(): Promise<StandIn> {
         if (link.used) return answer(409, { state: "used" });
         const name = String(body?.name ?? "").trim();
         if (!name || name.length > 30) return answer(400, { error: "name" });
-        link.used = true;
+        link.used = !invitation?.many;
+        if (invitation) {
+          invitation.used++;
+          state.people.push({
+            id: `p${++made}`,
+            name,
+            color: state.people.length + 1,
+            role: "guest",
+            may: invitation.may,
+            here: [{ app: "malachite", file: null }],
+            seen: new Date().toISOString(),
+            via: "browser",
+          });
+        }
       }
       const token = `s${sessions.size + 1}`;
       sessions.add(token);
@@ -109,15 +247,16 @@ export async function standIn(): Promise<StandIn> {
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const port = (server.address() as AddressInfo).port;
-  return {
+  return Object.assign(out, {
     url: `http://127.0.0.1:${port}`,
     port,
     links,
+    people: state,
     asked,
     close: () =>
       new Promise<void>((done) => {
         server.closeAllConnections();
         server.close(() => done());
       }),
-  };
+  });
 }

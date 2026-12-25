@@ -77,7 +77,7 @@ export function HubSettings({
   onMove,
   onRemove,
 }: {
-  hub: Hub & { place: Exclude<HubPlace, "remote"> };
+  hub: Hub & { place: Exclude<HubPlace, "remote" | "server"> };
   values: HubSettingsValues;
   /** A cloud hub's account ("you@example.com"). */
   account?: string;
