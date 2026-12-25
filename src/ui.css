@@ -198,10 +198,11 @@ html[data-theme="dark"] .app-malachite { --accent: var(--green-300); --accent-te
 /* a row dragged by its grip to any place among rows that hold rows (gripDrag.ts): the grip, the line where it lands, and
    the copy that goes with the pointer */
 .row-grip {
-  all: unset; box-sizing: border-box; flex: none; width: 14px; height: 22px; border-radius: var(--radius-sm); cursor: grab;
+  all: unset; position: relative; box-sizing: border-box; flex: none; width: 14px; height: 22px; border-radius: var(--radius-sm); cursor: grab;
   color: var(--text); opacity: 0.35; touch-action: none;
   background: radial-gradient(currentColor 1.1px, transparent 1.5px) 0 1px / 7px 7px;
 }
+.row-grip::after { content: ""; position: absolute; inset: -4px -7px; }  /* a finger is wider than its dots */
 .row-grip:is(:hover, :focus-visible), :hover > .row-grip { opacity: 0.9; }
 .row-grip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .row-grip:disabled { cursor: default; visibility: hidden; }
