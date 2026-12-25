@@ -400,6 +400,22 @@ test("in a shared hub: the place in the hub is said, not the computer's; a link 
     "a link inside the hub is a Board",
   );
   refuses(() => shared.read("out"), 404);
+  // what a pinned card keeps: its folder, or its file, a link that leads out
+  const kept = JSON.stringify(pin(1));
+  fs.mkdirSync(path.join(tmp, "pins"));
+  fs.writeFileSync(path.join(tmp, "pins", "c1.json"), kept);
+  fs.symlinkSync(path.join(tmp, "pins"), path.join(dir, "in"));
+  fs.mkdirSync(path.join(dir, "kept"));
+  fs.writeFileSync(path.join(dir, "kept", "c1.json"), kept);
+  fs.symlinkSync(path.join(tmp, "pins", "c1.json"), path.join(dir, "kept", "c2.json"));
+  assert.deepEqual(shared.pinOf("kept", "c1"), pin(1));
+  for (const [board, card] of [
+    ["in", "c1"],
+    ["kept", "c2"],
+  ]) {
+    refuses(() => shared.pinOf(board, card), 404);
+    assert.equal(shared.pinned(board, card), undefined);
+  }
   // a write never leaves the folder, shared or not: it fails, is said and kept, and the file outside is as it was
   const told: (string | null)[] = [];
   shared.onWrite = (_file, _name, error) => told.push(error);
