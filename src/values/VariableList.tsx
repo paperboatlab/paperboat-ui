@@ -4,6 +4,7 @@
 // row is tinted, the open one a soft outline round it and what it holds (an editor, its uses), never a side bar.
 // What a variable is and how it is edited stay the app's. An open row folds (`onDismiss`) on a click anywhere else.
 import { useEffect, useRef, type DragEvent, type ReactNode } from "react";
+import { FLOATS_FROM_FIELD } from "../dialogs/dismissModel.ts";
 
 /** The scroll of groups and rows. */
 export function VariableList({ label = "Variables", children }: { label?: string; children: ReactNode }) {
@@ -86,7 +87,8 @@ export function VariableRow({
   useEffect(() => {
     if (!open || !dismiss.current) return;
     const away = (e: MouseEvent) => {
-      if (row.current?.contains(e.target as Node)) return;
+      // A list that floats out of a field here (a Select's) is part of the row: folding it would lose the pick.
+      if (row.current?.contains(e.target as Node) || (e.target as Element).closest(`[${FLOATS_FROM_FIELD}]`)) return;
       const field = document.activeElement;
       if (field instanceof HTMLElement && row.current?.contains(field)) field.blur(); // its onBlur saves the edit
       dismiss.current?.();
