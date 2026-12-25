@@ -281,16 +281,18 @@ function namePorts(
 
 /**
  * `def` with the ports and the settings its switches show (a port's or a param's `if`, an icon's `wide_if`); `def`
- * itself when it has none. A setting such a port stands for (the same id: a gain by wire) isn't what runs, so the
- * caption leaves its values out. A switch bound to a variable reads as its default: the page doesn't know the
- * variable's value here.
+ * itself when it has none. A switch is a boolean param, or a choice: off at its first option. A setting such a port
+ * stands for (the same id: a gain by wire) isn't what runs, so the caption leaves its values out. A switch bound to a
+ * variable reads as its default: the page doesn't know the variable's value here.
  */
 export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
   const icon = def.view?.icon;
   if (!icon?.wide_if && ![...def.inputs, ...def.outputs, ...def.params].some((p) => p.if)) return def;
   const on = (id: string) => {
-    const value = typeof params[id] === "object" ? undefined : params[id];
-    return truthy(value ?? def.params.find((p) => p.id === id)?.default);
+    const param = def.params.find((p) => p.id === id);
+    const value = (typeof params[id] === "object" ? undefined : params[id]) ?? param?.default;
+    // a choice is off at its first option, as the engine reads it: by its index
+    return truthy(value) && !(param?.type === "enum" && value === param.options[0]);
   };
   const there = (p: PortDef | ParamDef) => !p.if || on(p.if);
   const inputs = def.inputs.filter(there);
