@@ -124,16 +124,33 @@ export async function readZipDirectory(src: PbrBytes): Promise<ZipEntry[]> {
   return out;
 }
 
-/** An entry's data, inflated when it is deflated. Throws a `PbrError` (`method`) for any other method or encryption. */
+/** An entry's data, inflated when it is deflated. Throws a `PbrError` (`method`) for any other method or encryption. An
+ * entry that gives another number of bytes than the zip says is refused (`zip`): one too many ends it at once, so what a
+ * reader makes room for by the size holds. */
 export async function zipEntryStream(src: PbrBytes, e: ZipEntry): Promise<ReadableStream<Uint8Array>> {
   checkMethod(e);
   const head = view(await src.read(e.offset, e.offset + 30));
   if (head.byteLength < 30 || head.getUint32(0, true) !== LOCAL) bad(`no local header for ${e.name}`);
   const start = e.offset + 30 + head.getUint16(26, true) + head.getUint16(28, true);
   const raw = rangeStream(src, start, start + e.compressed);
-  if (e.method === 0) return raw;
-  return raw.pipeThrough(
-    new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>,
+  const data =
+    e.method === 0
+      ? raw
+      : raw.pipeThrough(
+          new DecompressionStream("deflate-raw") as unknown as ReadableWritablePair<Uint8Array, Uint8Array>,
+        );
+  let n = 0;
+  return data.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, to) {
+        n += chunk.length;
+        if (n > e.size) throw new PbrError("zip", `${e.name} is longer than the zip says`);
+        to.enqueue(chunk);
+      },
+      flush() {
+        if (n < e.size) throw new PbrError("zip", `${e.name} is shorter than the zip says`);
+      },
+    }),
   );
 }
 
