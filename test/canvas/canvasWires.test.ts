@@ -149,6 +149,84 @@ test("a port beside the trunk, facing across it, is reached from the trunk itsel
   assert.deepEqual(routes.get("r-c")!.branches, [[201, 230]]);
 });
 
+/** A wire between the physical ports `p` of two parts. */
+const between = (s: string, t: string) => ({ ...wire(s, t, { kind: "net-12" }), sourceHandle: "p", targetHandle: "p" });
+
+test("a wire that would run on another's line again after leaving it shares it from the port instead", () => {
+  // led on their own, these two made a closed box, and one of its two joins had no dot
+  const circuit = lookup({
+    a: { at: [660, 316], ...both("p", 96, 26, "right") },
+    c: { at: [692, 150], ...both("p", -4, 26, "left") },
+    d: { at: [692, 16], ...both("p", -4, 26, "left") },
+  });
+  const routes = routeCanvasWires(circuit, [between("d", "a"), between("a", "c")]);
+  assert.deepEqual(routes.get("d-a")!.points, [
+    [692, 46],
+    [676, 46],
+    [676, 263],
+    [776, 263],
+    [776, 346],
+    [760, 346],
+  ]);
+  assert.deepEqual(routes.get("d-a")!.branches, [[676, 180]]);
+  assert.deepEqual(routes.get("a-c")!.branches, [[676, 180]]);
+});
+
+test("wherever the parts stand, the wires of a port part once, and every place three ways meet has its dot", () => {
+  let seed = 11;
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const sides = { left: [-4, 26], right: [96, 26], top: [46, -4], bottom: [46, 56] } as const;
+  const names = Object.keys(sides) as (keyof typeof sides)[];
+  /** A route as its steps of 1 px, each written the same from either end. */
+  const steps = (points: [number, number][]) =>
+    points.slice(1).flatMap(([x, y], i) => {
+      const [px, py] = points[i];
+      const [dx, dy] = [Math.sign(x - px), Math.sign(y - py)];
+      return Array.from({ length: Math.abs(x - px) + Math.abs(y - py) }, (_, k) => {
+        const [ax, ay] = [px + dx * k, py + dy * k];
+        return `${Math.min(ax, ax + dx)},${Math.min(ay, ay + dy)},${dx ? "h" : "v"}`;
+      });
+    });
+  for (let layout = 0; layout < 400; layout++) {
+    const taken = new Set<string>();
+    const parts: Parameters<typeof lookup>[0] = {};
+    for (let i = 0; i < 4; ) {
+      const cell = [rnd(4), rnd(4)];
+      if (taken.has(`${cell}`)) continue;
+      taken.add(`${cell}`);
+      const side = names[rnd(4)];
+      parts[`n${i++}`] = {
+        at: [cell[0] * 220 + rnd(3) * 16, cell[1] * 150 + rnd(3) * 16],
+        ...both("p", sides[side][0], sides[side][1], side),
+      };
+    }
+    // three wires at n0's port, each naming it first or second
+    const wires = ["n1", "n2", "n3"].map((n) => (rnd(2) ? between(n, "n0") : between("n0", n)));
+    const routes = routeCanvasWires(lookup(parts), wires);
+    const drawn = wires.map((w) => {
+      const { points } = routes.get(w.id)!;
+      return steps(w.source === "n0" ? points : [...points].reverse());
+    });
+    for (const [i, a] of drawn.entries())
+      for (const b of drawn.slice(i + 1)) {
+        let together = 0;
+        while (together < a.length && a[together] === b[together]) together++;
+        const apart = new Set(b.slice(together));
+        assert.ok(!a.slice(together).some((s) => apart.has(s)), `layout ${layout}: two wires meet again`);
+      }
+    const all = new Set(drawn.flat());
+    const dots = wires.flatMap((w) => routes.get(w.id)!.branches ?? []);
+    for (const [x, y] of wires.flatMap((w) => routes.get(w.id)!.points)) {
+      const ways = [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].filter((s) => all.has(s));
+      if (ways.length >= 3)
+        assert.ok(
+          dots.some(([dx, dy]) => Math.abs(dx - x) + Math.abs(dy - y) < 6),
+          `layout ${layout}: no dot at ${x},${y}`,
+        );
+    }
+  }
+});
+
 test("a signal wire has a direction; a net wire has none", () => {
   assert.equal(noDirection("net-12"), true);
   assert.equal(noDirection("net-12d"), true);

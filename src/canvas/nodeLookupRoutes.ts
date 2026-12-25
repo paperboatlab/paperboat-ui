@@ -2,7 +2,7 @@
 // from port centre to port centre round the other parts (routeWires). Both canvas apps drew the same adapter.
 
 import type { ReactFlowState } from "@xyflow/react";
-import { routeWires, type Obstacle, type RouteInput, type Side, type WireRoute } from "./wireRouting.ts";
+import { routeWires, type Obstacle, type Point, type RouteInput, type Side, type WireRoute } from "./wireRouting.ts";
 
 type NodeLookup = ReactFlowState["nodeLookup"];
 
@@ -16,6 +16,8 @@ export type LookupWire = {
   step?: boolean;
   /** Its ports have no direction (routeWires): an end may use either square of its port. */
   undirected?: boolean;
+  /** Saved corners between the two ports, from the source end. */
+  bends?: readonly Point[];
 };
 
 export type LookupRouteOptions = {
@@ -82,6 +84,7 @@ export function routeFromNodeLookup(
       targetPosition: t.side,
       ...(w.step !== undefined && { step: w.step }),
       ...(w.undirected && { undirected: true }),
+      ...(w.bends && { bends: w.bends }),
     });
   }
   return routeWires(inputs, obstacles);

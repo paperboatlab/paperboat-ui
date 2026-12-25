@@ -5,7 +5,7 @@
 import type { Edge, ReactFlowState } from "@xyflow/react";
 import type { Anchor } from "./wireSnap.tsx";
 import { routeFromNodeLookup } from "./nodeLookupRoutes.ts";
-import { branchPoints, squareUp, type Point, type WireRoute } from "./wireRouting.ts";
+import type { Point, WireRoute } from "./wireRouting.ts";
 
 /** What the kit reads of one wire shown, besides its two ends. */
 export type CanvasWire = {
@@ -34,20 +34,17 @@ export type ShownWire = CanvasWire & WireEnds;
 /** A wire between two ports with no input and no output: it joins them whichever stands first. */
 export const noDirection = (kind: string | undefined) => !!kind?.startsWith("net-");
 
-const portKey = (node: string, handle: string | null | undefined) => `${node}:${handle ?? ""}`;
-
 /**
  * Route every wire shown round the parts, from where React Flow has measured them and their ports (routeFromNodeLookup,
- * 190 x 130 for a part not measured yet); then mark where wires out of one port branch off each other, as drawn (along
- * their saved bends, if any). A wire with no direction counts at both its ports. `either`: on this canvas a wire's end
- * may use the source or the target square of its port (React Flow's loose connection mode).
+ * 190 x 130 for a part not measured yet). `either`: on this canvas a wire's end may use the source or the target square
+ * of its port (React Flow's loose connection mode).
  */
 export function routeCanvasWires(
   nodeLookup: ReactFlowState["nodeLookup"],
   wires: readonly ShownWire[],
   either = false,
 ) {
-  const routes = routeFromNodeLookup(
+  return routeFromNodeLookup(
     nodeLookup,
     wires.map((w) => ({
       id: w.id,
@@ -57,20 +54,10 @@ export function routeCanvasWires(
       targetHandle: w.targetHandle,
       step: w.kind === "step",
       undirected: noDirection(w.kind),
+      bends: w.bends,
     })),
     { unmeasured: { width: 190, height: 130 }, acausal: either },
   );
-  const drawn = wires.flatMap((w) => {
-    const r = routes.get(w.id);
-    if (!r) return [];
-    const points = w.bends ? squareUp(r.points[0], w.bends, r.points[r.points.length - 1]) : r.points;
-    const out = [{ id: w.id, from: portKey(w.source, w.sourceHandle), points }];
-    if (noDirection(w.kind))
-      out.push({ id: w.id, from: portKey(w.target, w.targetHandle), points: [...points].reverse() });
-    return out;
-  });
-  for (const [id, at] of branchPoints(drawn)) routes.set(id, { ...routes.get(id)!, branches: at });
-  return routes;
 }
 
 /** What the routing reads of the wires shown: each one's ends, kind and saved bends, as one string. */

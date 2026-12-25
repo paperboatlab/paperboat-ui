@@ -9,6 +9,7 @@ import {
   type Lanes,
   type PlacedSegment,
 } from "./routeSearch.ts";
+import { atDot, branchPoints, joinNets, type NetWire } from "./wireNets.ts";
 
 export { simplify };
 
@@ -30,6 +31,8 @@ export type RouteInput = {
   step?: boolean;
   /** Its ports have no input and no output: the wires at one port run as one line, whichever end stands there. */
   undirected?: boolean;
+  /** Saved corners between its two ports, from the source end: it runs along them (squareUp). */
+  bends?: readonly Point[];
 };
 
 export type Obstacle = {
@@ -48,7 +51,7 @@ export type WireRoute = {
   path: string;
   labelX: number;
   labelY: number;
-  /** Where wires from the same port branch off this one (branchPoints): a dot each, a square corner. */
+  /** Where three ends of its node's wires meet on it (branchPoints): a dot each, a square corner. */
   branches?: Point[];
 };
 
@@ -111,8 +114,8 @@ export function backWireExitDistance(lane: number): number {
 
 /**
  * Produce an SVG path string for a sequence of points with rounded corners.
- * Corners use quadratic beziers (Q) connecting tangent lines at radius `r`; a corner in `sharp`
- * (a branch point, where the wire leaves a trunk it shares) stays square.
+ * Corners use quadratic beziers (Q) connecting tangent lines at radius `r`; a corner at a dot of
+ * `sharp` (a branch point, where the wire leaves a trunk it shares) stays square.
  */
 export function roundedPolyline(
   points: readonly [number, number][],
@@ -130,9 +133,7 @@ export function roundedPolyline(
     const [nx, ny] = points[i + 1];
     const d1 = Math.hypot(cx - px, cy - py);
     const d2 = Math.hypot(nx - cx, ny - cy);
-    const ra = sharp.some((p) => Math.abs(p[0] - cx) < 0.5 && Math.abs(p[1] - cy) < 0.5)
-      ? 0
-      : Math.min(radius, d1 / 2, d2 / 2);
+    const ra = sharp.some((p) => atDot(p, [cx, cy])) ? 0 : Math.min(radius, d1 / 2, d2 / 2);
     if (ra < 0.5) {
       d += ` L ${cx},${cy}`;
     } else {
@@ -697,61 +698,28 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     }
   }
 
-  // a turned wire is drawn from its own source again
-  for (const id of turned) {
-    const r = results.get(id);
-    if (!r) continue;
-    const points = [...r.points].reverse();
-    results.set(id, { ...r, points, path: roundedPolyline(points, 8) });
-  }
-  return results;
-}
-
-/** Where `b` leaves `a`: both start at one port and run together up to here (null: they don't, or one ends). */
-function divergence(a: readonly Point[], b: readonly Point[]): Point | null {
-  if (a.length < 2 || b.length < 2 || a[0][0] !== b[0][0] || a[0][1] !== b[0][1]) return null;
-  let [i, j] = [0, 0];
-  let p: Point = a[0];
-  while (i + 1 < a.length && j + 1 < b.length) {
-    const [qa, qb] = [a[i + 1], b[j + 1]];
-    const da = [Math.sign(qa[0] - p[0]), Math.sign(qa[1] - p[1])];
-    const db = [Math.sign(qb[0] - p[0]), Math.sign(qb[1] - p[1])];
-    if (da[0] !== db[0] || da[1] !== db[1]) return p;
-    const [ra, rb] = [Math.abs(qa[0] - p[0]) + Math.abs(qa[1] - p[1]), Math.abs(qb[0] - p[0]) + Math.abs(qb[1] - p[1])];
-    const step = Math.min(ra, rb);
-    p = [p[0] + da[0] * step, p[1] + da[1] * step];
-    if (ra === step) i++;
-    if (rb === step) j++;
-  }
-  return null;
-}
-
-/**
- * The branch points of wires drawn out of one port: where one leaves a line it shared with another
- * (a block diagram's junction dot). Each wire gets the points on it, so it can draw the dot and keep
- * that corner square; a split right at the port has none.
- */
-export function branchPoints(
-  wires: readonly { id: string; from: string; points: readonly Point[] }[],
-): Map<string, Point[]> {
-  const out = new Map<string, Point[]>();
-  const add = (id: string, p: Point) => {
-    const list = out.get(id) ?? [];
-    if (!list.some((q) => q[0] === p[0] && q[1] === p[1])) list.push(p);
-    out.set(id, list);
+  // a turned wire is drawn from its own source again, and a bent one along its bends
+  const redraw = (r: WireRoute, points: Point[]) => {
+    const [labelX, labelY] = middleOf(points);
+    results.set(r.id, { ...r, points, path: roundedPolyline(points, 8), labelX, labelY });
   };
-  const groups = new Map<string, { id: string; points: Point[] }[]>();
-  for (const w of wires) groups.set(w.from, [...(groups.get(w.from) ?? []), { id: w.id, points: simplify(w.points) }]);
-  for (const list of groups.values()) {
-    const dots: Point[] = []; // one dot for branch points a few pixels apart
-    for (let i = 0; i < list.length; i++)
-      for (let j = i + 1; j < list.length; j++) {
-        const at = divergence(list[i].points, list[j].points);
-        if (!at || (at[0] === list[i].points[0][0] && at[1] === list[i].points[0][1])) continue;
-        const p = dots.find((q) => Math.abs(q[0] - at[0]) + Math.abs(q[1] - at[1]) < 6) ?? (dots.push(at), at);
-        add(list[i].id, p);
-        add(list[j].id, p);
-      }
+  for (const w of given) {
+    const r = results.get(w.id)!;
+    const points = turned.has(w.id) ? [...r.points].reverse() : r.points;
+    if (w.bends) redraw(r, squareUp(points[0], w.bends, points[points.length - 1]));
+    else if (turned.has(w.id)) results.set(w.id, { ...r, points, path: roundedPolyline(points, 8) });
   }
-  return out;
+
+  // one node, one tree, and its dots (wireNets.ts). An output and an input of one name are two ports; a port without a
+  // direction is one.
+  const nodes = (): NetWire[] =>
+    given.map((w) => {
+      const [from, to] = portKeys(w);
+      return { id: w.id, ports: w.undirected ? [from, to] : [`${from}>`, `${to}<`], points: results.get(w.id)!.points };
+    });
+  const fixed = new Set(given.filter((w) => w.bends).map((w) => w.id));
+  for (const [id, points] of joinNets(nodes().map((w) => ({ ...w, fixed: fixed.has(w.id) }))))
+    redraw(results.get(id)!, points);
+  for (const [id, branches] of branchPoints(nodes())) results.set(id, { ...results.get(id)!, branches });
+  return results;
 }
