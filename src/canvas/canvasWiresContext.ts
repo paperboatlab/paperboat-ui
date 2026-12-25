@@ -1,0 +1,27 @@
+// What the canvas's wires, and the line being pulled, read of the canvas: shared through context, so an edge redraws from
+// it without the app passing props through React Flow. CanvasWires.tsx fills it.
+
+import { createContext } from "react";
+import type { CanvasWire, ShownWire } from "./canvasWiresModel.ts";
+import type { Point, WireRoute } from "./wireRouting.ts";
+import type { Anchor } from "./wireSnap.tsx";
+
+export type CanvasWiresState = {
+  /** Every wire shown, as the app reads it, by id. */
+  wires: ReadonlyMap<string, ShownWire>;
+  /** Their routes, worked out in one pass for the canvas. */
+  routes: ReadonlyMap<string, WireRoute>;
+  /** The wires to follow: those of the hovered wire, port or part. null: nothing is hovered. */
+  lit: ReadonlySet<string> | null;
+  /** The canvas can't be changed: no branch, no bend, no remove key. */
+  locked: boolean;
+  /** A branch being pulled out of a wire. */
+  line: { wire: string; from: Point; to: Point } | null;
+  branch: (wire: string, from: Anchor, at: Point) => void;
+  bend: (id: string, bends: Point[]) => void | Promise<void>;
+  remove: (id: string) => void;
+  /** The look of the wire being pulled; absent: ink, 1.2 px (ConnectionLine). */
+  pulled?: (from: Anchor, onto: Anchor | null) => CanvasWire;
+};
+
+export const CanvasWiresContext = createContext<CanvasWiresState | null>(null);

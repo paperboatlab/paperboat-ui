@@ -16,15 +16,22 @@
   border-color: var(--line-ink); box-shadow: 0 0 0 2px var(--surface-panel), 0 0 0 3px var(--line-ink);
 }
 
-.react-flow__edge-path { stroke: var(--line-ink); stroke-width: 1.2px; }
+/* A wire's ink is its own (--wire-ink, a domain's colour) or the canvas's. Under .react-flow, and a kind's rule inside
+   :where(), so that widths hold whichever of React Flow's stylesheet and this one an app loads first, and a selected
+   wire still takes the accent. */
+.react-flow .react-flow__edge-path { stroke: var(--wire-ink, var(--line-ink)); stroke-width: 1.2px; }
 .wire-step { stroke-width: 2px !important; }
-.wire-arrow { fill: var(--line-ink); pointer-events: none; }
-/* A branch point: where a wire leaves the line it shares with others from the same port. */
-.wire-dot { fill: var(--line-ink); pointer-events: none; transition: opacity 0.12s; }
+.wire-arrow { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; }
+/* A branch point: where a wire leaves the line it shares with others at a port. */
+.wire-dot { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; transition: opacity 0.12s; }
 .wire-dot.dim { opacity: 0.18; }
 .wire-dot.wire-commented { opacity: 0.25; }
 /* A branch being drawn out of a wire (Ctrl-drag or right-drag on it). */
-.wire-branching { fill: none; stroke: var(--line-ink); stroke-width: 1.2px; stroke-dasharray: 4 3; pointer-events: none; }
+.wire-branching {
+  fill: none; stroke: var(--wire-ink, var(--line-ink)); stroke-width: 1.2px; stroke-dasharray: 4 3; pointer-events: none;
+}
+/* Where a branch is grabbed: a wide stroke that isn't seen. */
+.wire-hit { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
 .wire-arrow.dim { opacity: 0.18; }
 .wire-arrow.wire-commented { opacity: 0.25; }
 /* React Flow's default arrowhead is a grey that disappears on the dark canvas: ink it with
@@ -157,12 +164,15 @@
 }
 .ip-junction[data-side="left"] { left: -6px; } .ip-junction[data-side="right"] { left: calc(100% + 6px); }
 .ip-junction[data-side="top"] { top: -6px; } .ip-junction[data-side="bottom"] { top: calc(100% + 6px); }
-/* Wires by connector class: 1.2 / 1.8 / 2.0px, thermal dashed grey (never red); a wire to a port that is gone is dashed red. */
-.wire-net-12 { stroke-width: 1.2px; }
-.wire-net-18 { stroke-width: 1.8px; }
-.wire-net-20 { stroke-width: 2px; }
-.wire-net-12d { stroke-width: 1.2px; stroke: var(--line-strong); stroke-dasharray: 5 3; }
-.react-flow__edge-path.wire-missing { stroke: var(--danger); stroke-dasharray: 4 3; }
+/* Wires by connector class: 1.2 / 1.8 / 2.0px, thermal dashed grey (never red) where it has no ink of its own; a wire to
+   a port that is gone is dashed red. */
+.react-flow .react-flow__edge-path:where(.wire-net-12) { stroke-width: 1.2px; }
+.react-flow .react-flow__edge-path:where(.wire-net-18) { stroke-width: 1.8px; }
+.react-flow .react-flow__edge-path:where(.wire-net-20) { stroke-width: 2px; }
+.react-flow .react-flow__edge-path:where(.wire-net-12d) {
+  stroke-width: 1.2px; stroke: var(--wire-ink, var(--line-strong)); stroke-dasharray: 5 3;
+}
+.react-flow .react-flow__edge-path:where(.wire-missing) { stroke: var(--danger); stroke-dasharray: 4 3; }
 
 /* A movable wire segment's handle (wireBends.tsx): shown on the selected wire, in its accent. */
 .wire-bend {
