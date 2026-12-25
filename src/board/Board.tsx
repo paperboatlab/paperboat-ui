@@ -843,7 +843,8 @@ function ArrangeBar({
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on the bar from unpicking a decoration
     <div className="board-arrange" onClick={(e) => e.stopPropagation()}>
-      <span className="hint">{arranged.narrowed ? words.narrowed : words.hint}</span>
+      {/* a name of its own: an app's `.hint` draws a line over it (Julix's console) */}
+      <span className="board-arrange-hint">{arranged.narrowed ? words.narrowed : words.hint}</span>
       {add.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a strip of keys
         <span className="group" role="group" aria-label="Add">

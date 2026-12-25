@@ -36,12 +36,13 @@ const sideOf = ([x, y]: Pt): { side: Side; at: number } =>
 
 /**
  * Applies a placement's rotation and horizontal mirror to an icon.
- * Graphics and ports move together, preserving the 5-unit grid.
+ * Graphics and ports move together, preserving the 5-unit grid. A drawing with words is read (z⁻¹, d/dt, a key's
+ * cap), so it stays upright, unless it places ports of its own: those are where its parts point.
  */
 export function rotateIcon(icon: IconDef, place: PlacementTransform): IconDef {
   const rot = place.rotation ?? 0;
   const mir = Boolean(place.mirror);
-  if (!rot && !mir) return icon;
+  if ((!rot && !mir) || (!icon.ports?.length && icon.g.some((p) => p.t === "text"))) return icon;
 
   const move = (p: Pt) => turn[rot](mir ? flipPointX(p) : p);
   const g = icon.g.map((prim): Prim => {

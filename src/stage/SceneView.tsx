@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Entity, View } from "./types.ts";
-import { viewCube } from "./viewCube.ts";
+import { type UpAxis, viewCube } from "./viewCube.ts";
 import { viewAxes } from "./viewAxes.ts";
 import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
 import { usePanelShown } from "../layout/panelShown.ts";
@@ -9,7 +9,7 @@ import type { MeshFiles } from "./mesh/meshFiles.ts";
 import { applyEntity, createObject, dispose, lookOf, sceneLights, type Token } from "./scene/entities.ts";
 import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
 import { viewKey } from "./scene/keys.ts";
-import { textSprite } from "./scene/labels.ts";
+import { fitLabels, textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
 import { menuOnClick } from "./scene/menuClick.ts";
 import { entityAt, listenForClicks, pickDotMesh, pickDotScale, plotPointAt } from "./scene/picking.ts";
@@ -46,6 +46,7 @@ export function SceneView({
   projection = "persp",
   orientation = "cube",
   axes = false,
+  up = "y",
   cube: cubeMode = "normal",
   floorGrid: showFloorGrid = true,
   wheel = "zoom",
@@ -71,6 +72,9 @@ export function SceneView({
   orientation?: "cube" | "axes";
   /** Additive triad override for 3D charts. */
   axes?: boolean;
+  /** The axis that the cube and the triad name as the one pointing up. The scene's y always does: an app whose own z is
+   *  up places its x, y, z at the scene's x, z, −y, and says "z" here. */
+  up?: UpAxis;
   /** Compact mode shrinks & dims the CAD view cube until hovered (used by 3D plots, and by every narrow view). */
   cube?: "normal" | "compact";
   /** Show the Station floor GridHelper in 3D mode (defaults to true). */
@@ -124,7 +128,7 @@ export function SceneView({
   // The camera as the last build left it (orbit, pan, zoom), for the next build of this mount.
   const kept = useRef<KeptCamera | null>(null);
   // What the scene is built from: each build makes a new, empty scene, so the effects that fill it run again after it.
-  const build = JSON.stringify([themeVersion, background, showFloorGrid, orientation, axes, cubeMode]);
+  const build = JSON.stringify([themeVersion, background, showFloorGrid, orientation, axes, up, cubeMode]);
   useEffect(() => {
     showGrid.current = grid;
     if (floorGrid.current) floorGrid.current.visible = grid;
@@ -203,11 +207,11 @@ export function SceneView({
       const compact = cubeMode === "compact" || el.clientWidth < NARROW;
       if (view.mode !== "3d" || orientation !== "cube" || cube?.compact === compact) return;
       cube?.dispose();
-      cube = viewCube(el, renderer, () => r.camera, controls, token, { compact, home: cube?.home });
+      cube = viewCube(el, renderer, () => r.camera, controls, token, { compact, up, home: cube?.home });
     };
     fitCube();
     const triad =
-      view.mode === "3d" && (orientation === "axes" || axes) ? viewAxes(el, renderer, () => r.camera, token) : null;
+      view.mode === "3d" && (orientation === "axes" || axes) ? viewAxes(el, renderer, () => r.camera, token, up) : null;
     renderer.autoClear = false;
     // After the cube has taken the opening view as its Home: back where the user left it.
     if (kept.current) restoreCamera(r, kept.current);
@@ -237,6 +241,7 @@ export function SceneView({
       controls.update();
       for (const box of outlines.current.values()) box.update();
       if (pickDot.visible) pickDot.scale.setScalar(pickDotScale(r.camera, controls.target));
+      if (labelGroup.current) fitLabels(labelGroup.current, r.camera, el.clientWidth, el.clientHeight);
       renderer.clear();
       renderer.render(scene, r.camera);
       cube?.draw(el.clientWidth, el.clientHeight);
@@ -284,7 +289,7 @@ export function SceneView({
       labelGroup.current = null;
       floorGrid.current = null;
     };
-  }, [themeVersion, background, showFloorGrid, orientation, axes, cubeMode]); // eslint-disable-line react-hooks/exhaustive-deps -- view is read once per build
+  }, [themeVersion, background, showFloorGrid, orientation, axes, up, cubeMode]); // eslint-disable-line react-hooks/exhaustive-deps -- view is read once per build
 
   useEffect(() => {
     const w = world.current;

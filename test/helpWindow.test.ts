@@ -1,4 +1,4 @@
-// The Help window with nothing typed says what to type, never that nothing matches.
+// The Help window with nothing typed says what to type, and says nothing matches only of words it has searched for.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -24,12 +24,12 @@ await build({
 const { h, html, HelpWindow } = await import(pathToFileURL(out).href);
 const provider = { items: () => [], page: () => null };
 
-test("an empty field says what to type, not that nothing matches", () => {
+test("before a search has answered, the window never says that nothing matches", () => {
   const empty: string = html(h(HelpWindow, { app: "Julix", provider, onClose: () => {} }));
   assert.match(empty, /Type a name to look it up\./);
   assert.doesNotMatch(empty, /Nothing matches/);
-  assert.match(
+  assert.doesNotMatch(
     html(h(HelpWindow, { app: "Julix", provider, query: "zzz", onClose: () => {} })),
-    /Nothing matches “zzz”\./,
+    /Nothing matches/,
   );
 });

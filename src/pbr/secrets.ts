@@ -45,6 +45,15 @@ const NAMES: readonly (readonly [name: string, least: number])[] = [
   ["apikey", 8],
 ];
 
+/** A value removed for its name is followed when it has this many bytes, a letter and a digit among them. */
+const FOLLOWED = 8;
+/** The keys of a JSON text whose strings name things, and the keys of a manifest whose strings a followed value is taken
+ * out of: the rest of a manifest names things. */
+const NAMES_THINGS = new Set(
+  "app created format from hash id ids kind name part path sha256 table to type unit version wall".split(" "),
+);
+const MANIFEST_TEXTS = new Set(["description", "note", "summary", "title", "value"]);
+
 /** A JSON text nested deeper is gone through as any other text, and so is one in a string of one in a string … so many times. */
 const JSON_DEPTH = 200;
 const JSON_IN_JSON = 8;
@@ -108,6 +117,55 @@ function endOfKey(text: string, at: number): number {
 }
 
 type Went = { text: string; n: number };
+
+/** Whether a setting of this name is a secret, all of it. */
+export function namesSecret(name: string): boolean {
+  const low = name.toLowerCase();
+  return NAMES.some(([secret]) => low.endsWith(secret));
+}
+
+/** The name a parameter's row goes by: its own, or a part of its path that says it is a secret. */
+export function secretBy(name: string, path?: string | null): string {
+  if (!path || namesSecret(name)) return name;
+  return path.split(".").find(namesSecret) ?? name;
+}
+
+/** The values a writer removed for their names, which it takes out of what comes after them (container.md 5.6). */
+export class Followed {
+  /** By their first bytes, each value's bytes a character each. */
+  readonly #byStart = new Map<string, Set<string>>();
+  count = 0;
+
+  note(value: string) {
+    this.noteBytes(bytesOf(value));
+  }
+
+  /** `note` of a value whose bytes are a character each already. */
+  noteBytes(value: string) {
+    if (value.length < FOLLOWED || !/[A-Za-z]/.test(value) || !/[0-9]/.test(value)) return;
+    const start = value.slice(0, FOLLOWED);
+    const values = this.#byStart.get(start) ?? new Set<string>();
+    this.#byStart.set(start, values);
+    if (values.has(value)) return;
+    values.add(value);
+    this.count++;
+  }
+
+  /** `text`, its bytes a character each, with [removed] for each followed value, the longest where more than one
+   * begins; and how many there were. */
+  take(text: string): { text: string; n: number } {
+    const cuts = new Cuts(text);
+    if (this.#byStart.size <= 16 && ![...this.#byStart.keys()].some((start) => text.includes(start))) return cuts;
+    for (let at = 0; at + FOLLOWED <= text.length; ) {
+      let length = 0;
+      for (const v of this.#byStart.get(text.slice(at, at + FOLLOWED)) ?? [])
+        if (v.length > length && text.startsWith(v, at)) length = v.length;
+      if (length) cuts.cut(at, at + length);
+      at += length || 1;
+    }
+    return cuts;
+  }
+}
 
 /** Private key blocks. `open` says one has begun and not ended, over the lines of a log. */
 function withoutKeys(text: string, open: boolean): Went & { open: boolean } {
@@ -331,12 +389,18 @@ const stringStop = /["\\\0-\x1f]/g;
 const isJsonText = (v: JsonValue): v is JsonText => v !== null && "text" in v;
 
 /** Each string in its order. Its name is its key's, or for a `value` what the `name`, `key` or `id` beside it says, else
- * its table's own. A key is a text with no name. */
-function eachString(value: JsonValue, name: string, f: (s: JsonText, name: string) => void): void {
+ * its table's own; a key is a text with no name. `follow`: whether a followed value is taken out of it, which it isn't
+ * of a key, nor of what names a thing. */
+function eachString(
+  value: JsonValue,
+  name: string,
+  follow: boolean,
+  f: (s: JsonText, name: string, follow: boolean) => void,
+): void {
   if (value === null) return;
   if (Array.isArray(value)) {
-    for (const v of value) eachString(v, name, f);
-  } else if (isJsonText(value)) f(value, name);
+    for (const v of value) eachString(v, name, follow, f);
+  } else if (isJsonText(value)) f(value, name, follow);
   else {
     let own = name;
     for (const said of ["id", "key", "name"])
@@ -345,14 +409,14 @@ function eachString(value: JsonValue, name: string, f: (s: JsonText, name: strin
           .map(([k, v]) => (k.text === said && v && isJsonText(v) ? v.text : null))
           .find((v) => v !== null) ?? own;
     for (const [key, v] of value.entries) {
-      f(key, "");
-      eachString(v, key.text === "value" ? own : key.text, f);
+      f(key, "", false);
+      eachString(v, key.text === "value" ? own : key.text, !NAMES_THINGS.has(key.text), f);
     }
   }
 }
 
 /** A JSON table or list, each string of it as a setting; null for any other text. The rest stays as it is spelt. */
-function withoutJson(text: string, depth: number): Went | null {
+function withoutJson(text: string, depth: number, followed?: Followed): Went | null {
   const at = until(notBlank, text, 0);
   if ((text[at] !== "{" && text[at] !== "[") || depth === JSON_IN_JSON) return null;
   const reader = new JsonReader(text, at);
@@ -366,16 +430,22 @@ function withoutJson(text: string, depth: number): Went | null {
   if (!reader.ended) return null;
   const cuts = new Cuts(text);
   let n = 0;
-  eachString(value, "", (s, name) => {
-    const said = withoutValue(s.text, name, depth + 1);
+  eachString(value, "", true, (s, name, follow) => {
+    const said = withoutValue(s.text, name, depth + 1, followed, follow);
     if (said.n) cuts.cut(s.from, s.to, JSON.stringify(said.text));
     n += said.n;
   });
   return { text: cuts.text, n };
 }
 
-function withoutAny(text: string, open: boolean, depth: number): Went & { open: boolean } {
-  const json = open ? null : withoutJson(text, depth);
+function withoutAny(
+  text: string,
+  open: boolean,
+  depth: number,
+  followed?: Followed,
+  follow = true,
+): Went & { open: boolean } {
+  const json = open ? null : withoutJson(text, depth, followed);
   if (json) return { ...json, open: false };
   const keys = withoutKeys(text, open);
   let n = keys.n;
@@ -385,46 +455,64 @@ function withoutAny(text: string, open: boolean, depth: number): Went & { open: 
     text = went.text;
     n += went.n;
   }
+  if (followed && follow) {
+    const went = followed.take(text); // last: what a pattern finds is longer
+    text = went.text;
+    n += went.n;
+  }
   return { text, n, open: keys.open };
 }
 
-function withoutValue(value: string, name: string, depth: number): Went {
-  const low = name.toLowerCase();
-  if (NAMES.some(([secret]) => low.endsWith(secret)))
-    return value === "" || value === REMOVED ? { text: value, n: 0 } : { text: REMOVED, n: 1 };
-  return withoutAny(value, false, depth);
+function withoutValue(value: string, name: string, depth: number, followed?: Followed, follow = true): Went {
+  if (!namesSecret(name)) return withoutAny(value, false, depth, followed, follow);
+  if (value === "" || value === REMOVED) return { text: value, n: 0 };
+  followed?.noteBytes(value);
+  return { text: REMOVED, n: 1 };
 }
 
 /** A text with `[removed]` for each secret, how many there were, and whether a private key goes on in the next line
- * (`open`: one does from the line before). */
-export function removeSecrets(text: string, open = false): { text: string; n: number; open: boolean } {
-  const went = withoutAny(bytesOf(text), open, 0);
+ * (`open`: one does from the line before). `followed`: a writer's followed values. */
+export function removeSecrets(
+  text: string,
+  open = false,
+  followed?: Followed,
+): { text: string; n: number; open: boolean } {
+  const went = withoutAny(bytesOf(text), open, 0, followed);
   return { ...went, text: went.n || open ? textOf(went.text) : text };
 }
 
-/** A setting's value, all of it removed when its name says that it is a secret. */
-export function removeSecretValue(value: string, name = ""): { text: string; n: number } {
-  const { text, n } = withoutValue(bytesOf(value), bytesOf(name), 0);
+/** A setting's value, all of it removed when its name says that it is a secret. `followed`: a writer's followed values;
+ * `follow`: whether they are taken out of this text (a manifest's keys say which of its texts). */
+export function removeSecretValue(
+  value: string,
+  name = "",
+  followed?: Followed,
+  follow = true,
+): { text: string; n: number } {
+  const { text, n } = withoutValue(bytesOf(value), bytesOf(name), 0, followed, follow);
   return { text: n ? textOf(text) : value, n };
 }
 
 /** A manifest with every text in it a setting, as a copy, and how many secrets there were. */
-export function removeManifestSecrets(manifest: TomlTable): { manifest: TomlTable; n: number } {
+export function removeManifestSecrets(manifest: TomlTable, followed?: Followed): { manifest: TomlTable; n: number } {
   let n = 0;
-  const went = (value: TomlValue, name: string): TomlValue => {
+  const went = (value: TomlValue, name: string, follow: boolean): TomlValue => {
     if (typeof value === "string") {
-      const said = removeSecretValue(value, name);
+      const said = removeSecretValue(value, name, followed, follow);
       n += said.n;
       return said.text;
     }
-    if (Array.isArray(value)) return value.map((v) => went(v, name));
+    if (Array.isArray(value)) return value.map((v) => went(v, name, follow));
     if (typeof value !== "object" || value instanceof Date) return value;
     const own = [value.name, value.key, value.id].find((v) => typeof v === "string") ?? name;
     return Object.fromEntries(
-      Object.entries(value).map(([key, v]) => [key, went(v, key === "value" ? (own as string) : key)]),
+      Object.entries(value).map(([key, v]) => [
+        key,
+        went(v, key === "value" ? (own as string) : key, MANIFEST_TEXTS.has(key)),
+      ]),
     );
   };
-  return { manifest: went(manifest, "") as TomlTable, n };
+  return { manifest: went(manifest, "", true) as TomlTable, n };
 }
 
 // ---- a source ----
@@ -456,15 +544,15 @@ function assignsSecret(text: string): boolean {
   return false;
 }
 
-/** Whether a source's text holds a secret; in a program, one that is written out. */
-export function holdsSecret(data: string | Uint8Array, path: string): boolean {
+/** Whether a source's text holds a secret; in a program, one that is written out; or a followed value. */
+export function holdsSecret(data: string | Uint8Array, path: string, followed?: Followed): boolean {
   const text = bytesOf(data);
-  if (!PROGRAM.test(path.toLowerCase())) return withoutAny(text, false, 0).n > 0;
-  return (
-    withoutKeys(text, false).n > 0 ||
-    withoutUrlPasswords(text, true).n > 0 ||
-    withoutBearers(text).n > 0 ||
-    withoutTokens(text).n > 0 ||
-    assignsSecret(text)
-  );
+  const found = PROGRAM.test(path.toLowerCase())
+    ? withoutKeys(text, false).n > 0 ||
+      withoutUrlPasswords(text, true).n > 0 ||
+      withoutBearers(text).n > 0 ||
+      withoutTokens(text).n > 0 ||
+      assignsSecret(text)
+    : withoutAny(text, false, 0, followed).n > 0; // what a JSON text names is followed from here on
+  return found || (followed?.take(text).n ?? 0) > 0; // anywhere in it, a name's place too
 }

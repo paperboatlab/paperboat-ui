@@ -95,6 +95,19 @@ test("geometry: rotateIcon rotates graphics and ports", () => {
   assert.equal(vertFlipped.ports?.[1].side, "top");
 });
 
+test("geometry: a drawing with words stays upright, unless it has ports of its own", () => {
+  const power: IconDef = {
+    g: [
+      { t: "text", x: 40, y: 55, s: "z", size: 15 },
+      { t: "text", x: 65, y: 35, s: "−1", size: 12 },
+    ],
+  };
+  assert.equal(rotateIcon(power, { rotation: 90 }), power);
+  assert.equal(rotateIcon(power, { mirror: true }), power);
+  const source: IconDef = { g: power.g, ports: [{ id: "p", class: "Pin", side: "left", at: 50 }] };
+  assert.deepEqual(rotateIcon(source, { mirror: true }).g[0], { t: "text", x: 60, y: 55, s: "z", size: 15 });
+});
+
 test("geometry: rotatePlacement and flipPlacement maintain D4 symmetry group consistency", () => {
   // Rotate CW cycles 0 -> 270 -> 180 -> 90 -> 0 (in Modelica CCW deg)
   assert.deepEqual(rotatePlacement({ rotation: 0 }, true), { rotation: 270, mirror: false });

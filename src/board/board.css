@@ -74,7 +74,7 @@
 
 /* Arrange's bar, and the values a label's text may show */
 .board-arrange { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: var(--size-2xs); color: var(--text-muted); }
-.board-arrange .hint { flex: 1 1 260px; }
+.board-arrange-hint { flex: 1 1 260px; }
 .board-arrange .group { display: inline-flex; align-items: center; gap: 4px; }
 .board-arrange .board-tab-name { width: 112px; height: 26px; padding: 0 8px; font: var(--size-xs) var(--font-sans); color: var(--text); border: 0; }
 .board-arrange .board-tab-drop { padding: 3px 8px; border: 1px dashed var(--accent-select); border-radius: var(--radius-md); color: var(--text); }
