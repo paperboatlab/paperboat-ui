@@ -41,6 +41,7 @@ export function SceneView({
   axes = false,
   cube: cubeMode = "normal",
   floorGrid: showFloorGrid = true,
+  wheel = "zoom",
   background,
   labels,
   plots,
@@ -66,6 +67,8 @@ export function SceneView({
   cube?: "normal" | "compact";
   /** Show the Station floor GridHelper in 3D mode (defaults to true). */
   floorGrid?: boolean;
+  /** What the wheel does over the view: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. */
+  wheel?: "zoom" | "ctrl";
   /** Override the theme's scene background, e.g. white paper for a chart. */
   background?: string;
   labels?: readonly SceneLabel[];
@@ -96,6 +99,8 @@ export function SceneView({
   const onMeshesRef = useRef(onMeshes);
   onMeshesRef.current = onMeshes;
   const told = useRef("[]"); // the mesh files as the app last heard of them
+  const wheelRef = useRef(wheel);
+  wheelRef.current = wheel;
   const outlines = useRef(new Map<string, THREE.BoxHelper>());
   // The floor grid (3D only) shows or hides without rebuilding the view.
   const floorGrid = useRef<THREE.GridHelper | null>(null);
@@ -133,6 +138,11 @@ export function SceneView({
     renderer.domElement.addEventListener("webglcontextlost", lost);
     renderer.domElement.addEventListener("webglcontextrestored", restored);
     el.appendChild(renderer.domElement);
+    // Kept from the orbit controls, which would hold the page: then it scrolls.
+    const scrolls = (e: WheelEvent) => {
+      if (wheelRef.current === "ctrl" && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation();
+    };
+    renderer.domElement.addEventListener("wheel", scrolls, { capture: true, passive: true });
     const scene = new THREE.Scene();
     // The theme's colours (tokens.css); the view is rebuilt when the theme changes.
     const css = getComputedStyle(document.documentElement);

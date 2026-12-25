@@ -1,14 +1,15 @@
 // Mesh files on the stage: an entity of shape "mesh" that names a file, drawn by SceneView from the app's `meshFiles`.
 // A rotary pendulum built from one small sample arm (test/fixtures/meshSamples.ts) in every kind the stage reads, each in
 // the colours its file has, one painted from outside and one whose file is gone, moving as in a run; beside it what the
-// app is told of each file. ?theme=dark is dark, ?still=1 stands still. `npm run demo`, then serve demo/ and open
+// app is told of each file. ?view=1 is a note with files to look at (MeshView) instead. ?theme=dark is dark, ?still=1
+// stands still. `npm run demo`, then serve demo/ and open
 // meshes.html: a browser starts no worker for a page opened as a file.
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import "../src/stage/stage.css";
-import { type Entity, meshFiles, type SceneMesh, SceneView, type Vec3 } from "../src/stage/index.ts";
+import { type Entity, meshFiles, MeshView, type SceneMesh, SceneView, type Vec3 } from "../src/stage/index.ts";
 import { useTheme } from "../src/theme/theme.tsx";
 import { meshSamples } from "../test/fixtures/meshSamples.ts";
 
@@ -23,6 +24,7 @@ const CSS = `
 .demo { display: grid; grid-template-columns: 1fr 300px; height: 100vh; background: var(--surface-ground); color: var(--text); font: var(--size-sm) var(--font-sans); }
 .demo ul { margin: 0; padding: 16px; list-style: none; display: grid; gap: 12px; align-content: start; }
 .demo small { display: block; color: var(--text-muted); }
+.note { max-width: 720px; margin: 0 auto; padding: 24px; color: var(--text); font: var(--size-md) / 1.6 var(--font-sans); }
 `;
 
 // millimetres in STL, OBJ and PLY, metres in GLB and glTF: a scene of decimetres
@@ -55,6 +57,22 @@ const said = ({ state, bounds, message }: SceneMesh) =>
   state === "reading"
     ? "reading"
     : (message ?? bounds!.max.map((v, i) => Number((v - bounds!.min[i]!).toPrecision(3))).join(" × "));
+
+function Note() {
+  useTheme(q.get("theme") === "dark" ? "dark" : "light");
+  return (
+    <div className="note">
+      <style>{CSS}</style>
+      <h1>The arm</h1>
+      <p>The arm carries the encoder and turns on the motor's shaft.</p>
+      <MeshView src="arm.stl" meshes={files} />
+      <p>The same in oak, for the show.</p>
+      <MeshView src="arm.glb" meshes={files} />
+      <p>Its hub is still to be drawn.</p>
+      <MeshView src="hub.stl" meshes={files} />
+    </div>
+  );
+}
 
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
@@ -91,4 +109,4 @@ function Page() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<Page />);
+createRoot(document.getElementById("root")!).render(q.has("view") ? <Note /> : <Page />);

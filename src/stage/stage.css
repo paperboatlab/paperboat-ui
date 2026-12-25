@@ -13,3 +13,14 @@
 }  /* as the line icons (ui.css .pb-icon .line) */
 .view-cube-home.compact svg { width: 12px; height: 12px; }
 .view-cube-home.at-home { color: var(--text-muted); border-color: var(--line); }
+
+/* one mesh file to look at (MeshView): the picture, its size under it */
+.mesh-view { margin: 0; --mesh-view-height: 330px; }
+.mesh-view > div {
+  height: var(--mesh-view-height); display: flex; overflow: hidden; background: var(--scene-bg);
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.mesh-view > .failed { height: 88px; }
+.mesh-view figcaption { padding: 8px 4px 0; font: var(--size-xs) var(--font-mono); color: var(--text-muted); }
+.mesh-view-wait { animation: mesh-view-wait 0s .4s both; }  /* most files are read before it would show */
+@keyframes mesh-view-wait { from { visibility: hidden; } }
