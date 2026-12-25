@@ -32,7 +32,8 @@ export function connectionOf(anchor: Anchor, nodeId: string, handleId: string | 
 /**
  * The port nearest `point` (flow coordinates) within `radius` px of it that accepts a wire
  * from `anchor`. React Flow's own snap takes the nearest port whether or not it accepts,
- * so a wrong-type port beside the right one would steal the drop.
+ * so a wrong-type port beside the right one would steal the drop. `either`: a port on the
+ * anchor's own side may take it too (wires without a direction).
  */
 export function nearestAccepting(
   state: ReactFlowState,
@@ -40,13 +41,15 @@ export function nearestAccepting(
   radius: number,
   anchor: Anchor,
   valid: (c: Connection) => boolean,
+  either = false,
 ): { nodeId: string; handleId: string | null } | null {
   const reach = radius / state.transform[2]; // px on screen to flow units
   const side = anchor.type === "source" ? "target" : "source";
   let best: { nodeId: string; handleId: string | null } | null = null;
   let bestDistance = reach;
   for (const node of state.nodeLookup.values()) {
-    for (const h of node.internals.handleBounds?.[side] ?? []) {
+    const bounds = node.internals.handleBounds;
+    for (const h of [...(bounds?.[side] ?? []), ...(either ? (bounds?.[anchor.type] ?? []) : [])]) {
       const d = Math.hypot(
         node.internals.positionAbsolute.x + h.x + h.width / 2 - point.x,
         node.internals.positionAbsolute.y + h.y + h.height / 2 - point.y,
