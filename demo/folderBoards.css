@@ -1,0 +1,7 @@
+/* demo/folderBoards.tsx's page: the window round the Board (the Board itself is the kit's board.css) */
+body { margin: 0; background: var(--surface-ground); color: var(--text); font: var(--size-sm) var(--font-sans); }
+.demo-window { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--gutter); height: 100vh; box-sizing: border-box; padding: var(--gutter); }
+.demo-bar { display: flex; justify-content: flex-end; }
+.demo-work { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--gutter); }
+.demo-text { margin: 0; padding: 12px 16px; font: var(--size-xs)/1.6 var(--font-mono); }
+.demo-row { display: flex; justify-content: space-between; margin: 8px 12px; cursor: grab; }
