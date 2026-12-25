@@ -150,7 +150,9 @@
 }
 .react-flow__handle.ip-diamond { border-color: var(--ip-color, var(--line-ink)); border-style: none; background-clip: text !important; }  /* drawn in its ::before, below */
 .react-flow__handle.ip-triangle { background: var(--ip-color, var(--line-ink)); border: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.react-flow__handle.ip-hidden { opacity: 0; pointer-events: none; }
+/* a hidden port takes no pointer: said from .react-flow, so that it beats React Flow's `.connectionindicator`, which
+   comes later in an app that imports React Flow's styles after the kit's */
+.react-flow .react-flow__handle.ip-hidden { opacity: 0; pointer-events: none; }
 .ip-count {
   position: absolute; transform: translate(-50%, -50%); font: 500 var(--size-2xs) / 1 var(--font-mono);
   color: var(--text-muted); pointer-events: none; background: var(--surface-raised); padding: 0 2px;

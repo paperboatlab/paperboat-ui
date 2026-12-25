@@ -37,7 +37,15 @@ import {
 import { ConnectionLine } from "./ConnectionLine.tsx";
 import { nodeGeometry } from "./nodeLookupRoutes.ts";
 import type { Point } from "./wireRouting.ts";
-import { connectionOf, nearestAccepting, SNAP, WireDragContext, type Anchor, type WireDrag } from "./wireSnap.tsx";
+import {
+  closedPorts,
+  connectionOf,
+  nearestAccepting,
+  SNAP,
+  WireDragContext,
+  type Anchor,
+  type WireDrag,
+} from "./wireSnap.tsx";
 
 export type CanvasWiresOptions<E extends Edge> = {
   /** The wires shown, as they are passed to <ReactFlow>; the chosen one is `selected`. */
@@ -150,8 +158,10 @@ export function useCanvasWires<E extends Edge>({
     : null;
 
   /** A wire let go on a port that doesn't take it: the app is told why. */
-  const say = (from: Anchor, onto: { nodeId: string; id?: string | null } | null) => {
-    const why = onto && check(connectionOf(from, onto.nodeId, onto.id ?? null));
+  const say = (from: Anchor, onto: { nodeId: string; id?: string | null; type: HandleType } | null) => {
+    // (React Flow names the nearest handle, a hidden port's too: there is nothing to say about that one)
+    const hidden = onto && closedPorts(store.getState().domNode)(onto.nodeId, onto.id, onto.type);
+    const why = onto && !hidden && check(connectionOf(from, onto.nodeId, onto.id ?? null));
     if (why) refused?.(why);
   };
   /** A drop that missed every port that accepts the wire, but one does within reach: that one is joined. */

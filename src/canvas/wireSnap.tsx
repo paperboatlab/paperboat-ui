@@ -29,6 +29,17 @@ export function connectionOf(anchor: Anchor, nodeId: string, handleId: string | 
     : { source: nodeId, sourceHandle: handleId, target: anchor.nodeId, targetHandle: anchor.handleId };
 }
 
+/** Whether a port's handle is closed to wires (not connectable, as a hidden port's is not). */
+export function closedPorts(domNode: Element | null | undefined) {
+  const closed = new Set(
+    [...(domNode?.querySelectorAll(".react-flow__handle:not(.connectable.connectableend)") ?? [])].map((h) =>
+      [h.getAttribute("data-nodeid"), h.getAttribute("data-handleid") ?? "", h.classList.contains("source")].join("\n"),
+    ),
+  );
+  return (nodeId: string, handleId: string | null | undefined, type: "source" | "target") =>
+    closed.has([nodeId, handleId ?? "", type === "source"].join("\n"));
+}
+
 /**
  * The port nearest `point` (flow coordinates) within `radius` px of it that accepts a wire
  * from `anchor`. React Flow's own snap takes the nearest port whether or not it accepts,
@@ -44,12 +55,17 @@ export function nearestAccepting(
   either = false,
 ): { nodeId: string; handleId: string | null } | null {
   const reach = radius / state.transform[2]; // px on screen to flow units
+  const closed = closedPorts(state.domNode);
   const side = anchor.type === "source" ? "target" : "source";
   let best: { nodeId: string; handleId: string | null } | null = null;
   let bestDistance = reach;
   for (const node of state.nodeLookup.values()) {
     const bounds = node.internals.handleBounds;
-    for (const h of [...(bounds?.[side] ?? []), ...(either ? (bounds?.[anchor.type] ?? []) : [])]) {
+    for (const [type, h] of [
+      ...(bounds?.[side] ?? []).map((h) => [side, h] as const),
+      ...(either ? (bounds?.[anchor.type] ?? []).map((h) => [anchor.type, h] as const) : []),
+    ]) {
+      if (closed(node.id, h.id, type)) continue;
       const d = Math.hypot(
         node.internals.positionAbsolute.x + h.x + h.width / 2 - point.x,
         node.internals.positionAbsolute.y + h.y + h.height / 2 - point.y,
@@ -77,6 +93,7 @@ export function PortHandle({
   label,
   title,
   color,
+  closed,
 }: {
   type: "source" | "target";
   position: Position;
@@ -91,6 +108,8 @@ export function PortHandle({
   title?: string;
   /** The connector's own fill, for a port that keeps its class's design. */
   color?: string;
+  /** No wire starts or ends here: a hidden port's handle, which stays for the wires it already has. */
+  closed?: boolean;
 }) {
   const nodeId = useNodeId();
   const drag = useContext(WireDragContext);
@@ -112,6 +131,7 @@ export function PortHandle({
       style={{ ...(top || left ? { top, left } : {}), ...(color ? ({ "--ip-color": color } as CSSProperties) : {}) }}
       aria-label={label}
       title={why ?? title}
+      {...(closed && { isConnectable: false, isConnectableStart: false, isConnectableEnd: false })}
     >
       {label && <span className={`port-tip ${type === "target" ? "in" : "out"}`}>{label}</span>}
     </Handle>
