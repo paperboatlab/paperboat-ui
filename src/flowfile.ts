@@ -31,6 +31,11 @@ export type FlowFileGroup = {
   parent?: string;
   collapsed?: boolean;
   params?: Record<string, unknown>;
+  /** Its top-left on the canvas. */
+  pos?: [number, number];
+  /** A subsystem or story linked from a `.pss` (a path from this file): the file has its blocks, so `nodes` is empty
+   *  and the wires that reach it name them `<group>/<block>`. */
+  source?: { path: string };
 };
 export type FlowFileGraph = { flow?: FlowType; nodes: FlowFileNode[]; edges: FlowFileEdge[]; groups?: FlowFileGroup[] };
 /** The station a file was made on: its name, version, the .pst's sha256 and its path relative to the file. */
