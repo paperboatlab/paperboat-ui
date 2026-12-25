@@ -2,7 +2,7 @@
 // the crumbs in mono (the guide's name, the chapters as links, the page in ink) and the "read only" tag; then the note
 // the app renders (Malachite's renderer, its own styles), and under it previous and next as two cards (the page's
 // neighbours in reading order; an Other page has none); at its foot the note's path and "page 9 of 17", or "not in the
-// contents". Nothing on it edits.
+// contents". Nothing on it edits. In the docs window (`plain`) it says neither "read only" nor the page's place.
 import type { ReactNode, Ref } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { pageWords, type ReaderEntry } from "./readerModel.ts";
@@ -44,6 +44,7 @@ export function ReaderPage({
   onGo,
   bodyRef,
   foot = true,
+  plain = false,
   version,
   children,
 }: {
@@ -59,8 +60,10 @@ export function ReaderPage({
   onGo: (id: string) => void;
   /** The scrolling body (On this page follows it). */
   bodyRef?: Ref<HTMLDivElement>;
-  /** false: no foot (the page in F1's docs panel, whose own foot says where it is). */
+  /** false: no foot (a page shown alone). */
   foot?: boolean;
+  /** In the docs window: no "read only" tag, and the foot says the path and the version alone. */
+  plain?: boolean;
   /** The version read, before the place in the foot ("0.4.0 · page 13 of 24"): the docs site's. */
   version?: string;
   /** The note, as the app renders it. */
@@ -86,10 +89,12 @@ export function ReaderPage({
             ),
           )}
         </span>
-        <span className="tag">
-          <Icon name="lock" />
-          read only
-        </span>
+        {!plain && (
+          <span className="tag">
+            <Icon name="lock" />
+            read only
+          </span>
+        )}
       </div>
       <div className="pb-reader-body" ref={bodyRef} tabIndex={-1}>
         <article className="pb-reader-doc">{children}</article>
@@ -98,10 +103,7 @@ export function ReaderPage({
       {foot && (
         <div className="pb-reader-foot">
           <span>{path}</span>
-          <span>
-            {version ? `${version} · ` : ""}
-            {pageWords(at, count)}
-          </span>
+          <span>{plain ? version : `${version ? `${version} · ` : ""}${pageWords(at, count)}`}</span>
         </div>
       )}
     </section>

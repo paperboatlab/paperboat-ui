@@ -6,7 +6,6 @@
 // column's measure and the gutter beside it). No app logic: the kit draws, the app says what there is.
 import type { SearchItem } from "../commands/Search.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
-import type { ReaderContentsFile } from "../help/docsPanelModel.ts";
 import { ICONS, type IconName } from "../icons/iconSet.ts";
 
 /** A page of the contents: a note, named by its title (never its file name), with its pages if it is a chapter or a
@@ -94,13 +93,6 @@ export function openFor(root: ReaderEntry, id: string): Set<string> {
       .filter((e) => e !== root && e.kids?.length)
       .map((e) => e.id),
   );
-}
-
-/** F1's docs panel's foot (DocsPanel): a page's note path and its place, from the export's `reader/contents.json`; the
- *  path alone until they are read, or when the page isn't in them. */
-export function docsFoot(file: ReaderContentsFile | null, page: string): { path: string; place: string } {
-  const p = file ? placeOf(file.contents as unknown as ReaderContents, page) : null;
-  return { path: p?.page?.path ?? `${page}.md`, place: p?.page ? pageWords(p.at, p.count) : "" };
 }
 
 /** The bar's lockup. With no title (none set, or an empty one) it is the default: Malachite's mark, "Malachite reader",

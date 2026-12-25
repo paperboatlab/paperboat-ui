@@ -17,6 +17,7 @@ import { ReaderBar } from "./ReaderBar.tsx";
 import { ReaderContents } from "./ReaderContents.tsx";
 import { UnreleasedBanner } from "./ReaderDocs.tsx";
 import { ReaderPage } from "./ReaderPage.tsx";
+import { WindowReader } from "./WindowReader.tsx";
 import {
   countWords,
   normalizeReaderMargin,
@@ -34,33 +35,12 @@ import {
   type ReaderMargin,
 } from "./readerModel.ts";
 import { commandKey } from "../commands/keys.ts";
+import { inDocsWindow } from "../help/docsWindowModel.ts";
 import { readStored, writeStored } from "../settings/storage.ts";
 
 const isHidden = (v: unknown): v is "shown" | "hidden" => v === "shown" || v === "hidden";
 
-export function Reader({
-  contents,
-  current,
-  onGo,
-  hub,
-  title,
-  icon,
-  headings = [],
-  onSearch,
-  bar = true,
-  windowKeys = true,
-  keysOn = "window",
-  intro,
-  width,
-  help,
-  docs,
-  links,
-  accent,
-  margin = "normal",
-  outline: outlineDefault = "shown",
-  outlineStore,
-  children,
-}: {
+export type ReaderProps = {
   /** The contents: the start note and its chapters, and the Other pages (none when the hub hides them). */
   contents: Contents;
   /** The page shown (its id). */
@@ -76,8 +56,6 @@ export function Reader({
   headings?: readonly ReaderHeading[];
   /** Search (Ctrl K), the app's; left out, no Search key. */
   onSearch?: () => void;
-  /** false: no bar (F1's docs panel shows the reader without it). */
-  bar?: boolean;
   /** false: no window keys (an embed). */
   windowKeys?: boolean;
   /** Where Ctrl B is heard: the whole window, or only while the focus is in the reader ("frame": an element on another
@@ -107,7 +85,36 @@ export function Reader({
   outlineStore?: string;
   /** The note, as the app renders it. */
   children?: ReactNode;
-}) {
+};
+
+/** The reader: the hub read as a book. In the docs window's frame it is the window's form of it (WindowReader): an app's
+ *  docs export is drawn with this component, so it needs nothing of its own for the window. */
+export function Reader(props: ReaderProps) {
+  return inDocsWindow() ? <WindowReader {...props} /> : <FrameReader {...props} />;
+}
+
+function FrameReader({
+  contents,
+  current,
+  onGo,
+  hub,
+  title,
+  icon,
+  headings = [],
+  onSearch,
+  windowKeys = true,
+  keysOn = "window",
+  intro,
+  width,
+  help,
+  docs,
+  links,
+  accent,
+  margin = "normal",
+  outline: outlineDefault = "shown",
+  outlineStore,
+  children,
+}: ReaderProps) {
   const [hidden, setHidden] = useState<Record<string, boolean>>({ contents: false });
   const [measured, setMeasured] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
   useEffect(() => {
@@ -177,24 +184,22 @@ export function Reader({
   return (
     <div
       ref={frame}
-      className={`win frame pb-reader${bar ? "" : " pb-reader-bare"}${banner ? " has-banner" : ""}`}
+      className={`win frame pb-reader${banner ? " has-banner" : ""}`}
       data-help={help}
       data-accent={accent}
       style={readerMarginStyle(normalizeReaderMargin(margin)) as CSSProperties}
     >
-      {bar && (
-        <ReaderBar
-          hub={hub}
-          title={title}
-          icon={icon}
-          contentsShown={contentsShown}
-          onContents={() => fit.toggle("contents")}
-          onSearch={onSearch}
-          windowKeys={windowKeys}
-          docs={docs}
-          links={links}
-        />
-      )}
+      <ReaderBar
+        hub={hub}
+        title={title}
+        icon={icon}
+        contentsShown={contentsShown}
+        onContents={() => fit.toggle("contents")}
+        onSearch={onSearch}
+        windowKeys={windowKeys}
+        docs={docs}
+        links={links}
+      />
       {banner && docs && <UnreleasedBanner docs={docs} name={title?.trim() || hub} />}
       <div className="pb-reader-row">
         <Panel

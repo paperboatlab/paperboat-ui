@@ -148,5 +148,6 @@ test("F1's entry in Settings › Shortcuts says what the key does, under Help", 
   });
   const { h, html, ShortcutList, helpCommand: help, F1_DOES } = await import(pathToFileURL(out).href);
   const page: string = html(h(ShortcutList, { commands: [help(() => {})], menus: [{ id: "view", label: "View" }] }));
-  assert.ok(page.includes(`<span>Help<small>${F1_DOES}</small></span><kbd>F1</kbd>`), page);
+  const does = F1_DOES.replaceAll("'", "&#x27;"); // as markup writes it
+  assert.ok(page.includes(`<span>Help<small>${does}</small></span><kbd>F1</kbd>`), page);
 });

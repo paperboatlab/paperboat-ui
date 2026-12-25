@@ -69,6 +69,33 @@ export function ReaderLockup({
   );
 }
 
+/** The bar's Search key (Ctrl K). */
+export function SearchKey({ onSearch }: { onSearch: () => void }) {
+  return (
+    <button type="button" className="key pb-reader-search" title={`Search (${describe("Ctrl K")})`} onClick={onSearch}>
+      <Icon name="search" />
+      <span className="bar-label">Search</span>
+      <kbd>{describe("Ctrl K")}</kbd>
+    </button>
+  );
+}
+
+/** The bar's Contents key (Ctrl B), pressed while the contents show. */
+export function ContentsKey({ shown, onClick }: { shown: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="key pb-reader-contents-key"
+      aria-pressed={shown}
+      title={`Contents (${describe("Ctrl B")})`}
+      onClick={onClick}
+    >
+      <Icon name="layout-sidebar-left" />
+      <span className="bar-label">Contents</span>
+    </button>
+  );
+}
+
 export function ReaderBar({
   hub,
   title,
@@ -92,7 +119,7 @@ export function ReaderBar({
   onContents: () => void;
   /** Search (Ctrl K); left out, there is no Search key. */
   onSearch?: () => void;
-  /** false: no window keys (an embed, F1's panel). */
+  /** false: no window keys (an embed). */
   windowKeys?: boolean;
   /** The docs site's guides (the lockup opens them) and versions (the version key after the lockup). */
   docs?: ReaderDocs;
@@ -107,28 +134,8 @@ export function ReaderBar({
       <ReaderLockup hub={hub} title={title} icon={icon} docs={docs} />
       {!!docs?.versions?.length && <VersionKey docs={docs} name={guideName(docs, title?.trim() || hub)} />}
       <span className="bend">
-        {onSearch && (
-          <button
-            type="button"
-            className="key pb-reader-search"
-            title={`Search (${describe("Ctrl K")})`}
-            onClick={onSearch}
-          >
-            <Icon name="search" />
-            <span className="bar-label">Search</span>
-            <kbd>{describe("Ctrl K")}</kbd>
-          </button>
-        )}
-        <button
-          type="button"
-          className="key pb-reader-contents-key"
-          aria-pressed={contentsShown}
-          title={`Contents (${describe("Ctrl B")})`}
-          onClick={onContents}
-        >
-          <Icon name="layout-sidebar-left" />
-          <span className="bar-label">Contents</span>
-        </button>
+        {onSearch && <SearchKey onSearch={onSearch} />}
+        <ContentsKey shown={contentsShown} onClick={onContents} />
         {readerLinks(links).map((l) => (
           <a
             key={l.url}

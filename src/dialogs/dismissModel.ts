@@ -53,6 +53,8 @@ export function dismissOnPress(open: readonly DismissLayer[], target: EventTarge
   // A toast lies over whatever is open and is none of its business: closing one (or using its key) closes nothing
   // under it (paperboat-ui#473: a failed Save's toast, closed, asked the picture editor to discard).
   if ((target as Element | null)?.closest?.(".toasts")) return [];
+  // Nor is a window read beside the work (the docs, DocsWindow): moving or sizing it leaves what is open.
+  if ((target as Element | null)?.closest?.("[data-beside]")) return [];
   const closing: number[] = [];
   for (let i = open.length - 1; i >= 0; i--) {
     const layer = open[i];

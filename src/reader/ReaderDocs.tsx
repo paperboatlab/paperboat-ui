@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Search, type SearchItem } from "../commands/Search.tsx";
 import { Key } from "../controls/Key.tsx";
 import { PickKey } from "../controls/PickKey.tsx";
+import { inDocsWindow } from "../help/docsWindowModel.ts";
 import { AppMark } from "../icons/AppMark.tsx";
 import {
   GUIDE_SCOPES,
@@ -93,7 +94,7 @@ export function UnreleasedBanner({ docs, name }: { docs: ReaderDocs; name: strin
  *  search), as one list: this guide's first, then each other guide's under its mark and version. With `others`, the
  *  scopes All guides and This guide (Tab steps). Without, it is this guide's search alone. */
 export function ReaderSearch({
-  docs,
+  docs: given,
   name,
   items,
   inText,
@@ -112,6 +113,8 @@ export function ReaderSearch({
   empty?: ReactNode;
   onClose: () => void;
 }) {
+  // the docs window's search says no guide's version: the docs there are the version installed (WindowReader)
+  const docs = inDocsWindow() ? undefined : given;
   const guides = docs?.guides ?? [];
   const at = {
     guides,
