@@ -108,6 +108,24 @@ test("a row goes where the line is, by mouse and by touch, also into a row and o
   }
 });
 
+test("a finger that comes down beside the dots of a grip takes hold of it too", options, async () => {
+  await open();
+  const at = await middle(grip("c")),
+    to = await over("b1");
+  for (const [dx, dy] of [
+    [12, 0],
+    [0, 13],
+    [12, -13],
+  ]) {
+    const from = { x: at.x + dx, y: at.y + dy };
+    await send("down", from, true);
+    for (let i = 1; i <= 4; i++) await send("move", { x: from.x, y: from.y + ((to.y - from.y) * i) / 4 }, true);
+    assert.equal(await ev("document.querySelector('.drag-copy')?.textContent"), "Take the mean", `${dx}, ${dy}`);
+    await page.key("Escape");
+    await send("up", from, true);
+  }
+});
+
 test("Escape gives a drag up, and so does letting go far outside; a small move is none", options, async () => {
   await open();
   await take(grip("a"), await over("c"));
