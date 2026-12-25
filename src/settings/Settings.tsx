@@ -25,14 +25,22 @@ export function Settings({
   /** The app's name, beside the title. */
   app: string;
   pages: SettingsPage[];
-  /** The page it opens on (Help › Keyboard shortcuts: "shortcuts"); default the first. */
+  /** The page it opens on (Help › Keyboard shortcuts: "shortcuts"); default the first. `general#keepMinutes` opens it at
+   *  that setting (Ctrl K's, `settingItems`), with the focus on its control. */
   page?: string;
   onClose: () => void;
 }) {
-  const [page, setPage] = useState(() => (pages.some((p) => p.id === initial) ? initial! : pages[0]?.id));
+  const [first, setting] = (initial ?? "").split("#");
+  const [page, setPage] = useState(() => (pages.some((p) => p.id === first) ? first : pages[0]?.id));
   const shown = pages.find((p) => p.id === page) ?? pages[0];
   return (
-    <Dialog title="Settings" tags={[app]} className="settings" onClose={onClose}>
+    <Dialog
+      title="Settings"
+      tags={[app]}
+      className="settings"
+      focus={setting && `[data-setting="${setting}"] :is(button, input):not([tabindex="-1"])`}
+      onClose={onClose}
+    >
       <div className="settings-body">
         <nav className="settings-nav" aria-label="Settings pages">
           {pages.map((p) => (
@@ -69,16 +77,19 @@ export function SettingsSection({ title, children }: { title: string; children: 
 export function SettingRow({
   label,
   hint,
+  setting,
   className,
   children,
 }: {
   label: string;
   hint?: ReactNode;
+  /** The setting's key: Settings opens at it (`page#key`). */
+  setting?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={`set-row${className ? ` ${className}` : ""}`}>
+    <div className={`set-row${className ? ` ${className}` : ""}`} data-setting={setting}>
       <div className="sl">
         <b>{label}</b>
         {hint && <small>{hint}</small>}
@@ -92,12 +103,15 @@ export function SettingRow({
  *  reaches the chosen card, the arrows choose. `play` runs the chosen card's picture once (openArt.css). */
 function ChoiceCards<T>({
   label,
+  setting,
   value,
   options,
   onChange,
   play,
 }: {
   label: string;
+  /** The setting's key, where no `SettingRow` around it has it. */
+  setting?: string;
   value: T;
   options: readonly { value: T; label: string; picture: ReactNode }[];
   onChange: (v: T) => void;
@@ -108,6 +122,7 @@ function ChoiceCards<T>({
       className="theme-choices large"
       role="radiogroup"
       aria-label={label}
+      data-setting={setting}
       onKeyDown={(e) => radioKeys(e, options, value, onChange)}
     >
       {options.map((o) => (
@@ -136,6 +151,7 @@ export function ThemeSetting({ theme, onTheme }: { theme: Theme; onTheme: (t: Th
     <SettingsSection title="Theme">
       <ChoiceCards
         label="Theme"
+        setting="theme"
         value={theme}
         onChange={onTheme}
         options={THEMES.map((t) => ({ value: t, label: NAME[t], picture: <ThemePreview theme={t} width={112} /> }))}
@@ -225,6 +241,7 @@ function SchemaSection({
         return (
           <SettingRow
             key={s.key}
+            setting={s.key}
             label={s.label}
             hint={s.hints?.[at] ?? s.hint}
             className={row < 0 ? undefined : "pb-set-cards"}

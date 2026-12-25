@@ -109,6 +109,16 @@ const menu = async (key: string, item: string) => {
   await press(`document.querySelector("[role=menu]")`, item);
   await sleep(30);
 };
+/** How often card `id` has begun to land, in `window.landings`: by the animation's own event, which none slips past. */
+const countLandings = (id: string) =>
+  ev(`(() => { window.landings = 0; document.addEventListener("animationstart", (e) => {
+    if (e.animationName === "board-land" && e.target.dataset.card === "${id}") window.landings++; }); })()`);
+/** Card `id` whole inside the Board's view. */
+const inView = (id: string) => `(() => {
+  const g = document.querySelector("${BOARD} .board-grid").getBoundingClientRect();
+  const c = document.querySelector('${BOARD} [data-card="${id}"]')?.getBoundingClientRect();
+  return !!c && c.top >= g.top && c.bottom <= g.bottom;
+})()`;
 const shot = async (name: string) => page.save("FOLDER_BOARD_SHOTS", name, await page.shot());
 
 test(
@@ -140,11 +150,9 @@ test(
     assert.equal(await ev(`${note("added to")}.innerText.includes("Learn more")`), false);
 
     // Show goes to it, and it settles in its place
-    await ev(`window.landed = 0; new MutationObserver(() => {
-    if (document.querySelector('.board-cell.landing[data-card="c4"]')) window.landed++;
-  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] })`);
+    await countLandings("c4");
     await press(note("added to"), "Show");
-    await until("window.landed > 0 && window.demo.boards.on", "it lands");
+    await until(`window.landings > 0 && window.demo.boards.on && ${inView("c4")}`, "Show: on the screen, and it lands");
     await ev("window.demo.boards.close()");
     await page.settle();
 
@@ -153,6 +161,36 @@ test(
     await drop(await cell(3, 0));
     await until(`!!${note("damping is on Compare damping already")}`, "said");
     assert.equal(await ev("document.querySelectorAll('.toast').length"), 1, "one note, the newest");
+  },
+);
+
+test(
+  "Show goes to the card on a Board longer than the window, also while the drop's own landing goes on",
+  options,
+  async () => {
+    await open("figures");
+    const cards = Array.from(
+      { length: 18 },
+      (_, i) => `\n[[card]]\nid = "c${i + 1}"\nkind = "figure"\nfigure = 1\nsize = "L"\n`,
+    );
+    await ev(`window.demo.server.edit("energy", ${JSON.stringify(`name = "Energy"\ncolumns = 6\n${cards.join("")}`)})`);
+    await until(`window.demo.boards.list.find((b) => b.file === "energy").board.cards.length === 18`, "a long Board");
+    await countLandings("c19");
+    await out(FIGURE);
+    await over(await centre(tab("Energy")));
+    const [x, y] = await centre(tab("Energy"));
+    // let go on its tab, so the card comes last; Show as soon as the card lands, out of sight
+    await ev(`(async () => {
+    await window.dnd.drop(${x}, ${y});
+    for (;;) {
+      const show = [...(${note("added to Energy")}?.querySelectorAll("button") ?? [])].find((b) => b.innerText === "Show");
+      if (show && window.landings) return show.click();
+      await new Promise(requestAnimationFrame);
+    }
+  })()`);
+    await until("window.landings === 2 && window.demo.boards.on", "it lands again, now to be seen");
+    await page.settle();
+    assert.equal(await ev(inView("c19")), true, "the last card is on the screen");
   },
 );
 

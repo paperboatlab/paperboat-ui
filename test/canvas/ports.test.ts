@@ -11,6 +11,7 @@ import {
   placeIconPorts,
   placePorts,
   portOffset,
+  shown,
   sideLength,
   signalEnd,
 } from "../../src/canvas/ports.ts";
@@ -299,4 +300,55 @@ test("a series' columns make the outputs: a number, a vector, or a port each", (
     { id: "d", type: "signal", unit: "V" },
   ]);
   assert.deepEqual(outputs({ form: "columns" }), [{ id: "y", type: "signal" }]);
+});
+
+test("a port behind a switch is there only while it is on, and the plate has room for it", () => {
+  const signal = (id: string, port: object = {}) => ({ id, type: "signal", ...port });
+  const def: BlockDef = {
+    type: "pid",
+    label: "PID",
+    kind: "function",
+    inputs: [signal("e"), signal("kp", { if: "external_gains" }), signal("ki", { if: "external_gains" })],
+    outputs: [signal("u")],
+    params: [
+      { id: "kp", type: "number", default: 1 },
+      { id: "external_gains", type: "boolean", default: false },
+    ],
+    view: { compact: true, icon: { wide_if: "external_gains", g: [] } },
+  };
+  const has = (params: Parameters<typeof inForm>[1]) => {
+    const d = inForm(def, params);
+    return `${d.inputs.map((p) => p.id).join(" ")} / ${d.view!.icon!.w ?? 1}`;
+  };
+  assert.equal(has({}), "e / 1");
+  assert.equal(has({ external_gains: false }), "e / 1");
+  assert.equal(has({ external_gains: true }), "e kp ki / 2");
+  assert.equal(has({ external_gains: 1 }), "e kp ki / 2"); // a file may say 1
+  assert.equal(has({ external_gains: { var: "on" } }), "e / 1"); // bound: as its default
+  // a block with no switch is the same object, not a copy
+  const plain: BlockDef = { ...def, inputs: [signal("e")], view: { compact: true, icon: { g: [] } } };
+  assert.equal(shown(plain, {}), plain);
+});
+
+test("a setting behind a switch is there only while it is on", () => {
+  const def: BlockDef = {
+    type: "lqr",
+    label: "LQR",
+    kind: "source",
+    inputs: [],
+    outputs: [{ id: "K", type: "signal" }],
+    params: [
+      { id: "A", type: "matrix", default: "0" },
+      { id: "integral_action", type: "boolean", default: false },
+      { id: "C", type: "matrix", default: "1", if: "integral_action" },
+    ],
+  };
+  const has = (params: Parameters<typeof inForm>[1]) =>
+    inForm(def, params)
+      .params.map((p) => p.id)
+      .join(" ");
+  assert.equal(has({}), "A integral_action");
+  assert.equal(has({ integral_action: true }), "A integral_action C");
+  assert.equal(has({ integral_action: false, C: "1 0" }), "A integral_action"); // its value stays in the params
+  assert.equal(def.params.length, 3, "the block's own definition keeps them all");
 });

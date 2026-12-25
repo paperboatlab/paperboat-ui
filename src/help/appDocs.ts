@@ -68,6 +68,8 @@ export function appDocs<
     /** The page of a help id on the docs site, at this version (Learn more). */
     docsUrl: (id: string) => helpUrl(o.app, version, id),
     openDocs,
+    /** Shows one page of the docs in the window (`guides/run/run-code`, a `GuidePage`'s: Ctrl K's rows of the guide). */
+    openPage: (page: string) => docsWindow.show({ page }),
     spec,
     say,
     toast,

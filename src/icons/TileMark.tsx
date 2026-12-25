@@ -4,6 +4,9 @@ import { markAt } from "../workspace/morph.ts";
 import { Icon } from "./Icon.tsx";
 import { MARK_DATA } from "./marks.ts";
 
+/** Whether the kit has this app's tile. */
+export const hasTile = (app: string): boolean => Object.hasOwn(MARK_DATA, app);
+
 export function TileMark({ app, url }: { app?: string; url?: string }) {
   const src = app ? (MARK_DATA[app] ?? (url ? markAt(url, app) : null)) : null;
   return src ? <img className="switch-mark" src={src} alt="" draggable={false} /> : <Icon name="file" />;

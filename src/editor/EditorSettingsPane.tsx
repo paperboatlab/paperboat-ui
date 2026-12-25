@@ -43,7 +43,11 @@ export function EditorSettingsPane({
   return (
     <>
       <SettingsSection title="Look">
-        <SettingRow label="Theme" hint="The code's colours; Follow the app takes the app's light or dark">
+        <SettingRow
+          setting="editor.theme"
+          label="Theme"
+          hint="The code's colours; Follow the app takes the app's light or dark"
+        >
           <Select
             label="Editor theme"
             value={settings.theme}
@@ -55,32 +59,39 @@ export function EditorSettingsPane({
             ]}
           />
         </SettingRow>
-        <SettingRow label="Font">
+        <SettingRow setting="editor.font" label="Font">
           <Select label="Font" value={settings.font} onChange={(v) => set("font", v)} options={FONTS} />
         </SettingRow>
-        <SettingRow label="Size">{choose("fontSize", "Size", FONT_SIZES, px)}</SettingRow>
-        <SettingRow label="Line height">{choose("lineHeight", "Line height", LINE_HEIGHTS, px)}</SettingRow>
+        <SettingRow setting="editor.fontSize" label="Size">
+          {choose("fontSize", "Size", FONT_SIZES, px)}
+        </SettingRow>
+        <SettingRow setting="editor.lineHeight" label="Line height">
+          {choose("lineHeight", "Line height", LINE_HEIGHTS, px)}
+        </SettingRow>
       </SettingsSection>
       <SettingsSection title="Typing">
-        <SettingRow label="Keys" hint={SETTINGS.find((s) => s.key === "editor.keymap")?.hint}>
+        <SettingRow setting="editor.keymap" label="Keys" hint={SETTINGS.find((s) => s.key === "editor.keymap")?.hint}>
           <Select label="Keys" value={settings.keymap} onChange={(v) => set("keymap", v)} options={KEYMAPS} />
         </SettingRow>
-        <SettingRow label="Tab size">{choose("tabSize", "Tab size", TAB_SIZES)}</SettingRow>
-        <SettingRow label="Wrap lines">
+        <SettingRow setting="editor.tabSize" label="Tab size">
+          {choose("tabSize", "Tab size", TAB_SIZES)}
+        </SettingRow>
+        <SettingRow setting="editor.wrap" label="Wrap lines">
           <Switch label="Wrap lines" checked={settings.wrap} onChange={(v) => set("wrap", v)} />
         </SettingRow>
-        <SettingRow label="Autocomplete">
+        <SettingRow setting="editor.autocomplete" label="Autocomplete">
           <Switch label="Autocomplete" checked={settings.autocomplete} onChange={(v) => set("autocomplete", v)} />
         </SettingRow>
-        <SettingRow label="Close brackets">
+        <SettingRow setting="editor.brackets" label="Close brackets">
           <Switch label="Close brackets" checked={settings.brackets} onChange={(v) => set("brackets", v)} />
         </SettingRow>
-        <SettingRow label="Lint" hint={lintNote}>
+        <SettingRow setting="editor.lint" label="Lint" hint={lintNote}>
           <Switch label="Lint" checked={settings.lint} onChange={(v) => set("lint", v)} />
         </SettingRow>
       </SettingsSection>
       <SettingsSection title="Tabs">
         <SettingRow
+          setting="editor.previewTabs"
           label="Preview tabs"
           hint="A file you open to look at shows in one italic tab, and the next one takes its place; an edit or a double click keeps it"
         >

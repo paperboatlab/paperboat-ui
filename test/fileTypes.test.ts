@@ -2,7 +2,7 @@
 // from the same lists the file icons use, so an app's "show it as media" and its icon never disagree.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AUDIO_EXTS, extOf, fileIconFor, IMAGE_EXTS, mediaOf, VIDEO_EXTS } from "../src/icons/fileTypes.ts";
+import { AUDIO_EXTS, extOf, fileIconFor, IMAGE_EXTS, mediaOf, MESH_EXTS, VIDEO_EXTS } from "../src/icons/fileTypes.ts";
 
 test("a path's extension: the last name's, lower case; none for a folder's dot or a dotfile", () => {
   assert.equal(extOf("notes/Plot.PNG"), "png");
@@ -25,6 +25,12 @@ test("every picture, video and sound has the media icon", () => {
   for (const e of [...IMAGE_EXTS, ...VIDEO_EXTS, ...AUDIO_EXTS])
     assert.equal(fileIconFor(`x.${e}`, "file").icon, "file-media", e);
   assert.equal(fileIconFor(".png", "file").icon, "file", "a dotfile has no type");
+});
+
+test("a 3D mesh file has the mesh icon, whatever its kind", () => {
+  for (const e of MESH_EXTS)
+    assert.deepEqual(fileIconFor(`meshes/arm.${e}`, "file"), { icon: "file-mesh", tone: "steel" });
+  assert.equal(fileIconFor("arm.step", "file").icon, "file", "a CAD file is not a mesh");
 });
 
 test("a .pbr's icon comes from its manifest's kind: results by default, a kind not known is a Paperboat file", () => {

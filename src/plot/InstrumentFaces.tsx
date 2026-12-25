@@ -88,9 +88,9 @@ export type DisplayInstrumentProps = {
   size?: string;
 };
 
-/** A Display: the latest value, large, with its unit; a vector or matrix reads out more as its card grows. */
+/** A Display: the latest value, large, with its unit, a rounded one in full on hover; a vector or matrix reads out more as its card grows. */
 export function DisplayInstrument({ name, detail, latest, vector, unit, idle, size }: DisplayInstrumentProps) {
-  const { dims, type, values, grid } = readout(latest, vector, size);
+  const { dims, type, values, exact, grid } = readout(latest, vector, size);
   const n = GRID_BY_SIZE[size ?? ""];
   const rows = grid && n ? grid.rows.slice(0, n) : undefined;
   const cutColumns = !!grid && (grid.moreColumns || grid.rows.some((r) => r.length > n));
@@ -105,7 +105,7 @@ export function DisplayInstrument({ name, detail, latest, vector, unit, idle, si
     >
       {type === "scalar" || idle ? (
         <span className="rd">
-          <output>{minus(values)}</output>
+          <output title={exact && minus(exact)}>{minus(values)}</output>
           {unit && <small>{unit}</small>}
         </span>
       ) : rows ? (

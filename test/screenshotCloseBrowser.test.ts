@@ -100,6 +100,8 @@ test("closing the screenshot's window with marks not saved or copied asks first"
       }
 
       await press("Copy");
+      assert.ok(await c.until("window.copies > 0"), "copied");
+      await sleep(200);
       await closedAtOnce("copied");
 
       await shoot();

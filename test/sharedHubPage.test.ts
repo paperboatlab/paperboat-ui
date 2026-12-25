@@ -41,16 +41,20 @@ test("sign out posts to the hub the page is of, also as File › Sign out of sha
   );
 });
 
-test("what the hub holds comes from the Paperboat that shares it; a refusal is an error", async () => {
+test("what the hub holds, and what a guest's search finds, come from the Paperboat that shares it; a refusal is an error", async () => {
   const asked: string[] = [];
   let ok = true;
   globalThis.fetch = (async (url: string) => {
     asked.push(url);
-    return ok ? Response.json({ recent: [] }) : new Response("", { status: 401, statusText: "Unauthorized" });
+    return ok
+      ? Response.json(url.endsWith("/list") ? { rows: ["a row"] } : { recent: [] })
+      : new Response("", { status: 401, statusText: "Unauthorized" });
   }) as typeof fetch;
-  const { hubData } = sharedHubPage("/h/alpha/");
+  const { hubData, list } = sharedHubPage("/h/alpha/");
   assert.deepEqual(await hubData(), { recent: [] });
+  assert.deepEqual(await list(), ["a row"]);
   ok = false;
-  await assert.rejects(hubData(), /^Error: 401 Unauthorized$/);
-  assert.deepEqual(asked, Array(2).fill("/h/alpha/api/launcher/overview"));
+  for (const ask of [hubData, list]) await assert.rejects(ask(), /^Error: 401 Unauthorized$/);
+  const at = (what: string) => `/h/alpha/api/launcher/${what}`;
+  assert.deepEqual(asked, [at("overview"), at("list"), at("overview"), at("list")]);
 });
