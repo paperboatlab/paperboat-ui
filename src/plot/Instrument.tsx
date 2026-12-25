@@ -28,15 +28,20 @@ export type InstrumentProps = {
 export function Instrument({ name, detail, value, idle, hint, className, label, children }: InstrumentProps) {
   const fallback = useContext(InstrumentIdle);
   const say = idle ? (hint ?? fallback) : undefined;
+  const whole = [name, detail, value].filter((part) => typeof part === "string" && part).join(" · ");
   return (
     <figure className={`instrument${className ? ` ${className}` : ""}${idle ? " idle" : ""}`} aria-label={label}>
       <div className="screen">
         {children}
         {say != null && say !== "" && <p className="instrument-hint">{say}</p>}
       </div>
-      <figcaption>
+      <figcaption title={whole || undefined}>
         <b>{name}</b>
-        {detail !== undefined && <span className="detail">{detail}</span>}
+        {detail !== undefined && (
+          <span className="detail">
+            <span>{detail}</span>
+          </span>
+        )}
         {value !== undefined && <output>{value}</output>}
       </figcaption>
     </figure>
