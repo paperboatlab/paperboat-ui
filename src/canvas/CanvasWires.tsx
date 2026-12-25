@@ -23,7 +23,7 @@ import {
   type OnConnectStart,
   type ReactFlowState,
 } from "@xyflow/react";
-import { useEffect, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { CanvasWiresContext, type CanvasWiresState } from "./canvasWiresContext.ts";
 import {
   bothWays,
@@ -227,17 +227,56 @@ export function useCanvasWires<E extends Edge>({
     });
   };
 
-  const context: CanvasWiresState = {
-    wires: shown,
-    routes,
-    lit,
-    locked,
-    line,
+  // ---- What the wires and React Flow are given: the same from one render to the next while nothing in it changed ----
+  // an app's callbacks are new ones on every render, and a new one to React Flow or in the context draws every wire again
+  const now = {
     branch,
-    bend: (id, bends) => bend(byId.get(id)!, bends),
-    remove: (id) => remove(byId.get(id)!),
+    bend: (id: string, bends: Point[]) => bend(byId.get(id)!, bends),
+    remove: (id: string) => remove(byId.get(id)!),
     pulled,
+    fits,
+    make,
+    onReconnect,
+    onReconnectStart,
+    onReconnectEnd,
+    onConnectStart,
+    onConnectEnd,
+    onClickConnectEnd,
   };
+  const latest = useRef(now);
+  latest.current = now;
+  const [calls] = useState(() => ({
+    branch: ((...a) => latest.current.branch(...a)) as typeof branch,
+    bend: (id: string, bends: Point[]) => latest.current.bend(id, bends),
+    remove: (id: string) => latest.current.remove(id),
+    pulled: ((...a) => latest.current.pulled!(...a)) as NonNullable<typeof pulled>,
+    fits: ((c) => latest.current.fits(c)) as IsValidConnection,
+    make: (c: Connection) => latest.current.make(c),
+    onReconnect: ((...a) => latest.current.onReconnect(...a)) as typeof onReconnect,
+    onReconnectStart: ((...a) => latest.current.onReconnectStart(...a)) as typeof onReconnectStart,
+    onReconnectEnd: ((...a) => latest.current.onReconnectEnd(...a)) as typeof onReconnectEnd,
+    onConnectStart: ((...a) => latest.current.onConnectStart(...a)) as OnConnectStart,
+    onConnectEnd: ((...a) => latest.current.onConnectEnd(...a)) as OnConnectEnd,
+    onClickConnectEnd: ((...a) => latest.current.onClickConnectEnd(...a)) as OnConnectEnd,
+  }));
+  const written = JSON.stringify([...shown]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `written` is all that `shown` holds
+  const wires = useMemo(() => shown, [written]);
+  const pulls = !!pulled;
+  const context = useMemo<CanvasWiresState>(
+    () => ({
+      wires,
+      routes,
+      lit,
+      locked,
+      line,
+      branch: calls.branch,
+      bend: calls.bend,
+      remove: calls.remove,
+      pulled: pulls ? calls.pulled : undefined,
+    }),
+    [wires, routes, lit, locked, line, pulls, calls],
+  );
   return {
     context,
     drag,
@@ -248,19 +287,19 @@ export function useCanvasWires<E extends Edge>({
       connectionLineComponent: ConnectionLine,
       connectionRadius: SNAP.connect,
       reconnectRadius: SNAP.reconnect,
-      isValidConnection: fits,
+      isValidConnection: calls.fits,
       nodesConnectable: !locked,
       edgesReconnectable: !locked,
       ...(locked
         ? {}
         : {
-            onConnect: make,
-            onReconnect,
-            onReconnectStart,
-            onReconnectEnd,
-            onConnectStart,
-            onConnectEnd,
-            ...(refused && { onClickConnectEnd }),
+            onConnect: calls.make,
+            onReconnect: calls.onReconnect,
+            onReconnectStart: calls.onReconnectStart,
+            onReconnectEnd: calls.onReconnectEnd,
+            onConnectStart: calls.onConnectStart,
+            onConnectEnd: calls.onConnectEnd,
+            ...(refused && { onClickConnectEnd: calls.onClickConnectEnd }),
           }),
     },
   };
