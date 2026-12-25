@@ -113,6 +113,10 @@ export type PbrRelayOptions = {
   /** In a shared hub, the name of the guest a request is from, when the server's own sign-in check says it came through
    *  the share gateway, else undefined: an edit's mark then says that name at this computer. */
   person?: (req: import("node:http").IncomingMessage) => string | undefined;
+  /** Whether the server has checked by itself that this request may be answered, whatever host it names: a page on
+   *  another computer, which the server listens for, by the host and origin it is reached at and its sign-in. Only `true`
+   *  says so. Without it, only a request to the server's own host is relayed (`isOwnHost`). */
+  letIn?: (req: import("node:http").IncomingMessage) => boolean;
   env?: NodeJS.ProcessEnv;
 };
 
