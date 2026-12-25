@@ -6,6 +6,8 @@ import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { fitText, keyCap, portName, textWidth } from "./fit.ts";
+import { PlateValue } from "./PlateValue.tsx";
+import { plateValue } from "./plateValue.ts";
 import { iconValid, isOn, plateSize } from "./icon.ts";
 import {
   connectorHint,
@@ -149,7 +151,10 @@ export function CompactBlock({
   }, [selected]);
   useDismiss(root, () => setOpen(false), { enabled: open });
 
-  const value = captionValue(def.view?.value, params);
+  // the value the plate draws itself (`view.shows`): the caption has only what the plate left out
+  const held = def.params.find((p) => p.id === def.view?.shows);
+  const face = held && plateValue(held, params[held.id]);
+  const value = face ? (face.short ? face.text : "") : captionValue(def.view?.value, params);
   const matrix = captionMatrix(def.view?.value, params);
   const peekId = useId();
   const glyphName = def.view?.glyph ? captionValue(def.view.glyph, params) : "const";
@@ -182,14 +187,15 @@ export function CompactBlock({
         h: sideLength(most("left", "right"), least.h - 2) + 2,
       };
   const along = { v: size.h - 2, h: size.w - 2 };
-  const drawing =
-    icon && art ? (
-      art
-    ) : icon ? (
-      <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
-    ) : (
-      <Glyph name={glyphName} />
-    );
+  const drawing = face ? (
+    <PlateValue value={face} />
+  ) : icon && art ? (
+    art
+  ) : icon ? (
+    <Icon icon={icon} type={def.type} fill={(t) => captionValue(t, params)} on={isOn(live)} />
+  ) : (
+    <Glyph name={glyphName} />
+  );
   // where every port is: React Flow measures the ports again only when a plate changes size, so a square plate
   // turned or flipped in place (or a port moved to another side) must say so, or its wires and a dragged wire's
   // snap keep the old places
@@ -236,7 +242,8 @@ export function CompactBlock({
         role="button"
         tabIndex={0}
         aria-expanded={card ? open : undefined}
-        aria-label={`${def.label}${value ? ` ${value}` : ""}`}
+        aria-label={`${def.label} ${face?.text ?? value}`.trim()}
+        aria-describedby={face?.kind === "shape" ? peekId : undefined}
         style={{ width: size.w, height: size.h }}
         title={card ? "Double-click to inspect and edit" : undefined}
         onKeyDown={(e) => {
@@ -290,6 +297,7 @@ export function CompactBlock({
             })}
           </>
         )}
+        {face?.kind === "shape" && <MatrixPeek id={peekId} cells={face.rows} />}
         {word === "running" && progress !== undefined && progress < 1 && (
           <i className="plate-prog" style={{ width: `${progress * 100}%` }} />
         )}

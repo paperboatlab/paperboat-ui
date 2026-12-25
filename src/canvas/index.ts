@@ -25,6 +25,9 @@ export { CompactBlock, Glyph, captionMatrix, captionValue } from "./Compact.tsx"
 export { BlockIcon } from "./BlockIcon.tsx";
 export { BlockCard } from "./BlockCard.tsx";
 export { ParamRow } from "./ParamRow.tsx";
+export { MatrixCells, matrixText } from "./MatrixCells.tsx";
+export { PlateValue } from "./PlateValue.tsx";
+export { plateValue, type PlateValue as PlateValueShown } from "./plateValue.ts";
 export { ParamField } from "./ParamField.tsx";
 export { CanvasTools, CANVAS_GESTURES, Keys } from "./CanvasTools.tsx";
 export { EmptyCanvas } from "./EmptyCanvas.tsx";
