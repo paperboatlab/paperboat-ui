@@ -223,6 +223,21 @@ function leaves(was: readonly Point[], now: readonly Point[]) {
 }
 
 /**
+ * `points`, which start at a port with a run of axis `k`, with their turn off that run brought to `column` px from the
+ * port: null where the turn comes sooner already, or they don't go on the same way after it.
+ */
+function turnedSooner(points: readonly Point[], column: (k: 0 | 1, turn: Point) => number): Point[] | null {
+  const [port, a, b, c] = points;
+  if (!c) return null;
+  const k = port[1] === a[1] ? 0 : 1;
+  const dir = Math.sign(a[k] - port[k]);
+  const far = column(k, b);
+  if (Math.sign(c[k] - b[k]) !== dir || (a[k] - port[k]) * dir <= far) return null;
+  const at = port[k] + dir * far;
+  return points.map((p, i): Point => (i === 1 || i === 2 ? (k === 0 ? [at, p[1]] : [p[0], at]) : p));
+}
+
+/**
  * The corners of the wires that had to move aside, by id, so that no two nodes meeting in one handle share a line or
  * have a corner on each other's. `stub` is how far a wire runs straight out of its port, where they may. Where there is
  * no track (saved bends, parts all round), a line stays as it is.
@@ -283,6 +298,23 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
       if (list.some((lane, i) => lane - list[i - 1] < NEAR)) fan.set(handle, list);
     }
     const reach: Reach = (handle) => stub + NEAR * ((fan.get(handle)?.length ?? 1) - 1);
+    // those turn off it one after another, right behind it and not all far along: the topmost first where they turn
+    // up, the lowest first where they turn down
+    for (let w = 0; fan.size && w < group.length; w++)
+      for (let end = 0; end < 2; end++) {
+        const wire = group[w];
+        const sorted = fan.get(wire.handles[end]);
+        if (!sorted || wire.fixed) continue;
+        const from = end ? [...wire.points].reverse() : wire.points;
+        const points = turnedSooner(from, (k, turn) => {
+          const rank = sorted.indexOf(from[0][1 - k]);
+          return stub + NEAR * (turn[1 - k] < from[0][1 - k] ? rank : sorted.length - 1 - rank);
+        });
+        if (!points) continue;
+        had[w] ??= under(given[w].points);
+        if (under(points).every((part) => had[w].includes(part)))
+          group[w] = wireOf(wire, wire.net, end ? points.reverse() : points);
+      }
 
     // upright runs first, which gives the trunks their places, then level ones; a direction is looked at again only after
     // the other one moved some
