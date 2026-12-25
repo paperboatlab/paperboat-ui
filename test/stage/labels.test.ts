@@ -65,4 +65,12 @@ for (const [name, camera] of [
     assert.equal(title.visible, true);
     assert.equal(numbers[0].visible, false);
   });
+
+  test(`${name}: a label behind the camera takes no room`, () => {
+    const front = label(0);
+    const behind = label(0, 0.1); // the bigger, so it has its turn first
+    behind.position.z = 10;
+    fitLabels(new THREE.Group().add(front, behind), camera, 800, 800);
+    assert.equal(front.visible, true);
+  });
 }
