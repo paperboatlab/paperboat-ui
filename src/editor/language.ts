@@ -8,7 +8,7 @@ export type Problem = { from: number; to: number; severity: "error" | "warning" 
 export type Completion = {
   label: string;
   detail?: string;
-  kind?: "function" | "variable" | "keyword" | "type" | "constant" | "text";
+  kind?: "function" | "variable" | "keyword" | "type" | "module" | "constant" | "text";
 };
 export type Completions = { from: number; to: number; options: Completion[] };
 
@@ -70,9 +70,18 @@ export async function runtimeComplete(code: string, pos: number, session?: Sessi
     matches: string[];
     start: number;
     end: number;
+    /** A runtime that says what its matches are: one of each per match, "" where it can't tell. */
+    kinds?: string[];
+    details?: string[];
   };
   if (!r.matches.length) return null;
-  return { from: fromBytes(code, r.start), to: fromBytes(code, r.end), options: r.matches.map((label) => ({ label })) };
+  const options = r.matches.map((label, i) => {
+    const option: Completion = { label };
+    if (r.kinds?.[i]) option.kind = r.kinds[i] as Completion["kind"];
+    if (r.details?.[i]) option.detail = r.details[i];
+    return option;
+  });
+  return { from: fromBytes(code, r.start), to: fromBytes(code, r.end), options };
 }
 
 /** At most this many lines go back from the cursor for a completion. */
