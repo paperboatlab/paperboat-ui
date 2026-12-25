@@ -198,6 +198,12 @@ test("joining that doesn't go through: a full hub, a name it won't have, a wait"
   await join({ status: 500, body: {} });
   assert.ok(await page.until(visible("why")));
   assert.equal(await text("why"), "Couldn't join. Try again.");
+
+  await join({ status: 500, body: { error: "unwritten" } });
+  assert.ok(await page.until(visible("why")));
+  assert.equal(await text("why"), "This hub can't keep your sign-in right now. Tell the person who shares it.");
+  assert.equal(await page.ev(`document.getElementById("join").disabled`), false);
+  await shot("unwritten");
 });
 
 test("a wait and a server that doesn't answer: Try again, after the time the server asks", {
