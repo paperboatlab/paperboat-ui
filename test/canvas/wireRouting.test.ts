@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  branchPoints,
   dragSegment,
   nearestOnRoute,
   orthoPoints,
@@ -207,39 +206,8 @@ test("wires out of one port share a trunk and branch off it, at a dot", () => {
     [100, 100],
     [200, 100],
   ]);
-  const dots = branchPoints(
-    wires.map((w) => ({ id: w.id, from: `${w.source}:${w.sourceHandle}`, points: routes.get(w.id)!.points })),
-  );
-  assert.deepEqual(dots.get("b"), [[150, 100]], "c and d leave b's line at the channel");
-  assert.deepEqual(dots.get("c"), [[150, 100]]);
-  // Another port's wires are another tree; a split right at the port is no branch point.
-  const apart = branchPoints([
-    {
-      id: "x",
-      from: "A:out",
-      points: [
-        [0, 0],
-        [0, 50],
-      ],
-    },
-    {
-      id: "y",
-      from: "A:out",
-      points: [
-        [0, 0],
-        [0, -50],
-      ],
-    },
-    {
-      id: "z",
-      from: "A:two",
-      points: [
-        [0, 0],
-        [0, 50],
-      ],
-    },
-  ]);
-  assert.equal(apart.size, 0);
+  assert.deepEqual(routes.get("b")!.branches, [[150, 100]], "c and d leave b's line at the channel");
+  assert.deepEqual(routes.get("c")!.branches, [[150, 100]]);
   const score = scoreWireRoutes(routes.values(), wires, []);
   assert.equal(score.collinearOverlaps + score.crossings, 0, "a shared trunk is neither an overlap nor a crossing");
 });
@@ -297,9 +265,8 @@ test("a port's loops drop down its trunk, so feedback branches off the same line
     ],
   );
   assert.equal(routes.get("ctrl")!.kind, "back");
-  const dots = branchPoints(wires.map((w) => ({ id: w.id, from: "P:theta", points: routes.get(w.id)!.points })));
   assert.deepEqual(
-    [...dots.values()],
+    wires.map((w) => routes.get(w.id)!.branches),
     [[[400, 158]], [[400, 158]], [[400, 158]]],
     "branch points 2 px apart draw as one dot",
   );
