@@ -163,12 +163,6 @@
 }
 .ip-count.side-left { left: 14px; } .ip-count.side-right { left: calc(100% - 14px); }
 .ip-count.side-top { top: 14px; } .ip-count.side-bottom { top: calc(100% - 14px); }
-.ip-junction {
-  position: absolute; width: 4px; height: 4px; border-radius: var(--radius-round); background: var(--line-ink);
-  transform: translate(-50%, -50%); pointer-events: none;
-}
-.ip-junction[data-side="left"] { left: -6px; } .ip-junction[data-side="right"] { left: calc(100% + 6px); }
-.ip-junction[data-side="top"] { top: -6px; } .ip-junction[data-side="bottom"] { top: calc(100% + 6px); }
 /* Wires by connector class: 1.2 / 1.8 / 2.0px, thermal dashed grey (never red) where it has no ink of its own; a wire to
    a port that is gone is dashed red. */
 .react-flow .react-flow__edge-path:where(.wire-net-12) { stroke-width: 1.2px; }

@@ -11,7 +11,6 @@ import {
   routeCache,
   routeCanvasWires,
   wholePixels,
-  wiresPerPort,
   type ShownWire,
 } from "../../src/canvas/canvasWiresModel.ts";
 
@@ -264,12 +263,6 @@ test("a signal wire has a direction; a net wire has none", () => {
   assert.equal(noDirection("net-12d"), true);
   assert.equal(noDirection("signal"), false);
   assert.equal(noDirection(undefined), false);
-});
-
-test("wires are counted per port", () => {
-  const counts = wiresPerPort([wire("a", "b"), wire("a", "c")]);
-  assert.deepEqual(counts.get("a"), { out: 2 });
-  assert.deepEqual(counts.get("b"), { in: 1 });
 });
 
 test("moving a wire's end anchors the other end", () => {
