@@ -51,6 +51,7 @@ export function fitLabels(labels: THREE.Group, camera: THREE.Camera, width: numb
   for (const sprite of sprites.sort((a, b) => b.userData.size - a.userData.size)) {
     const { size, wide, text } = sprite.userData as { size: number; wide: number; text: number };
     at.copy(sprite.position).applyMatrix4(view.matrixWorldInverse);
+    if (at.z >= 0) continue; // behind the camera: not drawn, so it takes no room
     // the world's length of one screen pixel, where the label stands
     const pixel =
       ("isOrthographicCamera" in view ? view.top - view.bottom : -2 * at.z * Math.tan((view.fov * Math.PI) / 360)) /

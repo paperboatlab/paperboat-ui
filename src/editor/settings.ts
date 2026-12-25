@@ -1,7 +1,15 @@
 // The editor's settings (kept in the config file by useEditorSettings) and the keys' modes: Standard,
 // Vim (@replit/codemirror-vim) or Helix (codemirror-helix), each with its status line under the code.
-import { Facet, type Extension } from "@codemirror/state";
-import type { Command, EditorView } from "@codemirror/view";
+import {
+  EditorSelection,
+  EditorState,
+  Facet,
+  findClusterBreak,
+  type Extension,
+  type SelectionRange,
+  type Text,
+} from "@codemirror/state";
+import { type Command, type EditorView, ViewPlugin } from "@codemirror/view";
 import { vim, Vim } from "@replit/codemirror-vim";
 import { helix, commands as helixCommands } from "codemirror-helix";
 import type { Command as AppCommand } from "../commands/commands.ts";
@@ -49,6 +57,54 @@ Vim.defineEx("write", "w", (cm) => {
   save(cm.cm6!);
 }); // Vim's ex commands are global: the view comes with the call
 
+// Helix's cursor is a selection of one letter. Left behind under other keys, the next letter typed replaces it
+// (paperboat-ui#766), and codemirror-helix puts its cursor on the first letter whenever its keys come.
+const helixOn = Facet.define<true, boolean>({ combine: (v) => v.length > 0 });
+
+/** Where the letter (an emoji, a line's end) at `pos` ends. */
+const afterLetter = (doc: Text, pos: number) => {
+  const line = doc.lineAt(pos);
+  return pos === line.to ? pos + 1 : line.from + findClusterBreak(line.text, pos - line.from);
+};
+
+const eachRange = (s: EditorSelection, f: (r: SelectionRange) => SelectionRange) =>
+  EditorSelection.create(s.ranges.map(f), s.mainIndex);
+
+/** Helix's cursors, a letter each, as carets; a longer selection as it is. */
+const asCarets = (s: EditorSelection, doc: Text) =>
+  eachRange(s, (r) => (!r.empty && r.to === afterLetter(doc, r.from) ? EditorSelection.cursor(r.from) : r));
+
+/** As Helix goes. */
+const caretsAfterHelix = EditorState.transactionFilter.of((tr) =>
+  tr.reconfigured && !tr.state.facet(helixOn)
+    ? [tr, { selection: asCarets(tr.newSelection, tr.newDoc), sequential: true }]
+    : tr,
+);
+
+/** The selection to keep for an editor's next mount, which may have other keys. */
+export const keptSelection = (state: EditorState) =>
+  state.facet(helixOn) ? asCarets(state.selection, state.doc) : state.selection;
+
+/** As Helix comes: what was selected stays so, a caret as Helix's cursor on the letter after it. Helix's own plugin,
+ *  ahead of this one, queues its jump to the first letter; this one's turn is next. One for each `helix()`: the editor
+ *  sets its keys again as it mounts, and that queues a second jump. */
+const keepSelection = () =>
+  ViewPlugin.define((view) => {
+    let was = view.state.selection;
+    setTimeout(() => {
+      const { doc } = view.state;
+      const cursor = (r: SelectionRange) =>
+        r.empty && r.from < doc.length ? EditorSelection.range(afterLetter(doc, r.from), r.from) : r;
+      // Helix may be gone again already: then what was selected, as it was
+      view.dispatch({ selection: view.state.facet(helixOn) ? eachRange(was, cursor) : was });
+    });
+    return {
+      update: (u) => {
+        if (u.docChanged) was = was.map(u.changes);
+      },
+    };
+  });
+
 /** The keys of `mode`: nothing for Standard, else the mode and its status line (NORMAL, INSERT…, the `:` line). */
 export const keymapMode = (mode: EditorSettings["keymap"]): Extension =>
   mode === "vim"
@@ -56,6 +112,9 @@ export const keymapMode = (mode: EditorSettings["keymap"]): Extension =>
     : mode === "helix"
       ? [
           helix(),
+          helixOn.of(true),
+          caretsAfterHelix,
+          keepSelection(),
           helixCommands.of([
             {
               name: "write",
