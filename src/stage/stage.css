@@ -1,5 +1,7 @@
 /* The 3D stage (stage/): the scene fills its box; the view cube's Home key under the cube. */
 .scene { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.scene:focus { outline: 0; }
+.scene:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: inherit; }
 /* no WebGL (SceneView): the notice covers the canvas, its cube and its axes */
 .scene > .scene-off { position: absolute; inset: 0; z-index: 1; background: var(--scene-bg); }
 .key.view-cube-home, .key.sm.view-cube-home {

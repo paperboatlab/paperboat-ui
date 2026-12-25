@@ -8,7 +8,7 @@ import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { pbrRelay } from "../../src/app-server.js";
+import { pbrRelay, withPbrFolder } from "../../src/app-server.js";
 
 const dir = mkdtempSync(join(os.tmpdir(), "pbr-relay-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -136,6 +136,29 @@ test("the page's root is replaced by the server's folder, registered once; roots
   assert.equal((await web.ask("/__paperboat/pbr/head?path=a.pbr")).status, 404);
   web.close();
   svc.close();
+});
+
+test("a page on another computer is answered where the server says it has let it in, and nowhere else", async () => {
+  const sock = join(dir, "guest.sock");
+  const asked: Asked[] = [];
+  const pbr = await service(sock, asked);
+  let answer: unknown = true;
+  const web = await app(sock, {
+    write: false,
+    letIn: (req) => (req.headers["x-test-session"] === "signed in" ? (answer as boolean) : false),
+  });
+  const host = "192.0.2.7:7707";
+  const signedIn = { "x-test-session": "signed in" };
+  const head = "/__paperboat/pbr/head?path=a.pbr";
+  assert.equal((await web.ask(head, { host })).status, 421);
+  assert.equal(asked.length, 0, "nothing was asked of the service");
+  assert.equal((await web.ask(head, { host, headers: signedIn })).status, 200);
+  assert.deepEqual(JSON.parse(asked[0].body), { dir: join(dir, "hub"), write: false, readonly_paths: [".paperboat"] });
+  answer = "yes"; // only true says so
+  assert.equal((await web.ask(head, { host, headers: signedIn })).status, 421);
+  assert.equal((await web.ask(head)).status, 200, "the server's own host needs no word");
+  web.close();
+  pbr.close();
 });
 
 test("only the server's own word names a guest: the page's header never passes", async () => {
@@ -375,6 +398,51 @@ test("a missing file keeps the root; only a root the service no longer lists is 
   assert.equal((await head("a.pbr")).status, 404);
   assert.equal((await head("a.pbr")).status, 200);
   assert.deepEqual([registrations(), [...svc.held]], [2, ["r2"]]);
+  web.close();
+  svc.close();
+});
+
+test("withPbrFolder: another folder is open to the service while the server writes there, and closed after it", async () => {
+  const sock = join(dir, "folder.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked, (req, res) => {
+    if (!req.url!.startsWith("/pbr/0/write/w2/")) return false;
+    res.writeHead(500, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: { code: "io", message: "a.pbr: the disk is full" } }));
+    return true;
+  });
+  const web = await app(sock);
+  await web.ask("/__paperboat/pbr/head?path=a.pbr");
+  const to = { dir: join(dir, "documents"), socket: sock };
+  const got = await withPbrFolder(to, async (ask) => {
+    assert.deepEqual([...svc.held], ["r1", "r2"], "beside the folder the pages are on");
+    await ask("POST", "write", { body: { path: "a.pbr" } });
+    await ask("POST", "write/w1/results/rows", { query: { table: "main" }, body: "0,1\n" });
+    await ask("PUT", "write/w1/part", { query: { part: "a b.json" }, body: "{}", type: "application/json" });
+    return ask<{ url: string }>("POST", "write/w1/finish");
+  });
+  assert.equal(got.url, "/pbr/0/write/w1/finish?root=r2");
+  assert.deepEqual([...svc.held], ["r1"]);
+  const made = asked.filter((a) => a.url.startsWith("/pbr/0/write"));
+  assert.deepEqual(
+    made.map((a) => [a.method, a.url, a.headers["content-type"], a.headers["paperboat-pbr"], a.body]),
+    [
+      ["POST", "/pbr/0/write?root=r2", "application/json", "0", '{"path":"a.pbr"}'],
+      ["POST", "/pbr/0/write/w1/results/rows?table=main&root=r2", "text/csv", "0", "0,1\n"],
+      ["PUT", "/pbr/0/write/w1/part?part=a+b.json&root=r2", "application/json", "0", "{}"],
+      ["POST", "/pbr/0/write/w1/finish?root=r2", undefined, "0", ""],
+    ],
+  );
+  // refused: in the service's words, and the folder is closed all the same
+  await assert.rejects(
+    withPbrFolder(to, (ask) => ask("POST", "write/w2/finish")),
+    { message: "a.pbr: the disk is full", status: 500, reason: "io" },
+  );
+  await assert.rejects(
+    withPbrFolder({ ...to, dir: join(dir, "gone") }, () => assert.fail("no folder is open")),
+    { message: "no folder", status: 404, reason: "missing" },
+  );
+  assert.deepEqual([...svc.held], ["r1"]);
   web.close();
   svc.close();
 });

@@ -8,8 +8,10 @@ import { usePanelShown } from "../layout/panelShown.ts";
 import type { MeshFiles } from "./mesh/meshFiles.ts";
 import { applyEntity, createObject, dispose, lookOf, type Token } from "./scene/entities.ts";
 import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
+import { viewKey } from "./scene/keys.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
+import { menuOnClick } from "./scene/menuClick.ts";
 import { entityAt, listenForClicks, pickDotMesh, pickDotScale, plotPointAt } from "./scene/picking.ts";
 import { buildPlotObject, disposePlotObject, makeDiscTexture } from "./scene/plotLayers.ts";
 import type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick, World } from "./scene/types.ts";
@@ -22,9 +24,11 @@ export type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlot
  * rebuild in place (a theme switch, a new background) keeps the camera where the user left it.
  *
  * Its parts are in `scene/`: `types.ts` (the types its props take and give), `entities.ts` (an entity as a three.js
- * object), `fileMeshes.ts` (the mesh files entities name), `plotLayers.ts` and `labels.ts` (plot layers and text labels), `camera.ts` (the camera and its controls, what
- * they report, and how they are kept across a rebuild) and `picking.ts` (what a click picks, and the pick dot). This
- * file builds the scene and fills it, in one effect a part, and holds what the parts share.
+ * object), `fileMeshes.ts` (the mesh files entities name), `plotLayers.ts` and `labels.ts` (plot layers and text
+ * labels), `camera.ts` (the camera and its controls, what they report, and how they are kept across a rebuild),
+ * `picking.ts` (what a click picks, and the pick dot) and `menuClick.ts` (a right click, which asks for a menu, and a
+ * right drag, which doesn't). This file builds the scene and fills it, in one effect a part, and holds what the parts
+ * share.
  *
  * Without WebGL (no GPU, a VM, remote desktop, a blocklisted driver), and while its context is lost, it says so in
  * place of the picture, on the scene's own `background`: the rest of the page goes on, and an app needs no guard of its
@@ -42,6 +46,7 @@ export function SceneView({
   cube: cubeMode = "normal",
   floorGrid: showFloorGrid = true,
   wheel = "zoom",
+  keys = true,
   background,
   labels,
   plots,
@@ -69,6 +74,9 @@ export function SceneView({
   floorGrid?: boolean;
   /** What the wheel does over the view: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. */
   wheel?: "zoom" | "ctrl";
+  /** While the view has the focus the arrow keys turn it, and + and - zoom. False: the page has these keys for itself,
+   *  as a run that is steered with the arrows. */
+  keys?: boolean;
   /** Override the theme's scene background, e.g. white paper for a chart. */
   background?: string;
   labels?: readonly SceneLabel[];
@@ -101,6 +109,8 @@ export function SceneView({
   const told = useRef("[]"); // the mesh files as the app last heard of them
   const wheelRef = useRef(wheel);
   wheelRef.current = wheel;
+  const keysRef = useRef(keys);
+  keysRef.current = keys;
   const outlines = useRef(new Map<string, THREE.BoxHelper>());
   // The floor grid (3D only) shows or hides without rebuilding the view.
   const floorGrid = useRef<THREE.GridHelper | null>(null);
@@ -166,6 +176,12 @@ export function SceneView({
     const r = sceneRig(view, projection, renderer.domElement, el);
     rig.current = r;
     const { controls } = r;
+    const onKey = (e: KeyboardEvent) => keysRef.current && viewKey(e, r);
+    el.addEventListener("keydown", onKey);
+    // a page that keeps the browser from moving the focus (a note, to its caret) still gives it to the view pressed; the
+    // ring is for who came by the keyboard
+    const onPress = () => el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    renderer.domElement.addEventListener("pointerdown", onPress);
     const files = fileMeshes({
       token,
       flat: view.mode === "2d",
@@ -210,6 +226,7 @@ export function SceneView({
         onPlotPickRef.current?.(hit ? { point: [hit.point.x, hit.point.y, hit.point.z], layerId: hit.layerId } : null);
       },
     );
+    const stopMenus = menuOnClick(renderer.domElement);
 
     const draw = () => {
       if (!shownRef.current) return; // its panel content is off: nothing is drawn
@@ -234,8 +251,11 @@ export function SceneView({
     return () => {
       kept.current = keepCamera(r);
       rig.current = null;
+      el.removeEventListener("keydown", onKey);
+      renderer.domElement.removeEventListener("pointerdown", onPress);
       controls.removeEventListener("change", emitCamera);
       stopClicks();
+      stopMenus();
       renderer.setAnimationLoop(null);
       resize.disconnect();
       cube?.dispose();
@@ -359,7 +379,14 @@ export function SceneView({
   }, [labels, build]);
 
   return (
-    <div className="scene" ref={host}>
+    <div
+      className="scene"
+      ref={host}
+      role="application"
+      aria-label={view.mode === "3d" ? "3D view" : "2D view"}
+      aria-description={keys ? `${view.mode === "3d" ? "The arrow keys turn it, " : ""}+ and - zoom` : undefined}
+      tabIndex={off ? undefined : 0}
+    >
       {off && (
         <p className="empty-state scene-off" role="status" style={{ background }}>
           <span>

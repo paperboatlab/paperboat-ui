@@ -8,6 +8,7 @@ const KIND: Record<string, string> = {
   variable: "variable",
   keyword: "keyword",
   type: "type",
+  module: "namespace", // CodeMirror's name, and its icon, for a module
   constant: "constant",
   text: "text",
 };

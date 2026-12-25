@@ -113,6 +113,10 @@ export type PbrRelayOptions = {
   /** In a shared hub, the name of the guest a request is from, when the server's own sign-in check says it came through
    *  the share gateway, else undefined: an edit's mark then says that name at this computer. */
   person?: (req: import("node:http").IncomingMessage) => string | undefined;
+  /** Whether the server has checked by itself that this request may be answered, whatever host it names: a page on
+   *  another computer, which the server listens for, by the host and origin it is reached at and its sign-in. Only `true`
+   *  says so. Without it, only a request to the server's own host is relayed (`isOwnHost`). */
+  letIn?: (req: import("node:http").IncomingMessage) => boolean;
   env?: NodeJS.ProcessEnv;
 };
 
@@ -122,6 +126,21 @@ export declare function pbrRelay(
   server: import("node:http").Server | null | undefined,
   options: PbrRelayOptions,
 ): (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse) => boolean;
+
+/** One request to the pbr service on the folder `withPbrFolder` opened: its answer as JSON. An object goes as JSON, a
+ *  text as CSV or what `type` says. What the service refuses is thrown, with its `status` and `reason`. */
+export type PbrAsk = <T = unknown>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+  route: string,
+  request?: { query?: Record<string, string>; body?: string | Uint8Array | object; type?: string },
+) => Promise<T>;
+
+/** The pbr service on the folder `dir` for what this server itself does there, such as the one file a person has named
+ *  in the system's dialog: open while `use` runs and closed again after it, whatever came of it. */
+export declare function withPbrFolder<T>(
+  options: { dir: string } & Pick<PbrRelayOptions, "readonlyPaths" | "socket" | "env"> & { write?: boolean },
+  use: (ask: PbrAsk) => Promise<T>,
+): Promise<T>;
 
 /** Whether a program of the user this server runs as, or of root's, has the other end of `socket`, a connection within
  *  this computer (127.0.0.1 or ::1), as the system lists it: Linux in /proc/net/tcp, macOS through lsof, which shows

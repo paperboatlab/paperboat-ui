@@ -202,3 +202,32 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     if (process.env.SCOPE_PIXELS) writeFileSync(process.env.SCOPE_PIXELS, `${JSON.stringify(pixels, null, 2)}\n`);
   }
 });
+
+test("Scope: another run that comes in one go is drawn as it is, not the last one's curves", {
+  skip: NO_CHROMIUM,
+  timeout: 60_000,
+}, async () => {
+  const chrome = await openChromium("scopeRun", { width: 1000, height: 700 });
+  const { ev } = chrome;
+  try {
+    await chrome.navigate(await chrome.bundle("test/plot/scope.page.tsx"));
+    assert.ok(await chrome.until(`!!document.querySelector(".scope canvas")`), "the scope");
+    const shown = async (end: number, f: number, fresh = false) => {
+      await ev(`window.run(${end}, ${f}, ${fresh})`);
+      await chrome.settle();
+      await sleep(200);
+      return ev<string>("window.pixels()");
+    };
+    const first = await shown(10, 2);
+    // as many samples between the same first and last time
+    const same = await shown(10, 3);
+    assert.notEqual(same, first);
+    assert.equal(same, await shown(10, 3, true), "as a new Scope draws that run");
+    // a longer run, its first ten seconds other than the last one's
+    const longer = await shown(20, 5);
+    assert.equal(longer, await shown(20, 5, true), "as a new Scope draws that run");
+    assert.deepEqual(await ev("window.errors"), []);
+  } finally {
+    await chrome.close();
+  }
+});

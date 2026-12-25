@@ -4,7 +4,7 @@
 // packages/ when the app works in a hub, else a folder you choose, the last one remembered), then `package install
 // --from` it when Install it for me now is on. One toast says how it went, with Show in Packages and Save as .pbpkg…
 // (`package pack`); a refusal is make's own words, all of them behind Details, and nothing is written. The app gives its
-// words (the lead, Needs) and its server's calls.
+// words (the lead) and its server's calls.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Toast } from "../feedback/Toasts.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
@@ -16,6 +16,7 @@ import {
   makeAddedFiles,
   makeBecomesOf,
   makeFilesOf,
+  makeNeedsOf,
   makeTakenFrom,
   makeThere,
   packageNameWhy,
@@ -24,9 +25,11 @@ import {
 
 /** What the flow asks of the app's server: each runs the CLI on this computer. */
 export type MakeCalls = {
-  /** `paperboat package make <name> <files> [--dry-run] [--to <to> | --hub] [--license <licence>] --json`. With no
-   *  `to`, the app's server makes it in the hub it works in. The dry run has `to` as well: its answer says whether the
-   *  package's folder is there already. A refusal throws the CLI's words. */
+  /** `paperboat package make <name> <files> [--dry-run] [--to <to> | --hub] [--needs <list>] [--license <licence>]
+   *  --json`. With no `to`, the app's server makes it in the hub it works in. The dry run has `to` as well: its answer
+   *  says whether the package's folder is there already. An app whose files say what they need from elsewhere (a .pss
+   *  its toolkits) has its server read that from these files, for both, and answer it as `needs`. A refusal throws the
+   *  CLI's words. */
   make: (body: { name: string; files: string[]; dry?: boolean; to?: string; license?: string }) => Promise<MakeDry>;
   /** `paperboat package install --from <folder>` (with `--hub` when it is in the hub's packages/), to its end; `onLine`
    *  hears its latest line; a refusal throws its words. How many add-ons it put in (its answer's `installed`), which the
@@ -82,8 +85,6 @@ export type MakePackageProps = {
   source?: ReactNode;
   /** Beside the licence, for the kinds it becomes ("models: CC-BY-4.0; free, always"); none: the dialog's own words. */
   licenceHint?: (kinds: string[]) => string | undefined;
-  /** Needs, as the app reads them from its files ("control ^0.3.1", "from tank.pss"). */
-  needs?: { what: string; from: string }[];
   calls: MakeCalls;
   /** The app's toasts (useToasts().show). */
   show: MakePackageShow;
@@ -110,7 +111,6 @@ export function MakePackage({
   lead,
   source,
   licenceHint,
-  needs = [],
   calls,
   show,
   pickFolder,
@@ -214,6 +214,7 @@ export function MakePackage({
     () => (dry ? makeBecomesOf({ ...dry, name: askName(name) }, files, root, apps) : []),
     [dry, files, name, root, apps],
   );
+  const needs = useMemo(() => (dry ? makeNeedsOf(dry) : []), [dry]);
   const kinds = [...new Set((dry?.addons ?? []).map((a) => a.kind))];
   const lic = licence ?? defaultLicence(kinds);
 
@@ -311,6 +312,7 @@ export function MakePackage({
       there={!!target && thereAt === target}
       becomes={becomes}
       needs={needs}
+      unpackaged={dry?.name === name ? dry.unpackaged?.map((u) => u.why) : undefined}
       licence={lic}
       onLicence={setLicence}
       licenceHint={licenceHint?.(kinds)}

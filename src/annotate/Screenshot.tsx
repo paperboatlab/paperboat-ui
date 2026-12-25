@@ -300,7 +300,7 @@ function Picker({
       {hover && !dragged && <div className="shot-hover" style={box(hover.rect)} />}
       {hover && !dragged && (
         <div className="shot-hover-name" style={{ left: hover.rect[0], top: hover.rect[1] + hover.rect[3] + 4 }}>
-          <b>{partName(hover.anchor)}</b>
+          <b>{partName(hover)}</b>
           <span>
             {hover.tag} · {describe(hover.anchor)}
           </span>
@@ -496,7 +496,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       setTrouble({ refused, why: (e as Error).message, options, other });
       return null;
     } finally {
-      source?.stop();
+      await source?.stop();
       setCapturing(false);
     }
   }, []);

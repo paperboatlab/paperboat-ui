@@ -8,7 +8,8 @@
 //   names its files by (annotate/shotRule.js);
 // - what a folder's own `.paperboat/hub.toml` says, in three answers: a hub, no hub, or one that can't be read (`hubAt`);
 // - whether the open hub is one the user trusts, from the list Paperboat and Malachite keep (`isTrustedHub`);
-// - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`);
+// - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`), and the
+//   service on another folder for one thing the server itself does there (`withPbrFolder`);
 // - whose program has the other end of a connection, as the system says (`isOwnConnection`, `ownUserOnly`).
 import { execFile, spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -339,10 +340,10 @@ const sent = (res, status, code, message) => {
   res.end(JSON.stringify({ error: { code, message } }));
 };
 
-/** One request to the service: its answer's status, headers and body, read whole. */
-const once = (socket, method, url, body) =>
+/** One request to the service: its answer's status and body, read whole. */
+const once = (socket, method, url, body, type = "application/json") =>
   new Promise((resolve, reject) => {
-    const headers = { "paperboat-pbr": "0", ...(body ? { "content-type": "application/json" } : {}) };
+    const headers = { "paperboat-pbr": "0", ...(body === undefined ? {} : { "content-type": type }) };
     const req = http.request({ socketPath: socket, method, path: url, headers }, (up) => {
       const parts = [];
       up.on("data", (d) => parts.push(d));
@@ -352,6 +353,52 @@ const once = (socket, method, url, body) =>
     req.on("error", reject);
     req.end(body);
   });
+
+/** What an answer says as JSON; the service's refusal thrown, with its `status` and `reason`. */
+function told({ status, body }) {
+  let said;
+  try {
+    said = JSON.parse(body);
+  } catch {}
+  if (status === 200) return said;
+  const { code: reason = "io", message = `the pbr service refused (${status})` } = said?.error ?? {};
+  throw Object.assign(new Error(message), { status, reason });
+}
+
+/** Opens a folder to the service at `sock`: the id of its root. */
+const openRoot = async (sock, dir, write, readonlyPaths) =>
+  told(await once(sock, "POST", "/pbr/0/roots", JSON.stringify({ dir, write, readonly_paths: readonlyPaths }))).root;
+const closeRoot = (sock, id) => once(sock, "DELETE", `/pbr/0/roots/${id}`);
+
+/** The pbr service on the folder `dir` for what this server itself does there, such as the one file a person has named
+ *  in the system's dialog: open while `use` runs and closed again after it, whatever came of it. `use` is given `ask`,
+ *  a route's answer as JSON: `ask("POST", "write", { body: { path: "a.pbr", … } })`. An object goes as JSON, a text as
+ *  CSV or what `type` says. What the service refuses is thrown, with its `status` and `reason`. */
+export async function withPbrFolder(
+  { dir, write = true, readonlyPaths = [".paperboat"], socket, env = process.env },
+  use,
+) {
+  const sock = socket ?? path.join(runtimeDir(env), "pbr.sock");
+  if (!(await listening(sock))) await startDaemon(sock, env);
+  const root = await openRoot(sock, dir, write, readonlyPaths);
+  try {
+    return await use(async (method, route, { query = {}, body, type } = {}) => {
+      const q = new URLSearchParams({ ...query, root });
+      const text = typeof body === "string" || body instanceof Uint8Array;
+      return told(
+        await once(
+          sock,
+          method,
+          `/pbr/0/${route}?${q}`,
+          body === undefined || text ? body : JSON.stringify(body),
+          type ?? (text ? "text/csv" : undefined),
+        ),
+      );
+    });
+  } finally {
+    await closeRoot(sock, root).catch(() => {}); // the service is gone, and what it had open with it
+  }
+}
 
 const PBR_FORWARD = ["accept", "content-type", "content-length", "range", "if-match", "paperboat-pbr", "last-event-id"];
 const PBR_ANSWERS = [
@@ -384,11 +431,12 @@ const readBody = async (req) => {
  *  reached (none without it). `folder`: the open folder, or a function answering it (none: every route answers 404);
  *  `write`: whether it may be written (an example may not). `person`: in a shared hub, the name of the guest a request
  *  is from, when the server's own sign-in check says it came through the share gateway, else undefined: an edit's mark
- *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. Call it first in the
- *  server's request handler: it answers true when the request is its own. */
+ *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. `letIn`: whether the
+ *  server has itself let in this request, which names another host than its own (a page on another computer). Call it
+ *  first in the server's request handler: it answers true when the request is its own. */
 export function pbrRelay(
   server,
-  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, env = process.env },
+  { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, letIn, env = process.env },
 ) {
   const sock = socket ?? path.join(runtimeDir(env), "pbr.sock");
   const current = () => ({
@@ -412,20 +460,13 @@ export function pbrRelay(
       const before = registered;
       registered = {
         key,
-        id: once(
-          sock,
-          "POST",
-          "/pbr/0/roots",
-          JSON.stringify({ dir, write: writable, readonly_paths: readonlyPaths }),
-        ).then((a) => {
-          if (a.status === 200) return JSON.parse(a.body).root;
+        id: openRoot(sock, dir, writable, readonlyPaths).catch((e) => {
           registered = null;
-          const { code: reason = "io", message = "the folder was refused" } = JSON.parse(a.body).error ?? {};
-          throw Object.assign(new Error(message), { status: a.status, reason });
+          throw e;
         }),
       };
       // the folder before this one is let go of, when the same service still holds it
-      before?.id.then((id) => once(sock, "DELETE", `/pbr/0/roots/${id}`)).catch(() => {});
+      before?.id.then((id) => closeRoot(sock, id)).catch(() => {});
     }
     return registered.id;
   }
@@ -438,7 +479,7 @@ export function pbrRelay(
     if (held && (await held.id) === id && registered === held) registered = null;
   }
   server?.on("close", () => {
-    registered?.id.then((id) => once(sock, "DELETE", `/pbr/0/roots/${id}`)).catch(() => {});
+    registered?.id.then((id) => closeRoot(sock, id)).catch(() => {});
     registered = null;
   });
 
@@ -460,7 +501,7 @@ export function pbrRelay(
   }
 
   async function relay(req, res, url) {
-    if (!isOwnHost(req)) return sent(res, 421, "refused", "misdirected request");
+    if (!isOwnHost(req) && letIn?.(req) !== true) return sent(res, 421, "refused", "misdirected request");
     const route = url.pathname.slice(PBR_ROUTE.length);
     if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(route)) return sent(res, 404, "missing", "no such route");
     if (route === "roots" || route.startsWith("roots/")) return sent(res, 403, "refused", "the folder is the server's");

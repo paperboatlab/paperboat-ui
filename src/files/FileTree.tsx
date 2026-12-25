@@ -1121,7 +1121,15 @@ export const FileTree = forwardRef<
       onScroll={onScroll}
       onPointerLeave={tipOff}
       onPointerDown={tipOff}
-      onKeyDown={tipOff}
+      onKeyDown={(e) => {
+        tipOff();
+        // Ctrl A is the tree's: every row where the app takes several, else nothing. Never the window's text
+        const all = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a";
+        if (!all || typingIn(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (multi) setPicked(rows.map((r) => r.path));
+      }}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
       onDragLeave={(e) => {
@@ -1255,10 +1263,6 @@ export const FileTree = forwardRef<
                   // Mac's input-source switch); Ctrl Space does the same where it reaches the page
                   e.preventDefault();
                   pick(entry.path, "toggle");
-                } else if (multi && mod && !e.altKey && !e.shiftKey && k === "a") {
-                  e.preventDefault();
-                  e.stopPropagation(); // the tree's rows, not the page's text
-                  setPicked(rows.map((r) => r.path));
                 } else if (e.key === "Escape" && chosen.length) {
                   e.preventDefault();
                   e.stopPropagation(); // letting go of the rows is all it does

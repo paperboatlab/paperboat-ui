@@ -30,7 +30,7 @@ export const dashOf = (style?: PlotSeries["lineStyle"] | string, width = 1) => {
 const DOT_PX = 5;
 
 /** Whether a curve's finite points are all one place, so no line shows it. */
-function isAlone(x: ArrayLike<number>, y: ArrayLike<number>): boolean {
+export function isAlone(x: ArrayLike<number>, y: ArrayLike<number>): boolean {
   let at = -1;
   for (let i = 0; i < Math.min(x.length, y.length); i++) {
     if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;

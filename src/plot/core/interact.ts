@@ -126,6 +126,9 @@ export function drawXCursors(
   const labels = opts.labels ?? ["1", "2"];
   ctx.save();
   ctx.font = `${10 * r}px monospace`;
+  // set here: the plot leaves the canvas as its axis labels want it (right, middle), which puts a letter off its flag
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
   cursors.forEach((t, i) => {
     const x = u.valToPos(t, "x", true);
     if (x < left || x > left + width) return;
@@ -140,7 +143,7 @@ export function drawXCursors(
     ctx.fillStyle = opts.ink;
     ctx.fillRect(x - 6 * r, top, 12 * r, 13 * r);
     ctx.fillStyle = opts.screenBg;
-    ctx.fillText(labels[i] ?? String(i + 1), x - 3 * r, top + 10 * r);
+    ctx.fillText(labels[i] ?? String(i + 1), x, top + 10 * r);
   });
   ctx.restore();
 }

@@ -18,7 +18,7 @@ const ports = (names: string) =>
     .map((id) => ({ id, type: "signal" }));
 const typed = (id: string, value: string, type: "matrix" | "text" = "text"): ParamDef => ({ id, type, default: value });
 const list = (id: string, ...options: string[]): ParamDef => ({ id, type: "enum", default: options[0], options });
-type Card = { sign?: string; in: string; out: string; params?: ParamDef[] };
+type Card = { sign?: string; in: string; out: string; params?: ParamDef[]; bound?: Record<string, string> };
 const cards: Record<string, Card> = {
   FFT: { sign: "FFT", in: "u", out: "magnitude peak_hz", params: [list("window", "none", "hann")] },
   Split: { sign: "a,b", in: "text delimiter", out: "parts count" },
@@ -42,6 +42,17 @@ const cards: Record<string, Card> = {
       typed("long", "100 0 0 0; 0 100 0 0; 0 0 1 0; 0 0 0 1"),
     ],
   },
+  // settings that a variable gives: what each comes to
+  Bound: {
+    in: "x",
+    out: "u",
+    params: [typed("A", "0", "matrix"), typed("R", "1", "matrix"), typed("name", "")],
+    bound: {
+      A: "[1.0 0.009995001502802641 0.0 0.0; 0.0 0.999 0.0 0.0; 0.0 0.0 1.0 0.01; 0.0 0.0 0.2 1.001]",
+      R: "0.1",
+      name: "1 2",
+    },
+  },
   "A long list": { in: "u", out: "y", params: [list("choice", "a choice whose name goes on and on and on")] },
 };
 function Face({ data }: { data: { name: string } }) {
@@ -59,7 +70,14 @@ function Face({ data }: { data: { name: string } }) {
       glyph={card.sign && <Glyph name={card.sign} />}
       ports={layout}
       params={card.params?.map((def) => (
-        <ParamRow key={def.id} def={def} value={undefined} vars={[]} onChange={() => {}} />
+        <ParamRow
+          key={def.id}
+          def={def}
+          value={card.bound && { var: `the_${def.id}` }}
+          computed={card.bound?.[def.id]}
+          vars={[]}
+          onChange={() => {}}
+        />
       ))}
     />
   );

@@ -89,6 +89,28 @@ test("in a 4,000-line file a key sends a line, not the file, and the answer land
   }
 });
 
+test("the list shows each match's kind and line, when the runtime says them", async () => {
+  const session = {
+    request: async () => ({
+      matches: ["Base", "sin", "x"],
+      kinds: ["module", "function", ""],
+      details: ["The standard library's core.", "Compute sine of x, where x is in radians.", ""],
+      start: 0,
+      end: 1,
+    }),
+  };
+  const state = EditorState.create({ doc: "s", selection: { anchor: 1 } });
+  const r = (await completionOf(julia, session)!(new CompletionContext(state, 1, true))) as CompletionResult;
+  assert.deepEqual(
+    r.options.map((o) => [o.label, o.type, o.detail]),
+    [
+      ["Base", "namespace", "The standard library's core."],
+      ["sin", "function", "Compute sine of x, where x is in radians."],
+      ["x", undefined, undefined],
+    ],
+  );
+});
+
 test("without a session nothing is asked", async () => {
   assert.equal(await runtimeComplete("pri", 3), null);
   const state = EditorState.create({ doc: "pri", selection: { anchor: 3 } });
