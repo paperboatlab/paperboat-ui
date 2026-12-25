@@ -1,7 +1,7 @@
 // The page cardInView.test.ts drives: a plate at each corner of the canvas and one in the middle, each with a card, and
-// the small map in the corner below on the right.
+// in the corners below what an app fixes there: its tools on the left, the small map on the right.
 import { createRoot } from "react-dom/client";
-import { MiniMap, ReactFlow, type Node } from "@xyflow/react";
+import { MiniMap, Panel, ReactFlow, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "../../src/tokens.css";
 import "../../src/ui.css";
@@ -43,12 +43,16 @@ const at = {
   "off the left": [-20, 200],
   "over the map": [560, 240],
   "left of the map": [430, 420],
+  "over the tools": [60, 380],
 };
 const nodes: Node[] = Object.entries(at).map(([id, [x, y]]) => ({ id, type: "plate", position: { x, y }, data: {} }));
 createRoot(document.getElementById("root")!).render(
   <div style={{ width: 700, height: 480, margin: 40 }}>
     <ReactFlow nodes={nodes} nodeTypes={{ plate: Face }} defaultViewport={{ x: 0, y: 0, zoom: 1 }}>
       <MiniMap style={{ width: 160, height: 100 }} />
+      <Panel position="bottom-left" style={{ width: 108, height: 24 }}>
+        tools
+      </Panel>
     </ReactFlow>
   </div>,
 );
