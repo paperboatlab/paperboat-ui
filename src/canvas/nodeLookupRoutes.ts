@@ -2,6 +2,7 @@
 // from port centre to port centre round the other parts (routeWires). Both canvas apps drew the same adapter.
 
 import type { ReactFlowState } from "@xyflow/react";
+import { portKey } from "./routeSearch.ts";
 import { routeWires, type Obstacle, type Point, type RouteInput, type Side, type WireRoute } from "./wireRouting.ts";
 
 type NodeLookup = ReactFlowState["nodeLookup"];
@@ -13,6 +14,9 @@ export type LookupWire = {
   target: string;
   sourceHandle?: string | null;
   targetHandle?: string | null;
+  /** Which element or member an end stands for, where its port stands for several (RouteInput). */
+  sourceName?: string;
+  targetName?: string;
   step?: boolean;
   /** Its ports have no direction (routeWires): an end may use either square of its port. */
   undirected?: boolean;
@@ -64,11 +68,14 @@ export function routeFromNodeLookup(
     height: n.measured?.height ?? (unmeasured ? (n.height ?? unmeasured.height) : 0),
   }));
   const inputs: RouteInput[] = [];
+  const beside = elementsApart(wires);
   for (const w of wires) {
     const either = acausal || !!w.undirected;
     const s = end(nodeLookup, w.source, w.sourceHandle, "source", either, unmeasured);
     const t = end(nodeLookup, w.target, w.targetHandle, "target", either, unmeasured);
     if (!s || !t) continue;
+    beside(s, w.source, w.sourceHandle, w.sourceName);
+    beside(t, w.target, w.targetHandle, w.targetName);
     // whole pixels: a port measured a hair off another (zoom) would put a jog in a straight wire
     inputs.push({
       id: w.id,
@@ -76,6 +83,8 @@ export function routeFromNodeLookup(
       sourceHandle: w.sourceHandle,
       target: w.target,
       targetHandle: w.targetHandle,
+      sourceName: w.sourceName,
+      targetName: w.targetName,
       sx: Math.round(s.x),
       sy: Math.round(s.y),
       tx: Math.round(t.x),
@@ -88,6 +97,39 @@ export function routeFromNodeLookup(
     });
   }
   return routeWires(inputs, obstacles);
+}
+
+/** How far apart the wires of two elements of one port leave it, and across how much of it all of them at most. */
+const APART = 5;
+const SPREAD = 16;
+
+/**
+ * Where the wires of one port stand for several of its elements or members, those of each leave it beside the others':
+ * from one point their first runs would be one line. Moves `at`, the port's centre, across the port's side.
+ */
+function elementsApart(wires: readonly LookupWire[]) {
+  const names = new Map<string, Set<string>>();
+  for (const w of wires)
+    for (const [node, handle, name] of [
+      [w.source, w.sourceHandle, w.sourceName],
+      [w.target, w.targetHandle, w.targetName],
+    ] as const) {
+      const port = portKey(node, handle);
+      names.set(port, (names.get(port) ?? new Set()).add(name ?? ""));
+    }
+  return (
+    at: { x: number; y: number; side: Side },
+    node: string,
+    handle: string | null | undefined,
+    name: string | undefined,
+  ) => {
+    const all = [...names.get(portKey(node, handle))!].sort();
+    if (all.length < 2) return;
+    // one of them keeps the port's centre, so that its wire to a part level with it stays straight
+    const place = all.indexOf(name ?? "") - Math.floor((all.length - 1) / 2);
+    const off = place * Math.min(APART, SPREAD / (all.length - 1));
+    at[at.side === "left" || at.side === "right" ? "y" : "x"] += off;
+  };
 }
 
 /** A port's centre on the canvas and its side, as measured. */

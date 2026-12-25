@@ -227,6 +227,38 @@ test("wherever the parts stand, the wires of a port part once, and every place t
   }
 });
 
+test("two elements of one array port don't look joined", () => {
+  const circuit = lookup({
+    r: { at: [0, 100], ...both("p", 96, 26, "right") },
+    x: { at: [300, 0], ...both("p", -4, 26, "left") },
+    y: { at: [300, 200], ...both("p", -4, 26, "left") },
+  });
+  const [toX, toY] = [between("r", "x"), between("r", "y")];
+  // each leaves the port beside the other, and no dot says they meet
+  const apart = routeCanvasWires(circuit, [
+    { ...toX, sourceName: "R[1]" },
+    { ...toY, sourceName: "R[2]" },
+  ]);
+  assert.deepEqual(apart.get("r-x")!.points[0], [100, 130]);
+  assert.deepEqual(apart.get("r-y")!.points[0], [100, 135]);
+  assert.equal(apart.get("r-x")!.branches, undefined);
+  assert.equal(apart.get("r-y")!.branches, undefined);
+  // the wires of one element are one line, whichever end of each names it
+  const one = routeCanvasWires(circuit, [
+    { ...toX, sourceName: "R[1]" },
+    { ...between("y", "r"), targetName: "R[1]" },
+  ]);
+  assert.deepEqual(one.get("r-x")!.points[0], [100, 130]);
+  assert.deepEqual(one.get("y-r")!.points.at(-1), [100, 130]);
+  assert.deepEqual(one.get("r-x")!.branches, [[200, 130]]);
+  assert.deepEqual(one.get("y-r")!.branches, [[200, 130]]);
+  // and a new name is a new route
+  const cache = routeCache();
+  cache.routes(circuit, [toX, toY], "one place");
+  cache.routes(circuit, [{ ...toX, sourceName: "R[1]" }, toY], "one place");
+  assert.equal(cache.passes, 2);
+});
+
 test("a signal wire has a direction; a net wire has none", () => {
   assert.equal(noDirection("net-12"), true);
   assert.equal(noDirection("net-12d"), true);

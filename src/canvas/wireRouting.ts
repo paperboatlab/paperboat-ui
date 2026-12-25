@@ -1,5 +1,6 @@
 import {
   manhattanLength,
+  portKey,
   rectOf,
   routeSearch,
   segmentHitsRect,
@@ -22,6 +23,9 @@ export type RouteInput = {
   sourceHandle?: string | null;
   target: string;
   targetHandle?: string | null;
+  /** Which element or member an end stands for, where its port stands for several: only the same ones share a line. */
+  sourceName?: string;
+  targetName?: string;
   sx: number;
   sy: number;
   tx: number;
@@ -66,7 +70,7 @@ const lexLess = (a: readonly number[], b: readonly number[]) => {
 function byPort(wires: readonly RouteInput[], end: "source" | "target"): Map<string, RouteInput[]> {
   const groups = new Map<string, RouteInput[]>();
   for (const w of wires) {
-    const key = end === "source" ? `${w.source}:${w.sourceHandle ?? ""}` : `${w.target}:${w.targetHandle ?? ""}`;
+    const key = portKeys(w)[end === "source" ? 0 : 1];
     const list = groups.get(key) ?? [];
     list.push(w);
     groups.set(key, list);
@@ -75,7 +79,7 @@ function byPort(wires: readonly RouteInput[], end: "source" | "target"): Map<str
 }
 
 const portKeys = (w: RouteInput) =>
-  [`${w.source}:${w.sourceHandle ?? ""}`, `${w.target}:${w.targetHandle ?? ""}`] as const;
+  [portKey(w.source, w.sourceHandle, w.sourceName), portKey(w.target, w.targetHandle, w.targetName)] as const;
 
 /**
  * The wires as the router takes them: of those without a direction, one that shares a port with another is turned so that
@@ -92,11 +96,14 @@ function fromHubs(wires: readonly RouteInput[]): { wires: RouteInput[]; turned: 
     if (from === 1 && to === 1) return { ...w, undirected: false };
     if (to <= from) return w;
     turned.add(w.id);
-    const { source, sourceHandle, sx, sy, sourcePosition, target, targetHandle, tx, ty, targetPosition } = w;
+    const { source, sourceHandle, sourceName, sx, sy, sourcePosition } = w;
+    const { target, targetHandle, targetName, tx, ty, targetPosition } = w;
     return {
       ...w,
-      ...{ source: target, sourceHandle: targetHandle, sx: tx, sy: ty, sourcePosition: targetPosition ?? "left" },
-      ...{ target: source, targetHandle: sourceHandle, tx: sx, ty: sy, targetPosition: sourcePosition ?? "right" },
+      ...{ source: target, sourceHandle: targetHandle, sourceName: targetName, sx: tx, sy: ty },
+      ...{ target: source, targetHandle: sourceHandle, targetName: sourceName, tx: sx, ty: sy },
+      sourcePosition: targetPosition ?? "left",
+      targetPosition: sourcePosition ?? "right",
     };
   });
   return { wires: out, turned };
@@ -231,8 +238,7 @@ export function scoreWireRoutes(
     clearanceHits += blockingObstacles(r.points, w.source, w.target, obstacles, 8).length;
     bends += Math.max(0, r.points.length - 2);
     length += manhattanLength(r.points);
-    const sKey = `${w.source}:${w.sourceHandle ?? ""}`;
-    const tKey = `${w.target}:${w.targetHandle ?? ""}`;
+    const [sKey, tKey] = portKeys(w);
     allSegs.push(...segmentsOf(r.points, r.id, sKey, tKey));
   }
 
