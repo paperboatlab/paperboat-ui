@@ -1,5 +1,6 @@
 export type LayoutPoint = { x: number; y: number };
-export type LayoutNode = { id: string; width?: number; height?: number; pin?: "first" | "last" };
+/** `x`: where the block is drawn now (its left edge). A loop is cut at the wire that goes back to the left there. */
+export type LayoutNode = { id: string; width?: number; height?: number; pin?: "first" | "last"; x?: number };
 export type LayoutEdge = { source: string; target: string; sourceOffset?: number; targetOffset?: number };
 export type LayoutOptions = { origin?: LayoutPoint; columnGap?: number; rowGap?: number; reserveDummies?: boolean };
 
@@ -76,9 +77,40 @@ function channelCrossings(
 }
 
 /**
- * Return integral top-left positions for a left-to-right directed graph. Back edges found by a
- * deterministic depth-first traversal are left out of the layering graph, so cycles terminate
- * without special cases in the longest-path calculation.
+ * Takes the ways back of the loops out of `adjacency`, as the drawing has them: of the edges that go to the left, the
+ * one that goes furthest back first, each only while it is in a loop. One that later cuts made needless is put back, so
+ * each edge left out closes a loop of its own, and the layout made of them, laid out again, leaves out the same ones.
+ */
+function cutDrawnLoops(adjacency: ReadonlyMap<string, Set<string>>, x: ReadonlyMap<string, number>): void {
+  const reaches = (from: string, to: string) => {
+    const seen = new Set([from]);
+    const stack = [from];
+    while (stack.length > 0) {
+      const id = stack.pop()!;
+      if (id === to) return true;
+      for (const next of adjacency.get(id)!) {
+        if (seen.has(next)) continue;
+        seen.add(next);
+        stack.push(next);
+      }
+    }
+    return false;
+  };
+  const back: { source: string; target: string; far: number }[] = [];
+  for (const [source, targets] of adjacency)
+    for (const target of targets) {
+      const far = (x.get(source) ?? Number.NaN) - (x.get(target) ?? Number.NaN);
+      if (far > 0) back.push({ source, target, far });
+    }
+  back.sort((a, b) => b.far - a.far || byId(a.source, b.source) || byId(a.target, b.target));
+  const cut = back.filter(({ source, target }) => reaches(target, source) && adjacency.get(source)!.delete(target));
+  for (const { source, target } of cut.reverse()) if (!reaches(target, source)) adjacency.get(source)!.add(target);
+}
+
+/**
+ * Return integral top-left positions for a left-to-right directed graph. The ways back of its loops are left out of the
+ * layering graph, so cycles terminate without special cases in the longest-path calculation: the ones that go back in
+ * the drawing (`LayoutNode.x`), then those a deterministic depth-first traversal finds.
  *
  * Wire crossings are minimized using iterative barycenter sweeps with transpose passes,
  * preserving port alignment so straight connections remain horizontal and long edges route
@@ -91,6 +123,7 @@ export function layoutGraph(
 ): Map<string, LayoutPoint> {
   const sizes = new Map<string, Size>();
   const pins = new Map<string, "first" | "last">();
+  const drawn = new Map<string, number>();
 
   for (const node of nodes) {
     const size = {
@@ -103,6 +136,7 @@ export function layoutGraph(
       height: Math.max(previous?.height ?? 0, size.height),
     });
     if (node.pin) pins.set(node.id, node.pin);
+    if (node.x !== undefined && Number.isFinite(node.x)) drawn.set(node.id, node.x);
   }
   if (sizes.size === 0) return new Map();
 
@@ -114,6 +148,7 @@ export function layoutGraph(
     if (edge.source === edge.target || !sizes.has(edge.source) || !sizes.has(edge.target)) continue;
     adjacency.get(edge.source)!.add(edge.target);
   }
+  cutDrawnLoops(adjacency, drawn);
   const outgoing = new Map<string, string[]>();
   for (const id of ids) outgoing.set(id, [...adjacency.get(id)!].sort(byId));
 

@@ -84,6 +84,63 @@ test("a loop is laid out once, its wire back ignored for the columns", () => {
   assert.deepEqual(plain(layoutGraph(nodes("a"), wires("a>a"))), { a: { x: 0, y: 0 } }, "a wire to itself");
 });
 
+/** The blocks where they are drawn (`x`), laid out: the wires that go back, and the blocks by column. */
+function loopsOf(x: Record<string, number>, edges: LayoutEdge[]) {
+  const at = layoutGraph(
+    Object.entries(x).map(([id, x]) => ({ id, x })),
+    edges,
+  );
+  const of = (id: string) => at.get(id)?.x ?? Number.NaN;
+  return {
+    back: edges.filter((e) => of(e.target) <= of(e.source)).map((e) => `${e.source}>${e.target}`),
+    order: Object.keys(x).sort((a, b) => of(a) - of(b) || (a < b ? -1 : 1)),
+    x: Object.fromEntries(Object.keys(x).map((id) => [id, of(id)])),
+  };
+}
+
+test("a loop is cut at the wire that goes back in the drawing: a controller and the motor it drives", () => {
+  // two loops, one inside the other: the speed back to the error, and the voltage the motor makes itself
+  const edges = wires(
+    ...["set-point>error", "shaft>error", "error>pi", "tuning>pi", "pi>volts", "load>feedforward"],
+    ...["feedforward>volts", "volts>emf", "load>torque", "emf>winding", "winding>constant", "constant>torque"],
+    ...["torque>shaft", "shaft>emf-constant", "emf-constant>emf"],
+  );
+  const first = loopsOf(
+    {
+      ...{ "set-point": 0, tuning: 0, error: 130, load: 130, feedforward: 270, pi: 280, volts: 550, emf: 680 },
+      ...{ winding: 790, constant: 980, "emf-constant": 980, torque: 1100, shaft: 1220 },
+    },
+    edges,
+  );
+  assert.deepEqual(first.back, ["shaft>error", "emf-constant>emf"]);
+  const loop = ["set-point", "error", "pi", "volts", "emf", "winding", "constant", "torque", "shaft"];
+  assert.deepEqual(
+    first.order.filter((id) => loop.includes(id)),
+    loop,
+  );
+  assert.deepEqual(loopsOf(first.x, edges).x, first.x, "laid out again, nothing moves");
+});
+
+test("loops that share blocks: no more wires are cut than the loops need, and laid out again nothing moves", () => {
+  const edges = wires("a>b", "b>c", "c>d", "c>b", "d>a", "d>b");
+  const first = loopsOf({ a: 0, b: 100, c: 200, d: 300 }, edges);
+  assert.deepEqual(first.back, ["c>b", "d>a", "d>b"]);
+  assert.deepEqual(first.order, ["a", "b", "c", "d"]);
+  assert.deepEqual(loopsOf(first.x, edges).x, first.x);
+  // d>a goes furthest back, but its one loop has c>b in it, which the loop of b and c needs cut: that one is enough
+  const shared = wires("a>c", "b>c", "c>b", "b>d", "d>a");
+  const other = loopsOf({ a: 0, b: 100, c: 200, d: 300 }, shared);
+  assert.deepEqual(other.back, ["c>b"]);
+  assert.deepEqual(loopsOf(other.x, shared).x, other.x);
+});
+
+test("a loop drawn in one column is cut as one with no place is; a wire that goes back in no loop turns forward", () => {
+  const edges = wires("a>b", "b>c", "c>a");
+  assert.deepEqual(loopsOf({ a: 7, b: 7, c: 7 }, edges).order, ["a", "b", "c"]);
+  assert.deepEqual(loopsOf({ b: 0, c: 100, a: 200 }, edges).order, ["b", "c", "a"], "the drawing's own start");
+  assert.deepEqual(loopsOf({ c: 0, b: 100, a: 200 }, wires("a>b", "b>c")).order, ["a", "b", "c"]);
+});
+
 test("three wires given crossed are laid out uncrossed", () => {
   const edges = wires("a1>t3", "a2>t2", "a3>t1");
   const at = layoutGraph(nodes("a1", "a2", "a3", "t1", "t2", "t3"), edges);
