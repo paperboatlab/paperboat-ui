@@ -3,11 +3,19 @@
 // way in is csvImport.ts. No DOM: it runs in Node.
 import { csvLine } from "../pbr/csv.ts";
 import { formatDouble } from "../pbr/numbers.ts";
+import { KNOWN_UNITS } from "../plot/resultsplot/units.ts";
 
-/** A header cell's name and unit: `motor.w (rad/s)` is `motor.w` in rad/s; a header without `(…)` has no unit. */
+/** A header cell's name and unit: `motor.w (rad/s)` is `motor.w` in rad/s, and so is `motor.w [rad/s]`; a header with
+ * neither at its end has no unit. In square brackets a unit has a letter, %, ° or Ω, so `x[1]` and `T [1]` stay names,
+ * and straight after the name it is one Paperboat knows, so `x[i]` does too. */
 export function csvHeader(cell: string): { name: string; unit: string } {
-  const m = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(cell.trim());
-  return m ? { name: m[1], unit: m[2].trim() } : { name: cell.trim(), unit: "" };
+  const text = cell.trim();
+  const round = /^(.*\S)\s*\(([^()]*)\)$/.exec(text);
+  if (round) return { name: round[1], unit: round[2].trim() };
+  const [, name, space, inside] = /^(.*\S)(\s*)\[([^[\]]*)\]$/.exec(text) ?? [];
+  const unit = inside?.trim() ?? "";
+  if (/[A-Za-z%°\u03a9\u2126]/.test(unit) && (space || KNOWN_UNITS.has(unit))) return { name, unit };
+  return { name: text, unit: "" };
 }
 
 /** A signal to write as a CSV column: its label, unit and samples, on its own time base. */

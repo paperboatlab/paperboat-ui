@@ -46,6 +46,11 @@ const TABLE: Record<string, [string, number, number][]> = {
   "1": [["%", 100, 0]],
 };
 
+/** The units Paperboat knows by name: those the table converts from or to (a CSV header's unit, `csvHeader`). */
+export const KNOWN_UNITS: ReadonlySet<string> = new Set(
+  Object.entries(TABLE).flatMap(([unit, row]) => [unit, ...row.map(([other]) => other)]),
+);
+
 const SAME: Conversion = { scale: 1, offset: 0 };
 
 /** The conversion from `unit` to `to`; the identity for the same unit, null when there is none. */
