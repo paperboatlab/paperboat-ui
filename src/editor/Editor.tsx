@@ -47,7 +47,7 @@ import type { Language, Session } from "./language.ts";
 import { paletteOf, themeExtension } from "./themes/index.ts";
 import { readOnlyKeys } from "./readOnly.ts";
 import { spokenMarks } from "./spokenMarks.ts";
-import { keymapMode, saveKey, type EditorSettings } from "./settings.ts";
+import { keptSelection, keymapMode, saveKey, type EditorSettings } from "./settings.ts";
 import type { DocStates } from "./history.ts";
 
 export { DEFAULT_EDITOR_SETTINGS, type EditorSettings } from "./settings.ts";
@@ -338,7 +338,10 @@ export function Editor({
         ? states.attach(path, () => ({
             text: fileText(instance.state),
             data: {
-              json: instance.state.toJSON({ history: historyField }),
+              json: {
+                ...instance.state.toJSON({ history: historyField }),
+                selection: keptSelection(instance.state).toJSON(),
+              },
               scroll: scroll ?? leftAt.current ?? instance.scrollSnapshot(),
             } satisfies KeptView,
           }))
