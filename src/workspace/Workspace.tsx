@@ -96,6 +96,7 @@ export function Start({
   onNewHub,
   onRecent,
   onDrop,
+  drops = "a folder or a file",
 }: {
   /** The app's name: "Julix". */
   app: string;
@@ -124,6 +125,8 @@ export function Start({
   onRecent: (entry: RecentEntry) => void;
   /** A folder or a file dropped on the page (a Paperboat window gives its path). Without it, no drop hint. */
   onDrop?: (e: DragEvent) => void;
+  /** What the drop hint names, for an app that takes less: "a .mo file". */
+  drops?: string;
 }) {
   const [over, setOver] = useState(false);
   const shown = recentFor({ version: 1, recent: [...recent] }, app.toLowerCase(), {
@@ -250,7 +253,7 @@ export function Start({
           </div>
         )}
         {opening && !listed && long && <OpenMore opening={opening} className="start-more" />}
-        {onDrop && <div className="start-drop">or drop a folder or a file here</div>}
+        {onDrop && <div className="start-drop">or drop {drops} here</div>}
       </div>
       <div className="start-recent">
         {none ? (

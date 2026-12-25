@@ -14,12 +14,15 @@ export function EditorSettingsPane({
   settings,
   onSettings,
   lintNote,
+  without = [],
   file,
 }: {
   settings: EditorSettings;
   onSettings: (next: EditorSettings) => void;
   /** What the app's linter checks ("% comments"). */
   lintNote?: string;
+  /** The rows of what the app's editor doesn't do: left out. */
+  without?: readonly ("autocomplete" | "lint")[];
   /** The config file the settings live in, shown at the foot so a user knows where to edit them. */
   file?: ConfigFile;
 }) {
@@ -79,15 +82,19 @@ export function EditorSettingsPane({
         <SettingRow setting="editor.wrap" label="Wrap lines">
           <Switch label="Wrap lines" checked={settings.wrap} onChange={(v) => set("wrap", v)} />
         </SettingRow>
-        <SettingRow setting="editor.autocomplete" label="Autocomplete">
-          <Switch label="Autocomplete" checked={settings.autocomplete} onChange={(v) => set("autocomplete", v)} />
-        </SettingRow>
+        {!without.includes("autocomplete") && (
+          <SettingRow setting="editor.autocomplete" label="Autocomplete">
+            <Switch label="Autocomplete" checked={settings.autocomplete} onChange={(v) => set("autocomplete", v)} />
+          </SettingRow>
+        )}
         <SettingRow setting="editor.brackets" label="Close brackets">
           <Switch label="Close brackets" checked={settings.brackets} onChange={(v) => set("brackets", v)} />
         </SettingRow>
-        <SettingRow setting="editor.lint" label="Lint" hint={lintNote}>
-          <Switch label="Lint" checked={settings.lint} onChange={(v) => set("lint", v)} />
-        </SettingRow>
+        {!without.includes("lint") && (
+          <SettingRow setting="editor.lint" label="Lint" hint={lintNote}>
+            <Switch label="Lint" checked={settings.lint} onChange={(v) => set("lint", v)} />
+          </SettingRow>
+        )}
       </SettingsSection>
       <SettingsSection title="Tabs">
         <SettingRow
