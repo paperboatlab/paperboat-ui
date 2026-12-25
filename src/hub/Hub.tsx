@@ -169,10 +169,10 @@ export function HubSettings({
       <section className="settings-section">
         <h3>History</h3>
         {row(
-          "Keep versions",
-          "Every save is a version; restoring one keeps the current one too",
+          "Keep in Trash",
+          "Then it is deleted for good; the versions of your files are all kept",
           <Segmented
-            label="Keep versions"
+            label="Keep in Trash"
             value={values.keep}
             onChange={(v) => onSet("keep", v)}
             options={[

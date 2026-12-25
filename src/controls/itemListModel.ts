@@ -27,6 +27,12 @@ export const itemIds = (items: readonly ItemNode[]): string[] =>
 
 export type ItemPress = "one" | "toggle" | "range" | "add";
 
+/** What a click asks for: Ctrl (⌘) adds or takes away one, Shift takes a run, both add a run. */
+export const pressOf = (e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): ItemPress => {
+  const mod = e.ctrlKey || e.metaKey;
+  return e.shiftKey ? (mod ? "add" : "range") : mod ? "toggle" : "one";
+};
+
 /** The ids chosen after a press on `id`, and the id the next Shift press runs from. `shown`: the ids on screen that can
  *  be chosen, in order; `all`: every one (itemIds), the order the result is in. "toggle" adds or takes away one,
  *  "range" takes every shown one from the anchor to `id` ("add": beside what is chosen). `single`: one at most. */

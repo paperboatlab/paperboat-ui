@@ -1,0 +1,72 @@
+/*
+ * The small card for a thing with a picture, and the head of a group of them (PictureCard.tsx): flat on the panel, the
+ * row tinted under the pointer and while the main view shows it. Its keys show under the pointer or with the focus in
+ * it, as a Board card's do, in the place of its time; a pin that is on stays in view.
+ */
+.pb-picture-card { position: relative; }
+.pb-picture-card-face {
+  all: unset; box-sizing: border-box; display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px;
+  align-items: center; width: calc(100% - 16px); margin: 0 8px; padding: 6px; border-radius: var(--radius-md); cursor: pointer;
+}
+/* `all: unset` takes the browser's own drag of a draggable element away too */
+.pb-picture-card-face[draggable="true"] { -webkit-user-drag: element; user-select: none; }
+.pb-picture-card-face:hover { background: var(--row-hover); }
+.pb-picture-card-face.on { background: color-mix(in srgb, var(--accent) var(--tint), transparent); }
+.pb-picture-card-face:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+.pb-picture-card-art {
+  width: 54px; height: 38px; border-radius: var(--radius-sm); background: var(--surface-screen); overflow: hidden;
+  display: grid; place-items: center;
+}
+.pb-picture-card-art.paper { background: var(--surface-raised); border: 1px solid var(--line); }
+.pb-picture-card-art.word { font: var(--size-label) var(--font-mono); color: var(--text-on-screen-muted); }
+.pb-picture-card-art.paper.word { color: var(--text-muted); }
+.pb-picture-card-art > img { max-width: 100%; max-height: 100%; }
+.pb-picture-card-art > svg { display: block; width: 100%; height: 100%; }
+
+.pb-picture-card-text { min-width: 0; }
+.pb-picture-card-name { display: flex; align-items: baseline; gap: 8px; }
+.pb-picture-card-name > b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-picture-card-name > :is(time, .spinner) { flex: none; margin-right: calc(var(--pb-card-keys, 0) * 24px); }
+.pb-picture-card-name > .spinner { align-self: center; }
+.pb-picture-card :is(small, time) { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+/* one line: what is told of it is cut, what becomes of it (its class says which) is not */
+.pb-picture-card-sub { display: flex; }
+.pb-picture-card-sub > small { flex: none; max-width: 100%; white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.pb-picture-card-sub > small:not([class]) { flex: 0 1 auto; min-width: 0; }
+.pb-picture-card-sub.wrap { display: block; }
+.pb-picture-card-sub.wrap > small { white-space: normal; }
+.pb-picture-card-sub > .stopped { color: var(--text); }
+.pb-picture-card-sub > .failed { color: var(--danger-text); }
+
+/* its keys, over the end of the first line, and its tick, on the picture's corner */
+.pb-picture-card-keys { position: absolute; top: 5px; right: 14px; display: flex; align-items: center; min-height: 24px; }
+.pb-picture-card.pinned .pb-picture-card-pin { color: var(--accent-text); border-color: transparent; }
+span.pb-picture-card-pin { display: grid; place-items: center; width: 24px; height: 24px; }
+.pb-picture-card-tick { position: absolute; top: 9px; left: 17px; line-height: 0; }
+.pb-picture-card-tick > input { width: 13px; height: 13px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+/* with a pointer to wait for (a touch screen has none, and shows them all, the time before them) */
+@media (hover: hover) {
+  .pb-picture-card :is(.pb-picture-card-keys > *, .pb-picture-card-tick, time, .spinner) { transition: opacity var(--motion); }
+  .pb-picture-card :is(.pb-picture-card-keys > *, .pb-picture-card-tick) { opacity: 0; }
+  .pb-picture-card:is(:hover, :has(:focus-visible), :not(.timed):focus-within) .pb-picture-card-keys > *,
+  .pb-picture-card:is(:hover, :has(:focus-visible), .ticked) .pb-picture-card-tick,
+  .pb-picture-card.pinned .pb-picture-card-pin { opacity: 1; }
+  .pb-picture-card:is(:hover, :has(:focus-visible)) .pb-picture-card-name > :is(time, .spinner) { opacity: 0; }
+  .pb-picture-card-name > :is(time, .spinner) { margin-right: 0; }
+  /* pinned, at rest: the pin alone at the end, the time beside it */
+  .pb-picture-card.pinned .pb-picture-card-name > :is(time, .spinner) { margin-right: 24px; }
+  .pb-picture-card.pinned.timed:not(:hover, :has(:focus-visible)) .remove { width: 0; padding: 0; border: 0; overflow: hidden; }
+  .pb-picture-group.folds > .remove { opacity: 0; transition: opacity var(--motion); }
+  .pb-picture-group.folds:is(:hover, :has(:focus-visible)) > .remove { opacity: 1; }
+}
+
+.pb-picture-group {
+  display: flex; align-items: center; gap: 6px; padding: 12px 16px 4px; font: var(--size-3xs) var(--font-mono);
+  color: var(--text-muted); white-space: nowrap;
+}
+.pb-picture-group b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.pb-picture-group > span { margin-left: auto; }
+.pb-picture-group-fold { all: unset; display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-left: -6px; cursor: pointer; }
+.pb-picture-group-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }

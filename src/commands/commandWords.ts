@@ -1,9 +1,11 @@
 // What people search a command by: its other words and one sentence that says what it does. The kit writes them once
-// here for the commands it makes in every app. An app adds words to one, or says its sentence in its own way, with an
-// entry of the same id: two entries of one id are one row.
+// here for the commands it makes in every app. An app has a table of its own by the commands' ids: other words for one,
+// or its sentence said in the app's way.
 
-/** A command's words under its id; on its own, what an app adds to a command something else made. */
-export type CommandWords = { id: string; alias?: readonly string[]; description?: string };
+/** What people search a row by: its other words, and one sentence that says what it does. */
+export type RowWords = { alias?: readonly string[]; description?: string };
+/** A row with its words. */
+type WithWords = RowWords & { id: string };
 
 const words = (description: string, ...alias: string[]) => ({ description, alias });
 
@@ -94,7 +96,7 @@ const KIT_WORDS: Readonly<Record<string, { description: string; alias: string[] 
 
 /** `entry` with the kit's words when its id is a kit command's: its own other words first (the first 8 count), its own
  *  sentence when it has one. */
-export function withKitWords<T extends CommandWords>(entry: T): T {
+export function withKitWords<T extends WithWords>(entry: T): T {
   // hasOwn: a row's id may be any string, "constructor" too
   if (!Object.hasOwn(KIT_WORDS, entry.id)) return entry;
   const kit = KIT_WORDS[entry.id];
@@ -106,21 +108,28 @@ export function withKitWords<T extends CommandWords>(entry: T): T {
 }
 
 /**
- * One row for each id. A row is the first entry of its id that runs; a later entry of that id adds its other words
- * before the row's own and says its sentence in place of the row's. An app adds words to a command it didn't make, or
- * replaces its sentence, with `{ id, alias, description }`; one for an id that nothing runs is left out.
+ * One row for each id, with the app's `words` for it: its other words go before the row's own, its sentence in place of
+ * the row's. A submenu's entries get theirs as well. Of two rows of one id the first runs, found by the words of both.
  */
-export function oneRowPerId<E extends CommandWords>(entries: readonly E[]): Extract<E, { run: () => void }>[] {
-  const rows = new Map<string, Extract<E, { run: () => void }>>();
-  const more = new Map<string, CommandWords[]>();
-  for (const e of entries)
-    if ("run" in e && !rows.has(e.id)) rows.set(e.id, e as Extract<E, { run: () => void }>);
-    else more.set(e.id, [...(more.get(e.id) ?? []), e]);
-  return [...rows.values()].map((row) => {
-    const added = more.get(row.id);
-    if (!added) return row;
-    const alias = [...new Set([...added, row].flatMap((e) => e.alias ?? []))];
-    const description = added.reduce((said, e) => e.description ?? said, row.description);
-    return { ...row, alias, description };
+export function oneRowPerId<R extends WithWords>(
+  rows: readonly R[],
+  words: Readonly<Record<string, RowWords>> = {},
+): R[] {
+  const same = new Map<string, R[]>();
+  for (const r of rows) same.set(r.id, [...(same.get(r.id) ?? []), r]);
+  return [...same.values()].map(([row, ...others]) => {
+    const own = Object.hasOwn(words, row.id) ? [words[row.id]] : [];
+    const said = own.length || others.length ? { ...row, ...joined([...own, row, ...others]) } : row;
+    if (!("sub" in said && Array.isArray(said.sub))) return said;
+    const sub = said.sub.map((e) =>
+      typeof e === "object" && "id" in e && Object.hasOwn(words, e.id) ? { ...e, ...joined([words[e.id], e]) } : e,
+    );
+    return { ...said, sub };
   });
 }
+
+/** Several sets of words as one: all other words, each once, and the first sentence there is. */
+const joined = (all: readonly RowWords[]): RowWords => ({
+  alias: [...new Set(all.flatMap((w) => w.alias ?? []))],
+  description: all.find((w) => w.description !== undefined)?.description,
+});

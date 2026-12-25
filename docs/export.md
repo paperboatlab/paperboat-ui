@@ -160,7 +160,7 @@ The standard keymap only: Settings › Editor › Keys' Vim and Helix keymaps ar
 - `when` (optional): when it can run, in plain words ("a .jl script is open", "a debug run waits"). Without it: always.
 - `description` (optional): what it does, in one sentence of at most 80 letters.
 - `alias` (optional): the other words the search finds it by, 4 to 8. The kit's commands have theirs; an app adds to
-  them, or says the sentence its own way, with an entry `{ id, alias, description }` through `oneRowPerId`.
+  them, or says the sentence its own way, in its table of words by id (`oneRowPerId(commands, words)`).
 - `on` (optional): what has to be picked for it (`block`, `face`, `file.mo`).
 - `first` (optional): the id of the command that must run before it can.
 - Commands Ctrl K leaves out (`quiet`) and those made from data (one per example) are not listed.
