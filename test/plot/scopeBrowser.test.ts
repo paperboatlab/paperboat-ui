@@ -159,9 +159,11 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     );
     assert.equal(downloads[0].text!.split("\n").length > 400, true, "every sample");
 
-    // Ctrl Shift C: the picture to the clipboard, the cursors left as they were
+    // Ctrl Shift C: the picture to the clipboard, the cursors left as they were. The PNG is made when the browser finds
+    // the time, so the wait is for the write itself, which also fails here with its own reason
     await press("c", MOD | SHIFT);
-    assert.ok(await chrome.until("window.pictures === 1"), "the picture copied");
+    await ev("window.copying");
+    assert.equal(await ev("window.pictures"), 1, "the picture copied");
     assert.equal(await has(".scope-readout"), false);
 
     // the modes: fft (peaks in Hz, the x axis in Hz), xy (the first channel is x), and back to time

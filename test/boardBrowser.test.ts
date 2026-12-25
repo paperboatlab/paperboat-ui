@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
+import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 
 // The kit's Board in Chromium (demo/board.tsx; julix#224 stage 1, the round 5 mockup julix-figure-board-5c99):
 // - off by default: a Board as Simplicial has it shows no ×, takes no drop and keeps its cards out of the tab order;
@@ -334,38 +334,56 @@ test("motion on the kit's tokens: glides, the fade, the switch's cross-fade at 9
     d: "0.3s, 0.15s",
     f: "cubic-bezier(0.65, 0, 0.25, 1), cubic-bezier(0.65, 0, 0.25, 1)",
   });
-  // a removed card fades: the frames after its × show it between 1 and 0, then it is gone; the card after it glides
-  // up into its place (a transform that comes back to none)
-  const frames = await ev<{ fade: number[]; glide: string[] }>(`new Promise((done) => {
-    const c = ${card("figures", "c")}, fade = [], glide = [];
-    c.querySelector(".remove").click();
-    const t0 = performance.now();
-    const frame = () => {
-      const now = document.querySelector('#figures .board-cell[data-card="c"]');
-      if (now) fade.push(+getComputedStyle(now).opacity);
-      const next = document.querySelector('#figures .board-cell[data-card="θ(t)"]');
-      if (next) glide.push(getComputedStyle(next).transform);
-      if (performance.now() - t0 < 700) requestAnimationFrame(frame); else done({ fade, glide });
+  // Each motion is held halfway on its own timeline and read there: how far it has come by some moment is the computer's
+  // business, and a busy one draws a whole fade between two frames.
+  // A removed card fades, then it is gone and the card after it glides into its place (a transform that comes back to
+  // none)
+  const removed = await ev<{ fade: number; glide: string; settled: string }>(`(async () => {
+    const c = ${card("figures", "c")}, next = ${card("figures", "θ(t)")};
+    const halfway = (el, property) => {
+      const a = el.getAnimations().find((a) => a.transitionProperty === property);
+      a?.pause();
+      if (a) a.currentTime = a.effect.getTiming().duration / 2;
+      return a;
     };
-    requestAnimationFrame(frame);
-  })`);
-  assert.ok(
-    frames.fade.some((o) => o > 0 && o < 1),
-    `it faded (${frames.fade.slice(0, 8)})`,
-  );
-  assert.ok(
-    frames.glide.some((t) => t !== "none"),
-    "the next card glided",
-  );
-  assert.equal(frames.glide.at(-1), "none", "and settled");
+    // seen as soon as it is gone, before a frame of the glide that starts then
+    const gone = new Promise((done) => new MutationObserver((_, seen) => {
+      if (c.isConnected) return;
+      seen.disconnect();
+      const a = halfway(next, "transform"), glide = getComputedStyle(next).transform;
+      a?.finish();
+      done({ glide, settled: getComputedStyle(next).transform });
+    }).observe(c.parentElement, { childList: true }));
+    c.querySelector(".remove").click();
+    await null; // React draws a click's change in a microtask
+    halfway(c, "opacity");
+    const fade = +getComputedStyle(c).opacity;
+    return { fade, ...(await gone) };
+  })()`);
+  assert.ok(removed.fade > 0 && removed.fade < 1, `it faded (${removed.fade})`);
+  assert.notEqual(removed.glide, "none", "the next card glided");
+  assert.equal(removed.settled, "none", "and settled");
   // the switch: the leaving view fades to 98.5%, the Board in; only opacity and transform, on --glide
   const layer = (w: string) => `document.querySelector("#switch .board-layer-${w}")`;
   assert.equal(await ev<string>(`getComputedStyle(${layer("work")}).transitionProperty`), "opacity, transform");
   assert.equal(await ev<string>(`getComputedStyle(${layer("work")}).transitionDuration`), "0.3s, 0.3s");
-  await ev("window.board.switch.set(true)");
-  await sleep(120);
-  const mid = await ev<number>(`+getComputedStyle(${layer("work")}).opacity`);
-  assert.ok(mid > 0 && mid < 1, `mid-way (${mid})`);
+  const mid = await ev<{ work: number; board: number }>(`new Promise((done) => {
+    const work = ${layer("work")}, board = ${layer("board")};
+    new MutationObserver((_, seen) => {
+      seen.disconnect();
+      const all = [...work.getAnimations(), ...board.getAnimations()];
+      for (const a of all) {
+        a.pause();
+        a.currentTime = a.effect.getTiming().duration / 2;
+      }
+      const out = { work: +getComputedStyle(work).opacity, board: +getComputedStyle(board).opacity };
+      for (const a of all) a.finish();
+      done(out);
+    }).observe(work.parentElement, { attributeFilter: ["data-board"] });
+    window.board.switch.set(true);
+  })`);
+  assert.ok(mid.work > 0 && mid.work < 1, `mid-way, the view going (${mid.work})`);
+  assert.ok(mid.board > 0 && mid.board < 1, `and the Board coming (${mid.board})`);
   await page.settle();
   assert.deepEqual(
     await ev<string[]>(

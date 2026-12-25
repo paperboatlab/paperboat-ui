@@ -48,6 +48,7 @@ const shown = () => document.querySelector(".splash-mark")?.getAttribute("src");
 beforeEach(() => {
   frames = [];
   hidden = false;
+  mock.restoreAll();
   mock.timers.reset();
   mock.timers.enable({ apis: ["setTimeout"] });
 });
@@ -56,7 +57,10 @@ beforeEach(() => {
  *  in one that isn't; `over`: how often it handed over. */
 async function splash() {
   let over = 0;
+  // the splash reads the test's clock too: it counts its 350 ms from its own birth, which on a busy computer is so long
+  // after the test took the time that it saw itself as never shown, and handed over at once
   let now = performance.now();
+  mock.method(performance, "now", () => now);
   const root = createRoot(document.getElementById("r")!);
   const show = (ready: boolean) =>
     act(async () => root.render(h(Splash, { app: "simplicial", say: "Connecting", ready, onReady: () => over++ })));
