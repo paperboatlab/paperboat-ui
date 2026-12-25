@@ -75,10 +75,14 @@ export function anchorProblems(a: unknown, where: string): string[] {
 export function describe(a: Anchor): string {
   const k = ANCHOR_KEYS.find((x) => x in a)!;
   const v = a[k];
+  // a canvas's block is anchored by an attribute, and is a block to a person
+  const block = k === "attr" ? /^data-block=(.*)$/.exec(String(v))?.[1] : undefined;
   let s =
-    k === "lines"
-      ? `lines ${Array.isArray(v) ? (v[0] === v[1] ? v[0] : `${v[0]}–${v[1]}`) : v}`
-      : `${k} ${JSON.stringify(v)}`;
+    block !== undefined
+      ? `block ${JSON.stringify(block)}`
+      : k === "lines"
+        ? `lines ${Array.isArray(v) ? (v[0] === v[1] ? v[0] : `${v[0]}–${v[1]}`) : v}`
+        : `${k} ${JSON.stringify(v)}`;
   if (a.nth) s += ` #${a.nth}`;
   if (a.in) s += ` in ${describe(a.in)}`;
   return s;
@@ -255,13 +259,14 @@ export function resolveInPage(q: Anchor[] | { anchors: Anchor[]; scroll: boolean
   return anchors.map((a) => one(a).found);
 }
 
-/** A part of the page worth pointing at: the simplest anchor that names it alone, its box and its element's tag. */
-export type Suggestion = { anchor: Anchor; rect: Rect; tag: string };
-export type Candidate = { anchors: Anchor[]; rect: Rect; tag: string };
+/** A part of the page worth pointing at: the simplest anchor that names it alone, its box and its element's tag. `name`
+ *  is what it is called where its anchor doesn't say that (a canvas's block, anchored by its id). */
+export type Suggestion = { anchor: Anchor; rect: Rect; tag: string; name?: string };
+export type Candidate = { anchors: Anchor[]; rect: Rect; tag: string; name?: string };
 
 /**
- * Runs in the page. The elements worth pointing at (help ids, labelled controls and panels, buttons, tabs, rows),
- * each with the anchors that could name it, simplest first. `suggestions` keeps, for each, the first anchor that
+ * Runs in the page. The elements worth pointing at (help ids, labelled controls and panels, buttons, tabs, rows,
+ * a canvas's blocks), each with the anchors that could name it, simplest first. `suggestions` keeps, for each, the first anchor that
  * resolves to it alone: agents and the editor pick anchors from that list.
  */
 export function candidatesInPage(): Candidate[] {
@@ -281,6 +286,9 @@ export function candidatesInPage(): Candidate[] {
     const anchors: Anchor[] = [];
     const help = e.getAttribute("data-help");
     if (help) anchors.push({ help });
+    // a block before its label, which says its value: a mark must stay when that changes
+    const block = e.getAttribute("data-block");
+    if (block) anchors.push({ attr: `data-block=${block}` });
     for (const l of [norm(e.getAttribute("aria-label")), norm(e.getAttribute("title"))])
       if (l && l.length <= 80) anchors.push({ label: l });
     const text = norm((e as HTMLElement).innerText);
@@ -290,7 +298,9 @@ export function candidatesInPage(): Candidate[] {
     for (let p = e.parentElement; p; p = p.parentElement) if (p.getAttribute("aria-label")) scope = p;
     const sl = scope && norm(scope.getAttribute("aria-label"));
     if (sl) for (const a of [...anchors]) if (!a.help) anchors.push({ ...a, in: { label: sl } });
-    if (anchors.length) out.push({ anchors, rect: [r.x, r.y, r.width, r.height], tag: e.tagName.toLowerCase() });
+    const name = block ? norm(e.getAttribute("aria-label")) : "";
+    if (anchors.length)
+      out.push({ anchors, rect: [r.x, r.y, r.width, r.height], tag: e.tagName.toLowerCase(), ...(name && { name }) });
   }
   return out;
 }
@@ -310,7 +320,8 @@ export function suggestions(cands: Candidate[], found: Found[]): Suggestion[] {
     const key = j >= 0 ? anchorKey(c.anchors[j]) : "";
     if (j < 0 || seen.has(key)) continue;
     seen.add(key);
-    out.push({ anchor: c.anchors[j], rect: c.rect.map((v) => Math.round(v * 10) / 10) as Rect, tag: c.tag });
+    const rect = c.rect.map((v) => Math.round(v * 10) / 10) as Rect;
+    out.push({ anchor: c.anchors[j], rect, tag: c.tag, ...(c.name && { name: c.name }) });
   }
   return out;
 }

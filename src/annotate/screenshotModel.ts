@@ -3,7 +3,7 @@
 // `shots run` retakes the same screenshot headless (design hub: "Annotating inside the apps").
 import type { Command } from "../commands/commands.ts";
 import { withKitWords } from "../commands/commandWords.ts";
-import type { Anchor } from "./anchor.ts";
+import type { Suggestion } from "./anchor.ts";
 import { SHOTS_DIR } from "./shotRule.js";
 import { parseScene, sceneToml, type App, type Mark, type Open, type Scene, type Step, type Theme } from "./scene.ts";
 
@@ -165,6 +165,6 @@ export function shotScene({
 export const shotSceneToml = (s: Scene) =>
   `# Saved by Screenshot and annotate. Shots reads it as it is.\n${sceneToml(s)}`;
 
-/** An anchor's short name for the part under the pointer: the help id, the label, else the text. */
-export const partName = (a: Anchor): string =>
-  a.help ?? a.label ?? a.text ?? a.attr ?? a.css ?? (a.lines !== undefined ? `lines ${a.lines}` : "");
+/** A short name for the part under the pointer: its own, else its anchor's help id, label or text. */
+export const partName = ({ name, anchor: a }: Pick<Suggestion, "anchor" | "name">): string =>
+  name ?? a.help ?? a.label ?? a.text ?? a.attr ?? a.css ?? (a.lines !== undefined ? `lines ${a.lines}` : "");
