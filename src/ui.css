@@ -1431,6 +1431,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .transfer-cli code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: inherit; }
 .dialog.transfer .dialog-actions { align-items: center; }
 .transfer-say { margin-right: auto; font-size: var(--size-2xs); color: var(--text-muted); }
+.transfer-say .spinner { margin-right: 6px; vertical-align: middle; }
 
 /* ── dynamic cursor indicator (CursorIndicator.tsx): a compact 20 px floating chip beside the caret ── */
 .pb-cursor-indicator {
