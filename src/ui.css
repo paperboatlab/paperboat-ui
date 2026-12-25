@@ -436,10 +436,12 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   justify-self: start; align-self: start; justify-content: start; height: 24px; border: 1.5px solid var(--line);
   border-radius: var(--radius-round); padding: 0 10px; font: var(--size-2xs) var(--font-mono); display: inline-grid;
   grid-auto-flow: column; gap: 6px; align-items: center; background: var(--surface-raised); color: var(--text);
-  white-space: nowrap;
+  white-space: nowrap; min-width: 0; max-width: 100%;  /* it never leaves its box: its words end with … */
 }
-.pill .pill-room { display: inline-grid; }
-.pill .pill-room > * { grid-area: 1 / 1; }
+/* a table's column takes the whole pill: one that can shrink is the first the table squeezes */
+:where(td, th) .pill { min-width: max-content; }
+.pill .pill-room { display: inline-grid; min-width: 0; }
+.pill .pill-room > * { grid-area: 1 / 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pill .pill-room > [aria-hidden] { visibility: hidden; }
 .pill.live {
   border-color: transparent;
