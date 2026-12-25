@@ -1,8 +1,9 @@
 // The page meshSceneBrowser.test.ts drives: a SceneView whose meshes are files, looked at straight from the front (one
 // unit is 67 px, the middle of the view at 400, 250). window.show(entities, props) changes what it draws; window.brought,
-// window.told and window.picks are what the app was asked, told and given; window.colour(x, y) is a pixel of the frame;
-// window.gpu counts what went to the graphics card.
+// window.told and window.picks are what the app was asked, told and given; window.colour(x, y) is a pixel of the frame,
+// null before a new view has drawn its first; window.gpu counts what went to the graphics card.
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
 import "../../src/ui.css";
@@ -18,7 +19,7 @@ declare global {
     brought: string[];
     told: SceneMesh[][];
     picks: (string | null)[];
-    colour: (x: number, y: number) => [number, number, number];
+    colour: (x: number, y: number) => [number, number, number] | null;
     gpu: { bytes: number; made: number; freed: number };
     turn: (id: string, times: number) => Promise<number>;
     errors: string[];
@@ -57,7 +58,8 @@ window.colour = (x, y) => {
   const c = document.querySelector<HTMLCanvasElement>(".scene canvas")!;
   const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
   g.drawImage(c, -x * devicePixelRatio, -y * devicePixelRatio);
-  return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3) as [number, number, number];
+  const [red, green, blue, alpha] = g.getImageData(0, 0, 1, 1).data;
+  return alpha ? [red!, green!, blue!] : null;
 };
 
 const frame = () => new Promise((done) => requestAnimationFrame(done));
@@ -66,8 +68,8 @@ function Page() {
   const [{ entities, runs, ...props }, set] = useState<Props & { entities: Record<string, Entity> }>({ entities: {} });
   const [meshes, setMeshes] = useState(store);
   window.show = (list, more = {}) =>
-    set({ entities: Object.fromEntries(list.map((e) => [e.id, { ...e, shape: "mesh" }])), ...more });
-  window.another = () => setMeshes(store());
+    flushSync(() => set({ entities: Object.fromEntries(list.map((e) => [e.id, { ...e, shape: "mesh" }])), ...more }));
+  window.another = () => flushSync(() => setMeshes(store()));
   // one entity moved each frame, as a run does: how long a frame took on average, its drawing waited for
   window.turn = async (id, times) => {
     const from = performance.now();
