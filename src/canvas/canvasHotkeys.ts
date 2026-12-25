@@ -1,6 +1,6 @@
 // Unified canvas hotkeys across diagram and visual block editors.
-// Ignores events when the user is typing in form inputs, text areas, or custom key listeners, and leaves Esc to a
-// side panel lying over the main view (Panel.tsx folds it).
+// Ignores events when the user is typing in form inputs, text areas, or custom key listeners, or is in the files (Delete
+// there is a file's, not the picked block's), and leaves Esc to a side panel lying over the main view (Panel.tsx folds it).
 
 import { useEffect, useRef } from "react";
 import { commandKey, keyOf, ownKeys, typing } from "../commands/commands.ts";
@@ -36,7 +36,7 @@ export function useCanvasHotkeys(handlers: CanvasHotkeyHandlers, enabled: boolea
 
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (typing(t) || ownKeys(t) || dialogOpen()) return;
+      if (typing(t) || ownKeys(t) || t?.closest?.(".files-tree") || dialogOpen()) return;
 
       const ctrl = commandKey(e);
       const alt = e.altKey;
