@@ -14,6 +14,8 @@ export type LookupWire = {
   sourceHandle?: string | null;
   targetHandle?: string | null;
   step?: boolean;
+  /** Its ports have no direction (routeWires): an end may use either square of its port. */
+  undirected?: boolean;
 };
 
 export type LookupRouteOptions = {
@@ -61,8 +63,9 @@ export function routeFromNodeLookup(
   }));
   const inputs: RouteInput[] = [];
   for (const w of wires) {
-    const s = end(nodeLookup, w.source, w.sourceHandle, "source", acausal, unmeasured);
-    const t = end(nodeLookup, w.target, w.targetHandle, "target", acausal, unmeasured);
+    const either = acausal || !!w.undirected;
+    const s = end(nodeLookup, w.source, w.sourceHandle, "source", either, unmeasured);
+    const t = end(nodeLookup, w.target, w.targetHandle, "target", either, unmeasured);
     if (!s || !t) continue;
     // whole pixels: a port measured a hair off another (zoom) would put a jog in a straight wire
     inputs.push({
@@ -78,6 +81,7 @@ export function routeFromNodeLookup(
       sourcePosition: s.side,
       targetPosition: t.side,
       ...(w.step !== undefined && { step: w.step }),
+      ...(w.undirected && { undirected: true }),
     });
   }
   return routeWires(inputs, obstacles);

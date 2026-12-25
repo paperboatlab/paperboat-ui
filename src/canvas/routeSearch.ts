@@ -109,6 +109,8 @@ export type PlacedSegment = {
   targetKey: string;
   isFirst: boolean;
   isLast: boolean;
+  /** Of a wire without a direction that shares a port: it is one line with any other that shares one with it. */
+  undirected: boolean;
   axis: "h" | "v";
   pos: number;
   min: number;
@@ -124,11 +126,12 @@ export function segmentOf(
   targetKey: string,
   isFirst: boolean,
   isLast: boolean,
+  undirected = false,
 ): PlacedSegment {
   const axis: "h" | "v" = a[1] === b[1] ? "h" : "v";
   const k = axis === "h" ? 0 : 1;
   const [min, max] = [Math.min(a[k], b[k]), Math.max(a[k], b[k])];
-  return { wireId, sourceKey, targetKey, isFirst, isLast, axis, pos: a[1 - k], min, max };
+  return { wireId, sourceKey, targetKey, isFirst, isLast, undirected, axis, pos: a[1 - k], min, max };
 }
 
 export function segmentsOf(
@@ -136,12 +139,13 @@ export function segmentsOf(
   wireId: string,
   sourceKey: string,
   targetKey: string,
+  undirected = false,
 ): PlacedSegment[] {
   const out: PlacedSegment[] = [];
   for (let i = 0; i + 1 < points.length; i++) {
     const [a, b] = [points[i], points[i + 1]];
     if (a[0] === b[0] && a[1] === b[1]) continue;
-    out.push(segmentOf(a, b, wireId, sourceKey, targetKey, i === 0, i === points.length - 2));
+    out.push(segmentOf(a, b, wireId, sourceKey, targetKey, i === 0, i === points.length - 2, undirected));
   }
   return out;
 }
@@ -156,6 +160,10 @@ export function segmentsCollinearOverlap(a: PlacedSegment, b: PlacedSegment): bo
   // Wires from one port carry one signal: where they run together they are one line (a trunk that branches).
   if (a.sourceKey === b.sourceKey) return false;
   if (a.targetKey === b.targetKey && a.isLast && b.isLast) return false;
+  // Wires without a direction that share a port are one line, whichever end of each stands at it.
+  if (a.undirected && b.undirected) {
+    if (a.sourceKey === b.targetKey || a.targetKey === b.sourceKey || a.targetKey === b.targetKey) return false;
+  }
   return true;
 }
 
@@ -219,7 +227,9 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
     if (r.over < 0) {
       const [sKey, tKey] = keys.get(r.wire)!;
       const still = r.a[0] === r.b[0] && r.a[1] === r.b[1];
-      r.over = still ? 0 : placed.overlaps(segmentOf(r.a, r.b, r.wire.id, sKey, tKey, false, r.isLast));
+      r.over = still
+        ? 0
+        : placed.overlaps(segmentOf(r.a, r.b, r.wire.id, sKey, tKey, false, r.isLast, r.wire.undirected));
     }
     return r.over;
   };
@@ -245,7 +255,7 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
 
     place(w: RouteInput, points: readonly Point[]) {
       const [sKey, tKey] = keys.get(w)!;
-      placed.add(segmentsOf(points, w.id, sKey, tKey));
+      placed.add(segmentsOf(points, w.id, sKey, tKey, w.undirected));
     },
 
     /**
