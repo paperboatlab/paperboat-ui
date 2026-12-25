@@ -198,14 +198,23 @@ const row = (id: string, label: string, installed: boolean, more: Partial<ListRo
   installed,
   ...more,
 });
+// ?stopped: this computer has no CMake, which the package builds its blocks with
+const STOPPED = q.has("stopped")
+  ? { why: "toolkit control is built on this computer, and CMake isn't here: sudo dnf install cmake" }
+  : {};
 const LIST: ListRow[] = [
   row("app:julix", "Julix", true, { description: "Julia workbench: scripts, a console, variables and figures" }),
   row("example:julix/01-numerics", "01 Numerics", true, { app: "julix", description: "A damped pendulum." }),
-  row("package:control", "control", false, { package: "control", description: "Filters, observers and tuning." }),
+  row("package:control", "control", false, {
+    package: "control",
+    description: "Filters, observers and tuning.",
+    ...STOPPED,
+  }),
   row("block:control/kalman", "Kalman filter", false, {
     package: "control",
     description: "The best estimate of a state from noisy measurements.",
     alias: ["state estimator", "sensor fusion"],
+    ...STOPPED,
   }),
   row("block:control/anti_windup", "Anti-windup", false, {
     package: "control",
