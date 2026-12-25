@@ -88,6 +88,20 @@ test("wires of one port part at dots in their ink, whichever end names the port;
   const signal = await stroke("in.y|g1.u");
   assert.equal(signal.width, "1.2px");
   assert.notEqual(shared.color, signal.color, "a physical wire in its class's ink");
+  // a wire to a port that is gone stays dashed red over its own ink
+  const gone = await page.ev<{ color: string; dash: string; danger: string }>(`(() => {
+    const path = document.querySelector('.react-flow__edge[data-id="l.p|r.n"] .react-flow__edge-path');
+    const probe = document.createElement("i");
+    path.closest(".react-flow").append(probe);
+    probe.style.color = "var(--danger)";
+    path.classList.add("wire-missing");
+    const out = { color: getComputedStyle(path).stroke, dash: getComputedStyle(path).strokeDasharray, danger: getComputedStyle(probe).color };
+    path.classList.remove("wire-missing");
+    probe.remove();
+    return out;
+  })()`);
+  assert.equal(gone.color, gone.danger);
+  assert.notEqual(gone.dash, "none");
   const all = await dots();
   assert.ok(
     all.some((d) => d.fill === signal.color),
