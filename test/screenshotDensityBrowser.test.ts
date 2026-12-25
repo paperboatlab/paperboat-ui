@@ -66,11 +66,17 @@ for (const density of [1, 1.5, 2])
         document.body.append(c); })()`);
 
       // Screenshot and annotate…, A region, dragged on the frozen window
+      const height = await ev<number>("innerHeight");
       await press("header button", "Screenshot and annotate");
       await until("the capture dialog", `!!document.querySelector(".shot-ask")`);
       await press(".shot-ask button", "A region");
       await press(".shot-ask button", "Capture");
       await until("the picker", `!!document.querySelector(".shot-picker")`);
+      // the browser's "Sharing this tab" bar takes some of the page's height; what opens next must not move under a click
+      assert.equal(await ev("innerHeight"), height, "the sharing bar is gone when the picker opens");
+      // where the picture is first laid out
+      await ev(`new MutationObserver((_, o) => { const r = document.querySelector(".shot-image")?.getBoundingClientRect();
+        if (r) { window.first = [r.x, r.y, r.width]; o.disconnect(); } }).observe(document.body, { childList: true, subtree: true })`);
       const [x, y, w, h] = REGION;
       await mouse("mousePressed", x, y);
       await mouse("mouseMoved", x + 40, y + 40);
@@ -86,6 +92,7 @@ for (const density of [1, 1.5, 2])
       const [ix, iy, iw] = await ev<number[]>(
         `(() => { const r = document.querySelector(".shot-image").getBoundingClientRect(); return [r.x, r.y, r.width]; })()`,
       );
+      assert.deepEqual([ix, iy, iw], await ev("window.first"), "the picture is where it was first laid out");
       await chrome.click(ix + (iw * (450 - x)) / w, iy + (iw * (300 - y)) / w);
       await until("the number", `!!document.querySelector(".shot-image .mark-number")`);
       const at = (await ev<string>(`[...document.querySelectorAll(".shot-mark code")].at(-1).textContent`))

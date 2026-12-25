@@ -81,7 +81,8 @@ export function notThisTab(track: SharedTrack | undefined, ours: string | null):
 export type FrameSource = {
   /** The window now, `size` CSS pixels big, as a PNG data URL in the screen's own pixels: the marked image has as many. */
   frame: (size: [number, number]) => Promise<string>;
-  stop: () => void;
+  /** Ends the capture; done once the page is its own size again. */
+  stop: () => void | Promise<void>;
 };
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -94,6 +95,8 @@ export async function tabSource({ pointer = false }: { pointer?: boolean } = {})
   // in a browser tab the prompt offers other tabs, windows and the screen too (paperboat-ui#274)
   const tab = !inPaperboatWindow();
   const ours = tab ? nameThisTab() : null;
+  const own = () => `${innerWidth}x${innerHeight}`;
+  const before = own();
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({
       // the page at its own device pixels (a tab's capture is scaled down to a small default otherwise)
@@ -162,9 +165,11 @@ export async function tabSource({ pointer = false }: { pointer?: boolean } = {})
       c.getContext("2d")?.drawImage(video, 0, 0, c.width, c.height);
       return c.toDataURL("image/png");
     },
-    stop: () => {
+    stop: async () => {
       for (const t of stream.getTracks()) t.stop();
       video.srcObject = null;
+      // the browser's bar goes a moment later: what opens next would grow and move under the pointer
+      for (let i = 0; i < 20 && own() !== before; i++) await wait(50);
     },
   };
 }
