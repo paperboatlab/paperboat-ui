@@ -151,15 +151,21 @@ export function CompactBlock({
   }, [selected]);
   useDismiss(root, () => setOpen(false), { enabled: open });
 
+  const placedPorts = placePorts(def, sides);
   // the value the plate draws itself (`view.shows`): the caption has only what the plate left out
   const held = def.params.find((p) => p.id === def.view?.shows);
-  const face = held && plateValue(held, params[held.id]);
+  const face =
+    held &&
+    plateValue(
+      held,
+      params[held.id],
+      SIDES.filter((side) => placedPorts[side].length),
+    );
   const value = face ? (face.short ? face.text : "") : captionValue(def.view?.value, params);
   const matrix = captionMatrix(def.view?.value, params);
   const peekId = useId();
   const glyphName = def.view?.glyph ? captionValue(def.view.glyph, params) : "const";
   const icon = iconValid(def.view?.icon) ? def.view?.icon : undefined; // else the plain plate
-  const placedPorts = placePorts(def, sides);
   // Inside the 1px border: 54 tall and 62 wide at least, longer as a side's ports need.
   const most = (a: Side, b: Side) => Math.max(placedPorts[a].length, placedPorts[b].length);
   const least = icon ? plateSize(icon) : { w: 64, h: 56 }; // an icon's own size, else the plain plate's

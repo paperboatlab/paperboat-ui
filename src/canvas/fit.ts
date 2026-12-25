@@ -3,16 +3,17 @@
 // 0.6 of the size, in the sans face (Schibsted Grotesk) by its shape.
 
 type Face = "mono" | "sans";
-const letter = (c: string) =>
-  /[\s'!il|,;j.:()[\]{}1ft"I]/.test(c)
-    ? 0.3
-    : /[“”r*/\\_-]/.test(c)
-      ? 0.46
-      : /[wWmM%@NOQ…]/.test(c)
-        ? 0.86
-        : /[A-Z#&+<=>~−×]/.test(c)
-          ? 0.67
-          : 0.58;
+/** The sans face's letters by width, measured in a browser; every other letter and digit is 0.57. */
+const SANS: [string, number][] = [
+  ["iljI| .,:;!'·", 0.28],
+  ['ftr1()[]{}"', 0.36],
+  ["*/\\“”_-", 0.47],
+  ["ABCDEFJKLPRSTUVXYZ&#+<=>~^−×", 0.68],
+  ["GHNOQ…", 0.77],
+  ["w", 0.82],
+  ["WMm%@", 0.95],
+];
+const letter = (c: string) => SANS.find(([letters]) => letters.includes(c))?.[1] ?? 0.57;
 
 /** How wide `text` is at `size`, both in px. */
 export const textWidth = (text: string, size: number, font: Face = "mono") =>

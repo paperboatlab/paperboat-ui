@@ -279,7 +279,7 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
       ...def,
       ...(picked && { inputs: picked.inputs, outputs: picked.outputs }),
       ...(form.params && { params: [...def.params, ...form.params] }),
-      ...(form.view && { view: form.view }),
+      ...(form.view && { view: { ...def.view, ...form.view } }),
     };
   const param = (id: string) => params[id] ?? def.params.find((p) => p.id === id)?.default;
   if (def.outputs_from) {

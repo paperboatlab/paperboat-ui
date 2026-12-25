@@ -83,7 +83,7 @@
 .plate-prog { display: none; }  /* the rebrand: a running block shows its outline and the spinner, never a progress bar */
 .plate-cap { display: flex; gap: 5px; max-width: 176px; white-space: nowrap; font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
 .plate-cap > :first-child { flex: none; }
-.plate-val { min-width: 24px; font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
+.plate-val { min-width: 0; font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
 .plate-val-text { display: block; overflow: hidden; text-overflow: ellipsis; }  /* a long value: a card's width at most, the name with it */
 /* a matrix caption is its shape ([4×4]); its values float under it on hover, or with the plate focused: up to 8×8 */
 .plate-val:has(.plate-peek) { position: relative; cursor: default; }

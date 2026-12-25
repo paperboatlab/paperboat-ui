@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { plateValue, shortNumber } from "../../src/canvas/plateValue.ts";
-import { inForm } from "../../src/canvas/ports.ts";
+import { inForm, type Side } from "../../src/canvas/ports.ts";
 import type { BlockDef, ParamDef, ParamValue } from "../../src/canvas/types.ts";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
@@ -60,6 +60,19 @@ test("a text is quoted, in up to three lines; a boolean is a switch and a word",
   assert.deepEqual(drawn("boolean", undefined, false), ["○", "off"]);
 });
 
+test("a drawing moves away from a side with a port before it gets smaller", () => {
+  const row = param("matrix", "1 2 3 4 5");
+  const x = (...sides: Side[]) => {
+    const v = plateValue(row, undefined, sides);
+    return [v.kind, v.x];
+  };
+  assert.deepEqual(x(), ["matrix", 32]);
+  assert.deepEqual(x("right"), ["matrix", 29]);
+  assert.deepEqual(x("left"), ["matrix", 35]);
+  assert.deepEqual(x("left", "right"), ["shape", 32], "no room between two ports");
+  assert.equal(plateValue(param("number", 5), undefined, ["right"]).x, 32, "a short value stays in the middle");
+});
+
 test("a form brings its own settings and look; a block without forms stays the same object", () => {
   const y = [{ id: "y", type: "signal" }];
   const def: BlockDef = {
@@ -85,15 +98,27 @@ test("a form brings its own settings and look; a block without forms stays the s
   assert.equal(inForm(plain, {}), plain);
 });
 
-type Seen = { id: string; out: string[]; dot: number; caption: string; name: string; words: string };
+type Seen = {
+  id: string;
+  out: string[];
+  dot: number;
+  edge: number;
+  line: number;
+  caption: string;
+  name: string;
+  words: string;
+};
 const LOOK = `[...document.querySelectorAll(".compact-block")].map((b) => {
   const box = (e) => e.getBoundingClientRect(), plate = b.querySelector(".plate"), p = box(plate);
   const art = [...plate.querySelectorAll(".icon-art :is(text, polyline, rect)")];
   const dot = box(b.querySelector(".react-flow__handle"));
+  const words = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
   return {
     id: b.closest(".react-flow__node").dataset.id,
     out: art.filter((t) => box(t).left < p.left || box(t).right > p.right || box(t).top < p.top || box(t).bottom > p.bottom).map((t) => t.textContent || t.tagName),
     dot: Math.round((dot.left - Math.max(...art.map((t) => box(t).right))) * 10) / 10,
+    edge: Math.round((Math.min(...art.map((t) => box(t).left)) - p.left) * 10) / 10,
+    line: Math.round((box(b.querySelector(".plate-val") ?? b.querySelector(".plate-cap > :first-child")).width - words(b.querySelector(".plate-val-text") ?? b.querySelector(".plate-cap > :first-child"))) * 10) / 10,
     caption: b.querySelector(".plate-val")?.title ?? "",
     name: plate.getAttribute("aria-label"),
     words: art.map((t) => t.textContent).filter(Boolean).join(" "),
@@ -114,11 +139,13 @@ test("in a browser every value stays in its plate, clear of the port, and its se
     assert.equal(seen.length, 18);
     for (const s of seen) {
       assert.deepEqual(s.out, [], `${s.id}: drawn outside its plate`);
-      assert.ok(s.dot >= -1, `${s.id}: ${-s.dot} px under its port`);
+      assert.ok(s.dot >= 4, `${s.id}: ${s.dot} px from its port's dot`);
+      assert.ok(s.edge >= 3, `${s.id}: ${s.edge} px from the plate's other side`);
     }
     const of = (id: string) => seen.find((s) => s.id === id)!;
     assert.equal(of("five").caption, "", "the plate says it, the caption doesn't again");
     assert.equal(of("long").caption, "−12345.6789");
+    assert.ok(of("on").line < 1, `the line under "on" is ${of("on").line} px longer than the word`);
     assert.equal(of("sentence").name, "Constant pendulum angular velocity, filtered at 50 Hz", "read out whole");
     assert.equal(of("2x2 real").words, "0 1 −9.8 0");
 

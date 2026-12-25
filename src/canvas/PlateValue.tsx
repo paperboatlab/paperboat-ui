@@ -2,11 +2,10 @@
 // brackets, a text in quotes, a switch.
 import { BlockIcon } from "./BlockIcon.tsx";
 import { CELL } from "./icon.ts";
-import type { PlateValue as Shown } from "./plateValue.ts";
+import { SHAPE, type PlateValue as Shown } from "./plateValue.ts";
 import type { IconDef } from "./types.ts";
 
 const INK = "var(--ink, var(--text))";
-const [X, Y] = [CELL.w / 2, CELL.h / 2];
 
 const toggle = (on: boolean): IconDef => ({
   g: [
@@ -15,13 +14,13 @@ const toggle = (on: boolean): IconDef => ({
   ],
 });
 
-function Brackets({ x, w, h }: { x: number; w: number; h: number }) {
+function Brackets({ x, y, w, h }: { x: number; y: number; w: number; h: number }) {
   const side = (at: number, in_: number) =>
-    `${at + in_},${Y - h / 2} ${at},${Y - h / 2} ${at},${Y + h / 2} ${at + in_},${Y + h / 2}`;
+    `${at + in_},${y - h / 2} ${at},${y - h / 2} ${at},${y + h / 2} ${at + in_},${y + h / 2}`;
   return (
     <g fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points={side(x, 3)} />
-      <polyline points={side(x + w, -3)} />
+      <polyline points={side(x - w / 2, 3)} />
+      <polyline points={side(x + w / 2, -3)} />
     </g>
   );
 }
@@ -30,6 +29,7 @@ const mono = { fill: INK, stroke: "none", dominantBaseline: "central", fontFamil
 
 export function PlateValue({ value }: { value: Shown }) {
   if (value.kind === "switch") return <BlockIcon icon={toggle(value.on)} />;
+  const { x, y } = value;
   return (
     <svg className="icon-art" width={CELL.w} height={CELL.h} viewBox={`0 0 ${CELL.w} ${CELL.h}`} aria-hidden="true">
       {value.kind === "text" ? (
@@ -37,8 +37,8 @@ export function PlateValue({ value }: { value: Shown }) {
           <text
             key={i}
             {...mono}
-            x={X}
-            y={Y + (i - (value.lines.length - 1) / 2) * (value.size + 2)}
+            x={x}
+            y={y + (i - (value.lines.length - 1) / 2) * (value.size + 2)}
             textAnchor="middle"
             fontFamily={`var(--font-${value.font})`}
             fontSize={value.size}
@@ -48,21 +48,21 @@ export function PlateValue({ value }: { value: Shown }) {
         ))
       ) : value.kind === "shape" ? (
         <>
-          <Brackets x={X - 23} w={46} h={26} />
-          <text {...mono} x={X} y={Y} textAnchor="middle" fontSize={value.shape.length > 5 ? 11 : 12.5}>
+          <Brackets x={x} y={y} {...SHAPE} />
+          <text {...mono} x={x} y={y} textAnchor="middle" fontSize={value.shape.length > 5 ? 11 : 12.5}>
             {value.shape}
           </text>
         </>
       ) : (
         <>
-          <Brackets x={X - value.w / 2} w={value.w} h={value.h} />
+          <Brackets x={x} y={y} w={value.w} h={value.h} />
           {value.cells.map((row, i) =>
             row.map((cell, j) => (
               <text
                 key={`${i},${j}`}
                 {...mono}
-                x={X - value.w / 2 + 4 + value.columns[j]}
-                y={Y + (i - (value.cells.length - 1) / 2) * (value.size + 1.5)}
+                x={x - value.w / 2 + 4 + value.columns[j]}
+                y={y + (i - (value.cells.length - 1) / 2) * (value.size + 1.5)}
                 textAnchor="end"
                 fontSize={value.size}
               >

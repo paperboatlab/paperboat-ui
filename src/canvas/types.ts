@@ -299,7 +299,7 @@ export type Form = {
   outputs: PortDef[];
   /** Settings of this form alone, after the block's own. */
   params?: ParamDef[];
-  /** The look of this form, in place of the block's. */
+  /** The look of this form: its keys over the block's. */
   view?: BlockDef["view"];
 };
 
