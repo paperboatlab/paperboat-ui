@@ -28,6 +28,8 @@ export type RouteInput = {
   sourcePosition?: Side;
   targetPosition?: Side;
   step?: boolean;
+  /** Its ports have no input and no output: the wires at one port run as one line, whichever end stands there. */
+  undirected?: boolean;
 };
 
 export type Obstacle = {
@@ -67,6 +69,34 @@ function byPort(wires: readonly RouteInput[], end: "source" | "target"): Map<str
     groups.set(key, list);
   }
   return groups;
+}
+
+const portKeys = (w: RouteInput) =>
+  [`${w.source}:${w.sourceHandle ?? ""}`, `${w.target}:${w.targetHandle ?? ""}`] as const;
+
+/**
+ * The wires as the router takes them: of those without a direction, one that shares a port with another is turned so that
+ * it starts at the port with more of them, where the trunk and its dot are then made as at an output; `undirected` stays
+ * set only on these. `turned`: those whose route is to be read the other way round.
+ */
+function fromHubs(wires: readonly RouteInput[]): { wires: RouteInput[]; turned: Set<string> } {
+  const at = new Map<string, number>();
+  for (const w of wires) if (w.undirected) for (const k of portKeys(w)) at.set(k, (at.get(k) ?? 0) + 1);
+  const turned = new Set<string>();
+  const out = wires.map((w) => {
+    if (!w.undirected) return w;
+    const [from, to] = portKeys(w).map((k) => at.get(k)!);
+    if (from === 1 && to === 1) return { ...w, undirected: false };
+    if (to <= from) return w;
+    turned.add(w.id);
+    const { source, sourceHandle, sx, sy, sourcePosition, target, targetHandle, tx, ty, targetPosition } = w;
+    return {
+      ...w,
+      ...{ source: target, sourceHandle: targetHandle, sx: tx, sy: ty, sourcePosition: targetPosition ?? "left" },
+      ...{ target: source, targetHandle: sourceHandle, tx: sx, ty: sy, targetPosition: sourcePosition ?? "right" },
+    };
+  });
+  return { wires: out, turned };
 }
 
 /** Spacing between the horizontal tracks used by back-wires. */
@@ -143,6 +173,7 @@ const STUB = 16;
 const CLEARANCE = 12;
 const LANE_PITCH = 12;
 const horizontal = (side: Side) => side === "left" || side === "right";
+const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
 function blockingObstacles(
   points: readonly Point[],
@@ -338,19 +369,28 @@ export function middleOf(points: readonly Point[]): Point {
  *    and nested so shorter loops sit closer to blocks without overlapping; out of a port with
  *    forward wires they drop down its trunk.
  */
-export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
+export function routeWires(given: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
   const results = new Map<string, WireRoute>();
-  if (wires.length === 0) return results;
+  if (given.length === 0) return results;
+  const { wires, turned } = fromHubs(given);
 
+  // a wire with no direction that shares a port is no loop: it goes the short way
   const isBack = (w: RouteInput) =>
-    (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx < w.sx + 8;
+    !w.undirected &&
+    (w.sourcePosition ?? "right") === "right" &&
+    (w.targetPosition ?? "left") === "left" &&
+    w.tx < w.sx + 8;
 
   const backWires = wires.filter(isBack);
   const forwardWires = wires.filter((w) => !isBack(w));
 
   // --- Forward wires (signal and step): obstacle-aware, parallel-lane separated ---
   const baseChannelByWire = new Map<string, number>();
-  for (const list of byPort(forwardWires, "target").values()) {
+  // (wires without a direction that share a port run into it as one line, not beside each other)
+  for (const list of byPort(
+    forwardWires.filter((w) => !w.undirected),
+    "target",
+  ).values()) {
     list.sort((a, b) => a.sy - b.sy || byText(a.id, b.id));
     const count = list.length;
     list.forEach((w, lane) => {
@@ -369,28 +409,45 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
   // and branch off it, as in a block diagram. The channel sits halfway to the nearest reader, moved aside
   // when that runs through a block or along another wire; chosen when the first of them is routed.
   // A port's loops (back wires) drop down that channel too.
+  // Wires without a direction that start at one port have a trunk on any of its sides, for those that face it.
   const treeOf = new Map<string, RouteInput[]>();
-  for (const list of byPort(wires, "source").values()) {
+  /** Does `w` leave its port towards a port that faces back, far enough for a channel between them? */
+  const facing = (w: RouteInput) => {
+    const side = w.sourcePosition ?? "right";
+    const [dx, dy] = DIR[side];
+    return (w.targetPosition ?? "left") === OPPOSITE[side] && (w.tx - w.sx) * dx + (w.ty - w.sy) * dy >= 2 * STUB;
+  };
+  for (const all of byPort(wires, "source").values()) {
+    const list = all.filter((w) => !w.undirected);
     const forward = list.filter((w) => !isBack(w));
-    const wide = (w: RouteInput) =>
-      (w.sourcePosition ?? "right") === "right" && (w.targetPosition ?? "left") === "left" && w.tx - w.sx >= 2 * STUB;
+    const wide = (w: RouteInput) => (w.sourcePosition ?? "right") === "right" && facing(w);
     if (list.length > 1 && forward.length && forward.every(wide)) for (const w of list) treeOf.set(w.id, forward);
+    const net = all.filter((w) => w.undirected && facing(w));
+    for (const side of new Set(net.map((w) => w.sourcePosition ?? "right"))) {
+      const tree = net.filter((w) => (w.sourcePosition ?? "right") === side);
+      if (tree.length > 1) for (const w of tree) treeOf.set(w.id, tree);
+    }
   }
   const treeChannel = new Map<readonly RouteInput[], number>();
+  /** Where the trunk of `list` turns: an x for a side port, a y for a top or bottom one. */
   const channelFor = (list: readonly RouteInput[]): number => {
     const known = treeChannel.get(list);
     if (known !== undefined) return known;
-    const sx = list[0].sx;
-    const lo = sx + STUB;
-    const hi = Math.min(...list.map((w) => w.tx)) - STUB;
-    const center = Math.max(lo, Math.min(hi, Math.round(Math.min(...list.map((w) => (w.sx + w.tx) / 2)))));
+    const side = list[0].sourcePosition ?? "right";
+    const k = horizontal(side) ? 0 : 1;
+    const ahead = DIR[side][k]; // everything below is measured from the port outwards
+    const s = [list[0].sx, list[0].sy][k] * ahead;
+    const ends = list.map((w) => [w.tx, w.ty][k] * ahead);
+    const lo = s + STUB;
+    const hi = Math.min(...ends) - STUB;
+    const center = Math.max(lo, Math.min(hi, Math.round(Math.min(...ends.map((t) => (s + t) / 2)))));
     let best = center;
     let bestCost: number[] | null = null;
     for (const delta of [0, -12, 12, -24, 24, -36, 36, -48, 48]) {
       const ch = Math.max(lo, Math.min(hi, center + delta));
       const cost = [0, 0, 0];
       for (const w of list) {
-        const met = search.meets(w, orthoPoints([w.sx, w.sy], "right", [w.tx, w.ty], "left", ch));
+        const met = search.meets(w, orthoPoints([w.sx, w.sy], side, [w.tx, w.ty], OPPOSITE[side], ch * ahead));
         cost[0] += met.through;
         cost[1] += met.close;
         cost[2] += met.over;
@@ -400,8 +457,8 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
         bestCost = cost;
       }
     }
-    treeChannel.set(list, best);
-    return best;
+    treeChannel.set(list, best * ahead);
+    return best * ahead;
   };
 
   const orderedForward = [...forwardWires].sort(
@@ -630,6 +687,13 @@ export function routeWires(wires: readonly RouteInput[], obstacles: readonly Obs
     }
   }
 
+  // a turned wire is drawn from its own source again
+  for (const id of turned) {
+    const r = results.get(id);
+    if (!r) continue;
+    const points = [...r.points].reverse();
+    results.set(id, { ...r, points, path: roundedPolyline(points, 8) });
+  }
   return results;
 }
 
