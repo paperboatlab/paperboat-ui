@@ -18,9 +18,14 @@ const COMPACT_HOME = 20;
 const COMPACT_IDLE_ALPHA = 0.28;
 const THIRD = 1 / 3;
 
+/** Where Home puts the camera back: its place, and what it looks at. */
+type Home = { position: THREE.Vector3; target: THREE.Vector3 };
+
 export type ViewCubeOptions = {
   /** Compact 3D plot mode: smaller & semi-transparent at rest, expanding & brightening on hover. */
   compact?: boolean;
+  /** Where Home leads, for a cube that takes another's place; absent, where the camera is now. */
+  home?: Home;
 };
 
 /**
@@ -50,7 +55,7 @@ export function viewCube(
   const idleAlpha = compact ? COMPACT_IDLE_ALPHA : 1;
 
   const getCam = () => (typeof getCamera === "function" ? getCamera() : getCamera);
-  const home = { position: getCam().position.clone(), target: controls.target.clone() };
+  const home: Home = options?.home ?? { position: getCam().position.clone(), target: controls.target.clone() };
 
   // The cube is a wireframe: faint faces for picking, ink edges, and the x/y/z axes on the
   // negative vertex. It turns with the scene camera, so the face shown is the view you are on.
@@ -287,6 +292,8 @@ export function viewCube(
   homeKey.addEventListener("click", () => goTo(home.position, home.target));
 
   return {
+    compact,
+    home,
     /** Draw the cube over the scene just rendered, `width` x `height` px. */
     draw(width: number, height: number) {
       step();
