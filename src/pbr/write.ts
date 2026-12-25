@@ -175,8 +175,9 @@ export class PbrWriter {
       return Object.assign(entry, w.info.extra);
     });
     const { format: _f, version: _v, state: _s, part: _p, ...rest } = this.#manifest;
-    // a file with edit marks is container 1.1 (container.md 2.8)
-    const version = rest.edit === undefined ? CONTAINER_VERSION : "1.1";
+    // a file with edit marks, or that says who chose to keep it, is container 1.1 (container.md 2.8, 2.2)
+    const saved = (rest.origin as TomlTable | undefined)?.saved;
+    const version = rest.edit === undefined && saved === undefined ? CONTAINER_VERSION : "1.1";
     const m: TomlTable = { format: "paperboat", kind: rest.kind, version, ...rest, state };
     if (part.length) m.part = part;
     return writeManifest(m, this.#layout);

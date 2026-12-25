@@ -42,7 +42,7 @@ export const CONTAINER_LAYOUT: ManifestLayout = {
     "edit",
   ],
   sub: {
-    origin: { keys: ["app", "app_version", "engine_version", "paperboat_version"] },
+    origin: { keys: ["app", "app_version", "engine_version", "paperboat_version", "saved"] },
     environment: { keys: ["os", "os_version", "arch", "cpu", "cores"], integers: ["cores"] },
     source: { keys: ["path", "role", "sha256", "bytes", "copied"], integers: ["bytes"] },
     component: { keys: ["kind", "name", "version", "sha256"] },
