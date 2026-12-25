@@ -161,6 +161,29 @@ test("Tab shows the highlighted row's heading alone; Tab or Backspace brings the
   assert.equal((await seen()).scope, "");
 });
 
+test("a heading never stands last: it shows once the row under it does", options, async () => {
+  await open("?all", 1440, 900);
+  // every place the list can be scrolled to: a heading in view has half of its first row in view
+  const { wrong, held } = await page.ev<{ wrong: string[]; held: number }>(`(async () => {
+    const list = document.querySelector(".search-list"), wrong = [];
+    let held = 0;
+    for (let at = 0; at <= list.scrollHeight - list.clientHeight; at += 4) {
+      list.scrollTop = at;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const end = list.getBoundingClientRect().bottom;
+      for (const h of list.querySelectorAll(".search-group")) {
+        const row = h.parentElement.querySelector('[role="option"]').getBoundingClientRect();
+        const last = row.top + row.height / 2 > end && h.getBoundingClientRect().top < end;
+        if (last && getComputedStyle(h).visibility === "visible") wrong.push(at + " " + h.textContent);
+        if (last && getComputedStyle(h).visibility === "hidden") held++;
+      }
+    }
+    return { wrong, held };
+  })()`);
+  assert.deepEqual(wrong, []);
+  assert.ok(held > 0, "the list was cut after a heading somewhere");
+});
+
 test("a row that can't run stays, says why, and has the missing step under it", options, async () => {
   await open();
   await type("save results");
