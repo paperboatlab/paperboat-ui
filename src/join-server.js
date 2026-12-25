@@ -225,6 +225,9 @@ function page() {
     const state = a.data.state;
     if (state === "used" || state === "off" || state === "full") return ended({ ...looked, ...a.data });
     if (a.status === 400 && a.data.error === "name") return refuse("That name can't be used. Try another.", true);
+    // the server couldn't write who joined, so nothing of it is kept
+    if (a.data.error === "unwritten")
+      return refuse("This hub can't keep your sign-in right now. Tell the person who shares it.");
     refuse(a.status === 429 ? "Too many tries. Wait a moment, then try again." : "Couldn't join. Try again.");
   });
   input.addEventListener("input", () => {
