@@ -1,7 +1,8 @@
 // A plate turned or flipped while wired, in Chromium (turnedPorts.page.tsx): its port squares go where rotateIcon puts
 // them, at iconPortPoint, and its wires end on them, in their middle, at all four rotations with and without a mirror, whether
 // the class draws its port as a square or as a diamond, and each is painted as what it is. The plate keeps
-// its size when it turns (a square one), so React Flow sees no resize and only CompactBlock can say its ports moved.
+// its size when it turns (a square one), so React Flow sees no resize and only CompactBlock can say its ports moved. A
+// diamond as drawn has its middle on the plate's edge, on each side.
 // Skipped where no Chromium is installed (CHROME names one).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -42,6 +43,21 @@ const painted = (png: string, half: number) => `(async () => {
       return ink.every((c, i) => Math.abs(c - px[i]) < 60);
     }));
   return { side, corner };
+})()`;
+/** The middle of all that is painted in the port's ink, in px from the corner of a PNG four times as large. */
+const inkMiddle = (png: string) => `(async () => {
+  const b = await createImageBitmap(await (await fetch("data:image/png;base64,${png}")).blob());
+  const g = new OffscreenCanvas(b.width, b.height).getContext("2d");
+  g.drawImage(b, 0, 0);
+  const ink = getComputedStyle(document.querySelector(".react-flow__handle")).borderTopColor.match(/\\d+/g).map(Number);
+  const { data } = g.getImageData(0, 0, b.width, b.height);
+  const xs = [], ys = [];
+  for (let i = 0; i < data.length; i += 4)
+    if (ink.every((c, k) => Math.abs(c - data[i + k]) < 60)) {
+      xs.push((i / 4) % b.width);
+      ys.push(Math.floor(i / 4 / b.width));
+    }
+  return [xs, ys].map((all) => (Math.min(...all) + Math.max(...all) + 1) / 2 / 4);
 })()`;
 const OUT = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] } as const;
 
@@ -105,6 +121,20 @@ test("a wired plate turned or flipped: its port squares go round with it and its
             `${what}: ${id} isn't painted as a ${handle} (ink on its slanted sides: ${side}, in its corners: ${corner})`,
           );
         }
+        if (handle === "diamond")
+          for (const [id, [h]] of Object.entries(seen.ports)) {
+            // a wider look than the port's own box: a diamond that stands beside its edge is still seen whole
+            const clip = { x: h.x - 16, y: h.y - 16, width: 32, height: 32, scale: 4 };
+            const { data } = await chrome.send("Page.captureScreenshot", { format: "png", clip });
+            const [x, y] = await ev<[number, number]>(inkMiddle(data));
+            const [ox, oy] = OUT[h.side];
+            const plate = { x: h.x - h.onPlate.x, y: h.y - h.onPlate.y };
+            // how far out of the plate the drawn middle stands, from the edge on the port's side
+            const out = ox
+              ? (clip.x + x - plate.x - (ox > 0 ? h.onPlate.w : 0)) * ox
+              : (clip.y + y - plate.y - (oy > 0 ? h.onPlate.h : 0)) * oy;
+            assert.ok(Math.abs(out) <= 1, `${what}: ${id}'s diamond stands ${out.toFixed(1)} px out of its edge`);
+          }
         for (const [id, w] of Object.entries(seen.wires)) {
           const [s, t] = id.split("|");
           for (const [end, at, next] of [
