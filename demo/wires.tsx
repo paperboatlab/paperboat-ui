@@ -38,7 +38,7 @@ const CONNECTORS: Connectors = {
   In: { kind: "input", handle: "circle", size: 8, weight: 1.2 },
   Out: { kind: "output", handle: "circle", size: 8, weight: 1.2 },
 };
-type Port = [id: string, cls: keyof typeof CONNECTORS, side: "left" | "right" | "top" | "bottom"];
+type Port = [id: string, cls: keyof typeof CONNECTORS, side: "left" | "right" | "top" | "bottom", when?: string];
 const icon = (ports: Port[]): IconDef => ({
   g: [
     {
@@ -49,7 +49,7 @@ const icon = (ports: Port[]): IconDef => ({
       ],
     },
   ],
-  ports: ports.map(([id, cls, side]) => ({ id, class: cls, side, at: 50 })),
+  ports: ports.map(([id, cls, side, when]) => ({ id, class: cls, side, at: 50, if: when })),
 });
 const PARTS: Record<string, Port[]> = {
   source: [["y", "Out", "right"]],
@@ -57,11 +57,16 @@ const PARTS: Record<string, Port[]> = {
     ["u", "In", "left"],
     ["y", "Out", "right"],
   ],
+  // each also has a heat port its params leave hidden
   resistor: [
     ["p", "Pin", "left"],
     ["n", "Pin", "right"],
+    ["heat", "Pin", "bottom", "useHeat"],
   ],
-  ground: [["p", "Pin", "top"]],
+  ground: [
+    ["p", "Pin", "top"],
+    ["heat", "Pin", "bottom", "useHeat"],
+  ],
 };
 
 function Plate({ id, data, selected }: NodeProps<Node<{ part: string }>>) {

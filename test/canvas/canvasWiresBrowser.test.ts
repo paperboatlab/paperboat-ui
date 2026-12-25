@@ -229,3 +229,31 @@ test("a locked canvas takes no wire, no branch, no move and no remove key", opti
   assert.deepEqual(await wires(), before);
   assert.equal(await count(".wire-remove, .wire-bend"), 0);
 });
+
+// Every part of the demo but its source and gains has a heat port under it that its params leave hidden. React Flow's
+// style.css, which the demo imports after the kit's, would give it the pointer back.
+for (const [mode, query] of [
+  ["strict", ""],
+  ["loose", "?mode=loose"],
+])
+  test(`${mode}: a hidden port takes no wire, from two clicks or from a drag`, options, async () => {
+    await open(query);
+    const before = await wires();
+    const [r, c, ground, free] = [
+      await port("r", "heat"),
+      await port("c", "heat"),
+      await port("gnd", "heat"),
+      await port("c", "n"),
+    ];
+    // far enough from the ground's own port that a drop on the hidden one isn't taken for that one
+    const shown = await port("gnd", "p");
+    assert.ok(Math.hypot(shown[0] - ground[0], shown[1] - ground[1]) > 40);
+    await page.click(...r);
+    await page.click(...c);
+    await page.settle();
+    assert.deepEqual(await wires(), before, "two clicks");
+    await drag(free, ground);
+    assert.deepEqual(await wires(), before, "a drag that ends on it");
+    await drag(ground, free);
+    assert.deepEqual(await wires(), before, "a drag that starts on it");
+  });
