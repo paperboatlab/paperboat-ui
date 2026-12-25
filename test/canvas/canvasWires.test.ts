@@ -425,6 +425,46 @@ test("a line moved aside lands on no other name's, also not on one that moves af
   twoWires(routes, ["n1-n0", "n2-n0"], [[540, 330]], 16 + 5);
 });
 
+test("two names get a line each, also where one of them can only have it with a ring", () => {
+  type Side = "left" | "top" | "bottom";
+  const ports = { left: [-4, 26], top: [46, -4], bottom: [46, 56] };
+  const part = (x: number, y: number, side: Side) => ({
+    at: [x, y] as [number, number],
+    ...both("p", ports[side][0], ports[side][1], side),
+  });
+  const one = (to: string, name: string) => ({ ...between("n0", to), sourceName: name });
+  const other = (from: string, name: string) => ({ ...between(from, "n0"), targetName: name });
+  for (const { parts, wires, port } of [
+    {
+      parts: {
+        n0: part(472, 0, "left"),
+        n1: part(32, 32, "top"),
+        n2: part(456, 300, "bottom"),
+        n3: part(0, 300, "bottom"),
+      },
+      wires: [one("n1", "R[1]"), other("n2", "R[2]"), one("n3", "R[1]")],
+      port: [472, 30] as [number, number],
+    },
+    {
+      parts: {
+        n0: part(472, 16, "left"),
+        n1: part(252, 0, "left"),
+        n2: part(660, 150, "bottom"),
+        n3: part(456, 182, "bottom"),
+        n4: part(220, 316, "top"),
+      },
+      wires: [other("n1", "R[1]"), other("n2", "R[2]"), one("n3", "R[1]"), other("n4", "R[2]")],
+      port: [472, 46] as [number, number],
+    },
+  ]) {
+    const routes = routeCanvasWires(lookup(parts), wires);
+    const element = (w: { sourceName?: string; targetName?: string }) => w.sourceName ?? w.targetName;
+    for (const a of wires)
+      for (const b of wires)
+        if (element(a) === "R[1]" && element(b) === "R[2]") twoWires(routes, [a.id, b.id], [port], 16 + 5);
+  }
+});
+
 test("a line moved aside closes no ring with its own element's lines", () => {
   const down = both("p", 46, 56, "bottom");
   const circuit = lookup({

@@ -368,6 +368,9 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
      * where it is, and the others go round it.
      */
     function lay(k: 0 | 1, stretches: readonly Stretch[], cluster: readonly Stretch[]): boolean {
+      /** May a move close a ring with its node's own lines, and was one refused for that? */
+      let mayRing = false;
+      let refused = false;
       /** The wires of these pieces with each moved to its line: null if one of them can't go there. */
       const shift = (moves: readonly (readonly [Stretch, number])[]): [number, Wire][] | null => {
         const runs = new Map<number, Map<number, number>>();
@@ -388,8 +391,9 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
             };
             const points = moved(wire.points, k, (i) => lines.get(i), column);
             if (!points || points.length < 2 || !leaves(wire.points, points)) return null;
-            // nor onto its own node's lines, which would close a ring
-            return node.length && onto(points, wire.points, node) ? null : points;
+            if (mayRing || !node.length || !onto(points, wire.points, node)) return points;
+            refused = true;
+            return null;
           };
           // sooner off the port where the usual step doesn't do
           const points = stepped(stub) ?? stepped(stub / 2);
@@ -446,49 +450,55 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
         const middle = Math.floor((rows.length - 1) / 2);
         const above = still.length ? rows.filter((s) => still.every((t) => order(s, t) < 0)).length : middle;
         const base = still.length ? still[0].at : rows[middle].at;
-        const tried = rows.map(() => new Map<number, ReturnType<typeof free>>());
         // how many the best try placed: the next one has no track, and stays
         let most = 0;
-        // all tracks together, moved to the side that has room for them
-        for (let n = 0; n <= 2 * (rows.length + 10); n++) {
-          const start = base + TRACK * ((n % 2 ? -(n + 1) / 2 : n / 2) - above);
-          const end = start + TRACK * (rows.length + still.length + 4);
-          const tracks: number[] = [];
-          let at = start;
-          let on: Stretch[] = [];
-          for (const [i, s] of rows.entries()) {
-            // the track of the one before it if they don't meet there; else the next line that is free
-            while (at < end) {
-              let next = at + TRACK;
-              if (!on.some((t) => meet(s, t, reach))) {
-                let found = tried[i].get(at);
-                if (found === undefined) tried[i].set(at, (found = free(s, at)));
-                if (typeof found !== "number") break;
-                // a full step off a line that one of them has
-                if (!on.length) next = found;
+        // a track that closes no ring comes first; where there is none, a ring within one name is the smaller flaw: two
+        // names on one line is the fault itself
+        refused = false;
+        for (mayRing = false; ; mayRing = true) {
+          const tried = rows.map(() => new Map<number, ReturnType<typeof free>>());
+          // all tracks together, moved to the side that has room for them
+          for (let n = 0; n <= 2 * (rows.length + 10); n++) {
+            const start = base + TRACK * ((n % 2 ? -(n + 1) / 2 : n / 2) - above);
+            const end = start + TRACK * (rows.length + still.length + 4);
+            const tracks: number[] = [];
+            let at = start;
+            let on: Stretch[] = [];
+            for (const [i, s] of rows.entries()) {
+              // the track of the one before it if they don't meet there; else the next line that is free
+              while (at < end) {
+                let next = at + TRACK;
+                if (!on.some((t) => meet(s, t, reach))) {
+                  let found = tried[i].get(at);
+                  if (found === undefined) tried[i].set(at, (found = free(s, at)));
+                  if (typeof found !== "number") break;
+                  // a full step off a line that one of them has
+                  if (!on.length) next = found;
+                }
+                at = next;
+                on = [];
               }
-              at = next;
-              on = [];
+              if (at >= end) break;
+              tracks.push(at);
+              on.push(s);
             }
-            if (at >= end) break;
-            tracks.push(at);
-            on.push(s);
+            if (tracks.length === rows.length) {
+              if (rows.every((s, i) => s.at === tracks[i])) return false;
+              // the moves as tried, unless two of them are of one wire
+              const moves: [number, Wire][] = [];
+              for (let i = 0; i < rows.length; i++)
+                for (const move of tried[i].get(tracks[i]) as [number, Wire][]) moves.push(move);
+              const next =
+                new Set(moves.map(([w]) => w)).size === moves.length
+                  ? moves
+                  : shift(rows.flatMap((s, i) => (s.at === tracks[i] ? [] : [[s, tracks[i]] as const])));
+              if (!next) continue;
+              for (const [w, wire] of next) group[w] = wire;
+              return true;
+            }
+            most = Math.max(most, tracks.length);
           }
-          if (tracks.length === rows.length) {
-            if (rows.every((s, i) => s.at === tracks[i])) return false;
-            // the moves as tried, unless two of them are of one wire
-            const moves: [number, Wire][] = [];
-            for (let i = 0; i < rows.length; i++)
-              for (const move of tried[i].get(tracks[i]) as [number, Wire][]) moves.push(move);
-            const next =
-              new Set(moves.map(([w]) => w)).size === moves.length
-                ? moves
-                : shift(rows.flatMap((s, i) => (s.at === tracks[i] ? [] : [[s, tracks[i]] as const])));
-            if (!next) continue;
-            for (const [w, wire] of next) group[w] = wire;
-            return true;
-          }
-          most = Math.max(most, tracks.length);
+          if (mayRing || !refused) break;
         }
         stays.add(rows[most] ?? rows[0]);
       }
