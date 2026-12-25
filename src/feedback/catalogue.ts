@@ -504,7 +504,7 @@ export const KIT_MESSAGES = [
     from: "page",
     title: "{board} removed",
     params: { board: "the Board's name" },
-    meaning: "The Board was removed (its ⋯ › Remove board), and its file with it.",
+    meaning: "The Board was removed (its ⋮ › Remove board), and its file with it.",
     fix: "Undo brings the Board back, with every card on it.",
   },
   {

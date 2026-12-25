@@ -414,6 +414,19 @@ test(
   },
 );
 
+test("an app's own .hint style does not reach Arrange's hint", options, async () => {
+  await open();
+  await ev(
+    `document.head.insertAdjacentHTML("beforeend", "<style>.hint { border-top: 1px solid red; max-height: 64px }</style>")`,
+  );
+  await ev("window.board.figures.setArrange(true)");
+  await page.settle();
+  assert.equal(
+    await ev(`getComputedStyle(document.querySelector("#figures .board-arrange > span")).borderTopWidth`),
+    "0px",
+  );
+});
+
 test("the demo in light and dark, wide and at 480 px", options, async () => {
   for (const theme of ["light", "dark"])
     for (const width of [1280, 480]) {
