@@ -1,5 +1,6 @@
 // A card shows whole what it says (cardFits.page.tsx): its lists are as wide as what is picked, and its faint sign
-// stands between its port names, not under them; a matrix's or a text's field has all its row beside its name. Measured in a browser; skipped where no Chromium is installed.
+// stands between its port names, not under them; a matrix's or a text's field has all its row beside its name,
+// and a matrix that a variable gives is said by its shape. Measured in a browser; skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium } from "../browser.ts";
@@ -17,7 +18,7 @@ const LOOK = `[...document.querySelectorAll(".block")].map((b) => {
     cut: [...b.querySelectorAll(".select-value")].filter((v) => v.scrollWidth > v.clientWidth).map((v) => v.textContent),
     card: Math.round(c.width),
     fields: [...b.querySelectorAll(".param-row")].map((r) => {
-      const [name, well] = [r.querySelector("label"), r.querySelector("input")];
+      const [name, well] = [r.querySelector("label"), r.querySelector("input, button")];
       return {
         name: name.textContent, gap: Math.round(box(well).left - box(name).right), end: Math.round(c.right - box(well).right),
         whole: well.scrollWidth <= well.clientWidth, cut: getComputedStyle(well).textOverflow,
@@ -34,7 +35,7 @@ test("a card's list shows the picked choice whole, and its sign stands clear of 
   const chrome = await openChromium("card-fits", { width: 860, height: 700 });
   try {
     await chrome.navigate(await chrome.bundle("test/canvas/cardFits.page.tsx"));
-    assert.ok(await chrome.until(`document.querySelectorAll(".block").length === 7`));
+    assert.ok(await chrome.until(`document.querySelectorAll(".block").length === 8`));
     await chrome.ev(`document.fonts.ready.then(() => 0)`);
     const seen = await chrome.ev<Seen[]>(LOOK);
     const of = (id: string) => seen.find((s) => s.id === id)!;
@@ -54,6 +55,18 @@ test("a card's list shows the picked choice whole, and its sign stands clear of 
       assert.deepEqual([f.gap, f.end], [8, 9], `${f.name}: its field runs from its name to the card's edge`);
       assert.deepEqual([f.whole, f.cut], [f.name !== "long", "ellipsis"], `${f.name}: whole, or cut with …`);
     }
+    assert.deepEqual(
+      await chrome.ev(
+        `[...document.querySelectorAll('[data-id="Bound"] .param-field > em')].map((e) => [e.textContent, e.title.split("\\n")[0]])`,
+      ),
+      [
+        ["[4×4]", "1  0.009995  0  0"],
+        ["0.1", ""],
+        ["1 2", ""],
+      ],
+      "a matrix that a variable gives: its shape, its values on hover",
+    );
+    assert.equal(of("Bound").card, 176, "however large the matrix, the card keeps its width");
     assert.ok(of("A long list").card < 300, "a very long choice is still cut");
   } finally {
     await chrome.close();
