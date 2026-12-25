@@ -1,6 +1,7 @@
 // MeshView in Chromium (meshView.page.tsx): the whole mesh in the frame with its size under it, what it says for a file
-// that can't be read or lacks a picture, a wheel that scrolls the page and zooms only with Ctrl, files read and drawn
-// only near the screen, and a changed file with the camera kept. Skipped where no Chromium is installed.
+// that can't be read or lacks a picture, a wheel that scrolls the page and zooms only with Ctrl, files drawn only near
+// the screen, and a changed file with the camera kept. (meshPaperBrowser.test.ts: on paper.) Skipped where no Chromium
+// is installed.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -59,9 +60,8 @@ test("the wheel scrolls the page, and zooms with Ctrl", options, async () => {
   assert.equal((await pixels(0)).hash, zoomed.hash, "and the mesh didn't");
 });
 
-test("files are read and drawn near the screen only, and drawn again when it comes back", options, async () => {
-  const brought = await chrome.ev<string[]>("window.brought");
-  assert.ok(!brought.includes("19/arm.stl") && !brought.includes("10/arm.stl"), brought.join());
+test("files are drawn near the screen only, and drawn again when it comes back", options, async () => {
+  assert.equal(await chrome.ev(drawn(19)), false);
   await chrome.ev(`document.querySelectorAll(".mesh-view")[2].scrollIntoView(), null`);
   assert.ok(await chrome.until(`document.querySelectorAll(".mesh-view")[3].innerText.includes("without")`));
   assert.equal(await says(2), "gone.stl isn't there.");

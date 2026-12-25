@@ -6,7 +6,7 @@ import { viewAxes } from "./viewAxes.ts";
 import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
 import { usePanelShown } from "../layout/panelShown.ts";
 import type { MeshFiles } from "./mesh/meshFiles.ts";
-import { applyEntity, createObject, dispose, lookOf, type Token } from "./scene/entities.ts";
+import { applyEntity, createObject, dispose, lookOf, sceneLights, type Token } from "./scene/entities.ts";
 import { fileMeshes, fromFile } from "./scene/fileMeshes.ts";
 import { textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
@@ -149,10 +149,7 @@ export function SceneView({
     const css = getComputedStyle(el);
     const token: Token = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
     scene.background = new THREE.Color(background ?? token("--scene-bg", "#e3e3df"));
-    // Light is white in both themes: it is physics, not theme.
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    keyLight.position.set(3, 5, 4);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.25), keyLight);
+    scene.add(...sceneLights());
     pointTexture.current = makeDiscTexture();
     if (view.mode === "3d" && showFloorGrid) {
       const gridColor = token("--scene-grid", "#a9a9a3");
