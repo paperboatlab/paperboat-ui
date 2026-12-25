@@ -1,5 +1,8 @@
 // The page needsNoticeBrowser.test.ts opens in Chromium: NeedsNotice with a short name, VehicleInterfaces 2.0.2 and a
 // name of 40 letters, one row each with its own words and key (the long name in the words and the key too). `?w=` is the notice's width, `?theme=dark`.
+// `?said`: a notice whose rows and title a test moves (window.work, window.retitle); window.said lists each thing its
+// status line has held, the empty it starts with too.
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -54,4 +57,24 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root") as HTMLElement).render(<App />);
+declare global {
+  interface Window {
+    said: string[];
+    work: (name: string, work: NeedRow["work"]) => void;
+    retitle: (title: string) => void;
+  }
+}
+function Said() {
+  const [rows, setRows] = useState(needs);
+  const [title, setTitle] = useState("PumpStation.mo needs 4 libraries.");
+  window.work = (name, work) => setRows((all) => all.map((r) => (r.name === name ? { ...r, work } : r)));
+  window.retitle = setTitle;
+  return <NeedsNotice title={title} needs={rows} onInstall={none} onHide={none} />;
+}
+window.said = [];
+new MutationObserver(() => {
+  const line = document.querySelector('.needs-notice [role="status"]');
+  if (line && line.textContent !== window.said.at(-1)) window.said.push(line.textContent ?? "");
+}).observe(document.body, { subtree: true, childList: true, characterData: true });
+
+createRoot(document.getElementById("root") as HTMLElement).render(q.has("said") ? <Said /> : <App />);
