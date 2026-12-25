@@ -87,7 +87,9 @@ test("the arrow keys turn a 3D view that has the focus, and + and - zoom", {
     near((await look())[0], dragged[0] - 5, "not turned");
 
     // a flat view has nothing to turn
+    await ev(`document.querySelector(".scene canvas").id = "solid", null`);
     await ev(`window.set({ keys: true, view: { mode: "2d", center: [0, 0], height: 4 } })`);
+    assert.ok(await chrome.until(`!!document.querySelector(".scene canvas:not(#solid)")`), "the flat view");
     await sleep(300);
     await ev(`document.querySelector(".scene").focus(), window.keep("flat"), null`);
     await key("ArrowRight");
