@@ -19,6 +19,7 @@ export type PbrReason =
   | "import"
   | "refused"
   | "conflict"
+  | "exists"
   | "hash"
   | "limit"
   | "invalid";
