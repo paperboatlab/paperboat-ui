@@ -9,6 +9,7 @@ export const HELP_JSON: ReaderHelp = {
   help: {
     "simplicial.panel.canvas": "stations/placing",
     "simplicial.block.lag": "stations/wiring#lag",
+    "simplicial.msg.not-saved": "stations/placing",
   },
 };
 
