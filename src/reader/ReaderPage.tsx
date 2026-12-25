@@ -3,7 +3,8 @@
 // the app renders (Malachite's renderer, its own styles), and under it previous and next as two cards (the page's
 // neighbours in reading order; an Other page has none); at its foot the note's path and "page 9 of 17", or "not in the
 // contents". Nothing on it edits. In the docs window (`plain`) it says neither "read only" nor the page's place.
-import type { ReactNode, Ref } from "react";
+// Where the path is longer than its line (a phone), its first parts go, with "…" in their place.
+import { type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { pageWords, type ReaderEntry } from "./readerModel.ts";
 
@@ -32,6 +33,35 @@ export function PrevNext({ prev, next, onGo }: { prev?: ReaderEntry; next?: Read
       )}
     </nav>
   );
+}
+
+/** The path, fitted to its line: the chapters leave one by one from the first, "…" in their place (reader.css's
+ *  [data-cut]), so the page's name stays whole while it fits; only then is it cut itself, at its end. */
+function useFittedTrail() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const fit = useCallback(() => {
+    const trail = ref.current;
+    if (!trail) return;
+    const chapters = trail.querySelectorAll<HTMLElement>(":scope > span"); // all but the page, which is a <b>
+    delete trail.dataset.cut;
+    for (const c of chapters) c.hidden = false;
+    for (let i = 0; i < chapters.length && trail.scrollWidth > trail.clientWidth; i++) {
+      trail.dataset.cut = "";
+      chapters[i]!.hidden = true;
+    }
+  }, []);
+  useLayoutEffect(fit); // another page, another path; the tag that comes or goes
+  useEffect(() => {
+    let live = true;
+    void document.fonts?.ready.then(() => live && fit()); // again in the fonts it draws with
+    const sized = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fit);
+    if (ref.current) sized?.observe(ref.current);
+    return () => {
+      live = false;
+      sized?.disconnect();
+    };
+  }, [fit]);
+  return ref;
 }
 
 export function ReaderPage({
@@ -70,10 +100,11 @@ export function ReaderPage({
   children?: ReactNode;
 }) {
   const page = crumbs[crumbs.length - 1];
+  const trail = useFittedTrail();
   return (
     <section className="panel pb-reader-page" aria-label={page?.title ?? "Page"} data-focus>
       <div className="pb-reader-crumbs">
-        <span className="pb-reader-trail">
+        <span className="pb-reader-trail" ref={trail}>
           {crumbs.map((c, i) =>
             i === crumbs.length - 1 ? (
               <b key={c.id} aria-current="page">

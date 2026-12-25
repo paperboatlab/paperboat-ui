@@ -178,6 +178,39 @@ test("a link's title is its hint: the kit's tooltip in a bar of icons", options,
   assert.ok(await page.until('document.querySelector(".bar-tip")?.textContent === "Simplicial on GitHub"'));
 });
 
+// the path above the page at a phone's width: the first parts go, "…" in their place, and the page's name stays whole
+for (const theme of ["light", "dark"])
+  test(`the path, ${theme}: at 390 px its first parts go, and the page's name stays whole`, options, async () => {
+    const trail = () =>
+      ev<{ shown: string; before: string; over: boolean }>(`(() => {
+        const t = document.querySelector(".pb-reader-trail");
+        return { shown: t.innerText, before: getComputedStyle(t, "::before").content, over: t.scrollWidth > t.clientWidth };
+      })()`);
+    const whole = { shown: "Simplicial user guide / Stations / Wiring a station", before: "none", over: false };
+    await open(390, `theme=${theme}`);
+    assert.deepEqual(await trail(), { shown: "Wiring a station", before: '"… / "', over: false });
+    await shoot(`reader-path-390-${theme}`);
+    // wider, without loading again: the chapters come back, the nearest first
+    await page.resize(480, HEIGHT);
+    await page.until('document.querySelector(".pb-reader-trail").innerText === "Stations / Wiring a station"');
+    assert.equal((await trail()).before, '"… / "');
+    await page.resize(1280, HEIGHT);
+    await page.until('!document.querySelector(".pb-reader-trail").dataset.cut');
+    assert.deepEqual(await trail(), whole);
+    // a name longer than the line by itself: only then is it cut, at its end
+    await open(390, `theme=${theme}`);
+    await ev(
+      `(document.querySelector(".pb-reader-trail b").textContent = "Wiring a station with more blocks than a phone can name", true)`,
+    );
+    await page.resize(389, HEIGHT);
+    await page.until(
+      'document.querySelector(".pb-reader-trail").scrollWidth > document.querySelector(".pb-reader-trail").clientWidth',
+    );
+    const long = await trail();
+    assert.equal(long.before, '"… / "');
+    assert.ok(long.shown.startsWith("Wiring a station with"), "its start is what is read");
+  });
+
 // group captions in the contents (paperboat-ui#417): over the first row of a group, no link, no stop of the keys
 test(
   "the contents: a group's caption over its first row, named for a screen reader, no stop of Tab",
