@@ -6,7 +6,8 @@ import { before, test } from "node:test";
 import { besideMesh } from "../../src/stage/mesh/beside.ts";
 import { besideName } from "../../src/stage/mesh/names.ts";
 import { type Ask, type ReadMesh, readMesh } from "../../src/stage/mesh/readMesh.ts";
-import { MeshError, meshKind } from "../../src/stage/mesh/types.ts";
+import { meshFiles } from "../../src/stage/mesh/meshFiles.ts";
+import { checkMeshSize, MeshError, meshKind } from "../../src/stage/mesh/types.ts";
 import { ARM, ARM_VOLUME, glb, meshSamples, stl } from "../fixtures/meshSamples.ts";
 
 const files = meshSamples();
@@ -356,3 +357,17 @@ function parts(bytes: Uint8Array<ArrayBuffer>): { json: any; bin: Uint8Array } {
   const head = new DataView(bytes.buffer).getUint32(12, true);
   return { json: JSON.parse(says(bytes.subarray(20, 20 + head))), bin: bytes.slice(28 + head) };
 }
+
+test("an app that refuses a large file before it brings it: the kit's sentence, not its own wrapping", async () => {
+  const files = meshFiles({
+    bring: (name) => {
+      checkMeshSize(name, 250e6);
+      return null;
+    },
+  });
+  await trouble(
+    files.read("parts/arm.stl"),
+    "large",
+    /^arm\.stl is too large to show: 250 MB, and the limit is 200 MB\.$/,
+  );
+});

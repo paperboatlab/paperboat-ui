@@ -3,13 +3,14 @@
 // never end is stopped.
 import type { FromWorker, ToWorker } from "./worker.ts";
 import type { ReadMesh } from "./readMesh.ts";
-import { MESH_LIMITS, MeshError, type MeshBytes, type MeshFile, meshErrors, meshKind } from "./types.ts";
+import { checkMeshSize, MESH_LIMITS, MeshError, type MeshBytes, type MeshFile, meshErrors, meshKind } from "./types.ts";
 
 /**
  * The app's function that gives a file's bytes, or null when it has none or won't. `askedBy` is the mesh file that names
  * it (its .bin, its materials, a picture); absent, it is the mesh file itself. A mesh file may come from anybody: the
  * kit passes on no address, no path from the root and none that climbs out of the folder `askedBy`'s own name starts in,
- * but whether a file may be read is for the app to say.
+ * but whether a file may be read is for the app to say. A MeshError it throws (`checkMeshSize`'s) is what the person
+ * reads; any other error says the file couldn't be opened, or that one the mesh file names isn't there.
  */
 export type Bring = (name: string, askedBy?: string) => Promise<MeshBytes | null> | MeshBytes | null;
 
@@ -83,7 +84,13 @@ export function meshFiles({ bring, worker = besidePage }: { bring: Bring; worker
       w.onmessage = async ({ data }: MessageEvent<FromWorker>) => {
         clearTimeout(clock); // the time the app takes to bring a file isn't the reader's
         if ("ask" in data) {
-          const side = await fetched(data.ask, name).catch(() => null);
+          let side: Blob | null;
+          try {
+            side = await fetched(data.ask, name);
+          } catch (e) {
+            if (e instanceof MeshError) return give(e);
+            side = null;
+          }
           size += side?.size ?? 0;
           if (size > MESH_LIMITS.bytes) give(meshErrors.bytes(name, size));
           else send({ side });
@@ -99,10 +106,11 @@ export function meshFiles({ bring, worker = besidePage }: { bring: Bring; worker
   const read = async (name: string) => {
     if (!meshKind(name)) throw meshErrors.kind(name);
     const bytes = await fetched(name).catch((e: unknown) => {
+      if (e instanceof MeshError) throw e;
       throw meshErrors.absent(name, e instanceof Error ? e.message : String(e));
     });
     if (!bytes) throw meshErrors.absent(name);
-    if (bytes.size > MESH_LIMITS.bytes) throw meshErrors.bytes(name, bytes.size);
+    checkMeshSize(name, bytes.size);
     const mine = last.then(() => work(name, bytes));
     last = mine.catch(() => {});
     return withPictures(await mine);
