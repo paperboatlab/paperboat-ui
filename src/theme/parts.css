@@ -70,7 +70,8 @@ kbd.kbd, kbd.pb-kbd {
 }
 .msg.selectable { cursor: pointer; }
 .msg:hover { border-color: var(--line-strong); }
-.msg.sel { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+/* inside the card: the list scrolls, so it cuts what is drawn outside the cards at its edges */
+.msg.sel { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -2px; }
 .msg-level { font: 500 var(--size-3xs) var(--font-mono); text-align: right; padding-top: 1px; color: var(--text); }
 .msg.error .msg-level { color: var(--danger-text); }
 .msg.warning .msg-level { font-weight: 700; }
