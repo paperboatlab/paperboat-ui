@@ -2,7 +2,7 @@
 // something they depend on changed, the wires the pointer is on, and where a branch or a moved end starts.
 // CanvasWires.tsx is the hook over it, WireEdge.tsx the wire.
 
-import type { Edge, ReactFlowState } from "@xyflow/react";
+import type { Connection, Edge, ReactFlowState } from "@xyflow/react";
 import type { Anchor } from "./wireSnap.tsx";
 import { routeFromNodeLookup } from "./nodeLookupRoutes.ts";
 import type { Point, WireRoute } from "./wireRouting.ts";
@@ -184,15 +184,29 @@ export const reconnectAnchor = (wire: Edge, end: "source" | "target"): Anchor =>
     ? { nodeId: wire.source, handleId: wire.sourceHandle ?? null, type: "source" }
     : { nodeId: wire.target, handleId: wire.targetHandle ?? null, type: "target" };
 
+/** Do wire `w` and connection `c` join the same two ports, the same way round? */
+export const sameEnds = (w: Edge, c: Connection): boolean =>
+  w.source === c.source &&
+  w.target === c.target &&
+  (w.sourceHandle ?? null) === (c.sourceHandle ?? null) &&
+  (w.targetHandle ?? null) === (c.targetHandle ?? null);
+
 /**
  * The port a branch pulled out of a wire starts at, grabbed at `at` on its route `points`: the wire's output, and for a
- * wire with no direction the port nearer to where it was grabbed.
+ * wire with no direction the port nearer to where it was grabbed. No wire starts at a `shut` port: a wire with no
+ * direction then branches from its other one. null: from neither.
  */
-export function branchAnchor(wire: ShownWire, points: readonly Point[], at: Point): Anchor {
+export function branchAnchor(
+  wire: ShownWire,
+  points: readonly Point[],
+  at: Point,
+  shut: (nodeId: string, handleId: string | null) => boolean = () => false,
+): Anchor | null {
   const far = (p: Point) => Math.hypot(p[0] - at[0], p[1] - at[1]);
-  return noDirection(wire.kind) && far(points[points.length - 1]) < far(points[0])
-    ? { nodeId: wire.target, handleId: wire.targetHandle ?? null, type: "source" }
-    : { nodeId: wire.source, handleId: wire.sourceHandle ?? null, type: "source" };
+  const source: Anchor = { nodeId: wire.source, handleId: wire.sourceHandle ?? null, type: "source" };
+  const target: Anchor = { nodeId: wire.target, handleId: wire.targetHandle ?? null, type: "source" };
+  const nearest = far(points[points.length - 1]) < far(points[0]) ? [target, source] : [source, target];
+  return (noDirection(wire.kind) ? nearest : [source]).find((a) => !shut(a.nodeId, a.handleId)) ?? null;
 }
 
 /** Whether port `handle` is a source and a target square in one place: it has no direction, and takes a wire from

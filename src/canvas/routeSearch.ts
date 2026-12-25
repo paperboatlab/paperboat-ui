@@ -66,7 +66,8 @@ const BAND = 64;
 
 /**
  * The blocks by the horizontal and vertical bands of the canvas they reach (with `clearance` round them): a run looks
- * only at the blocks in the band of its own line. A wire's first and last run (`end`) may touch its own two blocks.
+ * only at the blocks in the band of its own line. A wire's first and last run (`end`) may touch its own two blocks, but
+ * for a wire of a block to itself: it goes round the block.
  */
 export function blockIndex(blocks: readonly Obstacle[], clearance: number) {
   const rows = new Map<number, Obstacle[]>();
@@ -93,7 +94,7 @@ export function blockIndex(blocks: readonly Obstacle[], clearance: number) {
     if (band)
       for (const o of band) {
         const own = o.id === source || o.id === target;
-        if (own && end) continue;
+        if (own && end && source !== target) continue;
         // its own blocks: only through them counts, whatever the clearance
         if (!segmentHitsRect(a, b, rectOf(o, own ? -1 : clearance))) continue;
         const i = at.get(o)!;

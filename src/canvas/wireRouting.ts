@@ -10,7 +10,8 @@ import {
   type Lanes,
   type PlacedSegment,
 } from "./routeSearch.ts";
-import { atDot, branchPoints, joinNets, type NetWire } from "./wireNets.ts";
+import { keepApart, type NamedWire } from "./wireApart.ts";
+import { atDot, branchPoints, joinNets } from "./wireNets.ts";
 
 export { simplify };
 
@@ -716,16 +717,33 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     else if (turned.has(w.id)) results.set(w.id, { ...r, points, path: roundedPolyline(points, 8) });
   }
 
-  // one node, one tree, and its dots (wireNets.ts). An output and an input of one name are two ports; a port without a
-  // direction is one.
-  const nodes = (): NetWire[] =>
-    given.map((w) => {
+  // one node, one tree (wireNets.ts), the trees of different names apart (wireApart.ts), and their dots. An output and
+  // an input of one name are two ports; a port without a direction is one.
+  const nodes = new Map(
+    given.map((w): [string, NamedWire] => {
       const [from, to] = portKeys(w);
-      return { id: w.id, ports: w.undirected ? [from, to] : [`${from}>`, `${to}<`], points: results.get(w.id)!.points };
-    });
-  const fixed = new Set(given.filter((w) => w.bends).map((w) => w.id));
-  for (const [id, points] of joinNets(nodes().map((w) => ({ ...w, fixed: fixed.has(w.id) }))))
-    redraw(results.get(id)!, points);
-  for (const [id, branches] of branchPoints(nodes())) results.set(id, { ...results.get(id)!, branches });
+      const [a, b] = [portKey(w.source, w.sourceHandle), portKey(w.target, w.targetHandle)];
+      const wire = {
+        id: w.id,
+        ports: w.undirected ? ([from, to] as const) : ([`${from}>`, `${to}<`] as const),
+        handles: w.undirected ? ([a, b] as const) : ([`${a}>`, `${b}<`] as const),
+        points: results.get(w.id)!.points,
+        fixed: !!w.bends,
+      };
+      return [w.id, wire];
+    }),
+  );
+  const move = (moved: ReadonlyMap<string, Point[]>) => {
+    for (const [id, points] of moved) nodes.get(id)!.points = points;
+  };
+  const joined = joinNets([...nodes.values()], obstacles);
+  move(joined);
+  const parted = keepApart([...nodes.values()], obstacles, STUB);
+  move(parted);
+  // what moved is drawn again, once
+  for (const id of new Set([...joined.keys(), ...parted.keys()])) {
+    redraw(results.get(id)!, nodes.get(id)!.points as Point[]);
+  }
+  for (const [id, branches] of branchPoints([...nodes.values()])) results.set(id, { ...results.get(id)!, branches });
   return results;
 }

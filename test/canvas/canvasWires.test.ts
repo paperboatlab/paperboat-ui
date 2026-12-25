@@ -13,6 +13,8 @@ import {
   wholePixels,
   type ShownWire,
 } from "../../src/canvas/canvasWiresModel.ts";
+import { keepApart } from "../../src/canvas/wireApart.ts";
+import { joinNets, underParts } from "../../src/canvas/wireNets.ts";
 
 const wire = (s: string, t: string, more: Partial<ShownWire> = {}): ShownWire => ({
   id: `${s}-${t}`,
@@ -171,21 +173,22 @@ test("a wire that would run on another's line again after leaving it shares it f
   assert.deepEqual(routes.get("a-c")!.branches, [[676, 180]]);
 });
 
+/** A route as its steps of 1 px, each written the same from either end. */
+const steps = (points: [number, number][]) =>
+  points.slice(1).flatMap(([x, y], i) => {
+    const [px, py] = points[i];
+    const [dx, dy] = [Math.sign(x - px), Math.sign(y - py)];
+    return Array.from({ length: Math.abs(x - px) + Math.abs(y - py) }, (_, k) => {
+      const [ax, ay] = [px + dx * k, py + dy * k];
+      return `${Math.min(ax, ax + dx)},${Math.min(ay, ay + dy)},${dx ? "h" : "v"}`;
+    });
+  });
+
 test("wherever the parts stand, the wires of a port part once, and every place three ways meet has its dot", () => {
   let seed = 11;
   const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   const sides = { left: [-4, 26], right: [96, 26], top: [46, -4], bottom: [46, 56] } as const;
   const names = Object.keys(sides) as (keyof typeof sides)[];
-  /** A route as its steps of 1 px, each written the same from either end. */
-  const steps = (points: [number, number][]) =>
-    points.slice(1).flatMap(([x, y], i) => {
-      const [px, py] = points[i];
-      const [dx, dy] = [Math.sign(x - px), Math.sign(y - py)];
-      return Array.from({ length: Math.abs(x - px) + Math.abs(y - py) }, (_, k) => {
-        const [ax, ay] = [px + dx * k, py + dy * k];
-        return `${Math.min(ax, ax + dx)},${Math.min(ay, ay + dy)},${dx ? "h" : "v"}`;
-      });
-    });
   for (let layout = 0; layout < 400; layout++) {
     const taken = new Set<string>();
     const parts: Parameters<typeof lookup>[0] = {};
@@ -256,6 +259,350 @@ test("two elements of one array port don't look joined", () => {
   cache.routes(circuit, [toX, toY], "one place");
   cache.routes(circuit, [{ ...toX, sourceName: "R[1]" }, toY], "one place");
   assert.equal(cache.passes, 2);
+});
+
+type Points = [number, number][];
+/** How far `p` is from the run from `a` to `b`, along and across. */
+const off = ([x, y]: [number, number], a: [number, number], b: [number, number]) =>
+  Math.max(Math.min(a[0], b[0]) - x, x - Math.max(a[0], b[0]), 0) +
+  Math.max(Math.min(a[1], b[1]) - y, y - Math.max(a[1], b[1]), 0);
+/** Every px of `a` that runs closer than `near` px beside a run of `b`; a lone px is where the two cross. */
+const beside = (a: Points, b: Points, near: number) =>
+  a.slice(1).flatMap((q, i) =>
+    b.slice(1).flatMap((s, j) => {
+      const [p, r] = [a[i], b[j]];
+      const k = p[1] === q[1] ? 0 : 1;
+      if (r[1 - k] !== s[1 - k] || Math.abs(p[1 - k] - r[1 - k]) >= near) return [];
+      const from = Math.max(Math.min(p[k], q[k]), Math.min(r[k], s[k]));
+      const to = Math.min(Math.max(p[k], q[k]), Math.max(r[k], s[k]));
+      return Array.from({ length: to - from > 1 ? Math.ceil(to - from) : 0 }, (_, n): [number, number] =>
+        k === 0 ? [from + n + 0.5, p[1]] : [p[0], from + n + 0.5],
+      );
+    }),
+  );
+/** Do the wires of two names read as two: no line of one on the other's, and no dot, but within `reach` of `ports`? */
+function twoWires(
+  routes: ReturnType<typeof routeCanvasWires>,
+  [a, b]: [string, string],
+  ports: [number, number][],
+  reach: number,
+  what = "",
+  near = 4,
+) {
+  const [one, two] = [routes.get(a)!, routes.get(b)!];
+  const far = (p: [number, number]) => ports.every(([x, y]) => Math.abs(p[0] - x) + Math.abs(p[1] - y) > reach);
+  const shared = beside(one.points, two.points, near).filter(far);
+  assert.equal(shared.length, 0, `${what} ${a} and ${b} run as one at ${shared[0]}`);
+  for (const [x, other] of [
+    [one, two],
+    [two, one],
+  ])
+    for (const dot of x.branches ?? [])
+      assert.ok(
+        other.points.slice(1).every((q, i) => off(dot, other.points[i], q) >= 4),
+        `${what} a dot of ${x.id} at ${dot} lies on ${other.id}`,
+      );
+}
+
+test("the wires of two elements of an array port never run on each other, nor lies a dot of one on the other", () => {
+  const circuit = lookup({
+    r: { at: [0, 200], ...both("p", 96, 26, "right") },
+    b0: { at: [500, 0], ...both("p", -4, 26, "left") },
+    b1: { at: [300, 200], ...both("p", -4, 26, "left") },
+    b2: { at: [500, 300], ...both("p", -4, 26, "left") },
+  });
+  const of = (to: string, sourceName: string) => ({ ...between("r", to), sourceName });
+  // R[2]'s wire ran 88 px along R[1]'s line, which read as one wire with a branch
+  const two = routeCanvasWires(circuit, [of("b0", "R[1]"), of("b1", "R[2]")]);
+  twoWires(two, ["r-b0", "r-b1"], [[100, 230]], 16);
+  // and R[1]'s dot lay on R[2]'s line
+  const three = routeCanvasWires(circuit, [of("b2", "R[1]"), of("b0", "R[1]"), of("b1", "R[2]")]);
+  assert.equal(three.get("r-b0")!.branches!.length, 1);
+  for (const id of ["r-b0", "r-b2"]) twoWires(three, [id, "r-b1"], [[100, 230]], 16);
+});
+
+test("the members of a bus turn off their port one after another, each on a line of its own", () => {
+  for (const members of [2, 3, 8, 17]) {
+    const parts: Parameters<typeof lookup>[0] = { a: { at: [0, 200], ...both("p", 96, 26, "right") } };
+    const wires = Array.from({ length: members }, (_, i) => {
+      parts[`b${i}`] = { at: [400, i * 100], ...both("p", -4, 26, "left") };
+      return { ...between("a", `b${i}`), sourceName: `v[${i + 1}]` };
+    });
+    const routes = routeCanvasWires(lookup(parts), wires);
+    // so many leave the port a pixel or two apart: side by side only until each has turned, 4 px after the last (and
+    // their lanes are up to 8 px off the port's middle, from which this is measured)
+    const reach = members < 6 ? 16 : 16 + 4 * (members - 1) + 8;
+    for (const [i, a] of wires.entries())
+      for (const b of wires.slice(i + 1)) {
+        twoWires(routes, [a.id, b.id], [[100, 230]], reach, `${members} members:`);
+        twoWires(routes, [a.id, b.id], [[100, 230]], 16, `${members} members:`, 1);
+      }
+  }
+});
+
+/** Random canvases of four parts, each with one physical port on any side, three wires at the first one's. */
+function* canvases(seed: number, count: number) {
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const sides = { left: [-4, 26], right: [96, 26], top: [46, -4], bottom: [46, 56] } as const;
+  const names = Object.keys(sides) as (keyof typeof sides)[];
+  for (let n = 0; n < count; n++) {
+    const taken = new Set<string>();
+    const parts: Parameters<typeof lookup>[0] = {};
+    for (let i = 0; i < 4; ) {
+      const cell = [rnd(4), rnd(4)];
+      if (taken.has(`${cell}`)) continue;
+      taken.add(`${cell}`);
+      const side = names[rnd(4)];
+      parts[`n${i++}`] = {
+        at: [cell[0] * 220 + rnd(3) * 16, cell[1] * 150 + rnd(3) * 16],
+        ...both("p", sides[side][0], sides[side][1], side),
+      };
+    }
+    // of which one is of R[1], one of R[2] and the third of either
+    const elements = ["R[1]", "R[2]", `R[${1 + rnd(2)}]`];
+    const wires = ["n1", "n2", "n3"].map((other, i) =>
+      rnd(2)
+        ? { ...between(other, "n0"), targetName: elements[i] }
+        : { ...between("n0", other), sourceName: elements[i] },
+    );
+    yield { n, parts, wires, elements };
+  }
+}
+
+test("wherever the parts stand, the wires of two elements read as two", () => {
+  for (const { n, parts, wires, elements } of canvases(5, 600)) {
+    const routes = routeCanvasWires(lookup(parts), wires);
+    const ends = wires.map((w) => routes.get(w.id)!.points.at(w.source === "n0" ? 0 : -1)!);
+    for (const [i, a] of wires.entries())
+      for (const [j, b] of wires.entries())
+        if (i < j && elements[i] !== elements[j]) {
+          // the port's short piece, where they leave it side by side
+          const at = ends[i];
+          twoWires(routes, [a.id, b.id], [[at[0], at[1]]], 16 + 5, `layout ${n}:`);
+        }
+  }
+});
+
+/** A bus of `members` from `a` to `b`, and a third part `m` beside its way. */
+function busToBus(members: number, b: [number, number], m: [number, number]) {
+  const parts = {
+    a: { at: [0, 332] as [number, number], ...both("p", 96, 26, "right") },
+    b: { at: b, ...both("p", -4, 26, "left") },
+    m: { at: m, ...both("p", -4, 26, "left") },
+  };
+  const wires = Array.from({ length: members }, (_, i) => ({
+    ...between("a", "b"),
+    id: `v${i + 1}`,
+    sourceName: `v[${i + 1}]`,
+    targetName: `w[${i + 1}]`,
+  }));
+  const routes = routeCanvasWires(lookup(parts), wires);
+  // side by side only where they leave a port
+  const ports: [number, number][] = [
+    [100, 362],
+    [b[0], b[1] + 30],
+  ];
+  const reach = (members < 6 ? 16 : 16 + 4 * (members - 1)) + 8;
+  for (const [i, one] of wires.entries())
+    for (const two of wires.slice(i + 1)) twoWires(routes, [one.id, two.id], ports, reach, `b at ${b}, m at ${m}:`);
+}
+
+test("a line moved aside lands on no other name's, also not on one that moves after it", () => {
+  busToBus(4, [692, 326], [430, 262]);
+  busToBus(4, [692, 332], [330, 300]);
+  // one element's line, moved off the plain wire's, came to lie on the other element's
+  const circuit = lookup({
+    n0: { at: [440, 300], ...both("p", 96, 26, "right") },
+    n1: { at: [660, 482], ...both("p", -4, 26, "left") },
+    n2: { at: [660, 150], ...both("p", -4, 26, "left") },
+    n3: { at: [692, 300], ...both("p", -4, 26, "left") },
+  });
+  const routes = routeCanvasWires(circuit, [
+    { ...between("n1", "n0"), targetName: "R[1]" },
+    { ...between("n2", "n0"), targetName: "R[2]" },
+    between("n0", "n3"),
+  ]);
+  twoWires(routes, ["n1-n0", "n2-n0"], [[540, 330]], 16 + 5);
+});
+
+test("two names get a line each, also where one of them can only have it with a ring", () => {
+  type Side = "left" | "top" | "bottom";
+  const ports = { left: [-4, 26], top: [46, -4], bottom: [46, 56] };
+  const part = (x: number, y: number, side: Side) => ({
+    at: [x, y] as [number, number],
+    ...both("p", ports[side][0], ports[side][1], side),
+  });
+  const one = (to: string, name: string) => ({ ...between("n0", to), sourceName: name });
+  const other = (from: string, name: string) => ({ ...between(from, "n0"), targetName: name });
+  for (const { parts, wires, port } of [
+    {
+      parts: {
+        n0: part(472, 0, "left"),
+        n1: part(32, 32, "top"),
+        n2: part(456, 300, "bottom"),
+        n3: part(0, 300, "bottom"),
+      },
+      wires: [one("n1", "R[1]"), other("n2", "R[2]"), one("n3", "R[1]")],
+      port: [472, 30] as [number, number],
+    },
+    {
+      parts: {
+        n0: part(472, 16, "left"),
+        n1: part(252, 0, "left"),
+        n2: part(660, 150, "bottom"),
+        n3: part(456, 182, "bottom"),
+        n4: part(220, 316, "top"),
+      },
+      wires: [other("n1", "R[1]"), other("n2", "R[2]"), one("n3", "R[1]"), other("n4", "R[2]")],
+      port: [472, 46] as [number, number],
+    },
+  ]) {
+    const routes = routeCanvasWires(lookup(parts), wires);
+    const element = (w: { sourceName?: string; targetName?: string }) => w.sourceName ?? w.targetName;
+    for (const a of wires)
+      for (const b of wires)
+        if (element(a) === "R[1]" && element(b) === "R[2]") twoWires(routes, [a.id, b.id], [port], 16 + 5);
+  }
+});
+
+test("a line moved aside closes no ring with its own element's lines", () => {
+  const down = both("p", 46, 56, "bottom");
+  const circuit = lookup({
+    n0: { at: [32, 482], ...down },
+    n1: { at: [692, 150], ...both("p", 96, 26, "right") },
+    n2: { at: [692, 32], ...down },
+    n3: { at: [32, 32], ...down },
+  });
+  const routes = routeCanvasWires(circuit, [
+    { ...between("n0", "n1"), sourceName: "R[1]" },
+    { ...between("n2", "n0"), targetName: "R[2]" },
+    { ...between("n0", "n3"), sourceName: "R[2]" },
+  ]);
+  // the two wires of R[2] part once
+  const dots = ["n2-n0", "n0-n3"].flatMap((id) => routes.get(id)!.branches ?? []);
+  assert.equal(new Set(dots.map(String)).size, 1, JSON.stringify(dots));
+});
+
+test("wherever a part stands beside a bus, its members read as so many lines", () => {
+  for (const members of [4, 8]) {
+    let seed = 7;
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let n = 0; n < 200; n++) busToBus(members, [692, 150 + rnd(20) * 16], [220 + rnd(8) * 30, 150 + rnd(20) * 16]);
+  }
+});
+
+test("no wire runs on along its own line the way it came", () => {
+  // the output below its block, two inputs below theirs and one on the side
+  const below = { id: "out", x: 46, y: 56, position: "bottom" };
+  const circuit = lookup({
+    n0: { at: [472, 150], source: [below] },
+    n1: { at: [32, 482], target: [{ ...below, id: "in" }] },
+    n2: { at: [16, 182], target: [{ ...into, x: 96, position: "right" }] },
+    n3: { at: [456, 450], target: [{ ...below, id: "in" }] },
+  });
+  for (const route of routeCanvasWires(circuit, [wire("n0", "n1"), wire("n0", "n2"), wire("n0", "n3")]).values())
+    for (const [i, c] of route.points.slice(2).entries()) {
+      const [a, b] = [route.points[i], route.points[i + 1]];
+      assert.ok((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) >= 0, `${route.id} turns back at ${b}`);
+    }
+});
+
+/** Parts with a signal input and output, the input on the left unless `turned`. */
+const blocks = (at: Record<string, [number, number]>, turned: string[] = []) =>
+  lookup(
+    Object.fromEntries(
+      Object.entries(at).map(([id, where]) => [
+        id,
+        turned.includes(id)
+          ? {
+              at: where,
+              source: [{ ...out, x: -4, position: "left" }],
+              target: [{ ...into, x: 96, position: "right" }],
+            }
+          : { at: where, source: [out], target: [into] },
+      ]),
+    ),
+  );
+
+/** Random block diagrams: half the blocks mirrored, one output feeding most inputs, its own block's too. */
+function* diagrams(seed: number, count: number) {
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let n = 0; n < count; n++) {
+    const taken = new Set<string>();
+    const at: Record<string, [number, number]> = {};
+    const turned: string[] = [];
+    const size = 3 + rnd(4);
+    while (Object.keys(at).length < size) {
+      const cell = [rnd(4), rnd(4)];
+      if (taken.has(`${cell}`)) continue;
+      taken.add(`${cell}`);
+      const id = `n${Object.keys(at).length}`;
+      at[id] = [cell[0] * 220 + rnd(3) * 16, cell[1] * 150 + rnd(3) * 16];
+      if (rnd(2)) turned.push(id);
+    }
+    const most = `n${rnd(size)}`;
+    const wires = Object.keys(at)
+      .filter((id) => id === most || rnd(3))
+      .map((id) => wire(most, id));
+    yield { n, at, turned, wires };
+  }
+}
+
+test("no tree, and no line moved aside, goes under a part that the wire's own route keeps out of", () => {
+  for (const { n, at, turned, wires } of diagrams(23, 1000)) {
+    const parts = blocks(at, turned);
+    const obstacles = Object.entries(at).map(([id, [x, y]]) => ({ id, x, y, width: 100, height: 60 }));
+    const under = underParts(obstacles);
+    // each routed as if it were the only one, then joined and kept apart as the canvas does
+    const alone = wires.map((w) => ({
+      id: w.id,
+      ports: [`${w.source}>`, `${w.target}<`] as const,
+      handles: [`${w.source}>`, `${w.target}<`] as const,
+      points: routeCanvasWires(parts, [w]).get(w.id)!.points,
+    }));
+    const tree = joinNets(alone, obstacles);
+    const joined = alone.map((w) => ({ ...w, points: tree.get(w.id) ?? w.points }));
+    const apart = keepApart(joined, obstacles, 16);
+    for (const [i, w] of joined.entries()) {
+      const had = under(alone[i].points);
+      for (const part of under(apart.get(w.id) ?? w.points)) assert.ok(had.includes(part), `layout ${n}: ${w.id}`);
+    }
+  }
+});
+
+test("the wires of one output close no box that a dot stands at each corner of", () => {
+  const circuit = blocks({ n0: [660, 450], n2: [252, 332], n3: [660, 150], n4: [472, 466], n5: [236, 0] });
+  const wires = [wire("n2", "n0"), wire("n0", "n3"), wire("n2", "n4"), wire("n2", "n5")];
+  const routes = routeCanvasWires(circuit, wires);
+  const drawn = wires.filter((w) => w.source === "n2").map((w) => routes.get(w.id)!.points);
+  // where its lines turn or end, and the stretches between those places (lines that only cross don't meet there)
+  const places = new Map(drawn.flat().map((p) => [`${p}`, p]));
+  const stretches = new Set(
+    drawn.flatMap((points) =>
+      points.slice(1).flatMap((b, i) => {
+        const on = [...places.values()]
+          .filter((p) => off(p, points[i], b) === 0)
+          .sort(([x, y], [u, v]) => x - u || y - v);
+        return on.slice(1).map((p, j) => `${on[j]}|${p}`);
+      }),
+    ),
+  );
+  // a tree has one place more than it has stretches
+  assert.equal(places.size, stretches.size + 1);
+});
+
+test("a wire from a block to itself goes round it, also where another of its wires would lead it through", () => {
+  // the middle one is mirrored: its output on the left, its input on the right
+  const circuit = blocks({ n0: [456, 300], n1: [660, 466], n2: [472, 466] }, ["n2"]);
+  const routes = routeCanvasWires(circuit, [wire("n2", "n1"), wire("n2", "n2")]);
+  const { points } = routes.get("n2-n2")!;
+  const through = points.slice(1).some((b, i) => {
+    const a = points[i];
+    return Math.max(a[0], b[0]) > 473 && Math.min(a[0], b[0]) < 571 && a[1] === b[1] && a[1] > 467 && a[1] < 525;
+  });
+  // out of one side and into the other, never from one to the other across the block
+  assert.ok(!through || points.length > 3, JSON.stringify(points));
+  assert.ok(Math.min(...points.map(([, y]) => y)) < 466, JSON.stringify(points));
 });
 
 test("a signal wire has a direction; a net wire has none", () => {
