@@ -36,6 +36,7 @@ export function sampleAt(
   const ySpan = Math.abs((u.scales.y.max ?? 1) - (u.scales.y.min ?? 0)) || 1;
 
   let snapX: number | undefined, snapY: number | undefined, z: number | undefined, label: string | undefined;
+  let curve: number | undefined;
   let bestDist = 0.08;
   input.forEach((s, idx) => {
     if (hiddenSeries.has(idx) || s.secondaryY) return;
@@ -45,6 +46,7 @@ export function sampleAt(
       snapX = hit.x;
       snapY = hit.y;
       label = s.label || undefined;
+      curve = idx;
     }
   });
   const layerHit = sampleLayersHover(layers, hiddenLayers, dataX, dataY, xSpan, ySpan);
@@ -58,7 +60,43 @@ export function sampleAt(
       label = layerHit.label;
     }
   }
-  return { dataX, dataY, y2, z, snapX, snapY, label, spans: axisSpans(u) };
+  return { dataX, dataY, y2, z, snapX, snapY, label, curve, spans: axisSpans(u) };
+}
+
+/** A pinned point once the numbers are others: its x on its curve, or what a layer has where it was; null when that is
+ * gone, so it never says an old number. A point on nothing is only a place, and stays. */
+export function pinAfter(
+  u: uPlot,
+  pin: HoverReadout,
+  input: readonly Plot2DInput[],
+  sample: PointerOptions["sample"],
+): HoverReadout | null {
+  const at = (x: number, y: number) => ({ x: u.valToPos(x, "x"), y: u.valToPos(y, "y") });
+  const y2At = (y: number) => (pin.y2 === undefined ? undefined : u.posToVal(u.valToPos(y, "y"), "y2"));
+  if (pin.curve !== undefined && pin.z === undefined) {
+    const s = input[pin.curve];
+    // several points at that x (a vertical line): the one nearest to where it was
+    let best = -1;
+    for (let i = 0; i < (s?.x.length ?? 0); i++)
+      if (s.x[i] === pin.snapX && (best < 0 || Math.abs(s.y[i] - pin.snapY!) < Math.abs(s.y[best] - pin.snapY!)))
+        best = i;
+    if (best < 0) return null;
+    const y = s.y[best];
+    return {
+      ...pin,
+      dataX: pin.snapX!,
+      dataY: y,
+      snapY: y,
+      y2: y2At(y),
+      label: s.label || undefined,
+      spans: axisSpans(u),
+    };
+  }
+  if (pin.snapX === undefined && pin.z === undefined) return { ...pin, y2: y2At(pin.dataY), spans: axisSpans(u) };
+  const now = sample(u, at(pin.dataX, pin.dataY));
+  const kept =
+    now && (now.z === undefined) === (pin.z === undefined) && (now.snapX === undefined) === (pin.snapX === undefined);
+  return kept ? now : null;
 }
 
 export type PointerOptions = {
