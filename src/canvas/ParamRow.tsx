@@ -1,6 +1,6 @@
 // One setting on a block's card or a station object's plate: its name left, its value right in a well (mono,
 // right-aligned; focus the ink ring), its unit after it. A value bound to a variable shows the variable's name in
-// an ink outline (a formula marked ƒ) and what it comes to in grey; a click opens the binding (`onBound`), which
+// an ink outline (a formula marked ƒ) and what it comes to in grey, a matrix by its shape; a click opens the binding (`onBound`), which
 // is the app's (its variables live there). Given `vars`, a number param is typed instead (ParamField): a number,
 // a variable's name or a formula, with the number variables suggested as you type (↓ lists them); a matrix param
 // likewise takes its rows or a matrix variable's name; a variable param (the Variable block's) is a list of them all. `readOnly` (an example opened
@@ -11,7 +11,22 @@ import { ParamField } from "./ParamField.tsx";
 import { NumberField } from "../controls/NumberField.tsx";
 import { Switch } from "../controls/controls.tsx";
 import { Select } from "../controls/Select.tsx";
+import { matrixOf, matrixPeek } from "../values/matrix.ts";
 import type { ParamDef, ParamValue } from "./types.ts";
+
+/** What a bound value comes to: a matrix by its shape, `[4×4]`, and its values on hover, as in a caption, so that the
+ *  card keeps its width. */
+function Comes({ to, matrix }: { to: string; matrix: boolean }) {
+  const m = matrix && matrixOf(to);
+  if (!m) return <em>{to}</em>;
+  return (
+    <em
+      title={matrixPeek(m)
+        .map((row) => row.join("  "))
+        .join("\n")}
+    >{`[${m.length}×${m[0].length}]`}</em>
+  );
+}
 
 const WIDE = new Set<ParamDef["type"]>(["matrix", "text", "file", "key"]);
 
@@ -60,7 +75,7 @@ export function ParamRow({
           readOnly={readOnly}
           onChange={onChange}
         />
-        {isRef(value) && computed !== undefined && <em>{computed}</em>}
+        {isRef(value) && computed !== undefined && <Comes to={computed} matrix={def.type === "matrix"} />}
       </>
     );
   } else if (vars && def.type === "variable") {
@@ -95,7 +110,7 @@ export function ParamRow({
         >
           {formula ? `ƒ ${value.expr}` : value.var}
         </button>
-        {computed !== undefined && <em>{computed}</em>}
+        {computed !== undefined && <Comes to={computed} matrix={def.type === "matrix"} />}
       </>
     );
   } else if (def.type === "number") {
