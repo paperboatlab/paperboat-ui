@@ -284,3 +284,14 @@ test("HubFiles: ↓ moves one row (the tree's arrows, not the card's too), and t
   assert.equal(row("src").getAttribute("aria-expanded"), "false");
   await act(async () => root.unmount());
 });
+
+test("Ctrl A in a tree that takes one row at a time does nothing, and never marks the window's text", async () => {
+  const t = await mount({ onSelect: undefined });
+  const press = new dom.window.KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true });
+  await act(async () => {
+    t.row("src/a.jl").dispatchEvent(press);
+  });
+  assert.equal(press.defaultPrevented, true);
+  assert.deepEqual(t.selected(), ["README.md"], "nothing more is chosen");
+  await act(async () => t.root.unmount());
+});
