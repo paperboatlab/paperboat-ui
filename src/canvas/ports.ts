@@ -281,8 +281,9 @@ function namePorts(
 
 /**
  * `def` with the ports and the settings its switches show (a port's or a param's `if`, an icon's `wide_if`); `def`
- * itself when it has none. A switch bound to a variable reads as its default: the page doesn't know the variable's
- * value here.
+ * itself when it has none. A setting such a port stands for (the same id: a gain by wire) isn't what runs, so the
+ * caption leaves its values out. A switch bound to a variable reads as its default: the page doesn't know the
+ * variable's value here.
  */
 export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
   const icon = def.view?.icon;
@@ -292,12 +293,20 @@ export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockD
     return truthy(value ?? def.params.find((p) => p.id === id)?.default);
   };
   const there = (p: PortDef | ParamDef) => !p.if || on(p.if);
+  const inputs = def.inputs.filter(there);
+  const wired = inputs.some((p) => p.if && def.view?.value?.includes(`{${p.id}}`));
   return {
     ...def,
-    inputs: def.inputs.filter(there),
+    inputs,
     outputs: def.outputs.filter(there),
     params: def.params.filter(there),
-    ...(icon?.wide_if && on(icon.wide_if) && { view: { ...def.view!, icon: { ...icon, w: 2 as const } } }),
+    ...(def.view && {
+      view: {
+        ...def.view,
+        ...(wired && { value: undefined }),
+        ...(icon?.wide_if && on(icon.wide_if) && { icon: { ...icon, w: 2 as const } }),
+      },
+    }),
   };
 }
 

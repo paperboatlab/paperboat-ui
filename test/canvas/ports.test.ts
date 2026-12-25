@@ -314,12 +314,17 @@ test("a port behind a switch is there only while it is on, and the plate has roo
       { id: "kp", type: "number", default: 1 },
       { id: "external_gains", type: "boolean", default: false },
     ],
-    view: { compact: true, icon: { wide_if: "external_gains", g: [] } },
+    view: { compact: true, value: "{kp} · {ki}", icon: { wide_if: "external_gains", g: [] } },
   };
   const has = (params: Parameters<typeof inForm>[1]) => {
     const d = inForm(def, params);
     return `${d.inputs.map((p) => p.id).join(" ")} / ${d.view!.icon!.w ?? 1}`;
   };
+  // the caption: the gains while they are what runs, nothing while they come by wire
+  assert.equal(inForm(def, {}).view!.value, "{kp} · {ki}");
+  assert.equal(inForm(def, { external_gains: true }).view!.value, undefined);
+  const other = { ...def, view: { ...def.view, value: "{n}" } };
+  assert.equal(inForm(other, { external_gains: true }).view!.value, "{n}", "a value no wire stands for stays");
   assert.equal(has({}), "e / 1");
   assert.equal(has({ external_gains: false }), "e / 1");
   assert.equal(has({ external_gains: true }), "e kp ki / 2");
