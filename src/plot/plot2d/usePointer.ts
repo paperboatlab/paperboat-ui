@@ -103,6 +103,7 @@ export type PointerOptions = {
   plot: RefObject<uPlot | null>;
   host: RefObject<HTMLDivElement | null>;
   interactive: boolean;
+  wheel: "always" | "ctrl";
   axes: PlotAxes | undefined;
   hasY2: boolean;
   view: RefObject<ViewLimitsRef>;
@@ -128,6 +129,7 @@ export function usePlot2DPointer(o: PointerOptions) {
     plot: o.plot,
     host: o.host,
     interactive: o.interactive,
+    wheel: o.wheel,
     x: { log: isLog(axes?.xscale), reverse: axes?.xreversed },
     yScales: () => [
       { key: "y", log: isLog(axes?.yscale), reverse: axes?.yreversed },

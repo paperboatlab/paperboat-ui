@@ -1,0 +1,62 @@
+// Plots as a note holds them, in Chromium (resultsNote.page.tsx): x–y with one signal says so in the plot's place, a
+// signal named as its id is named once, and a wheel that takes Ctrl says so and leaves the page its plain wheel.
+// Skipped where no Chromium is installed.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
+
+test("a plot in a note: an empty x–y says why, a name is said once, the wheel takes Ctrl", {
+  skip: NO_CHROMIUM,
+  timeout: 120_000,
+}, async () => {
+  const c = await openChromium("results-note", { width: 700, height: 1150 });
+  try {
+    await c.navigate(await c.bundle("test/plot/resultsNote.page.tsx"));
+    assert.ok(
+      await c.until(
+        "window.ready && [...document.querySelectorAll('.pb-results-note')].filter((e) => !e.textContent.startsWith('Reading')).length === 2",
+      ),
+      "the plots",
+    );
+    const texts = (selector: string) =>
+      c.ev<string[]>(`[...document.querySelectorAll('${selector}')].map((e) => e.textContent.trim())`);
+    const canvases = (id: string) => c.ev<number>(`document.querySelectorAll('#${id} canvas').length`);
+
+    assert.deepEqual(await texts("#two .pb-results-note"), ["x–y takes two signals: pick another in Signals"]);
+    assert.deepEqual(await texts("#one .pb-results-note"), ["x–y takes two signals"], "there is no other to pick");
+    assert.equal(await canvases("two"), 0, "no empty plot under the sentence");
+    assert.deepEqual(await texts("#two .pb-results-entry .u"), ["rad"]);
+
+    const pan = (id: string) => c.ev<string>(`document.querySelector('#${id} button[title^="Pan"]').title`);
+    assert.match(await pan("two"), /^Pan: drag; (Ctrl|⌘) wheel zooms$/);
+    assert.equal(await pan("one"), "Pan: drag; the wheel zooms");
+
+    // picked in Signals, the second one makes the plot
+    await c.ev(`document.querySelector('#two .pb-results-pick button').click()`);
+    await c.until(`!!document.querySelector('.pb-results-picker')`);
+    await c.ev(
+      `[...document.querySelectorAll('.pb-results-picker label')].find((l) => l.textContent.includes('Speed')).querySelector('input').click()`,
+    );
+    assert.ok(await c.until(`!document.querySelector('#two .pb-results-note')`), "the sentence goes");
+    assert.equal(await canvases("two"), 1);
+    assert.deepEqual(await texts("#two .pb-results-entry .u"), ["rad", "w · rad"]);
+    await c.key("Escape");
+
+    const wheel = async (id: string, modifiers = 0) => {
+      const [x, y] = await c.ev<[number, number]>(
+        `(() => { const e = document.querySelector('#${id} .u-over'); e.scrollIntoView({ block: "center" });
+          const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+      );
+      await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: -240, modifiers });
+      await sleep(200);
+      return c.ev<number>(`window.views.${id}`);
+    };
+    assert.equal(await wheel("ctrl"), 0, "a plain wheel is the page's");
+    assert.equal(await wheel("ctrl", 2), 1, "with Ctrl it zooms");
+    assert.equal(await wheel("any"), 1);
+    assert.match((await texts("#ctrl .pb-plot2d-help"))[0]!, /· ctrl\+wheel zoom ·/);
+    assert.match((await texts("#any .pb-plot2d-help"))[0]!, /· wheel zoom ·/);
+  } finally {
+    await c.close();
+  }
+});

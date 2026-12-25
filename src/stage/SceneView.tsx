@@ -207,7 +207,8 @@ export function SceneView({
       const compact = cubeMode === "compact" || el.clientWidth < NARROW;
       if (view.mode !== "3d" || orientation !== "cube" || cube?.compact === compact) return;
       cube?.dispose();
-      cube = viewCube(el, renderer, () => r.camera, controls, token, { compact, up, home: cube?.home });
+      const ground = scene.background as THREE.Color;
+      cube = viewCube(el, renderer, () => r.camera, controls, token, { compact, up, home: cube?.home, ground });
     };
     fitCube();
     const triad =

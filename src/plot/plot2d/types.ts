@@ -108,6 +108,8 @@ export type Plot2DProps = {
   className?: string;
   /** Enable interactive Pan / Box-Zoom / Wheel-Zoom / Hover Readout / A-B Cursors / Home (default true). */
   interactive?: boolean;
+  /** The wheel zooms always, or only with Ctrl (a plot in a page that scrolls, as in a note). */
+  wheel?: "always" | "ctrl";
   /** Optional external viewport synchronization (e.g. linked axes). */
   viewLimits?: PlotViewLimits | null;
   /** Called on user zoom/pan/home/grid changes. */

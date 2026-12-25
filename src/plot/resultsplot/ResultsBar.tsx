@@ -38,6 +38,8 @@ export type ResultsBarProps = {
   onCursors: () => void;
   tool: "pan" | "zoom";
   onTool: (t: "pan" | "zoom") => void;
+  /** As the plot's: the hint says whether its wheel takes Ctrl. */
+  wheel?: "always" | "ctrl";
   atHome: boolean;
   onHome: () => void;
   layout: PlotLayout;
@@ -135,7 +137,7 @@ export function ResultsBar(p: ResultsBarProps) {
         kind="quiet"
         icon="move"
         aria-pressed={p.tool === "pan"}
-        title="Pan: drag; the wheel zooms"
+        title={`Pan: drag; ${p.wheel === "ctrl" ? describe("Ctrl") : "the"} wheel zooms`}
         onClick={() => p.onTool("pan")}
       >
         pan
