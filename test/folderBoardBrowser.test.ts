@@ -326,6 +326,16 @@ test(
   },
 );
 
+test("runs that are on the Board already aren't added again, and are said as several", options, async () => {
+  await open("runs");
+  // the two older runs, one of them dragged: the Board has a card of both
+  await ev(`document.querySelectorAll(".pb-picture-card input").forEach((i, n) => n > 0 && i.click())`);
+  await out(run(1));
+  await drop(await cell(4, 2));
+  await until(`!!${note("Runs 1, 2 are on Compare inertia already")}`, "said");
+  assert.deepEqual(await ev("window.demo.server.calls"), []);
+});
+
 test(
   "a card removed comes back by its note or Ctrl Z, where it was, its copy too, also after the Board's rename",
   options,

@@ -500,6 +500,18 @@
       "fix": "Nothing to do. To have it twice, pin the card there and drop it again."
     },
     {
+      "id": "kit.msg.board-cards-there",
+      "level": "done",
+      "from": "page",
+      "title": "{card} are on {board} already",
+      "params": {
+        "card": "what was dragged, several things",
+        "board": "the Board's name"
+      },
+      "meaning": "The several things dragged to the Board have a card there already that shows the same, so no second one is added. Show goes to the card there.",
+      "fix": "Nothing to do. To have it twice, pin the card there and drop it again."
+    },
+    {
       "id": "kit.msg.board-card-removed",
       "level": "done",
       "from": "page",

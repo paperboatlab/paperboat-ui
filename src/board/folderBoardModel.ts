@@ -32,6 +32,8 @@ export type BoardCards<C extends KeptCard, D> = {
     type: string;
     /** What is dragged, as its card will be called. */
     name: (d: D) => string;
+    /** Whether that is several things ("Runs 1, 2"), for the Board's note to say "are". Left out: one. */
+    several?: (d: D) => boolean;
     /** The size its card takes. */
     size: (d: D) => CardSize;
     /** Its card: the app's own fields, and `pinned` when it keeps a run from the start (`keep` then gives its copy). */

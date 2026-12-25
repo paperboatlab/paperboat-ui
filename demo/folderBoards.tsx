@@ -103,6 +103,8 @@ const RUN_CARDS: BoardCards<RunCard, DraggedRuns> = {
     name: (d) => runsName(d.runs.join(",")),
     size: () => "L",
     card: (d) => ({ model: d.model, pinned: d.runs.join(",") }),
+    there: (c, d) => c.model === d.model && c.pinned === d.runs.join(","),
+    several: (d) => d.runs.length > 1,
   },
 };
 
