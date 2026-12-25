@@ -1,10 +1,11 @@
 // Server code, Node only, in plain JavaScript (Node won't strip a package's types; they are write-server.d.ts): a file
-// saved by an app's server (`@paperboatlab/ui/write-server`). The new bytes go into a temporary file beside the file,
-// which then takes its place, so a reader never sees half of it, and a save that fails (a full disk) leaves the file as
-// it was and nothing beside it. A read-only file is refused, not replaced, and one replaced keeps its mode. A link in
-// the file's place is replaced, or with `followLink` stays, its file saved. With `within` a save stays in that folder;
-// `checkWithin` and `removeWithin` are the same for what a server renames, moves or deletes itself. A failure says why
-// in plain words and names the file, never the temporary one (`WriteError`).
+// saved or read by an app's server (`@paperboatlab/ui/write-server`). The new bytes go into a temporary file beside the
+// file, which then takes its place, so a reader never sees half of it, and a save that fails (a full disk) leaves the
+// file as it was and nothing beside it. A read-only file is refused, not replaced, and one replaced keeps its mode. A
+// link in the file's place is replaced, or with `followLink` stays, its file saved. With `within` a save stays in that
+// folder; `checkWithin` and `removeWithin` are the same for what a server renames, moves or deletes itself. `readWithin`
+// and `openWithin` read a file of a folder: what is read is the file that was opened, and that is one in the folder. A
+// failure says why in plain words and names the file, never the temporary one (`WriteError`).
 import fs from "node:fs";
 import path from "node:path";
 import { landing, real, remove, under } from "./trash-server.js";
@@ -54,6 +55,13 @@ function failed(error, file, did = "saved") {
   // "ENAMETOOLONG: name too long, open '…'": the words, without the path
   const why = PLAIN[code] ?? message.replace(/^\w+: /, "").split(",")[0];
   return new WriteError(`${path.basename(file)} couldn't be ${did}: ${why}`, REASON[code] ?? "failed", code);
+}
+
+/** Why a file wasn't read: one that isn't there is the caller's 404. @param {unknown} error @param {string} file */
+function unread(error, file) {
+  const e = failed(error, file, "read");
+  if (e instanceof WriteError && (e.code === "ENOENT" || e.code === "ENOTDIR")) e.status = 404;
+  return e;
 }
 
 /** `abs` as a message names it: from `root` when it is in it, else whole. @param {string} root @param {string} abs */
@@ -208,5 +216,98 @@ export function writeNew(file, data, { within } = {}) {
   } catch (e) {
     takeBack(file);
     throw failed(e, file);
+  }
+}
+
+const { O_RDONLY, O_DIRECTORY = 0, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = fs.constants;
+/** To read a file, never through a link in its place, nor waiting for one that is no file (a pipe). */
+const READ = O_RDONLY | O_NOFOLLOW | O_NONBLOCK;
+
+/** Where the open file `fd` is, as the system has it, whatever is at its name by now (one replaced or deleted since: where
+ *  it was); undefined where it doesn't say (macOS). @param {number} fd */
+function placeOf(fd) {
+  const gone = " (deleted)";
+  try {
+    const at = fs.readlinkSync(`/proc/self/fd/${fd}`);
+    return at.endsWith(gone) && fs.fstatSync(fd).nlink === 0 ? at.slice(0, -gone.length) : at;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Opens `to`, a real path in the real folder `root`, by going down from `root` a folder at a time: each is opened where
+ *  the last one led, never through a link, and gone into only as that same folder. The process's working folder moves with
+ *  it and is put back before other code runs (a relative path given to an async call may be looked up in between; a
+ *  worker thread can't move it, and is refused). Undefined when the way changed meanwhile.
+ *  @param {string} root @param {string} to */
+function openFrom(root, to) {
+  const back = process.cwd(),
+    names = path.relative(root, to).split(path.sep),
+    file = /** @type {string} */ (names.pop());
+  try {
+    process.chdir(root);
+    for (const name of names) {
+      const folder = fs.openSync(name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+      try {
+        process.chdir(name);
+        const is = fs.fstatSync(folder, { bigint: true }),
+          here = fs.statSync(".", { bigint: true });
+        if (is.dev !== here.dev || is.ino !== here.ino) return undefined;
+      } finally {
+        fs.closeSync(folder);
+      }
+    }
+    return fs.openSync(file, READ);
+  } finally {
+    process.chdir(back);
+  }
+}
+
+/** Opens a file in `within` to read it; the caller closes it. A link is followed when it stays in the folder. Refused
+ *  (`WriteError`): a file that lies outside it, also one that does so only while it is opened, and what is no file.
+ *  `check` gets where the opened file is in the folder, and what it throws refuses it.
+ *  @param {string} within @param {string} file @param {import("./write-server.d.ts").ReadOptions} [options]
+ *  @returns {number} */
+export function openWithin(within, file, { check } = {}) {
+  const top = path.resolve(within),
+    abs = path.resolve(file),
+    name = named(top, abs);
+  const outside = () => new WriteError(`${name} is outside the folder`, "link");
+  /** @type {number | undefined} */
+  let fd;
+  try {
+    const root = fs.realpathSync.native(top),
+      to = fs.realpathSync.native(abs);
+    if (!under(to, root)) throw outside();
+    if (!fs.lstatSync(to).isFile()) throw new WriteError(`${name} isn't a file`, "failed");
+    fd = fs.openSync(to, READ);
+    let at = process.platform === "win32" ? to : placeOf(fd);
+    if (at === undefined) {
+      fs.closeSync(fd);
+      fd = undefined;
+      fd = openFrom(root, to);
+      at = to;
+    }
+    if (fd === undefined || !under(at, root)) throw outside();
+    if (!fs.fstatSync(fd).isFile()) throw new WriteError(`${name} isn't a file`, "failed");
+    check?.(path.relative(root, at).split(path.sep).join("/"));
+    return fd;
+  } catch (e) {
+    if (fd !== undefined) fs.closeSync(fd);
+    // a link where the file was: it changed since it was looked at
+    throw /** @type {NodeJS.ErrnoException} */ (e).code === "ELOOP" ? outside() : unread(e, file);
+  }
+}
+
+/** The bytes of a file in `within`, opened as `openWithin` opens it. @param {string} within @param {string} file
+ *  @param {import("./write-server.d.ts").ReadOptions} [options] */
+export function readWithin(within, file, options) {
+  const fd = openWithin(within, file, options);
+  try {
+    return fs.readFileSync(fd);
+  } catch (e) {
+    throw unread(e, file);
+  } finally {
+    fs.closeSync(fd);
   }
 }
