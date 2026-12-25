@@ -79,7 +79,7 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
       {dots.map(([cx, cy]) => (
         <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={3.5} className={`wire-dot${follow}${look}`} style={ink} />
       ))}
-      {/* Where a branch is grabbed: a wide, invisible stroke (nokey: Ctrl here is a branch, not a selection box). */}
+      {/* Where a branch is grabbed: a wide, invisible stroke (nokey: a key held here pulls one, not a selection box). */}
       <path
         d={path}
         className="wire-hit nokey"
