@@ -21,6 +21,9 @@
   src: url("./fonts/schibsted-grotesk.woff2") format("woff2");
   font-weight: 400 900;
   font-display: swap;
+  /* all but the combining marks: the face has them and no place for them on a letter, so a dot over x would stand
+     beside it; a letter with such a mark is the system's face whole */
+  unicode-range: U+0000-02FF, U+0370-10FFFF;
 }
 @font-face {
   font-family: "IBM Plex Mono";
