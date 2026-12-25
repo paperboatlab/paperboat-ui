@@ -2,8 +2,8 @@
 // outwards (joinNets), with a dot wherever three ends of it meet (branchPoints). The router leads each wire on its own
 // (wireRouting.ts) and lets one run along another of its node wherever it likes; here they become one line.
 
-import { manhattanLength, simplify } from "./routeSearch.ts";
-import type { Point } from "./wireRouting.ts";
+import { blockIndex, manhattanLength, simplify } from "./routeSearch.ts";
+import type { Obstacle, Point } from "./wireRouting.ts";
 
 /** A wire as these rules read it: its two ports (two wires that name a port alike share it) and its corners. */
 export type NetWire = {
@@ -14,7 +14,7 @@ export type NetWire = {
 };
 
 /** The wires that share a port, directly or through others: one list each. */
-function netsOf<W extends NetWire>(wires: readonly W[]): W[][] {
+export function netsOf<W extends NetWire>(wires: readonly W[]): W[][] {
   const up = new Map<string, string>();
   const find = (port: string): string => {
     const next = up.get(port);
@@ -57,11 +57,20 @@ function seek(stops: readonly number[], x: number) {
   return lo;
 }
 
+/** The parts a route runs under, by their place in `parts`. */
+export function underParts(parts: readonly Obstacle[]) {
+  const hits = blockIndex(parts, 0);
+  return (points: readonly Point[]) =>
+    points.flatMap((b, i) => (i === 0 ? [] : hits(points[i - 1], b, "", "", false).raw));
+}
+type Under = ReturnType<typeof underParts>;
+
 /**
  * The lines drawn for one node, looked up by where they are, so that a node of many wires costs no more for each.
  * In all of this `k` is the axis a run goes along: 0 a level run, on the line of its y; 1 an upright one, of its x.
+ * With `partsUnder`, no wire is led under a part that its own route does not go under.
  */
-function drawnLines() {
+function drawnLines(partsUnder?: Under) {
   const lines = [new Map<number, Line>(), new Map<number, Line>()];
   const line = (k: number, p: Point) => {
     const found = lines[k].get(p[1 - k]) ?? { drawn: [], stops: [] };
@@ -77,19 +86,26 @@ function drawnLines() {
       if (stops[i] !== p[k]) stops.splice(i, 0, p[k]);
     }
   };
-  /** Is every run of `points` drawn, with no turn back? Then it is the way along the lines already. */
+  /** Does a run end or turn here, so that the level and the upright line through `p` are joined, not only crossed? */
+  const joined = (p: Point) => {
+    const stops = lines[0].get(p[1])?.stops;
+    return !!stops && stops[seek(stops, p[0])] === p[0];
+  };
+  /**
+   * Is every run of `points` drawn, with no turn back and no turn where two lines only cross? Then it is the way along
+   * the lines already.
+   */
   const drawnAll = (points: readonly Point[]) =>
     points.every((b, i) => {
       if (i === 0) return true;
       const [a, c] = [points[i - 1], points[i + 1]];
       const k = a[1] === b[1] ? 0 : 1;
       const s = under(k, a);
-      return (
-        !!s &&
-        s[0] <= b[k] &&
-        b[k] <= s[1] &&
-        (!c || (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) >= 0)
-      );
+      if (!s || s[0] > b[k] || b[k] > s[1]) return false;
+      if (!c) return true;
+      const on = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]);
+      // straight on (the same line), or a turn the drawn lines make too
+      return on > 0 || (on === 0 && joined(b));
     });
   /** The corners of the way along the lines from one point on them to another (in a tree there is one), or null. */
   const way = (from: Point, to: Point): Point[] | null => {
@@ -177,7 +193,11 @@ function drawnLines() {
       // most often it runs on them all that way already: then no way needs looking for
       if (!last || drawnAll([...points.slice(0, after), last])) return [...points];
       const along = way(points[0], last);
-      return along ? simplify([...along, ...points.slice(after)]) : [...points];
+      // not where that would put it under a part its own route keeps out of
+      const own = partsUnder?.(points) ?? [];
+      return along && !partsUnder?.(along).some((part) => !own.includes(part))
+        ? simplify([...along, ...points.slice(after)])
+        : [...points];
     },
   };
 }
@@ -185,25 +205,30 @@ function drawnLines() {
 /**
  * The wires of each node as one tree: each runs along what is already drawn from its port as far as it gets, then on its
  * own. A wire with `fixed` (its saved bends) stays as it is. Only takes ink away: what comes back runs on lines that
- * were there, so it goes through no block the router led round. The corners of the wires that moved, by id.
+ * were there, and none that lies under one of the `parts`. The corners of the wires that moved, by id.
  */
-export function joinNets(wires: readonly (NetWire & { fixed?: boolean })[]): Map<string, Point[]> {
+export function joinNets(
+  wires: readonly (NetWire & { fixed?: boolean })[],
+  parts: readonly Obstacle[] = [],
+): Map<string, Point[]> {
   const out = new Map<string, Point[]>();
+  const under = underParts(parts);
   for (const net of netsOf(wires)) {
     if (net.length < 2) continue;
-    const lines = drawnLines();
+    const lines = drawnLines(under);
     const reached = new Set<string>();
     const draw = (w: NetWire, points: readonly Point[]) => {
       lines.add(points);
       for (const port of w.ports) reached.add(port);
     };
     for (const w of net) if (w.fixed) draw(w, w.points);
-    // the shortest first: they make the line the others run along
+    // the shortest first: they make the line the others run along. One that runs under a part comes after those that
+    // don't, and is led out from under it where they offer a way.
     const rest = net
       .filter((w) => !w.fixed)
-      .map((w) => [manhattanLength(w.points), w] as const)
-      .sort(([a, v], [b, w]) => a - b || (v.id < w.id ? -1 : v.id > w.id ? 1 : 0))
-      .map(([, w]) => w);
+      .map((w) => [Number(under(w.points).length > 0), manhattanLength(w.points), w] as const)
+      .sort(([p, a, v], [q, b, w]) => p - q || a - b || (v.id < w.id ? -1 : v.id > w.id ? 1 : 0))
+      .map(([, , w]) => w);
     while (rest.length) {
       const [w] = rest.splice(
         Math.max(
