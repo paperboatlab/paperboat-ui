@@ -73,6 +73,11 @@ test("the app says no: the shape without its picture, or a sentence", options, a
   assert.deepEqual([plain.triangles, plain.missing], [ARM.triangles, ["wood.png"]]);
   assert.equal((await read("arm.gltf", { "arm.bin": null })).message, "arm.gltf needs arm.bin, which isn't there.");
   assert.equal((await read("arm.stl", { "arm.stl": null })).message, "arm.stl isn't there.");
+  // a file the mesh file names, refused by its size: said, not taken for one that isn't there
+  assert.equal(
+    (await read("arm.gltf", { "arm.bin": "250 MB" })).message,
+    "arm.bin is too large to show: 250 MB, and the limit is 200 MB.",
+  );
   // not a picture at all
   assert.deepEqual((await read("arm.gltf", { "wood.png": "no picture" })).missing, ["wood.png"]);
 });

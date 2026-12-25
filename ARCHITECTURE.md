@@ -159,5 +159,6 @@ logic is tested directly; components render under jsdom. The browser tests (`*Br
 `*.page.tsx` in headless Chromium (found on the path, or `CHROME=<binary>`) through `test/browser.ts`, the one harness
 they share: `openChromium` starts it and bundles the page, and its `ev`, `key`, `click`, `resize`, `settle` and `shot`
 drive it. They skip when no Chromium is installed (`skip: NO_CHROMIUM`). `npm test` finds every `*.test.ts` under
-`test/`, so a new folder of tests runs without a change to the script. `npm run typecheck` (and so `npm run check`)
+`test/`, so a new folder of tests runs without a change to the script. CI runs them in two halves side by side
+(`TEST_SHARD=1/2 npm test` is the first). `npm run typecheck` (and so `npm run check`)
 covers `src/`, `test/`, `demo/` and `scripts/`; `test/css.d.ts` lets a test page or a demo import a stylesheet.

@@ -124,3 +124,8 @@ export const meshErrors = {
     new MeshError("needs", `${fileName(name)} needs ${fileName(side)}, which isn't there.`),
   window: () => new MeshError("window", "3D files can't be read in this window."),
 };
+
+/** Throws the kit's "too large to show" for a file whose size is known before it is brought. */
+export function checkMeshSize(name: string, bytes: number): void {
+  if (bytes > MESH_LIMITS.bytes) throw meshErrors.bytes(name, bytes);
+}

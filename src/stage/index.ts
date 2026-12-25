@@ -12,6 +12,7 @@ export { viewAxes } from "./viewAxes.ts";
 export { fieldColors, meshGeometry, meshLook, paintField, srgbToLinear } from "./meshes.ts";
 export { meshFiles, type Bring, type HeldMesh, type MeshFiles } from "./mesh/meshFiles.ts";
 export {
+  checkMeshSize,
   MESH_LIMITS,
   MeshError,
   meshKind,
