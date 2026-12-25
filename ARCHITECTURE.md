@@ -36,7 +36,7 @@ build step), except the Node-only modules and `qr.js`, which Node runs too: plai
 | `/workspace` | `src/workspace/` | The one-file workflow: Start page, File menu, workspace well, settings file, the app's server connection, `ServerGone`. |
 | `/preview` | `src/preview/` | The floating preview of another app's file, for an app that isn't made to show text: `useFilePreview` (the click's way, the window's keys and focus), the window and what it shows, `OpenInKey`; its rules in `filePreviewModel.ts`. |
 | `/morph` | `src/workspace/morph.ts` | Opening a file another app owns, or a `.pbr` in the app that wrote it (`resultsOwner`): this window becomes that app. |
-| `/hub` | `src/hub/` | A page's own hub window, the Settings pane, the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). |
+| `/hub` | `src/hub/` | A page's own hub window, the Settings pane, the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). For a hub on a server: the groups of a Hubs window (`HubList`), the People tab (`HubPeopleTab`), **Invite…** and its window (`HubInvite`), and the one client that asks the hub (`hubPeople`, held up to date by `useHubPeople`). |
 | `/packages` | `src/packages/` | The package panel and window, the Packages page's parts, what a file needs, Make a package. |
 | `/toolkits` | `src/toolkits/` | Toolkits and their blocks, as lists and cards. |
 | `/webparts` | `src/webparts/index.ts` | Loads the UI that installed toolkits bring into an app's page. |
@@ -155,6 +155,7 @@ flowchart LR
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 | How a server saves a file | `src/write-server.js` and `src/write-server.d.ts` together | `test/writeServer.test.ts` |
 | The developer-code sign-in page | `src/sign-in-server.js` and `src/sign-in-server.d.ts` together | `test/signInServer.test.ts` |
+| People and Invitation of a hub on a server | `src/hub/`: what they say (`peopleModel.ts`), what is asked of the hub (`hubPeople.ts`), when (`useHubPeople.ts`), the windows (`People.tsx`, `Invitation.tsx`); the demo is `demo/hub.html?people` | `test/hubPeople.test.ts`, and `test/hubPeopleBrowser.test.ts` against the stand-in gateway of `test/hubStandIn.ts` (`KIT_SHOTS=<dir>` saves screenshots, light and dark) |
 | The page a link to a shared hub opens | `src/join-server.js` and `src/join-server.d.ts` together; what it shares with the sign-in page in `src/page-look.js` | `test/joinServer.test.ts`, and `test/joinPageBrowser.test.ts` against the stand-in gateway of `test/hubStandIn.ts` (`KIT_SHOTS=<dir>` saves screenshots, light and dark) |
 
 ## Tests

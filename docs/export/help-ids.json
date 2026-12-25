@@ -244,6 +244,36 @@
       "title": "{file}.toml isn't a Board file ({why}); {app} leaves it as it is"
     },
     {
+      "id": "kit.msg.hub-joined",
+      "kind": "message",
+      "title": "{name} has joined"
+    },
+    {
+      "id": "kit.msg.hub-invitation-not-made",
+      "kind": "message",
+      "title": "Couldn't make the invitation"
+    },
+    {
+      "id": "kit.msg.hub-invitation-not-changed",
+      "kind": "message",
+      "title": "Couldn't change the invitation"
+    },
+    {
+      "id": "kit.msg.hub-invitation-not-taken-back",
+      "kind": "message",
+      "title": "Couldn't take the invitation back"
+    },
+    {
+      "id": "kit.msg.hub-access-not-changed",
+      "kind": "message",
+      "title": "Couldn't change what {name} may do"
+    },
+    {
+      "id": "kit.msg.hub-not-removed",
+      "kind": "message",
+      "title": "Couldn't remove {name}"
+    },
+    {
       "id": "kit.msg.engine-starting",
       "kind": "message",
       "title": "Starting {engine}"

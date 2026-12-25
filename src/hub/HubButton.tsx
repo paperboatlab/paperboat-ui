@@ -29,6 +29,8 @@ export type HubButtonProps = {
   managerOpen?: boolean;
   /** Reference time for relative formatting of recent connections. */
   now?: Date;
+  /** The page is a server hub's own, in a browser: its pill says the name only, not "· server". */
+  nameOnly?: boolean;
   /** Invoked when the pill is clicked. */
   onClick?: () => void;
   /** Optional callback when a recent hub in the peek popover is chosen. */
@@ -40,7 +42,8 @@ export type HubButtonProps = {
 };
 
 /**
- * Top-bar Hub pill: `<Icon name="hub" />` + `connect` | `<name> · local` | `<name> · <address> | <status>`,
+ * Top-bar Hub pill: `<Icon name="hub" />` + `connect` | `<name> · local` | `<name> · server` |
+ * `<name> · <address> | <status>`,
  * with local missing-folder warning state, narrow-viewport address truncation, and a hover/focus
  * "Recently connected hubs" peek popover.
  */
@@ -50,6 +53,7 @@ export function HubButton({
   recentHubs = [],
   managerOpen,
   now,
+  nameOnly,
   onClick,
   onSelectRecent,
   barFold,
@@ -167,6 +171,27 @@ export function HubButton({
         <Icon name="hub" className="pb-hub-pill-icon" />
         {!model.connected ? (
           <span className="pb-hub-pill-connect">connect</span>
+        ) : model.kind === "server" ? (
+          <>
+            <span className="pb-hub-pill-name">{model.name}</span>
+            {!nameOnly && (
+              <>
+                <span className="pb-hub-pill-sep" aria-hidden="true">
+                  ·
+                </span>
+                <span className="pb-hub-pill-place">{model.placeLabel}</span>
+              </>
+            )}
+            {model.status !== "available" && (
+              <>
+                <span className="pb-hub-pill-divider" aria-hidden="true" />
+                <span className={`pb-hub-pill-status is-${model.status}`}>
+                  {model.status === "connecting" ? <Spinner size={12} /> : <span className="pb-hub-pill-bad">!</span>}
+                  <span>{model.status}</span>
+                </span>
+              </>
+            )}
+          </>
         ) : model.kind === "local" ? (
           <>
             {/* its first letters always show, however little room a missing folder's words leave */}
