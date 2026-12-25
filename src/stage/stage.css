@@ -24,5 +24,13 @@
 }
 .mesh-view > .failed { height: 88px; }
 .mesh-view figcaption { padding: 8px 4px 0; font: var(--size-xs) var(--font-mono); color: var(--text-muted); }
+/* on paper its still picture, and nothing of a frame that has none yet: what holds the view names the file */
+.mesh-view-paper { display: none; }
+@media print {
+  .mesh-view { break-inside: avoid; }
+  .mesh-view > div { background: none; }
+  .mesh-view > div:has(> .mesh-view-paper) > .scene, .mesh-view > div:not(.failed, :has(> .scene, > .mesh-view-paper)) { display: none; }
+  .mesh-view-paper { display: block; width: 100%; height: 100%; object-fit: contain; }
+}
 .mesh-view-wait { animation: mesh-view-wait 0s .4s both; }  /* most files are read before it would show */
 @keyframes mesh-view-wait { from { visibility: hidden; } }

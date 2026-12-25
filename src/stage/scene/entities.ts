@@ -6,6 +6,13 @@ import { meshGeometry, meshLook, paintField } from "../meshes.ts";
 /** A colour of the theme where the view stands, by its name in tokens.css; `fallback` where there is none. */
 export type Token = (name: string, fallback: string) => string;
 
+/** Light is white in both themes: it is physics, not theme. */
+export function sceneLights(): THREE.Light[] {
+  const key = new THREE.DirectionalLight(0xffffff, 1.8);
+  key.position.set(3, 5, 4);
+  return [new THREE.AmbientLight(0xffffff, 1.25), key];
+}
+
 // What the geometry and material are built from: a change to pos, rot, scale or matrix only moves the object (cheap per frame).
 export const lookOf = (e: Entity) =>
   JSON.stringify([

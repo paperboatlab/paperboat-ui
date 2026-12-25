@@ -1,4 +1,5 @@
-// The page meshViewBrowser.test.ts drives: a note of twenty mesh files, one under the other, each in a MeshView.
+// The page meshViewBrowser.test.ts drives: a note of twenty mesh files, one under the other, each in a MeshView; and with
+// #paper meshPaperBrowser.test.ts's: three, a screen or more of text between them.
 // window.brought is what the app was asked for, window.changed() gives a store whose arm.stl is another file.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -52,6 +53,16 @@ window.picture = (view) => {
 function Note() {
   const [meshes, setMeshes] = useState(store);
   window.changed = () => setMeshes(store({ "arm.stl": small }));
+  if (location.hash === "#paper")
+    return (
+      <main style={{ width: 600, padding: 20 }}>
+        {["arm.stl", "arm.glb", "gone.stl"].map((src) => (
+          <section key={src} style={{ marginBottom: 1200 }}>
+            <MeshView src={src} meshes={meshes} />
+          </section>
+        ))}
+      </main>
+    );
   const names = ["arm.stl", "arm.glb", "gone.stl", "plain/arm.obj"];
   while (names.length < 20) names.push(`${names.length}/arm.stl`);
   return (

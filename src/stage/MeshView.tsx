@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { fileName, type MeshFile } from "./mesh/types.ts";
 import type { HeldMesh, MeshFiles } from "./mesh/meshFiles.ts";
-import { SceneView } from "./SceneView.tsx";
-import type { Entity, View } from "./types.ts";
+import { drawStill, inTurn } from "./mesh/still.ts";
+import { type SceneCameraState, SceneView } from "./SceneView.tsx";
+import type { Entity, Vec3 } from "./types.ts";
 import { formatNumber } from "../values/format.ts";
 
 /** Which side a mesh is seen from first, and through which lens. */
@@ -11,6 +12,8 @@ const FROM = [1.9, 2.5, 3.6] as const;
 const FOV = 36;
 /** For a file with no colour of its own: a light metal, in both themes. */
 const PLAIN = "#aeb4bd";
+/** The width of the picture for paper over its height: near that of a column of text at `--mesh-view-height`. */
+const SHEET = 2.12;
 
 /**
  * One mesh file to look at, in a page that scrolls (a note, a reader): in the frame and the numbers its file has, with
@@ -19,6 +22,10 @@ const PLAIN = "#aeb4bd";
  *
  * The file is read when the view first comes near the screen, and drawn only while it is there: a browser gives a page
  * some 16 WebGL views. One that can't be read says so in the picture's place.
+ *
+ * On paper it is a still picture, as the person last turned it. So that a print has it without the view ever being on the
+ * screen, each file of the page is read once for it, one after another, while the page is idle; an app that doesn't want
+ * a large one read for that alone mounts its view when it comes near the screen.
  */
 export function MeshView(props: {
   /** The file, by the name `meshes` takes. */
@@ -34,10 +41,18 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
   const [near, setNear] = useState(false);
   const [seen, setSeen] = useState(false);
   const [{ file, error }, setNow] = useState<HeldMesh["now"]>({});
+  const [caption, setCaption] = useState("\u00a0");
+  // where the person turned it to; null: as it opens, and it opens anew each time it comes back to the screen
+  const [turned, setTurned] = useState<(SceneCameraState & { aspect: number }) | null>(null);
+  const [still, setStill] = useState<string | null>(null);
   if (near && !seen) setSeen(true);
 
   useEffect(() => {
-    const watch = new IntersectionObserver((all) => setNear(all.at(-1)!.isIntersecting), { rootMargin: "300px" });
+    const seenNow = (all: IntersectionObserverEntry[]) => {
+      setNear(all.at(-1)!.isIntersecting);
+      if (all.at(-1)!.isIntersecting) setTurned(null);
+    };
+    const watch = new IntersectionObserver(seenNow, { rootMargin: "300px" });
     watch.observe(frame.current!);
     return () => watch.disconnect();
   }, []);
@@ -46,7 +61,11 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
     if (!seen) return;
     const held = meshes.hold(src);
     let live = true;
-    const tell = () => live && (held.now.file || held.now.error) && setNow({ ...held.now });
+    const tell = () => {
+      if (!live || !(held.now.file || held.now.error)) return;
+      setNow({ ...held.now });
+      if (held.now.file) setCaption(facts(held.now.file));
+    };
     tell();
     void held.ready.then(tell);
     return () => {
@@ -55,16 +74,56 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
     };
   }, [seen, meshes, src]);
 
+  useEffect(() => {
+    let live = true;
+    inTurn(async () => {
+      if (!live) return;
+      const held = meshes.hold(src);
+      try {
+        await held.ready;
+        const { file, error } = held.now;
+        if (!live) return;
+        if (!file) {
+          setNow({ error });
+          setStill(null);
+          return;
+        }
+        setCaption(facts(file));
+        const { mesh, camera } = fitted(src, file, SHEET);
+        const picture = await drawStill(meshes, mesh, { ...camera, ...turned }, turned?.aspect ?? SHEET);
+        if (live) setStill(picture && URL.createObjectURL(picture));
+      } finally {
+        held.release();
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [meshes, src, turned]);
+  useEffect(() => () => void (still && URL.revokeObjectURL(still)), [still]);
+
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(settle.current), []);
+  const onTurn = (camera: SceneCameraState) => {
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      const { clientWidth, clientHeight } = frame.current!;
+      setTurned({ ...camera, aspect: clientWidth / Math.max(clientHeight, 1) });
+    }, 200);
+  };
+
   const scene = useMemo(() => {
     if (!file || !near) return null;
     const { clientWidth, clientHeight } = frame.current!;
-    return fitted(src, file, clientWidth / Math.max(clientHeight, 1));
+    const { mesh, camera } = fitted(src, file, clientWidth / Math.max(clientHeight, 1));
+    return { entities: { [src]: mesh }, view: { mode: "3d" as const, camera } };
   }, [src, file, near]);
 
   return (
     <figure className="mesh-view" aria-label={fileName(src)}>
       <div ref={frame} className={error && "failed"}>
-        {scene && <SceneView meshes={meshes} entities={scene.entities} view={scene.view} grid={false} wheel="ctrl" />}
+        {scene && <SceneView meshes={meshes} {...scene} grid={false} wheel="ctrl" onCameraChange={onTurn} />}
+        {still && <img className="mesh-view-paper" src={still} alt="" />}
         {error && (
           <p className="empty-state" role="status">
             {error.message}
@@ -76,7 +135,7 @@ function OneMesh({ src, meshes }: { src: string; meshes: MeshFiles }) {
           </p>
         )}
       </div>
-      {!error && <figcaption>{file ? facts(file) : "\u00a0"}</figcaption>}
+      {!error && <figcaption>{caption}</figcaption>}
     </figure>
   );
 }
@@ -98,17 +157,15 @@ function fitted(src: string, { parts, bounds }: MeshFile, aspect: number) {
     away = Math.max(away, corner.dot(from) + Math.max(wide, Math.abs(corner.dot(up))) / half);
   }
   const coloured = parts.some((p) => p.color || p.colors || p.texture);
-  const mesh: Entity = {
+  const mesh = {
     id: src,
-    shape: "mesh",
+    shape: "mesh" as const,
     src,
     pos: middle.multiplyScalar(-scale).toArray(),
     scale: [scale, scale, scale],
     ...(coloured ? {} : { color: PLAIN }),
-  };
-  const eye = from.multiplyScalar(away).toArray();
-  const view: View = { mode: "3d", camera: { eye, target: [0, 0, 0], fov: FOV } };
-  return { entities: { [src]: mesh }, view };
+  } satisfies Entity;
+  return { mesh, camera: { eye: from.multiplyScalar(away).toArray(), target: [0, 0, 0] as Vec3, fov: FOV } };
 }
 
 /** "120 × 24 × 6 · 5 184 triangles", in the file's own numbers, and what it is drawn without. */
