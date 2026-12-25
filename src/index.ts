@@ -8,6 +8,7 @@ export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from
 export { Dialog } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
 export { ChoiceList, type Choice, type ChoiceFind } from "./controls/ChoiceList.tsx";
+export { type DropPlace, type GripPressed, placeAt, pressGrip } from "./controls/gripDrag.ts";
 export { ItemList, type ItemListProps, type ListItem } from "./controls/ItemList.tsx";
 export { moveItems, type ItemPress } from "./controls/itemListModel.ts";
 export {
