@@ -1,0 +1,57 @@
+// The page cardFits.test.ts drives: cards whose signs, port names and lists are long, as Simplicial's blocks have them.
+import { createRoot } from "react-dom/client";
+import { ReactFlow, type Node } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import "../../src/tokens.css";
+import "../../src/ui.css";
+import "../../src/canvas/canvas.css";
+import { BlockCard } from "../../src/canvas/BlockCard.tsx";
+import { Glyph } from "../../src/canvas/Compact.tsx";
+import { ParamRow } from "../../src/canvas/ParamRow.tsx";
+import { usePortLayout } from "../../src/canvas/portLayout.tsx";
+import type { ParamDef } from "../../src/canvas/types.ts";
+
+const ports = (names: string) => names.split(" ").map((id) => ({ id, type: "signal" }));
+const list = (id: string, ...options: string[]): ParamDef => ({ id, type: "enum", default: options[0], options });
+type Card = { sign?: string; in: string; out: string; params?: ParamDef[] };
+const cards: Record<string, Card> = {
+  FFT: { sign: "FFT", in: "u", out: "magnitude peak_hz", params: [list("window", "none", "hann")] },
+  Split: { sign: "a,b", in: "text delimiter", out: "parts count" },
+  Delay: { sign: "z⁻¹", in: "in", out: "y" },
+  "Text Test": { sign: "T?", in: "text", out: "y", params: [list("operation", "contains", "starts with", "is empty")] },
+  "Signal switch": {
+    in: "u1 u2 u3",
+    out: "y",
+    params: [list("criterion", "u2 >= threshold", "u2 > threshold"), { id: "threshold", type: "number", default: 0 }],
+  },
+  "A long list": { in: "u", out: "y", params: [list("choice", "a choice whose name goes on and on and on")] },
+};
+function Face({ data }: { data: { name: string } }) {
+  const card = cards[data.name];
+  const layout = usePortLayout({
+    id: data.name,
+    def: { inputs: ports(card.in), outputs: ports(card.out) },
+    sides: undefined,
+    save: () => {},
+  });
+  return (
+    <BlockCard
+      name={data.name}
+      kind="function"
+      glyph={card.sign && <Glyph name={card.sign} />}
+      ports={layout}
+      params={card.params?.map((def) => <ParamRow key={def.id} def={def} value={undefined} onChange={() => {}} />)}
+    />
+  );
+}
+const nodes: Node[] = Object.keys(cards).map((name, i) => ({
+  id: name,
+  type: "card",
+  position: { x: 30 + (i % 3) * 260, y: 20 + Math.floor(i / 3) * 170 },
+  data: { name },
+}));
+createRoot(document.getElementById("root")!).render(
+  <div style={{ width: 830, height: 350 }}>
+    <ReactFlow nodes={nodes} nodeTypes={{ card: Face }} defaultViewport={{ x: 0, y: 0, zoom: 1 }} />
+  </div>,
+);
