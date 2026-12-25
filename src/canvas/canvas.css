@@ -74,15 +74,17 @@
    about it, its style.css doesn't */
 .react-flow .react-flow__node.selectable:focus-visible { outline: none; }
 .react-flow .react-flow__node.selectable:focus-visible > :first-child { outline: 2px solid var(--focus); outline-offset: 3px; }
-.glyph { width: 30px; height: 30px; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.glyph { width: 54px; height: 30px; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .glyph .ax { stroke: var(--line-strong); stroke-width: 1; }
 .glyph text { fill: var(--text); stroke: none; font: 500 var(--size-lg) var(--font-mono); }
 /* Sum's signs (#73): beside each input, inside the plate or in the port row. */
 .plate-sign { position: absolute; transform: translateY(-50%); font: 600 var(--size-xs) / 1 var(--font-mono); color: var(--text); pointer-events: none; }
 .port-sign { margin-left: 6px; font: 600 var(--size-xs) var(--font-mono); color: var(--text); }
 .plate-prog { display: none; }  /* the rebrand: a running block shows its outline and the spinner, never a progress bar */
-.plate-cap { display: flex; gap: 5px; white-space: nowrap; font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
-.plate-val { font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
+.plate-cap { display: flex; gap: 5px; max-width: 176px; white-space: nowrap; font: 400 var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.plate-cap > :first-child { flex: none; }
+.plate-val { min-width: 24px; font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
+.plate-val-text { display: block; overflow: hidden; text-overflow: ellipsis; }  /* a long value: a card's width at most, the name with it */
 /* a matrix caption is its shape ([4×4]); its values float under it on hover, or with the plate focused: up to 8×8 */
 .plate-val:has(.plate-peek) { position: relative; cursor: default; }
 .plate-peek {
