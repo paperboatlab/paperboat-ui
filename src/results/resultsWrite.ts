@@ -7,7 +7,14 @@ import { csvLine } from "../pbr/csv.ts";
 import { PbrError } from "../pbr/error.ts";
 import { type TomlTable, type TomlValue, tomlDate } from "../pbr/manifest.ts";
 import { formatDouble } from "../pbr/numbers.ts";
-import { holdsSecret, removeManifestSecrets, removeSecrets, removeSecretValue } from "../pbr/secrets.ts";
+import {
+  Followed,
+  holdsSecret,
+  removeManifestSecrets,
+  removeSecrets,
+  removeSecretValue,
+  secretBy,
+} from "../pbr/secrets.ts";
 import { Sha256 } from "../pbr/sha256.ts";
 import { type PbrPartWriter, type PbrStore, type PbrWritten, PbrWriter } from "../pbr/write.ts";
 import {
@@ -146,6 +153,8 @@ export class ResultsWriter {
   #keyOpen = false;
   /** The sources that hold a secret. */
   #notCopied: string[] = [];
+  /** The values removed for their names. */
+  readonly #followed = new Followed();
   #copied = 0;
   readonly #copyLimit: number;
   #begun?: Promise<void>;
@@ -168,7 +177,8 @@ export class ResultsWriter {
       layout: RESULTS_LAYOUT,
       store: options.store,
       asWritten: (manifest) => {
-        const said = removeManifestSecrets(manifest);
+        removeManifestSecrets(manifest, this.#followed); // first: what any of it names, in all of it
+        const said = removeManifestSecrets(manifest, this.#followed);
         this.#manifestRemoved = said.n;
         return said.manifest;
       },
@@ -176,8 +186,8 @@ export class ResultsWriter {
   }
 
   /** A setting as it is written, its secrets counted. */
-  #setting(value: string, name?: string): string {
-    const { text, n } = removeSecretValue(value, name);
+  #setting(value: string, name?: string, follow = true): string {
+    const { text, n } = removeSecretValue(value, name, this.#followed, follow);
     this.#removed += n;
     return text;
   }
@@ -225,7 +235,7 @@ export class ResultsWriter {
     entry.sha256 = `sha256:${new Sha256().update(bytes).hex()}`;
     entry.bytes = BigInt(bytes.length);
     let fits = text && this.#copied + bytes.length <= this.#copyLimit;
-    if (fits && holdsSecret(data, path)) {
+    if (fits && holdsSecret(data, path, this.#followed)) {
       this.#notCopied.push(path);
       fits = false;
     }
@@ -261,12 +271,18 @@ export class ResultsWriter {
     entry.part = path;
     const state = { rows: new Rows(this.#writer.part(path, { type: "text/csv", role: "table" }), columns), count: 0 };
     this.#tables.set(id, state);
-    /** A text column's last cell and what of it is written: a text is looked at, and counted, as it changes. */
-    const last = columns.map(() => ({ given: "", text: "" }));
+    /** A text column's last cell, what of it is written and how many values were followed then: a text is looked at,
+     * and counted, as it changes, and looked at again when one more value is followed. */
+    const last = columns.map(() => ({ given: "", text: "", followed: 0 }));
     const written = (v: ResultsValue, i: number) => {
       const given = spell(v, kinds[i]);
       if (given === null || kinds[i] !== "text") return given;
-      if (given !== last[i].given) last[i] = { given, text: this.#setting(given, columns[i]) };
+      const was = last[i];
+      if (given !== was.given || was.followed !== this.#followed.count) {
+        const { text, n } = removeSecretValue(given, columns[i], this.#followed);
+        if (given !== was.given || text !== was.text) this.#removed += n;
+        last[i] = { given, text, followed: this.#followed.count };
+      }
       return last[i].text;
     };
     return {
@@ -301,10 +317,10 @@ export class ResultsWriter {
       await this.#writer.begin(); // a run that stops must say 1.1 before the column is there
     }
     this.#events ??= new Events(this.#writer.part("events.csv", { type: "text/csv", role: "events" }));
-    const said = (text: string | null | undefined, name?: string) =>
-      text ? this.#setting(text, name) : (text ?? null);
+    const said = (text: string | null | undefined, name?: string, follow = true) =>
+      text ? this.#setting(text, name, follow) : (text ?? null);
     await this.#events.add(
-      [formatDouble(e.t), said(e.kind), said(e.name), said(e.value, e.name), said(e.note)],
+      [formatDouble(e.t), said(e.kind, "", false), said(e.name, "", false), said(e.value, e.name), said(e.note)],
       signal,
     );
   }
@@ -317,7 +333,7 @@ export class ResultsWriter {
       PARAMETERS_COLUMNS,
     );
     const given = typeof p.value === "string" ? p.value : spell(p.value, p.type);
-    const value = given !== null && p.type === "text" ? this.#setting(given, p.name) : given;
+    const value = given !== null && p.type === "text" ? this.#setting(given, secretBy(p.name, p.path)) : given;
     const description = p.description ? this.#setting(p.description) : (p.description ?? null);
     await this.#parameters.add(csvLine([p.kind, p.name, value, p.type, p.unit ?? null, p.path ?? null, description]));
   }
@@ -328,7 +344,7 @@ export class ResultsWriter {
     await this.begin();
     const wall = tomlDate(typeof l.wall === "string" ? new Date(l.wall) : l.wall); // in UTC, however it was given
     const source = removeSecrets(l.source);
-    const text = removeSecrets(l.text, this.#keyOpen);
+    const text = removeSecrets(l.text, this.#keyOpen, this.#followed);
     this.#keyOpen = text.open;
     if (source.n + text.n) {
       this.#removed += source.n + text.n;

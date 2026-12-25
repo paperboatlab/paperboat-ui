@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { TomlTable } from "../../src/pbr/manifest.ts";
 import { memoryStore } from "../../src/pbr/write.ts";
+import { Followed } from "../../src/pbr/secrets.ts";
 import { readResults } from "../../src/results/resultsRead.ts";
 import { signalColumns, textTypeOf } from "../../src/results/resultsLayout.ts";
 import { ResultsWriter } from "../../src/results/resultsWrite.ts";
@@ -23,6 +24,7 @@ const CASES = [
   "made-of",
   "series",
   "secrets",
+  "secrets-again",
   "times",
 ];
 const nullable = (v: unknown) => (v === null ? null : fromBits(v as string));
@@ -145,6 +147,40 @@ test("a password stands in no part, also while the file is written, and a privat
     ],
   );
   assert.deepEqual([...store.files.keys()].sort(), ["log.csv", "manifest.toml", "tables/main.csv"]);
+});
+
+test("a value removed for its name is followed, from 8 characters with a letter and a digit", async () => {
+  const key = ["k3y-", "7f2a9c1e4b"].join(""); // made of pieces, so that no scanner takes this file for a leak
+  const store = memoryStore();
+  const w = new ResultsWriter({
+    manifest: {
+      created: new Date(0),
+      results: {
+        table: [{ id: "main", kind: "changes" }],
+        signal: ["state", "api_token"].map((id) => ({ id, table: "main", type: "text" })),
+      },
+    },
+    store,
+  });
+  // a cell looked at before the value was known is looked at again, though it is the same
+  const table = await w.table("main", ["t", "state", "api_token"]);
+  for (const [t, token] of ["letters-only", key, key].entries()) await table.row([t, `x ${key}`, token]);
+  await w.finish();
+  assert.deepEqual(new TextDecoder().decode(store.bytes("tables/main.csv")).split("\n"), [
+    "t,state,api_token",
+    `0,x ${key},[removed]`,
+    `1,x ${key},[removed]`,
+    "2,x [removed],[removed]",
+    "",
+  ]);
+
+  const followed = new Followed();
+  const short = ["letters-only", "12345678", "a1b2c3"];
+  const many = Array.from({ length: 40 }, (_, i) => `tok-${String(i).padStart(4, "0")}-abc`);
+  for (const value of [...many, "abc12345", "abc12345xyz", ...short]) followed.note(value);
+  assert.equal(followed.count, 42);
+  const went = followed.take("x abc12345xyz abc12345 tok-0031-abc letters-only 12345678 a1b2c3");
+  assert.deepEqual([went.text, went.n], ["x [removed] [removed] [removed] letters-only 12345678 a1b2c3", 3]); // longest first
 });
 
 test("a copy's media type is by its extension, as container.md 4.1 says", () => {
