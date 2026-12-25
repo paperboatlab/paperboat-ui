@@ -6,6 +6,7 @@ import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { fitText, keyCap, portName, textWidth } from "./fit.ts";
+import { useIntoView } from "./intoView.ts";
 import { PlateValue } from "./PlateValue.tsx";
 import { plateValue } from "./plateValue.ts";
 import { iconValid, isOn, plateSize } from "./icon.ts";
@@ -99,7 +100,7 @@ export function captionMatrix(
  * A simple block as a small plate (#70): a glyph in a box at least 64×56, port dots 16px apart
  * (a side grows to fit them; from 4 on a side their names show inside, and the plate is wider by them),
  * and the block's name and main value as a caption, a long value cut (its hover has it whole). Double-click (or Enter) floats `card`, the block unfolded,
- * over the plate to inspect and edit it, its port body exactly on the plate's; it closes when the
+ * over the plate to inspect and edit it, its port body exactly on the plate's (the canvas moves to show it whole); it closes when the
  * block is deselected, on Escape or a press outside. A variable dragged from the sheet binds on
  * the plate (`dropTake`): taken as is, or the card opens so one of its fields takes it.
  * `word` is what is happening to it (queued, running, cached, failed), said in words and in the outline.
@@ -150,6 +151,7 @@ export function CompactBlock({
     if (!selected) setOpen(false);
   }, [selected]);
   useDismiss(root, () => setOpen(false), { enabled: open });
+  useIntoView(root, open);
 
   const placedPorts = placePorts(def, sides);
   // the value the plate draws itself (`view.shows`): the caption has only what the plate left out
