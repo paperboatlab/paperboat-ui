@@ -1,7 +1,7 @@
 // ResultsPlot's legend (the mockup's, under the plot): each shown signal's line, name, id and unit (and "hold" for
-// stairs); a press hides or shows it, its unit picks a display unit. With files compared: a chip each (its line,
-// solid or dashed; its name; *bit-identical* when its tables' hashes match the first file's), a press hides or shows
-// it, × takes it out; and Δ, the difference traces.
+// stairs), but not x–y's x axis, which is no curve; a press hides or shows one, its unit picks a display unit. With
+// files compared: a chip each (its line, solid or dashed; its name; *bit-identical* when its tables' hashes match the
+// first file's), a press hides or shows it, × takes it out; and Δ, the difference traces.
 import type { ReactNode } from "react";
 import { seriesColor } from "../../theme/drawTokens.ts";
 import { RemoveKey } from "../../controls/Key.tsx";
@@ -39,11 +39,13 @@ export function ResultsLegend({
       hidden: view.hidden.includes(id) ? view.hidden.filter((h) => h !== id) : [...view.hidden, id],
     });
   const unitOf = (id: string, unit: string) => onView({ ...view, displayUnits: { ...view.displayUnits, [id]: unit } });
+  // x–y's first signal drawn is its x axis, named there: no curve is its own, and hiding it would make the next the axis
+  const axis = view.mode === "xy" ? drawn.find((d) => !d.diff)?.trace.signal.id : undefined;
   return (
     <div className="pb-results-legend" onPointerDown={(e) => e.stopPropagation()}>
       {view.signals.map((id, slot) => {
         const trace = traces.find((t) => t.file === 0 && t.signal.id === id);
-        if (!trace) return null;
+        if (!trace || id === axis) return null;
         const s = trace.signal;
         const hidden = view.hidden.includes(id);
         const unit = shownUnit(trace.unit, view.displayUnits[id]);

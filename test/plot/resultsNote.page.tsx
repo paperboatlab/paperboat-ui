@@ -1,6 +1,7 @@
 // The page resultsNoteBrowser.test.ts drives: plots as a note holds them. A run of two signals, one named as its id,
 // opened in x–y with that one alone (#two, its wheel taking Ctrl); a run of one signal in x–y (#one); and two Plot2Ds,
-// one with its wheel taking Ctrl, as a CSV's plot in a note. window.views counts what each Plot2D told of its view.
+// one with its wheel taking Ctrl, as a CSV's plot in a note; and a run of three signals in x–y (#three).
+// window.views counts what each Plot2D told of its view, window.words holds what was written on a canvas.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
@@ -11,10 +12,16 @@ import { ResultsPlot } from "../../src/plot/ResultsPlot.tsx";
 import { readResults, type Results } from "../../src/results/resultsRead.ts";
 import { ResultsWriter } from "../../src/results/resultsWrite.ts";
 
-const page = window as unknown as { ready: boolean; views: Record<string, number> };
+const page = window as unknown as { ready: boolean; views: Record<string, number>; words: string[] };
 page.views = { ctrl: 0, any: 0 };
+page.words = [];
+const { fillText } = CanvasRenderingContext2D.prototype;
+CanvasRenderingContext2D.prototype.fillText = function (...written) {
+  page.words.push(written[0]);
+  fillText.apply(this, written);
+};
 
-async function run(signals: [id: string, name: string][]): Promise<Results> {
+async function run(signals: [id: string, name: string, unit?: string][], view = ["theta"]): Promise<Results> {
   const w = new ResultsWriter({
     store: memoryStore(),
     manifest: {
@@ -24,8 +31,8 @@ async function run(signals: [id: string, name: string][]): Promise<Results> {
         guaranteed: true,
         run: { status: "finished", start: 0, stop: 1 },
         table: [{ id: "main", kind: "fixed", dt: 0.01 }],
-        signal: signals.map(([id, name]) => ({ id, table: "main", name, unit: "rad", path: id })),
-        view: [{ name: "Phase", mode: "xy", signals: ["theta"] }],
+        signal: signals.map(([id, name, unit = "rad"]) => ({ id, table: "main", name, unit, path: id })),
+        view: [{ name: "Phase", mode: "xy", signals: view }],
       },
     },
   });
@@ -35,12 +42,21 @@ async function run(signals: [id: string, name: string][]): Promise<Results> {
 }
 
 const THETA: [string, string] = ["theta", "theta"];
+const COOLING: [string, string, string][] = [
+  ["minutes", "minutes", "min"],
+  ["Euler", "Euler", "°C"],
+  ["exact", "exact", "°C"],
+];
 const box = { height: 260, display: "grid", marginBottom: 12 };
 
 function Page() {
   const [runs, setRuns] = useState<Results[] | null>(null);
   useEffect(() => {
-    void Promise.all([run([THETA, ["w", "Speed"]]), run([THETA])]).then((r) => {
+    const cooling = run(
+      COOLING,
+      COOLING.map(([id]) => id),
+    );
+    void Promise.all([run([THETA, ["w", "Speed"]]), run([THETA]), cooling]).then((r) => {
       setRuns(r);
       page.ready = true;
     });
@@ -53,6 +69,9 @@ function Page() {
       </div>
       <div id="one" style={box}>
         <ResultsPlot results={[runs[1]!]} />
+      </div>
+      <div id="three" style={{ ...box, height: 320 }}>
+        <ResultsPlot results={[runs[2]!]} />
       </div>
       {(["ctrl", "any"] as const).map((id) => (
         <div key={id} id={id} style={box}>

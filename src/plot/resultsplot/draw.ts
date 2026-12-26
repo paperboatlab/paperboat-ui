@@ -271,9 +271,9 @@ export function drawHoverLine(u: uPlot, x: number, inks: Inks) {
   ctx.restore();
 }
 
-/** Each axis's unit over it (the left one right-aligned over its ticks, each right one over its own), and the x
- * axis's unit after its last tick's label. `axes` are uPlot's y axes, in its order. */
-export function drawUnits(u: uPlot, axes: readonly Axis[], xUnit: string, inks: Inks) {
+/** Each axis's unit over it (the left one right-aligned over its ticks, each right one over its own), and `xTitle`,
+ * the x axis's unit or name, after its last tick's label. `axes` are uPlot's y axes, in its order. */
+export function drawUnits(u: uPlot, axes: readonly Axis[], xTitle: string, inks: Inks) {
   const { left, top, width, height } = u.bbox;
   const k = r();
   const { ctx } = u;
@@ -294,17 +294,17 @@ export function drawUnits(u: uPlot, axes: readonly Axis[], xUnit: string, inks: 
       right += drawn[i + 1]?._size ?? 0;
     }
   }
-  if (xUnit) {
+  if (xTitle) {
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     // After the last tick's label, or against the canvas' right edge when it wouldn't fit there.
-    const w = ctx.measureText(xUnit).width;
+    const w = ctx.measureText(xTitle).width;
     let after = left + width + 6 * k;
     const x = drawn[0];
     for (const [i, v] of (x?._values ?? []).entries())
       if (v != null && v !== "")
         after = Math.max(after, u.valToPos(x._splits![i], "x", true) + ctx.measureText(String(v)).width / 2 + 4 * k);
-    ctx.fillText(xUnit, Math.min(after, ctx.canvas.width - w - 2 * k), top + height + 6 * k);
+    ctx.fillText(xTitle, Math.min(after, ctx.canvas.width - w - 2 * k), top + height + 6 * k);
   }
   ctx.restore();
 }

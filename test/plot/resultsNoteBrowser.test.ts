@@ -1,5 +1,6 @@
 // Plots as a note holds them, in Chromium (resultsNote.page.tsx): x–y with one signal says so in the plot's place, a
-// signal named as its id is named once, and a wheel that takes Ctrl says so and leaves the page its plain wheel.
+// signal named as its id is named once, x–y's first signal is named at its axis and is no entry of the legend, and a
+// wheel that takes Ctrl says so and leaves the page its plain wheel.
 // Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -25,7 +26,17 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     assert.deepEqual(await texts("#two .pb-results-note"), ["x–y takes two signals: pick another in Signals"]);
     assert.deepEqual(await texts("#one .pb-results-note"), ["x–y takes two signals"], "there is no other to pick");
     assert.equal(await canvases("two"), 0, "no empty plot under the sentence");
-    assert.deepEqual(await texts("#two .pb-results-entry .u"), ["rad"]);
+    assert.deepEqual(await texts("#two .pb-results-entry .u"), [], "the one signal is the x axis");
+
+    // three signals in x–y: two curves, and the first signal is their axis
+    assert.deepEqual(await texts("#three .pb-results-entry > button"), ["Euler", "exact"]);
+    const axisName = () => c.ev<boolean>(`window.words.includes("minutes (min)")`);
+    assert.ok(await c.until(`window.words.includes("minutes (min)")`), "the x axis says what it is");
+    await c.ev(`(window.words.length = 0, document.querySelector('#three .pb-results-entry > button').click())`);
+    assert.ok(await c.until(`!!document.querySelector('#three .pb-results-entry.off')`), "the curve hidden");
+    await sleep(200);
+    assert.deepEqual(await texts("#three .pb-results-entry > button"), ["Euler", "exact"]);
+    assert.ok(await axisName(), "and the axis stays");
 
     const pan = (id: string) => c.ev<string>(`document.querySelector('#${id} button[title^="Pan"]').title`);
     assert.match(await pan("two"), /^Pan: drag; (Ctrl|⌘) wheel zooms$/);
@@ -39,7 +50,7 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     );
     assert.ok(await c.until(`!document.querySelector('#two .pb-results-note')`), "the sentence goes");
     assert.equal(await canvases("two"), 1);
-    assert.deepEqual(await texts("#two .pb-results-entry .u"), ["rad", "w · rad"]);
+    assert.deepEqual(await texts("#two .pb-results-entry .u"), ["w · rad"]);
     await c.key("Escape");
 
     const wheel = async (id: string, modifiers = 0) => {
