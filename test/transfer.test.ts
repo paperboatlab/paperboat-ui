@@ -54,6 +54,13 @@ test("it opens on the kind asked for, else the last, else the first that can be 
   assert.equal(pickKind([]), undefined);
 });
 
+test("a kind whose key is off can still be chosen, from the dialog and from the menu", () => {
+  const kinds = [{ id: "station", name: "Station", types: ["pst"], line: "For Simplicial", keyWhy: "Not now" }];
+  assert.equal(pickKind(kinds)?.id, "station");
+  const item = transferMenu("export", kinds, () => {}).sub as { disabled?: boolean; why?: string }[];
+  assert.deepEqual([item[0].disabled, item[0].why], [false, undefined]);
+});
+
 test("Export as ▸ lists every kind, greyed with why", () => {
   const opened: string[] = [];
   const item = transferMenu("export", NOTE, (m, id) => opened.push(`${m}:${id}`));
