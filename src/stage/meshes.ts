@@ -2,6 +2,7 @@
 // attributes, and its optional field (values) as vertex colours on a viridis-like scale.
 import * as THREE from "three";
 import type { Entity } from "./types.ts";
+import { creaseNormals } from "./crease.ts";
 import { sampleColormap } from "../plot/colormaps.ts";
 
 export const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -65,7 +66,7 @@ export function meshGeometry(e: Entity): THREE.BufferGeometry {
   geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
   const index = asIndex(e.indices);
   if (index) geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  geometry.computeVertexNormals();
+  geometry.userData.copies = creaseNormals(geometry);
   if (e.values !== undefined) paintField(geometry, e);
   return geometry;
 }
@@ -86,7 +87,11 @@ export function paintField(geometry: THREE.BufferGeometry, e: Entity) {
     return;
   geometry.userData.field = { values: e.values, lo: e.range?.[0], hi: e.range?.[1], colormap: e.colormap };
   const values = asFloat32(e.values);
-  const n = geometry.getAttribute("position")?.count ?? 0;
+  // a field has a value for each of the mesh's vertices; the copies made at sharp edges (creaseNormals) take theirs
+  const copies = (geometry.userData.copies as Uint32Array | undefined) ?? new Uint32Array(0);
+  const n = (geometry.getAttribute("position")?.count ?? 0) - copies.length;
   if (!values || values.length !== n) return;
-  geometry.setAttribute("color", new THREE.BufferAttribute(fieldColors(Array.from(values), e.range, e.colormap), 3));
+  const each = Array.from(values);
+  for (const v of copies) each.push(values[v]!);
+  geometry.setAttribute("color", new THREE.BufferAttribute(fieldColors(each, e.range, e.colormap), 3));
 }

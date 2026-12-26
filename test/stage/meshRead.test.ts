@@ -3,6 +3,7 @@
 // empty, too large or made to do harm. The worker round it is tested in Chromium (meshFilesBrowser.test.ts).
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import * as THREE from "three";
 import { besideMesh } from "../../src/stage/mesh/beside.ts";
 import { besideName } from "../../src/stage/mesh/names.ts";
 import { type Ask, type ReadMesh, readMesh } from "../../src/stage/mesh/readMesh.ts";
@@ -332,6 +333,77 @@ test("a few bytes that claim gigabytes, and a mesh too large to draw: refused be
     "broken",
     /damaged/,
   );
+});
+
+/** A ball of 20 × 20 as a mesh file has it: places and triangles, no directions. */
+function ball() {
+  const g = new THREE.SphereGeometry(1, 20, 20);
+  const [p, list] = [g.getAttribute("position"), g.index!];
+  const v = Array.from({ length: p.count }, (_, i) => `v ${p.getX(i)} ${p.getY(i)} ${p.getZ(i)}`);
+  const f = [];
+  for (let c = 0; c < list.count; c += 3) f.push(`f ${[0, 1, 2].map((k) => list.getX(c + k) + 1).join(" ")}`);
+  return { v, f };
+}
+/** How far the corners' directions turn from the way out of the middle, at most, in degrees. */
+function fromRadial({ parts }: ReadMesh) {
+  const at = new THREE.Vector3();
+  let most = 0;
+  for (const { vertices, normals } of parts)
+    for (let i = 0; i < normals.length; i += 3)
+      most = Math.max(most, at.fromArray(vertices, i).angleTo(new THREE.Vector3().fromArray(normals, i)));
+  return (most * 180) / Math.PI;
+}
+
+test("an OBJ with no directions: round where it is round, sharp at an edge, flat where it says s off", async () => {
+  const { v, f } = ball();
+  const round = await readMesh("ball.obj", text([...v, ...f].join("\n")), nobody);
+  assert.ok(fromRadial(round) < 5, String(fromRadial(round)));
+  const off = await readMesh("ball.obj", text([...v, "s off", ...f].join("\n")), nobody);
+  assert.ok(fromRadial(off) > 8, "each face its own direction");
+  // two materials of one mesh share its corners: no seam between them
+  const half = f.length / 2;
+  const two = await readMesh(
+    "ball.obj",
+    text([...v, "usemtl a", ...f.slice(0, half), "usemtl b", ...f.slice(half)].join("\n")),
+    nobody,
+  );
+  assert.ok(fromRadial(two) < 5);
+  // a box's faces: each corner points its face's way
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `v ${(i >> 2) & 1} ${(i >> 1) & 1} ${i & 1}`);
+  const faces = ["1 2 4 3", "5 7 8 6", "1 5 6 2", "3 4 8 7", "1 3 7 5", "2 6 8 4"].map((q) => `f ${q}`);
+  const box = await readMesh("box.obj", text([...corners, ...faces].join("\n")), nobody);
+  const { normals } = box.parts[0]!;
+  for (let i = 0; i < normals.length; i += 3)
+    assert.equal(Math.max(...normals.subarray(i, i + 3).map(Math.abs)), 1, "along one axis");
+});
+
+test("a PLY with shared corners: a box keeps its edges, and its corners' colours", async () => {
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `${(i >> 2) & 1} ${(i >> 1) & 1} ${i & 1} ${i * 30} 0 0`);
+  const faces = ["0 1 3 2", "4 6 7 5", "0 4 5 1", "2 3 7 6", "0 2 6 4", "1 5 7 3"].map((q) => `4 ${q}`);
+  const head = `ply
+format ascii 1.0
+element vertex 8
+property float x
+property float y
+property float z
+property uchar red
+property uchar green
+property uchar blue
+element face 6
+property list uchar int vertex_indices
+end_header`;
+  const { parts } = await readMesh("box.ply", text([head, ...corners, ...faces, ""].join("\n")), nobody);
+  const { vertices, normals, colors } = parts[0]!;
+  assert.equal(vertices.length / 3, 24, "three corners at each place");
+  for (let i = 0; i < normals.length; i += 3)
+    assert.equal(Math.max(...normals.subarray(i, i + 3).map(Math.abs)), 1, "along one axis");
+  const red = new Map<string, number>();
+  for (let i = 0; i < vertices.length; i += 3) {
+    const place = vertices.subarray(i, i + 3).join();
+    assert.equal(colors![i], red.get(place) ?? colors![i], "one place, one colour");
+    red.set(place, colors![i]!);
+  }
+  assert.equal(new Set(red.values()).size, 8);
 });
 
 test("glTF: nodes in nodes, mirrored and repeated, skins and faces with no directions of their own", async () => {
