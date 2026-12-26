@@ -29,6 +29,9 @@ const COMPACT_HOVER = 84;
 const COMPACT_MARGIN = 6;
 const COMPACT_HOME = 20;
 const COMPACT_IDLE_ALPHA = 0.28;
+/** In a view narrower than this, in px, the view cube is the compact one (SceneView): the full one would stand over the
+ *  scene. So would the compact one's Home key, under it: there it shows only while the pointer or the focus is here. */
+export const NARROW = 480;
 const THIRD = 1 / 3;
 
 /** Where Home puts the camera back: its place, and what it looks at. */
@@ -190,6 +193,7 @@ export function viewCube(
     '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5"/></svg>';
   homeKey.style.cssText = `position:absolute;top:${margin + idleSize + 4}px;right:${margin + (idleSize - homeSize) / 2}px;${compact ? `opacity:${idleAlpha};` : ""}`;
   host.append(overlay, homeKey);
+  const noHover = matchMedia("(hover: none)"); // a touch screen: what shows only under a pointer would never show
 
   // Turning the camera: the offset from the target eases to a new direction.
   let anim: {
@@ -360,6 +364,9 @@ export function viewCube(
         }
         homeKey.style.opacity = curAlpha.toFixed(2);
       }
+
+      const away = compact && width < NARROW && !hovered && !noHover.matches && document.activeElement !== homeKey;
+      if (away !== homeKey.classList.contains("away")) homeKey.classList.toggle("away", away);
 
       const atHome =
         getCam().position.distanceToSquared(home.position) < 1e-6 &&
