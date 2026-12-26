@@ -728,10 +728,29 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
         }
         // or across, above or below the blocks in the span (its own two included): out of a top or bottom port
         // straight on past its block, then across and into the other port
-        for (const ly of lanesY(nearX, new Set<number>())) {
-          const out: Point = horizontal(sSide) ? exitPt : [w.sx, ly];
-          const into: Point = horizontal(tSide) ? entryPt : [w.tx, ly];
-          addCandidate([[w.sx, w.sy], exitPt, out, [out[0], ly], [into[0], ly], into, entryPt, [w.tx, w.ty]]);
+        const [leastOut, leastInto] = shortest(w);
+        const narrow = leastOut < STUB || leastInto < STUB;
+        const ys = lanesY(nearX, new Set<number>());
+        // and for a top or bottom port with a part close in front, the lane half way to it
+        const across: [number, number] = [Math.min(w.sx, w.tx), Math.max(w.sx, w.tx)];
+        const halfWay = (side: Side, at: Point, id: string) =>
+          ys.add(Math.round(at[1] + DIR[side][1] * stubFrom(at, side, id, across, obstacles)));
+        if (!horizontal(sSide) && leastOut < STUB) halfWay(sSide, [w.sx, w.sy], w.source);
+        if (!horizontal(tSide) && leastInto < STUB) halfWay(tSide, [w.tx, w.ty], w.target);
+        for (const ly of ys) {
+          // In a narrow gap a lane may be nearer to a top or bottom port than its stub is long: the stub stops at the
+          // lane, where that is clear of the port. Else the wire would come back over itself, and run on along the
+          // part's edge once that is tidied away.
+          const stubTo = (side: Side, port: Point, end: Point, least: number): Point | null => {
+            if (!narrow || horizontal(side) || (ly - end[1]) * DIR[side][1] >= 0) return end;
+            return (ly - port[1]) * DIR[side][1] >= least ? [end[0], ly] : null;
+          };
+          const exit = stubTo(sSide, [w.sx, w.sy], exitPt, leastOut);
+          const entry = stubTo(tSide, [w.tx, w.ty], entryPt, leastInto);
+          if (!exit || !entry) continue;
+          const out: Point = horizontal(sSide) ? exit : [w.sx, ly];
+          const into: Point = horizontal(tSide) ? entry : [w.tx, ly];
+          addCandidate([[w.sx, w.sy], exit, out, [out[0], ly], [into[0], ly], into, entry, [w.tx, w.ty]]);
         }
       }
     }
