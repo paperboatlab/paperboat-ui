@@ -325,6 +325,9 @@ export function xyData(x: Drawn, y: Drawn, limit = 200_000): { x: Float64Array; 
   return { x: xs, y: ys };
 }
 
+/** What an x axis that is a signal (x–y's) is called: the signal's name and unit. */
+export const axisName = (d: Drawn) => (d.unit ? `${d.trace.label} (${d.unit})` : d.trace.label);
+
 /** x–y's pairs: each drawn trace (not a difference) against its own file's trace of the first shown signal. */
 export function xyPairs(drawn: readonly Drawn[]): { x: Drawn; y: Drawn }[] {
   const out: { x: Drawn; y: Drawn }[] = [];

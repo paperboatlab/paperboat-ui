@@ -34,6 +34,7 @@ import { isCopyPicture, plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
 import { usePlotPointer } from "./core/pointer.ts";
 import {
+  axisName,
   bitIdentical,
   type Drawn,
   difference,
@@ -751,8 +752,14 @@ export function ResultsPlot({
       });
     const yScaleKeys = () => (laned ? [] : yKeys.map((a) => a.scale));
     const units = (us: string[]) => [...new Set(us)].join(", ");
-    const xUnit = () =>
-      mode === "time" ? "s" : mode === "fft" ? "Hz" : units((xyRef.current ?? []).map((p) => p.x.unit));
+    // what stands after the x axis: its unit; in x–y the signal it is, which the legend doesn't list (a screen writes
+    // nothing there, so it keeps the unit's room only)
+    const xTitle = () =>
+      mode === "time"
+        ? "s"
+        : mode === "fft"
+          ? "Hz"
+          : units((xyRef.current ?? []).map((p) => (screen ? p.x.unit : axisName(p.x))));
     let drawStart = 0;
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),
@@ -766,7 +773,7 @@ export function ResultsPlot({
           roomOf("x right", X_SLACK),
           screen ? 18 : axes.some((a) => a.side === "right") && !laned && mode === "time" ? 0 : 22,
           font,
-          xUnit,
+          xTitle,
         ),
         0,
         xEdge(roomOf("x left", X_SLACK), 0, font),
@@ -825,7 +832,7 @@ export function ResultsPlot({
                 ? yKeys
                 : [{ ...y0, unit: mode === "fft" ? "dB" : units(pairs.map((p) => p.y.unit)) }];
             // A screen writes its units in its corners itself (the instrument's chrome).
-            if (!screen) drawUnits(u, shownAxes, xUnit(), ink);
+            if (!screen) drawUnits(u, shownAxes, xTitle(), ink);
             if (mode === "xy" && screen)
               drawNewest(
                 u,

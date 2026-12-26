@@ -6,6 +6,7 @@
 // (its traces, axes, mode and ranges), so the plot and the static form are drawn by the same code.
 import type { TomlTable } from "../pbr/manifest.ts";
 import {
+  axisName,
   type Axis,
   type Drawn,
   drawnOf,
@@ -334,7 +335,7 @@ export function drawnFigure(
     const xr = o.xScale ?? padded(extent(...xs.map((p) => p.data.x)));
     return {
       ...base,
-      x: { label: xs[0] ? `${xs[0].x.trace.label}${xs[0].x.unit ? ` (${xs[0].x.unit})` : ""}` : "", range: xr },
+      x: { label: xs[0] ? axisName(xs[0].x) : "", range: xr },
       axes: units.map((unit, i) => ({
         unit,
         side: i ? "right" : "left",
