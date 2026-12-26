@@ -46,7 +46,7 @@ export const nodeGeometry = (nodeLookup: NodeLookup) =>
       const ports = [...(h?.source ?? []), ...(h?.target ?? [])]
         .map((p) => `${p.id}${p.position}@${p.x},${p.y}`)
         .join(" ");
-      return `${n.id}@${at.x},${at.y},${n.measured?.width},${n.measured?.height}[${ports}]`;
+      return `${n.id}${n.hidden ? "~" : "@"}${at.x},${at.y},${n.measured?.width},${n.measured?.height}[${ports}]`;
     })
     .join(";");
 
@@ -60,13 +60,16 @@ export function routeFromNodeLookup(
   wires: readonly LookupWire[],
   { unmeasured, acausal = false }: LookupRouteOptions = {},
 ): Map<string, WireRoute> {
-  const obstacles: Obstacle[] = [...nodeLookup.values()].map((n) => ({
-    id: n.id,
-    x: n.internals.positionAbsolute.x,
-    y: n.internals.positionAbsolute.y,
-    width: n.measured?.width ?? (unmeasured ? (n.width ?? unmeasured.width) : 0),
-    height: n.measured?.height ?? (unmeasured ? (n.height ?? unmeasured.height) : 0),
-  }));
+  // a hidden part, one in a closed group say, isn't drawn: no wire goes round it or leaves room for it
+  const obstacles: Obstacle[] = [...nodeLookup.values()]
+    .filter((n) => !n.hidden)
+    .map((n) => ({
+      id: n.id,
+      x: n.internals.positionAbsolute.x,
+      y: n.internals.positionAbsolute.y,
+      width: n.measured?.width ?? (unmeasured ? (n.width ?? unmeasured.width) : 0),
+      height: n.measured?.height ?? (unmeasured ? (n.height ?? unmeasured.height) : 0),
+    }));
   const inputs: RouteInput[] = [];
   const beside = elementsApart(wires);
   for (const w of wires) {

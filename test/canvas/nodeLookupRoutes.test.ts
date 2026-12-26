@@ -6,7 +6,14 @@ import type { ReactFlowState } from "@xyflow/react";
 import { nodeGeometry, routeFromNodeLookup } from "../../src/canvas/nodeLookupRoutes.ts";
 
 type Box = { id?: string | null; x: number; y: number; position: string };
-type Part = { at: [number, number]; size?: [number, number]; source?: Box[]; target?: Box[]; bounds?: boolean };
+type Part = {
+  at: [number, number];
+  size?: [number, number];
+  source?: Box[];
+  target?: Box[];
+  bounds?: boolean;
+  hidden?: boolean;
+};
 /** A node lookup as React Flow keeps it: each part's place, size and port boxes (8 px squares). */
 const lookup = (parts: Record<string, Part>) =>
   new Map(
@@ -14,6 +21,7 @@ const lookup = (parts: Record<string, Part>) =>
       id,
       {
         id,
+        hidden: p.hidden,
         position: { x: p.at[0], y: p.at[1] },
         measured: p.size ? { width: p.size[0], height: p.size[1] } : {},
         internals: {
@@ -83,6 +91,16 @@ test("an acausal wire may end on either square of a port", () => {
 
 test("a step wire is routed as one", () => {
   assert.equal(routeFromNodeLookup(two(), [{ ...wire, step: true }]).get("w")?.kind, "step");
+});
+
+test("a part that is hidden is in no wire's way", () => {
+  const a: Part = { at: [0, 0], size: [100, 40], source: [{ id: "out", x: 96, y: 16, position: "right" }] };
+  const b: Part = { at: [180, 100], size: [100, 40], target: [{ id: "in", x: -4, y: 16, position: "left" }] };
+  const alone = routeFromNodeLookup(lookup({ a, b }), [wire]).get("w")?.points;
+  // one of a closed group's, not measured, just in front of the port and between the two
+  const inner: Part = { at: [127, 70], hidden: true };
+  assert.deepEqual(routeFromNodeLookup(lookup({ a, b, inner }), [wire]).get("w")?.points, alone);
+  assert.notEqual(nodeGeometry(lookup({ a, b, inner })), nodeGeometry(lookup({ a, b, inner: { at: [127, 70] } })));
 });
 
 test("the geometry string changes with a part's place, size or ports", () => {
