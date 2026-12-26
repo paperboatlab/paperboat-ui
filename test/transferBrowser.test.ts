@@ -46,3 +46,17 @@ test("one that can't be stopped says so with a key that waits", options, async (
   await press(PRIMARY);
   assert.deepEqual(await foot(), ["Builds the model", "Building the FMU…, off", "Cancel"]);
 });
+
+test("a kind whose key is off stays open, with why in its row and beside the key", options, async () => {
+  const why = "The host hasn't let you run code in this hub. Ask the host to allow it.";
+  await open(`?keyWhy=${encodeURIComponent(why)}`);
+  assert.deepEqual(await foot(), [why, "Export FMU, off", "Cancel"]);
+  assert.deepEqual(
+    await page.ev(`[...document.querySelectorAll(".transfer-kinds [role=option]")].map((o) =>
+      [o.getAttribute("aria-selected"), o.getAttribute("aria-disabled"), o.title, o.querySelector("small").textContent])`),
+    [["true", null, why, why]],
+  );
+  page.save("TRANSFER_SHOTS", "key-off", await page.shot());
+  await press(PRIMARY);
+  assert.deepEqual(await page.ev("window.did"), []);
+});

@@ -96,6 +96,7 @@ export function TransferDialog({
     nav.current?.querySelector<HTMLElement>(`[data-kind="${next.id}"]`)?.focus();
   };
   const stops = !!busy && !!onStop;
+  const off = stops ? undefined : kind?.keyWhy; // Stop ends what already runs, whatever the key may start
   const to = kind && target?.(mode, kind.id),
     cmd = kind && command?.(mode, kind.id);
   const copy = () => {
@@ -121,7 +122,7 @@ export function TransferDialog({
                 {busy}
               </>
             ) : (
-              kind && say?.(mode, kind.id)
+              kind && (off ?? say?.(mode, kind.id))
             )}
           </span>
           {kind && (
@@ -129,7 +130,8 @@ export function TransferDialog({
               kind="primary"
               icon={stops ? "debug-stop" : mode === "export" ? "desktop-download" : undefined}
               busy={!!busy && !stops}
-              disabled={!!busy && !stops}
+              disabled={!!off || (!!busy && !stops)}
+              title={off}
               onClick={() => (stops ? onStop?.() : onRun(mode, kind.id))}
             >
               {stops ? "Stop" : busy || actionLabel(mode, kind)}
@@ -212,7 +214,7 @@ function KindRow({ k, on, onPick }: { k: TransferKind; on: boolean; onPick: () =
       data-kind={k.id}
       tabIndex={on ? 0 : -1}
       aria-disabled={!!k.why || undefined}
-      title={k.why}
+      title={k.why ?? k.keyWhy}
       onClick={() => !k.why && onPick()}
     >
       <FileIcon name={`x.${k.types[0] ?? ""}`} className="transfer-icon">
@@ -222,7 +224,7 @@ function KindRow({ k, on, onPick }: { k: TransferKind; on: boolean; onPick: () =
         {k.name}
         <em title={typesText(k.types)}>{typesText(k.types)}</em>
       </b>
-      <small>{k.why ?? k.line}</small>
+      <small>{k.why ?? k.keyWhy ?? k.line}</small>
     </button>
   );
 }

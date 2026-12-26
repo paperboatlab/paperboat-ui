@@ -84,6 +84,10 @@ const MODEL: Partial<Record<TransferMode, TransferKind[]>> = {
     },
   ],
 };
+// as a person of a shared hub who may not run code has them: ?run=0
+const NOT_RUN = "The host hasn't let you run code in this hub. Ask the host to allow it.";
+if (q.get("run") === "0")
+  MODEL.export = MODEL.export!.map((k) => (k.id === "station" ? { ...k, keyWhy: NOT_RUN } : { ...k, why: NOT_RUN }));
 
 function Body({ mode, kind }: { mode: TransferMode; kind: string }) {
   const [page, setPage] = useState("a4");
