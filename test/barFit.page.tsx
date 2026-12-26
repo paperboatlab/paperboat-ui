@@ -6,12 +6,13 @@
 // switch to its pictures (data-bar-fold 2). `?shared=1`: a shared hub's page in a browser (no window keys), with a long
 // hub name and only the sign-out in the well's menu. `?hub=local` (or another of HUBS): the hub pill in the well's place,
 // folding first (barFold 1), as the Launcher has it; `&recent=1`: with recent hubs under it. window.ran names the last
-// command run from a menu.
+// command run from a menu; `?console=1`: with a Console key of the app's own.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import {
+  Icon,
   Key,
   MenuBar,
   Segmented,
@@ -197,6 +198,12 @@ function Page() {
             <span className="bar-label">Check</span>
           </Key>
           {!folds && <RuntimesKey runtimes={[]} />}
+          {q.get("console") === "1" && (
+            // an app's own key, drawn round, as Articula's and Simplicial's Console
+            <button type="button" className="key round" aria-label="Console (Ctrl `)" title="Console (Ctrl `)">
+              <Icon name="a-console" />
+            </button>
+          )}
           <Notifications log={[]} seenAt={0} markSeen={() => {}} clearLog={() => {}} />
           <PanelsKey
             layout={{ main: [0, 0, 10, 10] }}

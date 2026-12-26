@@ -116,6 +116,23 @@ test(
   },
 );
 
+test("the bar's keys are one shape: an app's own round key is squared like the kit's", options, async () => {
+  for (const [width, theme] of [
+    [1440, "light"],
+    [1440, "dark"],
+    [560, "light"],
+  ] as const) {
+    await open(width, true, theme, "&console=1");
+    save(`shape-${theme}-${width}`, await shot());
+    const corners = await ev<string[]>(
+      `[...document.querySelectorAll('.win > .bar .bend [aria-label^="Console"], .win > .bar .bend [aria-label^="Notifications"], .win > .bar .bend [aria-label^="Panels"]')].map((k) => getComputedStyle(k).borderRadius)`,
+    );
+    assert.ok(corners.length >= 3, `the Console, the bell and Panels (${corners})`);
+    assert.deepEqual([...new Set(corners)], ["8px"], `at ${width}: one shape`);
+    assert.deepEqual((await measure()).past, [], `at ${width} every key is inside the bar`);
+  }
+});
+
 test("narrow windows: the bar's keys show their icons only so every one fits", options, async () => {
   for (const width of [720, 560, 480]) {
     await open(width, false);
