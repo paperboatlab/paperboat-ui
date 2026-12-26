@@ -39,13 +39,16 @@ export function ResultsLegend({
       hidden: view.hidden.includes(id) ? view.hidden.filter((h) => h !== id) : [...view.hidden, id],
     });
   const unitOf = (id: string, unit: string) => onView({ ...view, displayUnits: { ...view.displayUnits, [id]: unit } });
-  // x–y's first signal drawn is its x axis, named there: no curve is its own, and hiding it would make the next the axis
-  const axis = view.mode === "xy" ? drawn.find((d) => !d.diff)?.trace.signal.id : undefined;
+  // x–y's first trace drawn is its x axis, named there: a signal with no curve of its own has no entry (a press on it
+  // would make the next the axis). A vector's other elements are curves, so it keeps its entry.
+  const [x, ...curves] = view.mode === "xy" ? drawn.filter((d) => !d.diff) : [];
+  const axis = x?.trace.signal.id;
+  const noEntry = curves.some((d) => d.trace.signal.id === axis) ? undefined : axis;
   return (
     <div className="pb-results-legend" onPointerDown={(e) => e.stopPropagation()}>
       {view.signals.map((id, slot) => {
         const trace = traces.find((t) => t.file === 0 && t.signal.id === id);
-        if (!trace || id === axis) return null;
+        if (!trace || id === noEntry) return null;
         const s = trace.signal;
         const hidden = view.hidden.includes(id);
         const unit = shownUnit(trace.unit, view.displayUnits[id]);

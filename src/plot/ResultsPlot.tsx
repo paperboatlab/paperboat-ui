@@ -752,9 +752,14 @@ export function ResultsPlot({
       });
     const yScaleKeys = () => (laned ? [] : yKeys.map((a) => a.scale));
     const units = (us: string[]) => [...new Set(us)].join(", ");
-    // what stands after the x axis: its unit; in x–y the signal it is, which the legend doesn't list
+    // what stands after the x axis: its unit; in x–y the signal it is, which the legend doesn't list (a screen writes
+    // nothing there, so it keeps the unit's room only)
     const xTitle = () =>
-      mode === "time" ? "s" : mode === "fft" ? "Hz" : units((xyRef.current ?? []).map((p) => axisName(p.x)));
+      mode === "time"
+        ? "s"
+        : mode === "fft"
+          ? "Hz"
+          : units((xyRef.current ?? []).map((p) => (screen ? p.x.unit : axisName(p.x))));
     let drawStart = 0;
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),

@@ -32,11 +32,13 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     assert.deepEqual(await texts("#three .pb-results-entry > button"), ["Euler", "exact"]);
     const axisName = () => c.ev<boolean>(`window.words.includes("minutes (min)")`);
     assert.ok(await c.until(`window.words.includes("minutes (min)")`), "the x axis says what it is");
+    assert.ok(await c.until(`window.words.includes("Position[1] (m)")`), "as does a vector's first element");
     await c.ev(`(window.words.length = 0, document.querySelector('#three .pb-results-entry > button').click())`);
     assert.ok(await c.until(`!!document.querySelector('#three .pb-results-entry.off')`), "the curve hidden");
     await sleep(200);
     assert.deepEqual(await texts("#three .pb-results-entry > button"), ["Euler", "exact"]);
     assert.ok(await axisName(), "and the axis stays");
+    assert.deepEqual(await texts("#four .pb-results-entry > button"), ["Position"], "its second element is a curve");
 
     const pan = (id: string) => c.ev<string>(`document.querySelector('#${id} button[title^="Pan"]').title`);
     assert.match(await pan("two"), /^Pan: drag; (Ctrl|⌘) wheel zooms$/);
