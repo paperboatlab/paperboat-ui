@@ -23,6 +23,9 @@ export type TransferKind = {
   action?: string;
   /** Can't be chosen now, and why ("Simulate first"): it stays in the list, greyed. */
   why?: string;
+  /** Can be chosen, for what its page changes, but not written now, and why: the primary key is off, and the reason
+   *  stands where a greyed kind's does, and beside the key. */
+  keyWhy?: string;
 };
 
 export const MODE_NAME: Record<TransferMode, string> = { export: "Export", import: "Import" };
