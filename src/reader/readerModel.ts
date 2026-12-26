@@ -23,6 +23,9 @@ export interface ReaderEntry {
    *  row in the contents, as the label of Other pages is; the entries after it, up to the next one with a `group`, are
    *  in it. Entries with none look as they did. */
   group?: string;
+  /** A page read under its chapter that isn't one of the row (a message's own page): it isn't counted, has no number
+   *  of its own, and stands at its chapter's place. */
+  aside?: boolean;
 }
 
 /** What the reader reads: the start note (its title is the guide's name, its pages the chapters) and the notes in no
@@ -32,11 +35,12 @@ export interface ReaderContents {
   other?: ReaderEntry[];
 }
 
-/** The pages in reading order: the start note, then depth first, as previous and next walk them. */
+/** The pages in reading order: the start note, then depth first, as previous and next walk them; a page aside isn't
+ *  one of them. */
 export function readingOrder(root: ReaderEntry): ReaderEntry[] {
   const out: ReaderEntry[] = [];
   const walk = (e: ReaderEntry) => {
-    out.push(e);
+    if (!e.aside) out.push(e);
     for (const k of e.kids ?? []) walk(k);
   };
   walk(root);
@@ -59,23 +63,25 @@ export function trailTo(root: ReaderEntry, id: string): ReaderEntry[] {
 
 /** A page by its id, in the contents or among the Other pages. */
 export function findPage(contents: ReaderContents, id: string): ReaderEntry | undefined {
-  return readingOrder(contents.root).find((e) => e.id === id) ?? contents.other?.find((e) => e.id === id);
+  return trailTo(contents.root, id).at(-1) ?? contents.other?.find((e) => e.id === id);
 }
 
 /** Where a page stands: its place in the reading order (from 0; -1 for an Other page), the count, the pages before
  *  and after it (an Other page has neither), and its crumbs (the guide's name, the chapters, the page; an Other page
- *  is its own title alone). */
+ *  is its own title alone). A page aside has its chapter's place, with the chapter's previous and next. */
 export function placeOf(contents: ReaderContents, id: string) {
   const order = readingOrder(contents.root);
-  const at = order.findIndex((e) => e.id === id);
-  const page = at >= 0 ? order[at] : contents.other?.find((e) => e.id === id);
+  const trail = trailTo(contents.root, id);
+  const page = trail.at(-1) ?? contents.other?.find((e) => e.id === id);
+  const stands = page?.aside ? trail.at(-2)?.id : id;
+  const at = order.findIndex((e) => e.id === stands);
   return {
     page,
     at,
     count: order.length,
     prev: at > 0 ? order[at - 1] : undefined,
     next: at >= 0 && at < order.length - 1 ? order[at + 1] : undefined,
-    crumbs: at >= 0 ? trailTo(contents.root, id) : page ? [page] : [],
+    crumbs: trail.length ? trail : page ? [page] : [],
   };
 }
 

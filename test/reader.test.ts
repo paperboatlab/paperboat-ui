@@ -66,6 +66,31 @@ test("a page's place: previous and next in reading order, crumbs, page 9 of 17",
   assert.equal(pageWords(last.at, last.count), "page 17 of 17");
 });
 
+test("a page aside isn't one of the row: its chapter's place and neighbours, the count unchanged", () => {
+  const message = { id: "messages/one", title: "A message", aside: true };
+  const root = {
+    ...GUIDE.root,
+    kids: GUIDE.root.kids?.map((k) => (k.id === "stations" ? { ...k, kids: [...(k.kids ?? []), message] } : k)),
+  };
+  const contents = { ...GUIDE, root };
+  const chapter = placeOf(GUIDE, "stations"),
+    p = placeOf(contents, message.id);
+  assert.equal(p.page?.title, "A message");
+  assert.equal(pageWords(p.at, p.count), pageWords(chapter.at, chapter.count));
+  assert.equal(p.prev?.id, chapter.prev?.id);
+  assert.equal(p.next?.id, chapter.next?.id);
+  assert.deepEqual(
+    p.crumbs.map((c) => c.title),
+    ["Simplicial user guide", "Stations", "A message"],
+  );
+  assert.equal(findPage(contents, message.id), message);
+  // the pages of the row count and lead as before
+  assert.deepEqual(
+    readingOrder(contents.root).map((e) => e.id),
+    readingOrder(GUIDE.root).map((e) => e.id),
+  );
+});
+
 test("an Other page: no previous or next, its own title as crumbs, not in the contents", () => {
   const p = placeOf(GUIDE, "stations/old-wiring-notes");
   assert.equal(p.at, -1);
