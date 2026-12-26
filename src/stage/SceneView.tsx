@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Entity, View } from "./types.ts";
-import { type UpAxis, viewCube } from "./viewCube.ts";
+import { NARROW, type UpAxis, viewCube } from "./viewCube.ts";
 import { viewAxes } from "./viewAxes.ts";
 import { useThemeVersion } from "../theme/theme.tsx"; // the scene reads CSS tokens only when it is built
 import { usePanelShown } from "../layout/panelShown.ts";
@@ -17,9 +17,6 @@ import { buildPlotObject, disposePlotObject, makeDiscTexture } from "./scene/plo
 import type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick, World } from "./scene/types.ts";
 
 export type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlotPick } from "./scene/types.ts";
-
-/** In a view narrower than this, in px, the view cube is the compact one: the full one would stand over the scene. */
-const NARROW = 480;
 
 /**
  * Renders the station's scene entities. Knows shapes, not domains. The camera is fixed

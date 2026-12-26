@@ -809,6 +809,8 @@ button.toast-more:focus-visible { outline: 2px solid var(--focus); outline-offse
 }
 .win > .bar .bend > .key.sm .pb-icon, .win > .bar .bend > :not(.popover) > .key.sm .pb-icon { width: 16px; height: 16px; }
 .win > .bar .bend > .key.round.sm, .win > .bar .bend > :not(.popover) > .key.round.sm { width: 30px; padding: 0; }
+/* and one shape: a key an app drew round there (a Console) is squared, as the kit's Runtimes, bell and Panels keys are */
+.win > .bar .bend > .key.round, .win > .bar .bend > :not(.popover) > .key.round { border-radius: var(--radius-md); }
 /* a bar too narrow for its keys (useBarFit, measured): icons only. The menus fold into one Menu key, a key's label
    (.bar-label) goes and the key keeps its icon; "bare", still short of room: the wordmark goes and the gaps tighten (the
    mark stays). A key that shows only its icon names itself in the kit's tooltip (.bar-tip), its name and its keys */

@@ -1,5 +1,6 @@
 // Plot layers (surfaces, meshes, lines, segments, points) as three.js objects, and their disposal.
 import * as THREE from "three";
+import { creaseNormals } from "../crease.ts";
 import { fieldColors, srgbToLinear } from "../meshes.ts";
 import type { ScenePlotLayer } from "./types.ts";
 
@@ -69,7 +70,6 @@ export function buildPlotObject(layer: ScenePlotLayer, pointTexture: THREE.Textu
     if (layer.indices && layer.indices.length > 0) {
       geo.setIndex(new THREE.BufferAttribute(layer.indices, 1));
     }
-    geo.computeVertexNormals();
     const alpha = layer.alpha ?? 1;
     let hasVertexColors = false;
     if (layer.values && layer.values.length * 3 === layer.positions.length) {
@@ -82,6 +82,8 @@ export function buildPlotObject(layer: ScenePlotLayer, pointTexture: THREE.Textu
       geo.setAttribute("color", new THREE.BufferAttribute(srgbFloatArrayToLinear(layer.vertexColors), 3));
       hasVertexColors = true;
     }
+    // after the colours: a vertex on a sharp edge is copied with its colour
+    if (layer.shading !== "false") creaseNormals(geo);
     const hasWire = (layer.strokewidth ?? 0) > 0;
     const matOpts: THREE.MeshStandardMaterialParameters & THREE.MeshBasicMaterialParameters = {
       color: hasVertexColors ? 0xffffff : new THREE.Color(layer.color ?? "#0072BD"),

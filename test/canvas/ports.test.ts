@@ -14,6 +14,7 @@ import {
   shown,
   sideLength,
   signalEnd,
+  wireMismatch,
 } from "../../src/canvas/ports.ts";
 import type { BlockDef, IconDef } from "../../src/canvas/types.ts";
 import { connectors, Ground, Inertia, Resistor } from "./fixtures/icons.ts";
@@ -57,6 +58,14 @@ test("validity: causal goes output to input only", () => {
   assert.equal(connectError(signalEnd("out"), end(Resistor, "n")), "an output joins only an input");
   assert.equal(connectError({ ...inp, inside: true }, inp), null, "a composite's inside connector connects through");
   assert.ok(connectError({ kind: "expandable", cls: "X" }, inp));
+});
+
+test("a port of another type is refused with words", () => {
+  const port = (type: string) => ({ id: type, type });
+  assert.equal(wireMismatch(port("signal"), port("image")), "joins a signal port to an image port");
+  assert.equal(wireMismatch(port("step"), port("any")), "joins a step port to a port of any type");
+  assert.equal(wireMismatch(port("any"), port("step")), "joins a port of any type to a step port");
+  assert.equal(wireMismatch(port("any"), port("image")), null);
 });
 
 test("an if port is hidden when false, the rest re-spread, and it stays listed for its wires", () => {

@@ -10,6 +10,7 @@ import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { creaseNormals } from "../crease.ts";
 import { checkGltf, checkObj, checkPly, checkStl, type Gltf } from "./check.ts";
 import { besideName, unescaped } from "./names.ts";
 import { MeshError, type MeshFile, type MeshPart, meshErrors, meshKind } from "./types.ts";
@@ -79,8 +80,9 @@ function stl(name: string, bytes: Uint8Array<ArrayBuffer>): Piece[] {
   const triangles = checkStl(name, bytes);
   const geometry = new STLLoader().parse(own(bytes));
   if (geometry.getAttribute("position").count !== triangles * 3) throw meshErrors.broken(name);
-  // many programs write 0 0 0, or a direction that is not the corners': the corners' own is always right
+  // many programs write 0 0 0, or a direction that is not the corners': the faces' own, flat, is always right
   geometry.deleteAttribute("normal");
+  geometry.computeVertexNormals();
   return plain(geometry);
 }
 
@@ -91,7 +93,10 @@ function ply(name: string, bytes: Uint8Array<ArrayBuffer>): Piece[] {
 
 async function obj(name: string, bytes: Uint8Array<ArrayBuffer>, side: Side): Promise<Piece[]> {
   checkObj(name, bytes);
-  const group = new OBJLoader().parse(new TextDecoder().decode(bytes)) as THREE.Group & { materialLibraries: string[] };
+  const text = new TextDecoder().decode(bytes);
+  const group = new OBJLoader().parse(text) as THREE.Group & { materialLibraries: string[] };
+  // the loader gives a face its own direction where the file names none: with no `vn` at all, none of them is the file's
+  const directed = /^[ \t]*vn[ \t]/m.test(text);
   const libraries: MTLLoader.MaterialCreator[] = [];
   for (const file of new Set(group.materialLibraries)) {
     const found = await side(name, file);
@@ -116,7 +121,9 @@ async function obj(name: string, bytes: Uint8Array<ArrayBuffer>, side: Side): Pr
   for (const mesh of group.children) {
     if (!(mesh instanceof THREE.Mesh)) continue;
     const geometry = mesh.geometry as THREE.BufferGeometry;
-    const materials = [mesh.material].flat() as THREE.Material[];
+    const materials = [mesh.material].flat() as THREE.MeshPhongMaterial[];
+    // ("s off" says the faces are flat: then the loader's are what the file means)
+    if (!directed && !materials.every((m) => m.flatShading)) geometry.deleteAttribute("normal");
     for (const range of geometry.groups.length ? geometry.groups : [{ ...whole(geometry), materialIndex: 0 }]) {
       const material = materials[range.materialIndex ?? 0]!.name;
       if (!looks.has(material)) looks.set(material, lookOf(material));
@@ -172,8 +179,12 @@ async function gltf(name: string, bytes: Uint8Array<ArrayBuffer>, side: Side): P
     if (!(mesh instanceof THREE.Mesh)) return;
     const geometry = mesh.geometry as THREE.BufferGeometry;
     // glTF: a mesh with no directions of its own has flat faces, not rounded ones
-    if (geometry.index && !geometry.hasAttribute("normal")) {
-      if (!flat.has(geometry)) flat.set(geometry, geometry.toNonIndexed());
+    if (!geometry.hasAttribute("normal")) {
+      if (!flat.has(geometry)) {
+        const own = geometry.index ? geometry.toNonIndexed() : geometry;
+        own.computeVertexNormals();
+        flat.set(geometry, own);
+      }
       mesh.geometry = flat.get(geometry)!;
     }
     const material = mesh.material as THREE.MeshStandardMaterial;
@@ -233,6 +244,9 @@ function joined(pieces: Piece[], names: Map<Blob, string>): Pick<ReadMesh, "part
     if (same) same.push(p);
     else looks.set(key, [p]);
   }
+  // directions for what brings none, before the corners are counted: a sharp edge of an indexed mesh adds some
+  for (const geometry of new Set(pieces.map((p) => p.mesh.geometry as THREE.BufferGeometry)))
+    if (!goodNormals(geometry)) creaseNormals(geometry);
   const box = new THREE.Box3();
   const parts = [...looks.values()].map((of) => part(of, pictures, box));
   return {
@@ -266,7 +280,6 @@ function part(of: Piece[], pictures: Map<Blob, number>, box: THREE.Box3): ReadMe
     const { mesh, matrix } = p;
     const geometry = mesh.geometry as THREE.BufferGeometry;
     const { start, count } = span(p);
-    if (!goodNormals(geometry)) geometry.computeVertexNormals();
     const [normal, color] = [geometry.getAttribute("normal"), geometry.getAttribute("color")];
     if (matrix) turn.getNormalMatrix(matrix);
     for (let i = 0; i < count; i++) {
