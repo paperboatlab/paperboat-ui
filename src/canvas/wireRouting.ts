@@ -10,7 +10,7 @@ import {
   type Lanes,
   type PlacedSegment,
 } from "./routeSearch.ts";
-import { keepApart, type NamedWire } from "./wireApart.ts";
+import { keepApart, spreadGaps, type NamedWire } from "./wireApart.ts";
 import { atDot, branchPoints, joinNets } from "./wireNets.ts";
 
 export { simplify };
@@ -179,10 +179,45 @@ const DIR: Record<Side, [number, number]> = {
 
 /** How far a wire runs straight out of its port before it may turn. */
 const STUB = 16;
+/** How far round a port's centre the port is drawn. */
+const PORT = 4;
 const CLEARANCE = 12;
 const LANE_PITCH = 12;
 const horizontal = (side: Side) => side === "left" || side === "right";
 const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
+
+/**
+ * The straight run out of a port at `at`, facing `side`: `length`, or half the gap to the part in front where that and
+ * the stub of a port there don't both fit, so that the wire turns in the gap, not on that part's edge or in its port. Only
+ * a part that reaches between the lines `from` and `to`, across which the wire runs, is in front (never `own`, the port's).
+ */
+function stubFrom(
+  at: Point,
+  side: Side,
+  own: string,
+  [from, to]: readonly [number, number],
+  obstacles: readonly Obstacle[],
+  length = STUB,
+): number {
+  const k = horizontal(side) ? 0 : 1;
+  const ahead = DIR[side][k];
+  let gap = length + STUB;
+  for (const o of obstacles) {
+    // (no lists built here: this runs for every wire against every part)
+    const a = k === 0 ? o.x : o.y;
+    const size = k === 0 ? o.width : o.height;
+    const b = k === 0 ? o.y : o.x;
+    const breadth = k === 0 ? o.height : o.width;
+    if (o.id === own || b - PORT > to || b + breadth + PORT < from) continue;
+    const d = ((ahead > 0 ? a : a + size) - at[k]) * ahead;
+    if (d >= 0 && d < gap) gap = d;
+  }
+  // in a gap with no room for a corner clear of both ports there is nothing to stand in
+  return gap < length + STUB && gap >= 2 * PORT ? gap / 2 : length;
+}
+
+/** The line a port at `at` facing `side` stands on: its y where it faces left or right, its x where up or down. */
+const lineOf = (at: Point, side: Side) => at[horizontal(side) ? 1 : 0];
 
 function blockingObstacles(
   points: readonly Point[],
@@ -268,13 +303,20 @@ export function scoreWireRoutes(
 /**
  * A square route from a port on side `sSide` to one on `tSide`: out of each port by a stub,
  * then one or two turns. `channel` is where the middle run sits (x for side ports, y for top
- * and bottom); absent, halfway.
+ * and bottom); absent, halfway. The last argument is the two stubs, shorter in a narrow gap.
  */
 // ponytail: no obstacle avoidance for forward wires; a wire may cross a block until dragged.
-export function orthoPoints(s: Point, sSide: Side, t: Point, tSide: Side, channel?: number): Point[] {
+export function orthoPoints(
+  s: Point,
+  sSide: Side,
+  t: Point,
+  tSide: Side,
+  channel?: number,
+  [out, into]: readonly [number, number] = [STUB, STUB],
+): Point[] {
   const [sd, td] = [DIR[sSide], DIR[tSide]];
-  const a: Point = [s[0] + sd[0] * STUB, s[1] + sd[1] * STUB];
-  const b: Point = [t[0] + td[0] * STUB, t[1] + td[1] * STUB];
+  const a: Point = [s[0] + sd[0] * out, s[1] + sd[1] * out];
+  const b: Point = [t[0] + td[0] * into, t[1] + td[1] * into];
   let mid: Point[];
   if (horizontal(sSide) === horizontal(tSide)) {
     const k = horizontal(sSide) ? 0 : 1; // the axis the ports face along
@@ -392,6 +434,57 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
   const backWires = wires.filter(isBack);
   const forwardWires = wires.filter((w) => !isBack(w));
 
+  // How far each forward wire runs out of its two ports: less where the gap to the part in front is narrow, that is to a
+  // part facing the port, or to the wire's other one. Any other part further along, between the lines the wire runs
+  // across, only lets a turn come nearer to the port than that.
+  const stubs = new Map<RouteInput, [number, number]>();
+  const nearest = new Map<RouteInput, [number, number]>();
+  const byId = new Map(obstacles.map((o) => [o.id, o]));
+  for (const w of forwardWires) {
+    const ends = [
+      { at: [w.sx, w.sy] as Point, side: w.sourcePosition ?? "right", own: w.source, other: w.target },
+      { at: [w.tx, w.ty] as Point, side: w.targetPosition ?? "left", own: w.target, other: w.source },
+    ];
+    const lengths = ends.map(({ at, side, own, other }, i) => {
+      const line = lineOf(at, side);
+      const to = lineOf(ends[1 - i].at, side);
+      const between: [number, number] = [Math.min(line, to), Math.max(line, to)];
+      const end = byId.get(other);
+      const stub = Math.min(
+        stubFrom(at, side, own, [line, line], obstacles),
+        stubFrom(at, side, own, between, end ? [end] : []),
+      );
+      const least = stubFrom(at, side, own, between, obstacles);
+      // in a narrow gap a turn may move off the middle, to let another line by, until it is just clear of a port
+      return [stub, least < STUB ? Math.min(stub, least, PORT + 1) : stub];
+    });
+    stubs.set(w, [lengths[0][0], lengths[1][0]]);
+    nearest.set(w, [lengths[0][1], lengths[1][1]]);
+  }
+  /** The two stubs at their shortest. */
+  const shortest = (w: RouteInput) => nearest.get(w)!;
+  /** May a turn of `w` come nearer to a port than its stubs? Then the two ends of its room are worth a look too. */
+  const gives = (w: RouteInput) => shortest(w).some((length, i) => length < stubs.get(w)![i]);
+  /** orthoPoints with the wire's own stubs, one of them shorter where the channel is nearer its port. */
+  const ortho = (w: RouteInput, channel?: number) => {
+    const side = w.sourcePosition ?? "right";
+    let [out, into] = stubs.get(w)!;
+    if (channel !== undefined && (w.targetPosition ?? "left") === OPPOSITE[side]) {
+      const k = horizontal(side) ? 0 : 1;
+      const [s, t, ahead] = [[w.sx, w.sy][k], [w.tx, w.ty][k], DIR[side][k]];
+      if ((t - s) * ahead >= out + into) {
+        out = Math.min(out, (channel - s) * ahead);
+        into = Math.min(into, (t - channel) * ahead);
+      }
+    }
+    return orthoPoints([w.sx, w.sy], side, [w.tx, w.ty], w.targetPosition ?? "left", channel, [out, into]);
+  };
+  /** `x` held between the two stubs of a wire from left to right. */
+  const between = (w: RouteInput, x: number) => {
+    const [out, into] = shortest(w);
+    return Math.max(w.sx + out, Math.min(w.tx - into, x));
+  };
+
   // --- Forward wires (signal and step): obstacle-aware, parallel-lane separated ---
   const baseChannelByWire = new Map<string, number>();
   // (wires without a direction that share a port run into it as one line, not beside each other)
@@ -406,7 +499,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       const tSide = w.targetPosition ?? "left";
       if (sSide === "right" && tSide === "left" && count > 1) {
         const midX = (w.sx + w.tx) / 2 + (lane - (count - 1) / 2) * LANE_PITCH;
-        baseChannelByWire.set(w.id, Math.max(w.sx + STUB, Math.min(w.tx - STUB, midX)));
+        baseChannelByWire.set(w.id, between(w, midX));
       }
     });
   }
@@ -424,7 +517,8 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
   const facing = (w: RouteInput) => {
     const side = w.sourcePosition ?? "right";
     const [dx, dy] = DIR[side];
-    return (w.targetPosition ?? "left") === OPPOSITE[side] && (w.tx - w.sx) * dx + (w.ty - w.sy) * dy >= 2 * STUB;
+    const [out, into] = stubs.get(w) ?? [STUB, STUB];
+    return (w.targetPosition ?? "left") === OPPOSITE[side] && (w.tx - w.sx) * dx + (w.ty - w.sy) * dy >= out + into;
   };
   for (const all of byPort(wires, "source").values()) {
     const list = all.filter((w) => !w.undirected);
@@ -453,19 +547,20 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     const ahead = DIR[side][k]; // everything below is measured from the port outwards
     const s = [list[0].sx, list[0].sy][k] * ahead;
     const ends = list.map((w) => [w.tx, w.ty][k] * ahead);
-    const lo = s + STUB;
-    const hi = Math.min(...ends) - STUB;
+    const lo = s + Math.min(...list.map((w) => shortest(w)[0]));
+    const hi = Math.min(...list.map((w, i) => ends[i] - shortest(w)[1]));
     const half = Math.round(Math.min(...ends.map((t) => (s + t) / 2)));
     // a turn that would run a few pixels beside the trunk takes it along, so the two are one line
     const near = turnsOf.get(list)?.find((t) => Math.abs(t * ahead - half) <= 8);
     const center = Math.max(lo, Math.min(hi, near === undefined ? half : near * ahead));
     let best = center;
     let bestCost: number[] | null = null;
-    for (const delta of [0, -12, 12, -24, 24, -36, 36, -48, 48]) {
+    const rims = list.some(gives) ? [lo - center, hi - center] : [];
+    for (const delta of [0, -12, 12, -24, 24, -36, 36, -48, 48, ...rims]) {
       const ch = Math.max(lo, Math.min(hi, center + delta));
       const cost = [0, 0, 0];
       for (const w of list) {
-        const met = search.meets(w, orthoPoints([w.sx, w.sy], side, [w.tx, w.ty], OPPOSITE[side], ch * ahead));
+        const met = search.meets(w, ortho(w, ch * ahead));
         cost[0] += met.through;
         cost[1] += met.close;
         cost[2] += met.over;
@@ -491,6 +586,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
   for (const w of orderedForward) {
     const sSide = w.sourcePosition ?? "right";
     const tSide = w.targetPosition ?? "left";
+    const [out, into] = stubs.get(w)!;
     const tree = treeOf.get(w.id);
     const baseChannel = tree ? channelFor(tree) : baseChannelByWire.get(w.id);
 
@@ -506,19 +602,23 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     };
 
     // 1. Direct orthogonal route + channel shifts for parallel vertical separation
-    addCandidate(orthoPoints([w.sx, w.sy], sSide, [w.tx, w.ty], tSide, baseChannel));
+    addCandidate(ortho(w, baseChannel));
     if (
       horizontal(sSide) &&
       horizontal(tSide) &&
-      (w.tx - w.sx) * DIR[sSide][0] >= 2 * STUB &&
+      (w.tx - w.sx) * DIR[sSide][0] >= out + into &&
       DIR[sSide][0] === -DIR[tSide][0]
     ) {
       const center = baseChannel ?? (w.sx + w.tx) / 2;
-      const minCh = Math.min(w.sx, w.tx) + STUB;
-      const maxCh = Math.max(w.sx, w.tx) - STUB;
-      for (const delta of [12, -12, 24, -24, 36, -36, 48, -48, 60, -60]) {
+      // the port on the left, and its stub
+      const [from, to] = shortest(w);
+      const [leftStub, rightStub] = w.sx <= w.tx ? [from, to] : [to, from];
+      const minCh = Math.min(w.sx, w.tx) + leftStub;
+      const maxCh = Math.max(w.sx, w.tx) - rightStub;
+      const rims = gives(w) ? [minCh - center, maxCh - center] : [];
+      for (const delta of [12, -12, 24, -24, 36, -36, 48, -48, 60, -60, ...rims]) {
         const ch = Math.max(minCh, Math.min(maxCh, center + delta));
-        addCandidate(orthoPoints([w.sx, w.sy], sSide, [w.tx, w.ty], tSide, ch));
+        addCandidate(ortho(w, ch));
       }
     }
 
@@ -528,8 +628,8 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     let lanes: Lanes | null = null;
 
     if (directOverlaps > 0 && sSide === "right" && tSide === "left" && w.tx - w.sx >= 2 * STUB) {
-      const x1 = w.sx + STUB;
-      const x2 = w.tx - STUB;
+      const x1 = w.sx + out;
+      const x2 = w.tx - into;
       for (const dy of [-12, 12, -24, 24, -36, 36, -48, 48]) {
         const jy = Math.round((w.sy + w.ty) / 2) + dy;
         addCandidate([
@@ -599,8 +699,8 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
           }
         }
 
-        const exits = Array.from({ length: 6 }, (_, k) => w.sx + DIR[sSide][0] * (STUB + k * LANE_PITCH));
-        const entries = Array.from({ length: 6 }, (_, k) => w.tx + DIR[tSide][0] * (STUB + k * LANE_PITCH));
+        const exits = Array.from({ length: 6 }, (_, k) => w.sx + DIR[sSide][0] * (out + k * LANE_PITCH));
+        const entries = Array.from({ length: 6 }, (_, k) => w.tx + DIR[tSide][0] * (into + k * LANE_PITCH));
         lanes = { exits, entries, ys: [...ys] };
       } else if (!horizontal(sSide) || !horizontal(tSide)) {
         const spanMinY = Math.min(w.sy, w.ty) - STUB * 2;
@@ -612,8 +712,8 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
             o.y + o.height + CLEARANCE >= spanMinY &&
             o.y - CLEARANCE <= spanMaxY,
         );
-        const exitPt: Point = [w.sx + DIR[sSide][0] * STUB, w.sy + DIR[sSide][1] * STUB];
-        const entryPt: Point = [w.tx + DIR[tSide][0] * STUB, w.ty + DIR[tSide][1] * STUB];
+        const exitPt: Point = [w.sx + DIR[sSide][0] * out, w.sy + DIR[sSide][1] * out];
+        const entryPt: Point = [w.tx + DIR[tSide][0] * into, w.ty + DIR[tSide][1] * into];
         // round the side of the blocks across the span, its own two included
         const sideways = [...inSpanY, ...obstacles.filter(own)];
         if (sideways.length > 0) {
@@ -628,10 +728,29 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
         }
         // or across, above or below the blocks in the span (its own two included): out of a top or bottom port
         // straight on past its block, then across and into the other port
-        for (const ly of lanesY(nearX, new Set<number>())) {
-          const out: Point = horizontal(sSide) ? exitPt : [w.sx, ly];
-          const into: Point = horizontal(tSide) ? entryPt : [w.tx, ly];
-          addCandidate([[w.sx, w.sy], exitPt, out, [out[0], ly], [into[0], ly], into, entryPt, [w.tx, w.ty]]);
+        const [leastOut, leastInto] = shortest(w);
+        const narrow = leastOut < STUB || leastInto < STUB;
+        const ys = lanesY(nearX, new Set<number>());
+        // and for a top or bottom port with a part close in front, the lane half way to it
+        const across: [number, number] = [Math.min(w.sx, w.tx), Math.max(w.sx, w.tx)];
+        const halfWay = (side: Side, at: Point, id: string) =>
+          ys.add(Math.round(at[1] + DIR[side][1] * stubFrom(at, side, id, across, obstacles)));
+        if (!horizontal(sSide) && leastOut < STUB) halfWay(sSide, [w.sx, w.sy], w.source);
+        if (!horizontal(tSide) && leastInto < STUB) halfWay(tSide, [w.tx, w.ty], w.target);
+        for (const ly of ys) {
+          // In a narrow gap a lane may be nearer to a top or bottom port than its stub is long: the stub stops at the
+          // lane, where that is clear of the port. Else the wire would come back over itself, and run on along the
+          // part's edge once that is tidied away.
+          const stubTo = (side: Side, port: Point, end: Point, least: number): Point | null => {
+            if (!narrow || horizontal(side) || (ly - end[1]) * DIR[side][1] >= 0) return end;
+            return (ly - port[1]) * DIR[side][1] >= least ? [end[0], ly] : null;
+          };
+          const exit = stubTo(sSide, [w.sx, w.sy], exitPt, leastOut);
+          const entry = stubTo(tSide, [w.tx, w.ty], entryPt, leastInto);
+          if (!exit || !entry) continue;
+          const out: Point = horizontal(sSide) ? exit : [w.sx, ly];
+          const into: Point = horizontal(tSide) ? entry : [w.tx, ly];
+          addCandidate([[w.sx, w.sy], exit, out, [out[0], ly], [into[0], ly], into, entry, [w.tx, w.ty]]);
         }
       }
     }
@@ -671,8 +790,12 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
 
       // Loops out of one port drop down one line, the trunk of the port's forward wires if it has any.
       const tree = treeOf.get(w.id);
-      const exitSource = tree ? channelFor(tree) - w.sx : backWireExitDistance(0);
-      const exitTarget = backWireExitDistance(tLane);
+      // out of its port and into the other, the run down takes half of a gap with no room for it
+      const out = stubFrom([w.sx, w.sy], "right", w.source, [w.sy, Infinity], obstacles, backWireExitDistance(0));
+      const exitSource = tree ? channelFor(tree) - w.sx : out;
+      const into = backWireExitDistance(tLane);
+      const exitTarget = stubFrom([w.tx, w.ty], "left", w.target, [w.ty, Infinity], obstacles, into);
+      stubs.set(w, [out, exitTarget]);
 
       // Find obstacles whose horizontal bounds overlap [tx - exitTarget - 4, sx + exitSource + 4]
       const spanMin = w.tx - exitTarget - 4;
@@ -717,6 +840,13 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     else if (turned.has(w.id)) results.set(w.id, { ...r, points, path: roundedPolyline(points, 8) });
   }
 
+  const stubsOf = new Map(
+    wires.map((w) => {
+      const [out, into] = stubs.get(w)!;
+      return [w.id, turned.has(w.id) ? ([into, out] as const) : ([out, into] as const)];
+    }),
+  );
+
   // one node, one tree (wireNets.ts), the trees of different names apart (wireApart.ts), and their dots. An output and
   // an input of one name are two ports; a port without a direction is one.
   const nodes = new Map(
@@ -729,6 +859,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
         handles: w.undirected ? ([a, b] as const) : ([`${a}>`, `${b}<`] as const),
         points: results.get(w.id)!.points,
         fixed: !!w.bends,
+        stubs: stubsOf.get(w.id),
       };
       return [w.id, wire];
     }),
@@ -740,8 +871,11 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
   move(joined);
   const parted = keepApart([...nodes.values()], obstacles, STUB);
   move(parted);
+  // the widest gap a loop takes half of: its way out and another port's stub don't both fit
+  const spread = spreadGaps([...nodes.values()], obstacles, backWireExitDistance(0) + STUB, PORT);
+  move(spread);
   // what moved is drawn again, once
-  for (const id of new Set([...joined.keys(), ...parted.keys()])) {
+  for (const id of new Set([...joined.keys(), ...parted.keys(), ...spread.keys()])) {
     redraw(results.get(id)!, nodes.get(id)!.points as Point[]);
   }
   for (const [id, branches] of branchPoints([...nodes.values()])) results.set(id, { ...results.get(id)!, branches });

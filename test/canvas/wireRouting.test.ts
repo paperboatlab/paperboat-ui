@@ -382,3 +382,32 @@ test("in a big flow a wire looks at the blocks near its way, not at all of them 
   // about 124,000; listing every way and holding each against every block took 8 million
   assert.ok(looks < 500_000, `${looks} looks at a block`);
 });
+
+test("a port turned to a part close by is reached through the gap, not along its own part's edge", () => {
+  const part = (id: string, x: number, y: number): Obstacle => ({ id, x, y, width: 100, height: 60 });
+  const wire = { id: "w", source: "a", target: "b", sx: 0, sy: 0, tx: 0, ty: 0 };
+  // a port on top of b, 10 px under another part: across between them, never along b's top
+  const above = routeWires(
+    [{ ...wire, undirected: true, sx: 232, sy: 100, tx: 182, ty: 140, targetPosition: "top" as const }],
+    [part("a", 132, 70), part("b", 132, 140)],
+  ).get("w")!.points;
+  assert.deepEqual(above, [
+    [232, 100],
+    [248, 100],
+    [248, 135],
+    [182, 135],
+    [182, 140],
+  ]);
+  // a port under b, 23 px over another part: the wire crosses in that gap
+  const below = routeWires(
+    [{ ...wire, undirected: true, sx: 104, sy: 113, tx: 324, ty: 143, targetPosition: "bottom" as const }],
+    [part("a", 4, 83), part("b", 274, 83), part("c", 131, 166)],
+  ).get("w")!.points;
+  assert.deepEqual(below, [
+    [104, 113],
+    [120, 113],
+    [120, 154],
+    [324, 154],
+    [324, 143],
+  ]);
+});
