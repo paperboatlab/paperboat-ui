@@ -150,6 +150,89 @@ test("a port beside the trunk, facing across it, is reached from the trunk itsel
   assert.deepEqual(routes.get("r-c")!.branches, [[201, 230]]);
 });
 
+test("in a gap with no room for two stubs a wire turns in the middle of it, between parts side by side or one above the other", () => {
+  const side = lookup({ a: { at: [0, 0], source: [out] }, b: { at: [124, 90], target: [into] } });
+  assert.deepEqual(routeCanvasWires(side, [wire("a", "b")]).get("a-b")!.points, [
+    [100, 30],
+    [112, 30],
+    [112, 120],
+    [124, 120],
+  ]);
+  // and both parts mirrored, the wire leaving to the left
+  const mirrored = lookup({
+    a: { at: [124, 0], source: [{ ...out, x: -4, position: "left" }] },
+    b: { at: [0, 90], target: [{ ...into, x: 96, position: "right" }] },
+  });
+  assert.deepEqual(routeCanvasWires(mirrored, [wire("a", "b")]).get("a-b")!.points, [
+    [124, 30],
+    [112, 30],
+    [112, 120],
+    [100, 120],
+  ]);
+  const down = { id: "out", x: 46, y: 56, position: "bottom" };
+  const top = { id: "in", x: 46, y: -4, position: "top" };
+  const stacked = lookup({ a: { at: [0, 0], source: [down] }, b: { at: [200, 84], target: [top] } });
+  assert.deepEqual(routeCanvasWires(stacked, [wire("a", "b")]).get("a-b")!.points, [
+    [50, 60],
+    [50, 72],
+    [250, 72],
+    [250, 84],
+  ]);
+});
+
+test("two ports' lines that turn in one narrow gap run beside each other, clear of both sides", () => {
+  const four = lookup({
+    a: { at: [0, 0], source: [out] },
+    b: { at: [0, 100], source: [out] },
+    c: { at: [124, 0], target: [into] },
+    d: { at: [124, 100], target: [into] },
+  });
+  const routes = routeCanvasWires(four, [wire("a", "d"), wire("b", "c")]);
+  const uprights = ["a-d", "b-c"].map((id) => {
+    const { points } = routes.get(id)!;
+    assert.equal(points.length, 4, `${id}: ${JSON.stringify(points)}`);
+    return points[1][0];
+  });
+  assert.ok(Math.abs(uprights[0] - uprights[1]) >= 4, `${uprights}`);
+  assert.ok(
+    uprights.every((x) => x > 104 && x < 120),
+    `${uprights}`,
+  );
+});
+
+test("a loop parts from its port's other wire in the middle of a narrow gap, at a dot", () => {
+  const three = lookup({
+    sum: { at: [0, 0], target: [into] },
+    plant: { at: [200, 0], source: [out] },
+    graph: { at: [324, 0], target: [into] },
+  });
+  const routes = routeCanvasWires(three, [wire("plant", "graph"), wire("plant", "sum")]);
+  assert.deepEqual(routes.get("plant-sum")!.points[1], [312, 30]);
+  assert.deepEqual(routes.get("plant-graph")!.branches, [[312, 30]]);
+  assert.deepEqual(routes.get("plant-sum")!.branches, [[312, 30]]);
+});
+
+test("where saved bends part two wires right at a port, the dot stands beside the port, on the piece they share", () => {
+  const three = lookup({
+    sum: { at: [0, 0], target: [into] },
+    plant: { at: [200, 0], source: [out] },
+    graph: { at: [324, 0], target: [into] },
+  });
+  const routes = routeCanvasWires(three, [
+    wire("plant", "graph"),
+    wire("plant", "sum", {
+      bends: [
+        [324, 30],
+        [324, 100],
+        [-24, 100],
+        [-24, 30],
+      ],
+    }),
+  ]);
+  assert.deepEqual(routes.get("plant-graph")!.branches, [[314, 30]]);
+  assert.deepEqual(routes.get("plant-sum")!.branches, [[314, 30]]);
+});
+
 /** A wire between the physical ports `p` of two parts. */
 const between = (s: string, t: string) => ({ ...wire(s, t, { kind: "net-12" }), sourceHandle: "p", targetHandle: "p" });
 

@@ -313,10 +313,41 @@ export function joinNets(
 const DOT_ROOM = 6;
 /** `a` and `b` are that close. */
 export const atDot = (a: Point, b: Point) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < DOT_ROOM;
+/** The nearest to a port's centre that a dot is read beside the port. */
+const BESIDE = 10;
+
+/** Does `points` run through `p`? */
+const through = (points: readonly Point[], p: Point) => points.some((a, i) => i > 0 && on(p, points[i - 1], a));
 
 /**
- * Where three ends of one node's wires meet (a block diagram's junction dot). Each wire gets the dots it runs through,
- * so it can draw them and keep those corners square.
+ * Where a dot stands for the meeting at `p`: there, but beside the port where `p` is in one. It goes back along the run
+ * of a wire that ends at that port, as far as `BESIDE` and as every wire of the net through `p` runs with it, so it
+ * stays on the piece they share; where they share none (one comes in from the side just before the port), it stays.
+ */
+function besidePort(p: Point, net: readonly NetWire[]): Point {
+  const ports = net.flatMap((w) => [w.points[0], w.points[w.points.length - 1]]);
+  const port = ports.find((e) => atDot(e, p));
+  if (!port) return p;
+  const here = net.filter((w) => through(w.points, p));
+  for (const w of net) {
+    const end = same(w.points[0], port) ? 0 : same(w.points[w.points.length - 1], port) ? w.points.length - 1 : -1;
+    const next = end < 0 ? undefined : w.points[end ? end - 1 : 1];
+    if (!next) continue;
+    const k = port[1] === next[1] ? 0 : 1;
+    const dir = Math.sign(next[k] - port[k]);
+    for (let off = BESIDE; off > Math.abs(p[k] - port[k]); off--) {
+      const at: Point = [port[0], port[1]];
+      at[k] += dir * off;
+      if (here.every((v) => through(v.points, at)) && !ports.some((e) => !same(e, port) && atDot(e, at))) return at;
+    }
+  }
+  return p;
+}
+
+/**
+ * Where three ends of one node's wires meet (a block diagram's junction dot): three lines, or two and a port that one
+ * wire ends in while another runs on past it. Each wire gets the dots it runs through, so it can draw them and keep
+ * those corners square.
  */
 export function branchPoints(wires: readonly NetWire[]): Map<string, Point[]> {
   const out = new Map<string, Point[]>();
@@ -325,15 +356,21 @@ export function branchPoints(wires: readonly NetWire[]): Map<string, Point[]> {
     const lines = drawnLines();
     for (const w of net) lines.add(w.points);
     const corners = new Map(net.flatMap((w) => w.points.map((p) => [`${p}`, p])));
+    const ports = new Set(net.flatMap((w) => [`${w.points[0]}`, `${w.points[w.points.length - 1]}`]));
+    /** Is a wire led past `p`, a port where another ends, to somewhere else? */
+    const passed = (p: Point) =>
+      ports.has(`${p}`) &&
+      net.some((v) => !same(v.points[0], p) && !same(v.points[v.points.length - 1], p) && through(v.points, p));
     const dots: Point[] = [];
     // in one order, whichever wire is listed first
     for (const p of [...corners.values()].sort(([a, b], [c, d]) => a - c || b - d)) {
-      if (lines.ways(p) < 3) continue;
-      const near = dots.find((q) => atDot(p, q));
-      const dot = near ?? p;
+      if (lines.ways(p) + Number(passed(p)) < 3) continue;
+      const at = besidePort(p, net);
+      const near = dots.find((q) => atDot(at, q));
+      const dot = near ?? at;
       if (!near) dots.push(dot);
       for (const w of net) {
-        if (!w.points.some((a, i) => i + 1 < w.points.length && on(p, a, w.points[i + 1]))) continue;
+        if (!through(w.points, p)) continue;
         const list = out.get(w.id);
         if (!list) out.set(w.id, [dot]);
         else if (!list.includes(dot)) list.push(dot);

@@ -19,6 +19,8 @@ export type NamedWire = NetWire & {
   handles: readonly [string, string];
   /** Its saved bends: it stays as it is. */
   fixed?: boolean;
+  /** How far it runs straight out of each port, where that is less than the others (a narrow gap). */
+  stubs?: readonly [number, number];
 };
 
 type Wire = NamedWire & { net: number };
@@ -28,6 +30,7 @@ const wireOf = (w: NamedWire, net: number, points: readonly Point[]): Wire => ({
   ports: w.ports,
   handles: w.handles,
   fixed: w.fixed,
+  stubs: w.stubs,
   points,
   net,
 });
@@ -324,9 +327,10 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
         const sorted = fan.get(wire.handles[end]);
         if (!sorted || wire.fixed) continue;
         const from = end ? [...wire.points].reverse() : wire.points;
+        const own = Math.min(stub, wire.stubs?.[end] ?? stub);
         const points = turnedSooner(from, (k, turn) => {
           const rank = sorted.indexOf(from[0][1 - k]);
-          return stub + NEAR * (turn[1 - k] < from[0][1 - k] ? rank : sorted.length - 1 - rank);
+          return own + NEAR * (turn[1 - k] < from[0][1 - k] ? rank : sorted.length - 1 - rank);
         });
         if (!points) continue;
         had[w] ??= under(given[w].points);
@@ -384,10 +388,11 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
           const stepped = (out: number) => {
             // off a port where names leave a pixel or two apart, each steps off further along: no two steps lie together
             const column = (end: 0 | 1, lane: number, to: number) => {
+              const short = wire.stubs?.[end] ?? stub;
               const sorted = fan.get(wire.handles[end]);
-              if (!sorted) return out;
+              if (!sorted) return Math.min(out, short);
               const rank = sorted.indexOf(lane);
-              return stub + NEAR * (to < lane ? rank : sorted.length - 1 - rank);
+              return Math.min(stub, short) + NEAR * (to < lane ? rank : sorted.length - 1 - rank);
             };
             const points = moved(wire.points, k, (i) => lines.get(i), column);
             if (!points || points.length < 2 || !leaves(wire.points, points)) return null;
@@ -505,4 +510,90 @@ export function keepApart(wires: readonly NamedWire[], parts: readonly Obstacle[
     }
   }
   return out;
+}
+
+/**
+ * In a gap with no room for two stubs every line turns in its middle (wireRouting.ts), so those of two nodes come to lie
+ * on each other there. Each then gets a track of its own across the gap, clear of both ports where there is room:
+ * `narrow` is how wide such a gap can be, `port` how far a port reaches into it. Where there is no room for the tracks,
+ * not even 2 px apart, the lines stay.
+ */
+export function spreadGaps(
+  wires: readonly NamedWire[],
+  parts: readonly Obstacle[],
+  narrow: number,
+  port: number,
+): Map<string, Point[]> {
+  const given = netsOf(wires).flatMap((net, i) => net.map((w) => wireOf(w, i, w.points)));
+  const group = [...given];
+  const under = underParts(parts);
+  // lines across the gaps between parts side by side first, then between parts one above the other
+  for (const k of [1, 0] as const) {
+    /** The gap a stretch runs along: between the nearest parts on both sides of it, of those beside it. */
+    const gapOf = (s: Stretch): [number, number] => {
+      let [from, to] = [-Infinity, Infinity];
+      for (const p of parts) {
+        const [a, size, b, breadth] = k === 1 ? [p.x, p.width, p.y, p.height] : [p.y, p.height, p.x, p.width];
+        if (b >= s.hi || b + breadth <= s.lo) continue;
+        if (a + size <= s.at) from = Math.max(from, a + size);
+        else if (a >= s.at) to = Math.min(to, a);
+        else return [s.at, s.at]; // it runs under a part: in no gap
+      }
+      return [from, to];
+    };
+    /** Give the lines of `cluster`, all in one gap, their tracks: did they move? */
+    const lay = (stretches: readonly Stretch[], cluster: readonly Stretch[]) => {
+      const gaps = cluster.map(gapOf);
+      const from = Math.max(...gaps.map((g) => g[0]));
+      const to = Math.min(...gaps.map((g) => g[1]));
+      if (!(to - from < narrow)) return false;
+      // every line in the gap that one of these runs past shares it out with them, where there is room for them all
+      const all = new Set(cluster);
+      for (let had = 0; had < all.size; ) {
+        had = all.size;
+        const lo = Math.min(...[...all].map((s) => s.lo));
+        const hi = Math.max(...[...all].map((s) => s.hi));
+        for (const s of stretches) if (s.at > from && s.at < to && s.lo < hi && s.hi > lo) all.add(s);
+      }
+      const rows = (to - from - 4 >= 2 * (all.size - 1) ? [...all] : [...cluster]).sort(order);
+      // clear of the ports; in a gap too tight for that, nearer to the parts and to each other rather than on each other
+      const clear = Math.max(2, Math.min(port + 1, Math.floor((to - from - NEAR * (rows.length - 1)) / 2)));
+      const room = to - from - 2 * clear;
+      if (rows.length < 2 || room < 2 * (rows.length - 1)) return false;
+      const runs = new Map<number, Map<number, number>>();
+      rows.forEach((s, i) => {
+        const at = from + clear + Math.round((room * i) / (rows.length - 1));
+        for (const [w, run] of s.runs) runs.set(w, (runs.get(w) ?? new Map()).set(run, at));
+      });
+      const next: [number, Wire][] = [];
+      for (const [w, lines] of runs) {
+        const wire = group[w];
+        const last = wire.points.length - 2;
+        // a run at a port stays on it
+        if (wire.fixed || lines.has(0) || lines.has(last) || turns(wire.points, k, lines)) break;
+        const points = wire.points.map((p, i): Point => {
+          const at = lines.get(i) ?? lines.get(i - 1);
+          return at === undefined ? p : k === 1 ? [at, p[1]] : [p[0], at];
+        });
+        const had = under(wire.points);
+        if (under(points).some((part) => !had.includes(part))) break;
+        next.push([w, wireOf(wire, wire.net, points)]);
+      }
+      if (next.length !== runs.size) return false;
+      for (const [w, wire] of next) group[w] = wire;
+      return true;
+    };
+    // the lines are read again only after some moved; each clash is looked at once
+    const tried = new Set<string>();
+    for (let again = true, tries = group.length; again && tries > 0; tries--) {
+      const stretches = stretchesOf(k, group);
+      again = clashes(stretches, () => 0).some((cluster) => {
+        const key = cluster.map((s) => `${s.net},${s.at},${s.lo}`).join();
+        if (tried.has(key)) return false;
+        tried.add(key);
+        return lay(stretches, cluster);
+      });
+    }
+  }
+  return new Map(group.flatMap((w, i) => (w === given[i] ? [] : [[w.id, straightened(w.points)]])));
 }
