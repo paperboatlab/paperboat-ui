@@ -26,8 +26,8 @@ export function wireMismatch(from: PortDef, to: PortDef): string | null {
   // A broadcast port (an elementwise block's signal port) also takes, or gives, a vector.
   const vectorish = (p: PortDef, type: string) => type === "vector" || type === "numbers" || !!p.broadcast;
   const sameType = a === b || (vectorish(from, a) && vectorish(to, b));
-  if ((a === "step") !== (b === "step")) return `joins ${article(a)} port to ${article(b)} port`;
-  if (a !== "step" && !sameType && a !== "any" && b !== "any") return `joins ${article(a)} port to ${article(b)} port`;
+  if ((a === "step") !== (b === "step")) return `joins ${aPort(a)} to ${aPort(b)}`;
+  if (a !== "step" && !sameType && a !== "any" && b !== "any") return `joins ${aPort(a)} to ${aPort(b)}`;
   if (vectorish(from, a) && vectorish(to, b)) {
     const fromDimension = from.dimension ?? from.components?.length;
     const toDimension = to.dimension ?? to.components?.length;
@@ -44,7 +44,8 @@ export function wireMismatch(from: PortDef, to: PortDef): string | null {
   return null;
 }
 
-const article = (t: string) => `${/^[aeiou]/.test(t) ? "an" : "a"} ${t}`;
+/** "a signal port", "an image port", "a port of any type". */
+const aPort = (t: string) => (t === "any" ? "a port of any type" : `${/^[aeiou]/.test(t) ? "an" : "a"} ${t} port`);
 
 /** A port's name with its unit, for labels and titles: "force (N)". */
 export const portLabel = (p: PortDef) => {
