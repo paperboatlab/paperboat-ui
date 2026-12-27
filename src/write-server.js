@@ -1,11 +1,13 @@
 // Server code, Node only, in plain JavaScript (Node won't strip a package's types; they are write-server.d.ts): a file
 // saved or read by an app's server (`@paperboatlab/ui/write-server`). The new bytes go into a temporary file beside the
-// file, which then takes its place, so a reader never sees half of it, and a save that fails (a full disk) leaves the
-// file as it was and nothing beside it. A read-only file is refused, not replaced, and one replaced keeps its mode. A
-// link in the file's place is replaced, or with `followLink` stays, its file saved. With `within` a save stays in that
-// folder; `checkWithin` and `removeWithin` are the same for what a server renames, moves or deletes itself. `readWithin`
-// and `openWithin` read a file of a folder: what is read is the file that was opened, and that is one in the folder. A
-// failure says why in plain words and names the file, never the temporary one (`WriteError`).
+// file, of a random name and made only where nothing is, which then takes its place: a reader never sees half of it,
+// and a save that fails (a full disk) leaves the file as it was and nothing beside it. A read-only file is refused, not
+// replaced, and one replaced keeps its mode. A link in the file's place is replaced, or with `followLink` stays, its
+// file saved. With `within` a save stays in that folder; `checkWithin` and `removeWithin` are the same for what a
+// server renames, moves or deletes itself. `readWithin` and `openWithin` read a file of a folder: what is read is the
+// file that was opened, and that is one in the folder. A failure says why in plain words and names the file, never the
+// temporary one (`WriteError`).
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { landing, real, remove, under } from "./trash-server.js";
@@ -168,17 +170,23 @@ export function writeWhole(file, data, { mode, check, followLink, within } = {})
   stays();
   const to = followLink ? pointed(file, within) : file;
   const kept = writable(to, file);
-  const tmp = `${to}.${process.pid}.tmp`;
+  const tmp = `${to}.${crypto.randomBytes(8).toString("hex")}.tmp`;
+  let made = false;
   try {
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.rmSync(tmp, { force: true }); // a link left at the temporary name goes, never written through
-    fs.writeFileSync(tmp, data, { flag: "wx", mode: mode ?? kept });
-    if (mode === undefined && kept !== undefined)
-      try {
-        fs.chmodSync(tmp, kept); // what the umask took
-      } catch {
-        /* a disk without modes */
-      }
+    const fd = fs.openSync(tmp, "wx", mode ?? kept); // what is at a name already is left as it is
+    made = true;
+    try {
+      fs.writeFileSync(fd, data);
+      if (mode === undefined && kept !== undefined)
+        try {
+          fs.fchmodSync(fd, kept); // what the umask and the write took
+        } catch {
+          /* a disk without modes */
+        }
+    } finally {
+      fs.closeSync(fd);
+    }
     check?.();
     stays(); // the folder as it is now
     // the link as it is now: one made, removed or pointed elsewhere since stops the save
@@ -186,7 +194,7 @@ export function writeWhole(file, data, { mode, check, followLink, within } = {})
       throw new WriteError(`${path.basename(file)} changed while it was being saved`, "link");
     fs.renameSync(tmp, to);
   } catch (e) {
-    takeBack(tmp);
+    if (made) takeBack(tmp);
     throw failed(e, file);
   }
 }

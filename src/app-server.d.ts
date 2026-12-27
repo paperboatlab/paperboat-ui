@@ -115,13 +115,18 @@ export type PbrRelayOptions = {
   person?: (req: import("node:http").IncomingMessage) => string | undefined;
   /** Whether the server has checked by itself that this request may be answered, whatever host it names: a page on
    *  another computer, which the server listens for, by the host and origin it is reached at and its sign-in. Only `true`
-   *  says so. Without it, only a request to the server's own host is relayed (`isOwnHost`). */
+   *  says so. Without it, only a request to the server's own host is relayed (`isOwnHost`). One let in that names an
+   *  Origin names `http://` and its own Host. */
   letIn?: (req: import("node:http").IncomingMessage) => boolean;
   env?: NodeJS.ProcessEnv;
 };
 
 /** The relay of this server's pages' `.pbr` requests to the pbr service, on the open folder only. Call the function it
- *  answers first in the request handler: true when the request was `/__paperboat/pbr/…`, which it then answers. */
+ *  answers first in the request handler: true when the request was `/__paperboat/pbr/…`, which it then answers.
+ *
+ *  A request that names an Origin other than the server's is refused (403): the server's is `http://` and the Host the
+ *  request names, or on its own host `http://` and any of localhost, 127.0.0.1 and [::1] with its port. The bodies of
+ *  `POST write`, `subset` and `export` are taken only as `application/json` (415). */
 export declare function pbrRelay(
   server: import("node:http").Server | null | undefined,
   options: PbrRelayOptions,
