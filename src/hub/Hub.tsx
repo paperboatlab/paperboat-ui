@@ -7,6 +7,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented, Switch } from "../controls/controls.tsx";
+import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
 import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub, type HubPlace } from "./hubModel.ts";
@@ -56,6 +57,67 @@ export function PickRow({
       <em className={bad ? "bad" : ""}>{fact ?? ""}</em>
       <Icon name="chevron-right" />
     </button>
+  );
+}
+
+/**
+ * The open hub as an app's Settings › Hub: its name and folder, Switch hub… and Close hub, and where the hub's own
+ * settings are (`HubSettings`, which the Launcher and Malachite draw). The same page in every app: a hint says what
+ * this app does with the hub.
+ */
+export function OpenHubSettings({
+  name,
+  path,
+  shown = path,
+  onSwitch,
+  onClose,
+  switchOff,
+  closeOff,
+  hints,
+}: {
+  name: string;
+  /** The folder in full, on hover. */
+  path: string;
+  /** The folder as the person knows it (`~/hubs/tank-lab`), when that isn't `path`. */
+  shown?: string;
+  /** Switch hub…; left out where no Launcher can draw the Hubs window. */
+  onSwitch?: () => void;
+  onClose: () => void;
+  /** Why Switch hub… is off. */
+  switchOff?: string;
+  /** Why Close hub is off. */
+  closeOff?: string;
+  /** Under the three rows: what the app does with the hub, where its folder is, what closing it does. */
+  hints?: { name?: ReactNode; folder?: ReactNode; close?: ReactNode };
+}) {
+  return (
+    <div className="hub-settings">
+      <SettingsSection title="The hub">
+        <SettingRow label="Name" hint={hints?.name}>
+          <span className="well">{name}</span>
+          {onSwitch && (
+            <Key size="sm" disabled={!!switchOff} title={switchOff} onClick={onSwitch}>
+              Switch hub…
+            </Key>
+          )}
+        </SettingRow>
+        <SettingRow label="Folder" hint={hints?.folder}>
+          <span className="well wide" title={path}>
+            <Icon name="folder" />
+            <span>{`\u200e${shown}`}</span>
+          </span>
+        </SettingRow>
+        <SettingRow label="Close hub" hint={hints?.close}>
+          <Key size="sm" disabled={!!closeOff} title={closeOff} onClick={onClose}>
+            Close hub
+          </Key>
+        </SettingRow>
+      </SettingsSection>
+      <p className="settings-note">
+        The hub's own settings (its name, author, history and what it leaves out) are set in the Launcher, or in
+        Malachite.
+      </p>
+    </div>
   );
 }
 

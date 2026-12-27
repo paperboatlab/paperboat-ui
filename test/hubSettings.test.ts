@@ -18,7 +18,7 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/hub-settings-test.mjs");
 await build({
   stdin: {
-    contents: 'export { HubSettings } from "./src/hub/Hub.tsx";',
+    contents: 'export { HubSettings, OpenHubSettings } from "./src/hub/Hub.tsx";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "tsx",
   },
@@ -30,7 +30,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { HubSettings } = await import(pathToFileURL(out).href);
+const { HubSettings, OpenHubSettings } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -77,5 +77,66 @@ test("the Settings pane says Location for where a hub is kept: a folder here, or
     rows()[0].querySelector("small")?.textContent,
     "In Google Drive: its app on this computer keeps it in sync",
   );
+  await act(async () => root.unmount());
+});
+
+test("the open hub in an app's Settings: its keys, why one is off, and where the hub's own settings are", async () => {
+  const root = createRoot(document.getElementById("r")!);
+  const page = () => document.querySelector(".hub-settings")!;
+  const names = () => [...page().querySelectorAll(".set-row b")].map((el) => el.textContent);
+  const keys = () => [...page().querySelectorAll<HTMLButtonElement>("button")];
+  const done: string[] = [];
+  const hub = {
+    name: "tank-lab",
+    path: "/home/lab/hubs/tank-lab",
+    onSwitch: () => done.push("switch"),
+    onClose: () => done.push("close"),
+  };
+  const note =
+    "The hub's own settings (its name, author, history and what it leaves out) are set in the Launcher, or in Malachite.";
+
+  await act(async () => root.render(h(OpenHubSettings, hub)));
+  assert.deepEqual(names(), ["Name", "Folder", "Close hub"]);
+  assert.equal(page().querySelector("h3")?.textContent, "The hub");
+  assert.equal(page().querySelector(".settings-note")?.textContent, note);
+  assert.equal(page().querySelector(".well.wide")?.textContent, "\u200e/home/lab/hubs/tank-lab");
+  assert.equal(page().querySelectorAll("small").length, 0, "no words the app didn't say");
+  assert.deepEqual(
+    keys().map((k) => [k.textContent, k.disabled]),
+    [
+      ["Switch hub…", false],
+      ["Close hub", false],
+    ],
+  );
+  await act(async () => {
+    for (const k of keys()) k.click();
+  });
+  assert.deepEqual(done, ["switch", "close"]);
+
+  // no Hubs window here, a folder written short, a guest who may not close it, and what the app says of each
+  await act(async () =>
+    root.render(
+      h(OpenHubSettings, {
+        ...hub,
+        onSwitch: undefined,
+        shown: "~/hubs/tank-lab",
+        closeOff: "the host decides",
+        hints: { name: "Its scripts are here", folder: "On this computer", close: "Back to the Start page" },
+      }),
+    ),
+  );
+  assert.deepEqual(
+    [...page().querySelectorAll("small")].map((el) => el.textContent),
+    ["Its scripts are here", "On this computer", "Back to the Start page"],
+  );
+  assert.equal(page().querySelector(".well.wide")?.textContent, "\u200e~/hubs/tank-lab");
+  assert.equal(page().querySelector(".well.wide")?.getAttribute("title"), "/home/lab/hubs/tank-lab");
+  assert.deepEqual(
+    keys().map((k) => [k.textContent, k.disabled, k.title]),
+    [["Close hub", true, "the host decides"]],
+  );
+
+  await act(async () => root.render(h(OpenHubSettings, { ...hub, switchOff: "a run is going" })));
+  assert.deepEqual([keys()[0].disabled, keys()[0].title], [true, "a run is going"]);
   await act(async () => root.unmount());
 });
