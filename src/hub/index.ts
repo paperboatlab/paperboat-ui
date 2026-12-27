@@ -31,6 +31,8 @@ export {
   type InvitationAsk,
   type InvitationDays,
 } from "./peopleModel.ts";
+// What a link that invites says, in the Launcher as on the page it opens in a browser (join-server.js)
+export { inviteWords } from "./inviteWords.js";
 export {
   HubFileTypes,
   HubOverview,

@@ -6,6 +6,7 @@
 // HTML. Its one style and one script are allowed by their hashes; it asks only its own host.
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { inviteWords } from "./hub/inviteWords.js";
 import {
   findFile,
   inlineWordmark,
@@ -71,8 +72,9 @@ input[aria-invalid="true"]{outline:1.5px solid var(--danger)}
 #said .key{margin-top:18px}
 @media (pointer:coarse){input{font-size:16px}.key{height:44px}}`;
 
-/** The page's script: it runs in the browser, from this function's own text, so it uses nothing outside itself. */
-function page() {
+/** The page's script: it runs in the browser, from this function's own text, so it uses nothing outside itself. What
+ *  it and the Launcher's window both say comes in as `words`, inviteWords() written into the script beside it. */
+function page(words) {
   const $ = (id) => document.getElementById(id);
   const form = $("open");
   const input = $("name");
@@ -97,10 +99,9 @@ function page() {
     if (hash) history.replaceState({ code: tidy(hash) }, "", location.pathname + location.search);
     return history.state?.code || "";
   };
-  const AWAY = "This hub isn't reachable right now. Try again in a moment.";
   // why something that was asked for didn't come
   const failed = (status, otherwise) =>
-    status === 429 ? "Too many tries. Wait a moment, then try again." : status === 503 ? AWAY : otherwise;
+    status === 429 ? words.errors.wait : status === 503 ? words.errors.away : otherwise;
   const hubUrl = (url) => (typeof url === "string" && /^\/h\/[A-Za-z0-9_-]+\/$/.test(url) ? url : "");
   const post = async (path, body) => {
     const stop = new AbortController();
@@ -139,20 +140,11 @@ function page() {
     $("go").hidden = key !== "go";
     $("again").hidden = key !== "again";
   };
-  const whoAsks = (d) => d.by || "whoever sent it";
   const ended = (d) => {
-    if (d.state === "used") {
-      title(d.hub?.name);
-      say(
-        "This link has been used. It worked once.",
-        d.for === "host" ? "For a new one, run paperboat share on the server." : `Ask ${whoAsks(d)} for a new one.`,
-      );
-    } else if (d.state === "full") {
-      say("This hub is full.", `Ask ${whoAsks(d)} to make room, then open the link again.`);
-    } else {
-      title("");
-      say("This link no longer works.", "Ask whoever sent it for a new one.");
-    }
+    // a full hub keeps its name up; a link that is off says nothing of any hub
+    if (d.state === "used") title(d.hub?.name);
+    else if (d.state !== "full") title("");
+    say(...words.over(d.state, d.by, d.for === "host"));
   };
   const open = (d) => {
     title(d.hub?.name);
@@ -195,7 +187,7 @@ function page() {
     clearTimeout(held);
     held = 0;
     join.disabled = !input.value.trim();
-    join.textContent = "Join";
+    join.textContent = words.join;
     why.hidden = true;
     if (!code) return ended({ state: "off" });
     clearTimeout(waiting);
@@ -206,8 +198,8 @@ function page() {
     looked = a.data;
     if (a.status === 200 && a.data.state === "open") return open(a.data);
     if (a.status === 200 && (a.data.state === "used" || a.data.state === "off")) return ended(a.data);
-    if (a.status === 429) return retry("Too many tries. Wait a moment, then try again.", a.wait);
-    retry(failed(a.status, "Can't reach the hub. Check your connection, then try again."), 0);
+    if (a.status === 429) return retry(words.errors.wait, a.wait);
+    retry(failed(a.status, words.errors.unreached), 0);
   };
 
   const refuse = (text, field) => {
@@ -231,7 +223,7 @@ function page() {
     if (a.status === 200 && url) return location.replace(url);
     busy = false;
     join.disabled = false;
-    join.textContent = "Join";
+    join.textContent = words.join;
     if (a.status === 429 && a.wait > 0) {
       join.disabled = true;
       held = setTimeout(() => {
@@ -241,11 +233,10 @@ function page() {
     }
     const state = a.data.state;
     if (state === "used" || state === "off" || state === "full") return ended({ ...looked, ...a.data });
-    if (a.status === 400 && a.data.error === "name") return refuse("That name can't be used. Try another.", true);
+    if (a.status === 400 && a.data.error === "name") return refuse(words.errors.name, true);
     // the server couldn't write who joined, so nothing of it is kept
-    if (a.data.error === "unwritten")
-      return refuse("This hub can't keep your sign-in right now. Tell the person who shares it.");
-    refuse(failed(a.status, "Couldn't join. Try again."));
+    if (a.data.error === "unwritten") return refuse(words.errors.unwritten);
+    refuse(failed(a.status, words.errors.failed));
   });
   // Paperboat is handed a ticket, good once and for a minute, never the code: a link that the system gives a program is
   // one of its arguments, which every user of that computer can read
@@ -281,13 +272,14 @@ function page() {
   look();
 }
 
-const SCRIPT = `(${page})();`;
+const SCRIPT = `(${page})((${inviteWords})());`;
 const hash = (text) => `'sha256-${crypto.createHash("sha256").update(text).digest("base64")}'`;
 
 // The page is the same for everyone and every code: made once for each folder of assets
 const pages = new Map();
 
 function build(assetsDir) {
+  const words = inviteWords();
   const dirs = assetsDir ? [assetsDir, KIT_SRC] : [KIT_SRC];
   // A <style> inside the wordmark would need a hash of its own: its face goes with the page's style, and its own
   // colours are left out (the page gives the colour)
@@ -305,13 +297,13 @@ function build(assetsDir) {
 <html lang="en" data-app="paperboat"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Paperboat</title>${link}<style>${style}</style></head>
 <body><main><div class="logo">${logo}</div><h1 id="hub" hidden></h1>
 <form id="open" hidden><p class="by" id="guest"><span class="disc" id="disc" aria-hidden="true"></span><span id="by"></span></p>
-<p class="by" id="host" hidden>You become the host of this hub.</p>
-<label for="name">Your name</label><input id="name" name="nickname" type="text" maxlength="30" autocomplete="off" autocapitalize="words" spellcheck="false">
+<p class="by" id="host" hidden>${words.host}</p>
+<label for="name">${words.yourName}</label><input id="name" name="nickname" type="text" maxlength="30" autocomplete="off" autocapitalize="words" spellcheck="false">
 <p class="err" id="why" role="alert" hidden></p>
-<button class="key primary" id="join" type="submit" disabled>Join</button>
+<button class="key primary" id="join" type="submit" disabled>${words.join}</button>
 <button class="key" id="app" type="button" hidden>${inline}Open in Paperboat</button></form>
 <div id="said" role="status" hidden><p class="says" id="says"></p><p class="says dim" id="next"></p>
-<a class="key" id="go" hidden>Open the hub</a><button class="key" id="again" type="button" hidden>Try again</button></div>
+<a class="key" id="go" hidden>Open the hub</a><button class="key" id="again" type="button" hidden>${words.tryAgain}</button></div>
 <noscript><p class="says">This page needs JavaScript.</p></noscript></main>
 <script>${SCRIPT}</script></body></html>
 `;
