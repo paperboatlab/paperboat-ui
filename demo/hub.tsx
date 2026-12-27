@@ -19,6 +19,7 @@ import {
   HubStats,
   HubWindow,
   OpenFile,
+  OpenHubSettings,
   SaveFile,
   type Hub,
   type HubFileTypeCounts,
@@ -599,6 +600,24 @@ function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {
             onClose={() => setHubWindow(false)}
           />
         )}
+      </section>
+
+      <section style={{ display: "grid", gap: 12 }}>
+        <h3 style={{ margin: 0, font: "600 15px var(--font-display)" }}>The open hub in an app's Settings</h3>
+        <OpenHubSettings
+          name="Furuta Lab"
+          path="/home/you/Documents/paperboat/Furuta Lab"
+          shown="~/Documents/paperboat/Furuta Lab"
+          onSwitch={() => onSay("the Launcher's Hubs window")}
+          onClose={() => onSay("close hub")}
+          hints={{ name: "Simplicial's workspace: Open and Save as work in it", folder: "On this computer" }}
+        />
+        <OpenHubSettings
+          name="pump-rig"
+          path="/home/you/My Drive/Paperboat/a folder with a long name/that keeps its end/pump-rig"
+          onClose={() => onSay("close hub")}
+          closeOff="Only the host closes the hub"
+        />
       </section>
 
       <section style={{ display: "grid", gap: 12 }}>
