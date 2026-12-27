@@ -382,6 +382,21 @@ import { readResults, resultsSvg } from "@paperboatlab/ui/results";
 const svg = await resultsSvg(await readResults(bytes), { theme: "dark", width: 720, height: 360 });
 ```
 
+### Playing a finished run back
+
+An app's own picture of a finished run (a 3D view, a replay) plays it back with the kit's clock. The app keeps the
+playhead, the speed and the loop where it keeps the rest of its state.
+
+```tsx
+import { type Playhead, playOn, startOrStop, usePlayClock } from "@paperboatlab/ui/plot";
+
+const run = { from: t[0], to: t.at(-1) }; // the run's own time
+const [head, setHead] = useState<Playhead>({ time: run.from, playing: true });
+usePlayClock(head.playing, (seconds) => setHead((h) => playOn(h, { ...run, loop }, seconds * speed)));
+// Play and Pause: at the end, Play begins the run again
+const toggle = () => setHead((h) => startOrStop(h, run, !h.playing));
+```
+
 ## The file tree
 
 `FileTree` (`@paperboatlab/ui/files`) is every app's Files tree: the host gives it the entries and does the changes,

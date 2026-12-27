@@ -34,6 +34,7 @@ export { TexText, texParts, texToMath } from "./TexText.tsx";
 export type { Interpreter, TexTextProps } from "./TexText.tsx";
 export { MATLAB_COLORS, colormapCss, colormapStops, rgbHex, sampleColormap } from "./colormaps.ts";
 export { formatTick, niceTicks } from "./ticks.ts";
+export { type Playhead, playOn, startOrStop, usePlayClock } from "./playback.ts";
 export { formatCoord } from "./core/interact.ts";
 export { PlotLink } from "./core/link.ts";
 export { MinMax } from "./core/thin.ts";
