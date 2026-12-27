@@ -217,9 +217,22 @@ function connect(dir: string, sock: WebSocket, close: () => Promise<void>): Chro
     assert.ok(!r.exceptionDetails, JSON.stringify(r.exceptionDetails));
     return r.result.value;
   };
+  // `ev` for a wait. A page that moves itself on (the join page, into its hub) takes an unanswered question with it, and
+  // the browser says so in the answer's place: the page that came is asked instead. Any other error fails at once.
+  const awaited = async <T>(expression: string): Promise<T> => {
+    for (let moves = 0; ; moves++) {
+      try {
+        return await ev<T>(expression);
+      } catch (e) {
+        const moved = (e as Error).message === "Runtime.evaluate: Inspected target navigated or closed";
+        if (!moved || moves === 10) throw e;
+        await sleep(100);
+      }
+    }
+  };
   const until = async (expression: string, tries = 50, every = 100) => {
     for (let i = 0; i < tries; i++) {
-      if (await ev(expression)) return true;
+      if (await awaited(expression)) return true;
       await sleep(every);
     }
     return false;
@@ -263,13 +276,13 @@ function connect(dir: string, sock: WebSocket, close: () => Promise<void>): Chro
     },
     async settle(ms = 2000) {
       // two frames first, for a change the click or key just made to start its transition
-      await ev("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))");
+      await awaited("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))");
       // a spinner's endless one never ends, so only those that do count
       const running = `document.getAnimations().some((a) => a.playState === "running" && a.effect?.getTiming().iterations !== Infinity)`;
       await until(`!${running}`, Math.ceil(ms / 50), 50);
     },
     async middle(element, ms = 10_000) {
-      const at = await ev<[number, number] | null>(`(async () => {
+      const at = await awaited<[number, number] | null>(`(async () => {
         let was = "", same = 0;
         for (const end = performance.now() + ${ms}; performance.now() < end; ) {
           await new Promise((r) => requestAnimationFrame(r));

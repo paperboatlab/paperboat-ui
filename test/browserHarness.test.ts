@@ -1,7 +1,10 @@
-// The browser tests' harness (test/browser.ts): where it looks for a Chromium, the keys it presses for a command, and
-// where it says an element is.
+// The browser tests' harness (test/browser.ts): where it looks for a Chromium, the keys it presses for a command, where
+// it says an element is, and what its waits do when the page moves under them.
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { chromiumCandidates, CTRL, META, MOD, NO_CHROMIUM, openChromium } from "./browser.ts";
 
 test("a Mac's Chrome and Chromium are found in /Applications, after CHROME and the path (paperboat-ui#245)", () => {
@@ -36,6 +39,30 @@ test("an element's middle is told once it shows and stands still, not where it w
       </script>`;
     await chrome.navigate(`data:text/html,${encodeURIComponent(page)}`);
     assert.deepEqual(await chrome.middle(`document.querySelector("b")`), [170, 70]);
+  } finally {
+    await chrome.close();
+  }
+});
+
+test("a wait whose page moves itself on asks the page that came; any other error still fails", {
+  skip: NO_CHROMIUM,
+  timeout: 60_000,
+}, async () => {
+  const chrome = await openChromium("harness-moved", { width: 400, height: 300 });
+  try {
+    const [here, there] = ["here", "there"].map((name) => {
+      writeFileSync(join(chrome.dir, `${name}.html`), name === "there" ? "<b>there</b>" : "here");
+      return pathToFileURL(join(chrome.dir, `${name}.html`)).href;
+    });
+    // each question itself sends the page on, so it is unanswered when the page goes
+    const moveOn = `(window.moving ||= (location.assign(${JSON.stringify(there)}), true))`;
+    await chrome.navigate(here);
+    assert.ok(await chrome.until(`document.querySelector("b") ? true : (${moveOn}, new Promise(() => {}))`));
+    await chrome.navigate(here);
+    await chrome.middle(`document.querySelector("b") ?? (${moveOn}, null)`);
+    await assert.rejects(chrome.until("nobody()"), /nobody is not defined/);
+    // and a page that never stands still
+    await assert.rejects(chrome.until("new Promise(() => location.reload())"), /navigated or closed/);
   } finally {
     await chrome.close();
   }

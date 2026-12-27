@@ -42,14 +42,8 @@ const visible = (id: string) =>
 const text = (id: string) => page.ev<string>(`document.getElementById(${JSON.stringify(id)}).textContent`);
 const focused = () => page.ev<string>("document.activeElement.id || document.activeElement.tagName");
 const look = () => hub.asked.filter((a) => a.path === "/join/look").length;
-/** Waits until the page is at `path`: asked while it is on its way there, the browser has nobody to answer. */
-const arrived = async (path: string) => {
-  for (let i = 0; i < 80; i++) {
-    if (await page.ev(`location.pathname === ${JSON.stringify(path)}`).catch(() => false)) return true;
-    await sleep(100);
-  }
-  return false;
-};
+/** Waits until the page is at `path`. */
+const arrived = (path: string) => page.until(`location.pathname === ${JSON.stringify(path)}`, 80);
 
 /** Opens a link on a page loaded afresh, and waits for what it says. */
 async function open(code: string, link: Link | undefined, ready = "said", host = hub.url) {
