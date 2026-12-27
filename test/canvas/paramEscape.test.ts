@@ -1,4 +1,4 @@
-// Escape in a floating card's number or matrix field leaves the param as it was (paramEscape.page.tsx): the card closes
+// Escape in a floating card's number, matrix or waiting text field leaves the param as it was (paramEscape.page.tsx): the card closes
 // on the key before the field hears it, and sets what was typed as it goes. Enter and a press outside still take the
 // edit, and a field only entered and left writes nothing, not even the param's default. In a browser; skipped where no
 // Chromium is installed.
@@ -41,6 +41,7 @@ test("Escape in a floating card's field sets nothing; Enter and a press outside 
     for (const [label, text] of [
       ["k", "5"],
       ["m", "1 2; 3 4"],
+      ["s", "++-"],
     ]) {
       await open();
       await into(label, text);
@@ -86,6 +87,17 @@ test("Escape in a floating card's field sets nothing; Enter and a press outside 
     await outside();
     assert.ok(await closed());
     assert.deepEqual(await sets(), [], "a field only entered writes nothing");
+
+    // a text that waits: set once, when it is finished
+    await open();
+    await into("s", "+++");
+    assert.deepEqual(await sets(), [], "not at every key");
+    await press("Enter");
+    assert.deepEqual(await sets(), [["s", "+++"]]);
+    await into("s", "--");
+    await outside();
+    assert.ok(await closed());
+    assert.deepEqual(await sets(), [["s", "--"]], "a press outside closes the card and sets");
   } finally {
     await c.close();
   }

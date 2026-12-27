@@ -15,6 +15,8 @@ after(() => rmSync(dir, { recursive: true, force: true }));
 
 type Asked = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string };
 
+const json = { "content-type": "application/json" };
+
 /** The roots a socket's stand-ins have numbered: one started again gives none of the ids its forerunner gave, as the
  *  service's ids carry its instance. */
 const numbered = new Map<string, number>();
@@ -161,6 +163,78 @@ test("a page on another computer is answered where the server says it has let it
   pbr.close();
 });
 
+test("write, subset and export take a body only as application/json", async () => {
+  const sock = join(dir, "types.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked);
+  const web = await app(sock);
+  const post = (route: string, type?: string) =>
+    web.ask(`/__paperboat/pbr/${route}`, {
+      method: "POST",
+      headers: type === undefined ? {} : { "content-type": type },
+      body: '{"path":"a.pbr"}',
+    });
+  const others = [undefined, "", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x"];
+  for (const route of ["write", "subset", "export"])
+    for (const type of [...others, "application/jsonl", "text/plain; type=application/json"]) {
+      const got = await post(route, type);
+      assert.deepEqual([got.status, JSON.parse(got.body).error.code], [415, "invalid"], `${route} as ${type}`);
+    }
+  assert.equal(asked.length, 0, "nothing of them reached the service");
+  for (const route of ["write", "subset", "export"])
+    for (const type of ["application/json", "Application/JSON; charset=utf-8"])
+      assert.equal((await post(route, type)).status, 200, `${route} as ${type}`);
+  // the other routes take what the service takes there, and a download has no body
+  assert.equal((await post("write/w1/results/rows", "text/csv")).status, 200);
+  assert.equal((await post("write/w1/finish")).status, 200);
+  assert.equal((await web.ask("/__paperboat/pbr/export?path=a.pbr")).status, 200);
+  web.close();
+  svc.close();
+});
+
+test("a request that names another origin than the server's is refused", async () => {
+  const sock = join(dir, "origins.sock");
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked);
+  const web = await app(sock, { letIn: (req) => req.headers["x-test-session"] === "signed in" });
+  const { port } = web;
+  const head = "/__paperboat/pbr/head?path=a.pbr";
+  const from = async (origin: string, host?: string) =>
+    web.ask(head, { host, headers: { origin, ...(host && { "x-test-session": "signed in" }) } });
+  const refused = async (origin: string, host?: string) => {
+    const got = await from(origin, host);
+    assert.deepEqual([got.status, JSON.parse(got.body).error.code], [403, "refused"], `${origin} at ${host}`);
+  };
+  for (const origin of [
+    "null",
+    "",
+    "http://example.com",
+    `https://127.0.0.1:${port}`,
+    "http://127.0.0.1",
+    `http://127.0.0.1:${port + 1}`,
+    `http://127.0.0.1:${port}.example.com`,
+    "http://192.0.2.7:7707",
+  ])
+    await refused(origin);
+  const write = await web.ask("/__paperboat/pbr/write", {
+    method: "POST",
+    headers: { ...json, origin: "http://example.com" },
+    body: '{"path":"a.pbr"}',
+  });
+  assert.equal(write.status, 403);
+  assert.equal(asked.length, 0, "nothing of them reached the service");
+  for (const origin of [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`])
+    assert.equal((await from(origin)).status, 200, origin);
+  assert.equal((await web.ask(head)).status, 200, "a request that names none");
+  // a page on another computer, let in by the server: its own origin is the host it names
+  const host = "192.0.2.7:7707";
+  assert.equal((await from(`http://${host}`, host)).status, 200);
+  for (const origin of ["http://example.com", "http://192.0.2.7:7708", `http://127.0.0.1:${port}`])
+    await refused(origin, host);
+  web.close();
+  svc.close();
+});
+
 test("only the server's own word names a guest: the page's header never passes", async () => {
   const sock = join(dir, "g.sock");
   const asked: Asked[] = [];
@@ -220,7 +294,7 @@ test("of the kept runs only this app's are reached, by query or by body", async 
   const post = (route: string, body: object) =>
     web.ask(`/__paperboat/pbr/${route}`, {
       method: "POST",
-      headers: { "paperboat-pbr": "0" },
+      headers: { "paperboat-pbr": "0", ...json },
       body: JSON.stringify(body),
     });
   await post("write", { spool: "simplicial", keep: 3 });
@@ -235,11 +309,11 @@ test("of the kept runs only this app's are reached, by query or by body", async 
   assert.equal((await post("subset", { source: { spool: "articula", run: "a" } })).status, 403);
   assert.equal((await post("export", { source: { spool: "articula", run: "a" } })).status, 403);
   for (const text of ["{", "\uFEFF{}", "x"]) {
-    const bad = await web.ask("/__paperboat/pbr/subset", { method: "POST", body: text });
+    const bad = await web.ask("/__paperboat/pbr/subset", { method: "POST", headers: json, body: text });
     assert.deepEqual([bad.status, JSON.parse(bad.body).error.code], [422, "invalid"], "a body that is not JSON");
   }
   assert.equal(asked.length, n, "nothing of them reached the service");
-  const big = await web.ask("/__paperboat/pbr/write", { method: "POST", body: "x".repeat(9 << 20) });
+  const big = await web.ask("/__paperboat/pbr/write", { method: "POST", headers: json, body: "x".repeat(9 << 20) });
   assert.equal(big.status, 413);
   assert.equal(JSON.parse(big.body).error.code, "limit");
   const none = await app(sock);

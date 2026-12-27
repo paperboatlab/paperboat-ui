@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -38,6 +39,9 @@ const pin = (value: number): FigurePin => ({ kind: "variable", time: "2026-12-14
 const file = (dir: string, name: string) => path.join(dir, `${name}.toml`);
 const refuses = (fn: () => unknown, status: number, text?: RegExp) =>
   assert.throws(fn, (e: unknown) => e instanceof BoardError && e.status === status && (!text || text.test(e.message)));
+
+/** The name a save of `file` writes beside it while the random bytes are all zero. */
+const temporary = (file: string) => `${file}.${"00".repeat(8)}.tmp`;
 
 test("kept, listed, read: a Board put is written once, a moment later, and listed with its file", async (t) => {
   const { dir, boards } = setup(t, 40);
@@ -237,8 +241,7 @@ test("a Board's file changing on disk is heard: a write, a hand edit, a removal,
   fs.rmSync(file(dir, "first"));
   assert.deepEqual([...new Set(await h.until((g) => g.includes("first")))], ["first"]);
   h.got.length = 0;
-  // not a Board's file: a pinned datum, a temp file, another kind of file
-  boards.keepPinned("hand", "c1", pin(1));
+  // not a Board's file: a temp file, another kind of file
   fs.writeFileSync(path.join(dir, "notes.txt"), "x");
   await new Promise((r) => setTimeout(r, 300));
   assert.deepEqual(h.got, []);
@@ -248,6 +251,37 @@ test("a Board's file changing on disk is heard: a write, a hand edit, a removal,
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file(dir, "again"), 'name = "Again"\n');
   assert.ok((await h.until((g) => g.includes("again"))).includes("again"));
+});
+
+test("what a card keeps, written after its Board: heard as news of that Board, whoever writes it", async (t) => {
+  const { tmp, dir, boards } = setup(t);
+  const none = outOfWatches(tmp);
+  if (none) return t.skip(none);
+  boards.put("compare", { name: "Compare", cards: [] });
+  boards.put("kept", { name: "Kept", cards: [] });
+  boards.flush();
+  boards.keepPinned("kept", "c1", pin(1)); // its folder is there before the watch is
+  const h = heard(boards, tmp);
+  t.after(() => h.close());
+  // a second server on the folder, as a shared hub's beside the desktop's
+  const other = new Boards(dir, APP);
+  t.after(() => other.close());
+  const news = async (file: string, write: () => void, gone: string[] = []) => {
+    await new Promise((r) => setTimeout(r, 200)); // what was told of before has come
+    h.got.length = 0;
+    write();
+    assert.deepEqual([...new Set(await h.until((g) => g.includes(file)))].sort(), [...gone, file].sort());
+  };
+  await news("compare", () => other.keepPinned("compare", "c1", pin(1))); // the first: its folder is made
+  await news("compare", () => other.keepPinned("compare", "c2", pin(2)));
+  await news("kept", () => other.keepPinned("kept", "c2", pin(2)));
+  // renamed: what is written in the folder under its new name is heard under it
+  await news("later", () => other.rename("kept", "Later"), ["kept"]);
+  await news("later", () => other.keepPinned("later", "c3", pin(3)));
+  // removed and made again
+  other.remove("compare");
+  await news("compare", () => other.put("compare", { name: "Compare", cards: [] }, null, true));
+  await news("compare", () => other.keepPinned("compare", "c1", pin(1)));
 });
 
 test("a folder that has Boards already: the watch starts on it", async (t) => {
@@ -349,14 +383,15 @@ test("a write that fails is said, kept as the Board the server holds, tried agai
   const told: [string, string, string | null][] = [];
   boards.onWrite = (file, name, error) => told.push([file, name, error]);
   // the file can't be written: where its temporary file goes is a folder
-  const blocker = path.join(dir, `b.toml.${process.pid}.tmp`);
+  t.mock.method(crypto, "randomBytes", (n: number) => Buffer.alloc(n));
+  const blocker = path.join(dir, temporary("b.toml"));
   fs.mkdirSync(blocker, { recursive: true });
   boards.put("b", { name: "B", columns: 2, cards: [] });
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(fs.existsSync(path.join(dir, "b.toml")), false);
   assert.equal(told.length, 1, "said once");
   assert.deepEqual(told[0].slice(0, 2), ["b", "B"]);
-  assert.match(told[0][2] ?? "", /EISDIR|directory/i);
+  assert.match(told[0][2] ?? "", /couldn't be saved: file already exists/);
   const listed = boards.list();
   assert.deepEqual(
     listed.boards.map((b) => [b.file, b.board.columns]),
@@ -426,7 +461,8 @@ test("in a shared hub: the place in the hub is said, not the computer's; a link 
   own.flush();
   assert.equal(fs.readFileSync(path.join(tmp, "secret.toml"), "utf8"), 'name = "Secret"\n');
   assert.equal(own.list().failing?.[0]?.file, "out");
-  fs.mkdirSync(path.join(dir, `new.toml.${process.pid}.tmp`));
+  t.mock.method(crypto, "randomBytes", (n: number) => Buffer.alloc(n));
+  fs.mkdirSync(path.join(dir, temporary("new.toml")));
   shared.put("new", { name: "New", cards: [] });
   shared.flush();
   assert.equal(told.length, 1);

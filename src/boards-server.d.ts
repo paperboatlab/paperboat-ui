@@ -69,8 +69,9 @@ export declare class Boards<C extends KeptCard = KeptCard, P = unknown> {
   putPin(file: string, id: string, value: unknown): P;
   /** Keeps `data`, the server's own, as it is (undefined: forgets the card's). */
   keepPinned(file: string, id: string, data: P | undefined): void;
-  /** Calls `changed` with the file names of the Boards whose file changed on disk, by anyone, a moment after a burst.
-   *  `floor`: the folder that is always there, which the watch falls back to while the Boards' folder isn't. */
+  /** Calls `changed` with the file names of the Boards whose file, or what a card of theirs keeps, changed on disk, by
+   *  anyone, a moment after a burst. `floor`: the folder that is always there, which the watch falls back to while the
+   *  Boards' folder isn't. */
   watch(floor: string, changed: (files: string[]) => void): { close(): void };
   /** Writes what `put` is holding, now. */
   flush(): void;

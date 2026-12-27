@@ -10,9 +10,7 @@ import { Key, RemoveKey } from "../controls/Key.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { ago } from "../feedback/toastModel.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
-
-/** An entry of the trash, as each app's server lists it (`trashed.json`). */
-export type TrashItem = { id: string; path: string; kind: "file" | "folder"; time: string; actor?: string };
+import type { TrashItem } from "./trashModel.ts";
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const folderOf = (p: string) => (p.includes("/") ? `${p.slice(0, p.lastIndexOf("/"))}/` : "the root");

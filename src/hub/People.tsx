@@ -9,6 +9,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { MenuKey } from "../menus/Menu.tsx";
 import { PersonDisc } from "../people/PersonDisc.tsx";
+import { HubGone } from "./HubGone.tsx";
 import { CopyLinkKey } from "./Invitation.tsx";
 import {
   ACCESS_OPTIONS,
@@ -31,8 +32,7 @@ export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleSt
   if (gone)
     return (
       <div className="detail-card pb-people-gone">
-        <p>{gone.by} has taken you out of this hub.</p>
-        <p>To come back, ask for a new invitation.</p>
+        <HubGone by={gone.by} />
       </div>
     );
   if (!data)

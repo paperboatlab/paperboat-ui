@@ -12,7 +12,7 @@ import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 import type { BoardFile, KeptBoard, KeptCard } from "./boardFile.js";
 import { type BoardPins, boardPins } from "./boardPins.ts";
-import type { BoardStore } from "./boardStore.ts";
+import { type BoardStore, RETRY_MAX_MS } from "./boardStore.ts";
 import {
   type BoardCards,
   droppedCard,
@@ -26,10 +26,13 @@ import {
   withUnsplit,
 } from "./folderBoardModel.ts";
 import { type DropCell, useBoardDrag } from "./useBoardDrag.ts";
-import { useBoards } from "./useBoards.ts";
+import { useBoards, type Waiting } from "./useBoards.ts";
 
 /** The id of the note a drop leaves: shown again with the next drop's news, it is that one note, replaced. */
 const DROP_NOTE = 372_000_001;
+
+/** How long `save` waits: a change that didn't go through is sent again after `RETRY_MAX_MS` at most. */
+const SAVE_MS = RETRY_MAX_MS + 2000;
 
 /** What a pinned card keeps: its copy, and the run it is of, as the card's `pinned` names it. `made`: the server has put
  *  the copy beside the Board already. */
@@ -55,18 +58,51 @@ export type FolderBoards<C extends KeptCard, D, P> = ReturnType<typeof useFolder
 
 export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsOptions<C, D, P>) {
   const { app, root, store, cards, show, fail } = options;
-  const kept = useBoards<C>({ app, root, store, show, fail });
+  const latest = useRef(options);
+  latest.current = options;
+  const renamed = useRef((file: string) => file);
+  // the change given up last, and why: `save` rejects with one that was given up while it ran
+  const gaveUp = useRef<{ why: unknown } | undefined>(undefined);
+  const giveUp = useCallback((why: unknown) => {
+    gaveUp.current = { why };
+  }, []);
+  // drawn again as a copy starts or stops waiting to be kept
+  const [, stirred] = useState(0);
+  // the copies being made now, by their Board's file
+  const making = useRef(new Set<{ file: string }>());
+  /** Counts a copy of Board `file`'s as not kept until `made` settles. */
+  const awaits = useCallback((file: string, made: Promise<unknown>) => {
+    const one = { file };
+    making.current.add(one);
+    stirred((n) => n + 1);
+    const done = () => {
+      making.current.delete(one);
+      stirred((n) => n + 1);
+    };
+    void made.then(done, done);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each folder's copies are its own
+  const pins: BoardPins<P> = useMemo(
+    () =>
+      boardPins<P>(
+        latest.current.store,
+        (e) => latest.current.fail(e),
+        (file) => renamed.current(file),
+        (refused) => {
+          if (refused) giveUp(refused);
+          stirred((n) => n + 1);
+        },
+      ),
+    [root],
+  );
+  useEffect(() => () => pins.stop(), [pins]);
+  const kept = useBoards<C>({ app, root, store, show, fail, changed: pins.again, lost: giveUp });
+  renamed.current = kept.fileOf;
   const [on, setOn] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const shown = (viewing !== null && kept.find(viewing)) || lastUsed(kept.list, kept.last) || kept.draft || undefined;
   const now = useRef({ options, kept, on, viewing, shown });
   now.current = { options, kept, on, viewing, shown };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each folder's copies are its own
-  const pins: BoardPins<P> = useMemo(
-    () => boardPins<P>(now.current.options.store, (e) => now.current.options.fail(e)),
-    [root],
-  );
-
   // what an Undo on the Board takes back, newest last: the cards removed, each with the file its Board was in then
   const [steps, setSteps] = useState<readonly { file: string; undo: () => void }[]>([]);
   const undo = shown && [...steps].reverse().find((s) => kept.fileOf(s.file) === shown.file)?.undo;
@@ -114,12 +150,15 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
     const c = card();
     if (!c?.pinned) return;
     try {
-      const copy = await options.keep(c, at);
+      const asked = options.keep(c, at);
+      awaits(at, asked);
+      const copy = await asked;
       // taken off again meanwhile (Undo): nothing of it stays
       if (!copy) return;
       if (card()) (copy.made ? pins.took : pins.keep)(at, id, c.pinned, copy.pin);
       else if (copy.made) pins.forget(at, id);
     } catch (e) {
+      giveUp(e);
       options.fail(e);
     }
   };
@@ -252,16 +291,19 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
         pins.forget(file, c.id);
         return;
       }
+      const asked = options.keep(c, file);
+      awaits(file, asked);
       try {
-        const copy = await options.keep(c, file);
+        const copy = await asked;
         if (!copy) return;
         (copy.made ? pins.took : pins.keep)(file, c.id, copy.run, copy.pin);
         now.current.kept.change(file, (b) => withPin(b, c.id, copy.run));
       } catch (e) {
+        giveUp(e);
         options.fail(e);
       }
     },
-    [pins],
+    [pins, awaits, giveUp],
   );
 
   /** A card split into one for each of `parts`, in its place, the pin carried: `note` says so, with an Undo. */
@@ -270,7 +312,13 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
       const { shown, options } = now.current;
       if (!shown) return;
       const { file } = shown;
-      const copy = c.pinned ? await pins.load(file, c) : null;
+      let copy: P | null = null;
+      try {
+        copy = c.pinned ? await pins.load(file, c) : null;
+      } catch (e) {
+        // without its copy the parts couldn't keep the run: the card stays whole
+        return options.fail(e);
+      }
       type Split = { before: KeptBoard<C>; after: KeptBoard<C>; made: C[] };
       let was: Split | undefined;
       now.current.kept.change(file, (b) => {
@@ -279,11 +327,17 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
         return board;
       });
       if (!was) return;
+      let undone = false;
       if (copy && c.pinned) {
-        for (const m of was.made) pins.keep(file, m.id, c.pinned, copy);
-        pins.forget(file, c.id);
+        const { pinned } = c;
+        const parts = was.made.map((m) => pins.keep(file, m.id, pinned, copy as P));
+        // the whole card's copy goes once its parts have theirs
+        void Promise.all(parts).then((all) => {
+          if (!undone && all.every(Boolean)) pins.forget(now.current.kept.fileOf(file), c.id);
+        });
       }
       const undo = () => {
+        undone = true;
         const { kept } = now.current;
         const { before, after, made } = was as Split;
         const at = kept.fileOf(file);
@@ -305,7 +359,8 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
       const pin = pins.of(shown.file, c);
       return pin && c.pinned ? [{ id: c.id, run: c.pinned, pin }] : [];
     });
-    kept.remove(shown.file, (gone: BoardFile<C>) =>
+    kept.remove(shown.file, (gone: BoardFile<C>) => {
+      pins.drop(gone.file);
       options.show({
         ...kitToast("kit.msg.board-removed", { board: gone.board.name }),
         actions: [
@@ -319,8 +374,8 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
             },
           },
         ],
-      }),
-    );
+      });
+    });
     const next = kept.list.find((b) => b.file !== shown.file);
     if (next) view(next.file);
   }, [pins, view]);
@@ -348,9 +403,49 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
   }, [on]);
 
   const dragging = useMemo(() => drag && { ...drag, drop, peek, cancel }, [drag, drop, peek, cancel]);
+  const { resume: resumeBoards } = kept;
+  /** The page's folder or hub is open again: what waited is sent, and the Boards are read. */
+  const resume = useCallback(() => {
+    pins.resume();
+    resumeBoards();
+  }, [pins, resumeBoards]);
+  /** What isn't kept yet: the Boards' own changes, and their pinned cards' copies. */
+  const waiting = useCallback((): Waiting[] => {
+    const { kept } = now.current;
+    // a dropped card's copy is made once the server has its Board: until then the Board itself waits
+    const made: Waiting[] = [...making.current].map(({ file }) => ({ name: kept.nameOf(kept.fileOf(file)) }));
+    const copies = pins.pending().map(({ file, why }) => ({ name: kept.nameOf(file), why }));
+    return [...kept.waiting(), ...made, ...copies];
+  }, [pins]);
+  /** Whether a change isn't kept yet. */
+  const unsent = useCallback(() => waiting().length > 0, [waiting]);
+  const names = JSON.stringify([
+    ...new Set([...waiting().map((w) => w.name), ...[...kept.unsaved.keys()].map(kept.nameOf)]),
+  ]);
+  /** The Boards with a change that isn't in a file yet, as the question names them as the window closes. */
+  const unsavedNames = useMemo(() => JSON.parse(names) as string[], [names]);
+  /** Sends what waits, and resolves once it is kept. Rejects with the reason. */
+  const save = useCallback(async () => {
+    const before = gaveUp.current;
+    resume();
+    for (const until = Date.now() + SAVE_MS; unsent() && Date.now() < until; )
+      await new Promise((done) => setTimeout(done, 100));
+    const left = waiting();
+    const given = gaveUp.current === before ? undefined : (gaveUp.current?.why as Error | undefined);
+    const why =
+      now.current.kept.unsaved.values().next().value ??
+      left.find((w) => w.why)?.why ??
+      given?.message ??
+      (left.length ? "the server hasn't taken every change" : undefined);
+    if (why) throw new Error(why);
+  }, [resume, unsent, waiting]);
   return useMemo(
     () => ({
       ...kept,
+      resume,
+      unsent,
+      unsavedNames,
+      save,
       app,
       /** What the cards are, as the app gave it. */
       cards,
@@ -378,6 +473,10 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
     }),
     [
       kept,
+      resume,
+      unsent,
+      unsavedNames,
+      save,
       app,
       cards,
       pins,

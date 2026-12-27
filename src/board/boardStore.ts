@@ -11,8 +11,21 @@ export type BoardRefusal<C extends KeptCard = KeptCard> = Error & {
   conflict?: { board: KeptBoard<C> | null; rev: string | null };
 };
 
-/** The news of a server: a Board's file changed on disk, by anyone; a Board's write failed (`error` says why) or is
- *  written after that (null). */
+/** A request the server can't take now is made again after this, then twice as long each time, up to
+ *  `RETRY_MAX_MS`. */
+const RETRY_MS = 1000;
+export const RETRY_MAX_MS = 10_000;
+export const retryAfter = (tries: number) => Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** tries);
+
+/** Whether the server has said no to a request, rather than not taken it: out of reach, broken (500), or on another
+ *  folder or hub than the page's (`away`). */
+export const refusedBy = (store: { away?: (refusal?: unknown) => boolean }, e: unknown): boolean => {
+  const { status } = e as { status?: number };
+  return status !== undefined && status < 500 && !store.away?.(e);
+};
+
+/** The news of a server: a Board's file or what a card of it keeps changed, by anyone; a Board's write failed (`error`
+ *  says why) or is written after that (null). */
 export type BoardNews = { changed: () => void; write: (file: string, name: string, error: string | null) => void };
 
 /** The server as the page's Boards use it. A call that is refused rejects with a `BoardRefusal`. */
@@ -132,7 +145,15 @@ export function textBoards<C extends KeptCard, P>(
       throw Object.assign(new Error(`No Board called ${file}`), { status: 404 });
     },
     remove: texts.remove,
-    pin: async (file, id) => readPin(await texts.pin(file, id)),
+    async pin(file, id) {
+      const kept = await texts.pin(file, id);
+      try {
+        return readPin(kept);
+      } catch (e) {
+        // no copy of a pinned card: the server has answered, so it isn't asked for again as a failed request is
+        throw Object.assign(e as Error, { status: 409 });
+      }
+    },
     keepPin: texts.keepPin,
     forgetPin: texts.forgetPin,
     listen: texts.listen,

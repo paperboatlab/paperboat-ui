@@ -195,7 +195,10 @@ for (const theme of ["light", "dark"])
     await page.until('document.querySelector(".pb-reader-trail").innerText === "Stations / Wiring a station"');
     assert.equal((await trail()).before, '"… / "');
     await page.resize(1280, HEIGHT);
-    await page.until('!document.querySelector(".pb-reader-trail").dataset.cut');
+    // the first frame this wide fits the path again, then On this page comes and the contents slide out: the whole path,
+    // and still so once nothing moves (not `!dataset.cut`: the mark's value is "", so that holds with the mark there too)
+    await page.until(`document.querySelector(".pb-reader-trail").innerText === ${JSON.stringify(whole.shown)}`);
+    await page.settle();
     assert.deepEqual(await trail(), whole);
     // a name longer than the line by itself: only then is it cut, at its end
     await open(390, `theme=${theme}`);
@@ -203,10 +206,9 @@ for (const theme of ["light", "dark"])
       `(document.querySelector(".pb-reader-trail b").textContent = "Wiring a station with more blocks than a phone can name", true)`,
     );
     await page.resize(389, HEIGHT);
-    await page.until(
-      'document.querySelector(".pb-reader-trail").scrollWidth > document.querySelector(".pb-reader-trail").clientWidth',
-    );
+    await page.settle(); // the name alone overflows at once: read after the fit at the new width, not on that
     const long = await trail();
+    assert.equal(long.over, true);
     assert.equal(long.before, '"… / "');
     assert.ok(long.shown.startsWith("Wiring a station with"), "its start is what is read");
   });
