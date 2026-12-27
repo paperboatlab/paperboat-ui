@@ -59,4 +59,5 @@ export {
   type Stamp,
   type Trashed,
 } from "./history.ts";
-export { Trash, TrashDialog, keptWords, trashMenuItem, type TrashItem } from "./Trash.tsx";
+export { Trash, TrashDialog, keptWords, trashMenuItem } from "./Trash.tsx";
+export { tookFile, type TrashItem } from "./trashModel.ts";
