@@ -374,6 +374,30 @@ test(
   },
 );
 
+test("a copy a request didn't bring is asked for again, and one that is written later shows", options, async () => {
+  await open("runs");
+  await toBoard();
+  // the server's next copies don't come
+  await ev(`(() => {
+    const s = window.demo.server.server, read = s.pin;
+    window.lost = true;
+    s.pin = (...a) => window.lost ? Promise.reject(new Error("Failed to fetch")) : read(...a);
+  })()`);
+  // another window drops a run: its card first, its copy a moment later
+  await ev(`window.demo.server.edit("compare-inertia", window.demo.server.files()["compare-inertia"] +
+    '\\n[[card]]\\nid = "c3"\\nmodel = "Drive"\\nsize = "M"\\npinned = "3"\\n')`);
+  const gone = `!!${cardOn("Run 3")}?.querySelector(".pb-board-gone")`;
+  await until(`!!${cardOn("Run 3")}`, "the other window's card");
+  await sleep(1300);
+  assert.equal(await ev(gone), false, "a request that failed is no copy that is gone");
+  await ev("window.lost = false");
+  await until(gone, "asked again by itself: the server has none");
+  await ev(`window.demo.server.server.keepPin("compare-inertia", "c3",
+    { runs: [{ n: 3, sub: "", curve: { times: [0, 1], values: [0, 1] } }] })`);
+  await until(`!!${cardOn("Run 3")}?.querySelector("polyline")`, "written, and told: it shows");
+  assert.equal(await ev(gone), false);
+});
+
 test("two pages: a change made on an older Board is made again on the newer one, and both hold", options, async () => {
   await open("figures");
   await toBoard();

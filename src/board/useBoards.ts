@@ -16,7 +16,7 @@ import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 import { readStored, writeStored } from "../settings/storage.ts";
 import { type BoardFile, type BoardProblem, DEFAULT_COLUMNS, type KeptBoard, type KeptCard } from "./boardFile.js";
-import type { BoardRefusal, BoardStore } from "./boardStore.ts";
+import { type BoardRefusal, type BoardStore, retryAfter } from "./boardStore.ts";
 import { freshFile, freshName, lastUsed } from "./folderBoardModel.ts";
 
 /** A change to a Board, made again on a newer one when the server has moved on. */
@@ -53,11 +53,6 @@ const same = (a: KeptBoard, b: KeptBoard) => a === b || JSON.stringify(a) === JS
 
 /** Refused this often in a row because the Board moved on, a change is given up. */
 const CONFLICTS = 8;
-/** A change the server can't take now is sent again after this, then twice as long each time, up to `RETRY_MAX_MS`. The
- *  Boards are read again so too, when they can't be. */
-const RETRY_MS = 1000;
-const RETRY_MAX_MS = 10_000;
-const retryAfter = (tries: number) => Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** tries);
 
 /** A note's id for a Board's file: its write's notes replace one another. */
 export const writeNoteId = (file: string) => {
@@ -74,6 +69,7 @@ export function useBoards<C extends KeptCard>({
   store,
   show,
   fail,
+  changed,
 }: {
   /** The app's name, for the notes and the browser's own memory ("Julix"). */
   app: string;
@@ -82,6 +78,8 @@ export function useBoards<C extends KeptCard>({
   store: Omit<BoardStore<C, unknown>, "pin" | "keepPin" | "forgetPin">;
   show: (t: ToastNews & { id?: number }) => void;
   fail: (e: unknown) => void;
+  /** Told of every change the server tells of, beside the Boards being read again. */
+  changed?: () => void;
 }) {
   const [list, setList] = useState<BoardFile<C>[]>([]);
   const [bad, setBad] = useState<BoardProblem[]>([]);
@@ -101,8 +99,8 @@ export function useBoards<C extends KeptCard>({
   useEffect(() => {
     setLastFile((lastKey && readStored(lastKey, (v): v is string => typeof v === "string")) || null);
   }, [lastKey]);
-  const now = useRef({ list, bad, draft, spare, last, loaded, app, store, show, fail });
-  now.current = { ...now.current, bad, draft, spare, last, loaded, app, store, show, fail };
+  const now = useRef({ list, bad, draft, spare, last, loaded, app, store, show, fail, changed });
+  now.current = { ...now.current, bad, draft, spare, last, loaded, app, store, show, fail, changed };
   const entries = useRef(new Map<string, Entry<C>>());
   // each file's requests, one after the other (a removal never overtakes a put, nor a put a removal)
   const chains = useRef(new Map<string, Promise<unknown>>());
@@ -236,7 +234,11 @@ export function useBoards<C extends KeptCard>({
     setLoaded(false);
     unread.current.tries = 0;
     reload();
-    const stop = now.current.store.listen({ changed: reload, write: writeNews });
+    const news = () => {
+      now.current.changed?.();
+      reload();
+    };
+    const stop = now.current.store.listen({ changed: news, write: writeNews });
     return () => {
       stop();
       clearTimeout(unread.current.wait);

@@ -9,6 +9,9 @@ import { type RunCard, runFiles } from "./boardApps.ts";
 
 type Pin = { runs: number[] };
 const readPin = (v: unknown) => v as Pin;
+const readFail = (): Pin => {
+  throw new Error("runs is missing");
+};
 const run = (id: string, more: Partial<RunCard> = {}): RunCard => ({
   id,
   model: "Drive",
@@ -155,4 +158,164 @@ test("a copy that is being made is neither read nor said to be gone; kept or not
   stop();
   pins.keep("compare", "c2", "3", { runs: [3] });
   assert.equal(told, 2);
+});
+
+/** Time for a call to the server in memory and its news. */
+const moment = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+test("a copy the server couldn't give is asked for again; one it has none of, once it tells of a change", async () => {
+  const { server, set, pins: there } = open();
+  let asked = 0;
+  const read = server.pin;
+  const counted = textBoards({ ...server, pin: (...a) => (asked++, read(...a)) }, runFiles, readPin);
+  const pins = boardPins<Pin>(counted, () => {});
+  const c = { id: "c1", pinned: "1" };
+  there.set("compare/c1", { runs: [1] });
+  set({ down: true });
+  await assert.rejects(pins.load("compare", c), /out of reach/);
+  assert.equal(pins.of("compare", c), undefined, "not said to be gone");
+  set({ down: false });
+  assert.deepEqual(await pins.load("compare", c), { runs: [1] });
+
+  // none there: asked once, however often it is looked at
+  const other = { id: "c2", pinned: "1" };
+  asked = 0;
+  assert.equal(await pins.load("compare", other), null);
+  assert.equal(await pins.load("compare", other), null);
+  assert.equal(asked, 1);
+  let told = 0;
+  pins.watch(() => told++);
+  there.set("compare/c2", { runs: [2] });
+  pins.again(); // the server told of a change
+  assert.deepEqual([told, pins.of("compare", other)], [1, null], "said to be gone until the answer is here");
+  assert.deepEqual(await pins.load("compare", other), { runs: [2] });
+  assert.deepEqual(pins.of("compare", other), { runs: [2] });
+  // a copy that is here isn't asked for again
+  asked = 0;
+  pins.again();
+  await pins.load("compare", other);
+  assert.equal(asked, 0);
+});
+
+test("told of a change while a copy is read: the answer that there is none doesn't stand", async () => {
+  const { server, pins: there } = open();
+  let answer = () => {};
+  const read = server.pin;
+  let first = true;
+  // the first request is refused when the test says, as it was answered before the copy was written
+  const late = textBoards(
+    {
+      ...server,
+      pin: (...a) => {
+        if (!first) return read(...a);
+        first = false;
+        return new Promise((_ok, no) => (answer = () => no(Object.assign(new Error("none"), { status: 404 }))));
+      },
+    },
+    runFiles,
+    readPin,
+  );
+  const pins = boardPins<Pin>(late, () => {});
+  const c = { id: "c1", pinned: "1" };
+  const one = pins.load("compare", c);
+  there.set("compare/c1", { runs: [1] });
+  pins.again();
+  answer();
+  assert.equal(await one, null);
+  assert.deepEqual(await pins.load("compare", c), { runs: [1] });
+});
+
+test("what is no copy, or may not be read, is said to be gone and not asked for by itself", async () => {
+  const { store, pins: there } = open();
+  const none = textBoards({ ...boardServer().server, pin: async () => "nonsense" }, runFiles, readFail);
+  const pins = boardPins<Pin>(none, () => {});
+  assert.equal(await pins.load("compare", { id: "c1", pinned: "1" }), null);
+  // on another folder than the page's (`away`): not "there is none"
+  there.set("compare/c1", { runs: [1] });
+  const moved = boardPins<Pin>(
+    { ...store, pin: () => Promise.reject(Object.assign(new Error("another hub"), { status: 409 })), away: () => true },
+    () => {},
+  );
+  await assert.rejects(moved.load("compare", { id: "c1", pinned: "1" }), /another hub/);
+  assert.equal(moved.of("compare", { id: "c1", pinned: "1" }), undefined);
+});
+
+test("a copy the server didn't take is sent again; one it refuses is said and given up", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { store, set, pins: there } = open();
+  const failed: string[] = [];
+  const pins = boardPins<Pin>(store, (e) => failed.push((e as Error).message));
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+  set({ down: true });
+  const kept = pins.keep("compare", "c1", "1", { runs: [1] });
+  assert.deepEqual(pins.of("compare", { id: "c1", pinned: "1" }), { runs: [1] }, "on the page at once");
+  await settle();
+  for (const wait of [1000, 2000, 4000]) {
+    t.mock.timers.tick(wait);
+    await settle();
+  }
+  assert.deepEqual([there.size, failed], [0, ["The server is out of reach"]], "said once");
+  set({ down: false });
+  t.mock.timers.tick(8000);
+  assert.equal(await kept, true);
+  assert.deepEqual(there.get("compare/c1"), { runs: [1] });
+  // refused: a person who may only look
+  set({ closed: true });
+  assert.equal(await pins.keep("compare", "c2", "1", { runs: [2] }), false);
+  assert.equal(failed.at(-1), "You may only look at this hub");
+  t.mock.timers.tick(60_000);
+  await settle();
+  assert.equal(there.has("compare/c2"), false);
+});
+
+test("a copy waiting to be sent goes where its Board went, and not at all once its card or Board has none", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { store, set, pins: there } = open();
+  const renamed = new Map<string, string>();
+  const pins = boardPins<Pin>(
+    store,
+    () => {},
+    (file) => renamed.get(file) ?? file,
+  );
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+  set({ down: true });
+  const moves = pins.keep("compare", "c1", "1", { runs: [1] });
+  const unpinned = pins.keep("compare", "c2", "1", { runs: [2] });
+  const removed = pins.keep("other", "c1", "1", { runs: [3] });
+  // pinned again before the first copy went: only the newest is sent
+  const old = pins.keep("compare", "c3", "1", { runs: [4] });
+  const newest = pins.keep("compare", "c3", "2", { runs: [5] });
+  await settle();
+  renamed.set("compare", "later");
+  // the card as the Board under its new name asks: the page has it, the server not yet
+  assert.deepEqual(await pins.load("later", { id: "c1", pinned: "1" }), { runs: [1] });
+  pins.forget("later", "c2");
+  pins.drop("other");
+  set({ down: false });
+  t.mock.timers.tick(1000);
+  assert.deepEqual(await Promise.all([moves, unpinned, removed, old, newest]), [true, false, false, false, true]);
+  await settle();
+  assert.deepEqual([...there].sort(), [
+    ["later/c1", { runs: [1] }],
+    ["later/c3", { runs: [5] }],
+  ]);
+});
+
+test("two windows: the second shows a copy once the first one's is written", async () => {
+  const { store, server, set } = open();
+  const second = textBoards(server, runFiles, readPin);
+  const there = boardPins<Pin>(second, () => {});
+  const c = { id: "c1", pinned: "1" };
+  // the second window reads the Board before the copy is written
+  second.listen({ changed: there.again, write: () => {} });
+  assert.equal(await there.load("compare", c), null);
+  const here = boardPins<Pin>(store, () => {});
+  set({ slow: 30 }); // a slow request
+  await here.keep("compare", "c1", "1", { runs: [1] });
+  await moment();
+  assert.deepEqual(await there.load("compare", c), { runs: [1] });
 });
