@@ -178,14 +178,19 @@ const pageHeaders = (abs, req, read) => ({
   ...(read && req.headers.origin === "null" && { "access-control-allow-origin": "null" }),
 });
 
+/** Whether `host`, as a Host header or an Origin writes it, is localhost, 127.0.0.1 or [::1] with `port` (none only for
+ *  port 80). */
+function ownName(host, port) {
+  const m = /^(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/i.exec(host);
+  if (!m || !port) return false;
+  return m[2] === undefined ? port === 80 : Number(m[2]) === port;
+}
+
 /** Whether the request names this server by its own host: localhost, 127.0.0.1 or [::1], with the port it came in on
  *  (none only on port 80). Anything else is refused: a site the user visits can point its own name at 127.0.0.1 (DNS
  *  rebinding) and would read the answer as a same-origin page. */
 export function isOwnHost(req) {
-  const port = req.socket?.localPort;
-  const m = /^(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/i.exec(req.headers.host ?? "");
-  if (!m || !port) return false;
-  return m[2] === undefined ? port === 80 : Number(m[2]) === port;
+  return ownName(req.headers.host ?? "", req.socket?.localPort);
 }
 
 /** Answer a GET for `/page/<path>` from `root` (the open folder or hub): the file with pageHeaders; 421 for a request
@@ -413,7 +418,17 @@ const PBR_ANSWERS = [
 ];
 const PBR_JSON_MAX = 8 << 20; // the service's `json_bytes`
 /** The service's codes of what the relay itself refuses of a body. */
-const PBR_REFUSED = { 403: "refused", 413: "limit", 422: "invalid" };
+const PBR_REFUSED = { 403: "refused", 413: "limit", 415: "invalid", 422: "invalid" };
+
+/** Whether the request's Origin, when it names one, is this server's: http and the host the request names, or, on the
+ *  server's own host, another of this computer's names for it. */
+function ownOrigin(req) {
+  const { origin, host = "" } = req.headers;
+  if (origin === undefined) return true;
+  const from = /^http:\/\/(.+)$/i.exec(origin)?.[1];
+  if (from === undefined) return false;
+  return from.toLowerCase() === host.toLowerCase() || (isOwnHost(req) && ownName(from, req.socket?.localPort));
+}
 
 /** A JSON body whole, null when it is over the limit (read to its end all the same, so the answer reaches the page). */
 const readBody = async (req) => {
@@ -432,8 +447,9 @@ const readBody = async (req) => {
  *  `write`: whether it may be written (an example may not). `person`: in a shared hub, the name of the guest a request
  *  is from, when the server's own sign-in check says it came through the share gateway, else undefined: an edit's mark
  *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. `letIn`: whether the
- *  server has itself let in this request, which names another host than its own (a page on another computer). Call it
- *  first in the server's request handler: it answers true when the request is its own. */
+ *  server has itself let in this request, which names another host than its own (a page on another computer). A request
+ *  that names another origin than the server's is refused, and `write`, `subset` and `export` take their body only as
+ *  `application/json`. Call it first in the server's request handler: it answers true when the request is its own. */
 export function pbrRelay(
   server,
   { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, letIn, env = process.env },
@@ -487,6 +503,8 @@ export function pbrRelay(
   async function spoolOf(route, req) {
     const named = req.method === "POST" && (route === "write" || route === "subset" || route === "export");
     if (!named) return {};
+    const type = (req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+    if (type !== "application/json") return { status: 415, message: "the body is sent as application/json" };
     const body = await readBody(req);
     if (body === null) return { status: 413, message: "the request is over the limit" };
     let asked;
@@ -502,6 +520,7 @@ export function pbrRelay(
 
   async function relay(req, res, url) {
     if (!isOwnHost(req) && letIn?.(req) !== true) return sent(res, 421, "refused", "misdirected request");
+    if (!ownOrigin(req)) return sent(res, 403, "refused", "the request is from another origin");
     const route = url.pathname.slice(PBR_ROUTE.length);
     if (!/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(route)) return sent(res, 404, "missing", "no such route");
     if (route === "roots" || route.startsWith("roots/")) return sent(res, 403, "refused", "the folder is the server's");

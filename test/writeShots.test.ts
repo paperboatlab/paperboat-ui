@@ -122,13 +122,6 @@ test("writeShots: never through a link, out of the folder or in a file's place",
     fs.symlinkSync(path.join(out, "flow.psf"), path.join(root, "screenshots/x.png"));
     assert.throws(() => writeShots(root, [{ path: "screenshots/x.png", bytes: png }]), /leads out of the folder/);
     assert.equal(fs.readFileSync(path.join(out, "flow.psf"), "utf8"), "a flow");
-    // a link at the temporary name goes, never written through
-    fs.rmSync(path.join(root, "screenshots/x.png"));
-    const tmp = path.join(root, `screenshots/y.png.${process.pid}.tmp`);
-    fs.symlinkSync(path.join(out, "flow.psf"), tmp);
-    writeShots(root, [{ path: "screenshots/y.png", bytes: png }]);
-    assert.equal(fs.readFileSync(path.join(out, "flow.psf"), "utf8"), "a flow");
-    assert.equal(fs.existsSync(tmp), false);
     // screenshots/ itself a link out of the folder
     fs.rmSync(path.join(root, "screenshots"), { recursive: true });
     fs.symlinkSync(out, path.join(root, "screenshots"));

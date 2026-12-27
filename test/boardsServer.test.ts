@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -38,6 +39,9 @@ const pin = (value: number): FigurePin => ({ kind: "variable", time: "2026-12-14
 const file = (dir: string, name: string) => path.join(dir, `${name}.toml`);
 const refuses = (fn: () => unknown, status: number, text?: RegExp) =>
   assert.throws(fn, (e: unknown) => e instanceof BoardError && e.status === status && (!text || text.test(e.message)));
+
+/** The name a save of `file` writes beside it while the random bytes are all zero. */
+const temporary = (file: string) => `${file}.${"00".repeat(8)}.tmp`;
 
 test("kept, listed, read: a Board put is written once, a moment later, and listed with its file", async (t) => {
   const { dir, boards } = setup(t, 40);
@@ -379,14 +383,15 @@ test("a write that fails is said, kept as the Board the server holds, tried agai
   const told: [string, string, string | null][] = [];
   boards.onWrite = (file, name, error) => told.push([file, name, error]);
   // the file can't be written: where its temporary file goes is a folder
-  const blocker = path.join(dir, `b.toml.${process.pid}.tmp`);
+  t.mock.method(crypto, "randomBytes", (n: number) => Buffer.alloc(n));
+  const blocker = path.join(dir, temporary("b.toml"));
   fs.mkdirSync(blocker, { recursive: true });
   boards.put("b", { name: "B", columns: 2, cards: [] });
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(fs.existsSync(path.join(dir, "b.toml")), false);
   assert.equal(told.length, 1, "said once");
   assert.deepEqual(told[0].slice(0, 2), ["b", "B"]);
-  assert.match(told[0][2] ?? "", /EISDIR|directory/i);
+  assert.match(told[0][2] ?? "", /couldn't be saved: file already exists/);
   const listed = boards.list();
   assert.deepEqual(
     listed.boards.map((b) => [b.file, b.board.columns]),
@@ -456,7 +461,8 @@ test("in a shared hub: the place in the hub is said, not the computer's; a link 
   own.flush();
   assert.equal(fs.readFileSync(path.join(tmp, "secret.toml"), "utf8"), 'name = "Secret"\n');
   assert.equal(own.list().failing?.[0]?.file, "out");
-  fs.mkdirSync(path.join(dir, `new.toml.${process.pid}.tmp`));
+  t.mock.method(crypto, "randomBytes", (n: number) => Buffer.alloc(n));
+  fs.mkdirSync(path.join(dir, temporary("new.toml")));
   shared.put("new", { name: "New", cards: [] });
   shared.flush();
   assert.equal(told.length, 1);
