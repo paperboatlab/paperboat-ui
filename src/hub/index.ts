@@ -16,6 +16,8 @@ export { HubWindow, type HubData, type HubWindowProps } from "./HubWindow.tsx";
 // A hub on a server: the Hubs window's groups, the People tab, Invite… and the one client that asks the hub
 export { HubList, type HubListRow } from "./HubList.tsx";
 export { HubPeopleTab } from "./People.tsx";
+export { HubGone } from "./HubGone.tsx";
+export { hubGoneWords } from "./goneWords.js";
 export { CopyLinkKey, copyText, HubInvite } from "./Invitation.tsx";
 export { useHubPeople, type HubPeopleOptions, type HubPeopleState } from "./useHubPeople.ts";
 export { hubPeople, HubRefusal, type HubPeopleClient } from "./hubPeople.ts";

@@ -20,7 +20,8 @@ where to make the common changes. Every source file starts with a comment that s
 ## Subpaths
 
 What an app imports. `package.json`'s `exports` is the source of truth; the source is TypeScript, shipped as is (no
-build step), except the Node-only modules and `qr.js`, which Node runs too: plain JavaScript with a `.d.ts` beside them.
+build step), except the Node-only modules, `qr.js` and `hub/*Words.js`, which Node runs too: plain JavaScript with a
+`.d.ts` beside them.
 
 | Import | Source | What |
 | --- | --- | --- |
@@ -36,7 +37,7 @@ build step), except the Node-only modules and `qr.js`, which Node runs too: plai
 | `/workspace` | `src/workspace/` | The one-file workflow: Start page, File menu, workspace well, settings file, the app's server connection, `ServerGone`. |
 | `/preview` | `src/preview/` | The floating preview of another app's file, for an app that isn't made to show text: `useFilePreview` (the click's way, the window's keys and focus), the window and what it shows, `OpenInKey`; its rules in `filePreviewModel.ts`. |
 | `/morph` | `src/workspace/morph.ts` | Opening a file another app owns, or a `.pbr` in the app that wrote it (`resultsOwner`): this window becomes that app. |
-| `/hub` | `src/hub/` | A page's own hub window, the Settings pane (`HubSettings`), the open hub as an app's Settings › Hub (`OpenHubSettings`), the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). For a hub on a server: the groups of a Hubs window (`HubList`), the People tab (`HubPeopleTab`), **Invite…** and its window (`HubInvite`), and the one client that asks the hub (`hubPeople`, held up to date by `useHubPeople`). |
+| `/hub` | `src/hub/` | A page's own hub window, the Settings pane (`HubSettings`), the open hub as an app's Settings › Hub (`OpenHubSettings`), the hub picker, the Hub Overview cards (`HubOverview`, `HubFileTypes`, `HubRecentModifications`), and the top-bar Hub pill (`HubButton`). For a hub on a server: the groups of a Hubs window (`HubList`), the People tab (`HubPeopleTab`), **Invite…** and its window (`HubInvite`), and the one client that asks the hub (`hubPeople`, held up to date by `useHubPeople`), and what somebody reads who the host took out (`HubGone`, `hubGoneWords`). |
 | `/packages` | `src/packages/` | The package panel and window, the Packages page's parts, what a file needs, Make a package. |
 | `/toolkits` | `src/toolkits/` | Toolkits and their blocks, as lists and cards. |
 | `/webparts` | `src/webparts/index.ts` | Loads the UI that installed toolkits bring into an app's page. |
@@ -61,6 +62,7 @@ build step), except the Node-only modules and `qr.js`, which Node runs too: plai
 | `/app-packages` | `src/packages/appPackages.ts` | No React: `appPackageName`, the owner's names for what a package brings to the apps ("Julix: Julia packages"), for the Launcher's page and the terminal UI. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
 | `/qr` | `src/qr.js` | No React: a text as a QR code, for a page (`qrSvg`) and a terminal (`qrBlocks`, half blocks). |
+| `/gone-words` | `src/hub/goneWords.js` | No React: the two sentences for somebody the host took out (`hubGoneWords`), for a server's page; `/hub` gives them to a page. |
 | `/guide-pages` | `src/guide-pages.js` | Node only, for an app's build: the pages of its docs folder (title, first sentence, headings), written into the page for Ctrl K's guide rows (`help/guideItems.ts`) |
 | `/docs-site` | `src/docs-site.js` | Node only, for an app's build: its docs folder exported beside its page, for F1's window (`docsSite`), by the one released Malachite named there for every app (`READER`) |
 | `/docs-offline` | `src/docs-offline.js` | Node only, for an app's CI: the check that its docs export reads with no connection (`docsOffline`): nothing loads from another host, and the reader, in Chrome through the app's playwright-core, goes to the pages and headings the app names. |
@@ -157,7 +159,7 @@ flowchart LR
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 | How a server saves a file | `src/write-server.js` and `src/write-server.d.ts` together | `test/writeServer.test.ts` |
 | The developer-code sign-in page | `src/sign-in-server.js` and `src/sign-in-server.d.ts` together | `test/signInServer.test.ts` |
-| People and Invitation of a hub on a server | `src/hub/`: what they say (`peopleModel.ts`), what is asked of the hub (`hubPeople.ts`), when (`useHubPeople.ts`), the windows (`People.tsx`, `Invitation.tsx`); the demo is `demo/hub.html?people` | `test/hubPeople.test.ts`, and `test/hubPeopleBrowser.test.ts` against the stand-in gateway of `test/hubStandIn.ts` (`KIT_SHOTS=<dir>` saves screenshots, light and dark) |
+| People and Invitation of a hub on a server | `src/hub/`: what they say (`peopleModel.ts`), what is asked of the hub (`hubPeople.ts`), when (`useHubPeople.ts`), the windows (`People.tsx`, `Invitation.tsx`); what somebody taken out reads (`goneWords.js`, `HubGone.tsx`); the demo is `demo/hub.html?people` | `test/hubPeople.test.ts`, and `test/hubPeopleBrowser.test.ts` against the stand-in gateway of `test/hubStandIn.ts` (`KIT_SHOTS=<dir>` saves screenshots, light and dark) |
 | The page a link to a shared hub opens | `src/join-server.js` and `src/join-server.d.ts` together; what it shares with the sign-in page in `src/page-look.js` | `test/joinServer.test.ts`, and `test/joinPageBrowser.test.ts` against the stand-in gateway of `test/hubStandIn.ts` (`KIT_SHOTS=<dir>` saves screenshots, light and dark) |
 
 ## Tests

@@ -86,6 +86,10 @@
       "types": "./src/qr.d.ts",
       "default": "./src/qr.js"
     },
+    "./gone-words": {
+      "types": "./src/hub/goneWords.d.ts",
+      "default": "./src/hub/goneWords.js"
+    },
     "./preview": {
       "types": "./src/preview/index.ts",
       "default": "./src/preview/index.ts"
