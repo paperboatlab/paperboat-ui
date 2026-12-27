@@ -447,6 +447,126 @@ test("a change made while a slow rename is on its way is kept, under the new nam
   assert.deepEqual(await files(), ["spare", "two"]);
 });
 
+test("save: resolves once every change and copy is kept, and names what waits", options, async () => {
+  await open("runs");
+  await toBoard();
+  const columns = (file: string, n: number) =>
+    ev(`window.demo.boards.change("${file}", (b) => ({ ...b, columns: ${n} }))`);
+  const names = () => ev<string[]>("window.demo.boards.unsavedNames");
+  /** `save` begun and not awaited, as the window closes; `saved()`: "kept", the reason, or nothing yet. */
+  const save = (as = "saved") =>
+    ev(`(window.${as} = undefined,
+      void window.demo.boards.save().then(() => (window.${as} = "kept"), (e) => (window.${as} = e.message)))`);
+  const saved = (as = "saved") => ev<string | undefined>(`window.${as}`);
+  assert.deepEqual(await names(), []);
+  await save();
+  await until(`window.saved === "kept"`, "nothing waits");
+
+  // a slow server, and a second change while the first is on its way: kept only once both are
+  await ev("window.demo.server.set({ slow: 500 })");
+  await columns("compare-inertia", 4);
+  await columns("compare-inertia", 3);
+  assert.deepEqual(await names(), ["Compare inertia"]);
+  await save();
+  await save("again"); // the window closed again while it runs
+  await sleep(700);
+  assert.equal(await saved(), undefined, "one of the two is still on its way");
+  assert.equal(await saved("again"), undefined);
+  await until(`window.saved === "kept" && window.again === "kept"`, "both");
+  assert.match(await file("compare-inertia"), /columns = 3/);
+  assert.deepEqual(await names(), []);
+
+  // a rename and a removal on their way are waited for too
+  await columns("spare", 2);
+  await ev(`window.demo.boards.rename("compare-inertia", "Inertia")`);
+  await ev(`window.demo.boards.remove("spare")`);
+  assert.deepEqual((await names()).sort(), ["Inertia", "Spare parts"]);
+  await save();
+  await until(`window.saved === "kept"`, "renamed and removed");
+  assert.deepEqual(await files(), ["inertia"]);
+
+  // a card dropped: the Board, then the copy the card keeps
+  await ev("window.demo.boards.close()");
+  await page.settle();
+  await out(run(1));
+  await drop(await cell(3, 2));
+  const had = (await pins()).length;
+  await save();
+  await until(`window.saved === "kept"`, "the card and its copy");
+  assert.equal((await pins()).length, had + 1, "the copy is there when it resolves");
+
+  // a pin: its copy is being made, then kept
+  await ev("window.demo.server.set({ slow: 0 })");
+  await toBoard();
+  await press(cardOn("Newest run"), "Pin");
+  await until(`window.demo.server.pins.size === ${had + 2}`, "pinned");
+  await ev("window.demo.server.set({ slow: 500 })");
+  await press(`document.querySelector("${BOARD} .board-cell:has([aria-pressed=true])")`, "Pinned to");
+  await press(`document.querySelector("${BOARD} .board-cell:has([aria-pressed=false])")`, "Pin");
+  assert.deepEqual(await names(), ["Inertia"]);
+  await save();
+  await until(`window.saved === "kept"`, "unpinned and pinned");
+  assert.deepEqual(await names(), []);
+});
+
+test("save: rejects with why when a change can't be kept, and sends at once when it can again", options, async () => {
+  await open("figures");
+  await toBoard();
+  const save = () => ev<string>(`window.demo.boards.save().then(() => "kept", (e) => e.message)`);
+  const names = () => ev<string[]>("window.demo.boards.unsavedNames");
+
+  // out of reach: the changes wait, named, and the save says why
+  await ev("window.demo.server.set({ down: true })");
+  await press(cardOn("mass"), "Remove mass");
+  await until(`!!${note("The server is out of reach")}`, "said");
+  assert.deepEqual(await names(), ["Compare damping"]);
+  assert.equal(await save(), "The server is out of reach");
+  assert.deepEqual(await names(), ["Compare damping"], "and nothing was given up");
+  // back: what waits out a long backoff goes at once, not when its time is up
+  await ev("window.demo.server.set({ down: false })");
+  const from = Date.now();
+  assert.equal(await save(), "kept");
+  assert.ok(Date.now() - from < 2000, "sent at once");
+  assert.doesNotMatch(await file("compare-damping"), /"mass"/);
+
+  // refused while it saves: it is taken back, and the save says so
+  await ev("window.demo.server.set({ closed: true, slow: 300 })");
+  await press(cardOn("damping"), "Remove damping");
+  await until("document.querySelectorAll('.board-cell').length === 1", "taken off");
+  // closed again while it saves: both hear of it
+  const both = await ev<string[]>(`Promise.all([0, 1].map(() =>
+    window.demo.boards.save().then(() => "kept", (e) => e.message)))`);
+  assert.deepEqual(both, ["You may only look at this hub", "You may only look at this hub"]);
+  assert.equal(await save(), "kept", "nothing waits after that");
+
+  // another window changed the Board first: the change is made again on theirs, and then it is kept
+  await ev("window.demo.server.set({ closed: false, deaf: true })");
+  await ev(`window.demo.server.edit("compare-damping",
+    window.demo.server.files()["compare-damping"].replace("columns = 6", "columns = 4"))`);
+  await press(cardOn("damping"), "Remove damping");
+  await until("document.querySelectorAll('.board-cell').length === 1", "taken off");
+  assert.equal(await save(), "kept");
+  assert.match(await file("compare-damping"), /columns = 4/);
+  assert.doesNotMatch(await file("compare-damping"), /"damping"/);
+
+  // another window removed the Board a change was waiting for
+  await ev(`window.demo.server.edit("compare-damping", null)`);
+  await press(cardOn("Figure 1"), "Remove Figure 1");
+  await until(`!(${cardOn("Figure 1")})`, "taken off");
+  assert.equal(await save(), "Compare damping was removed, so this change isn't kept");
+
+  // a Board the server can't write: its own reason
+  await ev(`window.demo.server.set({ slow: 0, deaf: false }); window.demo.server.block("energy", "The disk is full")`);
+  await ev(`window.demo.boards.change("energy", (b) => ({ ...b, columns: 3 }))`);
+  await until(`window.demo.boards.unsaved.size === 1`, "said");
+  assert.deepEqual(await names(), ["Energy"]);
+  assert.equal(await save(), "The disk is full");
+  await ev(`window.demo.server.block("energy", null)`);
+  await until(`window.demo.boards.unsaved.size === 0`, "written");
+  assert.equal(await save(), "kept");
+  assert.deepEqual(await names(), []);
+});
+
 test("Boards that can't be read are not shown as none: it is said, and they are read again", options, async () => {
   await page.navigate("about:blank");
   await page.navigate(`${url}?app=figures&down`);

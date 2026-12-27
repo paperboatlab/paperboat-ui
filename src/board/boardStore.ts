@@ -14,7 +14,7 @@ export type BoardRefusal<C extends KeptCard = KeptCard> = Error & {
 /** A request the server can't take now is made again after this, then twice as long each time, up to
  *  `RETRY_MAX_MS`. */
 const RETRY_MS = 1000;
-const RETRY_MAX_MS = 10_000;
+export const RETRY_MAX_MS = 10_000;
 export const retryAfter = (tries: number) => Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** tries);
 
 /** Whether the server has said no to a request, rather than not taken it: out of reach, broken (500), or on another

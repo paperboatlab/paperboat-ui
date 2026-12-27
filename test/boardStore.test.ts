@@ -244,7 +244,13 @@ test("a copy the server didn't take is sent again; one it refuses is said and gi
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { store, set, pins: there } = open();
   const failed: string[] = [];
-  const pins = boardPins<Pin>(store, (e) => failed.push((e as Error).message));
+  const gaveUp: string[] = [];
+  const pins = boardPins<Pin>(
+    store,
+    (e) => failed.push((e as Error).message),
+    undefined,
+    (e) => e && gaveUp.push((e as Error).message),
+  );
   const settle = async () => {
     for (let i = 0; i < 20; i++) await Promise.resolve();
   };
@@ -257,14 +263,17 @@ test("a copy the server didn't take is sent again; one it refuses is said and gi
     await settle();
   }
   assert.deepEqual([there.size, failed], [0, ["The server is out of reach"]], "said once");
+  assert.deepEqual(pins.pending(), [{ file: "compare", why: "The server is out of reach" }], "it waits");
   set({ down: false });
   t.mock.timers.tick(8000);
   assert.equal(await kept, true);
+  assert.deepEqual([pins.pending(), gaveUp], [[], []]);
   assert.deepEqual(there.get("compare/c1"), { runs: [1] });
   // refused: a person who may only look
   set({ closed: true });
   assert.equal(await pins.keep("compare", "c2", "1", { runs: [2] }), false);
   assert.equal(failed.at(-1), "You may only look at this hub");
+  assert.deepEqual([pins.pending(), gaveUp], [[], ["You may only look at this hub"]]);
   t.mock.timers.tick(60_000);
   await settle();
   assert.equal(there.has("compare/c2"), false);

@@ -43,6 +43,8 @@ type Entry<C extends KeptCard> = {
    *  that is no more. */
   renames: number;
   name?: string;
+  /** Why the server didn't take it last. */
+  why?: string;
   /** Removed here: nothing more is sent. */
   gone?: boolean;
 };
@@ -56,6 +58,9 @@ const shownOf = <C extends KeptCard>(e: Entry<C>): KeptBoard<C> => {
   return e.name === undefined ? board : { ...board, name: e.name };
 };
 const same = (a: KeptBoard, b: KeptBoard) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** Something of a Board's that isn't kept yet: its name, and why the last try didn't keep it. */
+export type Waiting = { name: string; why?: string };
 
 /** Refused this often in a row because the Board moved on, a change is given up. */
 const CONFLICTS = 8;
@@ -76,6 +81,7 @@ export function useBoards<C extends KeptCard>({
   show,
   fail,
   changed,
+  lost,
 }: {
   /** The app's name, for the notes and the browser's own memory ("Julix"). */
   app: string;
@@ -86,6 +92,8 @@ export function useBoards<C extends KeptCard>({
   fail: (e: unknown) => void;
   /** Told of every change the server tells of, beside the Boards being read again. */
   changed?: () => void;
+  /** Told of a change that is given up, with why: refused, or lost with its request. */
+  lost?: (why: unknown) => void;
 }) {
   const [list, setList] = useState<BoardFile<C>[]>([]);
   const [bad, setBad] = useState<BoardProblem[]>([]);
@@ -99,14 +107,16 @@ export function useBoards<C extends KeptCard>({
   const [last, setLastFile] = useState<string | null>(null);
   // the Boards the server can't write now, and why: shown on the Board until it is written
   const [unsaved, setUnsaved] = useState<ReadonlyMap<string, string>>(new Map());
-  // a change sent or taken: what waits to be kept is looked at again (`unsent`)
+  // a change sent or taken: what waits to be kept is looked at again (`waiting`)
   const [, settled] = useState(0);
   const lastKey = root === null ? null : `${app.toLowerCase()}.board:${root}`;
   useEffect(() => {
     setLastFile((lastKey && readStored(lastKey, (v): v is string => typeof v === "string")) || null);
   }, [lastKey]);
-  const now = useRef({ list, bad, draft, spare, last, loaded, app, store, show, fail, changed });
-  now.current = { ...now.current, bad, draft, spare, last, loaded, app, store, show, fail, changed };
+  const now = useRef({ list, bad, draft, spare, last, loaded, app, store, show, fail, changed, lost });
+  now.current = { ...now.current, bad, draft, spare, last, loaded, app, store, show, fail, changed, lost };
+  // the Boards whose removal is on its way, by name
+  const removing = useRef(new Set<Waiting>());
   const entries = useRef(new Map<string, Entry<C>>());
   // each file's requests, one after the other (a removal never overtakes a put, nor a put a removal)
   const chains = useRef(new Map<string, Promise<unknown>>());
@@ -308,6 +318,7 @@ export function useBoards<C extends KeptCard>({
             taken = e.queue.splice(0, n);
             e.conflicts = 0;
             e.tries = 0;
+            e.why = undefined;
           },
           (err: BoardRefusal<C>) => {
             const { fail, show } = now.current;
@@ -320,7 +331,9 @@ export function useBoards<C extends KeptCard>({
               if (mine.get(file) === e) mine.delete(file);
               if (entries.current !== mine) return;
               display(file, null);
-              show(kitToast("kit.msg.board-gone", { board: board.name }));
+              const gone = kitToast("kit.msg.board-gone", { board: board.name });
+              show(gone);
+              now.current.lost?.(new Error(gone.title));
             } else if (err.conflict && e.conflicts < CONFLICTS) {
               // the Board moved on: every change waiting made again on it
               e.conflicts++;
@@ -331,10 +344,13 @@ export function useBoards<C extends KeptCard>({
               // refused: said, and taken back
               e.queue.splice(0, n);
               e.conflicts = 0;
+              e.why = undefined;
               fail(err);
+              now.current.lost?.(err);
             } else {
               // the server out of reach: kept, and sent again in a while
               if (!e.tries) fail(err);
+              e.why = err.message;
               e.dirty = true;
               e.wait = setTimeout(
                 () => {
@@ -365,13 +381,30 @@ export function useBoards<C extends KeptCard>({
     [chain, display, sent],
   );
 
-  /** Whether a change isn't kept yet. */
-  const unsent = useCallback(() => [...entries.current.values()].some((e) => !e.gone && (e.dirty || e.flying)), []);
-  /** The page's folder or hub is open again: the list read, and what waited is sent. */
+  /** The changes the server hasn't taken: a Board's, its rename, its removal. */
+  const waiting = useCallback(
+    (): Waiting[] => [
+      ...[...entries.current.values()].flatMap((e) =>
+        !e.gone && (e.dirty || e.flying || e.renames) ? [{ name: shownOf(e).name, why: e.why }] : [],
+      ),
+      ...removing.current,
+    ],
+    [],
+  );
+  /** The page's folder or hub is open again, or the window is closing: the list read, and what waited sent now. */
   const resume = useCallback(() => {
     reload();
-    for (const file of entries.current.keys()) pump(file);
+    for (const [file, e] of entries.current) {
+      clearTimeout(e.wait);
+      e.wait = undefined;
+      pump(file);
+    }
   }, [reload, pump]);
+  /** The name of the Board in `file`, as it shows. */
+  const nameOf = useCallback((file: string): string => {
+    const e = entries.current.get(file);
+    return e ? shownOf(e).name : (now.current.list.find((b) => b.file === file)?.board.name ?? file);
+  }, []);
 
   /** The Board of `file` now: in the list, the one not yet in a file, or the one a drag shows. */
   const find = useCallback((file: string): BoardFile<C> | undefined => {
@@ -508,6 +541,7 @@ export function useBoards<C extends KeptCard>({
           (err) => {
             answered();
             fail(err);
+            now.current.lost?.(err);
             if (entries.current !== mine || !e || e.gone) return;
             display(fileOf(file), shownOf(e));
             pump(fileOf(file));
@@ -536,13 +570,21 @@ export function useBoards<C extends KeptCard>({
       display(file, null);
       // a Board the server never had is only taken off the page
       if (e && e.base === null && !e.flying) return done?.(was);
-      sent(chain(file, () => store.remove(fileOf(file)))).then(
-        () => done?.(was),
-        (err) => {
-          fail(err);
-          reload(); // refused: the Board is still there
-        },
-      );
+      const going = { name: was.board.name };
+      removing.current.add(going);
+      sent(chain(file, () => store.remove(fileOf(file))))
+        .then(
+          () => done?.(was),
+          (err) => {
+            fail(err);
+            now.current.lost?.(err);
+            reload(); // refused: the Board is still there
+          },
+        )
+        .finally(() => {
+          removing.current.delete(going);
+          settled((n) => n + 1);
+        });
     },
     [chain, display, fileOf, reload, sent],
   );
@@ -598,8 +640,9 @@ export function useBoards<C extends KeptCard>({
       open,
       makeSpare,
       dropSpare,
-      unsent,
+      waiting,
       resume,
+      nameOf,
     }),
     [
       list,
@@ -622,8 +665,9 @@ export function useBoards<C extends KeptCard>({
       open,
       makeSpare,
       dropSpare,
-      unsent,
+      waiting,
       resume,
+      nameOf,
     ],
   );
 }
