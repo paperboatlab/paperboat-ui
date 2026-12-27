@@ -95,8 +95,13 @@ const FILES = [
   E("stations/tank-rig.pst", "file", { badge: "0.2.0" }),
   E("stations/pendulum.pst", "file", { badge: "0.3.1" }),
   E("flows", "folder"),
-  E("flows/level-loop.psf", "file", { parent: "stations/tank-rig.pst" }),
-  E("flows/step-test.psf", "file", { parent: "stations/tank-rig.pst" }),
+  // a file that brings its time and size: Open says both
+  E("flows/level-loop.psf", "file", { parent: "stations/tank-rig.pst", modifiedAt: Date.now() - 600_000, size: 2140 }),
+  E("flows/step-test.psf", "file", {
+    parent: "stations/tank-rig.pst",
+    modifiedAt: "2026-12-15T17:34:00",
+    size: 18_432,
+  }),
   E("flows/swing-up.psf", "file", { parent: "stations/pendulum.pst" }),
   E("flows/old-sweep.psf", "file", { parent: null, warn: "pump-rig 0.1.0 not found" }),
 ];
