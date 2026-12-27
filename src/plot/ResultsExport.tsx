@@ -74,14 +74,14 @@ export function pictureInks(el: Element | null): SvgInks {
   return { ...base, series: base.series.map((c, k) => seriesColor(k, el) || c) };
 }
 
-/** An SVG as a PNG at `scale` (the screen's pixel ratio): drawn onto a canvas. */
-export async function svgPng(svg: string, [w, h]: [number, number], scale = 2): Promise<Blob> {
+/** An SVG as a PNG at `scale` (the screen's pixel ratio) of the size it says: drawn onto a canvas. */
+export async function svgPng(svg: string, scale = 2): Promise<Blob> {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();
   const c = document.createElement("canvas");
-  c.width = Math.round(w * scale);
-  c.height = Math.round(h * scale);
+  c.width = Math.round(img.naturalWidth * scale);
+  c.height = Math.round(img.naturalHeight * scale);
   const g = c.getContext("2d");
   if (!g) throw new Error("No canvas to draw the picture on");
   g.drawImage(img, 0, 0, c.width, c.height);
@@ -149,18 +149,15 @@ export function useResultsExport(
     }
   };
 
-  const picture = (): { svg: string; size: [number, number] } | null => {
+  const picture = (): string => {
     const fig = src.figure();
-    if (!fig) return null;
+    if (!fig) throw new Error("Nothing drawn");
     const [w, h] = src.size();
-    const size: [number, number] = [Math.max(320, Math.round(w)), Math.max(200, Math.round(h))];
-    return { svg: figureSvg(fig, { width: size[0], height: size[1], inks: pictureInks(src.element()) }), size };
+    const [width, height] = [Math.max(320, Math.round(w)), Math.max(200, Math.round(h))];
+    return figureSvg(fig, { width, height, inks: pictureInks(src.element()) });
   };
-  const png = async () => {
-    const p = picture();
-    if (!p) throw new Error("Nothing drawn");
-    return svgPng(p.svg, p.size, Math.max(2, (typeof devicePixelRatio === "number" && devicePixelRatio) || 1));
-  };
+  const png = async () =>
+    svgPng(picture(), Math.max(2, (typeof devicePixelRatio === "number" && devicePixelRatio) || 1));
 
   const csv = (all: boolean) => {
     const range = all ? null : src.visible();
@@ -211,15 +208,7 @@ export function useResultsExport(
     );
   };
   const svgFile = () =>
-    saveAs(
-      `${stem}.svg`,
-      async () => {
-        const p = picture();
-        if (!p) throw new Error("Nothing drawn");
-        return new Blob([p.svg], { type: "image/svg+xml" });
-      },
-      "Export picture, SVG",
-    );
+    saveAs(`${stem}.svg`, async () => new Blob([picture()], { type: "image/svg+xml" }), "Export picture, SVG");
   const pngFile = () => saveAs(`${stem}.png`, png, "Export picture, PNG");
   const copyPicture = () => {
     if (!src.figure()) return;

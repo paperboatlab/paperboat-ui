@@ -2,7 +2,7 @@
 // between perspective and iso in place; what it reports when it moves; and how it is kept across a rebuild.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { View } from "../types.ts";
+import type { Vec3, View } from "../types.ts";
 import type { SceneCameraState } from "./types.ts";
 
 /** The camera changes object when the projection switches, so read `rig.camera` each time it is used. */
@@ -18,10 +18,33 @@ export type Rig = {
 /** Where the camera was (orbit, pan, zoom), for the next build of the same view. */
 export type KeptCamera = { eye: THREE.Vector3; target: THREE.Vector3; zoom: number };
 
+/** The camera as near as has the whole box in a view of this shape (`aspect`, width over height), a fifth of the view
+ *  left round it, seen from the side `from`. */
+export function fitCamera(
+  box: { min: Vec3; max: Vec3 },
+  view: { from: Vec3; fov: number; aspect: number },
+): { eye: Vec3; target: Vec3 } {
+  const from = new THREE.Vector3(...view.from).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(from);
+  if (!right.lengthSq()) right.set(1, 0, 0); // straight from above or below
+  right.normalize();
+  const over = from.clone().cross(right);
+  const half = Math.tan((view.fov * Math.PI) / 360) * 0.8;
+  const [min, max] = [new THREE.Vector3(...box.min), new THREE.Vector3(...box.max)];
+  const middle = min.clone().add(max).multiplyScalar(0.5);
+  let away = 0;
+  for (let i = 0; i < 8; i++) {
+    const corner = new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).sub(middle);
+    const wide = Math.abs(corner.dot(right)) / view.aspect;
+    away = Math.max(away, corner.dot(from) + Math.max(wide, Math.abs(corner.dot(over))) / half);
+  }
+  return { eye: from.multiplyScalar(away).add(middle).toArray(), target: middle.toArray() };
+}
+
 /**
  * A 2D view: an orthographic camera looking down at view.center, no rotation. A 3D view: a camera at view.camera (or a
- * default eye) looking at its target, in perspective or iso; `el` is the frame, for the aspect when the projection
- * switches.
+ * default eye) looking at its target, in perspective or iso; `el` is the frame, for its aspect: when a view that names
+ * a box is built, and when the projection switches.
  */
 export function sceneRig(view: View, projection: "persp" | "iso", canvas: HTMLElement, el: HTMLElement): Rig {
   if (view.mode === "2d") {
@@ -42,8 +65,10 @@ export function sceneRig(view: View, projection: "persp" | "iso", canvas: HTMLEl
   // The station may say where the camera opens (and so where Home returns): view.camera.
   const cam = view.camera;
   const fov = cam?.fov ?? 50;
-  const eyePos = cam?.eye ?? [2, 4, 8];
-  const targetPos = cam?.target ?? [0, 0, 0];
+  const aspect = el.clientWidth / Math.max(el.clientHeight, 1) || 1; // 1 for a frame that isn't shown
+  const at = cam && "box" in cam ? fitCamera(cam.box, { from: cam.from, fov, aspect }) : cam;
+  const eyePos = at?.eye ?? [2, 4, 8];
+  const targetPos = at?.target ?? [0, 0, 0];
   const initialDist = new THREE.Vector3(...eyePos).distanceTo(new THREE.Vector3(...targetPos));
   const initialH = Math.max(0.1, initialDist * Math.tan((fov * Math.PI) / 360));
 
@@ -54,7 +79,7 @@ export function sceneRig(view: View, projection: "persp" | "iso", canvas: HTMLEl
 
   const camera = projection === "iso" ? ortho : persp;
   const controls = new OrbitControls(camera, canvas);
-  if (cam?.target) controls.target.set(...cam.target);
+  controls.target.set(...targetPos);
   controls.update(); // look at the target before the view cube takes it as home
   const rig: Rig = {
     camera,
