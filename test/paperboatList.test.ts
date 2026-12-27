@@ -88,3 +88,19 @@ test("a Paperboat that has no list: no rows, no error, and one more try each tim
   assert.deepEqual(p.names(), ["a"]);
   await p.close();
 });
+
+test("a search opened before an answer is there waits for it, and asks again only when none came", async () => {
+  const p = await open();
+  await p.search(true);
+  await p.search(false);
+  await p.search(true);
+  assert.equal(p.asked.length, 1);
+  await p.answer(0, list("a"));
+  assert.deepEqual(p.names(), ["a"]);
+  await p.close();
+  const q = await open();
+  await q.fail(0);
+  await q.search(true);
+  assert.equal(q.asked.length, 2);
+  await q.close();
+});
