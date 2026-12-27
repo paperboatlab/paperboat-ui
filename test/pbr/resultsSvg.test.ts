@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { figureSvg, padded, resultsSvg, SVG_INKS } from "../../src/results/svg.ts";
+import { figureSvg, padded, resultsFigure, resultsSvg, SVG_INKS } from "../../src/results/svg.ts";
 import { LiveResults } from "../../src/results/resultsLive.ts";
 import { motorStep } from "../fixtures/motorStep.ts";
 
@@ -142,4 +142,61 @@ test("figureSvg: neighbouring ticks never share a label", () => {
   );
   assert.ok(labels.length >= 5, labels.join(" "));
   assert.equal(new Set(labels).size, labels.length, labels.join(" "));
+});
+
+test("figureSvg: names that don't fit a row stand in more, and the picture is higher by them", () => {
+  const names = ["revolute1.phi", "body.frame_a.R.w[1]", "body.frame_a.R.w[2]", "body.frame_a.R.w[3]", "damper.tau"];
+  const fig = (count: number) => ({
+    x: { label: "t (s)", range: [0, 4] as [number, number] },
+    axes: [{ unit: "rad", side: "left" as const, lane: 0, range: [-1, 1] as [number, number] }],
+    series: [],
+    legend: names.slice(0, count).map((label, slot) => ({ label, unit: "rad", slot, dash: [] })),
+  });
+  const places = (svg: string) =>
+    [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" fill="[^"]+">([^<]*) · rad<\/text>/g)].map(([, x, y, label]) => ({
+      x: Number(x),
+      y: Number(y),
+      label,
+    }));
+  const size = (svg: string) => / height="(\d+)" viewBox="0 0 360 \1"/.exec(svg)?.[1];
+  const one = figureSvg(fig(1), { width: 360, height: 300 });
+  assert.equal(size(one), "300");
+  const all = figureSvg(fig(5), { width: 360, height: 300 });
+  const at = places(all);
+  assert.deepEqual(
+    at.map((p) => p.label),
+    names,
+    "every name is there, in order",
+  );
+  for (const p of at) assert.ok(p.x + (p.label.length + 6) * 6 <= 360, `${p.label} is inside the picture`);
+  const rows = new Set(at.map((p) => p.y)).size;
+  assert.ok(rows > 1);
+  assert.equal(size(all), String(300 + (rows - 1) * 16), "a row at a time higher");
+  // the plot and the first row stand where they stand with one name
+  assert.equal(at[0].y, places(one)[0].y);
+  assert.equal(all.match(/<clipPath id="lane0">[^\n]*/)?.[0], one.match(/<clipPath id="lane0">[^\n]*/)?.[0]);
+  // a name longer than the row starts further left, and still inside
+  const long = figureSvg(
+    { ...fig(0), legend: [{ label: "x".repeat(48), unit: "", slot: 0, dash: [] }] },
+    { width: 360, height: 300 },
+  );
+  const x = Number(/<text x="([\d.]+)" y="[\d.]+" fill="[^"]+">x{48}</.exec(long)?.[1]);
+  assert.ok(x >= 18 && x + 48 * 6 <= 360, `starts at ${x}`);
+});
+
+test("resultsFigure: a caller takes the names and draws without them; px thins a long run", async () => {
+  const run = await motorStep();
+  const opts = { title: false as const, view: { signals: ["motor.w", "motor.i"] } };
+  const fig = await resultsFigure(run, opts);
+  assert.deepEqual(
+    fig.legend.map((l) => `${l.label} · ${l.unit}`),
+    ["Motor speed · rad/s", "Current · A"],
+  );
+  const svg = figureSvg({ ...fig, legend: [] }, { width: 360, height: 300 });
+  assert.doesNotMatch(svg, /Motor speed|Current/);
+  // the whole drawing is one call of the same
+  assert.equal(figureSvg(fig, {}), await resultsSvg(run, opts));
+  const thinned = await resultsFigure(run, { ...opts, px: 100 });
+  assert.ok(thinned.series[0].x.length <= 3 * 100 + 4, `${thinned.series[0].x.length} points`);
+  assert.ok(fig.series[0].x.length > thinned.series[0].x.length);
 });

@@ -352,8 +352,9 @@ file's units); of any other run, CSV and MAT are made in the page from what is d
 - **MAT…**: a MATLAB v7 file, each signal a struct `{time, values, unit}` named by its id as MATLAB's
   `makeValidName` would (`motor.w` is `motor_w`), the parameters one struct `parameters` (`resultsMat`).
 - **Picture, PNG / SVG** and **Copy picture** (Ctrl Shift C while the plot has the focus): the plot drawn by the kit,
-  in the page's theme, with its title, axes, events and legend. The SVG is `resultsSvg`'s drawing; the PNG is that
-  SVG on a canvas; Copy picture puts the PNG on the clipboard, for Screenshot and annotate or any app.
+  in the page's theme, with its title, axes, events and legend (names that don't fit a row stand in more, and the
+  picture is that much higher). The SVG is `resultsSvg`'s drawing; the PNG is that SVG on a canvas; Copy picture puts
+  the PNG on the clipboard, for Screenshot and annotate or any app.
 - **Import › CSV… / MAT (dsres)…** (only with `onImport`): a CSV (the first column the time, units from `name (unit)`
   headers) or an OpenModelica `_res.mat` or Dymola `dsres.mat` goes to the service, which writes it as a `.pbr` beside
   the run shown when the service holds that one, else in its folder for runs; `onImport` gets it to open.
@@ -380,6 +381,16 @@ file's view as a standalone SVG: Malachite's reader embeds it as the static form
 import { readResults, resultsSvg } from "@paperboatlab/ui/results";
 
 const svg = await resultsSvg(await readResults(bytes), { theme: "dark", width: 720, height: 360 });
+```
+
+A page that shows the names as its own text takes them from the figure and draws without them; `px` thins a long run
+for a narrower drawing:
+
+```ts
+import { figureSvg, resultsFigure } from "@paperboatlab/ui/results";
+
+const fig = await resultsFigure(results, { title: false, px: 360 }); // fig.legend: each name, unit, colour slot, dash
+const narrow = figureSvg({ ...fig, legend: [] }, { width: 360, height: 280 });
 ```
 
 ## The file tree

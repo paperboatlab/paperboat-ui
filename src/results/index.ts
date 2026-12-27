@@ -34,6 +34,8 @@ export {
   drawnFigure,
   figureSvg,
   padded,
+  resultsFigure,
+  type ResultsFigureOptions,
   resultsSvg,
   type ResultsSvgOptions,
   SVG_INKS,
