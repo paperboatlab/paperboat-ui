@@ -49,6 +49,11 @@ export type FileEntry = {
   /** A folder's own icon, an emoji the host keeps (a hub's `.paperboat/icons.toml`): drawn in place of the folder
    *  icon, open or closed. Only folders take one; `glyph` still wins. */
   icon?: string;
+  /** When the file was last changed (milliseconds since 1970, a date, or its ISO string): the Open file… picker says
+   *  it. */
+  modifiedAt?: Date | number | string;
+  /** Its size in bytes: the picker says it too. */
+  size?: number;
 };
 
 /** Each entry's folder (undefined at the root), for entries in tree order. */

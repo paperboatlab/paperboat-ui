@@ -10,6 +10,8 @@ import { Segmented, Switch } from "../controls/controls.tsx";
 import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
+import { formatBytes } from "../values/format.ts";
+import { shortWhen } from "../values/when.ts";
 import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub, type HubPlace } from "./hubModel.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
 
@@ -289,7 +291,8 @@ type PickProps = {
  */
 export function OpenFile(
   props: PickProps & {
-    /** The preview of a picked file: what it holds, when it was saved. */
+    /** What the app adds to the preview of a picked file, above when it was changed and how large it is (the picker
+     *  says those itself, for an entry that has `modifiedAt` or `size`). */
     describe?: (entry: FileEntry) => ReactNode;
     byParent?: { label: string; orphans: string };
     onOpen: (path: string) => void;
@@ -542,6 +545,7 @@ function Pick({
               <>
                 <b>{sel.name}</b>
                 {ok && rest.describe?.(sel)}
+                {ok && <FileFacts entry={sel} />}
                 {sel.warn && (
                   <small className="open-warn">
                     <Icon name="warning" />
@@ -557,6 +561,29 @@ function Pick({
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** What the Open file… picker says of the picked file, when its entry brings them: when it was changed, and its size.
+ *  A moment is written one way in every app: "today 14:02", else "12 Dec 2026 14:02" (the date in the user's locale). */
+function FileFacts({ entry: { modifiedAt, size } }: { entry: FileEntry }) {
+  const changed = modifiedAt === undefined ? "" : shortWhen(modifiedAt, { word: true, date: "year", time: true });
+  if (!changed && size === undefined) return null;
+  return (
+    <dl className="facts">
+      {changed && (
+        <>
+          <dt>changed</dt>
+          <dd>{changed}</dd>
+        </>
+      )}
+      {size !== undefined && (
+        <>
+          <dt>size</dt>
+          <dd>{formatBytes(size)}</dd>
+        </>
+      )}
+    </dl>
   );
 }
 
