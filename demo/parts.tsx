@@ -16,6 +16,7 @@ import type { NotchPeek } from "../src/runtimes/notchModel.ts";
 import {
   FileRail,
   FileTree,
+  GoneBanner,
   TrashDialog,
   editUndoLabels,
   fileStepMenu,
@@ -216,6 +217,25 @@ function editCommands(files: ReturnType<typeof useFileHistory>): Command[] {
       },
     },
   ];
+}
+
+/** The line over a file that is gone (paperboat-ui#826): parts.html?gone. In the trash (a Restore that can't work
+ *  says why), deleted, and a shared hub's page before it has joined, which has no text to save. */
+function DemoGone() {
+  const [why, setWhy] = useState("");
+  const none = () => {};
+  return (
+    <div style={{ display: "grid", gap: 8, minHeight: 0, overflow: "auto" }}>
+      <GoneBanner
+        onRestore={() => setWhy("Could not restore it. Use Save as.")}
+        onSaveAs={none}
+        onDownload={none}
+        why={why}
+      />
+      <GoneBanner onSaveAs={none} onDownload={none} />
+      <GoneBanner />
+    </div>
+  );
 }
 
 /** The trash (paperboat-ui#205), as Julix or Articula opens it from Files › ⋯ › Trash (n)… (TrashDialog, paperboat-ui#220):
@@ -458,22 +478,28 @@ function Parts() {
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
-          <Dock
-            canRun
-            running={running}
-            status={running ? "running" : undefined}
-            statusText="running 3.2 / 10 s"
-            onRun={() => setRunning(true)}
-            onCancel={() => setRunning(false)}
-          />
-          <Plot2D
-            title="θ, simulated and measured"
-            series={[
-              { x: t, y: t.map((s) => 0.6 * Math.exp(-0.15 * s) * Math.cos(2.08 * s)), label: "θ simulated" },
-              { x: t, y: t.map((s) => 0.6 * Math.exp(-0.17 * s) * Math.cos(2.11 * s + 0.03)), label: "θ measured" },
-            ]}
-            axes={{ xlabel: "t [s]", ylabel: "θ [rad]", grid: true } as never}
-          />
+          {q.has("gone") ? (
+            <DemoGone />
+          ) : (
+            <>
+              <Dock
+                canRun
+                running={running}
+                status={running ? "running" : undefined}
+                statusText="running 3.2 / 10 s"
+                onRun={() => setRunning(true)}
+                onCancel={() => setRunning(false)}
+              />
+              <Plot2D
+                title="θ, simulated and measured"
+                series={[
+                  { x: t, y: t.map((s) => 0.6 * Math.exp(-0.15 * s) * Math.cos(2.08 * s)), label: "θ simulated" },
+                  { x: t, y: t.map((s) => 0.6 * Math.exp(-0.17 * s) * Math.cos(2.11 * s + 0.03)), label: "θ measured" },
+                ]}
+                axes={{ xlabel: "t [s]", ylabel: "θ [rad]", grid: true } as never}
+              />
+            </>
+          )}
         </div>
         {/* the notch: the frame (its surface round the bay) rising through the bay's edge; hover, Tab to it or Ctrl . */}
         <div

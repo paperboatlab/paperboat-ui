@@ -2,6 +2,8 @@
 export { FileRail } from "./FileRail.tsx";
 export { FileTree, folderIconItems } from "./FileTree.tsx";
 export { FilesChip, FilesHeadKeys, FilesPanel, type FilesHeadProps } from "./FilesHead.tsx";
+export { GoneBanner } from "./GoneBanner.tsx";
+export { goneTitle } from "./goneBannerModel.ts";
 export {
   FILES_SHOWN,
   filesHead,
