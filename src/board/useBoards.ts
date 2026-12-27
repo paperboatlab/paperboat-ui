@@ -39,6 +39,10 @@ type Entry<C extends KeptCard> = {
   /** Failed in a row (the server out of reach): sent again after a while. */
   tries: number;
   wait?: ReturnType<typeof setTimeout>;
+  /** Renames on their way, and the name the last gives. Nothing of the Board is sent meanwhile: it would go to a file
+   *  that is no more. */
+  renames: number;
+  name?: string;
   /** Removed here: nothing more is sent. */
   gone?: boolean;
 };
@@ -46,9 +50,11 @@ const entry = <C extends KeptCard>(
   start: KeptBoard<C>,
   base: KeptBoard<C> | null = null,
   rev: string | null = null,
-): Entry<C> => ({ base, rev, start, queue: [], dirty: false, flying: false, conflicts: 0, tries: 0 });
-const shownOf = <C extends KeptCard>(e: Entry<C>): KeptBoard<C> =>
-  e.queue.reduce((b, c) => c.make(b), e.base ?? e.start);
+): Entry<C> => ({ base, rev, start, queue: [], dirty: false, flying: false, conflicts: 0, tries: 0, renames: 0 });
+const shownOf = <C extends KeptCard>(e: Entry<C>): KeptBoard<C> => {
+  const board = e.queue.reduce((b, c) => c.make(b), e.base ?? e.start);
+  return e.name === undefined ? board : { ...board, name: e.name };
+};
 const same = (a: KeptBoard, b: KeptBoard) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Refused this often in a row because the Board moved on, a change is given up. */
@@ -268,6 +274,17 @@ export function useBoards<C extends KeptCard>({
     [reload],
   );
 
+  /** The file a Board is in now: `file`, or where renaming it here took it. */
+  const fileOf = useCallback((file: string): string => {
+    const seen = new Set<string>();
+    let at = file;
+    while (moved.current.has(at) && !seen.has(at)) {
+      seen.add(at);
+      at = moved.current.get(at) as string;
+    }
+    return at;
+  }, []);
+
   /** Sends what `file`'s Board has waiting, when nothing of it is on its way. */
   const pump = useCallback(
     (file: string) => {
@@ -275,7 +292,7 @@ export function useBoards<C extends KeptCard>({
       const e = mine.get(file);
       const { store } = now.current;
       // on another folder or hub than the page's, the changes wait for its own (`resume`)
-      if (!e || e.gone || e.flying || !e.dirty || e.wait || store.away?.()) return;
+      if (!e || e.gone || e.flying || e.renames || !e.dirty || e.wait || store.away?.()) return;
       const n = e.queue.length;
       const board = shownOf(e);
       e.flying = true;
@@ -453,22 +470,55 @@ export function useBoards<C extends KeptCard>({
         return;
       }
       const mine = entries.current;
+      const e = mine.get(file);
+      if (e) {
+        e.renames++;
+        e.name = v;
+      }
       display(file, { ...was.board, name: v });
-      sent(chain(file, () => store.rename(file, v)))
-        .then((r) => {
-          if (entries.current !== mine) return;
-          mine.delete(file);
-          if (r.file !== file) moved.current.set(file, r.file);
-          mine.set(r.file, entry(r.board, r.board, r.rev ?? null));
-          lists(now.current.list.map((b) => (b.file === file ? { file: r.file, board: r.board } : b)));
-          if (now.current.last === file) setLast(r.file);
-        }, fail)
+      const answered = () => {
+        if (!e) return;
+        e.renames--;
+        if (!e.renames) e.name = undefined;
+      };
+      /** The rename, and where the file went: known before the next request of the Board goes. */
+      const ask = async () => {
+        const from = fileOf(file);
+        const r = await store.rename(from, v);
+        if (r.file !== from && entries.current === mine) moved.current.set(from, r.file);
+        return { ...r, from };
+      };
+      sent(chain(file, ask))
+        .then(
+          ({ from, ...r }) => {
+            answered();
+            if (entries.current !== mine || e?.gone) return; // removed meanwhile: the removal follows
+            // what waits, and what was changed meanwhile, is made again on the Board the server renamed
+            const kept = e && mine.get(from) === e ? e : entry(r.board, r.board, r.rev ?? null);
+            mine.delete(from);
+            mine.set(r.file, kept);
+            kept.base = r.board;
+            kept.rev = r.rev ?? null;
+            clearTimeout(kept.wait);
+            kept.wait = undefined;
+            lists(now.current.list.map((b) => (b.file === from ? { file: r.file, board: shownOf(kept) } : b)));
+            if (now.current.last === from) setLast(r.file);
+            pump(r.file);
+          },
+          (err) => {
+            answered();
+            fail(err);
+            if (entries.current !== mine || !e || e.gone) return;
+            display(fileOf(file), shownOf(e));
+            pump(fileOf(file));
+          },
+        )
         .finally(() => {
           stale.current = false;
           reload();
         });
     },
-    [chain, display, lists, make, reload, sent, setLast],
+    [chain, display, fileOf, lists, make, pump, reload, sent, setLast],
   );
 
   /** The Board and its file gone; `done` is told once they are, with what Undo needs to bring it back. */
@@ -486,7 +536,7 @@ export function useBoards<C extends KeptCard>({
       display(file, null);
       // a Board the server never had is only taken off the page
       if (e && e.base === null && !e.flying) return done?.(was);
-      sent(chain(file, () => store.remove(file))).then(
+      sent(chain(file, () => store.remove(fileOf(file)))).then(
         () => done?.(was),
         (err) => {
           fail(err);
@@ -494,7 +544,7 @@ export function useBoards<C extends KeptCard>({
         },
       );
     },
-    [chain, display, reload, sent],
+    [chain, display, fileOf, reload, sent],
   );
 
   /** A Board brought back (Undo of its removal), in its own file again. */
@@ -506,17 +556,6 @@ export function useBoards<C extends KeptCard>({
     },
     [make, lists],
   );
-
-  /** The file a Board is in now: `file`, or where renaming it here took it. */
-  const fileOf = useCallback((file: string): string => {
-    const seen = new Set<string>();
-    let at = file;
-    while (moved.current.has(at) && !seen.has(at)) {
-      seen.add(at);
-      at = moved.current.get(at) as string;
-    }
-    return at;
-  }, []);
 
   /** The Board the key shows: the one used last; in a folder with none, a new one not yet in a file. */
   const open = useCallback((): BoardFile<C> => {

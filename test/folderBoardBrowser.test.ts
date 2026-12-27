@@ -418,6 +418,35 @@ test("two pages: a change made on an older Board is made again on the newer one,
   assert.equal(await text(".board-title b"), "Energy");
 });
 
+test("a change made while a slow rename is on its way is kept, under the new name", options, async () => {
+  await open("runs");
+  await toBoard();
+  const columns = (file: string, n: number) =>
+    ev(`window.demo.boards.change("${file}", (b) => ({ ...b, columns: ${n} }))`);
+  await ev("window.demo.server.set({ slow: 400 })");
+  await ev(`window.demo.boards.rename("compare-inertia", "Inertia")`);
+  await sleep(100);
+  await columns("compare-inertia", 4);
+  await until(`window.demo.server.files().inertia?.includes("columns = 4")`, "kept in the file under the new name");
+  assert.deepEqual(await files(), ["inertia", "spare"]);
+  assert.equal(await selected(), "Inertia");
+  assert.equal(await ev(`!!${note("was removed")}`), false, "and nothing is said to be gone");
+  // one that waits for the server to be back, then a rename: it goes along too
+  await ev("window.demo.server.set({ slow: 0, down: true })");
+  await columns("inertia", 3);
+  await sleep(100);
+  await ev(`window.demo.server.set({ down: false })`);
+  await ev(`window.demo.boards.rename("inertia", "Load")`);
+  await until(`window.demo.server.files().load?.includes("columns = 3")`, "the waiting change too");
+  // two renames in a row, and a change between them
+  await ev("window.demo.server.set({ slow: 300 })");
+  await ev(`window.demo.boards.rename("load", "One")`);
+  await ev(`window.demo.boards.rename("load", "Two")`);
+  await columns("load", 5);
+  await until(`window.demo.server.files().two?.includes("columns = 5")`, "the last name, and the change");
+  assert.deepEqual(await files(), ["spare", "two"]);
+});
+
 test("Boards that can't be read are not shown as none: it is said, and they are read again", options, async () => {
   await page.navigate("about:blank");
   await page.navigate(`${url}?app=figures&down`);
