@@ -9,6 +9,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
+import { inviteWords } from "../src/hub/inviteWords.js";
 import { JOIN_PATH, joinHeaders, renderJoinPage, sendJoinPage } from "../src/join-server.js";
 
 const page = renderJoinPage();
@@ -42,6 +43,26 @@ test("one style and one script, each allowed by its hash, and nothing else from 
   assert.doesNotMatch(script[0]!.textContent!, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
   assert.match(style[0]!.textContent!, /font-family:"Schibsted Grotesk".*src:url\(data:font\/woff2/s);
   assert.match(style[0]!.textContent!, /font-family:"Paperboat Wordmark"/);
+});
+
+test("what a link that lets nobody in says, with who invited where the server says", () => {
+  const { over } = inviteWords();
+  const used = "This link has been used. It worked once.";
+  assert.deepEqual(over("used", "Mika"), [used, "Ask Mika for a new one."]);
+  assert.deepEqual(over("used"), [used, "Ask whoever sent it for a new one."]);
+  assert.deepEqual(over("used", "Mika", true), [used, "For a new one, run paperboat share on the server."]);
+  assert.deepEqual(over("full", "Mika"), ["This hub is full.", "Ask Mika to make room, then open the link again."]);
+  assert.equal(over("full")[1], "Ask whoever sent it to make room, then open the link again.");
+  assert.deepEqual(over("off", "Mika"), ["This link no longer works.", "Ask whoever sent it for a new one."]);
+});
+
+test("the page says the kit's words, written into it and into its script", () => {
+  const words = inviteWords();
+  assert.equal(doc.getElementById("host")!.textContent, words.host);
+  assert.equal(doc.querySelector('label[for="name"]')!.textContent, words.yourName);
+  assert.equal(doc.getElementById("join")!.textContent, words.join);
+  assert.equal(doc.getElementById("again")!.textContent, words.tryAgain);
+  assert.ok(script[0]!.textContent!.endsWith(`((${inviteWords})());`));
 });
 
 test("the headers keep the address and the answer to this page, and let nothing frame it", () => {
