@@ -1,11 +1,12 @@
 // The browser tests' harness (test/browser.ts): where it looks for a Chromium, the keys it presses for a command, where
 // it says an element is, and what its waits do when the page moves under them.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { chromiumCandidates, CTRL, META, MOD, NO_CHROMIUM, openChromium } from "./browser.ts";
+import { chromiumCandidates, CTRL, META, MOD, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 
 test("a Mac's Chrome and Chromium are found in /Applications, after CHROME and the path (paperboat-ui#245)", () => {
   const mac = chromiumCandidates("darwin", "/my/chrome");
@@ -67,3 +68,48 @@ test("a wait whose page moves itself on asks the page that came; any other error
     await chrome.close();
   }
 });
+
+/** The processes whose command line names a folder: a browser's all do, its profile's. */
+const naming = (dir: string) =>
+  spawnSync("ps", ["-A", "-ww", "-o", "pid=,args="], { encoding: "utf8", maxBuffer: 1 << 26 })
+    .stdout.split("\n")
+    .filter((line) => line.includes(dir))
+    .map((line) => Number.parseInt(line, 10));
+
+// A run ended from outside reaches no `finally` and no `after`. A memory cap's SIGKILL takes the runner or a test
+// file's own process
+for (const killed of ["the runner", "a test file's process"])
+  test(`a browser goes with its run: ${killed} killed with SIGKILL`, {
+    skip: NO_CHROMIUM,
+    timeout: 90_000,
+  }, async () => {
+    mkdirSync("node_modules/.cache", { recursive: true });
+    const scratch = mkdtempSync(resolve("node_modules/.cache/harness-killed-"));
+    const told = join(scratch, "held.json");
+    // a run of its own, not a part of this one
+    const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+    const runner = spawn(process.execPath, ["--test", "test/fixtures/heldBrowser.ts"], {
+      env: { ...env, HELD: told },
+      stdio: "ignore",
+    });
+    let held: { pid: number; dir: string } | undefined;
+    try {
+      for (let i = 0; i < 300 && !existsSync(told); i++) await sleep(100);
+      held = JSON.parse(readFileSync(told, "utf8")) as { pid: number; dir: string };
+      assert.ok(naming(held.dir).length, "its browser runs");
+      process.kill(killed === "the runner" ? (runner.pid as number) : held.pid, "SIGKILL");
+      for (let i = 0; i < 100 && naming(held.dir).length; i++) await sleep(100);
+      assert.deepEqual(naming(held.dir), [], "no process of the browser stays");
+    } finally {
+      runner.kill("SIGKILL");
+      for (const pid of held ? [held.pid, ...naming(held.dir)] : [])
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          /* gone already */
+        }
+      await sleep(300);
+      for (const dir of [scratch, held?.dir])
+        if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  });

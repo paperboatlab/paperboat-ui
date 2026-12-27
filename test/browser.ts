@@ -40,6 +40,13 @@ export const NO_CHROMIUM = !CHROMIUM && "no Chromium";
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+// `node --test` runs each file in a process of its own, and a killed runner leaves that one running, with its browser:
+// a file whose runner is gone ends too, and its browser with it (`--remote-debugging-pipe` below).
+if (process.env.NODE_TEST_CONTEXT) {
+  const runner = process.ppid;
+  setInterval(() => process.ppid !== runner && process.exit(1), 500).unref();
+}
+
 /** The DevTools protocol's modifier bits, for `key`. */
 export const ALT = 1,
   CTRL = 2,
@@ -149,6 +156,8 @@ export async function openChromium(name: string, options: ChromiumOptions = {}):
     [
       "--headless=new",
       "--remote-debugging-port=0",
+      // nothing is sent over it: Chromium ends once the pipe closes, as it does when this process ends, however it does
+      "--remote-debugging-pipe",
       `--user-data-dir=${join(dir, "profile")}`,
       ...size,
       "--no-first-run",
@@ -158,8 +167,8 @@ export async function openChromium(name: string, options: ChromiumOptions = {}):
       ...(options.args ?? []),
       "about:blank",
     ],
-    // its own process group, killed whole: google-chrome is a script that starts the browser
-    { stdio: "ignore", detached: true },
+    // its own process group, killed whole: google-chrome is a script that starts the browser. 3 and 4 are the pipe
+    { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], detached: true },
   );
   let ws: WebSocket | undefined;
   const close = async () => {
