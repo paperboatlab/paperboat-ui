@@ -21,7 +21,7 @@ export function niceTicks(min: number, max: number, count = 6): number[] {
   return out;
 }
 
-/** formatTick with `more` digits. */
+/** A compact MATLAB-like tick label, with `more` digits than usual. */
 export function tickText(value: number, more = 0): string {
   if (!Number.isFinite(value)) return "";
   const abs = Math.abs(value);
@@ -30,11 +30,6 @@ export function tickText(value: number, more = 0): string {
     return `${Number((value / 10 ** exp).toPrecision(4 + more))}e${exp >= 0 ? "+" : ""}${exp}`;
   }
   return String(Number(value.toPrecision(6 + more)));
-}
-
-/** A compact MATLAB-like tick label. */
-export function formatTick(value: number): string {
-  return tickText(value);
 }
 
 const local = new Map<number, Intl.NumberFormat>();

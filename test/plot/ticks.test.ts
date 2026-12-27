@@ -2,15 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatCoord, readCoord } from "../../src/plot/core/interact.ts";
-import {
-  formatTick,
-  localTick,
-  niceTicks,
-  spacedTicks,
-  tickLabels,
-  tickSpace,
-  tickText,
-} from "../../src/plot/ticks.ts";
+import { localTick, niceTicks, spacedTicks, tickLabels, tickSpace, tickText } from "../../src/plot/ticks.ts";
 
 test("ticks step by 1, 2 or 5 times a power of ten, inside the range", () => {
   for (const [min, max, count, ticks] of [
@@ -50,7 +42,7 @@ test("labels: plain from 0.001 up to 99999, else as a power of ten with four fig
     [0.0001234, "1.234e-4"],
     [Number.NaN, ""],
   ] as const)
-    assert.equal(formatTick(value), label, String(value));
+    assert.equal(tickText(value), label, String(value));
 });
 
 test("neighbouring ticks never share a label: they get the digits that tell them apart", () => {
