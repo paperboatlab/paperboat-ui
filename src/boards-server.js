@@ -365,13 +365,15 @@ export class Boards {
   }
 
   /** Calls `changed` with the file names of the Boards whose file changed on disk (written, edited, removed, by anyone,
-   *  this server's own writes too), a moment after a burst. `floor`: the folder that is always there, which the watch falls back
-   *  to while the Boards' folder isn't (and finds it when it comes). */
+   *  this server's own writes too), or what a card of theirs keeps, a moment after a burst. `floor`: the folder that is
+   *  always there, which the watch falls back to while the Boards' folder isn't (and finds it when it comes). */
   watch(floor, changed) {
     let w;
     let at = "";
     let queue = new Set();
     let timer;
+    /** The watch on the folder of what each Board's cards keep, by the Board's file. */
+    const cards = new Map();
     const note = (file) => {
       queue.add(file);
       clearTimeout(timer);
@@ -381,9 +383,26 @@ export class Boards {
         changed(files);
       }, 120);
     };
+    /** Watches `<file>/` while it is a folder; whether it is one, or was. */
+    const inside = (file) => {
+      const was = cards.get(file);
+      was?.close();
+      cards.delete(file);
+      const d = path.join(this.dir, file);
+      if (!isDir(d)) return !!was;
+      try {
+        const c = fs.watch(d, () => note(file));
+        c.on("error", () => {});
+        cards.set(file, c);
+      } catch {
+        /* as below */
+      }
+      return true;
+    };
     const arm = () => {
       w?.close();
       w = undefined;
+      for (const file of [...cards.keys()]) inside(file);
       let d = this.dir;
       while (!isDir(d) && d !== floor && path.dirname(d) !== d) d = path.dirname(d);
       at = d;
@@ -392,7 +411,8 @@ export class Boards {
           if (!f) return;
           const name = f.toString();
           if (at === this.dir) {
-            if (name.endsWith(EXT)) note(name.slice(0, -EXT.length));
+            if (inside(name)) note(name);
+            else if (name.endsWith(EXT)) note(name.slice(0, -EXT.length));
             if (!isDir(this.dir)) arm(); // the folder itself went
           } else if (name === path.relative(at, this.dir).split(path.sep)[0]) {
             arm(); // a folder on the way came or went
@@ -401,6 +421,8 @@ export class Boards {
           }
         });
         w.on("error", () => {});
+        if (at === this.dir)
+          for (const d of fs.readdirSync(at, { withFileTypes: true })) if (!d.isFile()) inside(d.name);
       } catch {
         /* out of watches, or gone already: no events, the page still reads on demand */
       }
@@ -410,6 +432,8 @@ export class Boards {
       close: () => {
         clearTimeout(timer);
         w?.close();
+        for (const c of cards.values()) c.close();
+        cards.clear();
       },
     };
   }

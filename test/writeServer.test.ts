@@ -2,6 +2,7 @@
 // its mode kept, and a failure in plain words. On a real folder; a full disk is stood in for.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -83,6 +84,38 @@ test("a file replaced keeps its mode; a mode asked for wins", { skip: !posix && 
   });
 });
 
+test("the mode kept is all of it under any umask, and goes to the file that was made", {
+  skip: !posix && "no modes",
+}, () => {
+  inFolder((dir, at) => {
+    fs.writeFileSync(at("run.sh"), "a");
+    fs.chmodSync(at("run.sh"), 0o775);
+    const umask = process.umask(0o077);
+    try {
+      writeWhole(at("run.sh"), "b");
+    } finally {
+      process.umask(umask);
+    }
+    assert.equal(mode(at("run.sh")), 0o775);
+    // a link put at the temporary name while it is written: what it points to keeps its mode
+    fs.writeFileSync(at("other"), "other");
+    fs.chmodSync(at("other"), 0o600);
+    const write = fs.writeFileSync;
+    const swapped = mock.method(fs, "writeFileSync", (to: fs.PathOrFileDescriptor, data: string) => {
+      write(to, data);
+      const tmp = at(fs.readdirSync(dir).find((n) => n.endsWith(".tmp"))!);
+      fs.unlinkSync(tmp);
+      fs.symlinkSync(at("other"), tmp);
+    });
+    try {
+      writeWhole(at("run.sh"), "c");
+    } finally {
+      swapped.mock.restore();
+    }
+    assert.equal(mode(at("other")), 0o600);
+  });
+});
+
 test("a full disk leaves the file as it was and nothing beside it, and says so without the temporary name", () => {
   inFolder((dir, at) => {
     fs.writeFileSync(at("a.jl"), "kept");
@@ -145,11 +178,53 @@ test("what a check throws stops the save and arrives as it is", () => {
   });
 });
 
-test("a link at the temporary name or in the file's place is never written through", { skip: !posix }, () => {
+test("each save has a temporary name of its own", () => {
+  inFolder((_dir, at) => {
+    const names: string[] = [];
+    const rename = fs.renameSync;
+    const seen = mock.method(fs, "renameSync", (from: string, to: string) => {
+      names.push(path.basename(from));
+      rename(from, to);
+    });
+    try {
+      writeWhole(at("a.jl"), "one");
+      writeWhole(at("a.jl"), "two");
+    } finally {
+      seen.mock.restore();
+    }
+    for (const name of names) assert.match(name, /^a\.jl\.[0-9a-f]{16}\.tmp$/);
+    assert.equal(new Set(names).size, 2);
+  });
+});
+
+test("a temporary name that is taken already stops the save, and what is there stays", { skip: !posix }, () => {
+  inFolder((dir, at) => {
+    fs.writeFileSync(at("a.jl"), "kept");
+    fs.writeFileSync(at("other"), "other");
+    const taken = `a.jl.${"00".repeat(8)}.tmp`;
+    const same = mock.method(crypto, "randomBytes", (n: number) => Buffer.alloc(n));
+    const stops = () =>
+      refused(() => writeWhole(at("a.jl"), "new"), "a.jl couldn't be saved: file already exists", "failed", 500);
+    try {
+      fs.writeFileSync(at(taken), "another's");
+      stops();
+      assert.equal(fs.readFileSync(at(taken), "utf8"), "another's");
+      fs.rmSync(at(taken));
+      fs.symlinkSync(at("other"), at(taken));
+      stops();
+      assert.ok(fs.lstatSync(at(taken)).isSymbolicLink());
+    } finally {
+      same.mock.restore();
+    }
+    assert.equal(fs.readFileSync(at("a.jl"), "utf8"), "kept");
+    assert.equal(fs.readFileSync(at("other"), "utf8"), "other");
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["a.jl", taken, "other"]);
+  });
+});
+
+test("a link in the file's place is never written through", { skip: !posix }, () => {
   inFolder((_dir, at) => {
     fs.writeFileSync(at("other"), "other");
-    fs.symlinkSync(at("other"), at(`a.jl.${process.pid}.tmp`));
-    writeWhole(at("a.jl"), "new");
     fs.symlinkSync(at("other"), at("link.jl"));
     writeWhole(at("link.jl"), "new");
     assert.equal(fs.readFileSync(at("other"), "utf8"), "other");

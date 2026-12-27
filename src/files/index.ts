@@ -2,6 +2,8 @@
 export { FileRail } from "./FileRail.tsx";
 export { FileTree, folderIconItems } from "./FileTree.tsx";
 export { FilesChip, FilesHeadKeys, FilesPanel, type FilesHeadProps } from "./FilesHead.tsx";
+export { GoneBanner } from "./GoneBanner.tsx";
+export { goneTitle } from "./goneBannerModel.ts";
 export {
   FILES_SHOWN,
   filesHead,
@@ -59,4 +61,5 @@ export {
   type Stamp,
   type Trashed,
 } from "./history.ts";
-export { Trash, TrashDialog, keptWords, trashMenuItem, type TrashItem } from "./Trash.tsx";
+export { Trash, TrashDialog, keptWords, trashMenuItem } from "./Trash.tsx";
+export { tookFile, type TrashItem } from "./trashModel.ts";
