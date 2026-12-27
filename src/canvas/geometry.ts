@@ -20,7 +20,6 @@ const turn: Record<RotationDeg, (p: Pt) => Pt> = {
 };
 
 export const flipPointX = ([x, y]: Pt): Pt => [100 - x, y];
-export const flipPointY = ([x, y]: Pt): Pt => [x, 100 - y];
 
 const at = (side: Side, a: number): Pt =>
   side === "left" ? [0, a] : side === "right" ? [100, a] : side === "top" ? [a, 0] : [a, 100];

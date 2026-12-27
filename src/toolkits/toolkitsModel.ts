@@ -34,9 +34,6 @@ export const shortRepo = (url: string) =>
     .replace(/\.git$/, "")
     .replace(/\/$/, "");
 
-/** The repository's page: its URL without `.git`. */
-export const repoPage = (url: string) => url.replace(/\.git$/, "");
-
 /** The list's runs under one heading, in order: a toolkit with no group after a grouped one starts a run of its own. */
 export function toolkitGroups<T extends Pick<Toolkit, "group">>(toolkits: T[]): { group?: string; toolkits: T[] }[] {
   const runs: { group?: string; toolkits: T[] }[] = [];

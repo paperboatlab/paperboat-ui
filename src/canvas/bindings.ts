@@ -1,9 +1,8 @@
-// Variables (#36) in the UI, the model: what refers to what, renaming, merging the station's defaults
-// with the user's own, and the TOML a developer pastes into a descriptor. The engine
-// resolves and checks them (variables.values); nothing here evaluates a formula.
+// Variables (#36) in the UI, the model: what refers to what, renaming, and merging the station's
+// defaults with the user's own. The engine resolves and checks them (variables.values); nothing here
+// evaluates a formula.
 
 import type { ParamDef, ParamValue, Station, Variable, Variables } from "./types.ts";
-import { matrixLiteral } from "../values/matrix.ts";
 
 export type Ref = { var: string } | { expr: string };
 export const isRef = (v: unknown): v is Ref => typeof v === "object" && v !== null && ("var" in v || "expr" in v);
@@ -60,22 +59,6 @@ export function usesOf(
   for (const v of variables)
     if (v.expr && v.name !== name && namesIn(v.expr).includes(name))
       out.push({ page: "variables", id: v.name, field: "", formula: v.expr });
-  return out;
-}
-
-/**
- * `params` with every reference to a live variable (Julix) replaced by its value. Live
- * variables are not project variables, so a run sends their values, never their names; a
- * matrix becomes its rows. One MX could not send (too large) throws with MX's reason.
- */
-export function inlineLive(params: Record<string, ParamValue>, live: Variables): Record<string, ParamValue> {
-  const out = { ...params };
-  for (const v of live)
-    for (const [id, p] of Object.entries(out)) {
-      if (!refersTo(p, v.name)) continue;
-      if (v.value === undefined) throw new Error(`${v.name}: ${v.note ?? "Julix sent no value"}`);
-      out[id] = inlineRef(p, v.name, v.type === "matrix" ? matrixLiteral(v.value) : v.value);
-    }
   return out;
 }
 
@@ -171,26 +154,6 @@ export function emptyOf(type: Variable["type"], options?: string[]): Variable["v
         : type === "matrix"
           ? "1 0; 0 1"
           : "";
-}
-
-const tomlString = (s: string) => JSON.stringify(s);
-
-/** The list as a descriptor's [[variables]] tables, to paste and make them a station's defaults. */
-export function toToml(list: Variables): string {
-  return list
-    .map((v) => {
-      const lines = ["[[variables]]", `name = ${tomlString(v.name)}`, `type = ${tomlString(v.type)}`];
-      if (v.expr !== undefined) lines.push(`expr = ${tomlString(v.expr)}`);
-      else if (v.value !== undefined)
-        lines.push(`value = ${typeof v.value === "string" ? tomlString(v.value) : String(v.value)}`);
-      for (const k of ["unit", "note", "group"] as const) if (v[k]) lines.push(`${k} = ${tomlString(v[k]!)}`);
-      for (const k of ["min", "max", "step"] as const) if (v[k] !== undefined) lines.push(`${k} = ${v[k]}`);
-      if (v.whole) lines.push("whole = true");
-      for (const k of ["exposed", "dock", "tunable"] as const) if (v[k]) lines.push(`${k} = true`);
-      if (v.options) lines.push(`options = [${v.options.map(tomlString).join(", ")}]`);
-      return lines.join("\n");
-    })
-    .join("\n\n");
 }
 
 /** A variable as a param field suggests it: its name, its type line (`typeLine`) and its value as shown (`valueText`);
