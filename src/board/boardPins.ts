@@ -27,6 +27,8 @@ export type BoardPins<P> = {
   forget: (file: string, id: string) => void;
   /** Board `file` is gone: nothing more of it is sent. */
   drop: (file: string) => void;
+  /** The copies the server hasn't taken: each with its Board's file, and why the last try didn't keep it. */
+  pending: () => { file: string; why?: string }[];
   /** The server told of a change: what it had none of is asked for again. */
   again: () => void;
   /** The page's folder or hub is open again: what waits is sent now, and `again`. */
@@ -45,6 +47,7 @@ type Write<P> = {
   pin: P;
   tries: number;
   wait?: ReturnType<typeof setTimeout>;
+  why?: string;
   done: (kept: boolean) => void;
 };
 
@@ -53,6 +56,8 @@ export function boardPins<P>(
   fail: (e: unknown) => void,
   /** The file a Board is in now: `file`, or where renaming it took it. */
   fileOf: (file: string) => string = (file) => file,
+  /** Told when a copy starts or stops waiting to be kept; `refused`: why the server didn't take it. */
+  wrote: (refused?: unknown) => void = () => {},
 ): BoardPins<P> {
   /** What was read or kept, by file, card and run; null: the server has none. */
   const held = new Map<string, P | null>();
@@ -99,9 +104,11 @@ export function boardPins<P>(
     const now = fileOf(file);
     return [...writes].filter((w) => fileOf(w.file) === now && (id === undefined || w.id === id));
   };
-  const settle = (w: Write<P>, kept: boolean) => {
+  const settle = (w: Write<P>, kept: boolean, refused?: unknown) => {
     clearTimeout(w.wait);
-    if (writes.delete(w)) w.done(kept);
+    if (!writes.delete(w)) return;
+    w.done(kept);
+    wrote(refused);
   };
   const cancel = (file: string, id?: string) => {
     for (const w of waiting(file, id)) settle(w, false);
@@ -119,8 +126,9 @@ export function boardPins<P>(
         if (!writes.has(w)) return;
         const no = refusedBy(store, e);
         if (no || !w.tries) fail(e);
-        if (no) settle(w, false);
-        else later();
+        if (no) return settle(w, false, e);
+        w.why = (e as Error).message;
+        later();
       },
     );
   };
@@ -151,6 +159,7 @@ export function boardPins<P>(
       return new Promise((done) => {
         const w: Write<P> = { file, id, run, pin, tries: 0, done };
         writes.add(w);
+        wrote();
         send(w);
       });
     },
@@ -176,6 +185,7 @@ export function boardPins<P>(
       store.forgetPin(file, id).catch(fail);
     },
     drop: (file) => cancel(file),
+    pending: () => [...writes].map((w) => ({ file: fileOf(w.file), why: w.why })),
     again,
     resume() {
       for (const w of writes) send(w);
