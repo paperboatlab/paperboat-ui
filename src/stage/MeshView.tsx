@@ -3,13 +3,14 @@ import * as THREE from "three";
 import { fileName, type MeshFile } from "./mesh/types.ts";
 import type { HeldMesh, MeshFiles } from "./mesh/meshFiles.ts";
 import { drawStill, inTurn } from "./mesh/still.ts";
+import { fitCamera } from "./scene/camera.ts";
 import { type SceneCameraState, SceneView } from "./SceneView.tsx";
 import type { Entity, Vec3 } from "./types.ts";
 import type { UpAxis } from "./viewCube.ts";
 import { formatNumber } from "../values/format.ts";
 
 /** Which side a mesh is seen from first, and through which lens. */
-const FROM = [1.9, 2.5, 3.6] as const;
+const FROM: Vec3 = [1.9, 2.5, 3.6];
 const FOV = 36;
 /** For a file with no colour of its own: a light metal, in both themes. */
 const PLAIN = "#aeb4bd";
@@ -152,17 +153,9 @@ function fitted(src: string, { parts, bounds }: MeshFile, up: UpAxis, aspect: nu
   box.applyMatrix4(new THREE.Matrix4().makeRotationX(rot[0]));
   const scale = 2 / (box.getSize(new THREE.Vector3()).length() || 2);
   const middle = box.getCenter(new THREE.Vector3());
-  const from = new THREE.Vector3(...FROM).normalize();
-  const right = new THREE.Vector3(0, 1, 0).cross(from).normalize();
-  const over = from.clone().cross(right);
-  const half = Math.tan((FOV * Math.PI) / 360) * 0.8; // the rest is the margin round it
-  let away = 0;
-  for (let i = 0; i < 8; i++) {
-    const [x, y, z] = [i & 1, i & 2, i & 4].map((far) => (far ? box.max : box.min));
-    const corner = new THREE.Vector3(x!.x, y!.y, z!.z).sub(middle).multiplyScalar(scale);
-    const wide = Math.abs(corner.dot(right)) / aspect;
-    away = Math.max(away, corner.dot(from) + Math.max(wide, Math.abs(corner.dot(over))) / half);
-  }
+  const half = box.getSize(new THREE.Vector3()).multiplyScalar(scale / 2);
+  const own = { min: half.clone().negate().toArray(), max: half.toArray() }; // the box in the scene, round its middle
+  const camera = { ...fitCamera(own, { from: FROM, fov: FOV, aspect }), fov: FOV };
   const coloured = parts.some((p) => p.color || p.colors || p.texture);
   const mesh = {
     id: src,
@@ -173,7 +166,7 @@ function fitted(src: string, { parts, bounds }: MeshFile, up: UpAxis, aspect: nu
     scale: [scale, scale, scale],
     ...(coloured ? {} : { color: PLAIN }),
   } satisfies Entity;
-  return { mesh, camera: { eye: from.multiplyScalar(away).toArray(), target: [0, 0, 0] as Vec3, fov: FOV } };
+  return { mesh, camera };
 }
 
 /** "120 × 24 × 6 · 5 184 triangles", in the file's own numbers, and what it is drawn without. */

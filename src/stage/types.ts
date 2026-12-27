@@ -50,14 +50,23 @@ export type View =
       /** The height (y) of the floor grid (default 0): below a model that hangs from the origin. */
       floor?: number;
       /** Where the camera opens, and where Home on the view cube returns it. Default: eye [2, 4, 8], looking at [0, 0, 0]. */
-      camera?: {
-        /** The camera's position. */
-        eye: [number, number, number];
-        /** The point it looks at and orbits (default [0, 0, 0]). */
-        target?: [number, number, number];
-        /** Vertical field of view in degrees (default 50). */
-        fov?: number;
-      };
+      camera?:
+        | {
+            /** The camera's position. */
+            eye: [number, number, number];
+            /** The point it looks at and orbits (default [0, 0, 0]). */
+            target?: [number, number, number];
+            /** Vertical field of view in degrees (default 50). */
+            fov?: number;
+          }
+        | {
+            /** What to have in the picture: the camera is as near as has the whole box in the view, as the view is
+             *  shaped when it is built, and orbits the box's middle. */
+            box: { min: Vec3; max: Vec3 };
+            /** The side it is seen from. */
+            from: Vec3;
+            fov?: number;
+          };
     }
   | {
       mode: "2d";
