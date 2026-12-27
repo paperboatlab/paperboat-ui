@@ -2,35 +2,69 @@
 // window (search, a list, a page). The app only says what it documents (a HelpProvider): Julia
 // docstrings in MX, Modelica class docs in OM, block references in Paperboat. The keyboard
 // shortcuts page is built here from the app's command registry, so it can't drift from the menus.
+import DOMPurify from "dompurify";
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { describe, type Command } from "../commands/commands.ts";
 import { helpOrder, matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 
-const DROP = "script, style, iframe, object, embed, link, meta, form, input, button, textarea, select, base";
+// What documentation is made of: text, headings, lists, tables, pictures, links and code. Of any other element at
+// most its words stay.
+const ELEMENTS = (
+  "h1 h2 h3 h4 h5 h6 p div span br hr wbr blockquote pre address center " +
+  "em strong b i u s strike del ins mark small big sub sup font q cite dfn abbr code kbd samp var tt " +
+  "ul ol li dl dt dd details summary " +
+  "table caption colgroup col thead tbody tfoot tr th td " +
+  "img figure figcaption a"
+).split(" ");
+const ATTRIBUTES = (
+  "href src alt title lang dir class width height align valign border cellpadding cellspacing colspan rowspan span " +
+  "headers scope summary nowrap bgcolor color face size hspace vspace start type value reversed open"
+).split(" ");
+/** The classes ui.css styles in a page (`.help-html`): any other would put a look of the app's own on it. */
+const CLASSES = ["admonition", "admonition-title", "sig"];
+/** Where a link or a picture may lead: the web, mail, and a Modelica library's own pages and files. */
+const SCHEMES = ["http:", "https:", "mailto:", "modelica:"];
+/** A whole address of one of `SCHEMES`: one that only means something beside another page is none. */
+const leads = (address: string) => {
+  try {
+    return SCHEMES.includes(new URL(address).protocol);
+  } catch {
+    return false;
+  }
+};
 
-/** Docs HTML from a package or a library, made inert: no scripts, handlers or javascript: links. */
+let purify: ReturnType<typeof DOMPurify> | undefined;
+
+/** Docs HTML from a package, a library or a file, as formatting only: the elements, attributes and addresses above. */
 export function sanitizeHtml(html: string): string {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll(DROP).forEach((el) => el.remove());
-  for (const el of doc.body.querySelectorAll("*")) {
-    for (const attr of [...el.attributes]) {
-      const name = attr.name.toLowerCase();
-      const value = attr.value.trim().toLowerCase();
-      if (
-        name.startsWith("on") ||
-        name === "style" ||
-        ((name === "href" || name === "src") && /^(javascript|data|vbscript):/.test(value))
-      )
-        el.removeAttribute(attr.name);
+  purify ??= DOMPurify(window);
+  if (!purify.isSupported) return ""; // it would hand the text back as it came
+  const body = purify.sanitize(html, {
+    ALLOWED_TAGS: ELEMENTS,
+    ALLOWED_ATTR: ATTRIBUTES,
+    ALLOW_ARIA_ATTR: false,
+    ALLOW_DATA_ATTR: false,
+    // DOMPurify's own, which holds for every attribute's value, with `SCHEMES` for the schemes
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|modelica):|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i,
+    RETURN_DOM: true,
+  });
+  if (!body) return "";
+  for (const el of body.querySelectorAll("*")) {
+    for (const name of ["href", "src"]) {
+      const address = el.getAttribute(name);
+      if (address !== null && !leads(address)) el.removeAttribute(name);
     }
+    const kept = [...el.classList].filter((c) => CLASSES.includes(c));
+    if (kept.length) el.setAttribute("class", kept.join(" "));
+    else el.removeAttribute("class");
     if (el.tagName === "A") {
       el.setAttribute("target", "_blank");
       el.setAttribute("rel", "noopener noreferrer");
     }
   }
-  return doc.body.innerHTML;
+  return body.innerHTML;
 }
 
 /** Plain text: blank lines split paragraphs, "## " starts a heading, "- " a list item, `code` in backticks. */
