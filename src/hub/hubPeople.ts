@@ -1,10 +1,11 @@
 // The one place the kit asks a shared hub about its people and invitations: `hubPeople(base)`, the requests under
 // `<base>auth/` of the Paperboat that shares the hub. A page of the hub asks with `base` "/h/<id>/" (or "../"); the
 // Launcher asks with the hub's whole address and a fetch of its own, which signs the request.
+import { hubGoneWords } from "./goneWords.js";
 import type { Access, HubInvitation, HubPeopleData, HubPerson, InvitationAsk } from "./peopleModel.ts";
 
 function refusal(status: number, data: { state?: string; error?: string; gone?: { by: string } }) {
-  if (data.gone) return `${data.gone.by} has taken you out of this hub.`;
+  if (data.gone) return hubGoneWords(data.gone.by)[0];
   if (data.error === "unwritten") return "The hub couldn't save the change, so nothing changed.";
   if (data.error === "full") return "This hub has 100 open invitations. Take one back first.";
   if (data.state === "full") return "This hub is full.";
