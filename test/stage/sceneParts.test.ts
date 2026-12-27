@@ -1,10 +1,10 @@
 // SceneView's parts that need no browser: what counts as a click, what a ray picks (an entity, a plot layer's point),
-// the pick dot's size, and the camera's report and keeping across a rebuild.
+// the pick dot's size, and the camera: fitted to a box, its report, and keeping it across a rebuild.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { cameraReporter, keepCamera, type Rig, restoreCamera } from "../../src/stage/scene/camera.ts";
+import { cameraReporter, fitCamera, keepCamera, type Rig, restoreCamera } from "../../src/stage/scene/camera.ts";
 import { entityAt, isClick, pickDotMesh, pickDotScale, plotPointAt } from "../../src/stage/scene/picking.ts";
 import type { SceneCameraState } from "../../src/stage/scene/types.ts";
 
@@ -114,4 +114,28 @@ test("keepCamera and restoreCamera: a new rig takes the eye, target and zoom of 
   assert.deepEqual(next.camera.position.toArray(), [1, 2, 3]);
   assert.deepEqual(next.controls.target.toArray(), [0, 1, 0]);
   assert.equal(next.camera.zoom, 1.5);
+});
+
+test("fitCamera: the whole box in the view, a fifth of it left round, however the view is shaped", () => {
+  const box = { min: [1, -1, 2], max: [3, -0.7, 2.3] } as const; // a long arm, away from the origin
+  const fov = 45;
+  for (const aspect of [3, 1.6, 1, 0.6, 0.2])
+    for (const from of [
+      [0.6, 0.5, 1],
+      [0, 1, 0],
+    ] as const) {
+      const at = fitCamera({ min: [...box.min], max: [...box.max] }, { from: [...from], fov, aspect });
+      assert.deepEqual(at.target, [2, -0.85, 2.15]);
+      const camera = new THREE.PerspectiveCamera(fov, aspect);
+      camera.position.set(...at.eye);
+      camera.lookAt(...at.target);
+      camera.updateMatrixWorld();
+      let reach = 0; // of the box's corners, 1 being the view's edge
+      for (let i = 0; i < 8; i++) {
+        const [x, y, z] = [0, 1, 2].map((k) => (i & (1 << k) ? box.max : box.min)[k]!);
+        const seen = new THREE.Vector3(x, y, z).project(camera);
+        reach = Math.max(reach, Math.abs(seen.x), Math.abs(seen.y));
+      }
+      assert.ok(Math.abs(reach - 0.8) < 1e-3, `${aspect} from ${from}: ${reach}`);
+    }
 });
