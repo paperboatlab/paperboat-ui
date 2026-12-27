@@ -1,5 +1,5 @@
 // The page paramEscape.test.ts drives: a compact block whose card floats, with a number and a matrix param that take
-// variables. What the card set is on `window.sets`.
+// variables, and a text that waits. What the card set is on `window.sets`.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ReactFlow, type Node } from "@xyflow/react";
@@ -24,6 +24,7 @@ const def: BlockDef = {
   params: [
     { id: "k", type: "number", default: 1 },
     { id: "m", type: "matrix", default: "1 0; 0 1" },
+    { id: "s", type: "text", default: "+-" },
   ],
   view: { compact: true, glyph: "K" },
 };
@@ -48,6 +49,7 @@ function Face({ id }: { id: string }) {
               def={p}
               value={params[p.id]}
               vars={vars}
+              waits={p.type === "text"}
               onChange={(v) => {
                 page.sets.push([p.id, v]);
                 setParams((o) => ({ ...o, [p.id]: v }));

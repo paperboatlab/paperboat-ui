@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { hintsFor, isRef, type VarHint } from "./bindings.ts";
 import { ParamField } from "./ParamField.tsx";
 import { NumberField } from "../controls/NumberField.tsx";
+import { useFinishedText } from "../controls/TextField.tsx";
 import { Switch } from "../controls/controls.tsx";
 import { Select } from "../controls/Select.tsx";
 import { matrixOf, matrixPeek } from "../values/matrix.ts";
@@ -41,6 +42,7 @@ export function ParamRow({
   label,
   vars,
   lines,
+  waits,
 }: {
   def: ParamDef;
   value: ParamValue | undefined;
@@ -58,8 +60,15 @@ export function ParamRow({
   vars?: readonly VarHint[];
   /** A text of several lines: its field is wider and grows with what is in it. */
   lines?: boolean;
+  /** A text is set when it is finished (TextField), not at every key: for one that acts at once, as a block's ports. */
+  waits?: boolean;
 }) {
   const name = label ?? def.id;
+  const text = typeof value === "string" ? value : String(def.default);
+  const finished = useFinishedText({ value: text, onDone: onChange }, { readOnly, disabled, lines });
+  const typing = waits
+    ? finished
+    : { value: text, onChange: (e: { target: { value: string } }) => onChange(e.target.value) };
   const unit = "unit" in def && def.unit ? <span className="unit">{def.unit}</span> : null;
   let field: ReactNode;
   if (vars && (def.type === "number" || def.type === "matrix")) {
@@ -156,8 +165,7 @@ export function ParamRow({
         disabled={disabled}
         readOnly={readOnly}
         spellCheck={false}
-        value={typeof value === "string" ? value : def.default}
-        onChange={(e) => onChange(e.target.value)}
+        {...typing}
       />
     );
   } else {
@@ -168,8 +176,7 @@ export function ParamRow({
         disabled={disabled}
         readOnly={readOnly}
         spellCheck={false}
-        value={typeof value === "string" ? value : def.default}
-        onChange={(e) => onChange(e.target.value)}
+        {...typing}
       />
     );
   }
