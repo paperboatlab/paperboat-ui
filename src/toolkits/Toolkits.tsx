@@ -221,7 +221,7 @@ export function ToolkitBlocks({ blocks }: { blocks: string[] }) {
 }
 
 /** GitHub's rendered README (`base`: the file on GitHub), made to sit in a page: links resolved against the file,
- *  images against its raw copy, the heading anchors gone, inert. Needs a DOM (DOMParser). */
+ *  images against its raw copy, the heading anchors gone, formatting only. Needs a DOM (DOMParser). */
 export function readmeHtml(html: string, base: string): string {
   const doc = new DOMParser().parseFromString(html, "text/html");
   doc.querySelectorAll("a.anchor, svg.octicon").forEach((e) => e.remove());
@@ -234,6 +234,6 @@ export function readmeHtml(html: string, base: string): string {
 
 /** The toolkit's README as GitHub renders it (`html`), from the file at `base`. */
 export function ToolkitReadme({ html, base }: { html: string; base: string }) {
-  const inert = useMemo(() => readmeHtml(html, base), [html, base]);
-  return <div className="tk-readme" dangerouslySetInnerHTML={{ __html: inert }} />;
+  const shown = useMemo(() => readmeHtml(html, base), [html, base]);
+  return <div className="tk-readme" dangerouslySetInnerHTML={{ __html: shown }} />;
 }
