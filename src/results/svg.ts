@@ -2,8 +2,9 @@
 // Node as in a page: the static form (Malachite's reader) and the plot's ⋯ › Export › Picture, whose PNG is this SVG
 // drawn onto a canvas. One drawing, `figureSvg`, from a `SvgFigure`: the x axis, an axis per unit (the first on the
 // left, the others on the right) or a lane per unit, the traces (stairs for `hold`, a gap at NaN, a compared file
-// dashed), the events as dotted lines, the legend under it. `drawnFigure` makes the figure of what a ResultsPlot draws
-// (its traces, axes, mode and ranges), so the plot and the static form are drawn by the same code.
+// dashed), the events as dotted lines, the legend under it in as many rows as its names need. `drawnFigure` makes the
+// figure of what a ResultsPlot draws (its traces, axes, mode and ranges), so the plot and the static form are drawn by
+// the same code; `resultsFigure` makes a results file's, for a caller that draws it its own way.
 import type { TomlTable } from "../pbr/manifest.ts";
 import {
   axisName,
@@ -81,6 +82,7 @@ export type SvgFigure = {
   axes: SvgAxis[];
   series: SvgSeries[];
   events?: { t: number; name: string }[];
+  /** The names under the plot; a caller that shows them as its own text takes them and draws with `[]`. */
   legend: { label: string; unit: string; slot: number; dash: readonly number[] }[];
   grid?: boolean;
 };
@@ -92,6 +94,8 @@ const AXIS_W = 52;
 /** A character of a tick label: 10 px of the monospaced face, with no DOM to measure it. */
 const CHAR_W = 6;
 const LEGEND_H = 22;
+/** Each row of names after the first. */
+const LEGEND_ROW = 16;
 const X_AXIS_H = 34;
 const LANE_GAP = 8;
 
@@ -102,7 +106,8 @@ const esc = (s: string) =>
 const colour = (inks: SvgInks, slot: number) => inks.series[slot % inks.series.length];
 const dashAttr = (dash: readonly number[]) => (dash.length ? ` stroke-dasharray="${dash.join(" ")}"` : "");
 
-/** The figure as a standalone SVG: `width` by `height` CSS pixels (720 by 360 by default), in `inks` (light). */
+/** The figure as a standalone SVG: `width` by `height` CSS pixels (720 by 360 by default), in `inks` (light). Names
+ * that need more than one row make it higher than `height`, a row at a time, so that the plot keeps its size. */
 export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const W = size.width ?? 720,
     H = size.height ?? 360,
@@ -125,6 +130,8 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const xTicks = spacedTicks(x0, x1, Math.max(3, Math.round(room / 90)), room, tickText);
   const xLabels = tickLabels(xTicks, tickText);
   const box = { left, top, right: W - Math.max(beside, Math.ceil(widest(xLabels) / 2) + 2), bottom };
+  const names = legendPlaces(fig.legend, box.left, W);
+  const high = H + (names.at(-1)?.row ?? 0) * LEGEND_ROW;
   const X = (x: number) => box.left + ((x - x0) / (x1 - x0 || 1)) * (box.right - box.left);
   const Y = (a: SvgAxis) => {
     const [lo, hi] = a.range,
@@ -133,8 +140,8 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   };
   const out: string[] = [];
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${esc(inks.font)}" font-size="10">`,
-    `<rect width="${W}" height="${H}" fill="${inks.paper}"/>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${high}" viewBox="0 0 ${W} ${high}" font-family="${esc(inks.font)}" font-size="10">`,
+    `<rect width="${W}" height="${high}" fill="${inks.paper}"/>`,
   );
   if (fig.title) out.push(`<text x="${box.left}" y="18" font-size="12" fill="${inks.ink}">${esc(fig.title)}</text>`);
   out.push("<defs>");
@@ -224,20 +231,33 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   }
 
   // The legend: a swatch, the label and the unit each.
-  if (fig.legend.length) {
-    let lx = box.left;
-    const ly = H - 8;
-    for (const l of fig.legend) {
-      const text = l.unit ? `${l.label} · ${l.unit}` : l.label;
-      out.push(
-        `<line x1="${n(lx)}" y1="${n(ly - 3)}" x2="${n(lx + 14)}" y2="${n(ly - 3)}" stroke="${colour(inks, l.slot)}" stroke-width="2"${dashAttr(l.dash)}/>`,
-        `<text x="${n(lx + 18)}" y="${n(ly)}" fill="${inks.ink}">${esc(text)}</text>`,
-      );
-      lx += 18 + text.length * 6.2 + 14;
-    }
+  for (const l of names) {
+    const ly = H - 8 + l.row * LEGEND_ROW;
+    out.push(
+      `<line x1="${n(l.x)}" y1="${n(ly - 3)}" x2="${n(l.x + 14)}" y2="${n(ly - 3)}" stroke="${colour(inks, l.slot)}" stroke-width="2"${dashAttr(l.dash)}/>`,
+      `<text x="${n(l.x + 18)}" y="${n(ly)}" fill="${inks.ink}">${esc(l.text)}</text>`,
+    );
   }
   out.push("</svg>");
   return `${out.join("\n")}\n`;
+}
+
+/** Where each name stands: from `left` on, in the next row when it would run past the picture's `width`; a name too
+ * long for that starts further left. */
+function legendPlaces(legend: SvgFigure["legend"], left: number, width: number) {
+  let x = left,
+    row = 0;
+  return legend.map((l) => {
+    const text = l.unit ? `${l.label} · ${l.unit}` : l.label;
+    const wide = 18 + text.length * 6.2;
+    if (x > left && x + wide > width - 4) {
+      x = left;
+      row++;
+    }
+    const at = { ...l, text, row, x: Math.max(4, Math.min(x, width - 4 - wide)) };
+    x += wide + 14;
+    return at;
+  });
 }
 
 /** The widest of the labels. */
@@ -406,21 +426,22 @@ function extent(...arrays: ArrayLike<number>[]): Range | null {
   return lo <= hi ? [lo, hi] : null;
 }
 
-export type ResultsSvgOptions = SvgSize & {
+export type ResultsFigureOptions = {
   /** The view to draw: a `[[results.view]]`; by default the file's first view, else its first three signals. */
   view?: TomlTable;
   layout?: PlotLayout;
-  theme?: "light" | "dark";
   /** The title over the plot: the file's title by default; false for none. */
   title?: string | false;
+  /** The width in pixels a long run's lines are thinned for; 1400 by default. */
+  px?: number;
 };
 
-/** A results file's view as a standalone SVG (the static form): read, drawn and returned as text, with no DOM.
- * `results` is the file, or the file and the files compared with it (dashed). */
-export async function resultsSvg(
+/** A results file's view as a figure, which `figureSvg` draws: read with no DOM. `results` is the file, or the file
+ * and the files compared with it (dashed). */
+export async function resultsFigure(
   results: ResultsInput | readonly ResultsInput[],
-  opts: ResultsSvgOptions = {},
-): Promise<string> {
+  opts: ResultsFigureOptions = {},
+): Promise<SvgFigure> {
   const files = Array.isArray(results) ? (results as readonly ResultsInput[]) : [results as ResultsInput];
   const main = files[0];
   const view = viewFrom(opts.view ?? main.views[0], main);
@@ -428,13 +449,13 @@ export async function resultsSvg(
   const whole = view.mode !== "time";
   const traces: Trace[] = (await Promise.all(sources.map((s) => s.traces(view.signals, whole)))).flat();
   const shown = view.x;
-  if (shown) await Promise.all(sources.map((s) => s.look(shown[0], shown[1], opts.width ?? 720)));
+  if (shown) await Promise.all(sources.map((s) => s.look(shown[0], shown[1], opts.px ?? 1400)));
   const { drawn, axes } = drawnOf(traces, view, { layout: opts.layout });
   const span = timeSpan(traces) ?? [0, 1];
   const y: Record<string, Range> = {};
   for (const a of axes) if (view.y[a.unit]) y[a.scale] = view.y[a.unit];
   const title = opts.title === false ? undefined : (opts.title ?? (main.manifest.title as string | undefined));
-  const fig = drawnFigure(drawn, axes, {
+  return drawnFigure(drawn, axes, {
     mode: view.mode,
     x: view.x ?? span,
     y: view.mode === "time" ? y : undefined,
@@ -442,6 +463,17 @@ export async function resultsSvg(
     end: span[1],
     title: typeof title === "string" ? title : undefined,
     files: files.map((f) => String(f.manifest.title ?? "")),
+    px: opts.px,
   });
+}
+
+export type ResultsSvgOptions = SvgSize & ResultsFigureOptions & { theme?: "light" | "dark" };
+
+/** A results file's view as a standalone SVG (the static form): `resultsFigure`, drawn. */
+export async function resultsSvg(
+  results: ResultsInput | readonly ResultsInput[],
+  opts: ResultsSvgOptions = {},
+): Promise<string> {
+  const fig = await resultsFigure(results, opts);
   return figureSvg(fig, { width: opts.width, height: opts.height, inks: opts.inks ?? SVG_INKS[opts.theme ?? "light"] });
 }
