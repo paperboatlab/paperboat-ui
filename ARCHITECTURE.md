@@ -152,6 +152,7 @@ flowchart LR
 | A command or key every app gets | `src/commands/commands.ts`, the File menu in `src/workspace/workspaceModel.ts`, focus mode in `src/layout/focusMode.ts` | `npm run docs:export` |
 | The docs export's shape | `src/export/docs.ts`, `src/export/files.js` | Update [docs/export.md](docs/export.md) and raise the schema number on a breaking change |
 | The pbr conformance fixtures (newer ones from paperboat) | Never by hand: from a paperboat checkout, `scripts/pbr-fixtures.py pin <this repo>/test/fixtures/pbr <commit>` writes them and their `PIN` | `npm test`; CI's pin check fetches that commit and fails when the copy differs |
+| The line over an open file that is in the trash or gone, and its words | `src/files/GoneBanner.tsx`, `goneBannerModel.ts` | `test/goneBanner.test.ts`; `demo/parts.html?gone` shows it |
 | The trash or disk checks | `src/trash-server.js` and `src/trash-server.d.ts` together | `test/trashServer.test.ts` |
 | How a server saves a file | `src/write-server.js` and `src/write-server.d.ts` together | `test/writeServer.test.ts` |
 | The developer-code sign-in page | `src/sign-in-server.js` and `src/sign-in-server.d.ts` together | `test/signInServer.test.ts` |
