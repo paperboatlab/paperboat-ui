@@ -1,62 +1,8 @@
 // Modelica highlighting (from Squero Studio OM, now Articula): a CodeMirror stream parser
-// (keywords, the four builtin types, // and /* */ comments, strings, numbers, true/false).
+// (reserved words, the four builtin types, // and /* */ comments, strings, numbers, true/false).
 import { StreamLanguage, type StreamParser } from "@codemirror/language";
+import { RESERVED_WORDS } from "../../../modelica/words.js";
 
-const KEYWORDS = new Set([
-  "model",
-  "block",
-  "connector",
-  "package",
-  "end",
-  "parameter",
-  "constant",
-  "input",
-  "output",
-  "equation",
-  "algorithm",
-  "connect",
-  "annotation",
-  "extends",
-  "import",
-  "der",
-  "initial",
-  "record",
-  "function",
-  "type",
-  "class",
-  "pure",
-  "impure",
-  "within",
-  "final",
-  "encapsulated",
-  "partial",
-  "replaceable",
-  "redeclare",
-  "each",
-  "flow",
-  "stream",
-  "discrete",
-  "when",
-  "elsewhen",
-  "if",
-  "then",
-  "else",
-  "elseif",
-  "for",
-  "in",
-  "loop",
-  "while",
-  "break",
-  "return",
-  "external",
-  "and",
-  "or",
-  "not",
-  "protected",
-  "public",
-  "inner",
-  "outer",
-]);
 const TYPES = new Set(["Real", "Integer", "Boolean", "String"]);
 
 type State = { comment: boolean };
@@ -96,7 +42,7 @@ const parser: StreamParser<State> = {
       const word = stream.current();
       if (word === "true" || word === "false") return "bool";
       if (TYPES.has(word)) return "typeName";
-      if (KEYWORDS.has(word)) return "keyword";
+      if (RESERVED_WORDS.has(word)) return "keyword";
       return "variableName";
     }
     if (stream.match(/^(?:[-+*/^=<>:;,.]|<>|<=|>=|==|:=)/)) return "operator";
