@@ -213,6 +213,10 @@
     "./modelica": {
       "types": "./src/modelica/index.ts",
       "default": "./src/modelica/index.ts"
+    },
+    "./modelica/words": {
+      "types": "./src/modelica/words.d.ts",
+      "default": "./src/modelica/words.js"
     }
   },
   "publishConfig": {

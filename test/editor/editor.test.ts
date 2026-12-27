@@ -100,6 +100,18 @@ test("JSON and TOML are checked here, with the place of the problem", async () =
   assert.ok(t[0].from >= 11, `toml problem on line 2 (at ${t[0].from})`);
 });
 
+test("Modelica: every reserved word of the language has a word's colour, true and false their own", async () => {
+  const { StringStream } = await import("@codemirror/language");
+  const { modelicaParser } = await import("../../src/editor/lang/modelica/grammar.ts");
+  const { RESERVED_WORDS } = await import("../../src/modelica/words.js");
+  const kind = (word: string) => modelicaParser.token(new StringStream(word, 2, 2), modelicaParser.startState!(2));
+  assert.equal(RESERVED_WORDS.size, 59, "the specification's list (3.6, 2.3.3)");
+  const wrong = [...RESERVED_WORDS].filter((w) => kind(w) !== (w === "true" || w === "false" ? "bool" : "keyword"));
+  assert.deepEqual(wrong, []);
+  for (const w of ["constrainedby", "enumeration", "expandable", "operator"]) assert.equal(kind(w), "keyword", w);
+  assert.equal(kind("speed"), "variableName");
+});
+
 test("Modelica: a /* comment */ reads as a comment, with token called as CodeMirror calls it (no `this`)", async () => {
   const { StringStream } = await import("@codemirror/language");
   const { modelicaParser } = await import("../../src/editor/lang/modelica/grammar.ts");

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import {
   arrayValued,
@@ -576,4 +577,13 @@ test("a part is a row of a search, with its other words; one that can't be added
   const added: string[] = [];
   partItems(["Lab.Tank"], (cls) => added.push(cls))[0].run();
   assert.deepEqual(added, ["Lab.Tank"]);
+});
+
+test("the reserved words are plain JavaScript under their own subpath, for a Node program without a bundle", () => {
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  assert.deepEqual(pkg.exports["./modelica/words"], {
+    types: "./src/modelica/words.d.ts",
+    default: "./src/modelica/words.js",
+  });
+  assert.doesNotMatch(fs.readFileSync("src/modelica/words.js", "utf8"), /^import /m);
 });
