@@ -55,18 +55,27 @@ export type FolderBoards<C extends KeptCard, D, P> = ReturnType<typeof useFolder
 
 export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsOptions<C, D, P>) {
   const { app, root, store, cards, show, fail } = options;
-  const kept = useBoards<C>({ app, root, store, show, fail });
+  const latest = useRef(options);
+  latest.current = options;
+  const renamed = useRef((file: string) => file);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each folder's copies are its own
+  const pins: BoardPins<P> = useMemo(
+    () =>
+      boardPins<P>(
+        latest.current.store,
+        (e) => latest.current.fail(e),
+        (file) => renamed.current(file),
+      ),
+    [root],
+  );
+  useEffect(() => () => pins.stop(), [pins]);
+  const kept = useBoards<C>({ app, root, store, show, fail, changed: pins.again });
+  renamed.current = kept.fileOf;
   const [on, setOn] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const shown = (viewing !== null && kept.find(viewing)) || lastUsed(kept.list, kept.last) || kept.draft || undefined;
   const now = useRef({ options, kept, on, viewing, shown });
   now.current = { options, kept, on, viewing, shown };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each folder's copies are its own
-  const pins: BoardPins<P> = useMemo(
-    () => boardPins<P>(now.current.options.store, (e) => now.current.options.fail(e)),
-    [root],
-  );
-
   // what an Undo on the Board takes back, newest last: the cards removed, each with the file its Board was in then
   const [steps, setSteps] = useState<readonly { file: string; undo: () => void }[]>([]);
   const undo = shown && [...steps].reverse().find((s) => kept.fileOf(s.file) === shown.file)?.undo;
@@ -270,7 +279,13 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
       const { shown, options } = now.current;
       if (!shown) return;
       const { file } = shown;
-      const copy = c.pinned ? await pins.load(file, c) : null;
+      let copy: P | null = null;
+      try {
+        copy = c.pinned ? await pins.load(file, c) : null;
+      } catch (e) {
+        // without its copy the parts couldn't keep the run: the card stays whole
+        return options.fail(e);
+      }
       type Split = { before: KeptBoard<C>; after: KeptBoard<C>; made: C[] };
       let was: Split | undefined;
       now.current.kept.change(file, (b) => {
@@ -279,11 +294,17 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
         return board;
       });
       if (!was) return;
+      let undone = false;
       if (copy && c.pinned) {
-        for (const m of was.made) pins.keep(file, m.id, c.pinned, copy);
-        pins.forget(file, c.id);
+        const { pinned } = c;
+        const parts = was.made.map((m) => pins.keep(file, m.id, pinned, copy as P));
+        // the whole card's copy goes once its parts have theirs
+        void Promise.all(parts).then((all) => {
+          if (!undone && all.every(Boolean)) pins.forget(now.current.kept.fileOf(file), c.id);
+        });
       }
       const undo = () => {
+        undone = true;
         const { kept } = now.current;
         const { before, after, made } = was as Split;
         const at = kept.fileOf(file);
@@ -305,7 +326,8 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
       const pin = pins.of(shown.file, c);
       return pin && c.pinned ? [{ id: c.id, run: c.pinned, pin }] : [];
     });
-    kept.remove(shown.file, (gone: BoardFile<C>) =>
+    kept.remove(shown.file, (gone: BoardFile<C>) => {
+      pins.drop(gone.file);
       options.show({
         ...kitToast("kit.msg.board-removed", { board: gone.board.name }),
         actions: [
@@ -319,8 +341,8 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
             },
           },
         ],
-      }),
-    );
+      });
+    });
     const next = kept.list.find((b) => b.file !== shown.file);
     if (next) view(next.file);
   }, [pins, view]);
@@ -348,9 +370,16 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
   }, [on]);
 
   const dragging = useMemo(() => drag && { ...drag, drop, peek, cancel }, [drag, drop, peek, cancel]);
+  const { resume: resumeBoards } = kept;
+  /** The page's folder or hub is open again: what waited is sent, and the Boards are read. */
+  const resume = useCallback(() => {
+    pins.resume();
+    resumeBoards();
+  }, [pins, resumeBoards]);
   return useMemo(
     () => ({
       ...kept,
+      resume,
       app,
       /** What the cards are, as the app gave it. */
       cards,
@@ -378,6 +407,7 @@ export function useFolderBoards<C extends KeptCard, D, P>(options: FolderBoardsO
     }),
     [
       kept,
+      resume,
       app,
       cards,
       pins,

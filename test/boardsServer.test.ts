@@ -237,8 +237,7 @@ test("a Board's file changing on disk is heard: a write, a hand edit, a removal,
   fs.rmSync(file(dir, "first"));
   assert.deepEqual([...new Set(await h.until((g) => g.includes("first")))], ["first"]);
   h.got.length = 0;
-  // not a Board's file: a pinned datum, a temp file, another kind of file
-  boards.keepPinned("hand", "c1", pin(1));
+  // not a Board's file: a temp file, another kind of file
   fs.writeFileSync(path.join(dir, "notes.txt"), "x");
   await new Promise((r) => setTimeout(r, 300));
   assert.deepEqual(h.got, []);
@@ -248,6 +247,37 @@ test("a Board's file changing on disk is heard: a write, a hand edit, a removal,
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file(dir, "again"), 'name = "Again"\n');
   assert.ok((await h.until((g) => g.includes("again"))).includes("again"));
+});
+
+test("what a card keeps, written after its Board: heard as news of that Board, whoever writes it", async (t) => {
+  const { tmp, dir, boards } = setup(t);
+  const none = outOfWatches(tmp);
+  if (none) return t.skip(none);
+  boards.put("compare", { name: "Compare", cards: [] });
+  boards.put("kept", { name: "Kept", cards: [] });
+  boards.flush();
+  boards.keepPinned("kept", "c1", pin(1)); // its folder is there before the watch is
+  const h = heard(boards, tmp);
+  t.after(() => h.close());
+  // a second server on the folder, as a shared hub's beside the desktop's
+  const other = new Boards(dir, APP);
+  t.after(() => other.close());
+  const news = async (file: string, write: () => void, gone: string[] = []) => {
+    await new Promise((r) => setTimeout(r, 200)); // what was told of before has come
+    h.got.length = 0;
+    write();
+    assert.deepEqual([...new Set(await h.until((g) => g.includes(file)))].sort(), [...gone, file].sort());
+  };
+  await news("compare", () => other.keepPinned("compare", "c1", pin(1))); // the first: its folder is made
+  await news("compare", () => other.keepPinned("compare", "c2", pin(2)));
+  await news("kept", () => other.keepPinned("kept", "c2", pin(2)));
+  // renamed: what is written in the folder under its new name is heard under it
+  await news("later", () => other.rename("kept", "Later"), ["kept"]);
+  await news("later", () => other.keepPinned("later", "c3", pin(3)));
+  // removed and made again
+  other.remove("compare");
+  await news("compare", () => other.put("compare", { name: "Compare", cards: [] }, null, true));
+  await news("compare", () => other.keepPinned("compare", "c1", pin(1)));
 });
 
 test("a folder that has Boards already: the watch starts on it", async (t) => {

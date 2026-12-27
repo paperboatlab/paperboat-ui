@@ -112,7 +112,14 @@ export function boardServer(first: Record<string, string> = {}, { dir = "/home/m
         file,
       ),
     keepPin: (file, id, pin) =>
-      call(`keep ${file}/${id}`, () => void pins.set(`${file}/${id}`, structuredClone(pin)), file),
+      call(
+        `keep ${file}/${id}`,
+        () => {
+          pins.set(`${file}/${id}`, structuredClone(pin));
+          changed();
+        },
+        file,
+      ),
     forgetPin: (file, id) => call(`forget ${file}/${id}`, () => void pins.delete(`${file}/${id}`), file),
     listen(news) {
       heard.add(news);
