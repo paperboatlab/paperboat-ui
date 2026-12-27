@@ -260,6 +260,12 @@ test("taking out somebody who came with a link for several says the link still l
   await waitFor(`document.querySelectorAll('[aria-label="People"] > li').length === 2`, "two people");
   await press("Ada: more");
   await press("Remove…");
+  await waitFor(`!!document.querySelector('[role="dialog"][aria-label="Remove Ada"]')`, "asked");
+  assert.equal(
+    await page.ev(`document.querySelector('[role="dialog"][aria-label="Remove Ada"] p').textContent`),
+    "Ada leaves Furuta Lab at once. The link Ada came with is for several people and lets Ada back in until you take it back. What Ada wrote stays.",
+  );
+  await shot("remove-link-open");
   await press("Remove", `document.querySelector('[role="dialog"][aria-label="Remove Ada"]')`);
   const banner = `document.querySelector(".pb-banner")`;
   await waitFor(`!!${banner}`, "said");

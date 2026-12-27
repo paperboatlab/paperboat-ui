@@ -48,10 +48,14 @@ export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleSt
   const host = isHost(data);
   const names = data.people.map((p) => personName(p, data.me));
   const invitations = host ? listedInvitations(data, people.held) : [];
-  const remove = (p: HubPerson) =>
+  const remove = (p: HubPerson) => {
+    // a link for several people that somebody came with lets them in again, until it is taken back
+    const back = data.invitations.some((i) => i.id === p.came && i.many)
+      ? `. The link ${p.name} came with is for several people and lets ${p.name} back in until you take it back`
+      : " and needs a new invitation to come back";
     setAsk({
       title: `Remove ${p.name}`,
-      note: `${p.name} leaves ${hub} at once and needs a new invitation to come back. What ${p.name} wrote stays.`,
+      note: `${p.name} leaves ${hub} at once${back}. What ${p.name} wrote stays.`,
       ok: "Remove",
       danger: true,
       run: async () => {
@@ -59,6 +63,7 @@ export function HubPeopleTab({ hub, people }: { hub: string; people: HubPeopleSt
         setLeft(link && { name: p.name, invitation: link.id });
       },
     });
+  };
   return (
     <>
       {left && invitations.some((i) => i.id === left.invitation) && (
