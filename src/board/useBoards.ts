@@ -72,8 +72,6 @@ export const writeNoteId = (file: string) => {
   return -1 - Math.abs(h);
 };
 
-export type BoardsKept<C extends KeptCard> = ReturnType<typeof useBoards<C>>;
-
 export function useBoards<C extends KeptCard>({
   app,
   root,

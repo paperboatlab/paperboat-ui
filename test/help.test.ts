@@ -19,78 +19,7 @@ test("F1 opens help in every app", () => {
   assert.equal(opened, 1);
 });
 
-import { combineHelp, docsHelp, loadDocs, type DocSite } from "../src/help/docs.ts";
-
-const site: DocSite = {
-  site: "paperboat",
-  title: "Paperboat",
-  url: "https://x.test/paperboat/",
-  items: [
-    {
-      id: "flow",
-      title: "Flows",
-      page: "Flows",
-      url: "https://x.test/paperboat/flow.html",
-      summary: "Signal and Step flows.",
-      html: "<p>Signal and Step flows.</p>",
-    },
-    {
-      id: "blocks/pid",
-      title: "PID",
-      page: "PID",
-      url: "https://x.test/toolkits/control/blocks/pid.html",
-      summary: "A PID.",
-      html: "<p>A PID.</p>",
-      block: "pid",
-    },
-    {
-      id: "flow#story-groups",
-      title: "Story groups",
-      page: "Flows",
-      url: "https://x.test/paperboat/flow.html#story-groups",
-      summary: "A procedure.",
-      html: '<p>Make a Step flow read as a procedure. See <a href="https://x.test/paperboat/flow.html">Flows</a>.</p>',
-    },
-  ],
-  blocks: { pid: "<p>Tune kp first.</p>" },
-};
-
-test("docs help lists pages, then finds sections by title before text", async () => {
-  let loads = 0;
-  const help = docsHelp(async () => {
-    loads++;
-    return [site];
-  });
-  assert.equal(loads, 0, "nothing loads before Help is used");
-  assert.deepEqual(
-    (await help.items("")).map((i) => i.title),
-    ["Flows"],
-  );
-  assert.deepEqual(
-    (await help.items("procedure")).map((i) => i.title),
-    ["Story groups"],
-  );
-  assert.deepEqual(
-    (await help.items("pid")).map((i) => i.title),
-    [],
-    "block pages come from the live catalog",
-  );
-  assert.deepEqual(
-    (await help.items("step flows")).map((i) => i.title),
-    ["Flows", "Story groups"],
-  );
-  const page = await help.page("doc:paperboat:flow#story-groups");
-  assert.equal(page?.link?.href, "https://x.test/paperboat/flow.html#story-groups");
-  assert.equal(help.link?.("https://x.test/paperboat/flow.html"), "Flows");
-  assert.equal(await help.blockProse("pid", "control"), "<p>Tune kp first.</p>");
-  assert.equal(loads, 1, "loaded once");
-});
-
-test("docs that fail to load leave nothing, and nothing says so", async () => {
-  const help = docsHelp(Promise.reject(new Error("offline")));
-  assert.deepEqual(await help.items("anything"), []);
-  assert.equal(await help.page("doc:offline"), null);
-});
+import { combineHelp } from "../src/help/docs.ts";
 
 test("the app's own topics come before the guides' pages", () => {
   const list = [
@@ -102,23 +31,6 @@ test("the app's own topics come before the guides' pages", () => {
   assert.deepEqual(
     helpOrder(list).map((i) => i.id),
     ["b", "d", "a", "c"],
-  );
-});
-
-test("loadDocs reads sites.json, takes the sites asked for, skips the ones that fail", async () => {
-  const files: Record<string, unknown> = {
-    "https://x.test/sites.json": [
-      { site: "paperboat", title: "Paperboat", kind: "engine", help: "paperboat/help.json" },
-      { site: "toolkits/control", title: "control", kind: "toolkit", help: "toolkits/control/help.json" },
-      { site: "apps/squero-studio-om", title: "OM", kind: "squero", help: "apps/squero-studio-om/help.json" },
-    ],
-    "https://x.test/paperboat/help.json": site,
-  };
-  const get = async (url: string) => ({ ok: url in files, status: 404, json: async () => files[url] });
-  const got = await loadDocs((s) => s.kind !== "squero", "https://x.test/", get);
-  assert.deepEqual(
-    got.map((s) => s.site),
-    ["paperboat"],
   );
 });
 

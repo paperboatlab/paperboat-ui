@@ -305,13 +305,6 @@ export function MakePackageDialog({
   );
 }
 
-/** The Launcher's files under their folders, in the order they first come: [folder, its files]; "" for the top. */
-export function byFolder<T extends { path: string }>(files: T[]): [string, T[]][] {
-  const groups = new Map<string, T[]>();
-  for (const f of files) groups.set(folderOf(f.path), [...(groups.get(folderOf(f.path)) ?? []), f]);
-  return [...groups];
-}
-
 const folderOf = (p: string) => {
   const at = p.lastIndexOf("/");
   return at < 0 ? "" : p.slice(0, at);
