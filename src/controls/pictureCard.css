@@ -16,7 +16,8 @@
 
 .pb-picture-card-art {
   width: 54px; height: 38px; border-radius: var(--radius-sm); background: var(--surface-screen); overflow: hidden;
-  display: grid; place-items: center;
+  /* one cell of the art's own size: a picture's largest width and height are measured on it, so it shows whole */
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
 }
 .pb-picture-card-art.paper { background: var(--surface-raised); border: 1px solid var(--line); }
 .pb-picture-card-art.word { font: var(--size-label) var(--font-mono); color: var(--text-on-screen-muted); }
