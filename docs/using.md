@@ -111,6 +111,13 @@ the tree. In a Paperboat window `pick` is the system's save dialog (`shell().pic
 `TypedPath` in save mode, a whole path typed, starting at `name` with the home folder as `~` and giving it back with
 `~` expanded (`untilde`, the inverse of `tilde`). Cancelled, it is null.
 
+## Another window opened another folder
+
+A server has one folder or hub open for all of its windows. `OtherPlace` (`@paperboatlab/ui/workspace`) is the dialog
+of a window that has something unsaved while another one than its own is open. The app gives its name, both places,
+what has unsaved changes, `onBack` (opens the window's own again), `onDiscard` and `text()` for Copy. A window with
+nothing unsaved is for the app to load again.
+
 ## Screenshot and annotate
 
 The kit holds the whole of Screenshot and annotate (View menu, Ctrl K): the capture dialog, the browser's capture, the annotate
