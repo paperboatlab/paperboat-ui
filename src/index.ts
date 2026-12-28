@@ -185,7 +185,7 @@ export { clockTime, shortWhen, type ShortWhenOptions, type WhenDate } from "./va
 export { ago, copiedToast, failedToast, record, LOG_MAX, type ToastNews } from "./feedback/toastModel.ts";
 export { firstLine } from "./feedback/details.ts";
 export { applyTheme } from "./theme/themeTransition.ts";
-export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, type Theme } from "./theme/theme.tsx";
+export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, useThemeVersion, type Theme } from "./theme/theme.tsx";
 export {
   AppSettings,
   GeneralSettings,
