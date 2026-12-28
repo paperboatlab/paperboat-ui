@@ -137,3 +137,40 @@ test("a param Select on the canvas keeps its keys, and its menu floats over the 
     await chrome.close();
   }
 });
+
+test("what the app says of a choice is in its menu, and one that can't be picked stays unpicked", {
+  skip: NO_CHROMIUM,
+  timeout: 120_000,
+}, async () => {
+  const chrome = await openChromium("select-notes", { width: 1000, height: 700 });
+  const { send, ev } = chrome;
+  try {
+    const url = await chrome.bundle("test/canvas/selectKeys.page.tsx");
+    const until = async (what: string, expression: string) =>
+      assert.ok(await chrome.until(`!!(${expression})`), `waited for ${what}`);
+    const click = async (expression: string) => {
+      const [x, y] = await chrome.middle(expression);
+      for (const type of ["mousePressed", "mouseReleased"])
+        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+      await sleep(100);
+    };
+    const well = `document.querySelector('button.select[aria-label="mode"]')`;
+    const item = (name: string) =>
+      `[...document.querySelectorAll(".select-menu .menu-item")].find((i) => i.textContent.startsWith("${name}"))`;
+    await chrome.navigate(`${url}?notes`);
+    await until("the block's param", well);
+    await click(well);
+    await until("the menu", item("opt36"));
+    await sleep(100);
+    assert.equal(await ev(`${item("opt34")}.textContent`), "opt34on Motor");
+    assert.equal(await ev(`${item("opt36")}.textContent`), "opt36the serial line");
+    assert.equal(await ev(`${item("opt36")}.getAttribute("aria-disabled")`), "true");
+    await ev(`${item("opt36")}.click()`);
+    await sleep(100);
+    assert.equal(await ev(`window.log.picked`), "opt35");
+    await click(item("opt34"));
+    assert.equal(await ev(`window.log.picked`), "opt34");
+  } finally {
+    await chrome.close();
+  }
+});

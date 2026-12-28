@@ -18,6 +18,13 @@ const log = ((window as unknown as { log: { deleted: number; rotated: number; pi
 });
 const OPTIONS = Array.from({ length: 40 }, (_, i) => `opt${String(i).padStart(2, "0")}`);
 
+/** ?notes: one choice says who has it, one why it can't be picked. */
+const NOTES: Record<string, { meta?: string; disabled?: boolean; why?: string }> = {
+  opt34: { meta: "on Motor" },
+  opt36: { disabled: true, why: "the serial line" },
+};
+const choice = new URLSearchParams(location.search).has("notes") ? (o: string) => NOTES[o] ?? {} : undefined;
+
 function Block() {
   const [value, setValue] = useState("opt35");
   return (
@@ -32,6 +39,7 @@ function Block() {
         <ParamRow
           def={{ id: "mode", type: "enum", default: "opt00", options: OPTIONS }}
           value={value}
+          choice={choice}
           onChange={(v) => {
             setValue(String(v));
             log.picked = String(v);

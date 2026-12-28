@@ -33,7 +33,13 @@ const PARAMS: ParamDef[] = [
   { id: "on", type: "boolean", default: true },
   { id: "mode", type: "enum", default: "fast", options: ["fast", "exact"] },
   { id: "label", type: "string", default: "spring" },
+  { id: "pin", type: "enum", default: "9", options: ["1", "3", "5", "9"] },
 ] as ParamDef[];
+/** What an app says of a choice (ParamRow's `choice`): who has it, or why it can't be picked. */
+const PINS: Record<string, { meta?: string; disabled?: boolean; why?: string }> = {
+  "1": { disabled: true, why: "the line to the computer" },
+  "3": { meta: "on Motor" },
+};
 
 function Fields({ readOnly }: { readOnly?: boolean }) {
   const [w, setW] = useState<"thin" | "normal" | "bold">("normal");
@@ -80,6 +86,7 @@ function Fields({ readOnly }: { readOnly?: boolean }) {
               readOnly={readOnly}
               value={vals[def.id]}
               computed={def.id === "d" ? "0.1" : undefined}
+              choice={def.id === "pin" ? (o) => PINS[o] ?? {} : undefined}
               vars={def.id === "k" ? [{ name: "stiffness", type: "Float64", value: "2.5" }] : undefined}
               onChange={(v) => setVals((s) => ({ ...s, [def.id]: v }))}
             />
