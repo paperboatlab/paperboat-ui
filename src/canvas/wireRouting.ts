@@ -183,13 +183,26 @@ const STUB = 16;
 const PORT = 4;
 const CLEARANCE = 12;
 const LANE_PITCH = 12;
+/** How far past its own block's edge a wire runs, out of a port that stands inside the block, before it turns. */
+const PAST = 6;
 const horizontal = (side: Side) => side === "left" || side === "right";
 const OPPOSITE: Record<Side, Side> = { left: "right", right: "left", top: "bottom", bottom: "top" };
+
+/**
+ * How far a top or bottom port at `at` stands inside its own block: a block with its name under the plate has its bottom
+ * port above the name, well inside what the block takes. 0 for a port at its block's edge, and for a side port.
+ */
+function deepIn(at: Point, side: Side, own: Obstacle | undefined): number {
+  if (!own || horizontal(side)) return 0;
+  const d = side === "bottom" ? own.y + own.height - at[1] : at[1] - own.y;
+  return d > PORT ? d : 0;
+}
 
 /**
  * The straight run out of a port at `at`, facing `side`: `length`, or half the gap to the part in front where that and
  * the stub of a port there don't both fit, so that the wire turns in the gap, not on that part's edge or in its port. Only
  * a part that reaches between the lines `from` and `to`, across which the wire runs, is in front (never `own`, the port's).
+ * Out of a port `deep` inside its own block the run goes past that block's edge first, where there is room for a turn.
  */
 function stubFrom(
   at: Point,
@@ -198,10 +211,12 @@ function stubFrom(
   [from, to]: readonly [number, number],
   obstacles: readonly Obstacle[],
   length = STUB,
+  deep = 0,
 ): number {
   const k = horizontal(side) ? 0 : 1;
   const ahead = DIR[side][k];
-  let gap = length + STUB;
+  const far = deep ? Math.max(length, deep + PAST) : length;
+  let gap = far + STUB;
   for (const o of obstacles) {
     // (no lists built here: this runs for every wire against every part)
     const a = k === 0 ? o.x : o.y;
@@ -212,8 +227,11 @@ function stubFrom(
     const d = ((ahead > 0 ? a : a + size) - at[k]) * ahead;
     if (d >= 0 && d < gap) gap = d;
   }
+  if (gap >= far + STUB) return far;
   // in a gap with no room for a corner clear of both ports there is nothing to stand in
-  return gap < length + STUB && gap >= 2 * PORT ? gap / 2 : length;
+  if (gap < 2 * PORT) return length;
+  const past = gap >= deep + 2 * PORT ? deep : 0;
+  return past + (gap - past) / 2;
 }
 
 /** The line a port at `at` facing `side` stands on: its y where it faces left or right, its x where up or down. */
@@ -450,13 +468,17 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       const to = lineOf(ends[1 - i].at, side);
       const between: [number, number] = [Math.min(line, to), Math.max(line, to)];
       const end = byId.get(other);
-      const stub = Math.min(
-        stubFrom(at, side, own, [line, line], obstacles),
-        stubFrom(at, side, own, between, end ? [end] : []),
-      );
-      const least = stubFrom(at, side, own, between, obstacles);
+      const deep = deepIn(at, side, byId.get(own));
+      const ahead = stubFrom(at, side, own, [line, line], obstacles, STUB, deep);
+      // a part only off to the side of a port inside its block doesn't pull the turn back into the block: the wire
+      // goes past the block's edge and round that part
+      const clear = (run: number) => (ahead >= deep && run < deep ? ahead : run);
+      const stub = Math.min(ahead, clear(stubFrom(at, side, own, between, end ? [end] : [], STUB, deep)));
+      const least = clear(stubFrom(at, side, own, between, obstacles, STUB, deep));
       // in a narrow gap a turn may move off the middle, to let another line by, until it is just clear of a port
-      return [stub, least < STUB ? Math.min(stub, least, PORT + 1) : stub];
+      // (or of its own block, where the port stands inside it)
+      const narrow = least < (deep ? deep + PAST : STUB);
+      return [stub, narrow ? Math.min(stub, least, (stub > deep ? deep : 0) + PORT + 1) : stub];
     });
     stubs.set(w, [lengths[0][0], lengths[1][0]]);
     nearest.set(w, [lengths[0][1], lengths[1][1]]);
