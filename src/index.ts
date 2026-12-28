@@ -4,6 +4,7 @@
 export { AppMark, setMarkBase } from "./icons/AppMark.tsx";
 export { PaperboatLogo } from "./icons/PaperboatLogo.tsx";
 export { APPS, FRAMES, FOLD_MS, frameAt, restMs, splashFrame, type App } from "./icons/fold.ts";
+export { copyText, newId } from "./plainHttp.ts";
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./feedback/Console.tsx";
 export { Dialog } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";

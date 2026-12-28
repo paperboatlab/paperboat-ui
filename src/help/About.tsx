@@ -8,6 +8,7 @@ import { AppMark } from "../icons/AppMark.tsx";
 import { PaperboatLogo } from "../icons/PaperboatLogo.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
+import { copyText } from "../plainHttp.ts";
 import { appName, builtOn, FONT_CREDITS, versionInfo, type Credit } from "./aboutModel.ts";
 import type { App } from "../icons/fold.ts";
 import { sharedHubBase } from "../workspace/hubView.ts";
@@ -80,8 +81,7 @@ export function About({
   const url = `https://github.com/${repo}`;
   const served = typeof location !== "undefined" && sharedHubBase(location.pathname) !== undefined;
   const open = (u: string) => window.open(u, "_blank", "noreferrer");
-  const copy = () =>
-    void navigator.clipboard?.writeText(versionInfo(app, version, paperboat, info)).then(() => setCopied(true));
+  const copy = () => void copyText(versionInfo(app, version, paperboat, info)).then(setCopied);
   return (
     <Dialog title="About" wide className="about" onClose={onClose}>
       <div className="about-top">

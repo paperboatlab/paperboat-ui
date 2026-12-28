@@ -11,6 +11,7 @@ import { marksSvg, type Mark as KitMark } from "./marksModel.ts";
 import { cropRect, type Drawn } from "./resolve.ts";
 import { findParts } from "./runner.ts";
 import type { Theme } from "./scene.ts";
+import { needsHttps } from "../plainHttp.ts";
 import { inPaperboatWindow } from "../workspace/workspaceModel.ts";
 
 /** One theme's capture: the frame (a PNG data URL, in the screen's pixels), its parts' boxes by anchorKey and what it
@@ -90,6 +91,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** The browser's capture of this tab: asks the user (every time), then gives frames until stopped. */
 export async function tabSource({ pointer = false }: { pointer?: boolean } = {}): Promise<FrameSource> {
+  if (!navigator.mediaDevices) throw new Error(needsHttps("A screenshot"));
   let stream: MediaStream;
   // a Paperboat window's own shell grants a page only its own window, with no prompt (the Launcher, paperboat#485);
   // in a browser tab the prompt offers other tabs, windows and the screen too (paperboat-ui#274)
@@ -423,5 +425,6 @@ export async function rasterize(
 
 /** A PNG on the clipboard. */
 export async function copyImage(png: Blob): Promise<void> {
+  if (!navigator.clipboard) throw new Error(needsHttps("Copying a picture"));
   await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
 }

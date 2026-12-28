@@ -25,6 +25,7 @@ import type { ResultsSave } from "../ResultsExport.tsx";
 import type { LiveStatus } from "../resultsplot/live.ts";
 import type { ScreenHandle } from "../resultsplot/screen.ts";
 import { ResultsPlot } from "../ResultsPlot.tsx";
+import { copyText } from "../../plainHttp.ts";
 import { scopePeaks, type Shown } from "./data.ts";
 import { cursorLines } from "./save.ts";
 import { ScopeKeys } from "./ScopeKeys.tsx";
@@ -226,7 +227,7 @@ export function Scope({
   };
   const copyCursors = () => {
     if (!cursors) return;
-    void navigator.clipboard?.writeText(cursorLines(cursors, shown, timeSpanShown()));
+    void copyText(cursorLines(cursors, shown, timeSpanShown()));
     closeMenu();
   };
 

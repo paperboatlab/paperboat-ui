@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { Command } from "../commands/commands.ts";
 import type { HubData } from "../hub/HubWindow.tsx";
 import { PeopleMenu } from "../people/PeopleMenu.tsx";
+import { newId } from "../plainHttp.ts";
 import { hubView, sharedHubBase, type HubView, type SharedHub } from "./hubView.ts";
 export type { SharedHub } from "./hubView.ts";
 
 export function useSharedHub(app: string | undefined, path: string | null) {
   const [view, setView] = useState<HubView>();
-  const [id] = useState(() => (app ? crypto.randomUUID() : ""));
+  const [id] = useState(() => (app ? newId() : ""));
   const base = app ? sharedHubBase(location.pathname) : undefined;
   useEffect(() => {
     if (!app || !base) return;

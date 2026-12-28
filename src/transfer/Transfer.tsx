@@ -10,6 +10,7 @@ import { FileIcon } from "../icons/FileIcon.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { Key } from "../controls/Key.tsx";
+import { copyText } from "../plainHttp.ts";
 import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
 import {
   actionLabel,
@@ -101,7 +102,8 @@ export function TransferDialog({
     cmd = kind && command?.(mode, kind.id);
   const copy = () => {
     if (cmd)
-      void navigator.clipboard?.writeText(cmd).then(() => {
+      void copyText(cmd).then((copied) => {
+        if (!copied) return;
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       });

@@ -19,6 +19,7 @@ import { importResults, isRemote, type RemoteResults } from "../results/resultsR
 import { readDouble } from "../pbr/numbers.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { usePickSave } from "../workspace/Workspace.tsx";
+import { needsHttps } from "../plainHttp.ts";
 import type { Drawn, Range } from "./resultsplot/model.ts";
 import type { ResultsInput } from "./resultsplot/traces.ts";
 
@@ -212,6 +213,7 @@ export function useResultsExport(
   const pngFile = () => saveAs(`${stem}.png`, png, "Export picture, PNG");
   const copyPicture = () => {
     if (!src.figure()) return;
+    if (!navigator.clipboard) return notice(needsHttps("Copying a picture"), true);
     // The clipboard takes the PNG's promise at once, while the press still counts as the user's.
     navigator.clipboard
       .write([new ClipboardItem({ "image/png": png() })])
