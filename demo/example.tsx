@@ -14,6 +14,7 @@ import { WebPageBar } from "../src/offers/WebPageBar.tsx";
 import { ExampleOffer } from "../src/offers/ExampleOffer.tsx";
 import { PackageOffer } from "../src/offers/PackageOffer.tsx";
 import { Key } from "../src/controls/Key.tsx";
+import { LiveStatus } from "../src/controls/LiveStatus.tsx";
 import { RemoveKey } from "../src/controls/Key.tsx";
 import { DraftKeys } from "../src/controls/DraftKeys.tsx";
 import { NumberField } from "../src/controls/NumberField.tsx";
@@ -116,7 +117,8 @@ function Example() {
       }}
     >
       <div className="bay" style={{ display: "flex", flexDirection: "column", gap: "var(--gutter)" }}>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <LiveStatus status={{ joined: true, head: "not saved" }} onSave={() => {}} />
           <DraftKeys
             session={{
               path: "models/arm.mo",
