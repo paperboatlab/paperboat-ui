@@ -573,15 +573,24 @@ export class FileHistory {
 /** How to put back one operation a step ran (a refusal partway). */
 type Back = () => Promise<void>;
 
-/** The stack for a window, kept across renders; the component redraws when it changes. `ops` and `options` are
- *  read when a step runs, so they may be new each render. */
+/** The stack for a window, kept across renders; the component redraws when it changes, and when the focus goes from
+ *  Files to an editor or back (`editUndoLabels`, `undoFocus`). `ops` and `options` are read when a step runs, so they
+ *  may be new each render. */
 export function useFileHistory(ops: FileOps, options: FileHistoryOptions = {}): FileHistory {
   const h = useMemo(() => new FileHistory(ops, options), []); // eslint-disable-line react-hooks/exhaustive-deps
   h.ops = ops;
   h.options = options;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => h.subscribe(redraw), [h]);
-  useEffect(() => trackUndoFocus(), []);
+  // Edit › Undo says where it acts: drawn again as the focus goes from Files to an editor or back
+  useEffect(() => {
+    placeChanged.add(redraw);
+    const stop = trackUndoFocus();
+    return () => {
+      placeChanged.delete(redraw);
+      stop();
+    };
+  }, []);
   return h;
 }
 
@@ -615,11 +624,14 @@ export function fileStepMenu(h: FileHistory): MenuEntry[] {
 // Where the focus was last, Files or an editor: Edit › Undo, Redo and Ctrl K act there and say which.
 let lastFocus: "files" | "editor" | null = null;
 let tracking = 0;
+const placeChanged = new Set<() => void>();
 const onFocus = (e: FocusEvent) => {
   const t = e.target as Element | null;
   if (!t || typeof t.closest !== "function") return;
+  const was = lastFocus;
   if (t.closest(".files-tree")) lastFocus = "files";
   else if (t.closest(".pb-editor, .cm-editor, .ProseMirror, [contenteditable='true']")) lastFocus = "editor";
+  if (lastFocus !== was) for (const changed of placeChanged) changed();
 };
 
 /** Starts following the focus (once per page; `useFileHistory` does it). Returns the stop. */
