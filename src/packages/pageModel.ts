@@ -198,23 +198,25 @@ export function searchRegistry<T extends { name: string; description?: string; n
     .map((x) => x.p);
 }
 
-// The licences that are free only for noncommercial use: what a licence value has of each, and its short name.
+// The licences that are free only for noncommercial use: what a licence value has of each, and the short name the
+// badge says after its words; "": none, its name is too long for a badge and is on hover with the rest.
 const NONCOMMERCIAL: [has: string, name: string][] = [
   ["PolyForm-Noncommercial", "PolyForm Noncommercial"],
-  ["LicenseRef-Blocks-for-Arduino", "Blocks for Arduino License"],
+  ["LicenseRef-Paperboat-Simplicial-Toolkit-for-Arduino", ""],
 ];
 
-/** The short name of the noncommercial licence a value has in it; undefined: it has none. */
+/** The short name of the noncommercial licence a value has in it ("": it has none to say); undefined: not one. */
 export function noncommercialName(license: string | undefined): string | undefined {
   return NONCOMMERCIAL.find(([has]) => license?.includes(has))?.[1];
 }
 
-/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), a noncommercial licence's "Free for noncommercial use ·
- *  <its short name>" (the badge has the whole value on hover), or a paid package's "Pro" (LicenceBadge, from P10). */
+/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), a noncommercial licence's "Free for noncommercial use",
+ *  with its short name where it has one (the badge has the whole value on hover), or a paid package's "Pro"
+ *  (LicenceBadge, from P10). */
 export function licenceWords(p: Pick<PackageItem, "license" | "entitlement">): string {
   if (p.entitlement) return "Pro";
   const noncommercial = noncommercialName(p.license);
-  if (noncommercial) return `Free for noncommercial use · ${noncommercial}`;
+  if (noncommercial !== undefined) return ["Free for noncommercial use", noncommercial].filter(Boolean).join(" · ");
   const id = (p.license ?? "").replace(/-(only|or-later)$/, "");
   return id ? `Free · ${id}` : "Free";
 }
