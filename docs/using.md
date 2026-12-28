@@ -200,6 +200,11 @@ const preview = useFilePreview({
 - The window sits in the middle of `.bay` (or `[data-main]`, `[data-focus]`), beside `HubFiles`' card. A press there
   closes it; the bar, side panels, rails and the run notch don't. An app passes nothing for this.
 - `OpenInKey` is the window's Open in key, for a bar above another app's file elsewhere.
+- A results file (`.pbr`): pass `originOf` and, for an app with no view of its own for one, `results`, its
+  `pbrClient`. A file that no other app takes then shows in the window: what made it and when, how the run ended and
+  whether its source changed, over `ResultsPlot`. An app that shows one in its own place puts `ResultsFile` there, or
+  its parts `useResultsFile`, `ResultsAbout` and `ResultsDrawn`; `resultsFacts` (`/results`) reads the same from a
+  manifest with no React.
 
 ## Playing a finished run back
 

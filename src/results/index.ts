@@ -3,6 +3,15 @@
 // `LiveResults`, a running simulation's results with a reader's shape; a live run's CSV and MAT, and the SVG picture.
 // No React; runs in a page and in Node alike. The files' own reader and writer are @paperboatlab/ui/pbr/node.
 export * from "./resultsLayout.ts";
+export {
+  endState,
+  madeBy,
+  resultsFacts,
+  type ResultsFacts,
+  type ResultsState,
+  sourceState,
+  viewNamed,
+} from "./resultsFacts.ts";
 export { isLive, type LiveColumn, LiveResults } from "./resultsLive.ts";
 export {
   describeResults,

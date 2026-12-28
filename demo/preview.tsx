@@ -1,7 +1,8 @@
 // The floating preview of another app's file, in a window like Simplicial's (files in a card over the view) or, with
 // ?app=articula, in one with its files in a side panel: `npm run demo`, then open demo/preview.html. A click on a file
 // another app owns shows it; the app's own opens here (the canvas says so). ?theme=dark, ?dir=rtl, ?scale=1.25,
-// ?setting=app (straight to the app), ?missing=julix (not installed). test/filePreviewBrowser.test.ts drives it.
+// ?setting=app (straight to the app), ?missing=julix (not installed). runs/step.pbr is the motor step as Simplicial
+// wrote it, answered by a stand-in for the pbr service. test/filePreviewBrowser.test.ts drives it.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -9,12 +10,15 @@ import "../src/ui.css";
 import "./preview.css";
 import { Key } from "../src/controls/Key.tsx";
 import { FileTree, type FileEntry } from "../src/files/FileTree.tsx";
+import { pbrClient } from "../src/pbr/client.ts";
 import { useFilePreview } from "../src/preview/index.ts";
 import type { Scale } from "../src/theme/scale.ts";
 import { useScale } from "../src/theme/scale.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 import { HubFiles } from "../src/workspace/HubFiles.tsx";
 import type { AppEntry } from "../src/workspace/morph.ts";
+import { motorStep } from "../test/fixtures/motorStep.ts";
+import { serving } from "../test/fixtures/servedResults.ts";
 
 const q = new URLSearchParams(location.search);
 document.documentElement.dir = q.get("dir") ?? "ltr";
@@ -97,6 +101,9 @@ const PATHS = [
   "data",
   "data/run.bin",
   "data/sweep.csv",
+  "runs",
+  "runs/step.pbr",
+  "runs/torn.pbr",
 ];
 const ROWS: FileEntry[] = PATHS.map((path) => ({
   path,
@@ -113,6 +120,24 @@ const read = async (path: string) => {
   const body = FILES[path];
   return body === undefined ? new Response("", { status: 404 }) : new Response(body as BodyInit);
 };
+
+/** The pbr service over the motor step; any other file is refused as the service refuses a torn one. */
+const step = motorStep().then(serving);
+const results = pbrClient({
+  fetch: async (input) => {
+    const url = new URL(String(input), "http://demo");
+    const query = Object.fromEntries(url.searchParams);
+    if (query.path !== "runs/step.pbr")
+      return Response.json(
+        { error: { code: "not-container", message: `not-container: ${query.path}: not a zip` } },
+        { status: 422 },
+      );
+    const answer = (await step)({ route: url.pathname.replace("/__paperboat/pbr/", ""), query });
+    if (answer instanceof Response) return answer;
+    if (answer instanceof Uint8Array || typeof answer === "string") return new Response(answer as BodyInit);
+    return Response.json(answer, { headers: { ETag: '"step"' } });
+  },
+});
 
 function App() {
   const [theme] = useState<Theme>((q.get("theme") as Theme) || "light");
@@ -138,6 +163,8 @@ function App() {
       return true;
     },
     read,
+    originOf: async () => "simplicial",
+    results,
   });
   return (
     <div className="win frame demo-win">

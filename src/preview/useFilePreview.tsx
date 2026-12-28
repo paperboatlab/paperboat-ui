@@ -7,6 +7,7 @@ import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
 import { editorOf } from "../editor/useEditorSettings.ts";
+import type { PbrClient } from "../pbr/client.ts";
 import { openInApp } from "../workspace/MorphView.tsx";
 import { fileClick, isPbr, type AppEntry, type ClickMode, type OpenMode } from "../workspace/morph.ts";
 import type { ReadFile } from "./FileBody.tsx";
@@ -30,6 +31,9 @@ export type FilePreviewOptions = {
   before?: () => Promise<boolean>;
   /** A `.pbr`'s `origin.app`, from its manifest (`(await pbrHead(urlOf(path)))?.app`). */
   originOf?: (path: string) => Promise<string | undefined>;
+  /** How a `.pbr` is read (`pbrClient`), for an app with no view of its own for one: a results file that no other app
+   *  takes shows in the window, drawn (ResultsFile.tsx). */
+  results?: PbrClient;
   /** The other app didn't open. */
   failed?: (error: unknown, path: string) => void;
 };
@@ -68,9 +72,10 @@ export function useFilePreview(options: FilePreviewOptions) {
 
   const decide = useCallback(
     (path: string, explicit?: boolean, origin?: string): boolean => {
-      const { apps, self, settings, here } = latest.current;
+      const { apps, self, settings, here, results } = latest.current;
       const to = fileClick(path, { apps, self, click: settings.otherFiles ?? "preview", explicit, origin });
-      if (to.go === "here" && (to.app || to.words || !opensHere(path, apps, self))) {
+      const drawn = !!results && isPbr(path);
+      if (to.go === "here" && (to.app || to.words || drawn || !opensHere(path, apps, self))) {
         const at = document.activeElement as HTMLElement | null;
         if (!box.current) opener.current = null;
         if (at && at !== document.body && !box.current?.contains(at)) opener.current = at;
@@ -88,12 +93,12 @@ export function useFilePreview(options: FilePreviewOptions) {
   /** A click on a file (`how`: what Switch app… hands on). True: it shows in the window, so a file list stays open. */
   const open = useCallback(
     (path: string, how?: { explicit?: boolean }): boolean => {
-      const { originOf } = latest.current;
+      const { originOf, results } = latest.current;
       if (!isPbr(path) || !originOf) return decide(path, how?.explicit);
       void originOf(path)
         .catch(() => undefined)
         .then((origin) => decide(path, how?.explicit, origin));
-      return false;
+      return !!results && !how?.explicit; // who wrote it isn't known yet: the window is where it most often shows
     },
     [decide],
   );
@@ -115,11 +120,19 @@ export function useFilePreview(options: FilePreviewOptions) {
       const tree = opener.current?.closest('[role="tree"]');
       if (!row || row.hasAttribute("aria-expanded") || !tree || row.closest('[role="tree"]') !== tree) return;
       const path = row.dataset.path!;
-      const { apps, self, settings } = latest.current;
-      const to = fileClick(path, { apps, self, click: settings.otherFiles ?? "preview" });
-      if (to.go === "app" || (!to.app && !to.words && opensHere(path, apps, self))) return;
-      opener.current = row;
-      setFile({ path, app: to.app, words: to.words });
+      const show = (origin?: string) => {
+        const { apps, self, settings, results } = latest.current;
+        const to = fileClick(path, { apps, self, click: settings.otherFiles ?? "preview", origin });
+        const drawn = !!results && isPbr(path);
+        if (to.go === "app" || (!to.app && !to.words && !drawn && opensHere(path, apps, self))) return;
+        opener.current = row;
+        setFile({ path, app: to.app, words: to.words });
+      };
+      const { originOf, results } = latest.current;
+      if (!results || !originOf || !isPbr(path)) return show();
+      void originOf(path)
+        .catch(() => undefined)
+        .then((origin) => document.activeElement === row && show(origin)); // the arrows may have gone on
     };
     // Tab from the list goes into the window, round its keys and back
     const onTab = (e: KeyboardEvent) => {
@@ -164,6 +177,8 @@ export function useFilePreview(options: FilePreviewOptions) {
                 file={file}
                 read={read}
                 editor={editorOf(settings)}
+                results={options.results}
+                apps={options.apps}
                 boxRef={box}
                 onClose={() => close()}
                 onOpenIn={(app) => {

@@ -123,6 +123,52 @@ test("a flow is drawn", options, async () => {
   await save("flow-light");
 });
 
+/** What a results file in the window says above its plot, and its states. */
+const said = () =>
+  page.ev<string[]>(
+    `[...document.querySelectorAll(".pb-preview :is(.pb-results-facts, .pb-results-state)")].map((e) => e.textContent)`,
+  );
+const drawn = () => page.until('!!document.querySelector(".pb-preview .pb-results-figure canvas")');
+
+test("a results file no other app takes is drawn in the window, under what it says of itself", options, async () => {
+  await start("", ["runs"]);
+  await show("runs/step.pbr");
+  await drawn();
+  assert.deepEqual(await head(), ["step.pbr", "Results, read only", "Close (Esc)"], "its own app's: no Open in");
+  const [facts, state] = await said();
+  assert.match(facts, /^Simplicial 0\.4\.1 · /, "who made it, and when");
+  assert.equal(state, "guaranteed");
+  assert.ok(await page.ev(`${q(".pb-preview .pb-results-figure")}.offsetHeight >= 240`), "the plot has room");
+  const canvas = q(".pb-preview .pb-results-figure .pb-results-plot"); // the plot's own, inside the frame
+  assert.equal(await page.ev(`getComputedStyle(${canvas}).borderTopWidth`), "0px", "one frame, not two");
+  assert.ok(
+    await page.ev(
+      `${q(".pb-preview")}.getBoundingClientRect().bottom >= ${q(".pb-preview .pb-results-figure")}.getBoundingClientRect().bottom`,
+    ),
+    "and is inside",
+  );
+  assert.ok(!(await log()).some((l) => l.startsWith("here") || l.startsWith("read")), "read by the service alone");
+  await save("results-light");
+  // one the service can't read says why, and the arrows reach it
+  await key("ArrowDown");
+  await page.until(`${q(".pb-preview h2")}?.textContent === "torn.pbr"`);
+  await page.until('!!document.querySelector(".pb-preview .pb-results-nudge")');
+  assert.equal(
+    await text(".pb-preview .pb-results-nudge"),
+    "Can't show runs/torn.pbr: it isn't a results file, or it is damaged.",
+  );
+  await key("ArrowUp");
+  await drawn();
+});
+
+test("another app's results file is drawn with Open in that app", options, async () => {
+  await start("?app=articula&theme=dark", ["runs"]);
+  await show("runs/step.pbr");
+  await drawn();
+  assert.deepEqual(await head(), ["step.pbr", "Results, read only", "Open in Simplicial", "Close (Esc)"]);
+  await save("results-dark");
+});
+
 test("the arrows through the list swap what it shows; the app's own files are left alone", options, async () => {
   await start("", ["design", "flows"]);
   await show("design/lqr.jl");
