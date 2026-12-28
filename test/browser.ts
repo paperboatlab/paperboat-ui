@@ -73,6 +73,8 @@ const KEYS: Record<string, [string, number]> = {
   F10: ["F10", 121],
   Home: ["Home", 36],
   Meta: ["MetaLeft", 91],
+  PageDown: ["PageDown", 34],
+  PageUp: ["PageUp", 33],
   Tab: ["Tab", 9],
 };
 

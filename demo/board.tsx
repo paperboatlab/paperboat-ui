@@ -1,5 +1,5 @@
 // The Board (@paperboatlab/ui/board, julix#224 stage 1; the round 5 mockup julix-figure-board-5c99). `npm run demo`,
-// then open demo/board.html (?theme=dark). Four Boards:
+// then open demo/board.html (?theme=dark). Five Boards:
 // - #instruments, as Simplicial shows its instruments: readouts, a lamp and a plot, a label with a live value, a
 //   section and a rule, Arrange; nothing removable, no drop target (both off unless an app turns them on);
 // - #figures, as Julix will show figures and variables: cards removable (× with the card's own keys on hover or focus
@@ -8,7 +8,8 @@
 //   playing the landing); two Boards as tabs that a drag passing over switches, the second with a card whose figure
 //   is gone (BoardGone); its keys at least 32 px across (`touch`, off with ?touch=0);
 // - #switch, the Board in place of a view and back (the Board key): a cross-fade, the leaving view to 98.5%;
-// - #empty, an empty Board.
+// - #empty, an empty Board;
+// - #dials, Simplicial's controls (Slider, Knob), worked while it runs.
 // boardBrowser.test.ts and scripts/board-example.ts open this page: window.board says what the Boards did and drives
 // them.
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -32,7 +33,13 @@ import {
 import { Key } from "../src/controls/Key.tsx";
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
-import { DisplayInstrument, GraphInstrument, LampInstrument } from "../src/plot/InstrumentFaces.tsx";
+import {
+  DisplayInstrument,
+  GraphInstrument,
+  KnobInstrument,
+  LampInstrument,
+  SliderInstrument,
+} from "../src/plot/InstrumentFaces.tsx";
 import { useTheme } from "../src/theme/theme.tsx";
 
 const q = new URLSearchParams(location.search);
@@ -368,6 +375,75 @@ function Empty() {
   );
 }
 
+// ---- Simplicial's controls: worked during a run ----
+
+const DIALS: Record<string, BoardCard> = {
+  target: { size: "normal", order: 0 },
+  trim: { size: "compact", order: 0 },
+};
+
+function Dials() {
+  const [layout, setLayout] = useState<BoardLayout | undefined>({
+    columns: 6,
+    instruments: [
+      { block: "target", at: [0, 0] },
+      { block: "trim", at: [2, 0] },
+    ],
+  });
+  const [arrange, setArrange] = useState(false);
+  const [running, setRunning] = useState(true);
+  const [target, setTarget] = useState(7);
+  const [trim, setTrim] = useState(0);
+  const faces: Record<string, React.ReactElement> = {
+    target: (
+      <SliderInstrument
+        name="target"
+        value={running ? target : 7}
+        from={0}
+        to={10}
+        initial={7}
+        unit="rad/s"
+        live={running}
+        onChange={setTarget}
+      />
+    ),
+    trim: (
+      <KnobInstrument
+        name="trim"
+        value={running ? trim : 0}
+        from={-2}
+        to={2}
+        initial={0}
+        unit="rad/s"
+        live={running}
+        onChange={setTrim}
+      />
+    ),
+  };
+  return (
+    <Panel
+      name="Board"
+      tools={
+        <>
+          <Key onClick={() => setRunning((r) => !r)}>{running ? "Stop" : "Run"}</Key>
+          <ArrangeKey on={arrange} onClick={() => setArrange((a) => !a)} />
+        </>
+      }
+    >
+      <Board
+        cards={DIALS}
+        layout={layout}
+        onLayout={setLayout}
+        face={(p) => faces[p.block]}
+        arrange={arrange}
+        tab=""
+        onTab={() => undefined}
+        empty="Add a control on the Flow."
+      />
+    </Panel>
+  );
+}
+
 type Hooks = {
   instruments: { layout: BoardLayout | undefined; setArrange: (on: boolean) => void };
   figures: {
@@ -410,6 +486,10 @@ function App() {
       <section id="empty">
         <h2>Empty</h2>
         <Empty />
+      </section>
+      <section id="dials">
+        <h2>Controls</h2>
+        <Dials />
       </section>
     </main>
   );

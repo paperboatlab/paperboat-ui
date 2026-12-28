@@ -110,3 +110,38 @@
   position: absolute; inset: 0; display: grid; place-items: center; font: var(--size-2xs) var(--font-mono);
   color: var(--text-on-screen-muted);
 }
+
+/* Slider and Knob. On the black screen the accent is the one made for it; idle, on the page, the page's. */
+.instrument.slider-instrument, .instrument.knob-instrument { --dial-accent: var(--accent-on-screen); }
+.instrument.slider-instrument.idle, .instrument.knob-instrument.idle { --dial-accent: var(--accent); }
+/* A size container, so a face knows how high its card is. */
+.dial-face { position: absolute; inset: 0; container-type: size; }
+.dial-control { position: absolute; inset: 0; border-radius: var(--radius-md); }
+.instrument:not(.idle) .dial-control { cursor: pointer; touch-action: none; user-select: none; }
+.dial-control:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+.instrument.idle .dial-control { opacity: 0.55; }
+/* A straight scale across the card, its labels under it. */
+.dial-track { position: absolute; left: 22px; right: 22px; top: calc(50% - 5px); height: 4px; border-radius: 2px; background: var(--screen-line); }
+.dial-bar { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--dial-accent); }
+.dial-label {
+  position: absolute; top: 25px; transform: translateX(-50%); white-space: nowrap; font: var(--size-2xs)/1 var(--font-mono);
+  color: var(--text-on-screen-muted); font-variant-numeric: tabular-nums;
+}
+.dial-tick { position: absolute; top: 16px; width: 1px; margin-left: -0.5px; height: 4px; background: var(--text-on-screen-muted); }
+.dial-tick.major { height: 7px; }
+.dial-thumb {
+  position: absolute; top: 50%; width: 12px; height: 22px; transform: translate(-50%, -50%); border-radius: 3px;
+  background: var(--text-on-screen);
+}
+.dial-thumb::after { content: ""; position: absolute; left: calc(50% - 0.75px); top: 6px; bottom: 6px; width: 1.5px; background: var(--surface-screen); }
+/* The knob is drawn to its card, its lines and letters growing with it. */
+.instrument.knob-instrument svg { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; max-width: 280px; max-height: 260px; overflow: visible; }
+.dial-face text { fill: var(--text-on-screen-muted); font-family: var(--font-mono); font-size: 10.5px; }
+.instrument.idle .dial-face text { fill: var(--text-muted); }
+.dial-rail, .dial-fill { fill: none; stroke: var(--screen-line); stroke-width: 4; stroke-linecap: round; }
+.dial-fill { stroke: var(--dial-accent); }
+.dial-cap { fill: color-mix(in srgb, var(--text-on-screen) 12%, var(--surface-screen)); stroke: var(--screen-line); stroke-width: 1; }
+.dial-pointer { stroke: var(--text-on-screen); stroke-width: 3; stroke-linecap: round; }
+@container (min-height: 141px) {
+  .instrument.knob-instrument .dial-face text { font-size: 7px; }
+}
