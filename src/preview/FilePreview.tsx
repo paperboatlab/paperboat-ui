@@ -6,11 +6,13 @@ import { DialogHead } from "../dialogs/Dialog.tsx";
 import { useGivesWay } from "../dialogs/giveWay.ts";
 import type { EditorSettings } from "../editor/Editor.tsx";
 import { FileIcon } from "../icons/FileIcon.tsx";
+import type { PbrClient } from "../pbr/client.ts";
 import { pageZoom } from "../theme/scale.ts";
-import type { AppEntry } from "../workspace/morph.ts";
+import { isPbr, type AppEntry } from "../workspace/morph.ts";
 import { FileBody, type ReadFile } from "./FileBody.tsx";
 import { kindWords, windowBox, type Box } from "./filePreviewModel.ts";
 import { OpenInKey } from "./OpenInKey.tsx";
+import { ResultsFile } from "./ResultsFile.tsx";
 
 /** A file in the window: `app`, the other app it belongs to; `words`, why that app can't open it yet. */
 export type Previewed = { path: string; app?: AppEntry; words?: string };
@@ -78,6 +80,8 @@ export function FilePreview({
   file,
   read,
   editor,
+  results,
+  apps = [],
   onOpenIn,
   onClose,
   boxRef,
@@ -85,6 +89,10 @@ export function FilePreview({
   file: Previewed;
   read: ReadFile;
   editor: EditorSettings;
+  /** How a `.pbr` is read: with it the window draws the file. */
+  results?: PbrClient;
+  /** The installed apps, for a results file's maker. */
+  apps?: readonly AppEntry[];
   onOpenIn: (app: AppEntry) => void;
   onClose: () => void;
   boxRef: RefObject<HTMLElement | null>;
@@ -119,14 +127,21 @@ export function FilePreview({
           {words}
         </p>
       )}
-      <FileBody
-        key={path}
-        path={path}
-        read={read}
-        editor={editor}
-        height={at.h - HEAD}
-        opensIn={words ? undefined : app?.label}
-      />
+      {results && isPbr(path) ? (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls: the keyboard reaches it
+        <div className="pb-preview-results" tabIndex={0}>
+          <ResultsFile key={path} path={path} client={results} apps={apps} />
+        </div>
+      ) : (
+        <FileBody
+          key={path}
+          path={path}
+          read={read}
+          editor={editor}
+          height={at.h - HEAD}
+          opensIn={words ? undefined : app?.label}
+        />
+      )}
     </section>
   );
 }

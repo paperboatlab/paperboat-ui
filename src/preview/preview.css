@@ -29,4 +29,20 @@
   .pb-preview > .dialog-head { flex-wrap: wrap; row-gap: 6px; padding-block: 6px; }
   .pb-preview > .dialog-head > .pb-open-in { order: 1; flex: 1 0 100%; justify-content: center; }
 }
+/* a results file (ResultsFile.tsx): what it says of itself, wrapping where there is no room, and its plot */
+.pb-results-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pb-results-facts { min-width: 0; color: var(--text-muted); font-size: var(--size-2xs); overflow-wrap: anywhere; }
+.pb-results-state { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--size-3xs); }
+.pb-results-state.fresh { color: var(--accent-text); }
+.pb-results-state.stale { color: var(--warning-text, var(--text-muted)); border-color: color-mix(in srgb, var(--warning, #c90) 50%, transparent); }
+.pb-results-state.never { border-style: dashed; }
+.pb-results-state.error { color: var(--danger-text); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.pb-results-state.busy { color: var(--accent-text); }
+.pb-results-figure { height: 340px; margin: 0 8px 8px; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
+.pb-results-nudge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 8px 8px; padding: 6px 6px 6px 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--radius-md); background: var(--surface-panel, var(--surface)); font-size: var(--size-2xs); }
+.pb-results-nudge > span { flex: 1; min-width: 0; }
+.pb-results-wait { margin: 0 12px 10px; color: var(--text-muted); font-size: var(--size-2xs); }
+.pb-preview-results { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 20px 28px; }
+.pb-preview-results > .pb-results-figure { flex: 1; min-height: 240px; margin: 0; }
+@container (max-width: 420px) { .pb-preview-results { padding: 12px; gap: 10px; } }
 .pb-preview-said { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
