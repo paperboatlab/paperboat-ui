@@ -1,6 +1,7 @@
-// A page over plain http at an address that isn't this computer's has no `crypto.randomUUID`, no clipboard and no
-// capture of its tab: it starts, copies the older way and says what it can't do.
+// A page over plain http at an address that isn't this computer's has no `crypto.randomUUID`, no `crypto.subtle`, no
+// clipboard and no capture of its tab: it starts, hashes, copies the older way and says what it can't do.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -77,6 +78,12 @@ test("over plain http a shared hub's page starts, copies, and says why there's n
   assert.ok(await page.until(`!!document.querySelector("pre")`), "the page is there");
   for (let i = 0; i < 50 && !asked.length; i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(new URLSearchParams(asked[0]).get("window")!, /^[0-9a-f-]{36}$/);
+  // the platform's SHA-256, without the platform: `crypto.subtle` isn't there
+  assert.equal(await page.ev("typeof crypto.subtle"), "undefined");
+  assert.equal(
+    await page.ev(`document.querySelector("output").textContent`),
+    createHash("sha256").update("models/pendulum.jl").digest("hex"),
+  );
 
   const commands = await page.ev<[boolean, string][]>(`JSON.parse(document.querySelector("pre").textContent)`);
   assert.equal(commands.length, 3);

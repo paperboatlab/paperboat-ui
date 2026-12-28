@@ -5,6 +5,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import { useScreenshot } from "../src/annotate/Screenshot.tsx";
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
+import { sha256Hex } from "../src/index.ts";
 import { useSharedHub } from "../src/workspace/SharedHub.tsx";
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
         Copy path
       </button>
       <pre>{JSON.stringify(shot.commands.map((c) => [c.enabled, c.why]))}</pre>
+      <output>{sha256Hex(new TextEncoder().encode("models/pendulum.jl"))}</output>
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </>
   );
