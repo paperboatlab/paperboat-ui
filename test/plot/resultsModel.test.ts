@@ -7,6 +7,7 @@ import {
   axesOf,
   bitIdentical,
   difference,
+  displayUnitsOf,
   drawnOf,
   fftData,
   firstSignals,
@@ -20,6 +21,7 @@ import {
   xyPairs,
 } from "../../src/plot/resultsplot/model.ts";
 import { loadTraces, valueAt } from "../../src/plot/resultsplot/traces.ts";
+import { LiveResults } from "../../src/results/resultsLive.ts";
 import { conversion, convert, displayChoices, shownUnit } from "../../src/plot/resultsplot/units.ts";
 import { motorStep } from "../fixtures/motorStep.ts";
 
@@ -218,4 +220,56 @@ test("x–y: each trace against its own file's first signal; fft: a spectrum of 
   assert.ok(s.f.length > 100);
   near(s.f[s.f.length - 1], 50, 0.05);
   assert.deepEqual(fftData(du, 2, 2.01), { f: [], db: [] });
+});
+
+test("an app's choice: a file's own name for a signal, the app's colour and dash, a file without it left out", async () => {
+  const [a, b] = [await motorStep(), await motorStep({ gain: 1.4, speedId: "rotor.w" })];
+  const idIn = (id: string, file: number) => (file === 1 && id === "motor.w" ? "rotor.w" : id);
+  const traces = [
+    ...(await loadTraces(a, 0, ["motor.w", "motor.i"])),
+    ...(await loadTraces(b, 1, ["rotor.w", "motor.i"])),
+  ];
+  const view = viewFrom({ signals: ["motor.w", "motor.i"] }, a);
+  const drawnKeys = (opts: Parameters<typeof drawnOf>[2]) =>
+    drawnOf(traces, view, opts).drawn.map((d) => [d.trace.key, d.slot, d.dash.join(" ")]);
+  assert.deepEqual(drawnKeys({ idIn }), [
+    ["0:motor.w", 0, ""],
+    ["1:rotor.w", 0, "6 4"],
+    ["0:motor.i", 1, ""],
+    ["1:motor.i", 1, "6 4"],
+  ]);
+  // without the file's own name the renamed signal is not in it
+  assert.deepEqual(
+    drawnKeys({}).map(([key]) => key),
+    ["0:motor.w", "0:motor.i", "1:motor.i"],
+  );
+  // the app's line by signal and file: a colour a run, dashed where it says so, whatever the file
+  const line = (_: string, file: number) => ({ colour: 4 + file, dashed: file === 0 });
+  assert.deepEqual(drawnKeys({ idIn, line }), [
+    ["0:motor.w", 4, "6 4"],
+    ["1:rotor.w", 5, ""],
+    ["0:motor.i", 4, "6 4"],
+    ["1:motor.i", 5, ""],
+  ]);
+  // a difference of a renamed signal is its signal's
+  const diff = difference(traces[0]!, traces[2]!);
+  const made = drawnOf(traces, view, { idIn, differences: [diff] }).drawn.filter((d) => d.diff);
+  assert.deepEqual(
+    made.map((d) => [d.trace.key, d.slot, d.unit]),
+    [["Δ1:rotor.w", 0, "Δ rad/s"]],
+  );
+  assert.deepEqual(displayUnitsOf(a, ["motor.w"]), {});
+});
+
+test("an app's choice: a signal shown in the unit its file asks for", async () => {
+  const run = new LiveResults({
+    results: {
+      table: [{ id: "main", kind: "variable" }],
+      signal: [{ id: "a.w", table: "main", unit: "rad/s", display_unit: "rpm" }],
+    },
+  });
+  assert.deepEqual(
+    displayUnitsOf(run, ["w"], () => "a.w"),
+    { w: "rpm" },
+  );
 });

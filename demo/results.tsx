@@ -3,7 +3,9 @@
 // the run with the same run from Julix (bit-identical); + compare adds a run with another gain. Under it, two plots
 // with linked x, and a thumbnail; then a live run (stage 7), followed as it runs, and replayed to a playhead after it
 // stopped, and the kit's Scope on the same run (its own props, a ScopeChannel per signal: the Scope is ResultsPlot in
-// live mode). Narrow the window to see the bar and legend wrap.
+// live mode). Last, plots whose app chooses what they show (`shown`), as Articula's figure does: its own signals and
+// mode, a colour a run, a run that calls a signal otherwise, and one CSV of them all. Narrow the window to see the bar
+// and legend wrap.
 // resultsBrowser.test.ts opens this page too: window.results says what the plots did, and window.results.live drives
 // the live run (stop its clock, advance it, finish it, cut it at a playhead); window.results.scope is the Scope's
 // settings as it last set them. ?still keeps the live run's clock off. The first plot's ⋯ › Export (stage 8) saves into
@@ -14,13 +16,17 @@ import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
+import { Segmented } from "../src/controls/controls.tsx";
+import { download } from "../src/controls/download.ts";
 import type { TomlTable } from "../src/pbr/manifest.ts";
 import { PlotLink } from "../src/plot/core/link.ts";
-import { ResultsPlot, type ResultsPlotFile } from "../src/plot/ResultsPlot.tsx";
+import { ResultsPlot, type ResultsPlotFile, type ResultsShown } from "../src/plot/ResultsPlot.tsx";
 import type { LiveTrigger } from "../src/plot/resultsplot/live.ts";
+import { shownCsv } from "../src/plot/resultsplot/shownCsv.ts";
 import { Scope, type ScopeChannel, type ScopeSettings } from "../src/plot/scope/index.ts";
 import type { LiveResults } from "../src/results/resultsLive.ts";
 import type { Results } from "../src/results/resultsRead.ts";
+import { seriesColor } from "../src/theme/drawTokens.ts";
 import { useTheme } from "../src/theme/theme.tsx";
 import { type MotorLive, motorLive } from "../test/fixtures/motorLive.ts";
 import { motorStep } from "../test/fixtures/motorStep.ts";
@@ -59,14 +65,24 @@ const CSS = `
 .demo .thumb { height: 170px; max-width: 420px; }
 .demo .scope-card { height: 300px; display: grid; margin-top: 12px; }
 .demo .live-keys { margin-top: 8px; font: var(--size-xs) var(--font-sans); display: flex; gap: 8px; align-items: center; }
+.demo .chooser { margin: 0 0 8px; font: var(--size-xs) var(--font-sans); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo .chooser i { display: inline-block; width: 16px; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
 `;
 
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
   const [runs, setRuns] = useState<ResultsPlotFile[] | null>(null);
+  /** Three runs for the app's own plots; the last calls the speed `rotor.w`, as after a part was renamed. */
+  const [kept, setKept] = useState<ResultsPlotFile[]>([]);
   const link = useMemo(() => new PlotLink(), []);
   useEffect(() => {
-    void Promise.all([motorStep(), motorStep({ title: "Motor step, from Julix" })]).then(([a, b]) => {
+    const later = [motorStep({ gain: 1.2 }), motorStep({ gain: 1.5, speedId: "rotor.w" })];
+    void Promise.all([motorStep(), motorStep({ title: "Motor step, from Julix" }), ...later]).then(([a, b, c, d]) => {
+      setKept([
+        { results: a, label: "run 1" },
+        { results: c, label: "run 2" },
+        { results: d, label: "run 3", names: { "motor.w": "rotor.w" } },
+      ]);
       setRuns([
         { results: a, label: "motor-step.pbr" },
         { results: b, label: "motor-step-julix.pbr" },
@@ -118,7 +134,73 @@ function Page() {
           <ResultsPlot results={[main]} small />
         </div>
       </section>
+      <ChosenSection runs={kept} />
     </div>
+  );
+}
+
+/** Plots whose app chooses what they show: its own signals and time or x–y; a colour a run, the third dashed, and a
+ * plot a signal with their time moving together (x–y: one, the first signal as x); one CSV of them all. */
+function ChosenSection({ runs }: { runs: ResultsPlotFile[] }) {
+  const [mode, setMode] = useState<"time" | "xy">("time");
+  const [signals, setSignals] = useState(["motor.w", "motor.i"]);
+  const link = useMemo(() => new PlotLink(), []);
+  const line = (_: string, file: number) => ({ colour: file, dashed: file === 2 });
+  const shown: ResultsShown[] =
+    mode === "xy" ? [{ mode, signals, line }] : signals.map((s) => ({ mode, signals: [s], line }));
+  const saveAll = async () => {
+    const csv = await shownCsv(shown.map((one) => ({ results: runs, shown: one })));
+    download("runs.csv", new Blob([csv], { type: "text/csv" }));
+  };
+  return (
+    <section id="chosen">
+      <h2>Results plot · what the app chooses</h2>
+      <div className="chooser">
+        <Segmented
+          label="Plot kind"
+          size="sm"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "time", label: "time" },
+            { value: "xy", label: "x–y" },
+          ]}
+        />
+        {["motor.w", "motor.i", "ctrl.u"].map((id) => (
+          <button
+            key={id}
+            type="button"
+            className="key sm quiet"
+            aria-pressed={signals.includes(id)}
+            onClick={() => setSignals((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))}
+          >
+            {id}
+          </button>
+        ))}
+        {runs.map((r, i) => (
+          <span key={r.label}>
+            <i style={{ borderColor: seriesColor(i), borderTopStyle: i === 2 ? "dashed" : "solid" }} />
+            {r.label}
+          </span>
+        ))}
+        <button type="button" className="key sm" onClick={() => void saveAll()}>
+          Save all (CSV)
+        </button>
+      </div>
+      <div className="row">
+        {shown.map((one) => (
+          <div className="card short" key={`${one.mode} ${one.signals.join()}`}>
+            <ResultsPlot
+              results={runs}
+              shown={one}
+              link={link}
+              onSaveView={(v) => w.results.saved.push(v)}
+              onNotice={(text) => w.results.notices.push(text)}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

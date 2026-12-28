@@ -1,5 +1,5 @@
 // ResultsPlot's bar (the mockup's): the mode (time, x–y, fft), the cursors, the zoom and pan tools and Home, then at
-// the right the signals (the picker), + compare and ⋯ (axes or lanes, the grid, the file's saved views, Save view,
+// the right the signals (the picker; neither it nor the mode where the app chooses them), + compare and ⋯ (axes or lanes, the grid, the file's saved views, Save view,
 // then Export › and Import ›, ResultsExport.tsx). Keys from shortcuts.toml's plot rows: C, Z, G, A or Home. A live run adds
 // its status, freeze (F) and the trigger (T) after Home, and its window (the last seconds, or the whole run) in ⋯.
 import { type ReactNode, useRef, useState } from "react";
@@ -31,9 +31,11 @@ export type LiveBar = {
 export type ResultsBarProps = {
   results: ResultsInput;
   view: PlotView;
-  onView: (v: PlotView) => void;
+  /** A choice in the Signals picker; without it, no picker (the app chooses what is shown). */
+  onView?: (v: PlotView) => void;
   mode: PlotMode;
-  onMode: (m: PlotMode) => void;
+  /** Without it, no mode switch (the app's mode). */
+  onMode?: (m: PlotMode) => void;
   cursors: boolean;
   onCursors: () => void;
   tool: "pan" | "zoom";
@@ -98,20 +100,24 @@ export function ResultsBar(p: ResultsBarProps) {
   if (p.exports?.length) more.push("-", ...p.exports);
   return (
     <div className="pb-results-bar" onPointerDown={(e) => e.stopPropagation()}>
-      <Segmented
-        label="Mode"
-        size="sm"
-        value={p.mode}
-        onChange={p.onMode}
-        options={[
-          { value: "time", label: "time" },
-          { value: "xy", label: "x–y", hint: "The first signal against the others" },
-          { value: "fft", label: "fft", hint: "Each signal's spectrum over the span shown" },
-        ]}
-      />
-      <span className="pb-results-sep" aria-hidden>
-        ·
-      </span>
+      {p.onMode && (
+        <>
+          <Segmented
+            label="Mode"
+            size="sm"
+            value={p.mode}
+            onChange={p.onMode}
+            options={[
+              { value: "time", label: "time" },
+              { value: "xy", label: "x–y", hint: "The first signal against the others" },
+              { value: "fft", label: "fft", hint: "Each signal's spectrum over the span shown" },
+            ]}
+          />
+          <span className="pb-results-sep" aria-hidden>
+            ·
+          </span>
+        </>
+      )}
       <Key
         size="sm"
         kind="quiet"
@@ -155,20 +161,22 @@ export function ResultsBar(p: ResultsBarProps) {
       {live && <LiveKeys live={live} time={time} />}
       <span className="pb-results-grow" />
       {p.edited}
-      <span ref={pickKey} className="pb-results-pick">
-        <Key
-          size="sm"
-          kind="quiet"
-          icon="chevron-down"
-          aria-haspopup="dialog"
-          aria-expanded={picking}
-          title="The signals shown"
-          onClick={() => setPicking((o) => !o)}
-        >
-          signals
-        </Key>
-      </span>
-      {picking && (
+      {p.onView && (
+        <span ref={pickKey} className="pb-results-pick">
+          <Key
+            size="sm"
+            kind="quiet"
+            icon="chevron-down"
+            aria-haspopup="dialog"
+            aria-expanded={picking}
+            title="The signals shown"
+            onClick={() => setPicking((o) => !o)}
+          >
+            signals
+          </Key>
+        </span>
+      )}
+      {picking && p.onView && (
         <Popover anchor={pickKey} label="Signals" align="end" onClose={() => setPicking(false)}>
           <ResultsPicker results={p.results} view={p.view} onView={p.onView} />
         </Popover>

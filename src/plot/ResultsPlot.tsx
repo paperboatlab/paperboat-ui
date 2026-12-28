@@ -7,7 +7,9 @@
 // Live (stage 7): given a live source (`LiveResults`), it follows the run as it grows: the last window (tracking), the
 // whole run (squishing), or a trigger's window; F freezes it, Home follows again; at a replay's playhead the window ends
 // there. The window's rules are in resultsplot/live.ts. As an instrument's screen (`screen`: the Scope), it is the plot
-// alone, in the screen's inks, its state the instrument's (resultsplot/screen.ts).
+// alone, in the screen's inks, its state the instrument's (resultsplot/screen.ts). Where the app chooses what is drawn
+// (`shown`), the plot keeps its tools and ⋯ and leaves every choice of signal, colour and file to the app; its CSV is
+// then every file's (resultsplot/shownCsv.ts).
 // Its parts are in resultsplot/: the traces (traces.ts), what it shows (model.ts, display units in units.ts), what it
 // draws on the canvas (draw.ts) and around it (ResultsBar.tsx, ResultsLegend.tsx, ResultsPicker.tsx). The interaction
 // is the kit's shared core (core/), with Plot2D's. ⋯ › Export and Import (stage 8) are ResultsExport.tsx: Results,
@@ -38,12 +40,14 @@ import {
   bitIdentical,
   type Drawn,
   difference,
+  displayUnitsOf,
   drawnOf,
   fftData,
   type PlotLayout,
   type PlotMode,
   type PlotView,
   type Range,
+  type TraceLine,
   scaleExtent,
   shownAt,
   viewFrom,
@@ -71,13 +75,30 @@ import { DEFAULT_WINDOW, type LiveSpan, type LiveTrigger, liveRange, liveStatus 
 import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
 import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
 import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
+import { shownCsv } from "./resultsplot/shownCsv.ts";
 import { convert } from "./resultsplot/units.ts";
 import { DifferenceSource } from "./resultsplot/difference.ts";
 import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
 import { localTick, tickLabels, tickSpace, tickText } from "./ticks.ts";
 
 /** A file the plot shows: read results (or a live run), with what its chip says. */
-export type ResultsPlotFile = { results: ResultsInput; label?: string };
+export type ResultsPlotFile = {
+  results: ResultsInput;
+  label?: string;
+  /** What this file calls a signal of the plot, where not by the plot's id (`{ "load.w": "rotor.w" }`): drawn in its
+   * place. A name the file lacks draws nothing of it. */
+  names?: Readonly<Record<string, string>>;
+};
+
+/** What is drawn, where the app chooses it. */
+export type ResultsShown = {
+  mode: PlotMode;
+  /** The signals drawn, by their ids; in x–y the first is x. */
+  signals: readonly string[];
+  /** A trace's colour and dash, by its signal (as in `signals`) and its file's place in `results`; without it, a colour
+   * a signal and a dash a file. */
+  line?: (signal: string, file: number) => TraceLine;
+};
 
 export type ResultsPlotProps = {
   /** The files: the first is the run shown; each other is compared with it (overlaid, dashed). */
@@ -109,6 +130,9 @@ export type ResultsPlotProps = {
   onTrigger?: (trigger: LiveTrigger | undefined) => void;
   /** An instrument's screen (the Scope): the plot alone, in the screen's inks, its state the instrument's. */
   screen?: ResultsScreen;
+  /** What is drawn, as the app chooses it and changes it: the plot then has no legend, file chips, Signals picker, mode
+   * switch or saved views, and its CSV is every file's. */
+  shown?: ResultsShown;
   /** ⋯ › Export and Import: the app writes each file at the path the user gave (`usePickSave`: the system's save
    * dialog, or the path typed). Without it, each is a browser download. */
   save?: ResultsSave;
@@ -150,6 +174,7 @@ export function ResultsPlot({
   trigger: triggerProp,
   onTrigger,
   screen,
+  shown,
   save,
   home: homeFolder,
   app,
@@ -166,6 +191,10 @@ export function ResultsPlot({
   );
   const files = given.map((f) => ({ ...f, results: followed(f.results) }));
   const main = files[0]?.results;
+  const chosen = screen ? undefined : shown;
+  /** What a file calls a signal of the plot. */
+  const idIn = (id: string, file: number) => files[file]?.names?.[id] ?? id;
+  const namesKey = JSON.stringify(files.map((f) => f.names ?? null));
   // Each file's traces, read on demand and kept while the file is the same.
   const sources = useRef(new Map<ResultsInput, TraceSource>());
   const sourceOf = (r: ResultsInput, i: number) => {
@@ -179,15 +208,23 @@ export function ResultsPlot({
   const [gridState, setGrid] = useState(true);
   const [toolState, setTool] = useState<"pan" | "zoom">("pan");
   const [cursorsState, setCursorsState] = useState<[number, number] | null>(viewState.cursors);
-  // On a screen, what it shows is the instrument's: its mode, every signal (each keeps its colour) but the hidden, lanes.
-  const screenKey = screen ? JSON.stringify([screen.mode, screen.hidden, main?.signals.map((s) => s.id)]) : "";
-  const view = useMemo<PlotView>(
-    () =>
-      screen && main
-        ? { ...viewState, mode: screen.mode, signals: main.signals.map((s) => s.id), hidden: [...screen.hidden] }
-        : viewState,
-    [viewState, screenKey], // eslint-disable-line react-hooks/exhaustive-deps -- by its key
-  );
+  // What is shown may be given: on a screen it is the instrument's (its mode, every signal, each keeping its colour, but
+  // the hidden), in `shown` the app's (each signal in the unit its file asks for, where the first view said no other).
+  const givenKey = screen
+    ? JSON.stringify([screen.mode, screen.hidden, main?.signals.map((s) => s.id)])
+    : chosen
+      ? JSON.stringify([chosen.mode, chosen.signals, namesKey])
+      : "";
+  const view = useMemo<PlotView>(() => {
+    if (screen && main)
+      return { ...viewState, mode: screen.mode, signals: main.signals.map((s) => s.id), hidden: [...screen.hidden] };
+    if (!chosen || !main) return viewState;
+    const units = displayUnitsOf(main, chosen.signals, (id) => idIn(id, 0));
+    const displayUnits = { ...units, ...viewState.displayUnits };
+    // the first view's ranges are its own mode's: a span in time is none in x–y
+    const ranges = chosen.mode === viewState.mode ? {} : { x: null, y: {} };
+    return { ...viewState, ...ranges, mode: chosen.mode, signals: [...chosen.signals], hidden: [], displayUnits };
+  }, [viewState, givenKey, main]); // eslint-disable-line react-hooks/exhaustive-deps -- by its key
   const layout: PlotLayout = screen ? "lanes" : layoutState;
   const grid = screen ? screen.grid : gridState;
   const tool = screen ? screen.tool : toolState;
@@ -234,9 +271,10 @@ export function ResultsPlot({
     const v = viewFrom(initial ?? main.views[0], main);
     setView(v);
     if (!screen) setCursors(v.cursors);
-    zoom.current = { x: v.x, y: {} };
-    setAtHome(!v.x);
-    setHeld(!!v.x);
+    const x = chosen && chosen.mode !== v.mode ? null : v.x;
+    zoom.current = { x, y: {} };
+    setAtHome(!x);
+    setHeld(!!x);
   }, [main, initial]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The traces of the shown signals in every file, and the first file's events.
@@ -254,18 +292,19 @@ export function ResultsPlot({
     isRemote(main) &&
     main.serves("difference") &&
     files.every((f) => isRemote(f.results) && f.results.where === main.where);
-  const whole = view.mode !== "time" || (diff && !oneService);
+  const diffShown = diff && !chosen; // Δ is the legend's
+  const whole = view.mode !== "time" || (diffShown && !oneService);
   useEffect(() => {
     let live = true;
     setLoading(true);
-    Promise.all(fileKey.map((r, i) => sourceOf(r, i).traces(view.signals, whole)))
+    Promise.all(fileKey.map((r, i) => sourceOf(r, i).traces([...new Set(view.signals.map((s) => idIn(s, i)))], whole)))
       .then((all) => live && (setTraces(all.flat()), setFailed(null)))
       .catch((e: Error) => live && setFailed(e.message))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [view.signals.join("\n"), whole, edition, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
+  }, [view.signals.join("\n"), namesKey, whole, edition, ...fileKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by identity
   useEffect(() => {
     let live = true;
     main
@@ -282,10 +321,13 @@ export function ResultsPlot({
   const pairs = useMemo(
     () =>
       traces.flatMap((b) => {
-        const a = b.file && traces.find((t) => t.file === 0 && t.column === b.column && t.signal.id === b.signal.id);
+        const id = b.file ? view.signals.find((s) => idIn(s, b.file) === b.signal.id) : undefined;
+        if (id === undefined) return [];
+        const element = (t: Trace) => t.column.slice(t.signal.id.length);
+        const a = traces.find((t) => t.file === 0 && t.signal.id === idIn(id, 0) && element(t) === element(b));
         return a ? [{ a, b }] : [];
       }),
-    [traces],
+    [traces, view.signals, namesKey], // eslint-disable-line react-hooks/exhaustive-deps -- the names by their key
   );
   const differing = useRef(new Map<ResultsInput, DifferenceSource>());
   const differenceOf = (file: number) => {
@@ -297,7 +339,7 @@ export function ResultsPlot({
   /** The service's differences, by the compared file's trace. */
   const [served, setServed] = useState<ReadonlyMap<Trace, Trace>>(new Map());
   useEffect(() => {
-    if (!diff || !oneService) return;
+    if (!diffShown || !oneService) return;
     let live = true;
     const long = pairs.filter(({ a, b }) => a.thinned || b.thinned);
     Promise.all(long.map(async ({ a, b }) => [b, await differenceOf(b.file).trace(a, b)] as const))
@@ -306,16 +348,18 @@ export function ResultsPlot({
     return () => {
       live = false;
     };
-  }, [diff, oneService, pairs]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the pairs' own
+  }, [diffShown, oneService, pairs]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the pairs' own
   const differences = useMemo(
     () =>
-      diff ? pairs.flatMap(({ a, b }) => (a.thinned || b.thinned ? (served.get(b) ?? []) : [difference(a, b)])) : [],
-    [diff, pairs, served],
+      diffShown
+        ? pairs.flatMap(({ a, b }) => (a.thinned || b.thinned ? (served.get(b) ?? []) : [difference(a, b)]))
+        : [],
+    [diffShown, pairs, served],
   );
   /** The sources of the differences drawn: looked at and read out as the files' are. */
   const differencesOf = () =>
-    diff ? files.flatMap((f) => differing.current.get(f.results) ?? []) : ([] as DifferenceSource[]);
-  const filesShown = files.map((_, i) => shownFiles[i] !== false);
+    diffShown ? files.flatMap((f) => differing.current.get(f.results) ?? []) : ([] as DifferenceSource[]);
+  const filesShown = files.map((_, i) => !!chosen || shownFiles[i] !== false);
   // What data edits of the shown files changed, shaded on the time axis (files the service holds).
   const [edited, setEdited] = useState<readonly (readonly [number, number])[]>([]);
   useEffect(() => {
@@ -336,15 +380,20 @@ export function ResultsPlot({
     isRemote(r) ? (
       <EditedChip results={r} app={app} appVersion={appVersion} onChange={readAgain} onNotice={onNotice} />
     ) : undefined;
-  const { drawn, axes } = useMemo(
-    () =>
-      drawnOf(
-        traces.filter((t) => filesShown[t.file]),
-        view,
-        { layout, differences: differences.filter((d) => filesShown[d.file]) },
-      ),
-    [traces, view, layout, differences, filesShown.join()], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // the app's lines by what they say, not by the function, which may be new at each render
+  const linesKey = chosen?.line
+    ? JSON.stringify(view.signals.map((id) => files.map((_, i) => chosen.line!(id, i))))
+    : "";
+  const { drawn, axes } = useMemo(() => {
+    let seen = traces.filter((t) => filesShown[t.file]);
+    // the app's x–y has the first signal as x: a file without it has no curve, rather than its next signal as x
+    if (chosen && view.mode === "xy") {
+      const x = new Set(seen.filter((t) => t.signal.id === idIn(view.signals[0], t.file)).map((t) => t.file));
+      seen = seen.filter((t) => x.has(t.file));
+    }
+    const shownDifferences = differences.filter((d) => filesShown[d.file]);
+    return drawnOf(seen, view, { layout, differences: shownDifferences, idIn, line: chosen?.line });
+  }, [traces, view, layout, differences, filesShown.join(), namesKey, linesKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const span = useMemo(() => timeSpan(traces), [traces, liveVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const mode = view.mode;
   const laned = mode === "time" && axes.some((a) => a.lane > 0);
@@ -591,6 +640,19 @@ export function ResultsPlot({
     }, 60);
     return () => clearTimeout(later);
   }, [readAt, traces, differences]); // eslint-disable-line react-hooks/exhaustive-deps -- the files are the traces' own
+
+  // The mode given from outside changed (the instrument's, or the app's): x–y and fft fit their own data, every mode
+  // its own y. Before the plot is made again, so that it is made over the new ranges.
+  const lastMode = useRef(mode);
+  useLayoutEffect(() => {
+    const was = lastMode.current;
+    lastMode.current = mode;
+    if ((!screen && !chosen) || was === mode) return;
+    // the app's fft is of the span its plot showed in time, as the plot's own switch does it
+    setFftSpan(chosen && mode === "fft" && was === "time" ? zoom.current.x : null);
+    zoom.current = { x: mode === "time" ? zoom.current.x : null, y: {} };
+    moved();
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- The plot: made again when what it draws changes shape; redrawn as the view moves ----
   const shape = JSON.stringify([
@@ -1023,6 +1085,12 @@ export function ResultsPlot({
     }
     return { ...view, x: mode === "time" ? zoom.current.x : null, y, cursors };
   };
+  /** A view in the first file's own ids, which is where Save view writes it. */
+  const inFirst = (v: PlotView): PlotView => {
+    const ids = (list: readonly string[]) => list.map((id) => idIn(id, 0)).filter(Boolean);
+    const displayUnits = Object.fromEntries(Object.entries(v.displayUnits).map(([id, u]) => [idIn(id, 0), u]));
+    return { ...v, signals: ids(v.signals), hidden: ids(v.hidden), displayUnits };
+  };
   const applyView = (entry: TomlTable) => {
     if (!main) return;
     const v = viewFrom(entry, main);
@@ -1065,6 +1133,7 @@ export function ResultsPlot({
     {
       results: main,
       drawn: () => drawn,
+      csv: chosen && ((range) => shownCsv([{ results: files, shown: chosen }], range)),
       visible,
       figure,
       size: () => {
@@ -1079,6 +1148,13 @@ export function ResultsPlot({
   const readouts = drawn
     .filter((d) => mode === "time" && (d.trace.file === 0 || d.diff || filesShown[d.trace.file]))
     .slice(0, 8);
+  /** What a readout calls a trace: its column and, of a compared file, the file's number; where the app chooses what is
+   * shown, so no chip says which file that is, the file's name. */
+  const named = (d: Drawn) => {
+    const label = chosen && files.length > 1 ? files[d.trace.file]?.label : undefined;
+    const which = label ?? (d.trace.file ? d.trace.file + 1 : undefined);
+    return which === undefined ? d.trace.column : `${d.trace.column} (${which})`;
+  };
   const status = liveRun
     ? liveStatus({
         running: liveRun.running,
@@ -1102,16 +1178,6 @@ export function ResultsPlot({
       exports: () => exports.items,
       copyPicture: exports.copyPicture,
     };
-  // The instrument's mode changed: x–y and fft fit their own data, every mode its own y.
-  const lastMode = useRef(mode);
-  useEffect(() => {
-    if (!screen || lastMode.current === mode) return;
-    lastMode.current = mode;
-    zoom.current = { x: mode === "time" ? zoom.current.x : null, y: {} };
-    setFftSpan(null);
-    moved();
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (screen)
     return (
       <div className={`pb-results pb-screen${className ? ` ${className}` : ""}`} data-status={status}>
@@ -1142,11 +1208,11 @@ export function ResultsPlot({
         <ResultsBar
           results={main}
           // with files compared, each has its chip beside its name instead
-          edited={files.length > 1 ? undefined : chipOf(main)}
+          edited={files.length > 1 && !chosen ? undefined : chipOf(main)}
           view={view}
-          onView={(v) => setView(v)}
+          onView={chosen ? undefined : (v) => setView(v)}
           mode={mode}
-          onMode={setMode}
+          onMode={chosen ? undefined : setMode}
           cursors={!!cursors}
           onCursors={toggleCursors}
           tool={tool}
@@ -1158,9 +1224,9 @@ export function ResultsPlot({
           onLayout={setLayout}
           grid={grid}
           onGrid={() => setGrid((g) => !g)}
-          views={main.views}
+          views={chosen ? [] : main.views}
           onApplyView={applyView}
-          onSaveView={onSaveView && (() => onSaveView(viewTable(current())))}
+          onSaveView={onSaveView && (() => onSaveView(viewTable(inFirst(current()))))}
           onCompare={onCompare}
           exports={exports.items}
           live={
@@ -1203,20 +1269,22 @@ export function ResultsPlot({
               (loading
                 ? "Reading…"
                 : !drawn.length
-                  ? "No signal shown: pick one in Signals"
-                  : (main?.signals.length ?? 0) > 1
+                  ? chosen
+                    ? "No signal shown"
+                    : "No signal shown: pick one in Signals"
+                  : !chosen && (main?.signals.length ?? 0) > 1
                     ? "x–y takes two signals: pick another in Signals"
                     : "x–y takes two signals")}
           </output>
         )}
         {cursors && mode === "time" && drawn.length > 0 && (
-          <CursorBox plot={plot.current} cursors={cursors} drawn={readouts} end={end} />
+          <CursorBox plot={plot.current} cursors={cursors} drawn={readouts} end={end} named={named} />
         )}
         {hover && !cursors && mode === "time" && drawn.length > 0 && (
-          <HoverBox plot={plot.current} hover={hover} drawn={readouts} end={end} />
+          <HoverBox plot={plot.current} hover={hover} drawn={readouts} end={end} named={named} />
         )}
       </div>
-      {!small && (
+      {!small && !chosen && (
         <ResultsLegend
           view={view}
           onView={setView}
@@ -1271,11 +1339,13 @@ function CursorBox({
   cursors,
   drawn,
   end,
+  named,
 }: {
   plot: uPlot | null;
   cursors: [number, number];
   drawn: readonly Drawn[];
   end?: number;
+  named: (d: Drawn) => string;
 }) {
   const left = plot ? plot.valToPos(Math.max(...cursors), "x") + plot.bbox.left / (devicePixelRatio || 1) + 10 : 10;
   const flip = plot ? left > plot.over.clientWidth - 150 : false;
@@ -1292,8 +1362,7 @@ function CursorBox({
           b = shownAt(d, cursors[1], end);
         return (
           <div key={d.trace.key}>
-            <span>Δ {d.trace.file ? `${d.trace.column} (${d.trace.file + 1})` : d.trace.column}</span>{" "}
-            {a === null || b === null ? "–" : `${signed(b - a)} ${d.unit}`}
+            <span>Δ {named(d)}</span> {a === null || b === null ? "–" : `${signed(b - a)} ${d.unit}`}
           </div>
         );
       })}
@@ -1307,11 +1376,13 @@ function HoverBox({
   hover,
   drawn,
   end,
+  named,
 }: {
   plot: uPlot | null;
   hover: Hover;
   drawn: readonly Drawn[];
   end?: number;
+  named: (d: Drawn) => string;
 }) {
   const left = hover.px + (plot ? plot.bbox.left / (devicePixelRatio || 1) : Y_AXIS);
   const flip = plot ? hover.px > plot.over.clientWidth - 190 : false;
@@ -1329,8 +1400,7 @@ function HoverBox({
         return (
           <div key={d.trace.key}>
             <i className="pb-results-swatch" style={{ borderColor: seriesColor(d.slot) }} />
-            <span>{d.trace.file ? `${d.trace.column} (${d.trace.file + 1})` : d.trace.column}</span>{" "}
-            {y === null ? "–" : `${readCoord(y, spanOf(plot, d.scale))} ${d.unit}`}
+            <span>{named(d)}</span> {y === null ? "–" : `${readCoord(y, spanOf(plot, d.scale))} ${d.unit}`}
           </div>
         );
       })}
