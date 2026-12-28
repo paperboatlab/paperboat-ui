@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { inviteWords } from "../src/hub/inviteWords.js";
+import { isLocalNetworkHost } from "../src/hub/localHost.js";
 import { JOIN_PATH, joinHeaders, renderJoinPage, sendJoinPage } from "../src/join-server.js";
 
 const page = renderJoinPage();
@@ -62,7 +63,44 @@ test("the page says the kit's words, written into it and into its script", () =>
   assert.equal(doc.querySelector('label[for="name"]')!.textContent, words.yourName);
   assert.equal(doc.getElementById("join")!.textContent, words.join);
   assert.equal(doc.getElementById("again")!.textContent, words.tryAgain);
-  assert.ok(script[0]!.textContent!.endsWith(`((${inviteWords})());`));
+  assert.equal(doc.getElementById("plain")!.textContent, words.unencrypted);
+  assert.ok(script[0]!.textContent!.endsWith(`((${inviteWords})(), ${isLocalNetworkHost});`));
+});
+
+test("the computer's own network: itself, a .local name and private addresses, and nothing further", () => {
+  for (const host of [
+    "localhost",
+    "127.0.0.1",
+    "[::1]",
+    "furuta-lab.local",
+    "Server.LOCAL.",
+    "10.0.0.7",
+    "172.16.0.1",
+    "172.31.255.254",
+    "192.168.1.5",
+    "169.254.10.20",
+    "[fd12:3456::1]",
+    "[fc00::2]",
+    "[fe80::1]",
+    "[febf::1]",
+  ])
+    assert.equal(isLocalNetworkHost(host), true, host);
+  for (const host of [
+    "furuta-lab.example.ts.net",
+    "local",
+    "local.example.org",
+    "172.15.0.1",
+    "172.32.0.1",
+    "192.169.0.1",
+    "11.0.0.1",
+    "100.64.0.1",
+    "8.8.8.8",
+    "10.0.0.1.example.org",
+    "[2001:db8::1]",
+    "[fd::1]",
+    "[fec0::1]",
+  ])
+    assert.equal(isLocalNetworkHost(host), false, host);
 });
 
 test("the headers keep the address and the answer to this page, and let nothing frame it", () => {

@@ -8,6 +8,8 @@ export function inviteWords() {
     join: "Join",
     tryAgain: "Try again",
     host: "You become the host of this hub.",
+    /** Above Join where the address is plain http: a hub for one network alone. */
+    unencrypted: "Not encrypted: others on this network can read what you send.",
     /** A link that lets nobody in: what it is, then what to do. `by`: who invited, where the server says. */
     over(state, by, forHost) {
       const who = by || "whoever sent it";
