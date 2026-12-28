@@ -2,6 +2,7 @@
 // from port centre to port centre round the other parts (routeWires). Both canvas apps drew the same adapter.
 
 import type { ReactFlowState } from "@xyflow/react";
+import type { NameRoom } from "./nameBeside.ts";
 import { portKey } from "./routeSearch.ts";
 import { routeWires, type Obstacle, type Point, type RouteInput, type Side, type WireRoute } from "./wireRouting.ts";
 
@@ -33,6 +34,8 @@ export type LookupRouteOptions = {
   unmeasured?: { width: number; height: number };
   /** A port is a source and a target square in one place (an acausal one): a wire's end may use either. */
   acausal?: boolean;
+  /** The blocks whose names stand beside a wire: where, and how much wider the block's measured box is for it. */
+  names?: ReadonlyMap<string, NameRoom>;
 };
 
 /**
@@ -58,18 +61,21 @@ const sideOf = (position: string | undefined, none: Side): Side =>
 export function routeFromNodeLookup(
   nodeLookup: NodeLookup,
   wires: readonly LookupWire[],
-  { unmeasured, acausal = false }: LookupRouteOptions = {},
+  { unmeasured, acausal = false, names }: LookupRouteOptions = {},
 ): Map<string, WireRoute> {
   // a hidden part, one in a closed group say, isn't drawn: no wire goes round it or leaves room for it
-  const obstacles: Obstacle[] = [...nodeLookup.values()]
-    .filter((n) => !n.hidden)
-    .map((n) => ({
-      id: n.id,
-      x: n.internals.positionAbsolute.x,
-      y: n.internals.positionAbsolute.y,
-      width: n.measured?.width ?? (unmeasured ? (n.width ?? unmeasured.width) : 0),
-      height: n.measured?.height ?? (unmeasured ? (n.height ?? unmeasured.height) : 0),
-    }));
+  const obstacles: Obstacle[] = [];
+  for (const n of nodeLookup.values()) {
+    if (n.hidden) continue;
+    const { x, y } = n.internals.positionAbsolute;
+    const name = names?.get(n.id);
+    const width = n.measured?.width ?? (unmeasured ? (n.width ?? unmeasured.width) : 0);
+    const height = n.measured?.height ?? (unmeasured ? (n.height ?? unmeasured.height) : 0);
+    // a name beside a wire is an obstacle of its own: what the box grew by for it is no part of the block
+    obstacles.push({ id: n.id, x, y, width: width - (name?.wider ?? 0), height });
+    if (name)
+      obstacles.push({ id: `${n.id} name`, x: x + name.x, y: y + name.y, width: name.width, height: name.height });
+  }
   const inputs: RouteInput[] = [];
   const beside = elementsApart(wires);
   for (const w of wires) {

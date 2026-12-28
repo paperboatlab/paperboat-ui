@@ -100,6 +100,12 @@
 .plate-cap > :first-child { flex: none; }
 .plate-val { min-width: 0; font-family: var(--font-mono); color: var(--text); border-bottom: 1px solid var(--line-strong); }
 .plate-val-text { display: block; overflow: hidden; text-overflow: ellipsis; }  /* a long value: a card's width at most, the name with it */
+/* A wire at the bottom: the name stands right of it (#288), and the block's box is wider to hold it. The empty part of
+   that box beside the plate takes no pointer, so that a wire there can still be taken hold of; what the block draws, and
+   what an app draws beside it in the node, take theirs as before. */
+.react-flow__node.selectable:has(> .compact-block.name-beside) { pointer-events: none !important; }  /* over React Flow's own */
+.react-flow__node.selectable > .compact-block.name-beside > * { pointer-events: auto; }
+:where(.react-flow__node:has(> .compact-block.name-beside) > :not(.compact-block)) { pointer-events: auto; }  /* weaker than any rule of an app's */
 /* a matrix caption is its shape ([4×4]); its values float under it on hover, or with the plate focused: up to 8×8 */
 .plate-val:has(.plate-peek) { position: relative; cursor: default; }
 .plate-peek {

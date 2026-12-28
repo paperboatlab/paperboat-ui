@@ -4,6 +4,7 @@
 
 import type { Connection, Edge, ReactFlowState } from "@xyflow/react";
 import type { Anchor } from "./wireSnap.tsx";
+import type { NameRoom } from "./nameBeside.ts";
 import { routeFromNodeLookup } from "./nodeLookupRoutes.ts";
 import type { Point, WireRoute } from "./wireRouting.ts";
 
@@ -48,6 +49,7 @@ export function routeCanvasWires(
   nodeLookup: ReactFlowState["nodeLookup"],
   wires: readonly ShownWire[],
   either = false,
+  names?: ReadonlyMap<string, NameRoom>,
 ) {
   return routeFromNodeLookup(
     nodeLookup,
@@ -63,7 +65,7 @@ export function routeCanvasWires(
       sourceName: w.sourceName,
       targetName: w.targetName,
     })),
-    { unmeasured: { width: 190, height: 130 }, acausal: either },
+    { unmeasured: { width: 190, height: 130 }, acausal: either, names },
   );
 }
 
@@ -126,9 +128,10 @@ export function routeCache(
       geometry: string,
       again: () => void = () => {},
       either = false,
+      names?: ReadonlyMap<string, NameRoom>,
     ) {
       const wiresNow = wiresKey(shown);
-      const asked = `${geometry}\n${wiresNow}`;
+      const asked = `${geometry}\n${wiresNow}\n${JSON.stringify([...(names ?? [])])}`;
       if (routes && asked === key) return routes;
       if (routes && [...nodeLookup.values()].some((n) => !n.hidden && !n.internals.handleBounds)) return routes;
       if (wiresNow !== wiresBefore || now() - last > STILL_MS) row = 0;
@@ -151,7 +154,7 @@ export function routeCache(
       key = asked;
       cache.passes++;
       const start = now();
-      routes = route(nodeLookup, shown, either);
+      routes = route(nodeLookup, shown, either, names);
       last = now();
       took = last - start;
       return routes;
