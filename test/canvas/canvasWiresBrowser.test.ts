@@ -386,3 +386,23 @@ for (const [mode, query] of [
     await drag(ground, free);
     assert.deepEqual(await wires(), before, "a drag that starts on it");
   });
+
+test(
+  "a stand-in's port and the wire to it are dashed, the other ports and the wire's casing are not",
+  options,
+  async () => {
+    await open("?standin", 7);
+    const drawn = (selector: string, property: string) =>
+      page.ev<string>(`getComputedStyle(document.querySelector('${selector}')).${property}`);
+    const handle = (id: string) => `.react-flow__handle[data-nodeid="knob"][data-handleid="${id}"]`;
+    assert.equal(await drawn(handle("sim"), "borderTopStyle"), "dashed");
+    assert.equal(await drawn(handle("y"), "borderTopStyle"), "solid");
+    const wire = '.react-flow__edge[data-id="model.y|knob.sim"]';
+    assert.equal(await drawn(`${wire} .react-flow__edge-path`, "strokeDasharray"), "4px, 3px");
+    assert.equal(await drawn(`${wire} .wire-casing`, "strokeDasharray"), "none");
+    assert.equal(
+      await drawn('.react-flow__edge[data-id="in.y|g1.u"] .react-flow__edge-path', "strokeDasharray"),
+      "none",
+    );
+  },
+);

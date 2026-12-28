@@ -23,6 +23,9 @@ export type PortDef = {
   broadcast?: boolean;
   /** Param id (a boolean, or a choice: off at its first option); the port exists while it is on. Absent: always. */
   if?: string;
+  /** It only takes or gives what stands in for something real (a model, in a simulation, for hardware): its handle is
+   *  dashed. An app draws a wire to it dashed too (the wire's look "wire-stand-in"). Absent: false. */
+  stand_in?: boolean;
 };
 
 /** A setting on a block, or a property of a station object. number and boolean reach the block as numbers (boolean: a checkbox, 1 or 0); text, key (a KeyboardEvent.code, picked by pressing it) and file (a path, relative to the descriptor) as text; enum (one of options, a dropdown) as its name (and to an expression, its index). */
