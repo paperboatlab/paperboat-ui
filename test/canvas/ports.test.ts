@@ -16,7 +16,7 @@ import {
   signalEnd,
   wireMismatch,
 } from "../../src/canvas/ports.ts";
-import type { BlockDef, IconDef } from "../../src/canvas/types.ts";
+import type { BlockDef, IconDef, ParamValue } from "../../src/canvas/types.ts";
 import { connectors, Ground, Inertia, Resistor } from "./fixtures/icons.ts";
 
 const end = (icon: IconDef, id: string) => iconEnd(icon.ports!.find((p) => p.id === id)!, connectors)!;
@@ -268,6 +268,33 @@ test("iconPortPoint: a port's centre on its plate, from the plate's outer corner
   assert.deepEqual(iconPortPoint(plate, "top", 25), { x: 17, y: 1 });
   assert.deepEqual(iconPortPoint(plate, "bottom", 100), { x: 65, y: 57 });
   assert.deepEqual(iconPortPoint({ w: 128, h: 56 }, "top", 0), { x: 1, y: 1 });
+});
+
+test("rows_from: the first output is a list where its matrix has several rows, one for each number", () => {
+  const def: BlockDef = {
+    type: "state_space",
+    label: "State space",
+    kind: "function",
+    inputs: [{ id: "u", type: "signal", broadcast: true }],
+    outputs: [
+      { id: "y", type: "signal", broadcast: true },
+      { id: "x", type: "numbers" },
+    ],
+    params: [{ id: "C", type: "matrix", default: "1" }],
+    rows_from: "C",
+  };
+  const y = (C?: ParamValue) => inForm(def, C === undefined ? {} : { C }).outputs[0];
+  const one = { id: "a", type: "signal" }; // a port that takes one number, Compare's
+  for (const C of [undefined, "1 0 2", "[[1, 0]]", "[]", "not a matrix", { var: "C" }]) {
+    assert.deepEqual(y(C), def.outputs[0], `${JSON.stringify(C)}: as declared`);
+    assert.equal(wireMismatch(y(C), one), null);
+  }
+  for (const C of ["1 0; 0 1", "[[1], [0]]", "1\n2"]) {
+    assert.deepEqual(y(C), { id: "y", type: "numbers" }, JSON.stringify(C));
+    assert.equal(wireMismatch(y(C), one), "joins a numbers port to a signal port");
+    assert.equal(wireMismatch(y(C), def.inputs[0]!), null, "an element-wise input still takes the list");
+  }
+  assert.deepEqual(inForm(def, { C: "1; 2" }).outputs[1], def.outputs[1], "only the first output");
 });
 
 test("a series' columns make the outputs: a number, a vector, or a port each", () => {

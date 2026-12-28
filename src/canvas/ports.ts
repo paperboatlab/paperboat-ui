@@ -9,6 +9,8 @@ import type {
   PortDef,
   PortSides,
 } from "./types.ts";
+import { matrixLiteral, parseMatrix } from "../values/matrix.ts";
+import { isRef } from "./bindings.ts";
 
 /**
  * Why a wire may not join output `from` to input `to` (#4), or null if it may. The same
@@ -254,6 +256,17 @@ function seriesPorts(outputs: PortDef[], text: ParamValue | undefined, unitText:
   return [united({ ...first, type: "vector", dimension: names.length, components }), ...rest];
 }
 
+/** `outputs` with the first one as a list where the matrix `value` has several rows, one for each of its numbers (a
+ *  block's `rows_from`). Mirrors the engine's rows_port. A param bound to a variable, or a text that isn't a matrix yet,
+ *  leaves it as declared: the run says what is wrong. */
+function rowsPorts(outputs: PortDef[], value: ParamValue | undefined): PortDef[] {
+  const [first, ...rest] = outputs;
+  const matrix = isRef(value) ? undefined : parseMatrix(matrixLiteral(value));
+  if (!first || !matrix || "error" in matrix || matrix.rows < 2) return outputs;
+  const { broadcast: _, ...list } = first;
+  return [{ ...list, type: "numbers" }, ...rest];
+}
+
 /** `names` as the ports of one side (units by position from `units`; "-" is none), and the first vector port of the other side with one component per name. */
 function namePorts(
   side: PortDef[],
@@ -313,7 +326,7 @@ export function shown(def: BlockDef, params: Record<string, ParamValue>): BlockD
   };
 }
 
-/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), or `inputs_from` with one input per free name in its expression; without the ports and the settings whose switch is off (`if`). */
+/** A block's definition as its params make it: a magic block in the form its `form` param picks, a block with `ports_from` (signs, template placeholders, multi-input count, or names), `outputs_from` (names), `series_from` (a series' columns), `rows_from` (a list for a matrix of several rows), or `inputs_from` with one input per free name in its expression; without the ports and the settings whose switch is off (`if`). */
 export function inForm(def: BlockDef, params: Record<string, ParamValue>): BlockDef {
   const picked = def.forms?.find((f) => f.name === params.form);
   const form = picked ?? def.forms?.[0]; // none picked: the first, whose ports are the block's
@@ -357,6 +370,7 @@ export function inForm(def: BlockDef, params: Record<string, ParamValue>): Block
     }
   }
   if (def.series_from) out = { ...out, outputs: seriesPorts(out.outputs, param(def.series_from), param("unit")) };
+  if (def.rows_from) out = { ...out, outputs: rowsPorts(out.outputs, param(def.rows_from)) };
   if (def.inputs_from) {
     const proto = def.inputs[0] ?? { id: "t", type: "signal" };
     out = { ...out, inputs: parseInputs(params[def.inputs_from]).map((id) => ({ ...proto, id })) };

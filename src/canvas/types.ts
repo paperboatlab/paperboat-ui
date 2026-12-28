@@ -265,6 +265,8 @@ export type BlockDef = {
   outputs_from?: string;
   /** The id of a text param naming the elements of a series the block plays: "" a number, "x v a" a vector, "a b; c d" a matrix by its rows. A form with no outputs has one output per element, named so; else the first output carries them. Their unit is the `unit` param. From series' columns. */
   series_from?: string;
+  /** The id of a matrix param with a row for each number of the first output: with one row the output is as declared, with several a list (type numbers), which an input for one number doesn't take. State space's C. */
+  rows_from?: string;
   /** It works element by element: its signal ports take vectors too (they are marked broadcast), scalars broadcast, and with any vector in, its outputs are vectors of that length, one instance per element. Absent: false. */
   elementwise?: boolean;
   /** false: its outputs this step don't depend on its inputs this step (an integrator, a delay), so a feedback loop may pass through it. Absent: true. */
