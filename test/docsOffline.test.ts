@@ -19,6 +19,7 @@ const PAGES = { "index.html": "Start", "guide.html": "Guide", "look.html": "Look
 const reader = (keeps: boolean) => `
 const pages = ${JSON.stringify(PAGES)};
 const never = "https://allowed.example/base"; // an address it holds and never loads
+// license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE (as DOMPurify's build says it)
 const make = (tag, props) => Object.assign(document.createElement(tag), props);
 document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 const written = document.querySelector("article.doc");
