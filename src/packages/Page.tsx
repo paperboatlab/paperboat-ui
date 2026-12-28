@@ -12,6 +12,7 @@ import {
   appOf,
   targetWords,
   licenceWords,
+  noncommercialName,
   packageGroups,
   packageSummary,
   rowEnd,
@@ -204,7 +205,12 @@ export function FromHubBadge({ hub }: { hub: FromHub }) {
 
 /** Free or paid, in words (designed now, shown from P10: a paid package's edition in the accent). */
 export function LicenceBadge({ pkg }: { pkg: Pick<PackageItem, "license" | "entitlement"> }) {
-  return <span className={`tag pp-licence${pkg.entitlement ? " paid" : ""}`}>{licenceWords(pkg)}</span>;
+  const whole = !pkg.entitlement && noncommercialName(pkg.license) !== undefined ? pkg.license : undefined; // the words say a part
+  return (
+    <span className={`tag pp-licence${pkg.entitlement ? " paid" : ""}`} title={whole}>
+      {licenceWords(pkg)}
+    </span>
+  );
 }
 
 /** One package's head: its big icon, name and version, `warning` beside them, and the keys at the end. What only
