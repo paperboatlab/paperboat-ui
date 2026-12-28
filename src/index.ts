@@ -217,6 +217,7 @@ export { DraftKeys } from "./controls/DraftKeys.tsx";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
 export { TextField } from "./controls/TextField.tsx";
 export { Banner } from "./feedback/Banner.tsx";
+export { NoConnection } from "./feedback/NoConnection.tsx";
 export { ExampleBanner } from "./offers/ExampleBanner.tsx";
 export { WebPageBar } from "./offers/WebPageBar.tsx";
 export { PAGE_ROUTE, isWebPage, openInBrowser, pageUrl, webPageItem } from "./offers/webPage.ts";

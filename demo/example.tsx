@@ -8,6 +8,7 @@ import "../src/tokens.css";
 import "../src/ui.css";
 import "../src/canvas/canvas.css";
 import { Banner } from "../src/feedback/Banner.tsx";
+import { NoConnection } from "../src/feedback/NoConnection.tsx";
 import { ExampleBanner } from "../src/offers/ExampleBanner.tsx";
 import { WebPageBar } from "../src/offers/WebPageBar.tsx";
 import { ExampleOffer } from "../src/offers/ExampleOffer.tsx";
@@ -141,9 +142,7 @@ function Example() {
         >
           Moved to the trash
         </Banner>
-        <Banner float keys={<Key size="sm">Try now</Key>}>
-          No connection · You can keep typing
-        </Banner>
+        <NoConnection up={false} onTry={() => {}} />
         <div>
           <Key size="sm" onClick={() => setOffer(true)}>
             Open LQR cart…
