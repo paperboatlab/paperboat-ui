@@ -111,6 +111,15 @@ the tree. In a Paperboat window `pick` is the system's save dialog (`shell().pic
 `TypedPath` in save mode, a whole path typed, starting at `name` with the home folder as `~` and giving it back with
 `~` expanded (`untilde`, the inverse of `tilde`). Cancelled, it is null.
 
+## An example of a package that isn't installed
+
+`ExampleOffer` is the dialog, and `useExampleOffer` what an app does around it: it offers the package when opening an
+example names one to install (a refusal or an answer, `installOffer`), reads what the package adds from the install's
+dry run, installs with one toast that says each line, opens the example afterwards, and offers the next package if it
+needs one. The app gives its examples, its `open`, `plan` and `install` calls, its `show`, the toasts' words and what
+to say when an example can't be opened. `copyExampleTo` is the example banner's Copy: into the folder the example was
+opened from, else one the system picks, else one the app asks for.
+
 ## Screenshot and annotate
 
 The kit holds the whole of Screenshot and annotate (View menu, Ctrl K): the capture dialog, the browser's capture, the annotate
