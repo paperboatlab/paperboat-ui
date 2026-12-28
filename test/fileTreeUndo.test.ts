@@ -24,7 +24,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/file-tree-und
 await build({
   stdin: {
     contents:
-      'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus } from "./src/files/index.ts"; export { moveTogether } from "./src/files/history.ts";',
+      'export { FileHistory, FileTree, editUndoLabels, trackUndoFocus, undoFocus, useFileHistory } from "./src/files/index.ts"; export { moveTogether } from "./src/files/history.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -36,7 +36,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { FileHistory, FileTree, editUndoLabels, moveTogether, trackUndoFocus, undoFocus } = await import(
+const { FileHistory, FileTree, editUndoLabels, moveTogether, trackUndoFocus, undoFocus, useFileHistory } = await import(
   pathToFileURL(out).href
 );
 const { act, createElement: h } = await import("react");
@@ -113,6 +113,37 @@ test("Edit › Undo's words follow the focus: the file step's name in Files, typ
   assert.deepEqual(editUndoLabels(steps), { files: false, undo: "Undo typing", redo: "Redo typing" });
   await act(async () => root.unmount());
   stop();
+});
+
+test("what useFileHistory draws follows the focus by itself: an app listens for nothing", async () => {
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const ops = { move: async () => {}, trash: async () => ({ id: "1", path: "" }), restore: async () => ({ path: "" }) };
+  let steps: InstanceType<typeof FileHistory>;
+  const EditMenu = () => {
+    steps = useFileHistory(ops);
+    return h("output", null, editUndoLabels(steps).undo);
+  };
+  await act(async () =>
+    root.render(
+      h(
+        "div",
+        null,
+        h(EditMenu),
+        h(FileTree, { entries: [{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }], actions: {} }),
+      ),
+    ),
+  );
+  await act(async () => steps.record({ kind: "move", items: [{ from: "src/fit.jl", to: "models/fit.jl" }] }));
+  const says = () => host.querySelector("output")!.textContent;
+  const focus = (el: Element) => act(async () => (el as HTMLElement).focus());
+  await focus(document.querySelector(".pb-editor textarea")!);
+  assert.equal(says(), "Undo typing");
+  await focus(host.querySelector("[role=treeitem]")!);
+  assert.equal(says(), "Undo move of fit.jl");
+  await focus(document.querySelector(".pb-editor textarea")!);
+  assert.equal(says(), "Undo typing");
+  await act(async () => root.unmount());
 });
 
 test("Delete on a row (paperboat-ui#232): once it is gone, the row in its place takes the focus, so Ctrl Z in the tree undoes at once", async () => {
