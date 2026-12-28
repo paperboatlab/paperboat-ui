@@ -214,6 +214,7 @@ export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
 export type { Menu as CommandMenu } from "./commands/commands.ts";
 export { download } from "./controls/download.ts";
 export { DraftKeys } from "./controls/DraftKeys.tsx";
+export { LiveStatus } from "./controls/LiveStatus.tsx";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
 export { TextField } from "./controls/TextField.tsx";
 export { Banner } from "./feedback/Banner.tsx";
