@@ -198,16 +198,23 @@ export function searchRegistry<T extends { name: string; description?: string; n
     .map((x) => x.p);
 }
 
-/** Whether a licence value has PolyForm's Noncommercial in it, which isn't free for paid work. */
-export function isNoncommercial(license: string | undefined): boolean {
-  return license?.includes("PolyForm-Noncommercial") ?? false;
+// The licences that are free only for noncommercial use: what a licence value has of each, and its short name.
+const NONCOMMERCIAL: [has: string, name: string][] = [
+  ["PolyForm-Noncommercial", "PolyForm Noncommercial"],
+  ["LicenseRef-Blocks-for-Arduino", "Blocks for Arduino License"],
+];
+
+/** The short name of the noncommercial licence a value has in it; undefined: it has none. */
+export function noncommercialName(license: string | undefined): string | undefined {
+  return NONCOMMERCIAL.find(([has]) => license?.includes(has))?.[1];
 }
 
-/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), a noncommercial licence's "Free for non-commercial use ·
- *  PolyForm Noncommercial" (the badge has the whole value on hover), or a paid package's "Pro" (LicenceBadge, from P10). */
+/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), a noncommercial licence's "Free for noncommercial use ·
+ *  <its short name>" (the badge has the whole value on hover), or a paid package's "Pro" (LicenceBadge, from P10). */
 export function licenceWords(p: Pick<PackageItem, "license" | "entitlement">): string {
   if (p.entitlement) return "Pro";
-  if (isNoncommercial(p.license)) return "Free for non-commercial use · PolyForm Noncommercial";
+  const noncommercial = noncommercialName(p.license);
+  if (noncommercial) return `Free for noncommercial use · ${noncommercial}`;
   const id = (p.license ?? "").replace(/-(only|or-later)$/, "");
   return id ? `Free · ${id}` : "Free";
 }

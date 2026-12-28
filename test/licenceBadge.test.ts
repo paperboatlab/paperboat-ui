@@ -30,7 +30,8 @@ const badge = (license: string) => renderToStaticMarkup(h(LicenceBadge, { pkg: {
 test("a noncommercial licence: the short words, the whole value on hover; another licence has no hover", () => {
   assert.match(
     badge("PolyForm-Noncommercial-1.0.0 AND GPL-3.0-only"),
-    /title="PolyForm-Noncommercial-1\.0\.0 AND GPL-3\.0-only">Free for non-commercial use · PolyForm Noncommercial</,
+    /title="PolyForm-Noncommercial-1\.0\.0 AND GPL-3\.0-only">Free for noncommercial use · PolyForm Noncommercial</,
   );
+  assert.match(badge("LicenseRef-Blocks-for-Arduino"), /title="LicenseRef-Blocks-for-Arduino">Free for noncommercial/);
   assert.ok(!badge("GPL-3.0-only").includes("title="));
 });

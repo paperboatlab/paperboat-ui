@@ -102,7 +102,7 @@ const INSTALLED: (PackageItem & {
   {
     name: "blocks-for-arduino",
     version: "0.1.0",
-    license: "PolyForm-Noncommercial-1.0.0 AND GPL-3.0-only",
+    license: "LicenseRef-Blocks-for-Arduino",
     addons: [{ kind: "toolkit", name: "blocks-for-arduino", version: "0.1.0", goesTo: simplicial }],
   },
   {
