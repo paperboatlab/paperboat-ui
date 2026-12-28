@@ -20,7 +20,7 @@ test("ResultsPlot: ⋯ › Export (CSV, MAT, PNG, SVG) and Copy picture, with no
     for (const theme of ["light", "dark"]) {
       const url = await c.bundle("demo/results.tsx", { body: "margin:0" });
       await c.navigate(`${url}?theme=${theme}&shell&still`);
-      assert.ok(await c.until("window.results?.ready && document.querySelectorAll('.pb-results canvas').length === 6"));
+      assert.ok(await c.until("window.results?.ready && document.querySelectorAll('.pb-results canvas').length === 8"));
       await sleep(300);
       const rect = (sel: string, text?: string) =>
         ev<Box | null>(`(() => {

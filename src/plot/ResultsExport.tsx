@@ -1,5 +1,6 @@
 // ResultsPlot's ⋯ › Export and ⋯ › Import (Results format, stage 8), the same in every app: Results (a `.pbr` of the
-// shown signals, the visible range or all), CSV (the visible range or all), MAT (v7), Picture PNG and SVG
+// shown signals, the visible range or all), CSV (the visible range or all; where the app chooses what is shown, every
+// file's, as `shownCsv` writes it), MAT (v7), Picture PNG and SVG
 // (`resultsSvg`'s drawing, `drawnFigure`; the PNG is that SVG on a canvas), Copy picture (Ctrl Shift C: the PNG on the
 // clipboard, for the screenshot and annotation tool or any app); Import › CSV and MAT (OpenModelica's and Dymola's
 // dsres). Each file is saved where `usePickSave` says and written by the app (`save`); without `save`, a browser
@@ -32,6 +33,9 @@ export type ExportSource = {
   results: ResultsInput | undefined;
   /** The traces drawn now (each compared file's too). */
   drawn: () => readonly Drawn[];
+  /** The CSV of what the app chose to show (`shown`): every file's traces (`shownCsv`). Without it, the CSV is the
+   * first file's. */
+  csv?: (range: Range | null) => Promise<string>;
   /** The time span shown (in time), or null when the plot shows another mode. */
   visible: () => Range | null;
   /** The picture: what is drawn now, as a figure. */
@@ -162,6 +166,16 @@ export function useResultsExport(
 
   const csv = (all: boolean) => {
     const range = all ? null : src.visible();
+    const title = all ? "Export CSV, all" : "Export CSV, the visible range";
+    const own = src.csv;
+    if (own) {
+      const data = async () => {
+        const text = await own(range);
+        if (!text) throw new Error("Nothing drawn"); // an x–y with no pair
+        return new Blob([text], { type: "text/csv" });
+      };
+      return saveAs(`${stem}.csv`, data, title);
+    }
     const signals: CsvSignal[] = shownOf(src.drawn()).map((d) => ({
       label: d.trace.label,
       unit: d.unit,
@@ -173,7 +187,7 @@ export function useResultsExport(
         exporter
           ? exporter.export("csv", { signals: shownIds((d) => d.trace.column), ...between(range) })
           : new Blob([signalsCsv(signals, range?.[0], range?.[1])], { type: "text/csv" }),
-      all ? "Export CSV, all" : "Export CSV, the visible range",
+      title,
     );
   };
   const pbr = (all: boolean) => {
@@ -244,11 +258,15 @@ export function useResultsExport(
   };
 
   const nothing = !r || !shownOf(src.drawn()).length;
+  const blank = !r || !src.drawn().length; // a picture, and `src.csv`, take every file's
+  const noCsv = src.csv ? blank : nothing;
   const live = !!r && isLive(r);
   // Without the service's export there is no `.pbr` of a part, and a file's thinned samples aren't every sample.
   const thinned = !exporter && src.drawn().some((d) => d.trace.thinned);
   const why = live ? "while it runs" : exporter ? undefined : held ? "needs Paperboat 0.15" : "needs Paperboat";
   const samplesWhy = thinned ? "needs Paperboat 0.15" : undefined;
+  const csvThinned = thinned && !src.csv; // which reads every sample itself
+  const csvWhy = src.csv ? undefined : samplesWhy;
   const timeMode = src.visible() !== null;
   const items: MenuEntry[] = [
     { group: "Export" },
@@ -270,21 +288,21 @@ export function useResultsExport(
     {
       id: "export-csv",
       label: "CSV, visible range",
-      disabled: nothing || thinned || !timeMode,
-      why: samplesWhy,
+      disabled: noCsv || csvThinned || !timeMode,
+      why: csvWhy,
       run: () => void csv(false),
     },
     {
       id: "export-csv-all",
       label: "CSV, all",
-      disabled: nothing || thinned,
-      why: samplesWhy,
+      disabled: noCsv || csvThinned,
+      why: csvWhy,
       run: () => void csv(true),
     },
     { id: "export-mat", label: "MAT…", disabled: nothing || thinned, why: samplesWhy, run: () => void mat() },
-    { id: "export-png", label: "Picture, PNG", disabled: nothing, run: () => void pngFile() },
-    { id: "export-svg", label: "Picture, SVG", disabled: nothing, run: () => void svgFile() },
-    { id: "copy-picture", label: "Copy picture", shortcut: "Ctrl Shift C", disabled: nothing, run: copyPicture },
+    { id: "export-png", label: "Picture, PNG", disabled: blank, run: () => void pngFile() },
+    { id: "export-svg", label: "Picture, SVG", disabled: blank, run: () => void svgFile() },
+    { id: "copy-picture", label: "Copy picture", shortcut: "Ctrl Shift C", disabled: blank, run: copyPicture },
   ];
   if (o.onImport)
     items.push(

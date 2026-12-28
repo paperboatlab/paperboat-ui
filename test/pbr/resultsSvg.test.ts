@@ -6,7 +6,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { figureSvg, padded, resultsFigure, resultsSvg, SVG_INKS } from "../../src/results/svg.ts";
+import { drawnOf, viewFrom } from "../../src/plot/resultsplot/model.ts";
+import { loadTraces } from "../../src/plot/resultsplot/traces.ts";
+import { drawnFigure, figureSvg, padded, resultsFigure, resultsSvg, SVG_INKS } from "../../src/results/svg.ts";
 import { LiveResults } from "../../src/results/resultsLive.ts";
 import { motorStep } from "../fixtures/motorStep.ts";
 
@@ -50,6 +52,21 @@ test("resultsSvg: a compared run dashed; x–y and fft", async () => {
   golden("motor-compare.svg", svg);
   golden("motor-xy.svg", await resultsSvg(a, { view: { mode: "xy", signals: ["motor.w", "motor.i"] } }));
   golden("motor-fft.svg", await resultsSvg(a, { view: { mode: "fft", signals: ["motor.i"] } }));
+});
+
+test("drawnFigure: two signals in one colour each have their name", async () => {
+  const run = await motorStep();
+  const view = viewFrom({ signals: ["motor.w", "motor.i"] }, run);
+  const traces = await loadTraces(run, 0, view.signals);
+  const { drawn, axes } = drawnOf(traces, view, { line: () => ({ colour: 2 }) });
+  const fig = drawnFigure(drawn, axes, { mode: "time", x: [0, 5] });
+  assert.deepEqual(
+    fig.legend.map((l) => [l.label, l.slot]),
+    [
+      ["Motor speed", 2],
+      ["Current", 2],
+    ],
+  );
 });
 
 test("resultsSvg: a run of one sample is a dot at the start of a second", async () => {

@@ -2,7 +2,8 @@
 // back by readResults: a DC motor's speed and current on the solver's variable steps (`main`), the controller's
 // command at 10 ms held as stairs (`ctrl`), its mode on a `changes` table, a load put on at 1 s (an event), and two
 // saved views. The demo, ResultsPlot's browser test and the UI example's Results plot section all draw it. `gain`
-// changes the run (a run compared with it); the same gain gives the same bytes (bit-identical).
+// changes the run (a run compared with it); the same gain gives the same bytes (bit-identical). `speedId` renames the
+// speed signal (a model whose part was given another name).
 import { memoryStore } from "../../src/pbr/write.ts";
 import { readResults, type Results } from "../../src/results/resultsRead.ts";
 import { ResultsWriter } from "../../src/results/resultsWrite.ts";
@@ -22,8 +23,9 @@ const command = (t: number, gain: number) =>
   (t < 0.3 ? 12 : t < 1 ? 7 : t < 1.4 ? 10.5 : 7.2) * (gain === 1 ? 1 : 0.95);
 
 /** The motor step run as a read results file. */
-export async function motorStep(opts: { gain?: number; title?: string } = {}): Promise<Results> {
+export async function motorStep(opts: { gain?: number; title?: string; speedId?: string } = {}): Promise<Results> {
   const gain = opts.gain ?? 1;
+  const speedId = opts.speedId ?? "motor.w";
   const w = new ResultsWriter({
     store: memoryStore(),
     manifest: {
@@ -40,7 +42,7 @@ export async function motorStep(opts: { gain?: number; title?: string } = {}): P
           { id: "modes", kind: "changes" },
         ],
         signal: [
-          { id: "motor.w", table: "main", name: "Motor speed", unit: "rad/s", path: "motor.inertia.w" },
+          { id: speedId, table: "main", name: "Motor speed", unit: "rad/s", path: "motor.inertia.w" },
           { id: "motor.i", table: "main", name: "Current", unit: "A", path: "motor.coil.i" },
           { id: "mass.s", table: "main", name: "Position", unit: "m", path: "load.mass.s" },
           { id: "ctrl.u", table: "ctrl", name: "Control", unit: "V", path: "ctrl.u", interpolation: "hold" },
@@ -55,21 +57,21 @@ export async function motorStep(opts: { gain?: number; title?: string } = {}): P
           },
         ],
         view: [
-          { name: "Motor step", mode: "time", signals: ["motor.w", "motor.i", "ctrl.u"] },
+          { name: "Motor step", mode: "time", signals: [speedId, "motor.i", "ctrl.u"] },
           {
             name: "Speed and command",
             mode: "time",
-            signals: ["motor.w", "ctrl.u"],
+            signals: [speedId, "ctrl.u"],
             x: [0.8, 1.6],
             cursors: [1.0, 1.2],
-            display_units: { "motor.w": "rpm" },
+            display_units: { [speedId]: "rpm" },
           },
         ],
       },
     },
   });
   // The solver's steps: small where the motor starts and where the load comes on, larger between.
-  const main = await w.table("main", ["t", "motor.w", "motor.i", "mass.s"]);
+  const main = await w.table("main", ["t", speedId, "motor.i", "mass.s"]);
   let s = 0;
   for (let t = 0, i = 0; t <= 5 + 1e-12; i++) {
     const at = Math.min(t, 5);

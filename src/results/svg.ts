@@ -338,9 +338,13 @@ export function drawnFigure(
   const px = o.px ?? 1400;
   const pairs = o.mode === "xy" ? xyPairs(drawn) : [];
   const listed = o.mode === "xy" ? pairs.map((p) => p.y) : drawn;
+  // a name a signal and file (a vector's elements one): two signals may share a colour
   const legend = listed
     .filter(
-      (d, i) => listed.findIndex((e) => e.slot === d.slot && e.trace.file === d.trace.file && e.diff === d.diff) === i,
+      (d, i) =>
+        listed.findIndex(
+          (e) => e.trace.signal.id === d.trace.signal.id && e.trace.file === d.trace.file && e.diff === d.diff,
+        ) === i,
     )
     .map((d) => ({
       label: `${d.diff ? "Δ " : ""}${d.trace.label}${d.trace.file && o.files?.[d.trace.file] ? `, ${o.files[d.trace.file]}` : ""}`,
