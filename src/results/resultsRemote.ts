@@ -58,6 +58,24 @@ function typed(v: PbrValue, type: SignalType | undefined): ResultsCell {
   return double(v);
 }
 
+/** What a manifest says of a results file, as a reader lists it. */
+function described(manifest: TomlTable) {
+  const version = parseVersion(manifest.kind_version);
+  const opens: "kind" | "container" =
+    manifest.kind === "results" && version?.[0] === parseVersion(RESULTS_VERSION)![0] ? "kind" : "container";
+  const unknown: string[] = [];
+  const section = isTable(manifest.results) ? manifest.results : {};
+  if (opens === "kind") unknownResultsKeys(section, unknown);
+  const d = opens === "kind" ? describeResults(section, unknown) : { tables: [], signals: [], views: [] };
+  return { ...d, manifest, opens, unknown };
+}
+
+/** Makes `list` hold `items`, in place: 100,000 and more overflow the stack as a call's spread. */
+function refill<T>(list: T[], items: readonly T[]) {
+  list.length = 0;
+  for (const x of items) list.push(x);
+}
+
 /** Opens a results file through the service: its manifest, state and tables are read, its rows only when asked for. */
 export async function openResults(path: string, options: { client?: PbrClient } = {}): Promise<RemoteResults> {
   const results = new RemoteResults(path, options.client ?? pbrClient());
@@ -130,7 +148,8 @@ export class RemoteResults {
 
   async refresh(): Promise<void> {
     const [{ manifest, etag }, state, serves] = await Promise.all([
-      this.#file.manifest(),
+      // the one already read is not read again: with 100,000 signals that takes long, and a run is asked after often
+      this.#file.manifest(this.#etag || undefined),
       this.#file.state(),
       // asked once; a service that doesn't say is taken to have none, and is asked again next time
       this.#serves ??
@@ -140,28 +159,24 @@ export class RemoteResults {
         ),
     ]);
     this.#serves = serves;
-    const m = manifest as unknown as TomlTable;
-    const version = parseVersion(m.kind_version);
-    const opens = m.kind === "results" && version?.[0] === parseVersion(RESULTS_VERSION)![0] ? "kind" : "container";
-    const unknown: string[] = [];
-    const section = isTable(m.results) ? m.results : {};
-    if (opens === "kind") unknownResultsKeys(section, unknown);
-    const d = opens === "kind" ? describeResults(section, unknown) : { tables: [], signals: [], views: [] };
+    const next = manifest && described(manifest as unknown as TomlTable);
+    const opens = next ? next.opens : this.#opens;
     const sizes = opens === "kind" ? (await this.#file.signals()).tables : [];
     this.#spans.clear();
     for (const s of sizes) {
-      const table = d.tables.find((t) => t.id === s.id);
+      const table = (next ? next.tables : this.tables).find((t) => t.id === s.id);
       if (table) table.rows = s.rows;
       if (s.first !== null && s.last !== null) this.#spans.set(s.id, [double(s.first), double(s.last)]);
     }
-    this.#manifest = m;
     this.#etag = etag;
-    this.#opens = opens;
     this.#state = state;
-    this.tables.splice(0, this.tables.length, ...d.tables);
-    this.signals.splice(0, this.signals.length, ...d.signals);
-    this.views.splice(0, this.views.length, ...d.views);
-    this.unknown.splice(0, this.unknown.length, ...unknown);
+    if (!next) return;
+    this.#manifest = next.manifest;
+    this.#opens = next.opens;
+    refill(this.tables, next.tables);
+    refill(this.signals, next.signals);
+    refill(this.views, next.views);
+    refill(this.unknown, next.unknown);
   }
 
   table(id: string): ResultsTable | undefined {

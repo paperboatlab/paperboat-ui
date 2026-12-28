@@ -3,6 +3,8 @@
 // dark, and no request past its own host or past its policy. KIT_SHOTS=<folder> keeps a picture of each state, light
 // and dark.
 import assert from "node:assert/strict";
+import net from "node:net";
+import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 import { HUB, type Link, type StandIn, standIn, TICKET } from "./hubStandIn.ts";
@@ -10,7 +12,7 @@ import { HUB, type Link, type StandIn, standIn, TICKET } from "./hubStandIn.ts";
 const CODE = "ABCD-EFGH-JKMN";
 let page: Chromium;
 let hub: StandIn;
-/** The same over plain http, which the app doesn't take. */
+/** The same over plain http, which the app takes on the computer's own network only. */
 let plain: StandIn;
 
 before(
@@ -21,7 +23,10 @@ before(
     page = await openChromium("join", {
       width: 900,
       height: 700,
-      args: ["--host-resolver-rules=MAP furuta-lab.example.ts.net 127.0.0.1", "--ignore-certificate-errors"],
+      args: [
+        "--host-resolver-rules=MAP furuta-lab.example.ts.net 127.0.0.1, MAP furuta-lab.local 127.0.0.1",
+        "--ignore-certificate-errors",
+      ],
     });
     await page.send("Page.enable");
     // before the page's own script, so a refusal of the policy is seen
@@ -321,20 +326,53 @@ test("nothing is asked of another host, and the policy refuses nothing of the pa
   assert.ok(await page.until(`(sessionStorage.getItem("csp") || "").includes("connect-src")`), "the listener hears");
 });
 
-test("over plain http there is no Open in Paperboat, on this computer either; dark follows the system", {
+test("over plain http: Open in Paperboat on the computer's own network only, the line wherever others can read", {
   skip: NO_CHROMIUM,
 }, async () => {
   plain.links.set(CODE, { for: "guest" });
-  // 127.0.0.1 and localhost count as secure to the browser, and the app still takes https only
-  for (const host of ["127.0.0.1", "localhost", "furuta-lab.example.ts.net"]) {
-    await page.navigate("about:blank");
-    await page.navigate(`http://${host}:${plain.port}/join#${CODE}`);
-    assert.ok(await page.until(visible("open")), host);
-    assert.equal(await page.ev(visible("app")), false, host);
+  // the stand-in listens on 127.0.0.1; this gives it [::1] too
+  const six = net.createServer((from) => from.pipe(net.connect(plain.port, "127.0.0.1")).pipe(from));
+  await new Promise<void>((done) => six.listen(0, "::1", done));
+  try {
+    for (const [at, app, line] of [
+      [`127.0.0.1:${plain.port}`, true, false],
+      [`localhost:${plain.port}`, true, false],
+      [`[::1]:${(six.address() as AddressInfo).port}`, true, false],
+      [`furuta-lab.local:${plain.port}`, true, true],
+      [`furuta-lab.example.ts.net:${plain.port}`, false, true],
+    ] as const) {
+      await page.navigate("about:blank");
+      await page.navigate(`http://${at}/join#${CODE}`);
+      assert.ok(await page.until(visible("open")), at);
+      assert.equal(await page.ev(visible("app")), app, at);
+      assert.equal(await page.ev(visible("plain")), line, at);
+    }
+  } finally {
+    six.close();
   }
+  // the line stands above Join, and the app's link is the same as over https
+  await page.navigate("about:blank");
+  await page.navigate(`http://furuta-lab.local:${plain.port}/join#${CODE}`);
+  assert.ok(await page.until(visible("open")));
+  assert.equal(await text("plain"), "Not encrypted: others on this network can read what you send.");
+  assert.ok(
+    await page.ev(
+      `document.getElementById("plain").getBoundingClientRect().bottom <= document.getElementById("join").getBoundingClientRect().top`,
+    ),
+  );
+  await shot("network");
+  await page.ev(`HTMLAnchorElement.prototype.click = function () { (window.opened ||= []).push(this.href) }`);
+  await page.ev(`document.getElementById("app").click()`);
+  assert.ok(await page.until("window.opened"));
+  assert.deepEqual(await page.ev("window.opened"), [`paperboat://join/furuta-lab.local:${plain.port}#${TICKET}`]);
+
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
   assert.equal(await page.ev("getComputedStyle(document.body).backgroundColor"), "rgb(21, 21, 21)");
   await page.send("Emulation.setEmulatedMedia", { features: [] });
+
+  // over https nothing says it
+  await open(CODE, { for: "guest" }, "open");
+  assert.equal(await page.ev(visible("plain")), false);
 });
 
 test("on a phone: no Open in Paperboat, no keyboard up unasked, and the card fits", { skip: NO_CHROMIUM }, async () => {

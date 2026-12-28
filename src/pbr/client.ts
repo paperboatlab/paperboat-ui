@@ -157,13 +157,22 @@ function routes(options: PbrClientOptions) {
   function open(path: string) {
     const one = <T>(route: string, query: Query = {}) => json<T>("GET", route, { query: { path, ...query } });
     type Range = { table?: string; columns?: readonly string[]; from?: number; to?: number };
+    function manifest(): Promise<{ manifest: FileManifest; etag: string }>;
+    function manifest(unless: string | undefined): Promise<{ manifest?: FileManifest; etag: string }>;
+    async function manifest(unless?: string) {
+      const res = await ask("GET", "manifest", { query: { path } });
+      const etag = unquoted(res.headers.get("ETag"));
+      if (unless && etag === unless) {
+        await res.body?.cancel();
+        return { etag };
+      }
+      return { manifest: (await res.json()) as FileManifest, etag };
+    }
     return {
       path,
-      /** The manifest as JSON, and its hash, which an edit takes. */
-      async manifest() {
-        const res = await ask("GET", "manifest", { query: { path } });
-        return { manifest: (await res.json()) as FileManifest, etag: unquoted(res.headers.get("ETag")) };
-      },
+      /** The manifest as JSON, and its hash, which an edit takes. `unless`: the hash of one already read, whose text
+       * is not read again; there is no `manifest` then. */
+      manifest,
       /** The manifest's exact text. */
       async toml() {
         const res = await ask("GET", "manifest", { query: { path, as: "toml" } });

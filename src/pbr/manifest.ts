@@ -65,7 +65,7 @@ export const CONTAINER_LAYOUT: ManifestLayout = {
 };
 
 /** The manifest's largest size (container.md 1.5). */
-export const MANIFEST_MAX = 1024 * 1024;
+export const MANIFEST_MAX = 16 * 1024 * 1024;
 
 /** A manifest's text as values: integers as `bigint`, doubles as `number`. Throws a `PbrError` for invalid TOML, and
  * for the forms only TOML 1.1 has. */

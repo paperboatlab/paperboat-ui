@@ -161,6 +161,22 @@ test("a results file no other app takes is drawn in the window, under what it sa
   await drawn();
 });
 
+test(
+  "a press on a results file in the list asks which app wrote it once, its manifest read once",
+  options,
+  async () => {
+    await start("", ["runs"]);
+    const asked = async () => (await log()).filter((l) => l.startsWith("origin "));
+    await show("runs/step.pbr");
+    // with the window open, the press also gives the row the focus, which asks too
+    await press('[data-path="runs/torn.pbr"]');
+    await page.until(`${q(".pb-preview h2")}?.textContent === "torn.pbr"`);
+    await press('[data-path="runs/step.pbr"]');
+    await page.until(`${q(".pb-preview h2")}?.textContent === "step.pbr"`);
+    assert.deepEqual(await asked(), ["origin runs/step.pbr", "origin runs/torn.pbr", "origin runs/step.pbr"]);
+  },
+);
+
 test("another app's results file is drawn with Open in that app", options, async () => {
   await start("?app=articula&theme=dark", ["runs"]);
   await show("runs/step.pbr");

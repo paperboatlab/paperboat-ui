@@ -154,7 +154,10 @@ function fitted(src: string, { parts, bounds }: MeshFile, up: UpAxis, aspect: nu
   const scale = 2 / (box.getSize(new THREE.Vector3()).length() || 2);
   const middle = box.getCenter(new THREE.Vector3());
   const half = box.getSize(new THREE.Vector3()).multiplyScalar(scale / 2);
-  const own = { min: half.clone().negate().toArray(), max: half.toArray() }; // the box in the scene, round its middle
+  // the eight corners of its box in the scene, round its middle
+  const own = [0, 1, 2, 3, 4, 5, 6, 7].map(
+    (i): Vec3 => [i & 1 ? half.x : -half.x, i & 2 ? half.y : -half.y, i & 4 ? half.z : -half.z],
+  );
   const camera = { ...fitCamera(own, { from: FROM, fov: FOV, aspect }), fov: FOV };
   const coloured = parts.some((p) => p.color || p.colors || p.texture);
   const mesh = {

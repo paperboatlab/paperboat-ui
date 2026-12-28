@@ -60,9 +60,9 @@ export type View =
             fov?: number;
           }
         | {
-            /** What to have in the picture: the camera is as near as has the whole box in the view, as the view is
-             *  shaped when it is built, and orbits the box's middle. */
-            box: { min: Vec3; max: Vec3 };
+            /** What to have in the picture: the camera is as near as has all these points in the view, as the view is
+             *  shaped when it is built, and orbits the middle of the box round them. */
+            points: readonly Vec3[];
             /** The side it is seen from. */
             from: Vec3;
             fov?: number;

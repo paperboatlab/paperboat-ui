@@ -7,6 +7,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { inviteWords } from "./hub/inviteWords.js";
+import { isLocalNetworkHost } from "./hub/localHost.js";
 import {
   findFile,
   inlineWordmark,
@@ -56,6 +57,7 @@ form{display:flex;flex-direction:column;margin:0}
 .by{display:flex;align-items:center;gap:7px;margin-bottom:18px;color:var(--text-muted);overflow-wrap:anywhere}
 .disc{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:50%;background:var(--person-1);color:var(--text-on-person);font:600 9px/1 ${UI};text-transform:uppercase}
 .says{margin-top:4px}.dim{color:var(--text-muted)}
+.plain{margin-top:8px;font-size:12.5px}
 h1[hidden]~#said,h1[hidden]~#open{margin-top:16px}
 label{margin-bottom:6px;font-size:12.5px;font-weight:500}
 input{width:100%;height:38px;margin-bottom:2px;padding:0 10px;border:0;border-radius:var(--radius-md);background:var(--surface-well);box-shadow:var(--well-shadow);color:inherit;font:500 12.5px "IBM Plex Mono",ui-monospace,monospace}
@@ -73,8 +75,9 @@ input[aria-invalid="true"]{outline:1.5px solid var(--danger)}
 @media (pointer:coarse){input{font-size:16px}.key{height:44px}}`;
 
 /** The page's script: it runs in the browser, from this function's own text, so it uses nothing outside itself. What
- *  it and the Launcher's window both say comes in as `words`, inviteWords() written into the script beside it. */
-function page(words) {
+ *  it and the Launcher's window both say comes in as `words`, inviteWords() written into the script beside it, and
+ *  `isLocal` is isLocalNetworkHost, written beside it too. */
+function page(words, isLocal) {
   const $ = (id) => document.getElementById(id);
   const form = $("open");
   const input = $("name");
@@ -167,9 +170,12 @@ function page(words) {
       $("by").textContent = d.by ? `${d.by} invites you` : "You are invited";
       $("disc").textContent = Array.from(d.by || "").find((c) => /[\p{L}\p{N}]/u.test(c)) || "?";
     }
-    // the app takes https addresses only (a browser calls 127.0.0.1 secure over plain http too), and a phone has no
-    // Paperboat
-    $("app").hidden = location.protocol !== "https:" || matchMedia("(hover: none) and (pointer: coarse)").matches;
+    // said once, above Join, and it asks for nothing; on this computer's own address nobody else can read it
+    const plain = location.protocol !== "https:";
+    $("plain").hidden = !plain || /^(localhost|\[::1\]|127(\.\d{1,3}){3})$/.test(location.hostname);
+    // the app takes an https address, and a plain one on the computer's own network only; a phone has no Paperboat
+    $("app").hidden =
+      (plain && !isLocal(location.hostname)) || matchMedia("(hover: none) and (pointer: coarse)").matches;
     $("app").disabled = false;
     // on a phone it would bring the keyboard up unasked
     if (!matchMedia("(pointer: coarse)").matches) input.focus();
@@ -272,7 +278,7 @@ function page(words) {
   look();
 }
 
-const SCRIPT = `(${page})((${inviteWords})());`;
+const SCRIPT = `(${page})((${inviteWords})(), ${isLocalNetworkHost});`;
 const hash = (text) => `'sha256-${crypto.createHash("sha256").update(text).digest("base64")}'`;
 
 // The page is the same for everyone and every code: made once for each folder of assets
@@ -300,6 +306,7 @@ function build(assetsDir) {
 <p class="by" id="host" hidden>${words.host}</p>
 <label for="name">${words.yourName}</label><input id="name" name="nickname" type="text" maxlength="30" autocomplete="off" autocapitalize="words" spellcheck="false">
 <p class="err" id="why" role="alert" hidden></p>
+<p class="plain dim" id="plain" hidden>${words.unencrypted}</p>
 <button class="key primary" id="join" type="submit" disabled>${words.join}</button>
 <button class="key" id="app" type="button" hidden>${inline}Open in Paperboat</button></form>
 <div id="said" role="status" hidden><p class="says" id="says"></p><p class="says dim" id="next"></p>
