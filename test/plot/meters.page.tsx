@@ -21,6 +21,7 @@ const cards: Record<string, { size: keyof typeof SIZES; card: ReactNode }> = {
   level: { size: "normal", card: <LevelInstrument {...voltage} latest={10.3} /> },
   over: { size: "normal", card: <LevelInstrument {...voltage} latest={-15.25} /> },
   under: { size: "compact", card: <LevelInstrument name="tank" from={0} to={100} latest={-5} unit="%" /> },
+  brim: { size: "compact", card: <LevelInstrument name="tank" from={0} to={100} latest={108} unit="%" /> },
   still: { size: "large", card: <GaugeInstrument {...speed} latest={3} idle /> },
   empty: { size: "normal", card: <LevelInstrument {...voltage} /> },
   huge: { size: "xlarge", card: <GaugeInstrument {...speed} latest={8.4} /> },

@@ -1,7 +1,7 @@
 // The numbers of the Board's controls and dials (dial.ts): what a control can send, how a value is written, the ticks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { barStart, dialScale, dialText, fraction, nudged, onGrid } from "../../src/plot/dial.ts";
+import { barStart, dialScale, dialText, endedScale, fraction, nudged, onGrid } from "../../src/plot/dial.ts";
 
 test("a control sends values on its step, inside its range", () => {
   const any = { from: 0, to: 10 };
@@ -52,4 +52,22 @@ test("a scale's ticks are round ones, labelled as they are", () => {
   assert.equal(minor.length, 11);
   assert.deepEqual([fraction(15, 0, 10), fraction(5, 5, 5)], [1, 0]);
   assert.deepEqual([barStart(-2, 2), barStart(2, -2), barStart(10, 20), barStart(-20, -10)], [0, 0, 10, -20]);
+});
+
+test("a straight scale names both its ends, and a round tick too close to one gives way", () => {
+  const labels = (from: number, to: number, count: number, width: number) =>
+    endedScale(from, to, count, width).major.map((m) => m.label);
+  assert.deepEqual(labels(-12, 12, 5, 308), ["−12", "0", "12"], "no −10 beside −12");
+  assert.deepEqual(labels(-12, 12, 9, 490), ["−12", "−10", "−5", "0", "5", "10", "12"], "where there is room");
+  assert.deepEqual(labels(0, 10, 5, 308), ["0", "5", "10"]);
+  assert.deepEqual(labels(0, 12, 3, 126), ["0", "12"]);
+  assert.deepEqual(labels(0.5, 9.75, 5, 308), ["0.5", "5", "9.75"]);
+  assert.deepEqual(
+    endedScale(12, -12, 5, 308).major.map((m) => [m.at, m.label]),
+    [
+      [0, "12"],
+      [0.5, "0"],
+      [1, "−12"],
+    ],
+  );
 });

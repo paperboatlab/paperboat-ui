@@ -5,7 +5,17 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Switch } from "../controls/controls.tsx";
 import { minus } from "../values/format.ts";
-import { barStart, dialScale, dialText, fraction, inRange, nudged, onGrid } from "./dial.ts";
+import {
+  barStart,
+  type DialScale,
+  dialScale,
+  dialText,
+  endedScale,
+  fraction,
+  inRange,
+  nudged,
+  onGrid,
+} from "./dial.ts";
 import { Instrument } from "./Instrument.tsx";
 import { type Grid, GRID_BY_SIZE, graphValue, isPicture, readout, smallGrid } from "./readout.ts";
 import type { ScopeChannel } from "./scope/types.ts";
@@ -505,12 +515,25 @@ function useControl({ name, value, from, to, step, initial, unit, live, onChange
   };
 }
 
+/** A straight scale's numbers; the two at its ends stay on the card. */
+function Labels({ major }: { major: DialScale["major"] }) {
+  return major.map(({ at, label }) => (
+    <span
+      key={at}
+      className={`dial-label${at === 0 ? " first" : at === 1 ? " last" : ""}`}
+      style={{ left: `${at * 100}%` }}
+    >
+      {label}
+    </span>
+  ));
+}
+
 /** A Slider: one number on a straight scale, set during a run by a drag, the keys or the wheel. */
 export function SliderInstrument(props: SliderInstrumentProps) {
   const { name, detail = "slider", value, from, to, unit, live } = props;
   const { attrs, grab, send, range } = useControl(props);
   const [track, width] = useWidth();
-  const scale = dialScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
+  const scale = endedScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
   const at = fraction(value, from, to),
     start = fraction(barStart(from, to), from, to);
   const follow = (e: PointerEvent) => {
@@ -533,11 +556,7 @@ export function SliderInstrument(props: SliderInstrumentProps) {
             {scale.minor.map((t) => (
               <i key={t} className="dial-tick" style={{ left: `${t * 100}%` }} />
             ))}
-            {scale.major.map((m) => (
-              <span key={m.at} className="dial-label" style={{ left: `${m.at * 100}%` }}>
-                {m.label}
-              </span>
-            ))}
+            <Labels major={scale.major} />
             {scale.major.map((m) => (
               <i key={m.at} className="dial-tick major" style={{ left: `${m.at * 100}%` }} />
             ))}
@@ -757,40 +776,37 @@ export type LevelInstrumentProps = {
 };
 
 /** A Level: a bar from zero (or from `from`, where the range doesn't go over zero) to the value. Outside its range it is
- *  full and in the danger colour; the number says the true value. */
+ *  in the danger colour: full to the side the value left by, or, where the bar starts at that end, empty in an outlined
+ *  track (a full bar would read as full). The number says the true value. */
 export function LevelInstrument({ name, detail = "level", latest, from, to, unit, idle }: LevelInstrumentProps) {
   const value = idle ? undefined : latest;
   const says = value === undefined ? "–" : withUnit(value, unit);
   const [track, width] = useWidth();
-  const scale = dialScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
+  const scale = endedScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
   const over = value !== undefined && value !== inRange(value, from, to) && !Number.isNaN(value);
   const zero = from * to < 0 ? fraction(0, from, to) : undefined;
-  let start = fraction(barStart(from, to), from, to);
+  const start = fraction(barStart(from, to), from, to);
   const at = value === undefined || Number.isNaN(value) ? undefined : fraction(value, from, to);
-  // past the end the bar starts at, full is the whole of it
-  if (over && at === start) start = 1 - start;
+  // out by the end the bar starts at: there is nothing to fill
+  const pastStart = over && at === start;
   return (
     <Instrument
       name={name}
       detail={detail}
       value={says}
       idle={idle}
-      className={`level-instrument${over ? " over" : ""}`}
+      className={`level-instrument${over ? " over" : ""}${pastStart ? " past-start" : ""}`}
     >
       <div className="dial-face" {...meter(name, from, to, value, says)}>
         <div ref={track} className="dial-track" aria-hidden="true">
-          {at !== undefined && (
+          {at !== undefined && !pastStart && (
             <i
               className="dial-bar"
               style={{ left: `${Math.min(at, start) * 100}%`, width: `${Math.abs(at - start) * 100}%` }}
             />
           )}
           {zero !== undefined && <i className="dial-zero" style={{ left: `${zero * 100}%` }} />}
-          {scale.major.map((m) => (
-            <span key={m.at} className="dial-label" style={{ left: `${m.at * 100}%` }}>
-              {m.label}
-            </span>
-          ))}
+          <Labels major={scale.major} />
         </div>
       </div>
     </Instrument>

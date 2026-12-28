@@ -31,7 +31,7 @@ test("a Slider and a Knob send what is asked of them, during a run only", {
     const url = await c.bundle("test/plot/controls.page.tsx", { head: `<meta charset="utf-8">` });
     const open = async (theme: string) => {
       await c.navigate(`${url}?theme=${theme}`);
-      assert.ok(await c.until(`document.querySelectorAll(".instrument").length === 8`), "eight cards");
+      assert.ok(await c.until(`document.querySelectorAll(".instrument").length === 9`), "nine cards");
       await c.ev(`document.fonts.ready.then(() => 0)`);
       await c.settle();
       c.save("CONTROL_SHOTS", `controls-${theme}`, await c.shot());
@@ -128,14 +128,21 @@ test("a Slider and a Knob send what is asked of them, during a run only", {
       ["7", "1 rad/s"],
     );
 
-    // the labels of a narrow card keep clear of each other, and of its sides
-    const labels = await c.ev<[number, number][]>(`[...document.querySelectorAll("#small .dial-label")]
-      .map((e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().right])`);
-    const screen = await rect(c, `document.querySelector("#small .screen")`);
-    assert.equal(labels.length, 3);
-    labels.forEach(([left, right], i) => {
-      assert.ok(left >= (i ? labels[i - 1][1] + 4 : screen.x) && right <= screen.x + screen.width, `label ${i}`);
-    });
+    // a narrow card names both ends, its labels clear of each other and of its sides, however long the numbers are
+    const labelled = async (id: string, expected: string[]) => {
+      const labels = await c.ev<[string, number, number][]>(`[...document.querySelectorAll("#${id} .dial-label")]
+        .map((e) => [e.textContent, e.getBoundingClientRect().left, e.getBoundingClientRect().right])`);
+      const screen = await rect(c, `document.querySelector("#${id} .screen")`);
+      assert.deepEqual(
+        labels.map(([text]) => text),
+        expected,
+      );
+      labels.forEach(([text, left, right], i) => {
+        assert.ok(left >= (i ? labels[i - 1][2] + 4 : screen.x) && right <= screen.x + screen.width, text);
+      });
+    };
+    await labelled("small", ["−1000", "0", "1000"]);
+    await labelled("long", ["−0.00001234", "0.00001234"]);
   } finally {
     await c.close();
   }
