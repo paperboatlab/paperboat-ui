@@ -356,3 +356,59 @@ test("a subsystem linked from a .pss is one block at its place, with its wires",
   assert.equal(l.wires.length, 3);
   assert.equal(flowPreviewSvg(LINKED).match(/class="fp-svg-wire/g)?.length, 3);
 });
+
+// two sources outside feeding three blocks each, and one output of the part going to two blocks outside
+const TIGHT: FlowFileGraph = {
+  nodes: [
+    { id: "u", type: "constant", pos: [0, 0] },
+    { id: "v", type: "constant", pos: [0, 200] },
+    { id: "a", type: "sum", pos: [200, 0] },
+    { id: "b", type: "sum", pos: [200, 80] },
+    { id: "c", type: "sum", pos: [200, 160] },
+    { id: "out", type: "gain", pos: [2400, 80] },
+    { id: "log", type: "scope", pos: [2600, 0] },
+    { id: "plot", type: "scope", pos: [2600, 160] },
+  ],
+  edges: [
+    ...["a", "b", "c"].flatMap((id) => [
+      { from: ["u", "y"] as [string, string], to: [id, "p"] as [string, string] },
+      { from: ["v", "y"] as [string, string], to: [id, "q"] as [string, string] },
+    ]),
+    { from: ["out", "y"], to: ["log", "u"] },
+    { from: ["out", "y"], to: ["plot", "u"] },
+  ],
+  groups: [{ id: "part", kind: "subsystem", label: "Part", nodes: ["a", "b", "c", "out"] }],
+};
+
+test("a part's names from outside: a shared one once, and none over another at any zoom", () => {
+  const l = previewLayout(TIGHT, TIGHT.groups![0]);
+  assert.equal(l.stubs.length, 8, "a wire each");
+  for (const [width, zoom] of [
+    [480, 1],
+    [640, 1],
+    [640, 2],
+    [960, 8],
+  ]) {
+    const d = previewDrawing(l, width, 360, zoom)!;
+    assert.deepEqual(d.stubs.map((s) => s.other).sort(), ["log.u", "plot.u", "u.y", "v.y"]);
+    // one column's names stand a name's height apart
+    for (const a of d.stubs)
+      for (const b of d.stubs)
+        if (a !== b && a.out === b.out) assert.ok(Math.abs(a.y - b.y) >= 11.9, `${a.other} and ${b.other} at ${width}`);
+    for (const s of d.stubs) assert.ok(s.y >= 6 && s.y <= d.h - 6, `${s.other} is on the sheet`);
+  }
+  // the name of three wires: each leaves its port, what they share is drawn once
+  const u = previewDrawing(l, 640, 360)!.stubs.find((s) => s.other === "u.y")!;
+  assert.equal(u.d.match(/M/g)?.length, 5, "three ways out of the ports, one up or down, one to the name");
+  assert.equal(u.d.match(/V/g)?.length, 1);
+});
+
+test("a name whose port has room stays at it, on a straight dashed way", () => {
+  const d = previewDrawing(previewLayout(g, g.groups![1]), 640, 360)!;
+  for (const s of d.stubs) assert.match(s.d, /^M[\d.]+ [\d.]+[hH][\d.]+$/, s.other);
+});
+
+test("as SVG, the names lie over the plates, as FlowPreview has them", () => {
+  const svg = flowPreviewSvg(TIGHT, { scope: TIGHT.groups![0] });
+  assert.ok(svg.indexOf(">u.y</text>") > svg.lastIndexOf('class="fp-svg-plate"'));
+});
