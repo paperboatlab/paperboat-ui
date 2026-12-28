@@ -116,10 +116,12 @@ export {
   NotchRider,
   NotchSep,
   NotchTime,
+  NotchWell,
   useTicker,
   type NotchProps,
   type NotchAvoid,
   type NotchHandle,
+  type NotchWellState,
 } from "./runtimes/Notch.tsx";
 export {
   NOTCH_SIZE,

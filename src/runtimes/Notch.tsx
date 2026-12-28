@@ -15,8 +15,9 @@
 //
 // The parts a run notch is made of (paperboat-ui#157): the key at rest as data (`NotchPeek`, which `peek` takes as it
 // takes a NotchKey), `NotchSep` between groups of keys, `NotchTime` (a mono readout, its unit muted), `NotchChip` (a
-// quiet mono text key: a solver, a runtime) and `useTicker` (a clock that ticks while a run goes). A run that is
-// somebody else's says whose on its progress line: the key's `owner`, and `NotchRider` round the open notch's line.
+// quiet mono text key: a solver, a runtime), `NotchWell` (the thing a run goes to, with its state and key) and
+// `useTicker` (a clock that ticks while a run goes). A run that is somebody else's says whose on its progress line: the
+// key's `owner`, and `NotchRider` round the open notch's line.
 import {
   useCallback,
   useEffect,
@@ -568,6 +569,71 @@ export function NotchTime({
 /** A quiet text key in mono in the open notch: what a run runs with (a solver, a runtime), opening where it is set. */
 export function NotchChip({ className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type={type} className={cls("notch-chip", className)} {...rest} />;
+}
+
+/** How the thing in a NotchWell stands: `ready` here and idle, `away` not there, `busy` something goes to it or runs on
+ *  it (its dot beats), `holds` it keeps what was left on it. */
+export type NotchWellState = "ready" | "away" | "busy" | "holds";
+
+/**
+ * A thing a run goes to (a board, a server), in one well of the open notch: its drawing and short name, how it stands
+ * with a dot, its key (`children`, a Key size="sm"), and a line at its foot that grows while something goes to it.
+ * `onOpen`: the name is a key, to where the thing is chosen. An app's `drops` may hide `.pb-notch-well-name`.
+ */
+export function NotchWell({
+  art,
+  name,
+  title,
+  onOpen,
+  state,
+  says,
+  progress,
+  className,
+  children,
+}: {
+  /** The thing's drawing, the app's own, 16 px tall. */
+  art?: ReactNode;
+  name: string;
+  /** What the name says on hover: the thing's whole name, where it is, what pressing does. */
+  title?: string;
+  onOpen?: () => void;
+  state: NotchWellState;
+  /** How it stands, in a few words or a NotchTime. */
+  says: ReactNode;
+  /** 0 to 1; absent: no line. */
+  progress?: number;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const thing = (
+    <>
+      {art}
+      <b className="pb-notch-well-name">{name}</b>
+    </>
+  );
+  return (
+    <span className={cls("pb-notch-well", `is-${state}`, className)}>
+      {onOpen ? (
+        <button type="button" className="pb-notch-well-thing" title={title} onClick={onOpen}>
+          {thing}
+        </button>
+      ) : (
+        <span className="pb-notch-well-thing" title={title}>
+          {thing}
+        </span>
+      )}
+      <span className="pb-notch-well-says">
+        <i className="pb-notch-well-dot" aria-hidden="true" />
+        {says}
+      </span>
+      {children}
+      {progress !== undefined && (
+        <span className="pb-notch-well-line" aria-hidden="true">
+          <i style={{ width: p(progress) }} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 /**

@@ -11,7 +11,17 @@ import { Key } from "../src/controls/Key.tsx";
 import { Icon } from "../src/icons/Icon.tsx";
 import { MenuKey, type MenuEntry } from "../src/menus/Menu.tsx";
 import { Search, type SearchItem } from "../src/commands/Search.tsx";
-import { Notch, NotchChip, NotchError, NotchRider, NotchSep, NotchTime, useTicker } from "../src/runtimes/Notch.tsx";
+import {
+  Notch,
+  NotchChip,
+  NotchError,
+  NotchRider,
+  NotchSep,
+  NotchTime,
+  NotchWell,
+  useTicker,
+  type NotchWellState,
+} from "../src/runtimes/Notch.tsx";
 import type { NotchPeek } from "../src/runtimes/notchModel.ts";
 import {
   FileRail,
@@ -41,7 +51,9 @@ import type { Command } from "../src/commands/commands.ts";
 /** The run notch's parts (paperboat-ui#157): the key at rest as data, a clock that ticks while it runs, a hairline, the
  *  time with its muted unit, a quiet mono text key, and what a narrow room drops (the chip, then the keys' words). With
  *  ?failed, a failure in its place (NotchError, paperboat-ui#225): it keeps 16 characters until the last drop, tight.
- *  With ?theirs, somebody else's run: their disc on the key at rest and riding the line (NotchRider). */
+ *  With ?theirs, somebody else's run: their disc on the key at rest and riding the line (NotchRider). With
+ *  ?well=ready|away|busy|holds, a run that goes to a board: its well in the time's place (NotchWell), its name
+ *  dropped after the keys' words. */
 function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; onRun: () => void }) {
   const now = useTicker(running);
   const [since, setSince] = useState(0);
@@ -53,22 +65,34 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
     ? { ring: t / 6, progress: t / 6, text: t.toFixed(1), unit: "s", owner }
     : { icon: "play", progress: 0, text: "Run", owner };
   return (
-    <Notch label="Run controls" openOn={runs} avoid={[".canvas-tools"]} peek={peek} drops={["chip", "words", "tight"]}>
+    <Notch
+      label="Run controls"
+      openOn={runs}
+      avoid={[".canvas-tools"]}
+      peek={peek}
+      drops={q.has("well") ? ["chip", "words", "names", "tight"] : ["chip", "words", "tight"]}
+    >
       <style>
         {'.notch-content[data-drop~="chip"] .demo-chip, .notch-content[data-drop~="words"] .demo-word { display: none; }' +
+          ' .notch-content[data-drop~="names"] .pb-notch-well-name { display: none; }' +
           " .demo-line { position: relative; display: block; width: 120px; height: 3px; background: var(--line); }" +
           " .demo-line > i { display: block; height: 100%; background: var(--accent); }"}
       </style>
       <Key kind="primary" icon={running ? "debug-stop" : "play"} aria-label={running ? "Stop" : "Run"} onClick={onRun}>
         <span className="demo-word">{running ? "Stop" : "Run"}</span>
       </Key>
-      <NotchSep />
-      {q.has("failed") ? (
-        <NotchError title="UndefVarError: `g` not defined in Main" onClick={() => {}}>
-          line 12: UndefVarError: `g` not defined in Main
-        </NotchError>
+      {q.has("well") ? (
+        <DemoWell state={q.get("well") as NotchWellState} />
+      ) : q.has("failed") ? (
+        <>
+          <NotchSep />
+          <NotchError title="UndefVarError: `g` not defined in Main" onClick={() => {}}>
+            line 12: UndefVarError: `g` not defined in Main
+          </NotchError>
+        </>
       ) : (
         <>
+          <NotchSep />
           <NotchTime value={t.toFixed(1)} unit="/ 6 s" />
           <NotchRider owner={owner} at={t / 6}>
             <span className="demo-line">
@@ -77,7 +101,7 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
           </NotchRider>
         </>
       )}
-      <NotchSep className="demo-chip" />
+      {!q.has("well") && <NotchSep className="demo-chip" />}
       <NotchChip className="demo-chip" title="Run settings: the solver and the clock step">
         RK45 · dt 0.01 s
       </NotchChip>
@@ -95,6 +119,38 @@ function RunNotch({ running, runs, onRun }: { running: boolean; runs: number; on
         gap={12}
       />
     </Notch>
+  );
+}
+
+/** What a board's well says in each state, and its key. */
+const WELL: Record<NotchWellState, [says: string, key: string]> = {
+  ready: ["Ready", "Upload"],
+  away: ["Not plugged in", "Upload"],
+  busy: ["Building", "Upload"],
+  holds: ["Uploaded 20:31", "End it"],
+};
+
+function DemoWell({ state }: { state: NotchWellState }) {
+  const [says, key] = WELL[state];
+  return (
+    <NotchWell
+      art={
+        <svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" aria-hidden="true">
+          <rect x="3.5" y="2.5" width="17" height="11" rx="1.5" />
+          <path d="M1.5 5H6v3.5H1.5zM10 3v2M13 3v2M16 3v2M10 10h7" />
+        </svg>
+      }
+      name="Uno R3"
+      title="Arduino Uno R3 on ttyACM0. Opens the target in Run settings"
+      onOpen={() => {}}
+      state={state}
+      says={says}
+      progress={state === "busy" ? 0.58 : undefined}
+    >
+      <Key size="sm" disabled={state === "away" || state === "busy"}>
+        {key}
+      </Key>
+    </NotchWell>
   );
 }
 
