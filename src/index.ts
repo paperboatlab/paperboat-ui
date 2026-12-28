@@ -4,7 +4,10 @@
 export { AppMark, setMarkBase } from "./icons/AppMark.tsx";
 export { PaperboatLogo } from "./icons/PaperboatLogo.tsx";
 export { APPS, FRAMES, FOLD_MS, frameAt, restMs, splashFrame, type App } from "./icons/fold.ts";
-export { copyText, newId, sha256Hex } from "./plainHttp.ts";
+export { copyText, newId } from "./plainHttp.ts";
+/** The lower-case hex SHA-256 of these bytes, worked out in the page: what `crypto.subtle.digest` would give, which a
+ *  page over plain http has not. */
+export { sha256Hex } from "./pbr/sha256.ts";
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./feedback/Console.tsx";
 export { Dialog } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";

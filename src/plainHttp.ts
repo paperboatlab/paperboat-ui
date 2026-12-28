@@ -2,9 +2,6 @@
 // would be served: `crypto.randomUUID`, `crypto.subtle`, the clipboard and the capture of the tab are there over https
 // and on localhost only. Here is what a page does without them.
 
-/** The lower-case hex SHA-256 of these bytes, worked out in the page: what `crypto.subtle.digest` would give. */
-export { sha256Hex } from "./pbr/sha256.ts";
-
 /** A random id in the form of `crypto.randomUUID`, made with `getRandomValues`, which every page has. */
 export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
