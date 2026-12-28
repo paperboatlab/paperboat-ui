@@ -171,15 +171,19 @@ export function httpSettingsIO({
 const isTable = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const revOf = (v: Record<string, unknown>) => Number(v.rev) || 0;
 
-/** The settings of a shared hub's guest: what they pick (the theme, the sizes, the editor) stays in their own browser
- *  under `key`, and the host's settings.json is neither read nor written. A write answers all that is kept, never its
+/** Where a browser keeps what its person picks on a shared hub's pages. The hub's page and its apps have one address,
+ *  so one place: a theme picked in one of them holds in all. */
+const KEPT = "paperboat.settings";
+
+/** The settings of a shared hub's pages: what a person picks (the theme, the sizes, the editor) stays in their own
+ *  browser, and the host's settings.json is neither read nor written. A write answers all that is kept, never its
  *  patch alone: a key the answer lacks would go back to its default (paperboat-ui#664). Make one for the page's life. */
-export function browserSettingsIO(key: string): SettingsIO {
+export function browserSettingsIO(): SettingsIO {
   // in memory too: with storage blocked or full, the picks last as long as the page
   let kept: Record<string, unknown> = {};
   /** The newest copy: another tab of this browser may have written since. */
   const newest = () => {
-    const stored = readStored(key, isTable);
+    const stored = readStored(KEPT, isTable);
     if (stored && revOf(stored) >= revOf(kept)) kept = stored;
     return kept;
   };
@@ -189,12 +193,12 @@ export function browserSettingsIO(key: string): SettingsIO {
     put: async ({ $fill, ...patch }) => {
       const was = newest();
       kept = { ...was, ...patch, ...($fill ? was : {}), rev: revOf(was) + 1 };
-      writeStored(key, kept);
+      writeStored(KEPT, kept);
       return kept;
     },
     watch: (on) => {
       const heard = (e: StorageEvent) => {
-        if (e.key === key) on(newest());
+        if (e.key === KEPT) on(newest());
       };
       window.addEventListener("storage", heard);
       return () => window.removeEventListener("storage", heard);
