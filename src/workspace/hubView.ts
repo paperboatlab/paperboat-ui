@@ -14,6 +14,9 @@ type Person = {
   since?: number;
 };
 export type HubView = { id: string; name: string; apps: AppEntry[]; scripts: string[]; people: Person[] };
+/** The hub's address, "/h/<id>/", where the page at this path is one that a shared hub serves to a browser. */
+export const sharedHubBase = (pathname: string) => pathname.match(/^[/]h[/][a-zA-Z0-9_-]+[/]/u)?.[0];
+
 export function hubView(view: HubView, self: string, base: string) {
   const people = view.people.map(({ document, ...p }) => ({ ...p, path: document }));
   const entries = peopleRows(people);
