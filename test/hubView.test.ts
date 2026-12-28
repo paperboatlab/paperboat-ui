@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hubView, type HubView } from "../src/workspace/hubView.ts";
+import { hubView, sharedHubBase, type HubView } from "../src/workspace/hubView.ts";
 
 const hub: HubView = {
   id: "alpha",
@@ -40,4 +40,11 @@ test("switch within the same hub and only route granted Julia scripts", () => {
   const m = hubView(hub, "malachite", "/h/alpha/");
   assert.equal(m.destination("other.jl"), undefined);
   assert.equal(m.destination("src/one.jl"), "/h/alpha/julix/?open=src%2Fone.jl");
+});
+
+test("the hub's address is the start of any path a shared hub serves", () => {
+  assert.equal(sharedHubBase("/h/a1/"), "/h/a1/");
+  assert.equal(sharedHubBase("/h/a1/malachite/notes"), "/h/a1/");
+  for (const other of ["/", "blank", "/h/", "/h/a1", "/home/me/h/a1/", "//elsewhere.example/h/a1/"])
+    assert.equal(sharedHubBase(other), undefined, other);
 });

@@ -140,6 +140,30 @@ test("a well without onFiles is one control: a folder's opens its menu, a hub's 
   await hub.done();
 });
 
+test("on a page a shared hub serves, the hub window has a key to the hub's own page", async () => {
+  const open = async (url: string, props: Record<string, unknown> = {}) => {
+    dom.reconfigure({ url });
+    const m = await mount({ onSignOut: () => {}, onClose: undefined, ...props });
+    await m.press(m.$(".ws-well"));
+    const key = [...hubWindow()!.querySelectorAll("button")].find((b) => b.textContent === "Open hub page");
+    return { m, key };
+  };
+  const left: (() => void)[] = [];
+  const served = await open("https://hub.example/h/a1/malachite/", {
+    onLeave: (go: () => void) => void left.push(go),
+  });
+  assert.ok(served.key, "the key is there");
+  await served.m.press(served.key);
+  assert.equal(left.length, 1, "what is unsaved is asked about first");
+  assert.equal(hubWindow(), null, "the window closes for it");
+  await served.m.done();
+
+  const own = await open("http://127.0.0.1:4100/");
+  assert.equal(own.key, undefined, "a page of no shared hub has none");
+  await own.m.done();
+  dom.reconfigure({ url: "about:blank" });
+});
+
 test("with onFiles, a hub's glyph opens the hub window and its name shows and hides the files", async () => {
   let files = 0;
   const m = await mount({ onFiles: () => void files++ });
