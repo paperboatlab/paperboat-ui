@@ -54,7 +54,7 @@ export class Results {
       if (p.listed && !(RESULTS_ROLES as readonly string[]).includes(p.role ?? "")) this.unknown.push(`part ${p.path}`);
     const d = describeResults(results, this.unknown);
     this.tables.push(...d.tables);
-    this.signals.push(...d.signals);
+    for (const s of d.signals) this.signals.push(s); // 100,000 and more overflow the stack as a call's spread
     this.views.push(...d.views);
   }
 
@@ -184,9 +184,12 @@ export class Results {
 /** Where each decoded column is in the header; a column the manifest names but the header lacks is refused. */
 function headerIndex(t: ResultsTable, head: CsvCell[], cols: { id: string }[]): number[] {
   if (head[0] !== "t") throw new PbrError("csv", `${t.part}: its first column is not t`);
+  // by name: a search of the header for each of 100,000 columns takes half a minute
+  const at = new Map<CsvCell, number>();
+  head.forEach((h, i) => at.has(h) || at.set(h, i));
   return cols.map((c) => {
-    const i = head.indexOf(c.id);
-    if (i < 0) throw new PbrError("csv", `${t.part} has no column ${c.id}`);
+    const i = at.get(c.id);
+    if (i === undefined) throw new PbrError("csv", `${t.part} has no column ${c.id}`);
     return i;
   });
 }

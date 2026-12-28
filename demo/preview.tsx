@@ -163,7 +163,7 @@ function App() {
       return true;
     },
     read,
-    originOf: async () => "simplicial",
+    originOf: async (path) => (log.push(`origin ${path}`), "simplicial"),
     results,
   });
   return (
