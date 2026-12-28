@@ -15,6 +15,7 @@ import { hubStatus, hubWhere, isOpening, type Hub, type Opening } from "../hub/h
 import { HubWindow, type HubData } from "../hub/HubWindow.tsx";
 import type { HubPeopleState } from "../hub/useHubPeople.ts";
 import { hubsWindow, windowControls } from "../layout/WindowKeys.tsx";
+import { sharedHubBase } from "./hubView.ts";
 import { pageZoom } from "../theme/scale.ts";
 import {
   baseName,
@@ -452,6 +453,13 @@ export function WorkspaceWell({
       }
     />
   );
+  // from an app's page in a browser to the hub's own, at the hub's address (a Paperboat window has the Launcher for it)
+  const openPage = () => {
+    const address = sharedHubBase(window.location.pathname);
+    if (!address) return;
+    const go = () => window.location.assign(address);
+    return () => (onLeave ? onLeave(go) : go());
+  };
   // the window closes for what was asked of it
   const then = (run: (() => void) | undefined) =>
     run &&
@@ -527,6 +535,7 @@ export function WorkspaceWell({
             where={where}
             load={hubData}
             people={people}
+            onOpenPage={then(openPage())}
             onCloseHub={then(onClose)}
             onSignOut={then(onSignOut)}
             onClose={() => setShown(false)}

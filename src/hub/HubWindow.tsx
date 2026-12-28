@@ -24,12 +24,14 @@ export type HubWindowProps = {
   load?: () => Promise<HubData>;
   /** A hub on a server: its People (`useHubPeople`), with Invite… for the host. */
   people?: HubPeopleState;
+  /** To the hub's own page, from an app's page in a browser. */
+  onOpenPage?: () => void;
   onCloseHub?: () => void;
   onSignOut?: () => void;
   onClose: () => void;
 };
 
-export function HubWindow({ name, where, load, people, onCloseHub, onSignOut, onClose }: HubWindowProps) {
+export function HubWindow({ name, where, load, people, onOpenPage, onCloseHub, onSignOut, onClose }: HubWindowProps) {
   const [data, setData] = useState<HubData | Error>();
   const [tab, setTab] = useState<"overview" | "people">("people");
   const read = useRef(load);
@@ -59,6 +61,11 @@ export function HubWindow({ name, where, load, people, onCloseHub, onSignOut, on
       {/* somebody taken out is no longer in it */}
       <HubHead name={name} status={people?.gone ? undefined : { state: "live", label: "active" }} facts={[where]}>
         {people && <HubInvite people={people} />}
+        {onOpenPage && (
+          <Key size="sm" onClick={onOpenPage}>
+            Open hub page
+          </Key>
+        )}
         {onCloseHub && (
           <Key size="sm" onClick={onCloseHub}>
             Close hub
