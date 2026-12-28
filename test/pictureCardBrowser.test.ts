@@ -4,8 +4,8 @@ import { type Chromium, CTRL, NO_CHROMIUM, openChromium, SHIFT, sleep } from "./
 
 // PictureCard in Chromium (pictureCard.page.tsx): several runs picked by click, Ctrl, Shift and the tick; the keys and
 // the tick only under the pointer or with the focus, in the time's place; a pin that stays in view; a run that goes
-// (its spinner, how far it is, Stop); words that are never cut; Delete; the drag; the fold; a card with none of that
-// (Julix's figures); and a touch screen, where all of it shows and nothing lies over anything. CARD_SHOTS=<dir> saves
+// (its spinner, how far it is, Stop); words that are never cut; Delete; the drag; the fold; pictures that show whole
+// whatever their shape; a card with none of that (Julix's figures); and a touch screen, where all of it shows and nothing lies over anything. CARD_SHOTS=<dir> saves
 // screenshots. Skipped where no Chromium is installed.
 
 // a headless Chromium has no mouse, so it says `hover: none`: these switches give it one
@@ -159,6 +159,24 @@ test("Delete on the card, the drag, the fold, and a pin that can't be pressed", 
   await press(`${head}${REMOVE}`);
   assert.equal(await said(), "remove Drive");
   assert.equal(await ev(`${at(1)}.querySelectorAll(".pb-picture-card-keys > *").length`), 1, "no pin to press on r1");
+});
+
+test("a picture of any shape shows whole, made small to fit", options, async () => {
+  await open("shapes");
+  await page.until("[...document.images].every((i) => i.complete && i.naturalWidth)");
+  await shot("shapes");
+  for (const n of [0, 1, 2]) {
+    const fit = await ev<{ inside: boolean; filled: boolean; kept: boolean }>(`(() => {
+      const art = ${at(n, q(".pb-picture-card-art"))}, img = art.querySelector("img");
+      const a = art.getBoundingClientRect(), i = img.getBoundingClientRect();
+      return {
+        inside: i.left >= a.left && i.top >= a.top && i.right <= a.right && i.bottom <= a.bottom,
+        filled: Math.abs(i.width - art.clientWidth) < 0.5 || Math.abs(i.height - art.clientHeight) < 0.5,
+        kept: Math.abs(i.width / i.height - img.naturalWidth / img.naturalHeight) < 0.02,
+      };
+    })()`);
+    assert.deepEqual(fit, { inside: true, filled: true, kept: true }, `card ${n}`);
+  }
 });
 
 test("a figure's card: no time, tick or pin, a second line that wraps, an × on hover", options, async () => {

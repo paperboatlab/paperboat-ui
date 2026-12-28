@@ -1,7 +1,7 @@
 // The page pictureCardBrowser.test.ts drives in Chromium: a panel of runs as Articula makes them (`?panel=runs`: two
-// models, one folded; a run that goes, a stopped one, a failed one, a pinned one; several can be picked), and one of
-// figures as Julix does (`?panel=figures`: one shown at a time, no tick, pin or time). `?theme=dark`. window.state is
-// what the app holds, window.said what the keys and drags asked for.
+// models, one folded; a run that goes, a stopped one, a failed one, a pinned one; several can be picked), one of
+// figures as Julix does (`?panel=figures`: one shown at a time, no tick, pin or time), and pictures of several shapes
+// (`?panel=shapes`). `?theme=dark`. window.state is what the app holds, window.said what the keys and drags asked for.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -115,6 +115,29 @@ function Figures() {
   );
 }
 
+// a picture of the app's own: `?panel=shapes`, one card for each shape a plot can be saved in
+const SHAPES: [string, number, number][] = [
+  ["wide", 216, 100],
+  ["square", 216, 216],
+  ["tall", 216, 378],
+];
+const flat = (width: number, height: number) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="gray"/></svg>`,
+  )}`;
+
+function Shapes() {
+  return SHAPES.map(([name, width, height]) => (
+    <PictureCard
+      key={name}
+      picture={<img src={flat(width, height)} alt="" draggable={false} />}
+      paper
+      name={name}
+      onOpen={() => {}}
+    />
+  ));
+}
+
 function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
   return (
@@ -127,7 +150,7 @@ function Page() {
         paddingBottom: 12,
       }}
     >
-      {q.get("panel") === "figures" ? <Figures /> : <Runs />}
+      {q.get("panel") === "shapes" ? <Shapes /> : q.get("panel") === "figures" ? <Figures /> : <Runs />}
     </div>
   );
 }
