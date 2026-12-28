@@ -411,3 +411,85 @@ test("a port turned to a part close by is reached through the gap, not along its
     [324, 143],
   ]);
 });
+
+// A block on the canvas takes its plate and the name under it (66 × 79): its bottom port stands above the name, 21px
+// inside what the block takes, its other ports on its edge.
+const named = (id: string, x: number, y: number): Obstacle => ({ id, x, y, width: 66, height: 79 });
+const PORTS = { left: [1, 29], right: [65, 29], top: [33, 1], bottom: [33, 57] } as const;
+const OUT = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] } as const;
+type Port = `${string}.${keyof typeof PORTS}`;
+/** A wire with no direction between two ports, each "block.side". */
+function between(parts: Obstacle[], from: Port, to: Port): RouteInput {
+  const [a, b] = [from, to].map((end) => {
+    const [node, side] = end.split(".") as [string, keyof typeof PORTS];
+    const o = parts.find((p) => p.id === node)!;
+    return { node, side, x: o.x + PORTS[side][0], y: o.y + PORTS[side][1] };
+  });
+  return {
+    id: `${from}-${to}`,
+    ...{ source: a.node, sourceHandle: a.side, sourcePosition: a.side, sx: a.x, sy: a.y },
+    ...{ target: b.node, targetHandle: b.side, targetPosition: b.side, tx: b.x, ty: b.y },
+    undirected: true,
+  };
+}
+/** Each wire leaves its ports outwards and runs through no block: only its own first and last run stand in one. */
+function assertClear(wires: RouteInput[], parts: Obstacle[]) {
+  const routes = routeWires(wires, parts);
+  for (const w of wires) {
+    const p = routes.get(w.id)!.points;
+    const said = `${w.id}: ${JSON.stringify(p)}`;
+    for (const [at, next, side] of [
+      [p[0], p[1], w.sourcePosition!],
+      [p.at(-1)!, p.at(-2)!, w.targetPosition!],
+    ] as const)
+      assert.ok((next[0] - at[0]) * OUT[side][0] + (next[1] - at[1]) * OUT[side][1] > 0, `out of its port, ${said}`);
+    p.slice(1).forEach((b, i) => {
+      const a = p[i];
+      for (const o of parts) {
+        if ((i === 0 && o.id === w.source) || (i === p.length - 2 && o.id === w.target)) continue;
+        const inside =
+          Math.max(a[0], b[0]) > o.x + 1 &&
+          Math.min(a[0], b[0]) < o.x + o.width - 1 &&
+          Math.max(a[1], b[1]) > o.y + 1 &&
+          Math.min(a[1], b[1]) < o.y + o.height - 1;
+        assert.ok(!inside, `through ${o.id}, ${said}`);
+      }
+    });
+  }
+}
+
+test("from a bottom port to a top port, a wire goes round both blocks, past the name it starts above", () => {
+  const parts = [named("supply", 72, 112), named("motor", 312, 112)];
+  assertClear([between(parts, "motor.bottom", "supply.top")], parts);
+});
+
+test("the other wires at those two ports don't push it through the block it comes from", () => {
+  const parts = [
+    named("supply", 72, 112),
+    named("armature", 184, 32),
+    named("motor", 312, 112),
+    named("ground", 72, 224),
+    named("hub", 440, 112),
+  ];
+  const wires = [
+    between(parts, "supply.bottom", "armature.left"),
+    between(parts, "armature.right", "motor.top"),
+    between(parts, "motor.bottom", "supply.top"),
+    between(parts, "supply.top", "ground.top"),
+    between(parts, "motor.right", "hub.left"),
+  ];
+  assertClear(wires, parts);
+  assertClear([wires[2], wires[3]], parts);
+});
+
+test("a wire's first and last run keep out of the block at the other end", () => {
+  const parts = [named("a", 224, 312), named("b", 232, 176)];
+  assertClear([between(parts, "a.top", "b.top")], parts);
+  const stacked = [named("a", 40, 232), named("b", 32, 32)];
+  assertClear([between(stacked, "a.bottom", "b.bottom")], stacked);
+});
+
+test("a block beside a bottom port, not under it, doesn't turn the wire back through the name", () => {
+  const parts = [named("a", 408, 88), named("b", 160, 152)];
+  assertClear([between(parts, "a.bottom", "b.top")], parts);
+});

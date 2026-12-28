@@ -2,7 +2,7 @@
 // meets, looked up by where the blocks are and by the line the placed wires are on, and a search of the detour lanes
 // that skips what cannot win. Each answers what a look at every block, run and candidate would; it only looks at fewer.
 
-import type { Obstacle, Point, RouteInput } from "./wireRouting.ts";
+import type { Obstacle, Point, RouteInput, Side } from "./wireRouting.ts";
 
 /** A port as wires share it: a part's handle and, where that stands for several elements or members, which of them. */
 export const portKey = (node: string, handle: string | null | undefined, name?: string) =>
@@ -31,6 +31,18 @@ export function simplify(points: readonly Point[]): Point[] {
     out.push([p[0], p[1]]);
   }
   return out;
+}
+
+/** Does the route leave the port at `from` (its first point) into the block, once a run doubled back on itself is one? */
+function inward(path: readonly Point[], side: Side): boolean {
+  const k = side === "left" || side === "right" ? 1 : 0; // the line the port stands on is its x or its y
+  const [port] = path;
+  let end = port;
+  for (const p of path) {
+    if (p[k] !== port[k]) break;
+    end = p;
+  }
+  return (end[1 - k] - port[1 - k]) * (side === "right" || side === "bottom" ? 1 : -1) < 0;
 }
 
 type Rect = { left: number; top: number; right: number; bottom: number };
@@ -66,8 +78,8 @@ const BAND = 64;
 
 /**
  * The blocks by the horizontal and vertical bands of the canvas they reach (with `clearance` round them): a run looks
- * only at the blocks in the band of its own line. A wire's first and last run (`end`) may touch its own two blocks, but
- * for a wire of a block to itself: it goes round the block.
+ * only at the blocks in the band of its own line. A wire's first run may touch the block it leaves, its last the one it
+ * reaches (never the other: it would run through it), but for a wire of a block to itself: it goes round the block.
  */
 export function blockIndex(blocks: readonly Obstacle[], clearance: number) {
   const rows = new Map<number, Obstacle[]>();
@@ -87,14 +99,14 @@ export function blockIndex(blocks: readonly Obstacle[], clearance: number) {
   });
   // most runs hit nothing: they share one empty list
   const none: number[] = [];
-  return (a: Point, b: Point, source: string, target: string, end: boolean): Hits => {
+  return (a: Point, b: Point, source: string, target: string, first: boolean, last: boolean): Hits => {
     let raw = none;
     let pad = none;
     const band = a[1] === b[1] ? rows.get(Math.floor(a[1] / BAND)) : cols.get(Math.floor(a[0] / BAND));
     if (band)
       for (const o of band) {
         const own = o.id === source || o.id === target;
-        if (own && end && source !== target) continue;
+        if (source !== target && ((first && o.id === source) || (last && o.id === target))) continue;
         // its own blocks: only through them counts, whatever the clearance
         if (!segmentHitsRect(a, b, rectOf(o, own ? -1 : clearance))) continue;
         const i = at.get(o)!;
@@ -246,13 +258,13 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
     for (const r of runs) n += over(r);
     return n;
   };
-  /** One run of `wire`, from `a` to `b`; its first and last (`end`) may touch its own two blocks. */
-  const run = (wire: RouteInput, a: Point, b: Point, end: boolean, isLast: boolean): Run => {
-    const { raw, pad } = blocks(a, b, wire.source, wire.target, end);
+  /** One run of `wire`, from `a` to `b`. */
+  const run = (wire: RouteInput, a: Point, b: Point, isFirst: boolean, isLast: boolean): Run => {
+    const { raw, pad } = blocks(a, b, wire.source, wire.target, isFirst, isLast);
     return { raw, pad, over: -1, wire, a, b, isLast };
   };
   const runsOf = (w: RouteInput, points: readonly Point[]) =>
-    points.slice(1).map((b, i) => run(w, points[i], b, i === 0 || i === points.length - 2, i === points.length - 2));
+    points.slice(1).map((b, i) => run(w, points[i], b, i === 0, i === points.length - 2));
 
   return {
     /** The blocks a route runs through and passes too close to, and the placed runs it draws over. */
@@ -286,8 +298,8 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
                 : order < best[4];
       /** What these runs would score at this cost and place, when that comes before the best so far; else null. Part
        *  of a route's runs never scores more than all of them, so a part that does not come before rules it out. */
-      const better = (runs: readonly Run[], cost: number, order: number): number[] | null => {
-        const through = blocked(runs, "raw");
+      const better = (runs: readonly Run[], cost: number, order: number, more = 0): number[] | null => {
+        const through = blocked(runs, "raw") + more;
         if (through > best[0]) return null;
         const close = blocked(runs, "pad");
         if (through === best[0] && close > best[1]) return null;
@@ -296,7 +308,11 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
       };
       const consider = (points: Point[], order: number) => {
         const cost = Math.round(manhattanLength(points)) + 18 * Math.max(0, points.length - 2);
-        const score = better(runsOf(w, points), cost, order);
+        // into a port from inside its block counts as a block more: it reads as a wire to another port
+        const wrong =
+          Number(inward(points, w.sourcePosition ?? "right")) +
+          Number(inward([...points].reverse(), w.targetPosition ?? "left"));
+        const score = better(runsOf(w, points), cost, order, wrong);
         if (score) [best, bestPoints] = [score, points];
       };
       candidates.forEach(consider);
@@ -308,7 +324,7 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
       const s: Point = [w.sx, w.sy];
       const t: Point = [w.tx, w.ty];
       const out = exits.map((ex) => run(w, s, [ex, w.sy], true, false));
-      const into = entries.map((nx) => run(w, [nx, w.ty], t, true, true));
+      const into = entries.map((nx) => run(w, [nx, w.ty], t, false, true));
       // every detour has at least the two stubs (one line, counted once, where the ports are level)
       const stubs = [out[0], into[0]];
       const floor = [
