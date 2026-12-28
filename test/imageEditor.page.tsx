@@ -48,7 +48,8 @@ document.documentElement.dataset.app = "malachite";
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
 // ?shot: in the screenshot window's dialog (not full), which holds the tool strip to its narrowest
 const shot = new URLSearchParams(location.search).has("shot");
-const w = window as unknown as { saved?: { blob: Blob }; cancelled?: boolean };
+const w = window as unknown as { saved?: { blob: Blob }; cancelled?: boolean; changes: boolean[] };
+w.changes = [];
 
 const fails = new URLSearchParams(location.search).has("fail");
 
@@ -68,6 +69,7 @@ function App() {
           type={type}
           name="picture.png"
           onCancel={() => (w.cancelled = true)}
+          onChanged={(changed) => w.changes.push(changed)}
           onSave={(blob) => {
             if (fails) show({ title: "Couldn't save picture.png", detail: "the disk is full", state: "failed" });
             else w.saved = { blob };
