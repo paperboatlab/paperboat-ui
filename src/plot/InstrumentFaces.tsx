@@ -1,5 +1,5 @@
 // The Board's instruments as faces in the kit's Instrument frame (ui-example §14): graph, display, lamp, switch,
-// choice, speaker, image, slider, knob. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
+// choice, speaker, image, slider, knob, gauge, level. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
 // and hands them in, so any app's dashboard draws the same instruments. The Scope is the one to study (scope/).
 // Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instrumentFaces.css.
 import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -606,6 +606,191 @@ export function KnobInstrument(props: KnobInstrumentProps) {
               {dialText(to)}
             </text>
           </svg>
+        </div>
+      </div>
+    </Instrument>
+  );
+}
+
+export type GaugeInstrumentProps = {
+  name: string;
+  /** What is wired in; default "gauge". */
+  detail?: string;
+  latest?: number;
+  from: number;
+  to: number;
+  /** From here to `to` the scale is red. */
+  redFrom?: number;
+  /** `latest` is an angle in degrees, zero at the top, clockwise; `from`, `to` and `redFrom` don't count. */
+  fullTurn?: boolean;
+  unit?: string;
+  idle?: boolean;
+};
+
+/** A full turn's long ticks, a quarter apart. */
+const QUARTERS = [
+  [-90, "−90°"],
+  [0, "0°"],
+  [90, "90°"],
+  [180, "±180°"],
+] as const;
+
+/** A full turn's ticks, 15° apart. */
+const TURN = Array.from({ length: 24 }, (_, i) => i * 15);
+
+/** What a meter reads out: its range, and the true value in words whether the scale reaches it or not. */
+function meter(name: string, from: number, to: number, latest: number | undefined, says: string) {
+  return {
+    role: "meter",
+    "aria-label": name,
+    "aria-valuemin": Math.min(from, to),
+    "aria-valuemax": Math.max(from, to),
+    "aria-valuenow": latest === undefined || Number.isNaN(latest) ? Math.min(from, to) : inRange(latest, from, to),
+    "aria-valuetext": latest === undefined ? "no reading yet" : says,
+  };
+}
+
+/** A Gauge: a needle over an arc of ticks, or over a full turn. The needle stops at the scale's end; the number doesn't. */
+export function GaugeInstrument({
+  name,
+  detail = "gauge",
+  latest,
+  from,
+  to,
+  redFrom,
+  fullTurn,
+  unit,
+  idle,
+}: GaugeInstrumentProps) {
+  const value = idle ? undefined : latest;
+  const [lo, hi] = fullTurn ? [-180, 180] : [from, to];
+  const r = fullTurn ? 84 : 92;
+  const angle = (v: number) => (fullTurn ? v : -120 + 240 * fraction(v, lo, hi));
+  const number = value === undefined ? "–" : dialText(value);
+  const says = fullTurn && value !== undefined ? `${number}°` : value === undefined ? number : withUnit(value, unit);
+  // about as long as the arc the labels stand along, in the drawing's own units
+  const scale = fullTurn ? undefined : dialScale(lo, hi, 7, 260);
+  return (
+    <Instrument
+      name={name}
+      detail={detail}
+      value={says}
+      idle={idle}
+      className={`gauge-instrument${fullTurn ? " full" : ""}`}
+    >
+      <div className="dial-face" {...meter(name, lo, hi, value, says)}>
+        <svg viewBox={fullTurn ? "-90 -90 180 180" : "-98 -98 196 164"} aria-hidden="true">
+          {fullTurn ? <circle className="dial-rail" r={r} /> : <path className="dial-rail" d={arc(r, -120, 120)} />}
+          {!fullTurn && redFrom !== undefined && fraction(redFrom, from, to) < 1 && (
+            <path className="dial-red" d={arc(r, angle(redFrom), 120)} />
+          )}
+          {scale
+            ? [
+                ...scale.minor.map((t) => (
+                  <Spoke key={`m${t}`} className="dial-tick" deg={-120 + 240 * t} a={r - 7} b={r - 11} />
+                )),
+                ...scale.major.map((m) => {
+                  const [x, y] = polar(r - 28, -120 + 240 * m.at);
+                  return (
+                    <g key={m.at}>
+                      <Spoke className="dial-tick major" deg={-120 + 240 * m.at} a={r - 7} b={r - 15} />
+                      <text className="dial-every" x={x} y={y + 4} textAnchor="middle">
+                        {m.label}
+                      </text>
+                    </g>
+                  );
+                }),
+                // a small card names its ends only
+                <text key="from" className="dial-end" x={-80} y={64} textAnchor="middle">
+                  {dialText(from)}
+                </text>,
+                <text key="to" className="dial-end" x={80} y={64} textAnchor="middle">
+                  {dialText(to)}
+                </text>,
+              ]
+            : [
+                ...TURN.map((deg) => (
+                  <Spoke
+                    key={deg}
+                    className={`dial-tick${deg % 90 ? "" : " major"}`}
+                    deg={deg}
+                    a={r - 7}
+                    b={r - (deg % 90 ? 11 : 15)}
+                  />
+                )),
+                ...QUARTERS.map(([deg, label]) => {
+                  const [x, y] = polar(r - 34, deg);
+                  return (
+                    <text key={label} className="dial-every" x={x} y={y + 4} textAnchor="middle">
+                      {label}
+                    </text>
+                  );
+                }),
+              ]}
+          {value !== undefined && (fullTurn ? Number.isFinite(value) : !Number.isNaN(value)) && (
+            <>
+              <Spoke className="dial-needle" deg={angle(value)} a={-14} b={r - 10} />
+              <circle className="dial-hub" r={6} />
+            </>
+          )}
+        </svg>
+        {!fullTurn && (
+          <span className="dial-number" aria-hidden="true">
+            <b>{number}</b>
+            {unit && <small>{unit}</small>}
+          </span>
+        )}
+      </div>
+    </Instrument>
+  );
+}
+
+export type LevelInstrumentProps = {
+  name: string;
+  /** What is wired in; default "level". */
+  detail?: string;
+  latest?: number;
+  from: number;
+  to: number;
+  unit?: string;
+  idle?: boolean;
+};
+
+/** A Level: a bar from zero (or from `from`, where the range doesn't go over zero) to the value. Outside its range it is
+ *  full and in the danger colour; the number says the true value. */
+export function LevelInstrument({ name, detail = "level", latest, from, to, unit, idle }: LevelInstrumentProps) {
+  const value = idle ? undefined : latest;
+  const says = value === undefined ? "–" : withUnit(value, unit);
+  const [track, width] = useWidth();
+  const scale = dialScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
+  const over = value !== undefined && value !== inRange(value, from, to) && !Number.isNaN(value);
+  const zero = from * to < 0 ? fraction(0, from, to) : undefined;
+  let start = fraction(barStart(from, to), from, to);
+  const at = value === undefined || Number.isNaN(value) ? undefined : fraction(value, from, to);
+  // past the end the bar starts at, full is the whole of it
+  if (over && at === start) start = 1 - start;
+  return (
+    <Instrument
+      name={name}
+      detail={detail}
+      value={says}
+      idle={idle}
+      className={`level-instrument${over ? " over" : ""}`}
+    >
+      <div className="dial-face" {...meter(name, from, to, value, says)}>
+        <div ref={track} className="dial-track" aria-hidden="true">
+          {at !== undefined && (
+            <i
+              className="dial-bar"
+              style={{ left: `${Math.min(at, start) * 100}%`, width: `${Math.abs(at - start) * 100}%` }}
+            />
+          )}
+          {zero !== undefined && <i className="dial-zero" style={{ left: `${zero * 100}%` }} />}
+          {scale.major.map((m) => (
+            <span key={m.at} className="dial-label" style={{ left: `${m.at * 100}%` }}>
+              {m.label}
+            </span>
+          ))}
         </div>
       </div>
     </Instrument>

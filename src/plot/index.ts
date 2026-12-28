@@ -61,6 +61,8 @@ export {
   ImageInstrument,
   SliderInstrument,
   KnobInstrument,
+  GaugeInstrument,
+  LevelInstrument,
 } from "./InstrumentFaces.tsx";
 export type {
   GraphInstrumentProps,
@@ -72,6 +74,8 @@ export type {
   ImageInstrumentProps,
   SliderInstrumentProps,
   KnobInstrumentProps,
+  GaugeInstrumentProps,
+  LevelInstrumentProps,
 } from "./InstrumentFaces.tsx";
 export { readout, graphValue, isPicture, smallGrid, SHOWN, GRID_BY_SIZE } from "./readout.ts";
 export type { Readout, Grid } from "./readout.ts";

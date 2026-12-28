@@ -145,3 +145,47 @@
 @container (min-height: 141px) {
   .instrument.knob-instrument .dial-face text { font-size: 7px; }
 }
+
+/* Gauge and Level, on the same screen; past their range, red. */
+.instrument.gauge-instrument, .instrument.level-instrument { --dial-accent: var(--accent-on-screen); --dial-danger: var(--danger-on-screen); }
+.instrument.gauge-instrument.idle, .instrument.level-instrument.idle { --dial-accent: var(--accent); --dial-danger: var(--danger); }
+/* The Level: the Slider's scale, thick; idle it is an outline, as a filled bar would read as full. */
+.instrument.level-instrument .dial-track { top: calc(50% - 16px); height: 16px; border-radius: 3px; }
+.instrument.level-instrument.idle .dial-track { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.instrument.level-instrument .dial-bar { min-width: 1.5px; }
+.instrument.level-instrument.over .dial-bar { background: var(--dial-danger); }
+.instrument.level-instrument .dial-label { top: 26px; }
+.dial-zero { position: absolute; top: -4px; bottom: -4px; width: 1.5px; margin-left: -0.75px; background: var(--text-on-screen); }
+.size-large .instrument.level-instrument .dial-track, .size-xlarge .instrument.level-instrument .dial-track { top: calc(50% - 30px); height: 40px; }
+.size-large .instrument.level-instrument .dial-label, .size-xlarge .instrument.level-instrument .dial-label { top: 50px; }
+/* The Gauge. */
+.instrument.gauge-instrument svg { position: absolute; left: 6px; top: 6px; width: calc(100% - 12px); height: calc(100% - 12px); overflow: visible; }
+.instrument.gauge-instrument:not(.full) .dial-rail, .dial-red { stroke-width: 6; stroke-linecap: butt; }
+.dial-red { fill: none; stroke: var(--dial-danger); }
+line.dial-tick { stroke: var(--text-on-screen-muted); stroke-width: 1; }
+line.dial-tick.major { stroke-width: 1.5; }
+.dial-needle { stroke: var(--dial-accent); stroke-width: 3; stroke-linecap: round; }
+.dial-hub { fill: var(--text-on-screen); }
+.dial-number { display: none; }
+.instrument.gauge-instrument .dial-face .dial-every { font-size: 11px; }
+.instrument.gauge-instrument .dial-face .dial-end { display: none; }
+/* One row high (S, M): the dial takes the card, only its ends are named, and the caption says the number. */
+@container (max-height: 140px) {
+  .instrument.gauge-instrument .dial-every, .instrument.gauge-instrument:not(.full) line.dial-tick:not(.major) { display: none; }
+  .instrument.gauge-instrument .dial-face .dial-end { display: inline; font-size: 21px; }
+}
+/* Higher (L, XL): the number on the screen, under the dial. */
+@container (min-height: 141px) {
+  .instrument.gauge-instrument:not(.full) svg { height: calc(100% - 62px); }
+  .dial-number {
+    position: absolute; left: 0; right: 0; bottom: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    color: var(--text-on-screen); font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .dial-number b { font-weight: 400; font-size: min(12cqh, 40px); line-height: 1.1; }
+  .dial-number small { font-size: var(--size-2xs); color: var(--text-on-screen-muted); }
+}
+/* XL: its letters stop growing with the dial. */
+@container (min-height: 260px) {
+  .instrument.gauge-instrument .dial-face .dial-every { font-size: 8px; }
+}
+.instrument.idle .dial-number, .instrument.idle .dial-number small { color: var(--text-muted); }

@@ -9,7 +9,7 @@
 //   is gone (BoardGone); its keys at least 32 px across (`touch`, off with ?touch=0);
 // - #switch, the Board in place of a view and back (the Board key): a cross-fade, the leaving view to 98.5%;
 // - #empty, an empty Board;
-// - #dials, Simplicial's controls (Slider, Knob), worked while it runs.
+// - #dials, Simplicial's controls and dials (Slider, Knob, Gauge, Level), worked while it runs.
 // boardBrowser.test.ts and scripts/board-example.ts open this page: window.board says what the Boards did and drives
 // them.
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -35,9 +35,11 @@ import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
 import {
   DisplayInstrument,
+  GaugeInstrument,
   GraphInstrument,
   KnobInstrument,
   LampInstrument,
+  LevelInstrument,
   SliderInstrument,
 } from "../src/plot/InstrumentFaces.tsx";
 import { useTheme } from "../src/theme/theme.tsx";
@@ -375,11 +377,14 @@ function Empty() {
   );
 }
 
-// ---- Simplicial's controls: worked during a run ----
+// ---- Simplicial's controls and dials: set and read during a run ----
 
 const DIALS: Record<string, BoardCard> = {
   target: { size: "normal", order: 0 },
   trim: { size: "compact", order: 0 },
+  voltage: { size: "normal", order: 0 },
+  speed: { size: "large", order: 0 },
+  heading: { size: "large", order: 0 },
 };
 
 function Dials() {
@@ -388,12 +393,16 @@ function Dials() {
     instruments: [
       { block: "target", at: [0, 0] },
       { block: "trim", at: [2, 0] },
+      { block: "voltage", at: [3, 0] },
+      { block: "speed", at: [0, 1] },
+      { block: "heading", at: [2, 1] },
     ],
   });
   const [arrange, setArrange] = useState(false);
   const [running, setRunning] = useState(true);
   const [target, setTarget] = useState(7);
   const [trim, setTrim] = useState(0);
+  const speed = target + trim;
   const faces: Record<string, React.ReactElement> = {
     target: (
       <SliderInstrument
@@ -419,6 +428,11 @@ function Dials() {
         onChange={setTrim}
       />
     ),
+    voltage: (
+      <LevelInstrument name="voltage" from={-12} to={12} latest={(trim + target - 5) * 3} unit="V" idle={!running} />
+    ),
+    speed: <GaugeInstrument name="speed" latest={speed} from={0} to={12} redFrom={10} unit="rad/s" idle={!running} />,
+    heading: <GaugeInstrument name="heading" latest={trim * 90} from={-180} to={180} fullTurn idle={!running} />,
   };
   return (
     <Panel
@@ -438,7 +452,7 @@ function Dials() {
         arrange={arrange}
         tab=""
         onTab={() => undefined}
-        empty="Add a control on the Flow."
+        empty="Add a control or a dial on the Flow."
       />
     </Panel>
   );
@@ -488,7 +502,7 @@ function App() {
         <Empty />
       </section>
       <section id="dials">
-        <h2>Controls</h2>
+        <h2>Controls and dials</h2>
         <Dials />
       </section>
     </main>
