@@ -1,5 +1,5 @@
 // SceneView's parts that need no browser: what counts as a click, what a ray picks (an entity, a plot layer's point),
-// the pick dot's size, and the camera: fitted to a box, its report, and keeping it across a rebuild.
+// the pick dot's size, and the camera: fitted to points, its report, and keeping it across a rebuild.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
@@ -7,6 +7,7 @@ import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { cameraReporter, fitCamera, keepCamera, type Rig, restoreCamera } from "../../src/stage/scene/camera.ts";
 import { entityAt, isClick, pickDotMesh, pickDotScale, plotPointAt } from "../../src/stage/scene/picking.ts";
 import type { SceneCameraState } from "../../src/stage/scene/types.ts";
+import type { Vec3 } from "../../src/stage/types.ts";
 
 /** A ray from z = 10 down the z axis, through (x, y). */
 const rayAt = (x: number, y: number) => new THREE.Raycaster(new THREE.Vector3(x, y, 10), new THREE.Vector3(0, 0, -1));
@@ -116,26 +117,52 @@ test("keepCamera and restoreCamera: a new rig takes the eye, target and zoom of 
   assert.equal(next.camera.zoom, 1.5);
 });
 
-test("fitCamera: the whole box in the view, a fifth of it left round, however the view is shaped", () => {
-  const box = { min: [1, -1, 2], max: [3, -0.7, 2.3] } as const; // a long arm, away from the origin
-  const fov = 45;
+/** How far from the middle of the picture the fitted camera sees the furthest of the points, 1 being its edge. */
+function reachOf(points: readonly Vec3[], { from, aspect }: { from: Vec3; aspect: number }) {
+  const at = fitCamera(points, { from, fov: 45, aspect });
+  const camera = new THREE.PerspectiveCamera(45, aspect);
+  camera.position.set(...at.eye);
+  camera.lookAt(...at.target);
+  camera.updateMatrixWorld();
+  const seen = points.map((p) => new THREE.Vector3(...p).project(camera));
+  return { ...at, reach: Math.max(...seen.map((v) => Math.max(Math.abs(v.x), Math.abs(v.y)))) };
+}
+
+const cornersOf = (min: Vec3, max: Vec3) =>
+  [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0, 1, 2].map((k) => (i & (1 << k) ? max : min)[k]!) as Vec3);
+
+const SIDES: Vec3[] = [
+  [0.6, 0.5, 1],
+  [0, 1, 0],
+];
+
+test("fitCamera: all of a box in the view, a fifth of it left round, however the view is shaped", () => {
+  const box = cornersOf([1, -1, 2], [3, -0.7, 2.3]); // a long arm, away from the origin
   for (const aspect of [3, 1.6, 1, 0.6, 0.2])
-    for (const from of [
-      [0.6, 0.5, 1],
-      [0, 1, 0],
-    ] as const) {
-      const at = fitCamera({ min: [...box.min], max: [...box.max] }, { from: [...from], fov, aspect });
-      assert.deepEqual(at.target, [2, -0.85, 2.15]);
-      const camera = new THREE.PerspectiveCamera(fov, aspect);
-      camera.position.set(...at.eye);
-      camera.lookAt(...at.target);
-      camera.updateMatrixWorld();
-      let reach = 0; // of the box's corners, 1 being the view's edge
-      for (let i = 0; i < 8; i++) {
-        const [x, y, z] = [0, 1, 2].map((k) => (i & (1 << k) ? box.max : box.min)[k]!);
-        const seen = new THREE.Vector3(x, y, z).project(camera);
-        reach = Math.max(reach, Math.abs(seen.x), Math.abs(seen.y));
-      }
+    for (const from of SIDES) {
+      const { reach, target } = reachOf(box, { from, aspect });
+      assert.deepEqual(target, [2, -0.85, 2.15]);
       assert.ok(Math.abs(reach - 0.8) < 1e-3, `${aspect} from ${from}: ${reach}`);
+    }
+});
+
+test("fitCamera: the points and not the corners of their box, so empty corners don't push the camera away", () => {
+  // six arms from a hub, away from the origin: the box round them has nothing in any of its eight corners
+  const cross: Vec3[] = [
+    [0, 1, 1],
+    [4, 1, 1],
+    [2, -1, 1],
+    [2, 3, 1],
+    [2, 1, -1],
+    [2, 1, 3],
+  ];
+  const far = (eye: Vec3, target: Vec3) => new THREE.Vector3(...eye).distanceTo(new THREE.Vector3(...target));
+  for (const aspect of [3, 1.6, 1, 0.5])
+    for (const from of SIDES) {
+      const tight = reachOf(cross, { from, aspect });
+      const loose = reachOf(cornersOf([0, -1, -1], [4, 3, 3]), { from, aspect });
+      assert.deepEqual(tight.target, loose.target);
+      assert.ok(Math.abs(tight.reach - 0.8) < 1e-3, `${aspect} from ${from}: ${tight.reach}`);
+      assert.ok(far(tight.eye, tight.target) < 0.9 * far(loose.eye, loose.target), `${aspect} from ${from}`);
     }
 });

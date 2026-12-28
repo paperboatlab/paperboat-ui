@@ -18,10 +18,11 @@ export type Rig = {
 /** Where the camera was (orbit, pan, zoom), for the next build of the same view. */
 export type KeptCamera = { eye: THREE.Vector3; target: THREE.Vector3; zoom: number };
 
-/** The camera as near as has the whole box in a view of this shape (`aspect`, width over height), a fifth of the view
- *  left round it, seen from the side `from`. */
+/** The camera as near as has all the points in a view of this shape (`aspect`, width over height), a fifth of the view
+ *  left round them, seen from the side `from` and looking at the middle of the box round them. Only the furthest point
+ *  towards each of the view's four edges says how near, so any number of points takes one pass and no memory. */
 export function fitCamera(
-  box: { min: Vec3; max: Vec3 },
+  points: readonly Vec3[],
   view: { from: Vec3; fov: number; aspect: number },
 ): { eye: Vec3; target: Vec3 } {
   const from = new THREE.Vector3(...view.from).normalize();
@@ -30,13 +31,15 @@ export function fitCamera(
   right.normalize();
   const over = from.clone().cross(right);
   const half = Math.tan((view.fov * Math.PI) / 360) * 0.8;
-  const [min, max] = [new THREE.Vector3(...box.min), new THREE.Vector3(...box.max)];
-  const middle = min.clone().add(max).multiplyScalar(0.5);
+  const point = new THREE.Vector3();
+  const box = new THREE.Box3();
+  for (const p of points) box.expandByPoint(point.set(...p));
+  const middle = box.getCenter(new THREE.Vector3());
   let away = 0;
-  for (let i = 0; i < 8; i++) {
-    const corner = new THREE.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).sub(middle);
-    const wide = Math.abs(corner.dot(right)) / view.aspect;
-    away = Math.max(away, corner.dot(from) + Math.max(wide, Math.abs(corner.dot(over))) / half);
+  for (const p of points) {
+    point.set(...p).sub(middle);
+    const wide = Math.abs(point.dot(right)) / view.aspect;
+    away = Math.max(away, point.dot(from) + Math.max(wide, Math.abs(point.dot(over))) / half);
   }
   return { eye: from.multiplyScalar(away).add(middle).toArray(), target: middle.toArray() };
 }
@@ -44,7 +47,7 @@ export function fitCamera(
 /**
  * A 2D view: an orthographic camera looking down at view.center, no rotation. A 3D view: a camera at view.camera (or a
  * default eye) looking at its target, in perspective or iso; `el` is the frame, for its aspect: when a view that names
- * a box is built, and when the projection switches.
+ * points is built, and when the projection switches.
  */
 export function sceneRig(view: View, projection: "persp" | "iso", canvas: HTMLElement, el: HTMLElement): Rig {
   if (view.mode === "2d") {
@@ -66,7 +69,7 @@ export function sceneRig(view: View, projection: "persp" | "iso", canvas: HTMLEl
   const cam = view.camera;
   const fov = cam?.fov ?? 50;
   const aspect = el.clientWidth / Math.max(el.clientHeight, 1) || 1; // 1 for a frame that isn't shown
-  const at = cam && "box" in cam ? fitCamera(cam.box, { from: cam.from, fov, aspect }) : cam;
+  const at = cam && "points" in cam ? fitCamera(cam.points, { from: cam.from, fov, aspect }) : cam;
   const eyePos = at?.eye ?? [2, 4, 8];
   const targetPos = at?.target ?? [0, 0, 0];
   const initialDist = new THREE.Vector3(...eyePos).distanceTo(new THREE.Vector3(...targetPos));
