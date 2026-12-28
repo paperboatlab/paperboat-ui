@@ -14,11 +14,11 @@ Object.assign(globalThis, {
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { browserSettingsIO, loadSettings, useSettings } = await import("../src/workspace/settings.ts");
-const KEY = "simplicial.guest.settings";
+const KEY = "paperboat.settings";
 type Shown = { theme: string; scale: number };
 
 /** A page of the app as it opens: what its settings are, and a pick as a person makes it. */
-async function open(io = browserSettingsIO(KEY)) {
+async function open(io = browserSettingsIO()) {
   const loaded = await loadSettings(io);
   let shown!: Shown, set!: (key: string, value: never) => void;
   function Probe() {
@@ -56,7 +56,7 @@ test("a guest's second pick leaves the first, and both are there after a reload"
 test("a pick in another tab shows here, and the next pick here keeps it", async () => {
   localStorage.clear();
   const page = await open(),
-    tab = browserSettingsIO(KEY);
+    tab = browserSettingsIO();
   await page.pick("theme", "dark");
   await tab.get();
   await tab.put({ scale: 1.25 });
@@ -73,7 +73,7 @@ test("a pick in another tab shows here, and the next pick here keeps it", async 
 
 test("what this browser kept before the shared settings moves in once, never over a guest's pick", async () => {
   localStorage.clear();
-  const io = browserSettingsIO(KEY);
+  const io = browserSettingsIO();
   await io.put({ theme: "dark" });
   assert.deepEqual(await io.put({ theme: "light", scale: 0.75, $fill: true }), { theme: "dark", scale: 0.75, rev: 2 });
 });
