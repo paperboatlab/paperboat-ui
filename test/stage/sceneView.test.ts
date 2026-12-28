@@ -8,15 +8,14 @@ import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
+// SwiftShader by name: a headless Chromium on a machine with no usable GPU no longer falls back to it by itself.
+const SOFTWARE_GL = ["--allow-file-access-from-files", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+
 test("SceneView: picks, outline, grid, picked point, projection, orbit, a rebuild that keeps the scene, and 2D", {
   skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
-  const chrome = await openChromium("scene-view", {
-    width: 900,
-    height: 600,
-    args: ["--allow-file-access-from-files"],
-  });
+  const chrome = await openChromium("scene-view", { width: 900, height: 600, args: SOFTWARE_GL });
   const { send, ev } = chrome;
   const pixels: Record<string, string> = {};
   try {
@@ -150,8 +149,6 @@ test("SceneView: picks, outline, grid, picked point, projection, orbit, a rebuil
 // No WebGL (no GPU, a VM, remote desktop): canvases get no WebGL context, as when Chromium can't start one.
 const NO_WEBGL = `{ const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); }; }`;
-// SwiftShader by name: a headless Chromium on a machine with no usable GPU no longer falls back to it by itself.
-const SOFTWARE_GL = ["--allow-file-access-from-files", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const NOTICE = `document.querySelector(".scene [role=status]")?.textContent`;
 const GROUND = `getComputedStyle(document.querySelector(".scene [role=status]")).backgroundColor`;
 const SAYS = "3D view unavailableTurn on hardware acceleration or update the graphics driver.";
