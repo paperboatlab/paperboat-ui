@@ -11,7 +11,7 @@ import { ParamField } from "./ParamField.tsx";
 import { NumberField } from "../controls/NumberField.tsx";
 import { useFinishedText } from "../controls/TextField.tsx";
 import { Switch } from "../controls/controls.tsx";
-import { Select } from "../controls/Select.tsx";
+import { Select, type SelectOption } from "../controls/Select.tsx";
 import { matrixOf, matrixPeek } from "../values/matrix.ts";
 import type { ParamDef, ParamValue } from "./types.ts";
 
@@ -43,6 +43,7 @@ export function ParamRow({
   vars,
   lines,
   waits,
+  choice,
 }: {
   def: ParamDef;
   value: ParamValue | undefined;
@@ -62,6 +63,8 @@ export function ParamRow({
   lines?: boolean;
   /** A text is set when it is finished (TextField), not at every key: for one that acts at once, as a block's ports. */
   waits?: boolean;
+  /** What an app says of an enum's choice, at its right in the menu (`meta`), or why it can't be picked now. */
+  choice?: (option: string) => Pick<SelectOption<string>, "meta" | "disabled" | "why">;
 }) {
   const name = label ?? def.id;
   const text = typeof value === "string" ? value : String(def.default);
@@ -154,7 +157,7 @@ export function ParamRow({
         disabled={disabled}
         value={typeof value === "string" ? value : def.default}
         onChange={onChange}
-        options={def.options.map((o) => ({ value: o, label: o }))}
+        options={def.options.map((o) => ({ value: o, label: o, ...choice?.(o) }))}
       />
     );
   } else if (lines) {
