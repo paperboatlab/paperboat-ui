@@ -13,12 +13,14 @@ import { chromium } from "playwright-core";
 const ABSOLUTE = /^(?:[a-z][a-z0-9+.-]*:)?\/\//i; // http://, https://, //host
 
 // addresses reader.js holds and never loads: SVG and XML namespaces, React's error text, the base of a pb: link into
-// another guide, and the base an address is made with where there is no page
+// another guide, the base an address is made with where there is no page, and a licence line of DOMPurify's build (the
+// help window's cleaner)
 const SCRIPT_TEXT = [
   /^http:\/\/www\.w3\.org\//,
   /^https:\/\/react\.dev\/errors\//,
   /^https:\/\/paperboatlab\.org\/docs\//,
   /^http:\/\/127\.0\.0\.1\/$/,
+  /^https:\/\/github\.com\/babel\/babel\/blob\/main\/packages\/babel-helpers\/LICENSE$/,
 ];
 
 const TYPES = {
