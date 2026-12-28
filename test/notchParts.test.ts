@@ -12,7 +12,7 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/notch-parts-t
 await build({
   stdin: {
     contents:
-      'export { NotchChip, NotchKey, NotchRider, NotchSep, NotchTime } from "./src/runtimes/Notch.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
+      'export { NotchChip, NotchKey, NotchRider, NotchSep, NotchTime, NotchWell } from "./src/runtimes/Notch.tsx"; export { createElement as h } from "react"; export { renderToStaticMarkup as html } from "react-dom/server";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -24,7 +24,9 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { h, html, NotchChip, NotchKey, NotchRider, NotchSep, NotchTime } = await import(pathToFileURL(out).href);
+const { h, html, NotchChip, NotchKey, NotchRider, NotchSep, NotchTime, NotchWell } = await import(
+  pathToFileURL(out).href
+);
 
 test("a narrow notch drops as few of its parts as let it fit, the least needed first; none fit: all go", () => {
   const drops = ["wide", "words", "tight"];
@@ -129,7 +131,16 @@ test("Notch takes the key at rest as data, drops a narrow room's parts in turn, 
     /\.notch-content \{ box-sizing: border-box; flex: none;/,
   );
   const index = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
-  for (const name of ["NotchSep", "NotchTime", "NotchChip", "useTicker", "type NotchPeek", "notchDrops"])
+  for (const name of [
+    "NotchSep",
+    "NotchTime",
+    "NotchChip",
+    "NotchWell",
+    "type NotchWellState",
+    "useTicker",
+    "type NotchPeek",
+    "notchDrops",
+  ])
     assert.ok(index.includes(name), name);
 });
 
@@ -150,4 +161,16 @@ test("somebody else's run says whose: their disc leads the key and rides the ope
     html(h(NotchRider, { at: 0.4, children: line })),
     '<span class="pb-notch-rider"><i class="done"></i></span>',
   );
+});
+
+test("the thing a run goes to, in one well: its name as a key, its state with a dot, its key, a line while it is busy", () => {
+  assert.equal(
+    html(h(NotchWell, { name: "Uno R3", state: "ready", says: "Ready" }, h("button", null, "Upload"))),
+    '<span class="pb-notch-well is-ready"><span class="pb-notch-well-thing"><b class="pb-notch-well-name">Uno R3</b></span><span class="pb-notch-well-says"><i class="pb-notch-well-dot" aria-hidden="true"></i>Ready</span><button>Upload</button></span>',
+  );
+  const busy: string = html(
+    h(NotchWell, { name: "Uno R3", state: "busy", says: "Building", progress: 0.58, title: "Uno", onOpen: () => {} }),
+  );
+  assert.match(busy, /<button type="button" class="pb-notch-well-thing" title="Uno">/);
+  assert.match(busy, /<span class="pb-notch-well-line" aria-hidden="true"><i style="width:58%"><\/i><\/span><\/span>$/);
 });

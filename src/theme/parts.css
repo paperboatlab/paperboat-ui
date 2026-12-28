@@ -164,6 +164,25 @@ span.msg-source { cursor: default; }
 }
 .notch-chip:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text); }
 .notch-chip:focus-visible { outline: 2px solid var(--focus); }
+/* the thing a run goes to (NotchWell): its drawing and name, how it stands with a dot, its key, and a line at its foot that
+   grows while something goes to it */
+.pb-notch-well { position: relative; flex: none; display: inline-flex; align-items: center; height: 30px; box-sizing: border-box; padding: 0 3px; border-radius: var(--radius-round); background: var(--surface-sunken); overflow: hidden; }
+.pb-notch-well-thing { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 9px 0 7px; border-radius: var(--radius-round); font: 600 var(--size-xs) var(--font-sans); color: var(--text); white-space: nowrap; }
+button.pb-notch-well-thing { cursor: pointer; }
+button.pb-notch-well-thing:hover { background: var(--surface-panel); }
+.pb-notch-well-thing:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pb-notch-well-says { display: inline-flex; align-items: center; gap: 7px; min-width: 124px; height: 14px; box-sizing: border-box; padding: 0 8px 0 10px; border-left: 1px solid var(--line-strong); font: 500 var(--size-xs) var(--font-sans); color: var(--text-muted); white-space: nowrap; }
+.pb-notch-well-says .notch-time { color: var(--text); }
+.pb-notch-well-dot { width: 7px; height: 7px; box-sizing: border-box; flex: none; border-radius: 50%; background: var(--trace-2); }
+.pb-notch-well.is-ready .pb-notch-well-says, .pb-notch-well.is-holds .pb-notch-well-says { color: var(--text); }
+.pb-notch-well.is-away .pb-notch-well-dot { background: none; border: 1.5px solid var(--line-strong); }
+.pb-notch-well.is-busy .pb-notch-well-dot { background: var(--accent); animation: pb-notch-well-beat 1.4s ease-in-out infinite; }
+.pb-notch-well.is-holds .pb-notch-well-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--trace-2) 26%, transparent); }
+.pb-notch-well > .key { flex: none; height: 24px; border-radius: var(--radius-round); }
+.pb-notch-well-line { position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; }
+.pb-notch-well-line > i { display: block; height: 100%; border-radius: 1px; background: var(--accent); transition: width 900ms ease-out; }
+@keyframes pb-notch-well-beat { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .pb-notch-well-dot { animation: none !important; } .pb-notch-well-line > i { transition: none; } }
 /* a failure (NotchError, paperboat-ui#225): it keeps 16 characters, or all of a shorter one, while the notch's other drops
    go; a length, not a percentage, so the content's own width counts it (a percentage of the content is cyclic, counted
    as 0). Only the last drop, tight, makes it give way */
@@ -176,6 +195,7 @@ button.notch-error:not(:disabled) { cursor: pointer; }
 button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .notch-error:focus-visible { outline: 2px solid var(--focus); }
 :where(.notch-content[data-drop~="tight"]) .notch-error { min-width: 0; }
+:where(.notch-content[data-drop~="tight"]) .pb-notch-well-says { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } .notch-key.spin .notch-ring { animation: none; } }
 
 /* tall windows (Dialog className="tall"): help, the value editor, the package manager */
