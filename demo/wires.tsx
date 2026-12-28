@@ -3,7 +3,8 @@
 // Drag from a port for a new wire, Ctrl-drag or right-drag a wire for a branch, drag a wire's end to move it, click a
 // wire for its remove key and segments. ?mode=loose is React Flow's loose connection mode, ?locked takes nothing, and
 // ?thick pulls wires 2 px in red, to see that a pulled one looks as the app says. ?heat has a wire at a hidden port,
-// ?elements one that is of a single element of its port.
+// ?elements one that is of a single element of its port, ?standin adds a block with a port that only takes what
+// stands in for something real, and the wire to it.
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -71,7 +72,20 @@ const PARTS: Record<string, Port[]> = {
   ],
 };
 
+/** ?standin: a block for a pin, whose "sim" input only takes a model's signal in a simulation. */
+const PIN_BLOCK: BlockDef = {
+  type: "pin",
+  label: "pin",
+  kind: "function",
+  inputs: [{ id: "sim", type: "signal", stand_in: true }],
+  outputs: [{ id: "y", type: "signal" }],
+  params: [],
+  view: { compact: true, glyph: "pin" },
+};
+
 function Plate({ id, data, selected }: NodeProps<Node<{ part: string }>>) {
+  if (data.part === "pin")
+    return <CompactBlock id={id} def={PIN_BLOCK} params={{}} selected={!!selected} connectors={CONNECTORS} />;
   const def: BlockDef = {
     type: data.part,
     label: id,
@@ -100,6 +114,7 @@ const NODES: Node[] = [
   at("c", "resistor", 280, 320),
   at("l", "resistor", 280, 440),
   at("gnd", "ground", 160, 480),
+  ...(q.has("standin") ? [at("model", "source", 460, 320), at("knob", "pin", 620, 320)] : []),
 ];
 
 /** The connector of a port, for the fit rules and the wire's look. */
@@ -124,6 +139,7 @@ const EDGES: Wire[] = [
   wire("gnd.p", "r.n"),
   // ?heat: a wire at a port that the params leave hidden, which stays for it
   ...(q.has("heat") ? [wire("c.heat", "l.n")] : []),
+  ...(q.has("standin") ? [wire("model.y", "knob.sim")] : []),
 ];
 
 function Demo() {
@@ -164,6 +180,7 @@ function Demo() {
       return {
         kind: netWireType(c),
         color: c?.kind === "acausal" ? c.color : undefined,
+        look: e.target === "knob" && e.targetHandle === "sim" ? "wire-stand-in" : undefined,
         bends: e.data?.bends,
         targetName,
       };

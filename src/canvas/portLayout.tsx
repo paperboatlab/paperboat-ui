@@ -112,7 +112,14 @@ export function usePortLayout(options: {
         {name(p)}
         {sign(p, dir) && <span className="port-sign">{sign(p, dir)}</span>}
         {side !== "right" && unit}
-        {handles && <PortHandle type={dir === "in" ? "target" : "source"} position={POSITION[side]} id={p.id} />}
+        {handles && (
+          <PortHandle
+            type={dir === "in" ? "target" : "source"}
+            position={POSITION[side]}
+            id={p.id}
+            className={p.stand_in ? "stand-in" : undefined}
+          />
+        )}
       </div>
     );
   };

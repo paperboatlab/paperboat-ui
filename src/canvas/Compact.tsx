@@ -332,7 +332,7 @@ export function CompactBlock({
                           left={!isVert ? coord : undefined}
                           label={portLabel(e.port)}
                           title={portHint(e.port)}
-                          className={`t-${e.port.type}`}
+                          className={`t-${e.port.type}${e.port.stand_in ? " stand-in" : ""}`}
                         />
                         {sign && (
                           <span className="plate-sign" style={signStyle} aria-hidden="true">

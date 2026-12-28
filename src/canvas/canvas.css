@@ -7,6 +7,9 @@
   width: 9px; height: 9px; border-radius: 1px; background: var(--line-ink); border-color: var(--line-ink);
 }
 .port-image .react-flow__handle { border-style: dashed; }
+/* a port that stands in for something real (PortDef.stand_in): hollow, its ring dashed, also where an app loads React
+   Flow's stylesheet after this one */
+.react-flow__handle.stand-in { border: 1.5px dashed var(--line-ink); background: var(--surface-raised); }
 /* Wires find their port (#52): a 24px hit area round the 8px dot; while a wire is dragged
    the port it would join is raised and ringed, ports that can't take it are dimmed. */
 .react-flow__handle::after { content: ""; position: absolute; inset: -8px; }
@@ -46,6 +49,8 @@
 .react-flow__edge-path.dim, .wire-casing.dim { opacity: 0.18; }
 .react-flow__edge-path.wire-commented, .wire-casing.wire-commented { opacity: 0.25; }
 .wire-image { stroke-dasharray: 5 3; }
+/* a wire to a port that stands in for something real (PortDef.stand_in): the app's look, on the wire and not its casing */
+.react-flow__edge-path.wire-stand-in { stroke-dasharray: 4 3; }
 .react-flow__edge.selected .react-flow__edge-path:not(.wire-branching) { stroke-width: 2px !important; }
 .react-flow__edge.selected .wire-arrow { fill: var(--accent); }
 /* a selected or focused wire takes the accent, 2 px, its arrow too (React Flow's own is #555, grey on the dark
