@@ -1,10 +1,11 @@
 // The Board's instruments as faces in the kit's Instrument frame (ui-example §14): graph, display, lamp, switch,
-// choice, speaker, image. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
+// choice, speaker, image, slider, knob. Each takes plain values; the host (Simplicial's toolkits) reads its block's params and the run
 // and hands them in, so any app's dashboard draws the same instruments. The Scope is the one to study (scope/).
 // Sizes follow the host's cell: an ancestor with `size-large` / `size-xlarge` grows the readouts. Styles: instrumentFaces.css.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Switch } from "../controls/controls.tsx";
 import { minus } from "../values/format.ts";
+import { barStart, dialScale, dialText, fraction, inRange, nudged, onGrid } from "./dial.ts";
 import { Instrument } from "./Instrument.tsx";
 import { type Grid, GRID_BY_SIZE, graphValue, isPicture, readout, smallGrid } from "./readout.ts";
 import type { ScopeChannel } from "./scope/types.ts";
@@ -123,12 +124,12 @@ function MatrixRows({ grid, n, label, size }: { grid: Grid; n: number; label: st
   );
 }
 
-/** A matrix on a card of one row: its rows where the whole of it fits, else its first values on a line. */
-function SmallMatrix({ grid, values, label }: { grid: Grid; values: string; label: string }) {
-  const box = useRef<HTMLDivElement>(null);
+/** An element's width in px, kept as it changes. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    const el = box.current;
+    const el = ref.current;
     if (!el) return;
     setWidth(el.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
@@ -136,6 +137,12 @@ function SmallMatrix({ grid, values, label }: { grid: Grid; values: string; labe
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  return [ref, width] as const;
+}
+
+/** A matrix on a card of one row: its rows where the whole of it fits, else its first values on a line. */
+function SmallMatrix({ grid, values, label }: { grid: Grid; values: string; label: string }) {
+  const [box, width] = useWidth();
   const size = smallGrid(grid, width);
   return (
     <div ref={box} className="matrix-room">
@@ -392,6 +399,215 @@ export function SpeakerInstrument({ name, samples, live, rate = 44100, volume = 
           ))}
         </span>
       </span>
+    </Instrument>
+  );
+}
+
+export type SliderInstrumentProps = {
+  name: string;
+  /** Default "slider" (a Knob's "knob"). */
+  detail?: string;
+  /** What the host last latched; before a run, the start value. */
+  value: number;
+  from: number;
+  to: number;
+  /** Between two values it sends, counted from `from`; absent or 0: any. */
+  step?: number;
+  /** Where a double-click goes: the start value. */
+  initial: number;
+  unit?: string;
+  /** Inert (and idle) while false: it moves only during a run. */
+  live: boolean;
+  /** Hears it at each move, while it is dragged. */
+  onChange: (value: number) => void;
+};
+
+export type KnobInstrumentProps = SliderInstrumentProps;
+
+const withUnit = (v: number, unit?: string) => `${dialText(v)}${unit ? ` ${unit}` : ""}`;
+
+/** An arrow moves one, a Page key ten. */
+const KEY_MOVES: Record<string, number> = {
+  ArrowUp: 1,
+  ArrowRight: 1,
+  ArrowDown: -1,
+  ArrowLeft: -1,
+  PageUp: 10,
+  PageDown: -10,
+};
+
+/** What a Slider and a Knob share: a slider to read out, its keys, the wheel once it is picked, a double-click, and a
+ *  drag that the Board's card does not take. */
+function useControl({ name, value, from, to, step, initial, unit, live, onChange }: SliderInstrumentProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const range = { from, to, step };
+  // what was sent last, until the host says its value: a held arrow goes on from there
+  const now = useRef(value);
+  useLayoutEffect(() => {
+    now.current = value;
+  }, [value]);
+  const send = (next: number) => {
+    if (!live || next === now.current) return;
+    now.current = next;
+    onChange(next);
+  };
+  const move = (n: number) => send(nudged(now.current, n, range));
+  const wheel = useRef(move);
+  wheel.current = move;
+  // by hand, not React's onWheel: that one is passive, and the page would scroll with it
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !live) return;
+    const onWheel = (e: WheelEvent) => {
+      if (el.ownerDocument.activeElement !== el || e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      wheel.current(e.deltaY < 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [live]);
+  return {
+    now,
+    send,
+    range,
+    /** Takes a press: false when it is not one to drag with. */
+    grab(e: PointerEvent<HTMLDivElement>) {
+      if (!live || e.button !== 0) return false;
+      e.stopPropagation();
+      e.currentTarget.focus({ preventScroll: true });
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return true;
+    },
+    attrs: {
+      ref,
+      className: "dial-control",
+      role: "slider",
+      tabIndex: 0,
+      inert: !live,
+      "aria-label": name,
+      "aria-valuemin": Math.min(from, to),
+      "aria-valuemax": Math.max(from, to),
+      "aria-valuenow": inRange(value, from, to),
+      "aria-valuetext": withUnit(value, unit),
+      onKeyDown(e: KeyboardEvent) {
+        const n = KEY_MOVES[e.key];
+        if (!live || e.altKey || e.ctrlKey || e.metaKey || (!n && e.key !== "Home" && e.key !== "End")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (n) move(n);
+        else send(onGrid(e.key === "Home" ? from : to, range));
+      },
+      onDoubleClick: () => send(inRange(initial, from, to)),
+      onClick: (e: { stopPropagation: () => void }) => e.stopPropagation(),
+      // not the drag of the Board's card, nor a selection of text
+      onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault(),
+    },
+  };
+}
+
+/** A Slider: one number on a straight scale, set during a run by a drag, the keys or the wheel. */
+export function SliderInstrument(props: SliderInstrumentProps) {
+  const { name, detail = "slider", value, from, to, unit, live } = props;
+  const { attrs, grab, send, range } = useControl(props);
+  const [track, width] = useWidth();
+  const scale = dialScale(from, to, width < 150 ? 3 : width < 420 ? 5 : 9, width);
+  const at = fraction(value, from, to),
+    start = fraction(barStart(from, to), from, to);
+  const follow = (e: PointerEvent) => {
+    const r = track.current?.getBoundingClientRect();
+    if (r?.width) send(onGrid(from + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (to - from), range));
+  };
+  return (
+    <Instrument name={name} detail={detail} value={withUnit(value, unit)} idle={!live} className="slider-instrument">
+      <div className="dial-face" title={live ? undefined : "Moves during a run"}>
+        <div
+          {...attrs}
+          onPointerDown={(e) => grab(e) && follow(e)}
+          onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && follow(e)}
+        >
+          <div ref={track} className="dial-track" aria-hidden="true">
+            <i
+              className="dial-bar"
+              style={{ left: `${Math.min(at, start) * 100}%`, width: `${Math.abs(at - start) * 100}%` }}
+            />
+            {scale.minor.map((t) => (
+              <i key={t} className="dial-tick" style={{ left: `${t * 100}%` }} />
+            ))}
+            {scale.major.map((m) => (
+              <span key={m.at} className="dial-label" style={{ left: `${m.at * 100}%` }}>
+                {m.label}
+              </span>
+            ))}
+            {scale.major.map((m) => (
+              <i key={m.at} className="dial-tick major" style={{ left: `${m.at * 100}%` }} />
+            ))}
+            <i className="dial-thumb" style={{ left: `${at * 100}%` }} />
+          </div>
+        </div>
+      </div>
+    </Instrument>
+  );
+}
+
+/** A point `r` from the dial's middle, `deg` clockwise from the top. */
+const polar = (r: number, deg: number): [number, number] => {
+  const a = (deg * Math.PI) / 180;
+  return [r * Math.sin(a), -r * Math.cos(a)];
+};
+
+/** The arc of radius `r` from `a` to `b` degrees, clockwise. */
+const arc = (r: number, a: number, b: number) =>
+  `M${polar(r, a).join(" ")}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${polar(r, b).join(" ")}`;
+
+/** A line along the angle `deg`, from radius `a` to `b`. */
+function Spoke({ deg, a, b, className }: { deg: number; a: number; b: number; className: string }) {
+  const [x1, y1] = polar(a, deg),
+    [x2, y2] = polar(b, deg);
+  return <line className={className} x1={x1} y1={y1} x2={x2} y2={y2} />;
+}
+
+/** A Knob: the Slider as a turning knob, in the smallest card. Dragged up or right it turns up. */
+export function KnobInstrument(props: KnobInstrumentProps) {
+  const { name, detail = "knob", value, from, to, unit, live } = props;
+  const { attrs, grab, send, range, now } = useControl(props);
+  // where the pointer was, and the value before it was put on a step
+  const drag = useRef({ x: 0, y: 0, raw: 0 });
+  const angle = (v: number) => -135 + 270 * fraction(v, from, to);
+  const at = angle(value),
+    start = angle(barStart(from, to));
+  return (
+    <Instrument name={name} detail={detail} value={withUnit(value, unit)} idle={!live} className="knob-instrument">
+      <div className="dial-face" title={live ? undefined : "Turns during a run"}>
+        <div
+          {...attrs}
+          onPointerDown={(e) => {
+            if (grab(e)) drag.current = { x: e.clientX, y: e.clientY, raw: inRange(now.current, from, to) };
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const d = drag.current;
+            // 160 px up or across is the whole range
+            const raw = inRange(d.raw + ((d.y - e.clientY + e.clientX - d.x) / 160) * (to - from), from, to);
+            drag.current = { x: e.clientX, y: e.clientY, raw };
+            send(onGrid(raw, range));
+          }}
+        >
+          <svg viewBox="-50 -46 100 92" aria-hidden="true">
+            <path className="dial-rail" d={arc(33, -135, 135)} />
+            {Math.abs(at - start) > 0.5 && (
+              <path className="dial-fill" d={arc(33, Math.min(at, start), Math.max(at, start))} />
+            )}
+            <circle className="dial-cap" r={24} />
+            <Spoke className="dial-pointer" deg={at} a={9} b={20} />
+            <text x={-28} y={35} textAnchor="end">
+              {dialText(from)}
+            </text>
+            <text x={28} y={35} textAnchor="start">
+              {dialText(to)}
+            </text>
+          </svg>
+        </div>
+      </div>
     </Instrument>
   );
 }
