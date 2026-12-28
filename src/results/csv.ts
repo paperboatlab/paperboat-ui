@@ -21,33 +21,40 @@ export function csvHeader(cell: string): { name: string; unit: string } {
 /** A signal to write as a CSV column: its label, unit and samples, on its own time base. */
 export type CsvSignal = { label: string; unit?: string; t: ArrayLike<number>; v: ArrayLike<number> };
 
-/** Export › CSV: the signals on one time base from `t0` to `t1`, both in. A time in more than one signal is one row;
- * a time a signal has twice (an event's two sides) is two rows; a signal with no sample at a row's time leaves its cell
- * empty; a sample whose time is NaN is left out. Every number is spelt as the format spells it: `-0`, `NaN`, `Inf` and `-Inf` kept as they are. */
-export function signalsCsv(signals: readonly CsvSignal[], t0 = -Infinity, t1 = Infinity): string {
+/** The rows of signals on one time base from `t0` to `t1`, both in: each row's time and each signal's sample there,
+ * undefined where it has none. A time in more than one signal is one row; a time a signal has twice (an event's two
+ * sides) is two rows; a sample whose time is NaN is left out. `n`: how many samples of `t` there are, when not all. */
+export function* timeRows(
+  signals: readonly { t: ArrayLike<number>; v: ArrayLike<number>; n?: number }[],
+  t0 = -Infinity,
+  t1 = Infinity,
+): Generator<[number, (number | undefined)[]]> {
   const at = signals.map((s) => {
     let i = 0;
-    while (i < s.t.length && !(s.t[i] >= t0)) i++;
+    while (i < (s.n ?? s.t.length) && !(s.t[i] >= t0)) i++;
     return i;
   });
-  let out = csvLine(["t (s)", ...signals.map((s) => (s.unit ? `${s.label} (${s.unit})` : s.label))]);
   for (;;) {
     let t = Infinity;
     let any = false;
     signals.forEach((s, k) => {
-      while (at[k] < s.t.length && Number.isNaN(s.t[at[k]])) at[k]++; // a time that isn't one: no row
-      if (at[k] < s.t.length && s.t[at[k]] <= t1 && (!any || s.t[at[k]] < t)) {
+      while (at[k] < (s.n ?? s.t.length) && Number.isNaN(s.t[at[k]])) at[k]++; // a time that isn't one: no row
+      if (at[k] < (s.n ?? s.t.length) && s.t[at[k]] <= t1 && (!any || s.t[at[k]] < t)) {
         t = s.t[at[k]];
         any = true;
       }
     });
-    if (!any) break;
-    const row: (string | null)[] = [formatDouble(t)];
-    signals.forEach((s, k) => {
-      if (at[k] < s.t.length && s.t[at[k]] === t) row.push(formatDouble(s.v[at[k]++]));
-      else row.push(null);
-    });
-    out += csvLine(row);
+    if (!any) return;
+    yield [t, signals.map((s, k) => (at[k] < (s.n ?? s.t.length) && s.t[at[k]] === t ? s.v[at[k]++] : undefined))];
   }
+}
+
+/** Export › CSV: the signals on one time base from `t0` to `t1` (`timeRows`), a signal with no sample at a row's time
+ * leaving its cell empty. Every number is spelt as the format spells it: `-0`, `NaN`, `Inf` and `-Inf` kept as they
+ * are. */
+export function signalsCsv(signals: readonly CsvSignal[], t0 = -Infinity, t1 = Infinity): string {
+  let out = csvLine(["t (s)", ...signals.map((s) => (s.unit ? `${s.label} (${s.unit})` : s.label))]);
+  for (const [t, row] of timeRows(signals, t0, t1))
+    out += csvLine([formatDouble(t), ...row.map((v) => (v === undefined ? null : formatDouble(v)))]);
   return out;
 }

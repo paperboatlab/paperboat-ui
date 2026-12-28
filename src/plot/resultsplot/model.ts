@@ -47,6 +47,17 @@ export const firstSignals = (r: ResultsInput) =>
     .slice(0, 3)
     .map((s) => s.id);
 
+/** Each signal's `display_unit`, where the file gives one: what a plot shows it in unless told otherwise. `idIn`: what
+ * the file calls a signal of the plot, where the two differ. */
+export function displayUnitsOf(r: ResultsInput, ids: readonly string[], idIn = (id: string) => id) {
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const unit = r.signal(idIn(id))?.displayUnit;
+    if (unit) out[id] = unit;
+  }
+  return out;
+}
+
 /** A `[[results.view]]` (or none: the first three signals, the whole run) as the plot's view. Signals the file
  * doesn't have, or that don't plot, are left out; display units default to each signal's `display_unit`. */
 export function viewFrom(entry: TomlTable | undefined, r: ResultsInput): PlotView {
@@ -56,11 +67,7 @@ export function viewFrom(entry: TomlTable | undefined, r: ResultsInput): PlotVie
   };
   const asked = entry ? strings(entry.signals).filter(known) : [];
   const signals = asked.length ? asked : firstSignals(r);
-  const displayUnits: Record<string, string> = {};
-  for (const id of signals) {
-    const s = r.signal(id) as ResultsSignal;
-    if (s.displayUnit) displayUnits[id] = s.displayUnit;
-  }
+  const displayUnits = displayUnitsOf(r, signals);
   const du = entry?.display_units;
   if (isTable(du)) for (const [id, u] of Object.entries(du)) if (typeof u === "string") displayUnits[id] = u;
   const y: Record<string, Range> = {};
@@ -134,26 +141,41 @@ export function axesOf(units: readonly string[], asked: PlotLayout): Axis[] {
 /** A compared file's dash: the first file solid, then dashed, then dotted. */
 export const dashOf = (file: number): number[] => (file === 0 ? [] : file === 1 ? [6, 4] : [1.5, 3]);
 
+/** A trace's line as an app gives it: its colour's place among the series colours (`--series-1` is 0) and whether it
+ * is dashed. */
+export type TraceLine = { colour: number; dashed?: boolean };
+
 /** The traces to draw for a view: each shown signal's traces in each file shown (matched by signal id), then each
- * difference asked for; each with its unit as shown and its axis. */
+ * difference asked for; each with its unit as shown and its axis. `idIn`: what a file calls a signal of the view,
+ * where not by the view's id. `line`: a trace's line, in place of the signal's colour and the file's dash. */
 export function drawnOf(
   traces: readonly Trace[],
   view: PlotView,
-  opts: { layout?: PlotLayout; files?: readonly boolean[]; differences?: readonly Trace[] } = {},
+  opts: {
+    layout?: PlotLayout;
+    files?: readonly boolean[];
+    differences?: readonly Trace[];
+    idIn?: (signal: string, file: number) => string;
+    line?: (signal: string, file: number) => TraceLine;
+  } = {},
 ): { drawn: Drawn[]; axes: Axis[] } {
   const hidden = new Set(view.hidden);
+  const idIn = opts.idIn ?? ((id: string) => id);
   const out: Omit<Drawn, "scale">[] = [];
   view.signals.forEach((id, slot) => {
     if (hidden.has(id)) return;
     for (const trace of traces) {
-      if (trace.signal.id !== id || opts.files?.[trace.file] === false) continue;
+      if (trace.signal.id !== idIn(id, trace.file) || opts.files?.[trace.file] === false) continue;
       const unit = shownUnit(trace.unit, view.displayUnits[id]);
-      out.push({ trace, unit, conv: conversion(trace.unit, unit)!, slot, dash: dashOf(trace.file) });
+      const line = opts.line?.(id, trace.file);
+      const dash = line ? (line.dashed ? dashOf(1) : []) : dashOf(trace.file);
+      out.push({ trace, unit, conv: conversion(trace.unit, unit)!, slot: line?.colour ?? slot, dash });
     }
   });
   for (const trace of opts.differences ?? []) {
-    const id = trace.signal.id;
-    if (hidden.has(id) || !view.signals.includes(id)) continue;
+    const slot = view.signals.findIndex((id) => idIn(id, trace.file) === trace.signal.id);
+    const id = view.signals[slot];
+    if (slot < 0 || hidden.has(id)) continue;
     const unit = shownUnit(trace.unit, view.displayUnits[id]);
     const c = conversion(trace.unit, unit)!;
     // A difference converts by scale only: an offset cancels.
@@ -161,7 +183,7 @@ export function drawnOf(
       trace,
       unit: `Δ ${unit}`,
       conv: { scale: c.scale, offset: 0 },
-      slot: view.signals.indexOf(id),
+      slot,
       dash: [1.5, 3],
       diff: true,
     });
