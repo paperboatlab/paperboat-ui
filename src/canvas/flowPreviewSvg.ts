@@ -39,7 +39,7 @@ export function flowPreviewSvg(graph: FlowFileGraph, o: FlowPreviewSvgOptions = 
     );
   for (const s of d.stubs)
     out.push(
-      `<g class="fp-svg-stub"><path d="${path(s.d)}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3"/><text x="${n(s.out ? s.x + 48 : s.x - 40)}" y="${n(s.y)}" dominant-baseline="middle" text-anchor="${s.out ? "start" : "end"}" font-size="10" fill="currentColor" fill-opacity="0.7">${esc(s.other)}</text></g>`,
+      `<g class="fp-svg-stub"><path d="${path(s.d)}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3"/></g>`,
     );
   for (const { plate: p, left, top, w, h, font, ins, outs } of d.plates) {
     const words = p.group
@@ -74,6 +74,11 @@ export function flowPreviewSvg(graph: FlowFileGraph, o: FlowPreviewSvgOptions = 
         `<text class="fp-svg-cap" x="${n(left + w / 2)}" y="${n(top + h + 3 + font * 1.05)}" text-anchor="middle" font-size="${n(font * 1.05)}" fill="currentColor" fill-opacity="0.7">${esc(p.label)}</text></g>`,
     );
   }
+  // the names over the plates, as FlowPreview has them: none is hidden behind a block
+  for (const s of d.stubs)
+    out.push(
+      `<g class="fp-svg-stub"><text x="${n(s.out ? s.x + 48 : s.x - 40)}" y="${n(s.y)}" dominant-baseline="middle" text-anchor="${s.out ? "start" : "end"}" font-size="10" fill="currentColor" fill-opacity="0.7">${esc(s.other)}</text></g>`,
+    );
   const label = o.label ?? "A flow";
   return `<svg class="fp-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${d.w} ${d.h}" width="${d.w}" height="${d.h}" role="img" aria-label="${esc(label)}">${out.join("")}</svg>`;
 }

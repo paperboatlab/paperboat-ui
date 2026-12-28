@@ -223,7 +223,8 @@ export type PreviewDrawing = {
   k: number;
   plates: PlacedPlate[];
   wires: { d: string; step: boolean; arrow?: string }[];
-  /** `x`, `y`: the stub's port; its name is 48px right of it (out) or ends 40px left of it (in). */
+  /** A name of the rest of the flow and the dashed way to it from its ports (`d`). `x`: the ports' place across; `y`:
+   *  the name's height; it is 48px right of `x` (out) or ends 40px left of it (in). */
   stubs: { d: string; x: number; y: number; out: boolean; other: string }[];
   frames: { id: string; label: string; left: number; top: number; w: number; h: number }[];
 };
@@ -314,6 +315,84 @@ function wireRoutes(
   return routes;
 }
 
+/** A stub's name on the screen, whatever the zoom: its height, and a letter's width (10px, mono). */
+const NAME_LINE = 12,
+  NAME_CHAR = 6.1;
+type StubName = { x: number; y: number; out: boolean; other: string; ports: number[] };
+
+/** The names of the wires that leave a part, so that each can be read: ports of one column that share a name share the
+ *  one name, and names that would lie over each other stand one under the other, as near their ports as they go. */
+function stubNames(ends: { x: number; y: number; out: boolean; other: string }[]): StubName[] {
+  const names = new Map<string, StubName>();
+  for (const e of ends) {
+    const key = `${e.out} ${Math.round(e.x)} ${e.other}`,
+      n = names.get(key);
+    if (n) n.ports.push(e.y);
+    else names.set(key, { ...e, ports: [e.y] });
+  }
+  for (const n of names.values()) n.y = n.ports.reduce((a, b) => a + b, 0) / n.ports.length;
+  const span = (n: StubName) => {
+    const w = NAME_CHAR * n.other.length;
+    return n.out ? [n.x + 48, n.x + 48 + w] : [n.x - 40 - w, n.x - 40];
+  };
+  const meet = (a: StubName, b: StubName) => {
+    const [al, ar] = span(a),
+      [bl, br] = span(b);
+    return al < br && bl < ar && Math.abs(a.y - b.y) < NAME_LINE - 0.01;
+  };
+  // names that meet become one column of names, centred on where each of them would stand
+  const columns = [...names.values()].sort((a, b) => a.y - b.y).map((n) => ({ names: [n], wants: [n.y] }));
+  const stack = (c: (typeof columns)[number]) => {
+    const top = c.wants.reduce((sum, y, i) => sum + y - i * NAME_LINE, 0) / c.wants.length;
+    c.names.forEach((n, i) => {
+      n.y = top + i * NAME_LINE;
+    });
+  };
+  for (let merged = true; merged; ) {
+    merged = false;
+    for (let i = 0; i < columns.length && !merged; i++)
+      for (let j = i + 1; j < columns.length && !merged; j++) {
+        const a = columns[i],
+          b = columns[j];
+        if (!a.names.some((x) => b.names.some((y) => meet(x, y)))) continue;
+        const all = [...a.names, ...b.names].map((n, k) => ({ n, want: [...a.wants, ...b.wants][k] }));
+        all.sort((x, y) => x.want - y.want);
+        a.names = all.map((x) => x.n);
+        a.wants = all.map((x) => x.want);
+        columns.splice(j, 1);
+        stack(a);
+        merged = true;
+      }
+  }
+  return [...names.values()];
+}
+
+/** The dashed way to each name from its ports, 36px long: straight where the name stands at its port, else up or down
+ *  in a lane of its own, so that two signals are never read as one. */
+function stubWays(names: StubName[]): string[] {
+  const taken: { n: StubName; lane: number; lo: number; hi: number }[] = [];
+  return names.map((n) => {
+    const lo = Math.min(n.y, ...n.ports),
+      hi = Math.max(n.y, ...n.ports),
+      bends = hi - lo >= 1;
+    let lane = 0;
+    // one port's names share its lane: it is one signal
+    const same = (m: StubName) => m.ports.join() === n.ports.join();
+    const inUse = (l: number) =>
+      taken.some(
+        (t) => t.lane === l && t.n.out === n.out && t.n.x === n.x && !same(t.n) && t.lo < hi + 2 && lo < t.hi + 2,
+      );
+    while (bends && lane < 4 && inUse(lane)) lane++;
+    if (bends) taken.push({ n, lane, lo, hi });
+    const turn = (n.out ? 1 : -1) * (8 + 5 * lane),
+      end = n.x + (n.out ? 36 : -36);
+    if (!bends) return n.out ? `M${n.x} ${n.y}h36` : `M${end} ${n.y}H${n.x}`;
+    if (n.ports.length === 1) return `M${n.x} ${n.ports[0]}h${turn}V${n.y}H${end}`;
+    // several ports, one name: what they share is drawn once, or their dashes would fill each other in
+    return `${n.ports.map((y) => `M${n.x} ${y}h${turn}`).join("")}M${n.x + turn} ${lo}V${hi}M${n.x + turn} ${n.y}H${end}`;
+  });
+}
+
 /** Where everything of `l` goes on a sheet `width` wide, fitted to `maxHeight` at `zoom` 1. Blocks never shrink past
  *  what their names need (they are placed at the flow's scale, drawn at their own). Null when there is no block. */
 export function previewDrawing(l: PreviewLayout, width: number, maxHeight: number, zoom = 1): PreviewDrawing | null {
@@ -329,8 +408,9 @@ export function previewDrawing(l: PreviewLayout, width: number, maxHeight: numbe
   const fit = Math.min(1, (width - 2 * side) / fw, (maxHeight - over - under) / fh),
     k = fit * zoom,
     kp = plateScale(l.plates, k, CAPTION);
+  let lift = 0; // what the stubs' names need above the sheet
   const X = (x: number) => (x - x0) * k + side,
-    Y = (y: number) => (y - y0) * k + over;
+    Y = (y: number) => (y - y0) * k + over + lift;
   const by = new Map(l.plates.map((p) => [p.id, p]));
   const mid = (p: PreviewPlate) => [X(p.x + p.w / 2), Y(p.y + p.h / 2)] as const;
   const port = (id: string, name: string, out: boolean): [number, number] => {
@@ -339,8 +419,19 @@ export function previewDrawing(l: PreviewLayout, width: number, maxHeight: numbe
       [cx, cy] = mid(p);
     return [cx + ((out ? 1 : -1) * (p.w * kp)) / 2, cy + portFromMiddle(ports.indexOf(name), ports.length) * kp];
   };
+  const names = stubNames(
+    l.stubs.map((s) => {
+      const [x, y] = port(s.at[0], s.at[1], s.out);
+      return { x, y, out: s.out, other: s.other };
+    }),
+  );
+  lift = Math.ceil(Math.max(0, ...names.map((n) => NAME_LINE - n.y)));
+  for (const n of names) {
+    n.y += lift;
+    n.ports = n.ports.map((y) => y + lift);
+  }
   const w = Math.max(width - 2, Math.ceil(fw * k + 2 * side)),
-    h = Math.ceil(fh * k + over + under + ((kp - k) * Math.max(...l.plates.map((p) => p.h))) / 2);
+    h = Math.ceil(fh * k + over + lift + under + ((kp - k) * Math.max(...l.plates.map((p) => p.h))) / 2);
   const frames = l.frames.map((f) => {
     const bs = f.plates.map((id) => {
       const p = by.get(id)!,
@@ -379,6 +470,8 @@ export function previewDrawing(l: PreviewLayout, width: number, maxHeight: numbe
   const dx = Math.max(0, Math.ceil(2 - Math.min(2, ...routes.map((r) => r.back))));
   for (const p of plates) p.left += dx;
   for (const f of frames) f.left += dx;
+  for (const n of names) n.x += dx;
+  const ways = stubWays(names);
   const wires = l.wires.map((x, i) => {
     const { ax, ay, bx, by, out, back, under } = routes[i];
     return {
@@ -389,15 +482,15 @@ export function previewDrawing(l: PreviewLayout, width: number, maxHeight: numbe
   });
   return {
     w: Math.max(w, Math.ceil(Math.max(0, ...routes.map((r) => (r.isBack ? r.out : 0))) + 2)) + dx,
-    h: Math.max(h, Math.ceil(Math.max(0, ...routes.map((r) => (r.isBack ? r.level : 0))) + 6)),
+    h: Math.max(
+      h,
+      Math.ceil(Math.max(0, ...routes.map((r) => (r.isBack ? r.level : 0))) + 6),
+      Math.ceil(Math.max(0, ...names.map((n) => n.y + NAME_LINE))),
+    ),
     k,
     plates,
     wires,
-    stubs: l.stubs.map((s) => {
-      const [px, y] = port(s.at[0], s.at[1], s.out),
-        x = px + dx;
-      return { d: s.out ? `M${x} ${y}h36` : `M${x - 36} ${y}H${x}`, x, y, out: s.out, other: s.other };
-    }),
+    stubs: names.map((n, i) => ({ d: ways[i], x: n.x, y: n.y, out: n.out, other: n.other })),
     frames,
   };
 }
