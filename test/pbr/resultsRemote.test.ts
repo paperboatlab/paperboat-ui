@@ -145,6 +145,49 @@ test("at decodes each column by its type, and text's columns are asked for apart
   assert.equal(asked[0].query.columns, "x,n,on");
 });
 
+test("a manifest already read is not read again: the rows are counted anew; a changed one is read", async () => {
+  let rows = 2,
+    etag = "a";
+  const signal = [{ id: "x", table: "main" }];
+  const { client } = fake(({ route }) => {
+    if (route === "manifest") {
+      const manifest = { kind: "results", kind_version: "1.0", results: { table: [{ id: "main" }], signal } };
+      return new Response(JSON.stringify(manifest), { headers: { ETag: `"${etag}"` } });
+    }
+    if (route === "state") return { state: "writing", stale: "none" };
+    if (route === "results/signals") return { tables: [{ id: "main", rows, first: 0, last: rows - 1 }] };
+    return {};
+  });
+  const remote = await openResults("run.pbr", { client });
+  const read = remote.manifest;
+  const first = remote.signals[0];
+  rows = 5;
+  await remote.refresh();
+  assert.equal(remote.manifest, read, "not read again");
+  assert.equal(remote.signals[0], first);
+  assert.deepEqual([remote.table("main")!.rows, remote.span("main")], [5, [0, 4]]);
+  etag = "b";
+  signal.push({ id: "y", table: "main" });
+  await remote.refresh();
+  assert.notEqual(remote.manifest, read);
+  assert.deepEqual([remote.signals.map((s) => s.id), remote.etag], [["x", "y"], "b"]);
+  assert.equal(remote.table("main")!.rows, 5);
+});
+
+test("150,000 signals open, each with a key a later version may add", async () => {
+  const signal = Array.from({ length: 150_000 }, (_, i) => ({ id: `x${i}`, table: "main", later: 1 }));
+  const table = [{ id: "main", kind: "variable" }];
+  const manifest = { kind: "results", kind_version: "1.0", results: { table, signal } };
+  const { client } = fake(({ route }) => {
+    if (route === "manifest") return manifest;
+    if (route === "state") return { state: "complete", stale: "none" };
+    if (route === "results/signals") return { tables: [{ id: "main", rows: 0, first: null, last: null }] };
+    return {};
+  });
+  const remote = await openResults("run.pbr", { client });
+  assert.deepEqual([remote.signals.length, remote.unknown.length], [150_000, 150_000]);
+});
+
 test("subscribe keeps the reader up to date as the file grows and finishes", async () => {
   const listeners = new Map<string, (e: { data: string }) => void>();
   let closed = false;

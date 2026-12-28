@@ -81,7 +81,7 @@ async function openZip(src: PbrBytes, options: ReadPbrOptions): Promise<Pbr> {
   for (const e of files) checkMethod(e);
   const byName = new Map(files.map((e) => [e.name, e]));
   const manifestEntry = files[0];
-  if (manifestEntry.size > MANIFEST_MAX) throw new PbrError("manifest", "manifest.toml is larger than 1 MiB");
+  if (manifestEntry.size > MANIFEST_MAX) throw new PbrError("manifest", "manifest.toml is larger than 16 MiB");
   const text = await streamText(await zipEntryStream(src, manifestEntry));
   const open = async (path: string) => {
     const e = byName.get(path);
@@ -103,7 +103,7 @@ async function openFolder(folder: PbrFolder, options: ReadPbrOptions): Promise<P
   checkFiles(files);
   const manifest = files.find((f) => f.path === "manifest.toml");
   if (!manifest) throw new PbrError("not-container", "not a Paperboat container: no manifest.toml");
-  if (manifest.size > MANIFEST_MAX) throw new PbrError("manifest", "manifest.toml is larger than 1 MiB");
+  if (manifest.size > MANIFEST_MAX) throw new PbrError("manifest", "manifest.toml is larger than 16 MiB");
   const text = await streamText(await folder.open("manifest.toml"));
   const parts = files.filter((f) => f.path !== "manifest.toml").map((f) => ({ path: f.path, size: f.size }));
   const known = new Set(parts.map((p) => p.path));

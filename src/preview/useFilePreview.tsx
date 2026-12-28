@@ -47,6 +47,9 @@ export function useFilePreview(options: FilePreviewOptions) {
   const box = useRef<HTMLElement>(null);
   /** What had the focus when a file was asked for: it goes back there. */
   const opener = useRef<HTMLElement | null>(null);
+  /** Who wrote the results file whose row took the focus: the press that focused the row clicks it next, and takes this
+   *  answer rather than read the file's manifest again. */
+  const asked = useRef<{ path: string; origin: Promise<string | undefined> } | null>(null);
 
   /** Closes the window; a focus that was in it (or nowhere) goes back where it was. After a press on the main view,
    *  so does a focus the press left nowhere. */
@@ -94,10 +97,11 @@ export function useFilePreview(options: FilePreviewOptions) {
   const open = useCallback(
     (path: string, how?: { explicit?: boolean }): boolean => {
       const { originOf, results } = latest.current;
+      const focused = asked.current;
+      asked.current = null;
       if (!isPbr(path) || !originOf) return decide(path, how?.explicit);
-      void originOf(path)
-        .catch(() => undefined)
-        .then((origin) => decide(path, how?.explicit, origin));
+      const written = focused?.path === path ? focused.origin : originOf(path).catch(() => undefined);
+      void written.then((origin) => decide(path, how?.explicit, origin));
       return !!results && !how?.explicit; // who wrote it isn't known yet: the window is where it most often shows
     },
     [decide],
@@ -130,9 +134,9 @@ export function useFilePreview(options: FilePreviewOptions) {
       };
       const { originOf, results } = latest.current;
       if (!results || !originOf || !isPbr(path)) return show();
-      void originOf(path)
-        .catch(() => undefined)
-        .then((origin) => document.activeElement === row && show(origin)); // the arrows may have gone on
+      const written = originOf(path).catch(() => undefined);
+      asked.current = { path, origin: written };
+      void written.then((origin) => document.activeElement === row && show(origin)); // the arrows may have gone on
     };
     // Tab from the list goes into the window, round its keys and back
     const onTab = (e: KeyboardEvent) => {
