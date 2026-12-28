@@ -198,9 +198,16 @@ export function searchRegistry<T extends { name: string; description?: string; n
     .map((x) => x.p);
 }
 
-/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), or a paid package's "Pro" (LicenceBadge, from P10). */
+/** Whether a licence value has PolyForm's Noncommercial in it, which isn't free for paid work. */
+export function isNoncommercial(license: string | undefined): boolean {
+  return license?.includes("PolyForm-Noncommercial") ?? false;
+}
+
+/** "Free · GPL-3.0" (the SPDX id without its -only/-or-later), a noncommercial licence's "Free for non-commercial use ·
+ *  PolyForm Noncommercial" (the badge has the whole value on hover), or a paid package's "Pro" (LicenceBadge, from P10). */
 export function licenceWords(p: Pick<PackageItem, "license" | "entitlement">): string {
   if (p.entitlement) return "Pro";
+  if (isNoncommercial(p.license)) return "Free for non-commercial use · PolyForm Noncommercial";
   const id = (p.license ?? "").replace(/-(only|or-later)$/, "");
   return id ? `Free · ${id}` : "Free";
 }

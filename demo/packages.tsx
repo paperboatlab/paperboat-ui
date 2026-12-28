@@ -98,6 +98,13 @@ const INSTALLED: (PackageItem & {
     fromHub: { id: "h2", name: "Thermal systems laboratory pump characterisation campaign" },
     addons: [{ kind: "julia-package", name: "ThermalPresets", version: "0.2.0", goesTo: julia }],
   },
+  // free only for non-commercial work: the badge says so, the whole value on hover
+  {
+    name: "blocks-for-arduino",
+    version: "0.1.0",
+    license: "PolyForm-Noncommercial-1.0.0 AND GPL-3.0-only",
+    addons: [{ kind: "toolkit", name: "blocks-for-arduino", version: "0.1.0", goesTo: simplicial }],
+  },
   {
     name: "julixplot",
     version: "0.4.1",

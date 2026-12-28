@@ -188,6 +188,9 @@ test("a licence in words: free and its licence; a paid one's edition", () => {
   assert.equal(licenceWords({ license: "GPL-3.0-only" }), "Free · GPL-3.0");
   assert.equal(licenceWords({ license: "MIT" }), "Free · MIT");
   assert.equal(licenceWords({}), "Free");
+  const noncommercial = "Free for non-commercial use · PolyForm Noncommercial";
+  assert.equal(licenceWords({ license: "PolyForm-Noncommercial-1.0.0" }), noncommercial);
+  assert.equal(licenceWords({ license: "PolyForm-Noncommercial-1.0.0 AND GPL-3.0-only" }), noncommercial);
   assert.equal(licenceWords({ license: "LicenseRef-Paperboat-Commercial", entitlement: "paperboatlab/x" }), "Pro");
 });
 
