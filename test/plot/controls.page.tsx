@@ -41,6 +41,7 @@ const cards: [string, keyof typeof SIZES, Control & { as: typeof SliderInstrumen
   ["knob", "compact", { as: knob, name: "trim", ...trim }],
   ["stepped", "compact", { as: knob, name: "load", from: 0, to: 1, step: 0.05, initial: 0.2, unit: "Nm" }],
   ["small", "compact", { as: slider, name: "small", from: -1000, to: 1000, initial: 250 }],
+  ["long", "compact", { as: slider, name: "long", from: -0.00001234, to: 0.00001234, initial: 0 }],
   ["still", "compact", { as: slider, name: "still", from: 0, to: 10, initial: 7, live: false }],
   ["rest", "compact", { as: knob, name: "rest", ...trim, initial: 1, live: false }],
   ["wide", "large", { as: slider, name: "wide", from: 0, to: 1, initial: 0.25 }],

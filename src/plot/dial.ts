@@ -74,3 +74,30 @@ export function dialScale(from: number, to: number, count: number, width: number
   }
   return { major, minor };
 }
+
+/** A label's letter (the mono at 12 px), and the room two labels keep between them. */
+const LETTER = 7.2,
+  ROOM = 12;
+/** How far an end's label stands out past its end of the scale at most (instrumentFaces.css keeps it on the card). */
+const OVERHANG = 18;
+
+/** A straight scale's ticks, a Slider's and a Level's: both ends named, always, and the round ticks between them where
+ *  there is room. One too close to an end gives way. */
+export function endedScale(from: number, to: number, count: number, width: number): DialScale {
+  const { major, minor } = dialScale(from, to, count, width);
+  const ends = [
+    { at: 0, label: dialText(from) },
+    { at: 1, label: dialText(to) },
+  ];
+  // how far into the scale each end's label reaches: half of it, or more where it was kept on the card
+  const [first, last] = ends.map(({ label }) => label.length * LETTER).map((w) => Math.max(w / 2, w - OVERHANG));
+  const between = major.filter(({ at, label }) => {
+    const half = (label.length * LETTER) / 2;
+    return at * width - half - first >= ROOM && (1 - at) * width - half - last >= ROOM;
+  });
+  return {
+    major: [ends[0], ...between, ends[1]],
+    // a short tick right beside an end would draw it thick
+    minor: minor.filter((t) => t * width >= 4 && (1 - t) * width >= 4),
+  };
+}

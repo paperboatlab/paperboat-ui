@@ -24,6 +24,14 @@ const BARS = `Object.fromEntries([...document.querySelectorAll(".level-instrumen
   return [l.closest("[id]").id, [(r.left - track.left) / track.width, (r.right - track.left) / track.width]
     .map((v) => Math.round(v * 100) / 100).concat(danger ? "danger" : "accent").join(" ")];
 }))`;
+/** The levels whose track is outlined in the danger colour. */
+const OUTLINED = `[...document.querySelectorAll(".level-instrument")].filter((l) => {
+  const track = l.querySelector(".dial-track"), probe = track.appendChild(document.createElement("i"));
+  probe.style.color = "var(--danger-on-screen)";
+  const outlined = getComputedStyle(track).boxShadow.startsWith(getComputedStyle(probe).color);
+  probe.remove();
+  return outlined;
+}).map((l) => l.closest("[id]").id)`;
 /** What of a gauge a card shows: its labels along the arc, the two at its ends, the number on the screen. */
 const SHOWN = `(id) => [".dial-every", ".dial-end", ".dial-number"].map((s) => {
   const e = document.querySelector("#" + id + " " + s);
@@ -40,7 +48,7 @@ test("a Gauge and a Level read out the true value, inside their ranges and out",
     const url = await c.bundle("test/plot/meters.page.tsx", { head: `<meta charset="utf-8">` });
     for (const theme of ["dark", "light"]) {
       await c.navigate(`${url}?theme=${theme}`);
-      assert.ok(await c.until(`document.querySelectorAll(".instrument").length === 11`), "eleven cards");
+      assert.ok(await c.until(`document.querySelectorAll(".instrument").length === 12`), "twelve cards");
       await c.ev(`document.fonts.ready.then(() => 0)`);
       await c.settle();
       c.save("METER_SHOTS", `meters-${theme}`, await c.shot());
@@ -65,10 +73,18 @@ test("a Gauge and a Level read out the true value, inside their ranges and out",
     assert.deepEqual(await c.ev(BARS), {
       level: "0.5 0.93 accent",
       over: "0 0.5 danger",
-      under: "0 1 danger",
+      under: null,
+      brim: "0 1 danger",
       empty: null,
       tall: "0.5 0.93 accent",
     });
+
+    assert.deepEqual(await c.ev(OUTLINED), ["under"], "below an empty tank is not full");
+    assert.deepEqual(await c.ev(`[...document.querySelectorAll("#level .dial-label")].map((e) => e.textContent)`), [
+      "−12",
+      "0",
+      "12",
+    ]);
 
     const shown = (id: string) => c.ev<boolean[]>(`(${SHOWN})("${id}")`);
     assert.deepEqual(await shown("gauge"), [true, false, true], "a high card names its ticks and says the number");
