@@ -6,6 +6,7 @@ import { polynomial } from "./poly.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { BlockIcon as Icon } from "./BlockIcon.tsx";
 import { fitText, keyCap, portName, textWidth } from "./fit.ts";
+import { useNameBeside } from "./nameBeside.ts";
 import { useIntoView } from "./intoView.ts";
 import { PlateValue } from "./PlateValue.tsx";
 import { plateReading, plateValue } from "./plateValue.ts";
@@ -141,7 +142,8 @@ export function captionMatrix(
 /**
  * A simple block as a small plate (#70): a glyph in a box at least 64×56, port dots 16px apart
  * (a side grows to fit them; from 4 on a side their names show inside, and the plate is wider by them),
- * and the block's name and main value as a caption, a long value cut (its hover has it whole). Double-click (or Enter) floats `card`, the block unfolded,
+ * and the block's name and main value as a caption, a long value cut (its hover has it whole); where a bottom port has a
+ * wire, the caption stands right of it (#288). Double-click (or Enter) floats `card`, the block unfolded,
  * over the plate to inspect and edit it, its port body exactly on the plate's (the canvas moves to show it whole); it closes when the
  * block is deselected, on Escape or a press outside. A variable dragged from the sheet binds on
  * the plate (`dropTake`): taken as is, or the card opens so one of its fields takes it.
@@ -253,6 +255,17 @@ export function CompactBlock({
         .join()
     : SIDES.map((side) => `${side}:${placedPorts[side].map((e) => e.port.id).join("+")}`).join();
   usePortsMeasured(id, `${size.w}x${size.h} ${layout}`);
+  const plate = useRef<HTMLDivElement>(null);
+  const caption = useRef<HTMLDivElement>(null);
+  const bottom = hasIconPorts(icon)
+    ? placeIconPorts(icon!, params)
+        .filter((p) => p.port.side === "bottom")
+        .map((p) => ({ id: p.port.id, x: iconPortPoint(size, "bottom", p.at).x }))
+    : placedPorts.bottom.map((e, i) => ({
+        id: e.port.id,
+        x: PLATE_BORDER + portOffset(placedPorts.bottom.length, i, along.h),
+      }));
+  const { shift, wider } = useNameBeside(id, bottom, plate, caption);
   return (
     <div
       ref={root}
@@ -264,9 +277,11 @@ export function CompactBlock({
         word && word,
         open && "open",
         over && "drop-on",
+        shift !== null && "name-beside",
       ]
         .filter(Boolean)
         .join(" ")}
+      style={wider ? { paddingRight: wider } : undefined}
       onDoubleClick={() => card && setOpen(true)}
       onDragOver={(e) => {
         const take = dropTake?.(e);
@@ -286,6 +301,7 @@ export function CompactBlock({
       }}
     >
       <div
+        ref={plate}
         className="plate"
         // what a screenshot's mark holds on to: the plate's own name says the value, which changes
         data-block={id}
@@ -352,7 +368,12 @@ export function CompactBlock({
           <i className="plate-prog" style={{ width: `${progress * 100}%` }} />
         )}
       </div>
-      <div className="plate-cap">
+      <div
+        ref={caption}
+        className="plate-cap"
+        // from under the plate's middle to right of the wire; moved, not laid out, so that no port moves with it
+        style={shift === null ? undefined : { translate: `calc(50% + ${shift}px) 0` }}
+      >
         <span className={word ? `cap-${word}` : undefined}>
           {word === "running" && <Spinner size={10} />}
           {word ?? def.label}
@@ -367,7 +388,7 @@ export function CompactBlock({
       {open && card && (
         <div
           className="block-float nodrag nowheel"
-          style={{ left: `calc(50% - ${size.w / 2}px)` }}
+          style={{ left: `calc(50% - ${(size.w + wider) / 2}px)` }}
           aria-label={`${def.label} ${id}`}
           onDoubleClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}

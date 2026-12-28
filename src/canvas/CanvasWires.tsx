@@ -23,7 +23,16 @@ import {
   type OnConnectStart,
   type ReactFlowState,
 } from "@xyflow/react";
-import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ContextType,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { CanvasWiresContext, type CanvasWiresState } from "./canvasWiresContext.ts";
 import {
   bothWays,
@@ -36,6 +45,7 @@ import {
   type ShownWire,
 } from "./canvasWiresModel.ts";
 import { ConnectionLine } from "./ConnectionLine.tsx";
+import { NameRoomContext, nameRooms, type NameRoom } from "./nameBeside.ts";
 import { nodeGeometry } from "./nodeLookupRoutes.ts";
 import type { Point } from "./wireRouting.ts";
 import {
@@ -112,6 +122,9 @@ export function useCanvasWires<E extends Edge>({
   const geometry = useStore((st) => wholePixels(nodeGeometry(routable(st.nodeLookup))));
   const [routing] = useState(routeCache);
   const [, askAgain] = useReducer((n: number) => n + 1, 0);
+  // where the blocks' names stand beside their wires: the other wires keep off them
+  const [names, placeName] = useReducer(nameRooms, undefined, () => new Map());
+  const [sayName] = useState(() => (id: string, room: NameRoom | null) => placeName([id, room]));
   const shown = new Map<string, ShownWire>();
   const byId = new Map<string, E>();
   for (const e of edges) {
@@ -119,7 +132,8 @@ export function useCanvasWires<E extends Edge>({
     shown.set(id, { id, source, sourceHandle, target, targetHandle, ...wire(e) });
     byId.set(id, e);
   }
-  const routes = routing.routes(routable(store.getState().nodeLookup), [...shown.values()], geometry, askAgain, loose);
+  const lookup = routable(store.getState().nodeLookup);
+  const routes = routing.routes(lookup, [...shown.values()], geometry, askAgain, loose, names);
 
   // ---- Pulling a wire or moving an end: the port it would join is raised, ports that can't take it dim ----
   const [anchor, setAnchor] = useState<Anchor | null>(null);
@@ -349,6 +363,8 @@ export function useCanvasWires<E extends Edge>({
   return {
     context,
     drag,
+    /** For CanvasWires: where a block says its name went. */
+    sayName,
     /** For the element around <ReactFlow>: the wires that light up, and the count of routing passes, for a test. */
     canvas: { onMouseOver: follow, onMouseLeave: () => setLit(null), "data-wire-passes": routing.passes },
     /** For <ReactFlow>. */
@@ -379,12 +395,14 @@ export function CanvasWires({
   wires,
   children,
 }: {
-  wires: { context: CanvasWiresState; drag: WireDrag | null };
+  wires: { context: CanvasWiresState; drag: WireDrag | null; sayName: ContextType<typeof NameRoomContext> };
   children: ReactNode;
 }) {
   return (
     <WireDragContext.Provider value={wires.drag}>
-      <CanvasWiresContext.Provider value={wires.context}>{children}</CanvasWiresContext.Provider>
+      <CanvasWiresContext.Provider value={wires.context}>
+        <NameRoomContext.Provider value={wires.sayName}>{children}</NameRoomContext.Provider>
+      </CanvasWiresContext.Provider>
     </WireDragContext.Provider>
   );
 }

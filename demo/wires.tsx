@@ -4,7 +4,8 @@
 // wire for its remove key and segments. ?mode=loose is React Flow's loose connection mode, ?locked takes nothing, and
 // ?thick pulls wires 2 px in red, to see that a pulled one looks as the app says. ?heat has a wire at a hidden port,
 // ?elements one that is of a single element of its port, ?standin adds a block with a port that only takes what
-// stands in for something real, and the wire to it.
+// stands in for something real, and the wire to it. ?below shows the heat ports and wires two: a block's name then
+// stands beside the wire at its bottom.
 import {
   applyEdgeChanges,
   applyNodeChanges,
@@ -88,14 +89,15 @@ function Plate({ id, data, selected }: NodeProps<Node<{ part: string }>>) {
     return <CompactBlock id={id} def={PIN_BLOCK} params={{}} selected={!!selected} connectors={CONNECTORS} />;
   const def: BlockDef = {
     type: data.part,
-    label: id,
+    label: q.has("below") && id === "c" ? "capacitor3" : id,
     kind: "function",
     inputs: [],
     outputs: [],
     params: [],
     view: { compact: true, icon: icon(PARTS[data.part]) },
   };
-  return <CompactBlock id={id} def={def} params={{}} selected={!!selected} connectors={CONNECTORS} />;
+  const params: Record<string, boolean> = q.has("below") ? { useHeat: true } : {};
+  return <CompactBlock id={id} def={def} params={params} selected={!!selected} connectors={CONNECTORS} />;
 }
 
 const at = (id: string, part: string, x: number, y: number): Node => ({
@@ -139,6 +141,7 @@ const EDGES: Wire[] = [
   wire("gnd.p", "r.n"),
   // ?heat: a wire at a port that the params leave hidden, which stays for it
   ...(q.has("heat") ? [wire("c.heat", "l.n")] : []),
+  ...(q.has("below") ? [wire("c.heat", "gnd.heat")] : []),
   ...(q.has("standin") ? [wire("model.y", "knob.sim")] : []),
 ];
 
