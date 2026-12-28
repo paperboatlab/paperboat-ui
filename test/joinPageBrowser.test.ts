@@ -3,6 +3,8 @@
 // dark, and no request past its own host or past its policy. KIT_SHOTS=<folder> keeps a picture of each state, light
 // and dark.
 import assert from "node:assert/strict";
+import net from "node:net";
+import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "./browser.ts";
 import { HUB, type Link, type StandIn, standIn, TICKET } from "./hubStandIn.ts";
@@ -324,27 +326,35 @@ test("nothing is asked of another host, and the policy refuses nothing of the pa
   assert.ok(await page.until(`(sessionStorage.getItem("csp") || "").includes("connect-src")`), "the listener hears");
 });
 
-test("over plain http: the line that it isn't encrypted, and Open in Paperboat on the computer's own network only", {
+test("over plain http: Open in Paperboat on the computer's own network only, the line wherever others can read", {
   skip: NO_CHROMIUM,
 }, async () => {
   plain.links.set(CODE, { for: "guest" });
-  for (const [host, app] of [
-    ["127.0.0.1", true],
-    ["localhost", true],
-    ["furuta-lab.local", true],
-    ["furuta-lab.example.ts.net", false],
-  ] as const) {
-    await page.navigate("about:blank");
-    await page.navigate(`http://${host}:${plain.port}/join#${CODE}`);
-    assert.ok(await page.until(visible("open")), host);
-    assert.equal(await page.ev(visible("app")), app, host);
-    assert.equal(await text("plain"), "Not encrypted: others on this network can read what you send.");
-    assert.equal(await page.ev(visible("plain")), true, host);
+  // the stand-in listens on 127.0.0.1; this gives it [::1] too
+  const six = net.createServer((from) => from.pipe(net.connect(plain.port, "127.0.0.1")).pipe(from));
+  await new Promise<void>((done) => six.listen(0, "::1", done));
+  try {
+    for (const [at, app, line] of [
+      [`127.0.0.1:${plain.port}`, true, false],
+      [`localhost:${plain.port}`, true, false],
+      [`[::1]:${(six.address() as AddressInfo).port}`, true, false],
+      [`furuta-lab.local:${plain.port}`, true, true],
+      [`furuta-lab.example.ts.net:${plain.port}`, false, true],
+    ] as const) {
+      await page.navigate("about:blank");
+      await page.navigate(`http://${at}/join#${CODE}`);
+      assert.ok(await page.until(visible("open")), at);
+      assert.equal(await page.ev(visible("app")), app, at);
+      assert.equal(await page.ev(visible("plain")), line, at);
+    }
+  } finally {
+    six.close();
   }
   // the line stands above Join, and the app's link is the same as over https
   await page.navigate("about:blank");
   await page.navigate(`http://furuta-lab.local:${plain.port}/join#${CODE}`);
   assert.ok(await page.until(visible("open")));
+  assert.equal(await text("plain"), "Not encrypted: others on this network can read what you send.");
   assert.ok(
     await page.ev(
       `document.getElementById("plain").getBoundingClientRect().bottom <= document.getElementById("join").getBoundingClientRect().top`,

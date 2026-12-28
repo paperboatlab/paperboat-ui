@@ -170,9 +170,9 @@ function page(words, isLocal) {
       $("by").textContent = d.by ? `${d.by} invites you` : "You are invited";
       $("disc").textContent = Array.from(d.by || "").find((c) => /[\p{L}\p{N}]/u.test(c)) || "?";
     }
-    // said once, above Join, and it asks for nothing
+    // said once, above Join, and it asks for nothing; on this computer's own address nobody else can read it
     const plain = location.protocol !== "https:";
-    $("plain").hidden = !plain;
+    $("plain").hidden = !plain || /^(localhost|\[::1\]|127(\.\d{1,3}){3})$/.test(location.hostname);
     // the app takes an https address, and a plain one on the computer's own network only; a phone has no Paperboat
     $("app").hidden =
       (plain && !isLocal(location.hostname)) || matchMedia("(hover: none) and (pointer: coarse)").matches;
