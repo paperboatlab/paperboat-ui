@@ -10,6 +10,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
 import { appName, builtOn, FONT_CREDITS, versionInfo, type Credit } from "./aboutModel.ts";
 import type { App } from "../icons/fold.ts";
+import { sharedHubBase } from "../workspace/hubView.ts";
 
 function Credits({ title, rows }: { title: string; rows: Credit[] }) {
   return (
@@ -65,7 +66,8 @@ export function About({
   credits?: Credit[];
   /** The kit's libraries this app's build ships (of KIT_CREDITS); left out, all of them. */
   kit?: Credit[];
-  /** The app's own check; without it, the key opens the releases page. */
+  /** The app's own check; without it, the key opens the releases page. A shared hub's page in a browser has no such
+   *  key: who reads it there can't update what serves it. */
   onCheckUpdates?: () => void;
   onClose: () => void;
 }) {
@@ -76,6 +78,7 @@ export function About({
     return () => clearTimeout(t);
   }, [copied]);
   const url = `https://github.com/${repo}`;
+  const served = typeof location !== "undefined" && sharedHubBase(location.pathname) !== undefined;
   const open = (u: string) => window.open(u, "_blank", "noreferrer");
   const copy = () =>
     void navigator.clipboard?.writeText(versionInfo(app, version, paperboat, info)).then(() => setCopied(true));
@@ -103,9 +106,11 @@ export function About({
             <Key size="sm" icon={copied ? "check" : "copy"} onClick={copy}>
               {copied ? "Copied" : "Copy version info"}
             </Key>
-            <Key size="sm" icon="cloud-download" onClick={onCheckUpdates ?? (() => open(`${url}/releases`))}>
-              Check for updates
-            </Key>
+            {!served && (
+              <Key size="sm" icon="cloud-download" onClick={onCheckUpdates ?? (() => open(`${url}/releases`))}>
+                Check for updates
+              </Key>
+            )}
             <Key size="sm" icon="link-external" onClick={() => open(url)}>
               Source on GitHub
             </Key>
