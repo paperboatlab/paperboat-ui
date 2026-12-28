@@ -13,6 +13,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { kitToast } from "../feedback/catalogue.ts";
 import { inPaperboatWindow } from "../workspace/workspaceModel.ts";
+import { needsHttps } from "../plainHttp.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
 import { AnnotateEditor, drawnFor } from "./AnnotateEditor.tsx";
 import { useDiscard } from "./discard.tsx";
@@ -691,18 +692,19 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, saving, discard.asking, saveWhy, copy]);
 
-  const commands = useMemo(
-    () =>
-      screenshotCommands({
-        menu: o.menu,
-        group: o.group,
-        onAnnotate: annotate,
-        onCopy: () => void copyWindow(),
-        onRetake: () => void retake(),
-        canRetake: !!shot,
-      }),
-    [o.menu, o.group, annotate, copyWindow, retake, shot],
-  );
+  const commands = useMemo(() => {
+    const all = screenshotCommands({
+      menu: o.menu,
+      group: o.group,
+      onAnnotate: annotate,
+      onCopy: () => void copyWindow(),
+      onRetake: () => void retake(),
+      canRetake: !!shot,
+    });
+    // a page over plain http can't capture its tab: the commands say so instead of failing
+    if (opts.current.source || navigator.mediaDevices) return all;
+    return all.map((c) => ({ ...c, enabled: false, why: needsHttps("A screenshot") }));
+  }, [o.menu, o.group, annotate, copyWindow, retake, shot]);
 
   const app = o.app;
   const element = (

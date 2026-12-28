@@ -63,6 +63,7 @@ import {
 } from "./toastModel.ts";
 import { type Details, onDetails } from "./details.ts";
 import { onKitNews } from "./kitNews.ts";
+import { copyText } from "../plainHttp.ts";
 
 export type Toast = {
   id: number;
@@ -96,20 +97,13 @@ export function useToasts() {
   /** Something the user asked for failed: "Couldn't do that" (or `title`) and the error's words; it stays. Fits
    *  straight into a promise's catch: `api.save(p).catch(fail)`. */
   const fail = useCallback((e: unknown, title?: string) => show(failedToast(e, title)), [show]);
-  /** Put `text` on the clipboard and say so ("Path copied"), or fail if the clipboard refuses or there is none (a page
-   *  served over plain http has no navigator.clipboard). */
+  /** Put `text` on the clipboard and say so ("Path copied"), or fail where the browser refuses. */
   const copy = useCallback(
     (text: string, what: string) =>
-      Promise.resolve()
-        .then(() => navigator.clipboard.writeText(text))
-        .then(
-          () => {
-            show(copiedToast(text, what));
-          },
-          (e) => {
-            fail(e);
-          },
-        ),
+      copyText(text).then((copied) => {
+        if (copied) show(copiedToast(text, what));
+        else fail(new Error("The browser didn't allow the copy"));
+      }),
     [show, fail],
   );
   return { toasts, show, dismiss, log, seenAt, markSeen, clearLog, fail, copy };

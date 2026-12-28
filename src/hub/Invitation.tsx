@@ -9,35 +9,10 @@ import { Select } from "../controls/Select.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { useLatest } from "../hooks/useLatest.ts";
 import { Spinner } from "../icons/Spinner.tsx";
+import { copyText } from "../plainHttp.ts";
 import { qrSvg } from "../qr.js";
 import { ACCESS_OPTIONS, daysOf, isHost, untilOptions, type HubInvitation, type InvitationAsk } from "./peopleModel.ts";
 import type { HubPeopleState } from "./useHubPeople.ts";
-
-/** Puts `text` on the clipboard and says whether it got there, also on a page served over plain http (a server on a home
- *  network), which has no `navigator.clipboard`. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const from = document.activeElement as HTMLElement | null;
-    const box = document.createElement("textarea");
-    box.value = text;
-    box.readOnly = true;
-    box.style.position = "fixed";
-    box.style.opacity = "0";
-    // inside the dialog it is asked from, which keeps the focus to itself
-    (from?.closest(".dialog") ?? document.body).append(box);
-    box.select();
-    let copied = false;
-    try {
-      copied = document.execCommand("copy");
-    } catch {}
-    box.remove();
-    from?.focus();
-    return copied;
-  }
-}
 
 /** **Copy link**, which says Copied for a moment. */
 export function CopyLinkKey({

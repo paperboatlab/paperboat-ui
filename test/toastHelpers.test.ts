@@ -166,8 +166,8 @@ test("useToasts' fail and copy show those toasts; a clipboard that refuses fails
     [
       ["Couldn't do that", "boom", "failed"],
       ["Path copied", "~/lab/a.psf", "done"],
-      ["Couldn't do that", "not allowed", "failed"],
-      ["Couldn't do that", "Cannot read properties of undefined (reading 'writeText')", "failed"],
+      ["Couldn't do that", "The browser didn't allow the copy", "failed"],
+      ["Couldn't do that", "The browser didn't allow the copy", "failed"],
     ],
   );
   await act(async () => root.unmount());

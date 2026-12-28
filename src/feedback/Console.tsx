@@ -6,6 +6,7 @@ import { useGivesWay } from "../dialogs/giveWay.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
+import { copyText } from "../plainHttp.ts";
 /** One Console line; `node` names the block it is about. */
 export type Log = { level: string; text: string; node?: string };
 type Logs = Log[];
@@ -34,7 +35,8 @@ function CopyKey({
       className={className}
       title={title}
       onClick={() =>
-        void navigator.clipboard?.writeText(text()).then(() => {
+        void copyText(text()).then((copied) => {
+          if (!copied) return;
           setDone(true);
           setTimeout(() => setDone(false), 1200);
         })
