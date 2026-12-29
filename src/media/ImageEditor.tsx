@@ -41,9 +41,11 @@ export function ImageEditor({
   app?: App;
   onSave: (blob: Blob) => void | Promise<void>;
   onCancel: () => void;
-  /** Told true once something is drawn, cropped or turned, and false when nothing is any more (Reset, Undo) or the
-   *  editor goes: what an app asks about before its window closes. */
-  onChanged?: (changed: boolean) => void;
+  /** Told true once something is drawn, cropped or turned, with the editor's Save to call, and false when nothing is any
+   *  more (Reset, Undo) or the editor goes: what an app asks about before its window closes, and how its question saves.
+   *  That `save` writes what is on screen when it is called, as the Save key does, and rejects with the reason when the
+   *  picture can't be painted or `onSave` rejects. */
+  onChanged?: (changed: boolean, save?: () => Promise<void>) => void;
 }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null),
     [error, setError] = useState<string | null>(null),
@@ -93,8 +95,9 @@ export function ImageEditor({
       }),
     );
 
-  const save = async () => {
-    if (!img) return;
+  /** Paints the picture as it is now and hands it to the app; rejects with why that didn't work. */
+  const write = async () => {
+    if (!img) throw new Error("The picture couldn't be read.");
     setBusy(true);
     try {
       const out = type === "image/jpeg" || type === "image/webp" ? type : "image/png";
@@ -115,10 +118,18 @@ export function ImageEditor({
       await onSave(blob);
     } catch (e) {
       setError(String((e as Error).message ?? e));
+      throw e;
     } finally {
       setBusy(false);
     }
   };
+  // one write at a time: the Save key, Ctrl S and the app's question may come together
+  const writing = useRef<Promise<void>>(undefined);
+  const save = () =>
+    (writing.current ??= write().finally(() => {
+      writing.current = undefined;
+    }));
+  const press = () => void save().catch(() => {}); // the editor shows why
 
   // Ctrl S saves, as in the screenshot's window
   useEffect(() => {
@@ -128,7 +139,7 @@ export function ImageEditor({
       if (!root.current?.closest(".dialog")?.contains(t) && t !== document.body) return;
       e.preventDefault();
       e.stopPropagation();
-      if (changed && !busy) void save();
+      if (changed && !busy) press();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -139,9 +150,11 @@ export function ImageEditor({
   const changed = turn !== 0 || marks.length > 0;
   const told = useRef(onChanged);
   told.current = onChanged;
+  const latest = useRef(save);
+  latest.current = save;
   useEffect(() => {
     if (!changed) return;
-    told.current?.(true);
+    told.current?.(true, () => latest.current());
     return () => told.current?.(false);
   }, [changed]);
   // closing drops the changes: asked from Cancel, and from the Dialog the app put this in (×, Esc, a press beside it).
@@ -170,7 +183,7 @@ export function ImageEditor({
         <Key size="sm" onClick={() => discard.leave(onCancel)}>
           Cancel
         </Key>
-        <Key size="sm" kind="primary" onClick={save} busy={busy} disabled={!img || !changed}>
+        <Key size="sm" kind="primary" onClick={press} busy={busy} disabled={!img || !changed}>
           Save
         </Key>
       </div>

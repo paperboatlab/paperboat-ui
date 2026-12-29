@@ -677,6 +677,28 @@ test("the app is told once something is drawn or turned, and when nothing is any
   assert.deepEqual(await told(), [true, false, true, false]);
 });
 
+test("the app is handed the editor's save: it writes what is on screen then, or says why not", options, async () => {
+  const turn = async () => {
+    await press("Rotate right");
+    await sleep(200);
+  };
+  const call = () => page.ev<string>('window.save().then(() => "saved", (e) => e.message)');
+  await open();
+  assert.equal(await page.ev("typeof window.save"), "undefined", "nothing changed: no save to call");
+  for (let i = 0; i < 3; i++) await turn(); // handed out at the first turn
+  assert.equal(await call(), "saved");
+  assert.deepEqual(
+    await page.ev("createImageBitmap(window.saved.blob).then((b) => [b.width, b.height])"),
+    [2000, 3000],
+    "as turned by now, not as when the save was handed out",
+  );
+
+  await open("?reject");
+  await turn();
+  assert.equal(await call(), "the disk is full");
+  assert.equal(await page.ev(`document.querySelector(".pb-imgedit-error").textContent`), "the disk is full");
+});
+
 test("a row dragged in the marks list draws the mark in that place, and one Undo takes it back", options, async () => {
   await open();
   await page.resize(1280, 760);
