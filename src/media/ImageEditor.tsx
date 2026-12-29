@@ -1,7 +1,8 @@
 // The image editor: the annotate editor opened on a picture (annotate/AnnotateEditor.tsx, as a picture). The picture
 // turns a quarter at a time (its marks turn with it), is cropped with the one crop tool, and is drawn on with the pen,
 // the arrow, the box, numbers and the rest, all by hand. Save hands the app the result as a Blob of the picture's own
-// type (PNG stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it.
+// type (PNG stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it. Why a
+// save didn't work stands in a line above the keys, until the next save begins or the picture is changed.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnnotateEditor, drawnFor } from "../annotate/AnnotateEditor.tsx";
 import { useDiscard } from "../annotate/discard.tsx";
@@ -39,6 +40,7 @@ export function ImageEditor({
   name: string;
   /** Whose accent the marks take. Default: the page's (its `data-app`). */
   app?: App;
+  /** Writes the picture. What it rejects with is said above the keys: an app that lets it through says it nowhere else. */
   onSave: (blob: Blob) => void | Promise<void>;
   onCancel: () => void;
   /** Told true once something is drawn, cropped or turned, with the editor's Save to call, and false when nothing is any
@@ -87,8 +89,14 @@ export function ImageEditor({
   const frame = useMemo<ShotFrame>(() => ({ theme: showingTheme(), image: shown, boxes: {}, parts: [] }), [shown]);
   const drawn = (m: Mark[]) => drawnFor(m, frame, who, dim).flatMap((d) => (d ? [d] : []));
 
+  /** A change of the picture: what was said of saving it as it was goes. */
+  const change = (next: (x: History<State>) => History<State>) => {
+    if (img) setError(null); // one that couldn't be read stays said
+    setH(next);
+  };
+
   const rotate = (by: 90 | -90) =>
-    setH((x) =>
+    change((x) =>
       commit(x, {
         marks: x.now.marks.map((m) => turnMark(m, by, size.w, size.h)),
         turn: ((x.now.turn + by + 360) % 360) as Turn,
@@ -98,6 +106,7 @@ export function ImageEditor({
   /** Paints the picture as it is now and hands it to the app; rejects with why that didn't work. */
   const write = async () => {
     if (!img) throw new Error("The picture couldn't be read.");
+    setError(null);
     setBusy(true);
     try {
       const out = type === "image/jpeg" || type === "image/webp" ? type : "image/png";
@@ -163,21 +172,25 @@ export function ImageEditor({
   useCloseGuard(discard.leave);
   return (
     <div ref={root} className="pb-imgedit" aria-label={`Edit ${name}`}>
-      {error && <div className="pb-imgedit-error">{error}</div>}
       <AnnotateEditor
         app={who}
         picture
         size={dim}
         frame={frame}
         marks={marks}
-        onChange={(m) => setH((x) => commit(x, { ...x.now, marks: m }))}
-        onUndo={() => setH(undo)}
+        onChange={(m) => change((x) => commit(x, { ...x.now, marks: m }))}
+        onUndo={() => change(undo)}
         canUndo={h.past.length > 0}
         onRotate={rotate}
       />
       <div className="dialog-actions pb-imgedit-foot">
+        {error && (
+          <small className="field-error" role="alert">
+            {error}
+          </small>
+        )}
         <span className="dialog-foot">{img ? `${Math.round(out[2])} × ${Math.round(out[3])}` : ""}</span>
-        <Key size="sm" kind="quiet" onClick={() => setH((x) => commit(x, START))} disabled={!changed}>
+        <Key size="sm" kind="quiet" onClick={() => change((x) => commit(x, START))} disabled={!changed}>
           Reset
         </Key>
         <Key size="sm" onClick={() => discard.leave(onCancel)}>

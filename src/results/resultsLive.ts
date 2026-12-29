@@ -3,7 +3,7 @@
 // tables, signals and views, `table`, `signal`, `columns`, `rows`, `readTable`, `events`), so a plot draws a live
 // run and a finished file alike. The run feeds it: `append` adds a table's rows, `event` an event, `finish` says it
 // ended; `cut` hides what is past a replay's playhead; `replace` writes a table's rows anew (a host that thins what it
-// keeps). `subscribe` is told of each change. Each column is kept as
+// keeps). `over` makes one of a run that is over, from its columns (a copy of its curves): a plot draws that as a file. `subscribe` is told of each change. Each column is kept as
 // doubles that grow in place, and `doubles` lends them out unread, for a plot that redraws as they come.
 import { PbrError } from "../pbr/error.ts";
 import type { TomlTable, TomlValue } from "../pbr/manifest.ts";
@@ -33,6 +33,14 @@ type Store = {
  * as a double; NaN where missing), the first `n` of them shown (fewer than filled when the playhead cuts). */
 export type LiveColumn = { t: Float64Array; v: Float64Array; n: number; writes: number };
 
+/** A run that is over, as plain columns: the times, and of each signal its id, its name and unit where it has them, and
+ * a value a time, null where it has none. */
+export type PlainRun = {
+  title?: string;
+  t: ArrayLike<number>;
+  columns: readonly { id: string; name?: string; unit?: string; values: ArrayLike<number | null> }[];
+};
+
 export class LiveResults {
   readonly manifest: TomlTable;
   readonly tables: ResultsTable[];
@@ -44,6 +52,7 @@ export class LiveResults {
   readonly #events: ResultsRecord[] = [];
   readonly #listeners = new Set<() => void>();
   #running = true;
+  #live = true;
   #cut: number | null = null;
   #version = 0;
 
@@ -63,9 +72,36 @@ export class LiveResults {
     }
   }
 
+  /** A run that is over, from columns already in memory: a plot draws it as it draws a file, with none of a live
+   * run's controls. */
+  static over({ title, t, columns }: PlainRun): LiveResults {
+    const run = new LiveResults({
+      ...(title !== undefined && { title }),
+      results: {
+        table: [{ id: "main", kind: "variable" }],
+        signal: columns.map(({ id, name, unit }) => ({
+          id,
+          table: "main",
+          ...(name !== undefined && { name }),
+          ...(unit !== undefined && { unit }),
+        })),
+      },
+    });
+    run.append(
+      "main",
+      Array.from({ length: t.length }, (_, i) => [t[i]!, ...columns.map((c) => c.values[i] ?? null)]),
+    );
+    run.#live = run.#running = false;
+    return run;
+  }
+
   /** A results file's members that a live run has as well. */
   get opens(): "kind" {
     return "kind";
+  }
+  /** Whether this is the source of a run as it is made: false for one made of a run that is over (`over`). */
+  get live(): boolean {
+    return this.#live;
   }
   /** While the run goes; false once it finished. */
   get running(): boolean {

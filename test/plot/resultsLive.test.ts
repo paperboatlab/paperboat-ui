@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MinMax } from "../../src/plot/core/thin.ts";
 import { lastTrigger, liveRange, liveStatus, windowOf } from "../../src/plot/resultsplot/live.ts";
-import { TraceSource, valueAt } from "../../src/plot/resultsplot/traces.ts";
+import { loadTraces, TraceSource, valueAt } from "../../src/plot/resultsplot/traces.ts";
 import type { TomlTable } from "../../src/pbr/manifest.ts";
 import { LiveResults } from "../../src/results/resultsLive.ts";
 
@@ -237,4 +237,28 @@ test("trigger: the window holds at the last edge across the level, at its positi
   assert.equal(liveStatus({ running: true, frozen: true, triggered: null }), "frozen");
   assert.equal(liveStatus({ running: true, frozen: false, triggered: null }), "live");
   assert.equal(liveStatus({ running: false, frozen: false, triggered: null }), "result");
+});
+
+test("a run that is over, from its columns: traces as a file's, null a gap, and no live run", async () => {
+  const run = LiveResults.over({
+    title: "Pinned",
+    t: [0, 1, 2],
+    columns: [
+      { id: "x(1)", name: "x[1]", unit: "m", values: [1, null, 3] },
+      { id: "y", values: [4, 5, 6] },
+    ],
+  });
+  assert.deepEqual([run.live, run.running, run.manifest.title], [false, false, "Pinned"]);
+  assert.equal(new LiveResults(manifest()).live, true);
+  assert.deepEqual(
+    run.signals.map((s) => [s.id, s.name, s.unit]),
+    [
+      ["x(1)", "x[1]", "m"],
+      ["y", undefined, undefined],
+    ],
+  );
+  const [x, y] = await loadTraces(run);
+  assert.equal(valueAt(x!, 1), null);
+  assert.equal(valueAt(y!, 0.5), 4.5);
+  assert.deepEqual(y!.minmax.extent(0, 2), [4, 6]);
 });

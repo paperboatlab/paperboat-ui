@@ -103,6 +103,14 @@ const save = async () => {
     return { w: bmp.width, h: bmp.height, type: window.saved.blob.type };
   })()`);
 };
+/** What the editor says of a save that didn't work, and nothing while it says nothing. */
+const said = () => page.ev<string | null>(`document.querySelector('.pb-imgedit [role="alert"]')?.textContent ?? null`);
+/** Has the write under way fail (`?reject`), and waits for the editor to say why. */
+const refuse = async () => {
+  assert.ok(await page.until("!!window.refuse", 100, 100), "a write is under way");
+  await page.ev("window.refuse(); delete window.refuse");
+  assert.ok(await page.until(`!!document.querySelector('.pb-imgedit [role="alert"]')`, 100, 100), "it says why");
+};
 const pixel = (x: number, y: number) =>
   page.ev<number[]>(`[...window.out.getContext("2d").getImageData(${x}, ${y}, 1, 1).data]`);
 const red = ([r, g, b]: number[]) => r > 180 && g < 90 && b < 90;
@@ -695,8 +703,51 @@ test("the app is handed the editor's save: it writes what is on screen then, or 
 
   await open("?reject");
   await turn();
-  assert.equal(await call(), "the disk is full");
-  assert.equal(await page.ev(`document.querySelector(".pb-imgedit-error").textContent`), "the disk is full");
+  await page.ev('window.why = window.save().then(() => "saved", (e) => e.message); 0');
+  await refuse();
+  assert.equal(await page.ev("window.why"), "the disk is full");
+  assert.equal(await said(), "the disk is full");
+});
+
+test("why a save failed stands above the keys, off the tools, until the next save or change", options, async () => {
+  const click = (name: string) =>
+    page.ev(
+      `[...document.querySelectorAll(".pb-imgedit-foot button")].find((b) => b.textContent.trim() === "${name}").click()`,
+    );
+  // as the image editor is opened, and in the screenshot window's dialog, wide and narrow
+  for (const query of ["?reject", "?reject&shot"])
+    for (const width of [1280, 480]) {
+      const at = `${width} px ${query}`;
+      await page.resize(width, 700);
+      await open(query);
+      await press("Rotate right");
+      await click("Save");
+      await refuse();
+      assert.equal(await said(), "the disk is full", at);
+      const place = await page.ev<{ editor: number; line: number[]; key: number; covered: string[] }>(`(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const free = (b) => { const r = b.getBoundingClientRect();
+          return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+        const line = box('.pb-imgedit [role="alert"]');
+        const keys = [...document.querySelectorAll(".shot-tools button, .pb-imgedit-foot button")];
+        return { editor: box(".shot-editor").bottom, line: [line.top, line.bottom],
+          key: box(".pb-imgedit-foot button").top, covered: keys.filter((b) => !free(b)).map((b) => b.textContent) };
+      })()`);
+      assert.ok(place.line[0] >= place.editor && place.line[1] <= place.key, `${at}: ${JSON.stringify(place)}`);
+      assert.deepEqual(place.covered, [], `${at}: every tool and key can be pressed`);
+      await snap(`error-${width}${query.includes("shot") ? "-shot" : ""}`);
+      await click("Save"); // the next save begins
+      assert.ok(await page.until("!!window.refuse", 100, 100));
+      assert.equal(await said(), null, `${at}: gone as the next save begins`);
+      await refuse();
+      await press("Rotate right"); // the picture is changed again
+      assert.ok(await page.until(`!document.querySelector('.pb-imgedit [role="alert"]')`, 50, 100), `${at}: gone`);
+      await click("Save");
+      await refuse();
+      await click("Reset");
+      assert.ok(await page.until(`!document.querySelector('.pb-imgedit [role="alert"]')`, 50, 100), `${at}: Reset`);
+    }
+  await page.resize(1280, 860);
 });
 
 test("a row dragged in the marks list draws the mark in that place, and one Undo takes it back", options, async () => {

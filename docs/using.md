@@ -118,6 +118,15 @@ of a window that has something unsaved while another one than its own is open. T
 what has unsaved changes, `onBack` (opens the window's own again), `onDiscard` and `text()` for Copy. A window with
 nothing unsaved is for the app to load again.
 
+## An example of a package that isn't installed
+
+`ExampleOffer` is the dialog, and `useExampleOffer` what an app does around it: it offers the package when opening an
+example names one to install (a refusal or an answer, `installOffer`), reads what the package adds from the install's
+dry run, installs with one toast that says each line, opens the example afterwards, and offers the next package if it
+needs one. The app gives its examples, its `open`, `plan` and `install` calls, its `show`, the toasts' words and what
+to say when an example can't be opened. `copyExampleTo` is the example banner's Copy: into the folder the example was
+opened from, else one the system picks, else one the app asks for.
+
 ## Screenshot and annotate
 
 The kit holds the whole of Screenshot and annotate (View menu, Ctrl K): the capture dialog, the browser's capture, the annotate
@@ -281,6 +290,13 @@ live.event({ t: 1, kind: "mode", name: "load on" });
 live.cut(playhead); // a replay: only what is at or before the playhead shows (null: all)
 live.replace("main", { t, "motor.w": w }); // the table written anew (a host that thins what it keeps)
 live.finish(); // the run ended; live.resume() runs it again
+```
+
+A run that is over and held only as columns (a pinned card's copy of its curves) is the same source, made at once. A
+plot draws it as it draws a file, with no live controls; it has no `.pbr` to export a part of.
+
+```ts
+const copy = LiveResults.over({ t, columns: [{ id: "motor.w", name: "Speed", unit: "rad/s", values: w }] });
 ```
 
 - **Where it is written while it runs.** `PbrWriter` and `ResultsWriter` write the folder form into a `PbrStore`
