@@ -756,85 +756,184 @@ test("routes are worked out again only when the wires or the geometry changed", 
   assert.equal(cache.passes, 4, "a wire's look is no change of its route");
 });
 
-test("a row of moves on a big canvas: the first three at once, the others in one pass", () => {
-  let clock = 0;
-  const waiting: (() => void)[] = [];
+/** Parts in a row, 200 apart, each moved down by what `down` says. */
+const inRow = (names: string, down: Record<string, number> = {}) =>
+  lookup(
+    Object.fromEntries(
+      [...names].map((id, i) => [id, { at: [200 * i, down[id] ?? 0], source: [out], target: [into] }]),
+    ) as Parameters<typeof lookup>[0],
+  );
+/** A wire from each part of a row to the next. */
+const chain = (names: string) => [...names].slice(1).map((to, i) => wire(names[i]!, to));
+
+/** A cache on a clock of its own, whose passes take `ms`: the wires each was given, and what waits. */
+function timed(ms: number) {
+  const clock = { now: 0 };
+  const passes: string[][] = [];
+  const waiting: { again: () => void; ms: number }[] = [];
   const cache = routeCache(
-    (() => {
-      clock += 100; // a pass that takes long
-      return new Map();
-    }) as never,
-    (again) => waiting.push(again),
-    () => clock,
+    (_, wires) => {
+      passes.push(wires.map((w) => w.id));
+      clock.now += ms;
+      const route = { kind: "forward", path: "", labelX: 0, labelY: 0 } as const;
+      return new Map(wires.map((w) => [w.id, { ...route, id: w.id, points: [[0, passes.length]] }]));
+    },
+    (again, after) => waiting.push({ again, ms: after }),
+    () => clock.now,
   );
-  const nodes = new Map() as never;
-  const wires = [wire("a", "b")];
-  let asked = 0;
-  cache.routes(nodes, wires, "open", () => asked++);
-  clock += 1000;
-  for (const at of ["moved", "measured"]) cache.routes(nodes, wires, at, () => asked++);
-  const first = cache.routes(nodes, wires, "0", () => asked++);
-  assert.equal(cache.passes, 4, "after a still moment, three go at once: parts turned have their wires turned");
-  for (let i = 1; i <= 200; i++)
-    assert.equal(
-      cache.routes(nodes, wires, String(i), () => asked++),
-      first,
-    );
-  assert.equal(cache.passes, 4, "200 more changes in one task: no pass");
-  assert.equal(waiting.length, 1, "asked to look again once");
-  waiting[0]();
-  assert.equal(asked, 1);
-  assert.notEqual(
-    cache.routes(nodes, wires, "200", () => asked++),
-    first,
-  );
-  assert.equal(cache.passes, 5, "the changes of the task are one pass");
-  assert.equal(cache.routes(nodes, wires, "200"), cache.routes(nodes, wires, "200"));
-  assert.equal(cache.passes, 5);
-  cache.routes(nodes, wires, "201", () => asked++);
-  assert.equal(cache.passes, 5, "the row goes on: it waits");
-  waiting[1]();
-  cache.routes(nodes, wires, "201", () => asked++);
-  clock += 101;
-  cache.routes(nodes, wires, "202", () => asked++);
-  assert.equal(cache.passes, 7, "still for a moment: at once again");
+  return { cache, clock, passes, waiting };
+}
+
+test("where a pass fits a frame, every change routes every wire, however many there are", () => {
+  const { cache, passes, waiting } = timed(8);
+  const names = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#$%&()*+,-.:;<=>?@^_";
+  for (let i = 0; i <= 30; i++) cache.routes(inRow(names, { a: i }), chain(names), String(i));
+  assert.equal(passes.length, 31);
+  assert.ok(passes.every((wires) => wires.length === names.length - 1));
+  assert.equal(waiting.length, 0);
 });
 
-test("a canvas of many wires waits in a row of moves however quick its passes are", () => {
-  const waiting: (() => void)[] = [];
+test("where a pass is too slow for a frame, a move routes the wires at what moved, and all of them at rest", () => {
+  const { cache, clock, passes, waiting } = timed(9);
+  const names = "abcdefghi";
+  const wires = chain(names);
+  let asked = 0;
+  const ask = (down: Record<string, number>, held = false) =>
+    cache.routes(inRow(names, down), wires, JSON.stringify(down), () => asked++, false, undefined, held);
+  const open = ask({});
+  clock.now += 1000;
+
+  const moved = ask({ i: 10 });
+  assert.deepEqual(passes.at(-1), ["h-i"]);
+  assert.equal(moved.get("a-b"), open.get("a-b"), "a wire elsewhere stays as it was");
+  assert.notEqual(moved.get("h-i"), open.get("h-i"));
+  assert.deepEqual([...moved.keys()].sort(), [...open.keys()].sort());
+  /** The oldest of what waits, run. */
+  let ran = 0;
+  const step = () => waiting[ran++]!.again();
+  // every part that moved since all were routed, not only the last; a move among the steps starts the wait anew
+  step();
+  step();
+  ask({ i: 10, a: 10 });
+  assert.deepEqual(passes.at(-1), ["a-b", "h-i"]);
+  step();
+  step();
+  step();
+  assert.equal(asked, 0, "two steps of 50 ms without a move since: not still long enough");
+  step();
+  assert.equal(asked, 1);
+  assert.equal(ran, waiting.length, "nothing more waits");
+  assert.ok(waiting.every((w) => w.ms === 50));
+  const rest = ask({ i: 10, a: 10 });
+  assert.equal(passes.at(-1)!.length, 8);
+  assert.equal(ask({ i: 10, a: 10 }), rest);
+  assert.equal(passes.length, 4);
+});
+
+test("a part let go has every wire routed in that render", () => {
+  const { cache, passes, waiting } = timed(20);
+  const names = "abcdefghi";
+  const wires = chain(names);
+  let asked = 0;
+  const ask = (y: number, held: boolean) =>
+    cache.routes(inRow(names, { i: y }), wires, String(y), () => asked++, false, undefined, held);
+  ask(0, false);
+  ask(10, true);
+  assert.deepEqual(passes.at(-1), ["h-i"]);
+  ask(10, false);
+  assert.equal(passes.at(-1)!.length, 8, "nothing else changed but that it isn't held");
+  waiting[0]!.again();
+  assert.equal(asked, 0, "nothing left to do at rest");
+  assert.equal(waiting.length, 1, "and no step more");
+  // let go where it moved to in the same render
+  ask(20, true);
+  ask(30, false);
+  assert.equal(passes.at(-1)!.length, 8);
+});
+
+test("where most wires are at what moved, a row of changes is routed three times at once, then once a task", () => {
+  const { cache, clock, passes, waiting } = timed(100);
+  const wires = chain("ab");
+  let asked = 0;
+  const ask = (y: number) => cache.routes(inRow("ab", { a: y }), wires, String(y), () => asked++);
+  ask(0);
+  clock.now += 1000;
+  ask(1);
+  ask(2);
+  const first = ask(3);
+  assert.equal(passes.length, 4, "after a still moment, three go at once: parts turned have their wires turned");
+  for (let y = 4; y <= 200; y++) assert.equal(ask(y), first);
+  assert.equal(passes.length, 4, "200 more changes in one task: no pass");
+  assert.equal(waiting.length, 1, "asked to look again once");
+  waiting[0]!.again();
+  assert.equal(asked, 1);
+  assert.notEqual(ask(200), first);
+  assert.equal(passes.length, 5, "the changes of the task are one pass");
+  ask(201);
+  assert.equal(passes.length, 5, "the row goes on: it waits");
+  waiting[1]!.again();
+  ask(201);
+  clock.now += 101;
+  ask(202);
+  assert.equal(passes.length, 7, "still for a moment: at once again");
+});
+
+test("a wire that has left a line takes its dot with it, though the wires it left are not routed again", () => {
+  let clock = 0;
   const cache = routeCache(
-    (() => new Map()) as never,
-    (again) => waiting.push(again),
-    () => 0,
+    (...given) => {
+      clock += 20;
+      return routeCanvasWires(...given);
+    },
+    () => {},
+    () => clock,
   );
-  const many = Array.from({ length: 80 }, (_, i) => wire(`a${i}`, `b${i}`));
-  for (let i = 0; i <= 30; i++) cache.routes(new Map() as never, many, String(i));
-  assert.equal(cache.passes, 3);
-  assert.equal(waiting.length, 1);
-  // and a small one, however many changes, goes at once: a dragged part's wires follow it
-  const small = routeCache(
-    (() => new Map()) as never,
-    (again) => waiting.push(again),
-    () => 0,
-  );
-  for (let i = 0; i < 30; i++) small.routes(new Map() as never, [wire("a", "b")], String(i));
-  assert.equal(small.passes, 30);
+  // a feeds b and c; six other wires elsewhere, so that one of eight moves
+  const parts = (c: [number, number]) =>
+    lookup({
+      a: { at: [0, 100], source: [out] },
+      b: { at: [500, 100], target: [into] },
+      c: { at: c, target: [into] },
+      ...Object.fromEntries(
+        [...Array(12).keys()].map((i) => [
+          `x${i}`,
+          { at: [200 * (i % 6), 600 + 100 * Math.floor(i / 6)], source: [out], target: [into] },
+        ]),
+      ),
+    } as Parameters<typeof lookup>[0]);
+  const wires = [wire("a", "b"), wire("a", "c"), ...[0, 1, 2, 3, 4, 5].map((i) => wire(`x${i}`, `x${i + 6}`))];
+  const before = cache.routes(parts([500, 300]), wires, "open");
+  const dot = before.get("a-b")!.branches!;
+  assert.equal(dot.length, 1);
+  const after = cache.routes(parts([200, 300]), wires, "moved");
+  assert.equal(after.get("a-b")!.points, before.get("a-b")!.points, "a's other wire is not routed again");
+  assert.notDeepEqual(after.get("a-b")!.branches, dot);
+  assert.deepEqual(after.get("a-b")!.branches, after.get("a-c")!.branches);
 });
 
 test("a big canvas opened over another: nothing is routed until its parts are measured, then at once", () => {
+  let clock = 0;
   const cache = routeCache(
-    (() => new Map()) as never,
+    (() => {
+      clock += 100;
+      return new Map();
+    }) as never,
     () => {},
-    () => 0,
+    () => clock,
   );
-  const block = (id: string, measured: boolean, hidden = false) => [
+  const block = (id: string, measured: boolean, hidden = false, x = 0) => [
     id,
-    { id, hidden, internals: { handleBounds: measured ? { source: [], target: [] } : undefined } },
+    {
+      id,
+      hidden,
+      internals: { positionAbsolute: { x, y: 0 }, handleBounds: measured ? { source: [], target: [] } : undefined },
+    },
   ];
   const nodes = (...blocks: unknown[][]) => new Map(blocks as [string, unknown][]) as never;
-  const flow = (name: string) => Array.from({ length: 80 }, (_, i) => wire(`${name}${i}`, `${name}${i + 1}`));
+  // every wire at the one part, so that a move of it is a move of them all
+  const flow = (name: string) => Array.from({ length: 80 }, (_, i) => wire(name, `${name}${i}`));
   // a drag in the first canvas has used up what goes at once
-  for (let i = 0; i < 10; i++) cache.routes(nodes(block("a", true)), flow("a"), String(i));
+  for (let i = 0; i < 10; i++) cache.routes(nodes(block("a", true, false, i)), flow("a"), String(i));
   assert.equal(cache.passes, 3);
   cache.routes(nodes(block("b", false), block("c", true)), flow("b"), "opened");
   assert.equal(cache.passes, 3, "a part is not measured yet, and not shown");

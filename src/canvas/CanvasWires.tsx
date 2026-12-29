@@ -120,6 +120,11 @@ export function useCanvasWires<E extends Edge>({
     obstacle ? new Map([...all].filter(([, n]) => obstacle(n))) : all;
   // `geometry` stands for the lookup, which React Flow changes in place
   const geometry = useStore((st) => wholePixels(nodeGeometry(routable(st.nodeLookup))));
+  // a part is being dragged: the render in which it is let go routes every wire
+  const held = useStore((st) => {
+    for (const n of st.nodeLookup.values()) if (n.dragging) return true;
+    return false;
+  });
   const [routing] = useState(routeCache);
   const [, askAgain] = useReducer((n: number) => n + 1, 0);
   // where the blocks' names stand beside their wires: the other wires keep off them
@@ -133,7 +138,7 @@ export function useCanvasWires<E extends Edge>({
     byId.set(id, e);
   }
   const lookup = routable(store.getState().nodeLookup);
-  const routes = routing.routes(lookup, [...shown.values()], geometry, askAgain, loose, names);
+  const routes = routing.routes(lookup, [...shown.values()], geometry, askAgain, loose, names, held);
   const domNode = useStore((st) => st.domNode);
   // the parts with a port at each pin of their drawing, which lie under the wires (canvas.css): looked for again when
   // `geometry` says a part or a port was measured
