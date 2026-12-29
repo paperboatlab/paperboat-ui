@@ -156,7 +156,8 @@ test("a part dragged keeps the same wires lit, though the pointer runs ahead of 
   const hovered = await lighting();
   assert.match(hovered, / lit/);
   assert.match(hovered, / dim/);
-  // every change of it, however short
+  const faded = await count(".react-flow__edge-path.dim");
+  // every change of it, however short (with none, nothing is written: a wire that doesn't change isn't drawn again)
   await page.ev(`(() => {
     window.seen = new Set();
     new MutationObserver(() => window.seen.add(document.querySelectorAll(".react-flow__edge-path.dim").length))
@@ -171,9 +172,9 @@ test("a part dragged keeps the same wires lit, though the pointer runs ahead of 
   await mouse("mouseReleased", [at[0] + 40, at[1] + 40 / 3], false, "left");
   await page.settle();
   assert.deepEqual(
-    await page.ev<number[]>("[...window.seen]"),
-    [await count(".react-flow__edge-path.dim")],
-    "the same number of wires faded throughout",
+    (await page.ev<number[]>("[...window.seen]")).filter((n) => n !== faded),
+    [],
+    "never another number of wires faded",
   );
   assert.equal(await lighting(), hovered, "and the same ones after the part is let go");
   // a wire being pulled still lights the port it is over

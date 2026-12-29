@@ -210,7 +210,7 @@ export function ActionKey({
     onOpenChange?.(false);
   };
   return (
-    <span ref={wrap} className="menu-key">
+    <span ref={wrap} className={open ? "menu-key pb-menu-open" : "menu-key"}>
       <Key
         round
         size="sm"

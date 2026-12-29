@@ -195,7 +195,6 @@ function buildTheme(p: EditorPalette): Extension {
         borderRadius: "var(--radius-md)",
         boxShadow: "var(--shadow-1)",
       },
-      "&.cm-editor .cm-hx-command-popup:not(:has(> :not([hidden]):not(:empty)))": { display: "none" },
       "&.cm-editor .cm-hx-command-help": {
         border: "0",
         fontFamily: "var(--font-sans)",
