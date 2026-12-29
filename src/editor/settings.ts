@@ -105,6 +105,18 @@ const keepSelection = () =>
     };
   });
 
+/** codemirror-helix shows the box of its `:` help and completions, empty, until it first fills or hides it: hidden
+ *  from the start. Not by CSS: a `:has()` on what the box holds restyles the whole window at every change. */
+const helixBoxHidden = ViewPlugin.define((view) => {
+  view.requestMeasure({
+    read: () => view.dom.querySelector<HTMLElement>(".cm-hx-command-popup"),
+    write: (box) => {
+      if (box && !box.textContent) box.hidden = true;
+    },
+  });
+  return {};
+});
+
 /** The keys of `mode`: nothing for Standard, else the mode and its status line (NORMAL, INSERT…, the `:` line). */
 export const keymapMode = (mode: EditorSettings["keymap"]): Extension =>
   mode === "vim"
@@ -115,6 +127,7 @@ export const keymapMode = (mode: EditorSettings["keymap"]): Extension =>
           helixOn.of(true),
           caretsAfterHelix,
           keepSelection(),
+          helixBoxHidden,
           helixCommands.of([
             {
               name: "write",

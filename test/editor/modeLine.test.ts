@@ -69,6 +69,13 @@ test("the mode line is one row under the code, never over it", {
               typing: !!input, seen, prompt, eight: font ? c.measureText("00000000").width : 0, sticksOut: panel.scrollWidth - panel.clientWidth, text: panel.innerText };
           })()`);
           const at = `${px} px, ${box}, ${step}: ${JSON.stringify(m)}`;
+          // Helix's box of help and completions: not there while empty, there for a `:` command
+          if (box.startsWith("helix") && step !== "search")
+            assert.equal(
+              await ev(`!!document.querySelector("#${box} .cm-hx-command-popup")?.getClientRects().length`),
+              step === "command",
+              `the \`:\` box: ${at}`,
+            );
           assert.equal(
             m.typing,
             step === "command" || step === "search",

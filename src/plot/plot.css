@@ -107,9 +107,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* a readout that keeps something written beside the "?" (a 3D axis's angles) goes under the tools, whole, where it
-   doesn't fit beside them; the width is a fixed one, so nothing moves as the numbers change */
-.pb-plot2d-readout:has(> * + .pb-plot2d-help-tag) { min-width: min(100%, 145px); }
+/* a readout that keeps something written beside the "?" (a 3D axis's angles) says so with `with-note`: it goes under
+   the tools, whole, where it doesn't fit beside them; the width is a fixed one, so nothing moves as the numbers change.
+   Not asked with `:has()`: what comes before the "?" can't be named without restyling the whole window at every change */
+.pb-plot2d-readout.with-note { min-width: min(100%, 145px); }
 .pb-plot2d-readout.cursors {
   gap: 8px 10px;
   justify-content: flex-start;

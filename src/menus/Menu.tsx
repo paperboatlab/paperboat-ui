@@ -287,7 +287,7 @@ export function MenuKey({
   };
   const aria = { "aria-haspopup": "menu" as const, "aria-expanded": !!open };
   return (
-    <span ref={wrap} className="menu-key">
+    <span ref={wrap} className={open ? "menu-key pb-menu-open" : "menu-key"}>
       {plain ? (
         <button
           type="button"

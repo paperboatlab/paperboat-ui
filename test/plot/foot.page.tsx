@@ -18,7 +18,7 @@ const Foot = ({ width }: { width: number }) => (
           ⌂
         </button>
       </div>
-      <div className="pb-plot2d-readout">
+      <div className="pb-plot2d-readout with-note">
         <span style={{ font: "var(--size-label) var(--font-mono)" }}>az -180° · el -90°</span>
         <span className="pb-plot2d-help-tag">?</span>
       </div>

@@ -111,11 +111,12 @@ function markPicture(m: Mark, drawn: Drawn | undefined, app: App) {
   const frame = { className: "pb-marks", "data-app": app, fill: "none", stroke: "var(--accent-text)" } as const;
   if (m.kind === "pen") {
     const t = penThumb(m.points ?? [], m.size);
+    const tone = m.color ? colorTone(m.color) : "mid";
     return (
       <svg className="pb-marks" data-app={app} viewBox={t.viewBox} aria-hidden="true">
         <path
-          className="mark-pen"
-          data-tone={m.color ? colorTone(m.color) : "mid"}
+          className={`mark-pen ink-${tone}`}
+          data-tone={tone}
           d={t.d}
           strokeWidth={t.width}
           vectorEffect="non-scaling-stroke"
