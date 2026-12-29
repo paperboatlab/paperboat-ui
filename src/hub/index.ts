@@ -17,7 +17,7 @@ export { HubWindow, type HubData, type HubWindowProps } from "./HubWindow.tsx";
 export { HubList, type HubListRow } from "./HubList.tsx";
 export { HubPeopleTab } from "./People.tsx";
 export { HubGone } from "./HubGone.tsx";
-export { hubGoneWords } from "./goneWords.js";
+export { goneBy, hubGoneWords } from "./goneWords.js";
 export { CopyLinkKey, HubInvite } from "./Invitation.tsx";
 export { useHubPeople, type HubPeopleOptions, type HubPeopleState } from "./useHubPeople.ts";
 export { hubPeople, HubRefusal, type HubPeopleClient } from "./hubPeople.ts";

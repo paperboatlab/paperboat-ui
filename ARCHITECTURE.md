@@ -63,7 +63,7 @@ build step), except the Node-only modules, `qr.js` and `hub/*Words.js`, which No
 | `/app-packages` | `src/packages/appPackages.ts` | No React: `appPackageName`, the owner's names for what a package brings to the apps ("Julix: Julia packages"), for the Launcher's page and the terminal UI. |
 | `/glyphs`, `/palette` | `src/glyphs.ts`, `src/palette.ts` | No React: the spinner as a font, and the tokens as hex, for the terminal UI. |
 | `/qr` | `src/qr.js` | No React: a text as a QR code, for a page (`qrSvg`) and a terminal (`qrBlocks`, half blocks). |
-| `/gone-words` | `src/hub/goneWords.js` | No React: the two sentences for somebody the host took out (`hubGoneWords`), for a server's page; `/hub` gives them to a page. |
+| `/gone-words` | `src/hub/goneWords.js` | No React: the two sentences for somebody the host took out (`hubGoneWords`), for a server's page, and who did it, read from the hub's answer (`goneBy`); `/hub` gives both to a page. |
 | `/guide-pages` | `src/guide-pages.js` | Node only, for an app's build: the pages of its docs folder (title, first sentence, headings), written into the page for Ctrl K's guide rows (`help/guideItems.ts`) |
 | `/docs-site` | `src/docs-site.js` | Node only, for an app's build: its docs folder exported beside its page, for F1's window (`docsSite`), by the one released Malachite named there for every app (`READER`) |
 | `/docs-offline` | `src/docs-offline.js` | Node only, for an app's CI: the check that its docs export reads with no connection (`docsOffline`): nothing loads from another host, and the reader, in Chrome through the app's playwright-core, goes to the pages and headings the app names. |

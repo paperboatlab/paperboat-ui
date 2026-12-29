@@ -7,6 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { goneBy } from "../src/hub/goneWords.js";
 import { hubPeople, HubRefusal } from "../src/hub/hubPeople.ts";
 
 const root = path.join(import.meta.dirname, "..");
@@ -30,6 +31,22 @@ test("the two sentences, each in a line of its own", async () => {
     renderToStaticMarkup(createElement(HubGone, { by: "Mika" })),
     SENTENCES.map((words) => `<p>${words}</p>`).join(""),
   );
+});
+
+test("a page reads who took its person out from the answer the hub refuses it with", () => {
+  assert.equal(goneBy(401, { gone: { by: "Mika" } }), "Mika");
+  // signed out, or shared anew; another refusal; an answer with no JSON, or with something else there
+  for (const [status, body] of [
+    [401, {}],
+    [401, undefined],
+    [401, null],
+    [401, "gone"],
+    [401, { gone: {} }],
+    [401, { gone: { by: 3 } }],
+    [403, { gone: { by: "Mika" } }],
+    [200, { gone: { by: "Mika" } }],
+  ] as const)
+    assert.equal(goneBy(status, body), undefined, `${status} ${JSON.stringify(body)}`);
 });
 
 test("a request the hub refuses for it says the first", async () => {
