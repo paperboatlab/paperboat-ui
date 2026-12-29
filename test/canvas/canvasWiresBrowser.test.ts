@@ -139,6 +139,51 @@ test("the pointer on a port lights its wires and fades the rest", options, async
   assert.equal(await count(".react-flow__edge-path.dim"), 3);
 });
 
+/** Which wires are lit and which faded, as one line. */
+const lighting = () =>
+  page.ev<string>(`[...document.querySelectorAll(".react-flow__edge[data-id]")]
+    .map((e) => e.dataset.id + (e.querySelector(".react-flow__edge-path").getAttribute("class").match(/ (lit|dim)\\b/)?.[0] ?? ""))
+    .join()`);
+
+test("a part dragged keeps the same wires lit, though the pointer runs ahead of it", options, async () => {
+  await open();
+  const at = await page.ev<Point>(`(() => {
+    const r = document.querySelector('.react-flow__node[data-id="r"] .plate').getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  })()`);
+  await mouse("mouseMoved", at, false, "left");
+  await page.settle();
+  const hovered = await lighting();
+  assert.match(hovered, / lit/);
+  assert.match(hovered, / dim/);
+  // every change of it, however short
+  await page.ev(`(() => {
+    window.seen = new Set();
+    new MutationObserver(() => window.seen.add(document.querySelectorAll(".react-flow__edge-path.dim").length))
+      .observe(document.querySelector(".react-flow__edges"), { subtree: true, attributeFilter: ["class"] });
+  })()`);
+  // a small move that starts the drag (the part keeps the pointer's place from there), then jumps wider than the part:
+  // at each, the pointer is off it until it has followed. The drag ends clear of the edges, where React Flow would pan
+  // the canvas from under the pointer
+  await mouse("mousePressed", at, true, "left");
+  for (const dx of [3, 90, 180, 90, 40]) await mouse("mouseMoved", [at[0] + dx, at[1] + dx / 3], true, "left");
+  await page.settle();
+  await mouse("mouseReleased", [at[0] + 40, at[1] + 40 / 3], false, "left");
+  await page.settle();
+  assert.deepEqual(
+    await page.ev<number[]>("[...window.seen]"),
+    [await count(".react-flow__edge-path.dim")],
+    "the same number of wires faded throughout",
+  );
+  assert.equal(await lighting(), hovered, "and the same ones after the part is let go");
+  // a wire being pulled still lights the port it is over
+  await open();
+  await mouse("mouseMoved", await port("c", "n"), false, "left");
+  await drag(await port("c", "n"), await port("r", "n"), { keep: true });
+  assert.equal(await count(".react-flow__edge-path.lit"), 3, "r.n's three wires");
+  await mouse("mouseReleased", await port("r", "n"), false, "left");
+});
+
 for (const mode of ["strict", "loose"]) {
   test(
     `${mode}: a press on a port with wires starts a new wire; a drop just beside a port joins it`,
@@ -406,3 +451,19 @@ test(
     );
   },
 );
+
+// an `opacity` of its own has the browser compose each element apart, and a large canvas fades thousands of them
+test("faded wires, their casings and their dots fade by their paint", options, async () => {
+  await open();
+  await mouse("mouseMoved", await port("in", "y"), false, "left"); // the signal's three wires light, the others fade
+  await page.settle();
+  const faded = (selector: string, paint: "strokeOpacity" | "fillOpacity") =>
+    page.ev<string[]>(`[...new Set([...document.querySelectorAll("${selector}.dim")].map((e) => {
+      const s = getComputedStyle(e);
+      return s.opacity + " " + s.${paint};
+    }))]`);
+  await sleep(300); // the casing's fade takes a moment
+  assert.deepEqual(await faded(".react-flow__edge-path", "strokeOpacity"), ["1 0.18"]);
+  assert.deepEqual(await faded(".wire-casing", "strokeOpacity"), ["1 0.18"]);
+  assert.deepEqual(await faded(".wire-dot", "fillOpacity"), ["1 0.18"]);
+});

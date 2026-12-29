@@ -4,10 +4,10 @@
 // right-drag on a wire pulls a new branch out of it. It is React Flow's edge type under CanvasWires (useCanvasWires).
 
 import { BaseEdge, EdgeLabelRenderer, Position, useReactFlow, useStoreApi, type EdgeProps } from "@xyflow/react";
-import { useContext, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useContext, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { RemoveKey } from "../controls/Key.tsx";
-import { CanvasWiresContext } from "./canvasWiresContext.ts";
-import { branchAnchor } from "./canvasWiresModel.ts";
+import { CanvasWiresContext, type CanvasWiresState } from "./canvasWiresContext.ts";
+import { branchAnchor, type ShownWire } from "./canvasWiresModel.ts";
 import { untick } from "./routeSearch.ts";
 import { useWireBends } from "./wireBends.tsx";
 import { closedPorts } from "./wireSnap.tsx";
@@ -21,39 +21,108 @@ import {
   stepArrow,
   type Point,
   type Side,
+  type WireRoute,
 } from "./wireRouting.ts";
 
 const sideOf = (p: Position): Side =>
   p === Position.Left ? "left" : p === Position.Top ? "top" : p === Position.Bottom ? "bottom" : "right";
 
 export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
+  // Every wire hears of every change of the canvas's (a drag's new routes among them) and hands on only what it shows:
+  // a drag of one part changes a few routes of hundreds, and only those wires are drawn again.
+  const canvas = useContext(CanvasWiresContext)!;
+  return (
+    <Drawn
+      id={id}
+      selected={!!selected}
+      markerEnd={markerEnd}
+      source={ends.source}
+      target={ends.target}
+      sourceX={ends.sourceX}
+      sourceY={ends.sourceY}
+      targetX={ends.targetX}
+      targetY={ends.targetY}
+      sourcePosition={ends.sourcePosition}
+      targetPosition={ends.targetPosition}
+      wire={canvas.wires.get(id)}
+      route={canvas.routes.get(id)}
+      follow={canvas.lit ? (canvas.lit.has(id) ? " lit" : " dim") : ""}
+      locked={canvas.locked}
+      sourcePinned={canvas.pinned.has(ends.source)}
+      targetPinned={canvas.pinned.has(ends.target)}
+      branching={canvas.line?.wire === id ? canvas.line : null}
+      pulled={canvas.pulled}
+      branch={canvas.branch}
+      bend={canvas.bend}
+      remove={canvas.remove}
+    />
+  );
+}
+
+type DrawnProps = Pick<
+  EdgeProps,
+  | "markerEnd"
+  | "source"
+  | "target"
+  | "sourceX"
+  | "sourceY"
+  | "targetX"
+  | "targetY"
+  | "sourcePosition"
+  | "targetPosition"
+> &
+  Pick<CanvasWiresState, "locked" | "pulled" | "branch" | "bend" | "remove"> & {
+    id: string;
+    selected: boolean;
+    wire: ShownWire | undefined;
+    route: WireRoute | undefined;
+    follow: string;
+    sourcePinned: boolean;
+    targetPinned: boolean;
+    branching: CanvasWiresState["line"];
+  };
+
+const samePoints = (a: readonly Point[] = [], b: readonly Point[] = []) =>
+  a.length === b.length && a.every(([x, y], i) => x === b[i]![0] && y === b[i]![1]);
+/** Whether two routes draw alike: a pass makes new ones also where nothing moved. */
+const sameRoute = (a?: WireRoute, b?: WireRoute) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.labelX === b.labelX &&
+    a.labelY === b.labelY &&
+    samePoints(a.points, b.points) &&
+    samePoints(a.branches, b.branches));
+
+const Drawn = memo(Wire, (a, b) =>
+  (Object.keys(b) as (keyof DrawnProps)[]).every((k) => (k === "route" ? sameRoute(a[k], b[k]) : a[k] === b[k])),
+);
+
+function Wire({ id, selected, markerEnd, wire, route, follow, ...canvas }: DrawnProps) {
   const { screenToFlowPosition } = useReactFlow();
   const store = useStoreApi();
-  const canvas = useContext(CanvasWiresContext)!;
-  const wire = canvas.wires.get(id);
-  const route = canvas.routes.get(id);
-  const follow = canvas.lit ? (canvas.lit.has(id) ? " lit" : " dim") : "";
+  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = canvas;
   const look = wire?.look ? ` ${wire.look}` : "";
   const ink = wire?.color ? ({ "--wire-ink": wire.color } as CSSProperties) : undefined;
 
   // The ports as the router saw them, else as React Flow does.
-  const from: Point = route ? route.points[0] : [ends.sourceX, ends.sourceY];
-  const to: Point = route ? route.points[route.points.length - 1] : [ends.targetX, ends.targetY];
+  const from: Point = route ? route.points[0] : [sourceX, sourceY];
+  const to: Point = route ? route.points[route.points.length - 1] : [targetX, targetY];
   const routed = wire?.bends
     ? squareUp(from, wire.bends, to)
-    : (route?.points ?? untick(orthoPoints(from, sideOf(ends.sourcePosition), to, sideOf(ends.targetPosition))));
-  const { points, handles } = useWireBends(routed, !!selected && !canvas.locked, (bends) => canvas.bend(id, bends));
+    : (route?.points ?? untick(orthoPoints(from, sideOf(sourcePosition), to, sideOf(targetPosition))));
+  const { points, handles } = useWireBends(routed, selected && !canvas.locked, (bends) => canvas.bend(id, bends));
   const dots = route?.branches ?? [];
   // The line at a pin starts at the port's edge (React Flow's own end), not in its middle: the board is under the
   // wires, and the pin is seen whole and takes a press.
-  const atPin = (node: string, at: Position, x: number, y: number, end: Point) => {
-    if (!canvas.pinned.has(node)) return 0;
+  const atPin = (pinned: boolean, at: Position, x: number, y: number, end: Point) => {
+    if (!pinned) return 0;
     return at === Position.Left || at === Position.Right ? Math.abs(x - end[0]) : Math.abs(y - end[1]);
   };
   const drawn = shortened(
     points,
-    atPin(ends.source, ends.sourcePosition, ends.sourceX, ends.sourceY, from),
-    atPin(ends.target, ends.targetPosition, ends.targetX, ends.targetY, to),
+    atPin(canvas.sourcePinned, sourcePosition, sourceX, sourceY, from),
+    atPin(canvas.targetPinned, targetPosition, targetX, targetY, to),
   );
   const path = roundedPolyline(drawn, 8, dots);
 
@@ -78,7 +147,7 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", off);
   };
-  const branching = canvas.line?.wire === id ? canvas.line : null;
+  const { branching } = canvas;
   // as the app says a pulled wire looks (ConnectionLine), else in the ink of the wire it leaves
   const as = branching && canvas.pulled?.(branching.anchor, branching.onto);
   const arrow = wire?.kind === "step" ? stepArrow(drawn) : null;
