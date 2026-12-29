@@ -25,7 +25,8 @@ const out = path.join(import.meta.dirname, "../node_modules/.cache/workspace-wel
 await build({
   stdin: {
     contents:
-      'export { WorkspaceWell } from "./src/workspace/Workspace.tsx"; export { HubMark } from "./src/hub/Hub.tsx";',
+      'export { WorkspaceWell } from "./src/workspace/Workspace.tsx"; export { HubMark } from "./src/hub/Hub.tsx";' +
+      'export { useUnsavedFiles } from "./src/workspace/useUnsavedFiles.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "tsx",
   },
@@ -37,8 +38,8 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { WorkspaceWell, HubMark } = await import(pathToFileURL(out).href);
-const { act, createElement: h } = await import("react");
+const { WorkspaceWell, HubMark, useUnsavedFiles } = await import(pathToFileURL(out).href);
+const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
 const HUBS = [
@@ -308,7 +309,7 @@ test("the app's unsaved question is the window's to ask before the Launcher take
     const m = await mount({ onFiles: () => {}, onLeave: (then: () => void) => (go = then) });
     ask!(() => log.push("gone"));
     assert.deepEqual([...log], [], "the app asks first");
-    go!();
+    await act(async () => go!());
     assert.deepEqual(log, ["gone"]);
     // the app's newest question is the one asked
     await m.show({ onLeave: () => log.push("asked again") });
@@ -316,6 +317,35 @@ test("the app's unsaved question is the window's to ask before the Launcher take
     assert.deepEqual(log, ["gone", "asked again"]);
     await m.done();
     assert.deepEqual(log, ["gone", "asked again", "stopped"]);
+  });
+});
+
+test("the window goes once the page has drawn what was answered: the browser doesn't ask as well", async () => {
+  let ask: ((go: () => void) => void) | undefined;
+  await inLauncher(async (_asked, win) => {
+    win.onLeave = (fn: (go: () => void) => void) => {
+      ask = fn;
+      return () => {};
+    };
+    /** Whether the browser would ask "Leave site?" now. */
+    const warns = () => !dom.window.dispatchEvent(new dom.window.Event("beforeunload", { cancelable: true }));
+    function App() {
+      const [unsaved, setUnsaved] = useState(["pendulum.mo"]);
+      useUnsavedFiles(unsaved, async () => {});
+      // Don't save: what was typed is dropped, and the window goes
+      const onLeave = (go: () => void) => {
+        setUnsaved([]);
+        go();
+      };
+      return h(WorkspaceWell, { workspace: HUB, hubs: HUBS, recent: [], onOpenFolder: () => {}, onLeave });
+    }
+    const root = createRoot(document.createElement("div"));
+    await act(async () => root.render(h(App)));
+    assert.equal(warns(), true, "unsaved: it would ask");
+    const warned: boolean[] = [];
+    await act(async () => ask!(() => warned.push(warns())));
+    assert.deepEqual(warned, [false], "gone once, with the warning off");
+    await act(async () => root.unmount());
   });
 });
 
