@@ -40,7 +40,12 @@ function Demo() {
         <Pinout picture={PRINTED} label="Rover Mk2" lit names={NAMES} picked={picked} onPick={(id) => pick([id])} />
       </div>
       <div style={{ ...panel, width: 620, height: 400, padding: 0 }}>
-        <ReactFlow defaultNodes={PART_NODES} defaultEdges={PART_EDGES} nodeTypes={PART_TYPES} />
+        <ReactFlow
+          defaultNodes={PART_NODES}
+          defaultEdges={PART_EDGES}
+          nodeTypes={PART_TYPES}
+          proOptions={{ hideAttribution: true }}
+        />
       </div>
     </div>
   );
