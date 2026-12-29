@@ -44,6 +44,8 @@ export type PbrEventSource = {
   addEventListener(type: string, listener: (e: { data: string }) => void): void;
   close(): void;
   onerror: ((e: unknown) => void) | null;
+  /** 2 once it has given the stream up and will not ask again. */
+  readonly readyState?: number;
 };
 
 export type PbrClientOptions = {
@@ -70,6 +72,67 @@ export const PBR_EVENTS = [
 export type PbrEventName = (typeof PBR_EVENTS)[number];
 /** One event: its name and what it says (`path`, `kind`, and the event's own keys). */
 export type PbrEvent = { event: PbrEventName; path: string; kind?: string; [key: string]: unknown };
+
+type MakeSource = (url: string) => PbrEventSource;
+const inThePage: MakeSource = (u) => new EventSource(u) as unknown as PbrEventSource;
+
+/** Tells `on` of each of the service's events that `source` raises. */
+function hear(source: PbrEventSource, on: (e: PbrEvent) => void) {
+  for (const name of PBR_EVENTS)
+    source.addEventListener(`pbr.${name}`, (e) => on({ ...JSON.parse(e.data), event: name }));
+}
+
+/** A watch of one file on its folder's stream. `stop` is set once it has a stream of its own instead. */
+type Watch = {
+  path: string;
+  on: (e: PbrEvent) => void;
+  onError?: (e: unknown) => void;
+  alone: () => () => void;
+  stop?: () => void;
+};
+
+/** A folder's stream and the watches that share it. */
+type Folder = { source: PbrEventSource; watches: Set<Watch> };
+
+/** The folders' streams, by what makes a stream and by the folder's address. */
+const shared = new WeakMap<MakeSource, Map<string, Folder>>();
+
+/** Watches a file on the stream of its folder: a browser keeps six requests to one server open at most and a stream
+ *  holds one for as long as it is open, so the watched files of a folder have one between them. A folder the service
+ *  refuses from the start (it isn't there) leaves each watch a stream of its own file. */
+function onFolder(make: MakeSource, address: string, watch: Watch): () => void {
+  const streams = shared.get(make) ?? new Map<string, Folder>();
+  shared.set(make, streams);
+  let folder = streams.get(address);
+  if (!folder) {
+    const made: Folder = { source: make(address), watches: new Set() };
+    const { source, watches } = made;
+    let opened = false;
+    source.addEventListener("open", () => {
+      opened = true;
+    });
+    hear(source, (e) => {
+      for (const w of watches) if (w.path === e.path) w.on({ ...e });
+    });
+    source.onerror = (error) => {
+      for (const w of watches) w.onError?.(error);
+      if (source.readyState !== 2 || streams.get(address) !== made) return;
+      streams.delete(address); // the next watch of the folder asks anew
+      if (!opened) for (const w of watches) w.stop = w.alone();
+    };
+    streams.set(address, made);
+    folder = made;
+  }
+  const { source, watches } = folder;
+  watches.add(watch);
+  return () => {
+    watches.delete(watch);
+    if (watch.stop) return watch.stop();
+    if (watches.size) return;
+    source.close();
+    if (streams.get(address)?.source === source) streams.delete(address);
+  };
+}
 
 type Query = Record<string, string | number | boolean | readonly string[] | undefined>;
 type Ask = {
@@ -317,14 +380,19 @@ function routes(options: PbrClientOptions) {
     /** The `.pbr` files of a folder, newest first; `spool` lists an app's kept runs. */
     find: ({ spool, ...query }: Find = {}) =>
       json<{ files: FileHead[] }>("GET", "find", { query, root: spool && `spool:${spool}` }).then((a) => a.files),
-    /** Watches a folder or a file; the answer stops it. */
+    /** Watches a folder or a file; the answer stops it. Watched files of one folder share one stream. */
     events(where: { dir?: string; path?: string }, on: (e: PbrEvent) => void, onError?: (e: unknown) => void) {
-      const make = options.eventSource ?? ((u: string) => new EventSource(u) as unknown as PbrEventSource);
-      const source = make(url("events", where));
-      for (const name of PBR_EVENTS)
-        source.addEventListener(`pbr.${name}`, (e) => on({ ...JSON.parse(e.data), event: name }));
-      if (onError) source.onerror = onError;
-      return () => source.close();
+      const make = options.eventSource ?? inThePage;
+      const alone = () => {
+        const source = make(url("events", where));
+        hear(source, on);
+        if (onError) source.onerror = onError;
+        return () => source.close();
+      };
+      const { dir, path } = where;
+      if (dir !== undefined || !path) return alone();
+      const folder = url("events", { dir: path.slice(0, Math.max(0, path.lastIndexOf("/"))) });
+      return onFolder(make, folder, { path, on, onError, alone });
     },
     /** Starts a file, under a path or a name, in the folder or (`spool`) among an app's kept runs. */
     async write(start: Start) {
