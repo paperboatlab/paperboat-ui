@@ -1,4 +1,5 @@
 import {
+  lexLess,
   manhattanLength,
   portKey,
   rectOf,
@@ -7,6 +8,7 @@ import {
   segmentsCollinearOverlap,
   segmentsOf,
   simplify,
+  untick,
   type Lanes,
   type PlacedSegment,
 } from "./routeSearch.ts";
@@ -61,11 +63,6 @@ export type WireRoute = {
 };
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-/** `a` before `b`, comparing the first entry that differs. */
-const lexLess = (a: readonly number[], b: readonly number[]) => {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-  return false;
-};
 
 /** Wires grouped by the port they leave (`source`) or reach (`target`), each group in input order. */
 function byPort(wires: readonly RouteInput[], end: "source" | "target"): Map<string, RouteInput[]> {
@@ -383,7 +380,7 @@ export function squareUp(from: Point, bends: readonly Point[], to: Point): Point
     fix(mid[0], from);
     fix(mid[mid.length - 1], to);
   }
-  return [from, ...mid, to];
+  return untick([from, ...mid, to]);
 }
 
 /**
@@ -526,7 +523,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     });
   }
 
-  const search = routeSearch(forwardWires, obstacles, CLEARANCE);
+  const search = routeSearch(wires, obstacles, CLEARANCE);
 
   // Wires out of one port (left to right) share a trunk: one channel for them all, so they run as one line
   // and branch off it, as in a block diagram. The channel sits halfway to the nearest reader, moved aside
@@ -777,7 +774,8 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       }
     }
 
-    const bestPoints = search.pick(w, candidates, lanes);
+    // as the pick priced it, drawn without what it runs over twice; then off the lines of other wires
+    const bestPoints = search.aside(w, untick(search.pick(w, candidates, lanes)), LANE_PITCH);
     search.place(w, bestPoints);
     const [labelX, labelY] = middleOf(bestPoints);
     results.set(w.id, {
@@ -838,14 +836,16 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
         [w.tx - exitTarget, w.ty],
         [w.tx, w.ty],
       ];
-      const points = simplify(pts);
+      const points = search.aside(w, simplify(pts), LANE_PITCH);
+      search.place(w, points);
       results.set(w.id, {
         id: w.id,
         kind: "back",
         points,
         path: roundedPolyline(points, 10),
         labelX: (w.sx + w.tx) / 2,
-        labelY: below,
+        // on the run below everything, wherever that ended up
+        labelY: Math.max(...points.map((p) => p[1])),
       });
     }
   }

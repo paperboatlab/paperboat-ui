@@ -33,6 +33,66 @@ export function simplify(points: readonly Point[]): Point[] {
   return out;
 }
 
+/** `a` before `b`, comparing the first entry that differs. */
+export const lexLess = (a: readonly number[], b: readonly number[]) => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
+};
+
+/** A port is drawn 4px round its centre: a run this long is seen to leave it. */
+const SEEN = 5;
+
+/** Is `c` back from `b` along the line that the run from `a` to `b` is on? */
+const comesBack = (a: Point, b: Point, c: Point) => {
+  const k = a[1] === b[1] && b[1] === c[1] ? 0 : a[0] === b[0] && b[0] === c[0] ? 1 : null;
+  return k !== null && (b[k] - a[k]) * (c[k] - b[k]) < 0;
+};
+
+/**
+ * `points` with no port's run that goes on past where the wire turns and comes back over itself (a lane nearer to the
+ * port than its stub is long): the wire turns there instead. Where it would have to turn behind the port, it stays.
+ */
+export function untick(points: readonly Point[]): Point[] {
+  let out = points as Point[];
+  for (let end = 0; end < 2; end++) {
+    const [a, b, c] = out;
+    if (c && comesBack(a, b, c)) {
+      const k = a[1] === b[1] ? 0 : 1;
+      if ((c[k] - a[k]) * (b[k] - a[k]) >= 0) out = simplify([a, ...out.slice(2)]);
+    }
+    out = [...out].reverse();
+  }
+  return out;
+}
+
+/** At how many corners the route turns back on itself. */
+const turnsBack = (points: readonly Point[]) => {
+  let n = 0;
+  for (let i = 2; i < points.length; i++) n += Number(comesBack(points[i - 2], points[i - 1], points[i]));
+  return n;
+};
+
+/**
+ * `points` with run `i`, one between two others, moved `by` px across itself: null where a run beside it would then turn
+ * round or end, or a port's run be left too short to be seen.
+ */
+function shifted(points: readonly Point[], i: number, by: number): Point[] | null {
+  const k = points[i][1] === points[i + 1][1] ? 1 : 0;
+  const out = points.map((p): Point => [p[0], p[1]]);
+  out[i][k] += by;
+  out[i + 1][k] += by;
+  for (const [end, corner] of [
+    [i - 1, i],
+    [i + 2, i + 1],
+  ]) {
+    const was = points[corner][k] - points[end][k];
+    const now = (out[corner][k] - points[end][k]) * Math.sign(was);
+    const port = end === 0 || end === points.length - 1;
+    if (now < (port ? Math.min(SEEN, Math.abs(was)) : 1)) return null;
+  }
+  return out;
+}
+
 /** Does the route leave the port at `from` (its first point) into the block, once a run doubled back on itself is one? */
 function inward(path: readonly Point[], side: Side): boolean {
   const k = side === "left" || side === "right" ? 1 : 0; // the line the port stands on is its x or its y
@@ -265,6 +325,15 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
   };
   const runsOf = (w: RouteInput, points: readonly Point[]) =>
     points.slice(1).map((b, i) => run(w, points[i], b, i === 0, i === points.length - 2));
+  /** A route's length, and 18px for each turn. */
+  const costOf = (points: readonly Point[]) =>
+    Math.round(manhattanLength(points)) + 18 * Math.max(0, points.length - 2);
+  // into a port from inside its block counts as a block more: it reads as a wire to another port. So does a run that
+  // comes back over itself and can't be cut back (untick)
+  const wrong = (w: RouteInput, points: readonly Point[]) =>
+    Number(inward(points, w.sourcePosition ?? "right")) +
+    Number(inward([...points].reverse(), w.targetPosition ?? "left")) +
+    turnsBack(untick(points));
 
   return {
     /** The blocks a route runs through and passes too close to, and the placed runs it draws over. */
@@ -276,6 +345,36 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
     place(w: RouteInput, points: readonly Point[]) {
       const [sKey, tKey] = keys.get(w)!;
       placed.add(segmentsOf(points, w.id, sKey, tKey, w.undirected));
+    },
+
+    /**
+     * A route that still draws over placed runs, with a run between its ports' moved a `lane` or two to a side, so that
+     * the two run side by side: move after move while each draws over fewer, or as many on a shorter way, and hits no
+     * block more.
+     */
+    aside(w: RouteInput, points: Point[], lane: number): Point[] {
+      const score = (p: readonly Point[]) => {
+        const runs = runsOf(w, p);
+        return [blocked(runs, "raw") + wrong(w, p), blocked(runs, "pad"), overlapping(runs), costOf(p)];
+      };
+      let [best, had] = [points, score(points)];
+      for (let moves = 0; moves < 3 && had[2] > 0; moves++) {
+        let next: [Point[], number[]] | null = null;
+        const drawn = runsOf(w, best).map((r) => over(r) > 0);
+        for (let i = 1; i + 2 < best.length; i++) {
+          // a run that lies on another, or one that sets how long a port's run is that does
+          if (!drawn[i] && !(i === 1 && drawn[0]) && !(i === best.length - 3 && drawn[i + 1])) continue;
+          for (const by of [-lane, lane, -2 * lane, 2 * lane]) {
+            const moved = shifted(best, i, by);
+            if (!moved) continue;
+            const s = score(moved);
+            if (s[2] < had[2] && s[0] <= had[0] && s[1] <= had[1] && (!next || lexLess(s, next[1]))) next = [moved, s];
+          }
+        }
+        if (!next) break;
+        [best, had] = next;
+      }
+      return best;
     },
 
     /**
@@ -307,12 +406,7 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
         return before(through, close, drawnOver, cost, order) ? [through, close, drawnOver, cost, order] : null;
       };
       const consider = (points: Point[], order: number) => {
-        const cost = Math.round(manhattanLength(points)) + 18 * Math.max(0, points.length - 2);
-        // into a port from inside its block counts as a block more: it reads as a wire to another port
-        const wrong =
-          Number(inward(points, w.sourcePosition ?? "right")) +
-          Number(inward([...points].reverse(), w.targetPosition ?? "left"));
-        const score = better(runsOf(w, points), cost, order, wrong);
+        const score = better(runsOf(w, points), costOf(points), order, wrong(w, points));
         if (score) [best, bestPoints] = [score, points];
       };
       candidates.forEach(consider);
