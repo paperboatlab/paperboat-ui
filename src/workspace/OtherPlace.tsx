@@ -73,10 +73,10 @@ export function OtherPlace({
               {copied ? "Copied" : "Copy"}
             </Key>
           )}
+          <Key onClick={onDiscard}>Discard changes</Key>
           <Key kind="primary" disabled={going} onClick={() => void goBack()}>
             {there ? "Go back to" : "Open"} {own.name}
           </Key>
-          <Key onClick={onDiscard}>Discard changes</Key>
         </>
       }
     >
