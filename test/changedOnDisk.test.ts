@@ -64,7 +64,7 @@ async function dialog(props: Record<string, unknown> = {}) {
   return { root, said, box, keys: [...box.querySelectorAll<HTMLElement>("button")] };
 }
 
-test("it names the file, says the app's sentence, and has Load from disk, Keep mine and Not now", async () => {
+test("it names the file, says the app's sentence, and has Not now, Load from disk and Keep mine", async () => {
   const { root, said, box, keys } = await dialog({ help: "demo.dialog.changed-on-disk" });
   assert.equal(box.getAttribute("aria-label"), "fit.jl changed on disk");
   assert.equal(box.querySelector(".dialog-head h2")?.textContent, "fit.jl changed on disk");
@@ -74,18 +74,18 @@ test("it names the file, says the app's sentence, and has Load from disk, Keep m
   );
   assert.deepEqual(
     keys.map((k) => k.textContent),
-    ["Load from disk", "Keep mine", "Not nowEsc"],
+    ["Not nowEsc", "Load from disk", "Keep mine"],
     "no ×: it must be answered",
   );
   assert.equal(box.closest("[data-help]")?.getAttribute("data-help"), "demo.dialog.changed-on-disk");
   for (const k of keys) await act(async () => k.click());
-  assert.deepEqual(said, ["load", "keep", "not now"]);
+  assert.deepEqual(said, ["not now", "load", "keep"]);
   await act(async () => root.unmount());
 });
 
 test("someone who types on loses nothing: the focus is on Not now, and Esc is Not now too", async () => {
   const { root, said, keys } = await dialog();
-  assert.equal(document.activeElement, keys[2]);
+  assert.equal(document.activeElement, keys[0]);
   await act(async () => {
     document.activeElement!.dispatchEvent(
       new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),

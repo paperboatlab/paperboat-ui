@@ -140,17 +140,18 @@ function CaptureDialog({
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
   return (
     <Dialog
+      type="form"
       title="Screenshot"
       className="shot-ask"
       onClose={onClose}
       actions={
         <>
+          <button type="button" className="key" onClick={onClose}>
+            Cancel
+          </button>
           {/* biome-ignore lint/a11y/noAutofocus: Enter captures, as its key says; the focus on × made Enter close it */}
           <button type="button" className="key primary" autoFocus onClick={() => onCapture(o)}>
             Capture<kbd>Enter</kbd>
-          </button>
-          <button type="button" className="key" onClick={onClose}>
-            Cancel
           </button>
         </>
       }
@@ -359,11 +360,15 @@ function SaveDialog({
   };
   const box = (
     <Dialog
+      type="form"
       title="Save into the open folder"
       className="shot-save"
       onClose={onClose}
       actions={
         <>
+          <button type="button" className="key" onClick={onClose}>
+            Cancel
+          </button>
           <button
             type="button"
             className="key primary"
@@ -372,9 +377,6 @@ function SaveDialog({
             onClick={go}
           >
             Save<kbd>Enter</kbd>
-          </button>
-          <button type="button" className="key" onClick={onClose}>
-            Cancel
           </button>
         </>
       }
@@ -741,21 +743,14 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       )}
       {trouble && !capturing && (
         <Dialog
+          type="question"
           title="Screenshot and annotate"
           onClose={() => setTrouble(null)}
           foot={trouble.refused ? "A capture with no prompt: shots run <scene> (Shots, headless)" : undefined}
           actions={
             <>
-              <button
-                type="button"
-                className="key primary"
-                onClick={() => {
-                  const t = trouble;
-                  setTrouble(null);
-                  void begin(t.options);
-                }}
-              >
-                Try again
+              <button type="button" className="key" onClick={() => setTrouble(null)}>
+                Close
               </button>
               <button
                 type="button"
@@ -767,8 +762,16 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               >
                 Change the choices…
               </button>
-              <button type="button" className="key" onClick={() => setTrouble(null)}>
-                Close
+              <button
+                type="button"
+                className="key primary"
+                onClick={() => {
+                  const t = trouble;
+                  setTrouble(null);
+                  void begin(t.options);
+                }}
+              >
+                Try again
               </button>
             </>
           }
@@ -790,6 +793,7 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
       )}
       {shot && open && frame && !capturing && (
         <Dialog
+          type="workbench"
           title="Screenshot and annotate"
           tags={[sizeWords(shot.captured.size)]}
           className="shot-window"
@@ -814,6 +818,9 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
           }
           actions={
             <>
+              <button type="button" className="key" onClick={() => discard.leave(() => setOpen(false))}>
+                Close
+              </button>
               <button
                 type="button"
                 className="key quiet"
@@ -846,9 +853,6 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
                 onClick={() => void openSave()}
               >
                 Save…<kbd>{describeKeys("Ctrl S")}</kbd>
-              </button>
-              <button type="button" className="key" onClick={() => discard.leave(() => setOpen(false))}>
-                Close
               </button>
             </>
           }

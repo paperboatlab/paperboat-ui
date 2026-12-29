@@ -126,7 +126,7 @@ test("as a dialog opens, the toasts with no room beside it wait, and come back a
     await page.until('!!document.querySelector(".dialog")');
     assert.equal(await shown(), 1, "one always shows");
     page.save("TOAST_ROOM_SHOTS", `question-${theme}`, await page.shot());
-    await ev('[...document.querySelectorAll(".dialog button")].at(-1).click()');
+    await ev('document.querySelector(".dialog-actions button").click()'); // Cancel
     assert.ok(await page.until('document.querySelectorAll(".toast").length === 3'));
   }
 });
@@ -138,17 +138,16 @@ test("from a dialog's last key Tab goes on to the toast's, and closing it gives 
   await show(1, "warning", "a line", "Review");
   await page.settle();
   const seen: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) {
     seen.push(await focused());
     await page.key("Tab");
   }
-  assert.deepEqual(seen, ["Save", "Cancel", "Review", "Dismiss", "Close", "Save"]);
-  await page.key("Tab", SHIFT); // Save
-  await page.key("Tab", SHIFT); // Close
+  assert.deepEqual(seen, ["Save", "Review", "Dismiss", "Cancel"]); // Save: the last key, where a question opens
+  await page.key("Tab", SHIFT); // Cancel
   await page.key("Tab", SHIFT);
   assert.equal(await focused(), "Dismiss", "and back from the first");
   await page.key("Enter");
-  assert.equal(await focused(), "Close", "where it was before it came to the toast");
+  assert.equal(await focused(), "Cancel", "where it was before it came to the toast");
   assert.ok(await page.until('!document.querySelector(".toast")'));
 });
 

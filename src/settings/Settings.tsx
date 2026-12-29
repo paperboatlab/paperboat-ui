@@ -35,6 +35,7 @@ export function Settings({
   const shown = pages.find((p) => p.id === page) ?? pages[0];
   return (
     <Dialog
+      type="finder"
       title="Settings"
       tags={[app]}
       className="settings"

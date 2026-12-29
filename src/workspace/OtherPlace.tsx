@@ -59,6 +59,7 @@ export function OtherPlace({
   const kept = why === null ? null : text();
   return (
     <Dialog
+      type="question"
       help={help}
       className="other-place"
       title={`Your changes to ${several ? `${files.length} files` : baseName(files[0] ?? "")} aren't saved`}

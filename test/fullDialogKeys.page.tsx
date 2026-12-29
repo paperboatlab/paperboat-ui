@@ -1,5 +1,5 @@
 // The page fullDialogKeysBrowser.test.ts opens in Chromium: a Paperboat window (WindowKeys over the bar's end) with a
-// `full` dialog over it, as the image editor opens over a note.
+// workbench over it, as the image editor opens over a note.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -27,8 +27,8 @@ function Page() {
       </header>
       <main className="bay" style={{ margin: "0 var(--gutter) var(--gutter)" }} />
       <Dialog
+        type="workbench"
         title="Edit phase.png"
-        full
         aside="Save writes over the file; the original goes to the trash."
         onClose={() => {}}
         actions={

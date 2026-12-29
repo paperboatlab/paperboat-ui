@@ -75,6 +75,7 @@ export function PackageOffer({
 }) {
   return (
     <Dialog
+      type="question"
       title={title}
       className={["package-offer", boxed && "boxed", className].filter(Boolean).join(" ")}
       help={help}
@@ -82,11 +83,11 @@ export function PackageOffer({
       foot={foot}
       actions={
         <>
-          <Key kind="primary" busy={busy} disabled={busy} onClick={onOk}>
-            {ok}
-          </Key>
           <Key shortcut="Esc" disabled={busy} onClick={onNo}>
             {no}
+          </Key>
+          <Key kind="primary" busy={busy} disabled={busy} onClick={onOk}>
+            {ok}
           </Key>
         </>
       }

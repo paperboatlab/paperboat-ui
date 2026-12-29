@@ -35,7 +35,7 @@ export function VariableEditor({
 }) {
   if (typeof value === "string") {
     return (
-      <Dialog title={name} tags={tags ?? [type]} wide className="tall ve-window ve-text-window" onClose={onClose}>
+      <Dialog type="sheet" title={name} tags={tags ?? [type]} className="ve-window ve-text-window" onClose={onClose}>
         <div className="ve-text-scroll">
           <pre className="ve-text">{value}</pre>
         </div>
@@ -198,7 +198,13 @@ function GridEditor({
   const shownRows = Math.min(rows, SHOWN_ROWS),
     shownCols = Math.min(cols, SHOWN_COLS);
   return (
-    <Dialog title={name} tags={tags ?? [type, `${rows} × ${cols}`]} wide className="tall ve-window" onClose={onClose}>
+    <Dialog
+      type="finder"
+      title={name}
+      tags={tags ?? [type, `${rows} × ${cols}`]}
+      className="ve-window"
+      onClose={onClose}
+    >
       {!readOnly && (
         <div className="ve-tools">
           <button type="button" className="key sm" onClick={addRow}>

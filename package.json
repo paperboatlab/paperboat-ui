@@ -79,6 +79,10 @@
       "types": "./src/docs-offline.d.ts",
       "default": "./src/docs-offline.js"
     },
+    "./window-rules": {
+      "types": "./src/window-rules.d.ts",
+      "default": "./src/window-rules.js"
+    },
     "./sign-in-server": {
       "types": "./src/sign-in-server.d.ts",
       "default": "./src/sign-in-server.js"

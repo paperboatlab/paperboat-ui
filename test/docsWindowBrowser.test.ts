@@ -297,8 +297,8 @@ test("F1 in a dialog brings it over the dialog, beside it where there is room", 
   await press("Escape");
   assert.ok(await page.until('!document.querySelector(".dialog")'));
 
-  // a wider window of the app: beside the dialog, clear of it; its own place again once the dialog is gone
-  await page.resize(1600, 900);
+  // a wider window of the app: beside the dialog (a sheet), clear of it; its own place again once the dialog is gone
+  await page.resize(1700, 900);
   try {
     await clickOn(".demo-settings");
     // F1 loads the page again: its keys are heard once it has
@@ -309,12 +309,12 @@ test("F1 in a dialog brings it over the dialog, beside it where there is room", 
     const dialog = await box(".dialog"),
       docs = await box(".pb-docs-window");
     assert.ok(docs.x >= dialog.x + dialog.w, `${JSON.stringify({ dialog, docs })}`);
-    assert.ok(docs.w >= 420 && docs.x + docs.w <= 1600 - 14);
+    assert.ok(docs.w >= 420 && docs.x + docs.w <= 1700 - 14);
     await press("Escape");
     await press("Escape");
     assert.ok(await page.until('!document.querySelector(".dialog")'));
     await toggle();
-    assert.deepEqual(await box(".pb-docs-window"), { x: 966, y: 56, w: 620, h: 760 });
+    assert.deepEqual(await box(".pb-docs-window"), { x: 1066, y: 56, w: 620, h: 760 });
     await press("Escape");
   } finally {
     await page.resize(1280, 900);

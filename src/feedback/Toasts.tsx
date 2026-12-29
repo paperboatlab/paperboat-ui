@@ -530,8 +530,8 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       {details &&
         createPortal(
           <Dialog
+            type="sheet"
             title={details.title}
-            wide
             onClose={() => setDetails(null)}
             actions={<Key onClick={() => setDetails(null)}>Close</Key>}
           >

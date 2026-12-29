@@ -44,16 +44,17 @@ export function ServerGone({
   const win = windowControls();
   return (
     <Dialog
+      type="question"
       title={`${app} stopped`}
       className="server-gone"
       wait
       onClose={() => {}}
       actions={
         <>
+          {win && <Key onClick={() => win.close()}>Close window</Key>}
           <Key kind="primary" onClick={again}>
             Reload
           </Key>
-          {win && <Key onClick={() => win.close()}>Close window</Key>}
         </>
       }
     >

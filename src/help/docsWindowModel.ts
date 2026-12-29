@@ -185,24 +185,7 @@ export function drawDocs(docs: DocsWindowStore) {
   };
 }
 
-// ── where the window stands ──
-
-/** A box in the app's window, in its CSS pixels. */
-export type Rect = { x: number; y: number; w: number; h: number };
-/** The app's window: its size, the room its bar takes at the top (the window keys float over it) and the gutter. */
-export type View = { width: number; height: number; top: number; gutter: number };
-/** The edge or corner a resize drags. */
-export type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-export const EDGES: readonly Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
-
-/** The smallest the docs window gets, where the app's window has the room. */
-export const DOCS_MIN = { w: 360, h: 280 };
-/** Its size before a person ever gave it one: a page, its contents folded away. */
-export const DOCS_SIZE = { w: 620, h: 760 };
-/** Below this width of the app's window (a phone, a slim split) the docs window covers it under its bar. */
-export const DOCS_NARROW = 640;
-/** The room beside a dialog that is enough for the window to stand there, narrower than it is. */
-export const DOCS_BESIDE = 420;
+// ── the frame's marks ──
 
 /** The mark on the window's frame: the reader drawn in it is the window's own (inDocsWindow). */
 export const DOCS_FRAME = "data-docs-window";
@@ -217,65 +200,4 @@ export function inDocsWindow(): boolean {
   } catch {
     return false;
   }
-}
-
-export const isRect = (v: unknown): v is Rect => {
-  const r = v as Rect | null;
-  return !!r && [r.x, r.y, r.w, r.h].every((n) => typeof n === "number" && Number.isFinite(n));
-};
-
-const between = (v: number, least: number, most: number) => Math.min(Math.max(v, least), most);
-
-/** The room under the bar and inside the gutters. */
-const room = (view: View) => ({
-  w: Math.max(0, view.width - 2 * view.gutter),
-  h: Math.max(0, view.height - view.top - view.gutter),
-});
-
-/** Where the window stands: what was kept, made to fit the app's window; before that, at its right under the bar. In a
- *  narrow window, the whole of it under the bar. */
-export function placeWindow(kept: Rect | undefined, view: View): Rect {
-  const most = room(view);
-  if (view.width < DOCS_NARROW) return { x: view.gutter, y: view.top, w: most.w, h: most.h };
-  const w = between(kept?.w ?? DOCS_SIZE.w, Math.min(DOCS_MIN.w, most.w), most.w),
-    h = between(kept?.h ?? DOCS_SIZE.h, Math.min(DOCS_MIN.h, most.h), most.h);
-  return {
-    x: between(kept?.x ?? view.width - view.gutter - w, view.gutter, view.width - view.gutter - w),
-    y: between(kept?.y ?? view.top, view.top, view.height - view.gutter - h),
-    w,
-    h,
-  };
-}
-
-/** Where the window stands so as not to cover a dialog (`over`): beside it, at the side with more room, as wide as it
- *  is or as that side is. Undefined when it covers nothing of it as it is, or neither side has room. */
-export function besideRect(r: Rect, over: Rect, view: View): Rect | undefined {
-  if (r.x >= over.x + over.w || r.x + r.w <= over.x || r.y >= over.y + over.h || r.y + r.h <= over.y) return;
-  const left = over.x - 2 * view.gutter,
-    right = view.width - over.x - over.w - 2 * view.gutter,
-    room = Math.max(left, right);
-  if (room < Math.min(r.w, DOCS_BESIDE)) return;
-  const w = Math.min(r.w, room);
-  return { ...r, w, x: right >= left ? over.x + over.w + view.gutter : over.x - view.gutter - w };
-}
-
-/** The window moved by `dx`, `dy`, still whole in the app's window. */
-export const moveRect = (r: Rect, dx: number, dy: number, view: View): Rect =>
-  placeWindow({ ...r, x: r.x + dx, y: r.y + dy }, view);
-
-/** The window with an edge or a corner dragged by `dx`, `dy`: the other side stays, down to the smallest size, up to the
- *  room. */
-export function resizeRect(r: Rect, edge: Edge, dx: number, dy: number, view: View): Rect {
-  let { x, y, w, h } = r;
-  if (edge.includes("e")) w = between(r.w + dx, DOCS_MIN.w, view.width - view.gutter - r.x);
-  if (edge.includes("s")) h = between(r.h + dy, DOCS_MIN.h, view.height - view.gutter - r.y);
-  if (edge.includes("w")) {
-    x = between(r.x + dx, view.gutter, r.x + r.w - DOCS_MIN.w);
-    w = r.x + r.w - x;
-  }
-  if (edge.includes("n")) {
-    y = between(r.y + dy, view.top, r.y + r.h - DOCS_MIN.h);
-    h = r.y + r.h - y;
-  }
-  return placeWindow({ x, y, w, h }, view);
 }

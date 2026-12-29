@@ -44,14 +44,14 @@ function Floating() {
   const close = () => setOpen(false);
   const keys = (
     <>
-      <Key kind="primary">Save</Key>
       <Key onClick={close}>Cancel</Key>
+      <Key kind="primary">Save</Key>
     </>
   );
   if (!open) return <Key onClick={() => setOpen(true)}>Open</Key>;
   if (what === "rows")
     return (
-      <Dialog title="Trash" className="tall" onClose={close} actions={keys}>
+      <Dialog type="finder" title="Trash" onClose={close} actions={keys}>
         <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "0 16px" }}>
           {FILES.map((f) => (
             <p key={f.path} style={{ display: "flex", justifyContent: "space-between" }}>
@@ -63,7 +63,7 @@ function Floating() {
     );
   if (what === "picture")
     return (
-      <Dialog full title="Edit pendulum.png" aside="Save writes over the file." onClose={close}>
+      <Dialog type="workbench" title="Edit pendulum.png" aside="Save writes over the file." onClose={close}>
         <ImageEditor src={c.toDataURL()} type="image/png" name="pendulum.png" onCancel={close} onSave={() => {}} />
       </Dialog>
     );
@@ -87,7 +87,7 @@ function Floating() {
   if (what === "console")
     return <ConsoleWindow logs={FILES.map((f) => ({ level: "info", text: `Saved ${f.path}` }))} onClose={close} />;
   return (
-    <Dialog title="Replace balance.pbr?" onClose={close} actions={keys}>
+    <Dialog type="question" title="Replace balance.pbr?" onClose={close} actions={keys}>
       <p>There is a file with this name in runs/. Its results are lost.</p>
     </Dialog>
   );
