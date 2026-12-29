@@ -618,6 +618,18 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       a.sy - b.sy ||
       byText(a.id, b.id),
   );
+  // Ways back into a port on top or underneath (a loop into a sum's minus) go among themselves the shortest first, so
+  // that it takes the lane nearest the blocks and a longer one goes round it, as the back wires below do.
+  const returns = (w: RouteInput) =>
+    !w.undirected &&
+    (w.sourcePosition ?? "right") === "right" &&
+    !horizontal(w.targetPosition ?? "left") &&
+    w.tx < w.sx;
+  const shortestFirst = orderedForward.filter(returns).sort((a, b) => a.sx - a.tx - (b.sx - b.tx));
+  let turn = 0;
+  orderedForward.forEach((w, i) => {
+    if (returns(w)) orderedForward[i] = shortestFirst[turn++];
+  });
 
   for (const w of orderedForward) {
     const sSide = w.sourcePosition ?? "right";
@@ -728,6 +740,9 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
           }
         }
 
+        // and the ports' own heights: straight out of one and a turn at the other, where no channel between is open.
+        // Not for a member of a bus, whose line is told from the others' by the lane it takes
+        if (!w.sourceName && !w.targetName) ys.add(w.sy).add(w.ty);
         const exits = Array.from({ length: 6 }, (_, k) => w.sx + DIR[sSide][0] * (out + k * LANE_PITCH));
         const entries = Array.from({ length: 6 }, (_, k) => w.tx + DIR[tSide][0] * (into + k * LANE_PITCH));
         lanes = { exits, entries, ys: [...ys] };

@@ -566,6 +566,31 @@ test("two loops into one part go up to it side by side", () => {
   assert.deepEqual(stems("q"), [377, 89]);
 });
 
+test("with no channel open between them, a wire keeps its port's height to the far end, without a step", () => {
+  // a part lies where the wire would turn down, halfway and a few lanes to either side
+  const parts = [named("key", 0, 0), { id: "note", x: 260, y: 60, width: 160, height: 40 }, named("if", 600, 100)];
+  const wire = joined("a", parts[0], "right", parts[2], "left");
+  const points = routeWires([wire], parts).get("a")!.points;
+  assert.equal(points.length, 4, JSON.stringify(points));
+  assert.deepEqual([points[1][1], points[2][1]], [wire.sy, wire.ty]);
+});
+
+test("loops into the underside of their blocks nest: the shorter one nearer, and none crosses", () => {
+  const parts = [named("a", 0, 0), named("b", 130, 0), named("c", 260, 0), named("d", 390, 0)];
+  const [a, b, c, d] = parts;
+  const wires = [
+    joined("a-b", a, "right", b, "left"),
+    joined("b-c", b, "right", c, "left"),
+    joined("c-d", c, "right", d, "left"),
+    joined("inner", c, "right", b, "bottom"),
+    joined("outer", d, "right", a, "bottom"),
+  ];
+  const routes = routeWires(wires, parts);
+  assert.equal(scoreWireRoutes(routes.values(), wires, parts).crossings, 0);
+  const lane = (id: string) => Math.max(...routes.get(id)!.points.map((p) => p[1]));
+  assert.ok(lane("inner") < lane("outer"), `${lane("inner")} ${lane("outer")}`);
+});
+
 type Canvas = { parts: Obstacle[]; wires: RouteInput[] };
 const SIDES = ["left", "right", "top", "bottom"] as const;
 
@@ -686,8 +711,8 @@ test("small, crowded and large canvases are routed as they were, to the pixel", 
     largeWithoutDirection: drawn([large(true)]),
   };
   assert.deepEqual(now, {
-    threeBlocks: "865a9be5f7d380b0",
-    crowded: "06bbe5b59257c19c",
+    threeBlocks: "0328b1fa237df318",
+    crowded: "872d18889b81f8fe",
     largeSignal: "f0685d65fd764c29",
     largeWithoutDirection: "1570273f75c868df",
   });
