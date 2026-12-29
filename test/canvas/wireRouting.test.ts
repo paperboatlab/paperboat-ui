@@ -493,3 +493,105 @@ test("a block beside a bottom port, not under it, doesn't turn the wire back thr
   const parts = [named("a", 408, 88), named("b", 160, 152)];
   assertClear([between(parts, "a.bottom", "b.top")], parts);
 });
+
+/** At which corners a route turns back on itself. */
+const turnedBack = (p: readonly Point[]) =>
+  p.filter((c, i) => {
+    const [a, b] = [p[i - 2], p[i - 1]];
+    return (
+      i > 1 && [0, 1].some((k) => a[1 - k] === c[1 - k] && b[1 - k] === c[1 - k] && (b[k] - a[k]) * (c[k] - b[k]) < 0)
+    );
+  });
+
+test("two wires from neighbouring pins run side by side into their ports, and none goes back on itself", () => {
+  const parts: Obstacle[] = [
+    { id: "board", x: 69, y: 51, width: 357, height: 299 },
+    { id: "driver", x: 553, y: 57, width: 66, height: 79 },
+    { id: "motor", x: 699, y: 57, width: 66, height: 79 },
+  ];
+  type End = [string, RouteInput["sourcePosition"], number, number];
+  const wire = (id: string, [source, sourcePosition, sx, sy]: End, [target, targetPosition, tx, ty]: End) => ({
+    id,
+    ...{ source, sourceHandle: id, sourcePosition, sx, sy },
+    ...{ target, targetHandle: id, targetPosition, tx, ty },
+    undirected: true,
+  });
+  const routes = routeWires(
+    [
+      wire("D9", ["board", "top", 269, 54], ["driver", "left", 554, 75]),
+      wire("D10", ["board", "top", 256, 54], ["driver", "left", 554, 98]),
+      wire("M", ["driver", "right", 618, 75], ["motor", "top", 732, 58]),
+    ],
+    parts,
+  );
+  // D10 outside, D9 a lane inside it, from the pins down into the driver
+  assert.deepEqual(routes.get("D10")!.points, [
+    [256, 54],
+    [256, 33],
+    [538, 33],
+    [538, 98],
+    [554, 98],
+  ]);
+  assert.deepEqual(routes.get("D9")!.points, [
+    [269, 54],
+    [269, 45],
+    [526, 45],
+    [526, 75],
+    [554, 75],
+  ]);
+  // into the motor's top port by its own stub's length less: it turns at the lane, and does not go past it and back
+  assert.deepEqual(routes.get("M")!.points, [
+    [618, 75],
+    [634, 75],
+    [634, 45],
+    [732, 45],
+    [732, 58],
+  ]);
+});
+
+test("two loops into one part go up to it side by side", () => {
+  const parts: Obstacle[] = [
+    { id: "sum", x: 100, y: 100, width: 66, height: 79 },
+    { id: "p", x: 300, y: 40, width: 66, height: 79 },
+    { id: "q", x: 300, y: 180, width: 66, height: 79 },
+  ];
+  const loop = (id: string, sy: number, ty: number) => ({
+    ...{ id, source: id, sourceHandle: "out", sx: 365, sy },
+    ...{ target: "sum", targetHandle: id, tx: 101, ty },
+  });
+  const routes = routeWires([loop("p", 69, 118), loop("q", 209, 158)], parts);
+  const stems = (id: string) => [routes.get(id)!.points[1][0], routes.get(id)!.points[3][0]];
+  assert.deepEqual(stems("p"), [389, 77]);
+  assert.deepEqual(stems("q"), [377, 89]);
+});
+
+test("no wire turns back on itself, however parts and ports lie", () => {
+  let seed = 7;
+  const below = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+  const sides = ["left", "right", "top", "bottom"] as const;
+  for (let canvas = 0; canvas < 300; canvas++) {
+    const parts: Obstacle[] = [];
+    while (parts.length < 3) {
+      const o = { id: `n${parts.length}`, x: 8 * below(80), y: 8 * below(50), width: 66, height: 57 };
+      if (parts.every((p) => Math.abs(p.x - o.x) > 82 || Math.abs(p.y - o.y) > 73)) parts.push(o);
+    }
+    const port = (part: Obstacle) => {
+      const side = sides[below(4)];
+      const x = part.x + { left: 1, right: 65, top: 33, bottom: 33 }[side];
+      const y = part.y + { left: 29, right: 29, top: 1, bottom: 56 }[side];
+      return { side, x, y };
+    };
+    const wires = [0, 1, 2].map((i): RouteInput => {
+      const [from, to] = [parts[i], parts[(i + 1 + below(2)) % 3]];
+      const [s, t] = [port(from), port(to)];
+      return {
+        id: `w${i}`,
+        ...{ source: from.id, sourceHandle: `${s.side}${i}`, sourcePosition: s.side, sx: s.x, sy: s.y },
+        ...{ target: to.id, targetHandle: `${t.side}${i}`, targetPosition: t.side, tx: t.x, ty: t.y },
+        undirected: true,
+      };
+    });
+    for (const r of routeWires(wires, parts).values())
+      assert.deepEqual(turnedBack(r.points), [], `canvas ${canvas}, ${r.id}: ${JSON.stringify(r.points)}`);
+  }
+});

@@ -8,6 +8,7 @@ import { useContext, type CSSProperties, type PointerEvent as ReactPointerEvent 
 import { RemoveKey } from "../controls/Key.tsx";
 import { CanvasWiresContext } from "./canvasWiresContext.ts";
 import { branchAnchor } from "./canvasWiresModel.ts";
+import { untick } from "./routeSearch.ts";
 import { useWireBends } from "./wireBends.tsx";
 import { closedPorts } from "./wireSnap.tsx";
 import {
@@ -39,7 +40,7 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
   const to: Point = route ? route.points[route.points.length - 1] : [ends.targetX, ends.targetY];
   const routed = wire?.bends
     ? squareUp(from, wire.bends, to)
-    : (route?.points ?? orthoPoints(from, sideOf(ends.sourcePosition), to, sideOf(ends.targetPosition)));
+    : (route?.points ?? untick(orthoPoints(from, sideOf(ends.sourcePosition), to, sideOf(ends.targetPosition))));
   const { points, handles } = useWireBends(routed, !!selected && !canvas.locked, (bends) => canvas.bend(id, bends));
   const dots = route?.branches ?? [];
   const path = roundedPolyline(points, 8, dots);
