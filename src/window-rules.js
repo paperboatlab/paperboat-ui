@@ -1,7 +1,8 @@
-// The test the kit and every app run for "no window sets a size or a scroll of its own" (`@paperboatlab/ui/window-rules`,
-// Node only). A window is a Dialog or a FloatingWindow: its box, its middle, and every class a `<Dialog>`, a
-// `<FloatingWindow>` or a `<PackageOffer>` in the sources under `dir` gives it. What is in a window sizes itself as it
-// likes; only the window's own width, height and overflow are its type's.
+// What the kit's and every app's tests of windows share (`@paperboatlab/ui/window-rules`, for a test in Node).
+// `windowRules(dir)`: no window sets a size or a scroll of its own. A window is a Dialog or a FloatingWindow: its box,
+// its middle, and every class a `<Dialog>`, a `<FloatingWindow>` or a `<PackageOffer>` in the sources under `dir` gives it.
+// What is in a window sizes itself as it likes; only the window's own width, height and overflow are its type's.
+// `windowFaults`, run in a browser: what is wrong with the window on top as it is drawn.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -109,4 +110,53 @@ export function windowRules(dir) {
           );
     }
   return found;
+}
+
+/** What is wrong with the window on top, a list that should be empty: a square corner, the window scrolling as a whole,
+ *  off the screen, a key or its × out of sight or cut, something that spills out of it, or something cut. Run it in the
+ *  page (Playwright's `page.evaluate(windowFaults)`): it takes nothing from here. */
+export function windowFaults() {
+  const d = [...document.querySelectorAll(".dialog")].at(-1);
+  if (!d) return ["no window"];
+  const wrong = [];
+  const r = d.getBoundingClientRect();
+  const s = getComputedStyle(d);
+  const word = (e) =>
+    `${e.tagName.toLowerCase()}.${[...e.classList].join(".")} ${(e.textContent || e.ariaLabel || "").slice(0, 30)}`;
+  const corners = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomLeftRadius, s.borderBottomRightRadius];
+  if (corners.some((v) => !(Number.parseFloat(v) >= 4))) wrong.push("a square corner");
+  if (d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1)
+    wrong.push("the window scrolls as a whole");
+  if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) wrong.push("off the screen");
+  for (const key of d.querySelectorAll(":scope > .dialog-actions button, :scope > .dialog-head button")) {
+    const q = key.getBoundingClientRect();
+    if (!q.width) continue;
+    if (!key.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)))
+      wrong.push(`a key out of sight: ${word(key)}`);
+    if (key.scrollWidth > key.clientWidth + 1) wrong.push(`a key cut: ${word(key)}`);
+  }
+  // what no box scrolls or clips lies inside the window
+  const held = (e) => {
+    for (let p = e.parentElement; p && p !== d; p = p.parentElement)
+      if (getComputedStyle(p).overflow !== "visible") return true;
+    return false;
+  };
+  for (const e of d.querySelectorAll("*")) {
+    const q = e.getBoundingClientRect();
+    const c = getComputedStyle(e);
+    if (!q.width || !q.height || c.position === "fixed" || held(e)) continue;
+    if (q.right > r.right + 1 || q.left < r.left - 1 || q.bottom > r.bottom + 1 || q.top < r.top - 1)
+      wrong.push(`spills out: ${word(e)}`);
+  }
+  for (const e of d.querySelectorAll("*")) {
+    const c = getComputedStyle(e);
+    if (
+      e.clientHeight > 1 &&
+      c.overflowY === "hidden" &&
+      c.textOverflow !== "ellipsis" &&
+      e.scrollHeight > e.clientHeight + 2
+    )
+      wrong.push(`cut: ${word(e)}`);
+  }
+  return wrong;
 }
