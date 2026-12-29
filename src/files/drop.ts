@@ -4,6 +4,7 @@
 import { kitToast } from "../feedback/catalogue.ts";
 import { withDetails } from "../feedback/details.ts";
 import { nextToastId, type ToastNews } from "../feedback/toastModel.ts";
+import { newId } from "../plainHttp.ts";
 import { formatBytes } from "../values/format.ts";
 import type { FileHistory, Made, Stamp } from "./history.ts";
 
@@ -75,6 +76,46 @@ export function sendFile(
     signal?.addEventListener("abort", stop);
     x.send(file);
   });
+}
+
+/** How large a part is: small enough for a server that holds a request whole in memory, and for its time limit. */
+const PART = 8 * 1024 * 1024;
+
+/**
+ * A file to a server that takes it in parts, one request after another. Each is `url` with `id` (the upload's), `at`
+ * (where the part begins) and `size` (the file's) added, the part as its body; the server answers every part 200, the
+ * last one with what it says of the file, and a refusal ends it. That answer or that refusal is returned. Stopped or
+ * cut off, a last request with `id` and `stop=1` has the server take the half away.
+ */
+export async function sendInParts(
+  url: string,
+  file: Blob,
+  job: Parameters<typeof sendFile>[2] & { part?: number } = {},
+): Promise<Response> {
+  const { signal, sent, method, headers, part = PART } = job;
+  const to = `${url}${url.includes("?") ? "&" : "?"}id=${newId()}&`;
+  // a request of its own, not the stopped one's signal; a server that can't be told sweeps the half up itself
+  const away = () => sendFile(`${to}stop=1`, new Blob(), { method, headers }).catch(() => {});
+  let from = 0;
+  for (;;) {
+    const piece = file.slice(from, from + part);
+    let answer: Response;
+    try {
+      answer = await sendFile(`${to}at=${from}&size=${file.size}`, piece, {
+        signal,
+        method,
+        headers,
+        sent: (bytes) => sent?.(from + bytes),
+      });
+    } catch (e) {
+      await away();
+      throw e;
+    }
+    // a first part that is refused left nothing behind
+    if (!answer.ok && from) await away();
+    from += piece.size;
+    if (!answer.ok || from >= file.size) return answer;
+  }
 }
 
 const asFile = (file: File): Dropped => ({ name: file.name || "file", file, kids: [] });

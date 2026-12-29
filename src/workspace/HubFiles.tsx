@@ -10,6 +10,7 @@ import {
   type FilePerson,
   type FileTreeHandle,
 } from "../files/FileTree.tsx";
+import type { TreeDrops } from "../files/drop.ts";
 import { FilesHeadKeys } from "../files/FilesHead.tsx";
 import type { MenuEntry } from "../menus/Menu.tsx";
 import { Icon } from "../icons/Icon.tsx";
@@ -54,6 +55,7 @@ export function HubFiles({
   menu,
   onSelect,
   actions,
+  drops,
   more,
   version,
   keep,
@@ -79,6 +81,9 @@ export function HubFiles({
   onSelect?: (chosen: FileEntry[]) => void;
   /** What else its tree does (FileTree's `actions`): Move to trash with Delete, and `useFileHistory`'s undo and redo. */
   actions?: Omit<FileActions, "onOpen">;
+  /** Files and folders dropped on the card's tree from outside are copied in (FileTree's `drops`); its `added` lists the
+   *  files again (`version`). */
+  drops?: TreeDrops;
   /** What goes in the head's ⋯ after Collapse all: `fileStepMenu`'s undo and redo, the trash (`trashMenuItem`). */
   more?: MenuEntry[];
   /** Another value lists the files again while the card is open: after a file went to the trash or came back. */
@@ -180,6 +185,7 @@ export function HubFiles({
           ariaLabel={`Files: ${name}`}
           menu={menu}
           onSelect={onSelect}
+          drops={drops}
           actions={{
             ...actions,
             onOpen: (e) => {

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Dropped, droppedItems, numbered, runDrop, type TreeDrops, writeDrop } from "../src/files/drop.ts";
+import {
+  type Dropped,
+  droppedItems,
+  numbered,
+  runDrop,
+  sendInParts,
+  type TreeDrops,
+  writeDrop,
+} from "../src/files/drop.ts";
 import { FileHistory, type FileOps, stepLabel } from "../src/files/history.ts";
 import type { ToastNews } from "../src/feedback/toastModel.ts";
 
@@ -275,4 +283,94 @@ test("another folder or hub opened meanwhile: what is left isn't written into it
   q.history.clear();
   assert.deepEqual(await early, []);
   assert.deepEqual(q.words(), []);
+});
+
+/** A stand-in for the browser's XMLHttpRequest, under `sendInParts`: `answer` says what each request gets. */
+function server(answer: (url: URL) => number | "cut" = () => 200) {
+  const asked: string[] = [],
+    ids = new Set<string | null>();
+  class Fake {
+    upload: { onprogress?: (e: { loaded: number }) => void } = {};
+    onload?: () => void;
+    onerror?: () => void;
+    onabort?: () => void;
+    status = 0;
+    response = new Blob(["{}"]);
+    responseType = "";
+    url = "";
+    over = false;
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader() {}
+    getResponseHeader() {
+      return null;
+    }
+    abort() {
+      this.over = true;
+      this.onabort?.();
+    }
+    send(body: Blob) {
+      queueMicrotask(() => {
+        const u = new URL(this.url, "http://x");
+        const q = u.searchParams;
+        ids.add(q.get("id"));
+        asked.push(q.has("stop") ? "stop" : `${q.get("path")} at ${q.get("at")} of ${q.get("size")}: ${body.size}`);
+        this.upload.onprogress?.({ loaded: body.size });
+        const got = answer(u);
+        if (this.over) return;
+        if (got === "cut") return this.onerror?.();
+        this.status = got;
+        this.onload?.();
+      });
+    }
+  }
+  const was = globalThis.XMLHttpRequest;
+  globalThis.XMLHttpRequest = Fake as unknown as typeof XMLHttpRequest;
+  return { asked, ids, back: () => void (globalThis.XMLHttpRequest = was) };
+}
+
+test("a file in parts: one request after another under one id, the last one's answer the file's", async () => {
+  const s = server();
+  try {
+    const sent: number[] = [];
+    const r = await sendInParts("/add?path=a.stl", file("a.stl", 10), { part: 4, sent: (b) => sent.push(b) });
+    assert.equal(r.status, 200);
+    assert.deepEqual(s.asked, ["a.stl at 0 of 10: 4", "a.stl at 4 of 10: 4", "a.stl at 8 of 10: 2"]);
+    assert.equal(s.ids.size, 1);
+    assert.deepEqual(sent, [4, 8, 10]);
+    s.asked.length = 0;
+    await sendInParts("/add?path=empty", file("empty", 0), { part: 4 });
+    assert.deepEqual(s.asked, ["empty at 0 of 0: 0"]);
+  } finally {
+    s.back();
+  }
+});
+
+test("a part refused, cut off or stopped ends it, and the server is told to take the half away", async () => {
+  const stop = new AbortController();
+  let fate: (at: string | null) => number | "cut" = () => 409;
+  const s = server((u) => (u.searchParams.has("stop") ? 200 : fate(u.searchParams.get("at"))));
+  const send = () => sendInParts("/add?path=a", file("a", 10), { part: 4, signal: stop.signal });
+  try {
+    assert.equal((await send()).status, 409);
+    assert.deepEqual(s.asked, ["a at 0 of 10: 4"], "nothing was made, nothing to take away");
+    s.asked.length = 0;
+    fate = (at) => (at === "4" ? 507 : 200);
+    assert.equal((await send()).status, 507);
+    assert.deepEqual(s.asked, ["a at 0 of 10: 4", "a at 4 of 10: 4", "stop"]);
+    s.asked.length = 0;
+    fate = (at) => (at === "4" ? "cut" : 200);
+    await assert.rejects(send(), /didn't answer/);
+    assert.equal(s.asked.at(-1), "stop");
+    s.asked.length = 0;
+    fate = (at) => {
+      if (at === "4") stop.abort();
+      return 200;
+    };
+    await assert.rejects(send(), { name: "AbortError" });
+    assert.deepEqual(s.asked, ["a at 0 of 10: 4", "a at 4 of 10: 4", "stop"]);
+  } finally {
+    s.back();
+  }
 });
