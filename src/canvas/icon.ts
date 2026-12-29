@@ -1,4 +1,5 @@
 import { fitText } from "./fit.ts";
+import { PLATE_BORDER } from "./ports.ts";
 import type { IconDef, Prim } from "./types.ts";
 
 /**
@@ -40,10 +41,16 @@ export const CORNER = { "0": 0, sm: 3, md: 5 } as const; // --radius-sm, --radiu
 export const FONT = { sans: "var(--font-sans)", mono: "var(--font-mono)" } as const;
 export const SIZE = [12, 12.5, 13, 15, 30] as const;
 
-/** The plate: 1x1 is 64x56; 2x1 and 1x2 grow by whole cells (multiples of the 4px grid). */
+/** The plate: 1x1 is 64x56; a larger one grows by whole cells (multiples of the 4px grid). */
 export const CELL = { w: 64, h: 56 } as const;
 const PAD = 8;
 export const plateSize = (icon: Pick<IconDef, "w" | "h">) => ({ w: CELL.w * (icon.w ?? 1), h: CELL.h * (icon.h ?? 1) });
+/** The cells of the smallest plate that holds a drawing of this many px inside its border, for an app that draws a part
+ * itself (`CompactBlock`'s `art`), such as a board's pinout (`pinoutSize`). */
+export const iconCells = (width: number, height: number) => ({
+  w: Math.ceil((width + 2 * PLATE_BORDER) / CELL.w),
+  h: Math.ceil((height + 2 * PLATE_BORDER) / CELL.h),
+});
 
 export type SvgNode = {
   tag: "line" | "polyline" | "polygon" | "rect" | "ellipse" | "path" | "text";
@@ -59,8 +66,7 @@ const warned = new Set<string>();
 /** The whole icon is drawable: every primitive known, every token and size in its map, every coordinate on the grid. */
 export function iconValid(icon: IconDef | undefined): icon is IconDef {
   if (!icon || typeof icon !== "object" || !Array.isArray(icon.g)) return false;
-  if ((icon.w ?? 1) > 2 || (icon.h ?? 1) > 2 || ((icon.w ?? 1) === 2 && (icon.h ?? 1) === 2)) return false;
-  if (![1, 2].includes(icon.w ?? 1) || ![1, 2].includes(icon.h ?? 1)) return false;
+  if (![icon.w ?? 1, icon.h ?? 1].every((cells) => Number.isInteger(cells) && cells >= 1)) return false;
   return icon.g.every(primValid);
 }
 

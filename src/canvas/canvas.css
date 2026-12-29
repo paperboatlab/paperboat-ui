@@ -150,6 +150,9 @@
 /* ---- Custom block look (paperboat-legacy#160): view.icon and connector ports ----------------------------- */
 .icon-art { display: block; pointer-events: none; }
 .compact-block .plate:has(.icon-art) { padding: 0; }
+/* A board drawn as a part, with a port at each pin (Pinout): the drawing is its frame, so that a wire shows up to the
+   board and not only to the plate around it. Weaker than the plate's own frame under the pointer, selected or failed. */
+.plate:where(:has(> .pb-pinout-points)) { background: none; border-color: transparent; }
 /* Connector ports: shape from the class's handle, size 8 / 10 / 12, filled or hollow by variant. */
 .react-flow__handle.ip { border-radius: 0; background: var(--surface-raised); }
 .react-flow__handle.ip-8 { width: 8px; height: 8px; }
