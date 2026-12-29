@@ -43,6 +43,19 @@
   font-display: block;
 }
 
+/* ── scroll bars, everywhere: a thin thumb in our ink on what is behind it, no arrows and no track ── */
+/* Chromium draws arrows beside the standard `scrollbar-width: thin`, so its bars are styled part by part. A standard
+   property on an element switches the parts off for it: `scrollbar-width: none` hides its bar, `thin` brings arrows back */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  min-width: 32px; min-height: 32px; border: 2px solid transparent; border-radius: 5px; background: var(--line-strong) padding-box;
+}
+/* Firefox, which has no such parts */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+}
+
 @property --pb-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes pb-turn { to { --pb-angle: 360deg; } }
 @keyframes pb-blink { 50% { opacity: 0; } }
@@ -530,13 +543,21 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; background: var(--scrim); }
 .dialog {
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-2); padding: 20px 22px; width: min(420px, 92vw); max-height: 86vh; overflow: auto;
-  display: flex; flex-direction: column; gap: 12px;
-}
+  box-shadow: var(--shadow-2); padding: 20px 22px; width: min(420px, calc(92vw / var(--page-zoom, 1)));
+  max-height: calc(86vh / var(--page-zoom, 1)); overflow: auto; display: flex; flex-direction: column; gap: 12px;
+}  /* at a browser tab's 125 % the page is zoomed, its vw and vh with it */
 .dialog:focus { outline: none; }
-.dialog.wide { width: min(720px, 92vw); }
+.dialog.wide { width: min(720px, calc(92vw / var(--page-zoom, 1))); }
+/* between the head and the keys: what scrolls in a window too low for it. Dialog marks it then (dialogBody.ts), and only
+   then does it clip: it reaches the window's sides, so its bar lies there, clear of the round corners, and it has 5px
+   above and below for a focus ring. A line parts it from the head or the keys where something is out of sight */
+.dialog-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: inherit; }
+.dialog-body:empty { display: none; }
+.dialog-body[data-overflows] { overflow: auto; margin: -6px -22px; padding: 5px 22px; border-block: 1px solid transparent; }
+.dialog-body[data-above] { border-top-color: var(--line); }
+.dialog-body[data-below]:not(:last-child) { border-bottom-color: var(--line); }
 /* About (About.tsx): the folding mark beside the lockup and versions, then credits and attributions */
-.dialog.about { gap: 14px; overflow: auto; }
+.dialog.about { gap: 14px; }
 .about-top { display: flex; gap: 20px; align-items: center; }
 .about-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .about-logo { width: min(212px, 100%); height: auto; margin-block: 16.6px; }
@@ -561,9 +582,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-head { display: flex; align-items: center; gap: 8px; }
 .dialog-head h2 { margin: 0; font: 600 18px var(--font-display); letter-spacing: -0.01em; }
 .dialog-head .grow { flex: 1; }
-.dialog > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
+.dialog-body > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
 /* OtherPlace puts the focus on its words, so that no key of it is pressed by accident */
-.dialog.other-place > p:focus { outline: none; }
+.dialog.other-place > .dialog-body > p:focus { outline: none; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
 .dialog-aside { color: var(--text-muted); font-size: var(--size-2xs); margin-right: 6px; }
 /* full: the window under its bar (the image editor over a note), as the screenshot's window sits: the bar and the window
@@ -573,6 +594,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.full > .dialog-head { padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .dialog.full > .dialog-head h2 { font-size: var(--size-md); }
 .dialog.full > :not(.dialog-head, .dialog-actions) { flex: 1; min-height: 0; }
+.dialog.full > .dialog-body > * { flex: 1; min-height: 0; }
+.dialog.full > .dialog-body { margin: 0; padding: 0; border: 0; }  /* its head and keys have their own lines */
 .dialog.full > .dialog-actions { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
 /* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
 .well.ask { min-height: 32px; }
@@ -583,7 +606,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .save-fields > span:nth-child(odd) { color: var(--text-muted); }
 .save-fields .well.words { font-family: var(--font-sans); }
 .save-holds { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
-.dialog > .save-said:empty { display: none; }
+.dialog-body > .save-said:empty { display: none; }
 .well.ask em { flex: none; font: var(--size-3xs) var(--font-sans); }
 .ask-choice { display: flex; }
 .ask-choice .select-wrap { flex: 1; }
@@ -1370,6 +1393,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
   width: min(880px, calc(100vw / var(--page-zoom, 1) - 32px));
   height: min(620px, calc(100vh / var(--page-zoom, 1) - 64px)); padding-bottom: 0;
 }
+.dialog.settings > .dialog-body { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }  /* its pages reach the foot */
 .settings-body { flex: 1; min-height: 0; display: flex; gap: 18px; }
 .settings-nav {
   flex: none; width: 176px; display: flex; flex-direction: column; gap: 2px; padding: 6px; margin-bottom: 18px;

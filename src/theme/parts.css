@@ -205,6 +205,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 }
 .dialog.tall > .dialog-head { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .dialog.tall > .dialog-actions { padding: 12px 16px; border-top: 1px solid var(--line); margin: 0; }
+.dialog.tall > .dialog-body { margin: 0; padding: 0; border: 0; }  /* from edge to edge, as the head and the keys are */
 
 /* help: search over a list and the chosen page; the chosen row rises (never a bar beside it) */
 .dialog.help-window { width: min(960px, calc(100vw / var(--page-zoom, 1) - 32px)); }
