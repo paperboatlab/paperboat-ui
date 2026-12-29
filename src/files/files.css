@@ -1,5 +1,6 @@
 /* The Files tree and the rail around it (FileRail), shared by every app with files (§14). */
 .files-tree { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 4px 6px; }
+.files-tree:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .file-row {
   display: flex; align-items: center; gap: 6px;
   width: 100%; height: 26px; padding: 0 8px; margin: 1px 0;
