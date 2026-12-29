@@ -14,12 +14,16 @@ export type Origin = {
   group: string;
   span: () => [number, number] | undefined;
   /** These traces' thinned samples of [from, to], in their order. */
-  thin: (traces: readonly Trace[], q: { buckets: number; from: number; to: number }) => Promise<ResultsThin[]>;
+  thin: (
+    traces: readonly Trace[],
+    q: { buckets: number; from: number; to: number },
+    signal: AbortSignal,
+  ) => Promise<ResultsThin[]>;
 };
 
 /** The service's value of each of these traces at `x`, in their order: null in a gap, undefined where there is none to
  * ask for. */
-export type At = (x: number, traces: readonly Trace[]) => Promise<(ResultsCell | undefined)[]>;
+export type At = (x: number, traces: readonly Trace[], signal: AbortSignal) => Promise<(ResultsCell | undefined)[]>;
 
 /** A thinned trace's overview, and the part made fine since: its ends and its bucket's width. */
 type Held = { origin: Origin; overview: ResultsThin; fine?: { from: number; to: number; width: number } };
@@ -59,6 +63,9 @@ export class Thinned {
   /** The last `look` and `read` asked, so that a redraw doesn't ask again, and an answer overtaken is dropped. */
   #looking = "";
   #reading = "";
+  /** Each one's requests, which a newer one cancels. */
+  #looks = new AbortController();
+  #reads = new AbortController();
 
   constructor(at: At) {
     this.#at = at;
@@ -93,6 +100,7 @@ export class Thinned {
       }
     }
     if (!groups.size) {
+      this.#looks.abort();
       this.#looking = "";
       return changed;
     }
@@ -102,16 +110,20 @@ export class Thinned {
     const asked = `${from} ${to} ${buckets} ${keys}`;
     if (asked === this.#looking) return changed;
     this.#looking = asked;
+    this.#looks.abort();
+    const { signal } = (this.#looks = new AbortController());
     const fine = await Promise.all(
       [...groups.values()].map(async ({ origin, traces }) => ({
         traces,
-        samples: await origin.thin(traces, { from, to, buckets }),
+        samples: await origin.thin(traces, { from, to, buckets }, signal),
       })),
     ).catch((e) => {
+      if (signal.aborted) return [];
+      this.#looks.abort();
       this.#looking = "";
       throw e;
     });
-    if (asked !== this.#looking) return changed;
+    if (signal.aborted || asked !== this.#looking) return changed;
     for (const { traces, samples } of fine)
       for (const [i, tr] of traces.entries()) {
         const held = this.#held.get(tr)!;
@@ -130,11 +142,15 @@ export class Thinned {
     const asked = `${xs} ${traces.map((t) => t.key)}`;
     if (asked === this.#reading) return false;
     this.#reading = asked;
-    const at = await Promise.all(xs.map((x) => this.#at(x, traces))).catch((e) => {
+    this.#reads.abort();
+    const { signal } = (this.#reads = new AbortController());
+    const at = await Promise.all(xs.map((x) => this.#at(x, traces, signal))).catch((e) => {
+      if (signal.aborted) return [];
+      this.#reads.abort();
       this.#reading = "";
       throw e;
     });
-    if (asked !== this.#reading) return false;
+    if (signal.aborted || asked !== this.#reading) return false;
     for (const [k, tr] of traces.entries()) {
       const span = this.#held.get(tr)!.origin.span();
       tr.exact = new Map();

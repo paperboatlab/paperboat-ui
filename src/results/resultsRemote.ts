@@ -233,6 +233,7 @@ export class RemoteResults {
   async thin(
     id: string,
     options: { buckets: number; columns?: readonly string[]; from?: number; to?: number },
+    signal?: AbortSignal,
   ): Promise<Record<string, ResultsThin>> {
     const columns =
       options.columns ??
@@ -243,7 +244,8 @@ export class RemoteResults {
     if (!columns.length) return {};
     const parts = new Map<string, ResultsThin[]>(columns.map((c) => [c, []]));
     const { buckets, from, to } = options;
-    for await (const frame of this.#file.thin({ table: id, columns, from, to, buckets })) {
+    const end = this.span(id)?.[1];
+    for await (const frame of this.#file.thin({ table: id, columns, from, to, buckets, end }, signal)) {
       const [column, samples] = thinnedOf(frame);
       parts.get(column)?.push(samples);
     }
@@ -267,8 +269,9 @@ export class RemoteResults {
   async at(
     t: number,
     options: { columns?: readonly string[]; side?: "left" | "right" } = {},
+    signal?: AbortSignal,
   ): Promise<Record<string, ResultsCell>> {
-    const { values } = await this.#file.at(t, options);
+    const { values } = await this.#file.at(t, options, signal);
     const types = new Map(this.signals.flatMap((s) => s.columns.map((c) => [c, s.type] as const)));
     return Object.fromEntries(Object.entries(values).map(([id, v]) => [id, typed(v, types.get(id))]));
   }

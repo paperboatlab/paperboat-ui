@@ -16,9 +16,9 @@ export class DifferenceSource {
   constructor(base: RemoteResults, other: RemoteResults) {
     this.base = base;
     this.other = other;
-    this.#thinned = new Thinned(async (x, traces) => {
+    this.#thinned = new Thinned(async (x, traces, signal) => {
       const columns = traces.map((t) => t.column);
-      const [a, b] = await Promise.all([base.at(x, { columns }), other.at(x, { columns })]);
+      const [a, b] = await Promise.all([base.at(x, { columns }, signal), other.at(x, { columns }, signal)]);
       return traces.map((t) => {
         const va = a[t.column],
           vb = b[t.column];

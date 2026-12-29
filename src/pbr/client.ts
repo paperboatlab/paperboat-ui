@@ -3,6 +3,7 @@
 // `.pbr` itself: it asks here. A method is a route; its answer is the route's, as the service gives it.
 import { PbrError, type PbrReason } from "./error.ts";
 import { type Frame, type FrameColumn, readFrames, writeFrame } from "./frames.ts";
+import { all, csvSideBySide, cut, inParts, LINE, rowsOf, sideBySide } from "./parts.ts";
 import type {
   At,
   Change,
@@ -95,6 +96,8 @@ function downloadName(disposition: string | null): string {
 /** A list of ids in one parameter, each percent-encoded by itself where it has to be, so that the comma of a matrix
  * element's id (`R[1,1]`, `x(1,2)`) ends none: the service splits at the commas and decodes each. */
 const listed = (ids: readonly unknown[]) => ids.map((id) => String(id).replace(/[%,]/g, encodeURIComponent)).join(",");
+/** What one more id of a list adds to an address, its comma with it. */
+const cost = (id: string) => new URLSearchParams([["", listed([id])]]).toString().length + 2;
 
 /** A client of the pbr service. */
 export function pbrClient(options: PbrClientOptions = {}): PbrClient {
@@ -114,6 +117,14 @@ function routes(options: PbrClientOptions) {
     }
     const s = q.toString();
     return `${base}/${route}${s ? `?${s}` : ""}`;
+  };
+
+  /** `query` as it is when its address is short enough, else one for each part of its `columns`. */
+  const parts = (route: string, query: Query): Query[] => {
+    const { columns } = query;
+    if (!Array.isArray(columns) || url(route, query).length <= LINE) return [query];
+    const room = LINE - url(route, { ...query, columns: [] }).length;
+    return cut(columns, room, cost).map((c) => ({ ...query, columns: c }));
   };
 
   /** The route's answer, or a `PbrServiceError` in the service's own words. */
@@ -157,6 +168,48 @@ function routes(options: PbrClientOptions) {
     yield* readFrames(res.body ?? new Uint8Array(await res.arrayBuffer()));
   }
 
+  const framesOf = (route: string) => (query: Query, signal?: AbortSignal) => all(frames(route, query, signal));
+
+  /** Rows of many columns: the parts ask for the same rows, and their answers are one frame. A table still growing
+   * ends where the first answer does, unless the rows are named. */
+  async function* rowFrames(query: Query, signal?: AbortSignal): AsyncGenerator<Frame> {
+    const [first, ...rest] = parts("results/rows", query);
+    if (!rest.length) return yield* frames("results/rows", first!, signal);
+    const ask = framesOf("results/rows");
+    const head = query.rows === undefined ? [await ask(first!, signal)] : [];
+    if (head.length && !rowsOf(head[0]!)) return;
+    const answers = [...head, ...(await inParts(head.length ? rest : [first!, ...rest], ask, signal))];
+    const whole = sideBySide(answers, rowsOf(answers[0]!));
+    if (whole.rows) yield whole;
+  }
+
+  async function csvRows(query: Query, signal?: AbortSignal): Promise<string> {
+    const [first, ...rest] = parts("results/rows", query);
+    const text = async (q: Query, s?: AbortSignal) =>
+      (await ask("GET", "results/rows", { query: q, signal: s })).text();
+    if (!rest.length) return text(first!, signal);
+    const head = query.rows === undefined ? [await text(first!, signal)] : [];
+    const texts = [...head, ...(await inParts(head.length ? rest : [first!, ...rest], text, signal))];
+    return csvSideBySide(texts);
+  }
+
+  /** Thinned columns keep their own times, so parts' frames only follow one another. A part thinned to a later end
+   * than another would cut its buckets elsewhere: each takes `to` as `end` when the caller gives none. */
+  async function* thinned(query: Query, end?: number, signal?: AbortSignal): AsyncGenerator<Frame> {
+    const [first, ...rest] = parts("results/thin", query);
+    if (!rest.length) return yield* frames("results/thin", first!, signal);
+    const same = [first!, ...rest].map((q) => ({ ...q, to: q.to ?? end }));
+    yield* (await inParts(same, framesOf("results/thin"), signal)).flat();
+  }
+
+  async function valuesAt(query: Query, signal?: AbortSignal): Promise<At> {
+    const one = (q: Query, s?: AbortSignal) => json<At>("GET", "results/at", { query: q, signal: s });
+    const split = parts("results/at", query);
+    if (split.length === 1) return one(query, signal);
+    const answers = await inParts(split, one, signal);
+    return { t: answers[0]!.t, values: Object.assign({}, ...answers.map((a) => a.values)) };
+  }
+
   /** One file's routes. */
   function open(path: string) {
     const one = <T>(route: string, query: Query = {}) => json<T>("GET", route, { query: { path, ...query } });
@@ -192,15 +245,16 @@ function routes(options: PbrClientOptions) {
         ask("GET", "part", { query: { path, part }, headers: range ? { Range: range } : {} }),
       signals: () => one<Signals>("results/signals"),
       /** The exact rows of a table, `t` first: a time range, or `rows` (`"0-100"`). */
-      rows: (q: Range & { rows?: string } = {}, signal?: AbortSignal) => frames("results/rows", { path, ...q }, signal),
+      rows: (q: Range & { rows?: string } = {}, signal?: AbortSignal) => rowFrames({ path, ...q }, signal),
       /** The same rows as CSV, the part's own text. */
-      csv: async (q: Range & { rows?: string } = {}) =>
-        (await ask("GET", "results/rows", { query: { path, ...q, as: "csv" } })).text(),
-      /** Each bucket's first, lowest, highest and last sample, a frame (or more) a column (`frame.for`). */
-      thin: (q: Range & { buckets: number }, signal?: AbortSignal) => frames("results/thin", { path, ...q }, signal),
+      csv: (q: Range & { rows?: string } = {}, signal?: AbortSignal) => csvRows({ path, ...q, as: "csv" }, signal),
+      /** Each bucket's first, lowest, highest and last sample, a frame (or more) a column (`frame.for`). `end` is the
+       * table's last time as the caller knows it. */
+      thin: ({ end, ...q }: Range & { buckets: number; end?: number }, signal?: AbortSignal) =>
+        thinned({ path, ...q }, end, signal),
       /** Each column's value at `t`, by its signal's interpolation. */
-      at: (t: number, q: { columns?: readonly string[]; side?: "left" | "right" } = {}) =>
-        one<At>("results/at", { t, ...q }),
+      at: (t: number, q: { columns?: readonly string[]; side?: "left" | "right" } = {}, signal?: AbortSignal) =>
+        valuesAt({ path, t, ...q }, signal),
       /** A page of events.csv, parameters.csv or log.csv. */
       records: (part: "events.csv" | "parameters.csv" | "log.csv", q: { offset?: number; limit?: number } = {}) =>
         one<Records>("results/records", { part, ...q }),
