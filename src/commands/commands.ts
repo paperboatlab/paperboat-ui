@@ -152,6 +152,12 @@ export function offeredVersion(plan: unknown): string | undefined {
   return typeof version === "string" ? version : undefined;
 }
 
+/** The package's label, from its install's dry run; none when it says none. An offer calls it by that. */
+export function offeredLabel(plan: unknown): string | undefined {
+  const label = (plan as { package?: { label?: unknown } } | undefined)?.package?.label;
+  return typeof label === "string" && label ? label : undefined;
+}
+
 const ADDS = new Set(["install", "adopt", "share", "pending"]);
 
 /** What a package adds, from its install's dry run (`package install <name> --dry-run --json`): each add-on that would

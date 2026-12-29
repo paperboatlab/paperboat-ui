@@ -6,13 +6,15 @@ import { refusal } from "../feedback/details.ts";
 export type NeedCheck = {
   kind: string;
   name: string;
+  /** What a person calls it, where the answer says it (a package's label): the notice shows it for `name`. */
+  label?: string;
   range: string;
   /** unreadable: a range the CLI can't read (paperboat#363), said on its row; the other needs are checked. */
   state: "ok" | "missing" | "old" | "newer" | "unknown" | "unlicensed" | "unreadable";
   have: string | null;
   /** Where what you have came from: its package, "loose", "" (the app's own). */
   from: string | null;
-  install: { package: string; version: string; update: boolean; path?: string } | null;
+  install: { package: string; label?: string; version: string; update: boolean; path?: string } | null;
   /** Why nothing is offered, in the CLI's words (an unreadable range: "'^0.1' isn't a range Paperboat reads"). */
   why?: string;
 };
@@ -25,16 +27,20 @@ export type NeedRow = NeedCheck & {
   work?: { state: "working" | "done" | "failed"; text: string; why?: string };
 };
 
-/** "control ^0.3.1". */
-export function needWhat(r: Pick<NeedCheck, "name" | "range">): string {
-  return r.range ? `${r.name} ${r.range}` : r.name;
+/** "control ^0.3.1", the need by its label where the row has one. */
+export function needWhat(r: Pick<NeedCheck, "name" | "label" | "range">): string {
+  const name = r.label || r.name;
+  return r.range ? `${name} ${r.range}` : name;
 }
+
+/** What the row's install is called: the package's label, else its name. */
+export const installName = (i: NonNullable<NeedCheck["install"]>) => i.label || i.package;
 
 // "package control 0.3.1 fits"; a missing one another package brings (the library Buildings, the package buildings)
 // "has it", as the mockup words it
 const offer = (r: NeedCheck) => {
   const i = r.install!;
-  return `package ${i.package} ${i.version} ${r.state === "missing" && i.package !== r.name ? "has it" : "fits"}`;
+  return `package ${installName(i)} ${i.version} ${r.state === "missing" && i.package !== r.name ? "has it" : "fits"}`;
 };
 
 /** The row's words: what is wrong and the one install known to fit, else why nothing is offered. */
@@ -98,7 +104,7 @@ function newerWords(have: string, range: string): string {
 export function needKey(r: NeedCheck): string | null {
   const i = r.install;
   if (!i || r.state === "ok") return null;
-  return i.update ? `Update ${i.package} to ${i.version}` : `Install ${i.package} ${i.version}`;
+  return i.update ? `Update ${installName(i)} to ${i.version}` : `Install ${installName(i)} ${i.version}`;
 }
 
 /** Met: what you have fits, or is newer within a compatible version (said, never warned: the owner, 2026-12-06). */

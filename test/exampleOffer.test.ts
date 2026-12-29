@@ -257,6 +257,44 @@ test("a package, and a thing this app can't use: only installed; no answer about
   await act(async () => w.root.unmount());
 });
 
+test("a package that has a label is called by it, installed by its name", async () => {
+  const w = await installs(
+    async () => ({ ...PLAN, package: { version: "0.3.1", label: "Control toolbox" } }),
+    async () => {},
+  );
+  await w.ask({ row: KALMAN, package: "control" });
+  await settle();
+  assert.equal(w.text(".dialog h2"), "Install Control toolbox?");
+  assert.equal(
+    w.text(".dialog p"),
+    "kalman is in the package Control toolbox 0.3.1, which you don't have. Install the package?",
+  );
+  assert.equal(w.host.querySelector(".offer-adds")!.getAttribute("aria-label"), "What Control toolbox adds");
+  await w.click(w.keys()[0]);
+  await settle();
+  assert.deepEqual(w.did, ["install control 0.3.1", "Control toolbox 0.3.1 installed"]);
+  await act(async () => w.root.unmount());
+
+  // a package's own row has its label before anything says what it adds, and without
+  const unread = await installs(
+    async () => Promise.reject(Error("no answer")),
+    async () => {},
+  );
+  const own = { ...KALMAN, id: "package:control", kind: "package", label: "Control toolbox" };
+  await unread.ask({ row: own, package: "control" });
+  assert.equal(unread.text(".dialog h2"), "Install Control toolbox?");
+  assert.equal(unread.text(".dialog p"), "You don't have the package Control toolbox. Install it?");
+  await act(async () => unread.root.unmount());
+
+  const offer = { name: "LQR cart", pkg: "control", adds: [], adapter: {}, onClose: () => {} };
+  const example = await render(h(ExampleOffer, { ...offer, label: "Control toolbox", version: "0.3.1" }));
+  assert.match(
+    example.host.querySelector(".dialog p")!.textContent!,
+    /LQR cart is an example in the package Control toolbox 0\.3\.1, which you don't have\./,
+  );
+  await act(async () => example.root.unmount());
+});
+
 test("the search's rows from the list: one that is not installed installs its package, and the list is read again", async () => {
   let read = 0,
     installed = false,
