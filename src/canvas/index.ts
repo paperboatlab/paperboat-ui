@@ -33,6 +33,7 @@ export { CanvasTools, CANVAS_GESTURES, Keys } from "./CanvasTools.tsx";
 export { EmptyCanvas } from "./EmptyCanvas.tsx";
 export { CanvasPeers, PeerMarks, useCanvasPointer, type CanvasPeer, type PeerBox } from "./CanvasPeers.tsx";
 export {
+  iconCells,
   iconValid,
   isOn,
   plateSize,

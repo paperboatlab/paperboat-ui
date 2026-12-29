@@ -188,10 +188,13 @@ export type IconPort = {
 
 /** A block's custom look: 1x1 (64x56), 2x1 or 1x2 plates only. */
 export type IconDef = {
-  w?: 1 | 2;
+  /** The plate's width in cells of 64 px, a whole number: 1, 2 for a wide sign, or as many as a part asks that an app
+   * draws itself (`iconCells`). */
+  w?: number;
   /** Param id (a boolean); the plate is 2 cells wide while it is on: room for the ports it adds. */
   wide_if?: string;
-  h?: 1 | 2;
+  /** Its height in cells of 56 px, as `w`. */
+  h?: number;
   g: Prim[];
   ports?: IconPort[];
 };

@@ -6,6 +6,7 @@ import {
   FILL,
   FONT,
   iconNodes,
+  iconCells,
   iconValid,
   isOn,
   plateSize,
@@ -107,7 +108,7 @@ test("a hex, rgb(, a d path or a raw number in place of a token is refused", () 
   assert.equal(iconValid({ g: [{ t: "path", d: "M0 0L10 10" } as unknown as Prim] }), false);
 });
 
-test("unknown primitive, token, size, 2x2 or an off-grid point falls back to the plain plate", () => {
+test("unknown primitive, token, size or an off-grid point falls back to the plain plate", () => {
   const warn = console.warn;
   const warned: string[] = [];
   console.warn = (m: string) => warned.push(m);
@@ -127,7 +128,9 @@ test("unknown primitive, token, size, 2x2 or an off-grid point falls back to the
         ],
       },
       { g: [{ t: "text", x: 50, y: 50, s: "a", size: 14 } as unknown as Prim] },
-      { w: 2, h: 2, g: [] },
+      { w: 0, g: [] },
+      { h: 1.5, g: [] },
+      { w: "2" as unknown as number, g: [] },
       {
         g: [
           {
@@ -235,4 +238,12 @@ test("the domain colours are kit tokens, light and dark (paperboat-ui#165): an i
   };
   for (const name of [...used, "--dom-signal", "--dom-multibody"])
     for (const [theme, set] of Object.entries(sets)) assert.match(set, new RegExp(`${name}:`), `${name} in ${theme}`);
+});
+
+test("a part an app draws takes as many cells as its drawing asks, inside the plate's border", () => {
+  assert.deepEqual(iconCells(62, 54), { w: 1, h: 1 });
+  assert.deepEqual(iconCells(63, 55), { w: 2, h: 2 });
+  assert.deepEqual(iconCells(322, 202), { w: 6, h: 4 });
+  assert.ok(iconValid({ w: 6, h: 4, g: [] }));
+  assert.deepEqual(plateSize({ w: 6, h: 4 }), { w: 384, h: 224 });
 });
