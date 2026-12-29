@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Select, type SelectOption } from "../controls/Select.tsx";
+import { composing } from "../controls/composing.ts";
 
 export type Ask = {
   title: string;
@@ -86,7 +87,7 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
             spellCheck={false}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !composing(e)) {
                 e.preventDefault();
                 answer();
               }

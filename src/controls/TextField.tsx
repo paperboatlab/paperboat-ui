@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { composing } from "./composing.ts";
 
 type Text = { value: string; onDone: (text: string) => void };
 type Own = "value" | "defaultValue" | "onChange";
@@ -65,7 +66,7 @@ export function useFinishedText<E extends HTMLInputElement | HTMLTextAreaElement
   useEffect(() => {
     if (!editing) return;
     const hear = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !e.isComposing && e.target === field.current) givenUp.current();
+      if (e.key === "Escape" && !composing(e) && e.target === field.current) givenUp.current();
     };
     window.addEventListener("keydown", hear, true);
     return () => window.removeEventListener("keydown", hear, true);
@@ -81,7 +82,7 @@ export function useFinishedText<E extends HTMLInputElement | HTMLTextAreaElement
     },
     onBlur: () => take(),
     onKeyDown: (e: KeyboardEvent<E>) => {
-      if (e.nativeEvent.isComposing) return;
+      if (composing(e)) return;
       // in a field of several lines, Shift+Enter still begins one
       if (e.key !== "Escape" && (e.key !== "Enter" || (lines && e.shiftKey))) return;
       if (lines) e.preventDefault();

@@ -27,6 +27,7 @@ import {
   type RecentEntry,
   type Workspace,
 } from "./workspaceModel.ts";
+import { composing } from "../controls/composing.ts";
 
 /**
  * The open of a workspace, for `Start` and `WorkspaceWell` (`opening`): `open(what, work)` shows
@@ -804,7 +805,7 @@ export function TypedPath({
           value={path}
           onChange={(e) => setPath(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !composing(e)) {
               e.preventDefault();
               go();
             }

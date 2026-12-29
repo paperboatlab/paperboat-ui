@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFloat, type FloatAlign, type FloatSide } from "./Popover.tsx";
 import type { CursorGlyphStyle, CursorRect } from "./cursorIndicatorModel.ts";
+import { composing } from "../controls/composing.ts";
 
 export type FormatBarRect = CursorRect;
 export type FormatBarStyle = CursorGlyphStyle;
@@ -114,7 +115,7 @@ export function FormatBar({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current?.();
+      if (e.key === "Escape" && !composing(e)) closeRef.current?.();
     };
     const onResize = () => {
       if (!closeRef.current) setResizeTick((n) => n + 1);

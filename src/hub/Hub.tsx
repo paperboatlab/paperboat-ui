@@ -15,6 +15,7 @@ import { formatBytes } from "../values/format.ts";
 import { shortWhen } from "../values/when.ts";
 import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub, type HubPlace } from "./hubModel.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
+import { composing } from "../controls/composing.ts";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
 export function HubMark() {
@@ -422,7 +423,7 @@ function Pick({
         className="open-hub"
         onKeyDown={(e) => {
           const typing = (e.target as HTMLElement).tagName === "INPUT";
-          if (e.key === "Enter" && ok && (!typing || save)) {
+          if (e.key === "Enter" && !composing(e) && ok && (!typing || save)) {
             e.preventDefault();
             done();
           }

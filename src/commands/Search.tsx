@@ -31,6 +31,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { hasTile, TileMark } from "../icons/TileMark.tsx";
 import { pageZoom } from "../theme/scale.ts";
 import type { IconName } from "../icons/iconSet.ts";
+import { composing } from "../controls/composing.ts";
 
 export type SearchItem = {
   id: string;
@@ -278,6 +279,7 @@ export function Search({
     setSel(0);
   };
   const onKey = (e: KeyboardEvent) => {
+    if (composing(e)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const d = (e.key === "ArrowDown" ? 1 : -1) * (up ? -1 : 1); // read upward: Up goes to the next result

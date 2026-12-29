@@ -13,6 +13,7 @@ import { fileClick, isPbr, type AppEntry, type ClickMode, type OpenMode } from "
 import type { ReadFile } from "./FileBody.tsx";
 import { FilePreview, onMainView, type Previewed } from "./FilePreview.tsx";
 import { kindWords, opensHere } from "./filePreviewModel.ts";
+import { composing } from "../controls/composing.ts";
 
 export type FilePreviewOptions = {
   /** `paperboat app list`, all of it: `installed` says which are here, this app's own `opens` what it keeps. */
@@ -140,7 +141,7 @@ export function useFilePreview(options: FilePreviewOptions) {
     };
     // Tab from the list goes into the window, round its keys and back
     const onTab = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || dialogOpen()) return;
+      if (e.key !== "Tab" || composing(e) || e.ctrlKey || e.metaKey || e.altKey || dialogOpen()) return;
       const win = box.current;
       const at = document.activeElement as HTMLElement | null;
       if (!win) return;

@@ -41,6 +41,7 @@ import {
 import { Spinner } from "../icons/Spinner.tsx";
 import { readStored, writeStored } from "../settings/storage.ts";
 import { pageZoom } from "../theme/scale.ts";
+import { composing } from "../controls/composing.ts";
 
 /** Where the window's place is kept (localStorage: one app's own, as each app has its own port). */
 const PLACE_KEY = "paperboat.docs-window";
@@ -115,7 +116,7 @@ function inside(frame: HTMLIFrameElement | null): Document | null {
 }
 
 const plainEscape = (e: KeyboardEvent) =>
-  e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.isComposing;
+  e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !composing(e);
 
 function Floating({
   docs,

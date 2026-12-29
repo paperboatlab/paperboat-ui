@@ -13,6 +13,7 @@ import { FLOATS_FROM_FIELD } from "../dialogs/dismissModel.ts";
 import { useLatest } from "../hooks/useLatest.ts";
 import { isRef, nameAt, paramText, parseMatrixParam, parseParam, suggestVars, type VarHint } from "./bindings.ts";
 import type { ParamValue } from "./types.ts";
+import { composing } from "../controls/composing.ts";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -75,7 +76,7 @@ export function ParamField({
     if (!editing) return;
     const drop = (e: KeyboardEvent) => {
       const field = input.current;
-      if (e.key !== "Escape" || e.isComposing || !field || e.target !== field) return;
+      if (e.key !== "Escape" || composing(e) || !field || e.target !== field) return;
       if (field.getAttribute("aria-expanded") === "true") return;
       pending.current = null;
       setText(before.current);
@@ -131,6 +132,7 @@ export function ParamField({
           commit(typed);
         }}
         onKeyDown={(e) => {
+          if (composing(e)) return;
           if (!hits.length && e.key === "ArrowDown" && vars.length && text !== null && !readOnly) {
             e.preventDefault();
             setAll(true);

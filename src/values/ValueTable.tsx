@@ -7,6 +7,7 @@ import { useDismiss } from "../dialogs/dismiss.tsx";
 import { cellNumber, gridOf, valueOfGrid, type ValueGridValue } from "./valueTableModel.ts";
 import { commandKey } from "../commands/keys.ts";
 import { copyText } from "../plainHttp.ts";
+import { composing } from "../controls/composing.ts";
 
 export { cellNumber, gridOf, valueOfGrid, type ValueGridValue };
 
@@ -284,6 +285,7 @@ function GridEditor({
                           }}
                           onKeyDown={(e) => {
                             e.stopPropagation();
+                            if (composing(e)) return;
                             if (e.key === "Enter") {
                               e.preventDefault();
                               commit(1, 0);

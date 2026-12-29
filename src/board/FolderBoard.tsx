@@ -21,6 +21,7 @@ import { BoardTabs } from "./BoardTabs.tsx";
 import { keptLayout, KIT_SIZE, kitCards, layoutChange } from "./folderBoardModel.ts";
 import type { Placed } from "./layout.ts";
 import type { FolderBoards } from "./useFolderBoards.ts";
+import { composing } from "../controls/composing.ts";
 
 /** "New board"'s tab while dragging (no Board's file can be called this). */
 const NEW = "/new";
@@ -169,6 +170,7 @@ function Shown<C extends KeptCard, D, P>({
             onBlur={(e) => finish(e.currentTarget.value)}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
               e.stopPropagation();
+              if (composing(e)) return;
               if (e.key === "Enter") finish(e.currentTarget.value);
               if (e.key === "Escape") finish(null);
             }}

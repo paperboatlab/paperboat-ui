@@ -6,6 +6,7 @@
 //   its way, the old note's editor taking the focus back meanwhile). What is typed is kept, and given to whatever has
 //   the focus once the app says it's ready (the new note), never to what had it before.
 import { commandKey } from "../commands/keys.ts";
+import { composing } from "../controls/composing.ts";
 
 type Hold = { key(e: Event): void; press(e: Event): void };
 /** The window's holds (`holdWindow`), the first in charge. */
@@ -149,7 +150,7 @@ export function holdKeys({ ms = 3000 }: { ms?: number } = {}): (replay?: boolean
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (MODIFIERS.has(e.key)) return;
-    if (e.isComposing || e.keyCode === 229) {
+    if (composing(e)) {
       takeFocus();
       return e.stopImmediatePropagation();
     }
