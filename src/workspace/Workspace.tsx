@@ -686,6 +686,7 @@ export function ChangedOnDisk({
   name,
   help,
   refused,
+  drawn,
   onLoad,
   onKeep,
   onNotNow,
@@ -697,6 +698,8 @@ export function ChangedOnDisk({
   help?: string;
   /** Why Keep mine, pressed before, wrote nothing. */
   refused?: string;
+  /** The unsaved work is a drawing: what stays after a refusal was drawn, not typed. */
+  drawn?: boolean;
   onLoad: () => void;
   onKeep: () => void;
   /** Not now or Esc: neither is saved, and the app asks again later. */
@@ -721,7 +724,11 @@ export function ChangedOnDisk({
       }
     >
       <p>{children}</p>
-      {refused && <p role="alert">Yours isn't saved: {refused}. What you typed is still here.</p>}
+      {refused && (
+        <p role="alert">
+          Yours isn't saved: {refused}. What you {drawn ? "drew" : "typed"} is still here.
+        </p>
+      )}
     </Dialog>
   );
 }

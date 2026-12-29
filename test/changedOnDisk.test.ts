@@ -103,3 +103,12 @@ test("when Keep mine wrote nothing it says why, at once also for a screen reader
   );
   await act(async () => root.unmount());
 });
+
+test("of a drawing it says that what was drawn is still here", async () => {
+  const { root, box } = await dialog({ refused: "the disk is full", drawn: true });
+  assert.equal(
+    box.querySelector('[role="alert"]')?.textContent,
+    "Yours isn't saved: the disk is full. What you drew is still here.",
+  );
+  await act(async () => root.unmount());
+});
