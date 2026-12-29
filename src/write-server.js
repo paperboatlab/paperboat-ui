@@ -27,7 +27,7 @@ const PLAIN = {
 };
 
 /** @type {Record<WriteReason, number>} */
-const STATUS = { "read-only": 403, "no-permission": 403, "disk-full": 507, link: 403, failed: 500 };
+const STATUS = { "read-only": 403, "no-permission": 403, "disk-full": 507, link: 403, "too-large": 413, failed: 500 };
 /** @type {Record<string, WriteReason>} */
 const REASON = {
   ENOSPC: "disk-full",
@@ -225,6 +225,65 @@ export function writeNew(file, data, { within } = {}) {
     takeBack(file);
     throw failed(e, file);
   }
+}
+
+/** Saves what `source` streams as a new `file`, its folders made: whole or not at all, and never over one that is there
+ *  (`code` "EEXIST"), one made meanwhile included. It is written beside its place and then given its name. A source that
+ *  fails (a request cut off) leaves nothing. One of more than `limit` bytes is refused ("too-large"), read to its end
+ *  so that the answer reaches who sends it. With `within`, as `writeWhole`.
+ *  @param {string} file @param {AsyncIterable<Uint8Array>} source
+ *  @param {{ within?: string; limit?: number }} [options] */
+export async function writeNewFrom(file, source, { within, limit = Infinity } = {}) {
+  const stays = () => {
+    if (within !== undefined) checkWithin(within, file);
+  };
+  const tmp = `${file}.${crypto.randomBytes(8).toString("hex")}.tmp`;
+  let made = false,
+    size = 0;
+  try {
+    stays();
+    // said before a byte is read: `claim` is what keeps it
+    if (fs.lstatSync(file, { throwIfNoEntry: false }))
+      throw Object.assign(new Error("EEXIST: file already exists"), { code: "EEXIST", syscall: "open" });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    stays(); // again, right before the file is made
+    const to = await fs.promises.open(tmp, "wx");
+    made = true;
+    try {
+      for await (const bytes of source) {
+        size += bytes.length;
+        if (size <= limit) await to.writeFile(bytes);
+      }
+    } finally {
+      await to.close();
+    }
+    if (size > limit) throw new WriteError(`${path.basename(file)} is larger than the limit`, "too-large");
+    stays(); // the folder as it is now
+    claim(tmp, file);
+  } catch (e) {
+    if (made) takeBack(tmp);
+    throw failed(e, file);
+  }
+}
+
+/** Gives the whole file `tmp` the name `file`, never one that is there. @param {string} tmp @param {string} file */
+function claim(tmp, file) {
+  try {
+    fs.linkSync(tmp, file); // fails where a name is, also one the disk takes for it (another case on a Mac)
+  } catch (e) {
+    if (/** @type {NodeJS.ErrnoException} */ (e).code === "EEXIST") throw e;
+    // a disk with no hard links (exFAT, some network shares): the name is made first, only where nothing is, and the
+    // whole file then takes its place
+    fs.closeSync(fs.openSync(file, "wx"));
+    try {
+      fs.renameSync(tmp, file);
+    } catch (again) {
+      takeBack(file);
+      throw again;
+    }
+    return;
+  }
+  takeBack(tmp);
 }
 
 const { O_RDONLY, O_DIRECTORY = 0, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = fs.constants;
