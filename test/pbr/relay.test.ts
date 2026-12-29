@@ -8,7 +8,7 @@ import net, { type AddressInfo } from "node:net";
 import os from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { pbrRelay, withPbrFolder } from "../../src/app-server.js";
+import { eventUpgrade, pbrRelay, withPbrFolder } from "../../src/app-server.js";
 
 const dir = mkdtempSync(join(os.tmpdir(), "pbr-relay-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -70,9 +70,12 @@ async function service(
 async function app(sock: string, options: Partial<Parameters<typeof pbrRelay>[1]> = {}) {
   let folder: string | null = join(dir, "hub");
   const relay = pbrRelay(null, { folder: () => folder, socket: sock, ...options });
-  const server = http.createServer((req, res) => {
+  const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
     if (!relay(req, res)) res.end("the app's own");
-  });
+  };
+  const server = http
+    .createServer(handle)
+    .on("upgrade", (req, socket, head) => eventUpgrade(req, socket, head, handle));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const port = (server.address() as AddressInfo).port;
@@ -327,7 +330,13 @@ test("of the kept runs only this app's are reached, by query or by body", async 
 test("a part's hash trailer and an event stream pass through, and a page that leaves ends the stream", async () => {
   const sock = join(dir, "d.sock");
   let left = false;
-  const svc = await service(sock, [], (req, res) => {
+  const asked: Asked[] = [];
+  const svc = await service(sock, asked, (req, res) => {
+    if (req.url!.includes("dir=none")) {
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end('{"error":{"code":"missing","message":"no folder"}}');
+      return true;
+    }
     if (req.url!.startsWith("/pbr/0/part")) {
       res.writeHead(200, { "content-type": "text/csv", trailer: "Paperboat-Hash" });
       res.write("t,x\n");
@@ -354,19 +363,26 @@ test("a part's hash trailer and an event stream pass through, and a page that le
   const part = await web.ask("/__paperboat/pbr/part?path=a.pbr&part=tables%2Fmain.csv");
   assert.equal(part.body, "t,x\n");
   assert.equal(part.trailers["paperboat-hash"], "sha256:abc");
+  // read over a socket only: a plain request is refused before the service hears of it
+  const before = asked.length;
+  assert.equal((await web.ask("/__paperboat/pbr/events?dir=runs")).status, 426);
+  assert.equal(asked.length, before);
+  const page = new WebSocket(`ws://127.0.0.1:${web.port}/__paperboat/pbr/events?dir=runs`);
+  const heard: string[] = [];
   await new Promise<void>((resolve) => {
-    const req = http.get(
-      { port: web.port, path: "/__paperboat/pbr/events?dir=runs", headers: { host: `127.0.0.1:${web.port}` } },
-      (res) =>
-        res.once("data", (d) => {
-          assert.equal(String(d), ": hello\n\n");
-          req.destroy();
-          resolve();
-        }),
-    );
+    page.onmessage = (m) => {
+      heard.push(String(m.data));
+      if (heard.length === 2) resolve();
+    };
   });
+  assert.deepEqual(heard, [":\n\n", ": hello\n\n"]);
+  page.close();
   for (let i = 0; i < 50 && !left; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(left, true);
+  // the service's refusal is the socket's close code, and no stream was there
+  const refused = new WebSocket(`ws://127.0.0.1:${web.port}/__paperboat/pbr/events?dir=none`);
+  refused.onmessage = () => assert.fail("nothing is said");
+  assert.equal(await new Promise((r) => (refused.onclose = (e) => r(e.code))), 4404);
   web.close();
   svc.close();
 });

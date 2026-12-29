@@ -453,21 +453,21 @@ function Demo() {
     </div>
   );
 }
-// ServerGone: the page's stream (here a stand-in) hears its server, then another on its port
+// ServerGone: the page's stream (its socket here a stand-in) hears its server, then another on its port
 const DEMO_EVENTS = "/demo-events";
 function replaceServer() {
-  const real = window.EventSource;
-  let source: { onmessage: ((m: { data: string }) => void) | null } | undefined;
-  (window as { EventSource: unknown }).EventSource = class {
+  const real = window.WebSocket;
+  let socket: { onmessage: ((m: { data: string }) => void) | null } | undefined;
+  (window as { WebSocket: unknown }).WebSocket = class {
     onmessage = null;
     constructor() {
-      source = this;
+      socket = this;
     }
     close() {}
   };
   eventStream(DEMO_EVENTS)(() => {});
-  window.EventSource = real;
-  for (const id of ["one", "two"]) source?.onmessage?.({ data: JSON.stringify({ type: "server", id }) });
+  window.WebSocket = real;
+  for (const id of ["one", "two"]) socket?.onmessage?.({ data: `data: ${JSON.stringify({ type: "server", id })}\n\n` });
 }
 
 function OverviewShowcase({ onSay }: { onSay: (msg: string) => void }) {

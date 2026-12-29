@@ -8,6 +8,8 @@
 //   names its files by (annotate/shotRule.js);
 // - what a folder's own `.paperboat/hub.toml` says, in three answers: a hub, no hub, or one that can't be read (`hubAt`);
 // - whether the open hub is one the user trusts, from the list Paperboat and Malachite keep (`isTrustedHub`);
+// - an event stream over a WebSocket, so that it holds none of a browser's connections (`eventUpgrade`, `socketOnly`,
+//   in events-server.js);
 // - its pages' `.pbr` requests relayed to the pbr service in paperboatd, on the open folder only (`pbrRelay`), and the
 //   service on another folder for one thing the server itself does there (`withPbrFolder`);
 // - whose program has the other end of a connection, as the system says (`isOwnConnection`, `ownUserOnly`).
@@ -19,7 +21,10 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { SHOT_MAX, SHOTS_DIR, shotKind, shotPathKind } from "./annotate/shotRule.js";
+import { socketOnly } from "./events-server.js";
 import { checkWritable, writeWhole } from "./write-server.js";
+
+export { eventUpgrade, socketOnly } from "./events-server.js";
 
 /** The hello a server sends first on each connection to its event stream, as an SSE `data:` block: make it once when
  *  the server starts (a new id each start) and write it to every connection. */
@@ -449,7 +454,9 @@ const readBody = async (req) => {
  *  then says that name at this computer. A page's own `X-Paperboat-Person-Name` never passes. `letIn`: whether the
  *  server has itself let in this request, which names another host than its own (a page on another computer). A request
  *  that names another origin than the server's is refused, and `write`, `subset` and `export` take their body only as
- *  `application/json`. Call it first in the server's request handler: it answers true when the request is its own. */
+ *  `application/json`. `events` is read over a WebSocket only: the server's `upgrade` listener hands that upgrade to
+ *  `eventUpgrade` with the same request handler. Call it first in the server's request handler: it answers true when the
+ *  request is its own. */
 export function pbrRelay(
   server,
   { folder, write = true, readonlyPaths = [".paperboat"], spool, socket, person, letIn, env = process.env },
@@ -526,6 +533,7 @@ export function pbrRelay(
     if (route === "roots" || route.startsWith("roots/")) return sent(res, 403, "refused", "the folder is the server's");
     const open = current();
     if (!open.dir) return sent(res, 404, "missing", "no folder is open");
+    if (route === "events" && socketOnly(res)) return;
     const checked = await spoolOf(route, req);
     if (checked.status) return sent(res, checked.status, PBR_REFUSED[checked.status], checked.message);
 
