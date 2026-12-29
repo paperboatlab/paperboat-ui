@@ -124,7 +124,8 @@ nothing unsaved is for the app to load again.
 example names one to install (a refusal or an answer, `installOffer`), reads what the package adds from the install's
 dry run, installs with one toast that says each line, opens the example afterwards, and offers the next package if it
 needs one. The app gives its examples, its `open`, `plan` and `install` calls, its `show`, the toasts' words and what
-to say when an example can't be opened. `copyExampleTo` is the example banner's Copy: into the folder the example was
+to say when an example can't be opened. The hook gives the dialog ready to draw, or null (`offer`, inside the app's own
+help id), and `offerExample` takes an example as `exampleCommands` gives it. `copyExampleTo` is the example banner's Copy: into the folder the example was
 opened from, else one the system picks, else one the app asks for.
 
 ## Screenshot and annotate
