@@ -74,6 +74,25 @@ tarball without the rest of the kit copies what they import too (each with its `
   files)`, Screenshot and annotate's Save written into the open folder (below). `ownUserOnly(server, app)`, called before
   `listen`, makes a server on 127.0.0.1 answer only the programs of the user it runs as: it asks the system whose each
   connection is (`isOwnConnection(socket)`), on Linux and macOS.
+
+  An event stream is read over a WebSocket at its own address: a browser keeps six requests open to one address, and a
+  stream held by each would leave no connection for a save. The page takes one with `eventStream(url)` or
+  `eventSocket(url)` (`@paperboatlab/ui/workspace`); the server hands the upgrade to its own request handler, which
+  checks and writes what it always has:
+
+  ```js
+  server.on("upgrade", (req, socket, head) => {
+    if (req.url.startsWith("/events") || req.url.startsWith("/__paperboat/pbr/events"))
+      return eventUpgrade(req, socket, head, handle);
+    // the server's other sockets
+  });
+  // in handle, once the request is checked
+  if (socketOnly(res)) return; // a plain request: 426
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  ```
+
+  A status the handler refuses with is the socket's close code, 4000 plus the status, and ends the page's tries.
+  `pbrRelay`'s `events` needs the upgrade too.
 - `@paperboatlab/ui/sign-in-server`: the self-contained Paperboat Launcher developer-code sign-in page
   (`renderSignInPage`, `sendSignInPage`), its companion status card (`renderSignInStatusPage`, `sendSignInStatusPage`),
   a build-time template (`renderSignInTemplate`) for non-Node servers, and its CSP/no-store headers (`signInHeaders`,

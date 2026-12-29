@@ -17,18 +17,19 @@ Object.assign(globalThis, {
   HTMLElement: dom.window.HTMLElement,
   Node: dom.window.Node,
   IS_REACT_ACT_ENVIRONMENT: true,
-  location: { href: "/events-page" }, // the page's address: the stubbed fetch answers it as it does the streams'
+  location: { href: "http://page.test/events-page" }, // the page's address: the stubbed fetch answers it as the streams'
 });
 for (const k of ["innerWidth", "innerHeight"] as const)
   Object.defineProperty(globalThis, k, { get: () => dom.window[k], configurable: true });
 for (const k of ["addEventListener", "removeEventListener"] as const)
   Object.assign(globalThis, { [k]: dom.window[k].bind(dom.window) });
 
+/** The socket under the kit's eventSocket, driven as the stream it carries: an event, a break it comes back from by
+ *  itself, or one for good (the server refused it). */
 class FakeSource {
   static made: FakeSource[] = [];
   onmessage: ((m: { data: string }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  readyState = 1;
+  onclose: ((e: { code: number }) => void) | null = null;
   closed = false;
   url: string;
   constructor(url: string) {
@@ -39,21 +40,22 @@ class FakeSource {
     this.closed = true;
   }
   send(data: string) {
-    this.onmessage?.({ data });
+    this.onmessage?.({ data: `data: ${data}\n\n` });
   }
   fail(forGood: boolean) {
-    this.readyState = forGood ? 2 : 0;
-    this.onerror?.();
+    this.onclose?.({ code: forGood ? 4404 : 1006 });
   }
 }
-Object.assign(globalThis, { EventSource: FakeSource });
+Object.assign(globalThis, { WebSocket: FakeSource });
 /** What answers an event stream's URL when the kit asks (eventStream's answerAt); a throw is a refused connection. */
 let answer: () => Response = () => {
   throw new TypeError("Failed to fetch");
 };
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: string, init?: RequestInit) =>
-  String(input).startsWith("/events") ? answer() : realFetch(input, init)) as typeof fetch;
+  /^(\/events|http:\/\/page\.test\/)/.test(String(input)) ? answer() : realFetch(input, init)) as typeof fetch;
+/** An event stream's server answers a plain request that it takes a socket. */
+const takesSocket = () => new Response("", { status: 426 });
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Past the second a broken stream's address is asked what answers there before the page decides (N3b). */
@@ -134,10 +136,10 @@ test("a stream that ends for good after its server said who it was: another serv
   const stop = eventStream("/events-d")(() => {});
   const unwatch = onServerReplaced(() => told++, "/events-d");
   const src = FakeSource.made[0];
-  src.fail(true); // before any hello: nothing known of the server, nothing said
+  src.fail(false); // before any hello: nothing known of the server, nothing said
   assert.equal(told, 0);
   src.send('{"type":"server","id":"one"}');
-  answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
+  answer = () => takesSocket();
   src.fail(false); // the connection broke: the browser tries again, and the server answers
   await settle();
   assert.equal(told, 0);
@@ -180,7 +182,7 @@ test("a stream that broke while its server still answers is no other server (QA 
   const stop = eventStream("/events-h")(() => {});
   const unwatch = onServerReplaced(() => told++, "/events-h");
   FakeSource.made[0].send('{"type":"server","id":"one"}');
-  answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
+  answer = () => takesSocket();
   FakeSource.made[0].fail(false); // a blip: the browser reconnects by itself
   await settle();
   assert.equal(told, 0);
@@ -210,7 +212,7 @@ test("a refusal of half a second is the same server coming back, not one that st
   }; // refused for half a second
   src.fail(false);
   await sleep(500);
-  answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
+  answer = () => takesSocket();
   await decided();
   assert.equal(told, 0, "no card");
   assert.equal(serverStopped("/events-n"), false);
@@ -228,10 +230,7 @@ test("two answers in a row that aren't an event stream (a 502 on the reconnect a
   const stop = eventStream("/events-o")(() => {});
   const unwatch = onServerReplaced(() => told++, "/events-o");
   FakeSource.made[0].send('{"type":"server","id":"one"}');
-  answer = () =>
-    ++asked === 1
-      ? new Response("Bad Gateway", { status: 502 })
-      : new Response("", { headers: { "content-type": "text/event-stream" } });
+  answer = () => (++asked === 1 ? new Response("Bad Gateway", { status: 502 }) : takesSocket());
   FakeSource.made[0].fail(true); // dropped, and a 502 on the browser's reconnect: closed for good
   await decided();
   assert.equal(told, 0, "no card");
@@ -249,7 +248,7 @@ test("a stream that never stays open where an event stream answers is, in the en
   const stop = eventStream("/events-i")(() => {});
   const unwatch = onServerReplaced(() => told++, "/events-i");
   FakeSource.made[0].send('{"type":"server","id":"one"}');
-  answer = () => new Response("", { headers: { "content-type": "text/event-stream" } });
+  answer = () => takesSocket();
   for (let i = 0; i < 4; i++) {
     FakeSource.made.at(-1)!.fail(true);
     await settle();
