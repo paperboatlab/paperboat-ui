@@ -27,6 +27,7 @@ build step), except the Node-only modules, `qr.js` and `hub/*Words.js`, which No
 | --- | --- | --- |
 | `@paperboatlab/ui` | `src/index.ts` | The shared components and helpers of the base folders (below). |
 | `/tokens.css`, `/ui.css` | `src/` | The design tokens, and the components' styles (`ui.css` imports the area styles). |
+| `/window.css` | `src/layout/` | The window of an app of files and panels (`.win`, `.ws`, `.mid`, its frame), for the apps that have it; `ui.css` leaves it out. |
 | `/fonts/*`, `/marks/*` | `src/fonts/`, `src/marks/` | Font files and app marks, by path. |
 | `/canvas` | `src/canvas/` | The node canvas on React Flow: the wires and their editing (`useCanvasWires`, `WireEdge`), wire routing, graph layout, ports, snapping, clipboard, undo, block faces, other people's pointers and selections, the two keys an empty canvas names. |
 | `/flowpreview` | `src/canvas/preview.ts` | A flow drawn read-only, without React Flow; `flowPreviewSvg` draws it as one SVG without a DOM (Node). A caller with a block catalogue gives each block its own ports (`ports`), so a block alone shows them (a toolkit's block pages). |

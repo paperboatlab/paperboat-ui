@@ -1,5 +1,8 @@
 /* The one file workflow (agent-docs/rebrand/apps/files): the Start page, the workspace well, the dialogs. */
 
+/* the bay's one card while there is no workspace (`.panel.start-card`), filled by the page in it */
+.start-card { flex: 1; min-height: 0; display: flex; }
+
 /* the Start page, in the bay's card while there is no workspace: what to open, and Recent */
 .start-page {
   flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 560px);
