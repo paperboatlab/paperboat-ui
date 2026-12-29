@@ -46,4 +46,5 @@ export function hubView(view: HubView, self: string, base: string) {
     destination,
   };
 }
-export type SharedHub = ReturnType<typeof hubView>;
+/** `useSharedHub`'s: the hub's view, and whether the hub answers. */
+export type SharedHub = ReturnType<typeof hubView> & { answers: boolean };

@@ -1,5 +1,6 @@
 // The People of a shared hub's page (useSharedHub) once the hub refuses it, signed out in another tab: it asks again when
-// the window comes to the front, and once a minute while it is in front, so signing in again brings the discs back.
+// the window comes to the front, and once a minute while it is in front, so signing in again brings the discs back. And
+// the hub that stops answering: the page is told, and told again once it is back.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -33,11 +34,13 @@ dom.window.setTimeout = ((run: () => void, ms = 0) => {
 }) as unknown as typeof dom.window.setTimeout;
 dom.window.clearTimeout = ((id: number) => void timers.delete(id)) as typeof dom.window.clearTimeout;
 
-// the hub: it refuses (401) until signed in again
+// the hub: it refuses (401) until signed in again, and says nothing of its own while `trouble` stands in its place
 let signedIn = false;
+let trouble: (() => Response) | undefined;
 let asked = 0;
 globalThis.fetch = (async () => {
   asked++;
+  if (trouble) return trouble();
   const people = [{ actor: "1", name: "Ada", color: 0, state: "here", document: "models/pendulum.jl" }];
   return signedIn
     ? Response.json({ id: "lab", name: "Furuta Lab", scripts: [], apps: [], people })
@@ -128,4 +131,37 @@ test("refused, it asks once a minute while it is in front, and at once when it i
   await event(dom.window.document, "visibilitychange");
   assert.equal(asked - was, 1, "at once");
   assert.ok(hub, "the people are back");
+});
+
+test("a hub that stops answering is said to the page, and that it is back; a refusal is an answer", async () => {
+  assert.deepEqual([hub?.answers, hub?.entries.length], [true, 1]);
+  // no word from the computer that shares it (the request given up, or none sent), or nothing behind what is in between
+  for (const none of [
+    () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    },
+    () => new Response("", { status: 502 }),
+    () => new Response("<p>sleeping", { status: 200 }),
+  ]) {
+    trouble = none;
+    await pass(2500);
+    assert.deepEqual([hub?.answers, hub?.entries.length, hub?.name], [false, 0, "Furuta Lab"]);
+    trouble = undefined;
+    await pass(2500);
+    assert.deepEqual([hub?.answers, hub?.entries.length], [true, 1], "back");
+  }
+  trouble = () => new Response("", { status: 400 });
+  await pass(2500);
+  assert.equal(hub?.answers, true, "it answers, though not with its people");
+  trouble = () => {
+    throw new TypeError("fetch failed");
+  };
+  await pass(2500);
+  trouble = undefined;
+  signedIn = false;
+  await pass(2500);
+  assert.equal(hub, undefined, "refused: nothing of it to show");
+  signedIn = true;
+  await event(dom.window, "focus");
+  assert.equal((hub as SharedHub | undefined)?.answers, true, "not silent from before");
 });
