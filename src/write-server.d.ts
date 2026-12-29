@@ -3,12 +3,13 @@
 
 /** Why a file wasn't saved or read: `read-only` (the file has no write permission), `no-permission` (the system said
  *  no: the file or its folder, or a read-only disk), `disk-full`, `link` (it lies outside `within`; with `followLink`:
- *  a link to no file, or one changed while saving), `failed` (another of the system's reasons, or no file at all). */
-export type WriteReason = "read-only" | "no-permission" | "disk-full" | "link" | "failed";
+ *  a link to no file, or one changed while saving), `too-large` (more bytes than `writeNewFrom`'s `limit`), `failed`
+ *  (another of the system's reasons, or no file at all). */
+export type WriteReason = "read-only" | "no-permission" | "disk-full" | "link" | "too-large" | "failed";
 
 export declare class WriteError extends Error {
   readonly reason: WriteReason;
-  /** The HTTP status a server answers with: 403, 403, 507, 403, 500; 404 for a file to read that isn't there. */
+  /** The HTTP status a server answers with: 403, 403, 507, 403, 413, 500; 404 for a file to read that isn't there. */
   readonly status: number;
   /** The system's code, when the system said no (`ENOSPC`, `EEXIST`…). */
   readonly code?: string;
@@ -42,6 +43,16 @@ export declare function writeWhole(file: string, data: string | Uint8Array, opti
 /** Saves `data` as a new `file`, its folders made: never over one that is there (`code` "EEXIST"), and one cut off half
  *  way doesn't stay. A failure is a `WriteError` that names the file. `within`: as `writeWhole`'s. */
 export declare function writeNew(file: string, data: string | Uint8Array, options?: { within?: string }): void;
+
+/** Saves what `source` streams (a request's body) as a new `file`, its folders made: whole or not at all, and never over
+ *  one that is there (`code` "EEXIST"), one made meanwhile included. A source that fails leaves nothing. One of more than
+ *  `limit` bytes is refused ("too-large"), read to its end so that the answer reaches who sends it. `within`: as
+ *  `writeWhole`'s. */
+export declare function writeNewFrom(
+  file: string,
+  source: AsyncIterable<Uint8Array>,
+  options?: { within?: string; limit?: number },
+): Promise<void>;
 
 /** Refuses (`WriteError`) `at` when the folder that holds it really lies outside `within`: what a server asks right
  *  before it renames, moves or deletes a file or folder itself. `at` is not followed. */

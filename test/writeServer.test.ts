@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { mock, test } from "node:test";
@@ -16,6 +18,7 @@ import {
   readWithin,
   removeWithin,
   writeNew,
+  writeNewFrom,
   writeWhole,
 } from "../src/write-server.js";
 
@@ -23,6 +26,14 @@ const inFolder = (run: (dir: string, at: (name: string) => string) => void) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pb-write-"));
   try {
     run(dir, (name) => path.join(dir, name));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+const inFolderAsync = async (run: (dir: string, at: (name: string) => string) => Promise<void>) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pb-write-"));
+  try {
+    await run(dir, (name) => path.join(dir, name));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -157,6 +168,123 @@ test("writeNew never touches a file that is there", () => {
       (e) => e instanceof WriteError && e.code === "EEXIST",
     );
     assert.equal(fs.readFileSync(at("sub/a.jl"), "utf8"), "one");
+  });
+});
+
+/** A body in pieces, `between` run before the last one. */
+async function* body(pieces: string[], between?: () => void) {
+  for (const [i, p] of pieces.entries()) {
+    if (i === pieces.length - 1) between?.();
+    yield Buffer.from(p);
+  }
+}
+const taken = (e: unknown) => e instanceof WriteError && e.code === "EEXIST";
+
+test("writeNewFrom saves a stream whole, its folders made, and leaves one that is there alone", async () => {
+  await inFolderAsync(async (dir, at) => {
+    await writeNewFrom(at("sub/a.stl"), body(["one ", "two"]), { within: dir });
+    assert.equal(fs.readFileSync(at("sub/a.stl"), "utf8"), "one two");
+    let read = false;
+    await assert.rejects(
+      writeNewFrom(
+        at("sub/a.stl"),
+        (async function* () {
+          read = true;
+          yield Buffer.from("other");
+        })(),
+      ),
+      taken,
+    );
+    assert.equal(read, false, "said before a byte is read");
+    assert.equal(fs.readFileSync(at("sub/a.stl"), "utf8"), "one two");
+    assert.deepEqual(fs.readdirSync(at("sub")), ["a.stl"]);
+  });
+});
+
+test("writeNewFrom never writes over a file made while its bytes came, with hard links or without", async () => {
+  for (const links of [true, false])
+    await inFolderAsync(async (dir, at) => {
+      const none = links
+        ? undefined
+        : mock.method(fs, "linkSync", () => {
+            throw Object.assign(new Error("EPERM: operation not permitted, link"), { code: "EPERM", syscall: "link" });
+          });
+      try {
+        await assert.rejects(
+          writeNewFrom(
+            at("a.stl"),
+            body(["new ", "bytes"], () => fs.writeFileSync(at("a.stl"), "theirs")),
+          ),
+          taken,
+        );
+        assert.equal(fs.readFileSync(at("a.stl"), "utf8"), "theirs");
+        await writeNewFrom(at("b.stl"), body(["new ", "bytes"]));
+        assert.equal(fs.readFileSync(at("b.stl"), "utf8"), "new bytes");
+        assert.deepEqual(fs.readdirSync(dir).sort(), ["a.stl", "b.stl"]);
+      } finally {
+        none?.mock.restore();
+      }
+    });
+});
+
+test("writeNewFrom refuses more than the limit, read to its end, and leaves nothing", async () => {
+  await inFolderAsync(async (dir, at) => {
+    let end = false;
+    await assert.rejects(
+      writeNewFrom(
+        at("big.bin"),
+        (async function* () {
+          for (let i = 0; i < 5; i++) yield Buffer.alloc(4);
+          end = true;
+        })(),
+        { limit: 10 },
+      ),
+      (e) => e instanceof WriteError && e.reason === "too-large" && e.status === 413,
+    );
+    assert.ok(end);
+    assert.deepEqual(fs.readdirSync(dir), []);
+    await writeNewFrom(at("fits.bin"), body(["12345", "67890"]), { limit: 10 });
+    assert.deepEqual(fs.readdirSync(dir), ["fits.bin"]);
+  });
+});
+
+test("writeNewFrom leaves nothing of a request cut off half way", async () => {
+  await inFolderAsync(async (dir, at) => {
+    let done: (e: unknown) => void;
+    const ended = new Promise<unknown>((r) => {
+      done = r;
+    });
+    const server = http.createServer((q) => {
+      writeNewFrom(at("cut.stl"), q).then(() => done(undefined), done);
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const q = http.request({
+      port: (server.address() as AddressInfo).port,
+      host: "127.0.0.1",
+      method: "POST",
+      headers: { "content-length": 1000 },
+    });
+    q.on("error", () => {});
+    q.write("half of it", () => setTimeout(() => q.destroy(), 100));
+    assert.ok(await ended, "it fails");
+    assert.deepEqual(fs.readdirSync(dir), []);
+    server.closeAllConnections();
+    server.close();
+  });
+});
+
+test("writeNewFrom stays in its folder, and never writes through a link", { skip: !posix && "links" }, async () => {
+  await inFolderAsync(async (_dir, at) => {
+    fs.mkdirSync(at("in"));
+    fs.mkdirSync(at("out"));
+    fs.symlinkSync(at("out"), at("in/away"));
+    fs.symlinkSync(at("out/target"), at("in/dangling"));
+    await assert.rejects(
+      writeNewFrom(at("in/away/a"), body(["x"]), { within: at("in") }),
+      (e) => e instanceof WriteError && e.reason === "link",
+    );
+    await assert.rejects(writeNewFrom(at("in/dangling"), body(["x"]), { within: at("in") }), taken);
+    assert.deepEqual(fs.readdirSync(at("out")), []);
   });
 });
 
