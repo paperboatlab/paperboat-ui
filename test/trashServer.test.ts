@@ -624,3 +624,27 @@ test("a hub's trash stays out of the hub's history, log and out without being as
     f.done();
   }
 });
+
+test("a restore or move that is done answers, also when what is there now can't be read", (t) => {
+  if (process.getuid?.() === 0 || process.platform === "win32") return t.skip("a folder can't be made unlistable here");
+  const f = folder({ "rig/a.psf": "a", "data/b.csv": "b" });
+  const unlistable = (dir: string) => fs.chmodSync(dir, 0o300); // it moves, and can't be listed
+  t.after(() => {
+    for (const d of ["rig", "moved"]) if (f.has(d)) fs.chmodSync(path.join(f.root, d), 0o755);
+    f.done();
+  });
+  const { id } = f.trash.put("rig");
+  unlistable(path.join(f.root, ".julix/trash", id, "rig"));
+  const back = f.trash.restore(id);
+  assert.deepEqual(back, { path: "rig", expect: undefined }, "no stamp: the next step compares nothing");
+  assert.deepEqual(f.trash.list(), []);
+
+  // a move reads it before too: it can't be listed from the moment it has moved
+  const rename = fs.renameSync;
+  t.mock.method(fs, "renameSync").mock.mockImplementationOnce((from, to) => {
+    rename(from, to);
+    unlistable(String(to));
+  });
+  assert.deepEqual(moveChecked(f.root, "data", "moved"), { expect: undefined, changed: false });
+  assert.equal(f.has("data"), false);
+});
