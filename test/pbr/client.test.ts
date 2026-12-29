@@ -462,6 +462,108 @@ test("events: each of the service's names, told with what it says, until closed"
   assert.equal(closed, true);
 });
 
+/** Event sources as the client makes them, for a test to raise events and errors on. */
+function eventSources() {
+  const made: { url: string; closed: boolean; say(event: string, path: string): void; fail(state: number): void }[] =
+    [];
+  const make = (url: string) => {
+    const listeners = new Map<string, (e: { data: string }) => void>();
+    let readyState = 0;
+    const source = {
+      get readyState() {
+        return readyState;
+      },
+      addEventListener: (type: string, l: (e: { data: string }) => void) => void listeners.set(type, l),
+      close: () => {
+        one.closed = true;
+      },
+      onerror: null as ((e: unknown) => void) | null,
+    };
+    const one = {
+      url,
+      closed: false,
+      say: (event: string, path: string) =>
+        listeners.get(event === "open" ? event : `pbr.${event}`)?.({ data: JSON.stringify({ path }) }),
+      fail: (state: number) => {
+        readyState = state;
+        source.onerror?.(state);
+      },
+    };
+    made.push(one);
+    return source;
+  };
+  return { make, made, urls: () => made.map((s) => s.url.replace("/__paperboat/pbr/events?", "")) };
+}
+
+test("events: the watched files of a folder share one stream, each told of its own file alone", () => {
+  const { make, made, urls } = eventSources();
+  const client = pbrClient({ eventSource: make });
+  const heard: string[] = [];
+  const watch = (name: string, path: string) =>
+    client.events({ path }, (e) => heard.push(`${name} ${e.event} ${e.path}`));
+  const a = watch("a", "runs/a.pbr");
+  const b = watch("b", "runs/b.pbr");
+  const again = watch("a again", "runs/a.pbr");
+  watch("top", "c.pbr");
+  client.spool("articula").events({ path: "g/d.pbr" }, () => {});
+  client.spool("articula").events({ path: "g/e.pbr" }, () => {});
+  assert.deepEqual(urls(), ["dir=runs", "dir=", "root=spool%3Aarticula&dir=g"]);
+
+  made[0]!.say("grew", "runs/b.pbr");
+  made[0]!.say("finished", "runs/a.pbr");
+  made[0]!.say("finished", "runs/not-watched.pbr");
+  assert.deepEqual(heard, ["b grew runs/b.pbr", "a finished runs/a.pbr", "a again finished runs/a.pbr"]);
+
+  a();
+  a();
+  b();
+  assert.equal(made[0]!.closed, false);
+  again();
+  assert.equal(made[0]!.closed, true);
+  watch("a", "runs/a.pbr");
+  assert.equal(made.length, 4);
+  assert.equal(made[3]!.closed, false);
+});
+
+test("events: a folder the service refuses leaves each of its files a stream of its own", () => {
+  const { make, made, urls } = eventSources();
+  const client = pbrClient({ eventSource: make });
+  const heard: string[] = [];
+  const failed: unknown[] = [];
+  const stop = client.events(
+    { path: "later/a.pbr" },
+    (e) => heard.push(e.path),
+    (e) => failed.push(e),
+  );
+  client.events({ path: "later/b.pbr" }, () => {});
+  made[0]!.fail(2);
+  assert.deepEqual(urls(), ["dir=later", "path=later%2Fa.pbr", "path=later%2Fb.pbr"]);
+  assert.deepEqual(failed, [2]);
+  made[1]!.say("finished", "later/a.pbr");
+  assert.deepEqual(heard, ["later/a.pbr"]);
+  stop();
+  assert.equal(made[1]!.closed, true);
+  assert.equal(made[2]!.closed, false);
+  client.events({ path: "later/c.pbr" }, () => {});
+  assert.equal(urls()[3], "dir=later");
+});
+
+test("events: a folder's stream that drops is kept, and one given up is asked for anew by the next watch", () => {
+  const { make, made, urls } = eventSources();
+  const client = pbrClient({ eventSource: make });
+  const stop = client.events({ path: "runs/a.pbr" }, () => {});
+  made[0]!.say("open", "");
+  made[0]!.fail(0); // a browser asks again by itself
+  client.events({ path: "runs/b.pbr" }, () => {});
+  assert.equal(made.length, 1);
+  made[0]!.fail(2);
+  assert.equal(made.length, 1); // it had opened: no stream for each file, which would be one held for each
+  client.events({ path: "runs/c.pbr" }, () => {});
+  assert.deepEqual(urls(), ["dir=runs", "dir=runs"]);
+  stop();
+  assert.equal(made[1]!.closed, false);
+});
+
 test("columns frames arrive in any pieces, and one cut short is an error", async () => {
   const columns: FrameColumn[] = [
     { id: "t", type: "f64", values: Float64Array.of(0, -0, Number.NaN, Number.POSITIVE_INFINITY, 1e-300) },
