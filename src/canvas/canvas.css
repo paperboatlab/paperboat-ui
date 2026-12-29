@@ -26,9 +26,12 @@
 .wire-step { stroke-width: 2px !important; }
 .wire-arrow { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; }
 /* A branch point: where a wire leaves the line it shares with others at a port. */
-.wire-dot { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; transition: opacity 0.12s; }
-.wire-dot.dim { opacity: 0.18; }
-.wire-dot.wire-commented { opacity: 0.25; }
+/* A faded wire (another one followed, or commented out) fades by its paint, fill-opacity and stroke-opacity, and not by
+   `opacity`: the browser composes each element with an opacity on its own, and a large canvas has thousands of them.
+   Each of these elements paints one thing, so it looks the same. */
+.wire-dot { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; transition: fill-opacity 0.12s; }
+.wire-dot.dim { fill-opacity: 0.18; }
+.wire-dot.wire-commented { fill-opacity: 0.25; }
 /* A branch being drawn out of a wire (Ctrl-drag or right-drag on it): dashed, in the width and ink the app gives a
    pulled wire, also out of the selected one. */
 .wire-branching {
@@ -38,16 +41,19 @@
 .react-flow .react-flow__edges .react-flow__edge .react-flow__edge-path.wire-branching { stroke: var(--wire-ink, var(--line-ink)); }
 /* Where a branch is grabbed: a wide stroke that isn't seen. */
 .wire-hit { fill: none; stroke: transparent; stroke-width: 14px; pointer-events: stroke; }
-.wire-arrow.dim { opacity: 0.18; }
-.wire-arrow.wire-commented { opacity: 0.25; }
+.wire-arrow.dim { fill-opacity: 0.18; }
+.wire-arrow.wire-commented { fill-opacity: 0.25; }
 /* React Flow's default arrowhead is a grey that disappears on the dark canvas: ink it with
    the wire, so a step path reads as a direction and not as another signal line. */
 .react-flow__arrowhead polyline { stroke: var(--line-ink) !important; fill: var(--line-ink) !important; stroke-width: 1.2 !important; }
 .wire-casing { fill: none; stroke: var(--surface-panel); stroke-width: 5px; pointer-events: none; }
-.react-flow__edge-path, .wire-casing { transition: opacity 0.12s; }
+.react-flow__edge-path, .wire-casing { transition: stroke-opacity 0.12s; }
 .react-flow__edge-path.lit { stroke-width: 2.6px !important; }
-.react-flow__edge-path.dim, .wire-casing.dim { opacity: 0.18; }
-.react-flow__edge-path.wire-commented, .wire-casing.wire-commented { opacity: 0.25; }
+.react-flow__edge-path.dim, .wire-casing.dim { stroke-opacity: 0.18; }
+.react-flow__edge-path.wire-commented, .wire-casing.wire-commented { stroke-opacity: 0.25; }
+/* an arrowhead the app put on a wire (markerEnd) is not part of its stroke: such a wire fades as a whole */
+.react-flow__edge-path.dim:is([marker-start], [marker-end]) { opacity: 0.18; stroke-opacity: 1; }
+.react-flow__edge-path.wire-commented:is([marker-start], [marker-end]) { opacity: 0.25; stroke-opacity: 1; }
 .wire-image { stroke-dasharray: 5 3; }
 /* a wire to a port that stands in for something real (PortDef.stand_in): the app's look, on the wire and not its casing */
 .react-flow__edge-path.wire-stand-in { stroke-dasharray: 4 3; }

@@ -406,3 +406,19 @@ test(
     );
   },
 );
+
+// an `opacity` of its own has the browser compose each element apart, and a large canvas fades thousands of them
+test("faded wires, their casings and their dots fade by their paint", options, async () => {
+  await open();
+  await mouse("mouseMoved", await port("in", "y"), false, "left"); // the signal's three wires light, the others fade
+  await page.settle();
+  const faded = (selector: string, paint: "strokeOpacity" | "fillOpacity") =>
+    page.ev<string[]>(`[...new Set([...document.querySelectorAll("${selector}.dim")].map((e) => {
+      const s = getComputedStyle(e);
+      return s.opacity + " " + s.${paint};
+    }))]`);
+  await sleep(300); // the casing's fade takes a moment
+  assert.deepEqual(await faded(".react-flow__edge-path", "strokeOpacity"), ["1 0.18"]);
+  assert.deepEqual(await faded(".wire-casing", "strokeOpacity"), ["1 0.18"]);
+  assert.deepEqual(await faded(".wire-dot", "fillOpacity"), ["1 0.18"]);
+});
