@@ -1,5 +1,5 @@
 // The page imageEditorBrowser.test.ts opens in Chromium: the image editor in a full dialog over a generated picture
-// (3000 × 2000, left half red, right half blue), as Malachite opens it. Save puts its Blob and size on `window.saved`; `?fail` has it fail instead, with the app's toast.
+// (3000 × 2000, left half red, right half blue), as Malachite opens it. Save puts its Blob and size on `window.saved`; `?fail` has it fail instead, with the app's toast, and `?reject` has `onSave` throw.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -48,9 +48,16 @@ document.documentElement.dataset.app = "malachite";
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
 // ?shot: in the screenshot window's dialog (not full), which holds the tool strip to its narrowest
 const shot = new URLSearchParams(location.search).has("shot");
-const w = window as unknown as { saved?: { blob: Blob }; cancelled?: boolean };
+const w = window as unknown as {
+  saved?: { blob: Blob };
+  cancelled?: boolean;
+  changes: boolean[];
+  save?: () => Promise<void>;
+};
+w.changes = [];
 
-const fails = new URLSearchParams(location.search).has("fail");
+const fails = new URLSearchParams(location.search).has("fail"),
+  rejects = new URLSearchParams(location.search).has("reject");
 
 function App() {
   const { toasts, show, dismiss } = useToasts();
@@ -68,7 +75,12 @@ function App() {
           type={type}
           name="picture.png"
           onCancel={() => (w.cancelled = true)}
+          onChanged={(changed, save) => {
+            w.changes.push(changed);
+            w.save = save;
+          }}
           onSave={(blob) => {
+            if (rejects) throw new Error("the disk is full");
             if (fails) show({ title: "Couldn't save picture.png", detail: "the disk is full", state: "failed" });
             else w.saved = { blob };
           }}

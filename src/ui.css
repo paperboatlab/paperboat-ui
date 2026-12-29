@@ -560,6 +560,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-head h2 { margin: 0; font: 600 18px var(--font-display); letter-spacing: -0.01em; }
 .dialog-head .grow { flex: 1; }
 .dialog > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
+/* OtherPlace puts the focus on its words, so that no key of it is pressed by accident */
+.dialog.other-place > p:focus { outline: none; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
 .dialog-aside { color: var(--text-muted); font-size: var(--size-2xs); margin-right: 6px; }
 /* full: the window under its bar (the image editor over a note), as the screenshot's window sits: the bar and the window

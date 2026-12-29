@@ -111,6 +111,13 @@ the tree. In a Paperboat window `pick` is the system's save dialog (`shell().pic
 `TypedPath` in save mode, a whole path typed, starting at `name` with the home folder as `~` and giving it back with
 `~` expanded (`untilde`, the inverse of `tilde`). Cancelled, it is null.
 
+## Another window opened another folder
+
+A server has one folder or hub open for all of its windows. `OtherPlace` (`@paperboatlab/ui/workspace`) is the dialog
+of a window that has something unsaved while another one than its own is open. The app gives its name, both places,
+what has unsaved changes, `onBack` (opens the window's own again), `onDiscard` and `text()` for Copy. A window with
+nothing unsaved is for the app to load again.
+
 ## An example of a package that isn't installed
 
 `ExampleOffer` is the dialog, and `useExampleOffer` what an app does around it: it offers the package when opening an
