@@ -2,7 +2,7 @@
 // (PackageOffer), its two steps in order, a failure kept in it with the step that failed to try again. An example's
 // (ExampleOffer) is this one with an example's words; what Ctrl K lists as not installed comes through `useInstallOffer`.
 import { type ReactNode, useRef, useState } from "react";
-import { type OfferedAddon, offeredAddons, offeredVersion } from "../commands/commands.ts";
+import { type OfferedAddon, offeredAddons, offeredLabel, offeredVersion } from "../commands/commands.ts";
 import type { ToInstall } from "../commands/listItems.ts";
 import { kitToast } from "../feedback/catalogue.ts";
 import type { ToastNews } from "../feedback/toastModel.ts";
@@ -25,7 +25,7 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function InstallOffer({
   title,
   question,
-  pkg,
+  called,
   index,
   adds,
   className,
@@ -37,7 +37,8 @@ export function InstallOffer({
 }: {
   title: string;
   question: ReactNode;
-  pkg: string;
+  /** What the package is called: its label, else its name. */
+  called: string;
   /** The index it comes from ("paperboatlab"). */
   index?: string;
   /** What the package adds; undefined while the dry run is read. */
@@ -107,7 +108,7 @@ export function InstallOffer({
         </>
       }
       rows={adds?.map((a) => [a.what, a.name] as const)}
-      rowsLabel={`What ${pkg} adds`}
+      rowsLabel={`What ${called} adds`}
       foot={line || (index ? `From ${index}'s index` : undefined)}
       ok={ok()}
       busy={!!doing}
@@ -132,18 +133,23 @@ export function useInstallOffer({
   /** The window's toasts. */
   show: (news: ToastNews) => unknown;
 }): { ask: (o: ToInstall) => void; element: ReactNode } {
-  const [at, setAt] = useState<{ n: number; o: ToInstall; version?: string; adds?: OfferedAddon[] }>();
+  const [at, setAt] = useState<{ n: number; o: ToInstall; label?: string; version?: string; adds?: OfferedAddon[] }>();
   const count = useRef(0);
   const ask = (o: ToInstall) => {
     const n = ++count.current;
     setAt({ n, o });
     const said = (p: unknown) =>
-      setAt((x) => (x?.n === n ? { ...x, version: offeredVersion(p), adds: offeredAddons(p) } : x));
+      setAt((x) =>
+        x?.n === n ? { ...x, label: offeredLabel(p), version: offeredVersion(p), adds: offeredAddons(p) } : x,
+      );
     plan(o.package).then(said, () => said(undefined));
   };
   if (!at) return { ask, element: null };
   const { row, package: pkg, use } = at.o;
-  const named = <b>{at.version ? `${pkg} ${at.version}` : pkg}</b>;
+  // a package's own row has its label; else the dry run says it
+  const called = at.label ?? (row.kind === "package" ? row.label : pkg);
+  const versioned = at.version ? `${called} ${at.version}` : called;
+  const named = <b>{versioned}</b>;
   const next = use && {
     run: () => use.run(row),
     both: `Install and ${use.verb}`,
@@ -156,7 +162,7 @@ export function useInstallOffer({
     element: (
       <InstallOffer
         key={at.n}
-        title={use ? `${capital(use.verb)} ${row.label}?` : `Install ${pkg}?`}
+        title={use ? `${capital(use.verb)} ${row.label}?` : `Install ${called}?`}
         question={
           row.kind === "package" ? (
             <>You don't have the package {named}. Install it?</>
@@ -169,11 +175,11 @@ export function useInstallOffer({
           )
         }
         why={row.why}
-        pkg={pkg}
+        called={called}
         adds={at.adds}
         install={async (line) => {
           await install(pkg, at.version ?? "", line);
-          show(kitToast("kit.msg.offer-installed", { package: at.version ? `${pkg} ${at.version}` : pkg }));
+          show(kitToast("kit.msg.offer-installed", { package: versioned }));
         }}
         next={next}
         onClose={() => setAt(undefined)}

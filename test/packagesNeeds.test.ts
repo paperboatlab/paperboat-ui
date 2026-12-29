@@ -109,6 +109,19 @@ test("a need's key: Install or Update with the version; none when nothing is kno
   assert.equal(needKey(row({ state: "newer", have: "1.0.0" })), null);
 });
 
+test("a package that has a label is called by it: what the need is, its words and its key", () => {
+  const labelled = { ...control, label: "Control toolbox" };
+  const own = row({ kind: "package", label: "Control toolbox", install: labelled });
+  assert.equal(needWhat(own), "Control toolbox ^0.3.1");
+  assert.equal(needWords(own), "isn't installed: package Control toolbox 0.3.1 fits");
+  assert.equal(needKey(own), "Install Control toolbox 0.3.1");
+  assert.equal(needKey(row({ install: { ...labelled, update: true } })), "Update Control toolbox to 0.3.1");
+  // whether another package brings it is still told by the names
+  const brought = row({ name: "kalman", install: labelled });
+  assert.equal(needWords(brought), "isn't installed: package Control toolbox 0.3.1 has it");
+  assert.equal(needWhat(brought), "kalman ^0.3.1");
+});
+
 test("the notice shows while a need is unmet or at work; a met one only beside them", () => {
   const ok = row({ state: "ok", have: "4.0.0", name: "Modelica" });
   assert.deepEqual(needShown([ok]), []);
