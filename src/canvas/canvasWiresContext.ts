@@ -15,6 +15,8 @@ export type CanvasWiresState = {
   lit: ReadonlySet<string> | null;
   /** The canvas can't be changed: no branch, no bend, no remove key. */
   locked: boolean;
+  /** The nodes with a port at each pin of their drawing (Pinout): they lie under the wires. */
+  pinned: ReadonlySet<string | undefined>;
   /** A branch being pulled out of a wire: the port it starts at, and the one it would join if let go now. */
   line: { wire: string; anchor: Anchor; from: Point; to: Point; onto: Anchor | null } | null;
   branch: (wire: string, from: Anchor, at: Point) => void;

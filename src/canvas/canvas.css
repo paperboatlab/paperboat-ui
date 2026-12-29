@@ -43,7 +43,7 @@
 /* React Flow's default arrowhead is a grey that disappears on the dark canvas: ink it with
    the wire, so a step path reads as a direction and not as another signal line. */
 .react-flow__arrowhead polyline { stroke: var(--line-ink) !important; fill: var(--line-ink) !important; stroke-width: 1.2 !important; }
-.wire-casing { fill: none; stroke: var(--surface-panel); stroke-width: 5px; stroke-linecap: round; pointer-events: none; }
+.wire-casing { fill: none; stroke: var(--surface-panel); stroke-width: 5px; pointer-events: none; }
 .react-flow__edge-path, .wire-casing { transition: opacity 0.12s; }
 .react-flow__edge-path.lit { stroke-width: 2.6px !important; }
 .react-flow__edge-path.dim, .wire-casing.dim { opacity: 0.18; }
@@ -153,6 +153,10 @@
 /* A board drawn as a part, with a port at each pin (Pinout): the drawing is its frame, so that a wire shows up to the
    board and not only to the plate around it. Weaker than the plate's own frame under the pointer, selected or failed. */
 .plate:where(:has(> .pb-pinout-points)) { background: none; border-color: transparent; }
+/* Such a board lies under the wires, as a frame does, also while it is selected (over React Flow's own): a wire is seen
+   up to its pin and where it crosses the board, and is picked before it. Its pins stay free: WireEdge starts the line
+   of a wire at a pin's edge. */
+.react-flow__node:has(.pb-pinout-points) { z-index: -1 !important; }
 /* Connector ports: shape from the class's handle, size 8 / 10 / 12, filled or hollow by variant. */
 .react-flow__handle.ip { border-radius: 0; background: var(--surface-raised); }
 .react-flow__handle.ip-8 { width: 8px; height: 8px; }

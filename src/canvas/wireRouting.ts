@@ -152,6 +152,23 @@ export function roundedPolyline(
   return d;
 }
 
+/** `points` with each end drawn that much nearer along its run, `from` px at the start and `to` at the last point: a
+ * run no longer than that stays. */
+export function shortened(points: readonly Point[], from: number, to: number): Point[] {
+  const out = points.map((p): Point => [p[0], p[1]]);
+  for (const [i, next, by] of [
+    [0, 1, from],
+    [out.length - 1, out.length - 2, to],
+  ]) {
+    if (!by || !out[next]) continue;
+    const [dx, dy] = [out[next][0] - out[i][0], out[next][1] - out[i][1]];
+    const length = Math.hypot(dx, dy);
+    if (length <= by) continue;
+    out[i] = [out[i][0] + (dx / length) * by, out[i][1] + (dy / length) * by];
+  }
+  return out;
+}
+
 /**
  * A step wire's arrowhead (Simplicial's, now the kit's; the annotation arrows take it too): a filled triangle
  * `size` long and `2 * half` wide, its tip on the route's last point, pointing along its last run. The points of an

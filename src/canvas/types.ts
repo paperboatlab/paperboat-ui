@@ -186,7 +186,7 @@ export type IconPort = {
   if?: string;
 };
 
-/** A block's custom look: 1x1 (64x56), 2x1 or 1x2 plates only. */
+/** A block's custom look: a plate of one or more cells of 64x56, its drawing and its ports. */
 export type IconDef = {
   /** The plate's width in cells of 64 px, a whole number: 1, 2 for a wide sign, or as many as a part asks that an app
    * draws itself (`iconCells`). */
