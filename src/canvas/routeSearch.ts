@@ -114,6 +114,20 @@ export const rectOf = (o: Obstacle, pad = 0): Rect => ({
   bottom: o.y + o.height + pad,
 });
 
+/** segmentHitsRect of `o` with `pad` round it, without making the rectangle: most looks at a block end here. */
+function hits(a: Point, b: Point, o: Obstacle, pad: number): boolean {
+  const k = a[1] === b[1] ? 0 : 1;
+  if (a[1 - k] !== b[1 - k]) return false;
+  const line = a[1 - k];
+  const across = k === 0 ? o.y : o.x;
+  if (!(line > across - pad && line < across + (k === 0 ? o.height : o.width) + pad)) return false;
+  const along = k === 0 ? o.x : o.y;
+  return (
+    (a[k] > along - pad || b[k] > along - pad) &&
+    (a[k] < along + (k === 0 ? o.width : o.height) + pad || b[k] < along + (k === 0 ? o.width : o.height) + pad)
+  );
+}
+
 export function segmentHitsRect(a: Point, b: Point, r: Rect): boolean {
   if (a[1] === b[1]) {
     const y = a[1];
@@ -142,40 +156,61 @@ const BAND = 64;
  * reaches (never the other: it would run through it), but for a wire of a block to itself: it goes round the block.
  */
 export function blockIndex(blocks: readonly Obstacle[], clearance: number) {
-  const rows = new Map<number, Obstacle[]>();
-  const cols = new Map<number, Obstacle[]>();
+  /** The blocks in one band, in the order of where they begin along it, and the longest of them that way. */
+  type Band = { list: Obstacle[]; longest: number };
+  const rows = new Map<number, Band>();
+  const cols = new Map<number, Band>();
   const at = new Map<Obstacle, number>();
-  const add = (bands: Map<number, Obstacle[]>, from: number, to: number, o: Obstacle) => {
+  const add = (bands: Map<number, Band>, from: number, to: number, o: Obstacle, length: number) => {
     for (let k = Math.floor(from / BAND); k <= Math.floor(to / BAND); k++) {
       const band = bands.get(k);
-      if (band) band.push(o);
-      else bands.set(k, [o]);
+      if (band) {
+        band.list.push(o);
+        band.longest = Math.max(band.longest, length);
+      } else bands.set(k, { list: [o], longest: length });
     }
   };
   blocks.forEach((o, i) => {
     at.set(o, i);
-    add(rows, o.y - clearance, o.y + o.height + clearance, o);
-    add(cols, o.x - clearance, o.x + o.width + clearance, o);
+    add(rows, o.y - clearance, o.y + o.height + clearance, o, o.width);
+    add(cols, o.x - clearance, o.x + o.width + clearance, o, o.height);
   });
+  for (const band of rows.values()) band.list.sort((a, b) => a.x - b.x);
+  for (const band of cols.values()) band.list.sort((a, b) => a.y - b.y);
   // most runs hit nothing: they share one empty list
   const none: number[] = [];
   return (a: Point, b: Point, source: string, target: string, first: boolean, last: boolean): Hits => {
     let raw = none;
     let pad = none;
-    const band = a[1] === b[1] ? rows.get(Math.floor(a[1] / BAND)) : cols.get(Math.floor(a[0] / BAND));
-    if (band)
-      for (const o of band) {
+    const k = a[1] === b[1] ? 0 : 1; // the axis the run goes along
+    const band = k === 0 ? rows.get(Math.floor(a[1] / BAND)) : cols.get(Math.floor(a[0] / BAND));
+    if (band) {
+      const { list, longest } = band;
+      // (a px to spare on both sides: what a block is hit by is worked out below, not here)
+      const min = Math.min(a[k], b[k]) - clearance - longest - 1;
+      const max = Math.max(a[k], b[k]) + clearance + 1;
+      // the first that begins late enough to reach the run
+      let lo = 0;
+      for (let hi = list.length; lo < hi; ) {
+        const mid = (lo + hi) >> 1;
+        if ((k === 0 ? list[mid].x : list[mid].y) < min) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let n = lo; n < list.length; n++) {
+        const o = list[n];
+        if ((k === 0 ? o.x : o.y) > max) break;
         const own = o.id === source || o.id === target;
         if (source !== target && ((first && o.id === source) || (last && o.id === target))) continue;
         // its own blocks: only through them counts, whatever the clearance
-        if (!segmentHitsRect(a, b, rectOf(o, own ? -1 : clearance))) continue;
+        if (!hits(a, b, o, own ? -1 : clearance)) continue;
         const i = at.get(o)!;
         if (pad === none) pad = [];
         pad.push(i);
-        if (!own && !segmentHitsRect(a, b, rectOf(o))) continue;
+        if (!own && !hits(a, b, o, 0)) continue;
         if (raw === none) raw = [];
         raw.push(i);
       }
+    }
     return { raw, pad };
   };
 }
@@ -288,6 +323,8 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
     ]),
   );
   const seen = new Int32Array(obstacles.length);
+  /** As `seen`, for the blocks passed too close to where both are counted at once. */
+  const near = new Int32Array(obstacles.length);
   let stamp = 0;
 
   /** The blocks these runs hit, each once however many runs hit it. */
@@ -397,19 +434,56 @@ export function routeSearch(wires: readonly RouteInput[], obstacles: readonly Ob
                 : order < best[4];
       /** What these runs would score at this cost and place, when that comes before the best so far; else null. Part
        *  of a route's runs never scores more than all of them, so a part that does not come before rules it out. */
-      const better = (runs: readonly Run[], cost: number, order: number, more = 0): number[] | null => {
-        const through = blocked(runs, "raw") + more;
+      const better = (runs: readonly Run[], cost: number, order: number): number[] | null => {
+        const through = blocked(runs, "raw");
         if (through > best[0]) return null;
         const close = blocked(runs, "pad");
         if (through === best[0] && close > best[1]) return null;
         const drawnOver = overlapping(runs);
         return before(through, close, drawnOver, cost, order) ? [through, close, drawnOver, cost, order] : null;
       };
-      const consider = (points: Point[], order: number) => {
-        const score = better(runsOf(w, points), costOf(points), order, wrong(w, points));
-        if (score) [best, bestPoints] = [score, points];
+      const consider = (points: Point[], order: number, cost = costOf(points)) => {
+        // at best a route runs through nothing, near nothing and over nothing: nothing to look up when even that
+        // does not come before the best
+        if (!before(0, 0, 0, cost, order)) return;
+        // run by run, and no further than it takes to say no: a part of a route never scores more than all of it
+        const runs: Run[] = [];
+        let through = 0;
+        let close = 0;
+        stamp++;
+        // from the middle of the route out: the long runs, the likeliest to say no, are there
+        const count = points.length - 1;
+        for (let step = 0; step < count; step++) {
+          const i = ((count - 1) >> 1) + (step % 2 ? (step + 1) >> 1 : -(step >> 1));
+          const r = run(w, points[i], points[i + 1], i === 0, i === count - 1);
+          for (const block of r.raw)
+            if (seen[block] !== stamp) {
+              seen[block] = stamp;
+              through++;
+            }
+          for (const block of r.pad)
+            if (near[block] !== stamp) {
+              near[block] = stamp;
+              close++;
+            }
+          if (through > best[0] || (through === best[0] && close > best[1])) return;
+          runs.push(r);
+        }
+        let drawnOver = 0;
+        for (const r of runs) {
+          drawnOver += over(r);
+          if (through === best[0] && close === best[1] && drawnOver > best[2]) return;
+        }
+        if (!before(through, close, drawnOver, cost, order)) return;
+        // (how a route turns is asked only of one that would win without that)
+        through += wrong(w, points);
+        if (before(through, close, drawnOver, cost, order))
+          [best, bestPoints] = [[through, close, drawnOver, cost, order], points];
       };
-      candidates.forEach(consider);
+      // the shortest first: the best is the least by a full order, whichever is looked at first
+      const costs = candidates.map(costOf);
+      for (const i of candidates.map((_, i) => i).sort((a, b) => costs[a] - costs[b]))
+        consider(candidates[i], i, costs[i]);
       if (!lanes) return bestPoints;
 
       // Tens of thousands of detours on a large canvas: the shortest lanes are taken first, and whatever cannot come

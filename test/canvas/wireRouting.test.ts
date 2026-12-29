@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import {
   dragSegment,
@@ -565,33 +566,129 @@ test("two loops into one part go up to it side by side", () => {
   assert.deepEqual(stems("q"), [377, 89]);
 });
 
-test("no wire turns back on itself, however parts and ports lie", () => {
-  let seed = 7;
-  const below = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
-  const sides = ["left", "right", "top", "bottom"] as const;
+type Canvas = { parts: Obstacle[]; wires: RouteInput[] };
+const SIDES = ["left", "right", "top", "bottom"] as const;
+
+/** The same numbers below `n`, one after another, on every run. */
+function random(seed: number) {
+  return (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+}
+
+/** A port on side `side` of a block 66 wide and 57 high. */
+const portAt = (part: Obstacle, side: (typeof SIDES)[number]) => ({
+  side,
+  x: part.x + { left: 1, right: 65, top: 33, bottom: 33 }[side],
+  y: part.y + { left: 29, right: 29, top: 1, bottom: 56 }[side],
+});
+
+/** A wire from a port of `from` to a port of `to`, each on the side given. */
+function joined(id: string, from: Obstacle, out: (typeof SIDES)[number], to: Obstacle, into: (typeof SIDES)[number]) {
+  const [s, t] = [portAt(from, out), portAt(to, into)];
+  return {
+    id,
+    ...{ source: from.id, sourceHandle: out, sourcePosition: out, sx: s.x, sy: s.y },
+    ...{ target: to.id, targetHandle: into, targetPosition: into, tx: t.x, ty: t.y },
+  };
+}
+
+/** Three blocks wherever they fall and three wires without direction between any of their sides, 300 times. */
+function* threeBlocks(): Generator<Canvas> {
+  const below = random(7);
   for (let canvas = 0; canvas < 300; canvas++) {
     const parts: Obstacle[] = [];
     while (parts.length < 3) {
       const o = { id: `n${parts.length}`, x: 8 * below(80), y: 8 * below(50), width: 66, height: 57 };
       if (parts.every((p) => Math.abs(p.x - o.x) > 82 || Math.abs(p.y - o.y) > 73)) parts.push(o);
     }
-    const port = (part: Obstacle) => {
-      const side = sides[below(4)];
-      const x = part.x + { left: 1, right: 65, top: 33, bottom: 33 }[side];
-      const y = part.y + { left: 29, right: 29, top: 1, bottom: 56 }[side];
-      return { side, x, y };
-    };
     const wires = [0, 1, 2].map((i): RouteInput => {
       const [from, to] = [parts[i], parts[(i + 1 + below(2)) % 3]];
-      const [s, t] = [port(from), port(to)];
+      const wire = joined(`w${i}`, from, SIDES[below(4)], to, SIDES[below(4)]);
       return {
-        id: `w${i}`,
-        ...{ source: from.id, sourceHandle: `${s.side}${i}`, sourcePosition: s.side, sx: s.x, sy: s.y },
-        ...{ target: to.id, targetHandle: `${t.side}${i}`, targetPosition: t.side, tx: t.x, ty: t.y },
+        ...wire,
+        sourceHandle: `${wire.sourceHandle}${i}`,
+        targetHandle: `${wire.targetHandle}${i}`,
         undirected: true,
       };
     });
+    yield { parts, wires };
+  }
+}
+
+/** Blocks in rows with gaps down to nothing, and many wires: lines that must share out a gap. */
+function* crowded(): Generator<Canvas> {
+  const below = random(11);
+  for (let canvas = 0; canvas < 200; canvas++) {
+    const columns = 1 + below(5);
+    const [across, down] = [4 * below(15), 4 * below(15)];
+    const parts = Array.from({ length: 2 + below(20) }, (_, i) => ({
+      id: `n${i}`,
+      x: (i % columns) * (66 + across) + (below(3) ? 0 : 8 * below(5)),
+      y: Math.floor(i / columns) * (57 + down) + (below(3) ? 0 : 8 * below(4)),
+      width: 66,
+      height: 57,
+    }));
+    const undirected = below(5) < 3;
+    const wires = Array.from({ length: 1 + below(30) }, (_, i): RouteInput => {
+      const from = below(parts.length);
+      const to = (from + 1 + below(parts.length - 1)) % parts.length;
+      const out = undirected ? SIDES[below(4)] : (["right", "top", "bottom"] as const)[below(3)];
+      const into = undirected ? SIDES[below(4)] : (["left", "top", "bottom"] as const)[below(3)];
+      return { ...joined(`w${i}`, parts[from], out, parts[to], into), undirected };
+    });
+    yield { parts, wires };
+  }
+}
+
+/** 300 blocks in rows of 20, each fed by the one before it and by one a little further back: 598 wires. */
+function large(undirected: boolean): Canvas {
+  const below = random(42);
+  const parts = Array.from({ length: 300 }, (_, i) => ({
+    id: `b${i}`,
+    x: 176 * (i % 20) + 16 * below(3),
+    y: 136 * Math.floor(i / 20) + 16 * below(3),
+    width: 66,
+    height: 57,
+  }));
+  const wires: RouteInput[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    const out = undirected && i % 3 === 0 ? "top" : "right";
+    const other = undirected && i % 4 === 0 ? "bottom" : "right";
+    const back = Math.max(0, i - 1 - below(24));
+    wires.push({ ...joined(`a${i}`, parts[i - 1], out, parts[i], "left"), targetHandle: "in0", undirected });
+    wires.push({ ...joined(`b${i}`, parts[back], other, parts[i], "left"), targetHandle: "in1", undirected });
+  }
+  return { parts, wires };
+}
+
+test("no wire turns back on itself, however parts and ports lie", () => {
+  let canvas = 0;
+  for (const { parts, wires } of threeBlocks()) {
     for (const r of routeWires(wires, parts).values())
       assert.deepEqual(turnedBack(r.points), [], `canvas ${canvas}, ${r.id}: ${JSON.stringify(r.points)}`);
+    canvas++;
   }
+});
+
+/** A digest of every route of these canvases: the same only while each corner, path, label and dot is. */
+function drawn(canvases: Iterable<Canvas>) {
+  const hash = createHash("sha256");
+  for (const { parts, wires } of canvases) hash.update(JSON.stringify([...routeWires(wires, parts)]));
+  return hash.digest("hex").slice(0, 16);
+}
+
+// The digests are what the router drew before it was made faster. A change that is meant to move a wire gives new ones:
+// put them here.
+test("small, crowded and large canvases are routed as they were, to the pixel", () => {
+  const now = {
+    threeBlocks: drawn(threeBlocks()),
+    crowded: drawn(crowded()),
+    largeSignal: drawn([large(false)]),
+    largeWithoutDirection: drawn([large(true)]),
+  };
+  assert.deepEqual(now, {
+    threeBlocks: "865a9be5f7d380b0",
+    crowded: "06bbe5b59257c19c",
+    largeSignal: "f0685d65fd764c29",
+    largeWithoutDirection: "1570273f75c868df",
+  });
 });

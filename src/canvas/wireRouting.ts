@@ -626,16 +626,9 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
     const tree = treeOf.get(w.id);
     const baseChannel = tree ? channelFor(tree) : baseChannelByWire.get(w.id);
 
+    // (two alike may stand in the list: the first of them wins a tie)
     const candidates: Point[][] = [];
-    const seen = new Set<string>();
-    const addCandidate = (raw: Point[]) => {
-      const pts = simplify(raw);
-      const key = pts.map((p) => `${p[0]},${p[1]}`).join(";");
-      if (!seen.has(key)) {
-        seen.add(key);
-        candidates.push(pts);
-      }
-    };
+    const addCandidate = (raw: Point[]) => candidates.push(simplify(raw));
 
     // 1. Direct orthogonal route + channel shifts for parallel vertical separation
     addCandidate(ortho(w, baseChannel));
