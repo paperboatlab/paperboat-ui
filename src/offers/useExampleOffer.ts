@@ -1,10 +1,11 @@
 // An example of a package that isn't installed (paperboat#296), from asking to open it to opening it after the
-// install: what every app does around ExampleOffer (paperboat-ui#369). The app gives its own calls and messages.
-import { useRef, useState } from "react";
+// install: what every app does around ExampleOffer (paperboat-ui#369). The app gives its own calls and messages, and
+// draws the offer the hook gives.
+import { createElement, type ReactNode, useRef, useState } from "react";
 import { type Example, installOffer, offeredAddons, type OfferedAddon } from "../commands/commands.ts";
 import type { useToasts } from "../feedback/Toasts.tsx";
 import { shell } from "../workspace/workspaceModel.ts";
-import type { ExampleOfferAdapter } from "./ExampleOffer.tsx";
+import { ExampleOffer, type ExampleOfferAdapter } from "./ExampleOffer.tsx";
 
 /** An example offered with the package to install for it; `adds` once the install's dry run says. */
 export type OfferedExample = {
@@ -47,10 +48,17 @@ export function useExampleOffer({
   };
   /** It couldn't be opened, and no package would help. */
   failed: (cause: unknown) => void;
-}) {
+}): {
+  /** The offer's dialog, while one is asked for: the app draws it, inside its own help id. */
+  offer: ReactNode;
+  /** Offers to install the package of an example you don't have, as `exampleCommands` or `usePaperboatRows` gives it. */
+  offerExample: (example: Pick<Example, "id" | "name" | "package" | "version" | "index">) => void;
+  /** Opens `id`; one that needs a package is offered. */
+  openExample: (id: string) => Promise<void>;
+} {
   const [offer, setOffer] = useState<OfferedExample | null>(null);
   const offers = useRef(0);
-  const offerExample = (o: Omit<OfferedExample, "key" | "adds">) => {
+  const ask = (o: Omit<OfferedExample, "key" | "adds">) => {
     const key = ++offers.current;
     setOffer({ ...o, key });
     const adds = (list: OfferedAddon[]) => setOffer((x) => (x?.key === key ? { ...x, adds: list } : x));
@@ -70,7 +78,7 @@ export function useExampleOffer({
     }
     if (!said) return undefined;
     const example = examples.find((x) => x.id === id);
-    offerExample({
+    ask({
       id,
       name: example?.name ?? name ?? id.split("/").pop()!,
       pkg: said.package,
@@ -108,7 +116,29 @@ export function useExampleOffer({
       if (still) throw new Error(`${o.name} still needs ${still} to open`);
     },
   });
-  return { offer, offerExample, closeOffer: () => setOffer(null), openExample, adapter };
+  return {
+    offer:
+      offer &&
+      createElement(ExampleOffer, {
+        key: offer.key,
+        name: offer.name,
+        pkg: offer.pkg,
+        version: offer.version,
+        index: offer.index,
+        adds: offer.adds,
+        adapter: adapter(offer),
+        onClose: () => setOffer(null),
+      }),
+    offerExample: (e) =>
+      ask({
+        id: e.id,
+        name: e.name,
+        pkg: e.package!,
+        version: e.version ?? undefined,
+        index: e.index,
+      }),
+    openExample,
+  };
 }
 
 /** An example banner's Copy: into `from`, the folder the example was opened from, else into one picked as Open

@@ -85,18 +85,16 @@ test("one that needs a package is offered, with what the package adds, whether r
   ]) {
     const t = await hook({ open });
     await t.run(() => t.now().openExample("Rigs/Pendulum"));
-    const { key, ...offer } = t.now().offer;
+    const { adapter, onClose, ...offer } = t.now().offer.props;
     assert.deepEqual(offer, {
-      id: "Rigs/Pendulum",
       name: "Pendulum",
       pkg: "Rigs",
       version: "1.2.0",
       index: "paperboatlab",
       adds: [{ what: "block", name: "Motor" }],
     });
-    assert.ok(key > 0);
     assert.deepEqual(t.failures, []);
-    await t.run(() => t.now().closeOffer());
+    await t.run(onClose);
     assert.equal(t.now().offer, null);
     await t.close();
   }
@@ -120,7 +118,7 @@ test("the install says each line in one toast, then that it is installed", async
     install: async (_: unknown, line: (text: string) => void) => line("Downloading"),
   });
   await t.run(() => t.now().openExample("Rigs/Pendulum"));
-  await t.run(() => t.now().adapter(t.now().offer).install());
+  await t.run(() => t.now().offer.props.adapter.install());
   assert.deepEqual(t.toasts, [
     { title: "Installing Rigs", detail: undefined, state: "working" },
     { title: "Installing Rigs", detail: "Downloading", id: 7, state: "working" },
@@ -137,7 +135,7 @@ test("an install that fails says so in the same toast and in the offer", async (
     },
   });
   await t.run(() => t.now().openExample("Rigs/Pendulum"));
-  await assert.rejects(t.now().adapter(t.now().offer).install(), /offline/);
+  await assert.rejects(t.now().offer.props.adapter.install(), /offline/);
   assert.deepEqual(t.toasts.at(-1), { state: "failed", title: "Rigs not installed", detail: "offline", id: 7 });
   await t.close();
 });
@@ -148,11 +146,27 @@ test("after the install, one that needs another package offers that one", async 
   await t.run(() => t.now().openExample("Rigs/Pendulum"));
   const first = t.now().offer;
   answer = needs("Motors", "2.0.0");
-  await t.run(() => assert.rejects(t.now().adapter(first).open(), /Pendulum still needs Motors to open/));
-  assert.equal(t.now().offer.pkg, "Motors");
-  assert.equal(t.now().offer.version, "2.0.0");
+  await t.run(() => assert.rejects(first.props.adapter.open(), /Pendulum still needs Motors to open/));
+  assert.equal(t.now().offer.props.pkg, "Motors");
+  assert.equal(t.now().offer.props.version, "2.0.0");
   assert.notEqual(t.now().offer.key, first.key, "a new dialog, at its first step");
   assert.deepEqual(t.failures, []);
+  await t.close();
+});
+
+test("an example as Ctrl K lists it is offered as it is, one with no version or index too", async () => {
+  const t = await hook();
+  await t.run(() =>
+    t.now().offerExample({ id: "Rigs/Cart", name: "Cart", package: "Rigs", version: "0.3.0", index: "paperboatlab" }),
+  );
+  const listed = t.now().offer;
+  assert.deepEqual(
+    [listed.props.name, listed.props.pkg, listed.props.version, listed.props.index],
+    ["Cart", "Rigs", "0.3.0", "paperboatlab"],
+  );
+  await t.run(() => t.now().offerExample({ id: "Rigs/Cart", name: "Cart", package: "Rigs", version: null }));
+  assert.deepEqual([t.now().offer.props.version, t.now().offer.props.index], [undefined, undefined]);
+  assert.notEqual(t.now().offer.key, listed.key, "a new dialog, at its first step");
   await t.close();
 });
 

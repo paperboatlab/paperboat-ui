@@ -68,7 +68,7 @@ export type ListItemsOptions = {
   launcher?: boolean;
   /** Opens an example in its app; one that is not installed is offered first (ExampleOffer). */
   openExample: (id: string) => void;
-  offerExample: (o: { id: string; name: string; pkg: string }) => void;
+  offerExample: (o: { id: string; name: string; package: string }) => void;
   /** Asks to install what the row is in (`useInstallOffer`). */
   install: (o: ToInstall) => void;
 };
@@ -132,7 +132,7 @@ export function listItems(rows: readonly ListRow[], o: ListItemsOptions): Search
           action: "install and open",
           note: `Installs the package ${pkg}, then opens the example in ${at.label}`,
           ...stopped(r),
-          run: () => o.offerExample({ id, name: r.label, pkg }),
+          run: () => o.offerExample({ id, name: r.label, package: pkg }),
         },
       ];
     }

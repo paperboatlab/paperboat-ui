@@ -47,7 +47,7 @@ const options = (more: Partial<ListItemsOptions> = {}): ListItemsOptions => ({
   openApp: (app) => did.push(`app ${app}`),
   showApps: (app) => did.push(`apps at ${app}`),
   openExample: (id) => did.push(`example ${id}`),
-  offerExample: (o) => did.push(`offer ${o.id} of ${o.pkg}`),
+  offerExample: (o) => did.push(`offer ${o.id} of ${o.package}`),
   install: (o) => did.push(`install ${o.package} for ${o.row.id}${o.use ? ` then ${o.use.verb}` : ""}`),
   ...more,
 });
