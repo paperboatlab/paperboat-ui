@@ -1,5 +1,6 @@
 // The page imageEditorBrowser.test.ts opens in Chromium: the image editor in a full dialog over a generated picture
-// (3000 × 2000, left half red, right half blue), as Malachite opens it. Save puts its Blob and size on `window.saved`; `?fail` has it fail instead, with the app's toast, and `?reject` has `onSave` throw.
+// (3000 × 2000, left half red, right half blue), as Malachite opens it. Save puts its Blob and size on `window.saved`;
+// `?fail` has it fail instead, with the app's toast; `?reject` has `onSave` reject once `window.refuse()` is called.
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -53,6 +54,7 @@ const w = window as unknown as {
   cancelled?: boolean;
   changes: boolean[];
   save?: () => Promise<void>;
+  refuse?: () => void;
 };
 w.changes = [];
 
@@ -80,7 +82,7 @@ function App() {
             w.save = save;
           }}
           onSave={(blob) => {
-            if (rejects) throw new Error("the disk is full");
+            if (rejects) return new Promise<void>((_, no) => (w.refuse = () => no(new Error("the disk is full"))));
             if (fails) show({ title: "Couldn't save picture.png", detail: "the disk is full", state: "failed" });
             else w.saved = { blob };
           }}
