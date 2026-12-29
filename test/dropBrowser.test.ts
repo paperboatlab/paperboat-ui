@@ -167,6 +167,27 @@ test("several files on a file's row go to its folder, and below the rows to the 
   assert.deepEqual((await written()).sort(), ["README 2.md 100", "a.png 100", "b.md 100"]);
 });
 
+test("a drop on a model that is one file, or in it, goes to the folder the file is in", options, async () => {
+  for (const [n, over] of ["models/Furuta.mo", "models/Furuta.mo#Parts"].entries()) {
+    await open("?model");
+    // unfolded, so that what is in it can be dropped on
+    for (const folder of ["models", "models/Furuta.mo"]) {
+      await page.until(`!!${row(folder)}`);
+      if ((await ev<string>(`${row(folder)}.getAttribute("aria-expanded")`)) === "false")
+        await ev(`(${row(folder)}.click(), true)`);
+    }
+    await page.until(`!!${row(over)}`);
+    const file = [made(`model/${n}.png`)];
+    const where = await at(row(over));
+    await drag("dragEnter", where, { files: file });
+    await drag("dragOver", where, { files: file });
+    assert.deepEqual(await lit(), ["models"]);
+    await drag("drop", where, { files: file });
+    await toast("1 file added");
+    assert.deepEqual(await written(), [`models/${n}.png 100`]);
+  }
+});
+
 test("files a listing brings in two goes are all chosen", options, async () => {
   await open("?lag");
   await drop([made("late/a.png"), made("late/b.png"), made("late/c.png")], row("meshes"));

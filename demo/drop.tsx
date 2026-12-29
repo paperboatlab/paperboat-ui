@@ -1,8 +1,8 @@
 // Files dropped from outside into the tree: `npm run demo`, open demo/drop.html, and drag files or folders from a file
 // manager onto it. Nothing leaves the page: the hub is in memory. ?slow writes a file slowly, so its progress and Stop
 // show; ?readonly takes nothing; ?full refuses every file named big*, as a full disk would; ?lag lists what was added in
-// two goes. The browser test drives this
-// page (test/dropBrowser.test.ts) and reads what was written from window.written.
+// two goes; ?model has a model kept in one file, which unfolds like a folder (`inFile`). The browser test drives
+// this page (test/dropBrowser.test.ts) and reads what was written from window.written.
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -22,6 +22,7 @@ const START: [string, number | null][] = [
   ["pictures", null],
   ["README.md", 1_200],
 ];
+if (q.has("model")) START.push(["models", null], ["models/Furuta.mo", 500], ["models/fit.jl", 300]);
 const written: string[] = [];
 const asked: string[] = [];
 Object.assign(window, { written, asked });
@@ -43,6 +44,10 @@ function rows(files: ReadonlyMap<string, number | null>): FileEntry[] {
       const name = path.slice(path.lastIndexOf("/") + 1);
       out.push({ path, name, depth, kind: size === null ? "folder" : "file" });
       if (size === null) under(path, depth + 1);
+      else if (name.endsWith(".mo")) {
+        out[out.length - 1] = { path, name, depth, kind: "folder", inFile: true };
+        out.push({ path: `${path}#Parts`, name: "Parts", depth: depth + 1, kind: "file" });
+      }
     }
   };
   under("", 0);

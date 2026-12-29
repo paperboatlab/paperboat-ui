@@ -842,6 +842,11 @@ export const FileTree = forwardRef<
   /** The folder a drop on `row` goes to (undefined: the root): the one whose name it is on, else as the row says. */
   const folderAt = (row: TreeRow | undefined, name: FileEntry | undefined) =>
     name ?? (row && (row.kind === "folder" ? ownOf(row) : holders.get(row.path)));
+  /** A drop from outside passes a row that is a file, though it unfolds, to the folder that file is in. */
+  const onDisk = (folder: FileEntry | undefined) => {
+    while (folder?.inFile) folder = holders.get(folder.path);
+    return folder;
+  };
   /** The dragged entries that would move there: none when the drop isn't allowed or would change nothing. */
   const landing = (folder: FileEntry | undefined, sources: readonly string[]) =>
     sources.some((s) => within(holders, folder, s))
@@ -898,7 +903,8 @@ export const FileTree = forwardRef<
       return;
     }
     setLine(null);
-    const folder = folderAt(row, row && namedIn(row, e.target));
+    const under = folderAt(row, row && namedIn(row, e.target));
+    const folder = sources ? under : onDisk(under);
     if (sources && !landing(folder, sources).length) {
       setDrop(null);
       return;
@@ -929,7 +935,8 @@ export const FileTree = forwardRef<
     setDragging([]);
     setOutside(false);
     unspring();
-    const folder = folderAt(row, row && namedIn(row, e.target));
+    const under = folderAt(row, row && namedIn(row, e.target));
+    const folder = sources ? under : onDisk(under);
     if (!sources) {
       if (drops) return take(e.dataTransfer, folder);
       const files = [...(e.dataTransfer.files ?? [])];
