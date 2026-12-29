@@ -1,0 +1,173 @@
+// What every app does around the offer of an example whose package isn't installed (paperboat-ui#369): the offer,
+// what the package adds, the install with its toasts, opening it afterwards, and the banner's Copy. Driven in jsdom.
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+
+const dom = new JSDOM("<!doctype html>");
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+const out = path.join(import.meta.dirname, "../node_modules/.cache/use-example-offer-test.mjs");
+await build({
+  stdin: {
+    contents: 'export { copyExampleTo, useExampleOffer } from "./src/offers/useExampleOffer.ts";',
+    resolveDir: path.join(import.meta.dirname, ".."),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  packages: "external",
+  outfile: out,
+  jsx: "automatic",
+  logLevel: "silent",
+});
+const { copyExampleTo, useExampleOffer } = await import(pathToFileURL(out).href);
+const { act, createElement: h } = await import("react");
+const { createRoot } = await import("react-dom/client");
+
+const needs = (pkg: string, version = "") => ({ install: { package: pkg, version, command: `add ${pkg}` } });
+const EXAMPLES = [{ id: "Rigs/Pendulum", name: "Pendulum", version: "1.2.0", index: "paperboatlab" }];
+
+/** The hook in a component: `now()` is what it gives after the last draw. */
+async function hook(app: Record<string, unknown> = {}) {
+  const toasts: Record<string, unknown>[] = [];
+  const failures: unknown[] = [];
+  let given: any;
+  const props = {
+    examples: EXAMPLES,
+    open: async () => {},
+    plan: async () => ({ addons: [{ kind: "block", name: "Motor" }] }),
+    install: async () => {},
+    show: (t: Record<string, unknown>) => {
+      toasts.push(t);
+      return (t.id as number) ?? 7;
+    },
+    said: {
+      installing: (o: { pkg: string }, line?: string) => ({ title: `Installing ${o.pkg}`, detail: line }),
+      installed: (o: { pkg: string }) => ({ title: `Installed ${o.pkg}` }),
+      notInstalled: (o: { pkg: string }, e: Error) => ({ title: `${o.pkg} not installed`, detail: e.message }),
+    },
+    failed: (e: unknown) => failures.push(e),
+    ...app,
+  };
+  const Probe = () => {
+    given = useExampleOffer(props);
+    return null;
+  };
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(h(Probe)));
+  return {
+    now: () => given,
+    toasts,
+    failures,
+    run: (f: () => unknown) => act(async () => void (await f())),
+    close: () => act(async () => root.unmount()),
+  };
+}
+
+test("an example that opens offers nothing", async () => {
+  const t = await hook();
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  assert.equal(t.now().offer, null);
+  assert.deepEqual(t.failures, []);
+  await t.close();
+});
+
+test("one that needs a package is offered, with what the package adds, whether refused or answered so", async () => {
+  for (const open of [
+    async () => {
+      throw Object.assign(new Error("not installed"), needs("Rigs"));
+    },
+    async () => needs("Rigs"),
+  ]) {
+    const t = await hook({ open });
+    await t.run(() => t.now().openExample("Rigs/Pendulum"));
+    const { key, ...offer } = t.now().offer;
+    assert.deepEqual(offer, {
+      id: "Rigs/Pendulum",
+      name: "Pendulum",
+      pkg: "Rigs",
+      version: "1.2.0",
+      index: "paperboatlab",
+      adds: [{ what: "block", name: "Motor" }],
+    });
+    assert.ok(key > 0);
+    assert.deepEqual(t.failures, []);
+    await t.run(() => t.now().closeOffer());
+    assert.equal(t.now().offer, null);
+    await t.close();
+  }
+});
+
+test("any other refusal is the app's to say", async () => {
+  const t = await hook({
+    open: async () => {
+      throw new Error("no such example");
+    },
+  });
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  assert.equal(t.now().offer, null);
+  assert.equal((t.failures[0] as Error).message, "no such example");
+  await t.close();
+});
+
+test("the install says each line in one toast, then that it is installed", async () => {
+  const t = await hook({
+    open: async () => needs("Rigs"),
+    install: async (_: unknown, line: (text: string) => void) => line("Downloading"),
+  });
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  await t.run(() => t.now().adapter(t.now().offer).install());
+  assert.deepEqual(t.toasts, [
+    { title: "Installing Rigs", detail: undefined, state: "working" },
+    { title: "Installing Rigs", detail: "Downloading", id: 7, state: "working" },
+    { title: "Installed Rigs", id: 7 },
+  ]);
+  await t.close();
+});
+
+test("an install that fails says so in the same toast and in the offer", async () => {
+  const t = await hook({
+    open: async () => needs("Rigs"),
+    install: async () => {
+      throw new Error("offline");
+    },
+  });
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  await assert.rejects(t.now().adapter(t.now().offer).install(), /offline/);
+  assert.deepEqual(t.toasts.at(-1), { state: "failed", title: "Rigs not installed", detail: "offline", id: 7 });
+  await t.close();
+});
+
+test("after the install, one that needs another package offers that one", async () => {
+  let answer = needs("Rigs");
+  const t = await hook({ open: async () => answer });
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  const first = t.now().offer;
+  answer = needs("Motors", "2.0.0");
+  await t.run(() => assert.rejects(t.now().adapter(first).open(), /Pendulum still needs Motors to open/));
+  assert.equal(t.now().offer.pkg, "Motors");
+  assert.equal(t.now().offer.version, "2.0.0");
+  assert.notEqual(t.now().offer.key, first.key, "a new dialog, at its first step");
+  assert.deepEqual(t.failures, []);
+  await t.close();
+});
+
+test("the banner's Copy goes where the example came from, else to a folder picked or asked for", async () => {
+  const said: string[] = [];
+  const to = {
+    copy: (p: string) => said.push(`copy ${p}`),
+    ask: () => said.push("ask"),
+    failed: (e: unknown) => said.push(String(e)),
+  };
+  copyExampleTo({ ...to, from: "/home/kim/rig" });
+  copyExampleTo(to);
+  const shell = { pickFolder: async (title: string) => (said.push(title), "/home/kim/copy") };
+  Object.assign(dom.window, { paperboatShell: shell });
+  copyExampleTo(to);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(said, ["copy /home/kim/rig", "ask", "Copy the example to", "copy /home/kim/copy"]);
+});
