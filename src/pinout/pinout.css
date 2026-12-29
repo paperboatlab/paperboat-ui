@@ -1,0 +1,26 @@
+/* A board as its file draws it (Pinout.tsx): what the file calls each part (look), the pins with what each prints, and
+   the names at them, in the page's colours and letters. */
+.pb-pinout { display: block; }
+.pb-pinout text { font: 10px var(--font-mono); fill: var(--text-muted); }
+.pb-pinout .pb-look-board { fill: var(--surface-raised); stroke: var(--line-strong); stroke-width: 1.4; }
+.pb-pinout .pb-look-metal { fill: var(--surface-sunken); stroke: var(--line-strong); }
+.pb-pinout .pb-look-dark { fill: var(--line-strong); stroke: var(--line-strong); }
+.pb-pinout .pb-look-chip { fill: var(--surface-sunken); stroke: var(--line-strong); }
+.pb-pinout .pb-look-header { fill: var(--surface-sunken); stroke: var(--line); }
+.pb-pinout text.pb-look-part { font-size: 11px; }
+.pb-pinout text.pb-look-name { font: 600 14px var(--font-sans); fill: var(--text); }
+.pb-pinout text.pb-look-small { font-size: 9px; }
+
+.pb-pinout .pb-pinout-name path { stroke: var(--accent); stroke-width: 1.4; fill: none; }
+.pb-pinout .pb-pinout-name text { font: 500 11.5px var(--font-sans); fill: var(--text); }
+.pb-pinout.pickable .pb-pinout-name, .pb-pinout.pickable .pb-pinout-pin.used { cursor: pointer; }
+.pb-pinout.pickable .pb-pinout-name:hover text, .pb-pinout .pb-pinout-name.picked text { text-decoration: underline; }
+.pb-pinout .pb-pinout-pin rect { fill: var(--line-strong); }
+.pb-pinout .pb-pinout-pin.used rect { fill: var(--accent); }
+.pb-pinout .pb-pinout-pin.used text { fill: var(--text); font-weight: 600; }
+.pb-pinout .pb-pinout-led { fill: var(--line-strong); }
+.pb-pinout .pb-pinout-led.lit { fill: var(--signal); }
+
+/* connection points: each in a box of no size at the middle of its pad, where the app's own element centres itself */
+.pb-pinout-points { position: relative; }
+.pb-pinout-point { position: absolute; width: 0; height: 0; }

@@ -35,6 +35,7 @@
 @import "./settings/openArt.css";
 @import "./preview/preview.css";
 @import "./layout/split.css";
+@import "./pinout/pinout.css";
 
 @font-face {
   font-family: "Paperboat Glyphs";
