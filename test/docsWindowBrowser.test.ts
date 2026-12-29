@@ -138,6 +138,13 @@ for (const theme of ["light", "dark"] as const)
     assert.equal(await drawn(".pb-reader-version"), false);
     assert.equal(await ev(`${FRAME}.contentDocument.querySelector(".pb-reader-crumbs .tag")`), null);
     assert.equal(await ev(`${FRAME}.contentDocument.querySelector(".pb-reader-foot").textContent`), "index.md0.4.0");
+    // its scroll bars are thin, on the page and on what lies over it
+    assert.deepEqual(
+      await ev(`(() => { const d = ${FRAME}.contentDocument;
+        return [d.body, d.querySelector(".pb-reader-body")].map((e) => d.defaultView.getComputedStyle(e))
+          .map((s) => [s.scrollbarWidth, s.scrollbarColor !== "auto"].join()); })()`),
+      ["thin,true", "thin,true"],
+    );
     // the contents: folded away, the page at the whole width; their key lays them over it, Esc folds them again and
     // leaves the window
     assert.equal(await drawn(".pb-reader-contents"), false);

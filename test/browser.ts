@@ -115,6 +115,8 @@ export type Chromium = {
   dir: string;
   /** A DevTools protocol call; its result. */
   send: (method: string, params?: object) => Promise<any>;
+  /** Hears the protocol's events of one name from now on: one listener a name. */
+  on: (method: string, hear: (params: any) => void) => void;
   /** Evaluates an expression in the page (awaiting a promise) and returns its value; fails the test if it throws. */
   ev: <T = unknown>(expression: string) => Promise<T>;
   /** Waits until the expression is truthy, checking every `every` ms, at most `tries` times; whether it became so. */
@@ -210,8 +212,10 @@ export async function openChromium(name: string, options: ChromiumOptions = {}):
 function connect(dir: string, sock: WebSocket, close: () => Promise<void>): Chromium {
   let id = 0;
   const pending = new Map<number, (message: { result?: any; error?: { message: string } }) => void>();
+  const heard = new Map<string, (params: any) => void>();
   sock.onmessage = (m) => {
     const d = JSON.parse(String(m.data));
+    if (d.method) return heard.get(d.method)?.(d.params);
     pending.get(d.id)?.(d);
     pending.delete(d.id);
   };
@@ -258,6 +262,7 @@ function connect(dir: string, sock: WebSocket, close: () => Promise<void>): Chro
   return {
     dir,
     send,
+    on: (method, hear) => void heard.set(method, hear),
     ev,
     until,
     async bundle(entry, page = {}) {

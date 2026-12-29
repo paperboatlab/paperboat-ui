@@ -3,7 +3,7 @@
 // and ×. No guides, versions, links or window keys: these are the docs of the version installed. The contents and On
 // this page are folded away and open over the page, which has the whole width. The page says no "read only" and no "page
 // 9 of 17"; its foot says the note's path and the version.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { RemoveKey } from "../controls/Key.tsx";
 import { commandKey } from "../commands/keys.ts";
 import { dialogOpen } from "../dialogs/modal.ts";
@@ -58,6 +58,12 @@ export function WindowReader({
 
   // Ctrl B (Cmd B on macOS): the contents
   const frame = useRef<HTMLDivElement>(null);
+  // the page is all reader: reader.css makes every scroll bar on it thin
+  useLayoutEffect(() => {
+    const root = frame.current!.ownerDocument.documentElement;
+    root.classList.add("pb-reading-window");
+    return () => root.classList.remove("pb-reading-window");
+  }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!commandKey(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b" || e.defaultPrevented) return;

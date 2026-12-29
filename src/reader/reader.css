@@ -124,9 +124,11 @@
 .pb-reader-window .panel.side.hidden { width: 0 !important; border: 0; }
 .pb-reader-window .panel.side.hidden:not(.overlay) { display: none; }
 .pb-reader-window .panel-slim { display: none; }  /* hidden, it would still reach past the window's edge */
-/* scroll bars: a thin thumb on what is behind it, not the browser's light track (inherited: search's list too) */
-html:has(.pb-reader-window) { scrollbar-color: var(--line-strong) transparent; }
-html:has(.pb-reader-window) * { scrollbar-width: thin; }
+/* scroll bars: a thin thumb on what is behind it, not the browser's light track (inherited: search's list too). By a
+   class that WindowReader puts on the page's root, and not by `:has()`: with `*` under it Chromium restyled every
+   element of any app with these styles each time one was added or removed, or a text changed */
+html.pb-reading-window { scrollbar-color: var(--line-strong) transparent; }
+html.pb-reading-window * { scrollbar-width: thin; }
 
 /* The docs window (DocsWindow, paperboat-ui#380): the reader's pages in a frame, in a window that floats over the app as
    the Console's does: moved by its head, sized by its edges; closed it is only hidden, so it comes back as it was */
