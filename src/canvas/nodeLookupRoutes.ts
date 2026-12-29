@@ -38,20 +38,18 @@ export type LookupRouteOptions = {
   names?: ReadonlyMap<string, NameRoom>;
 };
 
+/** Where one part and its ports are, as a string. */
+export function partGeometry(n: NodeLookup extends Map<string, infer N> ? N : never) {
+  const { positionAbsolute: at, handleBounds: h } = n.internals;
+  const ports = [...(h?.source ?? []), ...(h?.target ?? [])].map((p) => `${p.id}${p.position}@${p.x},${p.y}`).join(" ");
+  return `${n.id}${n.hidden ? "~" : "@"}${at.x},${at.y},${n.measured?.width},${n.measured?.height}[${ports}]`;
+}
+
 /**
  * Where the parts and their ports are, as one string: React Flow changes its node lookup in place (the same Map),
  * so the routes are worked out again when this changes, not when the lookup does.
  */
-export const nodeGeometry = (nodeLookup: NodeLookup) =>
-  [...nodeLookup.values()]
-    .map((n) => {
-      const { positionAbsolute: at, handleBounds: h } = n.internals;
-      const ports = [...(h?.source ?? []), ...(h?.target ?? [])]
-        .map((p) => `${p.id}${p.position}@${p.x},${p.y}`)
-        .join(" ");
-      return `${n.id}${n.hidden ? "~" : "@"}${at.x},${at.y},${n.measured?.width},${n.measured?.height}[${ports}]`;
-    })
-    .join(";");
+export const nodeGeometry = (nodeLookup: NodeLookup) => [...nodeLookup.values()].map(partGeometry).join(";");
 
 const SIDES: readonly string[] = ["left", "right", "top", "bottom"];
 const sideOf = (position: string | undefined, none: Side): Side =>
