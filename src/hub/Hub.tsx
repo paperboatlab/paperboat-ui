@@ -7,6 +7,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented, Switch } from "../controls/controls.tsx";
+import { TextField } from "../controls/TextField.tsx";
 import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { FileTree, type FileEntry } from "../files/FileTree.tsx";
@@ -151,12 +152,6 @@ export function HubSettings({
   onMove: () => void;
   onRemove: () => void;
 }) {
-  const [author, setAuthor] = useState(values.author);
-  const [ignore, setIgnore] = useState(values.ignore);
-  useEffect(() => {
-    setAuthor(values.author);
-    setIgnore(values.ignore);
-  }, [values.author, values.ignore]);
   const cloud = hub.place !== "local";
   const row = (label: string, hint: string, control: ReactNode, cmd: string) => (
     <div className="set-row">
@@ -168,15 +163,10 @@ export function HubSettings({
       <div className="sctl">{control}</div>
     </div>
   );
-  const text = (value: string, set: (v: string) => void, key: "author" | "ignore", label: string, wide = false) => (
+  // keyed by the hub: a text typed for one is not written into the next
+  const text = (key: "author" | "ignore", label: string, wide = false) => (
     <label className={`well${wide ? " wide" : ""}`}>
-      <input
-        aria-label={label}
-        value={value}
-        onChange={(e) => set(e.target.value)}
-        onBlur={() => value !== values[key] && onSet(key, value)}
-        onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-      />
+      <TextField key={hub.id} aria-label={label} value={values[key]} onDone={(v) => onSet(key, v)} />
     </label>
   );
   return (
@@ -197,7 +187,7 @@ export function HubSettings({
         {row(
           "Author",
           "Written on every note, run and version made here",
-          text(author, setAuthor, "author", "Author"),
+          text("author", "Author"),
           `hub config ${hub.name} author "${values.author}"`,
         )}
       </section>
@@ -250,7 +240,7 @@ export function HubSettings({
         {row(
           "Leave out",
           "Never versioned or synced: scratch files, caches",
-          text(ignore, setIgnore, "ignore", "Leave out", true),
+          text("ignore", "Leave out", true),
           `hub config ${hub.name} ignore "${values.ignore}"`,
         )}
       </section>
