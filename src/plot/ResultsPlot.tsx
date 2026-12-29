@@ -244,7 +244,8 @@ export function ResultsPlot({
   const theme = useThemeVersion();
 
   // ---- A live run: the window it follows, its trigger; redrawn as it grows ----
-  const liveRun: LiveResults | null = (files.map((f) => f.results).find(isLive) as LiveResults | undefined) ?? null;
+  const liveRun: LiveResults | null =
+    (files.map((f) => f.results).find((r) => isLive(r) && r.live) as LiveResults | undefined) ?? null;
   /** Counts the live run's changes React draws (the readouts, x–y and fft), at most ten a second. */
   const [liveVersion, setLiveVersion] = useState(0);
   const [liveSpan, setLiveSpan] = useState<LiveSpan>(spanProp);
