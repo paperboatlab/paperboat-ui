@@ -140,3 +140,51 @@ test("the open hub in an app's Settings: its keys, why one is off, and where the
   assert.deepEqual([keys()[0].disabled, keys()[0].title], [true, "a run is going"]);
   await act(async () => root.unmount());
 });
+
+test("Author and Leave out: Escape gives a text up, Enter and leaving take it, one emptied is saved as empty", async () => {
+  const root = createRoot(document.getElementById("r")!);
+  const sets: string[][] = [];
+  const pane = (id: string) =>
+    h(HubSettings, {
+      ...props,
+      hub: { id, name: id, place: "local", path: `~/hubs/${id}` },
+      onSet: (key: string, value: string) => sets.push([id, key, value]),
+    });
+  const field = (label: string) => document.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+  const type = (label: string, text: string) =>
+    act(async () => {
+      field(label).focus();
+      // past React's own setter, so that it hears the change
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(field(label), text);
+      field(label).dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  const press = (label: string, key: string) =>
+    act(async () => void field(label).dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true })));
+  const leave = (label: string) => act(async () => field(label).blur());
+
+  await act(async () => root.render(pane("tank-lab")));
+  for (const [label, was] of [
+    ["Author", "lab"],
+    ["Leave out", "*.tmp"],
+  ]) {
+    await type(label, "half");
+    await press(label, "Escape");
+    assert.equal(field(label).value, was, `${label}: the value shows again`);
+    await leave(label);
+  }
+  assert.deepEqual(sets, [], "given up");
+  await type("Author", "");
+  await leave("Author");
+  await type("Leave out", "*.log");
+  await press("Leave out", "Enter");
+  assert.deepEqual(sets.splice(0), [
+    ["tank-lab", "author", ""],
+    ["tank-lab", "ignore", "*.log"],
+  ]);
+  // another hub shown while a text is typed: it goes to the hub it was typed for
+  await type("Author", "bench");
+  await act(async () => root.render(pane("pump-rig")));
+  assert.deepEqual(sets, [["tank-lab", "author", "bench"]]);
+  assert.equal(field("Author").value, "lab");
+  await act(async () => root.unmount());
+});
