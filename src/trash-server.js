@@ -66,6 +66,17 @@ export function stampOf(abs) {
   return st.isDirectory() ? { entries: fs.readdirSync(abs).sort() } : { size: st.size, mtime: Math.round(st.mtimeMs) };
 }
 
+/** The stamp of what a step has just left at `abs`, or none when it can't be read (a folder that can't be listed, or
+ *  another program took it meanwhile): the step is done all the same, and the next one compares nothing.
+ *  @param {string} abs @returns {Stamp | undefined} */
+function leftStamp(abs) {
+  try {
+    return stampOf(abs) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** @param {Stamp | null | undefined} a @param {Stamp | null | undefined} b */
 export function sameStamp(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -254,7 +265,7 @@ export function moveChecked(root, from, to, expect, keepOut = []) {
   } catch (e) {
     throw plain(e, `${from} couldn't be moved`);
   }
-  return { expect: /** @type {Stamp} */ (stampOf(b)), changed: expect !== undefined && !sameStamp(expect, now) };
+  return { expect: /** @type {Stamp} */ (leftStamp(b)), changed: expect !== undefined && !sameStamp(expect, now) };
 }
 
 /** The order entries are put in within this process: two trashed in the same millisecond (a multi-file Move to trash)
@@ -502,7 +513,7 @@ export class FolderTrash {
       }
     }
     this.known.set(id, t.path);
-    return { path: dest, expect: /** @type {Stamp} */ (stampOf(abs)) };
+    return { path: dest, expect: /** @type {Stamp} */ (leftStamp(abs)) };
   }
 
   /** Gone for good: one entry, or (no id) the whole trash. Returns what went. An empty id names no entry: it is
