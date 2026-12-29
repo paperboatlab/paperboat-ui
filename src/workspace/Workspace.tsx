@@ -365,7 +365,14 @@ export function WorkspaceWell({
       setShown(false);
     }
   }, [busy]);
-  useLeaveQuestion(onLeave);
+  // `go` may leave the page at once. It runs once the page has drawn what was answered: a warning of unsaved work
+  // that is no longer wanted (useUnsavedFiles) is off by then, so the browser doesn't ask "Leave site?" as well
+  const [going, setGoing] = useState<{ go: () => void }>();
+  useEffect(() => {
+    going?.go();
+  }, [going]);
+  const askLeave = onLeave && ((go: () => void) => onLeave(() => setGoing({ go })));
+  useLeaveQuestion(askLeave);
   useCloseHubChoice(workspace.kind === "hub" ? onClose : undefined);
   // the menu stays in the window: in a narrow bar its key can be near the right end
   useLayoutEffect(() => {
@@ -458,7 +465,7 @@ export function WorkspaceWell({
     const address = sharedHubBase(window.location.pathname);
     if (!address) return;
     const go = () => window.location.assign(address);
-    return () => (onLeave ? onLeave(go) : go());
+    return () => (askLeave ? askLeave(go) : go());
   };
   // the window closes for what was asked of it
   const then = (run: (() => void) | undefined) =>
