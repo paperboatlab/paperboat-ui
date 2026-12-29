@@ -134,6 +134,19 @@ export function useCanvasWires<E extends Edge>({
   }
   const lookup = routable(store.getState().nodeLookup);
   const routes = routing.routes(lookup, [...shown.values()], geometry, askAgain, loose, names);
+  const domNode = useStore((st) => st.domNode);
+  // the parts with a port at each pin of their drawing, which lie under the wires (canvas.css): looked for again when
+  // `geometry` says a part or a port was measured
+  const pinned = useMemo(
+    () =>
+      new Set(
+        Array.from(
+          domNode?.querySelectorAll(".pb-pinout-points") ?? [],
+          (points) => points.closest<HTMLElement>(".react-flow__node")?.dataset.id,
+        ),
+      ),
+    [domNode, geometry],
+  );
 
   // ---- Pulling a wire or moving an end: the port it would join is raised, ports that can't take it dim ----
   const [anchor, setAnchor] = useState<Anchor | null>(null);
@@ -349,6 +362,7 @@ export function useCanvasWires<E extends Edge>({
       routes,
       lit,
       locked,
+      pinned,
       line: line && {
         ...line,
         onto: target && { ...target, type: line.anchor.type === "source" ? "target" : "source" },
@@ -358,7 +372,7 @@ export function useCanvasWires<E extends Edge>({
       remove: calls.remove,
       pulled: pulls ? calls.pulled : undefined,
     }),
-    [wires, routes, lit, locked, line, target, pulls, calls],
+    [wires, routes, lit, locked, pinned, line, target, pulls, calls],
   );
   return {
     context,

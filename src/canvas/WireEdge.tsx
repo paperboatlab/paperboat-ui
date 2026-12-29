@@ -15,6 +15,7 @@ import {
   nearestOnRoute,
   orthoPoints,
   roundedPolyline,
+  shortened,
   squareUp,
   stepArrow,
   type Point,
@@ -42,7 +43,18 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
     : (route?.points ?? orthoPoints(from, sideOf(ends.sourcePosition), to, sideOf(ends.targetPosition)));
   const { points, handles } = useWireBends(routed, !!selected && !canvas.locked, (bends) => canvas.bend(id, bends));
   const dots = route?.branches ?? [];
-  const path = roundedPolyline(points, 8, dots);
+  // The line at a pin starts at the port's edge (React Flow's own end), not in its middle: the board is under the
+  // wires, and the pin is seen whole and takes a press.
+  const atPin = (node: string, at: Position, x: number, y: number, end: Point) => {
+    if (!canvas.pinned.has(node)) return 0;
+    return at === Position.Left || at === Position.Right ? Math.abs(x - end[0]) : Math.abs(y - end[1]);
+  };
+  const drawn = shortened(
+    points,
+    atPin(ends.source, ends.sourcePosition, ends.sourceX, ends.sourceY, from),
+    atPin(ends.target, ends.targetPosition, ends.targetX, ends.targetY, to),
+  );
+  const path = roundedPolyline(drawn, 8, dots);
 
   // Ctrl-drag or right-drag pulls a branch out of the wire, once the pointer has moved (a Ctrl-click still picks it).
   const grab = (e: ReactPointerEvent) => {
@@ -68,7 +80,7 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
   const branching = canvas.line?.wire === id ? canvas.line : null;
   // as the app says a pulled wire looks (ConnectionLine), else in the ink of the wire it leaves
   const as = branching && canvas.pulled?.(branching.anchor, branching.onto);
-  const arrow = wire?.kind === "step" ? stepArrow(points) : null;
+  const arrow = wire?.kind === "step" ? stepArrow(drawn) : null;
   const [x, y] = route && !wire?.bends && points === routed ? [route.labelX, route.labelY] : middleOf(points);
   return (
     <>
