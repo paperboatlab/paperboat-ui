@@ -12,8 +12,8 @@ import type { FileHistory, Made, Stamp } from "./history.ts";
  *  (a bare name at the top). `file` null: makes the folder `path`. It never writes over what is there, under that name
  *  or one the disk takes for it: it throws an error whose `reason` is "taken", and the next free name is tried. Any
  *  other error says why in words, and is shown with the file's name. `signal` stops it, leaving nothing half written;
- *  `sent` hears how many of the file's bytes have gone (`sendFile` tells it). It may say the path it recorded and the
- *  stamp it left, for the Undo. */
+ *  `sent` hears how many of the file's bytes have gone (`sendFile` tells it). It may say the path it recorded and, of a
+ *  file, the stamp it left, for the Undo. */
 export type DropWrite = (
   path: string,
   file: File | null,
@@ -253,7 +253,9 @@ export async function writeDrop(
             });
         }
         const { path, made } = await put(into, item, taken);
-        if (top) out.added.push({ path: made.path ?? path, expect: made.expect, folder: !item.file });
+        // a folder's stamp is of what it holds, and this one is filled below: Undo is told nothing to compare it with
+        const expect = item.file ? made.expect : undefined;
+        if (top) out.added.push({ path: made.path ?? path, expect, folder: !item.file });
         if (!item.file) await each(item.kids, path, new Set(), `${named}/`, false);
       } catch (e) {
         if (left()) return;

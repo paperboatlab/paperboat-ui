@@ -219,6 +219,18 @@ test("folders among what was dropped make them items, and one folder is told by 
   assert.equal(stepLabel({ kind: "create", items: [{ path: "x" }] }), "new x", "a new file says what it did");
 });
 
+test("a file's stamp is kept for its Undo, a folder's is not: what it holds came after it", async () => {
+  const k = kit(async (path) => ({ path, expect: `stamp of ${path}` }));
+  await runDrop(k.drops, dataOf([dirEntry("parts", [fileEntry("a")]), fileEntry("b")]), into);
+  const asked: unknown[] = [];
+  k.history.ops.trash = async (path, expect) => (asked.push([path, expect]), { id: path, path });
+  await k.history.undo();
+  assert.deepEqual(asked, [
+    ["meshes/b", "stamp of meshes/b"],
+    ["meshes/parts", undefined],
+  ]);
+});
+
 test("one refused is named beside what came; all refused leaves no step", async () => {
   const k = kit(disk([], { "meshes/big": "the disk is full", "meshes/huge": "it is over 100 MB" }).write);
   await runDrop(k.drops, data("big", "ok"), into);
