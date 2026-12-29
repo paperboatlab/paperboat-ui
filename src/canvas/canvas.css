@@ -95,6 +95,9 @@
    about it, its style.css doesn't */
 .react-flow .react-flow__node.selectable:focus-visible { outline: none; }
 .react-flow .react-flow__node.selectable:focus-visible > :first-child { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* React Flow hides the blocks of a flow it has just been given until it has measured them. A slow computer paints
+   that, and Chromium takes the cursor out of a hidden field: a block with the focus in it stays shown. */
+.react-flow .react-flow__node:focus-within { visibility: visible !important; }
 .glyph { width: 54px; height: 30px; fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .glyph .ax { stroke: var(--line-strong); stroke-width: 1; }
 .glyph text { fill: var(--text); stroke: none; font: 500 var(--size-lg) var(--font-mono); }
