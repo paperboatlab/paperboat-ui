@@ -210,11 +210,13 @@ export class RemoteResults {
         });
   }
 
-  /** A table whole, each column in a typed array, by column id. */
-  async readTable(id: string): Promise<Record<string, ResultsColumn>> {
-    const cols = this.columns(id);
+  /** A table's rows whole, each column in a typed array, by column id: `columns` and `t`, or every column. The service
+   * is asked for those only, so what a table of many columns costs is what is taken of it. */
+  async readTable(id: string, columns?: readonly string[]): Promise<Record<string, ResultsColumn>> {
+    const asked = columns && new Set(columns);
+    const cols = this.columns(id).filter((c, i) => !asked || !i || asked.has(c.id));
     const blocks: ResultsColumn[][] = [];
-    for await (const block of this.#blocks(id)) blocks.push(block.columns);
+    for await (const block of this.#blocks(id, undefined, cols)) blocks.push(block.columns);
     return Object.fromEntries(
       cols.map((c, k) => [
         c.id,
@@ -355,8 +357,8 @@ export class RemoteResults {
   async *#blocks(
     id: string,
     range?: readonly [number, number],
+    cols = this.columns(id), // `t` first
   ): AsyncGenerator<{ rows: number; columns: ResultsColumn[] }> {
-    const cols = this.columns(id);
     const text = cols.filter((c) => c.type === "text").map((c) => c.id);
     let head: CsvCell[] = [];
     let cells: CsvCell[][] | undefined;

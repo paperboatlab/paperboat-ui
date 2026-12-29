@@ -119,7 +119,7 @@ async function call(client: ReturnType<typeof pbrClient>, s: Step["request"], wr
   const q = s.query ?? {};
   const file = client.open(q.path!);
   const etag = s.headers?.["If-Match"] ?? undefined;
-  const list = (v: string | undefined) => v?.split(",");
+  const list = (v: string | undefined) => v?.split(",").map(decodeURIComponent); // as the service reads one
   const number = (v: string | undefined) => (v === undefined ? undefined : Number(v));
   const range = { table: q.table, columns: list(q.columns), from: number(q.from), to: number(q.to), rows: q.rows };
   const changed = async (p: Promise<{ etag: string }>) => {

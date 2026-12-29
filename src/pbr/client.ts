@@ -92,6 +92,10 @@ function downloadName(disposition: string | null): string {
   return /filename="([^"]*)"/i.exec(disposition ?? "")?.[1] ?? "";
 }
 
+/** A list of ids in one parameter, each percent-encoded by itself where it has to be, so that the comma of a matrix
+ * element's id (`R[1,1]`, `x(1,2)`) ends none: the service splits at the commas and decodes each. */
+const listed = (ids: readonly unknown[]) => ids.map((id) => String(id).replace(/[%,]/g, encodeURIComponent)).join(",");
+
 /** A client of the pbr service. */
 export function pbrClient(options: PbrClientOptions = {}): PbrClient {
   return { ...routes(options), spool: (app) => pbrClient({ ...options, root: `spool:${app}` }) };
@@ -106,7 +110,7 @@ function routes(options: PbrClientOptions) {
     if (root !== undefined) q.set("root", root);
     for (const [k, v] of Object.entries(query)) {
       if (v === undefined) continue;
-      q.set(k, Array.isArray(v) ? v.join(",") : String(v));
+      q.set(k, Array.isArray(v) ? listed(v) : String(v));
     }
     const s = q.toString();
     return `${base}/${route}${s ? `?${s}` : ""}`;

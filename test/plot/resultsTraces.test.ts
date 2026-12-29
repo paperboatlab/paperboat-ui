@@ -3,9 +3,12 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadTraces, timeSpan, valueAt } from "../../src/plot/resultsplot/traces.ts";
+import { loadTraces, timeSpan, TraceSource, valueAt } from "../../src/plot/resultsplot/traces.ts";
+import { pbrClient } from "../../src/pbr/client.ts";
 import { readResults } from "../../src/results/resultsRead.ts";
+import { openResults } from "../../src/results/resultsRemote.ts";
 import { diskFolder, FIXTURES } from "../pbr/fixtures.ts";
+import { refused, serving } from "../fixtures/servedResults.ts";
 
 const open = (name: string) => readResults(diskFolder(join(FIXTURES, "read/results", name, "folder")));
 
@@ -83,4 +86,37 @@ test("vectors and matrices are a trace per element; booleans are stairs; text is
   assert.equal(traces.find((t) => t.column === "pos[2]")?.label, "pos[2]");
   assert.deepEqual(Array.from(traces[1].minmax.v), [0, 1, 1]);
   assert.equal(valueAt(traces[3], 1.5), 1.15);
+});
+
+test("of a file the service holds the drawn signals' columns alone are asked for, and more as signals are added", async () => {
+  const local = await open("types");
+  const answer = await serving(local);
+  const asked: string[] = [];
+  let failing = false;
+  const client = pbrClient({
+    base: "http://pbr.test/pbr/0",
+    fetch: (async (input: string) => {
+      const url = new URL(input);
+      const route = url.pathname.replace("/pbr/0/", "");
+      const query = Object.fromEntries(url.searchParams);
+      if (route === "results/rows") asked.push(query.columns!);
+      const a = route === "results/rows" && failing ? refused(500, "io") : answer({ route, query });
+      if (a instanceof Response) return a;
+      return a instanceof Uint8Array || typeof a === "string" ? new Response(a as BodyInit) : Response.json(a);
+    }) as typeof fetch,
+  });
+  const source = new TraceSource(await openResults("run.pbr", { client }));
+  const drawn = async (ids: string[]) => (await source.traces(ids)).map((t) => [t.column, Array.from(t.minmax.v)]);
+  const own = async (ids: string[]) => (await loadTraces(local, 0, ids)).map((t) => [t.column, Array.from(t.minmax.v)]);
+  assert.deepEqual(await drawn(["count", "R"]), await own(["count", "R"]));
+  // a matrix element's id has a comma, which is encoded: it ends no id of the list
+  assert.deepEqual(asked, ["t,count,R[1%2C1],R[1%2C2],R[2%2C1],R[2%2C2]"]);
+  assert.deepEqual(await drawn(["count", "pos", "R"]), await own(["count", "pos", "R"]));
+  assert.deepEqual(asked.slice(1), ["t,pos[1],pos[2],pos[3]"], "what is held isn't asked for again");
+  // a read that failed is asked for again
+  failing = true;
+  await assert.rejects(source.traces(["on"]));
+  failing = false;
+  assert.deepEqual(await drawn(["on"]), await own(["on"]));
+  assert.deepEqual(asked.slice(2), ["t,on", "t,on"]);
 });

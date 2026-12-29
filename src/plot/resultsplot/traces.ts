@@ -116,9 +116,10 @@ const originOf = (r: RemoteResults, table: string): Origin => ({
   },
 });
 
-/** A file's traces, read on demand and kept: each table read once (the first time a signal on it is asked for), each
- * column's pyramid built once. What a plot holds for each file it shows. A long table of a file the service holds is
- * not read: its traces are thinned by the service, made fine over what is shown (`look`). */
+/** A file's traces, read on demand and kept: each column's pyramid built once. What a plot holds for each file it
+ * shows. Of a file the service holds the columns of the signals asked for are read, a table's together, and a long
+ * table is not read at all: its traces are thinned by the service, made fine over what is shown (`look`). A table of
+ * any other source is read whole, the first time a signal on it is asked for. */
 export class TraceSource {
   readonly results: ResultsInput;
   readonly file: number;
@@ -128,6 +129,8 @@ export class TraceSource {
     return traces.map((t) => values[t.column]);
   });
   readonly #tables = new Map<string, Promise<Record<string, ResultsColumn>>>();
+  /** Of a file the service holds: by column, the read that brings it. */
+  readonly #columns = new Map<string, Promise<Record<string, ResultsColumn>>>();
   readonly #traces = new Map<string, Trace[]>();
   /** Each live trace's table rewrites (`replace`) as it last read them. */
   readonly #writes = new WeakMap<Trace, number>();
@@ -142,20 +145,22 @@ export class TraceSource {
    * of a long table too, for what thinned ones can't give: x–y, fft and a difference. */
   async traces(ids: readonly string[], whole = false): Promise<Trace[]> {
     const out: Trace[] = [];
+    const asked = isRemote(this.results) ? this.#ask(this.results, ids, whole) : undefined;
     for (const id of ids) {
       const s = this.results.signal(id);
       if (!s || !plots(s)) continue;
       const r = this.results;
-      const thin = !whole && isRemote(r) && (r.table(s.table)?.rows ?? 0) > this.#thinOver;
+      const thin = this.#long(s.table, whole);
       const key = thin ? `~${id}` : id;
       let mine = this.#traces.get(key);
       if (!mine && thin) {
-        const table = r.table(s.table)!;
-        const overview = await r.thin(table.id, { columns: s.columns, buckets: OVERVIEW });
+        const remote = r as RemoteResults;
+        const table = remote.table(s.table)!;
+        const overview = await remote.thin(table.id, { columns: s.columns, buckets: OVERVIEW });
         mine = s.columns.map((column) => {
           const { t, v } = overview[column]!;
           const tr = { ...this.#trace(s, column, table, new MinMax(t, v)), thinned: true };
-          this.#thinned.add(tr, { t, v }, originOf(r, table.id));
+          this.#thinned.add(tr, { t, v }, originOf(remote, table.id));
           return tr;
         });
         this.#traces.set(key, mine);
@@ -175,16 +180,56 @@ export class TraceSource {
       if (!mine) {
         const table = this.results.table(s.table);
         if (!table) continue;
-        let cols = this.#tables.get(table.id);
-        if (!cols) this.#tables.set(table.id, (cols = this.results.readTable(table.id)));
-        const c = await cols;
-        const t = c.t.values as Float64Array;
-        mine = s.columns.map((column) => this.#trace(s, column, table, new MinMax(t, asDoubles(c[column]))));
+        const reads = s.columns.map((column) => asked?.get(column) ?? this.#whole(table.id));
+        mine = (await Promise.all(reads)).map((c, i) => {
+          const column = s.columns[i]!;
+          const values = new MinMax(c.t.values as Float64Array, asDoubles(c[column]));
+          return this.#trace(s, column, table, values);
+        });
         this.#traces.set(key, mine);
       }
       out.push(...mine);
     }
     return out;
+  }
+
+  /** A table of a file the service holds that is too long to read: thinned by it, unless every sample is needed. */
+  #long(table: string, whole: boolean): boolean {
+    const r = this.results;
+    return !whole && isRemote(r) && (r.table(table)?.rows ?? 0) > this.#thinOver;
+  }
+
+  #whole(table: string): Promise<Record<string, ResultsColumn>> {
+    let read = this.#tables.get(table);
+    if (!read) this.#tables.set(table, (read = this.results.readTable(table)));
+    return read;
+  }
+
+  /** The reads that bring these signals' columns, of a file the service holds, by column: those held or on their way,
+   * and one more a table for the rest. A read that fails is asked for again the next time. */
+  #ask(r: RemoteResults, ids: readonly string[], whole: boolean) {
+    const asked = new Map<string, Promise<Record<string, ResultsColumn>>>();
+    const rest = new Map<string, Set<string>>();
+    for (const id of ids) {
+      const s = r.signal(id);
+      if (!s || !plots(s) || this.#traces.has(id) || this.#long(s.table, whole)) continue;
+      for (const column of s.columns) {
+        const held = this.#columns.get(column);
+        if (held) asked.set(column, held);
+        else rest.set(s.table, (rest.get(s.table) ?? new Set()).add(column));
+      }
+    }
+    for (const [table, columns] of rest) {
+      const read = r.readTable(table, [...columns]);
+      for (const column of columns) {
+        this.#columns.set(column, read);
+        asked.set(column, read);
+      }
+      read.catch(() => {
+        for (const column of columns) this.#columns.delete(column);
+      });
+    }
+    return asked;
   }
 
   /** The thinned traces made fine over what is shown, [x0, x1] drawn over `pixels`. True when any changed. */

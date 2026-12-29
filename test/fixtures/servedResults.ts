@@ -78,7 +78,7 @@ export async function serving(local: Results) {
     }
     if (route !== "results/rows") return refused(404, "missing");
     const table = tables.get(query.table)!;
-    const ids = query.columns.split(/,(?![^[]*\])/); // as the service: at the commas outside brackets
+    const ids = query.columns.split(",").map(decodeURIComponent); // as the service: split, then each decoded
     const [a, b] = query.rows ? query.rows.split("-").map(Number) : [0, count(query.table) - 1];
     if (query.as === "csv") {
       let text = csvLine(ids);
