@@ -219,6 +219,7 @@ export type { Menu as CommandMenu } from "./commands/commands.ts";
 export { download } from "./controls/download.ts";
 export { DraftKeys } from "./controls/DraftKeys.tsx";
 export { LiveStatus } from "./controls/LiveStatus.tsx";
+export { CommandLine } from "./controls/CommandLine.tsx";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
 export { TextField } from "./controls/TextField.tsx";
 export { Banner } from "./feedback/Banner.tsx";

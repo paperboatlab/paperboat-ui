@@ -8,6 +8,8 @@ import { MenuBar } from "../src/menus/MenuBar.tsx";
 import { MessageList } from "../src/feedback/Messages.tsx";
 import { DebugDock, Dock } from "../src/runtimes/Dock.tsx";
 import { Key } from "../src/controls/Key.tsx";
+import { CommandLine } from "../src/controls/CommandLine.tsx";
+import { Banner } from "../src/feedback/Banner.tsx";
 import { Icon } from "../src/icons/Icon.tsx";
 import { MenuKey, type MenuEntry } from "../src/menus/Menu.tsx";
 import { Search, type SearchItem } from "../src/commands/Search.tsx";
@@ -294,6 +296,21 @@ function DemoGone() {
   );
 }
 
+/** A command for a terminal (CommandLine): with what stands before it, a long one that wraps, and in a line whose
+ *  Copy is among its keys: parts.html?command. */
+function DemoCommand() {
+  return (
+    <div style={{ display: "grid", gap: 8, maxWidth: 520 }}>
+      <CommandLine lead="In a terminal" command="paperboat pack stations/furuta-rig" />
+      <CommandLine command="paperboat pack stations/furuta-rig --board nucleo-f446re --port /dev/ttyACM0 --output dist/furuta-rig-0.1.0.pst" />
+      <Banner icon="error" keys={<Key size="sm">Copy</Key>}>
+        This computer can't open the board's port.
+        <CommandLine command="sudo usermod -aG dialout $USER" copy={false} />
+      </Banner>
+    </div>
+  );
+}
+
 /** The trash (paperboat-ui#205), as Julix or Articula opens it from Files › ⋯ › Trash (n)… (TrashDialog, paperboat-ui#220):
  *  parts.html?trash. */
 const TRASHED: TrashItem[] = [
@@ -534,7 +551,9 @@ function Parts() {
       </div>
       <div style={{ display: "grid", gridTemplateRows: "1fr 170px 230px 300px", gap: 10, minHeight: 0 }}>
         <div className="panel" style={{ padding: 12, position: "relative" }}>
-          {q.has("gone") ? (
+          {q.has("command") ? (
+            <DemoCommand />
+          ) : q.has("gone") ? (
             <DemoGone />
           ) : (
             <>

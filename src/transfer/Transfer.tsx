@@ -4,13 +4,13 @@
 // same as a command for a terminal, and the keys: what it will do, the primary, Cancel last.
 // The app opens it from its menu's "Export as ▸" / "Import ▸" (transferMenu), Ctrl K and its own key.
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CommandLine } from "../controls/CommandLine.tsx";
 import { Segmented } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { FileIcon } from "../icons/FileIcon.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { Key } from "../controls/Key.tsx";
-import { copyText } from "../plainHttp.ts";
 import { SettingRow, SettingsSection } from "../settings/Settings.tsx";
 import {
   actionLabel,
@@ -79,7 +79,6 @@ export function TransferDialog({
   const list = kinds[mode] ?? [];
   const kind = pickKind(list, chosen[mode]);
   const nav = useRef<HTMLDivElement>(null);
-  const [copied, setCopied] = useState(false);
 
   const choose = (m: TransferMode, id: string) => {
     setMode(m);
@@ -100,14 +99,6 @@ export function TransferDialog({
   const off = stops ? undefined : kind?.keyWhy; // Stop ends what already runs, whatever the key may start
   const to = kind && target?.(mode, kind.id),
     cmd = kind && command?.(mode, kind.id);
-  const copy = () => {
-    if (cmd)
-      void copyText(cmd).then((copied) => {
-        if (!copied) return;
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
-      });
-  };
 
   return (
     <Dialog
@@ -194,15 +185,7 @@ export function TransferDialog({
           )}
         </div>
       </div>
-      {cmd && (
-        <div className="transfer-cli">
-          <span>In a terminal</span>
-          <code title={cmd}>{cmd}</code>
-          <Key kind="quiet" size="sm" icon={copied ? "check" : "copy"} onClick={copy}>
-            {copied ? "Copied" : "Copy"}
-          </Key>
-        </div>
-      )}
+      {cmd && <CommandLine lead="In a terminal" command={cmd} />}
     </Dialog>
   );
 }

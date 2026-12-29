@@ -1451,15 +1451,23 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
   color: var(--text); white-space: pre;
 }
 .transfer-path { min-width: 260px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 30px; }
-.transfer-cli {
-  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-md);
-  background: var(--surface-panel); border: 1px solid var(--line); font: var(--size-2xs) var(--font-mono);
-  color: var(--text-muted); white-space: nowrap;
-}
-.transfer-cli code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font: inherit; }
 .dialog.transfer .dialog-actions { align-items: center; }
 .transfer-say { margin-right: auto; font-size: var(--size-2xs); color: var(--text-muted); }
 .transfer-say .spinner { margin-right: 6px; vertical-align: middle; }
+
+/* ── a command for a terminal (CommandLine.tsx) ── */
+.pb-command {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-md);
+  background: var(--surface-panel); border: 1px solid var(--line); font: var(--size-2xs) var(--font-mono);
+  color: var(--text-muted);
+}
+.pb-command > span { white-space: nowrap; }
+.pb-command code {
+  flex: 1; min-width: 0; color: var(--text); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere;
+  user-select: all;
+}
+.pb-command .key { flex: none; }
+.pb-banner .pb-command, small .pb-command { margin-top: var(--space-1); }  /* under the words it belongs to */
 
 /* ── dynamic cursor indicator (CursorIndicator.tsx): a compact 20 px floating chip beside the caret ── */
 .pb-cursor-indicator {
