@@ -88,7 +88,7 @@ test("one file: its name in the title, the folder or hub to go back to, and no w
   ]);
   assert.deepEqual(
     d.keys().map((k) => k.textContent),
-    ["Go back to Furuta Lab", "Discard changes"],
+    ["Discard changes", "Go back to Furuta Lab"],
     "no × and no Copy before going back has failed",
   );
   assert.equal(document.activeElement, d.box.querySelector("p"), "Enter or Space from someone typing presses nothing");
@@ -119,7 +119,7 @@ test("with nothing open, it says its own was closed and offers to open it", asyn
     assert.deepEqual(d.lines(), [
       "Another Julix window closed the hub Furuta Lab. To save your changes, open it again.",
     ]);
-    assert.equal(d.keys()[0]!.textContent, "Open Furuta Lab");
+    assert.equal(d.keys().at(-1)!.textContent, "Open Furuta Lab");
     await d.close();
   }
 });
@@ -133,6 +133,11 @@ test("why going back failed is said, and the changed text can then be copied", a
   });
   await d.press("Go back to Furuta Lab");
   assert.equal(d.box.querySelector('[role="alert"]')?.textContent, "No folder rig.");
+  assert.deepEqual(
+    d.keys().map((k) => k.textContent),
+    ["Copy", "Discard changes", "Go back to Furuta Lab"],
+    "the key that keeps the changes stands last, as in every dialog",
+  );
   await d.press("Copy");
   assert.deepEqual(copied, ["x = 1"]);
   assert.ok(d.keys().some((k) => k.textContent === "Copied"));
@@ -152,7 +157,7 @@ test("with no text of the changes there is no Copy", async () => {
   await d.press("Go back to Furuta Lab");
   assert.deepEqual(
     d.keys().map((k) => k.textContent),
-    ["Go back to Furuta Lab", "Discard changes"],
+    ["Discard changes", "Go back to Furuta Lab"],
   );
   await d.close();
 });
