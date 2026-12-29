@@ -18,6 +18,7 @@ import {
   useState,
   type DragEvent,
   type HTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 
 import { onMac } from "../commands/keys.ts";
@@ -647,6 +648,16 @@ export const FileTree = forwardRef<
       setPicked([]);
     }
   };
+  // Ctrl Z and Ctrl Shift Z are the steps' undo and redo (never Ctrl Y: the shortcut registry), and the tree's own:
+  // no canvas or window hears them too
+  const stepped = (e: ReactKeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "z") return;
+    const run = e.shiftKey ? actions.onRedo : actions.onUndo;
+    if (!run) return;
+    e.preventDefault();
+    e.stopPropagation();
+    run();
+  };
   useLayoutEffect(() => {
     const r = refocus.current;
     if (!r) return;
@@ -655,6 +666,7 @@ export const FileTree = forwardRef<
     const at = document.activeElement;
     const lost = !at || at === document.body || !at.isConnected;
     if (lost && rows.length) focusRow(Math.min(r.index, rows.length - 1));
+    else if (lost) box.current?.focus(); // the last row: the tree holds the focus itself, for Ctrl Z
     // the rest still to go: followed while the focus stays in the tree
     refocus.current = left.length && (lost || box.current?.contains(at)) ? { paths: left, index: r.index } : null;
   }, [entries]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1116,6 +1128,7 @@ export const FileTree = forwardRef<
   return (
     <div
       ref={box}
+      tabIndex={-1} // not in Tab's order: it takes the focus once its last row is gone
       className={`files-tree${deep ? " deep" : ""}${outer ? " outer" : ""}`}
       style={bandH && !outer ? { scrollPaddingTop: bandH + 4 } : undefined}
       onScroll={onScroll}
@@ -1123,6 +1136,7 @@ export const FileTree = forwardRef<
       onPointerDown={tipOff}
       onKeyDown={(e) => {
         tipOff();
+        if (e.target === e.currentTarget) stepped(e); // a row hears its own
         // Ctrl A is the tree's: every row where the app takes several, else nothing. Never the window's text
         const all = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a";
         if (!all || typingIn(e.target)) return;
@@ -1269,12 +1283,7 @@ export const FileTree = forwardRef<
                   anchor.current = undefined; // and of the run's start: a Ctrl press next starts afresh
                   setPicked([]);
                 } else if (mod && !e.altKey && k === "z") {
-                  // never Ctrl Y (the shortcut registry)
-                  const run = e.shiftKey ? actions.onRedo : actions.onUndo;
-                  if (!run) return;
-                  e.preventDefault();
-                  e.stopPropagation(); // the tree's undo, not a canvas's or the window's
-                  run();
+                  stepped(e);
                 } else if (e.key === "Delete" && !mod && !e.altKey && canDelete && !entry.ghost) {
                   // only Del: Backspace goes up a level (paperboat-ui#359)
                   e.preventDefault();

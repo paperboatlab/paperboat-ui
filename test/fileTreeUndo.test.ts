@@ -77,6 +77,39 @@ test("Ctrl Z and Ctrl Shift Z in the tree undo and redo the file steps, and stop
   await act(async () => root.unmount());
 });
 
+test("the last row gone to the trash, the tree keeps the focus and Ctrl Z and Ctrl Shift Z", async () => {
+  const stop = trackUndoFocus();
+  const said: string[] = [];
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const actions = { onDelete: () => {}, onUndo: () => said.push("undo"), onRedo: () => said.push("redo") };
+  const show = (entries: object[]) => act(async () => root.render(h(FileTree, { entries, actions })));
+  await show([{ path: "fit.jl", name: "fit.jl", depth: 0, kind: "file" }]);
+  const key = (init: KeyboardEventInit) =>
+    act(async () => {
+      document.activeElement!.dispatchEvent(
+        new dom.window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }),
+      );
+    });
+  await act(async () => host.querySelector<HTMLElement>(".file-row")!.focus());
+  await key({ key: "Delete" });
+  await show([]);
+  assert.equal(document.activeElement, host.querySelector(".files-tree"));
+  assert.equal(undoFocus(), "files", "Edit › Undo still means Files");
+  let heard = 0;
+  const outside = () => {
+    heard++;
+  };
+  window.addEventListener("keydown", outside);
+  await key({ key: "z", ctrlKey: true });
+  await key({ key: "Z", metaKey: true, shiftKey: true });
+  assert.deepEqual(said, ["undo", "redo"]);
+  assert.equal(heard, 0, "a window's Ctrl Z doesn't hear it");
+  window.removeEventListener("keydown", outside);
+  stop();
+  await act(async () => root.unmount());
+});
+
 test("undoFocus: where the focus was last, Files or an editor", async () => {
   const stop = trackUndoFocus();
   const host = document.getElementById("r")!,
