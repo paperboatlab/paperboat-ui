@@ -9,6 +9,7 @@ import {
   recentMenu,
   RECENT_MAX,
   tilde,
+  under,
   untilde,
   when,
   type RecentEntry,
@@ -557,4 +558,11 @@ test("a Paperboat window is one with a shell or, for a remote hub, only window k
   } finally {
     g.window = before;
   }
+});
+
+test("under: a path is its folder or lies in it, not one whose name only starts the same", () => {
+  assert.deepEqual(
+    ["plant", "plant/models/pendulum.mo", "plant-old", "plan", ""].map((p) => under(p, "plant")),
+    [true, true, false, false, false],
+  );
 });
