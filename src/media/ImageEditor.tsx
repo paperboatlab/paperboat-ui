@@ -32,6 +32,7 @@ export function ImageEditor({
   app,
   onSave,
   onCancel,
+  onChanged,
 }: {
   src: string;
   type?: string;
@@ -40,6 +41,9 @@ export function ImageEditor({
   app?: App;
   onSave: (blob: Blob) => void | Promise<void>;
   onCancel: () => void;
+  /** Told true once something is drawn, cropped or turned, and false when nothing is any more (Reset, Undo) or the
+   *  editor goes: what an app asks about before its window closes. */
+  onChanged?: (changed: boolean) => void;
 }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null),
     [error, setError] = useState<string | null>(null),
@@ -133,6 +137,13 @@ export function ImageEditor({
   const crop = drawn(marks).find((d) => d.kind === "crop") as { rect: [number, number, number, number] } | undefined;
   const out = crop ? crop.rect : [0, 0, size.w, size.h];
   const changed = turn !== 0 || marks.length > 0;
+  const told = useRef(onChanged);
+  told.current = onChanged;
+  useEffect(() => {
+    if (!changed) return;
+    told.current?.(true);
+    return () => told.current?.(false);
+  }, [changed]);
   // closing drops the changes: asked from Cancel, and from the Dialog the app put this in (×, Esc, a press beside it).
   // A save doesn't count here by itself (an `onSave` may answer for a failed upload too): the app closes on a save
   const discard = useDiscard(changed, `The changes to ${name} aren't saved.`);

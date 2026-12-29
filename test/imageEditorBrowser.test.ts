@@ -647,6 +647,36 @@ test("closing with unsaved marks asks first, whichever way out; with none it clo
   assert.ok(await closed(), "Discard closes it");
 });
 
+test("the app is told once something is drawn or turned, and when nothing is any more", options, async () => {
+  const told = () => page.ev<boolean[]>("window.changes");
+  const key = (starts: string) =>
+    page.ev(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("${starts}")).click()`);
+  await open();
+  assert.deepEqual(await told(), [], "opened");
+  await press("Rotate right");
+  await sleep(100);
+  assert.deepEqual(await told(), [true]);
+  await key("Reset");
+  await sleep(100);
+  assert.deepEqual(await told(), [true, false]);
+  await tool("Pen");
+  await draw([
+    [0.25, 0.4],
+    [0.75, 0.6],
+  ]);
+  await sleep(100);
+  await draw([
+    [0.25, 0.6],
+    [0.75, 0.4],
+  ]);
+  await sleep(100);
+  assert.deepEqual(await told(), [true, false, true], "once, not at each stroke");
+  await key("Undo");
+  await key("Undo");
+  await sleep(100);
+  assert.deepEqual(await told(), [true, false, true, false]);
+});
+
 test("a row dragged in the marks list draws the mark in that place, and one Undo takes it back", options, async () => {
   await open();
   await page.resize(1280, 760);
