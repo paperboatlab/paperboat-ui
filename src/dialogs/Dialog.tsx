@@ -1,11 +1,12 @@
 // A dialog, only for something that needs a word first (results and errors go to the console):
 // on a scrim, a title in the display face, the question in words, the actions with the safe choice
-// last. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays inside
+// last. In a window too low for it the head and the actions stay, and what is between them scrolls. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays inside
 // the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `full` is
 // the same dialog over the window under its bar (as the screenshot's window sits; the window keys stay clear), for work
 // that needs the room (the image editor over a note):
 // its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
+import { scrollBody, useDialogBody } from "./dialogBody.ts";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useGivesWay } from "./giveWay.ts";
 import { useModal } from "./modal.ts";
@@ -107,6 +108,7 @@ export function Dialog({
 }) {
   const scrim = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const scoped = useHelpId(); // always called: a hook can't hide behind `help ??`
   const id = help ?? scoped;
   const guard = useRef<Guard | null>(null);
@@ -121,6 +123,7 @@ export function Dialog({
   useFocusReturn(box, focus);
   useModal(scrim);
   useGivesWay(box);
+  useDialogBody(body);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
     <div
@@ -139,6 +142,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         data-help={id}
+        onKeyDown={(e) => scrollBody(e, body.current)}
       >
         <DialogHead
           icon={icon}
@@ -147,7 +151,9 @@ export function Dialog({
           aside={aside && <small className="dialog-aside">{aside}</small>}
           onClose={wait ? undefined : close}
         />
-        <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
+        <div ref={body} className="dialog-body">
+          <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
+        </div>
         {(actions || foot) && (
           <div className="dialog-actions">
             {foot && <span className="dialog-foot">{foot}</span>}
