@@ -52,32 +52,32 @@ type Stretch = {
 /** How far the runs of two handles' wires may lie on each other from a port they share: the lines start there. */
 type Reach = (handle: string) => number;
 
-function stretchesOf(k: 0 | 1, wires: readonly Wire[]): Stretch[] {
-  const runs: Stretch[] = [];
-  for (let w = 0; w < wires.length; w++) {
-    const { points: p, net, handles } = wires[w];
-    for (let i = 0; i + 1 < p.length; i++) {
-      const a = p[i];
-      const b = p[i + 1];
-      if (a[1 - k] !== b[1 - k] || a[k] === b[k]) continue;
-      const run: Stretch = {
-        net,
-        at: a[1 - k],
-        lo: Math.min(a[k], b[k]),
-        hi: Math.max(a[k], b[k]),
-        ports: [],
-        turns: [],
-        runs: [[w, i]],
-      };
-      if (i === 0) run.ports.push({ handle: handles[0], along: a[k] });
-      else run.turns.push({ along: a[k], side: Math.sign(p[i - 1][1 - k] - a[1 - k]) });
-      if (i + 2 === p.length) run.ports.push({ handle: handles[1], along: b[k] });
-      else run.turns.push({ along: b[k], side: Math.sign(p[i + 2][1 - k] - b[1 - k]) });
-      runs.push(run);
-    }
+/** Each run of the wire at place `w` along axis `k`, a stretch of its own, pushed on `out`. */
+function runsOf(k: 0 | 1, wire: Wire, w: number, out: Stretch[]) {
+  const { points: p, net, handles } = wire;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const a = p[i];
+    const b = p[i + 1];
+    if (a[1 - k] !== b[1 - k] || a[k] === b[k]) continue;
+    const run: Stretch = {
+      net,
+      at: a[1 - k],
+      lo: Math.min(a[k], b[k]),
+      hi: Math.max(a[k], b[k]),
+      ports: [],
+      turns: [],
+      runs: [[w, i]],
+    };
+    if (i === 0) run.ports.push({ handle: handles[0], along: a[k] });
+    else run.turns.push({ along: a[k], side: Math.sign(p[i - 1][1 - k] - a[1 - k]) });
+    if (i + 2 === p.length) run.ports.push({ handle: handles[1], along: b[k] });
+    else run.turns.push({ along: b[k], side: Math.sign(p[i + 2][1 - k] - b[1 - k]) });
+    out.push(run);
   }
-  // in line order; one name's runs that touch on a line are one
-  runs.sort((s, t) => s.at - t.at || s.net - t.net || s.lo - t.lo);
+}
+
+/** One name's runs that touch on a line made one: `runs` in line order, and the first of those made one takes the rest. */
+function merged(runs: readonly Stretch[]): Stretch[] {
   const out: Stretch[] = [];
   for (const run of runs) {
     const last = out[out.length - 1];
@@ -89,6 +89,14 @@ function stretchesOf(k: 0 | 1, wires: readonly Wire[]): Stretch[] {
     } else out.push(run);
   }
   return out;
+}
+
+const lineOrder = (s: Stretch, t: Stretch) => s.at - t.at || s.net - t.net || s.lo - t.lo;
+
+function stretchesOf(k: 0 | 1, wires: readonly Wire[]): Stretch[] {
+  const runs: Stretch[] = [];
+  for (let w = 0; w < wires.length; w++) runsOf(k, wires[w], w, runs);
+  return merged(runs.sort(lineOrder));
 }
 
 /** Would the two, of different names and on one line, read as one somewhere along it? */
@@ -122,6 +130,97 @@ function from(stretches: readonly Stretch[], at: number) {
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (stretches[mid].at < at) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * stretchesOf and clashes kept up to date while wires move: only the lines a moved wire left or came to are read again,
+ * and only the lines near those are looked at for clashes. Both answer what reading every wire again would.
+ */
+function keptLines(k: 0 | 1, wires: Wire[], reach: Reach) {
+  /** A line: its runs, one for each, and what they make, until one comes or goes. */
+  type Line = { runs: Stretch[]; made?: Stretch[] };
+  const lines = new Map<number, Line>();
+  /** The lines there are, in order. */
+  const ats: number[] = [];
+  const place = (at: number) => {
+    let [lo, hi] = [0, ats.length];
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (ats[mid] < at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const add = (w: number) => {
+    const runs: Stretch[] = [];
+    runsOf(k, wires[w], w, runs);
+    for (const run of runs) {
+      let line = lines.get(run.at);
+      if (!line) {
+        lines.set(run.at, (line = { runs: [] }));
+        ats.splice(place(run.at), 0, run.at);
+      }
+      line.runs.push(run);
+      line.made = undefined;
+    }
+  };
+  for (let w = 0; w < wires.length; w++) add(w);
+  const made = (at: number) => {
+    const line = lines.get(at)!;
+    // (merged takes the first of each piece for the whole: copies, so that the runs stay as they are)
+    line.made ??= merged(
+      line.runs
+        .sort((s, t) => lineOrder(s, t) || s.runs[0][0] - t.runs[0][0] || s.runs[0][1] - t.runs[0][1])
+        .map((r) => ({ ...r, ports: [...r.ports], turns: [...r.turns], runs: [...r.runs] })),
+    );
+    return line.made;
+  };
+  /** The clashes among lines near each other, by the first of them, for as long as those lines stay as they are. */
+  const known = new WeakMap<Stretch[], { near: Stretch[][]; found: Stretch[][] }>();
+  return {
+    /** Put `wire` at place `w`. */
+    set(w: number, wire: Wire) {
+      const gone: Stretch[] = [];
+      runsOf(k, wires[w], w, gone);
+      for (const at of new Set(gone.map((r) => r.at))) {
+        const line = lines.get(at)!;
+        line.runs = line.runs.filter((r) => r.runs[0][0] !== w);
+        line.made = undefined;
+        if (line.runs.length) continue;
+        lines.delete(at);
+        ats.splice(place(at), 1);
+      }
+      wires[w] = wire;
+      add(w);
+    },
+    /** The stretches on the lines between `from` and `to`, in line order. */
+    *between(from: number, to: number) {
+      for (let i = place(from); i < ats.length && ats[i] < to; i++) if (ats[i] > from) yield* made(ats[i]);
+    },
+    /** clashes of all the stretches, one by one. */
+    *clashes() {
+      for (let i = 0, j = 0; i < ats.length; i = j) {
+        for (j = i + 1; j < ats.length && ats[j] - ats[j - 1] < NEAR; j++);
+        const near = ats.slice(i, j).map(made);
+        let had = known.get(near[0]);
+        if (!had || had.near.length !== near.length || had.near.some((line, n) => line !== near[n]))
+          known.set(near[0], (had = { near, found: clashes(near.flat(), reach) }));
+        yield* had.found;
+      }
+    },
+  };
+}
+
+/** The place of the first in `list` that `still` does not hold for, where it holds for all before and none after. */
+function firstNot<T>(list: readonly T[], still: (item: T) => boolean) {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (still(list[mid])) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -529,23 +628,41 @@ export function spreadGaps(
   const under = underParts(parts);
   // lines across the gaps between parts side by side first, then between parts one above the other
   for (const k of [1, 0] as const) {
+    // the parts in the order of where they begin across such a line, and of where they end: a line looks outwards from
+    // where it is, as far as the first part beside it
+    const [starts, ends] = [
+      (p: Obstacle) => (k === 1 ? p.x : p.y),
+      (p: Obstacle) => (k === 1 ? p.x + p.width : p.y + p.height),
+    ];
+    const byStart = [...parts].sort((a, b) => starts(a) - starts(b));
+    const byEnd = [...parts].sort((a, b) => ends(a) - ends(b));
+    const widest = Math.max(0, ...parts.map((p) => ends(p) - starts(p)));
+    const gaps = new WeakMap<Stretch, [number, number]>();
     /** The gap a stretch runs along: between the nearest parts on both sides of it, of those beside it. */
     const gapOf = (s: Stretch): [number, number] => {
+      const had = gaps.get(s);
+      if (had) return had;
+      const beside = (p: Obstacle) =>
+        k === 1 ? p.y < s.hi && p.y + p.height > s.lo : p.x < s.hi && p.x + p.width > s.lo;
       let [from, to] = [-Infinity, Infinity];
-      for (const p of parts) {
-        const [a, size, b, breadth] = k === 1 ? [p.x, p.width, p.y, p.height] : [p.y, p.height, p.x, p.width];
-        if (b >= s.hi || b + breadth <= s.lo) continue;
-        if (a + size <= s.at) from = Math.max(from, a + size);
-        else if (a >= s.at) to = Math.min(to, a);
-        else return [s.at, s.at]; // it runs under a part: in no gap
-      }
+      let n = firstNot(byEnd, (p) => ends(p) <= s.at) - 1;
+      while (n >= 0 && !beside(byEnd[n])) n--;
+      if (n >= 0) from = ends(byEnd[n]);
+      const later = firstNot(byStart, (p) => starts(p) < s.at);
+      for (n = later; n < byStart.length && !(beside(byStart[n]) && ends(byStart[n]) > s.at); ) n++;
+      if (n < byStart.length) to = starts(byStart[n]);
+      // it runs under a part: in no gap
+      for (n = later - 1; n >= 0 && starts(byStart[n]) >= s.at - widest - 1; n--)
+        if (ends(byStart[n]) > s.at && beside(byStart[n])) [from, to] = [s.at, s.at];
+      gaps.set(s, [from, to]);
       return [from, to];
     };
+    const lines = keptLines(k, group, () => 0);
     /** Give the lines of `cluster`, all in one gap, their tracks: did they move? */
-    const lay = (stretches: readonly Stretch[], cluster: readonly Stretch[]) => {
-      const gaps = cluster.map(gapOf);
-      const from = Math.max(...gaps.map((g) => g[0]));
-      const to = Math.min(...gaps.map((g) => g[1]));
+    const lay = (cluster: readonly Stretch[]) => {
+      const around = cluster.map(gapOf);
+      const from = Math.max(...around.map((g) => g[0]));
+      const to = Math.min(...around.map((g) => g[1]));
       if (!(to - from < narrow)) return false;
       // every line in the gap that one of these runs past shares it out with them, where there is room for them all
       const all = new Set(cluster);
@@ -553,7 +670,7 @@ export function spreadGaps(
         had = all.size;
         const lo = Math.min(...[...all].map((s) => s.lo));
         const hi = Math.max(...[...all].map((s) => s.hi));
-        for (const s of stretches) if (s.at > from && s.at < to && s.lo < hi && s.hi > lo) all.add(s);
+        for (const s of lines.between(from, to)) if (s.lo < hi && s.hi > lo) all.add(s);
       }
       const rows = (to - from - 4 >= 2 * (all.size - 1) ? [...all] : [...cluster]).sort(order);
       // clear of the ports; in a gap too tight for that, nearer to the parts and to each other rather than on each other
@@ -580,20 +697,23 @@ export function spreadGaps(
         next.push([w, wireOf(wire, wire.net, points)]);
       }
       if (next.length !== runs.size) return false;
-      for (const [w, wire] of next) group[w] = wire;
+      for (const [w, wire] of next) lines.set(w, wire);
       return true;
     };
     // the lines are read again only after some moved; each clash is looked at once
     const tried = new Set<string>();
-    for (let again = true, tries = group.length; again && tries > 0; tries--) {
-      const stretches = stretchesOf(k, group);
-      again = clashes(stretches, () => 0).some((cluster) => {
-        const key = cluster.map((s) => `${s.net},${s.at},${s.lo}`).join();
-        if (tried.has(key)) return false;
+    const keys = new WeakMap<readonly Stretch[], string>();
+    const one = () => {
+      for (const cluster of lines.clashes()) {
+        let key = keys.get(cluster);
+        if (key === undefined) keys.set(cluster, (key = cluster.map((s) => `${s.net},${s.at},${s.lo}`).join()));
+        if (tried.has(key)) continue;
         tried.add(key);
-        return lay(stretches, cluster);
-      });
-    }
+        if (lay(cluster)) return true;
+      }
+      return false;
+    };
+    for (let tries = group.length; tries > 0 && one(); tries--);
   }
   return new Map(group.flatMap((w, i) => (w === given[i] ? [] : [[w.id, straightened(w.points)]])));
 }
