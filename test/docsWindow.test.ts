@@ -7,21 +7,16 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
 import { appDocs } from "../src/help/appDocs.ts";
+import { besideRect, FLOAT_SIZES, moveRect, placeWindow, resizeRect, type View } from "../src/dialogs/floatingModel.ts";
 import {
-  besideRect,
-  DOCS_MIN,
   READER_PAGE,
   docsWindowStore,
   drawDocs,
   drawnDocs,
   helpPlace,
-  moveRect,
   pageFromMessage,
   pageUrl,
-  placeWindow,
-  resizeRect,
   type DocsReader,
-  type View,
 } from "../src/help/docsWindowModel.ts";
 import { HELP_ID, helpAtFocus, helpIdOf, helpUrl } from "../src/help/helpModel.ts";
 import { helpIdProblems } from "../src/export/docs.ts";
@@ -122,7 +117,7 @@ test("where it stands: at the right under the bar at first; what was kept, made 
     w: 500,
     h: 400,
   });
-  assert.deepEqual(placeWindow({ x: 0, y: 0, w: 10, h: 10 }, desk), { x: 14, y: 56, ...DOCS_MIN });
+  assert.deepEqual(placeWindow({ x: 0, y: 0, w: 10, h: 10 }, desk), { x: 14, y: 56, ...FLOAT_SIZES.min });
   assert.deepEqual(placeWindow(kept, { ...desk, width: 700, height: 300 }), { x: 100, y: 56, w: 500, h: 230 });
   // narrow (a phone): all of it under the bar, whatever was kept
   assert.deepEqual(placeWindow(kept, { ...desk, width: 390, height: 844 }), { x: 14, y: 56, w: 362, h: 774 });
@@ -136,8 +131,8 @@ test("moving stays whole in the window; sizing keeps the other side, between the
   assert.deepEqual(resizeRect(r, "se", 100, 50, desk), { x: 400, y: 100, w: 600, h: 450 });
   assert.deepEqual(resizeRect(r, "se", 4000, 4000, desk), { x: 400, y: 100, w: 866, h: 686 });
   assert.deepEqual(resizeRect(r, "nw", -50, -20, desk), { x: 350, y: 80, w: 550, h: 420 });
-  assert.deepEqual(resizeRect(r, "nw", 4000, 4000, desk), { x: 540, y: 220, ...DOCS_MIN });
-  assert.deepEqual(resizeRect(r, "e", -4000, 999, desk), { x: 400, y: 100, w: DOCS_MIN.w, h: 400 });
+  assert.deepEqual(resizeRect(r, "nw", 4000, 4000, desk), { x: 540, y: 220, ...FLOAT_SIZES.min });
+  assert.deepEqual(resizeRect(r, "e", -4000, 999, desk), { x: 400, y: 100, w: FLOAT_SIZES.min.w, h: 400 });
 });
 
 test("over a dialog: beside it where a side has room, narrower for that; else it stays over", () => {

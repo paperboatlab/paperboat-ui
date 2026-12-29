@@ -82,7 +82,7 @@ function Page() {
   w.marks = h.now;
   w.steps = h.past.length;
   return (
-    <Dialog full title="Annotate" aside="a screenshot" onClose={() => {}}>
+    <Dialog type="workbench" title="Annotate" aside="a screenshot" onClose={() => {}}>
       <AnnotateEditor
         app={app}
         size={size}

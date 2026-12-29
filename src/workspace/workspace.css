@@ -166,7 +166,6 @@
 .menu-item:has(.pb-person.lost) .menu-meta { max-width: min(260px, 60vw); }
 
 /* the short dialogs (Open asks, a typed path) */
-.dialog.ws-ask { width: min(540px, 92vw); }
 .ws-hint { font-size: var(--size-2xs); color: var(--text-muted); }
 .ws-ask .dialog-actions { align-items: center; }
 .ws-path { font-size: var(--size-sm); }

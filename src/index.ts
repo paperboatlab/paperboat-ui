@@ -9,8 +9,10 @@ export { copyText, newId } from "./plainHttp.ts";
  *  page over plain http has not. */
 export { sha256Hex } from "./pbr/sha256.ts";
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./feedback/Console.tsx";
-export { Dialog } from "./dialogs/Dialog.tsx";
+export { Dialog, type DialogType } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
+export { FloatingWindow } from "./dialogs/floating.tsx";
+export type { FloatSizes } from "./dialogs/floatingModel.ts";
 export { ChoiceList, type Choice, type ChoiceFind } from "./controls/ChoiceList.tsx";
 export { type DropPlace, type GripPressed, placeAt, pressGrip } from "./controls/gripDrag.ts";
 export { ItemList, type ItemListProps, type ListItem } from "./controls/ItemList.tsx";

@@ -83,7 +83,7 @@ export function About({
   const open = (u: string) => window.open(u, "_blank", "noreferrer");
   const copy = () => void copyText(versionInfo(app, version, paperboat, info)).then(setCopied);
   return (
-    <Dialog title="About" wide className="about" onClose={onClose}>
+    <Dialog type="sheet" title="About" className="about" onClose={onClose}>
       <div className="about-top">
         {app !== "paperboat" && <AppMark app={app} size={112} loop label={appName(app)} />}
         <div className="about-name">

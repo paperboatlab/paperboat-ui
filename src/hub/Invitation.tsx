@@ -156,6 +156,7 @@ export function HubInvitationDialog({ people, onClose }: { people: HubPeopleStat
 
   return (
     <Dialog
+      type="form"
       title="Invitation"
       className="pb-invite-dialog"
       focus='[role="radio"][aria-checked="true"]'
@@ -163,6 +164,9 @@ export function HubInvitationDialog({ people, onClose }: { people: HubPeopleStat
       foot={taken ? `${taker || "Somebody"} has joined with it.` : failed ? "Couldn't make the invitation." : undefined}
       actions={
         <>
+          <Key shortcut="Esc" onClick={onClose}>
+            Done
+          </Key>
           {failed ? (
             <Key
               kind="primary"
@@ -183,9 +187,6 @@ export function HubInvitationDialog({ people, onClose }: { people: HubPeopleStat
               }}
             />
           )}
-          <Key shortcut="Esc" onClick={onClose}>
-            Done
-          </Key>
         </>
       }
     >

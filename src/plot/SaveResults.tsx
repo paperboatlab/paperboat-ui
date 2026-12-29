@@ -166,17 +166,18 @@ export function SaveResults({ client, app, appVersion, name, dir = "runs", onSav
 
   return (
     <Dialog
+      type="form"
       title="Save results"
       className="save-results"
       onClose={onClose}
       foot="One file a run; to compare, save each."
       actions={
         <>
-          <Key kind="primary" disabled={!ready} onClick={() => void save()}>
-            {over && over === to ? "Replace" : "Save"}
-          </Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
+          </Key>
+          <Key kind="primary" disabled={!ready} onClick={() => void save()}>
+            {over && over === to ? "Replace" : "Save"}
           </Key>
         </>
       }

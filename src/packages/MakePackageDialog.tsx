@@ -100,6 +100,7 @@ export function MakePackageDialog({
   const licences = [...new Set([licence, ...LICENCES])].map((l) => ({ value: l, label: l }));
   return (
     <Dialog
+      type="form"
       title={makeTitle(launcher ? 0 : files.filter((f) => f.takes && f.chosen).length)}
       className="make-package"
       onClose={onClose}

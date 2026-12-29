@@ -55,7 +55,7 @@ test(
     await page.key("k", CTRL);
     assert.deepEqual(await done(), [], "no chord");
     await page.key("Tab");
-    assert.equal(await focused(), "Reload", "Tab goes back into the dialog");
+    assert.equal(await focused(), "Close window", "Tab goes back into the dialog, at its first key");
     assert.deepEqual(await done(), []);
   },
 );

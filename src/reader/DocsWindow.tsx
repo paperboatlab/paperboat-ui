@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
@@ -20,39 +19,22 @@ import { focusBackTo, focusPlace } from "../dialogs/focusBack.ts";
 import { onSurfaces, surfacesNow, useGivesWay } from "../dialogs/giveWay.ts";
 import { dialogCount, dialogOpen, topModal } from "../dialogs/modal.ts";
 import {
-  besideRect,
   DOCS_BAR,
   DOCS_CLOSE,
-  DOCS_NARROW,
   drawDocs,
-  EDGES,
-  isRect,
-  moveRect,
   pageFromMessage,
-  placeWindow,
-  resizeRect,
   type DocsContents,
   type DocsWindowState,
   type DocsWindowStore,
-  type Edge,
-  type Rect,
-  type View,
 } from "../help/docsWindowModel.ts";
+import { FloatingEdges, useFloating, viewNow } from "../dialogs/floating.tsx";
+import { besideRect, FLOAT_NARROW, placeWindow, type Rect } from "../dialogs/floatingModel.ts";
 import { Spinner } from "../icons/Spinner.tsx";
-import { readStored, writeStored } from "../settings/storage.ts";
 import { pageZoom } from "../theme/scale.ts";
 import { composing } from "../controls/composing.ts";
 
 /** Where the window's place is kept (localStorage: one app's own, as each app has its own port). */
 const PLACE_KEY = "paperboat.docs-window";
-/** How far an arrow key moves or sizes it. */
-const STEP = 24;
-const ARROWS: Record<string, [number, number]> = {
-  ArrowLeft: [-STEP, 0],
-  ArrowRight: [STEP, 0],
-  ArrowUp: [0, -STEP],
-  ArrowDown: [0, STEP],
-};
 
 /** The docs window, once in the app's window. Nothing until it is first opened. While it is on the page, a toast's
  *  Learn more opens it too. `shortcuts`: shows the app's keyboard shortcuts, offered by a copy without docs. */
@@ -64,19 +46,6 @@ export function DocsWindow({ docs, shortcuts }: { docs: DocsWindowStore; shortcu
   return opened.current
     ? createPortal(<Floating docs={docs} state={state} shortcuts={shortcuts} />, document.body)
     : null;
-}
-
-/** The app's window as the docs window sees it, in the page's own pixels. */
-function viewNow(): View {
-  const zoom = pageZoom();
-  const css = getComputedStyle(document.documentElement);
-  const token = (name: string, usual: number) => parseFloat(css.getPropertyValue(name)) || usual;
-  return {
-    width: window.innerWidth / zoom,
-    height: window.innerHeight / zoom,
-    top: token("--bar-height", 56),
-    gutter: token("--gutter", 14),
-  };
 }
 
 /** The topmost dialog's card, in the page's own pixels. */
@@ -236,12 +205,10 @@ function Floating({
 
   // opened or sent somewhere: the keys go to it, and back to where they were when it closes
   // where a person left it, and where it stands beside a dialog
-  const [kept, setKept] = useState(() => readStored(PLACE_KEY, isRect));
-  const keptNow = useRef(kept);
-  keptNow.current = kept;
+  const float = useFloating(PLACE_KEY, undefined, state.open);
+  const { rect, narrow, dragging, keptNow, beside, setBeside } = float;
   const from = useRef<HTMLElement[]>([]);
   const [raisedAt, setRaisedAt] = useState(0);
-  const [beside, setBeside] = useState<Rect>();
   useEffect(() => {
     if (!state.open) return setBeside(undefined);
     // F1 on a dialog's part brings the window over that dialog, or beside it; a dialog opened after it covers it
@@ -249,7 +216,7 @@ function Floating({
     const dialog = dialogRect(),
       now = viewNow();
     setBeside(
-      dialog && now.width >= DOCS_NARROW ? besideRect(placeWindow(keptNow.current, now), dialog, now) : undefined,
+      dialog && now.width >= FLOAT_NARROW ? besideRect(placeWindow(keptNow.current, now), dialog, now) : undefined,
     );
     if (!box.current?.contains(document.activeElement)) from.current = focusPlace();
     (frame.current ?? box.current)?.focus({ preventScroll: true });
@@ -287,91 +254,21 @@ function Floating({
   }, [state.open, docs]);
   useGivesWay(box, state.open);
 
-  // where it stands
-  const [view, setView] = useState(viewNow);
-  useEffect(() => {
-    const resized = () => setView(viewNow());
-    resized();
-    window.addEventListener("resize", resized);
-    return () => window.removeEventListener("resize", resized);
-  }, [state.open]);
-  const own = placeWindow(kept, view);
   // beside the dialog it was opened over, until that closes
   if (beside && dialogCount() < raisedAt) setBeside(undefined);
-  const rect = beside ?? own;
-  const narrow = view.width < DOCS_NARROW;
-  /** It stands at `next`; `done`, a person left it there: kept, at the size they gave it (beside a dialog, a move keeps
-   *  the size it had). */
-  const put = (next: Rect, sized: boolean, done: boolean) => {
-    if (beside) setBeside(next);
-    else setKept(next);
-    if (!done) return;
-    const left = !beside || sized ? next : { ...own, x: next.x, y: next.y };
-    setKept(left);
-    writeStored(PLACE_KEY, left);
-  };
-
-  const drag = useRef<{ x: number; y: number; rect: Rect; edge?: Edge; now?: Rect } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const start = ({ x, y }: { x: number; y: number }, edge?: Edge) => {
-    if (narrow) return false;
-    drag.current = { x, y, rect, edge };
-    return true;
-  };
-  const to = ({ x, y }: { x: number; y: number }) => {
-    const d = drag.current;
-    if (!d) return;
-    const zoom = pageZoom(),
-      dx = (x - d.x) / zoom,
-      dy = (y - d.y) / zoom;
-    d.now = d.edge ? resizeRect(d.rect, d.edge, dx, dy, view) : moveRect(d.rect, dx, dy, view);
-    put(d.now, !!d.edge, false);
-  };
-  const release = () => {
-    if (drag.current?.now) put(drag.current.now, !!drag.current.edge, true);
-    drag.current = null;
-    setDragging(false);
-  };
-  const nudge = (key: string, edge?: Edge) => {
-    const by = ARROWS[key];
-    if (!by || narrow) return false;
-    put(edge ? resizeRect(rect, edge, ...by, view) : moveRect(rect, ...by, view), !!edge, true);
-    return true;
-  };
+  const { press, dragged, nudge, arrows } = float;
   arrowed.current = (key, target) => !!(target as Element | null)?.closest?.("[data-window-move]") && nudge(key);
 
-  // the head, the handle over the reader's bar and the edges, the window's own
-  const press = (e: ReactPointerEvent<HTMLElement>, edge?: Edge) => {
-    if (
-      e.button !== 0 ||
-      (!edge && (e.target as Element).closest("button")) ||
-      !start({ x: e.clientX, y: e.clientY }, edge)
-    )
-      return;
-    e.preventDefault(); // no text selected on the way
-    e.currentTarget.focus({ preventScroll: true });
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDragging(true);
-  };
-  const dragged = {
-    onPointerMove: (e: ReactPointerEvent) => to({ x: e.clientX, y: e.clientY }),
-    onPointerUp: release,
-    onPointerCancel: release,
-  };
   /** Pressed on the reader's bar: the keys go to its name there, whose arrows move the window too. */
   const grab = (e: ReactPointerEvent<HTMLElement>) => {
     press(e);
     frame.current?.contentWindow?.focus();
     inside(frame.current)?.querySelector<HTMLElement>("[data-window-move]")?.focus({ preventScroll: true });
   };
-  const arrows = (e: ReactKeyboardEvent, edge?: Edge) => {
-    if (e.target !== e.currentTarget || !nudge(e.key, edge)) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
 
   const guide = typeof file === "object" ? file.title?.trim() || file.contents.root.title || "" : "";
   const classes = [
+    "pb-float",
     "pb-docs-window",
     !state.open && "closed",
     raised && "raised",
@@ -394,7 +291,7 @@ function Floating({
       {!bars && (
         // biome-ignore lint/a11y/noStaticElementInteractions: the head moves the window, by pointer or arrow keys
         <div
-          className="pb-docs-head"
+          className="pb-float-head pb-docs-head"
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys move the window from here
           tabIndex={narrow ? undefined : 0}
           title={narrow ? undefined : "Drag or use the arrow keys to move"}
@@ -453,28 +350,7 @@ function Floating({
           {...dragged}
         />
       )}
-      {!narrow &&
-        EDGES.map((edge) =>
-          edge === "se" ? (
-            <button
-              key={edge}
-              type="button"
-              className="pb-docs-edge se"
-              aria-label="Resize the docs: arrow keys"
-              onPointerDown={(e) => press(e, edge)}
-              onKeyDown={(e) => arrows(e, edge)}
-              {...dragged}
-            />
-          ) : (
-            <span
-              key={edge}
-              aria-hidden="true"
-              className={`pb-docs-edge ${edge}`}
-              onPointerDown={(e) => press(e, edge)}
-              {...dragged}
-            />
-          ),
-        )}
+      <FloatingEdges float={float} label="Resize the docs: arrow keys" className="pb-docs-edge" />
     </section>
   );
 }

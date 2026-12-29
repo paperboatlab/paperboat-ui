@@ -160,6 +160,7 @@ function App() {
       </div>
       {save && (
         <Dialog
+          type="form"
           title="Save results"
           onClose={() => setSave(false)}
           actions={

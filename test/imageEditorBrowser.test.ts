@@ -659,6 +659,7 @@ test("the app is told once something is drawn or turned, and when nothing is any
   const told = () => page.ev<boolean[]>("window.changes");
   const key = (starts: string) =>
     page.ev(`[...document.querySelectorAll("button")].find((b) => b.textContent.startsWith("${starts}")).click()`);
+  await page.resize(1280, 860); // the strokes need the picture in sight, whatever size the test before left
   await open();
   assert.deepEqual(await told(), [], "opened");
   await press("Rotate right");

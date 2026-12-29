@@ -259,7 +259,7 @@ test("a stream that never stays open where an event stream answers is, in the en
   stop();
 });
 
-test("ServerGone: nothing until the server is another, then Reload and Close window", async () => {
+test("ServerGone: nothing until the server is another, then Close window and Reload", async () => {
   FakeSource.made = [];
   const host = document.getElementById("r")!,
     root = createRoot(host);
@@ -293,15 +293,15 @@ test("ServerGone: nothing until the server is another, then Reload and Close win
   const keys = [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
   assert.deepEqual(
     keys.map((k) => k.textContent),
-    ["Reload", "Close window"],
+    ["Close window", "Reload"],
   );
   answer = () => new Response("<html>"); // something answers at the page's address again
   await act(async () => {
-    keys[0].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    keys[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
     await settle();
   });
   await act(async () => {
-    keys[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    keys[0].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
   });
   assert.deepEqual(did, ["reload", "close"]);
   await act(async () => root.unmount());
@@ -455,7 +455,7 @@ test("ServerGone's Reload and F5 do nothing while nothing answers at the page's 
     FakeSource.made[0].send('{"type":"server","id":"one"}');
     FakeSource.made[0].send('{"type":"server","id":"two"}');
   });
-  const reload = host.querySelector<HTMLButtonElement>(".dialog-actions button")!;
+  const reload = host.querySelector<HTMLButtonElement>(".dialog-actions .primary")!;
   const press = () =>
     act(async () => {
       reload.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));

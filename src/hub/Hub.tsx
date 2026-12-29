@@ -395,9 +395,10 @@ function Pick({
 
   return (
     <Dialog
+      type="finder"
       title={save ? `Save ${what} as` : `Open ${what}`}
       tags={[ext]}
-      className="tall open-file"
+      className="open-file"
       onClose={onClose}
       actions={
         <>
@@ -409,11 +410,11 @@ function Pick({
               : "Enter opens · Esc closes"}
           </span>
           <span className="grow" />
-          <Key kind={save && taken ? "danger" : "primary"} disabled={!ok} onClick={done}>
-            {save ? (taken ? "Replace" : "Save") : "Open"}
-          </Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
+          </Key>
+          <Key kind={save && taken ? "danger" : "primary"} disabled={!ok} onClick={done}>
+            {save ? (taken ? "Replace" : "Save") : "Open"}
           </Key>
         </>
       }

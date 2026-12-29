@@ -17,7 +17,7 @@ export function PackageWindow({
   children: ReactNode;
 }) {
   return (
-    <Dialog title={title} tags={tags} wide className="tall" onClose={onClose}>
+    <Dialog type="finder" title={title} tags={tags} onClose={onClose}>
       {children}
     </Dialog>
   );

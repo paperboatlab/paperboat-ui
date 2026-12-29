@@ -75,7 +75,7 @@ function Page() {
         </button>
       </header>
       {managerOpen && (
-        <Dialog title="Hub Manager" onClose={() => setManagerOpen(false)}>
+        <Dialog type="finder" title="Hub Manager" onClose={() => setManagerOpen(false)}>
           <p>Manage hubs</p>
         </Dialog>
       )}

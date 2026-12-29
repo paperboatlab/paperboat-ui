@@ -160,6 +160,7 @@ function App() {
       <div className="demo-row">{code ? <Code /> : <Canvas />}</div>
       {settings && (
         <Dialog
+          type="sheet"
           title="Run settings"
           help={`${app}.dialog.run-settings`}
           focus="input"
@@ -173,7 +174,7 @@ function App() {
         </Dialog>
       )}
       {shortcuts && (
-        <Dialog title="Keyboard shortcuts" onClose={() => setShortcuts(false)}>
+        <Dialog type="sheet" title="Keyboard shortcuts" onClose={() => setShortcuts(false)}>
           <p>
             <kbd>F1</kbd> the docs
           </p>

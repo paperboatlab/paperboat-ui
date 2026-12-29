@@ -43,7 +43,7 @@ function Page() {
         Reset
       </button>
       {below && (
-        <Dialog title="Below" onClose={() => setBelow(false)}>
+        <Dialog type="sheet" title="Below" onClose={() => setBelow(false)}>
           {!(gone && done) && (
             <button type="button" id="open" onClick={() => setAbove(true)}>
               Open
@@ -53,7 +53,7 @@ function Page() {
             Later
           </button>
           {above && (
-            <Dialog title="Above" onClose={() => setAbove(false)}>
+            <Dialog type="sheet" title="Above" onClose={() => setAbove(false)}>
               <button type="button" id="work" onClick={() => setTimeout(() => (setDone(true), setAbove(false)), 0)}>
                 Work
               </button>

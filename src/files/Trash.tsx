@@ -183,6 +183,7 @@ export function TrashDialog({
 }) {
   return (
     <Dialog
+      type="sheet"
       title="Trash"
       className="trash-dialog"
       onClose={onClose}

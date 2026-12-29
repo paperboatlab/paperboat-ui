@@ -102,6 +102,7 @@ export function TransferDialog({
 
   return (
     <Dialog
+      type="finder"
       title={MODE_NAME[mode]}
       tags={[subject]}
       className="transfer"
@@ -118,6 +119,9 @@ export function TransferDialog({
               kind && (off ?? say?.(mode, kind.id))
             )}
           </span>
+          <Key onClick={onClose} shortcut="Esc">
+            {stops ? "Close" : "Cancel"}
+          </Key>
           {kind && (
             <Key
               kind="primary"
@@ -130,9 +134,6 @@ export function TransferDialog({
               {stops ? "Stop" : busy || actionLabel(mode, kind)}
             </Key>
           )}
-          <Key onClick={onClose} shortcut="Esc">
-            {stops ? "Close" : "Cancel"}
-          </Key>
         </>
       }
     >

@@ -5,10 +5,10 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import { Key } from "../src/controls/Key.tsx";
-import { Dialog } from "../src/dialogs/Dialog.tsx";
+import { Dialog, type DialogType } from "../src/dialogs/Dialog.tsx";
 import { applyScale } from "../src/theme/scale.ts";
 
-type Show = { rows: number; keys?: boolean; className?: string };
+type Show = { rows: number; keys?: boolean; type?: DialogType };
 type Page = { at: { show: (s: Show) => void; scale: typeof applyScale } };
 const page = window as unknown as Page;
 
@@ -24,10 +24,9 @@ function Demo() {
         <div style={{ height: 300 }} />
       </div>
       <Dialog
+        type={show.type ?? "sheet"}
         title="Run settings"
         tags={["scratchpad"]}
-        wide
-        className={show.className}
         onClose={() => {}}
         actions={
           show.keys !== false && (

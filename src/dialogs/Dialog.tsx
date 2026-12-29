@@ -1,10 +1,10 @@
 // A dialog, only for something that needs a word first (results and errors go to the console):
-// on a scrim, a title in the display face, the question in words, the actions with the safe choice
-// last. In a window too low for it the head and the actions stay, and what is between them scrolls. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays inside
-// the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `full` is
-// the same dialog over the window under its bar (as the screenshot's window sits; the window keys stay clear), for work
-// that needs the room (the image editor over a note):
-// its head on top, its body taking the rest. `foot` is a muted line at the keys' left.
+// on a scrim, a title in the display face, what it holds, and its keys at the foot, the quiet one at the left and the one
+// that goes on at the right. Its `type` says what it is for, and that alone sets its size (ui.css): no window sets a
+// width, a height or a scroll of its own. In a window too low for it the head and the keys stay, and what is between them
+// scrolls. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays
+// inside the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `foot` is a muted
+// line at the keys' left. A window that stands beside the app, moved and sized by the person, is a FloatingWindow.
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { scrollBody, useDialogBody } from "./dialogBody.ts";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
@@ -12,6 +12,23 @@ import { useGivesWay } from "./giveWay.ts";
 import { useModal } from "./modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
+
+/** What a window is for. A question decides something in a sentence or two; a form is filled in and ends with one key; a
+ *  sheet holds one thing to set or to read, in groups; a finder is looked through, a list and what is picked beside it;
+ *  a workbench is work on one thing with tools of its own, over the app's window under its bar (its body's one child
+ *  takes the room). */
+export type DialogType = "question" | "form" | "sheet" | "finder" | "workbench";
+
+/** A question's focus is on the key that goes on, so that Enter answers it (dismiss.tsx's: the primary, never a red
+ *  one). One whose answer loses something for good makes that key red, or puts the focus on its safe key itself. For
+ *  every question to open on its safe key instead, name it here: ".dialog-actions button:not(:disabled, .danger)". */
+const QUESTION_FIRST: string | undefined = undefined;
+
+/** Where the focus goes first: a form's first field, a question's as above. Else the key that goes on (dismiss.tsx). */
+const FIRST: Partial<Record<DialogType, string | undefined>> = {
+  question: QUESTION_FIRST,
+  form: ".dialog-body :is(input:not([type=hidden], [type=checkbox], [type=radio]), textarea):not(:disabled)",
+};
 
 /** What stands between a Dialog and its close: asks what it must, and calls `close` if it may. */
 type Guard = (close: () => void) => void;
@@ -66,11 +83,10 @@ export function DialogHead({
 }
 
 export function Dialog({
+  type,
   help,
   title,
   tags = [],
-  wide,
-  full,
   icon,
   aside,
   wait,
@@ -81,26 +97,25 @@ export function Dialog({
   foot,
   children,
 }: {
+  type: DialogType;
   title: string;
   /** Its help id (F1 opens its page in the docs); else the one a HelpScope around it gives. */
   help?: string;
   /** Short facts beside the title: a version, a backend. */
   tags?: (string | false | undefined | null)[];
-  wide?: boolean;
-  /** Over the window under its bar: its body, one child (an editor), takes the room under the head. */
-  full?: boolean;
   /** Before the title: what it is about (a file's glyph). */
   icon?: ReactNode;
   /** A note at the head's right, before ×: what Save will do. */
   aside?: ReactNode;
-  /** Sizes it for one use (help-window, a value editor). */
+  /** For the app's styles of what is in it; never its size. */
   className?: string;
   /** Must be answered: no ×, no outside press. Esc still takes the safe choice. */
   wait?: boolean;
-  /** The field that gets the focus first (a CSS selector inside the dialog: `input[name=file]`); else the first button. */
+  /** What gets the focus first (a CSS selector inside the dialog: `input[name=file]`); else what its type says (FIRST). */
   focus?: string;
   onClose: () => void;
-  /** The keys, the safe one last. */
+  /** The keys: the quiet or safe one first, at the left, the one that goes on last. A question has at least one, and no ×:
+   *  its keys are its answers. */
   actions?: ReactNode;
   /** A muted line beside the keys, at the left: what the keys will do ("paperboat package make · copies the files"). */
   foot?: ReactNode;
@@ -120,7 +135,7 @@ export function Dialog({
   }, []);
   const close = () => (guard.current ? guard.current(onClose) : onClose());
   useDismiss(box, close, { outside: !wait });
-  useFocusReturn(box, focus);
+  useFocusReturn(box, focus ?? FIRST[type]);
   useModal(scrim);
   useGivesWay(box);
   useDialogBody(body);
@@ -128,7 +143,7 @@ export function Dialog({
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
     <div
       ref={scrim}
-      className={`dialog-scrim${full ? " full" : ""}`}
+      className={`dialog-scrim${type === "workbench" ? " workbench" : ""}`}
       data-own-keys
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) e.preventDefault();
@@ -137,7 +152,7 @@ export function Dialog({
       <div
         ref={box}
         tabIndex={-1} // a press on its own text focuses it, not the page: Tab still starts inside
-        className={`dialog${wide ? " wide" : ""}${full ? " full" : ""}${className ? ` ${className}` : ""}`}
+        className={`dialog ${type}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -149,7 +164,7 @@ export function Dialog({
           title={title}
           tags={tags}
           aside={aside && <small className="dialog-aside">{aside}</small>}
-          onClose={wait ? undefined : close}
+          onClose={wait || type === "question" ? undefined : close}
         />
         <div ref={body} className="dialog-body">
           <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>

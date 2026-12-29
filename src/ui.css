@@ -539,15 +539,21 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .spinner em:nth-of-type(4) { clip-path: polygon(50% 100%, 0 100%, 0 50%); transform-origin: 25% 75%; animation-name: pb-bz4; }
 @keyframes pb-bz4 { 0%, 30% { transform: rotate(-45deg) scaleX(1) rotate(45deg); filter: brightness(1); } 42.5% { filter: brightness(0.68); } 55%, 62% { transform: rotate(-45deg) scaleX(-1) rotate(45deg); filter: brightness(0.8); } 100% { transform: rotate(-45deg) scaleX(-1) rotate(45deg); filter: brightness(1); } }
 
-/* ── dialogs: on a scrim, raised grey, the safe choice last ── */
+/* ── windows (Dialog): on a scrim, raised grey, the keys at the foot. A window's type says what it is for and sets its size,
+   which nothing else does: its width, and a height that grows with what is in it up to the window less 64 px (a finder
+   has one height, so that it doesn't jump as somebody searches). Under 720 px wide each fills the window less a margin ── */
 .dialog-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; background: var(--scrim); }
 .dialog {
+  box-sizing: border-box; width: calc(100vw / var(--page-zoom, 1) - 32px); max-height: calc(100vh / var(--page-zoom, 1) - 64px);
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-2); padding: 20px 22px; width: min(420px, calc(92vw / var(--page-zoom, 1)));
-  max-height: calc(86vh / var(--page-zoom, 1)); overflow: auto; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: var(--shadow-2); padding: 20px 22px; overflow: auto; display: flex; flex-direction: column; gap: 12px;
 }  /* at a browser tab's 125 % the page is zoomed, its vw and vh with it */
 .dialog:focus { outline: none; }
-.dialog.wide { width: min(720px, calc(92vw / var(--page-zoom, 1))); }
+.dialog.question { max-width: 420px; }
+.dialog.form { max-width: 560px; }
+.dialog.sheet { max-width: 760px; }
+.dialog.finder { max-width: 1000px; height: 700px; }
+@media (max-width: 720px) { .dialog:is(.question, .form, .sheet, .finder) { max-width: none; } }
 /* between the head and the keys: what scrolls in a window too low for it. Dialog marks it then (dialogBody.ts), and only
    then does it clip: it reaches the window's sides, so its bar lies there, clear of the round corners, and it has 5px
    above and below for a focus ring. A line parts it from the head or the keys where something is out of sight */
@@ -556,6 +562,36 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-body[data-overflows] { overflow: auto; margin: -6px -22px; padding: 5px 22px; border-block: 1px solid transparent; }
 .dialog-body[data-above] { border-top-color: var(--line); }
 .dialog-body[data-below]:not(:last-child) { border-bottom-color: var(--line); }
+/* a floating window (floating.tsx: FloatingWindow, the docs window): over the app while the person works beside it, moved
+   by its head and sized by its edges; what it holds scrolls between the head and the keys */
+.pb-float {
+  position: fixed; z-index: var(--z-docs); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-2);
+}
+.pb-float:focus { outline: none; }
+.pb-float-head {
+  flex: none; padding: 8px 12px 8px var(--panel-pad); border-bottom: 1px solid var(--line);
+  cursor: move; touch-action: none; user-select: none;
+}
+.pb-float-head .dialog-head h2 { font-size: var(--size-md); }
+.pb-float.narrow .pb-float-head { cursor: default; touch-action: auto; }
+.pb-float-body { flex: 1; min-height: 0; overflow: auto; }
+.pb-float > .dialog-actions { flex: none; margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
+.pb-float-edge { position: absolute; margin: 0; padding: 0; border: 0; background: none; touch-action: none; }
+.pb-float-edge.n, .pb-float-edge.s { left: 12px; right: 12px; height: 4px; cursor: ns-resize; }
+.pb-float-edge.e, .pb-float-edge.w { top: 12px; bottom: 12px; width: 4px; cursor: ew-resize; }
+.pb-float-edge.n, .pb-float-edge.ne, .pb-float-edge.nw { top: 0; }
+.pb-float-edge.s, .pb-float-edge.se, .pb-float-edge.sw { bottom: 0; }
+.pb-float-edge.w, .pb-float-edge.nw, .pb-float-edge.sw { left: 0; }
+.pb-float-edge.e, .pb-float-edge.ne, .pb-float-edge.se { right: 0; }
+.pb-float-edge.ne, .pb-float-edge.nw, .pb-float-edge.se, .pb-float-edge.sw { width: 12px; height: 12px; }
+.pb-float-edge.ne, .pb-float-edge.sw { cursor: nesw-resize; }
+.pb-float-edge.nw, .pb-float-edge.se { cursor: nwse-resize; }
+/* the corner that can be seen and reached by Tab: two short lines in it */
+.pb-float-edge.se::after {
+  content: ""; position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px;
+  border-right: 1.5px solid var(--line-strong); border-bottom: 1.5px solid var(--line-strong);
+}
 /* About (About.tsx): the folding mark beside the lockup and versions, then credits and attributions */
 .dialog.about { gap: 14px; }
 .about-top { display: flex; gap: 20px; align-items: center; }
@@ -587,20 +623,23 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.other-place > .dialog-body > p:focus { outline: none; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
 .dialog-aside { color: var(--text-muted); font-size: var(--size-2xs); margin-right: 6px; }
-/* full: the window under its bar (the image editor over a note), as the screenshot's window sits: the bar and the window
-   keys that float over it stay clear. Its head on top and its body (one child) taking the rest */
-.dialog-scrim.full { padding: var(--bar-height) var(--gutter) var(--gutter); place-items: stretch; }
-.dialog.full { width: 100%; height: 100%; max-height: none; padding: 0; gap: 0; overflow: hidden; background: var(--surface-panel); }
-.dialog.full > .dialog-head { padding: 10px 14px; border-bottom: 1px solid var(--line); }
-.dialog.full > .dialog-head h2 { font-size: var(--size-md); }
-.dialog.full > :not(.dialog-head, .dialog-actions) { flex: 1; min-height: 0; }
-.dialog.full > .dialog-body > * { flex: 1; min-height: 0; }
-.dialog.full > .dialog-body { margin: 0; padding: 0; border: 0; }  /* its head and keys have their own lines */
-.dialog.full > .dialog-actions { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); }
+/* a finder and a workbench are framed: lines under the head and over the keys, and what is between from edge to edge, its
+   panes scrolling on their own */
+.dialog:is(.finder, .workbench) { padding: 0; gap: 0; overflow: hidden; }
+.dialog:is(.finder, .workbench) > .dialog-head { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.dialog:is(.finder, .workbench) > .dialog-actions { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); }
+.dialog:is(.finder, .workbench) > .dialog-body { margin: 0; padding: 0; border: 0; }
+/* a workbench: the app's window under its bar (the screenshot's, the image editor over a note), the bar and the window keys
+   that float over it clear. Its body's one child takes the room */
+.dialog-scrim.workbench { padding: var(--bar-height) var(--gutter) var(--gutter); place-items: stretch; }
+.dialog.workbench { width: 100%; height: 100%; max-height: none; background: var(--surface-panel); }
+.dialog.workbench > .dialog-head { padding: 10px 14px; }
+.dialog.workbench > .dialog-head h2 { font-size: var(--size-md); }
+.dialog.workbench > .dialog-actions { padding: 10px 14px; }
+.dialog.workbench > .dialog-body > * { flex: 1; min-height: 0; }
 /* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
 .well.ask { min-height: 32px; }
 /* Save results (plot/SaveResults.tsx): a name at each field's left, what the file holds as tags */
-.dialog.save-results { width: min(480px, 92vw); }
 .save-results .dialog-foot { font-size: var(--size-2xs); }
 .save-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; font-size: var(--size-xs); }
 .save-fields > span:nth-child(odd) { color: var(--text-muted); }
@@ -1389,12 +1428,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .var-row-body { display: grid; gap: 8px; padding: 2px 8px 10px; }
 
 /* Settings (Settings.tsx): a rail of pages left, the page right; rows of name and hint left, the control right */
-.dialog.settings {
-  width: min(880px, calc(100vw / var(--page-zoom, 1) - 32px));
-  height: min(620px, calc(100vh / var(--page-zoom, 1) - 64px)); padding-bottom: 0;
-}
-.dialog.settings > .dialog-body { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }  /* its pages reach the foot */
-.settings-body { flex: 1; min-height: 0; display: flex; gap: 18px; }
+.settings-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 14px 16px 0; }  /* its pages reach the foot */
 .settings-nav {
   flex: none; width: 176px; display: flex; flex-direction: column; gap: 2px; padding: 6px; margin-bottom: 18px;
   border-radius: var(--radius-lg); background: var(--surface-sunken);
@@ -1411,8 +1445,8 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }   /* sits up, as the rail's current page */
 .settings-nav button:focus-visible { outline: 2px solid var(--focus); }
 .settings-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 18px; }
-/* narrow (a phone's width): the pages on top */
-@media (max-width: 560px) {
+/* narrow, a Finder shows its list and then what is picked: the pages on top */
+@media (max-width: 720px) {
   .settings-body { flex-direction: column; gap: 10px; }
   .settings-nav { width: auto; flex-direction: row; flex-wrap: wrap; margin-bottom: 0; }
 }
@@ -1440,8 +1474,8 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .set-row.key-row small { display: block; font-size: var(--size-2xs); color: var(--text-muted); }
 
 /* ── export and import (Transfer.tsx): the kinds on the rail's ground, the chosen one raised; its options as Settings rows ── */
-.dialog.transfer { width: min(980px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(700px, calc(100vh / var(--page-zoom, 1) - 64px)); }
-.transfer-body { flex: 1; min-height: 0; display: flex; gap: 18px; }
+.transfer-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 14px 16px; }
+.dialog.transfer > .dialog-body > .pb-command { margin: 0 16px 12px; }
 .transfer-side { flex: none; width: 252px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .transfer-side > .seg { align-self: flex-start; }
 .transfer-kinds {
@@ -1471,6 +1505,10 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .transfer-kinds small { grid-column: 2; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); }
 .transfer-icon { display: inline-flex; margin-top: 1px; }
 .transfer-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 6px; }
+@media (max-width: 720px) {
+  .transfer-body { flex-direction: column; gap: 10px; }
+  .transfer-side { width: auto; flex: 0 1 45%; }
+}
 .transfer-preview {
   margin: 10px 0 12px; padding: 10px 12px; max-height: 220px; overflow: auto; background: var(--surface-sunken);
   border: 1px solid var(--line); border-radius: var(--radius-md); font: var(--size-2xs)/1.65 var(--font-mono);

@@ -30,8 +30,7 @@
 .hub-cmd { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .hub-cmd::before { content: "$ "; }
 
-/* the file picker (it is a tall window too: .tall.open-file wins over .dialog.tall wherever the bundle puts it) */
-.dialog.tall.open-file { width: min(960px, calc(100vw / var(--page-zoom, 1) - 32px)); height: min(540px, calc(100vh / var(--page-zoom, 1) - 64px)); }
+/* the file picker */
 .open-file .dialog-actions { align-items: center; }
 .open-file-hint { font-size: var(--size-2xs); color: var(--text-muted); }
 .open-hub { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -55,6 +54,10 @@
 .open-prev .muted { color: var(--text-muted); font-size: var(--size-2xs); margin: auto 0; text-align: center; }
 .files-empty.bad { color: var(--danger-text); }
 .open-prev .save-name { width: 100%; box-sizing: border-box; font-family: var(--font-mono); }
+@media (max-width: 720px) {
+  .open-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) fit-content(45%); }
+  .open-prev { border-left: 0; border-top: 1px solid var(--line); }
+}
 .open-prev small.bad { color: var(--danger-text); }
 
 /* ── Hub Overview (paperboat-ui#514): File types & Recent modifications ── */
@@ -217,7 +220,7 @@
 .pb-hub-head .detail-tags { flex-wrap: wrap; max-width: 100%; contain: inline-size; }
 .pb-hub-head .detail-tags > .tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 /* in a window of its own (HubWindow) the head lines up with the cards under it; it fits a narrow page by its own rule */
-.pb-hub-window { box-sizing: border-box; }
+.dialog.finder.pb-hub-window > .dialog-body { gap: 12px; padding: 14px 16px; overflow: auto; }
 .pb-hub-window .pb-hub-head { padding-inline: 0; }
 /* the hub's name, then its status pill centred on the name's line: a long name is cut with an ellipsis before the pill is
    pushed out (the 2px of padding keep the cut line from clipping descenders) */
@@ -266,10 +269,9 @@
 .pb-people-gone p + p { margin-top: var(--space-1); color: var(--text-muted); }
 .key.pb-copy-link { min-width: 112px; justify-content: center; }  /* Copied takes the room Copy link had */
 
-.dialog.pb-invite-dialog { width: min(720px, calc(100% - 32px)); }
 .pb-invite { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
 .pb-invite-form {
-  flex: 1 1 340px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  flex: 1 1 300px; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
   gap: 14px 18px;
 }
 .pb-invite-form > span:not(.pb-invite-label) { min-width: 0; }

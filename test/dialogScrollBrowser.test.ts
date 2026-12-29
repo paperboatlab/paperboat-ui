@@ -20,7 +20,7 @@ const open = async (width = 800, height = 500, zoom = 1) => {
   assert.ok(await page.until('!!document.querySelector(".dialog")'));
   await page.settle();
 };
-const show = async (s: { rows: number; keys?: boolean; className?: string }) => {
+const show = async (s: { rows: number; keys?: boolean; type?: string }) => {
   await page.ev(`window.at.show(${JSON.stringify(s)})`);
   await sleep(80);
 };
@@ -189,7 +189,7 @@ test("the keys, the wheel, a drag of the thumb and Tab all reach what is out of 
   );
 });
 
-test("without keys only the head is parted from it; a tall window's middle reaches its edges", options, async () => {
+test("without keys only the head is parted from it; a finder's middle reaches its edges", options, async () => {
   await open();
   await show({ rows: 30, keys: false });
   await page.ev(`${BODY}.scrollTop = 100`);
@@ -197,7 +197,7 @@ test("without keys only the head is parted from it; a tall window's middle reach
   assert.equal(await page.ev(`getComputedStyle(${BODY}).borderBottomColor`), "rgba(0, 0, 0, 0)");
   assert.equal((await at()).window, 0);
 
-  await show({ rows: 30, className: "tall" });
+  await show({ rows: 30, type: "finder" });
   await sleep(100);
   const m = await at();
   assert.ok(m.scrolls && m.window === 0 && m.headOnTop && m.keysOnTop, JSON.stringify(m));

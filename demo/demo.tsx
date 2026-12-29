@@ -940,13 +940,14 @@ function Demo() {
       </main>
       {dialog && (
         <Dialog
+          type="question"
           title="Remove Example?"
           tags={["julia"]}
           onClose={() => setDialog(false)}
           actions={
             <>
-              <Key kind="confirm-danger">Remove</Key>
               <Key onClick={() => setDialog(false)}>Keep</Key>
+              <Key kind="confirm-danger">Remove</Key>
             </>
           }
         >
@@ -1026,7 +1027,7 @@ function Demo() {
       )}
       {editing && (
         <Dialog
-          full
+          type="workbench"
           title="icon.png"
           icon={<Icon name="file-media" />}
           aside="Save writes over the file; the original goes to the trash."
@@ -1087,6 +1088,7 @@ function DemoChoices({ look, onClose }: { look: string; onClose: () => void }) {
     const on = all.find((r) => r.key === chosen) ?? all[0];
     return (
       <Dialog
+        type="finder"
         title="New note from a template"
         onClose={onClose}
         foot="3 templates from 2 packages"
@@ -1114,6 +1116,7 @@ function DemoChoices({ look, onClose }: { look: string; onClose: () => void }) {
   }
   return (
     <Dialog
+      type="question"
       title="Pump study has its own packages"
       wait
       onClose={onClose}
