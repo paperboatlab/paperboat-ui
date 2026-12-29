@@ -8,6 +8,7 @@ import { describe, type Command } from "../commands/commands.ts";
 import { helpOrder, matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { composing } from "../controls/composing.ts";
 
 // What documentation is made of: text, headings, lists, tables, pictures, links and code. Of any other element at
 // most its words stay.
@@ -187,6 +188,7 @@ export function HelpWindow({
     setTimeout(() => item.open?.(), 0);
   };
   const onKey = (e: KeyboardEvent) => {
+    if (composing(e)) return;
     if (e.key === "Enter" && items[at]?.open) {
       e.preventDefault();
       go(items[at]);

@@ -221,6 +221,7 @@ export { DraftKeys } from "./controls/DraftKeys.tsx";
 export { LiveStatus } from "./controls/LiveStatus.tsx";
 export { NumberField, parseNumber } from "./controls/NumberField.tsx";
 export { TextField } from "./controls/TextField.tsx";
+export { composing } from "./controls/composing.ts";
 export { Banner } from "./feedback/Banner.tsx";
 export { NoConnection } from "./feedback/NoConnection.tsx";
 export { ExampleBanner } from "./offers/ExampleBanner.tsx";

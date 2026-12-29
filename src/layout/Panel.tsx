@@ -36,6 +36,7 @@ import { keySize, resolveSize, type SplitLimits } from "./splitModel.ts";
 import { PanelShown } from "./panelShown.ts";
 import { pageZoom } from "../theme/scale.ts";
 import type { IconName } from "../icons/iconSet.ts";
+import { composing } from "../controls/composing.ts";
 
 /** What a panel holds: its name and, for the head and the slim bar, what goes with it. */
 type Holds = {
@@ -208,7 +209,7 @@ export function Panel({
     // Esc in the card, or in the main view (opened by a key there, the focus stayed), unless something took it first
     // (a menu, the editor's completions); a canvas's keys leave it to the overlay (canvasHotkeys.ts)
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || composing(e) || e.defaultPrevented) return;
       const t = e.target as Element | null;
       if (!(!t || t === document.body || box.current?.contains(t) || inMain(t))) return;
       e.preventDefault();

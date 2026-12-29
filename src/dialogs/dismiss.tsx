@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { dismissOnEscape, dismissOnPress, layerAt, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
 import { firstKey, focusBackTo, focusPlace } from "./focusBack.ts";
+import { composing } from "../controls/composing.ts";
 
 const layers: DismissLayer[] = [];
 let listening = false;
@@ -11,7 +12,7 @@ const onPointerDown = (event: PointerEvent) => {
 };
 
 const onKeyDown = (event: KeyboardEvent) => {
-  if (event.key !== "Escape" || event.isComposing) return;
+  if (event.key !== "Escape" || composing(event)) return;
   const i = dismissOnEscape(layers, event.target);
   if (i === undefined) return;
   event.preventDefault();

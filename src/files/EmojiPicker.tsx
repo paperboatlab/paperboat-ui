@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { EMOJI, EMOJI_GROUPS, findEmoji, type Emoji } from "./emoji.ts";
+import { composing } from "../controls/composing.ts";
 
 const RECENT = "pb-emoji-recent";
 const RECENT_MAX = 16;
@@ -109,6 +110,7 @@ export function EmojiPicker({
       data-own-keys
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
+        if (composing(e)) return;
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();

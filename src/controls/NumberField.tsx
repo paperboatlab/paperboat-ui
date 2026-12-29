@@ -1,4 +1,5 @@
 import { useState, type InputHTMLAttributes } from "react";
+import { composing } from "./composing.ts";
 
 /** The number in `text`, if it is a whole, finite number that `valid` accepts. */
 export function parseNumber(text: string, valid: (v: number) => boolean = () => true): number | undefined {
@@ -47,7 +48,7 @@ export function NumberField({
         rest.onBlur?.(e);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+        if (!composing(e) && (e.key === "Enter" || e.key === "Escape")) e.currentTarget.blur();
         rest.onKeyDown?.(e);
       }}
     />

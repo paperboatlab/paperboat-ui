@@ -6,6 +6,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { commandKey } from "../commands/keys.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
+import { composing } from "../controls/composing.ts";
 
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -80,7 +81,7 @@ const onKey = (e: KeyboardEvent) => {
   const scrim = open[open.length - 1];
   if (!scrim) return;
   if (isReload(e)) return e.preventDefault();
-  if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey || composing(e)) return;
   const at = (scrim.getRootNode() as Document | ShadowRoot).activeElement; // a lightbox may be in a shadow root
   // a menu or list floating over the dialog (a portal) takes its own Tab
   if (at && !scrim.contains(at) && at.closest("[data-own-keys]")) return;

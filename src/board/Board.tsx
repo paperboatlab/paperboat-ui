@@ -57,6 +57,7 @@ import {
 } from "./layout.ts";
 import { tokenMs, useGlide } from "./motion.ts";
 import { formatText } from "./text.ts";
+import { composing } from "../controls/composing.ts";
 
 export const GAP = 12; // px between cells
 export const ROW = 116; // px, one cell's height
@@ -231,6 +232,7 @@ function EditText({
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
+        if (composing(e)) return;
         if (e.key === "Enter") onDone(e.currentTarget.value);
         if (e.key === "Escape") onDone(null);
       }}
@@ -868,6 +870,7 @@ function ArrangeBar({
               onBlur={rename}
               onKeyDown={(e) => {
                 e.stopPropagation();
+                if (composing(e)) return;
                 if (e.key === "Enter") rename();
                 if (e.key === "Escape") setName(tab);
               }}

@@ -27,6 +27,7 @@ import {
   versionOf,
   versionWords,
 } from "./readerModel.ts";
+import { composing } from "../controls/composing.ts";
 
 /** The window around the frame is told: it draws no head over a reader that has its own bar, and × closes it. */
 const tell = (type: string) => window.parent.postMessage({ type }, "*");
@@ -72,7 +73,7 @@ export function WindowReader({
   useEffect(() => {
     if (!over) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || dialogOpen()) return;
+      if (e.key !== "Escape" || composing(e) || e.defaultPrevented || dialogOpen()) return;
       e.preventDefault();
       e.stopPropagation();
       setOver(null);

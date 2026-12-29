@@ -17,6 +17,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Menu } from "../menus/Menu.tsx";
 import { useFloat } from "../dialogs/Popover.tsx";
 import { typeAhead } from "./typeAhead.ts";
+import { composing } from "./composing.ts";
 
 export type SelectOption<T> = {
   value: T;
@@ -106,6 +107,7 @@ export function Select<T extends string | number>({
   };
   const menuKeys = (e: KeyboardEvent) => {
     e.stopPropagation(); // a portal's keys still bubble up React's tree: not to a canvas node (its arrows move it)
+    if (composing(e)) return;
     if (e.key === "Tab") {
       close();
       return;
@@ -245,6 +247,7 @@ function CustomField({
             aria-invalid={typed === undefined}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
+              if (composing(e)) return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 if (typed !== undefined) onSet(typed);

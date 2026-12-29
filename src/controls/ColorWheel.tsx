@@ -30,6 +30,7 @@ import {
   wheelAt,
   type Hsv,
 } from "./colorModel.ts";
+import { composing } from "./composing.ts";
 
 /** A ready colour: a `#rrggbb` and its name (the button's name for a screen reader and its tip). */
 export type ReadyColor = { color: string; name: string };
@@ -222,7 +223,7 @@ export function ColorWheel({
             aria-describedby={bad ? `${id}-bad` : undefined}
             onChange={(e) => typed(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
+              if (e.key !== "Enter" || composing(e)) return;
               e.preventDefault();
               settle();
             }}
@@ -298,7 +299,7 @@ export function ColorKey({
   };
   // Tab past either end of the panel closes it and goes on from the key, as it would from any other popover
   const tab = (e: ReactKeyboardEvent) => {
-    if (e.key !== "Tab" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== "Tab" || composing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     const all = tabbables(e.currentTarget as HTMLElement),
       at = document.activeElement;
     if (e.shiftKey ? at === all[0] : at === all[all.length - 1]) {

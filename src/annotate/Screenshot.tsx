@@ -53,6 +53,7 @@ import {
   type ShotFormat,
   type ShotOptions,
 } from "./screenshotModel.ts";
+import { composing } from "../controls/composing.ts";
 
 /** A file Save writes: its path in the open folder ("screenshots/run-a-cell-light.webp") and its bytes. */
 export type ShotFile = { path: string; data: Blob };
@@ -382,7 +383,7 @@ function SaveDialog({
       <div
         className="shot-form"
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !composing(e)) {
             e.preventDefault();
             go();
           }

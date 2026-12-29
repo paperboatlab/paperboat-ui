@@ -14,6 +14,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { useModal } from "../dialogs/modal.ts";
 import { captionOf, fitSize, zoomable, type LightboxItem } from "./lightboxModel.ts";
+import { composing } from "../controls/composing.ts";
 
 /** The expand key's markup, for a renderer that draws a video: inside an element that has `data-pb-media`. */
 export const expandKey = (label = "Expand") =>
@@ -209,7 +210,7 @@ export function Lightbox({
   useModal(box); // Tab stays in it, and the app's keys wait, as behind a dialog
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.isComposing) {
+      if (e.key === "Escape" && !composing(e)) {
         e.preventDefault();
         e.stopPropagation();
         latest.current();

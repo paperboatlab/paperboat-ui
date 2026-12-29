@@ -8,6 +8,7 @@ import { Dialog } from "../dialogs/Dialog.tsx";
 import type { FileHead } from "../pbr/answers.ts";
 import { pbrClient, type PbrClient, PbrServiceError } from "../pbr/client.ts";
 import { openResults } from "../results/resultsRemote.ts";
+import { composing } from "../controls/composing.ts";
 
 export type SaveResultsProps = {
   /** The service; by default the app server's relay. */
@@ -154,7 +155,7 @@ export function SaveResults({ client, app, appVersion, name, dir = "runs", onSav
           spellCheck={false}
           onChange={(e) => set(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
+            if (e.key !== "Enter" || composing(e)) return;
             e.preventDefault();
             void save();
           }}

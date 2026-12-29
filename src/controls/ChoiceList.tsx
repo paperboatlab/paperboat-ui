@@ -10,6 +10,7 @@
 import { Fragment, useId, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
+import { composing } from "./composing.ts";
 
 /** A row: its `key`, what it is (`head`), its muted line (`sub`). `group` puts it under a head; `note` goes under it. */
 export type Choice = {
@@ -132,7 +133,7 @@ export function ChoiceList({
         onKeyDown={
           find.onEnter
             ? (e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !composing(e)) {
                   e.preventDefault();
                   find.onEnter!();
                 }

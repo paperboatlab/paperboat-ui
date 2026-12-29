@@ -11,6 +11,7 @@ import type { MenuEntry } from "../menus/Menu.tsx";
 import { ago } from "../feedback/toastModel.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
 import type { TrashItem } from "./trashModel.ts";
+import { composing } from "../controls/composing.ts";
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const folderOf = (p: string) => (p.includes("/") ? `${p.slice(0, p.lastIndexOf("/"))}/` : "the root");
@@ -74,7 +75,7 @@ export function Trash({
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) held.current = null;
       }}
       onKeyDown={(e) => {
-        if (onBack && e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+        if (onBack && e.key === "Escape" && !e.defaultPrevented && !composing(e)) {
           e.preventDefault();
           onBack();
         }
