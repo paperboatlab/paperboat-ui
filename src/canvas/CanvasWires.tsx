@@ -318,6 +318,10 @@ export function useCanvasWires<E extends Edge>({
   // ---- Following wires: hovering a wire, a port or a part lights its wires and fades the rest ----
   const [lit, setLit] = useState<ReadonlySet<string> | null>(null);
   const follow = (e: SyntheticEvent) => {
+    // A dragged part runs behind the pointer, which is then on a wire or on the canvas for a moment: following it would
+    // light and fade every wire again each time. So while a button is held the lit ones stay, but for a wire being
+    // pulled, which lights what it is over.
+    if ((e.nativeEvent as MouseEvent).buttons && !anchor) return;
     const ids = wiresUnder(followed ?? edges, e.target as Element);
     setLit((prev) => {
       if (!ids?.length) return prev === null ? prev : null;
@@ -385,7 +389,13 @@ export function useCanvasWires<E extends Edge>({
     /** For CanvasWires: where a block says its name went. */
     sayName,
     /** For the element around <ReactFlow>: the wires that light up, and the count of routing passes, for a test. */
-    canvas: { onMouseOver: follow, onMouseLeave: () => setLit(null), "data-wire-passes": routing.passes },
+    // (a release asks once more, as the pointer may be on something else by then; React Flow's drags swallow mouseup)
+    canvas: {
+      onMouseOver: follow,
+      onPointerUp: follow,
+      onMouseLeave: () => setLit(null),
+      "data-wire-passes": routing.passes,
+    },
     /** For <ReactFlow>. */
     flow: {
       connectionLineComponent: ConnectionLine,
