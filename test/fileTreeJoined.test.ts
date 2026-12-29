@@ -343,9 +343,11 @@ test("files from outside go to the folder under them, a name's own on a name", a
   assert.deepEqual((await outside(t.row("top.md"))).to, ["new.csv → /"]);
   assert.deepEqual((await outside(t.host.querySelector(".files-tree")!)).to, ["new.csv → /"]);
   await act(async () => t.root.unmount());
-  // a host that takes none: the tree leaves them alone
+  // a host that takes none: the tree marks nothing, and the window refuses them, so the page stays (drop.ts keepPage)
   const none = await mount();
-  assert.equal(await none.over(none.name("a"), transfer([{ name: "new.csv" }])), false);
+  const refused = Object.assign(transfer([{ name: "new.csv" }]), { dropEffect: "copy" });
+  await none.over(none.name("a"), refused);
+  assert.equal(refused.dropEffect, "none");
   assert.deepEqual(none.marked(), []);
   await act(async () => none.root.unmount());
 });
