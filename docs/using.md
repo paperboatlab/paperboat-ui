@@ -283,6 +283,13 @@ live.replace("main", { t, "motor.w": w }); // the table written anew (a host tha
 live.finish(); // the run ended; live.resume() runs it again
 ```
 
+A run that is over and held only as columns (a pinned card's copy of its curves) is the same source, made at once. A
+plot draws it as it draws a file, with no live controls; it has no `.pbr` to export a part of.
+
+```ts
+const copy = LiveResults.over({ t, columns: [{ id: "motor.w", name: "Speed", unit: "rad/s", values: w }] });
+```
+
 - **Where it is written while it runs.** `PbrWriter` and `ResultsWriter` write the folder form into a `PbrStore`
   (`write`, `append`, `open`); `memoryStore()` keeps it in memory. A server that writes a long run gives a store on disk
   rooted at `.<name>.writing/` beside the target, calls `flush` now and then, and after `finish` pipes `zip()` into

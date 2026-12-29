@@ -260,10 +260,11 @@ export function useResultsExport(
   const nothing = !r || !shownOf(src.drawn()).length;
   const blank = !r || !src.drawn().length; // a picture, and `src.csv`, take every file's
   const noCsv = src.csv ? blank : nothing;
-  const live = !!r && isLive(r);
+  // a source in memory has no file to take a part of
+  const inMemory = !r || !isLive(r) ? undefined : r.live ? "while it runs" : "needs a results file";
   // Without the service's export there is no `.pbr` of a part, and a file's thinned samples aren't every sample.
   const thinned = !exporter && src.drawn().some((d) => d.trace.thinned);
-  const why = live ? "while it runs" : exporter ? undefined : held ? "needs Paperboat 0.15" : "needs Paperboat";
+  const why = inMemory ?? (exporter ? undefined : held ? "needs Paperboat 0.15" : "needs Paperboat");
   const samplesWhy = thinned ? "needs Paperboat 0.15" : undefined;
   const csvThinned = thinned && !src.csv; // which reads every sample itself
   const csvWhy = src.csv ? undefined : samplesWhy;

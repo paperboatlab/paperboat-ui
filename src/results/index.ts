@@ -12,7 +12,7 @@ export {
   sourceState,
   viewNamed,
 } from "./resultsFacts.ts";
-export { isLive, type LiveColumn, LiveResults } from "./resultsLive.ts";
+export { isLive, type LiveColumn, LiveResults, type PlainRun } from "./resultsLive.ts";
 export {
   describeResults,
   type ResultsCell,
