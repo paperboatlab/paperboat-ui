@@ -39,8 +39,7 @@ export function ExampleOffer({ name, pkg, label, version, index, adds, adapter, 
       question={
         <>
           <b>{name}</b> is an example in the package <b>{version ? `${called} ${version}` : called}</b>, which you don't
-          have.
-          Install it, then open the example?
+          have. Install it, then open the example?
         </>
       }
       called={called}
