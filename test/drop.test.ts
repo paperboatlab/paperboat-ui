@@ -255,3 +255,24 @@ test("another folder or hub opened meanwhile: said, but no step of its history",
   assert.deepEqual(k.words(), ["a.stl added to meshes"]);
   assert.equal(k.history.size, 0);
 });
+
+test("another folder or hub opened meanwhile: what is left isn't written into it", async () => {
+  const asked: string[] = [];
+  const k = kit(async (path, _file, job) => {
+    asked.push(path);
+    if (asked.length < 2) return;
+    k.history.clear();
+    assert.ok(job.signal.aborted, "the one in hand is stopped at once");
+    throw new Error("stopped");
+  });
+  await runDrop(k.drops, data("a.stl", "b.stl", "c.stl"), into);
+  assert.deepEqual(asked, ["meshes/a.stl", "meshes/b.stl"]);
+  assert.deepEqual(k.words(), ["a.stl added to meshes | stopped: the rest was not added"]);
+  assert.equal(k.history.size, 0);
+
+  const q = kit(async () => assert.fail("nothing is asked for"));
+  const early = runDrop(q.drops, data("a.stl"), into);
+  q.history.clear();
+  assert.deepEqual(await early, []);
+  assert.deepEqual(q.words(), []);
+});

@@ -228,7 +228,8 @@ export const KIT_MESSAGES = [
     title: "{what} added to {where}",
     detail: "stopped: the rest was not added",
     params: { what: "a file or folder, or how many", where: "the folder they are in" },
-    meaning: "You stopped the copy. What had been added before stays; drop the others again to add them.",
+    meaning:
+      "The copy was stopped, by Stop or by opening another folder or hub. What had been added before stays; drop the others again to add them.",
     fix: `Undo on the toast or ${describe("Ctrl Z")} in Files moves what was added to the trash.`,
   },
   {
@@ -238,7 +239,8 @@ export const KIT_MESSAGES = [
     title: "Stopped adding {what}",
     detail: "nothing was added",
     params: { what: "a file or folder, or how many" },
-    meaning: "You stopped the copy before the first file was whole. Nothing is left of it.",
+    meaning:
+      "The copy was stopped, by Stop or by opening another folder or hub, before the first file was whole. Nothing is left of it.",
     fix: "Drop the files again when you want them.",
   },
   {

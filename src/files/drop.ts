@@ -169,6 +169,11 @@ export async function writeDrop(
   const { signal, progress } = job;
   let gone = 0,
     through = 0;
+  // stopped is that something was left out: one stopped as its last file got there is simply added
+  const left = () => {
+    if (signal.aborted) out.stopped = true;
+    return signal.aborted;
+  };
 
   /** One thing under the first free name of its own that the disk takes. */
   const put = async (into: string, item: Dropped, taken: Set<string>) => {
@@ -192,7 +197,7 @@ export async function writeDrop(
 
   const each = async (list: readonly Dropped[], into: string, taken: Set<string>, from: string, top: boolean) => {
     for (const item of list) {
-      if (signal.aborted) return;
+      if (left()) return;
       const named = from + item.name;
       try {
         if (item.lost) throw new Error(item.lost);
@@ -210,7 +215,7 @@ export async function writeDrop(
         if (top) out.added.push({ path: made.path ?? path, expect: made.expect, folder: !item.file });
         if (!item.file) await each(item.kids, path, new Set(), `${named}/`, false);
       } catch (e) {
-        if (signal.aborted) return;
+        if (left()) return;
         out.failed.push({ name: named, why: e instanceof Error ? e.message : String(e) });
       }
       if (item.file) {
@@ -221,7 +226,6 @@ export async function writeDrop(
   };
 
   await each(items, dir, new Set(job.taken), "", true);
-  out.stopped = signal.aborted;
   return out;
 }
 
@@ -249,9 +253,11 @@ export async function runDrop(
   data: DataTransfer,
   into: { path: string; name: string; taken: Iterable<string> },
 ): Promise<string[]> {
-  const items = await droppedItems(data);
-  if (!items.length) return [];
   const { history } = drops;
+  const era = history.era;
+  const items = await droppedItems(data);
+  // another folder or hub was opened while the drop was read: it was meant for the one that was there
+  if (!items.length || history.era !== era) return [];
   const show = history.options.show;
   const where = into.name;
   const what = whatOf(items.map((d) => ({ name: d.name, folder: !d.file })));
@@ -262,7 +268,10 @@ export async function runDrop(
     closed = false,
     told = 0,
     at = { bytes: 0, files: 0 };
-  const era = history.era;
+  // the same while it is written: what is left isn't written, the app would put it in what is open now
+  const unsubscribe = history.subscribe(() => {
+    if (history.era !== era) stop.abort();
+  });
   const tell = () => {
     if (!shown || closed || stop.signal.aborted) return;
     told = Date.now();
@@ -311,6 +320,7 @@ export async function runDrop(
     });
   } finally {
     clearTimeout(later);
+    unsubscribe();
   }
 
   const paths = done.added.map((a) => a.path);
@@ -320,7 +330,7 @@ export async function runDrop(
   const added = { what: whatOf(done.added.map((a) => ({ name: nameOf(a.path), folder: a.folder }))), where };
   if (paths.length && history.era !== era) {
     // another folder or hub is open by now: said, but no step of its history
-    show?.({ ...kitToast("kit.msg.added", added), id: place });
+    show?.({ ...kitToast(done.stopped ? "kit.msg.added-stopped" : "kit.msg.added", added), id: place });
     place = undefined;
   } else if (paths.length) {
     const step = history.record({
