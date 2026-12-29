@@ -63,3 +63,4 @@ export {
 } from "./history.ts";
 export { Trash, TrashDialog, keptWords, trashMenuItem } from "./Trash.tsx";
 export { tookFile, type TrashItem } from "./trashModel.ts";
+export { keepPage, numbered, sendFile, sendInParts, type DropWrite, type TreeDrops } from "./drop.ts";
