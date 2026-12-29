@@ -110,8 +110,8 @@ export function timeSpan(traces: readonly Trace[]): [number, number] | null {
 const originOf = (r: RemoteResults, table: string): Origin => ({
   group: table,
   span: () => r.span(table),
-  thin: async (traces, q) => {
-    const columns = await r.thin(table, { columns: traces.map((t) => t.column), ...q });
+  thin: async (traces, q, signal) => {
+    const columns = await r.thin(table, { columns: traces.map((t) => t.column), ...q }, signal);
     return traces.map((t) => columns[t.column]!);
   },
 });
@@ -124,8 +124,9 @@ export class TraceSource {
   readonly results: ResultsInput;
   readonly file: number;
   readonly #thinOver: number;
-  readonly #thinned = new Thinned(async (x, traces) => {
-    const values = await (this.results as RemoteResults).at(x, { columns: traces.map((t) => t.column) });
+  readonly #thinned = new Thinned(async (x, traces, signal) => {
+    const columns = traces.map((t) => t.column);
+    const values = await (this.results as RemoteResults).at(x, { columns }, signal);
     return traces.map((t) => values[t.column]);
   });
   readonly #tables = new Map<string, Promise<Record<string, ResultsColumn>>>();
