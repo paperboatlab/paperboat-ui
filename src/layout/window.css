@@ -1,0 +1,11 @@
+/* The window of an app of files and panels (Julix, Articula): the bar on top, then the panels in a row, and as a frame
+   (ui.css's .frame) the bar and the side panels as one surface. An app with this window loads it after ui.css and adds
+   what is its own in its own styles; ui.css leaves it out, as the other apps' windows are laid out another way. */
+.win {
+  height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--bar-height) minmax(0, 1fr);
+  gap: var(--gutter); padding: var(--gutter);
+}
+.ws { min-height: 0; display: flex; gap: var(--gutter); }
+.mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gutter); }
+.win.frame { gap: 0; padding: 0 0 var(--gutter); }
+.frame .ws { gap: 0; }

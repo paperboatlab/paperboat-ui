@@ -20,6 +20,7 @@
     },
     "./tokens.css": "./src/tokens.css",
     "./ui.css": "./src/ui.css",
+    "./window.css": "./src/layout/window.css",
     "./fonts/*": "./src/fonts/*",
     "./marks/*": "./src/marks/*",
     "./canvas": {
