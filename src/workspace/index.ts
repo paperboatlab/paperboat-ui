@@ -25,6 +25,7 @@ export {
   recentMenu,
   shell,
   tilde,
+  under,
   untilde,
   when,
   RECENT_MAX,

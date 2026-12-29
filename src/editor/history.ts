@@ -3,6 +3,8 @@
 // belong to) and takes it again on its next mount. One store per window, handed to every editor of its tab strip.
 // It knows no editor: the kit's Editor keeps CodeMirror's JSON, Malachite's note editor its ProseMirror state.
 
+import { under } from "../workspace/workspaceModel.ts";
+
 export type DocLimits = {
   /** Files kept, open or closed; past it the one used longest ago goes first. */
   files: number;
@@ -26,7 +28,6 @@ const fileOf = (key: string) => {
   const i = key.indexOf("#");
   return i < 0 ? key : key.slice(0, i);
 };
-const under = (p: string, dir: string) => p === dir || p.startsWith(`${dir}/`);
 
 /** Kept editor states by path, in memory only, within `limits`. */
 export class DocStates {

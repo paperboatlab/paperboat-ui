@@ -81,6 +81,9 @@ export const baseName = (path: string) =>
     .split(/[\\/]/)
     .pop() || path;
 
+/** Whether `path` is `folder` or lies in it, both written with "/". */
+export const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
+
 /** A path as the user knows it: the home folder as ~. */
 export const tilde = (path: string, home?: string) =>
   home && (path === home || path.startsWith(`${home}/`)) ? `~${path.slice(home.length)}` : path;
