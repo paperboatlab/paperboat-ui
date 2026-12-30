@@ -5,7 +5,7 @@ import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 // The kit's Board on a page of a fixed shape (Board's `page`; demo/boardPage.tsx): 12 by 8 cells on 1280 by 720, four
 // cards of 6 by 4 that fill it.
 // - it is zoomed as a whole to fit its box, at any size, and never scrolls;
-// - the corner and a drag land in the cell under the pointer at 60 % and at 150 %;
+// - the corner and a drag land in the cell under the pointer at 60 % and at 150 %, and the corner is its own size there;
 // - nothing goes below the last row, and a change that would leave a card without room is not taken;
 // - `bare`: no bar, size keys or cells until a card is dragged or resized, the corner only under the pointer.
 
@@ -103,6 +103,8 @@ test("the corner and a dragged card take the cell under the pointer, at 60 % and
   for (const at of [0.6, 1.5]) {
     await open(at);
     await arranging();
+    const { w } = await rect(`.board-cell[data-card="plot"] .board-cell-grip`);
+    assert.ok(Math.abs(w - 10) < 0.5, `the corner is its own size at ${at}, not ${w}`);
     await dragCorner("plot", await cell(3, 2));
     assert.deepEqual((await of("plot")).span, [4, 3], `the corner at ${at}`);
     await dragCard("plot", await cell(8, 4));

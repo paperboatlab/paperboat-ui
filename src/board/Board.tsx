@@ -538,7 +538,10 @@ export function Board<C extends BoardCard>({
   const onPage = (cells: ReactNode) =>
     page ? (
       <div ref={setFit} className="board-fit">
-        <div className="board-page" style={{ width: page.width, height: page.height, zoom: scale }}>
+        <div
+          className="board-page"
+          style={{ width: page.width, height: page.height, zoom: scale, "--page-zoom": scale || 1 } as CSSProperties}
+        >
           {cells}
         </div>
       </div>
