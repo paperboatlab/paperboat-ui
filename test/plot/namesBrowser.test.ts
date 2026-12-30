@@ -92,6 +92,20 @@ test("the drawing keeps half of the card at 75, 100 and 125 %", options, async (
   );
 });
 
+test("a name is cut only where it stands alone: 1, 3 and 6 names at 75, 100 and 125 %", options, async () => {
+  await away();
+  for (const zoom of [0.75, 1, 1.25]) {
+    await c.ev(`(document.documentElement.style.zoom = "${zoom}",
+      document.documentElement.style.setProperty("--page-zoom", "${zoom}"), true)`);
+    for (const kind of ["figure", "scope", "app"])
+      for (const n of [1, 3, 6])
+        assert.deepEqual(await c.ev(`window.cuts("${kind}", ${n})`), [], `${kind}, ${n} names at ${zoom * 100} %`);
+  }
+  await c.ev(
+    `(document.documentElement.style.zoom = "", document.documentElement.style.removeProperty("--page-zoom"), true)`,
+  );
+});
+
 test("under the pointer every name, round the card's keys, scrolled to where they don't fit", options, async () => {
   for (const card of CARDS) {
     await board();

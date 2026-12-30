@@ -1,6 +1,7 @@
 // The page namesBrowser.test.ts drives: a figure and a live Scope, six names each, on a Board's S and M cards (board), a
-// Scope in a box of a width (narrow), one sample more in every channel (sample), and a line as an app writes its own:
-// keys in its names, and names set aside (chips). Lines measured are counted.
+// Scope in a box of a width (narrow), one sample more in every channel (sample), a line as an app writes its own: keys in
+// its names, and names set aside (chips); and where one line of the three kinds cuts a name (cuts). Lines measured are
+// counted.
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
@@ -17,9 +18,12 @@ declare global {
     narrow: (width: number) => void;
     sample: (value: number) => void;
     chips: () => void;
+    cuts: (kind: Kind, n: number) => Promise<string[]>;
     measured: number;
   }
 }
+
+type Kind = "figure" | "scope" | "app";
 
 const NAMES = ["pendulum.theta", "arm.alpha", "motor.current", "motor.voltage", "load.torque", "ref.theta"];
 const x = Array.from({ length: 101 }, (_, i) => i / 50);
@@ -121,4 +125,102 @@ window.sample = (value) => {
   }
   version++;
   draw();
+};
+
+// Names as long as a person's, in a face whose letters are not whole pixels wide. An app's line is set larger: its names
+// are of lengths whose widths round down to whole pixels there, as the curves' do on a figure and a Scope.
+const CURVES = ["arm angle", "pendulum angle", "arm speed", "pendulum speed", "motor voltage", "energy"];
+const CHIPS = ["torque", "voltage", "motor speed", "motor torque", "encoder", "energy"];
+let mounts = 0;
+
+/** One line with `n` names in a box `width` wide, drawn anew so that it is measured as it mounts. */
+const one = (kind: Kind, n: number, width: number) => {
+  const names = (kind === "app" ? CHIPS : CURVES).slice(0, n);
+  const curves = series.slice(0, n).map((s, i) => ({ ...s, label: names[i]! }));
+  const key = ++mounts;
+  box.style.cssText = `width:${width}px;height:130px;display:flex;flex-direction:column`;
+  drawn = () => (
+    <div key={key} style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      {kind === "figure" ? (
+        <Plot2D tile series={curves} axes={{ title: { text: "Swing-up" }, ylim: [-1.2, 1.2] }} />
+      ) : kind === "scope" ? (
+        <Scope name="one" channels={channels.slice(0, n)} version={version} live settings={{}} small />
+      ) : (
+        <NamesLine names={names}>
+          {names.map((name) => (
+            <span key={name} className="pb-name">
+              <span className="pb-name-text">{name}</span>
+              <button type="button" className="pb-names-key" aria-label={`Take ${name} out`}>
+                ×
+              </button>
+            </span>
+          ))}
+        </NamesLine>
+      )}
+    </div>
+  );
+  draw();
+};
+
+// laid out, in CSS pixels with their fraction
+const wide = (el: Element) => Number.parseFloat(getComputedStyle(el).width);
+
+/** The closed line as it stands: its room, how many names stand, whether one of them is cut, and what `k` would need. */
+const stand = () => {
+  const el = document.querySelector<HTMLElement>(".pb-names")!;
+  const names = [...el.querySelectorAll<HTMLElement>(":scope > .pb-name")];
+  const standing = names.filter((p) => !p.hasAttribute("data-waits"));
+  const has = standing.map(wide),
+    room = wide(el),
+    gap = Number.parseFloat(getComputedStyle(el).columnGap);
+  el.setAttribute("data-measure", "");
+  const whole = names.map(wide),
+    more = wide(el.querySelector(".pb-names-more")!);
+  el.removeAttribute("data-measure");
+  const need = (k: number) => {
+    const parts = k < names.length ? [...whole.slice(0, k), more] : whole;
+    return parts.reduce((sum, w) => sum + w + gap, -gap);
+  };
+  return { room, standing: standing.length, cut: has.some((w, i) => whole[i]! - w > 0.01), need };
+};
+
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+
+/** Where a closed line of `n` names cuts one that it should not: for every count of names that can stand, at the widths
+ *  round the one where its room is just enough for them, drawn anew there and narrowed to there. A name may be cut only
+ *  where it stands alone and has no room. */
+window.cuts = async (kind, n) => {
+  const faults: string[] = [];
+  const check = (how: string) => {
+    const s = stand();
+    if (s.cut && !(s.standing === 1 && s.need(1) > s.room))
+      faults.push(`${how}: ${s.standing} cut, ${s.room} px for ${s.need(s.standing).toFixed(3)}`);
+  };
+  one(kind, n, 1500);
+  await document.fonts.ready;
+  one(kind, n, 1500);
+  if (stand().standing !== n) faults.push(`${stand().standing} of ${n} stand on a wide card`);
+  check("wide");
+  const needs = Array.from({ length: n }, (_, i) => stand().need(i + 1));
+  for (const need of needs) {
+    // the box in which the line has just that room
+    let under = 100,
+      over = 1500;
+    for (let i = 0; i < 16; i++) {
+      const width = (under + over) / 2;
+      one(kind, n, width);
+      if (stand().room >= need) over = width;
+      else under = width;
+    }
+    for (const by of [-1, -0.6, -0.3, -0.1, 0, 0.1, 0.3, 0.6, 1]) {
+      one(kind, n, over + by);
+      check(`anew at ${(over + by).toFixed(2)} px`);
+    }
+    one(kind, n, over + 0.6);
+    box.style.width = `${over - 0.3}px`;
+    await frame();
+    await frame();
+    check(`narrowed to ${(over - 0.3).toFixed(2)} px`);
+  }
+  return faults;
 };

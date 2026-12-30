@@ -15,6 +15,16 @@ export type NamesLineProps = HTMLAttributes<HTMLDivElement> & {
 /** The line as it stands open: it then has every part, and the closed line can't be measured. */
 const OPEN = ":hover, :focus-visible, :focus-within:not(:focus)";
 
+const px = (v: string) => Number.parseFloat(v) || 0;
+
+/** How wide `el` is laid out, in CSS pixels with their fraction. offsetWidth and clientWidth round to whole ones, and a
+ *  line a fraction short cuts every name on it; a rect is scaled by the page's zoom. */
+function laidWidth(el: HTMLElement) {
+  const css = getComputedStyle(el);
+  const sides = [css.paddingLeft, css.paddingRight, css.borderLeftWidth, css.borderRightWidth];
+  return px(css.width) + (css.boxSizing === "border-box" ? 0 : sides.reduce((sum, side) => sum + px(side), 0));
+}
+
 /** Says which parts of `line` wait: its `.pb-name`s that have no room, and its `.pb-names-after` where not all fit after
  *  the names. Keys (`.pb-names-key`) wait always (names.css). */
 function fit(line: HTMLElement, names: readonly string[]) {
@@ -29,18 +39,17 @@ function fit(line: HTMLElement, names: readonly string[]) {
   // every part whole and in a row, for its own width
   line.setAttribute("data-measure", "");
   more!.textContent = `and ${every.length} more`;
-  const widths = named.map((p) => p.offsetWidth),
-    rest = after.map((p) => p.offsetWidth),
-    moreWidth = more!.offsetWidth;
+  const widths = named.map(laidWidth),
+    rest = after.map(laidWidth),
+    moreWidth = laidWidth(more!);
   // of the first name, for where it stands alone and too long: its text, and what it can do without, the last first
   const text = named[0]?.querySelector<HTMLElement>(".pb-name-text");
   const extras = [...(named[0]?.querySelectorAll<HTMLElement>(".pb-name-extra") ?? [])].reverse();
-  const extraWidths = extras.map((p) => p.offsetWidth);
+  const extraWidths = extras.map(laidWidth);
   const css = getComputedStyle(line);
-  const px = (v: string) => Number.parseFloat(v) || 0;
   // the first name's part with its text cut as far as it goes
   let least = widths[0]!;
-  if (text) least -= Math.max(0, text.offsetWidth - px(getComputedStyle(text).minWidth));
+  if (text) least -= Math.max(0, laidWidth(text) - px(getComputedStyle(text).minWidth));
   const within = named[0] ? px(getComputedStyle(named[0]).columnGap) : 0;
   const gap = px(css.columnGap),
     pad = px(css.paddingLeft) + px(css.paddingRight);
@@ -50,7 +59,8 @@ function fit(line: HTMLElement, names: readonly string[]) {
   const all = `${Math.ceil(wide([...widths, ...rest]) + pad) + 1}px`;
   const slot = line.parentElement!;
   if (slot.style.getPropertyValue("--pb-names-all") !== all) slot.style.setProperty("--pb-names-all", all);
-  const room = line.clientWidth - pad + 0.5;
+  // under a layout unit (1/64 px) to spare: only for what adding the fractions up loses
+  const room = laidWidth(line) - pad + 0.01;
   let shown = named.length;
   if (wide(every.length > shown ? [...widths, moreWidth] : widths) > room) {
     // one name stands whatever its length, cut where it has to be
@@ -98,11 +108,12 @@ export function NamesLine({ names, look, className, children, ...rest }: NamesLi
     const el = line.current!;
     const measure = () => fit(el, said.current);
     if (typeof ResizeObserver === "undefined") return;
-    // an observer reports once as it starts: only another width is news
-    let width = el.clientWidth;
+    // an observer reports once as it starts: only another width is news, by any fraction of a pixel
+    let width = laidWidth(el);
     const sizes = new ResizeObserver(() => {
-      if (el.clientWidth === width) return;
-      width = el.clientWidth;
+      const now = laidWidth(el);
+      if (now === width) return;
+      width = now;
       measure();
     });
     sizes.observe(el);
