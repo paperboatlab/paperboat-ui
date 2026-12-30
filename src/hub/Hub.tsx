@@ -310,7 +310,7 @@ export function SaveFile(
   return <Pick {...props} mode="save" />;
 }
 
-/** The picked file's side, wider than a window's other sides: its name, facts and what the app says of it. */
+/** The picked file's side in Open, the name's in Save as: wider than a window's other sides. */
 const PREVIEW = 240;
 
 function Pick({
@@ -529,7 +529,7 @@ function Pick({
       </DialogWork>
       {/* Open: the picked file's side comes once there is one, so that the files have the whole width before */}
       {(save || sel) && (
-        <DialogSide name={save ? "Name" : "Preview"} width={save ? undefined : PREVIEW}>
+        <DialogSide name={save ? "Name" : "Preview"} width={PREVIEW}>
           {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter in the name does what the window's key says */}
           <div className="open-prev" onKeyDown={onEnter}>
             {save ? (

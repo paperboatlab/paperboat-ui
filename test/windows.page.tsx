@@ -209,7 +209,13 @@ const WINDOWS: Record<string, () => ReactNode> = {
     <HelpWindow
       app="Simplicial"
       provider={{
-        items: () => many(40, (i) => ({ id: `p${i}`, title: `Saturation block ${i}`, summary: WORDS, kind: "block" })),
+        items: () =>
+          many(40, (i) => ({
+            id: `p${i}`,
+            title: i === 1 ? "Saturation with anti-windup held" : `Saturation block ${i}`,
+            summary: WORDS,
+            kind: "block",
+          })),
         page: (id) => ({ id, title: "Saturation", html: `<p>${WORDS}</p>`.repeat(40) }),
       }}
       onClose={nothing}
@@ -246,7 +252,7 @@ const WINDOWS: Record<string, () => ReactNode> = {
       types={["psf"]}
       hub={hub}
       list={files}
-      name="pendulum"
+      name="swing-up-gains"
       onSave={async () => {}}
       onClose={nothing}
     />

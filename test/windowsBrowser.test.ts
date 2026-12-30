@@ -151,21 +151,41 @@ test("Open has room for a folder to unfold into, though the hub's are closed", o
   assert.equal(await page.ev(`document.querySelector(".dialog").offsetHeight`), 520);
 });
 
+test("Save as has its name in a side as wide as Open's preview, its file name on one line", options, async () => {
+  await open(1280, 800);
+  await show("save");
+  assert.deepEqual(
+    await page.ev(`[
+      document.querySelector(".pb-win-side").offsetWidth,
+      [...document.querySelectorAll(".pb-win-side small")].map((s) => [s.textContent, s.offsetHeight < 24]),
+    ]`),
+    [240, [["saves as swing-up-gains.psf", true]]],
+  );
+});
+
 test(
-  "Help's titles stand on one line, the kind with the whole explanation; its list and Export's are wider",
+  "a Help topic is two lines, its kind at the right of its name; a long name pushes the kind down",
   options,
   async () => {
     await open(1280, 800);
     await show("help");
     assert.ok(await page.until('document.querySelectorAll(".help-list li").length > 2'));
     assert.deepEqual(
-      await page.ev(`[
+      await page.ev(`((rows) => [
       document.querySelector(".pb-win-list").offsetWidth,
-      Math.max(...[...document.querySelectorAll(".help-list b")].map((b) => b.offsetHeight)) < 24,
-      document.querySelector(".help-list small .help-kind")?.textContent,
-      [...document.querySelectorAll(".help-list small")].every((s) => s.scrollWidth <= s.clientWidth),
-    ]`),
-      [250, true, "block", true],
+      rows.map((li) => {
+        const [name, kind, about] = [...li.children].map((c) => c.getBoundingClientRect());
+        const under = kind.y >= name.bottom - 1;
+        return [name.height < 24, under, about.y >= kind.bottom - 1, Math.round(li.getBoundingClientRect().right - kind.right)];
+      }),
+    ])([...document.querySelectorAll(".help-list li")].slice(0, 2))`),
+      [
+        280,
+        [
+          [true, false, true, 8],
+          [true, true, true, 8],
+        ],
+      ],
     );
     await show("transfer");
     assert.equal(await page.ev(`document.querySelector(".pb-win-list").offsetWidth`), 250);
