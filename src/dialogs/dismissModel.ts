@@ -12,6 +12,8 @@ export type DismissLayer = {
   counts?: (target: EventTarget | null) => boolean;
   /** A window that stays over a surface opened before or after it (`under`), and takes Escape first. */
   over?: boolean;
+  /** A dialog that stays on top (Dialog's `onTop`): one opened after it, and what lies in that, is beneath it. */
+  onTop?: boolean;
   close: (reason: "outside" | "escape") => void;
 };
 
@@ -43,10 +45,11 @@ export const FLOATS_FROM_FIELD = "data-floats-from-field";
 export const passesSurfacesBy = (target: EventTarget | null) =>
   [`[${FLOATS_FROM_FIELD}]`, ".toasts", "[data-beside]"].some((s) => (target as Element | null)?.closest?.(s));
 
-/** Where a new layer goes: on top, but an `under` one below an `over` window. */
-export function layerAt(open: readonly DismissLayer[], under: boolean): number {
-  const over = under ? open.findIndex((l) => l.over) : -1;
-  return over < 0 ? open.length : over;
+/** Where a new layer goes: on top, but an `under` one below an `over` window, and one in a dialog (`inDialog`, its box)
+ *  below a dialog that stays on top and doesn't hold it. */
+export function layerAt(open: readonly DismissLayer[], under: boolean, inDialog: EventTarget | null = null): number {
+  const above = open.findIndex((l) => (under && l.over) || (!!inDialog && l.onTop && !l.contains(inDialog)));
+  return above < 0 ? open.length : above;
 }
 
 /**
