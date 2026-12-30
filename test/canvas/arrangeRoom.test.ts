@@ -189,6 +189,14 @@ test("what is small in a drawing keeps its form: a label's box its size, an arro
   assert.ok(drawn[1][0] - drawn[0][0] > 166, "the shaft reaches as far as what it runs across");
 });
 
+test("a drawn point that is no number stops nothing", () => {
+  const points: Point[] = [
+    [Number.NaN, 0],
+    [10, 10],
+  ];
+  assert.ok(arrangeRoom({ ...crowded(), marks: [{ id: "broken", points }] }));
+});
+
 test("parts all on one point are spread out", () => {
   const blocks = ["a", "b", "c", "d", "e"].map((id) => part(id, [200, 120], 20));
   const { after } = arranged({ blocks, wires: [] });
@@ -200,4 +208,159 @@ test("a diagram of hundreds of parts has room made for them all", () => {
   const wires = blocks.flatMap((b, i) => (i % 18 ? [wire(blocks, `p${i - 1}.n`, `${b.id}.p`)] : []));
   const { after } = arranged({ blocks, wires });
   for (const w of after.wires) assert.equal(w.points![0][1], w.points!.at(-1)![1], `${w.id} level`);
+});
+
+/**
+ * The B6 bridge of the Modelica Standard Library's rectifier, what is drawn between its wires included: an arrow on the
+ * wire of phase 1 (iAC), one between two phases (uAC), a long one across the DC side (uDC), each with its label.
+ */
+function rectifier(): RoomDrawing {
+  const on = (id: string, x: number, y: number) => part(id, [x - 32, y - 28]);
+  const blocks = [
+    ...[-40, 0, 40].flatMap((y, i) => [on(`V${i + 1}`, -160, y), on(`L${i + 1}`, -100, y)]),
+    ...[-40, 0, 40].flatMap((x, i) => [on(`D${i + 1}`, x, -80), on(`D${i + 4}`, x, 80)]),
+    on("C1", 80, -80),
+    on("C2", 80, 80),
+    on("ground", 100, 140),
+    on("load", 120, 0),
+    on("constant", 180, 0),
+  ];
+  const w = (from: string, to: string, ...corners: Point[]) => wire(blocks, from, to, ...corners);
+  const wires = [
+    w("V1.p", "V2.p"),
+    w("V2.p", "V3.p"),
+    w("V1.n", "L1.p"),
+    w("V2.n", "L2.p"),
+    w("V3.n", "L3.p"),
+    w("D1.b", "D4.t"),
+    w("D2.b", "D5.t"),
+    w("D3.b", "D6.t"),
+    w("D1.t", "D2.t"),
+    w("D2.t", "D3.t"),
+    w("D4.b", "D5.b"),
+    w("D5.b", "D6.b"),
+    w("C2.b", "D6.b"),
+    w("D3.t", "C1.t"),
+    w("C1.b", "C2.t"),
+    w("C2.t", "ground.t", [80, 0], [100, 0]),
+    w("C1.t", "load.t", [120, -100]),
+    w("load.b", "C2.b", [120, 100]),
+    w("constant.p", "load.n"),
+    w("L1.n", "D1.b", [-40, -40]),
+    w("L2.n", "D2.b", [0, 0]),
+    w("L3.n", "D3.b", [40, 40]),
+  ];
+  const marks = [
+    {
+      id: "iAC arrow",
+      points: [
+        [-60, -44],
+        [-52, -40],
+        [-60, -36],
+        [-60, -44],
+      ] as Point[],
+    },
+    {
+      id: "uAC arrow",
+      points: [
+        [-32, -36],
+        [-32, -4],
+        [-36, -12],
+        [-28, -12],
+        [-32, -4],
+      ] as Point[],
+    },
+    {
+      id: "uDC arrow",
+      points: [
+        [64, -60],
+        [64, 60],
+        [60, 52],
+        [68, 52],
+        [64, 60],
+      ] as Point[],
+    },
+    {
+      id: "iAC",
+      text: true,
+      points: [
+        [-76, -32],
+        [-44, -16],
+      ] as Point[],
+    },
+    {
+      id: "uAC",
+      text: true,
+      points: [
+        [-28, -16],
+        [4, 0],
+      ] as Point[],
+    },
+    {
+      id: "uDC",
+      text: true,
+      points: [
+        [44, 32],
+        [76, 48],
+      ] as Point[],
+    },
+    {
+      id: "title",
+      text: true,
+      points: [
+        [-160, -180],
+        [160, -140],
+      ] as Point[],
+    },
+  ];
+  return { blocks, wires, marks };
+}
+
+test("the rectifier's current arrow stays on its wire, and each label by its arrow", () => {
+  const before = rectifier();
+  const { room, after } = arranged(before);
+  const was = (id: string) => before.marks!.find((m) => m.id === id)!.points;
+  const is = (id: string) => room.marks.get(id)!;
+  const beside = (label: readonly Point[], arrow: readonly Point[]) => [
+    label[0][0] - arrow[0][0],
+    label[0][1] - arrow[0][1],
+  ];
+  assert.equal(is("iAC arrow")[1][1], portAt(after.blocks, "L1.n")[1], "the tip is at the height of the wire");
+  for (const label of ["iAC", "uAC"])
+    assert.deepEqual(beside(is(label), is(`${label} arrow`)), beside(was(label), was(`${label} arrow`)), label);
+  // beside the long arrow, which is stretched: the label stays as far along it, and as far off it
+  const along = (label: readonly Point[], arrow: readonly Point[]) =>
+    ((label[0][1] + label[1][1]) / 2 - arrow[0][1]) / (arrow[1][1] - arrow[0][1]);
+  assert.ok(Math.abs(along(is("uDC"), is("uDC arrow")) - along(was("uDC"), was("uDC arrow"))) < 0.02);
+  assert.equal(beside(is("uDC"), is("uDC arrow"))[0], beside(was("uDC"), was("uDC arrow"))[0]);
+  for (const id of ["iAC", "uAC", "uDC"])
+    assert.deepEqual(beside([is(id)[1]], [is(id)[0]]), beside([was(id)[1]], [was(id)[0]]), `${id} keeps its size`);
+});
+
+test("a title stands by no shape, and a text inside a frame by none outside it", () => {
+  // a shape left of the line between two columns, where the stretching jumps
+  const shape: Point[] = [
+    [70, 90],
+    [78, 104],
+  ];
+  const where = (points: Point[], others: Point[][], text: boolean) =>
+    arranged({
+      ...crowded(),
+      marks: [{ id: "text", text, points }, ...[shape, ...others].map((p, i) => ({ id: `${i}`, points: p }))],
+    }).room.marks.get("text")!;
+  const word: Point[] = [
+    [88, 90],
+    [120, 106],
+  ];
+  const title: Point[] = [
+    [-30, 108],
+    [190, 124],
+  ];
+  const frame: Point[] = [
+    [84, -20],
+    [240, 200],
+  ];
+  assert.notDeepEqual(where(word, [], true), where(word, [], false), "a label goes with the shape it stands by");
+  assert.deepEqual(where(title, [], true), where(title, [], false));
+  assert.deepEqual(where(word, [frame], true), where(word, [frame], false));
 });

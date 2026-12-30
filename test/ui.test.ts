@@ -48,6 +48,7 @@ test("every token the components use is defined", () => {
     "--pb-plot-right",
     "--least",
     "--wire-ink",
+    "--board-keys",
     "--win-top",
   ]);
   assert.deepEqual(

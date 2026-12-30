@@ -34,8 +34,9 @@ export type RoomWire = {
 export type RoomDrawing = {
   blocks: readonly RoomBlock[];
   wires: readonly RoomWire[];
-  /** What else the diagram draws (a frame, a text, a picture), each by the points that place it. */
-  marks?: readonly { id: string; points: readonly Point[] }[];
+  /** What else the diagram draws (a frame, a text, a picture), each by the points that place it. `text`: it is a
+   *  label, which stays by the drawn shape it stands by. */
+  marks?: readonly { id: string; points: readonly Point[]; text?: boolean }[];
 };
 
 /** An app's own: the grid its parts stand on, and the room between two of them. */
@@ -57,6 +58,10 @@ const NEAR = 30;
 const PAST = 40;
 /** What the diagram draws this near along an axis keeps its form: a label's box, an arrow's head. */
 const SMALL = 60;
+/** How far from a drawn shape its label stands at most. */
+const BESIDE = 40;
+/** A text wider or taller than this is a title of the drawing, and no shape's label. */
+const TITLE = 160;
 
 /** A part by the middle of its card, and how far its box reaches from there. */
 type Part = { block: RoomBlock; x: number; y: number; left: number; right: number; top: number; bottom: number };
@@ -268,10 +273,84 @@ function together(values: readonly number[], to: (v: number) => number): number[
   const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
   const out = new Array<number>(values.length);
   for (let i = 0, end = 0; i < order.length; i = end) {
-    while (end < order.length && values[order[end]] - values[order[i]] <= SMALL) end++;
+    // at least this one, also where it is no number
+    do end++;
+    while (end < order.length && values[order[end]] - values[order[i]] <= SMALL);
     const middle = (values[order[i]] + values[order[end - 1]]) / 2;
     const by = to(middle) - middle;
     for (const k of order.slice(i, end)) out[k] = Math.round(values[k] + by);
+  }
+  return out;
+}
+
+type Mark = NonNullable<RoomDrawing["marks"]>[number];
+
+const boxOf = (points: readonly Point[]) => {
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+};
+const inside = (a: ReturnType<typeof boxOf>, b: ReturnType<typeof boxOf>) =>
+  a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+
+/**
+ * The drawn shape a text stands by, the nearest within BESIDE of its box, and where: `t` of the way along its stroke
+ * from point `i`. A frame, wide and tall, is no such shape, and from inside one only a shape inside it too is stood by.
+ */
+function standsBy(text: Mark, marks: readonly Mark[]) {
+  const box = boxOf(text.points);
+  if (box.right - box.left > TITLE || box.bottom - box.top > TITLE) return;
+  const [cx, cy] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+  const shapes = marks.filter((m) => !m.text).map((mark) => ({ mark, box: boxOf(mark.points) }));
+  const frame = (b: typeof box) => b.right - b.left > SMALL && b.bottom - b.top > SMALL;
+  const around = shapes.filter((s) => frame(s.box) && inside(box, s.box));
+  let best: { mark: Mark; i: number; t: number; far: number; off: number } | undefined;
+  for (const shape of shapes) {
+    if (frame(shape.box) || !around.every((f) => inside(shape.box, f.box))) continue;
+    const { points } = shape.mark;
+    for (let i = 0; i < points.length; i++) {
+      const [[ax, ay], [bx, by]] = [points[i], points[i + 1] ?? points[i]];
+      const stroke = boxOf([points[i], points[i + 1] ?? points[i]]);
+      const far = Math.hypot(
+        Math.max(stroke.left - box.right, box.left - stroke.right, 0),
+        Math.max(stroke.top - box.bottom, box.top - stroke.bottom, 0),
+      );
+      const long = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = long ? Math.min(1, Math.max(0, ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / long)) : 0;
+      // of strokes as near, the one that runs closest to the text's middle
+      const off = Math.hypot(cx - ax - t * (bx - ax), cy - ay - t * (by - ay));
+      if (far <= BESIDE && (!best || far < best.far || (far === best.far && off < best.off)))
+        best = { mark: shape.mark, i, t, far, off };
+    }
+  }
+  return best;
+}
+
+/** Every drawn thing's points after the mapping: a text goes where the shape it stands by went, at its own size. */
+function redrawn(marks: readonly Mark[], to: { fx: (v: number) => number; fy: (v: number) => number }) {
+  const out = new Map(
+    marks.map((mark) => {
+      const xs = together(
+        mark.points.map(([x]) => x),
+        to.fx,
+      );
+      const ys = together(
+        mark.points.map(([, y]) => y),
+        to.fy,
+      );
+      return [mark.id, xs.map((x, i): Point => [x, ys[i]])];
+    }),
+  );
+  for (const text of marks.filter((m) => m.text)) {
+    const by = standsBy(text, marks);
+    if (!by) continue;
+    const { mark, i, t } = by;
+    const next = Math.min(i + 1, mark.points.length - 1);
+    const went = (k: number, a: 0 | 1) => out.get(mark.id)![k][a] - mark.points[k][a];
+    const [dx, dy] = ([0, 1] as const).map((a) => went(i, a) * (1 - t) + went(next, a) * t);
+    out.set(
+      text.id,
+      text.points.map(([x, y]): Point => [Math.round(x + dx), Math.round(y + dy)]),
+    );
   }
   return out;
 }
@@ -387,18 +466,6 @@ export function arrangeRoom(drawing: RoomDrawing, metrics: RoomMetrics = {}): Ro
         w.points?.length ? [[w.id, carried({ ...w, points: w.points }, after, to, m.grid)]] : [],
       ),
     ),
-    marks: new Map(
-      (drawing.marks ?? []).map((mark) => {
-        const xs = together(
-          mark.points.map(([x]) => x),
-          to.fx,
-        );
-        const ys = together(
-          mark.points.map(([, y]) => y),
-          to.fy,
-        );
-        return [mark.id, xs.map((x, i): Point => [x, ys[i]])];
-      }),
-    ),
+    marks: redrawn(drawing.marks ?? [], to),
   };
 }

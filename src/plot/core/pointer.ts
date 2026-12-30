@@ -8,6 +8,7 @@ import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import { useEffect, useRef } from "react";
 import type uPlot from "uplot";
 import { nearXCursor, panXRange, panYRange, zoomRangeAround } from "./interact.ts";
+import { scaleOf } from "./zoom.ts";
 
 export type Range = [number, number];
 
@@ -53,6 +54,8 @@ type Drag = {
   cy: number;
   w: number;
   h: number;
+  /** The screen's pixels in one of the plot's, for the pointer's way since then. */
+  k: number;
   x: Range;
   y: Record<string, Range>;
 };
@@ -69,9 +72,12 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
   const latest = useRef(o);
   latest.current = o;
 
+  /** The pointer's place in the plot and the plot's size, in the plot's own pixels. */
   const local = (e: { clientX: number; clientY: number }) => {
-    const r = plot.current!.over.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+    const over = plot.current!.over;
+    const r = over.getBoundingClientRect();
+    const k = scaleOf(over);
+    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, w: r.width / k, h: r.height / k, k };
   };
   const rangeOf = (u: uPlot, key: string): Range => [u.scales[key]?.min ?? 0, u.scales[key]?.max ?? 1];
 
@@ -87,11 +93,21 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     const y = Object.fromEntries(o.yScales().map((s) => [s.key, rangeOf(u, s.key)]));
     if (hit >= 0) {
       clickStart.current = null;
-      drag.current = { kind: "cursor", i: hit, cx: e.clientX, cy: e.clientY, w: p.w, h: p.h, x: rangeOf(u, "x"), y };
+      drag.current = {
+        kind: "cursor",
+        i: hit,
+        cx: e.clientX,
+        cy: e.clientY,
+        w: p.w,
+        h: p.h,
+        k: p.k,
+        x: rangeOf(u, "x"),
+        y,
+      };
     } else {
       clickStart.current = inside ? { x: p.x, y: p.y, moved: false } : null;
       if (o.tool.current === "zoom") return; // uPlot's select box draws the zoom rectangle
-      drag.current = { kind: "pan", cx: e.clientX, cy: e.clientY, w: p.w, h: p.h, x: rangeOf(u, "x"), y };
+      drag.current = { kind: "pan", cx: e.clientX, cy: e.clientY, w: p.w, h: p.h, k: p.k, x: rangeOf(u, "x"), y };
     }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     e.stopPropagation(); // a plot on a board or canvas: the drag is the plot's, not the cell's
@@ -108,10 +124,10 @@ export function usePlotPointer<H>(o: PlotPointerOptions<H>) {
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) dragged.current[1] = true;
 
     if (d?.kind === "pan" && (!cs || cs.moved)) {
-      o.setX(panXRange(d.x[0], d.x[1], e.clientX - d.cx, d.w, o.x));
+      o.setX(panXRange(d.x[0], d.x[1], (e.clientX - d.cx) / d.k, d.w, o.x));
       for (const s of o.yScales()) {
         const r = d.y[s.key];
-        if (r) o.setY(s.key, panYRange(r[0], r[1], e.clientY - d.cy, d.h, s));
+        if (r) o.setY(s.key, panYRange(r[0], r[1], (e.clientY - d.cy) / d.k, d.h, s));
       }
       u.redraw(true);
       o.onView();

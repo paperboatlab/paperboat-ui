@@ -22,6 +22,8 @@ test("the plot's keys: Z, C, G, A or Home, Escape; never with Ctrl, Alt or in a 
   assert.equal(plotKey({ key: "z", altKey: true }), null);
   const field = { closest: (sel: string) => (sel.includes("input") ? {} : null) } as unknown as EventTarget;
   assert.equal(plotKey({ key: "c", target: field }), null, "a key typed in a field is the field's");
+  const text = { isContentEditable: true, closest: () => null } as unknown as EventTarget;
+  assert.equal(plotKey({ key: "c", target: text }), null, "and one typed in an editor's text the text's");
 });
 
 test("linked x: a span set by one plot reaches the others, not itself; Home is null", () => {

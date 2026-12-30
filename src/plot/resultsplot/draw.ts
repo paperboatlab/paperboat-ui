@@ -304,7 +304,9 @@ export function drawUnits(u: uPlot, axes: readonly Axis[], xTitle: string, inks:
     for (const [i, v] of (x?._values ?? []).entries())
       if (v != null && v !== "")
         after = Math.max(after, u.valToPos(x._splits![i], "x", true) + ctx.measureText(String(v)).width / 2 + 4 * k);
-    ctx.fillText(xTitle, Math.min(after, ctx.canvas.width - w - 2 * k), top + height + 6 * k);
+    // the canvas's width as it is drawn on: a zoomed page's canvas has other pixels than that
+    const sheet = ctx.canvas.width / ctx.getTransform().a;
+    ctx.fillText(xTitle, Math.min(after, sheet - w - 2 * k), top + height + 6 * k);
   }
   ctx.restore();
 }

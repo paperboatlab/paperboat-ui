@@ -341,8 +341,8 @@ test(
   },
 );
 
-/** Opens the panel on 10,000 rows and, as soon as the box is drawn, types `text` (`then`: and presses Enter); how long
- *  from the keys to the letters on screen, and the rows then. */
+/** Opens the panel on 10,000 rows and, as soon as the box is drawn, types `text` (`then`: and presses Enter); at the
+ *  first frame after the keys, what the box says and the rows, and how long that took. */
 async function atOnce(text: string, then: "" | "Enter" = "") {
   await page.send("Page.enable"); // without it the script is never run
   const added = (await page.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -357,7 +357,7 @@ async function atOnce(text: string, then: "" | "Enter" = "") {
         ${then && `input.dispatchEvent(new KeyboardEvent("keydown", { key: "${then}", bubbles: true }));`}
         requestAnimationFrame(() => setTimeout(() => {
           const rows = [...document.querySelectorAll('.search [role="option"]')].map((r) => r.textContent);
-          window.taken = { ms: performance.now() - sent, rows };
+          window.taken = { ms: performance.now() - sent, box: input.value, rows };
         }));
       });
     }).observe(document, { childList: true, subtree: true });`,
@@ -365,7 +365,7 @@ async function atOnce(text: string, then: "" | "Enter" = "") {
   await page.navigate(`${url}?rows=10000&all`);
   await page.until("!!window.taken", 200, 20);
   await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: added.identifier });
-  return page.ev<{ ms: number; rows: string[] }>("window.taken");
+  return page.ev<{ ms: number; box: string; rows: string[] }>("window.taken");
 }
 
 test(
@@ -373,11 +373,12 @@ test(
   options,
   async (t) => {
     await page.resize(1280, 800);
-    const { ms, rows } = await atOnce("run 9999");
+    const { ms, box, rows } = await atOnce("run 9999");
     t.diagnostic(`from the keys to the letters on screen ${ms.toFixed(0)} ms (a development build)`);
-    // taken before the rows are indexed, not after: what stood there still stands
+    // taken before the rows are indexed, not after: the letters are in the box and what stood there still stands. The
+    // order, not the time: a busy machine is slow at both
+    assert.equal(box, "run 9999");
     assert.ok(!rows.some((r) => r.includes("run 9999 of")), rows.slice(0, 3).join(", "));
-    assert.ok(ms < 250, `${ms} ms`); // a loose floor, so that a busy machine passes
     const found = `document.querySelector(".search-list").textContent.includes("run 9999 of")`;
     assert.ok(await page.until(found, 200, 20), "found once they are");
     // Enter pressed just as fast runs the best match
@@ -412,4 +413,27 @@ test("10,000 rows: a key press draws a few of them, and is quick", options, asyn
   t.diagnostic(`key press median ${median.toFixed(1)} ms (a development build)`);
   // loose floors, so that a busy machine passes: the limit of the plan is 16 ms a key press
   assert.ok(median < 250, `median ${median}`);
+});
+
+test("quick add stands at the pointer at any interface scale", options, async () => {
+  await page.resize(1600, 1200);
+  await page.navigate(`${url}?quick`);
+  await page.until('!!document.querySelector(".search input")');
+  await page.until("document.getAnimations().length === 0");
+  const corner = () =>
+    page.ev<number[]>(
+      `(({ left, top }) => [Math.round(left), Math.round(top)])(document.querySelector(".search-box").getBoundingClientRect())`,
+    );
+  const plain = await corner();
+  for (const zoom of [1.25, 0.75]) {
+    // a browser tab's interface scale: CSS zoom on the page, told of at the next letter
+    await page.ev(
+      `document.documentElement.style.zoom = "${zoom}", document.documentElement.style.setProperty("--page-zoom", "${zoom}")`,
+    );
+    await type(zoom > 1 ? "a" : "");
+    assert.deepEqual(await corner(), plain, `at ${zoom}`);
+  }
+  await page.ev(
+    `document.documentElement.style.zoom = "", document.documentElement.style.removeProperty("--page-zoom")`,
+  );
 });

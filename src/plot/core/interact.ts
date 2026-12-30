@@ -4,6 +4,7 @@
 import type uPlot from "uplot";
 import { isDrawable, LEAST_X } from "../../scope/interact.ts";
 import { valueAt } from "../../scope/math.ts";
+import { unzoomed } from "./zoom.ts";
 
 export type PanScaleOpts = { log?: boolean; reverse?: boolean };
 
@@ -105,8 +106,17 @@ export function cursorBind(isBoxZoom: () => boolean): uPlot.Cursor {
     points: { show: false },
     drag: { x: true, y: true, setScale: false },
     bind: {
-      mousedown: (_u, _t, handler) => (e: MouseEvent) => {
-        if (isBoxZoom() || e.ctrlKey || e.metaKey) handler(e);
+      mousedown: (u, _t, handler) => (e: MouseEvent) => {
+        if (isBoxZoom() || e.ctrlKey || e.metaKey) handler(unzoomed(u.over, e));
+        return null;
+      },
+      // the box's other corner: uPlot's own two bindings, with the zoom taken out
+      mousemove: (u, target, handler) => (e: MouseEvent) => {
+        if (e.target === target) handler(unzoomed(u.over, e));
+        return null;
+      },
+      mouseup: (u, _t, handler) => (e: MouseEvent) => {
+        if (e.button === 0) handler(unzoomed(u.over, e));
         return null;
       },
       dblclick: () => () => null,
