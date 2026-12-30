@@ -189,6 +189,14 @@ test("what is small in a drawing keeps its form: a label's box its size, an arro
   assert.ok(drawn[1][0] - drawn[0][0] > 166, "the shaft reaches as far as what it runs across");
 });
 
+test("a drawn point that is no number stops nothing", () => {
+  const points: Point[] = [
+    [Number.NaN, 0],
+    [10, 10],
+  ];
+  assert.ok(arrangeRoom({ ...crowded(), marks: [{ id: "broken", points }] }));
+});
+
 test("parts all on one point are spread out", () => {
   const blocks = ["a", "b", "c", "d", "e"].map((id) => part(id, [200, 120], 20));
   const { after } = arranged({ blocks, wires: [] });

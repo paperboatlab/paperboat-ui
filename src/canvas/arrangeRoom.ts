@@ -273,7 +273,9 @@ function together(values: readonly number[], to: (v: number) => number): number[
   const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
   const out = new Array<number>(values.length);
   for (let i = 0, end = 0; i < order.length; i = end) {
-    while (end < order.length && values[order[end]] - values[order[i]] <= SMALL) end++;
+    // at least this one, also where it is no number
+    do end++;
+    while (end < order.length && values[order[end]] - values[order[i]] <= SMALL);
     const middle = (values[order[i]] + values[order[end - 1]]) / 2;
     const by = to(middle) - middle;
     for (const k of order.slice(i, end)) out[k] = Math.round(values[k] + by);
