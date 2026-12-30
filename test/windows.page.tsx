@@ -156,7 +156,7 @@ const WINDOWS: Record<string, () => ReactNode> = {
         from: `lqr-${i}.pss`,
       }))}
       needs={[{ what: "control ^0.3.1", from: "lqr-0.pss" }]}
-      licence="MIT"
+      licence="CC-BY-4.0"
       onLicence={nothing}
       where="folder"
       onWhere={nothing}

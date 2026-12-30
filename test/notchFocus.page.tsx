@@ -1,5 +1,5 @@
 // The page notchBrowser.test.ts opens for the notch's focus and its presses: a button before a notch that has one key,
-// which counts its presses.
+// which counts its presses (#two: a second key after it).
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
@@ -22,6 +22,11 @@ function Page() {
         >
           Run
         </button>
+        {location.hash === "#two" && (
+          <button type="button" id="second">
+            Step
+          </button>
+        )}
       </Notch>
     </div>
   );
