@@ -282,22 +282,15 @@
 /* ResultsPlot (Results format; the mockup results-format-0adc): the bar, the plot on the panel's paper, the legend
    and the compare chips under it, the readout and the cursors' box over it. */
 .pb-results {
-  display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--surface-panel);
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; background: var(--surface-panel);
   color: var(--text); font: var(--size-3xs) var(--font-sans); outline: none;
 }
 .pb-results:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.pb-results-bar {
-  flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line);
-  flex-wrap: wrap; min-width: 0;
-}
-.pb-results-sep { color: var(--text-muted); padding: 0 2px; }
-.pb-results-grow { flex: 1; }
-.pb-results-pick { display: inline-flex; }
-.pb-results-away { color: var(--text); border-color: var(--line-strong); }
-/* A live run's status after Home: in mono, the accent's text while it follows the run. */
-.pb-results-status { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); padding: 0 6px; }
-.pb-results-status.live, .pb-results-status.armed, .pb-results-status.triggered { color: var(--accent-text); }
-.pb-results-plot { flex: 1; min-height: 120px; position: relative; cursor: grab; }
+/* the row above and the bar under it (bar/) */
+.pb-results-above { flex: none; padding: 6px 8px 4px; }
+.pb-results-bar { flex: none; padding: 4px 8px 6px; }
+/* 120 px where its box takes its height from it; in a box of its own height it gives way, so a low one keeps its bar */
+.pb-results-plot { flex: 1 1 120px; min-height: 0; position: relative; cursor: grab; }
 .pb-results-plot.tool-zoom { cursor: crosshair; }
 .pb-results.small .pb-results-plot { cursor: default; }
 .pb-results-canvas { position: absolute; inset: 0; }
@@ -320,28 +313,21 @@
 .pb-results-box.hover { top: 22px; }
 .pb-results-box span { color: var(--text-muted); }
 .pb-results-swatch { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
-.pb-results-legend {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 10px 8px;
-  min-width: 0;
-}
-.pb-results-entry { display: inline-flex; align-items: center; gap: 5px; }
-.pb-results-entry > button, .pb-results-chip > button {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: var(--text);
+.pb-results-files { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 10px 2px; }
+.pb-results-chip > button {
+  all: unset; cursor: pointer; align-self: stretch; display: inline-flex; align-items: center; gap: 5px; color: var(--text);
   border-radius: var(--radius-sm);
 }
-.pb-results-entry > button:focus-visible, .pb-results-chip > button:focus-visible { outline: 2px solid var(--focus); }
-.pb-results-entry.off > button, .pb-results-chip.off > button { color: var(--text-muted); text-decoration: line-through; }
-.pb-results-entry .u { color: var(--text-muted); font-family: var(--font-mono); }
-.pb-results-unit {
-  all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong); font-family: var(--font-mono);
-}
-.pb-results-unit:hover { color: var(--text); border-bottom-color: var(--line-ink); }
-.pb-results-unit:focus-visible { outline: 2px solid var(--focus); }
-.pb-results-files { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pb-results-chip > button:focus-visible { outline: 2px solid var(--focus); }
+.pb-results-chip.off > button { color: var(--text-muted); text-decoration: line-through; }
+/* the box a signal's key has, above the plot: it hides and shows a run */
 .pb-results-chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--line);
-  border-radius: var(--radius-round); background: var(--surface-raised);
+  display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 24px; padding: 0 3px 0 8px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised);
+  box-shadow: var(--shadow-key); font: var(--size-2xs) var(--font-sans);
 }
+.pb-results-chip:hover { border-color: var(--line-ink); }
+.pb-results-chip > :last-child:not(.remove) { margin-right: 5px; }
 .pb-results-chip svg line { stroke: var(--text); stroke-width: 1.5; }
 .pb-results-picker {
   display: grid; gap: 6px; width: min(380px, 80vw); font: var(--size-xs) var(--font-sans); color: var(--text);

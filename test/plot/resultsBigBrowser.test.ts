@@ -20,7 +20,7 @@ test("ResultsPlot: fifty million points stay smooth to zoom and pan", {
     assert.deepEqual(await span("big"), [0, 999.9999]);
     // one plot's gesture, from the full view: the wheel zooms in and part way out, then a drag pans
     const gesture = async (id: string, record: boolean) => {
-      await c.ev(`document.querySelector('#${id} button[aria-label^="Home"]').click()`);
+      await c.ev(`document.querySelector('#${id} .pb-plotbar button[data-tip^="Fit"]').click()`);
       await sleep(100);
       const r = await c.ev<{ x: number; y: number; w: number; h: number }>(
         `(() => { const r = document.querySelector("#${id} .u-over").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()`,

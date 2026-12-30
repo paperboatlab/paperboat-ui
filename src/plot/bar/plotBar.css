@@ -54,7 +54,7 @@
 .pb-plotbar:not([data-fold~="2"]) .pb-plot-gap.pb-plot-reads { min-width: 118px; }
 .pb-plotbar .seg button, .pb-plot-pop .seg button { display: inline-flex; align-items: center; gap: 5px; }
 .pb-plotbar .seg button .pb-icon { width: 14px; height: 14px; }
-.pb-plotbar .key[aria-pressed="true"] {
+.pb-plotbar .key[aria-pressed="true"], .pb-results-files .key[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent) 60%, var(--surface-raised));
 }

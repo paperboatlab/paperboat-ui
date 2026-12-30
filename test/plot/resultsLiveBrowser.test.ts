@@ -1,7 +1,8 @@
 // ResultsPlot on a live run, in the demo (demo/results.html?still, its live section), light and dark: the window
-// follows the run as rows are appended, F freezes it and Home follows again, T and the trigger's menu hold it at an
-// edge, ⋯ shows the whole run, and once the run stopped it shows whole and a replay's playhead cuts it. The kit's
-// Scope on the same run (its channels and settings, ResultsPlot its screen) follows, freezes, stops and replays alike.
+// follows the run as rows are appended, F freezes it and A follows again, T and the trigger's settings hold it at an
+// edge, the time shown's list shows the whole run, and once the run stopped it shows whole and a replay's playhead cuts
+// it. The kit's Scope on the same run (its channels and settings, ResultsPlot its screen) follows, freezes, stops and
+// replays alike.
 // RESULTS_SHOTS=<dir> saves a shot at each step. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -76,9 +77,15 @@ test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger,
         assert.ok(ok, `${sel} ${text}`);
         await frame();
       };
-      const menu = async (key: string, item: string) => {
-        await clickText(`${plot} .pb-results-bar button`, key);
-        await clickText(".menu .menu-item", item);
+      const trigger = async (edge: string) => {
+        await ev(`document.querySelector("${plot} .pb-plot-trigger").click(), true`);
+        await frame();
+        await clickText('.pb-plot-pop [role="radio"]', edge);
+      };
+      const shown = async (time: string) => {
+        await ev(`document.querySelector("${plot} .pb-plotbar [data-tip='Time shown']").click(), true`);
+        await frame();
+        await clickText(".menu .menu-item", time);
       };
 
       // Appended rows: the last 4 s follow the run's end.
@@ -133,22 +140,22 @@ test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger,
       // The next rising edge, two seconds on (the first rose from rest, the next from below: a little later).
       const next = s[0] + 0.4;
       assert.ok(next - edge > 1.9 && next % 2 > 0 && next % 2 < 0.2, `the next edge at ${next}, after ${edge}`);
-      // The trigger's menu: falling, then off.
-      await menu("trigger", "Falling edge");
+      // The trigger's settings, from its chip: falling, then off.
+      await trigger("Falling");
       assert.equal((await ev<{ edge: string }>("window.results.triggers.at(-1)")).edge, "falling");
       const fall = (await span())[0] + 0.4;
       assert.ok(fall % 2 > 1 && fall % 2 < 1.2, `a falling edge at ${fall}`);
-      await menu("trigger", "No trigger");
+      await clickText('.pb-plot-pop [role="radio"]', "Off"); // still open
       assert.equal(await ev("window.results.triggers.at(-1) === undefined"), true, "no trigger");
       assert.equal(await status(), "live");
 
-      // ⋯ › The whole run: squished from its start; and back to the last 4 s.
-      await menu("More", "The whole run");
+      // Whole run: squished from its start; and back to the last 4 s.
+      await shown("Whole run");
       near(await span(), [0, (await t()) - 0.001], 1e-6, "the whole run");
       await advance(1);
       near(await span(), [0, (await t()) - 0.001], 1e-6, "still the whole run");
       await shot("whole");
-      await menu("More", "The last 4 s");
+      await shown("Last 4 s");
       near(await span(), [(await t()) - 4.001, (await t()) - 0.001], 1e-6, "the last 4 s again");
 
       // Stopped: a finished result, whole. Replayed: the window ends at the playhead.
