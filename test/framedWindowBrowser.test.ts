@@ -114,6 +114,39 @@ test("a workbench takes the app's window, its side at the right", options, async
   assert.ok(side.x >= bay.right && side.width === 180);
 });
 
+test(
+  "a sheet is one card of rows: the fields in one column and of one width, nothing of a hint cut",
+  options,
+  async () => {
+    await open();
+    await show("sheet");
+    const seen = await page.ev(`(() => {
+    const rows = [...document.querySelectorAll(".dialog.frame .settings-section > .set-row")];
+    const fields = rows.map((r) => r.querySelector(".sctl > :first-child").getBoundingClientRect());
+    const hints = [...document.querySelectorAll(".dialog.frame .set-row .sl small")];
+    return {
+      rows: rows.length,
+      columns: new Set(fields.map((f) => Math.round(f.x))).size,
+      widths: new Set(fields.map((f) => Math.round(f.width))).size,
+      lowest: Math.round(Math.min(...rows.map((r) => r.getBoundingClientRect().height))),
+      cut: hints.filter((h) => h.scrollWidth > h.clientWidth).length,
+      dot: document.querySelector(".set-dot")?.getAttribute("title"),
+      named: document.querySelector(".settings-section > h3").getBoundingClientRect().right <= fields[0].x,
+    };
+  })()`);
+    assert.deepEqual(seen, {
+      rows: 6,
+      columns: 1,
+      widths: 1,
+      lowest: 32,
+      cut: 0,
+      dot: "The station's: max",
+      named: true,
+    });
+    assert.equal(await page.ev(`!!document.querySelector(".dialog-actions")`), false);
+  },
+);
+
 for (const [say, width, height, scale] of [
   ["at a text size of 125 % in 960 by 600", 960, 600, 1.25],
   ["in a narrow window", 640, 640, 1],

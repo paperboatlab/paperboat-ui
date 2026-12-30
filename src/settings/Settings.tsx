@@ -86,10 +86,13 @@ export function SettingRow({
   hint,
   setting,
   className,
+  changed,
   children,
 }: {
   label: string;
   hint?: ReactNode;
+  /** It differs from the default, and this says from what ("The station's: 0.01 s"): a dot after the name. */
+  changed?: string;
   /** The setting's key: Settings opens at it (`page#key`). */
   setting?: string;
   className?: string;
@@ -98,7 +101,10 @@ export function SettingRow({
   return (
     <div className={`set-row${className ? ` ${className}` : ""}`} data-setting={setting}>
       <div className="sl">
-        <b>{label}</b>
+        <b>
+          {label}
+          {changed && <i className="set-dot" role="img" aria-label={changed} title={changed} />}
+        </b>
         {hint && <small>{hint}</small>}
       </div>
       <div className="sctl">{children}</div>

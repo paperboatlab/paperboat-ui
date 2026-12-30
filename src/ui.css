@@ -595,7 +595,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   border-right: 1.5px solid var(--line-strong); border-bottom: 1.5px solid var(--line-strong);
 }
 /* About (About.tsx): the folding mark beside the lockup and versions, then credits and attributions */
-.dialog.about { gap: 14px; }
+.dialog.about .pb-sheet { gap: 14px; padding: 16px; }
 .about-top { display: flex; gap: 20px; align-items: center; }
 .about-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .about-logo { width: min(212px, 100%); height: auto; margin-block: 16.6px; }
@@ -670,6 +670,11 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 }
 .dialog.frame .pb-win-work > .panel { flex: 1 1 auto; border-radius: var(--win-card); }
 .dialog.frame .pb-win-work > .pb-win-note { padding: 2px 8px; }
+/* a sheet's one card: all it holds, scrolling; keys an app still gives at the foot stand under it */
+.pb-sheet { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.pb-sheet > * { flex: none; }
+.pb-sheet > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
+.dialog.frame > .dialog-actions { flex: none; margin: 0; padding: 0 13px 10px; }
 /* narrow: the list first, then the work, and what is between the bar and the frame's foot scrolls */
 @media (max-width: 720px) {
   .dialog.frame > .dialog-body { flex-direction: column; overflow: auto; }
@@ -677,6 +682,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   .dialog.frame > .dialog-body > .panel.side > .panel-inner { width: auto !important; height: auto; flex: 1; min-height: 0; padding: 0 1px; }
   .dialog.frame > .dialog-body > .pb-win-list { max-height: calc(40vh / var(--page-zoom, 1)); margin-bottom: var(--win-in); }
   .dialog.frame > .dialog-body > .bay.pb-win-work { flex: 1 0 auto; min-height: 240px; }
+  .dialog.frame.sheet > .dialog-body { overflow: hidden; }
+  .dialog.frame.sheet > .dialog-body > .bay.pb-win-work { flex: 1 1 auto; min-height: 0; }
 }
 /* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
 .well.ask { min-height: 32px; }
@@ -1483,9 +1490,37 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }   /* sits up, as the rail's current page */
 .settings-nav button:focus-visible { outline: 2px solid var(--focus); }
 .settings-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 2px 12px 8px; }
-/* in a window the page is one card already: its groups are parted by a line, not boxed again */
-.dialog.frame .settings-section { border: 0; border-radius: 0; background: none; padding: 0; margin: 0; }
-.dialog.frame .settings-section + .settings-section { border-top: 1px solid var(--line); margin-top: 6px; }
+/* in a window the groups are one list in one card: a group's name in a narrow column at the left, a line between the
+   groups; a value a row of 32 px with its name, its explanation on the same line and the field at the right, the fields
+   one under another and of one width. An explanation is never cut: where it needs more room it takes a second line, and a
+   control wider than a field goes under its words */
+.dialog.frame .settings-section {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; align-content: start;
+  border: 0; border-radius: 0; background: none; padding: 0; margin: 0;
+}
+.dialog.frame .settings-section + .settings-section { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.dialog.frame .settings-section > * { grid-column: 2; min-width: 0; }
+.dialog.frame .settings-section > h3 { grid-column: 1; grid-row: 1 / span 999; margin: 0; line-height: 32px; font-size: var(--size-xs); }
+.dialog.frame .settings-section > .set-row:not(.key-row) {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; min-height: 32px; padding: 0; border: 0;
+}
+.dialog.frame .settings-section .set-row:not(.key-row) .sl {
+  flex: 1 1 180px; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 0; padding: 4px 0;
+}
+.dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex: 1 1 180px; line-height: 1.35; }
+.dialog.frame .settings-section .set-row:not(.pb-set-cards) .sctl { flex: none; min-width: 200px; max-width: 100%; }
+/* a field's own width would widen its row's past the others' */
+.dialog.frame .settings-section .sctl > :is(.well, .select-wrap) { flex: 1; min-width: 0; contain: inline-size; }
+.dialog.frame .settings-section > .set-row.key-row { min-height: 26px; padding: 0; border: 0; align-items: center; }
+.dialog.frame .settings-section > .settings-note { margin: 4px 0; }
+.set-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--radius-round); background: var(--accent); }
+/* where the card is narrow, a group's name goes over its rows */
+.dialog.frame :is(.settings-page, .pb-sheet, .transfer-page) { container: rows / inline-size; }
+@container rows (max-width: 520px) {
+  .dialog.frame .settings-section { grid-template-columns: minmax(0, 1fr); }
+  .dialog.frame .settings-section > * { grid-column: 1; }
+  .dialog.frame .settings-section > h3 { grid-row: auto; }
+}
 /* a row's control goes under its words where they would get less than 180px beside it */
 .settings-page .set-row { flex-wrap: wrap; row-gap: 8px; }
 .settings-page .set-row .sl { flex: 1 1 180px; }

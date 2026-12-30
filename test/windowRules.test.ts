@@ -27,6 +27,8 @@ test("only the kit's type rules give a window a size or a scroll", () => {
     "ui.css: .dialog.frame > .dialog-body { overflow }",
     "ui.css: .dialog.frame > .dialog-body > .pb-win-list { max-height }",
     "ui.css: .dialog.frame > .dialog-body > .bay.pb-win-work { min-height }",
+    "ui.css: .dialog.frame.sheet > .dialog-body { overflow }",
+    "ui.css: .dialog.frame.sheet > .dialog-body > .bay.pb-win-work { min-height }",
   ]);
 });
 

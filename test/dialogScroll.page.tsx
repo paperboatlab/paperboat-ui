@@ -24,7 +24,7 @@ function Demo() {
         <div style={{ height: 300 }} />
       </div>
       <Dialog
-        type={show.type ?? "sheet"}
+        type={show.type ?? "form"}
         title="Run settings"
         tags={["scratchpad"]}
         onClose={() => {}}

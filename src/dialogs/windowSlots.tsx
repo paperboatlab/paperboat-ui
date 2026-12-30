@@ -18,12 +18,13 @@ import { Panel } from "../layout/Panel.tsx";
 const LIST = 206;
 const SIDE = 180;
 
-type Slots = { note?: ReactNode; listed: boolean; add: (list: boolean) => () => void };
+type Slots = { note?: ReactNode; listed: boolean; sheet: boolean; add: (list: boolean) => () => void };
 const SlotsContext = createContext<Slots | null>(null);
 export const SlotsProvider = SlotsContext.Provider;
 
-/** For a Dialog: what it gives the slots inside it, and whether it holds any. `note` is its one sentence. */
-export function useSlots(note: ReactNode) {
+/** For a Dialog: what it gives the slots inside it, and whether it holds any. `note` is its one sentence; a `sheet` is
+ *  one card already. */
+export function useSlots(note: ReactNode, sheet = false) {
   const [held, setHeld] = useState({ all: 0, lists: 0 });
   const add = useCallback((list: boolean) => {
     const by = (n: number) => setHeld((h) => ({ all: h.all + n, lists: h.lists + (list ? n : 0) }));
@@ -31,7 +32,7 @@ export function useSlots(note: ReactNode) {
     return () => by(-1);
   }, []);
   const listed = held.lists > 0;
-  return { framed: held.all > 0, slots: useMemo(() => ({ note, listed, add }), [note, listed, add]) };
+  return { framed: held.all > 0, slots: useMemo(() => ({ note, listed, sheet, add }), [note, listed, sheet, add]) };
 }
 
 /** Counts the caller in as a slot of the Dialog around it, before the first paint. */
@@ -80,9 +81,11 @@ export function DialogList({
   );
 }
 
-/** The bay: what is in it are cards (`<Panel name head tools>`). A window with no list has its sentence here. */
+/** The bay: what is in it are cards (`<Panel name head tools>`). A window with no list has its sentence here. In a
+ *  sheet, which is one card already, it is what it holds. */
 export function DialogWork({ children }: { children?: ReactNode }) {
   const slots = useSlot();
+  if (slots?.sheet) return children;
   return (
     <div className="bay pb-win-work">
       {children}

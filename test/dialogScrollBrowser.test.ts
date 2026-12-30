@@ -138,6 +138,22 @@ for (const theme of ["light", "dark"])
     },
   );
 
+test(
+  "a tall sheet is one card under its bar, which scrolls; × stays and Page Down reaches the rest",
+  options,
+  async () => {
+    await open();
+    await show({ rows: 30, keys: false, type: "sheet" });
+    const m = await at();
+    assert.deepEqual([m.window, m.headOnTop, m.inSight, m.scrolls], [0, true, true, true]);
+    assert.equal(await page.ev(`${BODY}.className`), "pb-sheet");
+    await page.ev(`document.querySelector(".dialog-head .remove").focus()`);
+    await page.key("PageDown");
+    await sleep(250);
+    assert.ok((await at()).top > 100);
+  },
+);
+
 test("the keys, the wheel, a drag of the thumb and Tab all reach what is out of sight", options, async () => {
   await open();
   await show({ rows: 30 });
