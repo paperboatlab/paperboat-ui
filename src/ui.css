@@ -623,6 +623,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-head h2 { margin: 0; font: 600 18px var(--font-display); letter-spacing: -0.01em; }
 .dialog-head .grow { flex: 1; }
 .dialog-keys { display: contents; }  /* the keys what the window holds gives it (useDialogKeys) */
+/* a name with tags: the name has the line first, and the tags go under it where they don't fit beside it */
+.dialog-titles { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .dialog-body > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
 /* OtherPlace puts the focus on its words, so that no key of it is pressed by accident */
 .dialog.other-place > .dialog-body > p:focus { outline: none; }
@@ -653,8 +655,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.frame.finder { height: auto; }  /* as high as what is in it, and held there once used (useHeldHeight) */
 /* a hub's folders are closed at first in Open and Save as: room for one to unfold into */
 .dialog.frame.finder.open-file { min-height: min(520px, calc(100vh / var(--page-zoom, 1) - 64px)); }
-.dialog.frame > .dialog-head { flex: none; height: 42px; box-sizing: border-box; padding: 0 13px 0 17px; border: 0; }
-.dialog.frame > .dialog-head h2 { font-size: var(--size-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dialog.frame > .dialog-head { flex: none; min-height: 42px; box-sizing: border-box; padding: 3px 13px 3px 17px; border: 0; }
+/* a title the bar has no room for takes another line, and the bar grows by it: it is never cut */
+.dialog.frame > .dialog-head h2 { font-size: var(--size-md); line-height: 1.2; overflow-wrap: anywhere; min-width: 0; }
 .dialog.frame > .dialog-head .key:not(.round) { height: 24px; padding: 0 9px; font-size: var(--size-2xs); gap: 6px; }
 .dialog.frame > .dialog-body {
   flex: 1 1 auto; flex-direction: row; gap: 0; margin: 0; padding: 0 var(--win-frame) var(--win-frame); border: 0; overflow: hidden;

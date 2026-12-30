@@ -82,6 +82,32 @@ test("a diff that is the window's card has one head, the card's, and goes to its
   );
 });
 
+test("a title the bar has no room for takes a second line, and its tags go under it", options, async () => {
+  const seen: unknown[] = [];
+  for (const width of [1100, 640, 440]) {
+    await open(width);
+    await show("restore");
+    seen.push(
+      await page.ev(`((head, name, tag) => {
+        name.textContent = "Restore the whole hub as it was on 29 December?";
+        const [n, t] = [name.getBoundingClientRect(), tag.getBoundingClientRect()];
+        return [
+          innerWidth,
+          Math.round(head.getBoundingClientRect().height) === 42 ? "42px" : "higher",
+          Math.round(n.height / parseFloat(getComputedStyle(name).lineHeight)),
+          name.scrollWidth <= name.clientWidth,
+          t.y >= n.bottom ? "under" : "beside",
+        ];
+      })(...[".dialog-head", ".dialog-head h2", ".dialog-head .tag"].map((s) => document.querySelector(s)))`),
+    );
+  }
+  assert.deepEqual(seen, [
+    [1100, "42px", 1, true, "beside"],
+    [640, "higher", 1, true, "under"],
+    [440, "higher", 2, true, "under"],
+  ]);
+});
+
 test("a finder is as high as what is in it, and keeps that height while it is searched", options, async () => {
   await open();
   await show("library");

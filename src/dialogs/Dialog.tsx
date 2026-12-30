@@ -71,17 +71,25 @@ export function DialogHead({
   /** Without it, no ×. */
   onClose?: () => void;
 }) {
+  const name = <h2 dir="auto">{title}</h2>;
+  const chips = tags
+    .filter((t): t is string => !!t)
+    .map((t) => (
+      <span key={t} className="tag">
+        {t}
+      </span>
+    ));
   return (
     <header className="dialog-head">
       {icon}
-      <h2 dir="auto">{title}</h2>
-      {tags
-        .filter((t): t is string => !!t)
-        .map((t) => (
-          <span key={t} className="tag">
-            {t}
-          </span>
-        ))}
+      {chips.length > 0 ? (
+        <div className="dialog-titles">
+          {name}
+          {chips}
+        </div>
+      ) : (
+        name
+      )}
       {children}
       <span className="grow" />
       {aside}
