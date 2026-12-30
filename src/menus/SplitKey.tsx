@@ -16,6 +16,7 @@ export function SplitKey({
   side,
   align = "end",
   gap,
+  caret,
   caretLabel,
   menuClassName,
   className = "",
@@ -33,6 +34,8 @@ export function SplitKey({
   align?: FloatAlign;
   /** Between the key and its menu, px. Default 6. */
   gap?: number;
+  /** What the caret's part shows before its arrow (a unit whose other choices it opens). */
+  caret?: ReactNode;
   /** The caret's name. Default "<menu>: more". */
   caretLabel?: string;
   menuClassName?: string;
@@ -65,6 +68,7 @@ export function SplitKey({
         aria-expanded={!!open}
         onClick={() => setOpen(open ? false : "pointer")}
       >
+        {caret}
         <Icon name="chevron-down" />
       </button>
       {open && (

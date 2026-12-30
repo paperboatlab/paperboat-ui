@@ -8,11 +8,12 @@
 // whole run (squishing), or a trigger's window; F freezes it, Home follows again; at a replay's playhead the window ends
 // there. The window's rules are in resultsplot/live.ts. As an instrument's screen (`screen`: the Scope), it is the plot
 // alone, in the screen's inks, its state the instrument's (resultsplot/screen.ts). Where the app chooses what is drawn
-// (`shown`), the plot keeps its tools and ⋯ and leaves every choice of signal, colour and file to the app; its CSV is
+// (`shown`), the plot keeps its tools and More and leaves every choice of signal, colour and file to the app; its CSV is
 // then every file's (resultsplot/shownCsv.ts).
 // Its parts are in resultsplot/: the traces (traces.ts), what it shows (model.ts, display units in units.ts), what it
-// draws on the canvas (draw.ts) and around it (ResultsBar.tsx, ResultsLegend.tsx, ResultsPicker.tsx). The interaction
-// is the kit's shared core (core/), with Plot2D's. ⋯ › Export and Import (stage 8) are ResultsExport.tsx: Results,
+// draws on the canvas (draw.ts) and around it (ResultsControls.tsx on the plots' shared row and bar, bar/;
+// ResultsFiles.tsx, ResultsPicker.tsx). The interaction is the kit's shared core (core/), with Plot2D's. More › Export
+// and Import (stage 8) are ResultsExport.tsx: Results,
 // CSV, MAT, the picture (results/svg.ts, the same drawing as the static form) and Copy picture (Ctrl Shift C).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
@@ -72,8 +73,9 @@ import {
 } from "./resultsplot/draw.ts";
 import { useFollowed } from "./resultsplot/follow.ts";
 import { DEFAULT_WINDOW, type LiveSpan, type LiveTrigger, liveRange, liveStatus } from "./resultsplot/live.ts";
-import { ResultsBar } from "./resultsplot/ResultsBar.tsx";
-import { ResultsLegend } from "./resultsplot/ResultsLegend.tsx";
+import { useShort } from "./bar/short.ts";
+import { ResultsControls } from "./resultsplot/ResultsControls.tsx";
+import { ResultsFiles } from "./resultsplot/ResultsFiles.tsx";
 import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
 import { shownCsv } from "./resultsplot/shownCsv.ts";
 import { convert } from "./resultsplot/units.ts";
@@ -106,9 +108,9 @@ export type ResultsPlotProps = {
   /** The view to show first: a `[[results.view]]`; by default the first file's first view, else its first three
    *  signals over the whole run. */
   view?: TomlTable;
-  /** ⋯ › Save view: the view as a `[[results.view]]`, for the app to write into the file. Without it, no Save view. */
+  /** More › Save view: the view as a `[[results.view]]`, for the app to write into the file. Without it, no Save view. */
   onSaveView?: (view: TomlTable) => void;
-  /** + compare: the app picks a file to compare and adds it to `results`. Without it, no + compare. */
+  /** Compare: the app picks a file to compare and adds it to `results`. Without it, no Compare. */
   onCompare?: () => void;
   /** A compared file's ×: the app takes it out of `results`. */
   onRemove?: (file: number) => void;
@@ -116,12 +118,12 @@ export type ResultsPlotProps = {
   link?: PlotLink;
   /** The wheel zooms always, or only with Ctrl (a plot in a page that scrolls, as in a note). */
   wheel?: "always" | "ctrl";
-  /** An axis per unit beside the plot (the default), or a lane per unit; the user can change it in ⋯. */
+  /** An axis per unit beside the plot (the default), or a lane per unit; the user can change it in More. */
   layout?: PlotLayout;
-  /** A thumbnail: no bar, no legend, no interaction. */
+  /** A thumbnail: no row, no bar, no interaction. */
   small?: boolean;
   /** A live run: how its window follows it (the last `window` seconds, 10 by default, or the whole run). The user
-   * changes it in ⋯; `onSpan` hears it. */
+   * changes it on the bar; `onSpan` hears it. */
   span?: LiveSpan;
   window?: number;
   onSpan?: (span: LiveSpan, window?: number) => void;
@@ -130,10 +132,10 @@ export type ResultsPlotProps = {
   onTrigger?: (trigger: LiveTrigger | undefined) => void;
   /** An instrument's screen (the Scope): the plot alone, in the screen's inks, its state the instrument's. */
   screen?: ResultsScreen;
-  /** What is drawn, as the app chooses it and changes it: the plot then has no legend, file chips, Signals picker, mode
-   * switch or saved views, and its CSV is every file's. */
+  /** What is drawn, as the app chooses it and changes it: the plot then has no signals' keys, file chips, Add signal,
+   * view switch or saved views, and its CSV is every file's. */
   shown?: ResultsShown;
-  /** ⋯ › Export and Import: the app writes each file at the path the user gave (`usePickSave`: the system's save
+  /** More › Export and Import: the app writes each file at the path the user gave (`usePickSave`: the system's save
    * dialog, or the path typed). Without it, each is a browser download. */
   save?: ResultsSave;
   /** The home folder, for the typed path's ~. */
@@ -141,7 +143,7 @@ export type ResultsPlotProps = {
   /** The app, for an edit's Undo in the Edited chip's list: a file the pbr service holds. Without it, no Undo. */
   app?: string;
   appVersion?: string;
-  /** ⋯ › Import › CSV or MAT: the service made this `.pbr`, at `path`; the app opens it. Without it, no Import. */
+  /** More › Import › CSV or MAT: the service made this `.pbr`, at `path`; the app opens it. Without it, no Import. */
   onImport?: (results: RemoteResults, path: string) => void;
   /** The service an import goes to while the run shown isn't one it holds: an app whose page isn't at its server's root
    * (a shared hub's) gives the client it opens files with. */
@@ -197,6 +199,8 @@ export function ResultsPlot({
   const namesKey = JSON.stringify(files.map((f) => f.names ?? null));
   // Each file's traces, read on demand and kept while the file is the same.
   const sources = useRef(new Map<ResultsInput, TraceSource>());
+  const root = useRef<HTMLDivElement>(null);
+  const short = useShort(root);
   const sourceOf = (r: ResultsInput, i: number) => {
     let s = sources.current.get(r);
     if (!s || s.file !== i) sources.current.set(r, (s = new TraceSource(r, i)));
@@ -256,7 +260,12 @@ export function ResultsPlot({
   }, [spanProp, windowProp]);
   const [trigger, setTriggerState] = useState<LiveTrigger | undefined>(triggerProp);
   const triggerKey = JSON.stringify(triggerProp ?? null);
-  useEffect(() => setTriggerState(triggerProp), [triggerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** A single trigger armed again (Freeze, after it fired): the run's time then. */
+  const armed = useRef(-Infinity);
+  useEffect(() => {
+    armed.current = -Infinity; // another trigger
+    setTriggerState(triggerProp);
+  }, [triggerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [triggered, setTriggered] = useState<number | null>(null);
   const triggeredRef = useRef<number | null>(null);
   /** The window the live run is followed by, as last worked out; a pan or zoom holds it (zoom.x) instead. */
@@ -502,6 +511,8 @@ export function ResultsPlot({
     const run = liveRef.current;
     if (!run) return;
     spanRef.current = timeSpan(tracesRef.current);
+    // a run that started again, or a replay scrubbed back: what it was armed at is not of this run
+    if (spanRef.current && spanRef.current[1] < armed.current) armed.current = -Infinity;
     if (zoom.current.x) return;
     const tr = triggerRef.current;
     const res = liveRange({
@@ -512,6 +523,7 @@ export function ResultsPlot({
       replay: run.playhead !== null,
       fft: viewRef.current.mode === "fft",
       trigger: tr,
+      after: tr?.single ? armed.current : undefined,
       source: tr ? (triggerDrawn(tr)?.trace.minmax ?? null) : null,
       held: follow.current,
     });
@@ -584,6 +596,7 @@ export function ResultsPlot({
   }, [trigger, liveSpan, liveWindow, mode, traces]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setTrigger = (t: LiveTrigger | undefined) => {
+    armed.current = -Infinity;
     setTriggerState(t);
     onTrigger?.(t);
   };
@@ -591,7 +604,11 @@ export function ResultsPlot({
   const toggleFreeze = () => {
     const u = plot.current;
     if (!liveRun || !u || mode !== "time") return;
-    if (zoom.current.x) return home();
+    if (zoom.current.x) {
+      // a trigger set to Once that has fired: going on arms it again, for an edge from now on
+      if (trigger?.single && triggeredRef.current !== null) armed.current = spanRef.current?.[1] ?? -Infinity;
+      return home();
+    }
     zoom.current.x = [u.scales.x.min ?? 0, u.scales.x.max ?? 1];
     moved();
   };
@@ -1104,7 +1121,7 @@ export function ResultsPlot({
 
   const end = span?.[1];
 
-  // ---- ⋯ › Export and Import (ResultsExport.tsx): what is drawn now, as a figure, and its time span ----
+  // ---- More › Export and Import (ResultsExport.tsx): what is drawn now, as a figure, and its time span ----
   const scaleRange = (key: string): Range | null => {
     const sc = plot.current?.scales[key];
     return sc && sc.min != null && sc.max != null && sc.min < sc.max ? [sc.min, sc.max] : null;
@@ -1199,114 +1216,116 @@ export function ResultsPlot({
 
   return (
     <div
+      ref={root}
       className={`pb-results${small ? " small" : ""}${className ? ` ${className}` : ""}`}
       tabIndex={small ? undefined : 0}
       data-status={status}
       onKeyDown={onKeyDown}
       aria-label={main?.manifest.title ? `Results plot: ${String(main.manifest.title)}` : "Results plot"}
     >
-      {!small && main && (
-        <ResultsBar
-          results={main}
-          // with files compared, each has its chip beside its name instead
-          edited={files.length > 1 && !chosen ? undefined : chipOf(main)}
-          view={view}
-          onView={chosen ? undefined : (v) => setView(v)}
-          mode={mode}
-          onMode={chosen ? undefined : setMode}
-          cursors={!!cursors}
-          onCursors={toggleCursors}
-          tool={tool}
-          onTool={setTool}
-          wheel={wheel}
-          atHome={atHome}
-          onHome={home}
-          layout={layout}
-          onLayout={setLayout}
-          grid={grid}
-          onGrid={() => setGrid((g) => !g)}
-          views={chosen ? [] : main.views}
-          onApplyView={applyView}
-          onSaveView={onSaveView && (() => onSaveView(viewTable(inFirst(current()))))}
-          onCompare={onCompare}
-          exports={exports.items}
-          live={
-            liveRun && status
-              ? {
-                  status,
-                  frozen: held && liveRun.running,
-                  onFreeze: toggleFreeze,
-                  trigger,
-                  onTrigger: setTrigger,
-                  sources: drawn
-                    .filter((d) => !d.diff && d.trace.file === 0)
-                    .map((d) => ({ id: d.trace.signal.id, label: d.trace.label })),
-                  span: liveSpan,
-                  window: liveWindow ?? DEFAULT_WINDOW,
-                  onSpan: (sp) => {
-                    setLiveSpan(sp);
-                    onSpan?.(sp, liveWindow);
-                    home();
-                  },
-                }
-              : undefined
-          }
-        />
-      )}
-      <div className={`pb-results-plot${tool === "zoom" ? " tool-zoom" : ""}`}>
-        <div
-          ref={host}
-          className="pb-results-canvas"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onPointerLeave={pointer.onPointerLeave}
-          onDoubleClick={pointer.onDoubleClick}
-        />
-        {(loading || failed || !drawn.length || unpaired) && (
-          <output className={`pb-results-note${failed ? " failed" : ""}`}>
-            {failed ??
-              (loading
-                ? "Reading…"
-                : !drawn.length
-                  ? chosen
-                    ? "No signal shown"
-                    : "No signal shown: pick one in Signals"
-                  : !chosen && (main?.signals.length ?? 0) > 1
-                    ? "x–y takes two signals: pick another in Signals"
-                    : "x–y takes two signals")}
-          </output>
+      <ResultsControls
+        // no row or bar on a thumbnail, or before there is a file; the plot keeps its place
+        results={small ? undefined : main}
+        short={short}
+        // with files compared, each has its chip beside its name instead
+        edited={main && (files.length > 1 && !chosen ? undefined : chipOf(main))}
+        view={view}
+        onView={chosen ? undefined : (v) => setView(v)}
+        traces={traces}
+        drawn={drawn}
+        mode={mode}
+        onMode={chosen ? undefined : setMode}
+        cursors={!!cursors}
+        onCursors={toggleCursors}
+        tool={tool}
+        onTool={setTool}
+        wheel={wheel}
+        atHome={atHome}
+        onHome={home}
+        layout={layout}
+        onLayout={setLayout}
+        grid={grid}
+        onGrid={() => setGrid((g) => !g)}
+        views={chosen || !main ? [] : main.views}
+        onApplyView={applyView}
+        onSaveView={onSaveView && (() => onSaveView(viewTable(inFirst(current()))))}
+        onCompare={onCompare}
+        exports={exports.items}
+        live={
+          liveRun && status
+            ? {
+                status,
+                frozen: held && liveRun.running,
+                onFreeze: toggleFreeze,
+                trigger,
+                onTrigger: setTrigger,
+                sources: drawn
+                  .filter((d) => !d.diff && d.trace.file === 0)
+                  .map((d) => ({ id: d.trace.signal.id, label: d.trace.label })),
+                span: liveSpan,
+                window: liveWindow ?? DEFAULT_WINDOW,
+                onSpan: (sp) => {
+                  setLiveSpan(sp);
+                  onSpan?.(sp, liveWindow);
+                  home();
+                },
+              }
+            : undefined
+        }
+      >
+        <div className={`pb-results-plot${tool === "zoom" ? " tool-zoom" : ""}`}>
+          <div
+            ref={host}
+            className="pb-results-canvas"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onPointerLeave={pointer.onPointerLeave}
+            onDoubleClick={pointer.onDoubleClick}
+          />
+          {(loading || failed || !drawn.length || unpaired) && (
+            <output className={`pb-results-note${failed ? " failed" : ""}`}>
+              {failed ??
+                (loading
+                  ? "Reading…"
+                  : !drawn.length
+                    ? chosen
+                      ? "No signal shown"
+                      : view.signals.length && view.signals.every((id) => view.hidden.includes(id))
+                        ? "All hidden"
+                        : "No signal shown: pick one with Add signal"
+                    : !chosen && (main?.signals.length ?? 0) > 1
+                      ? "x–y takes two signals: pick another with Add signal"
+                      : "x–y takes two signals")}
+            </output>
+          )}
+          {cursors && mode === "time" && drawn.length > 0 && (
+            <CursorBox plot={plot.current} cursors={cursors} drawn={readouts} end={end} named={named} />
+          )}
+          {hover && !cursors && mode === "time" && drawn.length > 0 && (
+            <HoverBox plot={plot.current} hover={hover} drawn={readouts} end={end} named={named} />
+          )}
+        </div>
+        {!small && !chosen && (
+          <ResultsFiles
+            files={files.map((f, i) => ({
+              label: f.label ?? String(f.results.manifest.title ?? (i ? `compared ${i}` : "this run")),
+              shown: filesShown[i],
+              identical: identical[i],
+              edited: files.length > 1 ? chipOf(f.results) : undefined,
+            }))}
+            onFile={(i) => {
+              const next = files.map((_, j) => filesShown[j]);
+              next[i] = !next[i];
+              setShownFiles(next);
+            }}
+            onRemove={onRemove}
+            diff={diff}
+            onDiff={() => setDiff((d) => !d)}
+          />
         )}
-        {cursors && mode === "time" && drawn.length > 0 && (
-          <CursorBox plot={plot.current} cursors={cursors} drawn={readouts} end={end} named={named} />
-        )}
-        {hover && !cursors && mode === "time" && drawn.length > 0 && (
-          <HoverBox plot={plot.current} hover={hover} drawn={readouts} end={end} named={named} />
-        )}
-      </div>
-      {!small && !chosen && (
-        <ResultsLegend
-          view={view}
-          onView={setView}
-          drawn={drawn}
-          traces={traces}
-          files={files.map((f, i) => ({
-            label: f.label ?? String(f.results.manifest.title ?? (i ? `compared ${i}` : "this run")),
-            shown: filesShown[i],
-            identical: identical[i],
-            edited: files.length > 1 ? chipOf(f.results) : undefined,
-          }))}
-          onFile={(i) => {
-            const next = files.map((_, j) => filesShown[j]);
-            next[i] = !next[i];
-            setShownFiles(next);
-          }}
-          onRemove={onRemove}
-          diff={diff}
-          onDiff={files.length > 1 ? () => setDiff((d) => !d) : undefined}
-        />
-      )}
+      </ResultsControls>
       {!small && exports.element}
     </div>
   );

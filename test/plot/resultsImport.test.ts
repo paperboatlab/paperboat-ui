@@ -1,4 +1,4 @@
-// Where the plot's ⋯ › Import sends its file while no run of the service is shown (none yet, or a live one): to the
+// Where the plot's More › Import sends its file while no run of the service is shown (none yet, or a live one): to the
 // client the app gives, so that a page under a shared hub's address (`/h/<id>/<app>/`) reaches its own app's relay.
 // Without a client it goes to the relay at the server's root, as before. Driven in jsdom.
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// ResultsPlot's ⋯ › Export and ⋯ › Import (Results format, stage 8), the same in every app: Results (a `.pbr` of the
+// ResultsPlot's More › Export and Import (Results format, stage 8), the same in every app: Results (a `.pbr` of the
 // shown signals, the visible range or all), CSV (the visible range or all; where the app chooses what is shown, every
 // file's, as `shownCsv` writes it), MAT (v7), Picture PNG and SVG
 // (`resultsSvg`'s drawing, `drawnFigure`; the PNG is that SVG on a canvas), Copy picture (Ctrl Shift C: the PNG on the
@@ -115,7 +115,7 @@ function samples(d: Drawn): { t: Float64Array; v: Float64Array } {
   return { t: ts, v: vs };
 }
 
-/** ResultsPlot's Export and Import: the ⋯ menu's two groups, Copy picture (its key), and the element to put in the
+/** ResultsPlot's Export and Import: More's two groups, Copy picture (its key), and the element to put in the
  * tree (the typed path's dialog, the file input). */
 export function useResultsExport(
   src: ExportSource,

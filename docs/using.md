@@ -60,6 +60,18 @@ place, the line of every wire that had one and the points of what else is drawn,
 another. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
 carries is the app's to keep. It is quick enough to run in the page.
 
+## A long list in the search
+
+`Search` indexes its items once its box is drawn. A long list is indexed in slices behind the box, which takes each key
+meanwhile; the results show once it is done. An app that has such a list before its search opens (a library's thousands
+of parts) can give it ahead, the items the search will get, each time they change:
+
+```tsx
+useEffect(() => indexAhead(items), [items]);
+```
+
+The search then opens ready. 10,000 rows cost about 150 ms of the processor, in slices of 8 ms, and 13 MB.
+
 ## Server code
 
 Six modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
@@ -107,6 +119,8 @@ tarball without the rest of the kit copies what they import too (each with its `
   ```
 
   A status the handler refuses with is the socket's close code, 4000 plus the status, and ends the page's tries.
+  `closeUpgraded(server)`, called once, has `server.closeAllConnections()` close those sockets too: without it a server
+  that is told to stop waits for the pages that are open.
   `pbrRelay`'s `events` needs the upgrade too.
 - `@paperboatlab/ui/sign-in-server`: the self-contained Paperboat Launcher developer-code sign-in page
   (`renderSignInPage`, `sendSignInPage`), its companion status card (`renderSignInStatusPage`, `sendSignInStatusPage`),

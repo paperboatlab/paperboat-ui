@@ -1,0 +1,134 @@
+/* A plot's row above (name, state, a key for each signal, Add signal) and bar under (PlotHead, PlotBar), and what More
+   holds. The controls are the kit's; only here is a control that is on coloured, in the app's accent. This file is read
+   before ui.css's own rules, so what overrides a kit control needs one class more than they have. */
+.pb-plothead { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 24px; white-space: nowrap; }
+.pb-plot-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 600 var(--size-sm) var(--font-sans); color: var(--text); }
+.pb-plot-state { flex: none; display: inline-flex; align-items: center; gap: 6px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.pb-plot-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; }
+.pb-plot-state:is([data-state="live"], [data-state="armed"], [data-state="triggered"]) { color: var(--accent-text); }
+.pb-plot-state:is([data-state="live"], [data-state="triggered"])::before { background: var(--accent); }
+.pb-plot-state[data-state="armed"]::before { border: 1.5px solid var(--accent); }
+.pb-plot-state[data-state="frozen"]::before { border: 1.5px solid var(--text-muted); }
+.pb-plot-state:is([data-state="result"], [data-state="idle"])::before { display: none; }
+
+/* The signals, at the row's end: what doesn't fit is out of sight, behind "N more". */
+.pb-plot-signals { flex: 1 1 0; min-width: 0; position: relative; display: flex; justify-content: flex-end; align-items: center; gap: 6px; overflow: clip; overflow-clip-margin: 4px; }
+.pb-plot-signals > .pb-plot-away { position: absolute; left: 0; top: 0; visibility: hidden; }
+.pb-plot-signal { flex: none; }
+.pb-plot-fixed { display: inline-flex; align-items: center; gap: 6px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }
+.key.sm.pb-plot-signal, .pb-plot-signal > .key.sm:first-child { padding: 0 8px 0 6px; font-weight: 400; }
+.pb-plot-signal.key[aria-pressed], .pb-plot-signal > .key:first-child[aria-pressed] { background: var(--surface-raised); box-shadow: var(--shadow-key); }
+.pb-plot-signal.key[aria-pressed="false"], .pb-plot-signal > .key:first-child[aria-pressed="false"] { color: var(--text-muted); }
+.pb-plot-tick {
+  flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; display: grid; place-items: center;
+  border: 1.5px solid var(--pb-sig); background: var(--pb-sig); color: var(--surface-raised);
+}
+.pb-plot-tick[data-line="dash"] { border-style: dashed; background: none; color: var(--pb-sig); }
+.pb-plot-tick[data-line="dot"] { border-style: dotted; background: none; color: var(--pb-sig); }
+.key.sm .pb-plot-tick .pb-icon.line { width: 9px; height: 9px; stroke-width: 2.4px; }
+.pb-plot-signal[aria-pressed="false"] .pb-plot-tick, .pb-plot-signal > [aria-pressed="false"] .pb-plot-tick { background: none; }
+.pb-plot-signal[aria-pressed="false"] .pb-plot-tick .pb-icon, .pb-plot-signal > [aria-pressed="false"] .pb-plot-tick .pb-icon { visibility: hidden; }
+.pb-plot-mark { flex: none; display: inline-flex; }
+.pb-plot-reading { display: inline-flex; align-items: center; gap: 4px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+/* a number's box: as wide as its longest yet (values.ts), and nothing outside it moves as it changes */
+.pb-plot-value { flex: none; display: inline-block; height: 16px; line-height: 16px; text-align: right; overflow: hidden; contain: strict; color: var(--text); font-variant-numeric: tabular-nums; }
+.pb-plot-add, .pb-plot-rest { flex: none; }
+/* "N more" is as wide whatever N says, up to the count of the signals: what fits beside it can't depend on itself */
+.pb-plot-count { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
+/* the name gives the keys their room; with not even one, the first shows cut short (PlotHead) */
+.pb-plothead:has(.pb-plot-signal) > .pb-plot-name { max-width: 45%; }
+/* a figure's title is never cut: whole beside its keys, or on its own line under them, over the plot (PlotHead) */
+.pb-plothead[data-whole] > .pb-plot-name { flex: none; max-width: none; overflow: visible; }
+.pb-plothead[data-name="over"] { flex-wrap: wrap; row-gap: 2px; }
+.pb-plothead[data-name="over"] > .pb-plot-name { order: 1; flex: 0 0 100%; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.pb-plothead[data-name="over"]:not(:has(.pb-plot-signal)) { min-height: 0; }
+.pb-plot-signals[data-tight] > .pb-plot-signal:not(.pb-plot-away) { flex: 0 1 auto; min-width: 0; }
+.pb-plot-signals[data-tight] > .split-key > .key:first-child { flex: 1 1 auto; min-width: 0; }
+.pb-plot-signals[data-tight] .pb-plot-signame { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* a unit with other choices stands in the part of its key that opens them */
+.pb-plot-signal > .split-caret.sm { gap: 3px; padding: 0 4px 0 6px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
+.pb-plot-signal > .split-caret.sm .pb-icon { width: 11px; height: 11px; }
+/* the row's steps as its room runs out, before any signal waits behind "N more" */
+.pb-plothead[data-fold~="add"] :is(.pb-plot-add, .pb-plot-compare) { padding: 0 6px; gap: 0; }
+.pb-plothead[data-fold~="add"] :is(.pb-plot-add, .pb-plot-compare) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the dot alone: its word is in the tooltip, on a target wider than the dot */
+.pb-plothead[data-fold~="state"] .pb-plot-state, .pb-plot-caption[data-state="dot"] .pb-plot-state { gap: 0; font-size: 0; padding: 6px 3px; margin: 0 -3px; }
+.pb-plothead[data-fold~="values"] .pb-plot-signals .pb-plot-reading { display: none; }
+/* a state with no dot of its own has one where its word has gone */
+.pb-plothead[data-fold~="state"] .pb-plot-state:is([data-state="result"], [data-state="idle"])::before,
+.pb-plot-caption[data-state="dot"] .pb-plot-state:is([data-state="result"], [data-state="idle"])::before { display: block; background: var(--text-muted); }
+/* The numbers the row has no room for (PlotNow), in one line at the top right of the plot's screen. */
+.pb-plot-now { position: absolute; top: 6px; left: 36px; right: 8px; display: flex; justify-content: flex-end; gap: 10px; overflow: hidden; white-space: nowrap; font: var(--size-2xs) var(--font-mono); pointer-events: none; }
+.pb-plot-now > span { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--surface-screen) 80%, transparent); }
+.pb-plot-now .pb-plot-value { color: inherit; }
+.pb-plot-now[data-away], .pb-plothead:not([data-fold~="values"]) ~ .screen > .pb-plot-now { visibility: hidden; }
+.pb-plot-others.popover { overflow-x: hidden; scrollbar-gutter: stable; }
+.pb-plot-others.popover, .pb-plot-pop.popover { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: var(--size-2xs) var(--font-sans); color: var(--text); }
+
+/* The bar: one row. Its steps as the room runs out are fit.ts's, set as data-fold. */
+.pb-plotbar { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.pb-plotbar > * , .pb-plotbar [class^="pb-fold-"] > * { flex: none; }
+.pb-plotbar [class^="pb-fold-"] { display: contents; }
+.pb-plotbar .pb-plot-gap { flex: 1 1 0; min-width: 0; }
+/* a readout in the free room: the words give way to it first */
+.pb-plotbar .pb-plot-gap.pb-plot-reads { display: flex; align-items: center; overflow: hidden; }
+.pb-plotbar:not([data-fold~="2"]) .pb-plot-gap.pb-plot-reads { min-width: 118px; }
+.pb-plotbar .seg button, .pb-plot-pop .seg button { display: inline-flex; align-items: center; gap: 5px; }
+.pb-plotbar .seg button .pb-icon { width: 14px; height: 14px; }
+.pb-plotbar .key[aria-pressed="true"], .pb-results-files .key[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface-raised)); color: var(--accent-text);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--surface-raised));
+}
+.pb-plotbar .key.pb-plot-away-from-home { border-color: var(--line-ink); }
+.pb-plotbar[data-fold~="1"] .pb-w1, .pb-plotbar[data-fold~="2"] .pb-w2 {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.pb-plotbar[data-fold~="1"] .pb-fold-fit > .key, .pb-plotbar[data-fold~="2"] :is(.pb-fold-freeze, .pb-fold-tools) > .key { padding: 0 6px; gap: 0; }
+.pb-plotbar[data-fold~="1"] .seg button { gap: 0; padding-left: 7px; padding-right: 7px; }
+.pb-plotbar[data-fold~="3"] .pb-fold-view, .pb-plotbar[data-fold~="4"] .pb-fold-tools,
+.pb-plotbar[data-fold~="5"] .pb-fold-trigger, .pb-plotbar[data-fold~="6"] :is(.pb-fold-freeze, .pb-fold-fit) { display: none; }
+.pb-plotbar .key .pb-icon.pb-plot-caret, .key.pb-plot-rest .pb-icon.pb-plot-caret { width: 11px; height: 11px; color: var(--text-muted); margin: 0 -3px 0 -2px; }
+/* joined boxes in the dark: the chosen part's own line is too faint against the track */
+.pb-plotbar .seg .seg-thumb, .pb-plot-pop .seg .seg-thumb { box-shadow: 0 0 0 1px light-dark(var(--line), var(--line-strong)), 0 1px 3px rgb(0 0 0 / 0.14); }
+
+/* What More holds: a name in front of each control, then groups of items. */
+.pb-plot-pop.popover { align-items: stretch; min-width: 240px; max-width: 320px; }
+/* the results plot's picker brings its own width */
+.pb-plot-pop.pb-plot-wide.popover { max-width: none; }
+.pb-plot-pop.pb-plot-narrow.popover { min-width: 150px; }
+/* any number of seconds, at the foot of the time shown's choices */
+.pb-plot-pop .pb-plot-seconds { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pb-plot-pop .pb-plot-seconds > span { color: var(--text-muted); }
+/* a popover's contents under one root of tooltips, laid out as its own children */
+.pb-plot-tips, .pb-plot-list { display: contents; }
+.pb-plot-row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 8px; min-height: 26px; }
+.pb-plot-row > span:first-child { color: var(--text-muted); }
+.pb-plot-row > :last-child { justify-self: start; }
+.pb-plot-row > :only-child { grid-column: 1 / -1; }
+.pb-plot-row .well.select.sm { min-width: 128px; }
+.pb-plot-row .well.sm, .pb-plot-seconds .well.sm { width: 104px; box-sizing: border-box; gap: 4px; font: var(--size-2xs) var(--font-mono); }
+.pb-plot-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pb-plot-tips > .well.sm { gap: 4px; font: var(--size-2xs) var(--font-mono); }
+.pb-plot-items.pb-plot-taps { max-height: 220px; overflow: auto; }
+.pb-plot-pop hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+.pb-plot-note { margin: 0; max-width: 260px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); white-space: normal; }
+.pb-plot-items { display: flex; flex-direction: column; margin: 0 -6px; }
+.pb-plot-items .menu-item { font-size: var(--size-xs); padding: 5px 8px; }
+.pb-plot-items .menu-group { padding: 2px 8px; }
+
+/* A short plot's one row under it: its name, its state and the bar, its keys 22 px. */
+.pb-plot-caption { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; height: 22px; white-space: nowrap; }
+.instrument > figcaption.pb-plot-caption { height: 22px; gap: 6px; }
+.pb-plot-caption > .pb-plot-name { max-width: 45%; }
+.pb-plot-caption .pb-plotbar { flex: 1 1 0; gap: 4px; }
+.pb-plot-caption .key.sm { height: 22px; }
+.pb-plot-caption .seg.sm { padding: 1px; }
+.pb-plot-caption .seg.sm button { height: 18px; padding: 0 6px; }
+.pb-plot-caption .seg.sm .seg-thumb { top: 1px; bottom: 1px; }
+
+/* A short plot's legend where the plot draws none of its own: the signals as text on one line. */
+.pb-plot-legend { flex: none; display: flex; gap: 2px 14px; overflow: hidden; white-space: nowrap; padding: 4px 8px 0; font: var(--size-2xs) var(--font-mono); color: var(--text); }
+.pb-plot-entry { display: inline-flex; align-items: center; gap: 6px; }
+.pb-plot-entry > svg { flex: none; }
+.pb-plot-entry i { font-style: normal; color: var(--text-muted); }
+.pb-plot-entry.off { opacity: 0.4; text-decoration: line-through; }

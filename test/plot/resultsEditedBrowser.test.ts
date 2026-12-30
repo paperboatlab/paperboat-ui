@@ -44,7 +44,7 @@ test("ResultsPlot: an edited file shows Edited, its marks with Undo, and the edi
 
     for (const theme of ["light", "dark"]) {
       await open(theme);
-      assert.equal(await ev("document.querySelector('.pb-results-bar .pb-edited').textContent"), "Edited");
+      assert.equal(await ev("document.querySelector('.pb-results .pb-edited').textContent"), "Edited");
       assert.ok(await c.until("document.querySelector('.pb-results').getAttribute('data-edited') === '1'"), "shaded");
       await press(".pb-edited");
       assert.ok(await c.until("document.querySelectorAll('.pb-edits li').length === 2"), "the marks");

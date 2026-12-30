@@ -7,7 +7,7 @@
 // place of the app's work, filled by dragging out of its panel, their cards pinned to a run. `useFolderBoards` holds
 // them, `FolderBoard` draws the one on view.
 export { ArrangeKey, Board, BoardText, fitColumns, GAP, ROW } from "./Board.tsx";
-export type { BoardDrop, BoardProps, BoardWords, Removed } from "./Board.tsx";
+export type { BoardDrop, BoardPage, BoardProps, BoardWords, Removed } from "./Board.tsx";
 export { BoardGone } from "./BoardGone.tsx";
 export { textBoards } from "./boardStore.ts";
 export type { BoardNews, BoardRefusal, BoardStore, BoardFileText, BoardTexts, TextRefusal } from "./boardStore.ts";

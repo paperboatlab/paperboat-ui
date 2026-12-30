@@ -36,7 +36,7 @@ const place = (id: string, fx: number, fy: number) =>
   );
 const mouse = (type: string, [x, y]: [number, number], more: object = {}) =>
   c.send("Input.dispatchMouseEvent", { type, x, y, pointerType: "mouse", ...more });
-const readout = () => c.ev<string>(`document.querySelector("#live .pb-plot2d-readout").textContent`);
+const readout = () => c.ev<string>(`document.querySelector("#live .pb-plot2d-readout")?.textContent ?? ""`);
 
 for (const [what, from, to] of [
   ["curves", {}, { amp: 3 }],
@@ -84,7 +84,7 @@ test("a zoomed plot stays where it is, and Home then has all the new numbers", o
   await set("twin", next);
   await set("twinView", { x: [x0, x1], y: [y0, y1] });
   await same("the new numbers, at the zoomed place");
-  await c.ev(`document.querySelector('#live button[aria-label^="Home"]').click()`);
+  await c.ev(`document.querySelector('#live [data-tip^="Fit"]').click()`);
   await set("twin", next);
   await c.ev("document.activeElement.blur()");
   await same("Home: the new numbers' whole extent, x too");
@@ -93,8 +93,8 @@ test("a zoomed plot stays where it is, and Home then has all the new numbers", o
 test("hidden curves stay hidden, and the cursors stay", options, async () => {
   await start({});
   for (const id of ["live", "twin"]) {
-    await c.ev(`[...document.querySelectorAll("#${id} .pb-plot2d-legend button")].at(-1).click()`);
-    await c.ev(`document.querySelector('#${id} button[title^="Dual measurement"]').click()`);
+    await c.ev(`[...document.querySelectorAll("#${id} .pb-plot2d-above .pb-plot-signal")].at(-1).click()`);
+    await c.ev(`document.querySelector('#${id} [data-tip^="Measure"]').click()`);
   }
   await c.ev("document.activeElement.blur()");
   await sleep(150);
@@ -103,8 +103,8 @@ test("hidden curves stay hidden, and the cursors stay", options, async () => {
   await set("live", { amp: 3 });
   // the twin keeps what was done to it: its numbers change, so it is compared through a plot built with them too
   await set("twin", { amp: 3 });
-  await c.ev(`[...document.querySelectorAll("#twin .pb-plot2d-legend button")].at(-1).click()`);
-  await c.ev(`document.querySelector('#twin button[title^="Dual measurement"]').click()`);
+  await c.ev(`[...document.querySelectorAll("#twin .pb-plot2d-above .pb-plot-signal")].at(-1).click()`);
+  await c.ev(`document.querySelector('#twin [data-tip^="Measure"]').click()`);
   await c.ev("document.activeElement.blur()");
   await sleep(150);
   await same("one curve hidden, A and B where they were");

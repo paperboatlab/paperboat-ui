@@ -1,3 +1,5 @@
+@import "./bar/plotBar.css";
+
 /* Plots (§14): figures on the paper (--surface-raised) in ink; series colours are --series-1…6. */
 /* Shared 2D plot primitives. */
 .pb-heatmap { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -63,68 +65,26 @@
   border: 1px dashed color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
-.pb-plot2d-foot {
-  flex: none;
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-  min-height: 24px;
-  padding: 2px 6px;
-  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
-  background: color-mix(in srgb, var(--text) 2%, transparent);
-}
-.pb-plot2d-tools {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.pb-plot2d-btn {
-  all: unset; box-sizing: border-box; height: 24px; min-width: 24px; padding: 0 6px; display: inline-grid; place-items: center;
-  border-radius: 6px; font: var(--size-meta) var(--font-mono); color: var(--text-muted); cursor: pointer;
-  transition: background var(--motion), color var(--motion);
-}
-.pb-plot2d-btn:hover { background: var(--surface-sunken); color: var(--text); }
-.pb-plot2d-btn.on { background: var(--surface-sunken); color: var(--text); box-shadow: 0 0 0 1px var(--line); }  /* chosen: raised, never a fill */
-.pb-plot2d-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.pb-plot2d-btn.home-dirty { color: var(--text); }  /* moved from the scripted view: fit is one click away */
-
+/* The row above an interactive figure and the bar under it (bar/), on the figure's paper. */
+.pb-plot2d-above { flex: none; padding: 4px 8px 0; }
+.pb-plot2d-above .pb-plot-name { font: 600 var(--size-sm) var(--font-display); }
+.pb-plot2d-bar { flex: none; padding: 2px 8px 4px; }
+/* The point under the pointer or pinned, in the bar's free room (cut short where there is little); the cursors', on
+   lines of their own over the bar. */
 .pb-plot2d-readout {
-  flex: 1;
   min-width: 0;
   display: flex;
-  /* a narrow plot's long numbers take a second line, within the foot's height */
-  flex-wrap: wrap;
   align-items: center;
-  align-content: center;
-  justify-content: flex-end;
   gap: 0 10px;
   font: 400 10px/1.2 var(--font-mono);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-/* a readout that keeps something written beside the "?" (a 3D axis's angles) says so with `with-note`: it goes under
-   the tools, whole, where it doesn't fit beside them; the width is a fixed one, so nothing moves as the numbers change.
-   Not asked with `:has()`: what comes before the "?" can't be named without restyling the whole window at every change */
-.pb-plot2d-readout.with-note { min-width: min(100%, 145px); }
-.pb-plot2d-readout.cursors {
-  gap: 8px 10px;
-  justify-content: flex-start;
-  white-space: normal;
-  overflow: visible;
-}
-.pb-plot2d-readout.pinned {
-  flex: 1 1 130px;
-  justify-content: flex-end;
-  gap: 2px 6px;
-  white-space: normal;
-  overflow: visible;
-}
-.pb-plot2d-readout .muted { color: var(--text-muted); }
+.pb-plot2d-readout > span, .pb-plot2d-readout > b { overflow: hidden; text-overflow: ellipsis; }
+.pb-plot2d-readout.pinned { gap: 0 6px; }
+.pb-plot2d-readout.lined { flex: none; flex-wrap: wrap; row-gap: 2px; padding: 2px 8px; }
+.pb-plot2d-readout.cursors { flex: none; flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; padding: 2px 8px; white-space: normal; }
 .pb-plot2d-readout .chip { display: inline-flex; align-items: center; gap: 4px; }
 .pb-plot2d-readout .swatch { width: 8px; height: 2px; border-radius: 1px; display: inline-block; }
 .pb-plot2d-pin-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; display: inline-block; }
@@ -140,48 +100,7 @@
 }
 .pb-plot2d-pin-clear:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 
-.pb-plot2d-help-tag {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  color: var(--text-muted);
-  font: 600 9.5px/1 var(--font-mono);
-  cursor: default;
-  user-select: none;
-}
-.pb-plot2d-foot:hover .pb-plot2d-help-tag,
-.pb-plot2d-foot:focus-within .pb-plot2d-help-tag {
-  border-color: color-mix(in srgb, var(--text) 45%, transparent);
-  color: var(--text);
-}
-.pb-plot2d-help {
-  position: absolute;
-  right: 6px;
-  bottom: calc(100% + 4px);
-  z-index: 6;
-  max-width: calc(100% - 12px);
-  padding: 3px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--surface-raised) 96%, transparent);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 10%, transparent);
-  font: 400 10px/1.35 var(--font-mono);
-  color: var(--text-muted);
-  white-space: normal;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 120ms ease, visibility 120ms ease;
-}
-.pb-plot2d-foot:hover .pb-plot2d-help,
-.pb-plot2d-foot:focus-within .pb-plot2d-help {
-  opacity: 1;
-  visibility: visible;
-}
-
+/* A preview's legend and a short figure's, in the plot: text and marks alone. A drag over it moves the plot. */
 .pb-plot2d-legend {
   position: absolute;
   z-index: 3;
@@ -196,21 +115,8 @@
   color: var(--text);
   pointer-events: none;
 }
-.pb-plot2d-legend.interactive { pointer-events: auto; }
-.pb-plot2d-legend-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  border: 0;
-  background: none;
-  padding: 1px 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pb-plot2d-legend-btn.off { opacity: 0.42; text-decoration: line-through; }
+.pb-plot2d-entry { display: flex; align-items: center; gap: 5px; white-space: nowrap; padding: 1px 0; }
+.pb-plot2d-entry.off { opacity: 0.42; text-decoration: line-through; }
 .pb-plot2d-legend.ne { top: 8px; right: calc(var(--pb-plot-right, 7px) + 11px); }
 .pb-plot2d-legend.nw { top: 8px; left: calc(var(--pb-plot-left, 38px) + 8px); }
 .pb-plot2d-legend.se { bottom: 30px; right: calc(var(--pb-plot-right, 7px) + 11px); }
@@ -280,22 +186,15 @@
 /* ResultsPlot (Results format; the mockup results-format-0adc): the bar, the plot on the panel's paper, the legend
    and the compare chips under it, the readout and the cursors' box over it. */
 .pb-results {
-  display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--surface-panel);
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; height: 100%; background: var(--surface-panel);
   color: var(--text); font: var(--size-3xs) var(--font-sans); outline: none;
 }
 .pb-results:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.pb-results-bar {
-  flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line);
-  flex-wrap: wrap; min-width: 0;
-}
-.pb-results-sep { color: var(--text-muted); padding: 0 2px; }
-.pb-results-grow { flex: 1; }
-.pb-results-pick { display: inline-flex; }
-.pb-results-away { color: var(--text); border-color: var(--line-strong); }
-/* A live run's status after Home: in mono, the accent's text while it follows the run. */
-.pb-results-status { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); padding: 0 6px; }
-.pb-results-status.live, .pb-results-status.armed, .pb-results-status.triggered { color: var(--accent-text); }
-.pb-results-plot { flex: 1; min-height: 120px; position: relative; cursor: grab; }
+/* the row above and the bar under it (bar/) */
+.pb-results-above { flex: none; padding: 6px 8px 4px; }
+.pb-results-bar { flex: none; padding: 4px 8px 6px; }
+/* 120 px where its box takes its height from it; in a box of its own height it gives way, so a low one keeps its bar */
+.pb-results-plot { flex: 1 1 120px; min-height: 0; position: relative; cursor: grab; }
 .pb-results-plot.tool-zoom { cursor: crosshair; }
 .pb-results.small .pb-results-plot { cursor: default; }
 .pb-results-canvas { position: absolute; inset: 0; }
@@ -318,28 +217,21 @@
 .pb-results-box.hover { top: 22px; }
 .pb-results-box span { color: var(--text-muted); }
 .pb-results-swatch { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
-.pb-results-legend {
-  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 4px 10px 8px;
-  min-width: 0;
-}
-.pb-results-entry { display: inline-flex; align-items: center; gap: 5px; }
-.pb-results-entry > button, .pb-results-chip > button {
-  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: var(--text);
+.pb-results-files { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 10px 2px; }
+.pb-results-chip > button {
+  all: unset; cursor: pointer; align-self: stretch; display: inline-flex; align-items: center; gap: 5px; color: var(--text);
   border-radius: var(--radius-sm);
 }
-.pb-results-entry > button:focus-visible, .pb-results-chip > button:focus-visible { outline: 2px solid var(--focus); }
-.pb-results-entry.off > button, .pb-results-chip.off > button { color: var(--text-muted); text-decoration: line-through; }
-.pb-results-entry .u { color: var(--text-muted); font-family: var(--font-mono); }
-.pb-results-unit {
-  all: unset; cursor: pointer; border-bottom: 1px dotted var(--line-strong); font-family: var(--font-mono);
-}
-.pb-results-unit:hover { color: var(--text); border-bottom-color: var(--line-ink); }
-.pb-results-unit:focus-visible { outline: 2px solid var(--focus); }
-.pb-results-files { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pb-results-chip > button:focus-visible { outline: 2px solid var(--focus); }
+.pb-results-chip.off > button { color: var(--text-muted); text-decoration: line-through; }
+/* the box a signal's key has, above the plot: it hides and shows a run */
 .pb-results-chip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--line);
-  border-radius: var(--radius-round); background: var(--surface-raised);
+  display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 24px; padding: 0 3px 0 8px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised);
+  box-shadow: var(--shadow-key); font: var(--size-2xs) var(--font-sans);
 }
+.pb-results-chip:hover { border-color: var(--line-ink); }
+.pb-results-chip > :last-child:not(.remove) { margin-right: 5px; }
 .pb-results-chip svg line { stroke: var(--text); stroke-width: 1.5; }
 .pb-results-picker {
   display: grid; gap: 6px; width: min(380px, 80vw); font: var(--size-xs) var(--font-sans); color: var(--text);

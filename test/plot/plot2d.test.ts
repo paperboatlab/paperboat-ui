@@ -1,5 +1,5 @@
-// Plot2D in Chromium (plot2d.page.tsx): the legend, the tools and their keys, the hover readout, a pinned point, the
-// A/B cursors, pan, wheel zoom and Home, as a user drives them. PLOT2D_PIXELS=<file> writes a hash of the canvas at
+// Plot2D in Chromium (plot2d.page.tsx): the row of legend entries, the bar and its keys, the hover readout, a pinned
+// point, the A/B cursors, pan, wheel zoom and Fit, as a user drives them. PLOT2D_PIXELS=<file> writes a hash of the canvas at
 // each step, to compare two builds of the figure pixel for pixel. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ type View = {
   atHome: boolean;
 };
 
-test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home", {
+test("Plot2D: legend, bar, keys, hover, pin, cursors, pan, wheel zoom and Fit", {
   skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
@@ -47,37 +47,34 @@ test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home
     await noErrors();
     await snap("start");
 
-    // the title, the axis labels and the legend at the bottom right, one button an entry
-    assert.deepEqual(await texts(".pb-plot2d-title"), ["A response"]);
+    // the title over the figure with a button for each legend entry, none in the plot; the axis labels; the bar
+    assert.deepEqual(await texts(".pb-plot2d-above .pb-plot-name"), ["A response"]);
+    assert.equal(await has(".pb-plot2d-title"), false);
     assert.ok((await texts(".pb-plot2d-xlabel")).includes("t [s]"));
     assert.deepEqual(await texts(".pb-plot2d-ylabel"), ["y"]);
     assert.deepEqual(await texts(".pb-plot2d-ylabel2"), ["r"]);
-    assert.ok(await has(".pb-plot2d-legend.se.interactive"));
-    assert.deepEqual(await texts(".pb-plot2d-legend-btn"), ["sin", "cos", "ramp", "level"]);
-    assert.deepEqual(await ev("[...document.querySelectorAll('.pb-plot2d-tools button')].map((b) => b.className)"), [
-      "pb-plot2d-btn on",
-      "pb-plot2d-btn",
-      "pb-plot2d-btn",
-      "pb-plot2d-btn on",
-      "pb-plot2d-btn",
-    ]);
-    assert.deepEqual(await texts(".pb-plot2d-readout"), ["?"]);
+    assert.equal(await has(".pb-plot2d-legend"), false);
+    assert.deepEqual(await texts(".pb-plot2d-above .pb-plot-signal"), ["sin", "cos", "ramp", "level"]);
+    assert.deepEqual(await texts(".pb-plotbar button"), ["Move", "Zoom", "Fit", "Measure", "More"]);
+    assert.equal(await has(".pb-plot2d-readout"), false);
 
-    // a legend entry hides its curve and shows it again
-    await ev(`document.querySelectorAll(".pb-plot2d-legend-btn")[0].click()`);
-    assert.ok(await has(".pb-plot2d-legend-btn.off"));
+    // a legend entry's button hides its curve and shows it again
+    const signal = (k: number) => `document.querySelectorAll(".pb-plot2d-above .pb-plot-signal")[${k}]`;
+    await ev(`${signal(0)}.click()`);
+    assert.equal(await ev(`${signal(0)}.getAttribute("aria-pressed")`), "false");
     await snap("sin hidden");
     assert.notEqual(pixels["sin hidden"], pixels.start);
-    await ev(`document.querySelectorAll(".pb-plot2d-legend-btn")[3].click()`);
+    await ev(`${signal(3)}.click()`);
     await snap("sin and level hidden");
     assert.notEqual(pixels["sin and level hidden"], pixels["sin hidden"]);
-    await ev(`document.querySelectorAll(".pb-plot2d-legend-btn")[0].click()`);
-    await ev(`document.querySelectorAll(".pb-plot2d-legend-btn")[3].click()`);
+    await ev(`${signal(0)}.click()`);
+    await ev(`${signal(3)}.click()`);
     await snap("shown again");
     assert.equal(pixels["shown again"], pixels.start);
 
     // hover: the crosshair and the readout, x, y and the right axis's y2
     await mouse("mouseMoved", at(0.3, 0.4));
+    assert.ok(await chrome.until(`!!document.querySelector(".pb-plot-gap .pb-plot2d-readout")`));
     assert.ok(await chrome.until(`document.querySelector(".pb-plot2d-readout").textContent.includes("y2=")`));
     assert.match((await texts(".pb-plot2d-readout"))[0], /x=.*y=.*y2=/);
     await snap("hover");
@@ -90,7 +87,7 @@ test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home
     await press("Escape");
     assert.equal(await has(".pb-plot2d-readout.pinned"), false);
     await mouse("mouseMoved", { x: box.x - 40, y: box.y - 40 });
-    assert.ok(await chrome.until(`document.querySelector(".pb-plot2d-readout").textContent.trim() === "?"`));
+    assert.ok(await chrome.until(`!document.querySelector(".pb-plot2d-readout")`));
 
     // G: the grid off, told to onViewChange; again, on
     await press("g");
@@ -113,6 +110,24 @@ test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home
     await press("c");
     assert.equal(await has(".pb-plot2d-readout.cursors"), false);
 
+    // Measure does as C does, and says whether it is on
+    const measure = `document.querySelector(".pb-plotbar [data-tip^=Measure]")`;
+    await ev(`${measure}.click()`);
+    assert.ok(await has(".pb-plot2d-readout.cursors"));
+    assert.equal(await ev(`${measure}.getAttribute("aria-pressed")`), "true");
+    await ev(`${measure}.click()`);
+    assert.equal(await has(".pb-plot2d-readout.cursors"), false);
+
+    // More: the grid's switch
+    await ev(`document.querySelector(".pb-plot-morekey").click()`);
+    assert.ok(await chrome.until(`!!document.querySelector(".pb-plot-pop [role=switch][aria-label=Grid]")`));
+    await ev(`document.querySelector(".pb-plot-pop [role=switch]").click()`);
+    assert.equal((await lastView())?.gridVisible, false);
+    await ev(`document.querySelector(".pb-plot-pop [role=switch]").click()`);
+    assert.equal((await lastView())?.gridVisible, true);
+    await ev(`document.querySelector(".pb-plot-morekey").click()`);
+    assert.ok(await chrome.until(`!document.querySelector(".pb-plot-pop")`));
+
     // Z: the box zoom tool, on and off
     await press("z");
     assert.ok(await has(".pb-plot2d-plot.tool-zoom"));
@@ -127,7 +142,7 @@ test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home
     assert.ok(zoomed.limits[1] - zoomed.limits[0] < home[1] - home[0], "x narrower");
     assert.ok(zoomed.limits[3] - zoomed.limits[2] < home[3] - home[2], "y narrower");
     assert.ok(zoomed.y2lim, "the right axis zooms with the left");
-    assert.ok(await has(".pb-plot2d-btn.home-dirty"));
+    assert.ok(await has(".pb-plotbar .pb-plot-away-from-home"));
     await snap("zoomed");
 
     // a drag pans: the view moves left as the pointer moves right
@@ -147,7 +162,7 @@ test("Plot2D: legend, tools, keys, hover, pin, cursors, pan, wheel zoom and Home
     const back = (await lastView())!;
     assert.equal(back.atHome, true);
     assert.deepEqual(back.limits, home, "Home tells the view it went back to, not the one before");
-    assert.equal(await has(".pb-plot2d-btn.home-dirty"), false);
+    assert.equal(await has(".pb-plotbar .pb-plot-away-from-home"), false);
     await mouse("mouseMoved", { x: box.x - 40, y: box.y - 40 });
     await sleep(100);
     await snap("home");

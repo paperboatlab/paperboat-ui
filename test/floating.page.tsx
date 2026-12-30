@@ -47,6 +47,9 @@ function Page() {
           }}
           actions={
             <>
+              <span id="said" style={{ flex: 1 }}>
+                kp 0.4
+              </span>
               <Key kind="quiet">Reset</Key>
               <Key kind="primary">Keep</Key>
             </>

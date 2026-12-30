@@ -14,7 +14,7 @@ import type { PlotMode } from "./model.ts";
 export type ScreenDraw = "line" | "line+points" | "points" | "smooth";
 
 /** What the instrument does to the plot: fit it (Home: follow the run again), hold it or follow again, its uPlot (the
- * instrument's cursors read its scales), and the plot's ⋯ › Export (stage 8: the same items in every app) and Copy
+ * instrument's cursors read its scales), and the plot's More › Export (stage 8: the same items in every app) and Copy
  * picture, for the instrument's own menu and keys. */
 export type ScreenHandle = {
   plot: () => uPlot | null;

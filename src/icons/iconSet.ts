@@ -50,12 +50,12 @@ export const ICONS = {
   "add": ["0 0 16 16", "<path d=\"M14 7v1H8v6H7V8H1V7h6V1h1v6h6z\"/>"],
   /** Fetch: pull an image, check for or install updates */
   "cloud-download": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M11.957 6h.05a2.99 2.99 0 0 1 2.116.879 3.003 3.003 0 0 1 0 4.242 2.99 2.99 0 0 1-2.117.879v-1a2.002 2.002 0 0 0 0-4h-.914l-.123-.857a2.49 2.49 0 0 0-2.126-2.122A2.478 2.478 0 0 0 6.231 5.5l-.333.762-.809-.189A2.49 2.49 0 0 0 4.523 6c-.662 0-1.297.263-1.764.732A2.503 2.503 0 0 0 4.523 11h.498v1h-.498a3.486 3.486 0 0 1-2.628-1.16 3.502 3.502 0 0 1 1.958-5.78 3.462 3.462 0 0 1 1.468.04 3.486 3.486 0 0 1 3.657-2.06A3.479 3.479 0 0 1 11.957 6zm-5.25 5.121l1.314 1.314V7h.994v5.4l1.278-1.279.707.707-2.146 2.147h-.708L6 11.829l.707-.708z\"/>"],
-  /** Look again for the newest version */
-  "refresh": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M4.681 3H2V2h3.5l.5.5V6H5V4a5 5 0 1 0 4.53-.761l.302-.954A6 6 0 1 1 4.681 3z\"/>"],
   /** Run, start (a cell; a video or a sound: play) */
   "play": ["0 0 16 16", "<path d=\"M3.78 2L3 2.41v12l.78.42 9-6V8l-9-6zM4 13.48V3.35l7.6 5.07L4 13.48z\"/>"],
-  /** Interrupt, pause (a kernel's running cell, a run being debugged; a video or a sound) */
+  /** Interrupt, pause (a kernel's running cell, a run being debugged; a video or a sound; a live plot held still) */
   "debug-pause": ["0 0 16 16", "<path d=\"M4.5 3H6v10H4.5V3zm7 0v10H10V3h1.5z\"/>"],
+  /** Look again for something newer (a check for updates) */
+  "refresh": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M4.681 3H2V2h3.5l.5.5V6H5V4a5 5 0 1 0 4.53-.761l.302-.954A6 6 0 1 1 4.681 3z\"/>"],
   /** Restart (a session, a station) */
   "debug-restart": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M12.75 8a4.5 4.5 0 0 1-8.61 1.834l-1.391.565A6.001 6.001 0 0 0 14.25 8 6 6 0 0 0 3.5 4.334V2.5H2v4l.75.75h3.5v-1.5H4.352A4.5 4.5 0 0 1 12.75 8z\"/>"],
   /** Stop (a session, a cell, a run, debugging) */
@@ -306,6 +306,8 @@ export const ICONS = {
   "quote": ["0 0 16 16", "<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M7.16 3.5C4.73 5.06 3.55 6.67 3.55 9.36c.16-.05.3-.05.44-.05 1.27 0 2.5.86 2.5 2.41 0 1.61-1.03 2.61-2.5 2.61-1.9 0-2.99-1.52-2.99-4.25 0-3.8 1.75-6.53 5.02-8.42L7.16 3.5zm7 0c-2.43 1.56-3.61 3.17-3.61 5.86.16-.05.3-.05.44-.05 1.27 0 2.5.86 2.5 2.41 0 1.61-1.03 2.61-2.5 2.61-1.89 0-2.98-1.52-2.98-4.25 0-3.8 1.75-6.53 5.02-8.42l1.14 1.84h-.01z\"/>"],
   /** A hub, everywhere: the Launcher's Hub pill and Hub Manager, an app's workspace well, its Connect to a hub and Open recent lists, and the pickers (a cloud hub has the cloud) */
   "hub": ["0 0 16 16", "<rect x='2.5' y='2.5' width='11' height='11' rx='1'/><path d='M5.5 3.5v2.25L8 8l2.5-2.25V3.5M5.5 12.5v-2.25L8 8l2.5 2.25v2.25'/>", true],
+  /** Measure: two cursors on a plot and the difference between them */
+  "measure": ["0 0 16 16", "<path d='M4 2v12M12 2v12M4.5 8h7M6 6.3 4.4 8 6 9.7M10 6.3 11.6 8 10 9.7'/>", true],
 } as const satisfies Record<string, readonly [string, string] | readonly [string, string, true]>;
 
 export type IconName = keyof typeof ICONS;

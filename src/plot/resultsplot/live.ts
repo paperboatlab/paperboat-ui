@@ -32,8 +32,14 @@ export const windowOf = (span: LiveSpan, window?: number) =>
 
 /** The last edge of `src` across `level` at or before `before`, searched from a little before the window it would
  * show (a run's whole history only while armed and nothing is found there): a long run triggers as fast as a short
- * one. Null when it never crossed. */
-export function lastTrigger(src: MinMax, trigger: LiveTrigger, before: number, width: number): number | null {
+ * one. Null when it never crossed. `after`: only an edge later than this, for a trigger armed again. */
+export function lastTrigger(
+  src: MinMax,
+  trigger: LiveTrigger,
+  before: number,
+  width: number,
+  after = -Infinity,
+): number | null {
   const { t, v, n } = src;
   if (!n) return null;
   const edge = trigger.edge ?? "rising";
@@ -42,8 +48,10 @@ export function lastTrigger(src: MinMax, trigger: LiveTrigger, before: number, w
       a instanceof Float64Array ? a.subarray(from, n) : Array.prototype.slice.call(a, from, n);
     return findTrigger(sub(t), sub(v), trigger.level, edge, before);
   };
-  const near = Math.max(0, lowerBound(t, before - 4 * width, 0, n) - 1);
-  return scan(near) ?? (near > 0 ? scan(0) : null);
+  const first = after > -Infinity ? Math.max(0, lowerBound(t, after, 0, n) - 1) : 0;
+  const near = Math.max(first, lowerBound(t, before - 4 * width, 0, n) - 1);
+  const at = scan(near) ?? (near > first ? scan(first) : null);
+  return at !== null && at > after ? at : null;
 }
 
 export type LiveRangeInput = {
@@ -58,6 +66,8 @@ export type LiveRangeInput = {
   /** The fft's segment: the last window even of a finished run. */
   fft?: boolean;
   trigger?: LiveTrigger;
+  /** A single trigger armed again: the time it was, so the edge it has fired at doesn't fire it once more. */
+  after?: number;
   /** The trigger's source trace, when shown. */
   source?: MinMax | null;
   /** The window last shown, held while the trigger is armed and nothing has crossed. */
@@ -72,7 +82,7 @@ export function liveRange(o: LiveRangeInput): { x: Range | null; triggered: numb
   if (o.trigger && !o.fft) {
     const width = W ?? Math.max((b[1] - b[0]) / 4, 1e-6);
     const pos = (o.trigger.position ?? 10) / 100;
-    const T = o.source ? lastTrigger(o.source, o.trigger, b[1] - (1 - pos) * width, width) : null;
+    const T = o.source ? lastTrigger(o.source, o.trigger, b[1] - (1 - pos) * width, width, o.after) : null;
     if (T !== null) return { x: [T - pos * width, T + (1 - pos) * width], triggered: T };
     return { x: o.held ?? [b[1] - width, b[1]], triggered: null };
   }

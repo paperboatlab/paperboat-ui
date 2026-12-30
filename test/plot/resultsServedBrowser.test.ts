@@ -1,4 +1,4 @@
-// ResultsPlot's ⋯ › Export and Import over a file the pbr service holds (test/plot/resultsServed.page.tsx): Results, CSV
+// ResultsPlot's More › Export and Import over a file the pbr service holds (test/plot/resultsServed.page.tsx): Results, CSV
 // and MAT are the service's, saved where the save dialog says, and Import sends the file to the service, which writes
 // the .pbr beside the one shown under a name it picks, or into its runs folder when no file is shown. An earlier
 // service is asked for neither.
@@ -31,8 +31,8 @@ test("ResultsPlot: a file the pbr service holds is exported and imported into by
       await sleep(150);
     };
     const menu = async (item: string) => {
-      await clickOn(".pb-results-bar .menu-key button");
-      await clickOn(".menu .menu-item > span:first-child", item);
+      await clickOn(".pb-results-bar .pb-plot-morekey");
+      await clickOn(".pb-plot-pop .menu-item > span:first-child", item);
     };
     const exported = async (item: string, path: string, as: string, asks: Record<string, string>) => {
       const before = await ev<number>("window.served.saved.length");
@@ -80,9 +80,9 @@ test("ResultsPlot: a file the pbr service holds is exported and imported into by
     await c.navigate(`${page}#older`);
     assert.ok(await c.until("window.served && document.querySelector('.pb-results canvas')"));
     await sleep(500);
-    await clickOn(".pb-results-bar .menu-key button");
+    await clickOn(".pb-results-bar .pb-plot-morekey");
     const off = await ev<string[]>(
-      "[...document.querySelectorAll('.menu .menu-item[aria-disabled=\"true\"]')].map((e) => e.textContent)",
+      "[...document.querySelectorAll('.pb-plot-pop .menu-item[aria-disabled=\"true\"]')].map((e) => e.textContent)",
     );
     assert.deepEqual(
       off,
@@ -102,8 +102,8 @@ test("ResultsPlot: a file the pbr service holds is exported and imported into by
     await c.navigate(`${page}#bare`);
     assert.ok(await c.until("window.served && !!document.querySelector('.pb-results canvas')"));
     await sleep(500);
-    await clickOn('.pb-results-bar button[aria-label="More"]'); // a live run's bar has the trigger's menu too
-    await clickOn(".menu .menu-item > span:first-child", "CSV…");
+    await clickOn(".pb-results-bar .pb-plot-morekey");
+    await clickOn(".pb-plot-pop .menu-item > span:first-child", "CSV…");
     await ev(`(() => {
       const input = document.querySelector("input[type=file]");
       const dt = new DataTransfer();
