@@ -239,3 +239,58 @@ test("a long chain of blocks is laid out without counting every crossing again f
   }
   assert.ok(lookups < 1_500_000, `${lookups} lookups`);
 });
+
+const BLOCK = { width: W, height: H };
+/** Blocks where they are drawn, each as [id, x, y]. */
+const drawn = (...at: [string, number, number][]): LayoutNode[] => at.map(([id, x, y]) => ({ id, x, y, ...BLOCK }));
+const again = (first: Map<string, LayoutPoint>, given: LayoutNode[], edges: LayoutEdge[]) =>
+  layoutGraph(
+    given.map((n) => ({ ...n, ...first.get(n.id)! })),
+    edges,
+  );
+
+test("graphs that share no wire are laid out each by itself and keep their places among each other", () => {
+  // two chains side by side, a third under the left one
+  const given = drawn(["a", 0, 0], ["b", 400, 30], ["c", 900, 10], ["d", 1300, 0], ["e", 60, 600], ["f", 500, 640]);
+  const edges = wires("a>b", "c>d", "e>f");
+  const at = layoutGraph(given, edges);
+  assert.deepEqual(plain(at), {
+    a: { x: 0, y: 0 },
+    b: { x: COLUMN, y: 0 },
+    c: { x: COLUMN + W + 160, y: 0 },
+    d: { x: 2 * COLUMN + W + 160, y: 0 },
+    e: { x: 0, y: H + 80 },
+    f: { x: COLUMN, y: H + 80 },
+  });
+  assert.deepEqual(again(at, given, edges), at, "a second time changes nothing");
+});
+
+test("a block no wire touches stays beside its nearest block, and clear of the others", () => {
+  // a note above the second block of a chain that is drawn out of line
+  const given = [
+    ...drawn(["a", 0, 300], ["b", 500, 300], ["c", 1100, 500]),
+    { id: "note", x: 520, y: 100, width: 160, height: 80 },
+  ];
+  const edges = wires("a>b", "b>c");
+  const at = layoutGraph(given, edges);
+  const b = at.get("b")!;
+  assert.deepEqual(at.get("note"), { x: b.x + 20, y: b.y - 200 }, "as far from its block as before");
+  assert.equal(at.get("a")!.y, b.y, "and the chain is one row");
+  assert.deepEqual(again(at, given, edges), at);
+  // where a block stands now, it moves on down
+  const beside = [...drawn(["a", 0, 0], ["b", 0, 400]), { id: "note", x: 300, y: 0, width: 160, height: 80 }];
+  const row = layoutGraph(beside, wires("a>b"));
+  const size = (id: string) => (id === "note" ? { w: 160, h: 80 } : { w: W, h: H });
+  assert.deepEqual(overlaps(row, size), []);
+  assert.equal(row.get("note")!.y, row.get("a")!.y + H + 8);
+});
+
+test("with no heights given, or a block held to an end, the whole drawing is one set of columns", () => {
+  const edges = wires("a>b", "c>d");
+  const one = layoutGraph(nodes("a", "b", "c", "d"), edges);
+  assert.equal(one.get("a")!.x, one.get("c")!.x);
+  const pinned = drawn(["a", 0, 0], ["b", 400, 0], ["c", 900, 0], ["d", 1300, 0]);
+  pinned[0].pin = "first";
+  const held = layoutGraph(pinned, edges);
+  assert.equal(held.get("a")!.x, held.get("c")!.x);
+});
