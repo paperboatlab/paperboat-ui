@@ -25,9 +25,11 @@
 .react-flow .react-flow__edge-path { stroke: var(--wire-ink, var(--line-ink)); stroke-width: 1.2px; }
 .wire-step { stroke-width: 2px !important; }
 .wire-arrow { fill: var(--wire-ink, var(--line-ink)); pointer-events: none; }
-/* A panned canvas of many wires (useCanvasWires) is a layer of its own, which the browser only moves. No longer than
-   that: a picture on a layer is softer where the zoom isn't 1, and a zoom would stretch it. */
-.react-flow[data-panned] .react-flow__viewport { will-change: transform; }
+/* A still canvas of many wires is a layer of its own (useCanvasWires), so that a drag of it only moves that. It is made
+   by `opacity`, which draws it as sharp as before; while dragged it is by `transform` too, which moves it without drawing
+   it again. A layer made by `transform` would be soft wherever the zoom isn't 1. */
+.react-flow[data-layer] .react-flow__viewport { will-change: opacity; }
+.react-flow[data-layer] .react-flow__pane.dragging .react-flow__viewport { will-change: opacity, transform; }
 /* A branch point: where a wire leaves the line it shares with others at a port. */
 /* A faded wire (another one followed, or commented out) fades by its paint, fill-opacity and stroke-opacity, and not by
    `opacity`: the browser composes each element with an opacity on its own, and a large canvas has thousands of them.

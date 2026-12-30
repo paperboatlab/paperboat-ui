@@ -2,7 +2,7 @@
 // whether two ports fit and the words when they don't, and what to do when a wire is made, moved, bent or deleted. The
 // hook routes them, draws the dot where they part, pulls a new wire or a branch, moves an end, raises the port a drop
 // would join and dims those that can't take it, joins a drop that just missed, and lights the wires under the pointer.
-// A large canvas moves as one picture while it is panned.
+// A drag of a large canvas moves a picture of it made beforehand.
 // The app spreads `canvas` on the canvas's element and `flow` on <ReactFlow>, both inside <CanvasWires>:
 //
 //   const wires = useCanvasWires({ edges, wire, check, make, move, bend, remove });
@@ -59,8 +59,10 @@ import {
   type WireDrag,
 } from "./wireSnap.tsx";
 
-/** With more wires than this, a panned canvas moves as one picture; with fewer, each move is drawn in time as it is. */
+/** With more wires than this, a still canvas is a layer of its own; with fewer, a drag draws it in time as it is. */
 const MANY_WIRES = 100;
+/** How long, in ms, a canvas is still before its layer is made: making it takes one long picture. */
+const STILL = 300;
 
 /** Two ports to join, with the element or member each end names, where the wire it comes from names one. */
 export type NamedConnection = Connection & { sourceName?: string; targetName?: string };
@@ -157,17 +159,49 @@ export function useCanvasWires<E extends Edge>({
     [domNode, geometry],
   );
 
-  // the browser draws every wire again at each move of a pan: with many of them the view moves as one picture instead
-  // (canvas.css), from the first move, so that a click makes none
-  useEffect(
-    () =>
-      store.subscribe((now, was) => {
-        if (!now.paneDragging) now.domNode?.removeAttribute("data-panned");
-        else if (was.paneDragging && now.transform !== was.transform && now.edges.length > MANY_WIRES)
-          now.domNode?.setAttribute("data-panned", "");
-      }),
-    [store],
-  );
+  // A drag of a canvas of many wires moves a layer (canvas.css) in place of drawing every wire again at each move. The
+  // layer is made while nothing happens and kept from one drag to the next; it goes for a zoom, which would stretch it,
+  // and for a press on what is on the canvas, whose drag it would slow.
+  useEffect(() => {
+    if (!domNode) return;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    let pressed = false;
+    const later = () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => {
+        if (!pressed) domNode.toggleAttribute("data-layer", store.getState().edges.length > MANY_WIRES);
+      }, STILL);
+    };
+    const drop = () => {
+      domNode.removeAttribute("data-layer");
+      later();
+    };
+    const down = (e: PointerEvent) => {
+      pressed = true;
+      if ((e.target as Element).closest(".react-flow__viewport")) drop();
+    };
+    const up = () => {
+      if (!pressed) return;
+      pressed = false;
+      later();
+    };
+    domNode.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    const off = store.subscribe((now, was) => {
+      if (now.transform[2] !== was.transform[2]) drop();
+      else if (now.edges.length !== was.edges.length) later();
+    });
+    later();
+    return () => {
+      clearTimeout(wait);
+      off();
+      domNode.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      domNode.removeAttribute("data-layer");
+    };
+  }, [domNode, store]);
 
   // ---- Pulling a wire or moving an end: the port it would join is raised, ports that can't take it dim ----
   const [anchor, setAnchor] = useState<Anchor | null>(null);

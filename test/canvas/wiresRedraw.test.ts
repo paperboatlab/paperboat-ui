@@ -4,7 +4,7 @@ import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 // A canvas of 300 wires draws itself again while a run goes (a part's value changes): the wires, which did not change,
 // are not drawn again with it, locked or not. In a part's drag only the wires whose routes change are drawn again.
-// A pan moves so large a canvas as one picture.
+// Still, so large a canvas is a layer of its own, which a drag of it moves.
 // Skipped where no Chromium is installed (CHROME names one).
 
 let page: Chromium, url: string;
@@ -90,36 +90,52 @@ test("a part dragged draws again only the wires whose routes change", options, a
   assert.ok(drawn >= 10 && drawn < 150, `${drawn} wires drawn`);
 });
 
-// else the browser draws all 300 wires again at each move; a press that moves nothing makes no layer
-test("a panned canvas of many wires moves as one picture, from the first move to the release", options, async () => {
-  await page.navigate(url);
+// else the browser draws all 300 wires again at each move of a drag of the canvas
+test("a still canvas of many wires is a layer, which a zoom and a press on a part take away", options, async () => {
+  await page.navigate(`${url}?open`);
   await page.until(`document.querySelectorAll(".react-flow__edge").length === 300`, 200);
   await page.settle();
-  await sleep(600); // ports measured, the view fitted, wires routed round the parts
   const layer = () => page.ev<string>(`getComputedStyle(document.querySelector(".react-flow__viewport")).willChange`);
+  const still = () =>
+    page.until(`getComputedStyle(document.querySelector(".react-flow__viewport")).willChange === "opacity"`, 100);
   const [x, y] = await page.ev<[number, number]>(`(() => {
     const r = document.querySelector(".react-flow__pane").getBoundingClientRect();
     for (let y = r.bottom - 20; y > r.y; y -= 10)
       for (let x = r.right - 20; x > r.x; x -= 10)
         if (document.elementFromPoint(x, y)?.classList.contains("react-flow__pane")) return [x, y];
   })()`);
-  const mouse = async (type: string, dx: number, buttons: number) => {
+  const mouse = async (type: string, [x, y]: [number, number], buttons: number) => {
     await page.send("Input.dispatchMouseEvent", {
       type,
-      x: x - dx,
+      x,
       y,
       button: type === "mouseMoved" && !buttons ? "none" : "left",
       buttons,
       clickCount: type === "mouseMoved" ? 0 : 1,
       pointerType: "mouse",
     });
-    await page.settle();
   };
-  await mouse("mouseMoved", 0, 0);
-  await mouse("mousePressed", 0, 1);
+  assert.ok(await still(), "made once the canvas is still");
+
+  await mouse("mouseMoved", [x, y], 0);
+  await mouse("mousePressed", [x, y], 1);
+  await mouse("mouseMoved", [x - 40, y], 1);
+  await page.settle();
+  assert.equal(await layer(), "opacity, transform");
+  await mouse("mouseReleased", [x - 40, y], 0);
+  await page.settle();
+  assert.equal(await layer(), "opacity", "kept for the next drag");
+
+  await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: -40 });
+  await page.until(`getComputedStyle(document.querySelector(".react-flow__viewport")).willChange === "auto"`, 20, 10);
   assert.equal(await layer(), "auto");
-  await mouse("mouseMoved", 40, 1);
-  assert.equal(await layer(), "transform");
-  await mouse("mouseReleased", 40, 0);
-  assert.equal(await layer(), "auto");
+  assert.ok(await still(), "made again after a zoom");
+
+  const part = await page.middle(`document.querySelector('.react-flow__node[data-id="p150"]')`);
+  await mouse("mouseMoved", part, 0);
+  await mouse("mousePressed", part, 1);
+  await sleep(600);
+  assert.equal(await layer(), "auto", "none for as long as a part is held");
+  await mouse("mouseReleased", part, 0);
+  assert.ok(await still(), "made again once the part is let go");
 });
