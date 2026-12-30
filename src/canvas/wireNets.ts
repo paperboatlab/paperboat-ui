@@ -320,16 +320,66 @@ const BESIDE = 10;
 const through = (points: readonly Point[], p: Point) => points.some((a, i) => i > 0 && on(p, points[i - 1], a));
 
 /**
+ * The wires of `net` that run through a point, in the net's order: looked up by the level and the upright line of the
+ * point, since a net of hundreds of wires is asked at each of its corners.
+ */
+function runsThrough<W extends NetWire>(net: readonly W[]) {
+  /** A run on a line: from, to, and its wire's place in `net`. */
+  type Run = [number, number, number];
+  const upright = new Map<number, Run[]>(); // by their x
+  const level = new Map<number, Run[]>(); // by their y
+  const put = (lines: Map<number, Run[]>, line: number, a: number, b: number, i: number) => {
+    const run: Run = [Math.min(a, b), Math.max(a, b), i];
+    const there = lines.get(line);
+    if (there) there.push(run);
+    else lines.set(line, [run]);
+  };
+  for (const [i, { points }] of net.entries())
+    for (let j = 1; j < points.length; j++) {
+      const [a, b] = [points[j - 1], points[j]];
+      if (a[0] === b[0]) put(upright, a[0], a[1], b[1], i);
+      if (a[1] === b[1]) put(level, a[1], a[0], b[0], i);
+    }
+  return (p: Point): W[] => {
+    const found = new Set<number>();
+    for (const [from, to, i] of upright.get(p[0]) ?? []) if (from <= p[1] && p[1] <= to) found.add(i);
+    for (const [from, to, i] of level.get(p[1]) ?? []) if (from <= p[0] && p[0] <= to) found.add(i);
+    return [...found].sort((a, b) => a - b).map((i) => net[i]);
+  };
+}
+
+/** The `points` within a dot's room of a point, in their order: looked up by squares of that size. */
+function nearby(points: readonly Point[]) {
+  const squares = new Map<string, number[]>();
+  const square = (p: Point, dx = 0, dy = 0) =>
+    `${Math.floor(p[0] / DOT_ROOM) + dx},${Math.floor(p[1] / DOT_ROOM) + dy}`;
+  for (const [i, p] of points.entries()) {
+    const there = squares.get(square(p));
+    if (there) there.push(i);
+    else squares.set(square(p), [i]);
+  }
+  return (p: Point): Point[] => {
+    const found: number[] = [];
+    for (const dx of [-1, 0, 1])
+      for (const dy of [-1, 0, 1])
+        for (const i of squares.get(square(p, dx, dy)) ?? []) if (atDot(points[i], p)) found.push(i);
+    return found.sort((a, b) => a - b).map((i) => points[i]);
+  };
+}
+
+/** A net's wires as besidePort looks them up: those through a point, and the ports near one. */
+type Looked<W extends NetWire> = { runs: (p: Point) => W[]; ports: (p: Point) => Point[] };
+
+/**
  * Where a dot stands for the meeting at `p`: there, but beside the port where `p` is in one. It goes back along the run
  * of a wire that ends at that port, as far as `BESIDE` and as every wire of the net through `p` runs with it, so it
  * stays on the piece they share; where they share none (one comes in from the side just before the port), it stays.
  */
-function besidePort(p: Point, net: readonly NetWire[]): Point {
-  const ports = net.flatMap((w) => [w.points[0], w.points[w.points.length - 1]]);
-  const port = ports.find((e) => atDot(e, p));
+function besidePort(p: Point, { runs, ports }: Looked<NetWire>): Point {
+  const port = ports(p)[0];
   if (!port) return p;
-  const here = net.filter((w) => through(w.points, p));
-  for (const w of net) {
+  const here = runs(p);
+  for (const w of runs(port)) {
     const end = same(w.points[0], port) ? 0 : same(w.points[w.points.length - 1], port) ? w.points.length - 1 : -1;
     const next = end < 0 ? undefined : w.points[end ? end - 1 : 1];
     if (!next) continue;
@@ -338,7 +388,7 @@ function besidePort(p: Point, net: readonly NetWire[]): Point {
     for (let off = BESIDE; off > Math.abs(p[k] - port[k]); off--) {
       const at: Point = [port[0], port[1]];
       at[k] += dir * off;
-      if (here.every((v) => through(v.points, at)) && !ports.some((e) => !same(e, port) && atDot(e, at))) return at;
+      if (here.every((v) => through(v.points, at)) && !ports(at).some((e) => !same(e, port))) return at;
     }
   }
   return p;
@@ -356,21 +406,21 @@ export function branchPoints(wires: readonly NetWire[]): Map<string, Point[]> {
     const lines = drawnLines();
     for (const w of net) lines.add(w.points);
     const corners = new Map(net.flatMap((w) => w.points.map((p) => [`${p}`, p])));
-    const ports = new Set(net.flatMap((w) => [`${w.points[0]}`, `${w.points[w.points.length - 1]}`]));
+    const ends = net.flatMap((w) => [w.points[0], w.points[w.points.length - 1]]);
+    const ports = new Set(ends.map((p) => `${p}`));
+    const looked = { runs: runsThrough(net), ports: nearby(ends) };
     /** Is a wire led past `p`, a port where another ends, to somewhere else? */
     const passed = (p: Point) =>
-      ports.has(`${p}`) &&
-      net.some((v) => !same(v.points[0], p) && !same(v.points[v.points.length - 1], p) && through(v.points, p));
+      ports.has(`${p}`) && looked.runs(p).some((v) => !same(v.points[0], p) && !same(v.points[v.points.length - 1], p));
     const dots: Point[] = [];
     // in one order, whichever wire is listed first
     for (const p of [...corners.values()].sort(([a, b], [c, d]) => a - c || b - d)) {
       if (lines.ways(p) + Number(passed(p)) < 3) continue;
-      const at = besidePort(p, net);
+      const at = besidePort(p, looked);
       const near = dots.find((q) => atDot(at, q));
       const dot = near ?? at;
       if (!near) dots.push(dot);
-      for (const w of net) {
-        if (!through(w.points, p)) continue;
+      for (const w of looked.runs(p)) {
         const list = out.get(w.id);
         if (!list) out.set(w.id, [dot]);
         else if (!list.includes(dot)) list.push(dot);
