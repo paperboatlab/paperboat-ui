@@ -265,6 +265,25 @@ test("a file the server refuses is said by name, and the others still come", opt
   await shot("refused-light");
 });
 
+/** Whether `element` takes a drag of a file that has only just come onto it (`dragenter`, before any `dragover`). */
+const takenOnEnter = (element: string) =>
+  ev<boolean>(`(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "a.png"));
+    return !${element}.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: data }));
+  })()`);
+const TREE = `document.querySelector(".files-tree")`;
+
+// A file manager keeps the last answer it got until the pointer moves again, and a row a drag has only come onto has
+// answered `dragenter` alone: unanswered, a drop let go right there is lost (seen with a real drag; DevTools' own drag
+// fills the answer in).
+test("what takes a drop says so as the drag comes onto it, not only as it moves over it", options, async () => {
+  await open();
+  for (const element of [row("meshes"), row("README.md"), TREE]) assert.ok(await takenOnEnter(element), element);
+  await open("?readonly");
+  for (const element of [row("meshes"), TREE]) assert.ok(!(await takenOnEnter(element)), element);
+});
+
 test("where nothing may be written nothing lights and nothing is taken", options, async () => {
   await open("?readonly");
   const file = made("no/a.png");

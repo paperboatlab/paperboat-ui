@@ -98,3 +98,43 @@ test("a pinned point keeps its room: a line of its own where the bar has none", 
   );
   assert.deepEqual(await hidden(), []);
 });
+
+/** Where a figure's title stands, `width` wide with `n` curves: in the row, or over the plot; and whether it is whole. */
+const titled = async (title: string, n: number, width: number) => {
+  await c.ev(`window.figureTitle(${JSON.stringify(title)}, ${n}, ${width}), true`);
+  await sleep(200);
+  return c.ev<{ over: boolean; whole: boolean; under: boolean; off: number }>(`(() => {
+    const head = document.querySelector(".pb-plot2d-above .pb-plothead"), name = head.querySelector(".pb-plot-name");
+    const key = head.querySelector(".pb-plot-signal"), plot = document.querySelector(".pb-plot2d-main");
+    const [h, t, p] = [head, name, plot].map((el) => el.getBoundingClientRect());
+    const text = document.createRange();
+    text.selectNodeContents(name);
+    const all = [...text.getClientRects()];
+    const left = Math.min(...all.map((r) => r.left)), right = Math.max(...all.map((r) => r.right));
+    return {
+      over: head.dataset.name === "over",
+      whole: name.scrollWidth <= name.clientWidth && left >= h.left - 1 && right <= h.right + 1 && t.bottom <= p.top + 1,
+      under: !!key && t.top >= key.getBoundingClientRect().bottom - 1,
+      off: Math.round(Math.abs((left + right) / 2 - (h.left + h.right) / 2)),
+    };
+  })()`);
+};
+
+test(
+  "a figure's title is never cut: beside its keys where it fits, else on its own line over the plot",
+  options,
+  async () => {
+    const long = "Step response of the closed loop with the tuned controller";
+    const beside = await titled(long, 2, 1200);
+    assert.deepEqual([beside.over, beside.whole], [false, true]);
+    const own = await titled(long, 2, 360);
+    assert.deepEqual([own.over, own.whole, own.under], [true, true, true]);
+    assert.ok(own.off <= 4, "in the middle");
+    const short = await titled("Figure", 2, 360);
+    assert.deepEqual([short.over, short.whole], [false, true]);
+    const alone = await titled(long, 1, 300);
+    assert.deepEqual([alone.over, alone.whole], [true, true]);
+    const back = await titled(long, 2, 1200);
+    assert.deepEqual([back.over, back.whole], [false, true]);
+  },
+);

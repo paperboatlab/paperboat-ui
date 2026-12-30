@@ -3,7 +3,7 @@
 // measurement show another, until React gave up and the page was blank. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { type Chromium, NO_CHROMIUM, openChromium } from "../browser.ts";
+import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 let c: Chromium;
 before(async () => {
@@ -36,4 +36,59 @@ test("with nothing keeping N more one width, the row still never goes round", op
   })()`);
   const faults = await c.ev<string[]>(`window.grow(${JSON.stringify([8, 12, 14])}, 300, 1700, 10)`);
   assert.deepEqual(faults, []);
+});
+
+/** Where the numbers of a Scope of `n` signals `width` wide are: in its keys, on its screen, in its keys' tooltips. */
+const where = async (n: number, width: number, live = true, small = false) => {
+  await c.ev(`window.scope(${n}, ${width}, ${live}, ${small}), true`);
+  await sleep(200);
+  return c.ev<{ fold: string; keys: boolean; screen: string; right: number; top: number; tips: string[]; dot: string }>(
+    `(() => {
+      const scope = document.querySelector(".instrument.scope"), head = scope.querySelector(".pb-plothead");
+      const line = scope.querySelector(".screen > .pb-plot-now"), screen = scope.querySelector(".screen");
+      const seen = (el) => !!el && getComputedStyle(el).visibility === "visible" && getComputedStyle(el).display !== "none";
+      const [a, b] = [line.lastElementChild.getBoundingClientRect(), screen.getBoundingClientRect()];
+      return {
+        fold: head.dataset.fold ?? "",
+        keys: seen(head.querySelector(".pb-plot-signal .pb-plot-reading")),
+        screen: seen(line) ? line.textContent : "",
+        right: Math.round(b.right - a.right),
+        top: Math.round(a.top - b.top),
+        tips: [...head.querySelectorAll(".pb-plot-signals > .pb-plot-signal")].map((k) => k.dataset.tip),
+        dot: getComputedStyle(head.querySelector(".pb-plot-state"), "::before").display,
+      };
+    })()`,
+  );
+};
+
+test("numbers with no room beside the names stand on the screen, else in the keys' tooltips", options, async () => {
+  const wide = await where(2, 900);
+  assert.deepEqual([wide.keys, wide.screen], [true, ""]);
+  assert.deepEqual(wide.tips, ["Hide signal 1", "Hide signal 2"]);
+
+  const folded = await where(2, 300);
+  assert.match(folded.fold, /values/);
+  assert.deepEqual([folded.keys, folded.screen], [false, "1.500V1.500V"]);
+  assert.ok(folded.right >= 0 && folded.right <= 16 && folded.top >= 0 && folded.top <= 12, JSON.stringify(folded));
+  assert.deepEqual(folded.tips, ["Hide signal 1", "Hide signal 2"], "the screen says them");
+  await c.ev("window.next(2.25), true");
+  await sleep(100);
+  assert.equal(await c.ev(`document.querySelector(".pb-plot-now").textContent`), "2.250V2.250V");
+
+  // a small tile's row never has them, and eight numbers don't fit across it either
+  const full = await where(8, 320, true, true);
+  assert.deepEqual([full.keys, full.screen], [false, ""]);
+  assert.equal(full.tips[0], "Hide signal 1\n1.500 V");
+  await c.ev("window.next(3), true");
+  await sleep(100);
+  assert.equal(await c.ev(`document.querySelector(".pb-plot-signal").dataset.tip`), "Hide signal 1\n3.000 V");
+
+  const roomAgain = await where(2, 900);
+  assert.deepEqual(roomAgain.tips, ["Hide signal 1", "Hide signal 2"]);
+});
+
+test("a result whose word has no room keeps a dot", options, async () => {
+  const folded = await where(2, 300, false);
+  assert.match(folded.fold, /state/);
+  assert.equal(folded.dot, "block");
 });

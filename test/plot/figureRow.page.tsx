@@ -11,6 +11,8 @@ declare global {
   interface Window {
     figureSweep: (counts: number[], from: number, to: number, step: number) => string[];
     figureShow: (what: "marks" | "entries" | "pin", width: number, height: number) => void;
+    /** A figure of `n` curves with `title` over it, `width` wide. */
+    figureTitle: (title: string, n: number, width: number) => void;
   }
 }
 
@@ -54,6 +56,17 @@ window.figureSweep = (counts, from, to, step) => {
     }
   }
   return found;
+};
+
+window.figureTitle = (title, n, width) => {
+  sized(width, 360);
+  render(
+    <Plot2D
+      key={++mounts}
+      title={title}
+      series={Array.from({ length: n }, (_, k) => ({ x, y: y.map((v) => v + k), label: `curve ${k + 1}` }))}
+    />,
+  );
 };
 
 window.figureShow = (what, width, height) => {
