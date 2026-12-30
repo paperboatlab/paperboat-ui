@@ -103,18 +103,18 @@ export function Plot2D({
     plot.current?.redraw(false);
   }, [initialGrid]);
 
-  // the paper and its ink from the theme (brand.html §14), unless the figure names its own background;
-  // read on every render, and a theme change renders (the background is in `shape`, so uPlot is rebuilt)
-  useThemeVersion();
+  // the paper and its ink from the theme where the plot stands (brand.html §14), unless the figure names its own
+  // background; read on every render, and a theme change renders (the background is in `shape`, so uPlot is rebuilt)
+  const themed = useThemeVersion(root);
   const ownBg = !!axes?.background && axes.background !== "transparent";
-  const bgColor = ownBg ? axes!.background! : token("--surface-raised", "#ffffff");
+  const bgColor = ownBg ? axes!.background! : token("--surface-raised", "#ffffff", root.current);
   const dark = isDarkColor(bgColor);
-  const ink = ownBg ? (dark ? "#e5e7eb" : "#262626") : token("--text", "#161616");
-  const gridColor = ownBg ? (dark ? "rgba(255, 255, 255, 0.14)" : "#e5e5e5") : token("--line", "#dcdcd8");
-  const cursorInk = ownBg ? ink : token("--line-ink", ink); // cursors A and B in ink, never the accent
+  const ink = ownBg ? (dark ? "#e5e7eb" : "#262626") : token("--text", "#161616", root.current);
+  const gridColor = ownBg ? (dark ? "rgba(255, 255, 255, 0.14)" : "#e5e5e5") : token("--line", "#dcdcd8", root.current);
+  const cursorInk = ownBg ? ink : token("--line-ink", ink, root.current); // cursors A and B in ink, never the accent
   // grid and axes recede: labels muted, the frame and ticks a strong line
-  const axisInk = ownBg ? ink : token("--text-muted", "#4f4f4a");
-  const frameInk = ownBg ? ink : token("--line-strong", "#cfcfca");
+  const axisInk = ownBg ? ink : token("--text-muted", "#4f4f4a", root.current);
+  const frameInk = ownBg ? ink : token("--line-strong", "#cfcfca", root.current);
 
   const visible = useMemo(
     () =>
@@ -391,7 +391,7 @@ export function Plot2D({
             held.current,
             tile,
           ),
-      series: plotSeries(input, hiddenSeriesRef.current),
+      series: plotSeries(input, hiddenSeriesRef.current, root.current),
       select: { show: interactive, left: 0, top: 0, width: 0, height: 0 },
       cursor: interactive ? cursorBind(() => toolRef.current === "zoom") : { show: false },
       plugins: [sharpCanvas()],
@@ -612,18 +612,18 @@ export function Plot2D({
     const fromSeries = input
       .map((s, idx) => ({
         label: s.label || `y${idx + 1}`,
-        color: resolveColor(s.color, seriesColor(idx)),
+        color: resolveColor(s.color, seriesColor(idx, root.current)),
         hidden: hiddenSet.has(`s:${idx}`),
         y2: s.secondaryY,
         yA: sampleSeriesAtX(s.x, s.y, xA),
         yB: sampleSeriesAtX(s.x, s.y, xB),
       }))
       .filter((s) => !s.hidden);
-    const fromLayers = sampleLayersAtX(layers, hiddenLayers, xA, xB);
+    const fromLayers = sampleLayersAtX(layers, hiddenLayers, xA, xB, root.current);
     return [...fromSeries, ...fromLayers].slice(0, 4);
-  }, [cursors, input, layers, hiddenSet, hiddenLayers]);
+  }, [cursors, input, layers, hiddenSet, hiddenLayers, themed]);
 
-  const items = showLegend ? legendItems(axes, input, layers, interpreter) : [];
+  const items = showLegend ? legendItems(axes, input, layers, interpreter, root.current) : [];
   const titleTex = axes?.title?.interpreter ?? interpreter;
   const titleAbove = !interactive || short; // else it stands in the row above
   const xlabelText = axes?.xlabel?.text && axes?.axis !== "off" ? axes.xlabel.text : "";

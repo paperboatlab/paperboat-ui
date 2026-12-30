@@ -249,7 +249,7 @@ export function ResultsPlot({
   const [atHome, setAtHome] = useState(!view.x);
   /** The span held where the user put it (a pan, a zoom, freeze): a live run's window doesn't follow it then. */
   const [held, setHeld] = useState(!!view.x);
-  const theme = useThemeVersion();
+  const theme = useThemeVersion(root);
 
   // ---- A live run: the window it follows, its trigger; redrawn as it grows ----
   const liveRun: LiveResults | null =
@@ -1438,7 +1438,7 @@ function HoverBox({
         const y = shownAt(d, hover.x, end);
         return (
           <div key={d.trace.key}>
-            <i className="pb-results-swatch" style={{ borderColor: seriesColor(d.slot) }} />
+            <i className="pb-results-swatch" style={{ borderColor: seriesColor(d.slot, plot?.root) }} />
             <span>{named(d)}</span> {y === null ? "–" : `${readCoord(y, spanOf(plot, d.scale))} ${d.unit}`}
           </div>
         );
