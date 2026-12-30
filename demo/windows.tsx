@@ -5,6 +5,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
+import "../src/toolkits/toolkits.css";
 import "./windows.css";
 import { Segmented } from "../src/controls/controls.tsx";
 import { Key } from "../src/controls/Key.tsx";
@@ -15,6 +16,7 @@ import { DialogList, DialogSide, DialogWork } from "../src/dialogs/windowSlots.t
 import { DiffView } from "../src/diff/DiffView.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
 import { SettingRow, SettingsSection } from "../src/settings/Settings.tsx";
+import { BlockSearch } from "../src/toolkits/Blocks.tsx";
 import { applyScale } from "../src/theme/scale.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
@@ -122,6 +124,35 @@ function Library({ slow, onClose }: { slow?: boolean; onClose: () => void }) {
       </DialogList>
       <DialogWork>
         <Panel name="All" count={`${found.length} blocks`}>
+          <div className="cards">
+            {found.map((b) => (
+              <button key={b} type="button" className="key">
+                {b}
+              </button>
+            ))}
+          </div>
+        </Panel>
+      </DialogWork>
+    </Dialog>
+  );
+}
+
+/** A list of blocks under their search, which is the card's head. */
+function Blocks({ onClose }: { onClose: () => void }) {
+  const [find, setFind] = useState("");
+  const found = BLOCKS.filter((b) => b.toLowerCase().includes(find.toLowerCase()));
+  return (
+    <Dialog type="finder" title="Add a block" tags={[`${BLOCKS.length} blocks`]} onClose={onClose}>
+      <DialogList name="Toolkits" showName={false}>
+        <Rows rows={["All", "Built in", "Control", "Vision"]} chosen="All" onChoose={nothing} />
+      </DialogList>
+      <DialogWork>
+        <Panel
+          name="Blocks"
+          showName={false}
+          fill
+          head={<BlockSearch value={find} onChange={setFind} count={found.length} />}
+        >
           <div className="cards">
             {found.map((b) => (
               <button key={b} type="button" className="key">
@@ -280,6 +311,7 @@ const WINDOWS: Record<string, (onClose: () => void) => React.ReactNode> = {
   restore: (onClose) => <Restore files={FILES} onClose={onClose} />,
   long: (onClose) => <Restore files={many(80)} onClose={onClose} />,
   library: (onClose) => <Library onClose={onClose} />,
+  blocks: (onClose) => <Blocks onClose={onClose} />,
   slow: (onClose) => <Library slow onClose={onClose} />,
   values: (onClose) => <Values onClose={onClose} />,
   picture: (onClose) => <Picture onClose={onClose} />,

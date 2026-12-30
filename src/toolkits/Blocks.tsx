@@ -1,7 +1,7 @@
 // A toolkit's blocks as cards (Simplicial's block library; the Launcher's names are ToolkitBlocks): the search over
 // them, a section per toolkit, a grid of cards. A card says the block's name, kind, what it does and its ports, with
 // its plate (the app draws it). What a card does (add, drag onto a canvas) is the app's, through its props.
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import { Tag } from "../controls/Pill.tsx";
 
@@ -89,6 +89,7 @@ export function BlockSearch({
   placeholder = "Search blocks",
   label = "Search blocks",
   autoFocus,
+  onKeyDown,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -96,6 +97,8 @@ export function BlockSearch({
   placeholder?: string;
   label?: string;
   autoFocus?: boolean;
+  /** The keys pressed in the field: arrows that move among the cards. */
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
     <label className="tk-search">
@@ -106,6 +109,7 @@ export function BlockSearch({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={onKeyDown}
       />
       {value && count !== undefined && (
         <small>

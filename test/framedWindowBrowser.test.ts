@@ -66,6 +66,37 @@ test("its key stands in the bar before the ×, with no foot, and its corners are
   assert.equal(head.height, 42);
 });
 
+test(
+  "a search that is alone in a card's head is that head, to its edges and corners, its ring inside",
+  options,
+  async () => {
+    await open();
+    await show("blocks");
+    const [card, head, field] = [
+      await box(".pb-win-work > .panel"),
+      await box(".pb-win-work > .panel > .panel-head"),
+      await box(".panel-head > .tk-search"),
+    ];
+    // only the card's own 1 px edge round it, and the line under the head
+    assert.deepEqual(
+      [field.x - card.x, card.right - field.right, field.y - card.y, head.bottom - field.bottom],
+      [1, 1, 1, 1],
+    );
+    await page.ev(`document.querySelector(".panel-head > .tk-search input").focus()`);
+    assert.deepEqual(
+      await page.ev(`(() => { const s = getComputedStyle(document.querySelector(".panel-head > .tk-search"));
+      return [s.outlineStyle, s.outlineOffset, s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomLeftRadius]; })()`),
+      ["solid", "-2px", "10px", "10px", "0px"],
+    );
+    // the line under the head is straight from edge to edge: round bottom corners would bend its ends up
+    assert.deepEqual(
+      await page.ev(`(() => { const s = getComputedStyle(document.querySelector(".pb-win-work > .panel > .panel-head"));
+      return [s.borderBottomLeftRadius, s.borderBottomRightRadius]; })()`),
+      ["0px", "0px"],
+    );
+  },
+);
+
 test("a diff that is the window's card has one head, the card's, and goes to its edges", options, async () => {
   await open();
   await show("restore");

@@ -34,6 +34,13 @@
 .tk-search input { all: unset; flex: 1; min-width: 0; font: var(--size-md) var(--font-sans); color: var(--text); }
 .tk-search input::placeholder { color: var(--text-muted); }
 .tk-search small { font: var(--size-2xs) var(--font-mono); }
+/* a search that is alone in a card's head is that head: to the card's edges and corners, with nothing of the card round
+   it, and its focus ring inside, where nothing cuts it */
+.panel-head:has(> .tk-search:only-child), .panel-inner:has(> .panel-head > .tk-search:only-child) { border-radius: inherit; }
+/* (the head keeps square bottom corners, or its line bends up at the ends) */
+.panel-head:has(> .tk-search:only-child) { height: auto; padding: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.panel-head > .tk-search:only-child { flex: 1; min-width: 0; border: 0; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.panel-head > .tk-search:only-child:focus-within { outline-offset: -2px; }
 .tk-section + .tk-section { margin-top: 6px; }
 .tk-section-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 10px 2px var(--space-2); font: inherit; }
 .tk-section-head small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
