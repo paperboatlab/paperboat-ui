@@ -100,7 +100,7 @@ export function SceneView({
   const host = useRef<HTMLDivElement>(null);
   const shownRef = useRef(true);
   shownRef.current = usePanelShown();
-  const themeVersion = useThemeVersion();
+  const themeVersion = useThemeVersion(host);
   const world = useRef<World | null>(null);
   const labelGroup = useRef<THREE.Group | null>(null);
   const plotGroup = useRef<THREE.Group | null>(null);

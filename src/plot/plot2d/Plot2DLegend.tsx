@@ -35,6 +35,8 @@ export function legendItems(
   input: readonly Plot2DInput[],
   layers: readonly Plot2DLayer[],
   interpreter: Interpreter,
+  /** The plot: its theme gives the curves their colours. */
+  from?: Element | null,
 ): LegendItem[] {
   const read = axes?.legend?.interpreter ?? interpreter;
   const entries = axes?.legend?.entries;
@@ -81,7 +83,7 @@ export function legendItems(
             key: `s:${idx}`,
             curve: idx,
             label: s.label,
-            color: resolveColor(s.color, seriesColor(idx)),
+            color: resolveColor(s.color, seriesColor(idx, from)),
             scatter: s.mode === "scatter",
             lw: s.lineWidth,
             ls: s.lineStyle,
@@ -96,7 +98,7 @@ export function legendItems(
             key: `l:${idx}`,
             curve: undefined,
             label: l.label,
-            color: "color" in l && typeof l.color === "string" ? l.color : seriesColor(idx),
+            color: "color" in l && typeof l.color === "string" ? l.color : seriesColor(idx, from),
             scatter: l.kind === "scatter",
             lw: "linewidth" in l ? l.linewidth : 1.5,
             ls: "linestyle" in l ? l.linestyle : "solid",

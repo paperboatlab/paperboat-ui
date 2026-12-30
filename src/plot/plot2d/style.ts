@@ -41,10 +41,15 @@ export function isAlone(x: ArrayLike<number>, y: ArrayLike<number>): boolean {
 }
 
 /** uPlot's series: the x axis's, then one a curve, shown unless the legend hid it. */
-export function plotSeries(input: readonly Plot2DInput[], hidden: ReadonlySet<number>): uPlot.Series[] {
+export function plotSeries(
+  input: readonly Plot2DInput[],
+  hidden: ReadonlySet<number>,
+  /** The plot: its theme gives the curves their colours. */
+  from?: Element | null,
+): uPlot.Series[] {
   const uSeries: uPlot.Series[] = [{}];
   input.forEach((s, index) => {
-    const color = resolveColor(s.color, seriesColor(index));
+    const color = resolveColor(s.color, seriesColor(index, from));
     const lw = Math.max(0.75, (s.lineWidth ?? 1.5) * PT); // 2 px unless the figure says (brand.html §14)
     const scatter = s.mode === "scatter";
     const marker = s.marker === "none" ? "" : (s.marker ?? (scatter ? "o" : ""));

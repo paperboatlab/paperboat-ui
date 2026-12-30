@@ -204,7 +204,7 @@ function dashPattern(style: string | undefined, width: number, r: number): numbe
   }
 }
 
-const atColor = (c: string | readonly string[] | undefined, i: number, fallback = seriesColor(0)): string =>
+const atColor = (c: string | readonly string[] | undefined, i: number, fallback: string): string =>
   Array.isArray(c) ? (c[i % c.length] ?? fallback) : typeof c === "string" ? c : fallback;
 
 /** Draw a marker symbol at canvas coordinates `(cx, cy)`. */
@@ -423,6 +423,10 @@ export function drawPlotLayers(
   if (!layers.length) return;
   const { ctx } = u;
   const { left, top, width, height } = u.bbox;
+  // the theme's inks where the plot stands, not the window's
+  const first = seriesColor(0, u.root);
+  const at = (c: string | readonly string[] | undefined, i: number) => atColor(c, i, first);
+  const own = (name: string, fallback: string) => token(name, fallback, u.root);
   ctx.save();
   ctx.beginPath();
   ctx.rect(left, top, width, height);
@@ -596,17 +600,7 @@ export function drawPlotLayers(
         start = end + 1;
       }
       if ((layer.linewidth ?? 1) > 0)
-        strokePolyline(
-          ctx,
-          u,
-          layer.x,
-          layer.y,
-          ys,
-          layer.color ?? seriesColor(0),
-          layer.linewidth ?? 1.5,
-          layer.linestyle,
-          r,
-        );
+        strokePolyline(ctx, u, layer.x, layer.y, ys, layer.color ?? first, layer.linewidth ?? 1.5, layer.linestyle, r);
       return;
     }
 
@@ -622,7 +616,7 @@ export function drawPlotLayers(
           ry = Math.min(py0, py1);
         const rw = Math.max(0.5, Math.abs(px1 - px0)),
           rh = Math.max(0.5, Math.abs(py1 - py0));
-        ctx.fillStyle = atColor(layer.color, i);
+        ctx.fillStyle = at(layer.color, i);
         ctx.fillRect(rx, ry, rw, rh);
         if ((layer.strokewidth ?? 0) > 0 && layer.strokecolor && layer.strokecolor !== "transparent") {
           ctx.strokeStyle = layer.strokecolor;
@@ -661,7 +655,7 @@ export function drawPlotLayers(
       const halfW = ((layer.whiskerwidth ?? 6) * r) / 2;
       ctx.lineWidth = (layer.linewidth ?? 1.2) * r;
       for (let i = 0; i < n; i++) {
-        ctx.strokeStyle = atColor(layer.color, i);
+        ctx.strokeStyle = at(layer.color, i);
         ctx.beginPath();
         if (layer.direction === "x") {
           const py = u.valToPos(layer.y[i], ys, true);
@@ -704,7 +698,7 @@ export function drawPlotLayers(
         const x1 = u.valToPos(layer.x[i + 1], "x", true),
           y1 = u.valToPos(layer.y[i + 1], ys, true);
         if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) continue;
-        ctx.strokeStyle = atColor(layer.color, i);
+        ctx.strokeStyle = at(layer.color, i);
         ctx.beginPath();
         ctx.moveTo(x0, y0);
         ctx.lineTo(x1, y1);
@@ -719,7 +713,7 @@ export function drawPlotLayers(
       ctx.lineWidth = (layer.linewidth ?? 1.5) * r;
       ctx.setLineDash(dashPattern(layer.linestyle, layer.linewidth ?? 1.5, r));
       for (let i = 0; i < layer.values.length; i++) {
-        ctx.strokeStyle = atColor(layer.color, i);
+        ctx.strokeStyle = at(layer.color, i);
         const loF = layer.min[i] ?? 0,
           hiF = layer.max[i] ?? 1;
         ctx.beginPath();
@@ -747,7 +741,7 @@ export function drawPlotLayers(
       const px0 = u.valToPos(xMin, "x", true),
         px1 = u.valToPos(xMax, "x", true);
       for (let i = 0; i < Math.min(layer.a.length, layer.b.length); i++) {
-        ctx.strokeStyle = atColor(layer.color, i);
+        ctx.strokeStyle = at(layer.color, i);
         ctx.beginPath();
         ctx.moveTo(px0, u.valToPos(layer.a[i] + layer.b[i] * xMin, ys, true));
         ctx.lineTo(px1, u.valToPos(layer.a[i] + layer.b[i] * xMax, ys, true));
@@ -761,7 +755,7 @@ export function drawPlotLayers(
       const n = Math.min(layer.x.length, layer.y.length, layer.baseline.length);
       if (n > 0 && (layer.trunkwidth ?? 1) > 0) {
         ctx.save();
-        ctx.strokeStyle = layer.trunkcolor ?? token("--text", "#161616");
+        ctx.strokeStyle = layer.trunkcolor ?? own("--text", "#161616");
         ctx.lineWidth = (layer.trunkwidth ?? 1) * r;
         ctx.setLineDash(dashPattern(layer.trunklinestyle, layer.trunkwidth ?? 1, r));
         ctx.beginPath();
@@ -782,7 +776,7 @@ export function drawPlotLayers(
         const pb = u.valToPos(layer.baseline[i], ys, true);
         const py = u.valToPos(layer.y[i], ys, true);
         if (!Number.isFinite(px) || !Number.isFinite(py) || !Number.isFinite(pb)) continue;
-        ctx.strokeStyle = atColor(layer.stemcolor ?? layer.color, i);
+        ctx.strokeStyle = at(layer.stemcolor ?? layer.color, i);
         ctx.beginPath();
         ctx.moveTo(px, pb);
         ctx.lineTo(px, py);
@@ -800,8 +794,8 @@ export function drawPlotLayers(
           px,
           py,
           mr,
-          atColor(layer.color, i),
-          layer.strokecolor ?? token("--surface-raised", "#ffffff"),
+          at(layer.color, i),
+          layer.strokecolor ?? own("--surface-raised", "#ffffff"),
           (layer.strokewidth ?? 1) * r,
         );
       }
@@ -841,7 +835,7 @@ export function drawPlotLayers(
             const x1 = u.valToPos(layer.x[i + 1], "x", true),
               y1 = u.valToPos(layer.y[i + 1], ys, true);
             if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(x1) || !Number.isFinite(y1)) continue;
-            ctx.strokeStyle = layer.colors[i] ?? layer.color ?? seriesColor(0);
+            ctx.strokeStyle = layer.colors[i] ?? layer.color ?? first;
             ctx.beginPath();
             ctx.moveTo(x0, y0);
             ctx.lineTo(x1, y1);
@@ -855,7 +849,7 @@ export function drawPlotLayers(
             layer.x,
             layer.y,
             ys,
-            layer.color ?? seriesColor(0),
+            layer.color ?? first,
             layer.linewidth ?? 1.5,
             layer.linestyle,
             r,
@@ -876,7 +870,7 @@ export function drawPlotLayers(
             : typeof layer.markersize === "number"
               ? layer.markersize
               : 6;
-          const fill = atColor(layer.markercolor ?? layer.colors ?? layer.color, i);
+          const fill = at(layer.markercolor ?? layer.colors ?? layer.color, i);
           drawMarkerSymbol(ctx, marker, px, py, (sz * r) / 2, fill, sc, sw);
         }
       }
@@ -891,8 +885,8 @@ export function drawPlotLayers(
         ctx.save();
         ctx.translate(px, py);
         if (t.rotation) ctx.rotate(-t.rotation);
-        ctx.fillStyle = t.color ?? token("--text", "#161616");
-        ctx.font = `${(t.fontsize ?? 11) * r}px ${token("--font-sans", "system-ui, sans-serif")}`;
+        ctx.fillStyle = t.color ?? own("--text", "#161616");
+        ctx.font = `${(t.fontsize ?? 11) * r}px ${own("--font-sans", "system-ui, sans-serif")}`;
         ctx.textAlign = t.halign === "right" ? "right" : t.halign === "center" ? "center" : "left";
         ctx.textBaseline = t.valign === "top" ? "top" : t.valign === "bottom" ? "bottom" : "middle";
         ctx.fillText(t.text, 0, 0);
@@ -907,7 +901,7 @@ export function drawPlotLayers(
       const px1 = u.valToPos(layer.x, "x", true),
         py1 = u.valToPos(layer.y, ys, true);
       if (!Number.isFinite(px0) || !Number.isFinite(py0) || !Number.isFinite(px1) || !Number.isFinite(py1)) return;
-      const col = layer.color ?? token("--text", "#161616");
+      const col = layer.color ?? own("--text", "#161616");
       ctx.save();
       ctx.strokeStyle = col;
       ctx.fillStyle = col;
@@ -925,7 +919,7 @@ export function drawPlotLayers(
       ctx.closePath();
       ctx.fill();
       if (layer.text) {
-        ctx.font = `${(layer.fontsize ?? 11) * r}px ${token("--font-sans", "system-ui, sans-serif")}`;
+        ctx.font = `${(layer.fontsize ?? 11) * r}px ${own("--font-sans", "system-ui, sans-serif")}`;
         ctx.textBaseline = "middle";
         ctx.textAlign = px0 <= px1 ? "right" : "left";
         ctx.fillText(layer.text, px0 + (px0 <= px1 ? -4 : 4) * r, py0);
@@ -1101,6 +1095,8 @@ export function sampleLayersAtX(
   hidden: ReadonlySet<number>,
   xA: number,
   xB: number,
+  /** The plot: its theme gives the colour of a curve that names none. */
+  from?: Element | null,
 ): { label: string; color: string; yA: number | null; yB: number | null }[] {
   const out: { label: string; color: string; yA: number | null; yB: number | null }[] = [];
   layers.forEach((l, idx) => {
@@ -1116,7 +1112,7 @@ export function sampleLayersAtX(
       const colors = (l as { colors?: string[] }).colors;
       out.push({
         label: l.label || `y${out.length + 1}`,
-        color: Array.isArray(colors) ? (colors[0] ?? seriesColor(0)) : (l.color ?? seriesColor(0)),
+        color: Array.isArray(colors) ? (colors[0] ?? seriesColor(0, from)) : (l.color ?? seriesColor(0, from)),
         yA: sampleSeriesAtX(l.x, l.y, xA),
         yB: sampleSeriesAtX(l.x, l.y, xB),
       });

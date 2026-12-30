@@ -1,7 +1,7 @@
 // The theme: one setting for every Paperboat app (REBRAND "Theme"): light, dark or system (the OS,
 // live; the default). It lives in the shared Paperboat settings, not in a page's localStorage (the apps
 // run on different ports): the app passes the setting in and saves the choice through `onChange`.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { useInWindow } from "../dialogs/inWindow.ts";
@@ -33,11 +33,29 @@ export function useTheme(theme: Theme): "light" | "dark" {
 }
 
 /** A counter that changes with the theme (`<html data-theme>`, its class, the system scheme): what reads CSS tokens once
- * (a canvas, a scene) re-reads on it. */
-export function useThemeVersion(): number {
+ * (a canvas, a scene) re-reads on it. With `place`, the theme where that part stands counts too: a `.theme-dark` or
+ * `.theme-light` scope round it, there when it mounts or put on it later. */
+export function useThemeVersion(place?: { readonly current: Element | null }): number {
   const [version, setVersion] = useState(0);
-  useEffect(() => {
-    const bump = () => setVersion((value) => value + 1);
+  useLayoutEffect(() => {
+    const el = place?.current;
+    // what tells one theme from the other where `at` stands
+    const inks = (at: Element) => {
+      const css = getComputedStyle(at);
+      return `${css.getPropertyValue("--surface-raised")} ${css.getPropertyValue("--text")}`;
+    };
+    // what was drawn before the part stood anywhere took the document's
+    let was = el ? inks(document.documentElement) : "";
+    const bump = () => {
+      if (el) was = inks(el);
+      setVersion((value) => value + 1);
+    };
+    const scopes = new MutationObserver(() => el && inks(el) !== was && bump());
+    if (el) {
+      if (inks(el) !== was) bump();
+      for (let at = el.parentElement; at && at !== document.documentElement; at = at.parentElement)
+        scopes.observe(at, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    }
     const observer = new MutationObserver(bump);
     // The theme's attribute, a host's theme class, and the system's scheme (followed when no theme is set).
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
@@ -45,9 +63,10 @@ export function useThemeVersion(): number {
     scheme?.addEventListener("change", bump);
     return () => {
       observer.disconnect();
+      scopes.disconnect();
       scheme?.removeEventListener("change", bump);
     };
-  }, []);
+  }, [place]);
   return version;
 }
 
