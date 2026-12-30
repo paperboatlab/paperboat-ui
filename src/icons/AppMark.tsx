@@ -6,8 +6,9 @@
 // the site's icons do; a click while it plays does nothing.
 // An app the kit has no mark for (P9, paperboat#261) shows its own `icon` (from its app.toml, kept with the install) at
 // the mark's size and corner, still: it has no fold. With none, or one that doesn't load, it shows the Apps icon.
-// A frame of the fold that fails to load (the server that gave it has gone, malachite#355) is never drawn as a broken
-// image: the fold stops, and the last frame that loaded stays.
+// The page holds a copy of the frames and draws from it, so a fold asks the server nothing once it has them: the server
+// may be gone (malachite#355), or a guest's sign-in over (paperboat-ui#972). A frame that can't be had is never drawn as
+// a broken picture: the fold stops, and the last good frame stays.
 import { useEffect, useRef, useState } from "react";
 import { APPS, FOLD_MS, FRAMES, frameAt, restMs, type App } from "./fold.ts";
 import { Icon } from "./Icon.tsx";
@@ -40,6 +41,34 @@ export const markUrl = (app: App, frame: number) =>
     frame > FRAMES[app] ? `marks/${app}/rest.webp` : `marks/${app}/${String(frame).padStart(2, "0")}.webp`,
     markBase(),
   ).href;
+
+/** The frames this page holds, each as a `data:` URL, by where it came from: the share gateway answers a guest with
+ *  `no-store`, so the browser may ask for a frame it showed before, and a guest whose sign-in is over gets a 401. */
+const copies = new Map<string, string>();
+const asked = new Set<string>();
+
+/** Fetches the frame at `url` once, to hold a copy. False where the page can't have one (a page opened from a file,
+ *  marks on another origin): the frame is drawn from its URL there, as any picture. */
+export function holdFrame(url: string): boolean {
+  const ours = /^https?:/.test(url) && typeof origin === "string" && url.startsWith(`${origin}/`);
+  if (!ours || typeof fetch !== "function") return false;
+  if (!asked.has(url)) {
+    asked.add(url);
+    fetch(url)
+      .then(async (r) => {
+        const frame = r.ok ? await r.blob() : null;
+        if (!frame?.type.startsWith("image/")) return void asked.delete(url);
+        const reader = new FileReader();
+        reader.onload = () => copies.set(url, reader.result as string);
+        reader.readAsDataURL(frame);
+      })
+      .catch(() => asked.delete(url));
+  }
+  return true;
+}
+
+/** What to draw the frame at `url` from: the copy, once the page holds one. */
+export const frameSrc = (url: string) => copies.get(url) ?? url;
 
 export function AppMark({
   app,
@@ -142,7 +171,10 @@ function FoldedMark({
   useEffect(() => {
     if (lost || !(idle || loop) || typeof window === "undefined") return;
     if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f); // ready before the first fold
+    for (let f = 1; f <= FRAMES[app] + 1; f++) {
+      const url = markUrl(app, f); // ready before the first fold
+      if (!holdFrame(url)) new Image().src = url;
+    }
     const rest = () => (loop ? 1000 : restMs());
     let timer = 0,
       raf = 0,
@@ -193,9 +225,15 @@ function FoldedMark({
   return (
     <img
       className="app-mark"
-      src={lost && good.current ? good.current : url}
+      src={
+        lost && good.current
+          ? (copies.get(good.current) ?? copies.get(markUrl(app, FRAMES[app] + 1)) ?? good.current)
+          : frameSrc(url)
+      }
       onLoad={() => {
-        if (!lost) good.current = url;
+        if (lost) return;
+        good.current = url;
+        holdFrame(url);
       }}
       onError={() => {
         // keep the frame that was showing, and stop folding (there is nothing more to fetch)

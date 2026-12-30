@@ -8,7 +8,7 @@
 // and Show log. Slow (8 s on one step): "Taking longer than usual". It shows only after 350 ms, so a fast start
 // never flashes; reduced motion shows the rest pose (the parcel when failed).
 import { useEffect, useRef, useState } from "react";
-import { markUrl } from "./AppMark.tsx";
+import { frameSrc, holdFrame, markUrl } from "./AppMark.tsx";
 import { FOLD_MS, FRAMES, splashFrame, type App } from "./fold.ts";
 import { Key } from "../controls/Key.tsx";
 
@@ -40,6 +40,8 @@ export function Splash({
   onLog?: () => void;
 }) {
   const img = useRef<HTMLImageElement>(null);
+  const [first] = useState(() => frameSrc(markUrl(app, 1))); // as it was mounted: the fold writes the later ones
+  const good = useRef(""); // the last copy that was drawn
   const live = useRef({ failed, ready, onReady });
   live.current = { failed, ready, onReady };
   const over = useRef(false); // handed over, once
@@ -67,7 +69,10 @@ export function Splash({
   useEffect(() => {
     const one = FOLD_MS[app],
       born = performance.now();
-    for (let f = 1; f <= FRAMES[app]; f++) new Image().src = markUrl(app, f);
+    for (let f = 1; f <= FRAMES[app] + 1; f++) {
+      const url = markUrl(app, f);
+      if (!holdFrame(url)) new Image().src = url;
+    }
     const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     let p = 0,
       dir = 1,
@@ -78,7 +83,7 @@ export function Splash({
     const draw = () => {
       const k = splashFrame(app, p);
       if (k !== shown && img.current) {
-        img.current.src = markUrl(app, k);
+        img.current.src = frameSrc(markUrl(app, k));
         shown = k;
       }
     };
@@ -131,7 +136,13 @@ export function Splash({
         <img
           ref={img}
           className="splash-mark"
-          src={markUrl(app, 1)}
+          src={first}
+          onLoad={(e) => {
+            if (e.currentTarget.src.startsWith("data:")) good.current = e.currentTarget.src;
+          }}
+          onError={(e) => {
+            if (good.current) e.currentTarget.src = good.current; // never a broken picture
+          }}
           width={120}
           height={120}
           alt=""
