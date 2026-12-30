@@ -152,7 +152,7 @@ test("Open has room for a folder to unfold into, though the hub's are closed", o
 });
 
 test(
-  "Help's titles stand on one line, the kind with the explanation; its list and Export's are wider",
+  "Help's titles stand on one line, the kind with the whole explanation; its list and Export's are wider",
   options,
   async () => {
     await open(1280, 800);
@@ -163,8 +163,9 @@ test(
       document.querySelector(".pb-win-list").offsetWidth,
       Math.max(...[...document.querySelectorAll(".help-list b")].map((b) => b.offsetHeight)) < 24,
       document.querySelector(".help-list small .help-kind")?.textContent,
+      [...document.querySelectorAll(".help-list small")].every((s) => s.scrollWidth <= s.clientWidth),
     ]`),
-      [250, true, "block"],
+      [250, true, "block", true],
     );
     await show("transfer");
     assert.equal(await page.ev(`document.querySelector(".pb-win-list").offsetWidth`), 250);
