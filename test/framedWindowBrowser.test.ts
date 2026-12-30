@@ -120,9 +120,13 @@ test(
   async () => {
     await open();
     await show("sheet");
+    // as an app does that gives its fields a width of its own
+    await page.ev(
+      `document.head.appendChild(document.createElement("style")).textContent = ".dialog.dialog .set-row .well { width: 150px; flex: none; }"`,
+    );
     const seen = await page.ev(`(() => {
     const rows = [...document.querySelectorAll(".dialog.frame .settings-section > .set-row")];
-    const fields = rows.map((r) => r.querySelector(".sctl > :first-child").getBoundingClientRect());
+    const fields = rows.map((r) => r.querySelector(".sctl .well").getBoundingClientRect());
     const hints = [...document.querySelectorAll(".dialog.frame .set-row .sl small")];
     return {
       rows: rows.length,

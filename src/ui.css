@@ -1516,8 +1516,11 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex: 1 1 260px; line-height: 1.35; }
 .dialog.frame .settings-section > .set-row.pb-set-cards { padding-block: 6px; }  /* pictures to pick from: not a value row */
 .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sctl { flex: none; min-width: 200px; max-width: 100%; }
-/* a field's own width would widen its row's past the others' */
-.dialog.frame .settings-section .sctl > :is(.well, .select-wrap) { flex: 1; min-width: 0; contain: inline-size; }
+/* a field's own width would widen its row's past the others': an input has one whatever it holds, and an app may give
+   its wells one */
+.dialog.frame .settings-section .sctl > :is(.well, .select-wrap) { flex: 1; width: 0; min-width: 0; contain: inline-size; }
+.dialog.frame .settings-section .sctl > .select-wrap > .well.select { flex: 1; width: 100%; min-width: 0; }
+.dialog.frame .settings-section .sctl > .unit { flex: none; min-width: 1.5em; }  /* "s" or nothing: one column */
 .dialog.frame .settings-section > .set-row.key-row { min-height: 26px; padding: 0; border: 0; align-items: center; }
 .dialog.frame .settings-section > .settings-note { margin: 4px 0; }
 .set-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--radius-round); background: var(--accent); }
