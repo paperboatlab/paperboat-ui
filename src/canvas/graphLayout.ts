@@ -1,6 +1,17 @@
 export type LayoutPoint = { x: number; y: number };
-/** `x`: where the block is drawn now (its left edge). A loop is cut at the wire that goes back to the left there. */
-export type LayoutNode = { id: string; width?: number; height?: number; pin?: "first" | "last"; x?: number };
+/**
+ * `x`: where the block is drawn now (its left edge). A loop is cut at the wire that goes back to the left there.
+ * `y`: its top edge there. With both on every block and no `pin`, graphs that share no wire stay where they are among
+ * each other, and a block no wire touches stays beside its nearest one.
+ */
+export type LayoutNode = {
+  id: string;
+  width?: number;
+  height?: number;
+  pin?: "first" | "last";
+  x?: number;
+  y?: number;
+};
 export type LayoutEdge = { source: string; target: string; sourceOffset?: number; targetOffset?: number };
 export type LayoutOptions = { origin?: LayoutPoint; columnGap?: number; rowGap?: number; reserveDummies?: boolean };
 
@@ -107,6 +118,119 @@ function cutDrawnLoops(adjacency: ReadonlyMap<string, Set<string>>, x: ReadonlyM
   for (const { source, target } of cut.reverse()) if (!reaches(target, source)) adjacency.get(source)!.add(target);
 }
 
+type Box = { left: number; top: number; right: number; bottom: number };
+
+const boxAt = (at: LayoutPoint, node: LayoutNode): Box => ({
+  left: at.x,
+  top: at.y,
+  right: at.x + dimension(node.width, DEFAULT_WIDTH),
+  bottom: at.y + dimension(node.height, DEFAULT_HEIGHT),
+});
+const around = (boxes: readonly Box[]): Box => ({
+  left: Math.min(...boxes.map((b) => b.left)),
+  top: Math.min(...boxes.map((b) => b.top)),
+  right: Math.max(...boxes.map((b) => b.right)),
+  bottom: Math.max(...boxes.map((b) => b.bottom)),
+});
+const distance = (a: Box, b: Box) =>
+  Math.hypot(Math.max(0, b.left - a.right, a.left - b.right), Math.max(0, b.top - a.bottom, a.top - b.bottom));
+/** Room kept round a block that no wire touches. */
+const CLEAR = 8;
+
+/**
+ * A drawing of several graphs, or of a graph and blocks beside it that no wire touches: each graph is laid out by
+ * itself, graphs that stood in a row stay a row, in their order, and a block without wires stays where it stood beside
+ * its nearest block, further down if something is there now. Undefined for a single graph, and where a place is not
+ * given or a block is pinned to an end column: the whole drawing is then one set of columns.
+ */
+function layoutApart(
+  nodes: readonly LayoutNode[],
+  edges: readonly LayoutEdge[],
+  options: LayoutOptions,
+): Map<string, LayoutPoint> | undefined {
+  if (nodes.some((n) => n.pin || !Number.isFinite(n.x) || !Number.isFinite(n.y))) return undefined;
+  const byNode = new Map(nodes.map((n) => [n.id, n]));
+  const parent = new Map(nodes.map((n) => [n.id, n.id]));
+  const root = (id: string): string => {
+    while (parent.get(id) !== id) id = parent.get(id)!;
+    return id;
+  };
+  const wired = new Set<string>();
+  for (const e of edges) {
+    if (e.source === e.target || !byNode.has(e.source) || !byNode.has(e.target)) continue;
+    parent.set(root(e.source), root(e.target));
+    wired.add(e.source).add(e.target);
+  }
+  const graphs = new Map<string, LayoutNode[]>();
+  for (const node of byNode.values()) {
+    if (!wired.has(node.id)) continue;
+    const of = root(node.id);
+    if (!graphs.has(of)) graphs.set(of, []);
+    graphs.get(of)!.push(node);
+  }
+  if (graphs.size === 0 || (graphs.size === 1 && wired.size === byNode.size)) return undefined;
+
+  const drawn = (node: LayoutNode) => boxAt({ x: node.x!, y: node.y! }, node);
+  const parts = [...graphs.values()].map((own) => {
+    const at = layoutColumns(own, edges, { ...options, origin: undefined });
+    return { at, was: around(own.map(drawn)), is: around(own.map((n) => boxAt(at.get(n.id)!, n))) };
+  });
+  // in one row: graphs of which the lower one reaches up past half of the smaller
+  const beside = (a: Box, b: Box) =>
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >= Math.min(a.bottom - a.top, b.bottom - b.top) / 2;
+  const rows: (typeof parts)[] = [];
+  for (const part of parts.sort((a, b) => a.was.top - b.was.top || a.was.left - b.was.left)) {
+    const row = rows.find((r) => r.some((other) => beside(other.was, part.was)));
+    if (row) row.push(part);
+    else rows.push([part]);
+  }
+  const out = new Map<string, LayoutPoint>();
+  let top = 0;
+  for (const row of rows) {
+    let left = 0;
+    for (const part of row.sort((a, b) => a.was.left - b.was.left)) {
+      for (const [id, q] of part.at) out.set(id, { x: q.x - part.is.left + left, y: q.y - part.is.top + top });
+      left += part.is.right - part.is.left + 2 * gap(options.columnGap, DEFAULT_COLUMN_GAP);
+    }
+    top += Math.max(...row.map((p) => p.is.bottom - p.is.top)) + 2 * gap(options.rowGap, DEFAULT_ROW_GAP);
+  }
+
+  const free = [...byNode.values()]
+    .filter((n) => !wired.has(n.id))
+    .sort((a, b) => a.y! - b.y! || a.x! - b.x! || byId(a.id, b.id));
+  const anchors = [...byNode.values()].filter((n) => wired.has(n.id)).sort((a, b) => byId(a.id, b.id));
+  for (const node of free) {
+    const own = drawn(node);
+    const near = anchors.reduce((best, n) => (distance(own, drawn(n)) < distance(own, drawn(best)) ? n : best));
+    const x = out.get(near.id)!.x + node.x! - near.x!;
+    let y = out.get(near.id)!.y + node.y! - near.y!;
+    for (;;) {
+      const box = boxAt({ x, y }, node);
+      const inTheWay = [...out]
+        .map(([id, at]) => boxAt(at, byNode.get(id)!))
+        .filter(
+          (b) =>
+            box.left < b.right + CLEAR &&
+            b.left < box.right + CLEAR &&
+            box.top < b.bottom + CLEAR &&
+            b.top < box.bottom + CLEAR,
+        );
+      if (inTheWay.length === 0) break;
+      y = Math.max(...inTheWay.map((b) => b.bottom)) + CLEAR;
+    }
+    out.set(node.id, { x, y });
+  }
+
+  const minX = Math.min(...[...out.values()].map((p) => p.x));
+  const minY = Math.min(...[...out.values()].map((p) => p.y));
+  const origin = { x: coordinate(options.origin?.x), y: coordinate(options.origin?.y) };
+  return new Map(
+    [...out]
+      .sort(([a], [b]) => byId(a, b))
+      .map(([id, p]) => [id, { x: rounded(p.x - minX + origin.x), y: rounded(p.y - minY + origin.y) }]),
+  );
+}
+
 /**
  * Return integral top-left positions for a left-to-right directed graph. The ways back of its loops are left out of the
  * layering graph, so cycles terminate without special cases in the longest-path calculation: the ones that go back in
@@ -120,6 +244,15 @@ export function layoutGraph(
   nodes: readonly LayoutNode[],
   edges: readonly LayoutEdge[],
   options: LayoutOptions = {},
+): Map<string, LayoutPoint> {
+  return layoutApart(nodes, edges, options) ?? layoutColumns(nodes, edges, options);
+}
+
+/** One set of columns for all of it: the layout of a single graph. */
+function layoutColumns(
+  nodes: readonly LayoutNode[],
+  edges: readonly LayoutEdge[],
+  options: LayoutOptions,
 ): Map<string, LayoutPoint> {
   const sizes = new Map<string, Size>();
   const pins = new Map<string, "first" | "last">();
