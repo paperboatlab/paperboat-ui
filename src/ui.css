@@ -405,6 +405,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .seg.disabled { opacity: 0.45; }
 .seg.disabled button { cursor: default; }
 .seg.disabled button:hover { color: var(--text-muted); }
+/* one choice that can't be had now */
+.seg:not(.disabled) button:disabled, .seg:not(.disabled) button:disabled:hover { color: var(--text-muted); opacity: 0.45; cursor: default; }
 
 /* tabs: underlined in the accent */
 .tabs {
