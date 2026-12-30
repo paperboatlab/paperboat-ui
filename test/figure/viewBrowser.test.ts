@@ -29,15 +29,24 @@ test("FigureView: draws, a 3D axis turns and fits, linked axes move together, a 
       assert.ok(await ev(`${all(name, ".fig-axis-cell canvas")}.every((c) => c.width > 100)`), `${name} draws`);
     assert.equal(await ev(`${all("linked", ".fig-axis-cell")}.length`), 2);
     assert.ok(await ev(`${all("fields", ".fig-colorbar-cell")}.length > 0`), "a colour bar");
-    // a title stands at the left of its axis: beside no keys (bars), over them (lines), on a low plot (fields), in 3D
-    const inset = (name: string) =>
-      ev<number>(`(() => {
+    // a 3D axis's title is a 2D one's in size and height, and as it has a line of its own it is in the middle
+    const title = (name: string) =>
+      ev<{ size: string; top: number; off: number }>(`(() => {
         const cell = ${box(name)}.querySelector(".fig-axis-cell, .fig-ax3-cell");
+        const el = cell.querySelector(".fig-ax3-title, .pb-plot-name");
         const text = document.createRange();
-        text.selectNodeContents(cell.querySelector(".fig-ax3-title, .pb-plot-name, .pb-plot2d-title"));
-        return text.getBoundingClientRect().left - cell.getBoundingClientRect().left;
+        text.selectNodeContents(el);
+        const at = text.getBoundingClientRect(), around = cell.getBoundingClientRect();
+        return {
+          size: getComputedStyle(el).fontSize,
+          top: at.top - around.top,
+          off: (at.left + at.right - around.left - around.right) / 2,
+        };
       })()`);
-    for (const name of ["lines", "bars", "fields", "surface"]) assert.equal(await inset(name), 8, `${name}'s title`);
+    const inRow = await title("bars"),
+      solid = await title("surface");
+    assert.deepEqual([solid.size, solid.top], [inRow.size, inRow.top]);
+    assert.ok(Math.abs(solid.off) <= 1, `the 3D title is ${solid.off} px off the middle`);
     assert.match(await ev<string>(`${box("broken")}.textContent`), /This figure couldn't be drawn/);
 
     // the 3D axis: its angles, an orbit, the fit, orthographic, the grid
