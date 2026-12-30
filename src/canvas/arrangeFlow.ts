@@ -99,10 +99,11 @@ const METRICS = { columnGap: 64, rowGap: 32, track: 16, framePad: 24, frameHead:
 type Metrics = typeof METRICS;
 
 /**
- * How much is tried before a flow counts as very large: each movable block is one more layout and routing of the whole
- * flow, so this is their number times the blocks and wires. A very large flow moves no port.
+ * How much is tried before a flow counts as very large: each block with a port that may move is one more layout and
+ * routing of the whole flow, so this is the number of those blocks times all the blocks and wires. A very large flow
+ * moves no port. The work is off the page; at 4,000 the whole of it stays near a second.
  */
-const TRIED = 1000;
+const TRIED = 4000;
 /** A drawing with more blocks and wires than this is not routed to be compared where its wires are plainly a tangle. */
 const LARGE = 300;
 
