@@ -45,6 +45,17 @@ for (const [say, width, height, scale] of [
     assert.deepEqual(found, []);
   });
 
+test("Make a package shows the licence's whole name", options, async () => {
+  await open(960, 600);
+  await show("makePackage");
+  assert.deepEqual(
+    await page.ev(
+      `[...document.querySelectorAll(".make-licence .select-value")].map((v) => [v.textContent, v.scrollWidth <= v.clientWidth])`,
+    ),
+    [["CC-BY-4.0", true]],
+  );
+});
+
 test(
   "the kit's finders are framed as the apps are, their key in the bar and no keys at the foot",
   options,
@@ -131,6 +142,13 @@ test("Open's side comes with the picked file, and the rows stay where they are",
   assert.ok(await page.until('!!document.querySelector(".pb-win-side")'));
   await page.settle();
   assert.deepEqual(await at(), { ...before, side: 240 });
+});
+
+test("Open has room for a folder to unfold into, though the hub's are closed", options, async () => {
+  await open(1280, 800);
+  await show("openFolders");
+  assert.ok(await page.until('document.querySelectorAll(".open-tree [role=treeitem]").length === 2'));
+  assert.equal(await page.ev(`document.querySelector(".dialog").offsetHeight`), 520);
 });
 
 test(

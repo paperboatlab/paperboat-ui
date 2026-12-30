@@ -89,3 +89,30 @@ test("Segmented: read-only keeps the focus and the choice where they are", async
   assert.equal(stops()[0].getAttribute("aria-checked"), "true");
   await act(async () => root.unmount());
 });
+
+test("Segmented: a choice that can't be had is greyed, and the arrows pass over it", async () => {
+  const some = [options[0], { ...options[1], disabled: true, hint: "Needs a board" }, options[2]];
+  const { root, stops, key } = await mount(Segmented, { options: some });
+  assert.deepEqual(
+    stops().map((b) => b.disabled),
+    [false, true, false],
+  );
+  assert.equal(stops()[1].title, "Needs a board");
+  stops()[0].focus();
+  await key("ArrowRight");
+  assert.equal(at(stops()), 2);
+  await key("ArrowRight");
+  assert.equal(at(stops()), 0);
+  await act(async () => root.unmount());
+});
+
+test("Segmented: with no other choice to be had, an arrow changes nothing", async () => {
+  const { root, stops, key } = await mount(Segmented, {
+    options: [options[0], { ...options[1], disabled: true }],
+  });
+  stops()[0].focus();
+  await key("ArrowRight");
+  assert.equal(at(stops()), 0);
+  assert.equal(stops()[0].getAttribute("aria-checked"), "true");
+  await act(async () => root.unmount());
+});

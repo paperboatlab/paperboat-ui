@@ -156,7 +156,7 @@ const WINDOWS: Record<string, () => ReactNode> = {
         from: `lqr-${i}.pss`,
       }))}
       needs={[{ what: "control ^0.3.1", from: "lqr-0.pss" }]}
-      licence="MIT"
+      licence="CC-BY-4.0"
       onLicence={nothing}
       where="folder"
       onWhere={nothing}
@@ -221,6 +221,21 @@ const WINDOWS: Record<string, () => ReactNode> = {
       types={["psf", "pst"]}
       hub={hub}
       list={files}
+      onOpen={nothing}
+      onClose={nothing}
+    />
+  ),
+  openFolders: () => (
+    <OpenFile
+      what="a flow or a station"
+      types={["psf", "pst"]}
+      hub={hub}
+      list={async () => [
+        { path: "flows", name: "flows", depth: 0, kind: "folder" as const },
+        { path: "flows/swing-up.psf", name: "swing-up.psf", depth: 1, kind: "file" as const },
+        { path: "stations", name: "stations", depth: 0, kind: "folder" as const },
+        { path: "stations/furuta-rig.pst", name: "furuta-rig.pst", depth: 1, kind: "file" as const },
+      ]}
       onOpen={nothing}
       onClose={nothing}
     />

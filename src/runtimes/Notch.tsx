@@ -206,11 +206,13 @@ export function Notch({
       focus: {
         inside: () => !!layer.current?.contains(document.activeElement),
         // the next frame: once the content is no longer inert. Not when the focus has gone elsewhere meanwhile (a
-        // Shift+Tab before a late frame): that would pull it back in
+        // Shift+Tab before a late frame): that would pull it back in. Nor when it is in the content already (a click
+        // or a Tab there before the frame): taking it to the first key would lose the keys meant for the one chosen
         toContent: () => {
           const from = document.activeElement;
           requestAnimationFrame(() => {
             const now = document.activeElement;
+            if (content.current?.contains(now)) return;
             if (now === from || now === document.body || layer.current?.contains(now))
               content.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
           });
@@ -585,6 +587,7 @@ export function NotchWell({
   name,
   title,
   onOpen,
+  expanded,
   state,
   says,
   progress,
@@ -597,6 +600,9 @@ export function NotchWell({
   /** What the name says on hover: the thing's whole name, where it is, what pressing does. */
   title?: string;
   onOpen?: () => void;
+  /** With `onOpen`, where the name opens something over the notch (a Popover): whether that is open. The notch stays
+   *  open while it is. */
+  expanded?: boolean;
   state: NotchWellState;
   /** How it stands, in a few words or a NotchTime. */
   says: ReactNode;
@@ -614,7 +620,7 @@ export function NotchWell({
   return (
     <span className={cls("pb-notch-well", `is-${state}`, className)}>
       {onOpen ? (
-        <button type="button" className="pb-notch-well-thing" title={title} onClick={onOpen}>
+        <button type="button" className="pb-notch-well-thing" title={title} aria-expanded={expanded} onClick={onOpen}>
           {thing}
         </button>
       ) : (
