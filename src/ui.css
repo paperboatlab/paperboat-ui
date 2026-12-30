@@ -1515,13 +1515,20 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
    control wider than a field goes under its words */
 .dialog.frame .settings-section {
   display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; align-content: start;
+  /* a name higher than its rows: the rest goes to the last track, never spread over the empty ones it spans */
+  grid-template-rows: repeat(999, auto) 1fr;
   border: 0; border-radius: 0; background: none; padding: 0; margin: 0;
 }
 .dialog.frame .settings-section + .settings-section { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .dialog.frame .settings-section > * { grid-column: 2; min-width: 0; }
 .dialog.frame .settings-section.unnamed { grid-template-columns: minmax(0, 1fr); }
 .dialog.frame .settings-section.unnamed > * { grid-column: 1; }
-.dialog.frame .settings-section > h3 { grid-column: 1; grid-row: 1 / span 999; margin: 0; line-height: 32px; font-size: var(--size-xs); }
+.dialog.frame .settings-section > h3 { grid-column: 1; grid-row: 1 / -1; margin: 0; line-height: 1.2; font-size: var(--size-xs); }
+/* its first line stands with the first row. Not padding: a row that scrolls counts as no height when the rows are first
+   sized, and the name's padding would then be height of its own, under that row */
+.dialog.frame .settings-section > h3::before, .dialog.frame .settings-section > h3::after {
+  content: ""; display: block; height: calc((32px - 1.2em) / 2);
+}
 .dialog.frame .settings-section > .set-row:not(.key-row) {
   display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; min-height: 32px; padding: 0; border: 0;
 }

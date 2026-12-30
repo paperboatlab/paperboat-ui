@@ -265,6 +265,14 @@ function Sheet({ onClose }: { onClose: () => void }) {
           <small className="unit">s</small>
         </SettingRow>
       </SettingsSection>
+      {/* a name of two lines over a list that scrolls, as an app's: the group is as high as the name, no higher */}
+      <SettingsSection title="Signals to record">
+        <div className="signals">
+          <label>
+            <input type="checkbox" defaultChecked /> theta
+          </label>
+        </div>
+      </SettingsSection>
       <SettingsSection>
         <p className="settings-note">The last run had nothing for the solver to integrate.</p>
         <SettingRow label="Solver" hint="Fixed steps">

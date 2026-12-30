@@ -235,6 +235,27 @@ test(
   },
 );
 
+test("a group's name of two lines is set close, and the group is no higher than the name", options, async () => {
+  await open();
+  await show("sheet");
+  const seen = await page.ev<{ lines: number; spacing: number; more: number }>(`(() => {
+    const name = [...document.querySelectorAll(".dialog.frame .settings-section > h3")].find((h) => h.textContent === "Signals to record");
+    const group = name.parentElement, words = document.createRange(), pad = getComputedStyle(group);
+    words.selectNodeContents(name);
+    const lines = [...words.getClientRects()];
+    const apart = lines[lines.length - 1].y - lines[0].y;
+    return {
+      lines: lines.length,
+      spacing: apart / parseFloat(getComputedStyle(name).fontSize),
+      // beyond one row of 32 px and the name's second line
+      more: Math.round(group.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) - 32 - apart),
+    };
+  })()`);
+  assert.equal(seen.lines, 2);
+  assert.ok(seen.spacing < 1.4, `the name's lines stand ${seen.spacing} of its size apart`);
+  assert.equal(seen.more, 0);
+});
+
 test("the explanations of a sheet's rows all stand beside their names, or all under them", options, async () => {
   const where = () =>
     page.ev<string[]>(
