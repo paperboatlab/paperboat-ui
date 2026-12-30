@@ -45,6 +45,17 @@ for (const [say, width, height, scale] of [
     assert.deepEqual(found, []);
   });
 
+test("Make a package shows the licence's whole name", options, async () => {
+  await open(960, 600);
+  await show("makePackage");
+  assert.deepEqual(
+    await page.ev(
+      `[...document.querySelectorAll(".make-licence .select-value")].map((v) => [v.textContent, v.scrollWidth <= v.clientWidth])`,
+    ),
+    [["CC-BY-4.0", true]],
+  );
+});
+
 test(
   "a question opens on the key that goes on, and on its safe key where the answer loses something",
   options,
