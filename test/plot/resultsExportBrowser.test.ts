@@ -1,4 +1,4 @@
-// ResultsPlot's ⋯ › Export in Chromium over a file the page read itself (demo/results.tsx?shell, the first plot), with
+// ResultsPlot's More › Export in Chromium over a file the page read itself (demo/results.tsx?shell, the first plot), with
 // no pbr service: each export saved where the save dialog says and written by the app (window.results.exported): CSV
 // (the visible range, all), MAT, Picture PNG and SVG; Copy picture on Ctrl Shift C. A `.pbr` is the service's to make,
 // so those two are off. resultsServedBrowser.test.ts has them, and Import. Light and dark; RESULTS_SHOTS=<folder> keeps
@@ -10,7 +10,7 @@ import { type Chromium, MOD, NO_CHROMIUM, openChromium, SHIFT, sleep } from "../
 type Box = { x: number; y: number; w: number; h: number };
 type Exported = { path: string; type: string; head: string; size: number };
 
-test("ResultsPlot: ⋯ › Export (CSV, MAT, PNG, SVG) and Copy picture, with no pbr service", {
+test("ResultsPlot: More › Export (CSV, MAT, PNG, SVG) and Copy picture, with no pbr service", {
   skip: NO_CHROMIUM,
   timeout: 150_000,
 }, async () => {
@@ -35,10 +35,10 @@ test("ResultsPlot: ⋯ › Export (CSV, MAT, PNG, SVG) and Copy picture, with no
         await c.click(r.x + r.w / 2, r.y + r.h / 2);
         await sleep(150);
       };
-      // An item of ⋯, by its label (the meta at its right left out).
+      // An item of More, by its label (the meta at its right left out).
       const menu = async (item: string) => {
-        await clickOn("#main-plot .pb-results-bar .menu-key button");
-        await clickOn(".menu .menu-item > span:first-child", item);
+        await clickOn("#main-plot .pb-results-bar .pb-plot-morekey");
+        await clickOn(".pb-plot-pop .menu-item > span:first-child", item);
       };
       const count = () => ev<number>("window.results.exported.length");
       const last = async (n: number): Promise<Exported> => {
@@ -49,17 +49,17 @@ test("ResultsPlot: ⋯ › Export (CSV, MAT, PNG, SVG) and Copy picture, with no
         })()`);
       };
 
-      // Zoom to [1, 2] (the time axis' wheel would do; the view's ⋯ entry is exact): the visible range.
-      await clickOn("#main-plot .pb-results-bar .menu-key button");
-      await clickOn(".menu .menu-item", "Speed and command");
+      // Zoom to [1, 2] (the time axis' wheel would do; the view's entry in More is exact): the visible range.
+      await clickOn("#main-plot .pb-results-bar .pb-plot-morekey");
+      await clickOn(".pb-plot-pop .menu-item", "Speed and command");
       let n = await count();
       let e: Exported;
 
-      await clickOn("#main-plot .pb-results-bar .menu-key button");
+      await clickOn("#main-plot .pb-results-bar .pb-plot-morekey");
       c.save("RESULTS_SHOTS", `${theme}-export-menu`, await c.shot());
       assert.deepEqual(
         await ev(
-          "[...document.querySelectorAll('.menu .menu-item[aria-disabled=\\\"true\\\"]')].map((e) => e.textContent)",
+          "[...document.querySelectorAll('.pb-plot-pop .menu-item[aria-disabled=\\\"true\\\"]')].map((e) => e.textContent)",
         ),
         ["Results (.pbr), visible range…needs Paperboat", "Results (.pbr), all…needs Paperboat"],
       );

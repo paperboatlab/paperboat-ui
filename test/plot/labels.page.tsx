@@ -88,6 +88,7 @@ createRoot(document.getElementById("root")!).render(
         <Plot2D
           series={[{ x, y, label: name }]}
           axes={{ ylabel: { text: "speed of the motor" }, legend: { location: "nw" } }}
+          interactive={false}
         />
       </div>,
       <div id={`results-${name}`} data-plot={`results ${name}`} key={`r${name}`} style={box}>

@@ -37,6 +37,11 @@ export { niceTicks, tickLabels, tickText } from "./ticks.ts";
 export { formatCoord } from "./core/interact.ts";
 export { PlotLink } from "./core/link.ts";
 export { MinMax } from "./core/thin.ts";
+// The plots' row and bar, for a plot an app draws itself (bar/).
+export { PlotBar, type PlotBarProps, type PlotTool } from "./bar/PlotBar.tsx";
+export { PlotCaption } from "./bar/PlotCaption.tsx";
+export { FoldedTools, FoldedView, PlotPopover, PlotRow, usePlotMenu } from "./bar/PlotMore.tsx";
+export { useShort } from "./bar/short.ts";
 export { ResultsPlot } from "./ResultsPlot.tsx";
 export type { ResultsPlotFile, ResultsPlotProps, ResultsShown } from "./ResultsPlot.tsx";
 export { type CsvPlot, shownCsv } from "./resultsplot/shownCsv.ts";

@@ -1,5 +1,5 @@
-// The Scope in Chromium (scope.page.tsx): lanes, the legend, the cursors and their readout, grid, zoom, pan and Fit,
-// the trigger, the menus and their exports, the modes, a tap, and freeze on a live run, as a user drives them.
+// The Scope in Chromium (scope.page.tsx): lanes, its signals' keys, the cursors and their readout, grid, zoom, pan and
+// Fit, the trigger, More and its exports, the views, Add signal, and Freeze on a live run, as a user drives them.
 // SCOPE_PIXELS=<file> writes a hash of the canvas at each step, to compare two builds of the Scope pixel for pixel.
 // Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { MOD, NO_CHROMIUM, openChromium, SHIFT, shownKeys, sleep } from "../browser.ts";
 
-test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, modes, tap and freeze", {
+test("Scope: signals, cursors, grid, zoom, pan, Fit, trigger, More, exports, views, Add signal and Freeze", {
   skip: NO_CHROMIUM,
   timeout: 120_000,
 }, async () => {
@@ -35,6 +35,12 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
       ev(
         `[...document.querySelectorAll(${JSON.stringify(sel)})].find((b) => b.textContent.trim().startsWith(${JSON.stringify(text)})).click()`,
       );
+    const click = (sel: string) => ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
+    const more = () => click(".pb-plot-morekey");
+    const item = (text: string) => clickText(".pb-plot-pop .menu-item", text);
+    const signal = (name: string) => click(`.pb-plothead .pb-plot-signal[aria-label="${name}"]`);
+    const state = () => texts(".pb-plot-state");
+    const view = (name: string) => clickText('.pb-plotbar [aria-label="View"] [role="radio"]', name);
     const press = async (k: string, mods = 0) => {
       await ev(`document.querySelector(".scope").focus()`);
       await chrome.key(k, mods);
@@ -47,29 +53,27 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     const mouse = (type: string, p: { x: number; y: number }, extra: object = {}) =>
       send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, ...extra });
 
-    // a finished result: two units in two lanes (so no single y unit in the corner), every channel in the legend
+    // a finished result: two units in two lanes (so no single y unit in the corner), a key for every channel
     await noErrors();
     await snap("start");
-    assert.deepEqual(await texts(".scope-status"), ["result"]);
-    assert.deepEqual(
-      (await texts(".scope-legend .scope-entry")).map((e) => e.split(" ")[0]),
-      ["u", "y", "i"],
-    );
+    assert.deepEqual(await state(), ["Result"]);
+    assert.deepEqual(await texts(".pb-plothead .pb-plot-signame"), ["u", "y", "i"]);
+    assert.equal(await has(".scope-legend"), false, "the keys are the legend");
     assert.equal(await has(".scope-unit.y"), false, "lanes write their units themselves");
     assert.deepEqual(await texts(".scope-unit.x"), ["s"]);
 
-    // a legend entry hides its channel (the Board keeps the list), and shows it again
-    await clickText(".scope-legend .scope-entry", "y");
+    // a signal's key hides its channel (the Board keeps the list), and shows it again
+    await signal("y");
     assert.deepEqual((await settings()).hidden, ["y"]);
-    assert.ok(await has(".scope-entry.off"));
+    assert.ok(await has('.pb-plot-signal[aria-label="y"][aria-pressed="false"]'));
     await snap("y hidden");
     assert.notEqual(pixels["y hidden"], pixels.start);
-    await clickText(".scope-legend .scope-entry", "y");
+    await signal("y");
     assert.deepEqual((await settings()).hidden, []);
     await snap("y shown");
     assert.equal(pixels["y shown"], pixels.start);
 
-    // C: two cursors, their times and deltas, and a delta a channel; Copy cursor values from ⋯
+    // C: two cursors, their times and deltas, and a delta a channel; Copy cursor values from More
     await press("c");
     assert.ok(await has(".scope-readout"));
     const readout = await texts(".scope-readout > span");
@@ -81,14 +85,15 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
       ["Δu", "Δy", "Δi"],
     );
     await snap("cursors");
-    await clickText(".scope-keys button", "⋯");
-    await clickText(".scope-pop .opt", "Copy cursor values");
+    assert.ok(await has('.pb-plotbar [data-tip^="Measure"][aria-pressed="true"]'));
+    await more();
+    await item("Copy cursor values");
     assert.ok(await chrome.until("window.copied.length === 1"));
     assert.match(
       (await ev<string[]>("window.copied"))[0],
       /^t1 .* s\nt2 .* s\nΔt .* s\n1\/Δt .* Hz\nΔu .* V\nΔy .* V\nΔi .* A$/,
     );
-    assert.equal(await has(".scope-pop"), false, "the menu closes");
+    assert.equal(await has(".pb-plot-pop"), false, "the menu closes");
     await press("c");
     assert.equal(await has(".scope-readout"), false);
 
@@ -117,40 +122,67 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     await snap("fit");
     assert.equal(pixels.fit, pixels.start);
 
-    // T: the trigger; an edge sets it on the first channel at 0; No trigger takes it off
+    // T: the trigger; an edge sets it on the first channel at 0, and its chip stands in the bar; Off takes it away
     await press("t");
-    assert.ok(await has('.scope-pop[aria-label="Trigger"]'));
-    await clickText(".scope-pop .opt", "falling");
+    assert.ok(await has('.pb-plot-pop[aria-label="Trigger"]'));
+    await clickText('.pb-plot-pop [role="radio"]', "Falling");
     assert.deepEqual((await settings()).trigger, { source: "u", level: 0, edge: "falling" });
+    assert.deepEqual(await texts(".pb-plot-trigger"), ["Trigger: Falling"]);
     await snap("trigger");
-    await clickText(".scope-pop .opt", "No trigger");
+    await clickText('.pb-plot-pop [role="radio"]', "Off");
     assert.equal((await settings()).trigger, undefined);
-    assert.equal(await has(".scope-pop"), false);
+    assert.equal(await has(".pb-plot-pop"), false);
+    assert.equal(await has(".pb-plot-trigger"), false);
     await chrome.settle(); // the whole run again, drawn on the next frame
 
-    // ⋯ › Export: the plot's (Results format stage 11), with the app's Save results… in place of its Results items
-    await clickText(".scope-keys button", "⋯");
-    assert.deepEqual((await texts(".scope-pop .opt")).slice(-8), [
-      `Save results… ${shownKeys("Ctrl Alt S")}`,
+    // Last 10 s: its choices, and under them any number of seconds; More has no second row for them
+    await click(".pb-plot-span");
+    assert.ok(await has('.pb-plot-pop[aria-label="Time shown"]'));
+    assert.deepEqual(await texts(".pb-plot-pop .menu-item"), ["Last 2 s", "Last 5 s", "Last 10 s", "Whole run"]);
+    await item("Last 5 s");
+    assert.deepEqual([(await settings()).window, (await settings()).timeSpanMode], [5, "tracking"]);
+    await click(".pb-plot-span");
+    await ev(`(() => { const i = document.querySelector(".pb-plot-pop input"); i.focus(); i.select(); })()`);
+    await send("Input.insertText", { text: "3" });
+    await chrome.key("Enter");
+    await chrome.settle();
+    assert.deepEqual([(await settings()).window, (await settings()).timeSpanMode], [3, "tracking"]);
+    assert.equal(await has(".pb-plot-pop"), false, "Enter closes it");
+    await click(".pb-plot-span");
+    await item("Whole run");
+    assert.deepEqual([(await settings()).window, (await settings()).timeSpanMode], [undefined, "squishing"]);
+    await chrome.settle();
+    await more();
+    assert.equal(
+      await ev(`[...document.querySelectorAll(".pb-plot-row > span")].some((s) => s.textContent === "Time shown")`),
+      false,
+    );
+    await more();
+
+    // More › Export: the plot's (Results format stage 11), with the app's Save results… in place of its Results items
+    await more();
+    assert.deepEqual((await texts(".pb-plot-pop .menu-item > span:first-child")).slice(-8), [
+      "Save results…",
       "CSV, visible range",
       "CSV, all",
       "MAT…",
       "Picture, PNG",
       "Picture, SVG",
-      `Copy picture ${shownKeys("Ctrl Shift C")}`,
+      "Copy picture",
       "Copy cursor values",
     ]);
-    await clickText(".scope-pop .opt", "Save results…");
-    assert.equal(await has(".scope-pop"), false, "the menu closes");
+    assert.deepEqual(await texts(".pb-plot-pop .menu-item kbd"), [shownKeys("Ctrl Alt S"), shownKeys("Ctrl Shift C")]);
+    await item("Save results…");
+    assert.equal(await has(".pb-plot-pop"), false, "the menu closes");
     const saved = await ev<([number, number] | null)[]>("window.saved");
     assert.equal(saved.length, 1);
     assert.ok(saved[0] && saved[0][0] <= 0.001 && saved[0][1] >= 9.99, `the time shown (${JSON.stringify(saved)})`);
 
     // CSV of the whole run and a PNG, each named for the scope
-    await clickText(".scope-keys button", "⋯");
-    await clickText(".scope-pop .opt", "CSV, all");
-    await clickText(".scope-keys button", "⋯");
-    await clickText(".scope-pop .opt", "Picture, PNG");
+    await more();
+    await item("CSV, all");
+    await more();
+    await item("Picture, PNG");
     assert.ok(await chrome.until("window.downloads.length === 2 && window.downloads[0].text !== undefined"));
     const downloads = await ev<{ name: string; text?: string }[]>("window.downloads");
     assert.deepEqual(
@@ -166,38 +198,41 @@ test("Scope: legend, cursors, grid, zoom, pan, Fit, trigger, menus, exports, mod
     assert.equal(await ev("window.pictures"), 1, "the picture copied");
     assert.equal(await has(".scope-readout"), false);
 
-    // the modes: fft (peaks in Hz, the x axis in Hz), xy (the first channel is x), and back to time
-    await clickText(".scope-modes button", "fft");
+    // the views: Frequency (peaks in Hz, the x axis in Hz), X–Y (the first channel is x), and back to Time
+    await view("Frequency");
     assert.equal((await settings()).mode, "fft");
     assert.deepEqual(await texts(".scope-unit.x"), ["Hz"]);
-    assert.ok((await texts(".scope-legend .scope-entry i")).every((u) => u === "Hz"));
+    assert.deepEqual(await texts(".pb-plothead .pb-plot-unit"), ["Hz", "Hz", "Hz"]);
+    assert.equal(await has('.pb-plotbar [data-tip^="Measure"]'), false, "cursors are of use in time only");
     await snap("fft");
-    await clickText(".scope-modes button", "xy");
+    await view("X–Y");
     assert.equal((await settings()).mode, "xy");
-    assert.match((await texts(".scope-legend .scope-entry"))[0], /^x u /);
+    assert.match((await texts(".pb-plot-fixed"))[0], /^x u/, "x–y's x is text, not a key");
+    assert.equal(await has(".pb-plot-span"), false);
     await snap("xy");
-    await clickText(".scope-modes button", "time");
+    await view("Time");
     assert.equal((await settings()).mode, undefined);
     await snap("time again");
     assert.equal(pixels["time again"], pixels.start);
 
-    // + tap: the outputs, searched; a pick goes to the host
-    await clickText(".scope-keys button", "+ tap");
-    assert.ok(await has('.scope-pop[aria-label="Tap an output"]'));
-    await ev(`(() => { const i = document.querySelector(".scope-pop input"); i.focus(); })()`);
+    // Add signal: the outputs, searched; a pick goes to the host
+    await click(".pb-plot-add");
+    assert.ok(await has('.pb-plot-pop[aria-label="Add a signal"]'));
+    await ev(`(() => { const i = document.querySelector(".pb-plot-pop input"); i.focus(); })()`);
     await chrome.key("s");
     await chrome.key("u");
-    assert.deepEqual(await texts(".scope-taps .opt"), ["sum.y"]);
-    await clickText(".scope-taps .opt", "sum.y");
+    assert.deepEqual(await texts(".pb-plot-taps .menu-item"), ["sum.y"]);
+    await clickText(".pb-plot-taps .menu-item", "sum.y");
     assert.deepEqual(await ev("window.taps"), ["sum.y"]);
 
     // a live run: F freezes it and follows again
     await ev("window.live(true)");
-    assert.ok(await chrome.until(`document.querySelector(".scope-status").textContent === "live"`));
+    assert.ok(await chrome.until(`document.querySelector(".pb-plot-state").textContent === "Live"`));
     await press("f");
-    assert.deepEqual(await texts(".scope-status"), ["frozen"]);
+    assert.deepEqual(await state(), ["Frozen"]);
+    assert.ok(await has('.pb-plotbar [data-tip^="Freeze"][aria-pressed="true"]'));
     await press("f");
-    assert.deepEqual(await texts(".scope-status"), ["live"]);
+    assert.deepEqual(await state(), ["Live"]);
     await noErrors();
   } finally {
     await chrome.close();

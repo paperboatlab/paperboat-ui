@@ -51,7 +51,7 @@ test("a plot's labels are whole and its frame still", { skip: NO_CHROMIUM, timeo
     await sleep(300);
     assert.ok((await over()).x > home.x, "the y axis made room for its longer labels");
     assert.deepEqual(await c.ev("outside()"), [], "zoomed far in");
-    await c.ev(`document.querySelector('#point button[aria-label^="Home"]').click()`);
+    await c.ev(`document.querySelector('#point [data-tip^="Fit"]').click()`);
     await sleep(300);
     assert.deepEqual(await over(), home, "Home");
 

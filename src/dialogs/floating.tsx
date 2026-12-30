@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -24,6 +25,7 @@ import {
   FLOAT_NARROW,
   FLOAT_SIZES,
   type FloatSizes,
+  firstPlace,
   isRect,
   moveRect,
   placeWindow,
@@ -31,7 +33,7 @@ import {
   resizeRect,
   type View,
 } from "./floatingModel.ts";
-import { useGivesWay } from "./giveWay.ts";
+import { useGivesWay, zoomOf } from "./giveWay.ts";
 
 /** How far an arrow key moves or sizes it. */
 const STEP = 24;
@@ -55,9 +57,22 @@ export function viewNow(): View {
   };
 }
 
+/** An element's box in the page's own pixels. */
+function boxOf(el: Element): Rect {
+  const r = el.getBoundingClientRect(),
+    zoom = zoomOf(el as HTMLElement);
+  return { x: r.x / zoom, y: r.y / zoom, w: r.width / zoom, h: r.height / zoom };
+}
+
 /** Where a floating window stands, and what moves and sizes it. `name`: where its place is kept (localStorage: one app's
- *  own, as each app has its own port). `open`: the app's window is read again as it opens. */
-export function useFloating(name: string, sizes: FloatSizes = FLOAT_SIZES, open = true) {
+ *  own, as each app has its own port). `open`: the app's window is read again as it opens. `drawn`: the box it has on
+ *  screen where nothing is kept and that isn't `rect`, for the first move or size to start from. */
+export function useFloating(
+  name: string,
+  sizes: FloatSizes = FLOAT_SIZES,
+  open = true,
+  drawn?: () => Rect | undefined,
+) {
   const [view, setView] = useState(viewNow);
   useEffect(() => {
     const resized = () => setView(viewNow());
@@ -73,6 +88,7 @@ export function useFloating(name: string, sizes: FloatSizes = FLOAT_SIZES, open 
   const own = placeWindow(kept, view, sizes);
   const rect = beside ?? own;
   const narrow = view.width < FLOAT_NARROW;
+  const from = () => (!keptNow.current && drawn?.()) || rect;
   /** It stands at `next`; `done`, a person left it there: kept, at the size they gave it (beside a dialog, a move keeps
    *  the size it had). */
   const put = (next: Rect, sized: boolean, done: boolean) => {
@@ -104,13 +120,13 @@ export function useFloating(name: string, sizes: FloatSizes = FLOAT_SIZES, open 
   const nudge = (key: string, edge?: Edge) => {
     const by = ARROWS[key];
     if (!by || narrow) return false;
-    put(edge ? resizeRect(rect, edge, ...by, view, sizes) : moveRect(rect, ...by, view, sizes), !!edge, true);
+    put(edge ? resizeRect(from(), edge, ...by, view, sizes) : moveRect(from(), ...by, view, sizes), !!edge, true);
     return true;
   };
   /** A pointer pressed on what moves it, or on an edge. */
   const press = (e: ReactPointerEvent<HTMLElement>, edge?: Edge) => {
     if (e.button !== 0 || (!edge && (e.target as Element).closest("button")) || narrow) return;
-    drag.current = { x: e.clientX, y: e.clientY, rect, edge };
+    drag.current = { x: e.clientX, y: e.clientY, rect: from(), edge };
     e.preventDefault(); // no text selected on the way
     e.currentTarget.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -127,7 +143,7 @@ export function useFloating(name: string, sizes: FloatSizes = FLOAT_SIZES, open 
     e.preventDefault();
     e.stopPropagation();
   };
-  return { rect, narrow, dragging, press, dragged, nudge, arrows, keptNow, beside, setBeside };
+  return { rect, view, kept: !!kept, narrow, dragging, press, dragged, nudge, arrows, keptNow, beside, setBeside };
 }
 
 /** The window's edges and corners, the one at the bottom right reached by Tab. None where it doesn't move. */
@@ -165,11 +181,34 @@ export function FloatingEdges({
   );
 }
 
-/** A floating window of an app's own: a head it is moved by, with × (and Esc from inside it), what it holds, which
- *  scrolls, and its keys at the foot as a Dialog's. Mounted while open: the focus goes to it and back. */
+/** The box of the element `of` gives, followed as it and the app's window change size; undefined without `of`. */
+function useBoxOf(of: (() => Element | null) | undefined, view: View): Rect | undefined {
+  const [box, setBox] = useState<Rect>();
+  const get = useRef(of);
+  get.current = of;
+  const on = !!of;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the app's window changed: the element may stand elsewhere
+  useLayoutEffect(() => {
+    const el = on ? get.current?.() : null;
+    if (!el) return setBox(undefined);
+    const read = () => setBox(boxOf(el));
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [on, view]);
+  return box;
+}
+
+/** A floating window of an app's own: a head it is moved by, with × (and Esc from inside it), what it holds, and its
+ *  keys at the foot as a Dialog's. Until a person moves or sizes it, it is as high as what is in it, up to the room
+ *  there is, and what is between head and keys scrolls only past that. Mounted while open: the focus goes to it and
+ *  back. */
 export function FloatingWindow({
   name,
-  sizes,
+  width = FLOAT_SIZES.size.w,
+  min = FLOAT_SIZES.min,
+  opensIn,
   title,
   tags,
   label,
@@ -182,8 +221,13 @@ export function FloatingWindow({
 }: {
   /** Where its place is kept: "simplicial.tune". */
   name: string;
-  /** Its size before a person gave it one, and the smallest it gets; else the docs window's. */
-  sizes?: FloatSizes;
+  /** Its width before a person gave it a size, and the smallest it gets; else the docs window's. */
+  width?: number;
+  min?: FloatSizes["min"];
+  /** Where it first stands, before a person ever moved or sized it: at the foot of this element, in its middle, no
+   *  wider and no higher than it. The app lays the element out (one that nobody sees); without it, at the app's right
+   *  under the bar. */
+  opensIn?: () => Element | null;
   title: string;
   tags?: (string | false | undefined | null)[];
   /** What a screen reader calls it, when the title isn't enough. */
@@ -200,7 +244,9 @@ export function FloatingWindow({
 }) {
   const own = useRef<HTMLElement>(null);
   const box = windowRef ?? own;
-  const float = useFloating(name, sizes);
+  const float = useFloating(name, { size: { w: width, h: min.h }, min }, true, () =>
+    box.current ? boxOf(box.current) : undefined,
+  );
   const scoped = useHelpId();
   useFocusReturn(box);
   useGivesWay(box);
@@ -219,6 +265,8 @@ export function FloatingWindow({
     return () => window.removeEventListener("keydown", onEsc, true);
   }, [box]);
   const { rect, narrow, dragging } = float;
+  const untouched = !float.kept && !narrow;
+  const over = useBoxOf(untouched ? opensIn : undefined, float.view);
   const classes = ["pb-float", dragging && "dragging", narrow && "narrow", className];
   return createPortal(
     <section
@@ -231,7 +279,11 @@ export function FloatingWindow({
       data-own-keys
       data-beside
       data-help={help ?? scoped}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+      style={
+        untouched
+          ? firstPlace(float.view, width, min, over)
+          : { left: rect.x, top: rect.y, width: rect.w, height: rect.h }
+      }
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the head moves the window, by pointer or arrow keys */}
       <div

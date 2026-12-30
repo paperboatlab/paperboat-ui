@@ -120,11 +120,14 @@ function cutDrawnLoops(adjacency: ReadonlyMap<string, Set<string>>, x: ReadonlyM
 
 type Box = { left: number; top: number; right: number; bottom: number };
 
-const boxAt = (at: LayoutPoint, node: LayoutNode): Box => ({
+/** A block where it is drawn: its top left and its size. */
+export type DrawnBlock = { id: string; x: number; y: number; width: number; height: number };
+
+const boxAt = (at: LayoutPoint, size: Size): Box => ({
   left: at.x,
   top: at.y,
-  right: at.x + dimension(node.width, DEFAULT_WIDTH),
-  bottom: at.y + dimension(node.height, DEFAULT_HEIGHT),
+  right: at.x + size.width,
+  bottom: at.y + size.height,
 });
 const around = (boxes: readonly Box[]): Box => ({
   left: Math.min(...boxes.map((b) => b.left)),
@@ -138,19 +141,20 @@ const distance = (a: Box, b: Box) =>
 const CLEAR = 8;
 
 /**
- * A drawing of several graphs, or of a graph and blocks beside it that no wire touches: each graph is laid out by
+ * A drawing of several graphs, or of a graph and blocks beside it that no wire touches: `layOne` lays each graph out by
  * itself, graphs that stood in a row stay a row, in their order, and a block without wires stays where it stood beside
- * its nearest block, further down if something is there now. Undefined for a single graph, and where a place is not
- * given or a block is pinned to an end column: the whole drawing is then one set of columns.
+ * its nearest block, further down if something is there now. The rows start at 0, 0 (a block without wires may stand
+ * before that). Undefined for a single graph.
  */
-function layoutApart(
-  nodes: readonly LayoutNode[],
+export function placeApart(
+  blocks: readonly DrawnBlock[],
   edges: readonly LayoutEdge[],
-  options: LayoutOptions,
+  layOne: (own: DrawnBlock[]) => ReadonlyMap<string, LayoutPoint>,
+  columnGap: number,
+  rowGap: number,
 ): Map<string, LayoutPoint> | undefined {
-  if (nodes.some((n) => n.pin || !Number.isFinite(n.x) || !Number.isFinite(n.y))) return undefined;
-  const byNode = new Map(nodes.map((n) => [n.id, n]));
-  const parent = new Map(nodes.map((n) => [n.id, n.id]));
+  const byNode = new Map(blocks.map((n) => [n.id, n]));
+  const parent = new Map(blocks.map((n) => [n.id, n.id]));
   const root = (id: string): string => {
     while (parent.get(id) !== id) id = parent.get(id)!;
     return id;
@@ -161,7 +165,7 @@ function layoutApart(
     parent.set(root(e.source), root(e.target));
     wired.add(e.source).add(e.target);
   }
-  const graphs = new Map<string, LayoutNode[]>();
+  const graphs = new Map<string, DrawnBlock[]>();
   for (const node of byNode.values()) {
     if (!wired.has(node.id)) continue;
     const of = root(node.id);
@@ -170,9 +174,9 @@ function layoutApart(
   }
   if (graphs.size === 0 || (graphs.size === 1 && wired.size === byNode.size)) return undefined;
 
-  const drawn = (node: LayoutNode) => boxAt({ x: node.x!, y: node.y! }, node);
+  const drawn = (node: DrawnBlock) => boxAt(node, node);
   const parts = [...graphs.values()].map((own) => {
-    const at = layoutColumns(own, edges, { ...options, origin: undefined });
+    const at = layOne(own);
     return { at, was: around(own.map(drawn)), is: around(own.map((n) => boxAt(at.get(n.id)!, n))) };
   });
   // in one row: graphs of which the lower one reaches up past half of the smaller
@@ -190,20 +194,20 @@ function layoutApart(
     let left = 0;
     for (const part of row.sort((a, b) => a.was.left - b.was.left)) {
       for (const [id, q] of part.at) out.set(id, { x: q.x - part.is.left + left, y: q.y - part.is.top + top });
-      left += part.is.right - part.is.left + 2 * gap(options.columnGap, DEFAULT_COLUMN_GAP);
+      left += part.is.right - part.is.left + 2 * columnGap;
     }
-    top += Math.max(...row.map((p) => p.is.bottom - p.is.top)) + 2 * gap(options.rowGap, DEFAULT_ROW_GAP);
+    top += Math.max(...row.map((p) => p.is.bottom - p.is.top)) + 2 * rowGap;
   }
 
   const free = [...byNode.values()]
     .filter((n) => !wired.has(n.id))
-    .sort((a, b) => a.y! - b.y! || a.x! - b.x! || byId(a.id, b.id));
+    .sort((a, b) => a.y - b.y || a.x - b.x || byId(a.id, b.id));
   const anchors = [...byNode.values()].filter((n) => wired.has(n.id)).sort((a, b) => byId(a.id, b.id));
   for (const node of free) {
     const own = drawn(node);
     const near = anchors.reduce((best, n) => (distance(own, drawn(n)) < distance(own, drawn(best)) ? n : best));
-    const x = out.get(near.id)!.x + node.x! - near.x!;
-    let y = out.get(near.id)!.y + node.y! - near.y!;
+    const x = out.get(near.id)!.x + node.x - near.x;
+    let y = out.get(near.id)!.y + node.y - near.y;
     for (;;) {
       const box = boxAt({ x, y }, node);
       const inTheWay = [...out]
@@ -220,6 +224,39 @@ function layoutApart(
     }
     out.set(node.id, { x, y });
   }
+  return out;
+}
+
+/**
+ * placeApart for layoutGraph's blocks. Undefined also where a place is not given or a block is pinned to an end column:
+ * the whole drawing is then one set of columns.
+ */
+function layoutApart(
+  nodes: readonly LayoutNode[],
+  edges: readonly LayoutEdge[],
+  options: LayoutOptions,
+): Map<string, LayoutPoint> | undefined {
+  if (nodes.some((n) => n.pin || !Number.isFinite(n.x) || !Number.isFinite(n.y))) return undefined;
+  const byNode = new Map(nodes.map((n) => [n.id, n]));
+  const out = placeApart(
+    nodes.map((n) => ({
+      id: n.id,
+      x: n.x!,
+      y: n.y!,
+      width: dimension(n.width, DEFAULT_WIDTH),
+      height: dimension(n.height, DEFAULT_HEIGHT),
+    })),
+    edges,
+    (own) =>
+      layoutColumns(
+        own.map((b) => byNode.get(b.id)!),
+        edges,
+        { ...options, origin: undefined },
+      ),
+    gap(options.columnGap, DEFAULT_COLUMN_GAP),
+    gap(options.rowGap, DEFAULT_ROW_GAP),
+  );
+  if (!out) return undefined;
 
   const minX = Math.min(...[...out.values()].map((p) => p.x));
   const minY = Math.min(...[...out.values()].map((p) => p.y));

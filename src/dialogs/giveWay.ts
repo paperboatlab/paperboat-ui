@@ -84,10 +84,14 @@ export function useGivesWay(ref: RefObject<HTMLElement | null>, open = true) {
 export const zoomOf = (el: HTMLElement) =>
   (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || pageZoom();
 
+/** The styles of a surface that `lower` holds for a while. */
+type Held = "maxHeight" | "alignSelf" | "marginTop" | "top" | "bottom";
+
 /** Makes `el` end at `foot` (screen pixels), its head where it is, or higher when nothing in it scrolls. */
 function lower(el: HTMLElement, foot: number): () => void {
   const s = el.style,
-    before: Partial<Record<"maxHeight" | "alignSelf" | "marginTop" | "top", string>> = {},
+    before: Partial<Record<Held, string>> = {},
+    mine: Partial<Record<Held, string>> = {},
     css = getComputedStyle(el),
     z = zoomOf(el),
     was = el.getBoundingClientRect(),
@@ -98,10 +102,14 @@ function lower(el: HTMLElement, foot: number): () => void {
       css.boxSizing === "border-box"
         ? 0
         : px(css.paddingTop, css.paddingBottom, css.borderTopWidth, css.borderBottomWidth);
-  const set = (what: keyof typeof before, value: string) => {
+  const set = (what: Held, value: string) => {
     before[what] ??= s[what];
     s[what] = value;
+    mine[what] = s[what];
   };
+  // held by its foot (a floating window as it first opens): the foot comes up, and its height alone keeps its head
+  const byFoot = css.position === "fixed" && !!s.bottom;
+  if (byFoot) set("bottom", `${(window.innerHeight - foot) / z}px`);
   const end = (from: number) => set("maxHeight", `${Math.max(0, (foot - from) / z - edges)}px`);
   let head = was.top;
   end(head);
@@ -110,7 +118,7 @@ function lower(el: HTMLElement, foot: number): () => void {
     end(head);
   }
   const off = () => (head - el.getBoundingClientRect().top) / z;
-  if (Math.abs(off()) > 0.5) {
+  if (!byFoot && Math.abs(off()) > 0.5) {
     // centred on its scrim, or in the window by its `top`: the edge it is centred by moves with its height
     if (css.position === "fixed" || css.position === "absolute") set("top", `${px(css.top) + off()}px`);
     else {
@@ -119,7 +127,11 @@ function lower(el: HTMLElement, foot: number): () => void {
       set("marginTop", `${off()}px`);
     }
   }
-  return () => Object.assign(s, before);
+  // only what still holds what was set here goes back: what its owner has set since stays
+  return () => {
+    for (const [what, value] of Object.entries(mine) as [Held, string][])
+      if (s[what] === value) s[what] = before[what]!;
+  };
 }
 
 /** A toast's height with all its words in view: what it has, and what scrolls in it. */

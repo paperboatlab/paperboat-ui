@@ -45,6 +45,21 @@ own, so an app that does not import one does not bundle it. [ARCHITECTURE.md](..
   `useShortcuts`, `useCanvasHotkeys`, `useUndo`, live plots, 3D view and note graph already do). While the panel is
   closed, `ToolBar` in the main view (a positioned box) keeps its few most used tools within reach.
 
+## Arrange
+
+A flow with a direction is arranged by the kit: `arrangeOff(drawing)` from `/canvas` says where every block goes,
+whether it faces left and which side each port is on, and `null` when the drawing already stands as well. The app gives
+what it measured (`ArrangeDrawing`), then saves and draws the answer as one step of undo, and only if the drawing is
+still the one it asked about. The work runs off the page in `arrange-worker.js`, which the app's build puts beside its
+page with `arrangeWorker({ esbuild, outfile })` from `@paperboatlab/ui/canvas/build`; a page without it arranges in
+place, and the window stands still meanwhile. A port that may move does so only while the number of blocks that have
+one, times all blocks and wires, is at most 4,000; a larger flow keeps its ports and is arranged all the same.
+
+A network without a direction, a Modelica diagram say, only gets room: `arrangeRoom(drawing)` answers every part's
+place, the line of every wire that had one and the points of what else is drawn, or `null` when no part stands on
+another. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
+carries is the app's to keep. It is quick enough to run in the page.
+
 ## Server code
 
 Six modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,

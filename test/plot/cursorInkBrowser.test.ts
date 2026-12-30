@@ -46,8 +46,8 @@ test("cursors A and B: where they are dragged to, in the ink of their paper", { 
       await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
       await c.navigate(url);
       for (const plot of [0, 1]) {
-        assert.ok(await c.until(`!!document.querySelector("#plot${plot} .pb-plot2d-btn[title*='cursors']")`));
-        await c.ev(`document.querySelector("#plot${plot} .pb-plot2d-btn[title*='cursors']").click()`);
+        assert.ok(await c.until(`!!document.querySelector("#plot${plot} .pb-plotbar [data-tip^=Measure]")`));
+        await c.ev(`document.querySelector("#plot${plot} .pb-plotbar [data-tip^=Measure]").click()`);
         await sleep(200);
         const [a, b] = await flags(c, plot);
         // a figure with a white paper of its own has the dark ink, in either theme

@@ -5,6 +5,7 @@
 // was replaced or stopped) and `streams` (one eventSocket per event stream, however many listen to it).
 // `ServerGone.tsx` draws what the user sees when the server is gone.
 import { type EventSocket, eventSocket } from "./eventSocket.ts";
+import { sharedHubBase } from "./hubView.ts";
 
 /** Listen to a server's event stream: `on` gets each event's JSON (one that isn't JSON is skipped); returns stop. */
 export type Listen = (on: (event: any) => void) => () => void;
@@ -26,14 +27,19 @@ const serverAt = (url: string) => {
   return s;
 };
 
+/** Whether this page is a shared hub's, at the hub's own address. What answers there is that hub's share: another id is
+ *  it started again (after an update, a crash or by hand), and the page goes on with it. */
+const inSharedHub = () => sharedHubBase(globalThis.location?.pathname ?? "") !== undefined;
+
 /** The page heard the server at `url` say who it is: a ServerHello's `id`, or the same said another way (a Simplicial
  *  station's hello, an answer's SERVER_HEADER). The first id is the page's own server; true while it is that one. Another
  *  id is another server on its port (simplicial#395, articula): false, then and from then on, and those watching are
- *  told once (`ServerGone` says so). A stream or socket of the app's own calls it with each hello it hears. */
+ *  told once (`ServerGone` says so). In a shared hub's page another id is taken as the first was (inSharedHub). A stream
+ *  or socket of the app's own calls it with each hello it hears. */
 export function heardServer(url: string, id: string): boolean {
   const s = serverAt(url);
   if (s.replaced) return false;
-  if (s.id === undefined || s.id === id) return (void (s.id = id), true);
+  if (s.id === undefined || s.id === id || inSharedHub()) return (void (s.id = id), true);
   replace(url);
   return false;
 }
@@ -71,14 +77,15 @@ export function onServerReplaced(on: () => void, url = "/events"): () => void {
 export const SERVER_HEADER = "X-Paperboat-Server";
 
 /** `fetch` from the page's own server, `url` naming it ("/" the server the page came from): it sends the id the page
- *  heard from that server (SERVER_HEADER, which another server refuses) and hears the one its answer carries
+ *  heard from that server (SERVER_HEADER, which another server refuses; none in a shared hub's page, whose share may
+ *  have started again since) and hears the one its answer carries
  *  (heardServer). Once another server answered, it asks nothing more and throws, as it does with that answer. A server
  *  that says no id (an older one) is never taken for another. */
 export async function serverFetch(input: string, init: RequestInit = {}, url = "/"): Promise<Response> {
   const s = serverAt(url);
   if (s.replaced) throw new Error("another server answers here now");
   const headers = new Headers(init.headers);
-  if (s.id !== undefined) headers.set(SERVER_HEADER, s.id);
+  if (s.id !== undefined && !inSharedHub()) headers.set(SERVER_HEADER, s.id);
   let r: Response;
   try {
     r = await fetch(input, { ...init, headers });
@@ -98,10 +105,11 @@ const asking = new Set<string>();
  *  its station, simplicial QA B4) is otherwise never found stopped, only replaced once another answers. Its address is
  *  asked again for a second (ASK_MS), as eventStream does: nothing all along is a server that stopped (ServerGone says
  *  so); any answer is the same server back, or another, which the next request's SERVER_HEADER says. Only for a server
- *  that said who it is, at an address the page can fetch (a path or http). */
+ *  that said who it is, at an address the page can fetch (a path or http). A shared hub's share that doesn't answer is
+ *  a lost connection (`NoConnection`), not a server that stopped. */
 function askIfStopped(url: string) {
   const s = serverAt(url);
-  if (s.id === undefined || s.replaced || asking.has(url) || !/^(\/|https?:)/.test(url)) return;
+  if (s.id === undefined || s.replaced || asking.has(url) || inSharedHub() || !/^(\/|https?:)/.test(url)) return;
   asking.add(url);
   const until = Date.now() + ASK_MS;
   const ask = () =>

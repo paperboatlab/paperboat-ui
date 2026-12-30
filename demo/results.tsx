@@ -8,7 +8,7 @@
 // and legend wrap.
 // resultsBrowser.test.ts opens this page too: window.results says what the plots did, and window.results.live drives
 // the live run (stop its clock, advance it, finish it, cut it at a playhead); window.results.scope is the Scope's
-// settings as it last set them. ?still keeps the live run's clock off. The first plot's ⋯ › Export (stage 8) saves into
+// settings as it last set them. ?still keeps the live run's clock off. The first plot's More › Export (stage 8) saves into
 // window.results.exported (each file's path, type and bytes), as an app writes them; ?shell gives the page a Paperboat
 // window's save dialog that answers at once (~/<the name>), else the path is typed. The page reads its files itself,
 // with no pbr service, so no `.pbr` is exported or imported here.

@@ -212,10 +212,12 @@ test("the Scope's component imports only React, uPlot, the plot's own files, the
         from.startsWith("../../scope/") ||
         (from === "../../widgets/widgetMeta.ts" && type) ||
         (from === "../../pbr/manifest.ts" && type) ||
-        (from === "../../menus/Menu.tsx" && type) || // the plot's Export items, as ResultsPlot gives them
         from === "../../results/resultsLive.ts" || // the channels as a live source
         [
           "../../theme/drawTokens.ts",
+          "../../controls/controls.tsx", // More's switch and joined boxes
+          "../../controls/Key.tsx",
+          "../../menus/Menu.tsx", // More's and Add signal's items, the plot's Export among them
           "../../dialogs/Popover.tsx",
           "../../icons/Icon.tsx",
           "../../controls/Select.tsx",
@@ -228,7 +230,7 @@ test("the Scope's component imports only React, uPlot, the plot's own files, the
   }
 });
 
-test("the Scope's caption chooses by weight, never brackets", () => {
+test("the Scope's words are chosen by weight, never brackets", () => {
   for (const file of scopeFiles.filter((f) => f.endsWith(".tsx"))) {
     const tsx = fs.readFileSync(path.join(scopeDir, file), "utf8");
     assert.doesNotMatch(tsx, /`\[ \$\{/, `${file}: a chosen word is in ink, not [ bracketed ]`);

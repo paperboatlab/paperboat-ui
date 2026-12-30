@@ -77,8 +77,9 @@ export function Segmented<T extends string>({
   disabled?: boolean;
   /** "sm": in a panel head or a tool strip. */
   size?: "sm";
-  /** `disabled`: that choice alone can't be had now (greyed, passed over by the arrows); `hint` says why. */
-  options: { value: T; label: ReactNode; hint?: string; disabled?: boolean }[];
+  /** `tip`: the choice's tooltip with its keys, the kit's (tips.ts), where a plain `hint` is a native title.
+   * `disabled`: that choice alone can't be had now (greyed, passed over by the arrows); `hint` says why. */
+  options: { value: T; label: ReactNode; hint?: string; tip?: string; tipKeys?: string; disabled?: boolean }[];
   value: T;
   onChange: (v: T) => void;
 }) {
@@ -106,6 +107,8 @@ export function Segmented<T extends string>({
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           title={o.hint}
+          data-tip={o.tip}
+          data-tip-keys={o.tipKeys}
           disabled={disabled || o.disabled}
           onClick={() => {
             if (!fixed) onChange(o.value);

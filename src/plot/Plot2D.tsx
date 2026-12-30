@@ -1,8 +1,8 @@
 // An interactive 2D figure: white paper (or theme background), boxed axes, grid, ticks,
-// title/labels, interactive legend, Pan / Box-Zoom / Wheel-Zoom / Home reset, live hover crosshair
+// title/labels, a button for each legend entry, Move / Zoom / Wheel-Zoom / Fit, live hover crosshair
 // + coordinate readout, and draggable dual measurement cursors A/B (with Δx, Δy).
-// Its parts are in plot2d/: the axes and scales, the curves' style, what it draws over uPlot, the legend, the foot
-// and the pointer; this file holds the state they share and builds the uPlot.
+// Its parts are in plot2d/: the axes and scales, the curves' style, what it draws over uPlot, the legend, the row and
+// the bar, and the pointer; this file holds the state they share and builds the uPlot.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
@@ -18,10 +18,11 @@ import { TexText } from "./TexText.tsx";
 import { isDarkColor, paperClass } from "./paper.ts";
 import { isLog, plotAxes, plotScales, tickFont } from "./plot2d/axes.ts";
 import { sameCurves, sameValues, tableOf } from "./plot2d/data.ts";
+import { useShort } from "./bar/short.ts";
 import { drawFrame, drawHover, drawPin, type PlotInks } from "./plot2d/draw.ts";
 import { choosesCorner, type Corner, freeCorner, legendShown } from "./plot2d/legend.ts";
-import { Plot2DFoot } from "./plot2d/Plot2DFoot.tsx";
-import { Plot2DLegend } from "./plot2d/Plot2DLegend.tsx";
+import { Plot2DControls } from "./plot2d/Plot2DControls.tsx";
+import { legendItems, Plot2DLegend } from "./plot2d/Plot2DLegend.tsx";
 import { isAlone, plotSeries, resolveColor } from "./plot2d/style.ts";
 import type { HoverReadout, Plot2DInput, Plot2DProps, PlotSeries, ViewLimitsRef } from "./plot2d/types.ts";
 import { axisSpans, pinAfter, sampleAt, usePlot2DPointer } from "./plot2d/usePointer.ts";
@@ -81,6 +82,8 @@ export function Plot2D({
   const [hover, setHover] = useState<HoverReadout | null>(null);
   const [pinned, setPinned] = useState<HoverReadout | null>(null);
   const [hiddenSet, setHiddenSet] = useState<Set<string>>(() => new Set());
+  const root = useRef<HTMLDivElement>(null);
+  const short = useShort(root);
 
   const initialGrid = Boolean(axes?.grid ?? (axes?.xgrid || axes?.ygrid));
   useEffect(() => {
@@ -117,9 +120,10 @@ export function Plot2D({
     [visible, legendLabels],
   );
   const showLegend = legendShown(axes, labels, visible.length, layers);
-  // A legend with no place takes the freest corner: chosen at the next draw at Home once `pick` asks for it, which a
-  // build does, and new numbers; never for a zoom, a pan or a curve hidden.
-  const autoLegend = showLegend && choosesCorner(axes?.legend?.location);
+  // A preview's legend, and a short figure's, is text in the plot. With no place it takes the freest corner: chosen at
+  // the next draw at Home once `pick` asks for it, which a build does, and new numbers; never for a zoom.
+  const textLegend = showLegend && (!interactive || short);
+  const autoLegend = textLegend && choosesCorner(axes?.legend?.location);
   const [corner, setCorner] = useState<Corner>("ne");
   const cornerRef = useLatest(corner);
   const pick = useRef(true);
@@ -604,101 +608,97 @@ export function Plot2D({
     return [...fromSeries, ...fromLayers].slice(0, 4);
   }, [cursors, input, layers, hiddenSet, hiddenLayers]);
 
+  const items = showLegend ? legendItems(axes, input, layers, interpreter) : [];
+  const titleTex = axes?.title?.interpreter ?? interpreter;
+  const titleAbove = !interactive || short; // else it stands in the row above
+
   return (
     <div
+      ref={root}
       className={`pb-plot2d${ownBg ? ` ${paperClass(bgColor)}` : ""}${className ? ` ${className}` : ""}`}
       style={{ background: bgColor, color: ink }}
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={onKeyDown}
     >
-      {titleText ? (
-        <TexText
-          as="div"
-          className="pb-plot2d-title"
-          text={titleText}
-          interpreter={axes?.title?.interpreter ?? interpreter}
-        />
-      ) : null}
-      {subtitleText ? (
-        <TexText
-          as="div"
-          className="pb-plot2d-xlabel"
-          text={subtitleText}
-          interpreter={axes?.subtitle?.interpreter ?? interpreter}
-        />
-      ) : null}
-      <div className="pb-plot2d-main">
-        {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide !== "right" ? (
-          <AxisTitle
-            className="pb-plot2d-ylabel"
-            text={axes.ylabel.text}
-            interpreter={axes.ylabel.interpreter ?? interpreter}
+      <Plot2DControls
+        on={interactive}
+        short={short}
+        title={titleAbove ? "" : titleText}
+        titleTex={titleTex}
+        items={items}
+        hidden={hiddenSet}
+        onToggle={toggleVisibility}
+        wheel={wheel}
+        tool={tool}
+        onTool={setTool}
+        cursors={cursors}
+        onCursors={toggleCursors}
+        gridVisible={gridVisible}
+        onGrid={toggleGrid}
+        atHome={atHome}
+        onHome={resetHome}
+        hover={hover}
+        pinned={pinned}
+        onUnpin={unpin}
+        samples={cursorSamples}
+        spans={axisSpans(plot.current)}
+      >
+        {titleAbove && titleText ? (
+          <TexText as="div" className="pb-plot2d-title" text={titleText} interpreter={titleTex} />
+        ) : null}
+        {subtitleText ? (
+          <TexText
+            as="div"
+            className="pb-plot2d-xlabel"
+            text={subtitleText}
+            interpreter={axes?.subtitle?.interpreter ?? interpreter}
           />
         ) : null}
-        <div
-          className={`pb-plot2d-plot${tool === "zoom" ? " tool-zoom" : ""}`}
-          ref={host}
-          onPointerDown={pointer.onPointerDown}
-          onPointerMove={pointer.onPointerMove}
-          onPointerUp={pointer.onPointerUp}
-          onPointerCancel={pointer.onPointerUp}
-          onPointerLeave={pointer.onPointerLeave}
-          onDoubleClick={pointer.onDoubleClick}
-        />
-        {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide === "right" ? (
-          <AxisTitle
-            className="pb-plot2d-ylabel2"
-            text={axes.ylabel.text}
-            interpreter={axes.ylabel.interpreter ?? interpreter}
+        <div className="pb-plot2d-main">
+          {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide !== "right" ? (
+            <AxisTitle
+              className="pb-plot2d-ylabel"
+              text={axes.ylabel.text}
+              interpreter={axes.ylabel.interpreter ?? interpreter}
+            />
+          ) : null}
+          <div
+            className={`pb-plot2d-plot${tool === "zoom" ? " tool-zoom" : ""}`}
+            ref={host}
+            onPointerDown={pointer.onPointerDown}
+            onPointerMove={pointer.onPointerMove}
+            onPointerUp={pointer.onPointerUp}
+            onPointerCancel={pointer.onPointerUp}
+            onPointerLeave={pointer.onPointerLeave}
+            onDoubleClick={pointer.onDoubleClick}
+          />
+          {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide === "right" ? (
+            <AxisTitle
+              className="pb-plot2d-ylabel2"
+              text={axes.ylabel.text}
+              interpreter={axes.ylabel.interpreter ?? interpreter}
+            />
+          ) : null}
+          {axes?.ylabel2?.text && axes?.axis !== "off" ? (
+            <AxisTitle
+              className="pb-plot2d-ylabel2"
+              text={axes.ylabel2.text}
+              interpreter={axes.ylabel2.interpreter ?? interpreter}
+            />
+          ) : null}
+          {textLegend ? (
+            <Plot2DLegend items={items} hidden={hiddenSet} location={axes?.legend?.location} corner={corner} />
+          ) : null}
+        </div>
+        {axes?.xlabel?.text && axes?.axis !== "off" ? (
+          <TexText
+            as="div"
+            className="pb-plot2d-xlabel"
+            text={axes.xlabel.text}
+            interpreter={axes.xlabel.interpreter ?? interpreter}
           />
         ) : null}
-        {axes?.ylabel2?.text && axes?.axis !== "off" ? (
-          <AxisTitle
-            className="pb-plot2d-ylabel2"
-            text={axes.ylabel2.text}
-            interpreter={axes.ylabel2.interpreter ?? interpreter}
-          />
-        ) : null}
-        {showLegend ? (
-          <Plot2DLegend
-            axes={axes}
-            input={input}
-            layers={layers}
-            hidden={hiddenSet}
-            interactive={interactive}
-            interpreter={interpreter}
-            corner={corner}
-            onToggle={toggleVisibility}
-          />
-        ) : null}
-      </div>
-      {axes?.xlabel?.text && axes?.axis !== "off" ? (
-        <TexText
-          as="div"
-          className="pb-plot2d-xlabel"
-          text={axes.xlabel.text}
-          interpreter={axes.xlabel.interpreter ?? interpreter}
-        />
-      ) : null}
-      {interactive && (
-        <Plot2DFoot
-          wheel={wheel}
-          tool={tool}
-          onPan={() => setTool("pan")}
-          onZoom={() => setTool((t) => (t === "zoom" ? "pan" : "zoom"))}
-          cursors={cursors}
-          onCursors={toggleCursors}
-          gridVisible={gridVisible}
-          onGrid={toggleGrid}
-          atHome={atHome}
-          onHome={resetHome}
-          hover={hover}
-          pinned={pinned}
-          onUnpin={unpin}
-          samples={cursorSamples}
-          spans={axisSpans(plot.current)}
-        />
-      )}
+      </Plot2DControls>
     </div>
   );
 }

@@ -116,8 +116,8 @@ test("the demo's pbr page over a real paperboatd, light and dark", {
       await sleep(200);
     };
     const menu = async (item: string) => {
-      await press('.pb-results-bar button[aria-label="More"]');
-      await press(".menu .menu-item > span:first-child", item);
+      await press(".pb-results-bar .pb-plot-morekey");
+      await press(".pb-plot-pop .menu-item > span:first-child", item);
     };
     const said = () => ev<string>("document.querySelector('[role=status]').textContent");
 
@@ -134,9 +134,9 @@ test("the demo's pbr page over a real paperboatd, light and dark", {
       await c.navigate("about:blank");
       await c.navigate(`${base}/page.html?theme=${theme}&file=${encodeURIComponent(path)}`);
       assert.ok(await c.until("!!document.querySelector('.pb-results canvas')", 100), `${theme}: drawn`);
-      assert.ok(await c.until("!!document.querySelector('.pb-results-bar .pb-edited')", 100), `${theme}: edited`);
+      assert.ok(await c.until("!!document.querySelector('.pb-results .pb-edited')", 100), `${theme}: edited`);
       await c.settle();
-      await press(".pb-results-bar .pb-edited");
+      await press(".pb-results .pb-edited");
       assert.ok(await c.until("document.querySelectorAll('.pb-edits li').length === 1", 100), `${theme}: its mark`);
       c.save("RESULTS_SHOTS", `${theme}-demo-edited`, await c.shot());
       await press(".pb-edits li button");

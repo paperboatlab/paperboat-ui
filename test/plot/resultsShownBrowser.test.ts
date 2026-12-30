@@ -44,8 +44,8 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
         await sleep(150);
       };
       const menu = async (item: string) => {
-        await clickOn("#plot .pb-results-bar .menu-key button[aria-label='More']");
-        await clickOn(".menu .menu-item > span:first-child", item);
+        await clickOn("#plot .pb-plot-morekey");
+        await clickOn(".pb-plot-pop .menu-item > span:first-child", item);
       };
       const exported = async (item: string) => {
         const n = await ev<number>("window.shown.exported.length");
@@ -58,7 +58,7 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
           "(() => { const r = document.querySelector('#plot .u-over').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })()",
         );
       const boxZoom = async (from: number, to: number) => {
-        await clickOn("#plot .pb-results-bar .key", "zoom");
+        await clickOn("#plot .pb-plotbar [role='radio']", "Zoom");
         const o = await over();
         const at = (k: number) => o.x + o.w * k;
         const mouse = (type: string, x: number, y: number) =>
@@ -67,39 +67,41 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
         for (let k = 1; k <= 5; k++) await mouse("mouseMoved", at(from + ((to - from) * k) / 5), o.y + 20 + k * 30);
         await mouse("mouseReleased", at(to), o.y + 170);
         await sleep(150);
-        await clickOn("#plot .pb-results-bar .key", "zoom");
+        await clickOn("#plot .pb-plotbar [role='radio']", "Move");
       };
       const chrome = async () => ({
-        legend: await count("#plot .pb-results-legend"),
+        signals: await count("#plot .pb-plothead .pb-plot-signal"),
         chips: await count("#plot .pb-results-chip"),
-        picker: await count("#plot .pb-results-pick"),
-        modes: await count("#plot .pb-results-bar [role='radio'], #plot .pb-results-bar .seg"),
+        add: await count("#plot .pb-plot-add"),
+        views: await count("#plot .pb-plotbar [aria-label='View']"),
       });
 
       // None of it: the plot as ever, the renamed signal in the first run only.
       await strokes(["1", "2", "2d", "3", "3d"], "as ever");
       const usual = await chrome();
-      assert.deepEqual([usual.legend, usual.chips, usual.picker], [1, 2, 1]);
-      assert.ok(usual.modes > 0, "a mode switch");
+      assert.deepEqual(usual, { signals: 3, chips: 2, add: 1, views: 1 });
 
       // `names` alone: the second run's speed under its own name, in the same plot, with its difference.
       await ev("window.shown.files('two', true), true");
       await strokes(["1", "1d", "2", "2d", "3", "3d"], "the renamed speed drawn");
-      assert.deepEqual(await texts("#plot .pb-results-entry > button"), ["Motor speed", "Current", "Control"]);
-      await clickOn("#plot .pb-results-files button.key", "Δ difference");
+      assert.deepEqual(await texts("#plot .pb-plothead .pb-plot-signame"), ["Motor speed", "Current", "Control"]);
+      await clickOn("#plot .pb-results-files button.key", "Δ Difference");
       assert.ok(await c.until("window.shown.strokes().length === 9"), "a difference of each, the renamed one too");
-      await clickOn("#plot .pb-results-files button.key", "Δ difference");
+      await clickOn("#plot .pb-results-files button.key", "Δ Difference");
       await ev("window.shown.files('two'), true");
 
-      // `shown` alone: no legend, chips, picker or mode switch; the signals are the app's, and change with it.
+      // `shown` alone: no signals, chips, Add signal or view switch; the signals are the app's, and change with it.
       await set("{ shown: { mode: 'time', signals: ['motor.i'] } }");
       await strokes(["1", "1d"], "one signal");
-      assert.deepEqual(await chrome(), { legend: 0, chips: 0, picker: 0, modes: 0 });
-      assert.equal(await count("#plot .pb-results-bar .key"), 5, "cursors, zoom, pan, Home and ⋯");
+      assert.deepEqual(await chrome(), { signals: 0, chips: 0, add: 0, views: 0 });
+      assert.deepEqual(await texts("#plot .pb-plotbar button"), ["Move", "Zoom", "Fit", "Measure", "More"]);
       await set("{ shown: { mode: 'time', signals: ['ctrl.u', 'motor.i'] } }");
       await strokes(["1", "1d", "2", "2d"], "other signals, while shown");
-      await clickOn("#plot .pb-results-bar .menu-key button[aria-label='More']");
-      assert.ok(!(await texts(".menu .menu-item > span:first-child")).includes("Speed and command"), "no saved views");
+      await clickOn("#plot .pb-plot-morekey");
+      assert.ok(
+        !(await texts(".pb-plot-pop .menu-item > span:first-child")).includes("Speed and command"),
+        "no saved views",
+      );
       await c.key("Escape");
       await sleep(150);
       await set("{ shown: { mode: 'time', signals: [] } }");
@@ -205,8 +207,8 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
 
       // Without `shown` again, the kit's own choices are back.
       await set("{}");
-      assert.ok(await c.until("!!document.querySelector('#plot .pb-results-legend')"));
-      assert.equal((await chrome()).picker, 1);
+      assert.ok(await c.until("!!document.querySelector('#plot .pb-plot-add')"));
+      assert.equal((await chrome()).signals, 3);
     }
   } finally {
     await c.close();

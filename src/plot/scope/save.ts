@@ -1,4 +1,4 @@
-// What the Scope copies: the cursors' values as text for the clipboard. Its files are the plot's ⋯ › Export
+// What the Scope copies: the cursors' values as text for the clipboard. Its files are the plot's More › Export
 // (ResultsExport.tsx).
 import { formatCoord as fmt, readCoord } from "../core/interact.ts";
 import { valueAt } from "../../scope/math.ts";

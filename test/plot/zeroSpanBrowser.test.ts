@@ -62,7 +62,7 @@ test("a plot of zero width draws, and draws as usual after it", { skip: NO_CHROM
     await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...over, deltaX: 0, deltaY: -300 });
     await sleep(200);
     assert.notEqual(await c.ev(`pixels("#vertical")`), vertical, "zoomed");
-    await c.ev(`document.querySelector('#vertical button[aria-label^="Home"]').click()`);
+    await c.ev(`document.querySelector('#vertical [data-tip^="Fit"]').click()`);
     await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
     await sleep(200);
     assert.equal(await c.ev(`pixels("#vertical")`), vertical, "Home");
