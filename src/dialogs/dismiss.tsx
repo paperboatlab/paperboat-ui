@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { dismissOnEscape, dismissOnPress, layerAt, type DismissLayer, type DismissOptions } from "./dismissModel.ts";
 import { firstKey, focusBackTo, focusPlace } from "./focusBack.ts";
 import { composing } from "../controls/composing.ts";
+import { keysMayReturn } from "./modal.ts";
 
 const layers: DismissLayer[] = [];
 let listening = false;
@@ -65,16 +66,19 @@ export function useDismiss(
     if (!enabled || typeof document === "undefined") return;
     const within = (element: { current: HTMLElement | null }) => (target: EventTarget | null) =>
       !!target && target instanceof Node && !!element.current?.contains(target);
+    const box = ref.current,
+      scrim = box?.closest(".dialog-scrim");
     const layer: DismissLayer = {
       contains: within(ref),
       trigger: triggerRef ? within(triggerRef) : undefined,
       outside,
       escape,
       over,
+      onTop: !!box?.parentElement?.classList.contains("on-top"), // the window itself, not what lies in it
       counts: (target) => counted.current?.(target) ?? true,
       close: (reason) => close.current(reason),
     };
-    layers.splice(layerAt(layers, under), 0, layer);
+    layers.splice(layerAt(layers, under, scrim ? box : null), 0, layer);
     listen();
     return () => {
       const i = layers.indexOf(layer);
@@ -103,7 +107,7 @@ export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: str
     } else if (el && !el.contains(document.activeElement)) firstKey(el)?.focus();
     const place = opener.current?.place ?? [];
     return () => {
-      if (place[0]?.isConnected) place[0].focus();
+      if (place[0]?.isConnected && keysMayReturn(el, place[0])) place[0].focus();
       focusBackTo(place);
     };
   }, [root, first]);

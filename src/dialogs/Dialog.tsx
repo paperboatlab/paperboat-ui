@@ -107,6 +107,7 @@ export function Dialog({
   icon,
   aside,
   wait,
+  onTop,
   focus,
   className = "",
   onClose,
@@ -130,6 +131,9 @@ export function Dialog({
   className?: string;
   /** Must be answered: no ×, no outside press. Esc still takes the safe choice. */
   wait?: boolean;
+  /** Stays over every other dialog, also one opened after it, with the keys: what comes from outside the app and waits
+   *  for an answer (a hub's invitation). */
+  onTop?: boolean;
   /** What gets the focus first (a CSS selector inside the dialog: `input[name=file]`); else what its type says (FIRST). */
   focus?: string;
   onClose: () => void;
@@ -179,7 +183,7 @@ export function Dialog({
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
     <div
       ref={scrim}
-      className={`dialog-scrim${type === "workbench" ? " workbench" : ""}`}
+      className={`dialog-scrim${type === "workbench" ? " workbench" : ""}${onTop ? " on-top" : ""}`}
       data-own-keys
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) e.preventDefault();
