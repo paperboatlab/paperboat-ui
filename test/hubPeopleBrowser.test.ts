@@ -128,6 +128,8 @@ test(
     await press("Until", DIALOG);
     await press("Tomorrow");
     await waitFor(`${DIALOG}.textContent.includes("Tomorrow")`, "until tomorrow");
+    // the window says what was pressed before the hub has it
+    for (let i = 0; i < 50 && changes().length < 4; i++) await sleep(100);
     assert.deepEqual(changes().slice(1), [
       ["PATCH", { many: true }],
       ["PATCH", { may: "run" }],
