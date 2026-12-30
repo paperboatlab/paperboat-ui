@@ -496,6 +496,17 @@ test("Unified: each row with its number in both texts, the counts in the head, n
   await r.close();
 });
 
+test("a name stands first in the head, which stays with nothing changed", async () => {
+  const r = await open({ name: "notes/swing-up.md", before: "a", after: "b" });
+  assert.equal(r.$(".pb-diff-head")?.firstElementChild?.textContent, "notes/swing-up.md");
+  await r.show({ name: "notes/swing-up.md", before: "a", after: "a" });
+  assert.equal(r.$(".pb-diff-head")?.textContent, "notes/swing-up.md");
+  assert.equal(r.$(".pb-diff-empty")?.textContent, "No changes");
+  await r.show({ before: "a", after: "a" });
+  assert.equal(r.$(".pb-diff-head"), null);
+  await r.close();
+});
+
 test("the view switch: Split puts the two sides beside each other; an app can hold the view", async () => {
   const seen: string[] = [];
   const r = await open({ before: "a\nb\nc\nd", after: "a\nx\nc\ny", onModeChange: (m: string) => seen.push(m) });

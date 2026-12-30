@@ -6,8 +6,8 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import "./windows.css";
-import { Segmented } from "../src/controls/controls.tsx";
 import { Key } from "../src/controls/Key.tsx";
+import { DiffView } from "../src/diff/DiffView.tsx";
 import { Dialog } from "../src/dialogs/Dialog.tsx";
 import { DialogList, DialogSide, DialogWork } from "../src/dialogs/windowSlots.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
@@ -54,7 +54,6 @@ function Rows({ rows, chosen, onChoose }: { rows: string[]; chosen: string; onCh
 /** A version to restore: the files it changes, the change of the one picked, and its one key. */
 function Restore({ files, onClose }: { files: string[]; onClose: () => void }) {
   const [file, setFile] = useState(files[0]);
-  const [view, setView] = useState("unified");
   return (
     <Dialog
       type="finder"
@@ -72,28 +71,17 @@ function Restore({ files, onClose }: { files: string[]; onClose: () => void }) {
         <Rows rows={files} chosen={file} onChoose={setFile} />
       </DialogList>
       <DialogWork>
-        <Panel
-          name={file}
-          tools={
-            <Segmented
-              label="View"
-              size="sm"
-              options={[
-                { value: "unified", label: "Unified" },
-                { value: "split", label: "Split" },
-              ]}
-              value={view}
-              onChange={setView}
-            />
-          }
-        >
-          <pre>
-            {`The arm swings up by energy shaping.
-It is caught by the linear controller near the top.
-- The gain of the outer loop is 0.8.
-+ The gain of the outer loop is 1.2.
-+ The arm stays within 1 degree.`}
-          </pre>
+        <Panel name={file} showName={false} fill>
+          <DiffView
+            name={file}
+            labels={{ before: "29 Dec, 14:05", after: "Current" }}
+            before={
+              "The arm swings up by energy shaping.\nIt is caught near the top.\nThe gain of the outer loop is 0.8."
+            }
+            after={
+              "The arm swings up by energy shaping.\nIt is caught near the top.\nThe gain of the outer loop is 1.2."
+            }
+          />
         </Panel>
       </DialogWork>
     </Dialog>

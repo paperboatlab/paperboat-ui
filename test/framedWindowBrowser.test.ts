@@ -66,6 +66,22 @@ test("its key stands in the bar before the ×, with no foot, and its corners are
   assert.equal(head.height, 42);
 });
 
+test("a diff that is the window's card has one head, the card's, and goes to its edges", options, async () => {
+  await open();
+  await show("restore");
+  assert.deepEqual(
+    await page.ev(`((card, diff) => [
+      [...card.querySelectorAll(".panel-head")].filter((h) => h.getBoundingClientRect().height).length,
+      [...diff.querySelector(".pb-diff-head").children].map((c) => c.textContent || c.getAttribute("aria-label")),
+      [diff.x - card.x, diff.y - card.y, card.right - diff.right],
+    ])(...[".pb-win-work > .panel", ".pb-diff"].map((s) => {
+      const el = document.querySelector(s), r = el.getBoundingClientRect();
+      return Object.assign(el, { x: r.x, y: r.y, right: r.right });
+    }))`),
+    [0, ["swing-up.md", "UnifiedSplit", "29 Dec, 14:05 → Current", "+1 -1"], [1, 1, 1]],
+  );
+});
+
 test("a finder is as high as what is in it, and keeps that height while it is searched", options, async () => {
   await open();
   await show("library");
