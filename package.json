@@ -27,6 +27,10 @@
       "types": "./src/canvas/index.ts",
       "default": "./src/canvas/index.ts"
     },
+    "./canvas/build": {
+      "types": "./src/canvas/build.d.ts",
+      "default": "./src/canvas/build.js"
+    },
     "./flowpreview": {
       "types": "./src/canvas/preview.ts",
       "default": "./src/canvas/preview.ts"
