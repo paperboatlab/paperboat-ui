@@ -670,9 +670,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 }
 .dialog.frame .pb-win-work > .panel { flex: 1 1 auto; border-radius: var(--win-card); }
 .dialog.frame .pb-win-work > .pb-win-note { padding: 2px 8px; }
-/* a sheet's one card: all it holds, scrolling; keys an app still gives at the foot stand under it */
+/* a sheet's one card: all it holds, scrolling, or a list in it that scrolls by itself; keys an app still gives at the
+   foot stand under it */
 .pb-sheet { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
-.pb-sheet > * { flex: none; }
 .pb-sheet > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
 .dialog.frame > .dialog-actions { flex: none; margin: 0; padding: 0 13px 10px; }
 /* narrow: the list first, then the work, and what is between the bar and the frame's foot scrolls */

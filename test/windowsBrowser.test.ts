@@ -95,3 +95,16 @@ test(
     });
   },
 );
+
+test("a list in a sheet scrolls by itself, its foot in sight", options, async () => {
+  await open(960, 600);
+  await show("trash");
+  assert.deepEqual(
+    await page.ev(`((card, list, foot) => [
+      card.scrollHeight - card.clientHeight,
+      list.scrollHeight > list.clientHeight,
+      foot.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom,
+    ])(...[".pb-sheet", ".trash-list", ".trash-foot"].map((s) => document.querySelector(s)))`),
+    [0, true, true],
+  );
+});
