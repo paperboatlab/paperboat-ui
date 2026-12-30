@@ -32,6 +32,13 @@
 /* a number's box: as wide as its longest yet (values.ts), and nothing outside it moves as it changes */
 .pb-plot-value { flex: none; display: inline-block; height: 16px; line-height: 16px; text-align: right; overflow: hidden; contain: strict; color: var(--text); font-variant-numeric: tabular-nums; }
 .pb-plot-add, .pb-plot-rest { flex: none; }
+/* "N more" is as wide whatever N says, up to the count of the signals: what fits beside it can't depend on itself */
+.pb-plot-count { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
+/* the name gives the keys their room; with not even one, the first shows cut short (PlotHead) */
+.pb-plothead:has(.pb-plot-signal) > .pb-plot-name { max-width: 45%; }
+.pb-plot-signals[data-tight] > .pb-plot-signal:not(.pb-plot-away) { flex: 0 1 auto; min-width: 0; }
+.pb-plot-signals[data-tight] > .split-key > .key:first-child { flex: 1 1 auto; min-width: 0; }
+.pb-plot-signals[data-tight] .pb-plot-signame { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* a unit with other choices stands in the part of its key that opens them */
 .pb-plot-signal > .split-caret.sm { gap: 3px; padding: 0 4px 0 6px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .pb-plot-signal > .split-caret.sm .pb-icon { width: 11px; height: 11px; }
@@ -78,6 +85,8 @@
 /* any number of seconds, at the foot of the time shown's choices */
 .pb-plot-pop .pb-plot-seconds { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pb-plot-pop .pb-plot-seconds > span { color: var(--text-muted); }
+/* a popover's contents under one root of tooltips, laid out as its own children */
+.pb-plot-tips, .pb-plot-list { display: contents; }
 .pb-plot-row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 8px; min-height: 26px; }
 .pb-plot-row > span:first-child { color: var(--text-muted); }
 .pb-plot-row > :last-child { justify-self: start; }
@@ -85,7 +94,7 @@
 .pb-plot-row .well.select.sm { min-width: 128px; }
 .pb-plot-row .well.sm, .pb-plot-seconds .well.sm { width: 104px; box-sizing: border-box; gap: 4px; font: var(--size-2xs) var(--font-mono); }
 .pb-plot-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.pb-plot-pop > .well.sm { gap: 4px; font: var(--size-2xs) var(--font-mono); }
+.pb-plot-tips > .well.sm { gap: 4px; font: var(--size-2xs) var(--font-mono); }
 .pb-plot-items.pb-plot-taps { max-height: 220px; overflow: auto; }
 .pb-plot-pop hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
 .pb-plot-note { margin: 0; max-width: 260px; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); white-space: normal; }
