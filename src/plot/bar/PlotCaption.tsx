@@ -2,7 +2,6 @@
 // where the word would cost the bar a key.
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { tipsRef } from "../../menus/tips.ts";
-import { type Interpreter, TexText } from "../TexText.tsx";
 import { foldAttr, LEVELS } from "./fit.ts";
 import { COMPACT_LEVEL, PlotBar, type PlotBarProps } from "./PlotBar.tsx";
 import { type PlotState, PlotStateText } from "./PlotHead.tsx";
@@ -10,7 +9,6 @@ import { type PlotState, PlotStateText } from "./PlotHead.tsx";
 export function PlotCaption({
   as: Tag = "div",
   name,
-  nameTex,
   state,
   bar,
   children,
@@ -18,8 +16,6 @@ export function PlotCaption({
   /** "figcaption" inside a figure. */
   as?: "div" | "figcaption";
   name?: string;
-  /** How the name is read (a figure's title). */
-  nameTex?: Interpreter;
   state?: PlotState;
   bar: PlotBarProps;
   /** After the state: an Edited chip. */
@@ -70,7 +66,7 @@ export function PlotCaption({
     <Tag className="pb-plot-caption" ref={tips}>
       {name !== undefined && (
         <b className="pb-plot-name" data-tip={name}>
-          {nameTex ? <TexText text={name} interpreter={nameTex} /> : name}
+          {name}
         </b>
       )}
       {state && <PlotStateText state={state} />}

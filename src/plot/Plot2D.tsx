@@ -18,7 +18,7 @@ import { TexText } from "./TexText.tsx";
 import { isDarkColor, paperClass } from "./paper.ts";
 import { isLog, plotAxes, plotScales, tickFont } from "./plot2d/axes.ts";
 import { sameCurves, sameValues, tableOf } from "./plot2d/data.ts";
-import { SHORT_TITLE, useShort } from "./bar/short.ts";
+import { useShort } from "./bar/short.ts";
 import { drawFrame, drawHover, drawPin, type PlotInks } from "./plot2d/draw.ts";
 import { choosesCorner, type Corner, freeCorner, legendShown } from "./plot2d/legend.ts";
 import { Plot2DControls } from "./plot2d/Plot2DControls.tsx";
@@ -610,7 +610,7 @@ export function Plot2D({
 
   const items = showLegend ? legendItems(axes, input, layers, interpreter) : [];
   const titleTex = axes?.title?.interpreter ?? interpreter;
-  const titleAbove = !interactive || (short && SHORT_TITLE === "above"); // else it is the controls' to show
+  const titleAbove = !interactive || short; // else it stands in the row above
 
   return (
     <div

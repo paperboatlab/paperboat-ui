@@ -1,9 +1,9 @@
 // Plot2D's row above and bar under (bar/): the figure's title and a button for each entry of its legend; under the plot
 // Move | Zoom, Fit, Measure and More (the grid, and what the pointer does), the point under the pointer or pinned in the
-// bar's free room, and the cursors' readout on its own line over the bar. A short figure (bar/short.ts) has its title
-// and bar in one row under the plot, its legend as text in the plot and the legend's buttons in More. Keys from
-// shortcuts.toml's plot rows: C, Z, G, A or Home (Plot2D reads them). A preview has none of this: the plot alone, its
-// title and legend drawn in it.
+// bar's free room, and the cursors' readout on its own line over the bar. A short figure (bar/short.ts) has its bar
+// alone under the plot (Plot2D stands its title over it), its legend as text in the plot and the legend's buttons in
+// More. Keys from shortcuts.toml's plot rows: C, Z, G, A or Home (Plot2D reads them). A preview has none of this: the
+// plot alone, its title and legend drawn in it.
 import { type ReactNode, type PointerEvent as ReactPointerEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { describe } from "../../commands/keys.ts";
@@ -102,9 +102,7 @@ export function Plot2DControls(p: Plot2DControlsProps) {
       {p.children}
       {p.cursors ? <Cursors at={p.cursors} samples={p.samples} spans={p.spans} /> : false}
       <div className="pb-plot2d-bar">
-        <div onPointerDown={own}>
-          {p.short ? <PlotCaption name={p.title || undefined} nameTex={p.titleTex} bar={bar} /> : <PlotBar {...bar} />}
-        </div>
+        <div onPointerDown={own}>{p.short ? <PlotCaption bar={bar} /> : <PlotBar {...bar} />}</div>
         {gap && point && createPortal(<Point r={point} pinned={!!p.pinned} onUnpin={p.onUnpin} />, gap, "point")}
         {menu === "more" && (
           <PlotPopover {...hangs} label="More">

@@ -90,20 +90,28 @@ test("a low plot has its name, state and keys in one row under it, its signals i
 test("a figure changes form as its height does", options, async () => {
   const form = async () => ({
     row: await count("#figure .pb-plothead"),
-    caption: await texts("#figure .pb-plot-caption .pb-plot-name"),
+    // the title over the plot, as the script draws it: a short figure's alone
+    over: await texts("#figure .pb-plot2d-title"),
     legend: await count("#figure .pb-plot2d-legend .pb-plot2d-entry"),
   });
-  assert.deepEqual(await form(), { row: 1, caption: [], legend: 0 });
+  assert.deepEqual(await form(), { row: 1, over: [], legend: 0 });
   await c.ev("window.tall(200), true");
   await sleep(200);
-  assert.deepEqual(await form(), { row: 0, caption: ["Step response"], legend: 2 });
+  assert.deepEqual(await form(), { row: 0, over: ["Step response"], legend: 2 });
+  assert.ok(
+    await c.ev<boolean>(
+      `(() => { const at = (s) => document.querySelector("#figure " + s).getBoundingClientRect(); return at(".pb-plot2d-title").bottom <= at(".u-over").top; })()`,
+    ),
+    "the title stands above the plot",
+  );
+  assert.equal(await count("#figure .pb-plot-caption .pb-plot-name"), 0, "and not again in the row under it");
   assert.equal(await count("#figure .pb-plot2d-legend button"), 0);
   await click("#figure .pb-plot-morekey");
   assert.deepEqual(await texts(".pb-plot-pop .pb-plot-signame"), ["position", "speed"]);
   await c.key("Escape");
   await c.ev("window.tall(300), true");
   await sleep(200);
-  assert.deepEqual(await form(), { row: 1, caption: [], legend: 0 });
+  assert.deepEqual(await form(), { row: 1, over: [], legend: 0 });
 });
 
 test("Tab goes through in reading order, and every key has its name where only its icon shows", options, async () => {
