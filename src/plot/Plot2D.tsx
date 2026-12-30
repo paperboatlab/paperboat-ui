@@ -4,7 +4,7 @@
 // Its parts are in plot2d/: the axes and scales, the curves' style, what it draws over uPlot, the legend, the row and
 // the bar, and the pointer; this file holds the state they share and builds the uPlot.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
 import { AxisTitle } from "./AxisTitle.tsx";
 import { heldWidth, X_SLACK, xEdge, Y_SLACK } from "./core/gutter.ts";
@@ -96,8 +96,6 @@ export function Plot2D({
     },
     [tile],
   );
-  const [beside, setBeside] = useState(false);
-
   const initialGrid = Boolean(axes?.grid ?? (axes?.xgrid || axes?.ygrid));
   useEffect(() => {
     setGridVisible(initialGrid);
@@ -631,13 +629,19 @@ export function Plot2D({
   const xlabelText = axes?.xlabel?.text && axes?.axis !== "off" ? axes.xlabel.text : "";
   // a tile draws neither its subtitle nor its x label: the tooltips of its title and of its plot say them
   const titleTip = [titleText, subtitleText].filter(Boolean).join("\n");
-  const legendBeside = tile && !!titleText && beside;
 
   return (
     <div
       ref={tips}
       className={`pb-plot2d${tile ? " pb-tile" : ""}${ownBg ? ` ${paperClass(bgColor)}` : ""}${className ? ` ${className}` : ""}`}
-      style={{ background: bgColor, color: ink }}
+      // a figure with a paper of its own gives it to its open names too (names.css)
+      style={
+        {
+          background: bgColor,
+          color: ink,
+          ...(ownBg ? { "--pb-names-paper": bgColor, "--pb-names-muted": ink } : null),
+        } as CSSProperties
+      }
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={onKeyDown}
     >
@@ -664,15 +668,13 @@ export function Plot2D({
         samples={cursorSamples}
         spans={axisSpans(plot.current)}
       >
-        {tile && titleText ? (
+        {tile && (titleText || (textLegend && items.length > 0)) ? (
           <TileHead
             title={titleText}
             titleTex={titleTex}
             tip={titleTip}
             items={textLegend ? items : []}
             hidden={hiddenSet}
-            beside={beside}
-            onBeside={setBeside}
           />
         ) : titleAbove && titleText ? (
           <TexText as="div" className="pb-plot2d-title" text={titleText} interpreter={titleTex} />
@@ -718,14 +720,8 @@ export function Plot2D({
               interpreter={axes.ylabel2.interpreter ?? interpreter}
             />
           ) : null}
-          {textLegend && !legendBeside ? (
-            // a tile's is out of the way of the card's own keys, which come to its top right under the pointer
-            <Plot2DLegend
-              items={items}
-              hidden={hiddenSet}
-              location={tile ? undefined : axes?.legend?.location}
-              corner={tile ? "nw" : corner}
-            />
+          {textLegend && !tile ? (
+            <Plot2DLegend items={items} hidden={hiddenSet} location={axes?.legend?.location} corner={corner} />
           ) : null}
         </div>
         {xlabelText && !tile ? (

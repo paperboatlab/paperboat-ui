@@ -12,6 +12,7 @@ export type { HeatmapProps } from "./Heatmap.tsx";
 export { Scatter } from "./Scatter.tsx";
 export type { ScatterProps } from "./Scatter.tsx";
 export { Plot2D } from "./Plot2D.tsx";
+export { NamesLine, type NamesLineProps } from "./NamesLine.tsx";
 export { seriesColor } from "../theme/drawTokens.ts";
 export { isDarkColor, paperClass } from "./paper.ts";
 export type {

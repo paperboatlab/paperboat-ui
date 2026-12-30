@@ -711,7 +711,8 @@ export function ResultsPlot({
       grid: withGrid ? gridLine : { show: false },
       ticks: { show: false },
       // a y axis: as wide as its labels and its unit need, `yAxisSize` at least
-      size: side === 2 ? 22 : yGutter(roomOf(scale, Y_SLACK), yAxisSize, font, 6, labels),
+      // (a small card keeps under it only what the time labels take: its drawing has half of the screen)
+      size: side === 2 ? (screen?.small ? 18 : 22) : yGutter(roomOf(scale, Y_SLACK), yAxisSize, font, 6, labels),
       gap: 4,
       // Round time ticks with room between them (the mockup's 0 … 5 s), the y axes' a little closer; a screen keeps
       // uPlot's own spacing.

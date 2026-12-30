@@ -1,0 +1,77 @@
+/* A plot's names on one line (NamesLine.tsx). The slot holds the closed line's place; the open line leaves it and lies
+   over the drawing, down to where the positioned box round it ends (a figure's tile, a Scope's screen). */
+.pb-names-slot { min-width: 0; height: 16px; }
+.pb-names {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px 8px;
+  height: 16px;
+  overflow: hidden;
+  font: var(--size-2xs) var(--font-mono);
+  white-space: nowrap;
+}
+.pb-names > * { display: inline-flex; flex: none; align-items: center; gap: 5px; white-space: nowrap; }
+/* one that stands alone and too long is cut */
+.pb-names > .pb-name:not([data-waits]) { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.pb-names .pb-name-text { min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+.pb-names svg { flex: none; }
+.pb-names .pb-name-extra[data-waits] { display: none; }
+.pb-names > .pb-names-more { order: 1; color: var(--pb-names-muted, var(--text-muted)); }
+.pb-names > .pb-names-after { order: 2; }
+.pb-names > .pb-names-key { order: 3; }
+/* what waits takes no room and is not seen; a key can still be reached with Tab, which opens the line */
+.pb-names > :is([data-waits], .pb-names-more:empty), .pb-names .pb-names-key { position: absolute; opacity: 0; pointer-events: none; }
+/* measured: every part whole, for its own width */
+.pb-names.pb-names[data-measure] > * { flex: none; }
+.pb-names.pb-names[data-measure] .pb-name-extra { display: inline; }
+
+/* open: under the pointer, with Tab on it, or with a key of its own focused */
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  z-index: 5;
+  display: block;
+  height: auto;
+  max-height: calc(100% - 6px);
+  overflow: hidden auto;
+  white-space: normal;
+  padding: 1px 0 1px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--pb-names-paper, var(--surface-raised));
+  box-shadow: var(--shadow-1);
+}
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) > * {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%; /* its margin may hang over the end: no room is taken from the name for it */
+  margin: 0 8px 2px 0;
+  vertical-align: top;
+}
+/* every name whole: one wider than the line goes on over further rows */
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) .pb-name-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) > [data-waits],
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) .pb-names-key {
+  position: static;
+  opacity: 1;
+  pointer-events: auto;
+}
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) > .pb-names-more { display: none; }
+.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) .pb-name-extra { display: inline; }
+
+/* A Board card's keys come over its top right (`--board-keys`, Board.tsx; a calc under 0 is 0): the closed line ends
+   before them (a figure's title line does that itself, board.css), and the open one's first rows go round them. */
+.board-cell:is(:hover, :focus-within) :not(.pb-plot2d-head) > .pb-names-slot { margin-right: calc(var(--board-keys, -8px) + 8px); }
+.board-cell:is(:hover, :focus-within) .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus))::before {
+  content: "";
+  float: right;
+  width: calc(var(--board-keys, -8px) + 8px);
+  height: 28px;
+}
+/* what a card's screen holds stacks among itself, under the card's keys */
+.board-cell :is(.instrument > .screen, .pb-tile) { isolation: isolate; }

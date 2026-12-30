@@ -45,9 +45,21 @@
 /* a small tile or a short Scope: as little round the screen's plot as it can */
 .instrument.scope:is(.small, .short) { gap: 4px; }
 .instrument.scope:is(.small, .short) .screen { padding: 4px 4px 0; }
-.scope-legend { display: flex; flex-wrap: nowrap; gap: 2px 14px; overflow: hidden; padding: 0 8px 0 36px; font: var(--size-2xs) var(--font-mono); color: var(--text-on-screen); }
-.scope-entry { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* a short Scope's names (NamesLine.tsx) */
+.scope-legend {
+  padding: 0 4px;
+  color: var(--text-on-screen);
+  --pb-names-paper: var(--surface-screen);
+  --pb-names-muted: var(--text-on-screen-muted);
+}
+.instrument.scope.short:not(.small) .scope-legend { padding: 0 8px 0 36px; } /* over its plot, past the y labels */
+.scope-legend > .scope-entry, .scope-value { gap: 4px; }
+.scope-value { display: inline-flex; flex: none; align-items: center; margin-left: auto; }
+/* opened, on a card too narrow for both: the value drops under its name, which stays whole */
+.scope-legend[data-opens]:is(:hover, :focus-visible) > .scope-entry { flex-wrap: wrap; }
+.instrument.scope .screen > .pb-names-slot { flex: none; }
 .scope-entry b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.scope-legend .scope-entry b { text-align: right; }
 .scope-entry i { font-style: normal; color: var(--text-on-screen-muted); }
 .scope-entry.off { opacity: 0.4; text-decoration: line-through; }
 .scope-plot { flex: 1; min-height: 0; position: relative; touch-action: none; cursor: grab; }
@@ -65,6 +77,8 @@
 }
 .scope-unit { position: absolute; font: 10px var(--font-mono); color: var(--text-on-screen-muted); pointer-events: none; }
 .scope-unit.y { left: 10px; top: 8px; }
-.scope-legend ~ .scope-unit.y { top: 20px; }
+.instrument.scope .pb-names-slot ~ .scope-unit.y { top: 22px; }
 .scope-unit.x { right: 5px; bottom: 6px; }
+.instrument.scope.small .scope-unit.x { bottom: 2px; } /* its time labels sit 4 px lower (ResultsPlot.tsx) */
 .instrument.scope .with-readout .scope-unit.x { bottom: 30px; }
+.instrument.scope.small .with-readout .scope-unit.x { bottom: 26px; }

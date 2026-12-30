@@ -15,6 +15,7 @@ const STYLES = [
   "files/files.css",
   "diff/diff.css",
   "plot/plot.css",
+  "plot/names.css",
   "plot/scope/scope.css",
   "board/board.css",
   "packages/packages.css",
@@ -49,6 +50,7 @@ test("every token the components use is defined", () => {
     "--least",
     "--wire-ink",
     "--board-keys",
+    "--pb-names-all",
     "--win-top",
   ]);
   assert.deepEqual(

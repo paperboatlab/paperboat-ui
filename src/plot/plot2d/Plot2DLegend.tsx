@@ -144,13 +144,12 @@ export function legendItems(
     }));
 }
 
-/** The legend in a preview's plot, or a short figure's; a tile's on its title's line (TileHead). */
+/** The legend in a preview's plot, or a short figure's. A tile's names are a line on its head (TileHead). */
 export function Plot2DLegend({
   items,
   hidden,
   location,
   corner,
-  beside,
 }: {
   items: readonly LegendItem[];
   hidden: ReadonlySet<string>;
@@ -158,19 +157,10 @@ export function Plot2DLegend({
   location?: string;
   /** The plot's choice, for a figure that names no place. */
   corner?: Corner;
-  /** On the title's line: whether it fits there (it takes no room and is not seen where it doesn't). */
-  beside?: boolean;
 }) {
-  const legendAt =
-    beside !== undefined
-      ? beside
-        ? "beside"
-        : "beside away"
-      : choosesCorner(location)
-        ? (corner ?? "ne")
-        : legendCorner(location);
+  const legendAt = choosesCorner(location) ? (corner ?? "ne") : legendCorner(location);
   return (
-    <div className={`pb-plot2d-legend ${legendAt}`} role="list" aria-hidden={beside === false || undefined}>
+    <div className={`pb-plot2d-legend ${legendAt}`} role="list">
       {items.map((item, idx) => (
         <span key={idx} role="listitem" className={`pb-plot2d-entry${hidden.has(item.key) ? " off" : ""}`}>
           {item.mark}

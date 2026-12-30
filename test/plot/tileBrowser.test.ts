@@ -27,48 +27,48 @@ const seen = () =>
     drawing: number;
     xlabel: boolean;
     xtip: string | null;
-    beside: boolean;
-    inPlot: string | null;
+    onHead: number;
+    inPlot: boolean;
     bar: string;
     title: { height: number; cut: boolean; tip: string | null };
   }>(`(() => {
     const plot = document.querySelector(".pb-plot2d");
     const host = plot.querySelector(".pb-plot2d-plot");
     const title = plot.querySelector(".pb-plot2d-title");
-    const beside = plot.querySelector(".pb-plot2d-legend.beside");
+    const onHead = plot.querySelectorAll(".pb-plot2d-head .pb-names > .pb-name:not([data-waits])");
     const inPlot = plot.querySelector(".pb-plot2d-main > .pb-plot2d-legend");
     return {
       drawing: plot.querySelector(".u-over").offsetHeight,
       xlabel: !!plot.querySelector(".pb-plot2d-xlabel"),
       xtip: host.getAttribute("data-tip"),
-      beside: !!beside && !beside.classList.contains("away"),
-      inPlot: inPlot && getComputedStyle(inPlot).opacity,
+      onHead: onHead.length,
+      inPlot: !!inPlot,
       bar: getComputedStyle(plot.querySelector(".pb-plot2d-bar")).opacity,
       title: { height: title.offsetHeight, cut: title.scrollWidth > title.clientWidth, tip: title.getAttribute("data-tip") },
     };
   })()`);
 
-test("a normal tile: the legend on the title's line, the bar out of the way, no x label", options, async () => {
+test("a normal tile: the names on the title's line, the bar out of the way, no x label", options, async () => {
   await show(TITLE, 340, 88);
   const s = await seen();
-  assert.equal(s.beside, true, "the legend beside the title");
-  assert.equal(s.inPlot, null, "and none on the curves");
+  assert.equal(s.onHead, 2, "both names beside the title");
+  assert.equal(s.inPlot, false, "and no legend on the curves");
   assert.equal(s.bar, "0");
   assert.equal(s.xlabel, false);
   assert.equal(s.xtip, "t (s)");
   assert.ok(s.drawing >= 40, `the drawing's ${s.drawing} px`);
 });
 
-test("a compact tile: the legend and the bar show under the pointer", options, async () => {
+test("a compact tile: its names stay beside a long title, and the bar shows under the pointer", options, async () => {
   await show(LONG, 170, 88);
   const s = await seen();
-  assert.deepEqual([s.beside, s.inPlot, s.bar], [false, "0", "0"]);
+  assert.deepEqual([s.onHead, s.inPlot, s.bar], [2, false, "0"]); // θ and α: both fit half the line
   assert.ok(s.drawing >= 40, `the drawing's ${s.drawing} px`);
   const [px, py] = await c.middle(`document.querySelector(".pb-plot2d .u-over")`);
   await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: px, y: py });
   await sleep(500);
   const over = await seen();
-  assert.deepEqual([over.inPlot, over.bar, over.drawing], ["1", "1", s.drawing]);
+  assert.deepEqual([over.bar, over.drawing], ["1", s.drawing]);
 });
 
 test("the keys in the plot show the bar too", options, async () => {
@@ -93,16 +93,16 @@ test("a title too long for its line is cut with dots and whole in its tooltip", 
   assert.deepEqual([title.cut, title.tip], [true, LONG]);
 });
 
-test("a Board card's keys come over its title's line: the legend makes way", options, async () => {
+test("a Board card's keys come over its title's line: the names make way", options, async () => {
   await c.ev(`window.tileCard(${JSON.stringify(TITLE)}), document.fonts.ready.then(() => true)`);
   await sleep(400);
   const gap = () =>
     c.ev<number>(`(() => {
       const card = document.querySelector(".board-cell");
       return card.querySelector(".board-cell-keys").getBoundingClientRect().left
-        - card.querySelector(".pb-plot2d-legend.beside:not(.away)").getBoundingClientRect().right;
+        - card.querySelector(".pb-plot2d-head .pb-names").getBoundingClientRect().right;
     })()`);
-  assert.ok((await gap()) < 0, "at rest the legend stands where the keys will");
+  assert.ok((await gap()) < 0, "at rest the names stand where the keys will");
   const [px, py] = await c.middle(`document.querySelector(".board-cell .u-over")`);
   await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: px, y: py });
   await sleep(500);
