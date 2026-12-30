@@ -310,6 +310,9 @@ export function SaveFile(
   return <Pick {...props} mode="save" />;
 }
 
+/** The picked file's side, wider than a window's other sides: its name, facts and what the app says of it. */
+const PREVIEW = 240;
+
 function Pick({
   mode,
   what,
@@ -524,37 +527,40 @@ function Pick({
           </div>
         </Panel>
       </DialogWork>
-      <DialogSide name={save ? "Name" : "Preview"}>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter in the name does what the window's key says */}
-        <div className="open-prev" onKeyDown={onEnter}>
-          {save ? (
-            <>
-              <label className="well save-name">
-                <input aria-label="File name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-              </label>
-              {fileName && fileName !== name.trim() && <small>saves as {fileName}</small>}
-              {/[\\/]/.test(name) && (
-                <small className="bad">A name can't hold / or \: pick the folder in the tree</small>
-              )}
-            </>
-          ) : sel ? (
-            <>
-              <b>{sel.name}</b>
-              {ok && rest.describe?.(sel)}
-              {ok && <FileFacts entry={sel} />}
-              {sel.warn && (
-                <small className="open-warn">
-                  <Icon name="warning" />
-                  {sel.warn}
-                </small>
-              )}
-              <small>{ok ? `in ${hub.name}/${where}` : `Not ${what}: this opens ${ext} only`}</small>
-            </>
-          ) : (
-            <p className="muted">Pick {what}</p>
-          )}
-        </div>
-      </DialogSide>
+      {/* Open: the picked file's side comes once there is one, so that the files have the whole width before */}
+      {(save || sel) && (
+        <DialogSide name={save ? "Name" : "Preview"} width={save ? undefined : PREVIEW}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter in the name does what the window's key says */}
+          <div className="open-prev" onKeyDown={onEnter}>
+            {save ? (
+              <>
+                <label className="well save-name">
+                  <input aria-label="File name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+                </label>
+                {fileName && fileName !== name.trim() && <small>saves as {fileName}</small>}
+                {/[\\/]/.test(name) && (
+                  <small className="bad">A name can't hold / or \: pick the folder in the tree</small>
+                )}
+              </>
+            ) : (
+              sel && (
+                <>
+                  <b>{sel.name}</b>
+                  {ok && rest.describe?.(sel)}
+                  {ok && <FileFacts entry={sel} />}
+                  {sel.warn && (
+                    <small className="open-warn">
+                      <Icon name="warning" />
+                      {sel.warn}
+                    </small>
+                  )}
+                  <small>{ok ? `in ${hub.name}/${where}` : `Not ${what}: this opens ${ext} only`}</small>
+                </>
+              )
+            )}
+          </div>
+        </DialogSide>
+      )}
     </Dialog>
   );
 }

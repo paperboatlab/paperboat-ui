@@ -142,6 +142,7 @@ export function TransferDialog({
       <DialogList
         name={`${MODE_NAME[mode]} as`}
         showName={false}
+        width={250}
         find={
           modes.length > 1 && (
             <Segmented

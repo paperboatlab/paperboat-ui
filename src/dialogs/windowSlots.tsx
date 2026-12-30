@@ -51,6 +51,7 @@ export function DialogList({
   count,
   tools,
   find,
+  width = LIST,
   children,
 }: {
   name: string;
@@ -60,6 +61,8 @@ export function DialogList({
   tools?: ReactNode;
   /** The search, over the rows. */
   find?: ReactNode;
+  /** A list of titles that need the room asks for more. */
+  width?: number;
   children?: ReactNode;
 }) {
   const note = useSlot(true)?.note;
@@ -70,7 +73,7 @@ export function DialogList({
       showName={showName}
       count={count}
       tools={tools}
-      width={LIST}
+      width={width}
       fill
       className="pb-win-list"
     >
@@ -99,16 +102,18 @@ export function DialogSide({
   name,
   count,
   tools,
+  width = SIDE,
   children,
 }: {
   name: string;
   count?: ReactNode;
   tools?: ReactNode;
+  width?: number;
   children?: ReactNode;
 }) {
   useSlot();
   return (
-    <Panel side="right" name={name} count={count} tools={tools} width={SIDE} className="pb-win-side">
+    <Panel side="right" name={name} count={count} tools={tools} width={width} className="pb-win-side">
       {children}
     </Panel>
   );
