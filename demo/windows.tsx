@@ -253,8 +253,8 @@ function Sheet({ onClose }: { onClose: () => void }) {
             value={solver}
             onChange={setSolver}
             options={[
-              { value: "RK4", label: "RK4" },
-              { value: "RK45", label: "RK45" },
+              { value: "RK4", label: "RK4", meta: "Classic fourth order, one step per clock step" },
+              { value: "RK45", label: "RK45", meta: "Adaptive: as many steps as its tolerance asks for" },
             ]}
           />
           <small className="unit" />
