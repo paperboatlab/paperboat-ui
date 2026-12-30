@@ -1225,6 +1225,7 @@ export const FileTree = forwardRef<
         e.stopPropagation();
         if (multi) setPicked(rows.map((r) => r.path));
       }}
+      onDragEnter={(e) => over(e, undefined)}
       onDragOver={(e) => over(e, undefined)}
       onDrop={(e) => land(e, undefined)}
       onDragLeave={(e) => {
@@ -1302,6 +1303,8 @@ export const FileTree = forwardRef<
                 const text = grabbed && nameEl(e.currentTarget, grabbed.path);
                 if (text) e.dataTransfer.setDragImage?.(text, 8, 8);
               }}
+              // `dragenter` as well: a drop let go as the drag comes onto a row is lost unless the row has taken it
+              onDragEnter={(e) => over(e, entry)}
               onDragOver={(e) => over(e, entry)}
               onDrop={(e) => land(e, entry)}
               onClick={(e) => {
