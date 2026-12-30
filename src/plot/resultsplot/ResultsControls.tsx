@@ -260,7 +260,7 @@ export function ResultsControls(p: ResultsControlsProps) {
         </div>
       )}
       {p.children}
-      <div className="pb-results-bar" onPointerDown={own}>
+      <div className={`pb-results-bar pb-tile-foot${menu ? " open" : ""}`} onPointerDown={own}>
         {p.short ? (
           <PlotCaption state={live?.status} bar={bar}>
             {p.edited}

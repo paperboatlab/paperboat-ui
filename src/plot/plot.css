@@ -7,6 +7,53 @@
 .pb-scatter { position: absolute; inset: 0; }
 .pb-scatter .uplot { width: 100%; height: 100%; }
 
+/* A plot on a small card (a Board's): the bar lies over the drawing, and shows under the pointer or with the keys in
+   the plot. Plot2D's `tile` puts `pb-tile` on itself; an app puts it on a card of its own, and `pb-tile-foot` on a
+   foot of its own. */
+/* the foot lies at the bottom of the card or the results plot it is in (no `:has()` asks for them: restyleBrowser) */
+:where(.pb-tile, .pb-tile .pb-results) { position: relative; }
+.pb-tile .pb-tile-foot {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  background: var(--surface-raised);
+  opacity: 0;
+  transition: opacity var(--motion);
+}
+.pb-tile .pb-plot2d-bar { background: inherit; }
+/* a readout with no room on a tile would be all dots */
+.pb-tile .pb-plot-reads { container-type: inline-size; }
+@container (max-width: 117px) { .pb-tile .pb-plot2d-readout { display: none; } }
+/* `open`: a menu of the foot's is open, out in the page, so neither the pointer nor the keys are in the plot */
+:is(.pb-tile, .pb-tile *):is(:hover, :focus-within) > .pb-tile-foot,
+.pb-tile .pb-tile-foot.open { opacity: 1; }
+
+/* a tile's title and legend (plot2d/TileHead.tsx): one line, half a figure's margins */
+.pb-plot2d-head { flex: none; position: relative; display: flex; align-items: center; min-width: 0; }
+.pb-plot2d-head > .pb-plot2d-title {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--size-2xs);
+}
+.pb-plot2d-legend.beside {
+  position: static;
+  flex: none;
+  flex-direction: row;
+  gap: 8px;
+  padding: 2px 4px 0;
+  border: 0;
+  background: none;
+}
+.pb-plot2d-legend.beside.away { position: absolute; visibility: hidden; }
+.pb-tile .pb-plot2d-main > .pb-plot2d-legend { top: 2px; gap: 0; padding: 1px 5px; opacity: 0; transition: opacity var(--motion); }
+.pb-tile:is(:hover, :focus-within) .pb-plot2d-main > .pb-plot2d-legend { opacity: 1; }
+.pb-tile .pb-plot2d-ylabel,
+.pb-tile .pb-plot2d-ylabel2 { width: 12px; }
+
 /* The figure: the paper and ink of the theme, in the kit's faces (brand.html §14; the apps never change typeface). */
 .pb-plot2d {
   flex: 1;

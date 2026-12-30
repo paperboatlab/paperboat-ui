@@ -108,6 +108,11 @@ export type Plot2DProps = {
   className?: string;
   /** Enable interactive Pan / Box-Zoom / Wheel-Zoom / Hover Readout / A-B Cursors / Home (default true). */
   interactive?: boolean;
+  /** A figure on a small card (a Board's Compact and Normal), where the drawing keeps the room: the bar lies over it
+   *  and shows under the pointer or with the keys in the plot; the title is one line, cut where it must and whole in
+   *  its tooltip; the legend stands on the title's line, or shows with the bar where it doesn't fit; the y axis has at
+   *  most three numbers, the margins are half, and the x label is the plot's tooltip. */
+  tile?: boolean;
   /** The wheel zooms always, or only with Ctrl (a plot in a page that scrolls, as in a note). */
   wheel?: "always" | "ctrl";
   /** Optional external viewport synchronization (e.g. linked axes). */

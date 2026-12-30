@@ -88,3 +88,15 @@ export function tickSpace(min: number, max: number, length: number, least: numbe
   const need = longer(niceTicks(min, max, Math.floor(length / least) + 1), format);
   return Math.max(least, Math.min(need, length / 2));
 }
+
+/** At most `most` of an axis's ticks, none on another: every k-th, through 0 where the axis has it, k the least that
+ *  leaves so few, `apart` px from each other (`at`: where a value stands along the axis, in px). */
+export function fewTicks(ticks: readonly number[], at: (value: number) => number, most = 3, apart = 14): number[] {
+  const zero = Math.max(0, ticks.indexOf(0));
+  for (let k = 1; k <= ticks.length; k++) {
+    const picked = ticks.filter((_, i) => i % k === zero % k);
+    if (picked.length <= most && !picked.some((v, i) => i > 0 && Math.abs(at(v) - at(picked[i - 1])) < apart))
+      return picked;
+  }
+  return ticks.slice(zero, zero + 1);
+}
