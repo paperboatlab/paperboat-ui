@@ -103,6 +103,58 @@ test("the list, the highlighted row and its line of help are told, and moving on
   assert.equal(await isOpen(), false);
 });
 
+// A long list is indexed in slices behind the box, and what stood there stays until the rows for what is typed are
+// drawn. The order is forced: the slices' timers (setTimeout with no time) are held, and run in the same task as the
+// key, so the index is made and the list not drawn again, as when a key comes between the last slice and the drawing.
+const HELD = `window.held = [];
+  const later = window.setTimeout.bind(window);
+  window.setTimeout = (run, ms, ...more) => (window.held && !ms ? -window.held.push(run) : later(run, ms, ...more));`;
+
+/** 10,000 rows with those timers held: types `text`, with `made` has the index made, and presses `keys`, the first one
+ *  in the same task. The row on top of the list then, and what ran. */
+async function beforeDrawn(text: string, keys: string[], made: boolean) {
+  await page.send("Page.enable");
+  const { identifier } = (await page.send("Page.addScriptToEvaluateOnNewDocument", { source: HELD })) as {
+    identifier: string;
+  };
+  await open("?rows=10000&all");
+  await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+  const press = (key: string) =>
+    `document.querySelector(".search input").dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true }));`;
+  const stood = await page.ev<string>(`(() => {
+    const input = document.querySelector(".search input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const stood = document.querySelector('.search [role="option"]').textContent;
+    if (${made}) while (window.held.length) window.held.shift()();
+    ${press(keys[0])}
+    return stood;
+  })()`);
+  for (const key of keys.slice(1)) await page.ev(press(key));
+  const ran = await page.ev<string | undefined>("document.body.dataset.ran");
+  const scope = await page.ev<string | undefined>('document.querySelector(".search-scope")?.textContent');
+  return { stood, ran, scope };
+}
+
+test(
+  "a key pressed before the rows for what is typed are drawn acts on them, not on those that stood",
+  options,
+  async () => {
+    await open("?rows=10000&all");
+    await type("run 999");
+    assert.ok(await page.until(`document.querySelector(".search-list").textContent.includes("run 999 of")`, 200, 20));
+    const [best, next] = (await seen()).rows.map((r) => `${/run \d+/.exec(r)?.[0]}`);
+    for (const made of [false, true]) {
+      const when = made ? "indexed, not drawn" : "not indexed";
+      const enter = await beforeDrawn("run 999", ["Enter"], made);
+      assert.ok(!enter.stood.includes("run 999"), `the rows for what is typed don't stand yet: ${enter.stood}`);
+      assert.equal(enter.ran, best, `Enter, ${when}`);
+      assert.equal((await beforeDrawn("run 999", ["ArrowDown", "Enter"], made)).ran, next, `Down and Enter, ${when}`);
+      assert.equal((await beforeDrawn("run 999", ["Tab"], made)).scope, "Files", `Tab, ${when}`);
+    }
+  },
+);
+
 test(
   "with a block picked the search starts with its actions, and typing looks through everything",
   options,

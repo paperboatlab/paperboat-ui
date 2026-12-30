@@ -240,6 +240,9 @@ export function Search({
     [index, typed, inScope, query, scope, only, extra, picked, lately, start, limit, grouped, floats, guide],
   );
   stood.current = rows;
+  // What a key acts on: the rows for what is typed. While those drawn still are older ones (typed before the index was
+  // made, or made since and not drawn yet), they are made now
+  const forTyped = () => (typed && job && !index ? rowsFor(job.finish()) : rows);
   const selected = rows[sel]?.it;
   const preview = footer?.(selected);
   const helped = useMemo(() => hasHelp(inScope), [inScope]) || !!footer;
@@ -292,11 +295,11 @@ export function Search({
       e.preventDefault();
       const d = (e.key === "ArrowDown" ? 1 : -1) * (up ? -1 : 1); // read upward: Up goes to the next result
       byKey.current = true;
-      setSel((s) => (rows.length ? (s + d + rows.length) % rows.length : 0));
+      const n = forTyped().length;
+      setSel((s) => (n ? (s + d + n) % n : 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      // typed and Enter pressed before the rows were indexed: it runs the best match all the same
-      run(typed && job && !job.made && !sel ? rowsFor(job.finish())[0] : rows[sel]);
+      run(forTyped()[sel]);
     } else if (e.key === "Tab") {
       e.preventDefault();
       if (scopes.length > 1) {
@@ -304,7 +307,10 @@ export function Search({
         setScope(scopes[(i + (e.shiftKey ? -1 : 1) + scopes.length) % scopes.length]);
         setSel(0);
       } else if (only) show(undefined);
-      else if (selected) show(selected.group);
+      else {
+        const on = forTyped()[sel]?.it;
+        if (on) show(on.group);
+      }
     } else if (e.key === "Backspace" && !query && only) {
       e.preventDefault();
       show(undefined);
