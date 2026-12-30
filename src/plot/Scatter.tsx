@@ -4,6 +4,7 @@ import { seriesColor } from "../theme/drawTokens.ts";
 import { useEffect, useRef } from "react";
 import uPlot from "uplot";
 import { heldWidth, textWidth, X_SLACK, xEdge, Y_SLACK, yGutter } from "./core/gutter.ts";
+import { sharpCanvas } from "./core/zoom.ts";
 import { localTick, tickLabels, tickSpace } from "./ticks.ts";
 
 export type ScatterProps = {
@@ -52,6 +53,7 @@ export function Scatter({ points, color = seriesColor(0) }: ScatterProps) {
           },
         ],
         cursor: { show: false },
+        plugins: [sharpCanvas()],
       },
       [points.map(([x]) => x), points.map(([, y]) => y)],
       el,

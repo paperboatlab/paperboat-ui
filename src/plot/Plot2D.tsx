@@ -10,6 +10,7 @@ import { AxisTitle } from "./AxisTitle.tsx";
 import { heldWidth, X_SLACK, xEdge, Y_SLACK } from "./core/gutter.ts";
 import { applyBoxZoom, cursorBind, drawXCursors, sampleSeriesAtX } from "./core/interact.ts";
 import { plotKey } from "./core/keys.ts";
+import { sharpCanvas } from "./core/zoom.ts";
 import { seriesColor, token } from "../theme/drawTokens.ts";
 import { useLatest } from "../hooks/useLatest.ts";
 import { useThemeVersion } from "../theme/theme.tsx";
@@ -380,6 +381,7 @@ export function Plot2D({
       series: plotSeries(input, hiddenSeriesRef.current),
       select: { show: interactive, left: 0, top: 0, width: 0, height: 0 },
       cursor: interactive ? cursorBind(() => toolRef.current === "zoom") : { show: false },
+      plugins: [sharpCanvas()],
       hooks: {
         setSelect: interactive
           ? [
