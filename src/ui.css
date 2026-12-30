@@ -650,6 +650,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   padding: 0; gap: 0; overflow: hidden; background: var(--surface-panel);
 }
 .dialog.frame.finder { height: auto; }  /* as high as what is in it, and held there once used (useHeldHeight) */
+/* a hub's folders are closed at first in Open and Save as: room for one to unfold into */
+.dialog.frame.finder.open-file { min-height: min(520px, calc(100vh / var(--page-zoom, 1) - 64px)); }
 .dialog.frame > .dialog-head { flex: none; height: 42px; box-sizing: border-box; padding: 0 13px 0 17px; border: 0; }
 .dialog.frame > .dialog-head h2 { font-size: var(--size-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dialog.frame > .dialog-head .key:not(.round) { height: 24px; padding: 0 9px; font-size: var(--size-2xs); gap: 6px; }
