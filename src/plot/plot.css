@@ -28,10 +28,11 @@
 :is(.pb-tile, .pb-tile *):is(:hover, :focus-within) > .pb-tile-foot,
 .pb-tile .pb-tile-foot.open { opacity: 1; }
 
-/* a tile's title and legend (plot2d/TileHead.tsx): one line, half a figure's margins */
-.pb-plot2d-head { flex: none; position: relative; display: flex; align-items: center; min-width: 0; }
+/* a tile's title and names (plot2d/TileHead.tsx): one line, half a figure's margins. The names have what the title
+   leaves, and half the line where both are long. */
+.pb-plot2d-head { flex: none; display: flex; align-items: center; min-width: 0; }
 .pb-plot2d-head > .pb-plot2d-title {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   padding: 2px 4px 0;
   overflow: hidden;
@@ -39,18 +40,15 @@
   text-overflow: ellipsis;
   font-size: var(--size-2xs);
 }
-.pb-plot2d-legend.beside {
-  position: static;
-  flex: none;
-  flex-direction: row;
-  gap: 8px;
+.pb-plot2d-head > .pb-names-slot {
+  flex: 999 1 0;
+  min-width: min(50%, var(--pb-names-all, 0px));
+  max-width: var(--pb-names-all, none);
   padding: 2px 4px 0;
-  border: 0;
-  background: none;
+  box-sizing: content-box;
 }
-.pb-plot2d-legend.beside.away { position: absolute; visibility: hidden; }
-.pb-tile .pb-plot2d-main > .pb-plot2d-legend { top: 2px; gap: 0; padding: 1px 5px; opacity: 0; transition: opacity var(--motion); }
-.pb-tile:is(:hover, :focus-within) .pb-plot2d-main > .pb-plot2d-legend { opacity: 1; }
+.pb-plot2d-title ~ .pb-names-slot > .pb-names { justify-content: flex-end; }
+.pb-plot2d-head .pb-names { font-size: var(--size-3xs); }
 .pb-tile .pb-plot2d-ylabel,
 .pb-tile .pb-plot2d-ylabel2 { width: 12px; }
 

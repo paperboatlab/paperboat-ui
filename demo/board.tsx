@@ -1,5 +1,5 @@
 // The Board (@paperboatlab/ui/board, julix#224 stage 1; the round 5 mockup julix-figure-board-5c99). `npm run demo`,
-// then open demo/board.html (?theme=dark). Five Boards:
+// then open demo/board.html (?theme=dark). Six Boards:
 // - #instruments, as Simplicial shows its instruments: readouts, a lamp and a plot, a label with a live value, a
 //   section and a rule, Arrange; nothing removable, no drop target (both off unless an app turns them on);
 // - #figures, as Julix will show figures and variables: cards removable (× with the card's own keys on hover or focus
@@ -9,7 +9,8 @@
 //   is gone (BoardGone); its keys at least 32 px across (`touch`, off with ?touch=0);
 // - #switch, the Board in place of a view and back (the Board key): a cross-fade, the leaving view to 98.5%;
 // - #empty, an empty Board;
-// - #dials, Simplicial's controls and dials (Slider, Knob, Gauge, Level), worked while it runs.
+// - #dials, Simplicial's controls and dials (Slider, Knob, Gauge, Level), worked while it runs;
+// - #small, figures and Scopes on S and M cards, their names on one line (NamesLine).
 // boardBrowser.test.ts and scripts/board-example.ts open this page: window.board says what the Boards did and drives
 // them.
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -33,6 +34,8 @@ import {
 import { Key } from "../src/controls/Key.tsx";
 import { Toasts, useToasts } from "../src/feedback/Toasts.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
+import { Plot2D } from "../src/plot/Plot2D.tsx";
+import { Scope } from "../src/plot/scope/index.ts";
 import {
   DisplayInstrument,
   GaugeInstrument,
@@ -458,6 +461,52 @@ function Dials() {
   );
 }
 
+// ---- small cards: a figure's and a Scope's names on one line ----
+
+const NAMES = ["pendulum.theta", "arm.alpha", "motor.current", "motor.voltage", "load.torque", "ref.theta"];
+const XS = Array.from({ length: 201 }, (_, i) => i / 100);
+const TRACES = NAMES.map((label, k) => ({ label, x: XS, y: XS.map((t) => Math.sin(3 * t + k) * (1 - k * 0.1)) }));
+const CHANNELS = TRACES.map((s) => ({ id: s.label, label: s.label, unit: "V", buf: { times: s.x, values: s.y } }));
+const SMALL: BoardLayout = {
+  columns: 6,
+  instruments: [
+    { block: "Figure S", size: "compact", at: [0, 0] },
+    { block: "Scope S", size: "compact", at: [1, 0] },
+    { block: "Figure M", size: "normal", at: [2, 0] },
+    { block: "Scope M", size: "normal", at: [4, 0] },
+  ],
+};
+const SMALL_CARDS: Record<string, BoardCard> = { "Figure S": {}, "Scope S": {}, "Figure M": {}, "Scope M": {} };
+
+function Small() {
+  return (
+    <Panel name="Board">
+      <Board
+        cards={SMALL_CARDS}
+        layout={SMALL}
+        onLayout={() => undefined}
+        face={(p) =>
+          p.block.startsWith("Scope") ? (
+            <Scope name={p.block} channels={CHANNELS} version={0} live={false} settings={{}} small />
+          ) : (
+            <figure className="instrument">
+              <div className="screen" style={{ display: "flex" }}>
+                <Plot2D tile series={TRACES} axes={{ title: { text: "Step" }, ylim: [-1.2, 1.2] }} />
+              </div>
+              <figcaption>
+                <b>{p.block}</b>
+              </figcaption>
+            </figure>
+          )
+        }
+        arrange={false}
+        tab=""
+        onTab={() => undefined}
+      />
+    </Panel>
+  );
+}
+
 type Hooks = {
   instruments: { layout: BoardLayout | undefined; setArrange: (on: boolean) => void };
   figures: {
@@ -504,6 +553,10 @@ function App() {
       <section id="dials">
         <h2>Controls and dials</h2>
         <Dials />
+      </section>
+      <section id="small">
+        <h2>Small plots</h2>
+        <Small />
       </section>
     </main>
   );

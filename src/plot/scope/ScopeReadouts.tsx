@@ -1,5 +1,7 @@
 // What the Scope writes on its screen: with the cursors on, their times and each channel's change; on a small tile the
-// legend along the top (a channel's line, name, value and unit, text only: its keys are in More).
+// names along the top, one line (NamesLine.tsx): a channel's line, name, value and unit, text only, its keys in More.
+import { useRef } from "react";
+import { NamesLine } from "../NamesLine.tsx";
 import type { Shown } from "./data.ts";
 import { formatCoord as fmt, readCoord } from "../core/interact.ts";
 import { valueAt } from "../../scope/math.ts";
@@ -33,26 +35,46 @@ export type ScopeLegendProps = {
   unit: (c: ScopeChannel) => string | undefined;
 };
 
+/** The room a value has from the start, in digits' widths: "-0.250". */
+const ROOM = 6;
+
 export function ScopeLegend({ mode, channels, shown, hidden, value, unit }: ScopeLegendProps) {
+  // A value keeps the widest room it has taken, so the line stands still and is not measured again for each new one.
+  const rooms = useRef(new Map<string, number>());
+  const room = (id: string, text: string) => {
+    const most = Math.max(rooms.current.get(id) ?? ROOM, text.length);
+    rooms.current.set(id, most);
+    return most;
+  };
+  const xy = mode === "xy" ? shown[0]?.c : undefined; // x–y's x: first, and without a line
+  const entries = [
+    ...(xy
+      ? [{ id: `x-${xy.id}`, k: undefined, name: `x ${xy.label}`, value: fmt(lastOf(xy.buf)), unit: xy.unit }]
+      : []),
+    ...channels.flatMap((c, k) =>
+      c === xy ? [] : [{ id: c.id, k, name: `${mode === "xy" ? "y " : ""}${c.label}`, value: value(c), unit: unit(c) }],
+    ),
+  ].map((e) => ({ ...e, room: room(e.id, e.value) }));
   return (
-    <div className="scope-legend" role="list">
-      {(mode === "xy" ? shown.slice(0, 1) : []).map(({ c }) => (
-        <span key={`x-${c.id}`} className="scope-entry" role="listitem">
-          x {c.label} <b>{fmt(lastOf(c.buf))}</b>
-          {c.unit && <i>{c.unit}</i>}
+    <NamesLine
+      className="scope-legend"
+      role="list"
+      names={entries.map((e) => e.name)}
+      look={JSON.stringify(entries.map((e) => [e.unit, e.room]))}
+    >
+      {entries.map((e) => (
+        <span key={e.id} className={`scope-entry pb-name${hidden.has(e.id) ? " off" : ""}`} role="listitem">
+          {e.k !== undefined && <TraceLine k={e.k} width={12} />}
+          <span className="pb-name-text">{e.name}</span>
+          <span className="scope-value">
+            <b className="pb-name-extra" style={{ minWidth: `${e.room}ch` }}>
+              {e.value}
+            </b>
+            {e.unit && <i className="pb-name-extra">{e.unit}</i>}
+          </span>
         </span>
       ))}
-      {channels.map((c, k) =>
-        mode === "xy" && shown[0]?.c === c ? null : (
-          <span key={c.id} className={`scope-entry${hidden.has(c.id) ? " off" : ""}`} role="listitem">
-            <TraceLine k={k} width={16} />
-            {mode === "xy" && "y "}
-            {c.label} <b>{value(c)}</b>
-            {unit(c) && <i>{unit(c)}</i>}
-          </span>
-        ),
-      )}
-    </div>
+    </NamesLine>
   );
 }
 

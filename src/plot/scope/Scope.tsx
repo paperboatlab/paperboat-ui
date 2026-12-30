@@ -320,6 +320,8 @@ export function Scope({
       <div className={`screen${cursors && mode === "time" && channels.length ? " with-readout" : ""}`}>
         {short && channels.length > 0 && (
           <ScopeLegend
+            // other numbers than before (a spectrum's peaks, the values at cursor 2): their room is found anew
+            key={`${mode} ${!!cursors}`}
             mode={mode}
             channels={channels}
             shown={shown}
