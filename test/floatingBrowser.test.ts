@@ -66,6 +66,20 @@ test(
   },
 );
 
+test("what an app writes in its foot stands level with the keys and starts under the title", options, async () => {
+  await open();
+  const [words, key, title] = await page.ev<{ x: number; mid: number }[]>(
+    `[["#said", 1], [".dialog-actions .key", 0], [".pb-float-head h2", 1]].map(([at, words]) => {
+      const e = document.querySelector(at), range = document.createRange();
+      range.selectNodeContents(e);
+      const r = (words ? range : e).getBoundingClientRect();
+      return { x: r.x, mid: r.y + r.height / 2 };
+    })`,
+  );
+  assert.ok(Math.abs(words.mid - key.mid) <= 1, `the words' middle ${words.mid}, the key's ${key.mid}`);
+  assert.equal(words.x, title.x);
+});
+
 test(
   "the head moves it and the corner sizes it, by the pointer and the arrows, and it stays where it was left",
   options,
