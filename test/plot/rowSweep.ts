@@ -42,8 +42,9 @@ export function rowFault(box: HTMLElement, n: number): string {
     const r = el.getBoundingClientRect();
     // the middle of it is what a pointer finds there
     const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (r.width < 24 || r.left < room.left - 1 || r.right > room.right + 1 || !at || !el.contains(at))
-      return `${what} can't be pressed (${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(room.right)})`;
+    // a px or two of rounding may stick out into the gap: the signals' box clips 4 px past its edge
+    if (r.width < 24 || r.left < room.left - 4 || r.right > room.right + 4 || !at || !el.contains(at))
+      return `${what} can't be pressed (${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(room.left)} to ${Math.round(room.right)})`;
   }
   return "";
 }

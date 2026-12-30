@@ -43,8 +43,8 @@
 .pb-plot-signal > .split-caret.sm { gap: 3px; padding: 0 4px 0 6px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .pb-plot-signal > .split-caret.sm .pb-icon { width: 11px; height: 11px; }
 /* the row's steps as its room runs out, before any signal waits behind "N more" */
-.pb-plothead[data-fold~="add"] .pb-plot-add { padding: 0 6px; gap: 0; }
-.pb-plothead[data-fold~="add"] .pb-plot-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pb-plothead[data-fold~="add"] :is(.pb-plot-add, .pb-plot-compare) { padding: 0 6px; gap: 0; }
+.pb-plothead[data-fold~="add"] :is(.pb-plot-add, .pb-plot-compare) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* the dot alone: its word is in the tooltip, on a target wider than the dot */
 .pb-plothead[data-fold~="state"] .pb-plot-state, .pb-plot-caption[data-state="dot"] .pb-plot-state { gap: 0; font-size: 0; padding: 6px 3px; margin: 0 -3px; }
 .pb-plothead[data-fold~="values"] .pb-plot-signals .pb-plot-reading { display: none; }
