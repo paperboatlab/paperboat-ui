@@ -38,11 +38,11 @@ test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger,
       const span = async () =>
         (await ev<string>(`document.querySelector("${plot}").dataset.span`)).split(" ").map(Number);
       const status = () => ev<string>(`document.querySelector("${plot}").dataset.status`);
-      // The Scope: its screen's span, its caption's status, its keys on the figure.
+      // The Scope: its screen's span, the state in its row, its keys on the figure.
       const scope = "#live-scope";
       const scopeSpan = async () =>
         (await ev<string>(`document.querySelector("${scope} .pb-results").dataset.span`)).split(" ").map(Number);
-      const scopeStatus = () => ev<string>(`document.querySelector("${scope} .scope-status").textContent`);
+      const scopeStatus = () => ev<string>(`document.querySelector("${scope} .pb-plot-state").textContent`);
       const scopeKey = async (k: string) => {
         await ev(`document.querySelector("${scope} .scope").focus(), true`);
         await c.key(k);
@@ -90,16 +90,16 @@ test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger,
       await shot("following");
 
       // The Scope follows the same run, its last 4 s (its settings'); F holds it, F again follows.
-      assert.equal(await scopeStatus(), "live");
+      assert.equal(await scopeStatus(), "Live");
       assert.ok(await ev(`!!document.querySelector("${scope} .scope canvas")`), "the Scope's screen");
       near(await scopeSpan(), [(await t()) - 4.001, (await t()) - 0.001], 1e-6, "the Scope follows");
       await scopeKey("f");
-      assert.equal(await scopeStatus(), "frozen");
+      assert.equal(await scopeStatus(), "Frozen");
       const scopeHeld = await scopeSpan();
       await advance(0.5);
       near(await scopeSpan(), scopeHeld, 1e-9, "the Scope frozen");
       await scopeKey("f");
-      assert.equal(await scopeStatus(), "live");
+      assert.equal(await scopeStatus(), "Live");
       near(await scopeSpan(), [(await t()) - 4.001, (await t()) - 0.001], 1e-6, "the Scope follows again");
       await shot("scope");
 
@@ -155,7 +155,7 @@ test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger,
       await clickText("#live-plot ~ .live-keys button", "Stop the run");
       assert.equal(await status(), "result");
       near(await span(), [0, (await t()) - 0.001], 1e-6, "the run whole");
-      assert.equal(await scopeStatus(), "result");
+      assert.equal(await scopeStatus(), "Result");
       near(await scopeSpan(), [0, (await t()) - 0.001], 1e-6, "the Scope shows the run whole");
       await ev(`(() => {
         const input = document.querySelector('input[aria-label="Playhead"]');

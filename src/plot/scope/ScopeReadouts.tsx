@@ -1,5 +1,5 @@
-// What the Scope writes on its screen: the legend along the top (a channel's line, label, value and unit, a button
-// that hides and shows it; in xy, the x channel first), and with the cursors on, their times and each channel's change.
+// What the Scope writes on its screen: with the cursors on, their times and each channel's change; on a small tile the
+// legend along the top (a channel's line, name, value and unit, text only: its keys are in More).
 import type { Shown } from "./data.ts";
 import { formatCoord as fmt, readCoord } from "../core/interact.ts";
 import { valueAt } from "../../scope/math.ts";
@@ -31,11 +31,9 @@ export type ScopeLegendProps = {
   /** The legend's value for a channel: the newest, the value at cursor 2, or its FFT peak. */
   value: (c: ScopeChannel) => string;
   unit: (c: ScopeChannel) => string | undefined;
-  /** The hidden list with a channel hidden or shown again. */
-  onHidden: (hidden: string[]) => void;
 };
 
-export function ScopeLegend({ mode, channels, shown, hidden, value, unit, onHidden }: ScopeLegendProps) {
+export function ScopeLegend({ mode, channels, shown, hidden, value, unit }: ScopeLegendProps) {
   return (
     <div className="scope-legend" role="list">
       {(mode === "xy" ? shown.slice(0, 1) : []).map(({ c }) => (
@@ -46,18 +44,12 @@ export function ScopeLegend({ mode, channels, shown, hidden, value, unit, onHidd
       ))}
       {channels.map((c, k) =>
         mode === "xy" && shown[0]?.c === c ? null : (
-          <button
-            key={c.id}
-            className={`scope-entry${hidden.has(c.id) ? " off" : ""}`}
-            role="listitem"
-            title={hidden.has(c.id) ? `Show ${c.label}` : `Hide ${c.label}`}
-            onClick={() => onHidden(hidden.has(c.id) ? [...hidden].filter((h) => h !== c.id) : [...hidden, c.id])}
-          >
+          <span key={c.id} className={`scope-entry${hidden.has(c.id) ? " off" : ""}`} role="listitem">
             <TraceLine k={k} width={16} />
             {mode === "xy" && "y "}
             {c.label} <b>{value(c)}</b>
             {unit(c) && <i>{unit(c)}</i>}
-          </button>
+          </span>
         ),
       )}
     </div>

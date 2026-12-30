@@ -42,13 +42,14 @@
 .instrument.scope { outline: none; }
 .instrument.scope:focus-visible .screen { box-shadow: 0 0 0 2px var(--line-ink); }
 .instrument.scope .screen { display: flex; flex-direction: column; padding: 6px 4px 2px; overflow: hidden; }
-.scope-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 8px 2px 44px; font: var(--size-2xs) var(--font-mono); color: var(--text-on-screen); }
-.instrument.scope.small .scope-legend { flex-wrap: nowrap; overflow: hidden; padding-left: 36px; }
-.scope-entry { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; color: var(--text-on-screen); }
+/* a small tile or a short Scope: as little round the screen's plot as it can */
+.instrument.scope:is(.small, .short) { gap: 4px; }
+.instrument.scope:is(.small, .short) .screen { padding: 4px 4px 0; }
+.scope-legend { display: flex; flex-wrap: nowrap; gap: 2px 14px; overflow: hidden; padding: 0 8px 0 36px; font: var(--size-2xs) var(--font-mono); color: var(--text-on-screen); }
+.scope-entry { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .scope-entry b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .scope-entry i { font-style: normal; color: var(--text-on-screen-muted); }
 .scope-entry.off { opacity: 0.4; text-decoration: line-through; }
-.scope-entry:focus-visible { outline: 2px solid var(--focus); }
 .scope-plot { flex: 1; min-height: 0; position: relative; touch-action: none; cursor: grab; }
 .scope-plot:active { cursor: grabbing; }
 .scope-plot.tool-zoom, .scope-plot.tool-zoom .u-over, .scope-plot.tool-zoom:active { cursor: crosshair !important; }
@@ -62,50 +63,8 @@
   display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 4px 10px; border-top: 1px solid var(--screen-line);
   font: var(--size-2xs) var(--font-mono); color: var(--text-on-screen); font-variant-numeric: tabular-nums;
 }
-.instrument.scope figcaption { position: relative; align-items: center; justify-content: flex-start; }
-.scope-status { font-family: var(--font-mono); color: var(--text-muted); }
-.scope-status.live, .scope-status.armed, .scope-status.triggered { color: var(--accent-text); }
-.scope-status.idle { color: var(--text-muted); }
-/* The caption's keys: words in mono, the chosen one in ink (never bracketed), a hairline between groups. */
-.scope-keys { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
-.scope-modes { display: inline-flex; gap: 2px; }
-.scope-keys button {
-  all: unset; cursor: pointer; padding: 0 4px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted);
-  white-space: pre; border-radius: var(--radius-sm);
-}
-.scope-keys button:hover:not(:disabled) { color: var(--text); }
-.scope-keys button.on { color: var(--text); font-weight: 600; }
-.scope-keys button:disabled { opacity: 0.45; cursor: default; }
-.scope-keys button:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
-.scope-sep { width: 1px; height: 12px; background: var(--line); margin: 0 4px; }
-/* The plot's tools (pan, zoom, A/B, grid, fit): Plot2D's keys at the caption's height, always in view; a tile too
-   narrow for them keeps them in ⋯. Chosen: raised, never a fill. */
-.scope-tools { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-.scope-keys .scope-tools button {
-  height: 18px; min-width: 18px; padding: 0 4px; display: inline-grid; place-items: center; box-sizing: border-box;
-  border-radius: 5px; font-size: var(--size-3xs);
-}
-.scope-keys .scope-tools button.on { color: var(--text); font-weight: normal; background: var(--surface-sunken); box-shadow: 0 0 0 1px var(--line); }
-@container (max-width: 240px) { .scope-tools { display: none; } }
-.scope-pop {  /* in a Popover */
-  min-width: 220px; max-width: 320px; max-height: var(--float-room, none); overflow: auto; box-sizing: border-box;
-  display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--surface-float); backdrop-filter: blur(12px);
-  border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-1); color: var(--text);
-  font: var(--size-2xs) var(--font-sans);
-}
-.scope-pop hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
-.scope-pop .opt { all: unset; cursor: pointer; padding: 3px 5px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); white-space: pre; }
-.scope-pop .opt.on { color: var(--text); font-weight: 600; }
-.scope-pop .opt:hover:not(:disabled) { color: var(--text); }
-.scope-pop .opt:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
-.scope-pop .opt:disabled { opacity: 0.4; cursor: default; }
-.scope-pop .opt i { font-style: normal; color: var(--text-muted); }
-.scope-pop .scope-group { padding: 2px 5px 0; font: var(--size-2xs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
-.scope-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.scope-row > .select-wrap { flex: 1; }
-.scope-row input.well, .scope-pop > input.well { height: 24px; padding: 0 6px; border: 0; font: var(--size-2xs) var(--font-mono); min-width: 0; flex: 1; }
-.scope-taps { display: flex; flex-direction: column; max-height: 220px; overflow: auto; }
 .scope-unit { position: absolute; font: 10px var(--font-mono); color: var(--text-on-screen-muted); pointer-events: none; }
-.scope-unit.y { left: 10px; top: 24px; }
+.scope-unit.y { left: 10px; top: 8px; }
+.scope-legend ~ .scope-unit.y { top: 20px; }
 .scope-unit.x { right: 5px; bottom: 6px; }
 .instrument.scope .with-readout .scope-unit.x { bottom: 30px; }

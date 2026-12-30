@@ -1,61 +1,56 @@
-// The Scope's caption menus: ⋯ (fit, the span, tool and draw style, window, grid, log y, what a folded caption hides,
-// and the plot's Export), the trigger (edge, source, level, position, auto or single), and + tap (an output to wire in).
-import type { ReactNode, RefObject } from "react";
-import { describe } from "../../commands/keys.ts";
+// What the Scope's bar opens: More (what the bar has no room for, the trigger, the grid, the scale, the curve and the
+// plot's Export), the time shown (its choices, and any number of seconds) and Add signal (an output to wire in).
+import { useState } from "react";
+import { Segmented, Switch } from "../../controls/controls.tsx";
+import { Key } from "../../controls/Key.tsx";
 import { Select } from "../../controls/Select.tsx";
-import { Popover } from "../../dialogs/Popover.tsx";
-import type { MenuEntry, MenuItem } from "../../menus/Menu.tsx";
-import type { Shown } from "./data.ts";
-import { DRAWS, MODES } from "./traces.ts";
-import type { ScopeChannel, ScopeMode, ScopeSettings, ScopeTool, TapPort, TimeSpanMode } from "./types.ts";
+import { Icon } from "../../icons/Icon.tsx";
+import { type MenuEntry, type MenuItem, menuArrows, MenuItems } from "../../menus/Menu.tsx";
+import type { PlotBarProps } from "../bar/PlotBar.tsx";
+import type { PlotSignal } from "../bar/PlotHead.tsx";
+import {
+  type BarPopover,
+  FoldedTools,
+  FoldedView,
+  PlotItems,
+  PlotPopover,
+  PlotRow,
+  PlotSignalKeys,
+  type TriggerChoice,
+  TriggerRows,
+} from "../bar/PlotMore.tsx";
+import type { PlotValues } from "../bar/values.ts";
+import { DRAWS } from "./traces.ts";
+import type { DrawStyle, ScopeSettings, TapPort } from "./types.ts";
 
-/** The keys a menu hangs from, whether the keyboard opened it (the focus then goes into it), and what closes it. */
-type Hangs = { keys: RefObject<HTMLElement | null>; byKey: boolean; onClose: () => void };
+const DRAW_NAMES: Record<DrawStyle, string> = {
+  line: "Line",
+  "line+points": "Line and points",
+  points: "Points",
+  smooth: "Smooth",
+};
 
-/** A menu's box, in the kit's Popover: the panel, tile or canvas the Scope is in doesn't cut it. */
-const Box = ({
-  keys,
-  byKey,
-  onClose,
-  role,
-  label,
-  children,
-}: Hangs & { role: string; label: string; children: ReactNode }) => (
-  <Popover anchor={keys} label={label} align="end" gap={8} bare autoFocus={byKey} onClose={onClose}>
-    <div className="scope-pop" role={role} aria-label={label}>
-      {children}
-    </div>
-  </Popover>
-);
-
-export type ScopeMoreMenuProps = Hangs & {
+export type ScopeMoreProps = BarPopover & {
   settings: ScopeSettings;
   set: (patch: Partial<ScopeSettings>) => void;
-  mode: ScopeMode;
-  timeSpanMode: TimeSpanMode;
-  tool: ScopeTool;
-  onTool: (tool: ScopeTool) => void;
-  /** The caption is folded: its keys are here instead. */
-  compact: boolean;
-  hasChannels: boolean;
-  live: boolean;
-  frozen: boolean;
-  cursors: boolean;
-  trigger: boolean;
-  canTap: boolean;
-  onFit: () => void;
-  /** Tracking: a window that follows the run (`window` seconds), or squishing: the whole run. */
-  onSpan: (span: "track" | "squish") => void;
-  onTap: () => void;
-  onFreeze: () => void;
-  onCursors: () => void;
-  onTrigger: () => void;
-  /** The plot's ⋯ › Export items (ResultsExport.tsx). Its Results items are left out: a live source isn't a file. */
+  /** The step the bar took (bar/fit.ts): what it no longer holds is here. */
+  level: number;
+  /** Opens the time shown's list, from its row here when the bar has no room for its key. */
+  onSpan: () => void;
+  /** A short Scope: its signals' keys are here, its screen has their names only. */
+  signals?: { list: readonly PlotSignal[]; values: PlotValues; onSignal: (id: string) => void; onAdd?: () => void };
+  bar: Pick<PlotBarProps, "freeze" | "view" | "span" | "tool" | "onTool" | "onFit" | "fitDisabled" | "measure">;
+  /** The trigger, when the run has time on its x axis. */
+  trigger?: TriggerChoice;
+  /** The scale is of use in time only. */
+  time: boolean;
+  /** The plot's Export items (ResultsExport.tsx). Its Results items are left out: a live source isn't a file. */
   exports: readonly MenuEntry[];
   /** Save results… in their place, when the app keeps the run's results whole. */
-  saveResults?: { shortcut?: string; disabled?: boolean; why?: string };
-  onSaveResults: () => void;
-  onCopyCursors: () => void;
+  saveResults?: { shortcut?: string; disabled?: boolean; why?: string; run: () => void };
+  hasChannels: boolean;
+  /** Copy cursor values: none with no cursors. */
+  onCopyCursors?: () => void;
 };
 
 const isItem = (e: MenuEntry): e is MenuItem => typeof e === "object" && "id" in e;
@@ -66,268 +61,164 @@ const exportItems = (entries: readonly MenuEntry[]) =>
     .filter((e) => e.id.startsWith("export-") || e.id === "copy-picture")
     .filter((e) => !e.id.startsWith("export-results"));
 
-export function ScopeMoreMenu(p: ScopeMoreMenuProps) {
-  const { settings, set, mode, tool, compact } = p;
-  const draw = settings.draw ?? "line";
+export function ScopeMore(p: ScopeMoreProps) {
+  const { settings, set, level, bar, trigger } = p;
+  const items: MenuEntry[] = [
+    ...(p.saveResults
+      ? [
+          {
+            id: "save-results",
+            label: "Save results…",
+            shortcut: p.saveResults.shortcut,
+            disabled: !p.hasChannels || p.saveResults.disabled,
+            why: p.saveResults.disabled ? p.saveResults.why : undefined,
+            hint: "The run's results, every sample, as a .pbr",
+            run: p.saveResults.run,
+          },
+        ]
+      : []),
+    ...exportItems(p.exports).map((e) => ({ ...e, disabled: !p.hasChannels || e.disabled })),
+    {
+      id: "copy-cursors",
+      label: "Copy cursor values",
+      disabled: !p.onCopyCursors,
+      run: () => p.onCopyCursors?.(),
+    },
+  ];
   return (
-    <Box keys={p.keys} byKey={p.byKey} onClose={p.onClose} role="menu" label="More">
-      <button className="opt" disabled={!p.hasChannels} onClick={p.onFit}>
-        Fit graph <i>A, double-click</i>
-      </button>
-      {compact && (
-        <div className="scope-row">
-          {MODES.map((m) => (
-            <button
-              key={m}
-              className={`opt${mode === m ? " on" : ""}`}
-              onClick={() => set({ mode: m === "time" ? undefined : m })}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-      )}
-      {mode === "time" && (
-        <div className="scope-row" role="radiogroup" aria-label="Span">
-          {(["track", "squish"] as const).map((m) => {
-            const active = (m === "track") === (p.timeSpanMode === "tracking");
-            return (
-              <button
-                key={m}
-                role="radio"
-                aria-checked={active}
-                className={`opt${active ? " on" : ""}`}
-                title={
-                  m === "track"
-                    ? "Tracking: a window of constant length follows the run"
-                    : "Squishing: the whole run, so far"
-                }
-                onClick={() => p.onSpan(m)}
-              >
-                {m}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <div className="scope-row" role="radiogroup" aria-label="Tool">
-        {(["pan", "zoom"] as const).map((t) => (
-          <button
-            key={t}
-            role="radio"
-            aria-checked={tool === t}
-            className={`opt${tool === t ? " on" : ""}`}
-            title={t === "pan" ? "Pan: drag to move along time and value" : "Zoom: drag a rectangle to zoom in (Z)"}
-            onClick={() => p.onTool(t)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className="scope-row" aria-label="Draw">
-        {DRAWS.map((d) => (
-          <button
-            key={d}
-            className={`opt${draw === d ? " on" : ""}`}
-            onClick={() => set({ draw: d === "line" ? undefined : d })}
-          >
-            {d}
-          </button>
-        ))}
-      </div>
-      <label className="scope-row">
-        window
-        <input
-          className="well"
-          type="number"
-          min={0}
-          step="any"
-          placeholder="whole run"
-          defaultValue={settings.window ?? ""}
-          onBlur={(e) => set({ window: Number(e.target.value) > 0 ? Number(e.target.value) : undefined })}
+    <PlotPopover label="More" anchor={p.anchor} byKey={p.byKey} onClose={p.onClose}>
+      {p.signals && (
+        <PlotSignalKeys
+          signals={p.signals.list}
+          values={p.signals.values}
+          onSignal={p.signals.onSignal}
+          onAdd={p.signals.onAdd}
         />
-        s
-      </label>
-      <label className="scope-row">
-        <input type="checkbox" checked={settings.grid !== false} onChange={(e) => set({ grid: e.target.checked })} />{" "}
-        grid
-      </label>
-      <label className="scope-row">
-        <input
-          type="checkbox"
-          checked={!!settings.ylog}
-          disabled={mode !== "time"}
-          onChange={(e) => set({ ylog: e.target.checked || undefined })}
-        />{" "}
-        log y
-      </label>
-      {compact && (
-        <>
-          {p.canTap && (
-            <button className="opt" onClick={p.onTap}>
-              + tap
-            </button>
-          )}
-          <button className={`opt${p.frozen && p.live ? " on" : ""}`} disabled={!p.live} onClick={p.onFreeze}>
-            freeze
-          </button>
-          <button className={`opt${p.cursors ? " on" : ""}`} disabled={mode !== "time"} onClick={p.onCursors}>
-            cursors
-          </button>
-          <button className={`opt${p.trigger ? " on" : ""}`} disabled={mode !== "time"} onClick={p.onTrigger}>
-            trigger
-          </button>
-        </>
       )}
-      <hr />
-      <div className="scope-group" aria-hidden>
-        Export
-      </div>
-      {p.saveResults && (
-        <button
-          className="opt"
-          onClick={p.onSaveResults}
-          disabled={!p.hasChannels || p.saveResults.disabled}
-          title={p.saveResults.disabled ? p.saveResults.why : "The run's results, every sample, as a .pbr"}
-        >
-          Save results…{p.saveResults.shortcut && <i> {describe(p.saveResults.shortcut)}</i>}
-        </button>
+      <FoldedView level={level} view={bar.view} />
+      {level >= 3 && bar.span && (
+        <PlotRow label="Time shown">
+          <Key size="sm" aria-haspopup="dialog" onClick={p.onSpan}>
+            {bar.span.label}
+            <Icon name="chevron-down" className="pb-plot-caret" />
+          </Key>
+        </PlotRow>
       )}
-      {exportItems(p.exports).map((e) => (
-        <button
-          key={e.id}
-          className="opt"
-          disabled={!p.hasChannels || e.disabled}
-          title={e.disabled ? e.why : undefined}
-          onClick={() => {
-            p.onClose();
-            e.run();
-          }}
-        >
-          {e.label}
-          {e.shortcut && <i> {describe(e.shortcut)}</i>}
-        </button>
-      ))}
-      <button className="opt" onClick={p.onCopyCursors} disabled={!p.cursors}>
-        Copy cursor values
-      </button>
-    </Box>
-  );
-}
-
-export type ScopeTriggerMenuProps = Hangs & {
-  settings: ScopeSettings;
-  set: (patch: Partial<ScopeSettings>) => void;
-  channels: readonly ScopeChannel[];
-  shown: readonly Shown[];
-  /** Auto or single chosen: the Scope follows again, to find the next one. */
-  onRearm: () => void;
-  /** No trigger: the menu closes and the trigger point goes. */
-  onOff: () => void;
-};
-
-export function ScopeTriggerMenu({ settings, set, channels, shown, onRearm, onOff, ...hangs }: ScopeTriggerMenuProps) {
-  const trig = settings.trigger;
-  return (
-    <Box {...hangs} role="dialog" label="Trigger">
-      <div className="scope-row">
-        {(["rising", "falling"] as const).map((edge) => (
-          <button
-            key={edge}
-            className={`opt${(trig?.edge ?? "rising") === edge ? " on" : ""}`}
-            onClick={() =>
-              set({
-                trigger: { source: trig?.source ?? shown[0]?.c.id ?? "", level: trig?.level ?? 0, ...trig, edge },
-              })
-            }
-          >
-            {edge}
-          </button>
-        ))}
-      </div>
-      <div className="scope-row">
-        source
-        <Select
-          label="Trigger source"
+      <FoldedTools level={level} bar={bar} />
+      {trigger && <TriggerRows level={level} trigger={trigger} />}
+      <PlotRow label="Grid">
+        <Switch label="Grid" checked={settings.grid !== false} onChange={(grid) => set({ grid })} />
+      </PlotRow>
+      <PlotRow label="Scale">
+        <Segmented
           size="sm"
-          value={trig?.source ?? ""}
-          onChange={(source) => set({ trigger: { level: 0, ...trig, source } })}
+          label="Scale"
+          disabled={!p.time}
+          value={settings.ylog ? "log" : "linear"}
+          onChange={(scale) => set({ ylog: scale === "log" || undefined })}
           options={[
-            ...(!trig ? [{ value: "", label: "pick a channel", disabled: true }] : []),
-            ...channels.map((c) => ({ value: c.id, label: c.label })),
+            { value: "linear", label: "Linear" },
+            { value: "log", label: "Log" },
           ]}
         />
-      </div>
-      <label className="scope-row">
-        level
-        <input
-          className="well"
-          type="number"
-          step="any"
-          defaultValue={trig?.level ?? 0}
-          key={trig?.level}
-          onBlur={(e) => trig && set({ trigger: { ...trig, level: Number(e.target.value) || 0 } })}
+      </PlotRow>
+      <PlotRow label="Curve">
+        <Select
+          label="Curve"
+          size="sm"
+          value={settings.draw ?? "line"}
+          onChange={(draw) => set({ draw: draw === "line" ? undefined : draw })}
+          options={DRAWS.map((d) => ({ value: d, label: DRAW_NAMES[d] }))}
         />
-      </label>
-      <label className="scope-row">
-        position
-        <input
-          className="well"
-          type="number"
-          min={0}
-          max={100}
-          defaultValue={trig?.position ?? 10}
-          onBlur={(e) =>
-            trig && set({ trigger: { ...trig, position: Math.min(100, Math.max(0, Number(e.target.value) || 0)) } })
-          }
-        />
-        %
-      </label>
-      <div className="scope-row">
-        {(["auto", "single"] as const).map((m) => (
-          <button
-            key={m}
-            className={`opt${(trig?.single ? "single" : "auto") === m ? " on" : ""}`}
-            disabled={!trig}
-            onClick={() => {
-              if (trig) {
-                set({ trigger: { ...trig, single: m === "single" || undefined } });
-                onRearm();
-              }
-            }}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-      <button className="opt" disabled={!trig} onClick={onOff}>
-        No trigger
-      </button>
-    </Box>
+      </PlotRow>
+      <hr />
+      <PlotItems label="Export" items={[{ group: "Export" }, ...items]} onClose={p.onClose} />
+    </PlotPopover>
   );
 }
 
-export type ScopeTapMenuProps = Hangs & {
+export type ScopeSpanProps = BarPopover & {
+  items: MenuEntry[];
+  /** The last seconds the screen shows (none: the whole run), and a number typed for them. */
+  seconds: number | undefined;
+  onSeconds: (seconds: number | undefined) => void;
+};
+
+/** The time shown: its choices, and under them any number of seconds. */
+export function ScopeSpan({ items, seconds, onSeconds, ...hangs }: ScopeSpanProps) {
+  return (
+    <PlotPopover {...hangs} label="Time shown" size="narrow">
+      <PlotItems label="Time shown" items={items} onClose={hangs.onClose} />
+      <hr />
+      <label className="pb-plot-seconds">
+        <span>Seconds</span>
+        <Seconds value={seconds} onChange={onSeconds} onDone={hangs.onClose} />
+      </label>
+    </PlotPopover>
+  );
+}
+
+/** Any number of seconds for the time shown; empty: the whole run. Set as the field is left, or at Enter. */
+function Seconds({
+  value,
+  onChange,
+  onDone,
+}: {
+  value: number | undefined;
+  onChange: (s: number | undefined) => void;
+  /** After Enter. */
+  onDone: () => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    if (text === null) return;
+    const n = Number(text);
+    onChange(text.trim() && n > 0 && Number.isFinite(n) ? n : undefined);
+    setText(null);
+  };
+  return (
+    <span className="well sm">
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label="Seconds shown"
+        placeholder="whole run"
+        value={text ?? String(value ?? "")}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault(); // else the same press goes on to the key the focus returns to, and opens the list again
+          commit();
+          onDone();
+        }}
+      />
+      <em>s</em>
+    </span>
+  );
+}
+
+export type ScopeAddProps = BarPopover & {
   taps: readonly TapPort[];
-  query: string;
-  onQuery: (q: string) => void;
   onPick: (id: string) => void;
 };
 
-export function ScopeTapMenu({ taps, query, onQuery, onPick, ...hangs }: ScopeTapMenuProps) {
+/** Add signal: an output to wire into the Scope, found by name. */
+export function ScopeAddSignal({ taps, onPick, ...hangs }: ScopeAddProps) {
+  const [query, setQuery] = useState("");
   const list = taps.filter((t) => t.label.toLowerCase().includes(query.toLowerCase()));
   return (
-    <Box {...hangs} byKey role="dialog" label="Tap an output">
-      <input className="well" placeholder="/ search outputs" value={query} onChange={(e) => onQuery(e.target.value)} />
-      <div className="scope-taps">
-        {list.length === 0 && <span className="muted">no outputs</span>}
-        {list.slice(0, 40).map((t) => (
-          <button key={t.id} className="opt" onClick={() => onPick(t.id)}>
-            {t.label}
-            {t.unit && <i> {t.unit}</i>}
-          </button>
-        ))}
+    <PlotPopover {...hangs} label="Add a signal" byKey>
+      <label className="well sm">
+        <input placeholder="/ search outputs" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      {list.length === 0 && <span className="muted">no outputs</span>}
+      <div className="pb-plot-items pb-plot-taps" role="menu" aria-label="Outputs" onKeyDown={menuArrows}>
+        <MenuItems
+          items={list.slice(0, 40).map((t) => ({ id: t.id, label: t.label, meta: t.unit, run: () => onPick(t.id) }))}
+          onPick={(run) => run()}
+        />
       </div>
-    </Box>
+    </PlotPopover>
   );
 }

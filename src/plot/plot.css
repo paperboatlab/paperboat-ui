@@ -1,3 +1,5 @@
+@import "./bar/plotBar.css";
+
 /* Plots (§14): figures on the paper (--surface-raised) in ink; series colours are --series-1…6. */
 /* Shared 2D plot primitives. */
 .pb-heatmap { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
