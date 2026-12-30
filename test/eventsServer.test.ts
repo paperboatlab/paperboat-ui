@@ -5,7 +5,7 @@ import { once } from "node:events";
 import http from "node:http";
 import net, { type AddressInfo } from "node:net";
 import { after, test } from "node:test";
-import { eventUpgrade, socketOnly } from "../src/app-server.js";
+import { closeUpgraded, eventUpgrade, socketOnly } from "../src/app-server.js";
 
 const left: string[] = [];
 function handle(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -115,4 +115,17 @@ test("a ping is answered, and a frame no page sends ends the connection", async 
   socket.resume();
   socket.write(Buffer.from([0x81, 0x02, 0x68, 0x69])); // unmasked
   await closed;
+});
+
+test("closeAllConnections() closes the sockets too, so a server with a stream open still stops", async () => {
+  const own = http.createServer(handle).on("upgrade", (req, socket, head) => eventUpgrade(req, socket, head, handle));
+  closeUpgraded(own);
+  own.listen(0, "127.0.0.1");
+  await once(own, "listening");
+  const ws = new WebSocket(`ws://127.0.0.1:${(own.address() as AddressInfo).port}/events`);
+  await new Promise((r) => (ws.onmessage = r));
+  const gone = new Promise((r) => (ws.onclose = r));
+  own.close();
+  own.closeAllConnections();
+  await Promise.all([once(own, "close"), gone]);
 });

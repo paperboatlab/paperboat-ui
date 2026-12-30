@@ -24,7 +24,7 @@ import { SHOT_MAX, SHOTS_DIR, shotKind, shotPathKind } from "./annotate/shotRule
 import { socketOnly } from "./events-server.js";
 import { checkWritable, writeWhole } from "./write-server.js";
 
-export { eventUpgrade, socketOnly } from "./events-server.js";
+export { closeUpgraded, eventUpgrade, socketOnly } from "./events-server.js";
 
 /** The hello a server sends first on each connection to its event stream, as an SSE `data:` block: make it once when
  *  the server starts (a new id each start) and write it to every connection. */

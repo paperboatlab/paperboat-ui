@@ -204,6 +204,21 @@ export function eventUpgrade(req, socket, head, handle) {
   handle(req, res);
 }
 
+/** An upgraded socket (an event stream's, or any other) is none of the connections `server.closeAllConnections()`
+ *  closes, yet `close()` waits for it: from this call on it closes them too. */
+export function closeUpgraded(server) {
+  const upgraded = new Set();
+  server.on("upgrade", (_, socket) => {
+    upgraded.add(socket);
+    socket.once("close", () => upgraded.delete(socket));
+  });
+  const closeAll = server.closeAllConnections.bind(server);
+  server.closeAllConnections = () => {
+    closeAll();
+    for (const socket of upgraded) socket.destroy();
+  };
+}
+
 /** True, having answered 426, for a plain request to an event stream: it is read over a WebSocket only. A handler calls
  *  it once it has checked the request, and before it writes the stream. */
 export function socketOnly(res) {

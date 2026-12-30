@@ -1,7 +1,7 @@
 // The types of app-server.js (`@paperboatlab/ui/app-server`): server code, Node only, in plain JavaScript.
 /// <reference types="node" />
 
-export { eventUpgrade, socketOnly } from "./events-server.js";
+export { closeUpgraded, eventUpgrade, socketOnly } from "./events-server.js";
 
 /** The hello a server sends first on each connection to its event stream (the page's ServerHello), as an SSE `data:`
  *  block: make it once when the server starts (a new id each start) and write it to every connection. */

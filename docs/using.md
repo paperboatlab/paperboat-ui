@@ -106,6 +106,8 @@ tarball without the rest of the kit copies what they import too (each with its `
   ```
 
   A status the handler refuses with is the socket's close code, 4000 plus the status, and ends the page's tries.
+  `closeUpgraded(server)`, called once, has `server.closeAllConnections()` close those sockets too: without it a server
+  that is told to stop waits for the pages that are open.
   `pbrRelay`'s `events` needs the upgrade too.
 - `@paperboatlab/ui/sign-in-server`: the self-contained Paperboat Launcher developer-code sign-in page
   (`renderSignInPage`, `sendSignInPage`), its companion status card (`renderSignInStatusPage`, `sendSignInStatusPage`),
