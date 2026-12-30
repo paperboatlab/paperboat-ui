@@ -256,7 +256,12 @@ export function ResultsPlot({
   }, [spanProp, windowProp]);
   const [trigger, setTriggerState] = useState<LiveTrigger | undefined>(triggerProp);
   const triggerKey = JSON.stringify(triggerProp ?? null);
-  useEffect(() => setTriggerState(triggerProp), [triggerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** A single trigger armed again (Freeze, after it fired): the run's time then. */
+  const armed = useRef(-Infinity);
+  useEffect(() => {
+    armed.current = -Infinity; // another trigger
+    setTriggerState(triggerProp);
+  }, [triggerKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [triggered, setTriggered] = useState<number | null>(null);
   const triggeredRef = useRef<number | null>(null);
   /** The window the live run is followed by, as last worked out; a pan or zoom holds it (zoom.x) instead. */
@@ -502,6 +507,8 @@ export function ResultsPlot({
     const run = liveRef.current;
     if (!run) return;
     spanRef.current = timeSpan(tracesRef.current);
+    // a run that started again, or a replay scrubbed back: what it was armed at is not of this run
+    if (spanRef.current && spanRef.current[1] < armed.current) armed.current = -Infinity;
     if (zoom.current.x) return;
     const tr = triggerRef.current;
     const res = liveRange({
@@ -512,6 +519,7 @@ export function ResultsPlot({
       replay: run.playhead !== null,
       fft: viewRef.current.mode === "fft",
       trigger: tr,
+      after: tr?.single ? armed.current : undefined,
       source: tr ? (triggerDrawn(tr)?.trace.minmax ?? null) : null,
       held: follow.current,
     });
@@ -584,6 +592,7 @@ export function ResultsPlot({
   }, [trigger, liveSpan, liveWindow, mode, traces]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setTrigger = (t: LiveTrigger | undefined) => {
+    armed.current = -Infinity;
     setTriggerState(t);
     onTrigger?.(t);
   };
@@ -591,7 +600,11 @@ export function ResultsPlot({
   const toggleFreeze = () => {
     const u = plot.current;
     if (!liveRun || !u || mode !== "time") return;
-    if (zoom.current.x) return home();
+    if (zoom.current.x) {
+      // a trigger set to Once that has fired: going on arms it again, for an edge from now on
+      if (trigger?.single && triggeredRef.current !== null) armed.current = spanRef.current?.[1] ?? -Infinity;
+      return home();
+    }
     zoom.current.x = [u.scales.x.min ?? 0, u.scales.x.max ?? 1];
     moved();
   };
