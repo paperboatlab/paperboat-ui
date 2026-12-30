@@ -1202,7 +1202,7 @@ export const FileTree = forwardRef<
       }}
     >
       {label}
-      {keys && <kbd>{keys}</kbd>}
+      {keys && <kbd className="menu-shortcut">{keys}</kbd>}
     </button>
   );
 

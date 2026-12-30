@@ -344,7 +344,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
   padding: 6px 8px; border-radius: var(--radius-md); border: 1px solid transparent; cursor: pointer;
 }
 .choice-list.pick .choice-row input { position: absolute; opacity: 0; pointer-events: none; }
-.choice-list.pick .choice-row:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.choice-list.pick .choice-row:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .choice-list.pick .choice-head { font-weight: 500; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .choice-list.pick small { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .choice-list.pick .choice-row .pb-icon { width: 15px; height: 15px; color: var(--text-muted); }

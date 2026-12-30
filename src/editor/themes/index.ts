@@ -145,13 +145,13 @@ function buildTheme(p: EditorPalette): Extension {
       },
       "&.cm-editor .cm-vim-panel": { display: "flex", gap: "12px", padding: "2px 10px", minHeight: "0" },
       // one row however narrow: the mode, "recording @q" and the keys typed shrink with an ellipsis, never wrap
-      "&.cm-editor .cm-vim-panel > span, &.cm-editor .cm-vim-panel > div:not(:has(input))": {
+      "&.cm-editor .cm-vim-panel > span, &.cm-editor .cm-vim-panel > div:not(:focus-within)": {
         minWidth: "0",
         overflow: "hidden",
         whiteSpace: "nowrap",
         textOverflow: "ellipsis",
       },
-      "&.cm-editor .cm-vim-panel > span:first-child + span, &.cm-editor .cm-vim-panel > div:has(input) ~ span": {
+      "&.cm-editor .cm-vim-panel > span:first-child + span, &.cm-editor .cm-vim-panel > div:focus-within ~ span": {
         display: "none",
       }, // the spacer; the keys again (`:`) behind the `:` line (not behind "recording @q")
       // Helix: a grid, so the row never wraps (a flex row would, in a pane narrower than its parts): the mode, the `:`

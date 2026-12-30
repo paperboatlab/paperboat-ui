@@ -61,6 +61,10 @@ import { paletteOf, themeExtension } from ${JSON.stringify(path.join(SRC, "edito
         `${at}.append(Object.assign(document.createElement("span"), { className: "added" }))`,
         `${at}.lastChild.textContent = "reworded"`,
         `${at}.lastChild.remove()`,
+        // one of each tag: a `:has()` that names one (`:has(> p …)`) restyles the page for every such element added
+        ...["p", "li", "a", "img", "kbd", "code", "input", "textarea", "label", "td"].map(
+          (tag) => `${at}.append(document.createElement("${tag}"))`,
+        ),
       ];
     });
     for (const change of changes) {
