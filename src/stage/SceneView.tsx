@@ -247,20 +247,26 @@ export function SceneView({
       triad?.draw(el.clientWidth, el.clientHeight);
     };
     // A canvas is empty once its size is set, a new one too: drawn at once, or the view blinks for a frame.
-    const resize = new ResizeObserver(() => {
-      renderer.setPixelRatio(pixelRatio(el));
+    let sized = "";
+    const size = () => {
+      const ratio = pixelRatio(el),
+        now = `${el.clientWidth} ${el.clientHeight} ${ratio}`;
+      if (now === sized) return; // told twice of one change
+      sized = now;
+      renderer.setPixelRatio(ratio);
       renderer.setSize(el.clientWidth, el.clientHeight);
       r.fit(el.clientWidth / Math.max(el.clientHeight, 1));
       r.camera.updateProjectionMatrix();
       fitCube();
       draw();
-    });
-    // its size in the screen's pixels: a change of interface scale or of screen is told too
+    };
+    // Its size in CSS pixels, and in the screen's: a new interface scale or screen may change only one of the two.
+    const resize = new ResizeObserver(size),
+      onScreen = new ResizeObserver(size);
+    resize.observe(el);
     try {
-      resize.observe(el, { box: "device-pixel-content-box" });
-    } catch {
-      resize.observe(el); // Safari has no such box
-    }
+      onScreen.observe(el, { box: "device-pixel-content-box" });
+    } catch {} // Safari has no such box
     renderer.setAnimationLoop(draw);
 
     return () => {
@@ -273,6 +279,7 @@ export function SceneView({
       stopMenus();
       renderer.setAnimationLoop(null);
       resize.disconnect();
+      onScreen.disconnect();
       cube?.dispose();
       triad?.dispose();
       controls.dispose();

@@ -39,6 +39,11 @@ test("the pointer is where it stands and the plot is sharp, at any zoom", {
       await c.navigate(url);
       assert.ok(await c.until(`document.querySelectorAll(".u-over").length === 3`), "the plots");
       await c.ev(`zoom(${scale}, ${box}), null`);
+      // the plots are drawn anew, later on a slow machine
+      await c.until(
+        `[...document.querySelectorAll(".u-wrap canvas")].every((k) => Math.abs(k.width / (k.getBoundingClientRect().width * devicePixelRatio) - 1) < 0.01)`,
+        200,
+      );
       await sleep(700);
       const answers: Record<string, number[]> = {};
       const numbers = (text: string) => (text.match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []).map(Number);
