@@ -36,6 +36,7 @@ import { applyBoxZoom, cursorBind, drawXCursors, formatCoord, readCoord } from "
 import { isCopyPicture, plotKey } from "./core/keys.ts";
 import type { PlotLink } from "./core/link.ts";
 import { usePlotPointer } from "./core/pointer.ts";
+import { scaleOf, sharpCanvas } from "./core/zoom.ts";
 import {
   axisName,
   bitIdentical,
@@ -864,6 +865,7 @@ export function ResultsPlot({
       series,
       select: { show: !small, left: 0, top: 0, width: 0, height: 0 },
       cursor: small ? { show: false } : cursorBind(() => toolRef.current === "zoom"),
+      plugins: [sharpCanvas()],
       hooks: {
         drawClear: [
           () => {
@@ -1031,7 +1033,8 @@ export function ResultsPlot({
     const src = trigger && mode === "time" && triggerDrawn(trigger);
     if (!u || !src) return null;
     const r = u.over.getBoundingClientRect();
-    return { u, src, x: e.clientX - r.left, y: e.clientY - r.top, w: r.width };
+    const k = scaleOf(u.over);
+    return { u, src, x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, w: r.width / k };
   };
   const onPointerDown = (e: ReactPointerEvent) => {
     if (screen && mode !== "time") return; // a screen's x–y and fft hold still
