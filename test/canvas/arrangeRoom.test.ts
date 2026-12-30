@@ -154,6 +154,41 @@ test("what else is drawn goes with the parts it is drawn around", () => {
   }
 });
 
+test("what is small in a drawing keeps its form: a label's box its size, an arrow's head its shape", () => {
+  const drawing = crowded();
+  // both lie over a line between two columns, where the stretching jumps
+  const label: Point[] = [
+    [66, 90],
+    [98, 106],
+  ];
+  // a shaft across the columns, then its head and back to the tip
+  const arrow: Point[] = [
+    [20, 130],
+    [186, 130],
+    [178, 126],
+    [178, 134],
+    [186, 130],
+  ];
+  const marks = [
+    { id: "label", points: label },
+    { id: "arrow", points: arrow },
+  ];
+  const { room } = arranged({ ...drawing, marks });
+  const [from, to] = room.marks.get("label")!;
+  assert.deepEqual([to[0] - from[0], to[1] - from[1]], [32, 16]);
+  const drawn = room.marks.get("arrow")!;
+  assert.deepEqual(
+    drawn.slice(1).map(([x, y]) => [x - drawn[1][0], y - drawn[1][1]]),
+    [
+      [0, 0],
+      [-8, -4],
+      [-8, 4],
+      [0, 0],
+    ],
+  );
+  assert.ok(drawn[1][0] - drawn[0][0] > 166, "the shaft reaches as far as what it runs across");
+});
+
 test("parts all on one point are spread out", () => {
   const blocks = ["a", "b", "c", "d", "e"].map((id) => part(id, [200, 120], 20));
   const { after } = arranged({ blocks, wires: [] });

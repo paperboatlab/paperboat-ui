@@ -13,6 +13,10 @@ declare global {
     ready: () => Promise<number>;
     sweep: (counts: number[], from: number, to: number, step: number) => string[];
     grow: (counts: number[], from: number, to: number, step: number) => string[];
+    /** A Scope of `n` signals, `width` wide, each last at 1.5 V; `live` false: a result; `small`: a small tile's. */
+    scope: (n: number, width: number, live: boolean, small: boolean) => void;
+    /** One sample more, `value` in every signal of the Scope `scope` drew. */
+    next: (value: number) => void;
   }
 }
 
@@ -28,7 +32,7 @@ const root = createRoot(box, { onUncaughtError: (e) => errors.push(String(e).sli
 let mounts = 0;
 
 /** A Scope of `n` signals; `value` is what each has last. */
-function run(n: number, value: number) {
+function run(n: number, value: number, live = true, name = n % 2 ? LONG : "Scope", small = false) {
   const bufs = Array.from({ length: n }, () => ({ times: [0, 1], values: [0, value] }));
   const key = ++mounts;
   let version = 1;
@@ -38,10 +42,11 @@ function run(n: number, value: number) {
         <Scope
           key={key}
           // a long name on every other count: it must not take the keys' room
-          name={n % 2 ? LONG : "Scope"}
+          name={name}
           channels={channelsOf(n, bufs)}
           version={version}
-          live
+          live={live}
+          small={small}
           settings={{}}
           onSettings={() => {}}
           taps={[{ id: "gain.y", label: "gain.y" }]}
@@ -81,6 +86,11 @@ window.ready = async () => {
   run(2, 1);
   await document.fonts.ready;
   return document.fonts.size;
+};
+
+window.scope = (n, width, live, small) => {
+  box.style.width = `${width}px`;
+  window.next = run(n, 1.5, live, "Scope", small);
 };
 
 window.sweep = (counts, from, to, step) =>
