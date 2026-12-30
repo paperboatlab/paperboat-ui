@@ -1,14 +1,17 @@
 // What a plot's More holds: what the bar folded away, rows with a name in front of each control, then groups of items
 // (its Export); and the trigger's settings, from the bar's chip or the T key.
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { Segmented, Switch } from "../../controls/controls.tsx";
 import { Key } from "../../controls/Key.tsx";
 import { NumberField } from "../../controls/NumberField.tsx";
 import { Select } from "../../controls/Select.tsx";
 import { Popover } from "../../dialogs/Popover.tsx";
-import { type MenuEntry, menuArrows, MenuItems } from "../../menus/Menu.tsx";
+import { type MenuEntry, MenuItems } from "../../menus/Menu.tsx";
+import { tipsRef } from "../../menus/tips.ts";
 import { LEVELS } from "./fit.ts";
 import { FitKey, FreezeKey, MeasureKey, type PlotBarProps, ToolChoice } from "./PlotBar.tsx";
+import { listKeys } from "./listKeys.ts";
+import { onlyOne } from "./onlyOne.ts";
 import { type PlotHeadProps, type PlotSignal, SignalKey } from "./PlotHead.tsx";
 
 /** A popover over the bar, from the key `anchor` holds. */
@@ -18,12 +21,15 @@ export type BarPopover = { anchor: RefObject<HTMLElement | null>; byKey: boolean
 export type PlotMenu = "more" | "trigger" | "add" | "span";
 
 /** Which popover is open, one at a time, and the key it hangs from. Closing gives the focus back when it was inside
- *  the popover: to that key, or to what `open` was told (the plot, for a popover a letter opened). */
+ *  the popover: to that key, or to what `open` was told (the plot, for a popover a letter opened). One whose key goes
+ *  away or folds (the plot gets low, a trigger is turned off from elsewhere) closes, the focus to the plot. */
 export function usePlotMenu() {
   const [menu, setMenu] = useState<PlotMenu | "">("");
   const byKey = useRef(false); // the keyboard opened it
   const opener = useRef<HTMLElement | null>(null);
   const back = useRef<HTMLElement | null>(null);
+  const plot = useRef<HTMLElement | null>(null); // the plot round the key, which takes the keys F, T and the others
+  const me = useRef({});
   const close = () => {
     const inside = document.activeElement?.closest(".pop-float");
     setMenu("");
@@ -39,9 +45,21 @@ export function usePlotMenu() {
     if (menu === name) return close();
     if (from) opener.current = from;
     if (to) back.current = to;
+    plot.current = (to ?? from)?.closest<HTMLElement>("[tabindex]:not(button, input)") ?? plot.current;
     byKey.current = keyboard;
+    onlyOne(me.current, () => setMenu(""));
     setMenu(name);
   };
+  // folding is a change of the plot's own state, so each render is where a key can have gone
+  useLayoutEffect(() => {
+    const key = opener.current;
+    if (!menu || !key || key.getClientRects().length) return;
+    // a key hidden this moment may still hold the focus: the browser takes it off at its next frame
+    const at = document.activeElement;
+    const held = at === document.body || key.contains(at) || !!at?.closest(".pop-float");
+    setMenu("");
+    if (held) plot.current?.focus({ preventScroll: true });
+  });
   const hangs: BarPopover = { anchor: opener, byKey: byKey.current, onClose: close };
   return { menu, open, close, hangs };
 }
@@ -64,7 +82,9 @@ export function PlotPopover({
       className={size ? `pb-plot-pop pb-plot-${size}` : "pb-plot-pop"}
       onClose={onClose}
     >
-      {children}
+      <div className="pb-plot-tips" ref={tipsRef}>
+        {children}
+      </div>
     </Popover>
   );
 }
@@ -82,7 +102,7 @@ export function PlotRow({ label, children }: { label?: string; children: ReactNo
 /** Items as a menu has them, a group's name (Export) among them. An item runs once the popover has closed. */
 export function PlotItems({ label, items, onClose }: { label: string; items: MenuEntry[]; onClose: () => void }) {
   return (
-    <div className="pb-plot-items" role="menu" aria-label={label} onKeyDown={menuArrows}>
+    <div className="pb-plot-items" role="menu" aria-label={label} onKeyDown={listKeys}>
       <MenuItems
         items={items}
         onPick={(run) => {
@@ -124,12 +144,13 @@ export function PlotSignalKeys({
   onAdd?: () => void;
 }) {
   return (
-    <div className="pb-plot-keys">
+    // biome-ignore lint/a11y/noStaticElementInteractions: ↑↓ Home End among its keys, which take the focus
+    <div className="pb-plot-keys" onKeyDown={listKeys}>
       {signals.map((s) => (
         <SignalKey key={s.id} signal={s} values={values} onPress={onSignal} />
       ))}
       {onAdd && (
-        <Key size="sm" icon="add" aria-haspopup="dialog" onClick={onAdd}>
+        <Key size="sm" icon="add" aria-haspopup="dialog" data-tip="Add a signal to this plot" onClick={onAdd}>
           Add signal
         </Key>
       )}
@@ -174,17 +195,19 @@ export function TriggerRows({ level, trigger }: { level: number; trigger: Trigge
   if (level >= 5) return <TriggerForm {...trigger} />;
   return (
     <PlotRow label="Trigger">
-      <Select
-        label="Trigger"
-        size="sm"
-        value={trigger.value?.edge ?? "off"}
-        onChange={(edge) => trigger.onChange(edge === "off" ? undefined : { edge })}
-        options={[
-          { value: "off", label: "Off" },
-          { value: "rising", label: "Rising edge" },
-          { value: "falling", label: "Falling edge" },
-        ]}
-      />
+      <span data-tip="Trigger" data-tip-keys="T">
+        <Select
+          label="Trigger"
+          size="sm"
+          value={trigger.value?.edge ?? "off"}
+          onChange={(edge) => trigger.onChange(edge === "off" ? undefined : { edge })}
+          options={[
+            { value: "off", label: "Off" },
+            { value: "rising", label: "Rising edge" },
+            { value: "falling", label: "Falling edge" },
+          ]}
+        />
+      </span>
     </PlotRow>
   );
 }
@@ -205,17 +228,19 @@ export function TriggerForm({ value, sources, onChange }: TriggerChoice) {
   return (
     <>
       <PlotRow label="Trigger">
-        <Segmented
-          size="sm"
-          label="Trigger edge"
-          value={value?.edge ?? "off"}
-          onChange={(edge) => onChange(edge === "off" ? undefined : { edge })}
-          options={[
-            { value: "off", label: "Off" },
-            { value: "rising", label: "Rising" },
-            { value: "falling", label: "Falling" },
-          ]}
-        />
+        <span data-tip="Trigger" data-tip-keys="T">
+          <Segmented
+            size="sm"
+            label="Trigger edge"
+            value={value?.edge ?? "off"}
+            onChange={(edge) => onChange(edge === "off" ? undefined : { edge })}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "rising", label: "Rising" },
+              { value: "falling", label: "Falling" },
+            ]}
+          />
+        </span>
       </PlotRow>
       {value && (
         <>
@@ -230,7 +255,7 @@ export function TriggerForm({ value, sources, onChange }: TriggerChoice) {
           </PlotRow>
           {value.level !== undefined && (
             <PlotRow label="Level">
-              <label className="well sm">
+              <label className="well sm" data-tip="Trigger level. Drag it at the plot's right edge">
                 <NumberField value={value.level} aria-label="Trigger level" onChange={(level) => onChange({ level })} />
               </label>
             </PlotRow>

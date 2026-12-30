@@ -5,7 +5,8 @@ import { Segmented, Switch } from "../../controls/controls.tsx";
 import { Key } from "../../controls/Key.tsx";
 import { Select } from "../../controls/Select.tsx";
 import { Icon } from "../../icons/Icon.tsx";
-import { type MenuEntry, type MenuItem, menuArrows, MenuItems } from "../../menus/Menu.tsx";
+import { type MenuEntry, type MenuItem, MenuItems } from "../../menus/Menu.tsx";
+import { listKeys } from "../bar/listKeys.ts";
 import type { PlotBarProps } from "../bar/PlotBar.tsx";
 import type { PlotSignal } from "../bar/PlotHead.tsx";
 import {
@@ -98,7 +99,7 @@ export function ScopeMore(p: ScopeMoreProps) {
       <FoldedView level={level} view={bar.view} />
       {level >= 3 && bar.span && (
         <PlotRow label="Time shown">
-          <Key size="sm" aria-haspopup="dialog" onClick={p.onSpan}>
+          <Key size="sm" aria-haspopup="dialog" data-tip="Time shown" onClick={p.onSpan}>
             {bar.span.label}
             <Icon name="chevron-down" className="pb-plot-caret" />
           </Key>
@@ -107,7 +108,9 @@ export function ScopeMore(p: ScopeMoreProps) {
       <FoldedTools level={level} bar={bar} />
       {trigger && <TriggerRows level={level} trigger={trigger} />}
       <PlotRow label="Grid">
-        <Switch label="Grid" checked={settings.grid !== false} onChange={(grid) => set({ grid })} />
+        <span data-tip="Grid" data-tip-keys="G">
+          <Switch label="Grid" checked={settings.grid !== false} onChange={(grid) => set({ grid })} />
+        </span>
       </PlotRow>
       <PlotRow label="Scale">
         <Segmented
@@ -209,15 +212,18 @@ export function ScopeAddSignal({ taps, onPick, ...hangs }: ScopeAddProps) {
   const list = taps.filter((t) => t.label.toLowerCase().includes(query.toLowerCase()));
   return (
     <PlotPopover {...hangs} label="Add a signal" byKey>
-      <label className="well sm">
-        <input placeholder="/ search outputs" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      {list.length === 0 && <span className="muted">no outputs</span>}
-      <div className="pb-plot-items pb-plot-taps" role="menu" aria-label="Outputs" onKeyDown={menuArrows}>
-        <MenuItems
-          items={list.slice(0, 40).map((t) => ({ id: t.id, label: t.label, meta: t.unit, run: () => onPick(t.id) }))}
-          onPick={(run) => run()}
-        />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: ↓ ↑ from the search go into the list */}
+      <div className="pb-plot-list" onKeyDown={listKeys}>
+        <label className="well sm">
+          <input placeholder="/ search outputs" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        {list.length === 0 && <span className="muted">no outputs</span>}
+        <div className="pb-plot-items pb-plot-taps" role="menu" aria-label="Outputs">
+          <MenuItems
+            items={list.slice(0, 40).map((t) => ({ id: t.id, label: t.label, meta: t.unit, run: () => onPick(t.id) }))}
+            onPick={(run) => run()}
+          />
+        </div>
       </div>
     </PlotPopover>
   );

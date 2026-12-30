@@ -23,6 +23,8 @@ import { SplitKey } from "../../menus/SplitKey.tsx";
 import { tipsRef } from "../../menus/tips.ts";
 import { type Interpreter, TexText } from "../TexText.tsx";
 import { fitCount, HEAD_STEPS } from "./fit.ts";
+import { listKeys } from "./listKeys.ts";
+import { onlyOne } from "./onlyOne.ts";
 import { runNow } from "./runNow.ts";
 import type { PlotValues } from "./values.ts";
 
@@ -250,6 +252,9 @@ const Row = memo(
     const [shown, setShown] = useState(signals.length);
     const [open, setOpen] = useState<false | "pointer" | "keys">(false);
     const rest = useRef<HTMLElement | null>(null); // the "N more" key, which its list hangs from
+    const me = useRef({});
+    /** The plot round the row: where the focus goes when the list's key goes away. */
+    const plot = () => box.current?.closest<HTMLElement>("[tabindex]");
     const press = (id: string) => latest.current.onSignal?.(id);
     const hidden = Math.max(0, signals.length - shown);
     // How many show is worked out from the widths the row has, once for each change of what it holds, of its room or
@@ -317,8 +322,21 @@ const Row = memo(
       };
     }, [look]);
     useLayoutEffect(() => {
-      if (!hidden) setOpen(false);
-    }, [hidden]);
+      if (hidden || !open) return;
+      // the key is gone, every signal in the row
+      const held = !!document.activeElement?.closest(".pb-plot-others");
+      setOpen(false);
+      if (held) plot()?.focus({ preventScroll: true });
+    }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps -- as the count changes
+    // the row goes with the list open (a plot that got low): the focus to the plot, not lost with its key
+    const listed = useLatest(open);
+    useLayoutEffect(
+      () => () => {
+        if (listed.current && document.activeElement?.closest(".pb-plot-others"))
+          plot()?.focus({ preventScroll: true });
+      },
+      [], // eslint-disable-line react-hooks/exhaustive-deps -- as the row goes
+    );
     return (
       <>
         {name !== undefined && (
@@ -339,6 +357,7 @@ const Row = memo(
             data-tip="The other signals"
             onClick={(e) => {
               rest.current = e.currentTarget;
+              if (!open) onlyOne(me.current, () => setOpen(false));
               setOpen(open ? false : e.detail === 0 ? "keys" : "pointer");
             }}
           >
@@ -361,9 +380,12 @@ const Row = memo(
             autoFocus={open === "keys"}
             onClose={() => setOpen(false)}
           >
-            {signals.slice(shown).map((s) => (
-              <SignalKey key={s.id} signal={s} values={values} onPress={press} />
-            ))}
+            {/* biome-ignore lint/a11y/noStaticElementInteractions: ↑↓ Home End among its keys, which take the focus */}
+            <div className="pb-plot-list" ref={tipsRef} onKeyDown={listKeys}>
+              {signals.slice(shown).map((s) => (
+                <SignalKey key={s.id} signal={s} values={values} onPress={press} />
+              ))}
+            </div>
           </Popover>
         )}
         {onAdd && (
