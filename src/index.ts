@@ -12,7 +12,6 @@ export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from
 export { Dialog, type DialogType } from "./dialogs/Dialog.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
 export { FloatingWindow } from "./dialogs/floating.tsx";
-export type { FloatSizes } from "./dialogs/floatingModel.ts";
 export { ChoiceList, type Choice, type ChoiceFind } from "./controls/ChoiceList.tsx";
 export { type DropPlace, type GripPressed, placeAt, pressGrip } from "./controls/gripDrag.ts";
 export { ItemList, type ItemListProps, type ListItem } from "./controls/ItemList.tsx";

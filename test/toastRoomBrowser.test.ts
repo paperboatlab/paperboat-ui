@@ -4,7 +4,8 @@ import { toastHeight } from "../src/dialogs/giveWay.ts";
 import { type Chromium, NO_CHROMIUM, openChromium, SHIFT } from "./browser.ts";
 
 // No toast lies over a key of what floats over the page (toastRoom.page.tsx; simplicial#574, malachite#541): a question,
-// a dialog with rows, the picture editor, the "stopped" card, the file preview, the hub's files, the Console, in windows
+// a dialog with rows, the picture editor, the "stopped" card, the file preview, the hub's files, the Console, a floating
+// window, in windows
 // down to 480 × 400. Every toast is whole in the window and its × can be pressed, with the mouse and with Tab, and it is
 // part of the dialog for a screen reader. TOAST_ROOM_SHOTS=<dir> saves the pictures.
 
@@ -34,7 +35,7 @@ async function open(what: string, width: number, height: number, more = "") {
 const show = (id: number, state = "done", detail = "ghcr.io/paperboatlab/julia · 412 MB", keys = "") =>
   ev(`window.show({ id: ${id}, title: "News ${id}", detail: ${JSON.stringify(detail)}, state: "${state}",
     actions: ${keys ? `[{ label: "${keys}", run: () => window.ran.push("${keys}") }]` : "undefined"} })`);
-const FLOATS = ".dialog, .pb-preview, .hub-fly, .console-window";
+const FLOATS = ".dialog, .pb-preview, .hub-fly, .console-window, .pb-float";
 /** Every fault of what is on screen: a toast over what floats, past the window's edge, or whose × something covers. */
 const faults = () =>
   ev<string[]>(`(() => {
@@ -63,7 +64,7 @@ const SIZES = [
   [640, 480],
   [480, 400],
 ] as const;
-for (const what of ["question", "rows", "picture", "stopped", "preview", "files", "console"])
+for (const what of ["question", "rows", "picture", "stopped", "preview", "files", "console", "float"])
   test(`no toast over a key, in any window: ${what}`, options, async () => {
     await open(what, 1280, 800);
     await show(1, "failed", "no network");
@@ -114,6 +115,39 @@ test("a dialog's rows stay where they are as a toast comes, and it has its heigh
   await close();
   assert.ok(await page.until('!document.querySelector(".toast")'));
   assert.deepEqual(await box(".dialog"), was);
+});
+
+test("a floating window held by its foot comes up as a toast comes, and stands as before after", options, async () => {
+  await open("float", 800, 600);
+  await ev("localStorage.clear()");
+  const was = await box(".pb-float");
+  await show(1);
+  await page.settle();
+  const now = await box(".pb-float");
+  assert.equal(now.top, was.top, "its head stays");
+  assert.ok(now.bottom < was.bottom, "its foot came up");
+  await close();
+  assert.ok(await page.until('!document.querySelector(".toast")'));
+  assert.deepEqual(await box(".pb-float"), was);
+  // moved while a toast is up, it stays where the person left it
+  await show(2);
+  await page.settle();
+  await ev(`document.querySelector(".pb-float-head").focus()`);
+  await page.key("ArrowLeft");
+  await page.settle();
+  const moved = await box(".pb-float");
+  await close();
+  assert.ok(await page.until('!document.querySelector(".toast")'));
+  await page.settle();
+  assert.deepEqual(await box(".pb-float"), moved, "nothing the toasts' way had set comes back over where it was put");
+  // and it can be sized to all of a larger window
+  await page.resize(800, 900);
+  await page.settle();
+  await ev(`document.querySelector(".pb-float-edge.se").focus()`);
+  for (let i = 0; i < 20; i++) await page.key("ArrowDown");
+  await page.settle();
+  assert.equal((await box(".pb-float")).bottom, 886);
+  await ev("localStorage.clear()");
 });
 
 test("as a dialog opens, the toasts with no room beside it wait, and come back after it", options, async () => {
