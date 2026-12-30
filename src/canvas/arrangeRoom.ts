@@ -1,6 +1,7 @@
 // Arrange for a network without a direction, a physical model say: make room and keep the drawing. Only where parts
 // stand on one another are columns and rows pushed apart; the wires' corners and whatever else is drawn go through the
-// same mapping, so straight stays straight and nothing changes sides. What is drawn small moves as it is. No part is turned and none is laid out anew. A
+// same mapping, so straight stays straight and nothing changes sides. What is drawn small moves as it is, and what stands
+// together moves together. No part is turned and none is laid out anew. A
 // drawing with no part on another is left as it is, and so is what comes out: a second Arrange does nothing. No DOM, no
 // React, and quick enough for the page's own thread.
 import type { Point, Side } from "./wireRouting.ts";
@@ -57,6 +58,8 @@ const NEAR = 30;
 const PAST = 40;
 /** What the diagram draws this near along an axis keeps its form: a label's box, an arrow's head. */
 const SMALL = 60;
+/** How near two drawn things stand to move as one: a label and its arrow. */
+const BESIDE = 40;
 
 /** A part by the middle of its card, and how far its box reaches from there. */
 type Part = { block: RoomBlock; x: number; y: number; left: number; right: number; top: number; bottom: number };
@@ -260,18 +263,83 @@ function push(blocks: readonly RoomBlock[], straight: Straight, metrics: Require
   };
 }
 
+/** The marks that stand near each other, each group by their indexes. A frame, wide and tall, is by itself. */
+function beside(marks: readonly (readonly Point[])[]): number[][] {
+  const boxes = marks.map((points) => {
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return { left, right, top, bottom, frame: right - left > SMALL && bottom - top > SMALL };
+  });
+  const near = (i: number, k: number) => {
+    const [a, b] = [boxes[i], boxes[k]];
+    if (a.frame || b.frame) return false;
+    const across = a.left <= b.right + BESIDE && b.left <= a.right + BESIDE;
+    return across && a.top <= b.bottom + BESIDE && b.top <= a.bottom + BESIDE;
+  };
+  const left = new Set(marks.keys());
+  const groups: number[][] = [];
+  for (const first of left) {
+    left.delete(first);
+    const group = [first];
+    for (const i of group)
+      for (const k of left)
+        if (near(i, k)) {
+          left.delete(k);
+          group.push(k);
+        }
+    groups.push(group);
+  }
+  return groups;
+}
+
 /**
- * One axis of what a mark draws after the mapping. Points near each other move as one, by what their middle moves, so
- * that a small shape keeps its size and form; what reaches further stretches with the drawing.
+ * One axis of what a group of marks draws after the mapping. The points of a mark near each other are one piece, and
+ * pieces of the group near each other move as one, by what their middle moves: a small shape keeps its size and form
+ * and stays beside its label. What reaches further stretches with the drawing.
  */
-function together(values: readonly number[], to: (v: number) => number): number[] {
-  const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
-  const out = new Array<number>(values.length);
-  for (let i = 0, end = 0; i < order.length; i = end) {
-    while (end < order.length && values[order[end]] - values[order[i]] <= SMALL) end++;
-    const middle = (values[order[i]] + values[order[end - 1]]) / 2;
+function together(marks: readonly (readonly number[])[], to: (v: number) => number): number[][] {
+  const pieces = marks.flatMap((values, mark) => {
+    const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
+    const own: { mark: number; low: number; high: number; at: number[] }[] = [];
+    for (let i = 0, end = 0; i < order.length; i = end) {
+      while (end < order.length && values[order[end]] - values[order[i]] <= SMALL) end++;
+      own.push({ mark, low: values[order[i]], high: values[order[end - 1]], at: order.slice(i, end) });
+    }
+    return own;
+  });
+  pieces.sort((a, b) => a.low - b.low);
+  const out = marks.map((values) => new Array<number>(values.length));
+  for (let i = 0, end = 0; i < pieces.length; i = end) {
+    let high = pieces[i].high;
+    for (end = i + 1; end < pieces.length && pieces[end].low - high <= BESIDE; end++)
+      high = Math.max(high, pieces[end].high);
+    const middle = (pieces[i].low + high) / 2;
     const by = to(middle) - middle;
-    for (const k of order.slice(i, end)) out[k] = Math.round(values[k] + by);
+    for (const piece of pieces.slice(i, end))
+      for (const k of piece.at) out[piece.mark][k] = Math.round(marks[piece.mark][k] + by);
+  }
+  return out;
+}
+
+/** Every mark's points after the mapping. */
+function redrawn(
+  marks: NonNullable<RoomDrawing["marks"]>,
+  to: { fx: (v: number) => number; fy: (v: number) => number },
+): Map<string, Point[]> {
+  const out = new Map<string, Point[]>();
+  for (const group of beside(marks.map((m) => m.points))) {
+    const axis = (a: 0 | 1, f: (v: number) => number) =>
+      together(
+        group.map((i) => marks[i].points.map((p) => p[a])),
+        f,
+      );
+    const [xs, ys] = [axis(0, to.fx), axis(1, to.fy)];
+    group.forEach((i, n) => {
+      out.set(
+        marks[i].id,
+        xs[n].map((x, k): Point => [x, ys[n][k]]),
+      );
+    });
   }
   return out;
 }
@@ -387,18 +455,6 @@ export function arrangeRoom(drawing: RoomDrawing, metrics: RoomMetrics = {}): Ro
         w.points?.length ? [[w.id, carried({ ...w, points: w.points }, after, to, m.grid)]] : [],
       ),
     ),
-    marks: new Map(
-      (drawing.marks ?? []).map((mark) => {
-        const xs = together(
-          mark.points.map(([x]) => x),
-          to.fx,
-        );
-        const ys = together(
-          mark.points.map(([, y]) => y),
-          to.fy,
-        );
-        return [mark.id, xs.map((x, i): Point => [x, ys[i]])];
-      }),
-    ),
+    marks: redrawn(drawing.marks ?? [], to),
   };
 }

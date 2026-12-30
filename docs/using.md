@@ -57,8 +57,8 @@ one, times all blocks and wires, is at most 4,000; a larger flow keeps its ports
 
 A network without a direction, a Modelica diagram say, only gets room: `arrangeRoom(drawing)` answers every part's
 place, the line of every wire that had one and the points of what else is drawn, or `null` when no part stands on
-another. What is drawn small, a label's box or an arrow's head, moves as it is; what reaches further stretches with the
-drawing. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
+another. What is drawn small, a label's box or an arrow's head, moves as it is, and small things that stand together,
+a label and its arrow, move together; what reaches further stretches with the drawing. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
 carries is the app's to keep. It is quick enough to run in the page.
 
 ## Server code

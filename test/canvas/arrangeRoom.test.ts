@@ -189,6 +189,28 @@ test("what is small in a drawing keeps its form: a label's box its size, an arro
   assert.ok(drawn[1][0] - drawn[0][0] > 166, "the shaft reaches as far as what it runs across");
 });
 
+test("drawn things that stand near each other move as one: a label stays by its arrow", () => {
+  // an arrow left of the line between two columns, its label right of it
+  const arrow: Point[] = [
+    [76, 88],
+    [76, 106],
+    [72, 102],
+    [80, 102],
+    [76, 106],
+  ];
+  const label: Point[] = [
+    [84, 90],
+    [116, 106],
+  ];
+  const marks = [
+    { id: "arrow", points: arrow },
+    { id: "label", points: label },
+  ];
+  const { room } = arranged({ ...crowded(), marks });
+  const [a, b] = [room.marks.get("arrow")!, room.marks.get("label")!];
+  assert.deepEqual([b[0][0] - a[0][0], b[0][1] - a[0][1]], [8, 2]);
+});
+
 test("parts all on one point are spread out", () => {
   const blocks = ["a", "b", "c", "d", "e"].map((id) => part(id, [200, 120], 20));
   const { after } = arranged({ blocks, wires: [] });
