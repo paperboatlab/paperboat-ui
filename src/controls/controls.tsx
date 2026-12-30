@@ -6,7 +6,12 @@ import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode 
 
 /** A radio group's (or tab list's) arrows: an arrow key moves the choice to the next option (round at the ends), and
  *  the focus with it, since the chosen one is the only stop of the Tab order. ← → go the way the row reads. */
-export function radioKeys<T>(e: KeyboardEvent, options: readonly { value: T }[], value: T, onChange: (v: T) => void) {
+export function radioKeys<T>(
+  e: KeyboardEvent,
+  options: readonly { value: T; disabled?: boolean }[],
+  value: T,
+  onChange: (v: T) => void,
+) {
   const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
   const rtl =
     across !== 0 && e.currentTarget.ownerDocument.defaultView?.getComputedStyle(e.currentTarget).direction === "rtl";
@@ -17,7 +22,10 @@ export function radioKeys<T>(e: KeyboardEvent, options: readonly { value: T }[],
     0,
     options.findIndex((o) => o.value === value),
   );
-  const to = (i + d + options.length) % options.length;
+  let to = i;
+  do to = (to + d + options.length) % options.length;
+  while (to !== i && options[to].disabled);
+  if (to === i) return;
   onChange(options[to].value);
   e.currentTarget.querySelectorAll<HTMLElement>(':scope > [role="radio"], :scope > [role="tab"]')[to]?.focus();
 }
@@ -69,7 +77,8 @@ export function Segmented<T extends string>({
   disabled?: boolean;
   /** "sm": in a panel head or a tool strip. */
   size?: "sm";
-  options: { value: T; label: ReactNode; hint?: string }[];
+  /** `disabled`: that choice alone can't be had now (greyed, passed over by the arrows); `hint` says why. */
+  options: { value: T; label: ReactNode; hint?: string; disabled?: boolean }[];
   value: T;
   onChange: (v: T) => void;
 }) {
@@ -97,7 +106,7 @@ export function Segmented<T extends string>({
           aria-checked={o.value === value}
           tabIndex={o.value === value ? 0 : -1}
           title={o.hint}
-          disabled={disabled}
+          disabled={disabled || o.disabled}
           onClick={() => {
             if (!fixed) onChange(o.value);
           }}
