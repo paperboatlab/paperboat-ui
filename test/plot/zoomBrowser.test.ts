@@ -51,7 +51,10 @@ test("the pointer is where it stands and the plot is sharp, at any zoom", {
         const sharp = await c.ev<number>(
           `(() => { const k = document.querySelector("${which} .u-wrap canvas"); return k.width / (k.getBoundingClientRect().width * devicePixelRatio); })()`,
         );
-        assert.ok(Math.abs(sharp - 1) < 0.01, `${which} at ${scale} x ${box}: ${sharp} canvas pixels for one of the screen`);
+        assert.ok(
+          Math.abs(sharp - 1) < 0.01,
+          `${which} at ${scale} x ${box}: ${sharp} canvas pixels for one of the screen`,
+        );
 
         if (which === "#scope") {
           // the level's handle: at the plot's right edge, at level 0 (the middle)
@@ -62,7 +65,9 @@ test("the pointer is where it stands and the plot is sharp, at any zoom", {
         await mouse("mouseMoved", at(0.3, 0.6), { button: "none" });
         await sleep(200);
         answers[`${which} hover`] = numbers(
-          await c.ev<string>(`[...document.querySelectorAll("${which} :is(.pb-results-box.hover, .pb-plot2d-readout)")].map((e) => e.textContent).join(" ")`),
+          await c.ev<string>(
+            `[...document.querySelectorAll("${which} :is(.pb-results-box.hover, .pb-plot2d-readout)")].map((e) => e.textContent).join(" ")`,
+          ),
         );
         await c.send("Input.dispatchMouseEvent", {
           type: "mouseWheel",
