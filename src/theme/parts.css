@@ -202,12 +202,17 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
    bar beside it) */
 .help-search input { font-family: var(--font-sans); }
 .help-list { margin: 0; padding: 0; list-style: none; }
-.help-list li { padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
+/* an entry is two lines: its name with the kind at the right, its explanation under them. A name too long for that line
+   pushes the kind down, not itself */
+.help-list li { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .help-list li:hover { background: var(--row-hover); }
 .help-list li.on { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line); }
-.help-list b { display: block; overflow-wrap: anywhere; font: 500 var(--size-2xs) var(--font-mono); color: var(--text); }
-.help-list small { display: block; font: var(--size-meta) var(--font-sans); color: var(--text-muted); }  /* never cut */
-.help-list .help-kind { margin-inline-end: 6px; }
+.help-list b { max-width: 100%; overflow-wrap: anywhere; font: 500 var(--size-2xs) var(--font-mono); color: var(--text); }
+.help-list small {
+  flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: var(--size-meta) var(--font-sans); color: var(--text-muted);
+}
+.help-list .help-kind { margin-inline-start: auto; }
 .help-kind { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); text-transform: lowercase; }
 .help-empty { color: var(--text-muted); font: var(--size-xs) var(--font-sans); cursor: default; }
 .help-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 16px 20px; font: var(--size-sm) / 1.55 var(--font-sans); color: var(--text); overflow-wrap: break-word; }
