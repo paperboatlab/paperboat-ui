@@ -179,6 +179,10 @@ export type Arranged = {
   tabs: string[];
   instruments: Placed[];
   decorations: PlacedDeco[];
+  /** A page's rows; absent on a Board, which grows downwards. */
+  rows?: number;
+  /** The cards a page has no room left for, as the layout keeps them: not drawn, for the app to say so. */
+  unplaced: NonNullable<BoardLayout["instruments"]>;
 };
 
 /**
@@ -217,23 +221,34 @@ function decoCells(d: Deco, columns: number): [number, number] {
  * that no longer exist (ignored), fall in by `autoOrder`, each in the first free spot. Sections and rules take no
  * cells. On a screen narrower than the layout (`columns` fewer than it was made for) saved cells mean little: labels
  * and cards keep their reading order (saved row, then column) and flow into the fewer columns, and sections and rules
- * are hidden.
+ * are hidden. With `rows` the grid is a page of so many: nothing goes below them, a card that finds no room from its
+ * place down takes the first above it, and one that finds none at all is in `unplaced`; a page is never narrowed.
  */
-export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | undefined, asked: number): Arranged {
+export function arrange(
+  cards: Record<string, BoardCard>,
+  layout: BoardLayout | undefined,
+  asked: number,
+  rows?: number,
+): Arranged {
   const columns = gridColumns(asked);
   const tabs = [...new Set(layout?.tabs ?? [])];
   const tabOf = (t: string | undefined) => (tabs.length === 0 ? "" : t !== undefined && tabs.includes(t) ? t : tabs[0]);
-  const narrowed = columns < gridColumns(layout?.columns);
+  // a page (`rows`) has its own cells and never fewer columns
+  const narrowed = rows === undefined && columns < gridColumns(layout?.columns);
+  /** The last row something `h` rows tall may start in. */
+  const lastRow = (h: number) => (rows === undefined ? MAX_ROW : rows - h);
+  const unplaced: NonNullable<BoardLayout["instruments"]> = [];
   const saved = new Map((layout?.instruments ?? []).filter((i) => cards[i.block]).map((i) => [i.block, i]));
   const decorations: PlacedDeco[] = (layout?.decorations ?? []).map((d, index) => {
-    const [w, h] = decoCells(d, columns);
+    const [w, asTall] = decoCells(d, columns),
+      h = Math.min(asTall, rows ?? asTall);
     return {
       index,
       kind: d.kind,
       text: d.text ?? "",
       style: d.style ?? "heading",
       col: held(d.at[0], 0, columns - w),
-      row: held(d.at[1], 0, MAX_ROW),
+      row: held(d.at[1], 0, lastRow(h)),
       w,
       h,
       tab: tabOf(d.tab),
@@ -252,12 +267,16 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
     const claim = (c: number, r: number, w: number, h: number) => {
       for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) taken.add(`${c + i},${r + j}`);
     };
-    // The first free spot for w x h from (c, r): wanted cell first, then the rest of the row, then the rows below.
-    const spot = (wantedCol: number, wantedRow: number, w: number, h: number): [number, number] => {
-      const r = held(wantedRow, 0, MAX_ROW),
+    // The first free spot for w x h from (c, r): wanted cell first, then the rest of the row, then the rows below; on
+    // a page, which ends, then from its top down to the wanted cell. Undefined: the page has no room left for it.
+    const spot = (wantedCol: number, wantedRow: number, w: number, h: number): [number, number] | undefined => {
+      const r = held(wantedRow, 0, lastRow(h)),
         c = held(wantedCol, 0, columns - w); // a saved place off the grid is held to it
-      for (let row = r; ; row++) {
+      for (let row = r; rows === undefined || row <= lastRow(h); row++) {
         for (let col = row === r ? c : 0; col + w <= columns; col++) if (free(col, row, w, h)) return [col, row];
+      }
+      for (let row = 0; row <= r; row++) {
+        for (let col = 0; col + w <= columns; col++) if (free(col, row, w, h)) return [col, row];
       }
     };
     const labels = decorations.filter((d) => d.tab === tab && takesCells(d.kind));
@@ -267,17 +286,24 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
       if (span) {
         // Its own span: at most the grid's columns each way.
         const w = Math.min(Math.max(1, span[0]), columns),
-          h = Math.min(Math.max(1, span[1]), columns);
+          h = Math.min(Math.max(1, span[1]), rows ?? columns);
         return { size: sizeOfSpan(w, h), w, h, span };
       }
       const size = saved.get(block)?.size ?? defaultSize(cards[block]);
-      return { size, w: Math.min(CELLS[size][0], columns), h: CELLS[size][1] };
+      return { size, w: Math.min(CELLS[size][0], columns), h: Math.min(CELLS[size][1], rows ?? CELLS[size][1]) };
     };
     const put = (block: string, c: number, r: number) => {
       const { size, w, h, span } = sized(block);
-      const [col, row] = spot(c, r, w, h);
-      claim(col, row, w, h);
       const entry = saved.get(block);
+      const at = spot(c, r, w, h);
+      if (!at) {
+        if (entry)
+          unplaced.push(entry); // its place is kept as it was saved
+        else unplaced.push({ block });
+        return;
+      }
+      const [col, row] = at;
+      claim(col, row, w, h);
       // `scope` is what Simplicial's layouts saved before settings were generic called them
       const settings = entry?.settings ?? (entry as { scope?: CardSettings } | undefined)?.scope;
       instruments.push({
@@ -303,7 +329,7 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
           (l): Item => ({
             key: [l.row, l.col],
             run: () => {
-              const [col, row] = spot(0, 0, l.w, l.h);
+              const [col, row] = spot(0, 0, l.w, l.h)!; // no page is narrowed: there is always room below
               claim(col, row, l.w, l.h);
               l.col = col;
               l.row = row;
@@ -317,7 +343,7 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
       for (const item of items) item.run();
     }
     // The cards with no place on this tab: not listed, or listed without `at`; unlisted ones are on the first tab.
-    const done = new Set(instruments.filter((p) => p.tab === tab).map((p) => p.block));
+    const done = new Set([...instruments.filter((p) => p.tab === tab), ...unplaced].map((p) => p.block));
     for (const block of order) {
       if (done.has(block)) continue;
       const listed = saved.get(block);
@@ -325,7 +351,7 @@ export function arrange(cards: Record<string, BoardCard>, layout: BoardLayout | 
       put(block, 0, 0);
     }
   }
-  return { columns, narrowed, tabs, instruments, decorations };
+  return { columns, narrowed, tabs, instruments, decorations, unplaced, ...(rows === undefined ? {} : { rows }) };
 }
 
 /** The rows a tab's grid needs, counting what is on it. */
@@ -366,7 +392,7 @@ export function layoutOf(a: Arranged, first?: string): BoardLayout {
   return {
     columns: a.columns,
     ...(tabbed ? { tabs: a.tabs } : {}),
-    instruments,
+    instruments: [...instruments, ...a.unplaced], // what a page has no room for keeps its entry
     ...(decorations.length ? { decorations } : {}),
   };
 }
@@ -410,11 +436,14 @@ export const resizeInstrument = (a: Arranged, block: string, size: Size) =>
   });
 
 /** A resizable card to w x h cells: each at least 1 and at most the grid's columns, and no wider than fits from its
- *  column. */
+ *  column; on a page no taller than fits from its row. */
 export const spanInstrument = (a: Arranged, block: string, w: number, h: number) =>
   edit(a, (m) => {
     const p = placedOf(m, block);
-    p.span = [Math.min(Math.max(1, w), m.columns - p.col), Math.min(Math.max(1, h), m.columns)];
+    p.span = [
+      Math.min(Math.max(1, w), m.columns - p.col),
+      Math.min(Math.max(1, h), m.rows === undefined ? m.columns : m.rows - p.row),
+    ];
     p.size = sizeOfSpan(...p.span);
     return block;
   });
@@ -464,18 +493,19 @@ export const moveDecoration = (a: Arranged, index: number, col: number, row: num
   edit(a, (m) => {
     const d = decoOf(m, index);
     d.col = Math.min(Math.max(0, col), m.columns - d.w);
-    d.row = Math.max(0, row);
+    d.row = Math.min(Math.max(0, row), m.rows === undefined ? Infinity : m.rows - d.h);
   });
 
 /** A section or label to w x h cells, or a rule to a length of w (hline) or h (vline). */
 export const resizeDecoration = (a: Arranged, index: number, w: number, h: number) =>
   edit(a, (m) => {
     const d = decoOf(m, index);
+    const tall = Math.min(Math.max(1, h), m.rows === undefined ? Infinity : m.rows - d.row);
     if (d.kind === "hline") d.w = Math.min(Math.max(1, w), m.columns - d.col);
-    else if (d.kind === "vline") d.h = Math.max(1, h);
+    else if (d.kind === "vline") d.h = tall;
     else {
       d.w = Math.min(Math.max(1, w), m.columns - d.col);
-      d.h = Math.max(1, h);
+      d.h = tall;
     }
   });
 
