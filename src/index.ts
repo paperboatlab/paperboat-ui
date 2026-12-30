@@ -249,6 +249,7 @@ export {
 } from "./commands/searchEngine.ts";
 export { formatBytes, formatNumber, minus, MINUS, readNumber } from "./values/format.ts";
 export { rank } from "./commands/rank.ts";
+export { indexAhead } from "./commands/searchList.ts";
 export { parseToml, patchToml, formatToml, type TomlTable, type TomlValue } from "./settings/toml.ts";
 export { readStored, writeStored } from "./settings/storage.ts";
 export { HelpWindow, sanitizeHtml } from "./help/Help.tsx";
