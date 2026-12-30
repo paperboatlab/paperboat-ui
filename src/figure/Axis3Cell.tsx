@@ -14,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { describe } from "../commands/keys.ts";
 import { Switch } from "../controls/controls.tsx";
+import { tipsRef } from "../menus/tips.ts";
 import {
   FoldedTools,
   FoldedView,
@@ -267,7 +268,7 @@ function Axis3Foot({
     </div>
   );
   return (
-    <div className="fig-ax3-foot">
+    <div className={`fig-ax3-foot pb-tile-foot${menu ? " open" : ""}`}>
       {lined && readout}
       <div className="pb-plot2d-bar">
         {short ? <PlotCaption bar={bar} /> : <PlotBar {...bar} />}
@@ -297,15 +298,26 @@ export function Axis3Cell({
   background,
   globalResetKey,
   wheel,
+  tile,
 }: {
   ax: SceneAxis3D;
   typeset?: Typeset;
   background: string;
   globalResetKey: number;
   wheel: "zoom" | "ctrl";
+  /** On a small card: the foot lies over the stage, as a 2D axis's bar does. */
+  tile?: boolean;
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   const short = useShort(cellRef);
+  // a small card's title is one line, whole in its tooltip
+  const tips = useCallback(
+    (el: HTMLDivElement | null) => {
+      cellRef.current = el;
+      return tile ? tipsRef(el) : undefined;
+    },
+    [tile],
+  );
   const stageRef = useRef<HTMLDivElement>(null);
   const still = useStill(stageRef);
   const {
@@ -356,9 +368,9 @@ export function Axis3Cell({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the keys of the focused 3D view come up to here
-    <div className="fig-ax3-cell" ref={cellRef} onKeyDown={onKeyDown}>
+    <div className={`fig-ax3-cell${tile ? " pb-tile" : ""}`} ref={tips} onKeyDown={onKeyDown}>
       {ax.title ? (
-        <div className="fig-ax3-title">
+        <div className="fig-ax3-title" data-tip={tile ? ax.title : undefined}>
           <TexText text={ax.title} interpreter={interpreterOf(typeset, ax.title)} />
         </div>
       ) : null}
