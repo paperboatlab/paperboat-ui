@@ -52,7 +52,8 @@ whether it faces left and which side each port is on, and `null` when the drawin
 what it measured (`ArrangeDrawing`), then saves and draws the answer as one step of undo, and only if the drawing is
 still the one it asked about. The work runs off the page in `arrange-worker.js`, which the app's build puts beside its
 page with `arrangeWorker({ esbuild, outfile })` from `@paperboatlab/ui/canvas/build`; a page without it arranges in
-place, and the window stands still meanwhile.
+place, and the window stands still meanwhile. A port that may move does so only while the number of blocks that have
+one, times all blocks and wires, is at most 4,000; a larger flow keeps its ports and is arranged all the same.
 
 A network without a direction, a Modelica diagram say, only gets room: `arrangeRoom(drawing)` answers every part's
 place, the line of every wire that had one and the points of what else is drawn, or `null` when no part stands on

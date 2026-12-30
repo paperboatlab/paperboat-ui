@@ -78,8 +78,8 @@ const folder = process.argv[2];
 if (!folder) {
   console.log("blocks  wires  sums  milliseconds  crossings before -> after");
   arrangeFlow(made(50)); // warm
-  // 45 is about the most with a sum in every fifth block where each sum's ports are still tried on their own
-  for (const count of [45, 50, 300, 1000]) {
+  // 95 is about the most with a sum in every fifth block where each sum's ports are still tried on their own
+  for (const count of [95, 100, 300, 1000]) {
     const drawing = made(count);
     const start = performance.now();
     const answer = arrangeFlow(drawing)!;

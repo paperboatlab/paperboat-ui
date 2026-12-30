@@ -263,6 +263,11 @@ function large(count: number): ArrangeDrawing {
   return { blocks, wires: wires(...list) };
 }
 
+test("in a flow of some 80 blocks the Sums' ports are still moved", () => {
+  const { answer } = arranged(large(80));
+  assert.ok([...answer.blocks.values()].some((b) => b.sides?.top || b.sides?.bottom));
+});
+
 test("a flow of hundreds of blocks is arranged, nothing on anything, and stays so", () => {
   const drawing = large(300);
   const { after } = arranged(drawing);
