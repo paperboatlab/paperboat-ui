@@ -351,8 +351,6 @@ html[data-dragging], html[data-dragging] * { cursor: grabbing !important; }
 /* the menu floats on the page (Select's portal), over dialogs (100) and toasts (150), under the floating search (200) */
 .select-float { position: fixed; z-index: var(--z-select); }
 .select-menu { min-width: max(100%, 140px); width: max-content; max-height: min(320px, var(--float-room, 320px)); overflow: auto; box-sizing: border-box; }
-/* what a choice is for is what tells it from the next: whole, on two lines if it must, never cut */
-.select-menu .menu-item .menu-meta { max-width: 240px; overflow: visible; white-space: normal; text-align: right; line-height: 1.35; }
 /* Custom… (Select's `custom`): the popup holds a number field, its unit, and the limits and steps */
 .select-custom { display: grid; gap: 2px; width: max-content; padding-bottom: var(--space-1); box-sizing: border-box; }
 .select-custom-row { display: flex; align-items: center; gap: var(--space-1); padding: 2px 10px; }
@@ -728,6 +726,12 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .menu-item[aria-checked="true"] { font-weight: 600; }
 .menu-item[aria-checked="true"] .check { visibility: visible; }
 .menu-item kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+/* an item that says what it is for: the words under its name, at the left, in the reading font */
+.menu-item.told > span { align-items: flex-start; }  /* its check beside the name */
+.menu-words { display: block; max-width: 300px; text-align: left; }
+.menu-words > span { display: flex; align-items: baseline; gap: 8px; }
+.menu-words small { display: block; font: 400 var(--size-2xs)/1.4 var(--font-sans); color: var(--text-muted); white-space: normal; }
+.menu-tag { font: normal 400 var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .menu-note { padding: 6px 10px 3px; font-size: var(--size-meta); color: var(--text-muted); }
 .menu-group { padding: 6px 10px 3px; }
 
@@ -1507,6 +1511,8 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }
 .dialog.frame .settings-section + .settings-section { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .dialog.frame .settings-section > * { grid-column: 2; min-width: 0; }
+.dialog.frame .settings-section.unnamed { grid-template-columns: minmax(0, 1fr); }
+.dialog.frame .settings-section.unnamed > * { grid-column: 1; }
 .dialog.frame .settings-section > h3 { grid-column: 1; grid-row: 1 / span 999; margin: 0; line-height: 32px; font-size: var(--size-xs); }
 .dialog.frame .settings-section > .set-row:not(.key-row) {
   display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; min-height: 32px; padding: 0; border: 0;
@@ -1514,7 +1520,8 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .dialog.frame .settings-section .set-row:not(.key-row) .sl {
   flex: 1 1 180px; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 0; padding: 4px 0;
 }
-/* a hint the room beside its name would squeeze into a narrow column goes under it instead, at the row's width */
+/* a hint the room beside its name would squeeze into a narrow column goes under it instead, at the row's width; in a
+   narrow card every hint does (the container query below), so that a row with a key before its field reads as the rest */
 .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex: 1 1 260px; line-height: 1.35; }
 .dialog.frame .settings-section > .set-row.pb-set-cards { padding-block: 6px; }  /* pictures to pick from: not a value row */
 .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sctl { flex: none; min-width: 200px; max-width: 100%; }
@@ -1525,11 +1532,20 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }
 .dialog.frame .settings-section .sctl > .select-wrap > .well.select { flex: 1; width: 100%; min-width: 0; }
 .dialog.frame .settings-section .sctl > .unit { flex: none; min-width: 16px; }
+/* two fields, one over the other, keep 6px between them and a focus ring its room: a field is 26px in a row of 32 */
+.dialog.frame .settings-section .sctl :is(input, label, span, button).well { min-height: 26px; height: 26px; }
+.dialog.frame .settings-section .sctl > .seg { box-sizing: border-box; height: 26px; padding: 2px; }
+.dialog.frame .settings-section .sctl > .seg button { padding-block: 2px; }
+.dialog.frame .settings-section .sctl > .seg > .seg-thumb { top: 2px; bottom: 2px; }
 .dialog.frame .settings-section > .set-row.key-row { min-height: 26px; padding: 0; border: 0; align-items: center; }
 .dialog.frame .settings-section > .settings-note { margin: 4px 0; }
+.dialog.frame .settings-note { margin-inline: 0; }  /* it starts where everything in the card does */
 .set-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--radius-round); background: var(--accent); }
-/* where the card is narrow, a group's name goes over its rows */
+/* where the card is narrow, every explanation goes under its name; narrower still, a group's name over its rows */
 .dialog.frame :is(.settings-page, .pb-sheet, .transfer-page) { container: rows / inline-size; }
+@container rows (max-width: 700px) {
+  .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex-basis: 100%; }
+}
 @container rows (max-width: 520px) {
   .dialog.frame .settings-section { grid-template-columns: minmax(0, 1fr); }
   .dialog.frame .settings-section > * { grid-column: 1; }
