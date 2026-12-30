@@ -36,6 +36,7 @@
 @import "./preview/preview.css";
 @import "./layout/split.css";
 @import "./pinout/pinout.css";
+@import "./figure/figure.css";
 
 @font-face {
   font-family: "Paperboat Glyphs";
