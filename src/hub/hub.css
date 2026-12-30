@@ -30,33 +30,29 @@
 .hub-cmd { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .hub-cmd::before { content: "$ "; }
 
-/* the file picker */
-.open-file .dialog-actions { align-items: center; }
-.open-file-hint { font-size: var(--size-2xs); color: var(--text-muted); }
-.open-hub { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.open-bar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.open-bar .well.find { width: 170px; font-family: var(--font-sans); }
-.open-bar .seg button { white-space: nowrap; }
-.dialog-actions > .grow { flex: 1; }
+/* the file picker: the files in the window's card, with the crumb, Find and the filter in its head; the picked one at
+   the side */
 .open-crumb {
   flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; font: var(--size-xs) var(--font-mono);
   color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .open-crumb b { color: var(--text); font-weight: 500; }
-.open-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 280px; }
-.open-tree { min-height: 0; display: flex; flex-direction: column; }
-.open-prev {
-  border-left: 1px solid var(--line); background: var(--surface-panel); padding: 16px; display: flex;
-  flex-direction: column; gap: 8px; overflow: auto;
-}
+.open-tools { display: inline-flex; align-items: center; gap: 8px; }
+.open-tools .well.find { width: 170px; height: 24px; font-family: var(--font-sans); }
+.open-tools .seg button { white-space: nowrap; }
+.dialog-actions > .grow { flex: 1; }
+.open-tree { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+.open-prev { display: flex; flex-direction: column; gap: 8px; padding: 4px; }
 .open-prev b { font: 600 var(--size-md) var(--font-display); overflow-wrap: anywhere; }
 .open-prev small { font: var(--size-2xs) var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }
-.open-prev .muted { color: var(--text-muted); font-size: var(--size-2xs); margin: auto 0; text-align: center; }
+.open-prev .muted { color: var(--text-muted); font-size: var(--size-2xs); margin: 8px 0 0; text-align: center; }
 .files-empty.bad { color: var(--danger-text); }
 .open-prev .save-name { width: 100%; box-sizing: border-box; font-family: var(--font-mono); }
+/* narrow: the head's parts go on lines of their own */
 @media (max-width: 720px) {
-  .open-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) fit-content(45%); }
-  .open-prev { border-left: 0; border-top: 1px solid var(--line); }
+  .open-files > .panel-head { height: auto; min-height: var(--panel-head-height); flex-wrap: wrap; padding-block: 5px; }
+  .open-tools { flex-wrap: wrap; }
+  .dialog.frame.open-file > .dialog-body > .bay.pb-win-work { flex: 0 1 auto; }  /* the picked one stays in sight */
 }
 .open-prev small.bad { color: var(--danger-text); }
 
@@ -220,7 +216,7 @@
 .pb-hub-head .detail-tags { flex-wrap: wrap; max-width: 100%; contain: inline-size; }
 .pb-hub-head .detail-tags > .tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 /* in a window of its own (HubWindow) the head lines up with the cards under it; it fits a narrow page by its own rule */
-.dialog.finder.pb-hub-window > .dialog-body { gap: 12px; padding: 14px 16px; overflow: auto; }
+.pb-hub-window .pb-win-work > .panel > .panel-body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
 .pb-hub-window .pb-hub-head { padding-inline: 0; }
 /* the hub's name, then its status pill centred on the name's line: a long name is cut with an ellipsis before the pill is
    pushed out (the 2px of padding keep the cut line from clipping descenders) */
@@ -242,7 +238,7 @@
 }
 
 /* ── A hub on a server: People and Invitation (People.tsx, Invitation.tsx) ── */
-.pb-hub-window > .dialog-body > .tabs { flex: none; border-bottom: 1px solid var(--line); }
+.pb-hub-window .panel-head > .tabs { align-self: stretch; }
 .pb-people-left .pb-banner-keys { align-items: center; }  /* its × is lower than the key beside it */
 .pb-people-list { list-style: none; margin: 0; padding: 0; }
 .pb-people-row {

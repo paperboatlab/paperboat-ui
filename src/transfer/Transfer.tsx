@@ -1,12 +1,14 @@
 // Export and import (REBRAND "Export and import"): one dialog in every app that writes files out or reads them
 // in. The kinds down the left in their groups (Export | Import above them when the app does both), the chosen
-// kind's options and preview on the right (the app's, in SettingsSection and SettingRow), where it goes, the
-// same as a command for a terminal, and the keys: what it will do, the primary, Cancel last.
+// kind's options and preview on the right (the app's, in SettingsSection and SettingRow), where it goes, and
+// the same as a command for a terminal. The primary is in its bar; what it will do stands under the list.
 // The app opens it from its menu's "Export as ▸" / "Import ▸" (transferMenu), Ctrl K and its own key.
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CommandLine } from "../controls/CommandLine.tsx";
 import { Segmented } from "../controls/controls.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogList, DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { FileIcon } from "../icons/FileIcon.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
@@ -100,6 +102,15 @@ export function TransferDialog({
   const to = kind && target?.(mode, kind.id),
     cmd = kind && command?.(mode, kind.id);
 
+  const said = stops ? (
+    <>
+      <Spinner size={14} />
+      {busy}
+    </>
+  ) : (
+    kind && (off ?? say?.(mode, kind.id))
+  );
+
   return (
     <Dialog
       type="finder"
@@ -107,39 +118,32 @@ export function TransferDialog({
       tags={[subject]}
       className="transfer"
       onClose={onClose}
-      actions={
-        <>
-          <span className="transfer-say" role="status">
-            {stops ? (
-              <>
-                <Spinner size={14} />
-                {busy}
-              </>
-            ) : (
-              kind && (off ?? say?.(mode, kind.id))
-            )}
-          </span>
-          <Key onClick={onClose} shortcut="Esc">
-            {stops ? "Close" : "Cancel"}
+      mainKey={
+        kind && (
+          <Key
+            size="sm"
+            kind="primary"
+            icon={stops ? "debug-stop" : mode === "export" ? "desktop-download" : undefined}
+            busy={!!busy && !stops}
+            disabled={!!off || (!!busy && !stops)}
+            title={off}
+            onClick={() => (stops ? onStop?.() : onRun(mode, kind.id))}
+          >
+            {stops ? "Stop" : busy || actionLabel(mode, kind)}
           </Key>
-          {kind && (
-            <Key
-              kind="primary"
-              icon={stops ? "debug-stop" : mode === "export" ? "desktop-download" : undefined}
-              busy={!!busy && !stops}
-              disabled={!!off || (!!busy && !stops)}
-              title={off}
-              onClick={() => (stops ? onStop?.() : onRun(mode, kind.id))}
-            >
-              {stops ? "Stop" : busy || actionLabel(mode, kind)}
-            </Key>
-          )}
-        </>
+        )
+      }
+      foot={
+        <span className="transfer-say" role="status">
+          {said}
+        </span>
       }
     >
-      <div className="transfer-body">
-        <div className="transfer-side">
-          {modes.length > 1 && (
+      <DialogList
+        name={`${MODE_NAME[mode]} as`}
+        showName={false}
+        find={
+          modes.length > 1 && (
             <Segmented
               label="Export or import"
               options={modes.map((m) => ({ value: m, label: MODE_NAME[m] }))}
@@ -150,43 +154,42 @@ export function TransferDialog({
                 if (k) onKind?.(m, k.id);
               }}
             />
-          )}
-          <div
-            ref={nav}
-            className="transfer-kinds"
-            role="listbox"
-            aria-label={`${MODE_NAME[mode]} as`}
-            onKeyDown={step}
-          >
-            {groupKinds(list).map((g) => (
-              <div key={g.group} role="group" aria-label={g.group || undefined}>
-                {g.group && <div className="group-label">{g.group}</div>}
-                {g.kinds.map((k) => (
-                  <KindRow key={k.id} k={k} on={k.id === kind?.id} onPick={() => choose(mode, k.id)} />
-                ))}
-              </div>
-            ))}
+          )
+        }
+      >
+        <div ref={nav} className="transfer-kinds" role="listbox" aria-label={`${MODE_NAME[mode]} as`} onKeyDown={step}>
+          {groupKinds(list).map((g) => (
+            <div key={g.group} role="group" aria-label={g.group || undefined}>
+              {g.group && <div className="group-label">{g.group}</div>}
+              {g.kinds.map((k) => (
+                <KindRow key={k.id} k={k} on={k.id === kind?.id} onPick={() => choose(mode, k.id)} />
+              ))}
+            </div>
+          ))}
+        </div>
+      </DialogList>
+      <DialogWork>
+        <Panel name={kind?.name ?? MODE_NAME[mode]} fill className="transfer-card">
+          <div className="transfer-page" role="region" aria-label={kind?.name}>
+            {kind ? body(mode, kind.id) : <p className="settings-note">Nothing to {mode} here.</p>}
+            {to && (
+              <SettingsSection title="Where">
+                <SettingRow label="Save to" hint={to.note}>
+                  <span className="well transfer-path" title={to.path}>
+                    {to.path}
+                  </span>
+                  {to.onChange && (
+                    <Key size="sm" onClick={to.onChange}>
+                      Change…
+                    </Key>
+                  )}
+                </SettingRow>
+              </SettingsSection>
+            )}
           </div>
-        </div>
-        <div className="transfer-page" role="region" aria-label={kind?.name}>
-          {kind ? body(mode, kind.id) : <p className="settings-note">Nothing to {mode} here.</p>}
-          {to && (
-            <SettingsSection title="Where">
-              <SettingRow label="Save to" hint={to.note}>
-                <span className="well transfer-path" title={to.path}>
-                  {to.path}
-                </span>
-                {to.onChange && (
-                  <Key size="sm" onClick={to.onChange}>
-                    Change…
-                  </Key>
-                )}
-              </SettingRow>
-            </SettingsSection>
-          )}
-        </div>
-      </div>
-      {cmd && <CommandLine lead="In a terminal" command={cmd} />}
+          {cmd && <CommandLine lead="In a terminal" command={cmd} />}
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }

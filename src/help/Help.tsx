@@ -8,6 +8,9 @@ import { describe, type Command } from "../commands/commands.ts";
 import { helpOrder, matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpProvider } from "./helpModel.ts";
 import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogList, DialogWork } from "../dialogs/windowSlots.tsx";
+import { Icon } from "../icons/Icon.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { composing } from "../controls/composing.ts";
 
 // What documentation is made of: text, headings, lists, tables, pictures, links and code. Of any other element at
@@ -201,22 +204,28 @@ export function HelpWindow({
 
   return (
     <Dialog type="finder" title="Help" tags={[app]} className="help-window" onClose={onClose}>
-      <div className="help-search">
-        <input
-          autoFocus
-          type="search"
-          value={query}
-          placeholder="Search help"
-          aria-label="Search help"
-          spellCheck={false}
-          onChange={(e) => {
-            setTyped(true);
-            setQuery(e.target.value);
-          }}
-          onKeyDown={onKey}
-        />
-      </div>
-      <div className="help-body">
+      <DialogList
+        name="Topics"
+        showName={false}
+        find={
+          <label className="well find help-search">
+            <Icon name="search" />
+            <input
+              autoFocus
+              type="search"
+              value={query}
+              placeholder="Search help"
+              aria-label="Search help"
+              spellCheck={false}
+              onChange={(e) => {
+                setTyped(true);
+                setQuery(e.target.value);
+              }}
+              onKeyDown={onKey}
+            />
+          </label>
+        }
+      >
         <ul className="help-list" role="listbox" aria-label="Help topics">
           {items.map((item) => (
             <li
@@ -237,49 +246,53 @@ export function HelpWindow({
             answered.provider === provider &&
             query.trim() && <li className="help-empty">Nothing matches “{query}”.</li>}
         </ul>
-        <article className="help-page" aria-live="polite" aria-busy={loading}>
-          {page ? (
-            <>
-              <header>
-                <h2>{page.title}</h2>
-                {page.kind && <span className="help-kind">{page.kind}</span>}
-              </header>
-              {page.text && <TextPage text={page.text} />}
-              {html && (
-                <div
-                  className="help-html"
-                  dangerouslySetInnerHTML={{ __html: html }}
-                  onClick={(e) => {
-                    const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
-                    const next = href ? provider.link?.(href) : null;
-                    if (next) {
-                      e.preventDefault();
-                      setQuery(next);
-                      setChosen(null);
-                    }
-                  }}
-                />
-              )}
-              {items[at]?.open && (
-                <p>
-                  <Key onClick={() => go(items[at])}>Open</Key>
-                </p>
-              )}
-              {page.link && (
-                <p>
-                  <a href={page.link.href} target="_blank" rel="noopener noreferrer">
-                    {page.link.label} ↗
-                  </a>
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="help-empty">
-              {loading ? "Loading…" : chosen ? "No documentation found." : "Type a name to look it up."}
-            </p>
-          )}
-        </article>
-      </div>
+      </DialogList>
+      <DialogWork>
+        <Panel name={page?.title ?? "Page"} showName={false} fill>
+          <article className="help-page" aria-live="polite" aria-busy={loading}>
+            {page ? (
+              <>
+                <header>
+                  <h2>{page.title}</h2>
+                  {page.kind && <span className="help-kind">{page.kind}</span>}
+                </header>
+                {page.text && <TextPage text={page.text} />}
+                {html && (
+                  <div
+                    className="help-html"
+                    dangerouslySetInnerHTML={{ __html: html }}
+                    onClick={(e) => {
+                      const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
+                      const next = href ? provider.link?.(href) : null;
+                      if (next) {
+                        e.preventDefault();
+                        setQuery(next);
+                        setChosen(null);
+                      }
+                    }}
+                  />
+                )}
+                {items[at]?.open && (
+                  <p>
+                    <Key onClick={() => go(items[at])}>Open</Key>
+                  </p>
+                )}
+                {page.link && (
+                  <p>
+                    <a href={page.link.href} target="_blank" rel="noopener noreferrer">
+                      {page.link.label} ↗
+                    </a>
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="help-empty">
+                {loading ? "Loading…" : chosen ? "No documentation found." : "Type a name to look it up."}
+              </p>
+            )}
+          </article>
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }

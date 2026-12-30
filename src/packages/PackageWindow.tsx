@@ -3,6 +3,8 @@
 // or dock of its own.
 import type { ReactNode } from "react";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 
 export function PackageWindow({
   title,
@@ -18,7 +20,11 @@ export function PackageWindow({
 }) {
   return (
     <Dialog type="finder" title={title} tags={tags} onClose={onClose}>
-      {children}
+      <DialogWork>
+        <Panel name={title} showName={false} fill>
+          <div className="pb-package-window">{children}</div>
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }

@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { describe, type Command } from "../commands/commands.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogList, DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { radioKeys, Segmented, Switch } from "../controls/controls.tsx";
@@ -42,7 +44,7 @@ export function Settings({
       focus={setting && `[data-setting="${setting}"] :is(button, input):not([tabindex="-1"])`}
       onClose={onClose}
     >
-      <div className="settings-body">
+      <DialogList name="Settings pages" showName={false}>
         <nav className="settings-nav" aria-label="Settings pages">
           {pages.map((p) => (
             <button
@@ -56,10 +58,14 @@ export function Settings({
             </button>
           ))}
         </nav>
-        <div className="settings-page" role="region" aria-label={shown?.label}>
-          {shown?.body}
-        </div>
-      </div>
+      </DialogList>
+      <DialogWork>
+        <Panel name={shown?.label ?? "Settings"} fill>
+          <div className="settings-page" role="region" aria-label={shown?.label}>
+            {shown?.body}
+          </div>
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }

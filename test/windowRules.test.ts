@@ -8,7 +8,6 @@ import { windowRules } from "../src/window-rules.js";
 test("only the kit's type rules give a window a size or a scroll", () => {
   assert.deepEqual(windowRules(path.join(import.meta.dirname, "../src")), [
     // the Hub window is one column, so its middle scrolls though its box is a finder's
-    "hub/hub.css: .dialog.finder.pb-hub-window > .dialog-body { overflow }",
     "ui.css: .dialog { width, max-height, overflow }",
     "ui.css: .dialog.question { max-width }",
     "ui.css: .dialog.form { max-width }",

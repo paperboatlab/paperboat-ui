@@ -198,31 +198,21 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 :where(.notch-content[data-drop~="tight"]) .pb-notch-well-says { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .notch *, [data-notch-yield] { transition: none !important; } .notch-key.spin .notch-ring { animation: none; } }
 
-/* help: search over a list and the chosen page; the chosen row rises (never a bar beside it) */
-.help-search { flex: none; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.help-search input {
-  width: 100%; box-sizing: border-box; height: 30px; padding: 0 10px; font: var(--size-sm) var(--font-sans);
-  color: var(--text); background: var(--surface-well); box-shadow: var(--well-shadow); border: 0;
-  border-radius: var(--radius-md);
-}
-.help-search input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
-.help-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); }
-@media (max-width: 720px) {
-  .help-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
-  .help-body > .help-list { border-right: 0; border-bottom: 1px solid var(--line); }
-}
-.help-list { margin: 0; padding: 8px; list-style: none; overflow: auto; border-right: 1px solid var(--line); background: var(--surface-sunken); }
+/* help: the topics in the window's list, search over them, and the chosen page in a card; the chosen row rises (never a
+   bar beside it) */
+.help-search input { font-family: var(--font-sans); }
+.help-list { margin: 0; padding: 0; list-style: none; }
 .help-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
 .help-list li:hover { background: var(--row-hover); }
 .help-list li.on { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--line); }
-.help-list b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--size-2xs) var(--font-mono); color: var(--text); }
+.help-list b { min-width: 0; overflow-wrap: anywhere; font: 500 var(--size-2xs) var(--font-mono); color: var(--text); }
 .help-list small {
   grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: var(--size-meta) var(--font-sans); color: var(--text-muted);
 }
 .help-kind { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); text-transform: lowercase; }
 .help-empty { color: var(--text-muted); font: var(--size-xs) var(--font-sans); cursor: default; }
-.help-page { min-width: 0; overflow: auto; padding: 16px 20px; font: var(--size-sm) / 1.55 var(--font-sans); color: var(--text); overflow-wrap: break-word; }
+.help-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 16px 20px; font: var(--size-sm) / 1.55 var(--font-sans); color: var(--text); overflow-wrap: break-word; }
 .help-page > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
 .help-page h2 { min-width: 0; margin: 0; font: 600 18px var(--font-display); }
 .help-page p, .help-page ul { margin: 0 0 12px; }
@@ -247,8 +237,6 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
 .help-html dd { margin: 4px 0 12px 16px; }
 
 /* value table and variable editor: a grid with sticky numbers; the chosen cell a soft outline */
-.ve-tools { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-.ve-tools .sp { flex: 1; }
 .ve-scroll, .ve-text-scroll { flex: 1; min-height: 0; overflow: auto; background: var(--surface-panel); }
 .ve-text-scroll { background: var(--surface-sunken); border-radius: var(--radius-md); }  /* in its sheet, as a message's text is */
 .ve-grid { border-collapse: collapse; font: var(--size-2xs) var(--font-mono); font-variant-numeric: tabular-nums; outline: none; }
@@ -269,7 +257,7 @@ button.notch-error:not(:disabled):hover { text-decoration: underline; }
   font: inherit; text-align: right; color: var(--text);
 }
 .ve-grid td input.bad { color: var(--danger-text); }
-.ve-more { margin: 6px 16px 10px; }
+.ve-more { flex: none; margin: 6px 12px 10px; }
 .ve-text { margin: 0; padding: 12px 16px; font: var(--size-xs) / 1.5 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ExampleBanner: an example's line at the top of its bay (Julix's read-only line, paperboat#75; paperboat-ui#85).

@@ -46,6 +46,32 @@ for (const [say, width, height, scale] of [
   });
 
 test(
+  "the kit's finders are framed as the apps are, their key in the bar and no keys at the foot",
+  options,
+  async () => {
+    await open(1280, 800);
+    const found: unknown[] = [];
+    for (const name of ["open", "save", "transfer", "settings", "help", "hubWindow", "packages", "valueTable"]) {
+      await show(name);
+      found.push(
+        await page.ev(`((d) => [${JSON.stringify(name)}, d.classList.contains("frame"), !!d.querySelector(".dialog-actions"),
+        [...d.querySelectorAll(".dialog-head .key:not(.round)")].map((k) => k.textContent).join()])(document.querySelector(".dialog"))`),
+      );
+    }
+    assert.deepEqual(found, [
+      ["open", true, false, "Open"],
+      ["save", true, false, "Save"],
+      ["transfer", true, false, "Export kind 0"],
+      ["settings", true, false, ""],
+      ["help", true, false, ""],
+      ["hubWindow", true, false, ""],
+      ["packages", true, false, ""],
+      ["valueTable", true, false, ""],
+    ]);
+  },
+);
+
+test(
   "a question opens on the key that goes on, and on its safe key where the answer loses something",
   options,
   async () => {

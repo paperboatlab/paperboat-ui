@@ -660,6 +660,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.frame > .dialog-body > .pb-win-side > .panel-inner > .panel-body { padding: 2px; }  /* a picked row's ring shows whole */
 .dialog.frame > .dialog-body > .panel.side > .panel-inner > .panel-head { height: 30px; border: 0; padding: 0 6px; }
 .dialog.frame .panel-head:empty { display: none; }
+.dialog.frame .panel-slim { display: none; }  /* its list and side don't hide, and a short side would be "cut" by it */
 .pb-win-list > .panel-inner > .panel-body > .well { flex: none; margin: 2px 2px 5px; }
 .dialog.frame .pb-win-scroll { flex: 1; min-height: 0; overflow: auto; padding: 2px; }
 .pb-win-note { flex: none; margin: 0; padding: 8px 8px 2px; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); }
@@ -1467,14 +1468,11 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .var-row-error { margin: 0; padding: 0 8px 6px; font: var(--size-2xs) var(--font-sans); color: var(--danger-text); }
 .var-row-body { display: grid; gap: 8px; padding: 2px 8px 10px; }
 
-/* Settings (Settings.tsx): a rail of pages left, the page right; rows of name and hint left, the control right */
-.settings-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 14px 16px 0; }  /* its pages reach the foot */
-.settings-nav {
-  flex: none; width: 176px; display: flex; flex-direction: column; gap: 2px; padding: 6px; margin-bottom: 18px;
-  border-radius: var(--radius-lg); background: var(--surface-sunken);
-}   /* the rail's ground */
+/* Settings (Settings.tsx): its pages in the window's list, the chosen page in a card; rows of name and hint left, the
+   control right */
+.settings-nav { display: flex; flex-direction: column; gap: 1px; }
 .settings-nav button {
-  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px;
+  all: unset; box-sizing: border-box; display: flex; flex: none; align-items: center; gap: 9px; height: 26px; padding: 0 8px;
   border-radius: var(--radius-md); color: var(--text-muted); cursor: pointer;
   transition: background var(--motion), color var(--motion);
 }
@@ -1484,12 +1482,10 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
   font-weight: 500;
 }   /* sits up, as the rail's current page */
 .settings-nav button:focus-visible { outline: 2px solid var(--focus); }
-.settings-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 18px; }
-/* narrow, a Finder shows its list and then what is picked: the pages on top */
-@media (max-width: 720px) {
-  .settings-body { flex-direction: column; gap: 10px; }
-  .settings-nav { width: auto; flex-direction: row; flex-wrap: wrap; margin-bottom: 0; }
-}
+.settings-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 2px 12px 8px; }
+/* in a window the page is one card already: its groups are parted by a line, not boxed again */
+.dialog.frame .settings-section { border: 0; border-radius: 0; background: none; padding: 0; margin: 0; }
+.dialog.frame .settings-section + .settings-section { border-top: 1px solid var(--line); margin-top: 6px; }
 /* a row's control goes under its words where they would get less than 180px beside it */
 .settings-page .set-row { flex-wrap: wrap; row-gap: 8px; }
 .settings-page .set-row .sl { flex: 1 1 180px; }
@@ -1514,14 +1510,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .set-row.key-row small { display: block; font-size: var(--size-2xs); color: var(--text-muted); }
 
 /* ── export and import (Transfer.tsx): the kinds on the rail's ground, the chosen one raised; its options as Settings rows ── */
-.transfer-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 14px 16px; }
-.dialog.transfer > .dialog-body > .pb-command { margin: 0 16px 12px; }
-.transfer-side { flex: none; width: 252px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.transfer-side > .seg { align-self: flex-start; }
-.transfer-kinds {
-  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  border-radius: var(--radius-lg); background: var(--surface-sunken);
-}
+.transfer-kinds { display: flex; flex-direction: column; gap: 2px; }
 .transfer-kinds .group-label { padding: 10px 8px 4px; }
 .transfer-kinds [role="group"]:first-child .group-label { padding-top: 4px; }
 .transfer-kinds button {
@@ -1544,19 +1533,15 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }
 .transfer-kinds small { grid-column: 2; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); }
 .transfer-icon { display: inline-flex; margin-top: 1px; }
-.transfer-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 6px; }
-@media (max-width: 720px) {
-  .transfer-body { flex-direction: column; gap: 10px; }
-  .transfer-side { width: auto; flex: 0 1 45%; }
-}
+.transfer-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 8px 12px; }
+.transfer-card > .panel-body > .pb-command { flex: none; margin: 0 8px 8px; }
 .transfer-preview {
   margin: 10px 0 12px; padding: 10px 12px; max-height: 220px; overflow: auto; background: var(--surface-sunken);
   border: 1px solid var(--line); border-radius: var(--radius-md); font: var(--size-2xs)/1.65 var(--font-mono);
   color: var(--text); white-space: pre;
 }
 .transfer-path { min-width: 260px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 30px; }
-.dialog.transfer .dialog-actions { align-items: center; }
-.transfer-say { margin-right: auto; font-size: var(--size-2xs); color: var(--text-muted); }
+
 .transfer-say .spinner { margin-right: 6px; vertical-align: middle; }
 
 /* ── a command for a terminal (CommandLine.tsx) ── */

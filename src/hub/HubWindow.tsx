@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Tabs } from "../controls/controls.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { HubOverview } from "./HubOverview.tsx";
 import { HubInvite } from "./Invitation.tsx";
@@ -47,51 +49,60 @@ export function HubWindow({ name, where, load, people, onOpenPage, onCloseHub, o
   }, []);
   return (
     <Dialog type="finder" title="Hub" className="pb-hub-window" onClose={onClose}>
-      {people && (
-        <Tabs
-          label="Hub"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "overview", label: "Overview" },
-            { value: "people", label: "People", count: people.data?.people.length },
-          ]}
-        />
-      )}
-      {/* somebody taken out is no longer in it */}
-      <HubHead name={name} status={people?.gone ? undefined : { state: "live", label: "active" }} facts={[where]}>
-        {people && <HubInvite people={people} />}
-        {onOpenPage && (
-          <Key size="sm" onClick={onOpenPage}>
-            Open hub page
-          </Key>
-        )}
-        {onCloseHub && (
-          <Key size="sm" onClick={onCloseHub}>
-            Close hub
-          </Key>
-        )}
-        {onSignOut && (
-          <Key size="sm" onClick={onSignOut}>
-            Sign out
-          </Key>
-        )}
-      </HubHead>
-      {people && tab === "people" && <HubPeopleTab hub={name} people={people} />}
-      {load &&
-        !(people && tab === "people") &&
-        (data === undefined ? (
-          <div className="empty-state">
-            <Spinner /> reading hub overview
-          </div>
-        ) : data instanceof Error ? (
-          <HubOverview state="unavailable" error={data.message} />
-        ) : (
-          <>
-            <HubStats holds={data.holds} />
-            <HubOverview counts={data.fileTypes} recent={data.recent} />
-          </>
-        ))}
+      <DialogWork>
+        <Panel
+          name="Hub"
+          showName={false}
+          head={
+            people && (
+              <Tabs
+                label="Hub"
+                value={tab}
+                onChange={setTab}
+                tabs={[
+                  { value: "overview", label: "Overview" },
+                  { value: "people", label: "People", count: people.data?.people.length },
+                ]}
+              />
+            )
+          }
+        >
+          {/* somebody taken out is no longer in it */}
+          <HubHead name={name} status={people?.gone ? undefined : { state: "live", label: "active" }} facts={[where]}>
+            {people && <HubInvite people={people} />}
+            {onOpenPage && (
+              <Key size="sm" onClick={onOpenPage}>
+                Open hub page
+              </Key>
+            )}
+            {onCloseHub && (
+              <Key size="sm" onClick={onCloseHub}>
+                Close hub
+              </Key>
+            )}
+            {onSignOut && (
+              <Key size="sm" onClick={onSignOut}>
+                Sign out
+              </Key>
+            )}
+          </HubHead>
+          {people && tab === "people" && <HubPeopleTab hub={name} people={people} />}
+          {load &&
+            !(people && tab === "people") &&
+            (data === undefined ? (
+              <div className="empty-state">
+                <Spinner /> reading hub overview
+              </div>
+            ) : data instanceof Error ? (
+              <HubOverview state="unavailable" error={data.message} />
+            ) : (
+              <>
+                <HubStats holds={data.holds} />
+                <HubOverview counts={data.fileTypes} recent={data.recent} />
+              </>
+            ))}
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }
