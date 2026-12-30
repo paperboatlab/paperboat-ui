@@ -110,7 +110,7 @@ test("a confirm: the question in words, a danger key; Cancel and Esc are the saf
     ok: "Move to trash",
     danger: true,
   });
-  assert.equal(host.querySelector(".dialog > p")?.textContent, "It goes to the trash, so it can come back.");
+  assert.equal(host.querySelector(".dialog-body > p")?.textContent, "It goes to the trash, so it can come back.");
   assert.equal(host.querySelector(".well.ask"), null, "no field");
   assert.match(keys()[0].className, /\bdanger\b/);
   assert.equal(keys()[0].disabled, false);
@@ -240,7 +240,7 @@ test("a live note: a function of the value typed (and the pick), under the field
       dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
     "under the field",
   );
-  assert.equal(host.querySelector(".dialog > p:not(.ask-live)"), null, "no note above it");
+  assert.equal(host.querySelector(".dialog-body > p:not(.ask-live)"), null, "no note above it");
   await type("Pump 3 at 40");
   assert.equal(said(), "In runs/ as pump-3-at-40.md.");
   assert.equal(host.querySelector(".ask-live")?.getAttribute("aria-live"), "polite", "read out as it changes");

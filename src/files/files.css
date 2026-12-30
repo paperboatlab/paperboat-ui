@@ -16,6 +16,7 @@
 .file-row.on .nm { font-weight: 500; }
 .file-row.drop-target { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line-ink); }  /* the folder a drop lands in */
 .file-row.drop-inside { background: var(--surface-sunken); }  /* and what it already holds: dropping on any of these lands there too */
+.files-tree.drop-root { box-shadow: inset 0 0 0 1px var(--line-ink); }  /* files from outside, for the top: the tree takes them */
 .file-row .caret { width: 14px; flex: none; display: inline-flex; color: var(--text-muted); }
 .file-row .file-icon { width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; }
 .file-row .nm { flex: 1; min-width: 0; display: block; overflow: hidden; white-space: nowrap; }

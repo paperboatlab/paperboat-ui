@@ -87,6 +87,7 @@ export {
   type LoadedSettings,
   type SettingsIO,
 } from "./settings.ts";
+export { eventSocket, type EventSocket } from "./eventSocket.ts";
 export {
   eventStream,
   heardServer,

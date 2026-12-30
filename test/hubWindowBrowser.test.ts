@@ -19,12 +19,13 @@ after(() => page?.close());
 const MEASURE = `(() => {
   const win = document.querySelector(".pb-hub-window"), box = win.getBoundingClientRect();
   const out = document.querySelector(".detail-end button").getBoundingClientRect();
+  const body = win.querySelector(".dialog-body"); // what is between the window's head and its foot
   return {
     inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
-    sideways: win.scrollWidth > win.clientWidth,
+    sideways: [win, body].some((e) => e.scrollWidth > e.clientWidth),
     keySeen: out.bottom <= box.bottom && out.right <= box.right,
     headInLine: Math.abs(win.querySelector(".item-mark").getBoundingClientRect().left - win.querySelector(".hub-stats").getBoundingClientRect().left) < 2,
-    scrolls: win.scrollHeight > win.clientHeight,
+    scrolls: body.scrollHeight > body.clientHeight,
   };
 })()`;
 

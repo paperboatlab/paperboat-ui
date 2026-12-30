@@ -73,6 +73,7 @@ export type Toast = {
   actions?: NoteAction[];
   help?: string;
   msg?: string;
+  closed?: () => void;
 };
 export type { Note, NoteAction };
 
@@ -230,7 +231,13 @@ function ToastView({
           <More note={toast} />
           <Actions actions={toast.actions} after={onLeave} />
         </div>
-        <RemoveKey label="Dismiss" onClick={onLeave} />
+        <RemoveKey
+          label="Dismiss"
+          onClick={() => {
+            toast.closed?.();
+            onLeave();
+          }}
+        />
       </div>
     </div>
   );

@@ -150,6 +150,8 @@ export type ToastNews = {
   actions?: NoteAction[];
   help?: string;
   msg?: string;
+  /** Called when the user closes it with ✕: a job that tells its progress on it stops telling. */
+  closed?: () => void;
 };
 
 /** Something the user asked for failed: `title` ("Couldn't do that"), and the error's own words under it, the first

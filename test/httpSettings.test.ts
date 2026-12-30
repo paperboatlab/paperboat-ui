@@ -36,10 +36,11 @@ class FakeSource {
     this.closed = true;
   }
   send(data: string) {
-    this.onmessage?.({ data });
+    this.onmessage?.({ data: `data: ${data}\n\n` });
   }
 }
-Object.assign(globalThis, { EventSource: FakeSource });
+// the socket under the kit's eventSocket, and the address it is opened beside
+Object.assign(globalThis, { WebSocket: FakeSource, location: { href: "http://page.test/" } });
 
 test("one stream per URL for the page, however many listen; closed when the last one stops", () => {
   FakeSource.made = [];
