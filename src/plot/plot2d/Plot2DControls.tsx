@@ -106,7 +106,7 @@ export function Plot2DControls(p: Plot2DControlsProps) {
     <>
       {!p.short && (!!p.title || signals.length > 0) && (
         <div className="pb-plot2d-above" onPointerDown={own}>
-          <PlotHead name={p.title || undefined} nameTex={p.titleTex} signals={signals} onSignal={toggle} />
+          <PlotHead name={p.title || undefined} nameTex={p.titleTex} wholeName signals={signals} onSignal={toggle} />
         </div>
       )}
       {p.children}

@@ -103,9 +103,27 @@ export function SignalKey({
 }) {
   const described = useId();
   const unitId = useId();
+  const tip = `${s.hidden ? "Show" : "Hide"} ${s.name}${s.about ? ` (${s.about})` : ""}`;
+  // the number is written into its box; where no box of it is in sight, on the plot or here, the tooltip says it
   const box = useCallback(
-    (el: HTMLSpanElement | null) => (el && values ? values.add(s.id, el) : undefined),
-    [values, s.id],
+    (el: HTMLSpanElement | null) => {
+      if (!el || !values) return;
+      const key = el.closest<HTMLElement>("[data-tip]");
+      const off = values.add(s.id, el);
+      const quiet =
+        key &&
+        values.unseen(s.id, (text) => {
+          // x–y's x is text, not a key: its tooltip is there for its number alone
+          const own = s.fixed ? s.name : tip;
+          const says = text ? `${own}\n${text}${s.unit ? ` ${s.unit}` : ""}` : s.fixed ? "" : tip;
+          if (key.dataset.tip !== says) key.dataset.tip = says;
+        });
+      return () => {
+        off();
+        quiet?.();
+      };
+    },
+    [values, s.id, s.unit, s.fixed, s.name, tip],
   );
   const cls = `pb-plot-signal${away ? " pb-plot-away" : ""}`;
   // a unit with other choices stands in the part that opens them, with the arrow
@@ -120,7 +138,7 @@ export function SignalKey({
   const name = nameOf(s);
   if (s.fixed)
     return (
-      <span className={`${cls} pb-plot-fixed`}>
+      <span className={`${cls} pb-plot-fixed`} data-tip="">
         {name}
         {reading}
       </span>
@@ -130,7 +148,7 @@ export function SignalKey({
     "aria-pressed": !s.hidden,
     "aria-label": s.name,
     "aria-describedby": [reading && described, unitInCaret && unitId].filter(Boolean).join(" ") || undefined,
-    "data-tip": `${s.hidden ? "Show" : "Hide"} ${s.name}${s.about ? ` (${s.about})` : ""}`,
+    "data-tip": tip,
     onClick: () => onPress(s.id),
     children: (
       <>
@@ -195,6 +213,9 @@ export type PlotHeadProps = {
   name?: string;
   /** How the name is read (a figure's title). */
   nameTex?: Interpreter;
+  /** The name is a text that is never cut (a figure's title, the script's own): where it doesn't fit whole beside the
+   *  keys, it stands on a line of its own over the plot, in the middle. */
+  wholeName?: boolean;
   state?: PlotState;
   signals?: readonly PlotSignal[];
   /** The numbers beside the names. */
@@ -230,6 +251,7 @@ export function PlotHead(props: PlotHeadProps) {
   const look = JSON.stringify([
     props.name,
     props.nameTex,
+    props.wholeName,
     props.state,
     props.signals?.map(lookOf),
     !!props.values,
@@ -238,7 +260,7 @@ export function PlotHead(props: PlotHeadProps) {
     props.compact,
   ]);
   return (
-    <div className="pb-plothead" ref={tipsRef}>
+    <div className="pb-plothead" ref={tipsRef} data-whole={props.wholeName || undefined}>
       <Row look={look} latest={latest} />
       {props.children}
     </div>
@@ -251,7 +273,7 @@ const NAME_LEAST = 40;
 
 const Row = memo(
   function Row({ look, latest }: { look: string; latest: RefObject<PlotHeadProps> }) {
-    const { name, nameTex, state, values, onAdd, addOpen, compact } = latest.current;
+    const { name, nameTex, wholeName, state, values, onAdd, addOpen, compact } = latest.current;
     const signals = (latest.current.signals ?? []).map((s) => {
       if (!s.menu) return s;
       const now = () => latest.current.signals?.find((other) => other.id === s.id)?.menu?.items;
@@ -291,16 +313,25 @@ const Row = memo(
       const steps: string[] = compact ? ["add values", "add state values"] : [...HEAD_STEPS];
       let fit = 0; // how many the last pass found room for
       let room = -1; // the row's width before any step: another one starts a new measuring
+      /** A whole name that leaves no room for every key, or is wider than the row, gets a line of its own. */
+      const place = () => {
+        delete head.dataset.name;
+        const title = wholeName ? head.querySelector<HTMLElement>(":scope > .pb-plot-name") : null;
+        if (!title) return;
+        if (at(steps[0]) < signals.length || title.offsetWidth > head.clientWidth) head.dataset.name = "over";
+      };
       const measure = () => {
         delete el.dataset.tight;
         el.style.minWidth = "";
         head.dataset.fold = steps[0];
+        place();
         const was = room;
         room = el.clientWidth;
         const all = steps.find((step) => at(step) === signals.length);
         const found = at(all ?? steps.find((step) => at(step) > 0) ?? steps[steps.length - 1]);
         fit = room === was ? Math.min(fit, found) : found;
         if (!fit && signals.length) tighten();
+        values?.seen("keys", !head.dataset.fold?.includes("values"));
         setShown(fit || Math.min(1, signals.length));
       };
       // Not even one fits: the first shows all the same, and the plot's name gives it room, then its own name is cut.
@@ -313,7 +344,7 @@ const Row = memo(
           head.clientWidth -
           others.reduce((sum, c) => sum + (c as HTMLElement).offsetWidth, 0) -
           (head.children.length - 1) * (parseFloat(getComputedStyle(head).columnGap) || 0) -
-          NAME_LEAST;
+          (head.dataset.name === "over" ? 0 : NAME_LEAST);
         el.dataset.tight = "";
         el.style.minWidth = `${Math.max(more + Math.min(one, KEY_LEAST), Math.min(more + one, left))}px`;
       };
@@ -330,6 +361,8 @@ const Row = memo(
         widened?.();
       };
     }, [look]);
+    // without the row (a plot that got low), its legend says the numbers
+    useLayoutEffect(() => () => values?.seen("keys", true), [values]);
     useLayoutEffect(() => {
       if (hidden || !open) return;
       // the key is gone, every signal in the row
