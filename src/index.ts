@@ -10,6 +10,7 @@ export { copyText, newId } from "./plainHttp.ts";
 export { sha256Hex } from "./pbr/sha256.ts";
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./feedback/Console.tsx";
 export { Dialog, type DialogType } from "./dialogs/Dialog.tsx";
+export { DialogList, DialogSide, DialogWork } from "./dialogs/windowSlots.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
 export { FloatingWindow } from "./dialogs/floating.tsx";
 export { ChoiceList, type Choice, type ChoiceFind } from "./controls/ChoiceList.tsx";
