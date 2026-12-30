@@ -119,6 +119,9 @@ const WORDS: BoardWords = {
   given: "This is the layout the Board was given",
 };
 
+/** A page of a fixed shape: `columns` by `rows` cells on `width` by `height` px. */
+export type BoardPage = { columns: number; rows: number; width: number; height: number };
+
 export type BoardProps<C extends BoardCard = BoardCard> = {
   /** What is on the Board, by id: the app's to decide. */
   cards: Record<string, C>;
@@ -158,6 +161,10 @@ export type BoardProps<C extends BoardCard = BoardCard> = {
   /** A card that has just landed (a drop, Show from its note): it is brought into view and settles from 96% as its
    *  outline fades. Give another id, or null then the same, to play it again. */
   landed?: string | null;
+  /** A page of a fixed shape in place of the Board that grows downwards (a slide): it never scrolls and is scaled as a
+   *  whole to fit the Board's box, which needs a height. A card with no room on it isn't drawn (`arrange(…).unplaced`
+   *  says which), and a change that would leave one more without room is not taken. */
+  page?: BoardPage;
 };
 
 type Drag =
@@ -251,7 +258,7 @@ export function fitColumns(width: number, asked: number, padding = 32): number {
 export function Board<C extends BoardCard>({
   cards,
   layout,
-  onLayout: commit,
+  onLayout: save,
   face,
   tools,
   arrange,
@@ -269,6 +276,7 @@ export function Board<C extends BoardCard>({
   onRemove,
   drop,
   landed,
+  page,
 }: BoardProps<C>) {
   const words = { ...WORDS, ...ownWords };
   const root = useRef<HTMLDivElement>(null);
@@ -282,8 +290,31 @@ export function Board<C extends BoardCard>({
     return () => watch.disconnect();
   }, []);
   const configured = gridColumns(layout?.columns);
-  const columns = fitColumns(width, configured);
-  const arranged = useMemo(() => arrangeLayout(cards, layout, columns), [cards, layout, columns]);
+  const columns = page ? page.columns : fitColumns(width, configured);
+  const deep = page?.rows;
+  const arranged = useMemo(() => arrangeLayout(cards, layout, columns, deep), [cards, layout, columns, deep]);
+  /** An arrangement handed to the app; on a page, none that would leave one more card without room. */
+  const commit = (next: BoardLayout | undefined) => {
+    if (deep !== undefined && next) {
+      const lost = new Set(arranged.unplaced.map((u) => u.block));
+      if (arrangeLayout(cards, next, columns, deep).unplaced.some((u) => !lost.has(u.block))) return;
+    }
+    save(next);
+  };
+  // the room a page has, for the scale it is shown at
+  const [fit, setFit] = useState<HTMLDivElement | null>(null);
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const read = () => setRoom({ w: fit.clientWidth, h: fit.clientHeight });
+    const watch = new ResizeObserver(read);
+    watch.observe(fit);
+    read();
+    return () => watch.disconnect();
+  }, [fit]);
+  const scale = page ? Math.min(room.w / page.width, room.h / page.height) : 1;
+  /** The last row something `h` rows tall may start in: any on a Board, one that keeps it on a page. */
+  const lastRow = (h: number) => (deep === undefined ? Number.POSITIVE_INFINITY : deep - h);
   const { tabs } = arranged;
   const tab = tabs.length === 0 ? "" : tabs.includes(openTab) ? openTab : tabs[0];
   const placed = arranged.instruments.filter((p) => p.tab === tab);
@@ -318,7 +349,7 @@ export function Board<C extends BoardCard>({
     return () => clearTimeout(t);
   }, [landed]);
 
-  const rows = Math.max(rowsOf(arranged, tab), over ? over.row + over.h : 0) + (canEdit || over ? 1 : 0);
+  const rows = deep ?? Math.max(rowsOf(arranged, tab), over ? over.row + over.h : 0) + (canEdit || over ? 1 : 0);
   // the cards glide to new places; a new width or tab is no move
   useGlide(
     grid,
@@ -335,9 +366,12 @@ export function Board<C extends BoardCard>({
     const left = parseFloat(s.paddingLeft) || 0,
       top = parseFloat(s.paddingTop) || 0;
     const inner = g.clientWidth - left - (parseFloat(s.paddingRight) || 0);
+    // a page is zoomed: the pointer's place in the page's own px, and its rows share the page's height
+    const k = page ? r.width / g.offsetWidth : 1;
+    const tall = page ? (g.clientHeight - top - (parseFloat(s.paddingBottom) || 0) + GAP) / page.rows : ROW + GAP;
     return {
-      col: Math.floor(((e.clientX - r.left - g.clientLeft - left + g.scrollLeft) * columns) / (inner + GAP)),
-      row: Math.floor((e.clientY - r.top - g.clientTop - top + g.scrollTop) / (ROW + GAP)),
+      col: Math.floor((((e.clientX - r.left) / k - g.clientLeft - left + g.scrollLeft) * columns) / (inner + GAP)),
+      row: Math.floor(((e.clientY - r.top) / k - g.clientTop - top + g.scrollTop) / tall),
     };
   };
   const sizeOf = (d: Drag) =>
@@ -347,7 +381,10 @@ export function Board<C extends BoardCard>({
       it = d && sizeOf(d);
     if (!d || !it) return null;
     const c = cellAt(e);
-    return { col: Math.min(Math.max(0, c.col - d.dx), columns - it.w), row: Math.max(0, c.row - d.dy) };
+    return {
+      col: Math.min(Math.max(0, c.col - d.dx), columns - it.w),
+      row: Math.min(Math.max(0, c.row - d.dy), lastRow(it.h)),
+    };
   };
   const stop = () => {
     drag.current = null;
@@ -365,11 +402,12 @@ export function Board<C extends BoardCard>({
     e.dataTransfer.setData("text/plain", String(d.id));
     setDragging(drag.current);
   };
-  const arrow = (e: KeyboardEvent, d: Drag, at: { col: number; row: number; w: number }) => {
+  const arrow = (e: KeyboardEvent, d: Drag, at: { col: number; row: number; w: number; h: number }) => {
     const step = ARROWS[e.key];
     if (!step || e.target !== e.currentTarget) return;
     e.preventDefault();
-    moveTo(d, Math.min(Math.max(0, at.col + step[0]), columns - at.w), Math.max(0, at.row + step[1]));
+    const col = Math.min(Math.max(0, at.col + step[0]), columns - at.w);
+    moveTo(d, col, Math.min(Math.max(0, at.row + step[1]), lastRow(at.h)));
   };
 
   /** A card removed: it fades on --motion, then the layout loses its place and the app the card; the focus goes to the
@@ -425,7 +463,8 @@ export function Board<C extends BoardCard>({
   };
   const sizePoint = (e: PointerEvent, d: PlacedDeco) => {
     const c = cellAt(e);
-    sizingNow.current = { index: d.index, w: Math.max(1, c.col - d.col + 1), h: Math.max(1, c.row - d.row + 1) };
+    const h = Math.min(Math.max(1, c.row - d.row + 1), deep === undefined ? Number.POSITIVE_INFINITY : deep - d.row);
+    sizingNow.current = { index: d.index, w: Math.max(1, c.col - d.col + 1), h };
     setSizing(sizingNow.current);
   };
   const spanPoint = (e: PointerEvent, p: Placed) => {
@@ -433,7 +472,7 @@ export function Board<C extends BoardCard>({
     spanningNow.current = {
       block: p.block,
       w: Math.min(Math.max(1, c.col - p.col + 1), columns - p.col),
-      h: Math.min(Math.max(1, c.row - p.row + 1), columns),
+      h: Math.min(Math.max(1, c.row - p.row + 1), deep === undefined ? columns : deep - p.row),
     };
     setSpanning(spanningNow.current);
   };
@@ -468,11 +507,26 @@ export function Board<C extends BoardCard>({
     if (!s) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
-    const [w0, h] = cellsOf(s);
-    const w = Math.min(w0, columns);
-    const at = dropCell(cellAt(e), w, columns);
+    const [w0, h0] = cellsOf(s);
+    const w = Math.min(w0, columns),
+      h = Math.min(h0, deep ?? h0);
+    const cell = dropCell(cellAt(e), w, columns),
+      at = { col: cell.col, row: Math.min(cell.row, lastRow(h)) };
     setOver((o) => (o && o.col === at.col && o.row === at.row && o.w === w && o.h === h ? o : { ...at, w, h }));
   };
+
+  /** The grid where it is shown: as it is on a Board, on a page in the middle of the room it is zoomed to fit. CSS zoom,
+   *  as the interface scale is: what stands on the page can ask the browser how large it is shown (`currentCSSZoom`). */
+  const onPage = (cells: ReactNode) =>
+    page ? (
+      <div ref={setFit} className="board-fit">
+        <div className="board-page" style={{ width: page.width, height: page.height, zoom: scale }}>
+          {cells}
+        </div>
+      </div>
+    ) : (
+      cells
+    );
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click on the Board's ground drops the decoration picked
@@ -542,229 +596,232 @@ export function Board<C extends BoardCard>({
         </div>
       )}
       {empty && !arrange && !over && <p className="board-empty">{emptyText}</p>}
-      {(!empty || arrange || over) && (
-        <div
-          ref={grid}
-          className={`board-grid${arrange ? " arranging" : ""}`}
-          style={{ "--cols": columns, "--row": `${ROW}px`, "--gap": `${GAP}px` } as CSSProperties}
-          onDragOver={(e) => {
-            if (!drag.current) return;
-            e.preventDefault();
-            setTarget(landingAt(e));
-          }}
-          onDrop={(e) => {
-            if (!drag.current) return;
-            const at = landingAt(e);
-            if (at) moveTo(drag.current, at.col, at.row);
-            stop();
-          }}
-        >
-          {(canEdit || over) &&
-            Array.from({ length: rows * columns }, (_, i) => (
-              <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: a cell of the grid is its place
-                key={i}
-                className="board-slot"
-                style={{ gridColumn: (i % columns) + 1, gridRow: Math.floor(i / columns) + 1 }}
-              />
-            ))}
-          {target && dragged && <div className="board-drop" style={area({ ...target, w: dragged.w, h: dragged.h })} />}
-          {over && <div className="board-drop lit" style={area(over)} />}
-          {decos.map((raw) => {
-            const d = shown(raw);
-            const line = d.kind === "hline" || d.kind === "vline";
-            const frameKind = d.kind === "console" || d.kind === "station" || d.kind === "controls";
-            return (
-              // biome-ignore lint/a11y/noStaticElementInteractions: a decoration is picked, dragged and keyed in Arrange
-              <div
-                key={d.index}
-                style={area(d)}
-                className={`board-deco board-deco-${d.kind}${d.kind === "label" ? ` ${d.style}` : ""}${picked === d.index ? " picked" : ""}${dragging?.kind === "decoration" && dragging.id === d.index ? " dragging" : ""}`}
-                draggable={canEdit && editing !== d.index && !sizing}
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: a decoration takes the focus to move it with the arrow keys
-                tabIndex={canEdit ? 0 : undefined}
-                // a rule: a separator; in Arrange it takes the focus to be moved, and a focusable separator is a
-                // splitter (a value to drag), so there it is a group named for what it is
-                role={line ? (canEdit ? "group" : "separator") : undefined}
-                aria-label={line && canEdit ? (d.kind === "vline" ? "Vertical rule" : "Horizontal rule") : undefined}
-                aria-orientation={line && !canEdit ? (d.kind === "vline" ? "vertical" : "horizontal") : undefined}
-                onClick={
-                  canEdit
-                    ? (e) => {
-                        e.stopPropagation();
-                        setPicked(d.index);
-                      }
-                    : undefined
-                }
-                onDoubleClick={() => canEdit && textual(d) && setEditing(d.index)}
-                onKeyDown={(e) => canEdit && decoKey(e, d)}
-                onDragStart={(e) =>
-                  sizing
-                    ? e.preventDefault()
-                    : startDrag(e, { kind: "decoration", id: d.index, col: d.col, row: d.row })
-                }
-                onDragEnd={stop}
-              >
-                {d.kind === "section" && (
-                  <span className="board-deco-title">
-                    {editing === d.index ? (
-                      <EditText
-                        value={d.text}
-                        label="Section title"
-                        inputRef={editor}
-                        onDone={(v) => finishText(d, v)}
-                      />
-                    ) : (
-                      <BoardText text={d.text} latest={latest} vars={vars} />
-                    )}
-                  </span>
-                )}
-                {d.kind === "label" &&
-                  (editing === d.index ? (
-                    <EditText value={d.text} label="Label text" inputRef={editor} onDone={(v) => finishText(d, v)} />
-                  ) : (
-                    <span>
-                      <BoardText text={d.text} latest={latest} vars={vars} />
-                    </span>
-                  ))}
-                {frameKind && <div className="board-deco-frame">{frame?.(d)}</div>}
-                {canEdit && picked === d.index && (
-                  <>
-                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from unpicking */}
-                    <span className="board-deco-tools" onClick={(e) => e.stopPropagation()}>
-                      {d.kind === "label" && (
-                        <Segmented
-                          size="sm"
-                          label="Label style"
-                          value={d.style}
-                          onChange={(s) => commit(editDecoration(arranged, d.index, { style: s }))}
-                          options={[
-                            { value: "heading", label: "Heading" },
-                            { value: "note", label: "Note" },
-                          ]}
+      {(!empty || arrange || over) &&
+        onPage(
+          <div
+            ref={grid}
+            className={`board-grid${arrange ? " arranging" : ""}`}
+            style={{ "--cols": columns, "--rows": deep, "--row": `${ROW}px`, "--gap": `${GAP}px` } as CSSProperties}
+            onDragOver={(e) => {
+              if (!drag.current) return;
+              e.preventDefault();
+              setTarget(landingAt(e));
+            }}
+            onDrop={(e) => {
+              if (!drag.current) return;
+              const at = landingAt(e);
+              if (at) moveTo(drag.current, at.col, at.row);
+              stop();
+            }}
+          >
+            {(canEdit || over) &&
+              Array.from({ length: rows * columns }, (_, i) => (
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a cell of the grid is its place
+                  key={i}
+                  className="board-slot"
+                  style={{ gridColumn: (i % columns) + 1, gridRow: Math.floor(i / columns) + 1 }}
+                />
+              ))}
+            {target && dragged && (
+              <div className="board-drop" style={area({ ...target, w: dragged.w, h: dragged.h })} />
+            )}
+            {over && <div className="board-drop lit" style={area(over)} />}
+            {decos.map((raw) => {
+              const d = shown(raw);
+              const line = d.kind === "hline" || d.kind === "vline";
+              const frameKind = d.kind === "console" || d.kind === "station" || d.kind === "controls";
+              return (
+                // biome-ignore lint/a11y/noStaticElementInteractions: a decoration is picked, dragged and keyed in Arrange
+                <div
+                  key={d.index}
+                  style={area(d)}
+                  className={`board-deco board-deco-${d.kind}${d.kind === "label" ? ` ${d.style}` : ""}${picked === d.index ? " picked" : ""}${dragging?.kind === "decoration" && dragging.id === d.index ? " dragging" : ""}`}
+                  draggable={canEdit && editing !== d.index && !sizing}
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a decoration takes the focus to move it with the arrow keys
+                  tabIndex={canEdit ? 0 : undefined}
+                  // a rule: a separator; in Arrange it takes the focus to be moved, and a focusable separator is a
+                  // splitter (a value to drag), so there it is a group named for what it is
+                  role={line ? (canEdit ? "group" : "separator") : undefined}
+                  aria-label={line && canEdit ? (d.kind === "vline" ? "Vertical rule" : "Horizontal rule") : undefined}
+                  aria-orientation={line && !canEdit ? (d.kind === "vline" ? "vertical" : "horizontal") : undefined}
+                  onClick={
+                    canEdit
+                      ? (e) => {
+                          e.stopPropagation();
+                          setPicked(d.index);
+                        }
+                      : undefined
+                  }
+                  onDoubleClick={() => canEdit && textual(d) && setEditing(d.index)}
+                  onKeyDown={(e) => canEdit && decoKey(e, d)}
+                  onDragStart={(e) =>
+                    sizing
+                      ? e.preventDefault()
+                      : startDrag(e, { kind: "decoration", id: d.index, col: d.col, row: d.row })
+                  }
+                  onDragEnd={stop}
+                >
+                  {d.kind === "section" && (
+                    <span className="board-deco-title">
+                      {editing === d.index ? (
+                        <EditText
+                          value={d.text}
+                          label="Section title"
+                          inputRef={editor}
+                          onDone={(v) => finishText(d, v)}
                         />
+                      ) : (
+                        <BoardText text={d.text} latest={latest} vars={vars} />
                       )}
-                      <RemoveKey
-                        label="Remove (Delete)"
-                        onClick={() => {
-                          commit(removeDecoration(arranged, d.index));
-                          setPicked(null);
+                    </span>
+                  )}
+                  {d.kind === "label" &&
+                    (editing === d.index ? (
+                      <EditText value={d.text} label="Label text" inputRef={editor} onDone={(v) => finishText(d, v)} />
+                    ) : (
+                      <span>
+                        <BoardText text={d.text} latest={latest} vars={vars} />
+                      </span>
+                    ))}
+                  {frameKind && <div className="board-deco-frame">{frame?.(d)}</div>}
+                  {canEdit && picked === d.index && (
+                    <>
+                      {/* biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from unpicking */}
+                      <span className="board-deco-tools" onClick={(e) => e.stopPropagation()}>
+                        {d.kind === "label" && (
+                          <Segmented
+                            size="sm"
+                            label="Label style"
+                            value={d.style}
+                            onChange={(s) => commit(editDecoration(arranged, d.index, { style: s }))}
+                            options={[
+                              { value: "heading", label: "Heading" },
+                              { value: "note", label: "Note" },
+                            ]}
+                          />
+                        )}
+                        <RemoveKey
+                          label="Remove (Delete)"
+                          onClick={() => {
+                            commit(removeDecoration(arranged, d.index));
+                            setPicked(null);
+                          }}
+                        />
+                      </span>
+                      <Grip
+                        className={`board-deco-grip${line ? ` grip-${d.kind}` : ""}`}
+                        title={line ? "Drag to change its length" : "Drag to resize"}
+                        onPoint={(e) => sizePoint(e, d)}
+                        live={() => !!sizingNow.current}
+                        onDone={() => {
+                          const last = sizingNow.current;
+                          if (last) commit(resizeDecoration(arranged, d.index, last.w, last.h));
+                          sizingNow.current = null;
+                          setSizing(null);
                         }}
                       />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            {placed.map((raw) => {
+              const p =
+                spanning?.block === raw.block
+                  ? { ...raw, w: spanning.w, h: spanning.h, size: sizeOfSpan(spanning.w, spanning.h) }
+                  : raw;
+              const c = cards[p.block];
+              const name = c.name ?? p.block;
+              const own = tools?.(p, c);
+              const x = removable && (
+                <RemoveKey label={`Remove ${name} (Delete)`} title="Remove (Delete)" onClick={() => remove(p.block)} />
+              );
+              const spanned = p.span || spanning?.block === p.block;
+              return (
+                // biome-ignore lint/a11y/noStaticElementInteractions: a card is dragged and keyed in Arrange, removed by Delete
+                <div
+                  key={p.block}
+                  data-card={p.block}
+                  data-glide={p.block}
+                  style={area(p)}
+                  className={`board-cell size-${p.size}${dragging?.kind === "instrument" && dragging.id === p.block ? " dragging" : ""}${leaving.has(p.block) ? " leaving" : ""}${landing === p.block ? " landing" : ""}`}
+                  draggable={canEdit && !spanning && !leaving.has(p.block)}
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: a card takes the focus to move it, or to remove it
+                  tabIndex={canEdit || removable ? 0 : undefined}
+                  aria-label={
+                    canEdit
+                      ? `${name}: drag or use the arrow keys to move it${removable ? ", Delete to remove it" : ""}`
+                      : removable
+                        ? `${name}: Delete to remove it`
+                        : undefined
+                  }
+                  onKeyDown={(e) => cardKey(e, p)}
+                  onAnimationEnd={(e) => {
+                    if (e.target === e.currentTarget && landing === p.block) setLanding(null);
+                  }}
+                  onDragStart={(e) =>
+                    spanning
+                      ? e.preventDefault()
+                      : startDrag(e, { kind: "instrument", id: p.block, col: p.col, row: p.row })
+                  }
+                  onDragEnd={stop}
+                >
+                  {face(p, c)}
+                  {!canEdit && (own || x) && (
+                    // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
+                    <span className="board-cell-keys" onClick={(e) => e.stopPropagation()}>
+                      {own}
+                      {x}
                     </span>
+                  )}
+                  {canEdit && (
+                    // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
+                    <span className="board-cell-tools" onClick={(e) => e.stopPropagation()}>
+                      <Segmented<Size | "custom">
+                        size="sm"
+                        label={`Size of ${name}`}
+                        value={spanned ? "custom" : p.size}
+                        onChange={(s) => s !== "custom" && commit(resizeInstrument(arranged, p.block, s))}
+                        options={[
+                          ...SIZES.map((s) => ({
+                            value: s,
+                            label: SIZE_LABEL[s],
+                            hint: `${CELLS[s][0]} × ${CELLS[s][1]} cells`,
+                          })),
+                          ...(spanned
+                            ? [
+                                {
+                                  value: "custom" as const,
+                                  label: `${p.w}×${p.h}`,
+                                  hint: "Its own size: drag the corner, or pick a size",
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                      {x}
+                    </span>
+                  )}
+                  {canEdit && c.resizable && (
                     <Grip
-                      className={`board-deco-grip${line ? ` grip-${d.kind}` : ""}`}
-                      title={line ? "Drag to change its length" : "Drag to resize"}
-                      onPoint={(e) => sizePoint(e, d)}
-                      live={() => !!sizingNow.current}
+                      className="board-cell-grip"
+                      title={`Drag to resize (up to ${columns} × ${deep ?? columns} cells)`}
+                      onPoint={(e) => spanPoint(e, raw)}
+                      live={() => !!spanningNow.current}
                       onDone={() => {
-                        const last = sizingNow.current;
-                        if (last) commit(resizeDecoration(arranged, d.index, last.w, last.h));
-                        sizingNow.current = null;
-                        setSizing(null);
+                        const last = spanningNow.current;
+                        if (last) commit(spanInstrument(arranged, raw.block, last.w, last.h));
+                        spanningNow.current = null;
+                        setSpanning(null);
                       }}
                     />
-                  </>
-                )}
-              </div>
-            );
-          })}
-          {placed.map((raw) => {
-            const p =
-              spanning?.block === raw.block
-                ? { ...raw, w: spanning.w, h: spanning.h, size: sizeOfSpan(spanning.w, spanning.h) }
-                : raw;
-            const c = cards[p.block];
-            const name = c.name ?? p.block;
-            const own = tools?.(p, c);
-            const x = removable && (
-              <RemoveKey label={`Remove ${name} (Delete)`} title="Remove (Delete)" onClick={() => remove(p.block)} />
-            );
-            const spanned = p.span || spanning?.block === p.block;
-            return (
-              // biome-ignore lint/a11y/noStaticElementInteractions: a card is dragged and keyed in Arrange, removed by Delete
-              <div
-                key={p.block}
-                data-card={p.block}
-                data-glide={p.block}
-                style={area(p)}
-                className={`board-cell size-${p.size}${dragging?.kind === "instrument" && dragging.id === p.block ? " dragging" : ""}${leaving.has(p.block) ? " leaving" : ""}${landing === p.block ? " landing" : ""}`}
-                draggable={canEdit && !spanning && !leaving.has(p.block)}
-                // biome-ignore lint/a11y/noNoninteractiveTabindex: a card takes the focus to move it, or to remove it
-                tabIndex={canEdit || removable ? 0 : undefined}
-                aria-label={
-                  canEdit
-                    ? `${name}: drag or use the arrow keys to move it${removable ? ", Delete to remove it" : ""}`
-                    : removable
-                      ? `${name}: Delete to remove it`
-                      : undefined
-                }
-                onKeyDown={(e) => cardKey(e, p)}
-                onAnimationEnd={(e) => {
-                  if (e.target === e.currentTarget && landing === p.block) setLanding(null);
-                }}
-                onDragStart={(e) =>
-                  spanning
-                    ? e.preventDefault()
-                    : startDrag(e, { kind: "instrument", id: p.block, col: p.col, row: p.row })
-                }
-                onDragEnd={stop}
-              >
-                {face(p, c)}
-                {!canEdit && (own || x) && (
-                  // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
-                  <span className="board-cell-keys" onClick={(e) => e.stopPropagation()}>
-                    {own}
-                    {x}
-                  </span>
-                )}
-                {canEdit && (
-                  // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
-                  <span className="board-cell-tools" onClick={(e) => e.stopPropagation()}>
-                    <Segmented<Size | "custom">
-                      size="sm"
-                      label={`Size of ${name}`}
-                      value={spanned ? "custom" : p.size}
-                      onChange={(s) => s !== "custom" && commit(resizeInstrument(arranged, p.block, s))}
-                      options={[
-                        ...SIZES.map((s) => ({
-                          value: s,
-                          label: SIZE_LABEL[s],
-                          hint: `${CELLS[s][0]} × ${CELLS[s][1]} cells`,
-                        })),
-                        ...(spanned
-                          ? [
-                              {
-                                value: "custom" as const,
-                                label: `${p.w}×${p.h}`,
-                                hint: "Its own size: drag the corner, or pick a size",
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                    {x}
-                  </span>
-                )}
-                {canEdit && c.resizable && (
-                  <Grip
-                    className="board-cell-grip"
-                    title={`Drag to resize (up to ${columns} × ${columns} cells)`}
-                    onPoint={(e) => spanPoint(e, raw)}
-                    live={() => !!spanningNow.current}
-                    onDone={() => {
-                      const last = spanningNow.current;
-                      if (last) commit(spanInstrument(arranged, raw.block, last.w, last.h));
-                      spanningNow.current = null;
-                      setSpanning(null);
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  )}
+                </div>
+              );
+            })}
+          </div>,
+        )}
     </div>
   );
 }
