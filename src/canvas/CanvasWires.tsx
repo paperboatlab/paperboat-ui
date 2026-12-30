@@ -2,6 +2,7 @@
 // whether two ports fit and the words when they don't, and what to do when a wire is made, moved, bent or deleted. The
 // hook routes them, draws the dot where they part, pulls a new wire or a branch, moves an end, raises the port a drop
 // would join and dims those that can't take it, joins a drop that just missed, and lights the wires under the pointer.
+// A large canvas moves as one picture while it is panned.
 // The app spreads `canvas` on the canvas's element and `flow` on <ReactFlow>, both inside <CanvasWires>:
 //
 //   const wires = useCanvasWires({ edges, wire, check, make, move, bend, remove });
@@ -57,6 +58,9 @@ import {
   type Anchor,
   type WireDrag,
 } from "./wireSnap.tsx";
+
+/** With more wires than this, a panned canvas moves as one picture; with fewer, each move is drawn in time as it is. */
+const MANY_WIRES = 100;
 
 /** Two ports to join, with the element or member each end names, where the wire it comes from names one. */
 export type NamedConnection = Connection & { sourceName?: string; targetName?: string };
@@ -151,6 +155,18 @@ export function useCanvasWires<E extends Edge>({
         ),
       ),
     [domNode, geometry],
+  );
+
+  // the browser draws every wire again at each move of a pan: with many of them the view moves as one picture instead
+  // (canvas.css), from the first move, so that a click makes none
+  useEffect(
+    () =>
+      store.subscribe((now, was) => {
+        if (!now.paneDragging) now.domNode?.removeAttribute("data-panned");
+        else if (was.paneDragging && now.transform !== was.transform && now.edges.length > MANY_WIRES)
+          now.domNode?.setAttribute("data-panned", "");
+      }),
+    [store],
   );
 
   // ---- Pulling a wire or moving an end: the port it would join is raised, ports that can't take it dim ----

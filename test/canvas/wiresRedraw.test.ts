@@ -4,6 +4,7 @@ import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 // A canvas of 300 wires draws itself again while a run goes (a part's value changes): the wires, which did not change,
 // are not drawn again with it, locked or not. In a part's drag only the wires whose routes change are drawn again.
+// A pan moves so large a canvas as one picture.
 // Skipped where no Chromium is installed (CHROME names one).
 
 let page: Chromium, url: string;
@@ -87,4 +88,38 @@ test("a part dragged draws again only the wires whose routes change", options, a
   assert.notDeepEqual(await ends(), was, "the part's two wires follow it");
   // the two at the part and the few whose way it blocks or frees, a move; not all 300
   assert.ok(drawn >= 10 && drawn < 150, `${drawn} wires drawn`);
+});
+
+// else the browser draws all 300 wires again at each move; a press that moves nothing makes no layer
+test("a panned canvas of many wires moves as one picture, from the first move to the release", options, async () => {
+  await page.navigate(url);
+  await page.until(`document.querySelectorAll(".react-flow__edge").length === 300`, 200);
+  await page.settle();
+  await sleep(600); // ports measured, the view fitted, wires routed round the parts
+  const layer = () => page.ev<string>(`getComputedStyle(document.querySelector(".react-flow__viewport")).willChange`);
+  const [x, y] = await page.ev<[number, number]>(`(() => {
+    const r = document.querySelector(".react-flow__pane").getBoundingClientRect();
+    for (let y = r.bottom - 20; y > r.y; y -= 10)
+      for (let x = r.right - 20; x > r.x; x -= 10)
+        if (document.elementFromPoint(x, y)?.classList.contains("react-flow__pane")) return [x, y];
+  })()`);
+  const mouse = async (type: string, dx: number, buttons: number) => {
+    await page.send("Input.dispatchMouseEvent", {
+      type,
+      x: x - dx,
+      y,
+      button: type === "mouseMoved" && !buttons ? "none" : "left",
+      buttons,
+      clickCount: type === "mouseMoved" ? 0 : 1,
+      pointerType: "mouse",
+    });
+    await page.settle();
+  };
+  await mouse("mouseMoved", 0, 0);
+  await mouse("mousePressed", 0, 1);
+  assert.equal(await layer(), "auto");
+  await mouse("mouseMoved", 40, 1);
+  assert.equal(await layer(), "transform");
+  await mouse("mouseReleased", 40, 0);
+  assert.equal(await layer(), "auto");
 });

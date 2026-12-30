@@ -468,3 +468,20 @@ test("faded wires, their casings and their dots fade by their paint", options, a
   assert.deepEqual(await faded(".wire-casing", "strokeOpacity"), ["1 0.18"]);
   assert.deepEqual(await faded(".wire-dot", "fillOpacity"), ["1 0.18"]);
 });
+
+// its moves are drawn in time as they are, and a picture on a layer is softer where the zoom isn't 1
+test("a panned canvas of few wires stays as it is", options, async () => {
+  await open();
+  const at = await page.ev<Point>(`(() => {
+    const r = document.querySelector(".react-flow__pane").getBoundingClientRect();
+    for (let y = r.bottom - 20; y > r.y; y -= 10)
+      for (let x = r.right - 20; x > r.x; x -= 10)
+        if (document.elementFromPoint(x, y)?.classList.contains("react-flow__pane")) return [x, y];
+  })()`);
+  await drag(at, [at[0] - 40, at[1] - 20], { keep: true });
+  assert.equal(
+    await page.ev<string>(`getComputedStyle(document.querySelector(".react-flow__viewport")).willChange`),
+    "auto",
+  );
+  await mouse("mouseReleased", [at[0] - 40, at[1] - 20], false, "left");
+});
