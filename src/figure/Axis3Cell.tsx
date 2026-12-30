@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { describe } from "../commands/keys.ts";
 import { Switch } from "../controls/controls.tsx";
 import {
   FoldedTools,
@@ -128,10 +129,21 @@ function useAxis3View(
 
   const toggleProj = () => setProjection((p) => (p === "persp" ? "iso" : "persp"));
   const toggleGrid = () => setGrid((g) => !g);
+  // The fit draws the view anew: the focus of the one that goes is given to the one that comes, its ring as it was.
+  const refocus = useRef<{ focusVisible: boolean } | null>(null);
   const reset3d = () => {
+    const had = document.activeElement;
+    refocus.current = had && stageRef.current?.contains(had) ? { focusVisible: had.matches(":focus-visible") } : null;
     setPicked3d(null);
     setLocalReset((n) => n + 1);
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each fit is a new view (localReset is the trigger)
+  useLayoutEffect(() => {
+    const how = refocus.current;
+    refocus.current = null;
+    if (how)
+      stageRef.current?.querySelector<HTMLElement>(".scene")?.focus({ preventScroll: true, ...how } as FocusOptions);
+  }, [localReset, stageRef]);
   const handlePlotPick = useCallback(
     (pick: ScenePlotPick | null) => {
       if (!pick) {
@@ -192,6 +204,7 @@ function Axis3Foot({
   projection,
   grid,
   picked,
+  wheel,
   angleRef,
   onProjection,
   onGrid,
@@ -203,6 +216,7 @@ function Axis3Foot({
   grid: boolean;
   /** A picked point, in the data's x, y and z. */
   picked: [number, number, number] | null;
+  wheel: "zoom" | "ctrl";
   /** The angles' place, which the camera writes into as it moves. */
   angleRef: (el: HTMLSpanElement | null) => void;
   onProjection: () => void;
@@ -268,8 +282,7 @@ function Axis3Foot({
               </span>
             </PlotRow>
             <p className="pb-plot-note">
-              Drag: orbit. Wheel: zoom. Right drag: pan. Click: pick a point. A face of the cube: that view. Double
-              click: fit.
+              {`Drag: orbit. ${wheel === "ctrl" ? `${describe("Ctrl")} and the wheel` : "Wheel"}: zoom. Right drag: pan. Click: pick a point. A face of the cube: that view. Double click: fit.`}
             </p>
           </PlotPopover>
         )}
@@ -283,11 +296,13 @@ export function Axis3Cell({
   typeset,
   background,
   globalResetKey,
+  wheel,
 }: {
   ax: SceneAxis3D;
   typeset?: Typeset;
   background: string;
   globalResetKey: number;
+  wheel: "zoom" | "ctrl";
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   const short = useShort(cellRef);
@@ -362,6 +377,7 @@ export function Axis3Cell({
               entities={{}}
               view={viewSpec}
               grid={grid}
+              wheel={wheel}
               projection={projection}
               // the data's z is up, so the cube names the scene's axes as the figure has them (scene.ts)
               up="z"
@@ -383,6 +399,7 @@ export function Axis3Cell({
         projection={projection}
         grid={grid}
         picked={picked3d?.data ?? null}
+        wheel={wheel}
         angleRef={angleRef}
         onProjection={toggleProj}
         onGrid={toggleGrid}

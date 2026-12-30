@@ -12,6 +12,7 @@ import { viewKey } from "./scene/keys.ts";
 import { fitLabels, textSprite } from "./scene/labels.ts";
 import { cameraReporter, type KeptCamera, keepCamera, type Rig, restoreCamera, sceneRig } from "./scene/camera.ts";
 import { menuOnClick } from "./scene/menuClick.ts";
+import { pageTouch } from "./scene/pageTouch.ts";
 import { entityAt, listenForClicks, pickDotMesh, pickDotScale, plotPointAt } from "./scene/picking.ts";
 import { pixelRatio } from "./scene/pixels.ts";
 import { buildPlotObject, disposePlotObject, makeDiscTexture } from "./scene/plotLayers.ts";
@@ -27,8 +28,9 @@ export type { SceneCameraState, SceneLabel, SceneMesh, ScenePlotLayer, ScenePlot
  * Its parts are in `scene/`: `types.ts` (the types its props take and give), `entities.ts` (an entity as a three.js
  * object), `fileMeshes.ts` (the mesh files entities name), `plotLayers.ts` and `labels.ts` (plot layers and text
  * labels), `camera.ts` (the camera and its controls, what they report, and how they are kept across a rebuild),
- * `picking.ts` (what a click picks, and the pick dot), `pixels.ts` (how fine the picture is) and `menuClick.ts` (a right
- * click, which asks for a menu, and a right drag, which doesn't). This file builds the scene and fills it, in one effect a part, and holds what the parts
+ * `picking.ts` (what a click picks, and the pick dot), `pixels.ts` (how fine the picture is), `menuClick.ts` (a right
+ * click, which asks for a menu, and a right drag, which doesn't) and `pageTouch.ts` (a finger over a view in a page
+ * that scrolls). This file builds the scene and fills it, in one effect a part, and holds what the parts
  * share.
  *
  * Without WebGL (no GPU, a VM, remote desktop, a blocklisted driver), and while its context is lost, it says so in
@@ -77,7 +79,8 @@ export function SceneView({
   cube?: "normal" | "compact";
   /** Show the Station floor GridHelper in 3D mode (defaults to true). */
   floorGrid?: boolean;
-  /** What the wheel does over the view: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. */
+  /** What the wheel does over the view: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. With "ctrl"
+   *  a finger's swipe up or down scrolls the page too; one across turns the view, and two fingers zoom it. */
   wheel?: "zoom" | "ctrl";
   /** While the view has the focus the arrow keys turn it, and + and - zoom. False: the page has these keys for itself,
    *  as a run that is steered with the arrows. */
@@ -178,6 +181,7 @@ export function SceneView({
     const r = sceneRig(view, projection, renderer.domElement, el);
     rig.current = r;
     const { controls } = r;
+    const stopTouch = wheelRef.current === "ctrl" ? pageTouch(renderer.domElement, r) : null;
     const onKey = (e: KeyboardEvent) => keysRef.current && viewKey(e, r);
     el.addEventListener("keydown", onKey);
     // a page that keeps the browser from moving the focus (a note, to its caret) still gives it to the view pressed; the
@@ -277,6 +281,7 @@ export function SceneView({
       controls.removeEventListener("change", emitCamera);
       stopClicks();
       stopMenus();
+      stopTouch?.();
       renderer.setAnimationLoop(null);
       resize.disconnect();
       onScreen.disconnect();

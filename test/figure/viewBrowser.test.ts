@@ -1,9 +1,10 @@
 // FigureView in Chromium (demo/figure.tsx): the test figures draw, a 3D axis says its camera's angles, orbits, fits
-// again, hides its grid and turns to perspective, linked axes move together and a reset brings them home, and a figure
-// that throws fails alone. FIGURE_SHOTS=<dir> saves the page, light and dark. Skipped where no Chromium is installed.
+// again, hides its grid and turns to perspective, linked axes move together and a reset brings them home, a figure that
+// throws fails alone, and in a page that scrolls the wheel is the page's unless Ctrl is held. FIGURE_SHOTS=<dir> saves
+// the page, light and dark. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
+import { CTRL, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 // SwiftShader by name: a headless Chromium on a machine with no usable GPU no longer falls back to it by itself.
 const SOFTWARE_GL = ["--allow-file-access-from-files", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
@@ -45,9 +46,9 @@ test("FigureView: draws, a 3D axis turns and fits, linked axes move together, a 
     await chrome.key("Home");
     await sleep(400);
     assert.equal(await angles(), home, "fitted again");
-    // the fit draws the view anew: a press gives it the keys again
-    await chrome.click(x, y);
-    await sleep(400);
+    // the view is drawn anew, and the next key still reaches it
+    const inView = () => ev(`${box("surface")}.querySelector(".scene") === document.activeElement`);
+    assert.ok(await inView(), "the view keeps the focus");
     const gridded = await frame();
     await chrome.key("g");
     await sleep(400);
@@ -74,6 +75,43 @@ test("FigureView: draws, a 3D axis turns and fits, linked axes move together, a 
     await sleep(600);
     assert.deepEqual(await hashes(), [left0, right0], "both home");
 
+    // in a page that scrolls, the wheel is the page's over a 2D and a 3D axis; with Ctrl it zooms
+    await chrome.navigate(`${page}?page=1`);
+    await chrome.resize(1120, 500);
+    assert.ok(await until(`!!${box("surface")}?.querySelector(".fig-ax3-stage canvas")`), "the 3D stage");
+    await sleep(800);
+    const top = () => ev<number>("document.scrollingElement.scrollTop");
+    for (const [name, inside] of [
+      ["lines", ".fig-axis-cell .u-over"],
+      ["surface", ".fig-ax3-stage canvas"],
+    ]) {
+      await ev(`${box(name!)}.scrollIntoView({ block: "center" })`);
+      const at = await chrome.middle(`${box(name!)}.querySelector("${inside}")`);
+      const drawn = () =>
+        ev<string>(
+          `${box(name!)}.querySelector("${inside === ".fig-ax3-stage canvas" ? inside : ".fig-axis-cell canvas"}").toDataURL()`,
+        );
+      const wheel = (modifiers = 0) =>
+        send("Input.dispatchMouseEvent", { type: "mouseWheel", x: at[0], y: at[1], deltaX: 0, deltaY: 60, modifiers });
+      await mouse("mouseMoved", [1, 1]);
+      const before = await drawn();
+      const from = await top();
+      await wheel();
+      assert.ok(await until(`document.scrollingElement.scrollTop > ${from}`), `${name}: the page scrolls`);
+      await mouse("mouseMoved", [1, 1]);
+      await sleep(400);
+      assert.equal(await drawn(), before, `${name}: and the figure stays`);
+      await ev(`${box(name!)}.scrollIntoView({ block: "center" })`);
+      await sleep(200);
+      const held = await top();
+      await wheel(CTRL);
+      await mouse("mouseMoved", [1, 1]);
+      await sleep(400);
+      assert.notEqual(await drawn(), before, `${name}: Ctrl zooms`);
+      assert.equal(await top(), held);
+    }
+
+    await chrome.resize(1120, 1220);
     for (const theme of ["light", "dark"]) {
       await chrome.navigate(`${page}?theme=${theme}`);
       assert.ok(await until(`!!${box("surface")}?.querySelector(".fig-ax3-stage canvas")`), "the 3D stage");

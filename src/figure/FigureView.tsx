@@ -99,6 +99,7 @@ function Axis2DCell({
   twinx,
   typeset,
   resetKey,
+  wheel,
   linkedX,
   linkedY,
   onLinkX,
@@ -108,6 +109,7 @@ function Axis2DCell({
   twinx?: SceneAxis2D;
   typeset?: Typeset;
   resetKey: number;
+  wheel: "zoom" | "ctrl";
   linkedX?: [number, number];
   linkedY?: [number, number];
   onLinkX: (groupId: number, lim: [number, number] | null) => void;
@@ -143,6 +145,7 @@ function Axis2DCell({
         layers={layers}
         axes={axes}
         interactive
+        wheel={wheel === "ctrl" ? "ctrl" : "always"}
         viewLimits={viewLimits}
         onViewChange={handleViewChange}
       />
@@ -157,12 +160,16 @@ export function FigureView({
   scene,
   label,
   resetSeq = 0,
+  wheel = "zoom",
 }: {
   figureKey: string;
   scene: FigureScene | null;
   label: string;
   /** A new number puts every axis back as the figure drew it. */
   resetSeq?: number;
+  /** What the wheel does over an axis: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. With "ctrl" a
+   *  finger's swipe up or down scrolls the page over a 3D axis too, as it does over a 2D one. */
+  wheel?: "zoom" | "ctrl";
 }) {
   const [linkedX, setLinkedX] = useState<Record<number, [number, number]>>({});
   const [linkedY, setLinkedY] = useState<Record<number, [number, number]>>({});
@@ -214,6 +221,7 @@ export function FigureView({
     typeset: scene.typeset,
     paperBg,
     resetSeq,
+    wheel,
     linkedX,
     linkedY,
     onLinkX: handleLinkX,
@@ -226,11 +234,12 @@ export function FigureView({
   );
 }
 
-/** What every axis of a figure shares: the paper, the reset and the limits of linked axes. */
+/** What every axis of a figure shares: the paper, the reset, the wheel and the limits of linked axes. */
 type FigureLinks = {
   typeset?: Typeset;
   paperBg: string;
   resetSeq: number;
+  wheel: "zoom" | "ctrl";
   linkedX: Record<number, [number, number]>;
   linkedY: Record<number, [number, number]>;
   onLinkX: (groupId: number, lim: [number, number] | null) => void;
@@ -305,6 +314,7 @@ function FigureBlock({
         twinx={twin}
         typeset={links.typeset}
         resetKey={links.resetSeq}
+        wheel={links.wheel}
         linkedX={block.linkX != null ? links.linkedX[block.linkX] : undefined}
         linkedY={block.linkY != null ? links.linkedY[block.linkY] : undefined}
         onLinkX={links.onLinkX}
@@ -312,7 +322,15 @@ function FigureBlock({
       />
     );
   if (block.kind === "axis3")
-    return <Axis3Cell ax={block} typeset={links.typeset} background={links.paperBg} globalResetKey={links.resetSeq} />;
+    return (
+      <Axis3Cell
+        ax={block}
+        typeset={links.typeset}
+        background={links.paperBg}
+        globalResetKey={links.resetSeq}
+        wheel={links.wheel}
+      />
+    );
   if (block.kind === "colorbar")
     return (
       <div

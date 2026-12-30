@@ -1,5 +1,5 @@
 // MeshView in Chromium (meshView.page.tsx): the whole mesh in the frame with its size under it, what it says for a file
-// that can't be read or lacks a picture, a wheel that scrolls the page and zooms only with Ctrl, files drawn only near
+// that can't be read or lacks a picture, a wheel and a finger that scroll the page (Ctrl zooms), files drawn only near
 // the screen, and a changed file with the camera kept. (meshPaperBrowser.test.ts: on paper.) Skipped where no Chromium
 // is installed.
 import assert from "node:assert/strict";
@@ -83,4 +83,36 @@ test("a changed file: the new one, seen from where the person was", options, asy
   assert.ok(await chrome.until(`document.querySelector(".mesh-view").innerText.includes("30 × 40 × 0 · 1 triangle")`));
   assert.ok(await chrome.ev(`window.canvas === document.querySelector(".mesh-view canvas")`), "the same view");
   assert.ok((await pixels(0)).inside > 1000);
+});
+
+test("a finger's swipe up or down scrolls the page, one across turns the mesh", options, async () => {
+  const swipe = async (dx: number, dy: number) => {
+    const touch = (type: string, step: number) =>
+      chrome.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: 200 + (dx * step) / 10, y: 200 + (dy * step) / 10 }],
+      });
+    await touch("touchStart", 0);
+    for (let step = 1; step <= 10; step++) {
+      await touch("touchMove", step);
+      await sleep(16);
+    }
+    await touch("touchEnd", 10);
+    await sleep(1200); // the fling is over
+  };
+  await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  try {
+    await chrome.ev("document.scrollingElement.scrollTop = 0, null");
+    assert.ok(await chrome.until(drawn(0)));
+    const before = await pixels(0);
+    await swipe(0, -120);
+    assert.ok(await chrome.until("document.scrollingElement.scrollTop > 60"), "the page moved");
+    await chrome.ev("document.scrollingElement.scrollTop = 0, null");
+    assert.equal((await pixels(0)).hash, before.hash, "and the mesh didn't");
+    await swipe(120, 0);
+    assert.notEqual((await pixels(0)).hash, before.hash, "turned");
+    assert.equal(await scrolled(), 0);
+  } finally {
+    await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  }
 });

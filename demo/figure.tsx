@@ -1,5 +1,6 @@
 // JulixPlot figures drawn by FigureView: the test figures (test/fixtures/figures) and one with two linked axes. Reset
-// views puts every axis back. ?theme=dark is dark, ?broken=1 adds a figure that can't be drawn.
+// views puts every axis back. ?theme=dark is dark, ?broken=1 adds a figure that can't be drawn, ?page=1 draws them as
+// in a page that scrolls (the wheel and a finger are the page's, Ctrl and the wheel zoom).
 import { type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -68,7 +69,13 @@ function Page() {
       </header>
       {figures.map(([name, scene]) => (
         <Box key={name} name={name}>
-          <FigureView figureKey={name} scene={scene} label={name} resetSeq={resetSeq} />
+          <FigureView
+            figureKey={name}
+            scene={scene}
+            label={name}
+            resetSeq={resetSeq}
+            wheel={q.has("page") ? "ctrl" : "zoom"}
+          />
         </Box>
       ))}
     </div>
