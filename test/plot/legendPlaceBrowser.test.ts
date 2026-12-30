@@ -1,6 +1,6 @@
-// Plot2D's legend with no place takes the corner that covers the least, in Chromium (legendPlace.page.tsx): when the
-// plot is built and when its numbers change at Home, not while they keep coming, nor while the user is zoomed, nor for
-// a curve hidden. Skipped where no Chromium is installed.
+// A preview Plot2D's legend with no place takes the corner that covers the least, in Chromium (legendPlace.page.tsx):
+// when the plot is built and when its numbers change at Home, not while they keep coming, nor while it is zoomed.
+// Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -29,23 +29,17 @@ test("the legend takes a free corner, and stays while numbers keep coming or the
     assert.deepEqual(await c.ev(`window.run([true, false, true, false, true, false])`), ["nw"]);
     await at("ne", "once the numbers stop");
 
-    // zoomed: it stays; Home again: it chooses
+    // zoomed (a linked view): it stays; Home again: it chooses
     await quiet();
-    const over = await c.ev<{ x: number; y: number }>(
-      `(() => { const r = document.querySelector(".u-over").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
-    );
-    await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...over, deltaX: 0, deltaY: -240 });
+    await c.ev(`window.show({ up: false, zoomed: true })`);
     await sleep(200);
-    await c.ev(`window.show({ up: true })`);
+    await c.ev(`window.show({ up: true, zoomed: true })`);
     await quiet();
     assert.equal(await corner(), "ne", "zoomed: it stays");
-    await c.ev(`document.querySelector('.pb-plot2d button[aria-label="Home view"]').click()`);
+    await c.ev(`window.show({ up: true, zoomed: false })`);
+    await c.ev(`window.show({ up: true, zoomed: false, location: "best" })`);
     await at("nw", "Home: chosen for the numbers that came meanwhile");
-
-    // a curve hidden by a click doesn't move the legend from under the pointer
-    await c.ev(`document.querySelector(".pb-plot2d-legend button").click()`);
-    await sleep(200);
-    assert.equal(await corner(), "nw");
+    assert.equal(await c.ev(`document.querySelector(".pb-plot2d button, .pb-plot2d [role=button]")`), null);
 
     // a place named is kept
     await c.ev(`window.show({ up: true, location: "northeast" })`);

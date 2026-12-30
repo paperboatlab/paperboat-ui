@@ -52,7 +52,7 @@ test("a vertical title's subscripts, and no dot in the frame's corner", {
     for (const s of await select()) assert.deepEqual([s.width, s.height], [0, 0], "an empty select box draws nothing");
 
     // a zoom box being dragged still shows its border
-    await c.ev(`document.querySelector('#right button[aria-label="Box zoom"]').click()`);
+    await c.ev(`document.querySelector('#right .pb-plotbar button[title^="Zoom"]').click()`);
     const r = await c.ev<Box>(
       `(() => { const r = document.querySelector("#right .u-over").getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
     );

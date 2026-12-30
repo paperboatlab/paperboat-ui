@@ -25,7 +25,7 @@ test("a curve of one sample is a dot with room around it", { skip: NO_CHROMIUM, 
       ["later", 20],
       ["same", -3],
     ] as const) {
-      await c.ev(`document.querySelector('#${id} button[aria-label^="Home"]').click()`);
+      await c.ev(`document.querySelector('#${id} [data-tip^="Fit"]').click()`);
       await sleep(100);
       assert.deepEqual((await c.ev<number[]>(`views.${id}`)).slice(0, 2), [x - 1, x + 1], id);
     }

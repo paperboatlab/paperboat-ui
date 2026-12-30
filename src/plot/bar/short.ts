@@ -7,6 +7,10 @@ import { type RefObject, useLayoutEffect, useState } from "react";
  *  four plots in a figure). 0: none is, and every plot has the row above and the bar under. */
 export const SHORT_BELOW = 220;
 
+/** Where a short figure's name stands: "row", under the plot with its keys, or "above", over the plot as its script
+ *  draws it. */
+export const SHORT_TITLE = "row" as "row" | "above";
+
 /** Whether the plot `box` holds is a short one, as its height changes. A plot that is not shown keeps what it was. */
 export function useShort(box: RefObject<HTMLElement | null>): boolean {
   const [short, setShort] = useState(false);

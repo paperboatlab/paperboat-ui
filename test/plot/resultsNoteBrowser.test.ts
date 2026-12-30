@@ -72,8 +72,16 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     assert.equal(await wheel("ctrl"), 0, "a plain wheel is the page's");
     assert.equal(await wheel("ctrl", 2), 1, "with Ctrl it zooms");
     assert.equal(await wheel("any"), 1);
-    assert.match((await texts("#ctrl .pb-plot2d-help"))[0]!, /· ctrl\+wheel zoom ·/);
-    assert.match((await texts("#any .pb-plot2d-help"))[0]!, /· wheel zoom ·/);
+    const note = async (id: string) => {
+      await c.ev(`document.querySelector('#${id} .pb-plot-morekey').click()`);
+      await sleep(200);
+      const [words] = await texts(".pb-plot-pop .pb-plot-note");
+      await c.key("Escape");
+      await sleep(100);
+      return words!;
+    };
+    assert.match(await note("ctrl"), /(Ctrl|⌘) and the wheel: zoom\./);
+    assert.match(await note("any"), /The wheel: zoom\./);
   } finally {
     await c.close();
   }
