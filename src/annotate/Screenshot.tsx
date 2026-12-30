@@ -816,14 +816,11 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               {o.folder && <span>{o.folder}</span>}
             </span>
           }
-          actions={
+          quietKey={
             <>
-              <button type="button" className="key" onClick={() => discard.leave(() => setOpen(false))}>
-                Close
-              </button>
               <button
                 type="button"
-                className="key quiet"
+                className="key sm quiet"
                 title="A new screenshot, with other choices (what, theme, size)"
                 onClick={() =>
                   discard.leave(() => {
@@ -836,25 +833,27 @@ export function useScreenshot(o: ScreenshotOptions): { commands: Command[]; elem
               </button>
               <button
                 type="button"
-                className="key"
+                className="key sm"
                 onClick={() => void retake()}
                 title={kitToast("kit.msg.retake").title}
               >
                 Retake
               </button>
-              <button type="button" className="key" onClick={() => void copy()}>
+              <button type="button" className="key sm" onClick={() => void copy()}>
                 Copy<kbd>{describeKeys("Ctrl C")}</kbd>
               </button>
-              <button
-                type="button"
-                className="key primary"
-                disabled={!!saveWhy}
-                title={saveWhy || "Save the images and the scene file into the open folder"}
-                onClick={() => void openSave()}
-              >
-                Save…<kbd>{describeKeys("Ctrl S")}</kbd>
-              </button>
             </>
+          }
+          mainKey={
+            <button
+              type="button"
+              className="key sm primary"
+              disabled={!!saveWhy}
+              title={saveWhy || "Save the images and the scene file into the open folder"}
+              onClick={() => void openSave()}
+            >
+              Save…<kbd>{describeKeys("Ctrl S")}</kbd>
+            </button>
           }
         >
           <AnnotateEditor

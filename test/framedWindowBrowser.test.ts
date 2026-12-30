@@ -66,6 +66,79 @@ test("its key stands in the bar before the ×, with no foot, and its corners are
   assert.equal(head.height, 42);
 });
 
+test(
+  "a search that is alone in a card's head is that head, to its edges and corners, its ring inside",
+  options,
+  async () => {
+    await open();
+    await show("blocks");
+    const [card, head, field] = [
+      await box(".pb-win-work > .panel"),
+      await box(".pb-win-work > .panel > .panel-head"),
+      await box(".panel-head > .tk-search"),
+    ];
+    // only the card's own 1 px edge round it, and the line under the head
+    assert.deepEqual(
+      [field.x - card.x, card.right - field.right, field.y - card.y, head.bottom - field.bottom],
+      [1, 1, 1, 1],
+    );
+    await page.ev(`document.querySelector(".panel-head > .tk-search input").focus()`);
+    assert.deepEqual(
+      await page.ev(`(() => { const s = getComputedStyle(document.querySelector(".panel-head > .tk-search"));
+      return [s.outlineStyle, s.outlineOffset, s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomLeftRadius]; })()`),
+      ["solid", "-2px", "10px", "10px", "0px"],
+    );
+    // the line under the head is straight from edge to edge: round bottom corners would bend its ends up
+    assert.deepEqual(
+      await page.ev(`(() => { const s = getComputedStyle(document.querySelector(".pb-win-work > .panel > .panel-head"));
+      return [s.borderBottomLeftRadius, s.borderBottomRightRadius]; })()`),
+      ["0px", "0px"],
+    );
+  },
+);
+
+test("a diff that is the window's card has one head, the card's, and goes to its edges", options, async () => {
+  await open();
+  await show("restore");
+  assert.deepEqual(
+    await page.ev(`((card, diff) => [
+      [...card.querySelectorAll(".panel-head")].filter((h) => h.getBoundingClientRect().height).length,
+      [...diff.querySelector(".pb-diff-head").children].map((c) => c.textContent || c.getAttribute("aria-label")),
+      [diff.x - card.x, diff.y - card.y, card.right - diff.right],
+    ])(...[".pb-win-work > .panel", ".pb-diff"].map((s) => {
+      const el = document.querySelector(s), r = el.getBoundingClientRect();
+      return Object.assign(el, { x: r.x, y: r.y, right: r.right });
+    }))`),
+    [0, ["swing-up.md", "UnifiedSplit", "29 Dec, 14:05 → Current", "+1 -1"], [1, 1, 1]],
+  );
+});
+
+test("a title the bar has no room for takes a second line, and its tags go under it", options, async () => {
+  const seen: unknown[] = [];
+  for (const width of [1100, 640, 440]) {
+    await open(width);
+    await show("restore");
+    seen.push(
+      await page.ev(`((head, name, tag) => {
+        name.textContent = "Restore the whole hub as it was on 29 December?";
+        const [n, t] = [name.getBoundingClientRect(), tag.getBoundingClientRect()];
+        return [
+          innerWidth,
+          Math.round(head.getBoundingClientRect().height) === 42 ? "42px" : "higher",
+          Math.round(n.height / parseFloat(getComputedStyle(name).lineHeight)),
+          name.scrollWidth <= name.clientWidth,
+          t.y >= n.bottom ? "under" : "beside",
+        ];
+      })(...[".dialog-head", ".dialog-head h2", ".dialog-head .tag"].map((s) => document.querySelector(s)))`),
+    );
+  }
+  assert.deepEqual(seen, [
+    [1100, "42px", 1, true, "beside"],
+    [640, "higher", 1, true, "under"],
+    [440, "higher", 2, true, "under"],
+  ]);
+});
+
 test("a finder is as high as what is in it, and keeps that height while it is searched", options, async () => {
   await open();
   await show("library");
@@ -112,6 +185,105 @@ test("a workbench takes the app's window, its side at the right", options, async
   const [win, bay, side] = [await box(".dialog"), await box(".pb-win-work"), await box(".pb-win-side")];
   assert.ok(win.height > 600 && win.width > 1000, `${win.width} × ${win.height}`);
   assert.ok(side.x >= bay.right && side.width === 180);
+});
+
+test(
+  "a sheet is one card of rows: the fields in one column and of one width, nothing of a hint cut",
+  options,
+  async () => {
+    await open();
+    await show("sheet");
+    // as an app does that gives its fields a width of its own
+    await page.ev(
+      `document.head.appendChild(document.createElement("style")).textContent = ".dialog.dialog .set-row .well { width: 150px; flex: none; }"`,
+    );
+    const seen = await page.ev(`(() => {
+    const rows = [...document.querySelectorAll(".dialog.frame .settings-section > .set-row")];
+    const fields = rows.flatMap((r) => [...r.querySelectorAll(".sctl .well")].map((w) => w.getBoundingClientRect()));
+    const boxes = rows.map((r) => r.querySelector(".sctl .well, .sctl .seg").getBoundingClientRect());
+    const hints = [...document.querySelectorAll(".dialog.frame .set-row .sl small")];
+    return {
+      rows: rows.length,
+      columns: new Set(fields.map((f) => Math.round(f.x))).size,
+      widths: new Set(fields.map((f) => Math.round(f.width))).size,
+      lowest: Math.round(Math.min(...rows.map((r) => r.getBoundingClientRect().height))),
+      apart: Math.min(...boxes.slice(1).map((b, i) => Math.round(b.y - boxes[i].bottom))) >= 6,
+      cut: hints.filter((h) => h.scrollWidth > h.clientWidth).length,
+      dot: document.querySelector(".set-dot")?.getAttribute("title"),
+      named: document.querySelector(".settings-section > h3").getBoundingClientRect().right <= fields[0].x,
+      // a group without a name starts where the card's content does, as does a note
+      unnamed: [".unnamed > .set-row", ".unnamed > .settings-note"].map((s) =>
+        Math.round(
+          document.querySelector(s).getBoundingClientRect().x -
+            document.querySelector(".settings-section > h3").getBoundingClientRect().x,
+        ),
+      ),
+    };
+  })()`);
+    assert.deepEqual(seen, {
+      rows: 7,
+      columns: 1,
+      widths: 1,
+      lowest: 32,
+      apart: true,
+      cut: 0,
+      dot: "The station's: max",
+      named: true,
+      unnamed: [0, 0],
+    });
+    assert.equal(await page.ev(`!!document.querySelector(".dialog-actions")`), false);
+  },
+);
+
+test("the explanations of a sheet's rows all stand beside their names, or all under them", options, async () => {
+  const where = () =>
+    page.ev<string[]>(
+      `[...new Set([...document.querySelectorAll(".dialog.frame .set-row .sl")].map((s) =>
+        s.querySelector("small").getBoundingClientRect().top >= s.querySelector("b").getBoundingClientRect().bottom - 2 ? "under" : "beside"))]`,
+    );
+  // 690: a card in which the row with a key before its field has less room for its words than the rows without one
+  for (const [width, place] of [
+    [1100, "beside"],
+    [690, "under"],
+    [640, "under"],
+  ] as const) {
+    await open(width);
+    await show("sheet");
+    assert.deepEqual(await where(), [place], `at ${width}`);
+  }
+});
+
+test("a list's choices stand under their headings, what each is for under its name", options, async () => {
+  await open();
+  await show("sheet");
+  await page.ev(`document.querySelector('.dialog button[aria-label="Solver"]').click()`);
+  assert.ok(await page.until('!!document.querySelector(".select-menu .menu-words small")'));
+  await sleep(100);
+  await page.settle();
+  assert.deepEqual(
+    await page.ev(
+      `[...document.querySelectorAll(".select-menu [role=group]")].map((g) => {
+        const [name, about] = [g.querySelector(".menu-words > span"), g.querySelector(".menu-words small")];
+        return [
+          g.getAttribute("aria-label"),
+          g.querySelector(".menu-tag")?.textContent ?? "",
+          about.getBoundingClientRect().y >= name.getBoundingClientRect().bottom - 1,
+          Math.round(about.getBoundingClientRect().x - name.getBoundingClientRect().x),
+          about.scrollWidth <= about.clientWidth,
+        ];
+      })`,
+    ),
+    [
+      ["Fixed step", "", true, 0, true],
+      ["Adaptive", "recommended", true, 0, true],
+    ],
+  );
+  // ↓ goes from choice to choice, over the headings
+  await page.key("ArrowDown");
+  assert.equal(
+    await page.ev(`document.activeElement.querySelector(".menu-words > span").firstChild.textContent`),
+    "RK45",
+  );
 });
 
 for (const [say, width, height, scale] of [

@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { describe, type Command } from "../commands/commands.ts";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogList, DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
 import { radioKeys, Segmented, Switch } from "../controls/controls.tsx";
@@ -42,7 +44,7 @@ export function Settings({
       focus={setting && `[data-setting="${setting}"] :is(button, input):not([tabindex="-1"])`}
       onClose={onClose}
     >
-      <div className="settings-body">
+      <DialogList name="Settings pages" showName={false}>
         <nav className="settings-nav" aria-label="Settings pages">
           {pages.map((p) => (
             <button
@@ -56,19 +58,24 @@ export function Settings({
             </button>
           ))}
         </nav>
-        <div className="settings-page" role="region" aria-label={shown?.label}>
-          {shown?.body}
-        </div>
-      </div>
+      </DialogList>
+      <DialogWork>
+        <Panel name={shown?.label ?? "Settings"} fill>
+          <div className="settings-page" role="region" aria-label={shown?.label}>
+            {shown?.body}
+          </div>
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }
 
-/** A group of rows under a heading. */
-export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+/** A group of settings under a heading. Without a title where its name would say what its one row already says: the rows
+ *  then have the whole width. */
+export function SettingsSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="settings-section">
-      <h3>{title}</h3>
+    <section className={title ? "settings-section" : "settings-section unnamed"}>
+      {title && <h3>{title}</h3>}
       {children}
     </section>
   );
@@ -80,10 +87,13 @@ export function SettingRow({
   hint,
   setting,
   className,
+  changed,
   children,
 }: {
   label: string;
   hint?: ReactNode;
+  /** It differs from the default, and this says from what ("The station's: 0.01 s"): a dot after the name. */
+  changed?: string;
   /** The setting's key: Settings opens at it (`page#key`). */
   setting?: string;
   className?: string;
@@ -92,7 +102,10 @@ export function SettingRow({
   return (
     <div className={`set-row${className ? ` ${className}` : ""}`} data-setting={setting}>
       <div className="sl">
-        <b>{label}</b>
+        <b>
+          {label}
+          {changed && <i className="set-dot" role="img" aria-label={changed} title={changed} />}
+        </b>
         {hint && <small>{hint}</small>}
       </div>
       <div className="sctl">{children}</div>

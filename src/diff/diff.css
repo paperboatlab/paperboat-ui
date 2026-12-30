@@ -12,10 +12,20 @@
   display: flex; align-items: center; gap: var(--space-2); padding: 6px 10px;
   background: var(--surface-raised); border-bottom: 1px solid var(--line);
 }
+.pb-diff-name { font: 600 var(--size-sm) var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pb-diff-caption { color: var(--text-muted); font-size: var(--size-3xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-diff-stats { margin-left: auto; font-size: var(--size-3xs); white-space: nowrap; }
 .pb-diff-stats .add { color: var(--diff-add-ink); }
 .pb-diff-stats .del { color: var(--diff-del-ink); }
+
+/* as a window's card (in the bay, a panel holding nothing else): one head, and the rows go to the card's edges */
+.dialog.frame .pb-win-work .panel-body > .pb-diff {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; background: none; border: 0; border-radius: 0;
+}
+.dialog.frame .pb-win-work .panel-body > .pb-diff > .pb-diff-head {
+  flex: none; box-sizing: border-box; height: var(--panel-head-height); padding: 0 8px 0 12px; background: none;
+}
+.dialog.frame .pb-win-work .panel-body > .pb-diff > .pb-diff-body { flex: 1; min-height: 0; overflow: auto; align-content: start; }
 
 /* nothing changed: one quiet line, no switch to make */
 .pb-diff-empty { margin: 0; padding: var(--space-4); text-align: center; font: var(--size-2xs) var(--font-sans); color: var(--text-muted); }

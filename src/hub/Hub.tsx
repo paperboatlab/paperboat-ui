@@ -4,6 +4,8 @@
 // Shown only once Malachite is installed; each app picks its own hub and can switch at any time.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogSide, DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented, Switch } from "../controls/controls.tsx";
@@ -308,6 +310,9 @@ export function SaveFile(
   return <Pick {...props} mode="save" />;
 }
 
+/** The picked file's side in Open, the name's in Save as: wider than a window's other sides. */
+const PREVIEW = 240;
+
 function Pick({
   mode,
   what,
@@ -393,6 +398,15 @@ function Pick({
       ? `${hub.name} is empty: it saves at the top.`
       : `No ${ext} files in ${hub.name}.`;
 
+  // Enter does what the window's key says, from the list, its find and the picked file's side
+  const onEnter = (e: KeyboardEvent) => {
+    const typing = (e.target as HTMLElement).tagName === "INPUT";
+    if (e.key === "Enter" && !composing(e) && ok && (!typing || save)) {
+      e.preventDefault();
+      done();
+    }
+  };
+
   return (
     <Dialog
       type="finder"
@@ -400,82 +414,75 @@ function Pick({
       tags={[ext]}
       className="open-file"
       onClose={onClose}
-      actions={
-        <>
-          <span className="open-file-hint">
-            {save
-              ? taken
-                ? `${fileName} is there: saving replaces it (the old one stays in the history)`
-                : `Saves into ${hub.name}; Malachite keeps the history`
-              : "Enter opens · Esc closes"}
-          </span>
-          <span className="grow" />
-          <Key shortcut="Esc" onClick={onClose}>
-            Cancel
-          </Key>
-          <Key kind={save && taken ? "danger" : "primary"} disabled={!ok} onClick={done}>
-            {save ? (taken ? "Replace" : "Save") : "Open"}
-          </Key>
-        </>
+      mainKey={
+        <Key size="sm" kind={save && taken ? "danger" : "primary"} disabled={!ok} onClick={done}>
+          {save ? (taken ? "Replace" : "Save") : "Open"}
+        </Key>
+      }
+      foot={
+        save &&
+        (taken
+          ? `${fileName} is there: saving replaces it (the old one stays in the history)`
+          : `Saves into ${hub.name}; Malachite keeps the history`)
       }
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter anywhere in the picker does what its key says */}
-      <div
-        className="open-hub"
-        onKeyDown={(e) => {
-          const typing = (e.target as HTMLElement).tagName === "INPUT";
-          if (e.key === "Enter" && !composing(e) && ok && (!typing || save)) {
-            e.preventDefault();
-            done();
+      <DialogWork>
+        <Panel
+          name="Files"
+          showName={false}
+          fill
+          className="open-files"
+          head={
+            <span className="open-crumb">
+              <HubMark />
+              <b>{hub.name}</b>
+              {` / ${where ? `${where.split("/").join(" / ")} /` : ""}`}
+            </span>
           }
-        }}
-      >
-        <div className="open-bar">
-          <span className="open-crumb">
-            <HubMark />
-            <b>{hub.name}</b>
-            {` / ${where ? `${where.split("/").join(" / ")} /` : ""}`}
-          </span>
-          <label className="well find">
-            <Icon name="search" />
-            <input
-              aria-label="Find a file"
-              placeholder="Find…"
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-            />
-          </label>
-          {nest ? (
-            <Segmented
-              label="Show"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "parent", label: nest.label },
-                { value: "folders", label: "Folders" },
-              ]}
-            />
-          ) : (
-            !save && (
-              <Segmented
-                label="Which files"
-                value={all}
-                onChange={setAll}
-                options={[
-                  {
-                    value: "opens",
-                    label: kinds ?? types.map((t) => `.${t}`).join(" "),
-                    hint: "Only what this app opens",
-                  },
-                  { value: "all", label: "All files" },
-                ]}
-              />
-            )
-          )}
-        </div>
-        <div className="open-body">
+          tools={
+            // biome-ignore lint/a11y/noStaticElementInteractions: Enter in its find does what the window's key says
+            <span className="open-tools" onKeyDown={onEnter}>
+              <label className="well find">
+                <Icon name="search" />
+                <input
+                  aria-label="Find a file"
+                  placeholder="Find…"
+                  value={find}
+                  onChange={(e) => setFind(e.target.value)}
+                />
+              </label>
+              {nest ? (
+                <Segmented
+                  label="Show"
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: "parent", label: nest.label },
+                    { value: "folders", label: "Folders" },
+                  ]}
+                />
+              ) : (
+                !save && (
+                  <Segmented
+                    label="Which files"
+                    value={all}
+                    onChange={setAll}
+                    options={[
+                      {
+                        value: "opens",
+                        label: kinds ?? types.map((t) => `.${t}`).join(" "),
+                        hint: "Only what this app opens",
+                      },
+                      { value: "all", label: "All files" },
+                    ]}
+                  />
+                )
+              )}
+            </span>
+          }
+        >
           {/* biome-ignore lint/a11y/noStaticElementInteractions: a double click on a row; Enter does the same */}
-          <div className="open-tree" onDoubleClick={done}>
+          <div className="open-tree" onDoubleClick={done} onKeyDown={onEnter}>
             {failed ? (
               <p className="files-empty bad">
                 Can't read {hub.name}: {failed}
@@ -518,13 +525,15 @@ function Pick({
               />
             )}
           </div>
-          <aside className="open-prev">
+        </Panel>
+      </DialogWork>
+      {/* Open: the picked file's side comes once there is one, so that the files have the whole width before */}
+      {(save || sel) && (
+        <DialogSide name={save ? "Name" : "Preview"} width={PREVIEW}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: Enter in the name does what the window's key says */}
+          <div className="open-prev" onKeyDown={onEnter}>
             {save ? (
               <>
-                <b>Save in</b>
-                <small>
-                  {hub.name}/{folder}
-                </small>
                 <label className="well save-name">
                   <input aria-label="File name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
                 </label>
@@ -533,25 +542,25 @@ function Pick({
                   <small className="bad">A name can't hold / or \: pick the folder in the tree</small>
                 )}
               </>
-            ) : sel ? (
-              <>
-                <b>{sel.name}</b>
-                {ok && rest.describe?.(sel)}
-                {ok && <FileFacts entry={sel} />}
-                {sel.warn && (
-                  <small className="open-warn">
-                    <Icon name="warning" />
-                    {sel.warn}
-                  </small>
-                )}
-                <small>{ok ? `in ${hub.name}/${where}` : `Not ${what}: this opens ${ext} only`}</small>
-              </>
             ) : (
-              <p className="muted">Pick {what}</p>
+              sel && (
+                <>
+                  <b>{sel.name}</b>
+                  {ok && rest.describe?.(sel)}
+                  {ok && <FileFacts entry={sel} />}
+                  {sel.warn && (
+                    <small className="open-warn">
+                      <Icon name="warning" />
+                      {sel.warn}
+                    </small>
+                  )}
+                  <small>{ok ? `in ${hub.name}/${where}` : `Not ${what}: this opens ${ext} only`}</small>
+                </>
+              )
             )}
-          </aside>
-        </div>
-      </div>
+          </div>
+        </DialogSide>
+      )}
     </Dialog>
   );
 }

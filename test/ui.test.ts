@@ -49,6 +49,7 @@ test("every token the components use is defined", () => {
     "--least",
     "--wire-ink",
     "--board-keys",
+    "--win-top",
   ]);
   assert.deepEqual(
     [...used].filter((v) => !defined.has(v) && !own.has(v)),

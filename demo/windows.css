@@ -10,3 +10,4 @@ body { margin: 0; font: var(--size-sm)/1.45 var(--font-sans); color: var(--text)
 pre { margin: 0; padding: 8px 12px; white-space: pre-wrap; }
 p { margin: 0; padding: 8px 12px; }
 .picture { min-height: 320px; display: grid; place-items: center; color: var(--text-muted); }
+.unit { flex: none; color: var(--text-muted); font: var(--size-2xs) var(--font-mono); }

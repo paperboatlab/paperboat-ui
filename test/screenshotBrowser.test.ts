@@ -196,7 +196,7 @@ test("capture both themes, a number by hand and a box on Files, Save: two WebP a
 
     // Retake with Files gone: the box waits for its part, and Save with it; the number stays where it was
     await ev("window.foldFiles()");
-    await press(".shot-window .dialog-actions button", "Retake");
+    await press(".shot-window .dialog-head button", "Retake");
     await until("the window again, retaken", `!!${win} && !!${win}.querySelector(".shot-mark.pb-items-waiting")`);
     assert.match(
       await ev<string>(`${win}.querySelector(".shot-mark .pb-items-body").textContent`),
@@ -207,7 +207,7 @@ test("capture both themes, a number by hand and a box on Files, Save: two WebP a
       await ev<string>(`${win}.querySelector(".shot-mark code").textContent`),
       `at ${number.at[0]}, ${number.at[1]}`,
     );
-    assert.ok(await ev<boolean>(`${win}.querySelector(".dialog-actions .primary").disabled`), "Save waits");
+    assert.ok(await ev<boolean>(`${win}.querySelector(".dialog-head .primary").disabled`), "Save waits");
     await snap("4-retake-waiting");
     if (process.env.SHOT_UI) {
       await ev(`document.documentElement.dataset.theme = "dark"`);
@@ -216,14 +216,14 @@ test("capture both themes, a number by hand and a box on Files, Save: two WebP a
     }
     await press(".shot-mark .pb-items-body button", "Keep it where it was");
     await until("the mark kept in pixels", `!${win}.querySelector(".shot-mark.pb-items-waiting")`);
-    assert.equal(await ev<boolean>(`${win}.querySelector(".dialog-actions .primary").disabled`), false);
+    assert.equal(await ev<boolean>(`${win}.querySelector(".dialog-head .primary").disabled`), false);
     assert.match(await ev<string>(`${win}.querySelectorAll(".shot-mark code")[1].textContent`), /^area \d+, /);
 
     // New…: A panel, in its theme as it is; on the frozen capture the part under the pointer lights up with its name,
     // a click takes it: the window shows only that part, cut to it by a crop on its help id
     // (a toast from Save or Retake can sit over the window's keys: this one is pressed for itself)
     await ev(
-      `[...document.querySelectorAll(".shot-window .dialog-actions button")].find((b) => b.textContent === "New…").click()`,
+      `[...document.querySelectorAll(".shot-window .dialog-head button")].find((b) => b.textContent === "New…").click()`,
     );
     // the mark was moved since the save: New… asks before it drops it
     await until("the question", `!!document.querySelector('[aria-label="Discard the changes?"]')`);

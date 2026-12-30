@@ -1,7 +1,7 @@
 // The shared diff viewer (paperboat-ui#349): two texts, or a list of rows, in; the picture out. Unified or Split (one
 // Segmented in its head), line numbers, and a long run of unchanged lines folded into a band you click to open in
-// place. It knows nothing of any app: what the two sides are called comes in with `labels`.
-import { Fragment, useMemo, useState } from "react";
+// place. Named, it is a window's card by itself: its head is the card's head. It knows nothing of any app: what the two sides are called comes in with `labels`.
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Segmented } from "../controls/controls.tsx";
 import {
   collapseSame,
@@ -28,6 +28,8 @@ export interface DiffProps {
   defaultMode?: DiffMode;
   /** The user chose a view. */
   onModeChange?: (mode: DiffMode) => void;
+  /** Whose difference it is (a file's path), first in the head; the head then stands even with nothing changed. */
+  name?: ReactNode;
   /** What the two sides are called, shown as "before → after" in the head. */
   labels?: { before?: string; after?: string };
   /** Line numbers in the margin (default true). */
@@ -67,6 +69,7 @@ export function DiffView({
   mode,
   defaultMode = "unified",
   onModeChange,
+  name,
   labels,
   lineNumbers = true,
   collapseUnchanged = true,
@@ -102,9 +105,11 @@ export function DiffView({
   }, [all, at, collapseUnchanged, contextLines, open]);
 
   const cls = ["pb-diff", className].filter(Boolean).join(" ");
+  const named = name && <b className="pb-diff-name">{name}</b>;
   if (stats.added + stats.removed === 0)
     return (
       <div className={`${cls} is-empty`}>
+        {named && <div className="pb-diff-head">{named}</div>}
         <p className="pb-diff-empty">{emptyText ?? "No changes"}</p>
       </div>
     );
@@ -142,6 +147,7 @@ export function DiffView({
   return (
     <div className={cls}>
       <div className="pb-diff-head">
+        {named}
         <Segmented size="sm" label="Diff view" options={MODES} value={view} onChange={choose} />
         {caption && <span className="pb-diff-caption">{caption}</span>}
         <span className="pb-diff-stats" title={`${stats.added} added, ${stats.removed} removed`}>
