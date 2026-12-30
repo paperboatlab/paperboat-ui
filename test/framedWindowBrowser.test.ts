@@ -151,6 +151,20 @@ test(
   },
 );
 
+test("what each choice is for stands whole in the list that opens", options, async () => {
+  await open();
+  await show("sheet");
+  await page.ev(`document.querySelector('.dialog button[aria-label="Solver"]').click()`);
+  assert.ok(await page.until('!!document.querySelector(".select-menu .menu-meta")'));
+  await page.settle();
+  assert.deepEqual(
+    await page.ev(
+      `[...document.querySelectorAll(".select-menu .menu-meta")].map((m) => m.scrollWidth <= m.clientWidth)`,
+    ),
+    [true, true],
+  );
+});
+
 for (const [say, width, height, scale] of [
   ["at a text size of 125 % in 960 by 600", 960, 600, 1.25],
   ["in a narrow window", 640, 640, 1],
