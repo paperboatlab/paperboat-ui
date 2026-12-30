@@ -69,12 +69,19 @@ export function yScaleRange(
   return [min - pad, max + pad];
 }
 
+/** The room between two lanes, as a fraction of a lane. */
+const LANE_GAP = 0.2;
+
+/** How high each of `n` lanes is in a plot `height` high, and how far apart they start. */
+export const laneHeight = (height: number, n: number) => height / (n + (n - 1) * LANE_GAP);
+export const lanePitch = (height: number, n: number) => laneHeight(height, n) * (1 + LANE_GAP);
+
 /**
  * A lane's y range (REBRAND: the Scope in lanes, one per unit): lane `i` of `n`, top first, shows
  * its data `[lo, hi]` in its own band of the plot. The range is stretched so the bands stack, `gap`
  * (a fraction of a lane) apart.
  */
-export function laneRange(lo: number, hi: number, i: number, n: number, gap = 0.2): [number, number] {
+export function laneRange(lo: number, hi: number, i: number, n: number, gap = LANE_GAP): [number, number] {
   if (n < 2) return [lo, hi];
   const step = (hi - lo) * (1 + gap);
   return [lo - (n - 1 - i) * step, hi + i * step];

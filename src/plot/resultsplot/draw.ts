@@ -5,7 +5,7 @@
 // scales, the axes, the grid and the box zoom; the data it holds is only the span, so it never walks the samples.
 import type uPlot from "uplot";
 import type { ResultsRecord } from "../../results/resultsRead.ts";
-import { laneTicks } from "../../scope/interact.ts";
+import { laneHeight, lanePitch, laneTicks } from "../../scope/interact.ts";
 import { formatNumber } from "../../values/format.ts";
 import type { DrawnAxis } from "../core/gutter.ts";
 import { tickLabels } from "../ticks.ts";
@@ -370,8 +370,43 @@ export function laneLabels(lo: number, hi: number): { ticks: number[]; labels: s
   return { ticks, labels: tickLabels(ticks, (v, more) => formatNumber(v, 4 + more)) };
 }
 
-/** Each lane's grid lines and tick labels, and its unit at its top left (lanes have no axis of their own). `bands` are
- * the lanes' data ranges, lane k on scale `y` (the first) or `y{k+1}`; `grid` dashed on a screen. */
+/** Whether `n` lanes in a plot `height` px high have room for their units: a row of text of `size` px each. */
+export const unitsApart = (height: number, n: number, size: number) => lanePitch(height, n) >= size;
+
+/** Whether they are too low to have the unit over their data: their upper half holds no row of text clear of a tick in
+ * the middle. */
+export const lanesTight = (height: number, n: number, size: number) => laneHeight(height, n) < 2 * (size + 2);
+
+/** The one tick a lane too low for all of them keeps: its zero, else its middle one. */
+export const oneTick = (ticks: readonly number[]) =>
+  ticks.includes(0) ? ticks.indexOf(0) : Math.floor((ticks.length - 1) / 2);
+
+/**
+ * Which of its ticks each lane writes, where `ys[k]` are lane k's ticks' places down the canvas: all of them; where two
+ * of those would touch (be closer than `need`), each lane's zero or else its middle one; where those would, or one
+ * leaves no room for what stands beside it (`room`), none.
+ */
+export function laneShown(
+  ticks: readonly number[][],
+  ys: readonly number[][],
+  need: number,
+  room: (pick: number[][]) => boolean = () => true,
+): number[][] {
+  const apart = (pick: number[][]) =>
+    pick
+      .flatMap((of, k) => of.map((i) => ys[k][i]))
+      .sort((a, b) => a - b)
+      .every((y, i, all) => !i || y - all[i - 1] >= need);
+  const all = ticks.map((t) => t.map((_, i) => i));
+  if (apart(all)) return all;
+  const one = ticks.map((t) => (t.length ? [oneTick(t)] : []));
+  return apart(one) && room(one) ? one : ticks.map(() => []);
+}
+
+/** Each lane's grid lines and tick labels, and its unit (lanes have no axis of their own). A lane too low for its
+ * labels writes fewer (`laneShown`). The unit stands at the lane's top left; where the lane is too low to have it over
+ * its data, left of the lane, beside the tick. No unit is written where two units would touch. `bands` are the lanes'
+ * data ranges, lane k on scale `y` (the first) or `y{k+1}`; `grid` dashed on a screen. */
 export function drawLanes(
   u: uPlot,
   units: readonly string[],
@@ -385,15 +420,34 @@ export function drawLanes(
   const k = r();
   ctx.save();
   ctx.font = font.replace(/^(\d+)px/, (_, n) => `${Number(n) * k}px`);
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  units.forEach((unit, lane) => {
-    const band = bands[lane];
-    if (!band) return;
+  const lanes = units.slice(0, bands.length).map((unit, lane) => {
     const scale = lane ? `y${lane + 1}` : "y";
-    const { ticks, labels } = laneLabels(band[0], band[1]);
-    for (const [i, v] of ticks.entries()) {
-      const y = Math.round(u.valToPos(v, scale, true)) + 0.5;
+    const [lo, hi] = bands[lane];
+    const { ticks, labels } = laneLabels(lo, hi);
+    const at = (v: number) => Math.round(u.valToPos(v, scale, true)) + 0.5;
+    return { unit, ticks, labels, ys: ticks.map(at), top: u.valToPos(hi, scale, true), middle: at((lo + hi) / 2) };
+  });
+  const size = Number(/(\d+)px/.exec(font)?.[1] ?? 10);
+  // numbers are lower than their font: two closer than this touch
+  const need = (size - 1) * k;
+  const named = unitsApart(u.bbox.height / k, lanes.length, size);
+  const tight = lanesTight(u.bbox.height / k, lanes.length, size);
+  // where a unit ends left of the plot, beside its lane's tick `i`, and whether it then stays on the canvas
+  const end = (l: (typeof lanes)[number], i: number | undefined) =>
+    left - 6 * k - (i === undefined ? 0 : ctx.measureText(l.labels[i]).width + 5 * k);
+  const fits = (l: (typeof lanes)[number], i: number | undefined) => end(l, i) - ctx.measureText(l.unit).width >= 0;
+  const shown = laneShown(
+    lanes.map((l) => l.ticks),
+    lanes.map((l) => l.ys),
+    need,
+    (pick) => !named || !tight || pick.every((of, j) => fits(lanes[j], of[0])),
+  );
+  const thinned = shown.some((of, j) => of.length < lanes[j].ticks.length);
+  const beside = tight && thinned && lanes.every((l, j) => fits(l, shown[j][0]));
+  ctx.fillStyle = dim;
+  lanes.forEach((l, lane) => {
+    for (const i of shown[lane]) {
+      const y = l.ys[i];
       if (grid) {
         ctx.strokeStyle = grid.stroke;
         ctx.lineWidth = k;
@@ -403,15 +457,20 @@ export function drawLanes(
         ctx.lineTo(left + width, y);
         ctx.stroke();
       }
-      ctx.fillStyle = dim;
-      ctx.fillText(labels[i], left - 6 * k, y);
-    }
-    if (unit) {
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(unit, left + 4 * k, u.valToPos(band[1], scale, true) + 2 * k);
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
+      ctx.fillText(l.labels[i], left - 6 * k, y);
+    }
+    if (!l.unit || !named) return;
+    if (beside) {
+      const i = shown[lane][0];
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(l.unit, end(l, i), i === undefined ? l.middle : l.ys[i]);
+    } else {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(l.unit, left + 4 * k, l.top + 2 * k);
     }
   });
   ctx.restore();
