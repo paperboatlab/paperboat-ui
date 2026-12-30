@@ -15,8 +15,10 @@ export function plotKey(e: {
   target?: EventTarget | null;
 }): PlotKey | null {
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
-  const el = e.target as Element | null;
-  if (el?.closest?.("input, textarea, select, [contenteditable='true']")) return null;
+  // a key typed in a field or in an editor's text is the text's; a plot an editor holds beside its text
+  // (contenteditable="false", a note's cell output) keeps its keys
+  const el = e.target as HTMLElement | null;
+  if (el?.isContentEditable || el?.closest?.("input, textarea, select")) return null;
   if (e.key === "Home") return "home";
   if (e.key === "Escape") return "escape";
   const k = e.key.toLowerCase();
