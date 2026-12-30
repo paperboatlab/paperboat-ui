@@ -207,7 +207,7 @@ export function HelpWindow({
       <DialogList
         name="Topics"
         showName={false}
-        width={250}
+        width={280}
         find={
           <label className="well find help-search">
             <Icon name="search" />
@@ -237,12 +237,8 @@ export function HelpWindow({
               onClick={() => (item.open ? go(item) : setChosen(item.id))}
             >
               <b>{item.title}</b>
-              {(item.kind || item.summary) && (
-                <small>
-                  {item.kind && <span className="help-kind">{item.kind}</span>}
-                  {item.summary}
-                </small>
-              )}
+              {item.kind && <span className="help-kind">{item.kind}</span>}
+              {item.summary && <small>{item.summary}</small>}
             </li>
           ))}
           {items.length === 0 &&
