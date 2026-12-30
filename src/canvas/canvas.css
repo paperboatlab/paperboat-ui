@@ -66,6 +66,12 @@
   --xy-selection-border: 1px solid var(--accent-select);
   --xy-selection-background-color: color-mix(in srgb, var(--accent) 6%, transparent);
 }
+/* A browser tab's interface scale is CSS zoom on the page (theme/scale.ts), and React Flow can't measure through one:
+   wires left their ports, the wheel drifted and a drag ran ahead of the pointer. So the canvas is drawn at the window's
+   own pixels (a flow has a zoom of its own), and what floats on it at the interface scale again. The overview stays as
+   drawn: it reads its own pointer too. */
+.react-flow { zoom: calc(1 / var(--page-zoom, 1)); }
+.react-flow .react-flow__panel:not(.react-flow__minimap), .react-flow .react-flow__node-toolbar > *, .react-flow .empty-canvas { zoom: var(--page-zoom, 1); }
 /* The one selection look for every app's canvas (owner, 2026-12-09; simplicial-selection-a4b7, option A): the
    marquee only while dragging, thin and in the accent; once the drag ends no box round what it picked, each block its
    own --select-outline. React Flow's box stays, unseen and click-through, so its keys still move the selection. Under
