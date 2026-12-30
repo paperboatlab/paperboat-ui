@@ -142,7 +142,7 @@ test("the kit draws the Mac's keys on a Mac: menus, keys, Settings › Shortcuts
   assert.ok(mac.list.includes("<kbd>⌘ ,</kbd>"), mac.list);
   assert.ok(!mac.list.includes("Ctrl"), mac.list);
   assert.equal(mac.key.match(/<kbd>(.*?)<\/kbd>/)?.[1], "⌘ O");
-  assert.equal(mac.menu, "<kbd>⌘ Shift S</kbd>");
+  assert.equal(mac.menu, '<kbd class="menu-shortcut">⌘ Shift S</kbd>');
   assert.equal(mac.tip, "New file (⌘ N)");
   assert.deepEqual(kit.splitTitle("Files (⌘ Shift E)"), { name: "Files", keys: "⌘ Shift E" });
   assert.deepEqual(kit.splitTitle("Switch app (Option A)"), { name: "Switch app", keys: "Option A" });
@@ -150,7 +150,7 @@ test("the kit draws the Mac's keys on a Mac: menus, keys, Settings › Shortcuts
   const pc = inWindow("linux", draw);
   assert.ok(pc.list.includes("<kbd>Ctrl Shift O</kbd>"), pc.list);
   assert.equal(pc.key.match(/<kbd>(.*?)<\/kbd>/)?.[1], "Ctrl O");
-  assert.equal(pc.menu, "<kbd>Ctrl Shift S</kbd>");
+  assert.equal(pc.menu, '<kbd class="menu-shortcut">Ctrl Shift S</kbd>');
   assert.equal(pc.tip, "New file (Ctrl N)");
   // the commands keep the registry's keys: the docs export (keys.json's `keys` and `mac`) reads them
   assert.equal(commands.find((c: { id: string }) => c.id === "file.openFolder")?.shortcut, "Ctrl Shift O");
