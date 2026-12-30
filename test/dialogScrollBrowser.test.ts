@@ -274,6 +274,7 @@ test("a click on a key at the foot reaches it, though the field it leaves takes 
   const ok = await box(".dialog-actions .key");
   await page.click(ok.x, ok.bottom - 3);
   assert.equal(await page.ev("window.pressed"), 1, "the click reached the key");
+  assert.equal(await page.ev("window.held"), "", "and what the click changes finds the window free again");
   assert.ok(await page.until(`document.querySelector(".dialog").offsetHeight < ${tall}`), "then the window shrank");
 });
 

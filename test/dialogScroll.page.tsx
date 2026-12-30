@@ -9,7 +9,7 @@ import { Dialog, type DialogType } from "../src/dialogs/Dialog.tsx";
 import { applyScale } from "../src/theme/scale.ts";
 
 type Show = { rows: number; keys?: boolean; type?: DialogType; suggests?: boolean };
-type Page = { at: { show: (s: Show) => void; scale: typeof applyScale }; pressed: number };
+type Page = { at: { show: (s: Show) => void; scale: typeof applyScale }; pressed: number; held: string };
 const page = window as unknown as Page;
 
 // a field with suggestions under it while it has the focus, as an app's field of modifiers
@@ -50,7 +50,13 @@ function Demo() {
         }
         actions={
           show.suggests && show.type !== "sheet" ? (
-            <Key kind="primary" onClick={() => page.pressed++}>
+            <Key
+              kind="primary"
+              onClick={() => {
+                page.pressed++;
+                page.held = document.querySelector<HTMLElement>(".dialog")!.style.height;
+              }}
+            >
               OK
             </Key>
           ) : (

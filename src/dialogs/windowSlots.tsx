@@ -194,14 +194,17 @@ export function useHeldHeight(box: RefObject<HTMLElement | null>, keeps: boolean
       if (pressed) el.style.height = "";
       pressed = false;
     };
-    const up = () => void view.setTimeout(release); // the click comes with the release
+    // released at the click itself, before what it changes is drawn; a press that ends in no click, just after it
+    const up = () => void view.setTimeout(release);
     el.addEventListener("pointerdown", down, true);
     el.addEventListener("keydown", key, true);
+    view.addEventListener("click", release, true);
     view.addEventListener("pointerup", up, true);
     view.addEventListener("pointercancel", up, true);
     return () => {
       el.removeEventListener("pointerdown", down, true);
       el.removeEventListener("keydown", key, true);
+      view.removeEventListener("click", release, true);
       view.removeEventListener("pointerup", up, true);
       view.removeEventListener("pointercancel", up, true);
       el.style.height = "";
