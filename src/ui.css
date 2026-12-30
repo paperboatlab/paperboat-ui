@@ -620,6 +620,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-head { display: flex; align-items: center; gap: 8px; }
 .dialog-head h2 { margin: 0; font: 600 18px var(--font-display); letter-spacing: -0.01em; }
 .dialog-head .grow { flex: 1; }
+.dialog-keys { display: contents; }  /* the keys what the window holds gives it (useDialogKeys) */
 .dialog-body > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
 /* OtherPlace puts the focus on its words, so that no key of it is pressed by accident */
 .dialog.other-place > .dialog-body > p:focus { outline: none; }

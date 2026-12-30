@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
@@ -25,8 +26,10 @@ import { BLACK, colorTone } from "../controls/colorModel.ts";
 import { ItemList, type ListItem } from "../controls/ItemList.tsx";
 import { Key } from "../controls/Key.tsx";
 import { Segmented } from "../controls/controls.tsx";
+import { DialogSide, DialogWork, useDialogFramed } from "../dialogs/windowSlots.tsx";
 import { kitToast } from "../feedback/catalogue.ts";
 import { Icon } from "../icons/Icon.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { describe, type Point, type Rect, type Suggestion } from "./anchor.ts";
 import { frameBoxes, type ShotFrame } from "./capture.ts";
 import { CropBox, RATIOS, ratioOf, type Ratio } from "./CropBox.tsx";
@@ -193,6 +196,9 @@ export function drawnBounds(d: Drawn, size: [number, number]): Rect {
   }
 }
 
+/** The marks' side: a row with its picture, name and place, and a legend's field. */
+const MARKS = 260;
+
 export function AnnotateEditor({
   app,
   picture = false,
@@ -204,6 +210,8 @@ export function AnnotateEditor({
   onUndo,
   canUndo,
   onRotate,
+  note,
+  below,
 }: {
   app: App;
   /** A picture and not a screenshot: no window behind its strokes, and marks as large as it needs. */
@@ -220,6 +228,10 @@ export function AnnotateEditor({
   canUndo: boolean;
   /** Turns the image a quarter (its marks turn with it; the caller owns the picture). Given: the rotate keys show. */
   onRotate?: (by: 90 | -90) => void;
+  /** A short fact at the end of the tool's options: the size a save writes. */
+  note?: ReactNode;
+  /** What the caller says under the picture: why a save didn't work. */
+  below?: ReactNode;
 }) {
   const [tool, setTool] = useState<Tool>("select");
   // the chosen marks, the one pressed last at the end: the canvas and the pen's row are about that one
@@ -298,6 +310,7 @@ export function AnnotateEditor({
   }, [picked, marks.length]);
 
   // measured before the first paint: the picture is never shown, and clicked, at another size first
+  const framed = useDialogFramed();
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -307,7 +320,7 @@ export function AnnotateEditor({
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [framed]);
 
   const pick = (t: Tool) => {
     setTool(t);
@@ -750,190 +763,209 @@ export function AnnotateEditor({
   };
   const none = kitToast("kit.msg.no-marks");
 
+  // the workbench's slots (dialogs/windowSlots.tsx): the picture's card with its tools in the head, the marks beside it
   return (
-    <div className="shot-editor">
-      <div className="shot-main">
-        <div className="shot-tools" role="toolbar" aria-label="Marks">
-          {TOOLS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className="key sm shot-tool"
-              aria-pressed={tool === t.id}
-              title={`${t.label} (${t.key}): ${t.hint}`}
-              onClick={() => pick(t.id)}
-            >
-              {t.label}
-              <kbd>{t.key}</kbd>
-            </button>
-          ))}
-        </div>
-        <div className="shot-options">
-          {(tool === "pen" || selected?.kind === "pen") && (
-            <span
-              className="shot-opts"
-              role="toolbar"
-              aria-label={stroke ? "Selected stroke" : "Pen"}
-              style={{ "--ink": penShown.color } as CSSProperties}
-            >
-              <span className="shot-label">{stroke ? "Selected stroke" : "Pen"}</span>
-              <span className="shot-pen-sizes">
-                {PEN_SIZES.map((z) => (
-                  <PenSizeKey
-                    key={z}
-                    size={z}
-                    color={penShown.color}
-                    on={penShown.size === z}
-                    onPick={() => setSize(z)}
-                  />
-                ))}
-              </span>
-              <span className="shot-tools-sep" />
-              <ColorKey
-                value={penShown.color}
-                ready={ready}
-                label="Colour"
-                onChange={setColor}
-                onOpenChange={(o) => {
-                  panel.current = o;
-                }}
-              />
-            </span>
-          )}
-          {tool === "crop" && (
-            <span className="shot-opts" role="toolbar" aria-label="Crop">
-              <Segmented label="Crop ratio" size="sm" value={ratio} onChange={pickRatio} options={RATIOS} />
-              <span className="shot-size">{`${crop[2]} × ${crop[3]}`}</span>
-              <button
-                type="button"
-                className="key sm quiet"
-                disabled={!cropNow}
-                onClick={() => {
-                  setRatio("free");
-                  onChange(setCrop(marks, null, size));
-                }}
-              >
-                Reset crop
-              </button>
-            </span>
-          )}
-          {!picture && takesParts(tool) && frame.parts.length > 0 && (
-            <span className="shot-key-note">
-              {kitToast("kit.msg.mark-part-key", { key: describeKeys("Ctrl") }).title}
-            </span>
-          )}
-          <span className="shot-tools-end">
-            {onRotate &&
-              ([-90, 90] as const).map((by) => (
-                <Key
-                  key={by}
-                  size="sm"
-                  kind="quiet"
-                  round
-                  icon={by < 0 ? "rotate-left" : "rotate-right"}
-                  label={by < 0 ? "Rotate left" : "Rotate right"}
-                  onClick={() => onRotate(by)}
-                />
-              ))}
-            <button
-              type="button"
-              className="key sm"
-              disabled={!canUndo}
-              onClick={onUndo}
-              title={`Undo (${describeKeys("Ctrl Z")})`}
-            >
-              Undo<kbd>{describeKeys("Ctrl Z")}</kbd>
-            </button>
-          </span>
-        </div>
-        <div className="shot-stage" ref={stage}>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: drawn on with the pointer; the image inside is the keyboard's */}
-          <div
-            className={`shot-frame${part ? " keyed" : ""}`}
-            style={{ width: view[2] * scale, height: view[3] * scale }}
-            onPointerDown={down}
-            onPointerMove={move}
-            onPointerUp={up}
-            onPointerCancel={cancel}
-            onPointerLeave={leave}
-          >
-            {/* biome-ignore lint/a11y/noStaticElementInteractions: it has a role while the arrow keys walk its parts */}
-            <div
-              ref={image}
-              className={`shot-image${tool !== "select" || rehome >= 0 ? " placing" : ""}${brushNow ? " brush" : ""}`}
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys walk the parts of the screenshot
-              tabIndex={taking ? 0 : undefined}
-              role={taking ? "application" : undefined}
-              aria-label={taking ? kitToast("kit.msg.mark-part-keys").title : undefined}
-              onKeyDown={walk}
-              onFocus={(e) => {
-                if (e.target.matches(":focus-visible")) setHint(kitToast("kit.msg.mark-part-keys").title);
-              }}
-              data-theme-shown={frame.theme}
-              // biome-ignore lint/security/noDangerouslySetInnerHtml: marksSvg escapes every value it writes
-              dangerouslySetInnerHTML={{ __html: svg }}
-            />
-            <div className="shot-over">
-              {placed.map((p, i) => {
-                const l = last[i];
-                return p.missing && l ? (
-                  <Over key={`w${i}`} r={drawnBounds(l, size)} at={at} className="shot-waiting" />
-                ) : null;
-              })}
-              {part && !dragging && <Over r={part.rect} at={at} className="shot-hover" />}
-              {part && !dragging && (
-                <div
-                  className="shot-hover-name"
-                  style={{ left: at(part.rect)[0], top: at(part.rect)[1] + at(part.rect)[3] + 4 }}
+    <>
+      <DialogWork>
+        <Panel
+          name="Picture"
+          showName={false}
+          fill
+          className="shot-card"
+          head={
+            <div className="shot-tools" role="toolbar" aria-label="Marks">
+              {TOOLS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className="key sm shot-tool"
+                  aria-pressed={tool === t.id}
+                  title={`${t.label} (${t.key}): ${t.hint}`}
+                  onClick={() => pick(t.id)}
                 >
-                  <b>{partName(part)}</b>
-                  <span>
-                    {part.tag} · {describe(part.anchor)}
+                  {t.label}
+                  <kbd>{t.key}</kbd>
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <div className="shot-main">
+            <div className="shot-options">
+              {(tool === "pen" || selected?.kind === "pen") && (
+                <span
+                  className="shot-opts"
+                  role="toolbar"
+                  aria-label={stroke ? "Selected stroke" : "Pen"}
+                  style={{ "--ink": penShown.color } as CSSProperties}
+                >
+                  <span className="shot-label">{stroke ? "Selected stroke" : "Pen"}</span>
+                  <span className="shot-pen-sizes">
+                    {PEN_SIZES.map((z) => (
+                      <PenSizeKey
+                        key={z}
+                        size={z}
+                        color={penShown.color}
+                        on={penShown.size === z}
+                        onPick={() => setSize(z)}
+                      />
+                    ))}
                   </span>
-                </div>
+                  <span className="shot-tools-sep" />
+                  <ColorKey
+                    value={penShown.color}
+                    ready={ready}
+                    label="Colour"
+                    onChange={setColor}
+                    onOpenChange={(o) => {
+                      panel.current = o;
+                    }}
+                  />
+                </span>
               )}
               {tool === "crop" && (
-                <CropBox rect={crop} size={size} scale={scale} ratio={ratioOf(ratio, size)} onChange={setBox} />
+                <span className="shot-opts" role="toolbar" aria-label="Crop">
+                  <Segmented label="Crop ratio" size="sm" value={ratio} onChange={pickRatio} options={RATIOS} />
+                  <span className="shot-size">{`${crop[2]} × ${crop[3]}`}</span>
+                  <button
+                    type="button"
+                    className="key sm quiet"
+                    disabled={!cropNow}
+                    onClick={() => {
+                      setRatio("free");
+                      onChange(setCrop(marks, null, size));
+                    }}
+                  >
+                    Reset crop
+                  </button>
+                </span>
               )}
-              {selStroke && (
-                // on screen only, in this window's own DOM: the saved or copied picture is made from the marks, never from it
-                <div
-                  className="shot-select"
-                  // biome-ignore lint/security/noDangerouslySetInnerHtml: penSelectSvg writes only numbers and a checked #rrggbb
-                  dangerouslySetInnerHTML={{ __html: selStroke }}
-                />
+              {!picture && takesParts(tool) && frame.parts.length > 0 && (
+                <span className="shot-key-note">
+                  {kitToast("kit.msg.mark-part-key", { key: describeKeys("Ctrl") }).title}
+                </span>
               )}
-              {handles()}
-              {brushNow && (
-                // the pointer over the image is the brush: the stroke's size as it is drawn and its colour
-                <svg className="shot-brush" style={{ "--ink": pen.color } as CSSProperties} aria-hidden="true">
-                  <circle ref={brush} r={Math.max(2.5, (penWidth(pen.size, ms) * scale) / 2)} />
-                </svg>
-              )}
+              <span className="shot-tools-end">
+                {note && <span className="shot-size">{note}</span>}
+                {onRotate &&
+                  ([-90, 90] as const).map((by) => (
+                    <Key
+                      key={by}
+                      size="sm"
+                      kind="quiet"
+                      round
+                      icon={by < 0 ? "rotate-left" : "rotate-right"}
+                      label={by < 0 ? "Rotate left" : "Rotate right"}
+                      onClick={() => onRotate(by)}
+                    />
+                  ))}
+                <button
+                  type="button"
+                  className="key sm"
+                  disabled={!canUndo}
+                  onClick={onUndo}
+                  title={`Undo (${describeKeys("Ctrl Z")})`}
+                >
+                  Undo<kbd>{describeKeys("Ctrl Z")}</kbd>
+                </button>
+              </span>
             </div>
+            <div className="shot-stage" ref={stage}>
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: drawn on with the pointer; the image inside is the keyboard's */}
+              <div
+                className={`shot-frame${part ? " keyed" : ""}`}
+                style={{ width: view[2] * scale, height: view[3] * scale }}
+                onPointerDown={down}
+                onPointerMove={move}
+                onPointerUp={up}
+                onPointerCancel={cancel}
+                onPointerLeave={leave}
+              >
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: it has a role while the arrow keys walk its parts */}
+                <div
+                  ref={image}
+                  className={`shot-image${tool !== "select" || rehome >= 0 ? " placing" : ""}${brushNow ? " brush" : ""}`}
+                  // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys walk the parts of the screenshot
+                  tabIndex={taking ? 0 : undefined}
+                  role={taking ? "application" : undefined}
+                  aria-label={taking ? kitToast("kit.msg.mark-part-keys").title : undefined}
+                  onKeyDown={walk}
+                  onFocus={(e) => {
+                    if (e.target.matches(":focus-visible")) setHint(kitToast("kit.msg.mark-part-keys").title);
+                  }}
+                  data-theme-shown={frame.theme}
+                  // biome-ignore lint/security/noDangerouslySetInnerHtml: marksSvg escapes every value it writes
+                  dangerouslySetInnerHTML={{ __html: svg }}
+                />
+                <div className="shot-over">
+                  {placed.map((p, i) => {
+                    const l = last[i];
+                    return p.missing && l ? (
+                      <Over key={`w${i}`} r={drawnBounds(l, size)} at={at} className="shot-waiting" />
+                    ) : null;
+                  })}
+                  {part && !dragging && <Over r={part.rect} at={at} className="shot-hover" />}
+                  {part && !dragging && (
+                    <div
+                      className="shot-hover-name"
+                      style={{ left: at(part.rect)[0], top: at(part.rect)[1] + at(part.rect)[3] + 4 }}
+                    >
+                      <b>{partName(part)}</b>
+                      <span>
+                        {part.tag} · {describe(part.anchor)}
+                      </span>
+                    </div>
+                  )}
+                  {tool === "crop" && (
+                    <CropBox rect={crop} size={size} scale={scale} ratio={ratioOf(ratio, size)} onChange={setBox} />
+                  )}
+                  {selStroke && (
+                    // on screen only, in this window's own DOM: the saved or copied picture is made from the marks, never from it
+                    <div
+                      className="shot-select"
+                      // biome-ignore lint/security/noDangerouslySetInnerHtml: penSelectSvg writes only numbers and a checked #rrggbb
+                      dangerouslySetInnerHTML={{ __html: selStroke }}
+                    />
+                  )}
+                  {handles()}
+                  {brushNow && (
+                    // the pointer over the image is the brush: the stroke's size as it is drawn and its colour
+                    <svg className="shot-brush" style={{ "--ink": pen.color } as CSSProperties} aria-hidden="true">
+                      <circle ref={brush} r={Math.max(2.5, (penWidth(pen.size, ms) * scale) / 2)} />
+                    </svg>
+                  )}
+                </div>
+              </div>
+              <div className="shot-hint" role="status">
+                {hint}
+              </div>
+            </div>
+            {below}
           </div>
-          <div className="shot-hint" role="status">
-            {hint}
-          </div>
-        </div>
-      </div>
-      <section className="shot-marks" aria-label="Marks">
-        <header>
-          <h3>Marks</h3>
-          <small>{marks.length}</small>
-        </header>
-        {marks.length === 0 && <p className="shot-empty">{`${none.title}. ${none.detail}`}</p>}
-        {marks.length > 0 && (
-          <ItemList label="Marks" flush items={listed} chosen={picked.map(String)} onChoose={choose} onMove={reorder} />
-        )}
-        {waiting > 0 && (
-          <p className="shot-waiting-note">
-            {waiting} {waiting === 1 ? "mark waits" : "marks wait"} for a part: Save writes a scene only when every mark
-            is on a part or kept where it was.
-          </p>
-        )}
-      </section>
-    </div>
+        </Panel>
+      </DialogWork>
+      <DialogSide name="Marks" count={marks.length} width={MARKS}>
+        <section className="shot-marks" aria-label="Marks">
+          {marks.length === 0 && <p className="shot-empty">{`${none.title}. ${none.detail}`}</p>}
+          {marks.length > 0 && (
+            <ItemList
+              label="Marks"
+              flush
+              items={listed}
+              chosen={picked.map(String)}
+              onChoose={choose}
+              onMove={reorder}
+            />
+          )}
+          {waiting > 0 && (
+            <p className="shot-waiting-note">
+              {waiting} {waiting === 1 ? "mark waits" : "marks wait"} for a part: Save writes a scene only when every
+              mark is on a part or kept where it was.
+            </p>
+          )}
+        </section>
+      </DialogSide>
+    </>
   );
 }
 

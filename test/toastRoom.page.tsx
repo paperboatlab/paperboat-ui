@@ -65,7 +65,7 @@ function Floating() {
   if (what === "picture")
     return (
       <Dialog type="workbench" title="Edit pendulum.png" aside="Save writes over the file." onClose={close}>
-        <ImageEditor src={c.toDataURL()} type="image/png" name="pendulum.png" onCancel={close} onSave={() => {}} />
+        <ImageEditor src={c.toDataURL()} type="image/png" name="pendulum.png" onSave={() => {}} />
       </Dialog>
     );
   if (what === "stopped") return <ServerGone app="Julix" url="page" />;

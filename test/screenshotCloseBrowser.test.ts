@@ -77,7 +77,6 @@ test("closing the screenshot's window with marks not saved or copied asks first"
       const ways: [string, () => Promise<void>][] = [
         ["Esc", () => key("Escape")],
         ["the close key", () => press("Close", `${WINDOW} .dialog-head`)],
-        ["Close", () => press("Close", `${WINDOW} .dialog-actions`)],
         ["New…", () => press("New…")],
         [
           "a press beside the window",

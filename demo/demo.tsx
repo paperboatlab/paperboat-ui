@@ -1033,12 +1033,7 @@ function Demo() {
           aside="Save writes over the file; the original goes to the trash."
           onClose={() => setEditing(false)}
         >
-          <ImageEditor
-            src="marks/paperboat/icon.png"
-            name="icon.png"
-            onCancel={() => setEditing(false)}
-            onSave={() => setEditing(false)}
-          />
+          <ImageEditor src="marks/paperboat/icon.png" name="icon.png" onSave={() => setEditing(false)} />
         </Dialog>
       )}
       {ask && <AskDialog ask={ask} onClose={() => setAsk(null)} />}

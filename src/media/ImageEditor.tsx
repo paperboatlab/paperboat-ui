@@ -1,9 +1,11 @@
 // The image editor: the annotate editor opened on a picture (annotate/AnnotateEditor.tsx, as a picture). The picture
 // turns a quarter at a time (its marks turn with it), is cropped with the one crop tool, and is drawn on with the pen,
-// the arrow, the box, numbers and the rest, all by hand. Save hands the app the result as a Blob of the picture's own
-// type (PNG stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it. Why a
-// save didn't work stands in a line above the keys, until the next save begins or the picture is changed.
+// the arrow, the box, numbers and the rest, all by hand. It is what a workbench Dialog holds: Reset and Save stand in
+// that window's bar, and its × is the way out. Save hands the app the result as a Blob of the picture's own type (PNG
+// stays PNG; JPEG and WebP at quality 0.92) at its own resolution, marks painted in; the app writes it. Why a save
+// didn't work stands in a line under the picture, until the next save begins or the picture is changed.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnnotateEditor, drawnFor } from "../annotate/AnnotateEditor.tsx";
 import { useDiscard } from "../annotate/discard.tsx";
 import { type ShotFrame, rasterize, showingTheme } from "../annotate/capture.ts";
@@ -13,6 +15,7 @@ import { turnMark } from "../annotate/turn.ts";
 import { commandKey } from "../commands/commands.ts";
 import { Key } from "../controls/Key.tsx";
 import { useCloseGuard } from "../dialogs/Dialog.tsx";
+import { useDialogKeys } from "../dialogs/windowSlots.tsx";
 import { turned, type Turn } from "./crop.ts";
 
 type State = { marks: Mark[]; turn: Turn };
@@ -32,7 +35,6 @@ export function ImageEditor({
   name,
   app,
   onSave,
-  onCancel,
   onChanged,
 }: {
   src: string;
@@ -40,9 +42,9 @@ export function ImageEditor({
   name: string;
   /** Whose accent the marks take. Default: the page's (its `data-app`). */
   app?: App;
-  /** Writes the picture. What it rejects with is said above the keys: an app that lets it through says it nowhere else. */
+  /** Writes the picture. What it rejects with is said under the picture: an app that lets it through says it nowhere
+   *  else. */
   onSave: (blob: Blob) => void | Promise<void>;
-  onCancel: () => void;
   /** Told true once something is drawn, cropped or turned, with the editor's Save to call, and false when nothing is any
    *  more (Reset, Undo) or the editor goes: what an app asks about before its window closes, and how its question saves.
    *  That `save` writes what is on screen when it is called, as the Save key does, and rejects with the reason when the
@@ -54,7 +56,6 @@ export function ImageEditor({
     [busy, setBusy] = useState(false);
   const [h, setH] = useState<History<State>>(() => history(START));
   const [shown, setShown] = useState(src);
-  const root = useRef<HTMLDivElement>(null);
   const { marks, turn } = h.now;
   const who = app ?? ((document.documentElement.dataset.app as App | undefined) || "paperboat");
 
@@ -140,12 +141,13 @@ export function ImageEditor({
     }));
   const press = () => void save().catch(() => {}); // the editor shows why
 
+  const bar = useDialogKeys();
   // Ctrl S saves, as in the screenshot's window
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (!commandKey(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
-      if (!root.current?.closest(".dialog")?.contains(t) && t !== document.body) return;
+      if (!bar?.closest(".dialog")?.contains(t) && t !== document.body) return;
       e.preventDefault();
       e.stopPropagation();
       if (changed && !busy) press();
@@ -166,12 +168,12 @@ export function ImageEditor({
     told.current?.(true, () => latest.current());
     return () => told.current?.(false);
   }, [changed]);
-  // closing drops the changes: asked from Cancel, and from the Dialog the app put this in (×, Esc, a press beside it).
-  // A save doesn't count here by itself (an `onSave` may answer for a failed upload too): the app closes on a save
+  // closing drops the changes: asked from the Dialog the app put this in (×, Esc, a press beside it). A save doesn't
+  // count here by itself (an `onSave` may answer for a failed upload too): the app closes on a save
   const discard = useDiscard(changed, `The changes to ${name} aren't saved.`);
   useCloseGuard(discard.leave);
   return (
-    <div ref={root} className="pb-imgedit" aria-label={`Edit ${name}`}>
+    <>
       <AnnotateEditor
         app={who}
         picture
@@ -182,25 +184,28 @@ export function ImageEditor({
         onUndo={() => change(undo)}
         canUndo={h.past.length > 0}
         onRotate={rotate}
+        note={img && `${Math.round(out[2])} × ${Math.round(out[3])}`}
+        below={
+          error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )
+        }
       />
-      <div className="dialog-actions pb-imgedit-foot">
-        {error && (
-          <small className="field-error" role="alert">
-            {error}
-          </small>
+      {bar &&
+        createPortal(
+          <>
+            <Key size="sm" kind="quiet" onClick={() => change((x) => commit(x, START))} disabled={!changed}>
+              Reset
+            </Key>
+            <Key size="sm" kind="primary" onClick={press} busy={busy} disabled={!img || !changed}>
+              Save
+            </Key>
+          </>,
+          bar,
         )}
-        <span className="dialog-foot">{img ? `${Math.round(out[2])} × ${Math.round(out[3])}` : ""}</span>
-        <Key size="sm" kind="quiet" onClick={() => change((x) => commit(x, START))} disabled={!changed}>
-          Reset
-        </Key>
-        <Key size="sm" onClick={() => discard.leave(onCancel)}>
-          Cancel
-        </Key>
-        <Key size="sm" kind="primary" onClick={press} busy={busy} disabled={!img || !changed}>
-          Save
-        </Key>
-      </div>
       {discard.element}
-    </div>
+    </>
   );
 }

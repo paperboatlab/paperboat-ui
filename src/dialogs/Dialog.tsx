@@ -8,7 +8,7 @@
 // A sheet, and a finder or a workbench that holds slots (windowSlots.tsx: a list, the work, a side), is drawn as the apps
 // are: the window is their frame, its keys stand in its bar before the ×, and `foot` is a sentence under the list. A sheet
 // is one card, which holds all it has.
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode, useState } from "react";
 import { scrollBody, useDialogBody } from "./dialogBody.ts";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useGivesWay } from "./giveWay.ts";
@@ -151,8 +151,10 @@ export function Dialog({
   }, []);
   const close = () => (guard.current ? guard.current(onClose) : onClose());
   const sheet = type === "sheet";
-  const inside = useSlots(foot, sheet);
-  const framed = sheet || (inside.framed && type !== "question" && type !== "form");
+  const barred = type !== "question" && type !== "form"; // its keys stand in its bar
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const inside = useSlots(foot, sheet, barred ? bar : null);
+  const framed = sheet || (inside.framed && barred);
   // what scrolls: a sheet's card, else what is between the head and the keys
   const card = useRef<HTMLDivElement>(null);
   const scroller = sheet ? card : body;
@@ -190,9 +192,9 @@ export function Dialog({
           tags={tags}
           aside={aside && <small className="dialog-aside">{aside}</small>}
           keys={
-            type !== "question" &&
-            type !== "form" && (
+            barred && (
               <>
+                <span ref={setBar} className="dialog-keys" />
                 {quietKey}
                 {mainKey}
               </>
