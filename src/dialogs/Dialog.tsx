@@ -5,9 +5,10 @@
 // scrolls. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays
 // inside the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `foot` is a muted
 // line at the keys' left. A window that stands beside the app, moved and sized by the person, is a FloatingWindow.
-// A finder, a sheet or a workbench that holds slots (windowSlots.tsx: a list, the work, a side) is drawn as the apps are:
-// the window is their frame, its keys stand in its bar before the ×, and `foot` is a sentence under the list.
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
+// A sheet, and a finder or a workbench that holds slots (windowSlots.tsx: a list, the work, a side), is drawn as the apps
+// are: the window is their frame, its keys stand in its bar before the ×, and `foot` is a sentence under the list. A sheet
+// is one card, which holds all it has.
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode, useState } from "react";
 import { scrollBody, useDialogBody } from "./dialogBody.ts";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useGivesWay } from "./giveWay.ts";
@@ -15,6 +16,7 @@ import { useModal } from "./modal.ts";
 import { SlotsProvider, useHeldHeight, useSlots } from "./windowSlots.tsx";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
+import { Panel } from "../layout/Panel.tsx";
 
 /** What a window is for. A question decides something in a sentence or two; a form is filled in and ends with one key; a
  *  sheet holds one thing to set or to read, in groups; a finder is looked through, a list and what is picked beside it;
@@ -148,15 +150,21 @@ export function Dialog({
     };
   }, []);
   const close = () => (guard.current ? guard.current(onClose) : onClose());
-  const inside = useSlots(foot);
-  const framed = inside.framed && type !== "question" && type !== "form";
+  const sheet = type === "sheet";
+  const barred = type !== "question" && type !== "form"; // its keys stand in its bar
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  const inside = useSlots(foot, sheet, barred ? bar : null);
+  const framed = sheet || (inside.framed && barred);
+  // what scrolls: a sheet's card, else what is between the head and the keys
+  const card = useRef<HTMLDivElement>(null);
+  const scroller = sheet ? card : body;
   useDismiss(box, close, { outside: !wait });
   // where only a quiet key stands in the bar, Enter must not press it: the focus starts on the ×. The bar's keys are
   // there from the first paint, as the focus is given before the slots have told the window what it is
   useFocusReturn(box, focus ?? FIRST[type] ?? (quietKey && !mainKey ? ".dialog-head > .remove" : undefined));
   useModal(scrim);
   useGivesWay(box);
-  useDialogBody(body);
+  useDialogBody(scroller);
   useHeldHeight(box, framed && type === "finder");
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
@@ -176,7 +184,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         data-help={id}
-        onKeyDown={(e) => scrollBody(e, body.current)}
+        onKeyDown={(e) => scrollBody(e, scroller.current)}
       >
         <DialogHead
           icon={icon}
@@ -184,9 +192,9 @@ export function Dialog({
           tags={tags}
           aside={aside && <small className="dialog-aside">{aside}</small>}
           keys={
-            type !== "question" &&
-            type !== "form" && (
+            barred && (
               <>
+                <span ref={setBar} className="dialog-keys" />
                 {quietKey}
                 {mainKey}
               </>
@@ -196,7 +204,20 @@ export function Dialog({
         />
         <div ref={body} className="dialog-body">
           <SlotsProvider value={inside.slots}>
-            <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
+            <CloseGuard.Provider value={register}>
+              {sheet ? (
+                <div className="bay pb-win-work">
+                  <Panel name={title} showName={false} fill>
+                    <div ref={card} className="pb-sheet">
+                      {children}
+                    </div>
+                  </Panel>
+                  {foot && <p className="pb-win-note">{foot}</p>}
+                </div>
+              ) : (
+                children
+              )}
+            </CloseGuard.Provider>
           </SlotsProvider>
         </div>
         {(actions || (foot && !framed)) && (

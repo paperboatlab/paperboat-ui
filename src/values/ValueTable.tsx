@@ -3,6 +3,8 @@
 // Julix; readOnly mode shows live values (Simplicial's Variables sheet).
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Dialog } from "../dialogs/Dialog.tsx";
+import { DialogWork } from "../dialogs/windowSlots.tsx";
+import { Panel } from "../layout/Panel.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { cellNumber, gridOf, valueOfGrid, type ValueGridValue } from "./valueTableModel.ts";
 import { commandKey } from "../commands/keys.ts";
@@ -205,120 +207,125 @@ function GridEditor({
       className="ve-window"
       onClose={onClose}
     >
-      {!readOnly && (
-        <div className="ve-tools">
-          <button type="button" className="key sm" onClick={addRow}>
-            + row
-          </button>
-          <button type="button" className="key sm" onClick={addCol}>
-            + column
-          </button>
-          <button
-            type="button"
-            className="key sm"
-            onClick={dropRow}
-            disabled={rows < 2}
-            title="Delete the selected row"
-          >
-            − row
-          </button>
-          <button
-            type="button"
-            className="key sm"
-            onClick={dropCol}
-            disabled={cols < 2}
-            title="Delete the selected column"
-          >
-            − column
-          </button>
-          <span className="sp" />
-          <span className="tag">
-            {name}[{at[0] + 1}
-            {cols > 1 || kind === "matrix" ? `, ${at[1] + 1}` : ""}]
-          </span>
-        </div>
-      )}
-      <div className="ve-scroll" ref={box}>
-        <table
-          className="ve-grid"
-          tabIndex={0}
-          onKeyDown={onGridKey}
-          onPaste={onPaste}
-          aria-label={`${name}, ${rows} by ${cols}`}
+      <DialogWork>
+        <Panel
+          name={`${name}[${at[0] + 1}${cols > 1 || kind === "matrix" ? `, ${at[1] + 1}` : ""}]`}
+          fill
+          className="ve-card"
+          tools={
+            !readOnly && (
+              <>
+                <button type="button" className="key sm" onClick={addRow}>
+                  + row
+                </button>
+                <button type="button" className="key sm" onClick={addCol}>
+                  + column
+                </button>
+                <button
+                  type="button"
+                  className="key sm"
+                  onClick={dropRow}
+                  disabled={rows < 2}
+                  title="Delete the selected row"
+                >
+                  − row
+                </button>
+                <button
+                  type="button"
+                  className="key sm"
+                  onClick={dropCol}
+                  disabled={cols < 2}
+                  title="Delete the selected column"
+                >
+                  − column
+                </button>
+              </>
+            )
+          }
         >
-          <thead>
-            <tr>
-              <th />
-              {Array.from({ length: shownCols }, (_, c) => (
-                <th key={c} className={c === at[1] ? "on" : ""}>
-                  {c + 1}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {grid.slice(0, shownRows).map((row, r) => (
-              <tr key={r}>
-                <th className={r === at[0] ? "on" : ""}>{r + 1}</th>
-                {row.slice(0, shownCols).map((n, c) => {
-                  const on = r === at[0] && c === at[1];
-                  return (
-                    <td
-                      key={c}
-                      className={on ? "on" : ""}
-                      onClick={() => {
-                        if (!readOnly && draft !== null) commit(0, 0);
-                        setAt([r, c]);
-                      }}
-                      onDoubleClick={() => {
-                        if (readOnly) return;
-                        setAt([r, c]);
-                        setDraft(fmt(n));
-                      }}
-                    >
-                      {!readOnly && on && draft !== null ? (
-                        <input
-                          autoFocus
-                          ref={editor}
-                          value={draft}
-                          spellCheck={false}
-                          aria-label={`${name}[${r + 1}, ${c + 1}]`}
-                          className={cellNumber(draft) === null ? "bad" : ""}
-                          onChange={(e) => setDraft(e.target.value)}
-                          onBlur={() => {
-                            if (!dropped.current) commit(0, 0);
-                            dropped.current = false;
+          <div className="ve-scroll" ref={box}>
+            <table
+              className="ve-grid"
+              tabIndex={0}
+              onKeyDown={onGridKey}
+              onPaste={onPaste}
+              aria-label={`${name}, ${rows} by ${cols}`}
+            >
+              <thead>
+                <tr>
+                  <th />
+                  {Array.from({ length: shownCols }, (_, c) => (
+                    <th key={c} className={c === at[1] ? "on" : ""}>
+                      {c + 1}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {grid.slice(0, shownRows).map((row, r) => (
+                  <tr key={r}>
+                    <th className={r === at[0] ? "on" : ""}>{r + 1}</th>
+                    {row.slice(0, shownCols).map((n, c) => {
+                      const on = r === at[0] && c === at[1];
+                      return (
+                        <td
+                          key={c}
+                          className={on ? "on" : ""}
+                          onClick={() => {
+                            if (!readOnly && draft !== null) commit(0, 0);
+                            setAt([r, c]);
                           }}
-                          onKeyDown={(e) => {
-                            e.stopPropagation();
-                            if (composing(e)) return;
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              commit(1, 0);
-                            } else if (e.key === "Tab") {
-                              e.preventDefault();
-                              commit(0, e.shiftKey ? -1 : 1);
-                            }
+                          onDoubleClick={() => {
+                            if (readOnly) return;
+                            setAt([r, c]);
+                            setDraft(fmt(n));
                           }}
-                        />
-                      ) : (
-                        fmt(n)
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {(rows > shownRows || cols > shownCols) && (
-        <p className="hint ve-more">
-          {readOnly
-            ? `Showing the first ${shownRows} × ${shownCols} of ${rows} × ${cols}.`
-            : `Showing the first ${shownRows} × ${shownCols}; index the rest in the console.`}
-        </p>
-      )}
+                        >
+                          {!readOnly && on && draft !== null ? (
+                            <input
+                              autoFocus
+                              ref={editor}
+                              value={draft}
+                              spellCheck={false}
+                              aria-label={`${name}[${r + 1}, ${c + 1}]`}
+                              className={cellNumber(draft) === null ? "bad" : ""}
+                              onChange={(e) => setDraft(e.target.value)}
+                              onBlur={() => {
+                                if (!dropped.current) commit(0, 0);
+                                dropped.current = false;
+                              }}
+                              onKeyDown={(e) => {
+                                e.stopPropagation();
+                                if (composing(e)) return;
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  commit(1, 0);
+                                } else if (e.key === "Tab") {
+                                  e.preventDefault();
+                                  commit(0, e.shiftKey ? -1 : 1);
+                                }
+                              }}
+                            />
+                          ) : (
+                            fmt(n)
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {(rows > shownRows || cols > shownCols) && (
+            <p className="hint ve-more">
+              {readOnly
+                ? `Showing the first ${shownRows} × ${shownCols} of ${rows} × ${cols}.`
+                : `Showing the first ${shownRows} × ${shownCols}; index the rest in the console.`}
+            </p>
+          )}
+        </Panel>
+      </DialogWork>
     </Dialog>
   );
 }

@@ -27,6 +27,10 @@ export type MenuItem = {
   hint?: string;
   /** Small text at the right, such as a count or where it lives. */
   meta?: string;
+  /** What it is for, under its name (a solver to choose). */
+  about?: string;
+  /** A small word beside its name ("recommended"). */
+  tag?: string;
   /** The meta in the accent's text (a version's "unreleased"). */
   accent?: boolean;
   /** A submenu: the item opens it instead of running. */
@@ -41,7 +45,8 @@ export type MenuEntry =
   | MenuItem
   | "-"
   | { note: string }
-  /** A group's name over its items, in mono caps (the owning app's group in a file or tab menu). */
+  /** A group's name over its items, in mono caps (the owning app's group in a file or tab menu). The items up to the
+   *  next line or heading are its group, read out by this name. */
   | { group: string };
 
 /** ↑/↓ among the enabled items of the menu the focus is in (not its submenu's), Home and End to its first and last. */
@@ -153,49 +158,72 @@ export function SubMenu({
 /** A menu's entries (the Menu's body, a submenu's, the menu bar's Open recent). */
 export function MenuItems({ items, onPick }: { items: MenuEntry[]; onPick: (run: () => void) => void }) {
   const checkable = items.some((i) => typeof i === "object" && "checked" in i && i.checked !== undefined);
-  return (
-    <>
-      {items.map((it, n) => {
-        if (it === "-") return <hr key={n} />;
-        if ("note" in it)
-          return (
-            <div key={n} className="menu-note">
-              {it.note}
-            </div>
-          );
-        if ("group" in it)
-          return (
-            <div key={n} className="menu-group">
-              {it.group}
-            </div>
-          );
-        const icon = it.mark ?? (it.icon && <Icon name={it.icon} />);
-        if (it.sub)
-          return <SubMenu key={it.id} label={it.label} icon={icon} slot={checkable} items={it.sub} onPick={onPick} />;
-        return (
-          <button
-            key={it.id}
-            type="button"
-            className="menu-item"
-            role={it.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
-            aria-checked={it.checked}
-            aria-disabled={it.disabled || undefined}
-            title={it.disabled ? it.why : it.hint}
-            onClick={() => {
-              if (!it.disabled && !commandsHeld()) onPick(it.run);
-            }}
-          >
-            <span>
-              {checkable && <Icon name="chosen" className="check" />}
-              {icon}
-              {it.label}
+  const entry = (it: Exclude<MenuEntry, { group: string }>, n: number) => {
+    if (it === "-") return <hr key={n} />;
+    if ("note" in it)
+      return (
+        <div key={n} className="menu-note">
+          {it.note}
+        </div>
+      );
+    const icon = it.mark ?? (it.icon && <Icon name={it.icon} />);
+    if (it.sub)
+      return <SubMenu key={it.id} label={it.label} icon={icon} slot={checkable} items={it.sub} onPick={onPick} />;
+    const told = !!(it.about || it.tag);
+    return (
+      <button
+        key={it.id}
+        type="button"
+        className={told ? "menu-item told" : "menu-item"}
+        role={it.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
+        aria-checked={it.checked}
+        aria-disabled={it.disabled || undefined}
+        title={it.disabled ? it.why : it.hint}
+        onClick={() => {
+          if (!it.disabled && !commandsHeld()) onPick(it.run);
+        }}
+      >
+        <span>
+          {checkable && <Icon name="chosen" className="check" />}
+          {icon}
+          {told ? (
+            <span className="menu-words">
+              <span>
+                {it.label}
+                {it.tag && <em className="menu-tag">{it.tag}</em>}
+              </span>
+              {it.about && <small>{it.about}</small>}
             </span>
-            {itemSide(it)}
-          </button>
-        );
-      })}
-    </>
-  );
+          ) : (
+            it.label
+          )}
+        </span>
+        {itemSide(it)}
+      </button>
+    );
+  };
+  const drawn: ReactNode[] = [];
+  for (let n = 0; n < items.length; n++) {
+    const it = items[n];
+    if (typeof it === "string" || !("group" in it)) {
+      drawn.push(entry(it, n));
+      continue;
+    }
+    const inside: ReactNode[] = [];
+    for (let next = items[n + 1]; next && next !== "-" && !(typeof next === "object" && "group" in next); ) {
+      inside.push(entry(next, ++n));
+      next = items[n + 1];
+    }
+    drawn.push(
+      <div key={`group ${it.group}`} role="group" aria-label={it.group}>
+        <div className="menu-group" aria-hidden="true">
+          {it.group}
+        </div>
+        {inside}
+      </div>,
+    );
+  }
+  return <>{drawn}</>;
 }
 
 export function Menu({

@@ -194,7 +194,7 @@ test("the command asks what to capture; Capture takes both themes from one strea
     assert.equal(save.title, "Open a folder to save into");
     assert.ok(a.byText("Retake") && a.byText("Copy"), "Retake and Copy");
     assert.equal(kit.isEnabled(a.seen.hook?.commands.find((c) => c.id === "screenshot.retake")), true);
-    await a.click(a.byText("Close"));
+    await a.click(a.dialog("Screenshot and annotate")?.querySelector<HTMLElement>('.dialog-head [aria-label="Close"]'));
     assert.equal(a.dialog("Screenshot and annotate"), null);
   } finally {
     await a.unmount();
@@ -214,7 +214,7 @@ test("it asks every time, the last choices filled in, from New… too; Retake as
     assert.deepEqual(checked(), ["The window", "Light (as it is)", "The window's"]);
     await a.click(a.byText("Light and dark"));
     await a.capture(a.byText("Capture"));
-    await a.click(a.byText("Close"));
+    await a.click(a.dialog("Screenshot and annotate")?.querySelector<HTMLElement>('.dialog-head [aria-label="Close"]'));
 
     await a.run("screenshot.annotate");
     assert.ok(a.dialog("Screenshot"), "the dialog opens again");

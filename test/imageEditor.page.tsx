@@ -76,7 +76,6 @@ function App() {
           src={src}
           type={type}
           name="picture.png"
-          onCancel={() => (w.cancelled = true)}
           onChanged={(changed, save) => {
             w.changes.push(changed);
             w.save = save;

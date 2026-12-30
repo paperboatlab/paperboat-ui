@@ -8,7 +8,6 @@ import { windowRules } from "../src/window-rules.js";
 test("only the kit's type rules give a window a size or a scroll", () => {
   assert.deepEqual(windowRules(path.join(import.meta.dirname, "../src")), [
     // the Hub window is one column, so its middle scrolls though its box is a finder's
-    "hub/hub.css: .dialog.finder.pb-hub-window > .dialog-body { overflow }",
     "ui.css: .dialog { width, max-height, overflow }",
     "ui.css: .dialog.question { max-width }",
     "ui.css: .dialog.form { max-width }",
@@ -24,10 +23,13 @@ test("only the kit's type rules give a window a size or a scroll", () => {
     // a window with slots: its frame, the finder's own height, and in a narrow window the list over the work
     "ui.css: .dialog.frame { overflow }",
     "ui.css: .dialog.frame.finder { height }",
+    "ui.css: .dialog.frame.finder.open-file { min-height }",
     "ui.css: .dialog.frame > .dialog-body { overflow }",
     "ui.css: .dialog.frame > .dialog-body { overflow }",
     "ui.css: .dialog.frame > .dialog-body > .pb-win-list { max-height }",
     "ui.css: .dialog.frame > .dialog-body > .bay.pb-win-work { min-height }",
+    "ui.css: .dialog.frame.sheet > .dialog-body { overflow }",
+    "ui.css: .dialog.frame.sheet > .dialog-body > .bay.pb-win-work { min-height }",
   ]);
 });
 

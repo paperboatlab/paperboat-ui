@@ -498,7 +498,7 @@ test("Details: all of a refused install, in a dialog, though Make a package is c
       const dialog = document.querySelector(".dialog")!;
       assert.equal(dialog.querySelector("h2")!.textContent, "mytools 0.1.0 can't be installed");
       assert.equal(dialog.querySelector("pre")!.textContent, all);
-      await d.click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Close")!);
+      await d.click(dialog.querySelector('.dialog-head [aria-label="Close"]')!);
       assert.equal(document.querySelector(".dialog"), null);
     }
     await act(async () => root.unmount());

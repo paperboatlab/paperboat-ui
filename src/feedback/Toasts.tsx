@@ -529,12 +529,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       {box}
       {details &&
         createPortal(
-          <Dialog
-            type="sheet"
-            title={details.title}
-            onClose={() => setDetails(null)}
-            actions={<Key onClick={() => setDetails(null)}>Close</Key>}
-          >
+          <Dialog type="sheet" title={details.title} onClose={() => setDetails(null)}>
             <pre className="toast-details">{details.text}</pre>
           </Dialog>,
           document.body, // over the dialog that is open, wherever the app draws its toasts

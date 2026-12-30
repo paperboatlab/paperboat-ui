@@ -1,4 +1,5 @@
 /* The package manager panel (PackagePanel): the runtime, what is installed, what can be added. From Julix's package tab (Squero MX); every class is .pk-scoped so any app can host it. */
+.pb-package-window { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }  /* PackageWindow's */
 .pk { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 11px 12px; overflow: auto; }
 /* HostOnly: what only the host of a shared hub may change, its line in line with the panel's own text */
 .pb-host-only { display: contents; }

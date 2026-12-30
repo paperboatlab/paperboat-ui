@@ -57,6 +57,32 @@ test("Make a package shows the licence's whole name", options, async () => {
 });
 
 test(
+  "the kit's finders are framed as the apps are, their key in the bar and no keys at the foot",
+  options,
+  async () => {
+    await open(1280, 800);
+    const found: unknown[] = [];
+    for (const name of ["open", "save", "transfer", "settings", "help", "hubWindow", "packages", "valueTable"]) {
+      await show(name);
+      found.push(
+        await page.ev(`((d) => [${JSON.stringify(name)}, d.classList.contains("frame"), !!d.querySelector(".dialog-actions"),
+        [...d.querySelectorAll(".dialog-head .key:not(.round)")].map((k) => k.textContent).join()])(document.querySelector(".dialog"))`),
+      );
+    }
+    assert.deepEqual(found, [
+      ["open", true, false, "Open"],
+      ["save", true, false, "Save"],
+      ["transfer", true, false, "Export kind 0"],
+      ["settings", true, false, ""],
+      ["help", true, false, ""],
+      ["hubWindow", true, false, ""],
+      ["packages", true, false, ""],
+      ["valueTable", true, false, ""],
+    ]);
+  },
+);
+
+test(
   "a question opens on the key that goes on, and on its safe key where the answer loses something",
   options,
   async () => {
@@ -78,5 +104,90 @@ test(
       askOpen: "Cancel",
       otherPlace: "P", // on the words: Enter does nothing
     });
+  },
+);
+
+test("a list in a sheet scrolls by itself, its foot in sight", options, async () => {
+  await open(960, 600);
+  await show("trash");
+  assert.deepEqual(
+    await page.ev(`((card, list, foot) => [
+      card.scrollHeight - card.clientHeight,
+      list.scrollHeight > list.clientHeight,
+      foot.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom,
+    ])(...[".pb-sheet", ".trash-list", ".trash-foot"].map((s) => document.querySelector(s)))`),
+    [0, true, true],
+  );
+});
+
+test("Open's side comes with the picked file, and the rows stay where they are", options, async () => {
+  await open(1280, 800);
+  await show("open");
+  assert.ok(await page.until('document.querySelectorAll(".open-tree [role=treeitem]").length > 2'));
+  const at = () =>
+    page.ev<{ side: number; row: number[]; window: number[] }>(
+      `((box, row) => ({
+        side: document.querySelector(".pb-win-side")?.offsetWidth ?? 0,
+        row: [box(row).x, box(row).y],
+        window: [box(document.querySelector(".dialog")).width, box(document.querySelector(".dialog")).height],
+      }))((e) => e.getBoundingClientRect(), document.querySelectorAll(".open-tree [role=treeitem]")[2])`,
+    );
+  const before = await at();
+  assert.equal(before.side, 0);
+  const [x, y] = await page.ev<[number, number]>(
+    `(() => { const r = document.querySelectorAll(".open-tree [role=treeitem]")[2].getBoundingClientRect(); return [r.x + 40, r.y + r.height / 2]; })()`,
+  );
+  for (const type of ["mousePressed", "mouseReleased"])
+    await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, pointerType: "mouse" });
+  assert.ok(await page.until('!!document.querySelector(".pb-win-side")'));
+  await page.settle();
+  assert.deepEqual(await at(), { ...before, side: 240 });
+});
+
+test("Open has room for a folder to unfold into, though the hub's are closed", options, async () => {
+  await open(1280, 800);
+  await show("openFolders");
+  assert.ok(await page.until('document.querySelectorAll(".open-tree [role=treeitem]").length === 2'));
+  assert.equal(await page.ev(`document.querySelector(".dialog").offsetHeight`), 520);
+});
+
+test("Save as has its name in a side as wide as Open's preview, its file name on one line", options, async () => {
+  await open(1280, 800);
+  await show("save");
+  assert.deepEqual(
+    await page.ev(`[
+      document.querySelector(".pb-win-side").offsetWidth,
+      [...document.querySelectorAll(".pb-win-side small")].map((s) => [s.textContent, s.offsetHeight < 24]),
+    ]`),
+    [240, [["saves as swing-up-gains.psf", true]]],
+  );
+});
+
+test(
+  "a Help topic is two lines, its kind at the right of its name; a long name pushes the kind down",
+  options,
+  async () => {
+    await open(1280, 800);
+    await show("help");
+    assert.ok(await page.until('document.querySelectorAll(".help-list li").length > 2'));
+    assert.deepEqual(
+      await page.ev(`((rows) => [
+      document.querySelector(".pb-win-list").offsetWidth,
+      rows.map((li) => {
+        const [name, kind, about] = [...li.children].map((c) => c.getBoundingClientRect());
+        const under = kind.y >= name.bottom - 1;
+        return [name.height < 24, under, about.y >= kind.bottom - 1, Math.round(li.getBoundingClientRect().right - kind.right)];
+      }),
+    ])([...document.querySelectorAll(".help-list li")].slice(0, 2))`),
+      [
+        280,
+        [
+          [true, false, true, 8],
+          [true, true, true, 8],
+        ],
+      ],
+    );
+    await show("transfer");
+    assert.equal(await page.ev(`document.querySelector(".pb-win-list").offsetWidth`), 250);
   },
 );

@@ -597,7 +597,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   border-right: 1.5px solid var(--line-strong); border-bottom: 1.5px solid var(--line-strong);
 }
 /* About (About.tsx): the folding mark beside the lockup and versions, then credits and attributions */
-.dialog.about { gap: 14px; }
+.dialog.about .pb-sheet { gap: 14px; padding: 16px; }
 .about-top { display: flex; gap: 20px; align-items: center; }
 .about-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .about-logo { width: min(212px, 100%); height: auto; margin-block: 16.6px; }
@@ -622,6 +622,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog-head { display: flex; align-items: center; gap: 8px; }
 .dialog-head h2 { margin: 0; font: 600 18px var(--font-display); letter-spacing: -0.01em; }
 .dialog-head .grow { flex: 1; }
+.dialog-keys { display: contents; }  /* the keys what the window holds gives it (useDialogKeys) */
 .dialog-body > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
 /* OtherPlace puts the focus on its words, so that no key of it is pressed by accident */
 .dialog.other-place > .dialog-body > p:focus { outline: none; }
@@ -650,6 +651,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   padding: 0; gap: 0; overflow: hidden; background: var(--surface-panel);
 }
 .dialog.frame.finder { height: auto; }  /* as high as what is in it, and held there once used (useHeldHeight) */
+/* a hub's folders are closed at first in Open and Save as: room for one to unfold into */
+.dialog.frame.finder.open-file { min-height: min(520px, calc(100vh / var(--page-zoom, 1) - 64px)); }
 .dialog.frame > .dialog-head { flex: none; height: 42px; box-sizing: border-box; padding: 0 13px 0 17px; border: 0; }
 .dialog.frame > .dialog-head h2 { font-size: var(--size-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dialog.frame > .dialog-head .key:not(.round) { height: 24px; padding: 0 9px; font-size: var(--size-2xs); gap: 6px; }
@@ -662,6 +665,7 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog.frame > .dialog-body > .pb-win-side > .panel-inner > .panel-body { padding: 2px; }  /* a picked row's ring shows whole */
 .dialog.frame > .dialog-body > .panel.side > .panel-inner > .panel-head { height: 30px; border: 0; padding: 0 6px; }
 .dialog.frame .panel-head:empty { display: none; }
+.dialog.frame .panel-slim { display: none; }  /* its list and side don't hide, and a short side would be "cut" by it */
 .pb-win-list > .panel-inner > .panel-body > .well { flex: none; margin: 2px 2px 5px; }
 .dialog.frame .pb-win-scroll { flex: 1; min-height: 0; overflow: auto; padding: 2px; }
 .pb-win-note { flex: none; margin: 0; padding: 8px 8px 2px; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); }
@@ -671,6 +675,11 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 }
 .dialog.frame .pb-win-work > .panel { flex: 1 1 auto; border-radius: var(--win-card); }
 .dialog.frame .pb-win-work > .pb-win-note { padding: 2px 8px; }
+/* a sheet's one card: all it holds, scrolling, or a list in it that scrolls by itself; keys an app still gives at the
+   foot stand under it */
+.pb-sheet { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.pb-sheet > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
+.dialog.frame > .dialog-actions { flex: none; margin: 0; padding: 0 13px 10px; }
 /* narrow: the list first, then the work, and what is between the bar and the frame's foot scrolls */
 @media (max-width: 720px) {
   .dialog.frame > .dialog-body { flex-direction: column; overflow: auto; }
@@ -678,6 +687,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
   .dialog.frame > .dialog-body > .panel.side > .panel-inner { width: auto !important; height: auto; flex: 1; min-height: 0; padding: 0 1px; }
   .dialog.frame > .dialog-body > .pb-win-list { max-height: calc(40vh / var(--page-zoom, 1)); margin-bottom: var(--win-in); }
   .dialog.frame > .dialog-body > .bay.pb-win-work { flex: 1 0 auto; min-height: 240px; }
+  .dialog.frame.sheet > .dialog-body { overflow: hidden; }
+  .dialog.frame.sheet > .dialog-body > .bay.pb-win-work { flex: 1 1 auto; min-height: 0; }
 }
 /* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
 .well.ask { min-height: 32px; }
@@ -715,6 +726,12 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .menu-item[aria-checked="true"] { font-weight: 600; }
 .menu-item[aria-checked="true"] .check { visibility: visible; }
 .menu-item kbd { font: var(--size-3xs) var(--font-mono); color: var(--text-muted); }
+/* an item that says what it is for: the words under its name, at the left, in the reading font */
+.menu-item.told > span { align-items: flex-start; }  /* its check beside the name */
+.menu-words { display: block; max-width: 300px; text-align: left; }
+.menu-words > span { display: flex; align-items: baseline; gap: 8px; }
+.menu-words small { display: block; font: 400 var(--size-2xs)/1.4 var(--font-sans); color: var(--text-muted); white-space: normal; }
+.menu-tag { font: normal 400 var(--size-3xs) var(--font-mono); color: var(--text-muted); }
 .menu-note { padding: 6px 10px 3px; font-size: var(--size-meta); color: var(--text-muted); }
 .menu-group { padding: 6px 10px 3px; }
 
@@ -1469,14 +1486,11 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .var-row-error { margin: 0; padding: 0 8px 6px; font: var(--size-2xs) var(--font-sans); color: var(--danger-text); }
 .var-row-body { display: grid; gap: 8px; padding: 2px 8px 10px; }
 
-/* Settings (Settings.tsx): a rail of pages left, the page right; rows of name and hint left, the control right */
-.settings-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 14px 16px 0; }  /* its pages reach the foot */
-.settings-nav {
-  flex: none; width: 176px; display: flex; flex-direction: column; gap: 2px; padding: 6px; margin-bottom: 18px;
-  border-radius: var(--radius-lg); background: var(--surface-sunken);
-}   /* the rail's ground */
+/* Settings (Settings.tsx): its pages in the window's list, the chosen page in a card; rows of name and hint left, the
+   control right */
+.settings-nav { display: flex; flex-direction: column; gap: 1px; }
 .settings-nav button {
-  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px;
+  all: unset; box-sizing: border-box; display: flex; flex: none; align-items: center; gap: 9px; height: 26px; padding: 0 8px;
   border-radius: var(--radius-md); color: var(--text-muted); cursor: pointer;
   transition: background var(--motion), color var(--motion);
 }
@@ -1486,11 +1500,56 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
   font-weight: 500;
 }   /* sits up, as the rail's current page */
 .settings-nav button:focus-visible { outline: 2px solid var(--focus); }
-.settings-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 18px; }
-/* narrow, a Finder shows its list and then what is picked: the pages on top */
-@media (max-width: 720px) {
-  .settings-body { flex-direction: column; gap: 10px; }
-  .settings-nav { width: auto; flex-direction: row; flex-wrap: wrap; margin-bottom: 0; }
+.settings-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 2px 12px 8px; }
+/* in a window the groups are one list in one card: a group's name in a narrow column at the left, a line between the
+   groups; a value a row of 32 px with its name, its explanation on the same line and the field at the right, the fields
+   one under another and of one width. An explanation is never cut: where it needs more room it takes a second line, and a
+   control wider than a field goes under its words */
+.dialog.frame .settings-section {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr); column-gap: 12px; align-content: start;
+  border: 0; border-radius: 0; background: none; padding: 0; margin: 0;
+}
+.dialog.frame .settings-section + .settings-section { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.dialog.frame .settings-section > * { grid-column: 2; min-width: 0; }
+.dialog.frame .settings-section.unnamed { grid-template-columns: minmax(0, 1fr); }
+.dialog.frame .settings-section.unnamed > * { grid-column: 1; }
+.dialog.frame .settings-section > h3 { grid-column: 1; grid-row: 1 / span 999; margin: 0; line-height: 32px; font-size: var(--size-xs); }
+.dialog.frame .settings-section > .set-row:not(.key-row) {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; min-height: 32px; padding: 0; border: 0;
+}
+.dialog.frame .settings-section .set-row:not(.key-row) .sl {
+  flex: 1 1 180px; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 0; padding: 4px 0;
+}
+/* a hint the room beside its name would squeeze into a narrow column goes under it instead, at the row's width; in a
+   narrow card every hint does (the container query below), so that a row with a key before its field reads as the rest */
+.dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex: 1 1 260px; line-height: 1.35; }
+.dialog.frame .settings-section > .set-row.pb-set-cards { padding-block: 6px; }  /* pictures to pick from: not a value row */
+.dialog.frame .settings-section .set-row:not(.pb-set-cards) .sctl { flex: none; min-width: 200px; max-width: 100%; }
+/* every field has one width, whatever it holds, whatever stands before it and whatever width its app gave it; with the
+   gap and a short unit ("s" or nothing) it fills the column's 200px */
+.dialog.frame .settings-section .sctl > :is(.well, .select-wrap) {
+  box-sizing: border-box; flex: 0 1 176px; width: 176px; min-width: 0;
+}
+.dialog.frame .settings-section .sctl > .select-wrap > .well.select { flex: 1; width: 100%; min-width: 0; }
+.dialog.frame .settings-section .sctl > .unit { flex: none; min-width: 16px; }
+/* two fields, one over the other, keep 6px between them and a focus ring its room: a field is 26px in a row of 32 */
+.dialog.frame .settings-section .sctl :is(input, label, span, button).well { min-height: 26px; height: 26px; }
+.dialog.frame .settings-section .sctl > .seg { box-sizing: border-box; height: 26px; padding: 2px; }
+.dialog.frame .settings-section .sctl > .seg button { padding-block: 2px; }
+.dialog.frame .settings-section .sctl > .seg > .seg-thumb { top: 2px; bottom: 2px; }
+.dialog.frame .settings-section > .set-row.key-row { min-height: 26px; padding: 0; border: 0; align-items: center; }
+.dialog.frame .settings-section > .settings-note { margin: 4px 0; }
+.dialog.frame .settings-note { margin-inline: 0; }  /* it starts where everything in the card does */
+.set-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--radius-round); background: var(--accent); }
+/* where the card is narrow, every explanation goes under its name; narrower still, a group's name over its rows */
+.dialog.frame :is(.settings-page, .pb-sheet, .transfer-page) { container: rows / inline-size; }
+@container rows (max-width: 700px) {
+  .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex-basis: 100%; }
+}
+@container rows (max-width: 520px) {
+  .dialog.frame .settings-section { grid-template-columns: minmax(0, 1fr); }
+  .dialog.frame .settings-section > * { grid-column: 1; }
+  .dialog.frame .settings-section > h3 { grid-row: auto; }
 }
 /* a row's control goes under its words where they would get less than 180px beside it */
 .settings-page .set-row { flex-wrap: wrap; row-gap: 8px; }
@@ -1516,14 +1575,7 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .set-row.key-row small { display: block; font-size: var(--size-2xs); color: var(--text-muted); }
 
 /* ── export and import (Transfer.tsx): the kinds on the rail's ground, the chosen one raised; its options as Settings rows ── */
-.transfer-body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 14px 16px; }
-.dialog.transfer > .dialog-body > .pb-command { margin: 0 16px 12px; }
-.transfer-side { flex: none; width: 252px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.transfer-side > .seg { align-self: flex-start; }
-.transfer-kinds {
-  flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  border-radius: var(--radius-lg); background: var(--surface-sunken);
-}
+.transfer-kinds { display: flex; flex-direction: column; gap: 2px; }
 .transfer-kinds .group-label { padding: 10px 8px 4px; }
 .transfer-kinds [role="group"]:first-child .group-label { padding-top: 4px; }
 .transfer-kinds button {
@@ -1546,19 +1598,15 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 }
 .transfer-kinds small { grid-column: 2; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); }
 .transfer-icon { display: inline-flex; margin-top: 1px; }
-.transfer-page { flex: 1; min-width: 0; overflow: auto; padding-bottom: 6px; }
-@media (max-width: 720px) {
-  .transfer-body { flex-direction: column; gap: 10px; }
-  .transfer-side { width: auto; flex: 0 1 45%; }
-}
+.transfer-page { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 8px 12px; }
+.transfer-card > .panel-body > .pb-command { flex: none; margin: 0 8px 8px; }
 .transfer-preview {
   margin: 10px 0 12px; padding: 10px 12px; max-height: 220px; overflow: auto; background: var(--surface-sunken);
   border: 1px solid var(--line); border-radius: var(--radius-md); font: var(--size-2xs)/1.65 var(--font-mono);
   color: var(--text); white-space: pre;
 }
 .transfer-path { min-width: 260px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 30px; }
-.dialog.transfer .dialog-actions { align-items: center; }
-.transfer-say { margin-right: auto; font-size: var(--size-2xs); color: var(--text-muted); }
+
 .transfer-say .spinner { margin-right: 6px; vertical-align: middle; }
 
 /* ── a command for a terminal (CommandLine.tsx) ── */

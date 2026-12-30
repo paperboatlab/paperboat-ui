@@ -18,21 +18,39 @@ import { Panel } from "../layout/Panel.tsx";
 const LIST = 206;
 const SIDE = 180;
 
-type Slots = { note?: ReactNode; listed: boolean; add: (list: boolean) => () => void };
+type Slots = {
+  note?: ReactNode;
+  listed: boolean;
+  framed: boolean;
+  sheet: boolean;
+  keys: HTMLElement | null;
+  add: (list: boolean) => () => void;
+};
 const SlotsContext = createContext<Slots | null>(null);
 export const SlotsProvider = SlotsContext.Provider;
 
-/** For a Dialog: what it gives the slots inside it, and whether it holds any. `note` is its one sentence. */
-export function useSlots(note: ReactNode) {
+/** For a Dialog: what it gives the slots inside it, and whether it holds any. `note` is its one sentence; a `sheet` is
+ *  one card already; `keys` is where its bar takes keys from what it holds. */
+export function useSlots(note: ReactNode, sheet = false, keys: HTMLElement | null = null) {
   const [held, setHeld] = useState({ all: 0, lists: 0 });
   const add = useCallback((list: boolean) => {
     const by = (n: number) => setHeld((h) => ({ all: h.all + n, lists: h.lists + (list ? n : 0) }));
     by(1);
     return () => by(-1);
   }, []);
-  const listed = held.lists > 0;
-  return { framed: held.all > 0, slots: useMemo(() => ({ note, listed, add }), [note, listed, add]) };
+  const framed = held.all > 0,
+    listed = held.lists > 0;
+  const slots = useMemo(() => ({ note, framed, listed, sheet, keys, add }), [note, framed, listed, sheet, keys, add]);
+  return { framed, slots };
 }
+
+/** True once the Dialog around is laid out on its slots: what measures itself asks again then, which is still before
+ *  the first paint. */
+export const useDialogFramed = () => useContext(SlotsContext)?.framed ?? false;
+
+/** Where the keys of what a Dialog holds go: its bar, before the window's own keys (a portal). Null outside a Dialog,
+ *  and in a question or a form, whose keys stand at the foot. */
+export const useDialogKeys = () => useContext(SlotsContext)?.keys ?? null;
 
 /** Counts the caller in as a slot of the Dialog around it, before the first paint. */
 function useSlot(list = false) {
@@ -50,6 +68,7 @@ export function DialogList({
   count,
   tools,
   find,
+  width = LIST,
   children,
 }: {
   name: string;
@@ -59,6 +78,8 @@ export function DialogList({
   tools?: ReactNode;
   /** The search, over the rows. */
   find?: ReactNode;
+  /** A list of titles that need the room asks for more. */
+  width?: number;
   children?: ReactNode;
 }) {
   const note = useSlot(true)?.note;
@@ -69,7 +90,7 @@ export function DialogList({
       showName={showName}
       count={count}
       tools={tools}
-      width={LIST}
+      width={width}
       fill
       className="pb-win-list"
     >
@@ -80,9 +101,11 @@ export function DialogList({
   );
 }
 
-/** The bay: what is in it are cards (`<Panel name head tools>`). A window with no list has its sentence here. */
+/** The bay: what is in it are cards (`<Panel name head tools>`). A window with no list has its sentence here. In a
+ *  sheet, which is one card already, it is what it holds. */
 export function DialogWork({ children }: { children?: ReactNode }) {
   const slots = useSlot();
+  if (slots?.sheet) return children;
   return (
     <div className="bay pb-win-work">
       {children}
@@ -96,16 +119,18 @@ export function DialogSide({
   name,
   count,
   tools,
+  width = SIDE,
   children,
 }: {
   name: string;
   count?: ReactNode;
   tools?: ReactNode;
+  width?: number;
   children?: ReactNode;
 }) {
   useSlot();
   return (
-    <Panel side="right" name={name} count={count} tools={tools} width={SIDE} className="pb-win-side">
+    <Panel side="right" name={name} count={count} tools={tools} width={width} className="pb-win-side">
       {children}
     </Panel>
   );

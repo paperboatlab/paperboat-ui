@@ -6,11 +6,15 @@ import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
 import "./windows.css";
+import { Segmented } from "../src/controls/controls.tsx";
 import { Key } from "../src/controls/Key.tsx";
-import { DiffView } from "../src/diff/DiffView.tsx";
+import { NumberField } from "../src/controls/NumberField.tsx";
+import { Select } from "../src/controls/Select.tsx";
 import { Dialog } from "../src/dialogs/Dialog.tsx";
 import { DialogList, DialogSide, DialogWork } from "../src/dialogs/windowSlots.tsx";
+import { DiffView } from "../src/diff/DiffView.tsx";
 import { Panel } from "../src/layout/Panel.tsx";
+import { SettingRow, SettingsSection } from "../src/settings/Settings.tsx";
 import { applyScale } from "../src/theme/scale.ts";
 import { useTheme, type Theme } from "../src/theme/theme.tsx";
 
@@ -182,7 +186,97 @@ function Picture({ onClose }: { onClose: () => void }) {
   );
 }
 
+const value = (label: string, was: string, unit = "") => (
+  <>
+    <label className="well">
+      <input aria-label={label} defaultValue={was} />
+    </label>
+    <small className="unit">{unit}</small>
+  </>
+);
+
+/** A sheet of values, as Run settings is: groups of rows in one card. */
+function Sheet({ onClose }: { onClose: () => void }) {
+  const [solver, setSolver] = useState("RK4");
+  const [step, setStep] = useState(0);
+  return (
+    <Dialog
+      type="sheet"
+      title="Run settings"
+      tags={["MotorStation"]}
+      quietKey={<Key kind="quiet">Reset</Key>}
+      onClose={onClose}
+    >
+      <SettingsSection title="Time">
+        <SettingRow label="Length" hint="∞ runs until you stop it">
+          <Key size="sm" kind="quiet" aria-label="Without an end">
+            ∞
+          </Key>
+          {value("Length", "10", "s")}
+        </SettingRow>
+        <SettingRow
+          label="Speed"
+          changed="The station's: max"
+          hint="max: as fast as it can, then you replay it on the timeline; else times real time, which also holds during a run"
+        >
+          {value("Speed", "1")}
+        </SettingRow>
+        <SettingRow label="Clock step" hint="How often blocks run and Scopes sample">
+          {value("Clock step", "0.01", "s")}
+        </SettingRow>
+      </SettingsSection>
+      <SettingsSection title="Output">
+        <SettingRow label="Refine" hint="Points a Scope draws in each solver step">
+          {value("Refine", "1")}
+        </SettingRow>
+        <SettingRow label="Output step" hint="0: at the solver's steps">
+          <NumberField className="well" aria-label="Output step" value={step} onChange={setStep} />
+          <small className="unit">s</small>
+        </SettingRow>
+      </SettingsSection>
+      <SettingsSection>
+        <p className="settings-note">The last run had nothing for the solver to integrate.</p>
+        <SettingRow label="Solver" hint="Fixed steps">
+          <Select
+            label="Solver"
+            value={solver}
+            onChange={setSolver}
+            options={[
+              {
+                value: "RK4",
+                label: "RK4",
+                group: "Fixed step",
+                about: "Classic fourth order, one step per clock step",
+              },
+              {
+                value: "RK45",
+                label: "RK45",
+                group: "Adaptive",
+                tag: "recommended",
+                about: "As many steps as its tolerance asks for, for stiff systems and others alike",
+              },
+            ]}
+          />
+          <small className="unit" />
+        </SettingRow>
+        <SettingRow label="Late step" hint="A step that takes too long">
+          <Segmented
+            label="Late step"
+            options={[
+              { value: "count", label: "Count" },
+              { value: "stop", label: "Stop" },
+            ]}
+            value="count"
+            onChange={() => {}}
+          />
+        </SettingRow>
+      </SettingsSection>
+    </Dialog>
+  );
+}
+
 const WINDOWS: Record<string, (onClose: () => void) => React.ReactNode> = {
+  sheet: (onClose) => <Sheet onClose={onClose} />,
   restore: (onClose) => <Restore files={FILES} onClose={onClose} />,
   long: (onClose) => <Restore files={many(80)} onClose={onClose} />,
   library: (onClose) => <Library onClose={onClose} />,

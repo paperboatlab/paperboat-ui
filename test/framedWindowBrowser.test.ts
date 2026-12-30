@@ -130,6 +130,105 @@ test("a workbench takes the app's window, its side at the right", options, async
   assert.ok(side.x >= bay.right && side.width === 180);
 });
 
+test(
+  "a sheet is one card of rows: the fields in one column and of one width, nothing of a hint cut",
+  options,
+  async () => {
+    await open();
+    await show("sheet");
+    // as an app does that gives its fields a width of its own
+    await page.ev(
+      `document.head.appendChild(document.createElement("style")).textContent = ".dialog.dialog .set-row .well { width: 150px; flex: none; }"`,
+    );
+    const seen = await page.ev(`(() => {
+    const rows = [...document.querySelectorAll(".dialog.frame .settings-section > .set-row")];
+    const fields = rows.flatMap((r) => [...r.querySelectorAll(".sctl .well")].map((w) => w.getBoundingClientRect()));
+    const boxes = rows.map((r) => r.querySelector(".sctl .well, .sctl .seg").getBoundingClientRect());
+    const hints = [...document.querySelectorAll(".dialog.frame .set-row .sl small")];
+    return {
+      rows: rows.length,
+      columns: new Set(fields.map((f) => Math.round(f.x))).size,
+      widths: new Set(fields.map((f) => Math.round(f.width))).size,
+      lowest: Math.round(Math.min(...rows.map((r) => r.getBoundingClientRect().height))),
+      apart: Math.min(...boxes.slice(1).map((b, i) => Math.round(b.y - boxes[i].bottom))) >= 6,
+      cut: hints.filter((h) => h.scrollWidth > h.clientWidth).length,
+      dot: document.querySelector(".set-dot")?.getAttribute("title"),
+      named: document.querySelector(".settings-section > h3").getBoundingClientRect().right <= fields[0].x,
+      // a group without a name starts where the card's content does, as does a note
+      unnamed: [".unnamed > .set-row", ".unnamed > .settings-note"].map((s) =>
+        Math.round(
+          document.querySelector(s).getBoundingClientRect().x -
+            document.querySelector(".settings-section > h3").getBoundingClientRect().x,
+        ),
+      ),
+    };
+  })()`);
+    assert.deepEqual(seen, {
+      rows: 7,
+      columns: 1,
+      widths: 1,
+      lowest: 32,
+      apart: true,
+      cut: 0,
+      dot: "The station's: max",
+      named: true,
+      unnamed: [0, 0],
+    });
+    assert.equal(await page.ev(`!!document.querySelector(".dialog-actions")`), false);
+  },
+);
+
+test("the explanations of a sheet's rows all stand beside their names, or all under them", options, async () => {
+  const where = () =>
+    page.ev<string[]>(
+      `[...new Set([...document.querySelectorAll(".dialog.frame .set-row .sl")].map((s) =>
+        s.querySelector("small").getBoundingClientRect().top >= s.querySelector("b").getBoundingClientRect().bottom - 2 ? "under" : "beside"))]`,
+    );
+  // 690: a card in which the row with a key before its field has less room for its words than the rows without one
+  for (const [width, place] of [
+    [1100, "beside"],
+    [690, "under"],
+    [640, "under"],
+  ] as const) {
+    await open(width);
+    await show("sheet");
+    assert.deepEqual(await where(), [place], `at ${width}`);
+  }
+});
+
+test("a list's choices stand under their headings, what each is for under its name", options, async () => {
+  await open();
+  await show("sheet");
+  await page.ev(`document.querySelector('.dialog button[aria-label="Solver"]').click()`);
+  assert.ok(await page.until('!!document.querySelector(".select-menu .menu-words small")'));
+  await sleep(100);
+  await page.settle();
+  assert.deepEqual(
+    await page.ev(
+      `[...document.querySelectorAll(".select-menu [role=group]")].map((g) => {
+        const [name, about] = [g.querySelector(".menu-words > span"), g.querySelector(".menu-words small")];
+        return [
+          g.getAttribute("aria-label"),
+          g.querySelector(".menu-tag")?.textContent ?? "",
+          about.getBoundingClientRect().y >= name.getBoundingClientRect().bottom - 1,
+          Math.round(about.getBoundingClientRect().x - name.getBoundingClientRect().x),
+          about.scrollWidth <= about.clientWidth,
+        ];
+      })`,
+    ),
+    [
+      ["Fixed step", "", true, 0, true],
+      ["Adaptive", "recommended", true, 0, true],
+    ],
+  );
+  // ↓ goes from choice to choice, over the headings
+  await page.key("ArrowDown");
+  assert.equal(
+    await page.ev(`document.activeElement.querySelector(".menu-words > span").firstChild.textContent`),
+    "RK45",
+  );
+});
+
 for (const [say, width, height, scale] of [
   ["at a text size of 125 % in 960 by 600", 960, 600, 1.25],
   ["in a narrow window", 640, 640, 1],

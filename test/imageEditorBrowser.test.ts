@@ -90,7 +90,7 @@ const snap = async (name: string) => {
 /** Presses Save and reads the picture it hands over: its size and type; `pixel` then reads one of its pixels. */
 const save = async () => {
   await page.ev(
-    `[...document.querySelectorAll(".pb-imgedit-foot button")].find((b) => b.textContent.trim() === "Save").click()`,
+    `[...document.querySelectorAll(".dialog-head button")].find((b) => b.textContent.trim() === "Save").click()`,
   );
   assert.ok(await page.until("!!window.saved", 100, 100), "Save handed the picture over");
   return page.ev<{ w: number; h: number; type: string }>(`(async () => {
@@ -104,12 +104,12 @@ const save = async () => {
   })()`);
 };
 /** What the editor says of a save that didn't work, and nothing while it says nothing. */
-const said = () => page.ev<string | null>(`document.querySelector('.pb-imgedit [role="alert"]')?.textContent ?? null`);
+const said = () => page.ev<string | null>(`document.querySelector('.dialog [role="alert"]')?.textContent ?? null`);
 /** Has the write under way fail (`?reject`), and waits for the editor to say why. */
 const refuse = async () => {
   assert.ok(await page.until("!!window.refuse", 100, 100), "a write is under way");
   await page.ev("window.refuse(); delete window.refuse");
-  assert.ok(await page.until(`!!document.querySelector('.pb-imgedit [role="alert"]')`, 100, 100), "it says why");
+  assert.ok(await page.until(`!!document.querySelector('.dialog [role="alert"]')`, 100, 100), "it says why");
 };
 const pixel = (x: number, y: number) =>
   page.ev<number[]>(`[...window.out.getContext("2d").getImageData(${x}, ${y}, 1, 1).data]`);
@@ -284,7 +284,7 @@ test(
     await page.ev(`[...document.querySelectorAll('[role=radio]')].find((b) => b.textContent === "16:9").click()`);
     await sleep(200);
     assert.equal(await page.ev(`document.querySelector(".shot-size").textContent`), "1600 × 900");
-    assert.equal(await page.ev(`document.querySelector(".pb-imgedit-foot .dialog-foot").textContent`), "1600 × 900");
+    assert.equal(await page.ev(`document.querySelector(".shot-tools-end .shot-size").textContent`), "1600 × 900");
     await snap("picture-crop-light");
     await open("?scene&theme=dark");
     await tool("Crop");
@@ -363,7 +363,7 @@ test("every key has a name, and Tab reaches the pen's keys", options, async () =
   await open();
   await tool("Pen");
   const unnamed = await page.ev<string[]>(
-    `[...document.querySelectorAll(".pb-imgedit button")].filter((b) => !(b.getAttribute("aria-label") || b.title || b.textContent.trim())).map((b) => b.outerHTML)`,
+    `[...document.querySelectorAll(".dialog button")].filter((b) => !(b.getAttribute("aria-label") || b.title || b.textContent.trim())).map((b) => b.outerHTML)`,
   );
   assert.deepEqual(unnamed, [], "no key without a name");
   // Tab reaches the pen's keys from the tool strip
@@ -486,7 +486,7 @@ test(
       "PenP",
       "the Pen tool stays",
     );
-    assert.equal(await page.ev(`!!document.querySelector(".pb-imgedit")`), true, "and the window");
+    assert.equal(await page.ev(`!!document.querySelector(".shot-frame")`), true, "and the window");
     assert.equal(
       await page.ev(`document.activeElement === document.querySelector(".pb-color-key")`),
       true,
@@ -555,15 +555,15 @@ test("at 480 px the tools stay off the foot, and the picture and the list have r
         const covered = await page.ev<string[]>(`(() => {
           const free = (b) => { const r = b.getBoundingClientRect();
             return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
-          const editor = document.querySelector(".shot-editor");
-          const foot = [...document.querySelectorAll(".pb-imgedit-foot button")].filter((b) => !free(b));
-          const keys = [...document.querySelectorAll(".shot-main button")].filter((b) => {
+          const editor = document.querySelector(".dialog-body");
+          const bar = [...document.querySelectorAll(".dialog-head button:not(:disabled)")].filter((b) => !free(b));
+          const keys = [...document.querySelectorAll(".shot-card button:not(:disabled)")].filter((b) => {
             const r = b.getBoundingClientRect(), box = editor.getBoundingClientRect();
             if (r.bottom > box.bottom) editor.scrollTop += r.bottom - box.bottom;
             return !free(b);
           });
           editor.scrollTop = 0;
-          return [...foot, ...keys].map((b) => b.textContent || b.getAttribute("aria-label"));
+          return [...bar, ...keys].map((b) => b.textContent || b.getAttribute("aria-label"));
         })()`);
         assert.deepEqual(covered, [], `${at}, ${t}: every key can be pressed`);
       }
@@ -606,11 +606,10 @@ test("closing with unsaved marks asks first, whichever way out; with none it clo
     page.ev<{ x: number; y: number }>(
       `(() => { const b = [...document.querySelectorAll(${JSON.stringify(`${within} button`)})].find((b) => (b.getAttribute("aria-label") || b.textContent).startsWith(${JSON.stringify(name)})); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
     );
-  /** The four ways out, each as the user takes it: a key, or the pointer. (5, 5) is beside the window. */
+  /** The three ways out, each as the user takes it: a key, or the pointer. (5, 5) is beside the window. */
   const ways: [string, () => Promise<unknown>][] = [
     ["Esc", () => page.key("Escape")],
     ["the close key", async () => page.click(...xy(await button("Close", ".dialog-head")))],
-    ["Cancel", async () => page.click(...xy(await button("Cancel", ".pb-imgedit-foot")))],
     ["a press beside the window", () => page.click(5, 5)],
   ];
   const xy = (p: { x: number; y: number }) => [p.x, p.y] as const;
@@ -710,46 +709,51 @@ test("the app is handed the editor's save: it writes what is on screen then, or 
   assert.equal(await said(), "the disk is full");
 });
 
-test("why a save failed stands above the keys, off the tools, until the next save or change", options, async () => {
-  const click = (name: string) =>
-    page.ev(
-      `[...document.querySelectorAll(".pb-imgedit-foot button")].find((b) => b.textContent.trim() === "${name}").click()`,
-    );
-  // as the image editor is opened, and in the screenshot window's dialog, wide and narrow
-  for (const query of ["?reject", "?reject&shot"])
-    for (const width of [1280, 480]) {
-      const at = `${width} px ${query}`;
-      await page.resize(width, 700);
-      await open(query);
-      await press("Rotate right");
-      await click("Save");
-      await refuse();
-      assert.equal(await said(), "the disk is full", at);
-      const place = await page.ev<{ editor: number; line: number[]; key: number; covered: string[] }>(`(() => {
+test(
+  "why a save failed stands under the picture, off the tools and keys, until the next save or change",
+  options,
+  async () => {
+    const click = (name: string) =>
+      page.ev(
+        `[...document.querySelectorAll(".dialog-head button")].find((b) => b.textContent.trim() === "${name}").click()`,
+      );
+    // as the image editor is opened, and in the screenshot window's dialog, wide and narrow
+    for (const query of ["?reject", "?reject&shot"])
+      for (const width of [1280, 480]) {
+        const at = `${width} px ${query}`;
+        await page.resize(width, 700);
+        await open(query);
+        await press("Rotate right");
+        await click("Save");
+        await refuse();
+        assert.equal(await said(), "the disk is full", at);
+        await page.ev('document.querySelector(\'.dialog [role="alert"]\').scrollIntoView({ block: "nearest" })');
+        const place = await page.ev<{ stage: number; line: number[]; body: number; covered: string[] }>(`(() => {
         const box = (s) => document.querySelector(s).getBoundingClientRect();
         const free = (b) => { const r = b.getBoundingClientRect();
           return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
-        const line = box('.pb-imgedit [role="alert"]');
-        const keys = [...document.querySelectorAll(".shot-tools button, .pb-imgedit-foot button")];
-        return { editor: box(".shot-editor").bottom, line: [line.top, line.bottom],
-          key: box(".pb-imgedit-foot button").top, covered: keys.filter((b) => !free(b)).map((b) => b.textContent) };
+        const line = box('.dialog [role="alert"]');
+        const keys = [...document.querySelectorAll(".dialog-head button:not(:disabled)")];
+        return { stage: box(".shot-stage").bottom, line: [line.top, line.bottom],
+          body: box(".dialog-body").bottom, covered: keys.filter((b) => !free(b)).map((b) => b.textContent) };
       })()`);
-      assert.ok(place.line[0] >= place.editor && place.line[1] <= place.key, `${at}: ${JSON.stringify(place)}`);
-      assert.deepEqual(place.covered, [], `${at}: every tool and key can be pressed`);
-      await snap(`error-${width}${query.includes("shot") ? "-shot" : ""}`);
-      await click("Save"); // the next save begins
-      assert.ok(await page.until("!!window.refuse", 100, 100));
-      assert.equal(await said(), null, `${at}: gone as the next save begins`);
-      await refuse();
-      await press("Rotate right"); // the picture is changed again
-      assert.ok(await page.until(`!document.querySelector('.pb-imgedit [role="alert"]')`, 50, 100), `${at}: gone`);
-      await click("Save");
-      await refuse();
-      await click("Reset");
-      assert.ok(await page.until(`!document.querySelector('.pb-imgedit [role="alert"]')`, 50, 100), `${at}: Reset`);
-    }
-  await page.resize(1280, 860);
-});
+        assert.ok(place.line[0] >= place.stage && place.line[1] <= place.body, `${at}: ${JSON.stringify(place)}`);
+        assert.deepEqual(place.covered, [], `${at}: every tool and key can be pressed`);
+        await snap(`error-${width}${query.includes("shot") ? "-shot" : ""}`);
+        await click("Save"); // the next save begins
+        assert.ok(await page.until("!!window.refuse", 100, 100));
+        assert.equal(await said(), null, `${at}: gone as the next save begins`);
+        await refuse();
+        await press("Rotate right"); // the picture is changed again
+        assert.ok(await page.until(`!document.querySelector('.dialog [role="alert"]')`, 50, 100), `${at}: gone`);
+        await click("Save");
+        await refuse();
+        await click("Reset");
+        assert.ok(await page.until(`!document.querySelector('.dialog [role="alert"]')`, 50, 100), `${at}: Reset`);
+      }
+    await page.resize(1280, 860);
+  },
+);
 
 test("a row dragged in the marks list draws the mark in that place, and one Undo takes it back", options, async () => {
   await open();
@@ -869,7 +873,7 @@ test(
 );
 
 // paperboat-ui#473: the toast of a failed Save lay over Save and Cancel, and closing it asked "Discard the changes?"
-test("a failed Save's toast leaves Save and Cancel free, and closing it is no press outside", options, async () => {
+test("a failed Save's toast leaves Save and Reset free, and closing it is no press outside", options, async () => {
   for (const theme of ["light", "dark"]) {
     await open(`?fail&scene&theme=${theme}`);
     await page.resize(1280, 900);
@@ -880,12 +884,12 @@ test("a failed Save's toast leaves Save and Cancel free, and closing it is no pr
       [0.4, 0.4],
     ]);
     await page.ev(
-      `[...document.querySelectorAll(".pb-imgedit-foot button")].find((b) => b.textContent.trim() === "Save").click()`,
+      `[...document.querySelectorAll(".dialog-head button")].find((b) => b.textContent.trim() === "Save").click()`,
     );
     assert.ok(await page.until('!!document.querySelector(".toast.failed")'), "the failure is said");
     await page.settle();
     // what is on top at the middle of each key is the key itself
-    const covered = await page.ev<string[]>(`[...document.querySelectorAll(".pb-imgedit-foot button")].filter((b) => {
+    const covered = await page.ev<string[]>(`[...document.querySelectorAll(".dialog-head button")].filter((b) => {
       const r = b.getBoundingClientRect();
       return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     }).map((b) => b.textContent.trim())`);

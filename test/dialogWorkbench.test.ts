@@ -72,8 +72,8 @@ test("a workbench: the same modal dialog with its head; Esc and × close it, the
   const head = box.querySelector(".dialog-head")!;
   assert.deepEqual(
     [...head.children].map((c) => c.getAttribute("class") || c.tagName.toLowerCase()),
-    ["glyph", "h2", "grow", "dialog-aside", "remove"],
-    "icon, title, then the note and × at the right",
+    ["glyph", "h2", "grow", "dialog-aside", "dialog-keys", "remove"],
+    "icon, title, then the note, the keys' place and × at the right",
   );
   assert.equal(
     head.querySelector(".dialog-aside")?.textContent,
