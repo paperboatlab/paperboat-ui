@@ -194,6 +194,7 @@ export { applyTheme } from "./theme/themeTransition.ts";
 export { isTheme, ThemePicker, ThemePreview, THEMES, useTheme, useThemeVersion, type Theme } from "./theme/theme.tsx";
 export {
   AppSettings,
+  ChoiceCards,
   GeneralSettings,
   Settings,
   SettingRow,

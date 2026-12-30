@@ -113,9 +113,10 @@ export function SettingRow({
   );
 }
 
-/** One choice of a few, each a picture with its name under it: the Theme's, and Other apps'. A radio group: Tab
- *  reaches the chosen card, the arrows choose. `play` runs the chosen card's picture once (openArt.css). */
-function ChoiceCards<T>({
+/** One choice of a few, each a picture with its name under it: the Theme's, Other apps', and an app's own. A radio
+ *  group: Tab reaches the chosen card, the arrows choose. A picture with the class `thumb` gets the chosen one's ring.
+ *  `play` runs the chosen card's picture once (openArt.css). */
+export function ChoiceCards<T>({
   label,
   setting,
   value,
