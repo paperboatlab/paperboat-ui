@@ -1,5 +1,5 @@
-// The numbers of Arrange for a flow with a direction (src/canvas/arrangeFlow.ts).
-//   node scripts/arrange-report.ts            the time it takes on made flows of 50, 300 and 1,000 blocks
+// The numbers of Arrange (src/canvas/arrangeFlow.ts, arrangeRoom.ts).
+//   node scripts/arrange-report.ts            the time it takes on made flows and on made networks of 300 and 1,000
 //   node scripts/arrange-report.ts <folder>   every drawing in it (an ArrangeDrawing as JSON): what is wrong with all of
 //                                             them as they are and arranged, the slowest, and whether a second
 //                                             Arrange finds anything left to do
@@ -14,6 +14,7 @@ import {
   type ArrangeScore,
   type ArrangeWire,
 } from "../src/canvas/arrangeFlow.ts";
+import { arrangeRoom, type RoomBlock, type RoomWire } from "../src/canvas/arrangeRoom.ts";
 
 /** Chains with branches and ways back, the same every time: a sum of two inputs every fifth block. */
 function made(count: number): ArrangeDrawing {
@@ -49,6 +50,30 @@ function made(count: number): ArrangeDrawing {
   return { blocks, wires };
 }
 
+/** Rows of parts too near for their names, each wired along with a saved line. */
+function network(count: number) {
+  const columns = Math.ceil(Math.sqrt(count));
+  const ports = [
+    { id: "p", side: "left", x: 34, y: 28 },
+    { id: "n", side: "right", x: 96, y: 28 },
+  ] as const;
+  const card = { x: 33, width: 64, height: 56 };
+  const blocks: RoomBlock[] = Array.from({ length: count }, (_, i) => {
+    const [x, y] = [(i % columns) * 100, Math.floor(i / columns) * 100];
+    return { id: `p${i}`, x, y, width: 130, height: 76, card, ports };
+  });
+  const wires: RoomWire[] = blocks.flatMap((b, i) => {
+    if (i % columns === 0) return [];
+    const a = blocks[i - 1];
+    const points: [number, number][] = [
+      [a.x + 96, a.y + 28],
+      [b.x + 34, b.y + 28],
+    ];
+    return [{ id: b.id, source: a.id, sourceHandle: "n", target: b.id, targetHandle: "p", points }];
+  });
+  return { blocks, wires };
+}
+
 const folder = process.argv[2];
 if (!folder) {
   console.log("blocks  wires  sums  milliseconds  crossings before -> after");
@@ -64,6 +89,13 @@ if (!folder) {
     console.log(
       `${count}\t${drawing.wires.length}\t${sums}\t${Math.round(took)}\t\t${was.crossings} -> ${is.crossings}`,
     );
+  }
+  console.log("parts   wires        milliseconds  (a network given room)");
+  for (const count of [300, 1000]) {
+    const drawing = network(count);
+    const start = performance.now();
+    arrangeRoom(drawing);
+    console.log(`${count}\t${drawing.wires.length}\t\t${Math.round(performance.now() - start)}`);
   }
 } else {
   const keys = ["overlaps", "insideBlocks", "crossings", "bends"] as const;

@@ -54,6 +54,11 @@ still the one it asked about. The work runs off the page in `arrange-worker.js`,
 page with `arrangeWorker({ esbuild, outfile })` from `@paperboatlab/ui/canvas/build`; a page without it arranges in
 place, and the window stands still meanwhile.
 
+A network without a direction, a Modelica diagram say, only gets room: `arrangeRoom(drawing)` answers every part's
+place, the line of every wire that had one and the points of what else is drawn, or `null` when no part stands on
+another. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
+carries is the app's to keep. It is quick enough to run in the page.
+
 ## Server code
 
 Six modules are for an app's Node server or build, never a page. They are plain JavaScript with types beside them,
