@@ -341,9 +341,58 @@ test(
   },
 );
 
+/** Opens the panel on 10,000 rows and, as soon as the box is drawn, types `text` (`then`: and presses Enter); how long
+ *  from the keys to the letters on screen, and the rows then. */
+async function atOnce(text: string, then: "" | "Enter" = "") {
+  await page.send("Page.enable"); // without it the script is never run
+  const added = (await page.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `new MutationObserver((_, watch) => {
+      const input = document.querySelector(".search input");
+      if (!input) return;
+      watch.disconnect();
+      setTimeout(() => {
+        const sent = performance.now();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(text)});
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        ${then && `input.dispatchEvent(new KeyboardEvent("keydown", { key: "${then}", bubbles: true }));`}
+        requestAnimationFrame(() => setTimeout(() => {
+          const rows = [...document.querySelectorAll('.search [role="option"]')].map((r) => r.textContent);
+          window.taken = { ms: performance.now() - sent, rows };
+        }));
+      });
+    }).observe(document, { childList: true, subtree: true });`,
+  })) as { identifier: string };
+  await page.navigate(`${url}?rows=10000&all`);
+  await page.until("!!window.taken", 200, 20);
+  await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: added.identifier });
+  return page.ev<{ ms: number; rows: string[] }>("window.taken");
+}
+
+test(
+  "10,000 rows: the first letters are taken at once, while the rows are indexed behind the box",
+  options,
+  async (t) => {
+    await page.resize(1280, 800);
+    const { ms, rows } = await atOnce("run 9999");
+    t.diagnostic(`from the keys to the letters on screen ${ms.toFixed(0)} ms (a development build)`);
+    // taken before the rows are indexed, not after: what stood there still stands
+    assert.ok(!rows.some((r) => r.includes("run 9999 of")), rows.slice(0, 3).join(", "));
+    assert.ok(ms < 250, `${ms} ms`); // a loose floor, so that a busy machine passes
+    const found = `document.querySelector(".search-list").textContent.includes("run 9999 of")`;
+    assert.ok(await page.until(found, 200, 20), "found once they are");
+    // Enter pressed just as fast runs the best match
+    await atOnce("run 9999", "Enter");
+    await page.until("!!document.body.dataset.ran", 200, 20);
+    assert.equal(await page.ev("document.body.dataset.ran"), "run 9999");
+  },
+);
+
 test("10,000 rows: a key press draws a few of them, and is quick", options, async (t) => {
   await open("?rows=10000&all");
-  await type("run"); // the first letter makes the index, if opening hasn't
+  await type("run");
+  // the rows may still be being indexed, and what stood before the letters is longer than results are
+  const few = `document.querySelectorAll('.search [role="option"]').length <= 60`;
+  assert.ok(await page.until(few, 500, 20), "the results come");
   const times: number[] = [];
   for (const q of ["r", "ru", "run ", "run 1", "run 12", "pen", "pendulum", "su", "add", "ru", "run", "run 4"]) {
     times.push(

@@ -57,8 +57,21 @@ one, times all blocks and wires, is at most 4,000; a larger flow keeps its ports
 
 A network without a direction, a Modelica diagram say, only gets room: `arrangeRoom(drawing)` answers every part's
 place, the line of every wire that had one and the points of what else is drawn, or `null` when no part stands on
-another. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
+another. What is drawn small, a label's box or an arrow's head, moves as it is; what reaches further stretches with the
+drawing. No part is turned. A line that comes back as its two ends has lost its corners to the router; all else a wire
 carries is the app's to keep. It is quick enough to run in the page.
+
+## A long list in the search
+
+`Search` indexes its items once its box is drawn. A long list is indexed in slices behind the box, which takes each key
+meanwhile; the results show once it is done. An app that has such a list before its search opens (a library's thousands
+of parts) can give it ahead, the items the search will get, each time they change:
+
+```tsx
+useEffect(() => indexAhead(items), [items]);
+```
+
+The search then opens ready. 10,000 rows cost about 150 ms of the processor, in slices of 8 ms, and 13 MB.
 
 ## Server code
 

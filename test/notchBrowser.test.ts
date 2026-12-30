@@ -107,6 +107,41 @@ test("the focus gone back with Shift+Tab before a late frame stays there, not pu
   }
 });
 
+test("the focus moved on inside the notch before a late frame stays there, not taken back to the first key", {
+  skip: NO_CHROMIUM,
+}, async () => {
+  const page = await openChromium("notch-focus-inside", { width: 500, height: 320 });
+  try {
+    await page.navigate(`${await page.bundle("test/notchFocus.page.tsx")}#two`);
+    await page.until(`!!document.querySelector(".notch-peek")`);
+    await page.settle();
+    // frames come late, as on a busy machine
+    await page.ev(`(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (f) => setTimeout(() => frame(f), 400);
+    })()`);
+    const focused = () => page.ev<string>("document.activeElement.id");
+    // opened by its shortcut, then a click on the second key before the frame: the keys after it must reach that one
+    await page.key(".", CTRL);
+    assert.ok(await page.until(`document.querySelector(".notch").hasAttribute("data-open")`));
+    const { x, y } = await page.ev<{ x: number; y: number }>(`(() => {
+      const r = document.getElementById("second").getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await page.click(x, y);
+    assert.equal(await focused(), "second");
+    await sleep(800);
+    assert.equal(await focused(), "second");
+    // and left alone, the focus goes to the first key
+    await page.key("Escape");
+    await sleep(800);
+    await page.key(".", CTRL);
+    assert.ok(await page.until(`document.activeElement.id === "inside"`));
+  } finally {
+    await page.close();
+  }
+});
+
 test("a click that comes with the pointer's arrival only opens the notch: it presses no key", {
   skip: NO_CHROMIUM,
 }, async () => {

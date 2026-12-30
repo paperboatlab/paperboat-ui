@@ -272,3 +272,65 @@ test("a saved count of columns that is no count (0, less, not whole, huge) never
     assert.ok(a.instruments.every((p) => p.col + p.w <= a.columns && p.col >= 0));
   }
 });
+
+test("a page has its rows and no more: a card with no room below takes room above, one with none at all is left out", () => {
+  const cards = { a: { kind: "g", resizable: true }, b: { kind: "g", resizable: true }, c: { kind: "g", order: 1 } };
+  const half: [number, number] = [6, 4];
+  const page = { columns: 12, instruments: [{ block: "a", at: [0, 4] as [number, number], span: half }] };
+  // saved past the last row: held to it; b goes to the free space, which is above
+  const two = arrange(
+    cards,
+    {
+      columns: 12,
+      instruments: [
+        { block: "a", at: [0, 90], span: [12, 4] },
+        { block: "b", at: [0, 6], span: half },
+      ],
+    },
+    12,
+    8,
+  );
+  assert.equal(two.rows, 8);
+  assert.deepEqual(two.instruments.map((p) => [p.block, p.col, p.row, p.w, p.h]).slice(0, 2), [
+    ["a", 0, 4, 12, 4],
+    ["b", 0, 0, 6, 4],
+  ]);
+  // c, 2 × 1 and in no place, takes what is left
+  assert.ok(two.instruments.every((p) => p.row + p.h <= 8 && p.col + p.w <= 12));
+  assert.deepEqual(two.unplaced, []);
+  // a full page: what doesn't fit is not drawn, and its entry stays as it was saved
+  const whole = { block: "a", at: [0, 0] as [number, number], span: [12, 8] as [number, number] };
+  const waits = { block: "b", at: [3, 2] as [number, number], settings: { mode: "xy" } };
+  const full = arrange(cards, { columns: 12, instruments: [whole, waits] }, 12, 8);
+  assert.deepEqual(
+    full.instruments.map((p) => p.block),
+    ["a"],
+  );
+  assert.deepEqual(full.unplaced, [waits, { block: "c" }]);
+  assert.deepEqual(layoutOf(full).instruments?.slice(1), [waits, { block: "c" }]);
+  // a Board grows downwards and leaves nothing out; a page is never narrowed, so its places stay
+  assert.deepEqual(arrange(cards, page, 12).unplaced, []);
+  assert.equal(arrange(cards, page, 12).rows, undefined);
+  assert.equal(arrange(cards, { ...page, columns: 24 }, 12, 8).narrowed, false);
+});
+
+test("on a page a span, a decoration's place and its size end at the last row", async () => {
+  const { moveDecoration, resizeDecoration, spanInstrument } = await import("../src/board/layout.ts");
+  const cards = { s: { kind: "scope", resizable: true } };
+  const layout = {
+    columns: 12,
+    instruments: [{ block: "s", at: [0, 5] as [number, number], span: [4, 2] as [number, number] }],
+    decorations: [
+      { kind: "label" as const, at: [6, 0] as [number, number], span: [2, 40] as [number, number] },
+      { kind: "vline" as const, at: [11, 6] as [number, number], span: 1 },
+    ],
+  };
+  const a = arrange(cards, layout, 12, 8);
+  assert.equal(a.decorations[0].h, 8);
+  assert.deepEqual(spanInstrument(a, "s", 4, 30).instruments?.[0].span, [4, 3]);
+  const moved = arrange(cards, moveDecoration(a, 0, 6, 70), 12, 8);
+  assert.equal(moved.decorations[0].row + moved.decorations[0].h, 8);
+  assert.equal(resizeDecoration(a, 1, 1, 30).decorations?.[1].span, 2);
+  // a Board's are as long as they are asked to be
+  assert.equal(resizeDecoration(arrange(cards, layout, 12), 1, 1, 30).decorations?.[1].span, 30);
+});

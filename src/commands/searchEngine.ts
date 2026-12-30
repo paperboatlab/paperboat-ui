@@ -199,12 +199,18 @@ function starting<T>(list: readonly T[], prefix: string, text: (item: T) => stri
   return list.slice(from, to);
 }
 
-export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<R> {
+const STEP_ROWS = 32; // about a millisecond of them
+
+/** `indexRows` in steps, for a long list: it yields every few rows, so that a page can take a key and draw between two
+ *  of them. */
+export function* indexingRows<R extends SearchRow>(rows: readonly R[]): Generator<void, SearchIndex<R>> {
   const postings = new Map<string, Posting[]>();
   const names: Phrase[] = [];
   const aliases: Phrase[] = [];
   const initials = new Map<string, number[]>();
-  const entries = rows.map((row, i): Entry<R> => {
+  const entries: Entry<R>[] = [];
+  for (const [i, row] of rows.entries()) {
+    if (i && i % STEP_ROWS === 0) yield;
     const mine = new Map<string, Posting>();
     const at = (term: string) => {
       let p = mine.get(term);
@@ -245,17 +251,25 @@ export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<
       if (list) list.push(p);
       else postings.set(term, [p]);
     }
-    return { index: i, row, name, alias, pieces };
-  });
+    entries.push({ index: i, row, name, alias, pieces });
+  }
+  // each of the sorts is a step of its own: over ten thousand rows one takes a few milliseconds
   const byText = (a: Phrase, b: Phrase) => compare(a.text, b.text);
-  return {
-    entries,
-    terms: [...postings.keys()].sort(),
-    postings,
-    names: names.sort(byText),
-    aliases: aliases.sort(byText),
-    initials,
-  };
+  yield;
+  const terms = [...postings.keys()].sort();
+  yield;
+  names.sort(byText);
+  yield;
+  aliases.sort(byText);
+  return { entries, terms, postings, names, aliases, initials };
+}
+
+export function indexRows<R extends SearchRow>(rows: readonly R[]): SearchIndex<R> {
+  const steps = indexingRows(rows);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
 }
 
 type Place = { word: string; how: How; alias?: number };

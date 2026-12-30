@@ -25,6 +25,7 @@ import { PlotBar, type PlotBarProps } from "../bar/PlotBar.tsx";
 import { PlotCaption } from "../bar/PlotCaption.tsx";
 import { PlotHead, type PlotSignal } from "../bar/PlotHead.tsx";
 import { PlotPopover, TriggerForm, type TriggerValue, usePlotMenu } from "../bar/PlotMore.tsx";
+import { PlotNow } from "../bar/PlotNow.tsx";
 import { useShort } from "../bar/short.ts";
 import { plotValues } from "../bar/values.ts";
 import { formatCoord as fmt, readCoord } from "../core/interact.ts";
@@ -364,6 +365,7 @@ export function Scope({
             <span className="scope-unit x">{mode === "fft" ? "Hz" : mode === "xy" ? shown[0]?.c.unit : "s"}</span>
           </>
         )}
+        {!short && channels.length > 0 && <PlotNow signals={signals} values={values} />}
         {!channels.length && <output className="scope-placeholder">{placeholder ?? "scope"}</output>}
         {cursors && mode === "time" && channels.length > 0 && (
           <ScopeCursorReadout cursors={cursors} shown={shown} span={timeSpanShown()} />

@@ -173,4 +173,9 @@ test("the thing a run goes to, in one well: its name as a key, its state with a 
   );
   assert.match(busy, /<button type="button" class="pb-notch-well-thing" title="Uno">/);
   assert.match(busy, /<span class="pb-notch-well-line" aria-hidden="true"><i style="width:58%"><\/i><\/span><\/span>$/);
+  // what the name opens over the notch: said on the name, and the notch stays open for it
+  const open: string = html(
+    h(NotchWell, { name: "Uno R3", state: "ready", says: "Ready", expanded: true, onOpen: () => {} }),
+  );
+  assert.match(open, /<button type="button" class="pb-notch-well-thing" aria-expanded="true">/);
 });

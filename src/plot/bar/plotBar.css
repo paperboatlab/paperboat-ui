@@ -37,6 +37,11 @@
 .pb-plot-count { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
 /* the name gives the keys their room; with not even one, the first shows cut short (PlotHead) */
 .pb-plothead:has(.pb-plot-signal) > .pb-plot-name { max-width: 45%; }
+/* a figure's title is never cut: whole beside its keys, or on its own line under them, over the plot (PlotHead) */
+.pb-plothead[data-whole] > .pb-plot-name { flex: none; max-width: none; overflow: visible; }
+.pb-plothead[data-name="over"] { flex-wrap: wrap; row-gap: 2px; }
+.pb-plothead[data-name="over"] > .pb-plot-name { order: 1; flex: 0 0 100%; min-width: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.pb-plothead[data-name="over"]:not(:has(.pb-plot-signal)) { min-height: 0; }
 .pb-plot-signals[data-tight] > .pb-plot-signal:not(.pb-plot-away) { flex: 0 1 auto; min-width: 0; }
 .pb-plot-signals[data-tight] > .split-key > .key:first-child { flex: 1 1 auto; min-width: 0; }
 .pb-plot-signals[data-tight] .pb-plot-signame { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -49,6 +54,14 @@
 /* the dot alone: its word is in the tooltip, on a target wider than the dot */
 .pb-plothead[data-fold~="state"] .pb-plot-state, .pb-plot-caption[data-state="dot"] .pb-plot-state { gap: 0; font-size: 0; padding: 6px 3px; margin: 0 -3px; }
 .pb-plothead[data-fold~="values"] .pb-plot-signals .pb-plot-reading { display: none; }
+/* a state with no dot of its own has one where its word has gone */
+.pb-plothead[data-fold~="state"] .pb-plot-state:is([data-state="result"], [data-state="idle"])::before,
+.pb-plot-caption[data-state="dot"] .pb-plot-state:is([data-state="result"], [data-state="idle"])::before { display: block; background: var(--text-muted); }
+/* The numbers the row has no room for (PlotNow), in one line at the top right of the plot's screen. */
+.pb-plot-now { position: absolute; top: 6px; left: 36px; right: 8px; display: flex; justify-content: flex-end; gap: 10px; overflow: hidden; white-space: nowrap; font: var(--size-2xs) var(--font-mono); pointer-events: none; }
+.pb-plot-now > span { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--surface-screen) 80%, transparent); }
+.pb-plot-now .pb-plot-value { color: inherit; }
+.pb-plot-now[data-away], .pb-plothead:not([data-fold~="values"]) ~ .screen > .pb-plot-now { visibility: hidden; }
 .pb-plot-others.popover { overflow-x: hidden; scrollbar-gutter: stable; }
 .pb-plot-others.popover, .pb-plot-pop.popover { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font: var(--size-2xs) var(--font-sans); color: var(--text); }
 
