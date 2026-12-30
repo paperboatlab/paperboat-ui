@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { describe } from "../commands/keys.ts";
 import { Switch } from "../controls/controls.tsx";
 import {
   FoldedTools,
@@ -192,6 +193,7 @@ function Axis3Foot({
   projection,
   grid,
   picked,
+  wheel,
   angleRef,
   onProjection,
   onGrid,
@@ -203,6 +205,7 @@ function Axis3Foot({
   grid: boolean;
   /** A picked point, in the data's x, y and z. */
   picked: [number, number, number] | null;
+  wheel: "zoom" | "ctrl";
   /** The angles' place, which the camera writes into as it moves. */
   angleRef: (el: HTMLSpanElement | null) => void;
   onProjection: () => void;
@@ -268,8 +271,7 @@ function Axis3Foot({
               </span>
             </PlotRow>
             <p className="pb-plot-note">
-              Drag: orbit. Wheel: zoom. Right drag: pan. Click: pick a point. A face of the cube: that view. Double
-              click: fit.
+              {`Drag: orbit. ${wheel === "ctrl" ? `${describe("Ctrl")} and the wheel` : "Wheel"}: zoom. Right drag: pan. Click: pick a point. A face of the cube: that view. Double click: fit.`}
             </p>
           </PlotPopover>
         )}
@@ -283,11 +285,13 @@ export function Axis3Cell({
   typeset,
   background,
   globalResetKey,
+  wheel,
 }: {
   ax: SceneAxis3D;
   typeset?: Typeset;
   background: string;
   globalResetKey: number;
+  wheel: "zoom" | "ctrl";
 }) {
   const cellRef = useRef<HTMLDivElement>(null);
   const short = useShort(cellRef);
@@ -362,6 +366,7 @@ export function Axis3Cell({
               entities={{}}
               view={viewSpec}
               grid={grid}
+              wheel={wheel}
               projection={projection}
               // the data's z is up, so the cube names the scene's axes as the figure has them (scene.ts)
               up="z"
@@ -383,6 +388,7 @@ export function Axis3Cell({
         projection={projection}
         grid={grid}
         picked={picked3d?.data ?? null}
+        wheel={wheel}
         angleRef={angleRef}
         onProjection={toggleProj}
         onGrid={toggleGrid}
