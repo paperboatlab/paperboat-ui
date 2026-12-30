@@ -118,6 +118,39 @@ test("the stream of another server is taken no further, and those watching are t
   stop();
 });
 
+test("a shared hub's page goes on with its share started again: another id there is the same hub's", async () => {
+  const at = globalThis.location as { pathname?: string };
+  at.pathname = "/h/h_1/articula/";
+  const stubbed = globalThis.fetch;
+  try {
+    let told = 0;
+    const unwatch = onServerReplaced(() => told++, "/events-shared");
+    assert.equal(heardServer("/events-shared", "one"), true);
+    // the share is restarting: a request gets no answer, which is a lost connection and no stopped server
+    globalThis.fetch = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as typeof fetch;
+    await assert.rejects(serverFetch("settings", {}, "/events-shared"));
+    await decided();
+    assert.equal(serverStopped("/events-shared"), false);
+    assert.equal(heardServer("/events-shared", "two"), true, "it started again");
+    // and a request names no server, which one started since would refuse
+    const sent: (string | null)[] = [];
+    globalThis.fetch = (async (_: string, init?: RequestInit) => {
+      sent.push(new Headers(init?.headers).get(SERVER_HEADER));
+      return new Response("", { headers: { [SERVER_HEADER]: "three" } });
+    }) as typeof fetch;
+    assert.equal((await serverFetch("settings", {}, "/events-shared")).status, 200);
+    assert.deepEqual(sent, [null]);
+    assert.equal(serverReplaced("/events-shared"), false);
+    assert.equal(told, 0);
+    unwatch();
+  } finally {
+    globalThis.fetch = stubbed;
+    delete at.pathname;
+  }
+});
+
 test("a server that doesn't say who it is (one from before) is never taken for another", () => {
   FakeSource.made = [];
   let told = 0;
