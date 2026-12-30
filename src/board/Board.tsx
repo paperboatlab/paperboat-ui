@@ -135,6 +135,10 @@ export type BoardProps<C extends BoardCard = BoardCard> = {
   tools?: (p: Placed, card: C) => ReactNode;
   /** Arrange is on. */
   arrange: boolean;
+  /** Arrange without its bar, its size keys and its ×, for a page where nothing may stand over the cards (a slide): a
+   *  card is dragged where it stands or moved with the arrow keys, a resizable one by its corner, which shows under the
+   *  pointer or with the keyboard; the cells show only while a card is dragged or resized. */
+  bare?: boolean;
   /** The open tab (the layout's tabs), and a change of it. */
   tab: string;
   onTab: (tab: string) => void;
@@ -275,6 +279,7 @@ export function Board<C extends BoardCard>({
   face,
   tools,
   arrange,
+  bare = false,
   tab: openTab,
   onTab,
   empty: emptyText,
@@ -568,7 +573,7 @@ export function Board<C extends BoardCard>({
           : undefined
       }
     >
-      {arrange && (
+      {arrange && !bare && (
         <ArrangeBar
           arranged={arranged}
           tab={tab}
@@ -590,7 +595,7 @@ export function Board<C extends BoardCard>({
           dragging={dragging?.kind === "instrument"}
         />
       )}
-      {arrange && textual(editingDeco) && names.length > 0 && (
+      {arrange && !bare && textual(editingDeco) && names.length > 0 && (
         // biome-ignore lint/a11y/useSemanticElements: a strip of value chips, not a form's fieldset
         <div className="board-values" role="group" aria-label="Insert a value">
           <span className="lbl">Value</span>
@@ -613,7 +618,7 @@ export function Board<C extends BoardCard>({
         onPage(
           <div
             ref={grid}
-            className={`board-grid${arrange ? " arranging" : ""}`}
+            className={`board-grid${arrange ? " arranging" : ""}${bare ? " bare" : ""}`}
             style={{ "--cols": columns, "--rows": deep, "--row": `${ROW}px`, "--gap": `${GAP}px` } as CSSProperties}
             onDragOver={(e) => {
               if (!drag.current) return;
@@ -627,7 +632,7 @@ export function Board<C extends BoardCard>({
               stop();
             }}
           >
-            {(canEdit || over) &&
+            {((canEdit && (!bare || dragging || spanning)) || over) &&
               Array.from({ length: rows * columns }, (_, i) => (
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: a cell of the grid is its place
@@ -758,7 +763,7 @@ export function Board<C extends BoardCard>({
                   data-card={p.block}
                   data-glide={p.block}
                   style={area(p)}
-                  className={`board-cell size-${p.size}${dragging?.kind === "instrument" && dragging.id === p.block ? " dragging" : ""}${leaving.has(p.block) ? " leaving" : ""}${landing === p.block ? " landing" : ""}`}
+                  className={`board-cell size-${p.size}${dragging?.kind === "instrument" && dragging.id === p.block ? " dragging" : ""}${spanning?.block === p.block ? " spanning" : ""}${leaving.has(p.block) ? " leaving" : ""}${landing === p.block ? " landing" : ""}`}
                   draggable={canEdit && !spanning && !leaving.has(p.block)}
                   // biome-ignore lint/a11y/noNoninteractiveTabindex: a card takes the focus to move it, or to remove it
                   tabIndex={canEdit || removable ? 0 : undefined}
@@ -781,14 +786,14 @@ export function Board<C extends BoardCard>({
                   onDragEnd={stop}
                 >
                   {face(p, c)}
-                  {!canEdit && (own || x) && (
+                  {(!canEdit || bare) && (own || x) && (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
                     <span className="board-cell-keys" ref={keysRoom} onClick={(e) => e.stopPropagation()}>
                       {own}
                       {x}
                     </span>
                   )}
-                  {canEdit && (
+                  {canEdit && !bare && (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
                     <span className="board-cell-tools" onClick={(e) => e.stopPropagation()}>
                       <Segmented<Size | "custom">

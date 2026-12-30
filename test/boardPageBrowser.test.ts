@@ -6,7 +6,8 @@ import { type Chromium, NO_CHROMIUM, openChromium } from "./browser.ts";
 // cards of 6 by 4 that fill it.
 // - it is zoomed as a whole to fit its box, at any size, and never scrolls;
 // - the corner and a drag land in the cell under the pointer at 60 % and at 150 %;
-// - nothing goes below the last row, and a change that would leave a card without room is not taken.
+// - nothing goes below the last row, and a change that would leave a card without room is not taken;
+// - `bare`: no bar, size keys or cells until a card is dragged or resized, the corner only under the pointer.
 
 let page: Chromium, url: string;
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
@@ -36,8 +37,8 @@ const mouse = (type: string, x: number, y: number, buttons = 0) =>
     pointerType: "mouse",
   });
 
-async function open(at: number) {
-  await page.navigate(`${url}?at=${at}`);
+async function open(at: number, more = "") {
+  await page.navigate(`${url}?at=${at}${more}`);
   await page.until(`!!document.querySelector(".board-cell .cm-content")`);
   await ev("document.fonts.ready.then(() => true)");
   await page.settle();
@@ -108,6 +109,61 @@ test("the corner and a dragged card take the cell under the pointer, at 60 % and
     assert.deepEqual((await of("plot")).at, [8, 4], `the drag at ${at}`);
   }
 });
+
+test(
+  "bare: nothing over the cards but the corner under the pointer; the cells show while one moves",
+  options,
+  async () => {
+    await open(1, "&bare");
+    await ev(`document.querySelector(".try-keys button").click()`);
+    await page.until(`!!document.querySelector(".board-grid.arranging.bare")`);
+    await page.settle();
+    const count = (s: string) => ev<number>(`document.querySelectorAll(${JSON.stringify(s)}).length`);
+    assert.equal(await count(".board-arrange, .board-cell-tools, .board-slot"), 0);
+    const shownCorner = (id: string) =>
+      ev<string>(`getComputedStyle(document.querySelector('.board-cell[data-card="${id}"] .board-cell-grip')).opacity`);
+    await mouse("mouseMoved", 1, 1);
+    assert.equal(await shownCorner("plot"), "0");
+
+    // the corner: under the pointer it shows, and the cells while it is dragged
+    const grip = await rect(`.board-cell[data-card="plot"] .board-cell-grip`),
+      from = [grip.x + grip.w / 2, grip.y + grip.h / 2] as const;
+    await mouse("mouseMoved", ...from);
+    await page.until(
+      `getComputedStyle(document.querySelector('.board-cell[data-card="plot"] .board-cell-grip')).opacity === "1"`,
+    );
+    await mouse("mousePressed", ...from, 1);
+    await page.until(`document.querySelectorAll(".board-slot").length === 96`);
+    const to = await cell(3, 2);
+    await mouse("mouseMoved", ...to, 1);
+    await mouse("mouseReleased", ...to);
+    await page.settle();
+    assert.deepEqual((await of("plot")).span, [4, 3]);
+    assert.equal(await count(".board-slot"), 0);
+
+    // the arrow keys move it, as in Arrange
+    await ev(`document.querySelector('.board-cell[data-card="plot"]').focus()`);
+    await page.key("ArrowRight");
+    await page.settle();
+    assert.deepEqual((await of("plot")).at, [1, 0]);
+
+    // a card dragged: the cells show from its start to its drop
+    await ev(`(async () => {
+    const src = document.querySelector('.board-cell[data-card="plot"]'), grid = document.querySelector(".board-grid");
+    const dt = new DataTransfer(), s = src.getBoundingClientRect();
+    const fire = (t, type, p = {}) => t.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, ...p }));
+    const frame = () => new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
+    fire(src, "dragstart", { clientX: s.x + 5, clientY: s.y + 5 }); await frame();
+    const c = document.querySelectorAll(".board-slot")[0].getBoundingClientRect();
+    const at = { clientX: c.x + c.width / 2, clientY: c.y + c.height / 2 };
+    fire(grid, "dragover", at); await frame();
+    fire(grid, "drop", at); fire(src, "dragend"); await frame();
+  })()`);
+    await page.settle();
+    assert.deepEqual((await of("plot")).at, [0, 0]);
+    assert.equal(await count(".board-slot"), 0);
+  },
+);
 
 test(
   "nothing goes below the last row, and a change that would leave a card without room is not taken",
