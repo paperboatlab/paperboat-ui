@@ -1,6 +1,6 @@
 // Arrange for a network without a direction, a physical model say: make room and keep the drawing. Only where parts
 // stand on one another are columns and rows pushed apart; the wires' corners and whatever else is drawn go through the
-// same mapping, so straight stays straight and nothing changes sides. No part is turned and none is laid out anew. A
+// same mapping, so straight stays straight and nothing changes sides. What is drawn small moves as it is. No part is turned and none is laid out anew. A
 // drawing with no part on another is left as it is, and so is what comes out: a second Arrange does nothing. No DOM, no
 // React, and quick enough for the page's own thread.
 import type { Point, Side } from "./wireRouting.ts";
@@ -55,6 +55,8 @@ const GAP = 16;
 const NEAR = 30;
 /** The room a wire needs beside a part it runs past. */
 const PAST = 40;
+/** What the diagram draws this near along an axis keeps its form: a label's box, an arrow's head. */
+const SMALL = 60;
 
 /** A part by the middle of its card, and how far its box reaches from there. */
 type Part = { block: RoomBlock; x: number; y: number; left: number; right: number; top: number; bottom: number };
@@ -259,6 +261,22 @@ function push(blocks: readonly RoomBlock[], straight: Straight, metrics: Require
 }
 
 /**
+ * One axis of what a mark draws after the mapping. Points near each other move as one, by what their middle moves, so
+ * that a small shape keeps its size and form; what reaches further stretches with the drawing.
+ */
+function together(values: readonly number[], to: (v: number) => number): number[] {
+  const order = values.map((_, i) => i).sort((a, b) => values[a] - values[b]);
+  const out = new Array<number>(values.length);
+  for (let i = 0, end = 0; i < order.length; i = end) {
+    while (end < order.length && values[order[end]] - values[order[i]] <= SMALL) end++;
+    const middle = (values[order[i]] + values[order[end - 1]]) / 2;
+    const by = to(middle) - middle;
+    for (const k of order.slice(i, end)) out[k] = Math.round(values[k] + by);
+  }
+  return out;
+}
+
+/**
  * A saved line after the mapping: its ends and corners go where the drawing went, and its first and last runs take the
  * ports' lines. Its ends alone where a run would then tilt or go through a part: the router draws that wire.
  */
@@ -370,10 +388,17 @@ export function arrangeRoom(drawing: RoomDrawing, metrics: RoomMetrics = {}): Ro
       ),
     ),
     marks: new Map(
-      (drawing.marks ?? []).map((mark) => [
-        mark.id,
-        mark.points.map(([x, y]): Point => [Math.round(to.fx(x)), Math.round(to.fy(y))]),
-      ]),
+      (drawing.marks ?? []).map((mark) => {
+        const xs = together(
+          mark.points.map(([x]) => x),
+          to.fx,
+        );
+        const ys = together(
+          mark.points.map(([, y]) => y),
+          to.fy,
+        );
+        return [mark.id, xs.map((x, i): Point => [x, ys[i]])];
+      }),
     ),
   };
 }
