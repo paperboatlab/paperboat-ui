@@ -71,10 +71,12 @@ export function Settings({
 }
 
 /** A group of rows under a heading. */
-export function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+/** A group of settings. Without a title where its name would say what its one row already says: the rows then have the
+ *  whole width. */
+export function SettingsSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="settings-section">
-      <h3>{title}</h3>
+    <section className={title ? "settings-section" : "settings-section unnamed"}>
+      {title && <h3>{title}</h3>}
       {children}
     </section>
   );

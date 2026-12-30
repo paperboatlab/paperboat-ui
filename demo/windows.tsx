@@ -245,7 +245,7 @@ function Sheet({ onClose }: { onClose: () => void }) {
           <small className="unit">s</small>
         </SettingRow>
       </SettingsSection>
-      <SettingsSection title="Solver">
+      <SettingsSection>
         <p className="settings-note">The last run had nothing for the solver to integrate.</p>
         <SettingRow label="Solver" hint="Fixed steps">
           <Select
@@ -253,11 +253,33 @@ function Sheet({ onClose }: { onClose: () => void }) {
             value={solver}
             onChange={setSolver}
             options={[
-              { value: "RK4", label: "RK4", meta: "Classic fourth order, one step per clock step" },
-              { value: "RK45", label: "RK45", meta: "Adaptive: as many steps as its tolerance asks for" },
+              {
+                value: "RK4",
+                label: "RK4",
+                group: "Fixed step",
+                about: "Classic fourth order, one step per clock step",
+              },
+              {
+                value: "RK45",
+                label: "RK45",
+                group: "Adaptive",
+                tag: "recommended",
+                about: "As many steps as its tolerance asks for, for stiff systems and others alike",
+              },
             ]}
           />
           <small className="unit" />
+        </SettingRow>
+        <SettingRow label="Late step" hint="A step that takes too long">
+          <Segmented
+            label="Late step"
+            options={[
+              { value: "count", label: "Count" },
+              { value: "stop", label: "Stop" },
+            ]}
+            value="count"
+            onChange={() => {}}
+          />
         </SettingRow>
       </SettingsSection>
     </Dialog>

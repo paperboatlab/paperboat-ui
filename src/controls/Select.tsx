@@ -14,7 +14,7 @@ import { FLOATS_FROM_FIELD } from "../dialogs/dismissModel.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { usePanelShown } from "../layout/panelShown.ts";
 import { Icon } from "../icons/Icon.tsx";
-import { Menu } from "../menus/Menu.tsx";
+import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { useFloat } from "../dialogs/Popover.tsx";
 import { typeAhead } from "./typeAhead.ts";
 import { composing } from "./composing.ts";
@@ -23,6 +23,12 @@ export type SelectOption<T> = {
   value: T;
   label: string /** Small text at the menu item's right. */;
   meta?: string;
+  /** What it is for, under its name (a solver). */
+  about?: string;
+  /** A small word beside its name ("recommended"). */
+  tag?: string;
+  /** The heading it stands under; options with the same one stand together. */
+  group?: string;
   disabled?: boolean;
   why?: string;
 };
@@ -127,15 +133,20 @@ export function Select<T extends string | number>({
   useEffect(() => {
     if (!panelShown) setOpen(false);
   }, [panelShown]);
-  const items = options.map((o) => ({
-    id: String(o.value),
-    label: o.label,
-    meta: o.meta,
-    disabled: o.disabled,
-    why: o.why,
-    checked: o.value === value,
-    run: () => onChange(o.value),
-  }));
+  const items = options.flatMap((o, i): MenuEntry[] => {
+    const item = {
+      id: String(o.value),
+      label: o.label,
+      meta: o.meta,
+      about: o.about,
+      tag: o.tag,
+      disabled: o.disabled,
+      why: o.why,
+      checked: o.value === value,
+      run: () => onChange(o.value),
+    };
+    return o.group && o.group !== options[i - 1]?.group ? [{ group: o.group }, item] : [item];
+  });
 
   return (
     <span className={`select-wrap${className ? ` ${className}` : ""}`}>
