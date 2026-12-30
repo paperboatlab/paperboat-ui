@@ -59,6 +59,26 @@ export function besideRect(r: Rect, over: Rect, view: View): Rect | undefined {
   return { ...r, w, x: right >= left ? over.x + over.w + view.gutter : over.x - view.gutter - w };
 }
 
+/** Where an app's own window stands before a person ever moved or sized it, as its style: it is as high as what is in
+ *  it, up to `maxHeight`, and grows away from the edge it is held by (`top`, or `bottom`). */
+export type FirstPlace = { left: number; top?: number; bottom?: number; width: number; maxHeight: number };
+
+/** At the foot of `over` (a box of the app's window) in its middle, as wide and as high as that box at most; without
+ *  one, at the app's right under the bar. Whole in the app's window, and no smaller than its least where there's room. */
+export function firstPlace(view: View, width: number, min: FloatSizes["min"], over?: Rect): FirstPlace {
+  const most = room(view),
+    w = between(Math.min(width, over?.w ?? width), Math.min(min.w, most.w), most.w);
+  if (!over) return { left: view.width - view.gutter - w, top: view.top, width: w, maxHeight: most.h };
+  const least = Math.min(min.h, most.h),
+    foot = between(over.y + over.h, view.top + least, view.height - view.gutter);
+  return {
+    left: between(over.x + (over.w - w) / 2, view.gutter, view.width - view.gutter - w),
+    bottom: view.height - foot,
+    width: w,
+    maxHeight: between(over.h, least, foot - view.top),
+  };
+}
+
 /** The window moved by `dx`, `dy`, still whole in the app's window. */
 export const moveRect = (r: Rect, dx: number, dy: number, view: View, sizes?: FloatSizes): Rect =>
   placeWindow({ ...r, x: r.x + dx, y: r.y + dy }, view, sizes);

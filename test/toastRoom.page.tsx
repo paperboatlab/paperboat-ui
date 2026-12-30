@@ -1,11 +1,12 @@
 // The page toastRoomBrowser.test.ts opens in Chromium: the kit's toasts with what floats over the page, one of each kind
 // (`?what=`): a question, a dialog with rows (Trash's keys), the picture editor, the "stopped" card, the file preview, the
-// hub's files, the Console. `window.show` shows a toast. `?theme=dark`, `?scale=1.25`.
+// hub's files, the Console, a floating window as it first opens at the window's foot. `window.show` shows a toast.
+// `?theme=dark`, `?scale=1.25`.
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
 import "../src/ui.css";
-import { ConsoleWindow, Dialog, Key, Toasts, useScale, useTheme, useToasts } from "../src/index.ts";
+import { ConsoleWindow, Dialog, FloatingWindow, Key, Toasts, useScale, useTheme, useToasts } from "../src/index.ts";
 import { DEFAULT_EDITOR_SETTINGS } from "../src/editor/index.ts";
 import { ImageEditor } from "../src/media/index.ts";
 import { FilePreview } from "../src/preview/FilePreview.tsx";
@@ -84,6 +85,23 @@ function Floating() {
     );
   if (what === "files")
     return <HubFiles open name="Furuta Lab" load={async () => FILES} onOpen={() => {}} onClose={close} />;
+  if (what === "float")
+    return (
+      <>
+        <div id="room" style={{ position: "fixed", inset: "56px 14px 14px", visibility: "hidden" }} />
+        <FloatingWindow
+          name="test.float"
+          opensIn={() => document.getElementById("room")}
+          title="Tune"
+          onClose={close}
+          actions={keys}
+        >
+          {FILES.map((f) => (
+            <p key={f.path}>{f.path}</p>
+          ))}
+        </FloatingWindow>
+      </>
+    );
   if (what === "console")
     return <ConsoleWindow logs={FILES.map((f) => ({ level: "info", text: `Saved ${f.path}` }))} onClose={close} />;
   return (
