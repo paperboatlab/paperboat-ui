@@ -83,6 +83,7 @@
 }
 .pb-plot2d-readout > span, .pb-plot2d-readout > b { overflow: hidden; text-overflow: ellipsis; }
 .pb-plot2d-readout.pinned { gap: 0 6px; }
+.pb-plot2d-readout.lined { flex: none; flex-wrap: wrap; row-gap: 2px; padding: 2px 8px; }
 .pb-plot2d-readout.cursors { flex: none; flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; padding: 2px 8px; white-space: normal; }
 .pb-plot2d-readout .chip { display: inline-flex; align-items: center; gap: 4px; }
 .pb-plot2d-readout .swatch { width: 8px; height: 2px; border-radius: 1px; display: inline-block; }

@@ -21,7 +21,14 @@ export type LegendItem = {
   dash?: number[];
   /** Its mark as the legend in the plot draws it. */
   mark: ReactNode;
+  /** The mark says more than the curve's colour and dash (dots or a marker, a patch): what it is of, so that a key
+   *  with it is drawn again when it changes. A plain line has none. */
+  own?: string;
 };
+
+/** A curve's dots: its marker, or a scatter's round one when it names none (style.ts draws it so). */
+const dotsOf = (marker: string | undefined, scatter: boolean) =>
+  marker === "none" ? undefined : (marker ?? (scatter ? "o" : undefined));
 
 export function legendItems(
   axes: PlotAxes | undefined,
@@ -38,6 +45,7 @@ export function legendItems(
       interpreter: read,
       color: entry.line?.color ?? entry.marker?.color ?? entry.patch?.color ?? "currentColor",
       dash: entry.line ? dashOf(entry.line.linestyle, 1) : undefined,
+      own: entry.marker || entry.patch ? JSON.stringify([entry.marker, entry.patch, entry.line]) : undefined,
       mark: (
         <svg width="20" height="10" aria-hidden>
           {entry.patch ? (
@@ -77,7 +85,7 @@ export function legendItems(
             scatter: s.mode === "scatter",
             lw: s.lineWidth,
             ls: s.lineStyle,
-            marker: s.marker,
+            marker: dotsOf(s.marker, s.mode === "scatter"),
             filled: s.filled,
           }
         : null,
@@ -92,7 +100,7 @@ export function legendItems(
             scatter: l.kind === "scatter",
             lw: "linewidth" in l ? l.linewidth : 1.5,
             ls: "linestyle" in l ? l.linestyle : "solid",
-            marker: "marker" in l ? l.marker : undefined,
+            marker: dotsOf("marker" in l ? l.marker : undefined, l.kind === "scatter"),
             filled: true,
           }
         : null,
@@ -106,6 +114,9 @@ export function legendItems(
       interpreter: read,
       color: item.color,
       dash: item.scatter ? undefined : dashOf(item.ls, 1),
+      own: item.marker
+        ? JSON.stringify([item.marker, item.filled, item.scatter, item.color, item.lw, item.ls])
+        : undefined,
       mark: (
         <svg width="22" height="10" aria-hidden>
           {!item.scatter && (

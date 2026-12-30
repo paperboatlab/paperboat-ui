@@ -1,22 +1,25 @@
-// What the pages of plotRow*.test.ts share: a ResizeObserver that the page calls itself, so that a width is measured the
-// moment it is set (a sweep of a thousand widths takes seconds, not a thousand frames), and what a plot's row must
+// What the pages of the plots' row sweeps share: a way to tell every row its room changed, so that a width is measured
+// the moment it is set (a sweep of a thousand widths takes seconds, not a thousand frames), and what a plot's row must
 // hold at every width: it is there, one signal's key and "N more" can be pressed, and "N more" says how many wait.
 import { flushSync } from "react-dom";
 
 const rows = new Set<() => void>();
-window.ResizeObserver = class {
+const Native = window.ResizeObserver;
+window.ResizeObserver = class extends Native {
   private readonly run: () => void;
   constructor(heard: ResizeObserverCallback) {
-    this.run = () => heard([], this as unknown as ResizeObserver);
+    super(heard);
+    this.run = () => heard([], this);
   }
-  observe(el: Element) {
+  observe(el: Element, options?: ResizeObserverOptions) {
     if (el.classList.contains("pb-plot-signals")) rows.add(this.run);
+    super.observe(el, options);
   }
-  unobserve() {}
   disconnect() {
     rows.delete(this.run);
+    super.disconnect();
   }
-} as unknown as typeof ResizeObserver;
+};
 
 /** Every row on the page told that its room changed. */
 export const remeasure = () =>

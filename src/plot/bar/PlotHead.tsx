@@ -36,6 +36,9 @@ export type PlotSignal = {
   /** Its curve's colour, and dash (none: solid). */
   color: string;
   dash?: readonly number[];
+  /** A piece of its curve's mark, between the tick and the name, where the colour and dash don't say it all (dots, a
+   *  patch); `look` says what it is of. */
+  mark?: { look: string; node: ReactNode };
   hidden?: boolean;
   unit?: string;
   /** More about it, after its name in the tooltip (its id, "held between samples"). */
@@ -132,6 +135,11 @@ export function SignalKey({
     children: (
       <>
         <Tick signal={s} />
+        {s.mark && (
+          <span className="pb-plot-mark" aria-hidden>
+            {s.mark.node}
+          </span>
+        )}
         <span className="pb-plot-signame">{name}</span>
         {reading}
       </>
@@ -209,6 +217,7 @@ const lookOf = (s: PlotSignal) => [
   s.tex,
   s.color,
   s.dash,
+  s.mark?.look,
   s.hidden,
   s.unit,
   s.about,

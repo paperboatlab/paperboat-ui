@@ -4,11 +4,17 @@
 // alone under the plot (Plot2D stands its title over it), its legend as text in the plot and the legend's buttons in
 // More. Keys from shortcuts.toml's plot rows: C, Z, G, A or Home (Plot2D reads them). A preview has none of this: the
 // plot alone, its title and legend drawn in it.
-import { type ReactNode, type PointerEvent as ReactPointerEvent, useState } from "react";
+import {
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { describe } from "../../commands/keys.ts";
 import { Switch } from "../../controls/controls.tsx";
-import { tipsRef } from "../../menus/tips.ts";
 import { PlotBar, type PlotBarProps } from "../bar/PlotBar.tsx";
 import { PlotCaption } from "../bar/PlotCaption.tsx";
 import { PlotHead, type PlotSignal } from "../bar/PlotHead.tsx";
@@ -59,6 +65,7 @@ export function Plot2DControls(p: Plot2DControlsProps) {
   const { menu, open, hangs } = usePlotMenu();
   const [level, setLevel] = useState(0); // the step the bar took
   const [gap, setGap] = useState<HTMLElement | null>(null);
+  const pin = usePinRoom(gap, !p.cursors && !!p.pinned, p.pinned);
   if (!p.on)
     return (
       <>
@@ -74,6 +81,7 @@ export function Plot2DControls(p: Plot2DControlsProps) {
     tex: i.interpreter,
     color: i.color,
     dash: i.dash,
+    mark: i.own ? { look: i.own, node: i.mark } : undefined,
     hidden: p.hidden.has(i.key),
   }));
   const bar: PlotBarProps = {
@@ -92,6 +100,8 @@ export function Plot2DControls(p: Plot2DControlsProps) {
     if (item) p.onToggle(item.key, item.curve);
   };
   const point = p.cursors ? null : (p.pinned ?? p.hover);
+  // where the bar's free room can't hold the pinned point, it has a line of its own, as the cursors have
+  const lined = !p.cursors && !!p.pinned && pin.lined;
   return (
     <>
       {!p.short && (!!p.title || signals.length > 0) && (
@@ -100,16 +110,25 @@ export function Plot2DControls(p: Plot2DControlsProps) {
         </div>
       )}
       {p.children}
-      {p.cursors ? <Cursors at={p.cursors} samples={p.samples} spans={p.spans} /> : false}
+      {p.cursors ? (
+        <Cursors at={p.cursors} samples={p.samples} spans={p.spans} />
+      ) : lined && p.pinned ? (
+        <Point r={p.pinned} pinned onUnpin={p.onUnpin} box={pin.box} lined />
+      ) : (
+        false
+      )}
       <div className="pb-plot2d-bar">
         <div onPointerDown={own}>{p.short ? <PlotCaption bar={bar} /> : <PlotBar {...bar} />}</div>
-        {gap && point && createPortal(<Point r={point} pinned={!!p.pinned} onUnpin={p.onUnpin} />, gap, "point")}
+        {gap &&
+          point &&
+          !lined &&
+          createPortal(<Point r={point} pinned={!!p.pinned} onUnpin={p.onUnpin} box={pin.box} />, gap, "point")}
         {menu === "more" && (
           <PlotPopover {...hangs} label="More">
             {p.short && signals.length > 0 && <PlotSignalKeys signals={signals} onSignal={toggle} />}
             <FoldedTools level={level} bar={bar} />
             <PlotRow label="Grid">
-              <span ref={tipsRef} data-tip="Grid" data-tip-keys="G">
+              <span data-tip="Grid" data-tip-keys="G">
                 <Switch label="Grid" checked={p.gridVisible} onChange={p.onGrid} />
               </span>
             </PlotRow>
@@ -144,10 +163,51 @@ function Cursors({ at, samples, spans }: { at: [number, number]; samples: readon
   );
 }
 
+/** Whether the pinned readout (`box`) has no room in the bar's free space (`gap`): measured from the widths of its
+ *  parts, which are the same in either place, and from the space's, which doesn't depend on what is in it. */
+function usePinRoom(gap: HTMLElement | null, on: boolean, pinned: HoverReadout | null) {
+  const box = useRef<HTMLDivElement>(null);
+  const [lined, setLined] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another point is another width, and a move another node
+  useLayoutEffect(() => {
+    if (!gap || !on) return;
+    const measure = () => {
+      const el = box.current;
+      if (!el) return;
+      const parts = [...el.children] as HTMLElement[];
+      const between = parseFloat(getComputedStyle(el).columnGap) || 0;
+      setLined(parts.reduce((w, part) => w + part.scrollWidth, between * (parts.length - 1)) > gap.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(gap);
+    return () => ro.disconnect();
+  }, [gap, on, pinned, lined]);
+  return { box, lined: on && lined };
+}
+
 /** The pinned or hovered point's readout; a pinned one has a dot before it and × to let it go. */
-function Point({ r, pinned, onUnpin }: { r: HoverReadout; pinned: boolean; onUnpin: () => void }) {
+function Point({
+  r,
+  pinned,
+  onUnpin,
+  box,
+  lined,
+}: {
+  r: HoverReadout;
+  pinned: boolean;
+  onUnpin: () => void;
+  box?: RefObject<HTMLDivElement | null>;
+  /** On a line of its own over the bar. */
+  lined?: boolean;
+}) {
   return (
-    <div className={`pb-plot2d-readout${pinned ? " pinned" : ""}`} onPointerDown={own}>
+    <div
+      ref={box}
+      className={`pb-plot2d-readout${pinned ? " pinned" : ""}${lined ? " lined" : ""}`}
+      onPointerDown={own}
+    >
       {pinned ? (
         <>
           <i className="pb-plot2d-pin-dot" aria-hidden />
