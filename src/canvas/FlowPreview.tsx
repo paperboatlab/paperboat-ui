@@ -6,6 +6,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FlowFileGraph, FlowFileGroup } from "../flowfile.ts";
 import { Key } from "../controls/Key.tsx";
+import { pageZoom } from "../theme/scale.ts";
 import { GROUP_KIND, previewDrawing, previewLayout, type PreviewPorts } from "./flowPreviewModel.ts";
 
 export type FlowPreviewProps = {
@@ -54,8 +55,10 @@ export function FlowPreview({ graph, scope, maxHeight = 360, empty = null, ports
           const g = drag.current,
             el = box.current!;
           if (g) {
-            el.scrollLeft = g.l - (e.clientX - g.x);
-            el.scrollTop = g.t - (e.clientY - g.y);
+            // the pointer's move is in the screen's pixels, the scroll in the box's own: a page's zoom scales those
+            const z = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || pageZoom();
+            el.scrollLeft = g.l - (e.clientX - g.x) / z;
+            el.scrollTop = g.t - (e.clientY - g.y) / z;
           }
         }}
         onPointerUp={() => {
