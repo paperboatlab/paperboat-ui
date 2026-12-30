@@ -34,11 +34,13 @@ const say = (text: string) => {
 
 function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   const url = new URL(req.url!, "http://x");
-  if (url.pathname === "/") return void res.end('<!doctype html><script src="/page.js"></script>');
+  if (url.pathname === "/" || url.pathname === "/h/h_1/app/")
+    return void res.end('<!doctype html><script src="/page.js"></script>');
   if (url.pathname === "/page.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(script);
   if (url.pathname === "/save") return void res.end("saved");
   if (url.pathname === "/door" || !at.signedIn) return void res.writeHead(401).end();
-  if (url.pathname !== "/events" && url.pathname !== "/__paperboat/pbr/events") return void res.writeHead(404).end();
+  if (!["/events", "/h/h_1/app/events", "/__paperboat/pbr/events"].includes(url.pathname))
+    return void res.writeHead(404).end();
   if (socketOnly(res)) return;
   at.last.push(req.headers["last-event-id"] as string | undefined);
   res.writeHead(200, { "content-type": "text/event-stream" });
@@ -179,6 +181,26 @@ test("another server on the port is another one", { skip: NO_CHROMIUM }, async (
   at.id = "two";
   for (const res of at.open) res.end();
   assert.ok(await page.until("replaced === 1", 80));
+});
+
+test("a shared hub's page takes its share, started again, on a new socket", { skip: NO_CHROMIUM }, async () => {
+  await page.navigate(`http://127.0.0.1:${port}/h/h_1/app/`);
+  assert.ok(await page.until("!!window.kit"));
+  await page.ev(`(() => {
+    window.replaced = 0;
+    window.events = [];
+    kit.onServerReplaced(() => replaced++, "events");
+    kit.eventStream("events")((e) => events.push(e));
+  })()`);
+  for (let i = 0; i < 100 && !at.open.size; i++) await sleep(20);
+  const [first] = at.open;
+  await stop();
+  at.id = "two";
+  await listen();
+  for (let i = 0; i < 200 && (at.open.has(first!) || !at.open.size); i++) await sleep(20);
+  say('data: {"type":"files"}\n\n');
+  assert.ok(await page.until("events.length === 1"), "the stream is back");
+  assert.equal(await page.ev("replaced"), 0);
 });
 
 test("a refused sign-in ends the tries: the server's refusal, and one before it", { skip: NO_CHROMIUM }, async () => {
