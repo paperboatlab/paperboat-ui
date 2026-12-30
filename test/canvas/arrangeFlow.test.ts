@@ -2,6 +2,7 @@
 // draws a plate, wires between their ports. What it answers is applied as an app applies it and judged on the wires as
 // the canvas routes them.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import * as esbuild from "esbuild";
 import {
@@ -16,6 +17,7 @@ import { arrangeOff } from "../../src/canvas/arrangeOff.ts";
 import { arrangeWorker } from "../../src/canvas/build.js";
 import { PLATE_BORDER, portOffset, sideLength } from "../../src/canvas/ports.ts";
 import type { Side } from "../../src/canvas/wireRouting.ts";
+import { NO_CHROMIUM, openChromium } from "../browser.ts";
 
 const WIDTH = 64;
 const NAME = 21;
@@ -283,26 +285,19 @@ test("arrangeOff answers as arrangeFlow does, in the page where no worker starts
   assert.deepEqual(await arrangeOff(loop, {}, { worker: absent }), expected);
 });
 
-test("arrange-worker.js, as an app's build makes it, arranges off the page", async () => {
-  const built = await arrangeWorker({ esbuild, write: false });
-  const code = (built as { outputFiles: { text: string }[] }).outputFiles[0].text;
-  // the worker's own globals: what it posts goes back to the page as it came
-  const scope = {
-    onmessage: null as ((e: { data: unknown }) => void) | null,
-    postMessage: (_message: unknown) => {},
-  };
-  new Function("globalThis", code)(scope);
-  const start = () => {
-    const worker = {
-      onmessage: null as ((e: { data: unknown }) => void) | null,
-      onerror: null,
-      terminate() {},
-      postMessage(message: unknown) {
-        scope.postMessage = (answer) => worker.onmessage?.({ data: structuredClone(answer) });
-        scope.onmessage!({ data: structuredClone(message) });
-      },
-    };
-    return worker as unknown as Worker;
-  };
-  assert.deepEqual(await arrangeOff(loop, {}, { worker: start }), arrangeFlow(loop));
+test("arrange-worker.js, as an app's build makes it, arranges off the page", { skip: NO_CHROMIUM }, async () => {
+  const chrome = await openChromium("arrange-off", { args: ["--allow-file-access-from-files"] });
+  try {
+    await arrangeWorker({ esbuild, outfile: join(chrome.dir, "arrange-worker.js") });
+    await chrome.navigate(await chrome.bundle("test/canvas/arrangeOff.page.ts"));
+    const drawing = large(300);
+    const expected = arrangeFlow(drawing)!;
+    assert.deepEqual(await chrome.ev(`window.arrange(${JSON.stringify(drawing)})`), {
+      blocks: [...expected.blocks],
+      frames: [],
+      byWorker: 1,
+    });
+  } finally {
+    await chrome.close();
+  }
 });
