@@ -5,11 +5,14 @@
 // scrolls. Esc and a press outside are the safe choice; `wait` keeps it open until one is chosen. It is modal: Tab stays
 // inside the topmost one, and the app's shortcuts and the browser's reload are off while it is open. `foot` is a muted
 // line at the keys' left. A window that stands beside the app, moved and sized by the person, is a FloatingWindow.
+// A finder, a sheet or a workbench that holds slots (windowSlots.tsx: a list, the work, a side) is drawn as the apps are:
+// the window is their frame, its keys stand in its bar before the ×, and `foot` is a sentence under the list.
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { scrollBody, useDialogBody } from "./dialogBody.ts";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useGivesWay } from "./giveWay.ts";
 import { useModal } from "./modal.ts";
+import { SlotsProvider, useHeldHeight, useSlots } from "./windowSlots.tsx";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 
@@ -51,6 +54,7 @@ export function DialogHead({
   tags = [],
   children,
   aside,
+  keys,
   closeLabel = "Close",
   onClose,
 }: {
@@ -59,6 +63,8 @@ export function DialogHead({
   tags?: (string | false | undefined | null)[];
   children?: ReactNode;
   aside?: ReactNode;
+  /** A framed window's keys, right before the ×. */
+  keys?: ReactNode;
   closeLabel?: string;
   /** Without it, no ×. */
   onClose?: () => void;
@@ -77,6 +83,7 @@ export function DialogHead({
       {children}
       <span className="grow" />
       {aside}
+      {keys}
       {onClose && <RemoveKey label={closeLabel} onClick={onClose} />}
     </header>
   );
@@ -94,6 +101,8 @@ export function Dialog({
   className = "",
   onClose,
   actions,
+  mainKey,
+  quietKey,
   foot,
   children,
 }: {
@@ -117,7 +126,12 @@ export function Dialog({
   /** The keys: the quiet or safe one first, at the left, the one that goes on last. A question has at least one, and no ×:
    *  its keys are its answers. */
   actions?: ReactNode;
-  /** A muted line beside the keys, at the left: what the keys will do ("paperboat package make · copies the files"). */
+  /** A framed window's key that goes on (Save, Restore this version), in its bar. × and Esc are its Cancel. */
+  mainKey?: ReactNode;
+  /** A framed window's quiet key (Reset), in its bar before the main one. */
+  quietKey?: ReactNode;
+  /** A muted line beside the keys, at the left: what the keys will do ("paperboat package make · copies the files"). A
+   *  framed window's stands under its list. */
   foot?: ReactNode;
   children?: ReactNode;
 }) {
@@ -134,11 +148,16 @@ export function Dialog({
     };
   }, []);
   const close = () => (guard.current ? guard.current(onClose) : onClose());
+  const inside = useSlots(foot);
+  const framed = inside.framed && type !== "question" && type !== "form";
   useDismiss(box, close, { outside: !wait });
-  useFocusReturn(box, focus ?? FIRST[type]);
+  // where only a quiet key stands in the bar, Enter must not press it: the focus starts on the ×. The bar's keys are
+  // there from the first paint, as the focus is given before the slots have told the window what it is
+  useFocusReturn(box, focus ?? FIRST[type] ?? (quietKey && !mainKey ? ".dialog-head > .remove" : undefined));
   useModal(scrim);
   useGivesWay(box);
   useDialogBody(body);
+  useHeldHeight(box, framed && type === "finder");
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
     <div
@@ -152,7 +171,7 @@ export function Dialog({
       <div
         ref={box}
         tabIndex={-1} // a press on its own text focuses it, not the page: Tab still starts inside
-        className={`dialog ${type}${className ? ` ${className}` : ""}`}
+        className={`dialog ${type}${framed ? " frame" : ""}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -164,14 +183,25 @@ export function Dialog({
           title={title}
           tags={tags}
           aside={aside && <small className="dialog-aside">{aside}</small>}
+          keys={
+            type !== "question" &&
+            type !== "form" && (
+              <>
+                {quietKey}
+                {mainKey}
+              </>
+            )
+          }
           onClose={wait || type === "question" ? undefined : close}
         />
         <div ref={body} className="dialog-body">
-          <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
+          <SlotsProvider value={inside.slots}>
+            <CloseGuard.Provider value={register}>{children}</CloseGuard.Provider>
+          </SlotsProvider>
         </div>
-        {(actions || foot) && (
+        {(actions || (foot && !framed)) && (
           <div className="dialog-actions">
-            {foot && <span className="dialog-foot">{foot}</span>}
+            {foot && !framed && <span className="dialog-foot">{foot}</span>}
             {actions}
           </div>
         )}

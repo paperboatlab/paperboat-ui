@@ -21,6 +21,13 @@ test("only the kit's type rules give a window a size or a scroll", () => {
     "ui.css: .pb-float-body { min-height, overflow }",
     "ui.css: .dialog:is(.finder, .workbench) { overflow }",
     "ui.css: .dialog.workbench { width, height, max-height }",
+    // a window with slots: its frame, the finder's own height, and in a narrow window the list over the work
+    "ui.css: .dialog.frame { overflow }",
+    "ui.css: .dialog.frame.finder { height }",
+    "ui.css: .dialog.frame > .dialog-body { overflow }",
+    "ui.css: .dialog.frame > .dialog-body { overflow }",
+    "ui.css: .dialog.frame > .dialog-body > .pb-win-list { max-height }",
+    "ui.css: .dialog.frame > .dialog-body > .bay.pb-win-work { min-height }",
   ]);
 });
 
@@ -50,6 +57,7 @@ test("an app's rule that sizes a window, by its class or by the kit's, is found"
       @media (max-width: 600px) { .tune, .dialog.mask-wide > .dialog-body { max-height: 50vh; overflow-y: auto } }
       .dialog.sheet:not(.other) { min-width: 0 }
       .dialog::-webkit-scrollbar { width: 4px }
+      .dialog.frame .pb-win-list { width: 300px }   /* a slot is the window's */
       .toast:has(.dialog) { width: 9px }
       @keyframes in { from { width: 0 } }`,
     );
@@ -58,6 +66,7 @@ test("an app's rule that sizes a window, by its class or by the kit's, is found"
       "app.css: .tune { max-height, overflow-y }",
       "app.css: .dialog.mask-wide > .dialog-body { max-height, overflow-y }",
       "app.css: .dialog.sheet:not(.other) { min-width }",
+      "app.css: .dialog.frame .pb-win-list { width }",
     ]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
