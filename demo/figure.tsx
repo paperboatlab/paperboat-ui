@@ -1,6 +1,6 @@
 // JulixPlot figures drawn by FigureView: the test figures (test/fixtures/figures) and one with two linked axes. Reset
 // views puts every axis back. ?theme=dark is dark, ?broken=1 adds a figure that can't be drawn, ?page=1 draws them as
-// in a page that scrolls (the wheel and a finger are the page's, Ctrl and the wheel zoom).
+// in a page that scrolls (the wheel and a finger are the page's, Ctrl and the wheel zoom), ?tile=1 on small cards.
 import { type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../src/tokens.css";
@@ -20,6 +20,7 @@ const CSS = `
 .demo header { flex-basis: 100%; }
 .demo figure { margin: 0; }
 .demo .box { width: 520px; height: 360px; display: flex; border: 1px solid var(--line); }
+.demo.tile .box { width: 240px; height: 170px; }
 `;
 
 /** The first axis of a figure twice, side by side, its x linked. */
@@ -60,7 +61,7 @@ function Page() {
   useTheme(q.get("theme") === "dark" ? "dark" : "light");
   const [resetSeq, setResetSeq] = useState(0);
   return (
-    <div className="demo">
+    <div className={q.has("tile") ? "demo tile" : "demo"}>
       <style>{CSS}</style>
       <header>
         <button type="button" className="key sm" onClick={() => setResetSeq((n) => n + 1)}>
@@ -75,6 +76,7 @@ function Page() {
             label={name}
             resetSeq={resetSeq}
             wheel={q.has("page") ? "ctrl" : "zoom"}
+            tile={q.has("tile")}
           />
         </Box>
       ))}

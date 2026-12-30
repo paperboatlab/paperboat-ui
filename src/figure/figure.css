@@ -19,6 +19,15 @@
   overflow: hidden;
   color: var(--text);
 }
+/* on a small card (a Board's S and M): half the margins; a 3D axis's title is one line, as a 2D one's is cut */
+.figure-interactive-stage.tile {
+  padding: 2px 3px;
+}
+.fig-ax3-cell.pb-tile .fig-ax3-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .fig-grid {
   flex: 1;
   min-width: 0;

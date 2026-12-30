@@ -100,6 +100,7 @@ function Axis2DCell({
   typeset,
   resetKey,
   wheel,
+  tile,
   linkedX,
   linkedY,
   onLinkX,
@@ -110,6 +111,7 @@ function Axis2DCell({
   typeset?: Typeset;
   resetKey: number;
   wheel: "zoom" | "ctrl";
+  tile?: boolean;
   linkedX?: [number, number];
   linkedY?: [number, number];
   onLinkX: (groupId: number, lim: [number, number] | null) => void;
@@ -145,6 +147,7 @@ function Axis2DCell({
         layers={layers}
         axes={axes}
         interactive
+        tile={tile}
         wheel={wheel === "ctrl" ? "ctrl" : "always"}
         viewLimits={viewLimits}
         onViewChange={handleViewChange}
@@ -161,6 +164,7 @@ export function FigureView({
   label,
   resetSeq = 0,
   wheel = "zoom",
+  tile,
 }: {
   figureKey: string;
   scene: FigureScene | null;
@@ -170,6 +174,8 @@ export function FigureView({
   /** What the wheel does over an axis: it zooms, or only with Ctrl (⌘ on a Mac), in a page that scrolls. With "ctrl" a
    *  finger's swipe up or down scrolls the page over a 3D axis too, as it does over a 2D one. */
   wheel?: "zoom" | "ctrl";
+  /** On a small card: each axis keeps its room for the drawing. */
+  tile?: boolean;
 }) {
   const [linkedX, setLinkedX] = useState<Record<number, [number, number]>>({});
   const [linkedY, setLinkedY] = useState<Record<number, [number, number]>>({});
@@ -222,13 +228,17 @@ export function FigureView({
     paperBg,
     resetSeq,
     wheel,
+    tile,
     linkedX,
     linkedY,
     onLinkX: handleLinkX,
     onLinkY: handleLinkY,
   };
   return (
-    <div className={`figure-interactive-stage ${paperClass(paperBg)}`} style={{ background: paperBg }}>
+    <div
+      className={`figure-interactive-stage${tile ? " tile" : ""} ${paperClass(paperBg)}`}
+      style={{ background: paperBg }}
+    >
       <FigureGrid grid={scene.layout} id={figureKey} links={links} />
     </div>
   );
@@ -240,6 +250,7 @@ type FigureLinks = {
   paperBg: string;
   resetSeq: number;
   wheel: "zoom" | "ctrl";
+  tile?: boolean;
   linkedX: Record<number, [number, number]>;
   linkedY: Record<number, [number, number]>;
   onLinkX: (groupId: number, lim: [number, number] | null) => void;
@@ -315,6 +326,7 @@ function FigureBlock({
         typeset={links.typeset}
         resetKey={links.resetSeq}
         wheel={links.wheel}
+        tile={links.tile}
         linkedX={block.linkX != null ? links.linkedX[block.linkX] : undefined}
         linkedY={block.linkY != null ? links.linkedY[block.linkY] : undefined}
         onLinkX={links.onLinkX}
@@ -329,6 +341,7 @@ function FigureBlock({
         background={links.paperBg}
         globalResetKey={links.resetSeq}
         wheel={links.wheel}
+        tile={links.tile}
       />
     );
   if (block.kind === "colorbar")

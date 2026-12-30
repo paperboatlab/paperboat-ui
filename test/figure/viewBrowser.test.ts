@@ -1,7 +1,8 @@
 // FigureView in Chromium (demo/figure.tsx): the test figures draw, a 3D axis says its camera's angles, orbits, fits
 // again, hides its grid and turns to perspective, linked axes move together and a reset brings them home, a figure that
-// throws fails alone, and in a page that scrolls the wheel is the page's unless Ctrl is held. FIGURE_SHOTS=<dir> saves
-// the page, light and dark. Skipped where no Chromium is installed.
+// throws fails alone, and in a page that scrolls the wheel is the page's unless Ctrl is held. On a small card the
+// drawing has the room and a 3D axis's foot lies over its stage. FIGURE_SHOTS=<dir> saves the page, light and dark, and
+// the small cards. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CTRL, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -118,6 +119,43 @@ test("FigureView: draws, a 3D axis turns and fits, linked axes move together, a 
       await sleep(800);
       chrome.save("FIGURE_SHOTS", theme, await chrome.shot());
     }
+  } finally {
+    await chrome.close();
+  }
+});
+
+test("FigureView on a small card: the drawing keeps the room, a 3D foot lies over its stage", {
+  skip: NO_CHROMIUM,
+  timeout: 120_000,
+}, async () => {
+  const chrome = await openChromium("figure-tile", { width: 1120, height: 700, args: SOFTWARE_GL });
+  const { send, ev, until } = chrome;
+  try {
+    await chrome.navigate(`${await chrome.bundle("demo/figure.tsx")}?tile=1`);
+    assert.ok(await until(`!!${box("surface")}?.querySelector(".fig-ax3-stage canvas")`), "the 3D stage");
+    await sleep(800);
+    const heights = () =>
+      ev<number[]>(`[${box("lines")}.querySelector(".u-over"), ${box("surface")}.querySelector(".fig-ax3-stage")]
+        .map((e) => e.offsetHeight)`);
+    const [drawing, stage] = await heights();
+    assert.ok(drawing! >= 90, `the 2D drawing's ${drawing} px of 170`);
+    assert.ok(stage! >= 130, `the 3D stage's ${stage} px of 170`);
+    const foot = () =>
+      ev<{ opacity: string; over: number }>(`(() => {
+        const cell = ${box("surface")};
+        const foot = cell.querySelector(".fig-ax3-foot");
+        const stage = cell.querySelector(".fig-ax3-stage").getBoundingClientRect();
+        return { opacity: getComputedStyle(foot).opacity, over: stage.bottom - foot.getBoundingClientRect().top };
+      })()`);
+    const away = await foot();
+    assert.equal(away.opacity, "0", "out of the way");
+    assert.ok(away.over > 0, "over the stage");
+    chrome.save("FIGURE_SHOTS", "tile", await chrome.shot());
+    const [x, y] = await chrome.middle(`${box("surface")}.querySelector(".fig-ax3-stage canvas")`);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await sleep(500);
+    assert.equal((await foot()).opacity, "1", "under the pointer");
+    assert.deepEqual(await heights(), [drawing, stage], "and nothing moves");
   } finally {
     await chrome.close();
   }
