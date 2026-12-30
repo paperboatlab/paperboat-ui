@@ -277,9 +277,9 @@ test("Dialog's foot: a muted line at the keys' left, before them; on its own too
   await d.done();
 });
 
-test("the CSS: the foot pushed left; each look as the dialogs drew it", () => {
+test("the CSS: the foot takes what the keys leave; each look as the dialogs drew it", () => {
   const css = readFileSync(path.join(import.meta.dirname, "../src/theme/parts.css"), "utf8");
-  assert.match(css, /\.dialog-foot \{ margin-right: auto; align-self: center; color: var\(--text-muted\); \}/);
+  assert.match(css, /\.dialog-foot \{ flex: 1 1 0; min-width: 6em; align-self: center; color: var\(--text-muted\); \}/);
   assert.match(css, /\.choice-list\.stack \{ list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; \}/);
   assert.match(css, /\.choice-list\.line \.choice-set \.choice-row \{ padding-left: 22px; \}/);
   assert.match(

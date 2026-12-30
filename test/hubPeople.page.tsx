@@ -53,7 +53,7 @@ function Page() {
             onClose={() => setOpen(false)}
           />
         ) : (
-          <Dialog title="Hubs" className="hubs-test" onClose={() => setOpen(false)}>
+          <Dialog type="finder" title="Hubs" className="hubs-test" onClose={() => setOpen(false)}>
             <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 264px) minmax(0, 1fr)", gap: 14 }}>
               <HubList
                 chosen={pick}

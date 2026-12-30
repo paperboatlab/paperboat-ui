@@ -89,6 +89,7 @@ test("one that needs a package is offered, with what the package adds, whether r
     assert.deepEqual(offer, {
       name: "Pendulum",
       pkg: "Rigs",
+      label: undefined,
       version: "1.2.0",
       index: "paperboatlab",
       adds: [{ what: "block", name: "Motor" }],
@@ -98,6 +99,26 @@ test("one that needs a package is offered, with what the package adds, whether r
     assert.equal(t.now().offer, null);
     await t.close();
   }
+});
+
+test("the offer and the app's words get the package's label, once the dry run says it", async () => {
+  const t = await hook({
+    open: async () => needs("Rigs"),
+    plan: async () => ({ package: { label: "Test rigs" }, addons: [] }),
+    said: {
+      installing: (o: { pkg: string; label?: string }) => ({ title: `Installing ${o.label}` }),
+      installed: (o: { label?: string }) => ({ title: `Installed ${o.label}` }),
+      notInstalled: () => ({ title: "" }),
+    },
+  });
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  assert.deepEqual([t.now().offer.props.pkg, t.now().offer.props.label], ["Rigs", "Test rigs"]);
+  await t.run(() => t.now().offer.props.adapter.install());
+  assert.deepEqual(
+    t.toasts.map((toast) => toast.title),
+    ["Installing Test rigs", "Installed Test rigs"],
+  );
+  await t.close();
 });
 
 test("any other refusal is the app's to say", async () => {

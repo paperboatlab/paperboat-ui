@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
-import { pbrRelay } from "../../src/app-server.js";
+import { eventUpgrade, pbrRelay } from "../../src/app-server.js";
 import { pbrClient } from "../../src/pbr/client.ts";
 import { createResults } from "../../src/results/resultsRemote.ts";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
@@ -63,7 +63,7 @@ test("the demo's pbr page over a real paperboatd, light and dark", {
     const { ev, send } = c;
     await c.bundle("demo/pbr.tsx", { body: "margin:0" });
     const relay = pbrRelay(null, { folder: () => hub, spool: "demo", socket, env });
-    server = http.createServer((req, res) => {
+    const handle = (req: http.IncomingMessage, res: http.ServerResponse) => {
       if (relay(req, res)) return;
       const file = join(c!.dir, basename(new URL(req.url!, "http://demo").pathname));
       if (!existsSync(file) || !statSync(file).isFile()) return void res.writeHead(404).end();
@@ -71,7 +71,8 @@ test("the demo's pbr page over a real paperboatd, light and dark", {
         "content-type": TYPES[file.slice(file.lastIndexOf(".") + 1)] ?? "application/octet-stream",
       });
       res.end(readFileSync(file));
-    });
+    };
+    server = http.createServer(handle).on("upgrade", (req, socket, head) => eventUpgrade(req, socket, head, handle));
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

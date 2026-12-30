@@ -100,13 +100,13 @@ test("Restore at once; Delete forever and Empty trash ask first, red, and Cancel
     document.querySelector(".dialog")!.textContent!,
     /src\/old-fit\.jl leaves for good; it can't be restored/,
   );
-  assert.match(dialogKeys()[0].className, /danger/);
-  await click(dialogKeys()[1]); // Cancel
+  assert.match(dialogKeys()[1].className, /danger/);
+  await click(dialogKeys()[0]); // Cancel
   assert.deepEqual(said, ["restore src/old-fit.jl"]);
   await click(host.querySelector(".trash-foot button")!);
   assert.equal(document.querySelector(".dialog h2")?.textContent, "Empty the trash?");
   assert.match(document.querySelector(".dialog")!.textContent!, /3 items leave for good; they can't be restored/);
-  await click(dialogKeys()[0]);
+  await click(dialogKeys()[1]);
   assert.deepEqual(said, ["restore src/old-fit.jl", "empty"]);
   await act(async () => root.unmount());
 });

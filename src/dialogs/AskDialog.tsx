@@ -1,10 +1,12 @@
 // The small dialog that asks for a word or a yes (New folder, Rename, Move to the trash?), one for every app: the kit
-// Dialog with the answer's key first and Cancel, the safe choice, last (it shows Esc, which takes it). With a `label` it asks for a value in a well
-// (named at its right, the value selected so typing replaces it; Enter answers; OK only with something in it). Without
-// one it is a confirm: `note` says what happens, and `danger` makes the key red when it can't be taken back, a confirm with a `danger` key opens with the focus on Cancel (never on a red key, so Enter deletes nothing), and `safe` does the same for one that isn't red. `choices`
+// Dialog with Cancel, the safe choice, at the left (it shows Esc, which takes it) and the answer's key at the right. With
+// a `label` it asks for a value in a well (named at its right, the value selected so typing replaces it; Enter answers; OK
+// only with something in it): a form. Without one it is a confirm, a question: `note` says what happens, and `danger`
+// makes the key red when it can't be taken back. A confirm opens on its answer, but one with a `danger` key on Cancel
+// (never on a red key, so Enter deletes nothing), and `safe` does the same for one that isn't red. `choices`
 // adds a pick under the field (New file's type). A `note` that is a function is said under the field, again as the
-// value (or the pick) changes: where the answer goes ("In runs/ as pump-3-at-40.md"). It closes before it answers, so an answer that asks again stays open,
-// with its own value.
+// value (or the pick) changes: where the answer goes ("In runs/ as pump-3-at-40.md"). It closes before it answers, so an
+// answer that asks again stays open, with its own value.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog.tsx";
 import { Key } from "../controls/Key.tsx";
@@ -27,7 +29,8 @@ export type Ask = {
   /** The answer can't be taken back: its key is red, and the focus starts on Cancel (never on a red key), so Enter and
    *  Space keep things as they are. */
   danger?: boolean;
-  /** The same for a confirm that isn't red (Keep the changes?): Cancel is the default. A field has the focus either way. */
+  /** The same for a confirm that isn't red but loses something for good (Overwrite): Cancel is the default. A field has
+   *  the focus either way. */
   safe?: boolean;
   /** A press outside doesn't answer it (Dialog's `wait`): Esc and Cancel do. */
   wait?: boolean;
@@ -61,17 +64,18 @@ function AskBox({ ask, onClose }: { ask: Ask; onClose: () => void }) {
   };
   return (
     <Dialog
+      type={ask.label || ask.choices ? "form" : "question"}
       help={ask.help}
       title={ask.title}
       wait={ask.wait}
       onClose={onClose}
       actions={
         <>
-          <Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>
-            {ask.ok}
-          </Key>
           <Key shortcut="Esc" autoFocus={!!(ask.safe || ask.danger) && !ask.label} onClick={onClose}>
             Cancel
+          </Key>
+          <Key kind={ask.danger ? "danger" : "primary"} disabled={empty} onClick={answer}>
+            {ask.ok}
           </Key>
         </>
       }

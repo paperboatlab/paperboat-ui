@@ -73,6 +73,7 @@ export type Toast = {
   actions?: NoteAction[];
   help?: string;
   msg?: string;
+  closed?: () => void;
 };
 export type { Note, NoteAction };
 
@@ -230,7 +231,13 @@ function ToastView({
           <More note={toast} />
           <Actions actions={toast.actions} after={onLeave} />
         </div>
-        <RemoveKey label="Dismiss" onClick={onLeave} />
+        <RemoveKey
+          label="Dismiss"
+          onClick={() => {
+            toast.closed?.();
+            onLeave();
+          }}
+        />
       </div>
     </div>
   );
@@ -523,8 +530,8 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
       {details &&
         createPortal(
           <Dialog
+            type="sheet"
             title={details.title}
-            wide
             onClose={() => setDetails(null)}
             actions={<Key onClick={() => setDetails(null)}>Close</Key>}
           >

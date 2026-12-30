@@ -4,7 +4,7 @@
 // (installing, its line, done, refused in `refusedWork`'s words), keeps that work across a check, checks again, and
 // hides. Articula's useModelNeeds, Simplicial's checkFile and installNeeds, and Malachite's installNeed, once.
 import { useCallback, useRef, useState } from "react";
-import { keepWork, needShown, refusedWork, type NeedRow } from "./needs.ts";
+import { installName, keepWork, needShown, refusedWork, type NeedRow } from "./needs.ts";
 
 /** What the app does for the hook. */
 export type NeedsCalls<T extends NeedRow, C> = {
@@ -126,12 +126,12 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
       for (const r of rows) {
         const i = r.install!;
         const before = r.work;
-        setWork(key, r, { state: "working", text: `installing ${i.package} ${i.version}…` });
+        const what = `installing ${installName(i)} ${i.version}`;
+        setWork(key, r, { state: "working", text: `${what}…` });
         let done: string | false | void;
         try {
           done = await callsNow.current.install(r, {
-            line: (line) =>
-              setWork(key, r, { state: "working", text: `installing ${i.package} ${i.version}: ${line}` }),
+            line: (line) => setWork(key, r, { state: "working", text: `${what}: ${line}` }),
             say: (text) => setWork(key, r, { state: "working", text }),
           });
         } catch (e) {

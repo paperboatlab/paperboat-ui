@@ -2,14 +2,15 @@
 // starts), whether another took its place or it stopped, `serverFetch`, which never talks to another, and one shared
 // event stream per server. What the page knows is module-level state, one copy per page, in two maps keyed by the URL
 // that names a server (its event stream, its socket, "/" for the page's own): `servers` (who answered, and whether it
-// was replaced or stopped) and `streams` (one EventSource per event stream, however many listen to it).
+// was replaced or stopped) and `streams` (one eventSocket per event stream, however many listen to it).
 // `ServerGone.tsx` draws what the user sees when the server is gone.
+import { type EventSocket, eventSocket } from "./eventSocket.ts";
 import { sharedHubBase } from "./hubView.ts";
 
 /** Listen to a server's event stream: `on` gets each event's JSON (one that isn't JSON is skipped); returns stop. */
 export type Listen = (on: (event: any) => void) => () => void;
 
-const streams = new Map<string, { source: EventSource; handlers: Set<(e: any) => void>; unwatch: () => void }>();
+const streams = new Map<string, { source: EventSocket; handlers: Set<(e: any) => void>; unwatch: () => void }>();
 
 /** The first event of each connection to a server's event stream: who the server is, a new `id` each time it starts.
  *  A page that heard one id, then another, was opened from a server that stopped: what answers on its port now is
@@ -161,13 +162,13 @@ export function watchServer(url: string, everyMs = 1000): () => void {
   };
 }
 
-/** What answers at an event stream's `url` now: nothing (a refused connection: its server stopped), an event stream,
- *  or something else. The connection is let go as soon as it answers. */
+/** What answers at an event stream's `url` now: nothing (a refused connection: its server stopped), an event stream
+ *  (its server answers a plain request 426: the stream is read over a socket), or something else. */
 async function answerAt(url: string): Promise<"nothing" | "stream" | "other"> {
   const ctl = new AbortController();
   try {
     const r = await fetch(url, { cache: "no-store", headers: { accept: "text/event-stream" }, signal: ctl.signal });
-    return r.ok && (r.headers.get("content-type") ?? "").startsWith("text/event-stream") ? "stream" : "other";
+    return r.status === 426 ? "stream" : "other";
   } catch {
     return "nothing";
   } finally {
@@ -189,21 +190,21 @@ const REOPENS = 3;
 const ASK_MS = 1000,
   ASK_EVERY_MS = 200;
 
-/** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`): one EventSource for the page however
- *  many listen (a browser allows six connections to a host), closed when the last one stops; it reconnects by
- *  itself, to the same server only: another's hello (ServerHello) closes it for good. Once its server said who it was,
- *  a stream that breaks asks what answers there, again for a second while it isn't an event stream (ASK_MS): nothing is
- *  a server that stopped (serverStopped, QA of Malachite 0.3.0 N2: the window says so then, not when another server
- *  comes); a stream that ended for good though an event stream
- *  answers is opened again, its hello saying whose it is (one failed reconnect isn't another server, N3); anything else
- *  is not that server either. Each message is JSON; one that isn't is not ours and is skipped. */
+/** A server's Server-Sent Events at `url` (Julix's and Malachite's `/events`), over a WebSocket (eventSocket, which
+ *  holds none of the six connections a browser has to an address): one for the page however many listen, closed when
+ *  the last one stops; it reconnects by itself, to the same server only: another's hello (ServerHello) closes it for
+ *  good. Once its server said who it was, a stream that breaks asks what answers there, again for a second while it
+ *  isn't an event stream (ASK_MS): nothing is a server that stopped (serverStopped, QA of Malachite 0.3.0 N2: the window
+ *  says so then, not when another server comes); a stream that ended for good though an event stream answers is opened
+ *  again, its hello saying whose it is (one failed reconnect isn't another server, N3); anything else is not that server
+ *  either. Each message is JSON; one that isn't is not ours and is skipped. */
 export function eventStream(url = "/events"): Listen {
   return (on) => {
     const server = serverAt(url);
     let s = streams.get(url);
     if (!s && !server.replaced) {
       const handlers = new Set<(e: any) => void>();
-      const mine: { source: EventSource; handlers: Set<(e: any) => void>; unwatch: () => void } = {
+      const mine: { source: EventSocket; handlers: Set<(e: any) => void>; unwatch: () => void } = {
         source: null!,
         handlers,
         unwatch: () => {},
@@ -211,7 +212,7 @@ export function eventStream(url = "/events"): Listen {
       let asking = false,
         reopened = 0;
       const open = () => {
-        const source = new EventSource(url);
+        const source = eventSocket(url);
         mine.source = source;
         source.onmessage = (m) => {
           if (server.replaced) return;

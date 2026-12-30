@@ -1,6 +1,7 @@
 // The pbr service's client (paperboat docs/pbr/api.md, `paperboat-pbr/0`): every route, from a page through its app
 // server's relay (`pbrRelay`, app-server.js) or from Node against the service's own address. No app reads or writes a
 // `.pbr` itself: it asks here. A method is a route; its answer is the route's, as the service gives it.
+import { eventSocket } from "../workspace/eventSocket.ts";
 import { PbrError, type PbrReason } from "./error.ts";
 import { type Frame, type FrameColumn, readFrames, writeFrame } from "./frames.ts";
 import { all, csvSideBySide, cut, inParts, LINE, rowsOf, sideBySide } from "./parts.ts";
@@ -39,7 +40,7 @@ export class PbrServiceError extends PbrError {
   }
 }
 
-/** A subscription's source of server-sent events: `EventSource`'s own shape. */
+/** A subscription's source of server-sent events: `EventSource`'s own shape (in the page, an eventSocket). */
 export type PbrEventSource = {
   addEventListener(type: string, listener: (e: { data: string }) => void): void;
   close(): void;
@@ -74,7 +75,7 @@ export type PbrEventName = (typeof PBR_EVENTS)[number];
 export type PbrEvent = { event: PbrEventName; path: string; kind?: string; [key: string]: unknown };
 
 type MakeSource = (url: string) => PbrEventSource;
-const inThePage: MakeSource = (u) => new EventSource(u) as unknown as PbrEventSource;
+const inThePage: MakeSource = (u) => eventSocket(u);
 
 /** Tells `on` of each of the service's events that `source` raises. */
 function hear(source: PbrEventSource, on: (e: PbrEvent) => void) {

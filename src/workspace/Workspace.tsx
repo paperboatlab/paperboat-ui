@@ -579,6 +579,7 @@ export function AskOpen({
   const ext = types.map((t) => `.${t}`).join(" · ");
   return (
     <Dialog
+      type="question"
       title={`Open ${what}`}
       tags={[ext]}
       className="ws-ask"
@@ -627,17 +628,18 @@ export function NotAHub({
 }) {
   return (
     <Dialog
+      type="question"
       title={`${name} isn't a hub`}
       wait
       onClose={onClose}
       actions={
         <>
-          <Key kind="primary" onClick={onMake}>
-            Make it a hub
-          </Key>
-          <Key onClick={onOpenHub}>Open a hub…</Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
+          </Key>
+          <Key onClick={onOpenHub}>Open a hub…</Key>
+          <Key kind="primary" onClick={onMake}>
+            Make it a hub
           </Key>
         </>
       }
@@ -668,17 +670,18 @@ export function Unsaved({
 }) {
   return (
     <Dialog
+      type="question"
       title={`Save changes to ${name}?`}
       wait
       onClose={onClose}
       actions={
         <>
-          <Key kind="primary" onClick={onSave}>
-            Save
-          </Key>
-          <Key onClick={onDiscard}>Don't save</Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
+          </Key>
+          <Key onClick={onDiscard}>Don't save</Key>
+          <Key kind="primary" onClick={onSave}>
+            Save
           </Key>
         </>
       }
@@ -716,18 +719,19 @@ export function ChangedOnDisk({
 }) {
   return (
     <Dialog
+      type="question"
       help={help}
       title={`${name} changed on disk`}
       wait
       onClose={onNotNow}
       actions={
         <>
-          <Key onClick={onLoad}>Load from disk</Key>
-          <Key onClick={onKeep}>Keep mine</Key>
-          {/* focused, not the first key: it opens as someone types, and Enter or Space must lose nothing */}
+          {/* focused: it opens as someone types, and Enter or Space must lose nothing */}
           <Key shortcut="Esc" autoFocus onClick={onNotNow}>
             Not now
           </Key>
+          <Key onClick={onLoad}>Load from disk</Key>
+          <Key onClick={onKeep}>Keep mine</Key>
         </>
       }
     >
@@ -781,17 +785,18 @@ export function TypedPath({
   const thing = save ? "where to save the file" : `the ${what}'s path`;
   return (
     <Dialog
+      type="form"
       title={title}
       className="ws-ask"
       help={help}
       onClose={onClose}
       actions={
         <>
-          <Key kind="primary" disabled={!path.trim()} onClick={go}>
-            {ok}
-          </Key>
           <Key shortcut="Esc" onClick={onClose}>
             Cancel
+          </Key>
+          <Key kind="primary" disabled={!path.trim()} onClick={go}>
+            {ok}
           </Key>
         </>
       }

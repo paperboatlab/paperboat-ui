@@ -27,6 +27,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { Menu, type MenuEntry, type MenuItem } from "../menus/Menu.tsx";
 import { EmojiPicker } from "./EmojiPicker.tsx";
 import { PersonDisc } from "../people/PersonDisc.tsx";
+import { keepPage, runDrop, type TreeDrops } from "./drop.ts";
 import { pageZoom } from "../theme/scale.ts";
 import { moveTogether, trashTogether } from "./history.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
@@ -167,6 +168,8 @@ export const isDeleteKey = (
 
 type OpenMenu = { entry?: FileEntry; x: number; y: number };
 const NONE: ReadonlySet<string> = new Set();
+/** How long a drag from outside is held over a closed folder before it opens. */
+const SPRING = 700;
 const TIP_MS = 400; // a pointer resting on a row: its tooltip
 
 /**
@@ -495,6 +498,13 @@ export const FileTree = forwardRef<
      *  `path` (those the user shut too), chooses its row, scrolls it into view and gives it the focus; a path it
      *  doesn't list yet waits for the entries that hold it. Showing the panel is the app's (its panel fit's `set`). */
     reveal?: { path: string };
+    /** Takes files and folders dropped from outside the page (a file manager, the desktop, a picture out of a
+     *  browser): the app says only how one file is written. The folder under the pointer takes them, else the top; a
+     *  closed one opens under the held drag; a name that is there gets the next free one; a long drop shows how far it
+     *  is, with Stop; the end says what was added, with Undo (one step of Files' history), and chooses and shows it.
+     *  Leave it out where nothing may be written: nothing lights up and the pointer says so. In place of
+     *  `actions.onDropFiles`. */
+    drops?: TreeDrops;
   }
 >(function FileTree(
   {
@@ -510,6 +520,7 @@ export const FileTree = forwardRef<
     keep,
     rootName,
     compact = true,
+    drops,
   },
   ref,
 ) {
@@ -529,6 +540,7 @@ export const FileTree = forwardRef<
   useEffect(() => {
     if (keptFor.current === keep) return;
     keptFor.current = keep;
+    setWanted([]);
     setCollapsed(closed ? new Set([...(keptOpen(keep) ?? []), ...holdersOf(active)]) : new Set());
   }, [keep]); // eslint-disable-line react-hooks/exhaustive-deps
   // Folders gone from the entries (renamed or deleted elsewhere) leave the turned set, so the kept state and the tree
@@ -558,6 +570,14 @@ export const FileTree = forwardRef<
   const [picking, setPicking] = useState<{ entry: FileEntry; x: number; y: number } | null>(null);
   // the folder a drag would land in ("" = the root), the line between rows it would land on, and the paths dragged
   const [drop, setDrop] = useState<string | null>(null);
+  // a drag from outside is over the tree: the top lights too, when that is where it would go
+  const [outside, setOutside] = useState(false);
+  // what a drop added, to be chosen and brought into view as the app lists it: those still to come, and the rows of
+  // those that have
+  const [wanted, setWanted] = useState<readonly string[]>([]);
+  const arrived = useRef<readonly string[]>([]);
+  // the closed folder a drag from outside is held over, and when it opens
+  const spring = useRef<{ path: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [line, setLine] = useState<{ path: string; side: Exclude<DropSpot, "into"> } | null>(null);
   const dragged = useRef<readonly string[] | null>(null);
   const [dragging, setDragging] = useState<readonly string[]>([]);
@@ -604,6 +624,7 @@ export const FileTree = forwardRef<
       .filter((e) => !!e)
       .map(ownOf);
   const setPicked = (next: readonly string[]) => {
+    setWanted([]);
     if (next.length === chosen.length && next.every((p, i) => p === chosen[i])) return;
     setChosen(next);
     onSelect?.(entriesOf(next));
@@ -745,6 +766,22 @@ export const FileTree = forwardRef<
     row?.scrollIntoView?.({ block: "nearest" });
   });
 
+  useEffect(() => keepPage(), []);
+  useEffect(() => unspring, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!wanted.length) return;
+    const there = wanted.filter((p) => rowOf(p));
+    if (!there.length) return;
+    const found = there.map((p) => rowOf(p)!.path);
+    for (const path of found) openHolders(path);
+    if (!arrived.current.length) showing.current = found[0];
+    arrived.current = [...new Set([...arrived.current, ...found])];
+    anchor.current = arrived.current[0];
+    setPicked(arrived.current);
+    // the rest as they come: the app's list may lag
+    setWanted(wanted.filter((p) => !there.includes(p)));
+  }, [wanted, entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useImperativeHandle(
     ref,
     () => ({
@@ -805,6 +842,11 @@ export const FileTree = forwardRef<
   /** The folder a drop on `row` goes to (undefined: the root): the one whose name it is on, else as the row says. */
   const folderAt = (row: TreeRow | undefined, name: FileEntry | undefined) =>
     name ?? (row && (row.kind === "folder" ? ownOf(row) : holders.get(row.path)));
+  /** A drop from outside passes a row that is a file, though it unfolds, to the folder that file is in. */
+  const onDisk = (folder: FileEntry | undefined) => {
+    while (folder?.inFile) folder = holders.get(folder.path);
+    return folder;
+  };
   /** The dragged entries that would move there: none when the drop isn't allowed or would change nothing. */
   const landing = (folder: FileEntry | undefined, sources: readonly string[]) =>
     sources.some((s) => within(holders, folder, s))
@@ -824,11 +866,34 @@ export const FileTree = forwardRef<
     if (spot === "into" || row.chain?.some((f) => f.path === sources[0])) return "into";
     return reorderOk(all, holders, lineRow(row), sources[0]) ? spot : "into";
   };
+  const unspring = () => {
+    if (spring.current) clearTimeout(spring.current.timer);
+    spring.current = null;
+  };
+  /** Opens the folder's row, if it is shut. */
+  const openRow = (path: string) =>
+    setCollapsed((prev) => {
+      if (!isShut(path, closed, NONE, prev)) return prev;
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  const springOn = (row: TreeRow | undefined) => {
+    const path = row && row.kind === "folder" && shut(row.path) ? row.path : undefined;
+    if (spring.current?.path === path) return;
+    unspring();
+    if (path === undefined) return;
+    spring.current = { path, timer: setTimeout(() => openRow(path), SPRING) };
+  };
   const over = (e: DragEvent, row: TreeRow | undefined) => {
     const own = e.dataTransfer.types.includes(DND);
     const sources = own ? dragged.current : null;
-    if (!sources && (own || !actions.onDropFiles || !e.dataTransfer.types.includes("Files"))) return;
+    const takes = drops || actions.onDropFiles;
+    if (!sources && (own || !takes || !e.dataTransfer.types.includes("Files"))) return;
     e.stopPropagation();
+    setOutside(!sources);
+    springOn(sources ? undefined : row);
     const spot = sources ? spotOf(e, row, sources) : "into";
     if (row && spot !== "into") {
       e.preventDefault();
@@ -838,7 +903,8 @@ export const FileTree = forwardRef<
       return;
     }
     setLine(null);
-    const folder = folderAt(row, row && namedIn(row, e.target));
+    const under = folderAt(row, row && namedIn(row, e.target));
+    const folder = sources ? under : onDisk(under);
     if (sources && !landing(folder, sources).length) {
       setDrop(null);
       return;
@@ -846,6 +912,17 @@ export const FileTree = forwardRef<
     e.preventDefault();
     e.dataTransfer.dropEffect = sources ? "move" : "copy";
     setDrop(folder?.path ?? "");
+  };
+  const take = (data: DataTransfer, folder: FileEntry | undefined) => {
+    const taken = all.filter((e) => !e.ghost && holders.get(e.path)?.path === folder?.path).map((e) => e.name);
+    // open at once, so what comes is seen coming
+    const row = folder && rowOf(folder.path);
+    if (row) openRow(row.path);
+    const into = { path: folder?.path ?? "", name: folder?.name ?? rootName ?? "the top folder", taken };
+    void runDrop(drops!, data, into).then((paths) => {
+      arrived.current = [];
+      setWanted(paths);
+    });
   };
   const land = (e: DragEvent, row: TreeRow | undefined) => {
     e.preventDefault();
@@ -856,8 +933,12 @@ export const FileTree = forwardRef<
     setDrop(null);
     setLine(null);
     setDragging([]);
-    const folder = folderAt(row, row && namedIn(row, e.target));
+    setOutside(false);
+    unspring();
+    const under = folderAt(row, row && namedIn(row, e.target));
+    const folder = sources ? under : onDisk(under);
     if (!sources) {
+      if (drops) return take(e.dataTransfer, folder);
       const files = [...(e.dataTransfer.files ?? [])];
       if (files.length) actions.onDropFiles?.(files, folder, e.dataTransfer);
       return;
@@ -1129,7 +1210,7 @@ export const FileTree = forwardRef<
     <div
       ref={box}
       tabIndex={-1} // not in Tab's order: it takes the focus once its last row is gone
-      className={`files-tree${deep ? " deep" : ""}${outer ? " outer" : ""}`}
+      className={`files-tree${deep ? " deep" : ""}${outer ? " outer" : ""}${outside && drop === "" ? " drop-root" : ""}`}
       style={bandH && !outer ? { scrollPaddingTop: bandH + 4 } : undefined}
       onScroll={onScroll}
       onPointerLeave={tipOff}
@@ -1151,6 +1232,8 @@ export const FileTree = forwardRef<
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setLine(null);
           setDrop(null);
+          setOutside(false);
+          unspring();
         }
       }}
       onDragEnd={() => {

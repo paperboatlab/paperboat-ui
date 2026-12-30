@@ -1,7 +1,7 @@
-// A full-window dialog (paperboat-ui#173): the kit Dialog over the whole window, for work that needs the room (the
-// image editor over a note). The same dialog underneath: role dialog, modal, named by its title; its head with an icon
-// before the title and a note at its right; Esc and × close it, the focus goes in and comes back to what opened it.
-// Its body takes the rest of the window. Driven in jsdom.
+// A workbench (paperboat-ui#173): the kit Dialog over the app's window, for work that needs the room (the image editor
+// over a note). The same dialog underneath: role dialog, modal, named by its title; its head with an icon before the
+// title and a note at its right; Esc and × close it, the focus goes in and comes back to what opened it. Its body takes
+// the rest of the window. Driven in jsdom.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -17,7 +17,7 @@ Object.assign(globalThis, {
   Node: dom.window.Node,
   IS_REACT_ACT_ENVIRONMENT: true,
 });
-const out = path.join(import.meta.dirname, "../node_modules/.cache/dialog-full-test.mjs");
+const out = path.join(import.meta.dirname, "../node_modules/.cache/dialog-workbench-test.mjs");
 await build({
   stdin: {
     contents: 'export { Dialog } from "./src/index.ts";',
@@ -37,7 +37,7 @@ const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const css = (await import("node:fs")).readFileSync(path.join(import.meta.dirname, "../src/ui.css"), "utf8");
 
-test("full: the whole window, the same modal dialog with its head; Esc and × close it, the focus comes back", async () => {
+test("a workbench: the same modal dialog with its head; Esc and × close it, the focus comes back", async () => {
   const opener = document.getElementById("opener") as HTMLButtonElement;
   opener.focus();
   const host = document.getElementById("r")!,
@@ -50,7 +50,7 @@ test("full: the whole window, the same modal dialog with its head; Esc and × cl
             Dialog,
             {
               title: "Edit phase.png",
-              full: true,
+              type: "workbench",
               icon: h("svg", { className: "glyph" }),
               aside: "Save writes over the file; the original goes to the trash.",
               onClose: () => {
@@ -64,8 +64,8 @@ test("full: the whole window, the same modal dialog with its head; Esc and × cl
   await act(async () => draw(true));
   const scrim = host.querySelector(".dialog-scrim")!,
     box = host.querySelector<HTMLElement>(".dialog")!;
-  assert.match(scrim.className, /\bfull\b/);
-  assert.match(box.className, /\bdialog full\b/);
+  assert.match(scrim.className, /\bworkbench\b/);
+  assert.match(box.className, /\bdialog workbench\b/);
   assert.equal(box.getAttribute("role"), "dialog");
   assert.equal(box.getAttribute("aria-modal"), "true");
   assert.equal(box.getAttribute("aria-label"), "Edit phase.png");
@@ -93,17 +93,19 @@ test("full: the whole window, the same modal dialog with its head; Esc and × cl
   await act(async () => root.unmount());
 });
 
-test("a plain dialog has no full class, icon or note", async () => {
+test("another type has no workbench class, icon or note", async () => {
   const host = document.getElementById("r")!,
     root = createRoot(host);
-  await act(async () => root.render(h(Dialog, { title: "Remove?", onClose: () => {} }, h("p", null, "Sure?"))));
-  assert.doesNotMatch(host.querySelector(".dialog-scrim")!.className, /full/);
+  await act(async () =>
+    root.render(h(Dialog, { type: "question", title: "Remove?", onClose: () => {} }, h("p", null, "Sure?"))),
+  );
+  assert.doesNotMatch(host.querySelector(".dialog-scrim")!.className, /workbench/);
   assert.equal(host.querySelector(".dialog-aside"), null);
   await act(async () => root.unmount());
 });
 
 test("its styles: the window under its bar (the window keys stay clear), its body taking the rest", () => {
-  assert.match(css, /\.dialog-scrim\.full\s*\{[^}]*padding:\s*var\(--bar-height\)/);
-  assert.match(css, /\.dialog\.full\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/);
-  assert.match(css, /\.dialog\.full > :not\(\.dialog-head, \.dialog-actions\)\s*\{[^}]*flex:\s*1/);
+  assert.match(css, /\.dialog-scrim\.workbench\s*\{[^}]*padding:\s*var\(--bar-height\)/);
+  assert.match(css, /\.dialog\.workbench\s*\{[^}]*width:\s*100%[^}]*height:\s*100%/);
+  assert.match(css, /\.dialog\.workbench > \.dialog-body > \*\s*\{[^}]*flex:\s*1/);
 });

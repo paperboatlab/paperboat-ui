@@ -66,7 +66,7 @@ function App() {
   return (
     <>
       <Dialog
-        full={!shot}
+        type="workbench"
         className={shot ? "shot-window" : ""}
         title="Edit picture.png"
         aside="Save writes over the file."

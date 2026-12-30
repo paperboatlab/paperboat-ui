@@ -83,9 +83,9 @@ function useSaid(title: string, rows: readonly NeedRow[]) {
   }, [shown]);
   const ends = rows.flatMap((r) =>
     r.work?.state === "done"
-      ? [`${r.name}: installed`]
+      ? [`${r.label || r.name}: installed`]
       : r.work?.state === "failed"
-        ? [`${r.name}: could not be installed`]
+        ? [`${r.label || r.name}: could not be installed`]
         : [],
   );
   // those that had ended before the notice was here are no news

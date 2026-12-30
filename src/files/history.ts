@@ -18,7 +18,8 @@ export type Moved = { from: string; to: string; expect?: Stamp };
 export type Trashed = { path: string; id: string; expect?: Stamp };
 
 export type FileStep =
-  | { kind: "create"; items: Made[] }
+  /** A new file or folder; `added`: what a drop brought in (drop.ts), in its words: what, and into which folder. */
+  | { kind: "create"; items: Made[]; added?: { what: string; where: string } }
   /** A copy (Duplicate, Copy to workspace) of `of`. */
   | { kind: "copy"; items: Made[]; of?: string }
   /** What the server carried besides (Malachite: a note's diagrams moved with it, copies of shared ones) is undone too. */
@@ -109,6 +110,7 @@ const sameFile = (row: string, path: string) =>
 /** The step's subject: one file's name, or "3 files" ("3 items" for a move and the trash, which take folders too). */
 function subject(step: FileStep) {
   if (step.kind === "custom") return step.label;
+  if (step.kind === "create" && step.added) return step.added.what;
   const paths = step.kind === "move" ? step.items.map((m) => m.from) : step.items.map((m) => m.path);
   const what = step.kind === "move" || step.kind === "trash" ? "item" : "file";
   return paths.length === 1 ? nameOf(paths[0]) : count(paths.length, what);
@@ -127,7 +129,7 @@ export function stepLabel(step: FileStep): string {
     case "copy":
       return `duplicate of ${step.of ? nameOf(step.of) : subject(step)}`;
     case "create":
-      return `new ${subject(step)}`;
+      return `${step.added ? "adding" : "new"} ${subject(step)}`;
   }
 }
 
@@ -158,6 +160,7 @@ function doneNews(step: FileStep, changed = false): ToastNews {
         name: step.items.length === 1 ? nameOf(step.items[0].path) : null,
       });
     case "create":
+      if (step.added) return kitToast("kit.msg.added", step.added);
       return kitToast("kit.msg.created", {
         what: subject(step),
         where: step.items.length === 1 ? where(step.items[0].path) : null,
@@ -190,7 +193,7 @@ function undoneNews(step: FileStep, changed: boolean): ToastNews {
     }
     case "copy":
     case "create": {
-      const since = step.kind === "copy" ? "the copy" : "it was made";
+      const since = step.kind === "copy" ? "the copy" : step.added ? "it was added" : "it was made";
       return changed
         ? kitToast("kit.msg.trashed-changed", { what: subject(step), since })
         : kitToast("kit.msg.trashed-undo", { what: subject(step) });
@@ -209,7 +212,9 @@ const failVerb = (step: FileStep) =>
           : "move"
         : step.kind === "copy"
           ? "duplicate"
-          : "new file";
+          : step.kind === "create" && step.added
+            ? "add"
+            : "new file";
 
 /** The stack of one window. `useFileHistory` holds one for a component; this is it without React. */
 export class FileHistory {
@@ -290,9 +295,11 @@ export class FileHistory {
   }
 
   /** The toast for an action just done, with an Undo key that always undoes this step. Its `id` is the step's: an
-   *  undo or redo from the keys (Ctrl Z) later updates that toast in place. */
-  toast(recorded: FileStep): ToastNews & { id: number } {
+   *  undo or redo from the keys (Ctrl Z) later updates that toast in place. `id`: the toast the step's news takes the
+   *  place of (the one that showed its progress), and keeps. */
+  toast(recorded: FileStep, id?: number): ToastNews & { id: number } {
     const step = this.joined.get(recorded) ?? recorded;
+    if (id !== undefined) this.ids.set(step, id);
     return {
       ...doneNews(step),
       id: this.idOf(step),
@@ -338,8 +345,12 @@ export class FileHistory {
     return this.running;
   }
 
+  /** Changes when the stack is cleared: a job begun before (a long drop) is no step of what is open now. */
+  era = 0;
+
   /** Another folder or hub: the stack starts empty. */
   clear() {
+    this.era++;
     this.past = [];
     this.future = [];
     this.changed();

@@ -53,7 +53,7 @@ async function render(el: unknown) {
   return { host, root, click };
 }
 
-test("the offer: what the package adds, Install and open first, Cancel last, which installs nothing", async () => {
+test("the offer: what the package adds, Cancel first, which installs nothing, then Install and open", async () => {
   const said: string[] = [];
   const adds = [
     { what: "Simplicial toolkit", name: "optimization" },
@@ -82,14 +82,14 @@ test("the offer: what the package adds, Install and open first, Cancel last, whi
   const keys = () => [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
   assert.deepEqual(
     keys().map((k) => k.firstChild?.textContent),
-    ["Install and open", "Cancel"],
+    ["Cancel", "Install and open"],
   );
-  assert.match(keys()[0].className, /\bprimary\b/);
+  assert.match(keys()[1].className, /\bprimary\b/);
   // while the dry run is read: a spinner, and no line where no index is named
   await act(async () => root.render(h(ExampleOffer, offer)));
   assert.match(host.querySelector(".offer-wait")!.textContent!, /Reading what it adds/);
   assert.equal(host.querySelector(".dialog-foot"), null);
-  await click(keys()[1]);
+  await click(keys()[0]);
   assert.deepEqual(said, ["close"]);
   await act(async () => root.unmount());
 });
@@ -116,19 +116,19 @@ test("the adapter flow installs before opening, keeps failures in the offer, ret
       onClose: () => closed++,
     }),
   );
-  await click([...host.querySelectorAll(".dialog-actions button")][0]);
+  await click([...host.querySelectorAll(".dialog-actions button")][1]);
   await settle();
   assert.match(host.querySelector('[role="alert"]')?.textContent ?? "", /Install failed: offline/);
   assert.deepEqual(calls, ["install"]);
-  await click([...host.querySelectorAll(".dialog-actions button")][0]);
+  await click([...host.querySelectorAll(".dialog-actions button")][1]);
   await settle();
   assert.match(
     host.querySelector('[role="alert"]')?.textContent ?? "",
     /Installed, but the example could not open: not ready/,
   );
   assert.deepEqual(calls, ["install", "install", "open"]);
-  assert.equal(host.querySelector(".dialog-actions button")?.textContent, "Open example");
-  await click([...host.querySelectorAll(".dialog-actions button")][0]);
+  assert.equal(host.querySelector(".dialog-actions .primary")?.textContent, "Open example");
+  await click([...host.querySelectorAll(".dialog-actions button")][1]);
   await settle();
   assert.deepEqual(calls, ["install", "install", "open", "open"], "an open retry does not install twice");
   assert.equal(closed, 1);
@@ -146,7 +146,7 @@ test("the adapter flow installs before opening, keeps failures in the offer, ret
       onClose: () => cancelled.push("close"),
     }),
   );
-  await c.click([...c.host.querySelectorAll(".dialog-actions button")][1]);
+  await c.click([...c.host.querySelectorAll(".dialog-actions button")][0]);
   assert.deepEqual(cancelled, ["close"], "Cancel never starts install or open");
   await act(async () => c.root.unmount());
 });
@@ -205,18 +205,18 @@ test("a block of a package you don't have: the window says what comes, installs,
     "kalman is a block in the package control 0.3.1, which you don't have. Install it, then add the block? The station starts again before that.",
   );
   assert.equal(w.text(".offer-adds"), "Simplicial toolkitcontrol");
-  assert.equal(w.keys()[0].textContent, "Install and add");
-  await w.click(w.keys()[0]);
-  assert.match(w.keys()[0].textContent!, /Installing…/);
-  assert.equal(w.text(".dialog-foot"), "Fetching control 0.3.1", "the install's latest line");
+  assert.equal(w.keys()[1].textContent, "Install and add");
   await w.click(w.keys()[1]);
+  assert.match(w.keys()[1].textContent!, /Installing…/);
+  assert.equal(w.text(".dialog-foot"), "Fetching control 0.3.1", "the install's latest line");
+  await w.click(w.keys()[0]);
   assert.ok(w.host.querySelector(".dialog"), "not closed while it installs");
   await act(async () => done());
   await settle();
   assert.equal(w.text('[role="alert"]'), "Installed, but the next step failed: the station is down");
-  assert.equal(w.keys()[0].textContent, "Add");
+  assert.equal(w.keys()[1].textContent, "Add");
   failing = false;
-  await w.click(w.keys()[0]);
+  await w.click(w.keys()[1]);
   await settle();
   assert.equal(w.host.querySelector(".dialog"), null);
   assert.deepEqual(w.did, ["install control 0.3.1", "control 0.3.1 installed", "add", "add"], "installed once");
@@ -231,7 +231,7 @@ test("one that can't be installed yet: the window says what is missing before it
   await w.ask({ row: { ...KALMAN, why: "CMake isn't here: sudo dnf install cmake" }, package: "control" });
   assert.equal(w.text('[role="alert"]'), "Can't be installed yet: CMake isn't here: sudo dnf install cmake");
   assert.deepEqual(w.did, []);
-  await w.click(w.keys()[0]); // installed meanwhile
+  await w.click(w.keys()[1]); // installed meanwhile
   await settle();
   assert.deepEqual(w.did, ["install control 0.3.1", "control 0.3.1 installed"]);
   await w.ask({ row: KALMAN, package: "control" });
@@ -249,12 +249,50 @@ test("a package, and a thing this app can't use: only installed; no answer about
   assert.equal(w.text(".dialog p"), "kalman is in the package control, which you don't have. Install the package?");
   await w.ask({ row: { ...KALMAN, id: "package:control", kind: "package", label: "control" }, package: "control" });
   assert.equal(w.text(".dialog p"), "You don't have the package control. Install it?");
-  assert.equal(w.keys()[0].textContent, "Install");
-  await w.click(w.keys()[0]);
+  assert.equal(w.keys()[1].textContent, "Install");
+  await w.click(w.keys()[1]);
   await settle();
   assert.equal(w.host.querySelector(".dialog"), null);
   assert.deepEqual(w.did, ["install control", "control installed"]);
   await act(async () => w.root.unmount());
+});
+
+test("a package that has a label is called by it, installed by its name", async () => {
+  const w = await installs(
+    async () => ({ ...PLAN, package: { version: "0.3.1", label: "Control toolbox" } }),
+    async () => {},
+  );
+  await w.ask({ row: KALMAN, package: "control" });
+  await settle();
+  assert.equal(w.text(".dialog h2"), "Install Control toolbox?");
+  assert.equal(
+    w.text(".dialog p"),
+    "kalman is in the package Control toolbox 0.3.1, which you don't have. Install the package?",
+  );
+  assert.equal(w.host.querySelector(".offer-adds")!.getAttribute("aria-label"), "What Control toolbox adds");
+  await w.click(w.keys()[1]);
+  await settle();
+  assert.deepEqual(w.did, ["install control 0.3.1", "Control toolbox 0.3.1 installed"]);
+  await act(async () => w.root.unmount());
+
+  // a package's own row has its label before anything says what it adds, and without
+  const unread = await installs(
+    async () => Promise.reject(Error("no answer")),
+    async () => {},
+  );
+  const own = { ...KALMAN, id: "package:control", kind: "package", label: "Control toolbox" };
+  await unread.ask({ row: own, package: "control" });
+  assert.equal(unread.text(".dialog h2"), "Install Control toolbox?");
+  assert.equal(unread.text(".dialog p"), "You don't have the package Control toolbox. Install it?");
+  await act(async () => unread.root.unmount());
+
+  const offer = { name: "LQR cart", pkg: "control", adds: [], adapter: {}, onClose: () => {} };
+  const example = await render(h(ExampleOffer, { ...offer, label: "Control toolbox", version: "0.3.1" }));
+  assert.match(
+    example.host.querySelector(".dialog p")!.textContent!,
+    /LQR cart is an example in the package Control toolbox 0\.3\.1, which you don't have\./,
+  );
+  await act(async () => example.root.unmount());
 });
 
 test("the search's rows from the list: one that is not installed installs its package, and the list is read again", async () => {
@@ -287,7 +325,7 @@ test("the search's rows from the list: one that is not installed installs its pa
     ["block:control/kalman"],
   );
   await act(async () => found[0].run());
-  await click(host.querySelector(".dialog-actions button")!);
+  await click(host.querySelector(".dialog-actions .primary")!);
   await settle();
   assert.deepEqual([host.querySelector(".dialog"), found.length, read], [null, 0, 2]);
   await act(async () => root.unmount());
@@ -340,10 +378,10 @@ test("a package offer, boxed (Articula's MSL offer): rows removed and added in m
   const keys = [...host.querySelectorAll<HTMLButtonElement>(".dialog-actions button")];
   assert.deepEqual(
     keys.map((k) => k.firstChild?.textContent),
-    ["Replace", "Keep mine"],
+    ["Keep mine", "Replace"],
   );
-  await click(keys[0]);
   await click(keys[1]);
+  await click(keys[0]);
   assert.deepEqual(said, ["ok", "no"]);
   await act(async () => root.unmount());
 });

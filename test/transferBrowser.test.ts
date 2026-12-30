@@ -32,25 +32,25 @@ const PRIMARY = ".transfer .key.primary";
 
 test("an export that goes is stopped with the key that started it", options, async () => {
   await open();
-  assert.deepEqual(await foot(), ["Builds the model", "Export FMU", "Cancel"]);
+  assert.deepEqual(await foot(), ["Builds the model", "Cancel", "Export FMU"]);
   await press(PRIMARY);
-  assert.deepEqual(await foot(), ["Building the FMU…", "Stop", "Close"]);
+  assert.deepEqual(await foot(), ["Building the FMU…", "Close", "Stop"]);
   page.save("TRANSFER_SHOTS", "stop", await page.shot());
   await press(PRIMARY);
-  assert.deepEqual(await foot(), ["Builds the model", "Export FMU", "Cancel"]);
+  assert.deepEqual(await foot(), ["Builds the model", "Cancel", "Export FMU"]);
   assert.deepEqual(await page.ev("window.did"), ["run", "stop"]);
 });
 
 test("one that can't be stopped says so with a key that waits", options, async () => {
   await open("?stop=0");
   await press(PRIMARY);
-  assert.deepEqual(await foot(), ["Builds the model", "Building the FMU…, off", "Cancel"]);
+  assert.deepEqual(await foot(), ["Builds the model", "Cancel", "Building the FMU…, off"]);
 });
 
 test("a kind whose key is off stays open, with why in its row and beside the key", options, async () => {
   const why = "The host hasn't let you run code in this hub. Ask the host to allow it.";
   await open(`?keyWhy=${encodeURIComponent(why)}`);
-  assert.deepEqual(await foot(), [why, "Export FMU, off", "Cancel"]);
+  assert.deepEqual(await foot(), [why, "Cancel", "Export FMU, off"]);
   assert.deepEqual(
     await page.ev(`[...document.querySelectorAll(".transfer-kinds [role=option]")].map((o) =>
       [o.getAttribute("aria-selected"), o.getAttribute("aria-disabled"), o.title, o.querySelector("small").textContent])`),

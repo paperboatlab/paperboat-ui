@@ -99,7 +99,7 @@ export function useFocusReturn(root?: RefObject<HTMLElement | null>, first?: str
     const named = first ? el?.querySelector<HTMLElement>(first) : null;
     if (named) {
       named.focus();
-      if (named instanceof HTMLInputElement || named instanceof HTMLTextAreaElement) named.select();
+      if ("select" in named) (named as HTMLInputElement).select(); // a field: typing replaces what is in it
     } else if (el && !el.contains(document.activeElement)) firstKey(el)?.focus();
     const place = opener.current?.place ?? [];
     return () => {

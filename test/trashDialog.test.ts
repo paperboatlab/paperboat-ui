@@ -123,10 +123,9 @@ test("TrashDialog: the list's actions and × reach the app", async () => {
   await act(async () => root.unmount());
 });
 
-test("the CSS: the dialog's width wins over .dialog's, its aside one line; the menu is 280 px", () => {
+test("the CSS: the dialog's aside is one line; the menu is 280 px", () => {
   const css = readFileSync(path.join(import.meta.dirname, "../src/files/files.css"), "utf8");
-  assert.match(css, /\.dialog\.trash-dialog \{ width: min\(520px, /);
   assert.match(css, /\.trash-dialog \.dialog-aside \{[^}]*text-overflow: ellipsis; white-space: nowrap;/);
-  assert.match(css, /\.trash-dialog \.trash-list \{ max-height: 60vh; padding-bottom: 6px; \}/);
+  assert.match(css, /\.trash-dialog \.trash-list \{ padding-bottom: 6px; \}/);
   assert.match(css, /\.menu\.files-more \{ width: 280px; box-sizing: border-box; \}/);
 });

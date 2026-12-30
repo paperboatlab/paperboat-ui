@@ -19,6 +19,8 @@ export type ExampleOfferProps = {
   /** The example's name. */
   name: string;
   pkg: string;
+  /** The package's label, when known: it is called by that, else by `pkg`. */
+  label?: string;
   version?: string;
   /** The index it comes from ("paperboatlab"). */
   index?: string;
@@ -28,18 +30,19 @@ export type ExampleOfferProps = {
   onClose: () => void;
 };
 
-export function ExampleOffer({ name, pkg, version, index, adds, adapter, onClose }: ExampleOfferProps) {
+export function ExampleOffer({ name, pkg, label, version, index, adds, adapter, onClose }: ExampleOfferProps) {
+  const called = label || pkg;
   return (
     <InstallOffer
       title={`Open ${name}?`}
       className="example-offer"
       question={
         <>
-          <b>{name}</b> is an example in the package <b>{version ? `${pkg} ${version}` : pkg}</b>, which you don't have.
-          Install it, then open the example?
+          <b>{name}</b> is an example in the package <b>{version ? `${called} ${version}` : called}</b>, which you don't
+          have. Install it, then open the example?
         </>
       }
-      pkg={pkg}
+      called={called}
       index={index}
       adds={adds}
       install={adapter.install}

@@ -200,7 +200,7 @@ export function HelpWindow({
   };
 
   return (
-    <Dialog title="Help" tags={[app]} wide className="tall help-window" onClose={onClose}>
+    <Dialog type="finder" title="Help" tags={[app]} className="help-window" onClose={onClose}>
       <div className="help-search">
         <input
           autoFocus

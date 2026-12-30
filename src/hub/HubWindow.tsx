@@ -46,7 +46,7 @@ export function HubWindow({ name, where, load, people, onOpenPage, onCloseHub, o
     };
   }, []);
   return (
-    <Dialog title="Hub" wide className="pb-hub-window" onClose={onClose}>
+    <Dialog type="finder" title="Hub" className="pb-hub-window" onClose={onClose}>
       {people && (
         <Tabs
           label="Hub"

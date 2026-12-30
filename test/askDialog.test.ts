@@ -1,7 +1,8 @@
 // AskDialog (paperboat-ui#103): the one small dialog that asks for a word or a yes, written once for every app.
 // A field (New folder, Rename): what it asks for named in the well, the value selected, OK only with something in it,
 // Enter answers, and the answer trimmed. A confirm (Move to trash?): the question in words, the key red when it can't
-// be taken back. A pick beside the field (New file's type). Cancel is the safe choice, last. Driven in jsdom.
+// be taken back. A pick beside the field (New file's type). Cancel is the safe choice, at the left.
+// Driven in jsdom.
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -63,7 +64,7 @@ async function open(ask: Record<string, unknown>) {
   return { root, host, keys, input, type, click, said };
 }
 
-test("a field: named in its well, the value there and selected, focused; OK, then Cancel last, with Esc", async () => {
+test("a field: named in its well, the value there and selected, focused; Cancel, with Esc, then OK", async () => {
   const { root, host, keys, input } = await open({
     title: "Rename",
     label: "Path in the folder",
@@ -79,23 +80,23 @@ test("a field: named in its well, the value there and selected, focused; OK, the
   assert.deepEqual([el.selectionStart, el.selectionEnd], [0, "src/fit.jl".length], "selected: typing replaces it");
   assert.deepEqual(
     keys().map((k) => k.firstChild?.textContent),
-    ["Rename", "Cancel"],
+    ["Cancel", "Rename"],
   );
-  assert.equal(keys()[1].querySelector("kbd")?.textContent, "Esc", "Cancel shows the key that takes it");
-  assert.equal(keys()[0].querySelector("kbd"), null);
-  assert.match(keys()[0].className, /\bprimary\b/);
+  assert.equal(keys()[0].querySelector("kbd")?.textContent, "Esc", "Cancel shows the key that takes it");
+  assert.equal(keys()[1].querySelector("kbd"), null);
+  assert.match(keys()[1].className, /\bprimary\b/);
   await act(async () => root.unmount());
 });
 
 test("OK only with something in the field; Enter answers, trimmed, after the dialog has closed", async () => {
   const { root, keys, input, type, said } = await open({ title: "New folder", label: "Name", ok: "Create" });
-  assert.equal(keys()[0].disabled, true, "nothing typed");
+  assert.equal(keys()[1].disabled, true, "nothing typed");
   await act(async () => {
     input()!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
   assert.deepEqual(said, [], "Enter on an empty field does nothing");
   await type("  data  ");
-  assert.equal(keys()[0].disabled, false);
+  assert.equal(keys()[1].disabled, false);
   await act(async () => {
     input()!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
@@ -110,17 +111,17 @@ test("a confirm: the question in words, a danger key; Cancel and Esc are the saf
     ok: "Move to trash",
     danger: true,
   });
-  assert.equal(host.querySelector(".dialog > p")?.textContent, "It goes to the trash, so it can come back.");
+  assert.equal(host.querySelector(".dialog-body > p")?.textContent, "It goes to the trash, so it can come back.");
   assert.equal(host.querySelector(".well.ask"), null, "no field");
-  assert.match(keys()[0].className, /\bdanger\b/);
-  assert.equal(keys()[0].disabled, false);
-  await click(keys()[1]);
+  assert.match(keys()[1].className, /\bdanger\b/);
+  assert.equal(keys()[1].disabled, false);
+  await click(keys()[0]);
   assert.deepEqual(said, ["close"], "Cancel: closed, nothing run");
   await act(async () => {
     document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   assert.deepEqual(said, ["close", "close"], "Esc");
-  await click(keys()[0]);
+  await click(keys()[1]);
   assert.deepEqual(said, ["close", "close", "close", "run "]);
   await act(async () => root.unmount());
 });
@@ -130,21 +131,21 @@ test("a window never opens on a red key: a danger confirm starts on Cancel, so E
   const danger = await open({ title: "Delete the figure?", ok: "Delete", danger: true });
   assert.deepEqual(
     danger.keys().map((k) => k.firstChild?.textContent),
-    ["Delete", "Cancel"],
-    "the answer's key first, Cancel last",
+    ["Cancel", "Delete"],
+    "Cancel first, the answer's key last",
   );
-  assert.ok(sees(document.activeElement, danger.keys(), 1), `on Cancel, not ${document.activeElement?.outerHTML}`);
+  assert.ok(sees(document.activeElement, danger.keys(), 0), `on Cancel, not ${document.activeElement?.outerHTML}`);
   // Enter on a focused button presses it: it keeps the figure
   await danger.click(document.activeElement!);
   assert.deepEqual(danger.said, ["close"], "nothing was run");
   await act(async () => danger.root.unmount());
   // `safe` does the same for a confirm that isn't red
-  const safe = await open({ title: "Keep the changes?", ok: "Keep", safe: true });
-  assert.ok(sees(document.activeElement, safe.keys(), 1), "the focus starts on Cancel");
+  const safe = await open({ title: "Overwrite the file?", ok: "Overwrite", safe: true });
+  assert.ok(sees(document.activeElement, safe.keys(), 0), "the focus starts on Cancel");
   await act(async () => safe.root.unmount());
   // an ordinary confirm opens on its answer, never on the head's ×
   const plain = await open({ title: "Rename?", ok: "Rename" });
-  assert.ok(sees(document.activeElement, plain.keys(), 0), `its answer, not ${document.activeElement?.outerHTML}`);
+  assert.ok(sees(document.activeElement, plain.keys(), 1), `its answer, not ${document.activeElement?.outerHTML}`);
   await act(async () => plain.root.unmount());
   const field = await open({ title: "Rename", label: "Name", ok: "Rename", danger: true });
   assert.ok(document.activeElement === field.input(), "a field keeps the focus");
@@ -164,7 +165,7 @@ test("a pick beside the field: its first choice, or the one given, goes with the
   });
   assert.equal(host.querySelector(".ask-choice .select-value")?.textContent, "Note (.md)");
   await type("plan");
-  await click(keys()[0]);
+  await click(keys()[1]);
   assert.deepEqual(said, ["close", "run plan md"]);
   await act(async () => root.unmount());
   const again = await open({
@@ -240,7 +241,7 @@ test("a live note: a function of the value typed (and the pick), under the field
       dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
     "under the field",
   );
-  assert.equal(host.querySelector(".dialog > p:not(.ask-live)"), null, "no note above it");
+  assert.equal(host.querySelector(".dialog-body > p:not(.ask-live)"), null, "no note above it");
   await type("Pump 3 at 40");
   assert.equal(said(), "In runs/ as pump-3-at-40.md.");
   assert.equal(host.querySelector(".ask-live")?.getAttribute("aria-live"), "polite", "read out as it changes");

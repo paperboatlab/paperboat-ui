@@ -20,7 +20,7 @@ Object.assign(globalThis, {
 const out = path.join(import.meta.dirname, "../node_modules/.cache/use-needs-test.mjs");
 await build({
   stdin: {
-    contents: 'export { useNeeds } from "./src/packages/index.ts";',
+    contents: 'export { NeedsNotice, useNeeds } from "./src/packages/index.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -32,7 +32,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { useNeeds } = await import(pathToFileURL(out).href);
+const { NeedsNotice, useNeeds } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -166,6 +166,25 @@ test("ask checks a key: its rows held, the notice those not met; a key that has 
   await act(async () => root.unmount());
 });
 
+test("a screen reader hears a package by its label as its install ends", async () => {
+  const root = createRoot(document.getElementById("r")!);
+  const draw = (state: "working" | "done") =>
+    act(async () =>
+      root.render(
+        h(NeedsNotice, {
+          title: "lift.pss needs Mesh tools.",
+          needs: [row({ kind: "package", name: "meshop", label: "Mesh tools", work: { state, text: "" } })],
+          onInstall: () => {},
+          onHide: () => {},
+        }),
+      ),
+    );
+  await draw("working");
+  await draw("done");
+  assert.equal(document.querySelector('.needs-notice [role="status"]')!.textContent, "Mesh tools: installed");
+  await act(async () => root.unmount());
+});
+
 test("install: each row's words as it goes, done with what the app says, then `after` once", async () => {
   const said: string[][] = [];
   let release!: () => void;
@@ -173,7 +192,7 @@ test("install: each row's words as it goes, done with what the app says, then `a
   const { root, n, rows } = await mount({
     check: async () => [
       row({ install: control }),
-      row({ name: "meshop", install: { package: "meshop", version: "1.2.0", update: false } }),
+      row({ name: "meshop", install: { package: "meshop", label: "Mesh tools", version: "1.2.0", update: false } }),
     ],
     install: async (r: NeedRow, w: { line: (l: string) => void; say: (t: string) => void }) => {
       w.line("resolving");
@@ -203,7 +222,7 @@ test("install: each row's words as it goes, done with what the app says, then `a
   assert.equal(await done, true);
   assert.deepEqual(said, [
     ["installing control 0.3.1: resolving", ""],
-    ["installed 0.3.1 · loaded", "installing meshop 1.2.0: resolving"],
+    ["installed 0.3.1 · loaded", "installing Mesh tools 1.2.0: resolving"],
     ["installed 0.3.1 · loaded", "installed 1.2.0"],
   ]);
   assert.deepEqual(
