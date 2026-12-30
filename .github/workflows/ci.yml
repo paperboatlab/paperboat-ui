@@ -1,6 +1,7 @@
 name: ci
-# A pull request and the merge queue run `check`, `tests` and `ready`, the one check a merge needs. So do a push to main,
-# a tag and a run started by hand; a tag then publishes.
+# A pull request and the merge queue run `check`, `tests` and `ready`, the one check a merge needs. So do a tag, which then
+# publishes, and a run started by hand. A push to main leaves `tests` out when the merge queue's run of the very commit
+# was green (job `changes`).
 on:
   push:
     branches: [main]
@@ -17,6 +18,22 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
 
 jobs:
+  # on main, whether the merge queue's run of this very commit was green: then `tests` don't run again. `check` does,
+  # as it fills main's npm cache
+  changes:
+    name: what runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # ci.yml's runs, for `tested`
+    outputs:
+      queued: ${{ steps.tested.outputs.queued }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tested
+        uses: paperboatlab/paperboat/.github/actions/tested@1e0634e351013aa0ee822d97d713fcececc4f648
+
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -36,6 +53,8 @@ jobs:
   # the tests in two halves side by side (Node splits the files): in one row they take nine minutes
   tests:
     name: tests (${{ matrix.shard }}/2)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.queued != 'true' }}
     strategy:
       fail-fast: false # every file runs, whatever the other half found
       matrix:
@@ -53,19 +72,22 @@ jobs:
       - run: npm test
         env: { TEST_SHARD: "${{ matrix.shard }}/2" }
 
-  # the one required check: passes only when every quick job did. A failed, cancelled or skipped one fails it
+  # the one required check: passes only when every quick job did, or was left out on main after the queue's run. A failed
+  # or cancelled one fails it
   ready:
     name: ready
     if: ${{ always() }}
-    needs: [check, tests]
+    needs: [changes, check, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
+          QUEUED: ${{ needs.changes.outputs.queued }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
+          jq -e --arg queued "$QUEUED" 'all(to_entries[]; .value.result == "success"
+            or (.value.result == "skipped" and .key == "tests" and $queued == "true"))' <<< "$NEEDS" > /dev/null
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
