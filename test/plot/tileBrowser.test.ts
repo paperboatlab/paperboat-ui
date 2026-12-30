@@ -78,6 +78,14 @@ test("the keys in the plot show the bar too", options, async () => {
   assert.equal((await seen()).bar, "1");
 });
 
+test("the bar stays while its More is open, wherever the pointer is", options, async () => {
+  await show(TITLE, 340, 88);
+  await c.ev(`document.querySelector(".pb-plot2d .pb-plot-morekey").click(), true`);
+  await c.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 800, y: 450 });
+  await sleep(500);
+  assert.equal((await seen()).bar, "1");
+});
+
 test("a title too long for its line is cut with dots and whole in its tooltip", options, async () => {
   await show(LONG, 110, 88);
   const { title } = await seen();

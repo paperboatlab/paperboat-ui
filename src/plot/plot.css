@@ -10,7 +10,8 @@
 /* A plot on a small card (a Board's): the bar lies over the drawing, and shows under the pointer or with the keys in
    the plot. Plot2D's `tile` puts `pb-tile` on itself; an app puts it on a card of its own, and `pb-tile-foot` on a
    foot of its own. */
-:is(.pb-tile, .pb-tile *):has(> .pb-tile-foot) { position: relative; }
+/* the foot lies at the bottom of the card or the results plot it is in (no `:has()` asks for them: restyleBrowser) */
+:where(.pb-tile, .pb-tile .pb-results) { position: relative; }
 .pb-tile .pb-tile-foot {
   position: absolute;
   inset: auto 0 0;
@@ -23,8 +24,9 @@
 /* a readout with no room on a tile would be all dots */
 .pb-tile .pb-plot-reads { container-type: inline-size; }
 @container (max-width: 117px) { .pb-tile .pb-plot2d-readout { display: none; } }
+/* `open`: a menu of the foot's is open, out in the page, so neither the pointer nor the keys are in the plot */
 :is(.pb-tile, .pb-tile *):is(:hover, :focus-within) > .pb-tile-foot,
-.pb-tile .pb-tile-foot:has([aria-expanded="true"]) { opacity: 1; }
+.pb-tile .pb-tile-foot.open { opacity: 1; }
 
 /* a tile's title and legend (plot2d/TileHead.tsx): one line, half a figure's margins */
 .pb-plot2d-head { flex: none; position: relative; display: flex; align-items: center; min-width: 0; }
