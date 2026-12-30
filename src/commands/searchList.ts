@@ -4,6 +4,7 @@
 
 import { withKitWords } from "./commandWords.ts";
 import {
+  indexingRows,
   indexRows,
   markedInName,
   searchRows,
@@ -28,13 +29,79 @@ export const itemWords = (items: readonly SearchItem[]): string =>
 
 export const indexItems = (items: readonly SearchItem[]): SearchIndex<ItemRow> => indexRows(items.map(rowOf));
 
-let kept: { words: string; index: SearchIndex<ItemRow> } | undefined;
+/** An index of items that is made, or being made: a long one takes hundreds of milliseconds, so it is made in slices,
+ *  and the page takes keys and draws between them. */
+export type IndexJob = {
+  readonly words: string;
+  /** The index, once it is made. */
+  readonly made: SearchIndex<ItemRow> | undefined;
+  /** Makes what is left of it now. */
+  finish: () => SearchIndex<ItemRow>;
+  /** Makes it in slices; `done` is called once it is made, never before this returns. Returns the stop. */
+  behind: (done: () => void) => () => void;
+};
 
-/** The index of the items, the one of the last search while what it reads of them (`words`, itemWords) is the same:
- *  opened again, a long list is ready at once. */
-export function keptIndex(words: string, items: readonly SearchItem[]): SearchIndex<ItemRow> {
-  if (kept?.words !== words) kept = { words, index: indexItems(items) };
-  return kept.index;
+const SLICE_MS = 8; // half a frame: a key waits no longer than that
+
+// the rows are made in steps too: ten thousand of them are some milliseconds
+function* indexingItems(items: readonly SearchItem[]) {
+  const rows: ItemRow[] = [];
+  for (const [n, item] of items.entries()) {
+    if (n && n % 500 === 0) yield;
+    rows.push(rowOf(item, n));
+  }
+  return yield* indexingRows(rows);
+}
+
+function indexing(words: string, items: readonly SearchItem[]): IndexJob {
+  const steps = indexingItems(items);
+  let made: SearchIndex<ItemRow> | undefined;
+  const work = (ms: number) => {
+    const end = performance.now() + ms;
+    while (!made) {
+      const step = steps.next();
+      if (step.done) made = step.value;
+      else if (performance.now() >= end) return;
+    }
+  };
+  work(SLICE_MS); // a short list is made at once
+  return {
+    words,
+    get made() {
+      return made;
+    },
+    finish() {
+      work(Infinity);
+      return made!;
+    },
+    behind(done) {
+      let timer = setTimeout(function slice() {
+        work(SLICE_MS);
+        if (made) done();
+        else timer = setTimeout(slice);
+      });
+      return () => clearTimeout(timer);
+    },
+  };
+}
+
+let last: IndexJob | undefined; // the last search's
+let ahead: IndexJob | undefined; // of what `indexAhead` was last given
+
+/** The index of the items, the one there is while what it reads of them (`words`, itemWords) is the same: of the last
+ *  search, or made ahead. Opened again, a long list is ready at once. */
+export function indexJob(words: string, items: readonly SearchItem[]): IndexJob {
+  if (ahead?.words === words) return ahead;
+  if (last?.words !== words) last = indexing(words, items);
+  return last;
+}
+
+/** Indexes a search's items as they come, behind the page, so that a long list is ready when the search opens: give it
+ *  the items the search will get, each time they change. Returns the stop. */
+export function indexAhead(items: readonly SearchItem[]): () => void {
+  const words = itemWords(items);
+  if (ahead?.words !== words) ahead = last?.words === words ? last : indexing(words, items);
+  return ahead.behind(() => {});
 }
 
 /** The word that found a row, when its label doesn't say it: another word of the row, else one of its sentence. */

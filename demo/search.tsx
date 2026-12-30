@@ -283,7 +283,11 @@ const ITEMS: SearchItem[] = [
   ...settingItems([{ id: "general", label: "General" }], done),
   ...guideItems([{ page: "guides/kalman", title: "Filter noisy measurements", headings: ["Kalman filter"] }], done),
   { id: "help.docs", label: "Docs", menu: "Help", group: "Help", icon: "question", shortcut: "F1", run: done },
-  ...Array.from({ length: Number(q.get("rows") ?? 0) }, (_, i) => file(`data/run ${i} of the pendulum.csv`)),
+  // the rows of ?rows say in <body data-ran> which of them ran
+  ...Array.from({ length: Number(q.get("rows") ?? 0) }, (_, i) => ({
+    ...file(`data/run ${i} of the pendulum.csv`),
+    run: () => void (document.body.dataset.ran = `run ${i}`),
+  })),
 ];
 // what quick add lists on the canvas: the blocks, by kind
 const CANVAS = [...BLOCKS].sort((a, b) => a.kind.localeCompare(b.kind)).map((b) => block(b, b.kind));

@@ -22,9 +22,9 @@ import { useDismiss, useFocusReturn } from "../dialogs/dismiss.tsx";
 import { useModal } from "../dialogs/modal.ts";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { describe } from "./keys.ts";
-import { countsAsUsed, enterWord, hasHelp, helpText, panelRows, type Picked } from "./panel.ts";
+import { countsAsUsed, enterWord, hasHelp, helpText, panelRows, type PanelRow, type Picked } from "./panel.ts";
 import { fold } from "./searchEngine.ts";
-import { findItems, itemWords, keptIndex, marksIn } from "./searchList.ts";
+import { findItems, indexJob, itemWords, marksIn } from "./searchList.ts";
 import { keepUse, usedLately, usesOf } from "./used.ts";
 import { commandsHeld } from "../menus/holdKeys.ts";
 import { Icon } from "../icons/Icon.tsx";
@@ -193,7 +193,8 @@ export function Search({
     [items, scope, scopes[0]],
   );
   // the index is made once the box is drawn, or at the first letter if that comes sooner, and again only when what it
-  // reads changes: a parent may make the same items anew at any render
+  // reads changes: a parent may make the same items anew at any render. A long list's is made in slices behind the box,
+  // which takes each key meanwhile
   const words = useMemo(() => itemWords(inScope), [inScope]);
   const typed = !!fold(query);
   const [drawn, setDrawn] = useState(false);
@@ -202,35 +203,43 @@ export function Search({
     return () => clearTimeout(t);
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `words` is what the index reads of `inScope`
-  const index = useMemo(() => (typed || drawn ? keptIndex(words, inScope) : undefined), [words, typed || drawn]);
+  const job = useMemo(() => (typed || drawn ? indexJob(words, inScope) : undefined), [words, typed || drawn]);
+  const [, setMade] = useState(0);
+  const index = job?.made;
+  useEffect(() => (index ? undefined : job?.behind(() => setMade((n) => n + 1))), [job, index]);
 
+  const rowsFor = (made: typeof index) =>
+    panelRows({
+      items: inScope,
+      found:
+        typed && made
+          ? findItems(made, inScope, query, { limit: limit ?? 50, only, kind: picked?.kind, lately })
+          : undefined,
+      more: (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] })),
+      only,
+      picked,
+      lately,
+      start,
+      limit,
+      grouped,
+      ordered: floats,
+      guide: guide && {
+        id: "search.guide",
+        label: `Look for “${query.trim()}” in the guide`,
+        group: "Help",
+        icon: "question",
+        action: "look",
+        run: () => guide(query.trim()),
+      },
+    });
+  // typed while the rows are still being indexed: what stood there stays until they are
+  const stood = useRef<PanelRow[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what `rowsFor` reads
   const rows = useMemo(
-    () =>
-      panelRows({
-        items: inScope,
-        found:
-          typed && index
-            ? findItems(index, inScope, query, { limit: limit ?? 50, only, kind: picked?.kind, lately })
-            : undefined,
-        more: (extra?.(query, scope) ?? []).map((it) => ({ it, at: grouped ? marksIn(it.label, query) : [] })),
-        only,
-        picked,
-        lately,
-        start,
-        limit,
-        grouped,
-        ordered: floats,
-        guide: guide && {
-          id: "search.guide",
-          label: `Look for “${query.trim()}” in the guide`,
-          group: "Help",
-          icon: "question",
-          action: "look",
-          run: () => guide(query.trim()),
-        },
-      }),
+    () => (typed && !index ? stood.current : rowsFor(index)),
     [index, typed, inScope, query, scope, only, extra, picked, lately, start, limit, grouped, floats, guide],
   );
+  stood.current = rows;
   const selected = rows[sel]?.it;
   const preview = footer?.(selected);
   const helped = useMemo(() => hasHelp(inScope), [inScope]) || !!footer;
@@ -265,8 +274,7 @@ export function Search({
     return () => ro.disconnect();
   }, []);
 
-  const run = (n: number) => {
-    const r = rows[n];
+  const run = (r: PanelRow | undefined) => {
     if (!r || r.it.disabled || commandsHeld()) return;
     onClose();
     // before it runs, as it may leave the page
@@ -287,7 +295,8 @@ export function Search({
       setSel((s) => (rows.length ? (s + d + rows.length) % rows.length : 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      run(sel);
+      // typed and Enter pressed before the rows were indexed: it runs the best match all the same
+      run(typed && job && !job.made && !sel ? rowsFor(job.finish())[0] : rows[sel]);
     } else if (e.key === "Tab") {
       e.preventDefault();
       if (scopes.length > 1) {
@@ -394,7 +403,7 @@ export function Search({
                     byKey.current = false;
                     setSel(n);
                   }}
-                  onClick={() => run(n)}
+                  onClick={() => run(r)}
                 >
                   <span className="search-icon">
                     {r.it.glyph ??

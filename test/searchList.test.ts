@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SearchItem } from "../src/commands/Search.tsx";
-import { findItems, indexItems, itemWords, marksIn } from "../src/commands/searchList.ts";
+import { findItems, indexAhead, indexItems, indexJob, itemWords, marksIn } from "../src/commands/searchList.ts";
 
 const run = () => {};
 const item = (id: string, label: string, more: Partial<SearchItem> = {}): SearchItem => ({
@@ -81,4 +81,36 @@ test("at most the limit, and the index keeps for the same items made anew", () =
   const index = indexItems(make());
   const again = make();
   assert.equal(findItems(index, again, "sum")[0].it, again[2]);
+});
+
+const many = (word: string): SearchItem[] =>
+  Array.from({ length: 10_000 }, (_, i) => item(`f${i}`, `${word} ${i} of the pendulum`, { group: "Files" }));
+const made = (job: ReturnType<typeof indexJob>) => new Promise<void>((done) => job.behind(done));
+
+test("10,000 rows are indexed in slices, into the index that is made at once", async () => {
+  const items = many("run");
+  const job = indexJob(itemWords(items), items);
+  assert.equal(job.made, undefined);
+  let timers = 0;
+  const other = setInterval(() => timers++, 1); // the page's own work goes on meanwhile
+  await made(job);
+  clearInterval(other);
+  assert.ok(timers > 3, `${timers}`);
+  const rows = (index: Parameters<typeof findItems>[0]) => findItems(index, items, "run 77", { limit: 5 });
+  assert.deepEqual(rows(job.made!), rows(indexItems(items)));
+  assert.equal(indexJob(itemWords(items), items), job);
+});
+
+test("a short list is indexed at once; rows given ahead are indexed before a search asks for them", async () => {
+  const few = [item("a", "Gain"), item("b", "Sum")];
+  assert.ok(indexJob(itemWords(few), few).made);
+  const items = many("take");
+  const stop = indexAhead(items);
+  const job = indexJob(itemWords(items), items);
+  await made(job);
+  stop();
+  assert.equal(indexJob(itemWords(items), items).made, job.made);
+  // a search of something else in between leaves it there
+  indexJob(itemWords(few), few);
+  assert.equal(indexJob(itemWords(items), items).made, job.made);
 });
