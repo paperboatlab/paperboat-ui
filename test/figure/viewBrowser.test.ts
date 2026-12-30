@@ -29,6 +29,15 @@ test("FigureView: draws, a 3D axis turns and fits, linked axes move together, a 
       assert.ok(await ev(`${all(name, ".fig-axis-cell canvas")}.every((c) => c.width > 100)`), `${name} draws`);
     assert.equal(await ev(`${all("linked", ".fig-axis-cell")}.length`), 2);
     assert.ok(await ev(`${all("fields", ".fig-colorbar-cell")}.length > 0`), "a colour bar");
+    // a title stands at the left of its axis: beside no keys (bars), over them (lines), on a low plot (fields), in 3D
+    const inset = (name: string) =>
+      ev<number>(`(() => {
+        const cell = ${box(name)}.querySelector(".fig-axis-cell, .fig-ax3-cell");
+        const text = document.createRange();
+        text.selectNodeContents(cell.querySelector(".fig-ax3-title, .pb-plot-name, .pb-plot2d-title"));
+        return text.getBoundingClientRect().left - cell.getBoundingClientRect().left;
+      })()`);
+    for (const name of ["lines", "bars", "fields", "surface"]) assert.equal(await inset(name), 8, `${name}'s title`);
     assert.match(await ev<string>(`${box("broken")}.textContent`), /This figure couldn't be drawn/);
 
     // the 3D axis: its angles, an orbit, the fit, orthographic, the grid

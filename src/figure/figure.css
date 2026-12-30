@@ -25,8 +25,20 @@
 }
 .fig-ax3-cell.pb-tile .fig-ax3-title {
   overflow: hidden;
+  padding: 2px 4px 0;
+  text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: var(--size-2xs);
+  line-height: normal;
+}
+/* a figure's titles stand at the left of their axes, 2D and 3D, also where the kit's plot centres one (a low plot's, or
+   one on a line of its own under the keys) */
+.figure-interactive-stage:not(.tile) :is(.pb-plot2d-title, .pb-plothead > .pb-plot-name, .fig-ax3-title) {
+  text-align: left;
+}
+.figure-interactive-stage:not(.tile) .pb-plot2d-title {
+  padding: 5px 8px 1px;
 }
 .fig-grid {
   flex: 1;
@@ -56,9 +68,8 @@
 }
 .fig-ax3-title {
   flex: none;
-  padding: 2px 6px 0;
-  text-align: center;
-  font: 600 var(--size-2xs) var(--font-sans);
+  padding: 4px 8px 0;
+  font: 600 var(--size-sm) / 24px var(--font-sans);
 }
 .fig-ax3-stage {
   position: relative;
