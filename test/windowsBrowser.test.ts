@@ -95,3 +95,47 @@ test(
     });
   },
 );
+
+test("Open's side comes with the picked file, and the rows stay where they are", options, async () => {
+  await open(1280, 800);
+  await show("open");
+  assert.ok(await page.until('document.querySelectorAll(".open-tree [role=treeitem]").length > 2'));
+  const at = () =>
+    page.ev<{ side: number; row: number[]; window: number[] }>(
+      `((box, row) => ({
+        side: document.querySelector(".pb-win-side")?.offsetWidth ?? 0,
+        row: [box(row).x, box(row).y],
+        window: [box(document.querySelector(".dialog")).width, box(document.querySelector(".dialog")).height],
+      }))((e) => e.getBoundingClientRect(), document.querySelectorAll(".open-tree [role=treeitem]")[2])`,
+    );
+  const before = await at();
+  assert.equal(before.side, 0);
+  const [x, y] = await page.ev<[number, number]>(
+    `(() => { const r = document.querySelectorAll(".open-tree [role=treeitem]")[2].getBoundingClientRect(); return [r.x + 40, r.y + r.height / 2]; })()`,
+  );
+  for (const type of ["mousePressed", "mouseReleased"])
+    await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, pointerType: "mouse" });
+  assert.ok(await page.until('!!document.querySelector(".pb-win-side")'));
+  await page.settle();
+  assert.deepEqual(await at(), { ...before, side: 240 });
+});
+
+test(
+  "Help's titles stand on one line, the kind with the explanation; its list and Export's are wider",
+  options,
+  async () => {
+    await open(1280, 800);
+    await show("help");
+    assert.ok(await page.until('document.querySelectorAll(".help-list li").length > 2'));
+    assert.deepEqual(
+      await page.ev(`[
+      document.querySelector(".pb-win-list").offsetWidth,
+      Math.max(...[...document.querySelectorAll(".help-list b")].map((b) => b.offsetHeight)) < 24,
+      document.querySelector(".help-list small .help-kind")?.textContent,
+    ]`),
+      [250, true, "block"],
+    );
+    await show("transfer");
+    assert.equal(await page.ev(`document.querySelector(".pb-win-list").offsetWidth`), 250);
+  },
+);
