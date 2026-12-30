@@ -635,12 +635,50 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 .dialog:is(.finder, .workbench) > .dialog-body { margin: 0; padding: 0; border: 0; }
 /* a workbench: the app's window under its bar (the screenshot's, the image editor over a note), the bar and the window keys
    that float over it clear. Its body's one child takes the room */
-.dialog-scrim.workbench { padding: var(--bar-height) var(--gutter) var(--gutter); place-items: stretch; }
+.dialog-scrim.workbench { padding: var(--bar-height) var(--gutter) var(--gutter); place-items: stretch; grid-template-rows: minmax(0, 1fr); }
 .dialog.workbench { width: 100%; height: 100%; max-height: none; background: var(--surface-panel); }
 .dialog.workbench > .dialog-head { padding: 10px 14px; }
 .dialog.workbench > .dialog-head h2 { font-size: var(--size-md); }
 .dialog.workbench > .dialog-actions { padding: 10px 14px; }
 .dialog.workbench > .dialog-body > * { flex: 1; min-height: 0; }
+/* a finder, a sheet or a workbench with slots (dialogs/windowSlots.tsx), laid out as the apps are: the window is their
+   frame, its keys in its bar, the list and the side flat on it, the work as cards in a bay. Corners concentric: a card's,
+   the bay's its padding and edge further out, the window's the frame round the bay further */
+.dialog.frame {
+  --win-card: 10px; --win-in: 5px; --win-frame: 7px; --panel-head-height: 34px;
+  border-radius: calc(var(--win-card) + var(--win-in) + 1px + var(--win-frame));
+  padding: 0; gap: 0; overflow: hidden; background: var(--surface-panel);
+}
+.dialog.frame.finder { height: auto; }  /* as high as what is in it, and held there once used (useHeldHeight) */
+.dialog.frame > .dialog-head { flex: none; height: 42px; box-sizing: border-box; padding: 0 13px 0 17px; border: 0; }
+.dialog.frame > .dialog-head h2 { font-size: var(--size-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dialog.frame > .dialog-head .key:not(.round) { height: 24px; padding: 0 9px; font-size: var(--size-2xs); gap: 6px; }
+.dialog.frame > .dialog-body {
+  flex: 1 1 auto; flex-direction: row; gap: 0; margin: 0; padding: 0 var(--win-frame) var(--win-frame); border: 0; overflow: hidden;
+}
+.dialog.frame > .dialog-body > .panel.side { box-sizing: border-box; flex: none; background: none; border-color: transparent; border-radius: 0; }
+.dialog.frame > .dialog-body > .panel.side > .panel-inner { box-sizing: border-box; padding: 0 5px 0 1px; }
+.dialog.frame > .dialog-body > .pb-win-side > .panel-inner { padding: 0 1px 0 5px; }
+.dialog.frame > .dialog-body > .pb-win-side > .panel-inner > .panel-body { padding: 2px; }  /* a picked row's ring shows whole */
+.dialog.frame > .dialog-body > .panel.side > .panel-inner > .panel-head { height: 30px; border: 0; padding: 0 6px; }
+.dialog.frame .panel-head:empty { display: none; }
+.pb-win-list > .panel-inner > .panel-body > .well { flex: none; margin: 2px 2px 5px; }
+.dialog.frame .pb-win-scroll { flex: 1; min-height: 0; overflow: auto; padding: 2px; }
+.pb-win-note { flex: none; margin: 0; padding: 8px 8px 2px; font-size: var(--size-2xs); line-height: 1.4; color: var(--text-muted); }
+.dialog.frame .bay.pb-win-work {
+  flex: 1; display: flex; flex-direction: column; gap: var(--win-in); padding: var(--win-in);
+  border-radius: calc(var(--win-card) + var(--win-in) + 1px);
+}
+.dialog.frame .pb-win-work > .panel { flex: 1 1 auto; border-radius: var(--win-card); }
+.dialog.frame .pb-win-work > .pb-win-note { padding: 2px 8px; }
+/* narrow: the list first, then the work, and what is between the bar and the frame's foot scrolls */
+@media (max-width: 720px) {
+  .dialog.frame > .dialog-body { flex-direction: column; overflow: auto; }
+  .dialog.frame > .dialog-body > .panel.side { width: auto !important; }  /* over Panel's own width */
+  .dialog.frame > .dialog-body > .panel.side > .panel-inner { width: auto !important; height: auto; flex: 1; min-height: 0; padding: 0 1px; }
+  .dialog.frame > .dialog-body > .pb-win-list { max-height: calc(40vh / var(--page-zoom, 1)); margin-bottom: var(--win-in); }
+  .dialog.frame > .dialog-body > .bay.pb-win-work { flex: 1 0 auto; min-height: 240px; }
+}
 /* AskDialog: its field takes the dialog's width, what it asks for named at its right; a pick under it the same width */
 .well.ask { min-height: 32px; }
 /* Save results (plot/SaveResults.tsx): a name at each field's left, what the file holds as tags */

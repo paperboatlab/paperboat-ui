@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const WINDOW = ["dialog", "dialog-body", "pb-float", "pb-float-body"];
+const WINDOW = ["dialog", "dialog-body", "pb-float", "pb-float-body", "pb-win-list", "pb-win-work", "pb-win-side"];
 const TAGS = /<(?:Dialog|FloatingWindow|PackageOffer)(?=[\s/>])/g;
 const SIZING = /^(?:(?:min-|max-)?(?:width|height|inline-size|block-size)|overflow(?:-[xy]|-inline|-block)?)$/;
 
