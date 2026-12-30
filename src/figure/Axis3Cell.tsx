@@ -129,10 +129,21 @@ function useAxis3View(
 
   const toggleProj = () => setProjection((p) => (p === "persp" ? "iso" : "persp"));
   const toggleGrid = () => setGrid((g) => !g);
+  // The fit draws the view anew: the focus of the one that goes is given to the one that comes, its ring as it was.
+  const refocus = useRef<{ focusVisible: boolean } | null>(null);
   const reset3d = () => {
+    const had = document.activeElement;
+    refocus.current = had && stageRef.current?.contains(had) ? { focusVisible: had.matches(":focus-visible") } : null;
     setPicked3d(null);
     setLocalReset((n) => n + 1);
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each fit is a new view (localReset is the trigger)
+  useLayoutEffect(() => {
+    const how = refocus.current;
+    refocus.current = null;
+    if (how)
+      stageRef.current?.querySelector<HTMLElement>(".scene")?.focus({ preventScroll: true, ...how } as FocusOptions);
+  }, [localReset, stageRef]);
   const handlePlotPick = useCallback(
     (pick: ScenePlotPick | null) => {
       if (!pick) {

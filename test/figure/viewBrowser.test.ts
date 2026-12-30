@@ -46,9 +46,9 @@ test("FigureView: draws, a 3D axis turns and fits, linked axes move together, a 
     await chrome.key("Home");
     await sleep(400);
     assert.equal(await angles(), home, "fitted again");
-    // the fit draws the view anew: a press gives it the keys again
-    await chrome.click(x, y);
-    await sleep(400);
+    // the view is drawn anew, and the next key still reaches it
+    const inView = () => ev(`${box("surface")}.querySelector(".scene") === document.activeElement`);
+    assert.ok(await inView(), "the view keeps the focus");
     const gridded = await frame();
     await chrome.key("g");
     await sleep(400);
