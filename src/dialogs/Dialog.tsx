@@ -13,7 +13,7 @@ import { scrollBody, useDialogBody } from "./dialogBody.ts";
 import { useDismiss, useFocusReturn } from "./dismiss.tsx";
 import { useGivesWay } from "./giveWay.ts";
 import { useModal } from "./modal.ts";
-import { SlotsProvider, useHeldHeight, useSlots } from "./windowSlots.tsx";
+import { SlotsProvider, useHeldHeight, useSlots, useStillTop } from "./windowSlots.tsx";
 import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 import { Panel } from "../layout/Panel.tsx";
@@ -174,6 +174,7 @@ export function Dialog({
   useGivesWay(box);
   useDialogBody(scroller);
   useHeldHeight(box, framed && type === "finder");
+  useStillTop(scrim, box, type !== "workbench"); // a workbench fills the app's window
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: not a control: a press beside the window doesn't take its focus
     <div

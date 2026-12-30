@@ -136,22 +136,75 @@ export function DialogSide({
   );
 }
 
-/** A finder opens as high as what is in it and keeps that height once it is used, so that it doesn't jump as somebody
- *  searches or picks. Not while something in it is still being read. */
-export function useHeldHeight(box: RefObject<HTMLElement | null>, on: boolean) {
+const USED = ["pointerover", "pointermove", "pointerdown", "keydown", "wheel"] as const;
+
+/** A window opens in the middle. From the first time the pointer or a key reaches it its top edge stays where it is: what
+ *  comes into it makes it grow downwards and what goes takes from its foot, so its bar never moves from under a pointer
+ *  that is about to press. It moves up only where it no longer fits below, and it is in the middle again where the app's
+ *  window changes size. */
+export function useStillTop(scrim: RefObject<HTMLElement | null>, box: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const around = scrim.current;
+    const el = box.current;
+    if (!on || !around || !el) return;
+    const view = el.ownerDocument.defaultView!;
+    const stay = () => {
+      if (around.dataset.still !== undefined) return;
+      around.style.setProperty("--win-top", `${el.offsetTop}px`);
+      around.dataset.still = "";
+    };
+    const free = () => {
+      delete around.dataset.still;
+      around.style.removeProperty("--win-top");
+    };
+    for (const type of USED) el.addEventListener(type, stay, { capture: true, passive: true });
+    view.addEventListener("resize", free);
+    return () => {
+      for (const type of USED) el.removeEventListener(type, stay, { capture: true });
+      view.removeEventListener("resize", free);
+      free();
+    };
+  }, [scrim, box, on]);
+}
+
+/** A window keeps its height while the pointer is down: it is centred, so one that changed then (a field that is left
+ *  takes its suggestions with it) would move the keys at its foot out from under the click.
+ *
+ *  A finder (`keeps`) opens as high as what is in it and keeps that height once it is used, so that it doesn't jump as
+ *  somebody searches or picks. Not while something in it is still being read. */
+export function useHeldHeight(box: RefObject<HTMLElement | null>, keeps: boolean) {
   useEffect(() => {
     const el = box.current;
-    if (!on || !el) return;
+    if (!el) return;
+    const view = el.ownerDocument.defaultView!;
+    let pressed = false; // held for this press only
     const hold = () => {
-      if (!el.style.height && !el.querySelector('[aria-busy="true"], .spinner'))
-        el.style.height = `${el.offsetHeight}px`;
+      el.style.height = `${el.offsetHeight}px`;
     };
-    el.addEventListener("pointerdown", hold, true);
-    el.addEventListener("keydown", hold, true);
+    const stays = () => keeps && !el.querySelector('[aria-busy="true"], .spinner');
+    const down = () => {
+      if (el.style.height) return;
+      pressed = !stays();
+      hold();
+    };
+    const key = () => {
+      if (!el.style.height && stays()) hold();
+    };
+    const release = () => {
+      if (pressed) el.style.height = "";
+      pressed = false;
+    };
+    const up = () => void view.setTimeout(release); // the click comes with the release
+    el.addEventListener("pointerdown", down, true);
+    el.addEventListener("keydown", key, true);
+    view.addEventListener("pointerup", up, true);
+    view.addEventListener("pointercancel", up, true);
     return () => {
-      el.removeEventListener("pointerdown", hold, true);
-      el.removeEventListener("keydown", hold, true);
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("keydown", key, true);
+      view.removeEventListener("pointerup", up, true);
+      view.removeEventListener("pointercancel", up, true);
       el.style.height = "";
     };
-  }, [box, on]);
+  }, [box, keeps]);
 }

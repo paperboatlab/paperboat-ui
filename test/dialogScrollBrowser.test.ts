@@ -20,7 +20,7 @@ const open = async (width = 800, height = 500, zoom = 1) => {
   assert.ok(await page.until('!!document.querySelector(".dialog")'));
   await page.settle();
 };
-const show = async (s: { rows: number; keys?: boolean; type?: string }) => {
+const show = async (s: { rows: number; keys?: boolean; type?: string; suggests?: boolean }) => {
   await page.ev(`window.at.show(${JSON.stringify(s)})`);
   await sleep(80);
 };
@@ -171,7 +171,7 @@ test("the keys, the wheel, a drag of the thumb and Tab all reach what is out of 
   await press("PageUp");
   assert.ok((await at()).top < 100);
   await press("End");
-  let m = await at();
+  const m = await at();
   assert.ok(m.most - m.top < 2 && !m.below, `End: ${m.top} of ${m.most}`);
   await press("Home");
   assert.equal((await at()).top, 0);
@@ -249,5 +249,76 @@ test("every box that scrolls has the same bar, and one that hides it stays hidde
       `["plain", "hidden"].map((id) => { const e = document.getElementById(id); return e.offsetWidth - e.clientWidth; })`,
     ),
     [10, 0],
+  );
+});
+
+const box = (selector: string) =>
+  page.ev<{ x: number; top: number; bottom: number; height: number }>(`(() => {
+    const r = document.querySelector('${selector}').getBoundingClientRect();
+    return { x: r.left + r.width / 2, top: r.top, bottom: r.bottom, height: r.height };
+  })()`);
+/** The field of modifiers clicked: its suggestions make the window higher. */
+const suggest = async () => {
+  const { height } = await box(".dialog");
+  await page.click(...(await page.middle(`document.querySelector('[aria-label="Modifiers"]')`)));
+  assert.ok(await page.until(`document.querySelector(".dialog").offsetHeight > ${height}`), "the suggestions come");
+  await sleep(80);
+};
+
+test("a click on a key at the foot reaches it, though the field it leaves takes a row with it", options, async () => {
+  await open(1000, 600);
+  await show({ rows: 1, type: "form", suggests: true });
+  await suggest();
+  const tall = (await box(".dialog")).height;
+  // the key's lower edge: what the window loses above it would move it up at the press
+  const ok = await box(".dialog-actions .key");
+  await page.click(ok.x, ok.bottom - 3);
+  assert.equal(await page.ev("window.pressed"), 1, "the click reached the key");
+  assert.ok(await page.until(`document.querySelector(".dialog").offsetHeight < ${tall}`), "then the window shrank");
+});
+
+test("once used, a window keeps its top edge: it grows downwards and moves up only to fit", options, async () => {
+  await open(1000, 600);
+  await show({ rows: 1, type: "sheet", suggests: true });
+  // not used yet: in the middle, whatever comes into it
+  const first = await box(".dialog");
+  assert.ok(Math.abs(first.top - (600 - first.bottom)) <= 1, `in the middle: ${JSON.stringify(first)}`);
+  await show({ rows: 2, type: "sheet", suggests: true });
+  const more = await box(".dialog");
+  assert.ok(more.top < first.top && Math.abs(more.top - (600 - more.bottom)) <= 1, "still in the middle");
+
+  await suggest();
+  const used = await box(".dialog");
+  const key = await box(".dialog-head .key.primary");
+  assert.ok(Math.abs(used.top - more.top) <= 1, "used, it grows downwards");
+  // left by the keyboard: what goes is taken from the foot
+  await page.key("Tab");
+  assert.ok(await page.until(`document.querySelector(".dialog").offsetHeight < ${used.height}`), "the suggestions go");
+  assert.equal((await box(".dialog-head .key.primary")).top, key.top, "the key stands where it stood");
+  // a list that grows
+  await show({ rows: 3, type: "sheet", suggests: true });
+  const grown = await box(".dialog");
+  assert.deepEqual([grown.top, grown.bottom > more.bottom], [used.top, true], "grown downwards");
+  await show({ rows: 30, type: "sheet", suggests: true });
+  const full = await box(".dialog");
+  assert.ok(full.top < used.top && full.top >= 32 && full.bottom <= 600 - 31, `up to fit: ${JSON.stringify(full)}`);
+  await show({ rows: 2, type: "sheet", suggests: true });
+  assert.ok(Math.abs((await box(".dialog")).top - used.top) <= 1, "and back where it was");
+  // at a browser tab's own text size the page is zoomed: taking the window moves nothing there either
+  await open(1000, 700);
+  await page.ev("window.at.scale(1.25)");
+  await show({ rows: 2, type: "sheet", suggests: true });
+  await sleep(150);
+  const zoomed = await box(".dialog");
+  await page.click(...(await page.middle(`document.querySelector(".dialog-head h2")`)));
+  assert.ok(await page.until(`document.querySelector(".dialog-scrim").dataset.still !== undefined`));
+  assert.ok(Math.abs((await box(".dialog")).top - zoomed.top) <= 1, "not moved by the taking");
+  await page.ev("window.at.scale(1)");
+  // the app's window changes size: in the middle again
+  await page.resize(1000, 800);
+  assert.ok(
+    await page.until(`(() => { const r = document.querySelector(".dialog").getBoundingClientRect();
+      return Math.abs(r.top - (800 - r.bottom)) <= 1; })()`),
+    "in the middle of the new size",
   );
 });

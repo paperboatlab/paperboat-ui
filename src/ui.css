@@ -546,6 +546,9 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
    which nothing else does: its width, and a height that grows with what is in it up to the window less 64 px (a finder
    has one height, so that it doesn't jump as somebody searches). Under 720 px wide each fills the window less a margin ── */
 .dialog-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; background: var(--scrim); }
+/* once the window is used its top edge stays (useStillTop): the room above gives way only where it no longer fits below */
+.dialog-scrim[data-still] { grid-template-rows: minmax(0, var(--win-top, 0px)) max-content; align-content: start; padding-bottom: 32px; }
+.dialog-scrim[data-still] > .dialog { grid-row: 2; }
 .dialog {
   box-sizing: border-box; width: calc(100vw / var(--page-zoom, 1) - 32px); max-height: calc(100vh / var(--page-zoom, 1) - 64px);
   background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-xl);

@@ -8,13 +8,25 @@ import { Key } from "../src/controls/Key.tsx";
 import { Dialog, type DialogType } from "../src/dialogs/Dialog.tsx";
 import { applyScale } from "../src/theme/scale.ts";
 
-type Show = { rows: number; keys?: boolean; type?: DialogType };
-type Page = { at: { show: (s: Show) => void; scale: typeof applyScale } };
+type Show = { rows: number; keys?: boolean; type?: DialogType; suggests?: boolean };
+type Page = { at: { show: (s: Show) => void; scale: typeof applyScale }; pressed: number };
 const page = window as unknown as Page;
+
+// a field with suggestions under it while it has the focus, as an app's field of modifiers
+function Suggesting() {
+  const [typing, set] = useState(false);
+  return (
+    <>
+      <input className="well" aria-label="Modifiers" onFocus={() => set(true)} onBlur={() => set(false)} />
+      {typing && <div style={{ height: 40, flex: "none" }}>phi(…)</div>}
+    </>
+  );
+}
 
 function Demo() {
   const [show, set] = useState<Show>({ rows: 2 });
   page.at = { show: set, scale: applyScale };
+  page.pressed ??= 0;
   return (
     <>
       <div id="plain" style={{ width: 100, height: 80, overflow: "auto" }}>
@@ -28,17 +40,32 @@ function Demo() {
         title="Run settings"
         tags={["scratchpad"]}
         onClose={() => {}}
+        mainKey={
+          show.suggests &&
+          show.type === "sheet" && (
+            <Key size="sm" kind="primary" onClick={() => page.pressed++}>
+              OK
+            </Key>
+          )
+        }
         actions={
-          show.keys !== false && (
-            <>
-              <Key kind="quiet">Reset</Key>
-              <span className="grow" />
-              <Key>Close</Key>
-            </>
+          show.suggests && show.type !== "sheet" ? (
+            <Key kind="primary" onClick={() => page.pressed++}>
+              OK
+            </Key>
+          ) : (
+            show.keys !== false && (
+              <>
+                <Key kind="quiet">Reset</Key>
+                <span className="grow" />
+                <Key>Close</Key>
+              </>
+            )
           )
         }
       >
         <p>For the next run.</p>
+        {show.suggests && <Suggesting />}
         {Array.from({ length: show.rows }, (_, i) => (
           <label key={i} className="set-row">
             <span className="sl">
