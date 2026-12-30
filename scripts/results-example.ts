@@ -138,7 +138,7 @@ try {
   await draw("linkedA", "#linked-a .pb-results");
   await draw("linkedB", "#linked-b .pb-results");
   // the signal picker, searched
-  await click("#main-plot .pb-results-bar .key", "signals");
+  await page.ev(`(document.querySelector("#main-plot .pb-plot-add").click(), true)`);
   await page.settle();
   await page.ev(`(document.querySelector(".pb-results-picker .well input").focus(), true)`);
   for (const ch of "motor") await page.key(ch);
@@ -146,10 +146,10 @@ try {
   await draw("picker", "#main-plot .pb-results", ".pop-float");
   await page.key("Escape");
   // x–y and fft
-  await click("#linked-a .pb-results-bar button", "x–y");
+  await click("#linked-a .pb-plotbar [role=radio]", "X–Y");
   await sleep(300);
   await draw("xy", "#linked-a .pb-results");
-  await click("#linked-a .pb-results-bar button", "fft");
+  await click("#linked-a .pb-plotbar [role=radio]", "Frequency");
   await sleep(300);
   await draw("fft", "#linked-a .pb-results");
   // a narrow window: the bar and legend wrap
@@ -188,16 +188,16 @@ ${css}
 </style>
 <div class="ds"><h3 class="sub">Compared <small class="mu">the run and the same run from Julix · the cursors on</small></h3>
 ${frame("wide")}
-<p class="tn">The bar: time, x–y or fft; cursors, zoom and pan (the tool a drag uses), Home; on the right, the signal picker, + compare and ⋯ (an axis or a lane per unit, the grid, the file's saved views, Save view). Each signal is drawn on its own time base: <code>motor.w</code> and <code>motor.i</code> on the solver's steps, <code>ctrl.u</code> every 10 ms and held as stairs. The load comes on at 1 s, an event, drawn as a dotted marker with its name. There is an axis per unit: the first on the left, the others on the right, each with its unit above it. Past three units, each unit gets a lane. Two cursors (C) show Δt and each signal's Δ. The legend: each signal's name, id and unit (a menu of the units it can be shown in), and <b>hold</b> for stairs. Then a chip for each file, the compared one dashed. The two runs' tables have the same hashes, so the chip says <b>bit-identical</b>. Δ difference draws the compared file minus the first.</p>
+<p class="tn">Above the plot, a key for each signal (its name and unit; a unit with other choices opens them), Add signal (the picker) and Compare. Under it, Time, X–Y or Frequency; Move or Zoom (what a drag does), Fit, Measure and More (an axis or a lane per unit, the grid, the file's saved views, Save view, Export and Import). Each signal is drawn on its own time base: <code>motor.w</code> and <code>motor.i</code> on the solver's steps, <code>ctrl.u</code> every 10 ms and held as stairs. The load comes on at 1 s, an event, drawn as a dotted marker with its name. There is an axis per unit: the first on the left, the others on the right, each with its unit above it. Past three units, each unit gets a lane. Measure (C) puts two cursors on the plot and shows Δt and each signal's Δ. A signal's id, and <b>held</b> for stairs, stand in its key's tooltip. Under the plot, a chip for each file, the compared one dashed. The two runs' tables have the same hashes, so the chip says <b>bit-identical</b>. Δ Difference draws the compared file minus the first.</p>
 <h3 class="sub">Linked x <small class="mu">an axis per unit · a lane per unit, in rpm</small></h3>
 <div class="rpx-row">${frame("linkedA")}${frame("linkedB")}</div>
-<p class="tn">Plots that share a <code>PlotLink</code> show the same time span: zoom or pan one and the other follows. The right one is the file's second saved view (<code>[[results.view]]</code>): its signals, its span, its cursors, and <code>motor.w</code> shown in rpm. Each unit has its own lane, as in the Scope. The wheel zooms, Z draws a box, a drag pans, A or Home shows the whole run, G turns the grid on and off.</p>
+<p class="tn">Plots that share a <code>PlotLink</code> show the same time span: zoom or pan one and the other follows. The right one is the file's second saved view (<code>[[results.view]]</code>): its signals, its span, its cursors, and <code>motor.w</code> shown in rpm. Each unit has its own lane, as in the Scope. The wheel zooms, Z draws a box, a drag moves, A or Home fits the whole run, G turns the grid on and off.</p>
 <h3 class="sub">The signal picker <small class="mu">a search for "motor"</small></h3>
 ${frame("picker")}
 <p class="tn">The file's signals by their path, as a tree. The search matches name, id, path and unit, every word. A row shows the signal's name, id, unit and number of samples, and its box shows or hides it.</p>
-<h3 class="sub">x–y and fft</h3>
+<h3 class="sub">X–Y and Frequency</h3>
 <div class="rpx-row">${frame("xy")}${frame("fft")}</div>
-<p class="tn">x–y draws each signal against its own file's first one. fft draws the spectrum of the span shown, in dB against frequency.</p>
+<p class="tn">X–Y draws each signal against its own file's first one. Frequency draws the spectrum of the span shown, in dB.</p>
 <h3 class="sub">A narrow window (480 px)</h3>
 ${frame("narrow")}
 <p class="tn">The bar and the legend wrap. A plot draws the least and the greatest value in each pixel, so a run of fifty million points zooms and pans as smoothly as this one. Nothing here is a new colour, radius or shadow: the series are the kit's <code>--series-1</code> to <code>--series-6</code>, and the bar is the kit's keys and segmented control.</p>

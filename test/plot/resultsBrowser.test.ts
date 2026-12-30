@@ -1,6 +1,6 @@
 // ResultsPlot in Chromium (demo/results.tsx, the mockup's motor step written and read back as a results file): wheel
-// and box zoom, pan, Home, the cursors and their deltas, the keys, the signal picker, compare (+ compare, a chip,
-// the difference, bit-identical), x–y and fft, the file's views in and Save view out, linked x; light and dark.
+// and box zoom, Move, Fit, the cursors and their deltas, the keys, Add signal, compare (Compare, a chip, the
+// difference, bit-identical), X–Y and Frequency, the file's views in and Save view out, linked x; light and dark.
 // RESULTS_SHOTS=<folder> keeps a screenshot of each step. Skipped where no Chromium is installed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -69,12 +69,18 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
 
       // The file as the mockup draws it: the whole run, the legend, the compared run bit-identical.
       near(await span(), [0, 5], 1e-9, "the whole run");
-      assert.deepEqual(await texts("#main-plot .pb-results-entry > button"), ["Motor speed", "Current", "Control"]);
-      assert.deepEqual(await texts("#main-plot .pb-results-entry .u"), [
-        "motor.w · rad/s",
-        "motor.i · A",
-        "ctrl.u · V · hold",
-      ]);
+      assert.deepEqual(await texts("#main-plot .pb-plothead .pb-plot-signame"), ["Motor speed", "Current", "Control"]);
+      assert.deepEqual(await texts("#main-plot .pb-plothead .pb-plot-unit"), ["rad/s", "A", "V"]);
+      assert.deepEqual(
+        await ev(
+          `[...document.querySelectorAll("#main-plot .pb-plothead .pb-plot-signal [data-tip], #main-plot .pb-plothead .pb-plot-signal[data-tip]")].map((e) => e.dataset.tip)`,
+        ),
+        ["Hide Motor speed (motor.w)", "Hide Current (motor.i)", "Hide Control (ctrl.u, held)"],
+      );
+      const on = () =>
+        ev<string[]>(
+          `[...document.querySelectorAll("#main-plot .pb-plotbar :is([aria-pressed=true], [role=radio][aria-checked=true])")].map((e) => e.textContent.trim())`,
+        );
       assert.deepEqual(await texts("#main-plot .pb-results-chip .tag"), ["bit-identical"]);
       await shot("start");
 
@@ -85,14 +91,14 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       await press("a");
       near(await span(), [0, 5], 1e-9, "Home");
 
-      // Z: the box zoom tool; a box from 1 s to 2 s; Escape goes back to pan; Home.
+      // Z: the box zoom tool; a box from 1 s to 2 s; Escape goes back to Move; Home.
       await press("z");
-      assert.deepEqual(await texts("#main-plot .pb-results-bar .key[aria-pressed='true']"), ["zoom"]);
+      assert.deepEqual(await on(), ["Time", "Zoom"]);
       await drag(b.x + b.w * 0.2, b.y + b.h * 0.2, b.x + b.w * 0.4, b.y + b.h * 0.8);
       near(await span(), [1, 2], 0.02, "box zoom");
       await shot("box-zoom");
       await press("Escape");
-      assert.deepEqual(await texts("#main-plot .pb-results-bar .key[aria-pressed='true']"), ["pan"]);
+      assert.deepEqual(await on(), ["Time", "Move"]);
       await press("Home");
 
       // A drag pans: a fifth of the plot to the left is a second later.
@@ -123,8 +129,8 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       assert.ok(readout.some((r) => /motor\.w [\d.]+ rad\/s/.test(r)));
       await mouse("mouseMoved", 5, 5, { buttons: 0 });
 
-      // The signal picker: the tree by path, a search, a check shows the signal.
-      await clickOn("#main-plot .pb-results-bar .key", "signals");
+      // Add signal: the tree by path, a search, a check shows the signal.
+      await clickOn("#main-plot .pb-plot-add");
       assert.deepEqual(await texts(".pb-results-picker li.group"), [
         "motor",
         "inertia",
@@ -140,19 +146,19 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       assert.deepEqual(await texts(".pb-results-picker label .name"), ["Position"]);
       await shot("picker");
       await clickOn(".pb-results-picker label");
-      assert.ok(await c.until(`document.querySelectorAll("#main-plot .pb-results-entry").length === 4`));
+      assert.ok(await c.until(`document.querySelectorAll("#main-plot .pb-plothead .pb-plot-signame").length === 4`));
       await c.key("Escape");
       await sleep(100);
-      await clickOn("#main-plot .pb-results-entry > button", "Position");
-      assert.deepEqual(await texts("#main-plot .pb-results-entry.off > button"), ["Position"]);
+      await clickOn("#main-plot .pb-plothead .pb-plot-signame", "Position");
+      assert.deepEqual(await texts("#main-plot .pb-plothead [aria-pressed='false'] .pb-plot-signame"), ["Position"]);
 
-      // Compare: + compare adds a run (dashed, its chip); Δ draws the differences; a chip hides its run.
+      // Compare: Compare adds a run (dashed, its chip); Δ draws the differences; a chip hides its run.
       const n0 = await ev<number>("window.results.compared");
-      await clickOn("#main-plot .pb-results-bar .key", "compare");
+      await clickOn("#main-plot .pb-plothead .key", "Compare");
       assert.ok(await c.until(`document.querySelectorAll("#main-plot .pb-results-chip").length === 3`));
       assert.equal(await ev("window.results.compared"), n0 + 1);
       assert.deepEqual(await texts("#main-plot .pb-results-chip .tag"), ["bit-identical"]);
-      await clickOn("#main-plot .pb-results-files .key", "Δ difference");
+      await clickOn("#main-plot .pb-results-files .key", "Δ Difference");
       assert.ok(
         await ev(`document.querySelector("#main-plot .pb-results-files .key").getAttribute("aria-pressed") === "true"`),
       );
@@ -162,26 +168,31 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
       await clickOn("#main-plot .pb-results-chip .remove");
       assert.ok(await c.until(`document.querySelectorAll("#main-plot .pb-results-chip").length === 2`));
 
-      // x–y: speed against the others; fft: each spectrum, in Hz.
-      await clickOn("#main-plot .seg [role=radio]", "x–y");
+      // X–Y: speed against the others; Frequency: each spectrum, in Hz.
+      await clickOn("#main-plot .seg [role=radio]", "X–Y");
       const xy = await span();
       assert.ok(xy[0] < 1 && xy[1] > 100 && xy[1] < 110, `x is the speed: ${xy}`);
       await shot("xy");
-      await clickOn("#main-plot .seg [role=radio]", "fft");
+      await clickOn("#main-plot .seg [role=radio]", "Frequency");
       const f = await span();
       assert.ok(f[0] > 0 && f[1] > 10, `x is frequency: ${f}`);
       await shot("fft");
-      await clickOn("#main-plot .seg [role=radio]", "time");
+      // a unit's list, drawn before the view changed, changes the view as it is now
+      await clickOn("#main-plot .pb-plothead .split-caret");
+      await clickOn(".menu .menu-item", "rpm");
+      assert.deepEqual(await on(), ["Frequency", "Move"]);
+      assert.equal((await texts("#main-plot .pb-plothead .pb-plot-unit"))[0], "rpm");
+      await clickOn("#main-plot .seg [role=radio]", "Time");
       near(await span(), [0, 5], 1e-9, "back to time");
 
-      // The file's views in ⋯; Save view writes the view as it is.
-      await clickOn("#main-plot .pb-results-bar .menu-key button");
-      await clickOn(".menu .menu-item", "Speed and command");
+      // The file's views in More; Save view writes the view as it is.
+      await clickOn("#main-plot .pb-plot-morekey");
+      await clickOn(".pb-plot-pop .menu-item", "Speed and command");
       near(await span(), [0.8, 1.6], 1e-9, "the saved view's span");
-      assert.deepEqual(await texts("#main-plot .pb-results-entry .u"), ["motor.w · rpm", "ctrl.u · V · hold"]);
+      assert.deepEqual(await texts("#main-plot .pb-plothead .pb-plot-unit"), ["rpm", "V"]);
       assert.ok(await ev(`!!document.querySelector("#main-plot [aria-label='Cursors']")`), "its cursors");
-      await clickOn("#main-plot .pb-results-bar .menu-key button");
-      await clickOn(".menu .menu-item", "Save view");
+      await clickOn("#main-plot .pb-plot-morekey");
+      await clickOn(".pb-plot-pop .menu-item", "Save view");
       const saved = await ev<Record<string, unknown>>("window.results.saved.at(-1)");
       assert.deepEqual(saved, {
         name: "Speed and command",
@@ -192,13 +203,12 @@ test("ResultsPlot: zoom, pan, Home, cursors, keys, picker, compare, modes, views
         display_units: { "motor.w": "rpm" },
       });
 
-      // G turns the grid off and on (the ⋯ menu says so).
+      // G turns the grid off and on (More's switch says so).
       await press("g");
-      await clickOn("#main-plot .pb-results-bar .menu-key button");
-      assert.ok(
-        await ev(
-          `[...document.querySelectorAll(".menu .menu-item")].some((e) => e.textContent.includes("Grid") && e.getAttribute("aria-checked") === "false")`,
-        ),
+      await clickOn("#main-plot .pb-plot-morekey");
+      assert.equal(
+        await ev(`document.querySelector(".pb-plot-pop [role=switch]").getAttribute("aria-checked")`),
+        "false",
       );
       await c.key("Escape");
       await press("g");

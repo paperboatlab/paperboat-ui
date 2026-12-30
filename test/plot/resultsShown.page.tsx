@@ -1,7 +1,7 @@
 // The page resultsShownBrowser.test.ts drives: one ResultsPlot over two runs of the motor step, the second with its
 // speed signal renamed (`rotor.w`), or over a live run, whose props the test sets while it is shown (`window.shown`).
 // window.shown.strokes() says what the last draw stroked for its traces (the series colour's number, `d` when dashed);
-// window.shown.exported and saved are what ⋯ › Export and Save view gave the app.
+// window.shown.exported and saved are what More › Export and Save view gave the app.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";

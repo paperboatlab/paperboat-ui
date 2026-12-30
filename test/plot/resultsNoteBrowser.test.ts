@@ -23,36 +23,44 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
       c.ev<string[]>(`[...document.querySelectorAll('${selector}')].map((e) => e.textContent.trim())`);
     const canvases = (id: string) => c.ev<number>(`document.querySelectorAll('#${id} canvas').length`);
 
-    assert.deepEqual(await texts("#two .pb-results-note"), ["x–y takes two signals: pick another in Signals"]);
+    assert.deepEqual(await texts("#two .pb-results-note"), ["x–y takes two signals: pick another with Add signal"]);
     assert.deepEqual(await texts("#one .pb-results-note"), ["x–y takes two signals"], "there is no other to pick");
     assert.equal(await canvases("two"), 0, "no empty plot under the sentence");
-    assert.deepEqual(await texts("#two .pb-results-entry .u"), [], "the one signal is the x axis");
+    assert.deepEqual(await texts("#two .pb-plothead .pb-plot-signame"), [], "the one signal is the x axis");
 
     // three signals in x–y: two curves, and the first signal is their axis
-    assert.deepEqual(await texts("#three .pb-results-entry > button"), ["Euler", "exact"]);
+    const keys = "#three .pb-plothead .pb-plot-signame";
+    assert.deepEqual(await texts(keys), ["Euler", "exact"]);
     const axisName = () => c.ev<boolean>(`window.words.includes("minutes (min)")`);
     assert.ok(await c.until(`window.words.includes("minutes (min)")`), "the x axis says what it is");
     assert.ok(await c.until(`window.words.includes("Position[1] (m)")`), "as does a vector's first element");
-    await c.ev(`(window.words.length = 0, document.querySelector('#three .pb-results-entry > button').click())`);
-    assert.ok(await c.until(`!!document.querySelector('#three .pb-results-entry.off')`), "the curve hidden");
+    await c.ev(`(window.words.length = 0, document.querySelector('${keys}').click())`);
+    assert.ok(
+      await c.until(`!!document.querySelector('#three .pb-plothead [aria-pressed=false]')`),
+      "the curve hidden",
+    );
     await sleep(200);
-    assert.deepEqual(await texts("#three .pb-results-entry > button"), ["Euler", "exact"]);
+    assert.deepEqual(await texts(keys), ["Euler", "exact"]);
     assert.ok(await axisName(), "and the axis stays");
-    assert.deepEqual(await texts("#four .pb-results-entry > button"), ["Position"], "its second element is a curve");
+    assert.deepEqual(await texts("#four .pb-plothead .pb-plot-signame"), ["Position"], "its second element is a curve");
 
-    const pan = (id: string) => c.ev<string>(`document.querySelector('#${id} button[title^="Pan"]').title`);
-    assert.match(await pan("two"), /^Pan: drag; (Ctrl|⌘) wheel zooms$/);
-    assert.equal(await pan("one"), "Pan: drag; the wheel zooms");
+    const move = (id: string) => c.ev<string>(`document.querySelector('#${id} button[data-tip^="Move"]').dataset.tip`);
+    assert.match(await move("two"), /^Move: drag the plot along; (Ctrl|⌘) and the wheel zoom$/);
+    assert.equal(await move("one"), "Move: drag the plot along; the wheel zooms");
 
-    // picked in Signals, the second one makes the plot
-    await c.ev(`document.querySelector('#two .pb-results-pick button').click()`);
+    // picked with Add signal, the second one makes the plot
+    await c.ev(`document.querySelector('#two .pb-plot-add').click()`);
     await c.until(`!!document.querySelector('.pb-results-picker')`);
+    await c.ev(`document.querySelector('.pb-results-picker input[type="search"]').focus(), true`);
+    await c.key("ArrowDown");
+    assert.equal(await c.ev(`document.activeElement.type`), "checkbox", "↓ from the search goes into the list");
     await c.ev(
       `[...document.querySelectorAll('.pb-results-picker label')].find((l) => l.textContent.includes('Speed')).querySelector('input').click()`,
     );
     assert.ok(await c.until(`!document.querySelector('#two .pb-results-note')`), "the sentence goes");
     assert.equal(await canvases("two"), 1);
-    assert.deepEqual(await texts("#two .pb-results-entry .u"), ["w · rad"]);
+    assert.deepEqual(await texts("#two .pb-plothead .pb-plot-signame"), ["Speed"]);
+    assert.deepEqual(await texts("#two .pb-plothead .pb-plot-unit"), ["rad"]);
     await c.key("Escape");
 
     const wheel = async (id: string, modifiers = 0) => {
@@ -67,8 +75,16 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     assert.equal(await wheel("ctrl"), 0, "a plain wheel is the page's");
     assert.equal(await wheel("ctrl", 2), 1, "with Ctrl it zooms");
     assert.equal(await wheel("any"), 1);
-    assert.match((await texts("#ctrl .pb-plot2d-help"))[0]!, /· ctrl\+wheel zoom ·/);
-    assert.match((await texts("#any .pb-plot2d-help"))[0]!, /· wheel zoom ·/);
+    const note = async (id: string) => {
+      await c.ev(`document.querySelector('#${id} .pb-plot-morekey').click()`);
+      await sleep(200);
+      const [words] = await texts(".pb-plot-pop .pb-plot-note");
+      await c.key("Escape");
+      await sleep(100);
+      return words!;
+    };
+    assert.match(await note("ctrl"), /(Ctrl|⌘) and the wheel: zoom\./);
+    assert.match(await note("any"), /The wheel: zoom\./);
   } finally {
     await c.close();
   }
