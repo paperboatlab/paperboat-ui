@@ -1509,7 +1509,9 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .dialog.frame .settings-section .set-row:not(.key-row) .sl {
   flex: 1 1 180px; flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 0; padding: 4px 0;
 }
-.dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex: 1 1 180px; line-height: 1.35; }
+/* a hint the room beside its name would squeeze into a narrow column goes under it instead, at the row's width */
+.dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex: 1 1 260px; line-height: 1.35; }
+.dialog.frame .settings-section > .set-row.pb-set-cards { padding-block: 6px; }  /* pictures to pick from: not a value row */
 .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sctl { flex: none; min-width: 200px; max-width: 100%; }
 /* a field's own width would widen its row's past the others' */
 .dialog.frame .settings-section .sctl > :is(.well, .select-wrap) { flex: 1; min-width: 0; contain: inline-size; }
