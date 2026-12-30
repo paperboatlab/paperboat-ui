@@ -206,11 +206,13 @@ export function Notch({
       focus: {
         inside: () => !!layer.current?.contains(document.activeElement),
         // the next frame: once the content is no longer inert. Not when the focus has gone elsewhere meanwhile (a
-        // Shift+Tab before a late frame): that would pull it back in
+        // Shift+Tab before a late frame): that would pull it back in. Nor when it is in the content already (a click
+        // or a Tab there before the frame): taking it to the first key would lose the keys meant for the one chosen
         toContent: () => {
           const from = document.activeElement;
           requestAnimationFrame(() => {
             const now = document.activeElement;
+            if (content.current?.contains(now)) return;
             if (now === from || now === document.body || layer.current?.contains(now))
               content.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
           });
