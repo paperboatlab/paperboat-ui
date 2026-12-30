@@ -8,6 +8,7 @@ import "../src/ui.css";
 import "./windows.css";
 import { Segmented } from "../src/controls/controls.tsx";
 import { Key } from "../src/controls/Key.tsx";
+import { NumberField } from "../src/controls/NumberField.tsx";
 import { Select } from "../src/controls/Select.tsx";
 import { Dialog } from "../src/dialogs/Dialog.tsx";
 import { DialogList, DialogSide, DialogWork } from "../src/dialogs/windowSlots.tsx";
@@ -208,6 +209,7 @@ const value = (label: string, was: string, unit = "") => (
 /** A sheet of values, as Run settings is: groups of rows in one card. */
 function Sheet({ onClose }: { onClose: () => void }) {
   const [solver, setSolver] = useState("RK4");
+  const [step, setStep] = useState(0);
   return (
     <Dialog
       type="sheet"
@@ -236,7 +238,8 @@ function Sheet({ onClose }: { onClose: () => void }) {
           {value("Refine", "1")}
         </SettingRow>
         <SettingRow label="Output step" hint="0: at the solver's steps">
-          {value("Output step", "0", "s")}
+          <NumberField className="well" aria-label="Output step" value={step} onChange={setStep} />
+          <small className="unit">s</small>
         </SettingRow>
       </SettingsSection>
       <SettingsSection title="Solver">
