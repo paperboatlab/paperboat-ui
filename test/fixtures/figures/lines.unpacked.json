@@ -1,0 +1,216 @@
+{
+  "id": "figure-2",
+  "title": "lines",
+  "width": 400,
+  "height": 300,
+  "background": "#ffffff",
+  "layout": {
+    "kind": "grid",
+    "nrows": 1,
+    "ncols": 1,
+    "colgap": 18,
+    "rowgap": 18,
+    "cols": [
+      {
+        "kind": "fr",
+        "value": 1
+      }
+    ],
+    "rows": [
+      {
+        "kind": "fr",
+        "value": 1
+      }
+    ],
+    "items": [
+      {
+        "row": 1,
+        "rowEnd": 2,
+        "col": 1,
+        "colEnd": 2,
+        "block": {
+          "bottomspinevisible": true,
+          "xaxisposition": "bottom",
+          "xgridvisible": true,
+          "subtitle": "",
+          "limits": [-0.25, 5.25, -2.45, 29.45],
+          "yreversed": false,
+          "backgroundcolor": "#ffffff",
+          "aspect": null,
+          "ygridvisible": true,
+          "plots": [
+            {
+              "kind": "lines",
+              "label": "lines",
+              "x": [0, 1, 2, 3, 4, 5],
+              "y": [0, 1, 4, 9, 16, 25],
+              "color": "#0072b2",
+              "linewidth": 1.5,
+              "linestyle": "solid"
+            },
+            {
+              "kind": "scatter",
+              "label": "scatter",
+              "x": [0, 1, 2, 3, 4, 5],
+              "y": [1, 2, 5, 10, 17, 26],
+              "color": "#e69f00",
+              "linestyle": "solid",
+              "marker": "o",
+              "markersize": 9,
+              "strokecolor": "#000000",
+              "strokewidth": 0
+            },
+            {
+              "kind": "stairs",
+              "label": "stairs",
+              "x": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5],
+              "y": [2, 3, 3, 6, 6, 11, 11, 18, 18, 27, 27],
+              "color": "#009e73",
+              "linewidth": 1.5,
+              "linestyle": "solid"
+            },
+            {
+              "kind": "scatterlines",
+              "label": "scatterlines",
+              "x": [0, 1, 2, 3, 4, 5],
+              "y": [3, 4, 7, 12, 19, 28],
+              "color": "#cc79a7",
+              "linewidth": 1.5,
+              "linestyle": "solid",
+              "marker": "o",
+              "markersize": 9,
+              "strokecolor": "#000000",
+              "strokewidth": 0
+            },
+            {
+              "kind": "stem",
+              "label": "stem",
+              "x": [0, 1, 2, 3, 4, 5],
+              "y": [-1, 0, 3, 8, 15, 24],
+              "baseline": [0, 0, 0, 0, 0, 0],
+              "color": "#56b4e9",
+              "stemcolor": "#56b4e9",
+              "trunkcolor": "#56b4e9",
+              "stemwidth": 1.5,
+              "stemlinestyle": "solid",
+              "trunkwidth": 1.5,
+              "trunklinestyle": "solid",
+              "marker": "o",
+              "markersize": 9,
+              "strokecolor": "#000000",
+              "strokewidth": 0
+            },
+            {
+              "kind": "linesegments",
+              "label": "segments",
+              "x": [0, 1, 2, 3],
+              "y": [0, 1, 0, 1],
+              "color": "#d55e00",
+              "linewidth": 1.5,
+              "linestyle": "solid"
+            }
+          ],
+          "rightspinevisible": true,
+          "xticklabels": ["0", "2", "4"],
+          "xlabel": "x",
+          "yaxisposition": "left",
+          "ylabel": "y",
+          "xticksvisible": true,
+          "xscale": "linear",
+          "yticklabelsvisible": true,
+          "xreversed": false,
+          "yscale": "linear",
+          "yticklabels": ["0", "10", "20"],
+          "xticklabelsvisible": true,
+          "yticks": [0, 10, 20],
+          "leftspinevisible": true,
+          "index": 1,
+          "titlealign": "center",
+          "kind": "axis",
+          "linkY": null,
+          "topspinevisible": true,
+          "title": "lines",
+          "linkX": null,
+          "yticksvisible": true,
+          "xticks": [0, 2, 4],
+          "legends": [
+            {
+              "framecolor": "#000000",
+              "backgroundcolor": "#ffffff",
+              "orientation": "vertical",
+              "title": "",
+              "position": "rt",
+              "entries": [
+                {
+                  "label": "lines",
+                  "line": {
+                    "linestyle": "solid",
+                    "color": "#0072b2",
+                    "linewidth": 1.5
+                  }
+                },
+                {
+                  "label": "scatter",
+                  "marker": {
+                    "strokecolor": "#000000",
+                    "shape": "o",
+                    "strokewidth": 0,
+                    "color": "#e69f00",
+                    "size": 9
+                  }
+                },
+                {
+                  "label": "stairs",
+                  "line": {
+                    "linestyle": "solid",
+                    "color": "#009e73",
+                    "linewidth": 1.5
+                  }
+                },
+                {
+                  "label": "scatterlines",
+                  "line": {
+                    "linestyle": "solid",
+                    "color": "#cc79a7",
+                    "linewidth": 1.5
+                  },
+                  "marker": {
+                    "strokecolor": "#000000",
+                    "shape": "o",
+                    "strokewidth": 0,
+                    "color": "#cc79a7",
+                    "size": 9
+                  }
+                },
+                {
+                  "label": "stem",
+                  "line": {
+                    "linestyle": "solid",
+                    "color": "#56b4e9",
+                    "linewidth": 1.5
+                  },
+                  "marker": {
+                    "strokecolor": "#000000",
+                    "shape": "o",
+                    "strokewidth": 0,
+                    "color": "#56b4e9",
+                    "size": 9
+                  }
+                },
+                {
+                  "label": "segments",
+                  "line": {
+                    "linestyle": "solid",
+                    "color": "#d55e00",
+                    "linewidth": 1.5
+                  }
+                }
+              ],
+              "framevisible": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
