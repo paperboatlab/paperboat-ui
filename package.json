@@ -155,6 +155,10 @@
       "types": "./src/media/index.ts",
       "default": "./src/media/index.ts"
     },
+    "./figure": {
+      "types": "./src/figure/index.ts",
+      "default": "./src/figure/index.ts"
+    },
     "./plot": {
       "types": "./src/plot/index.ts",
       "default": "./src/plot/index.ts"
