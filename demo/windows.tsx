@@ -220,6 +220,9 @@ function Sheet({ onClose }: { onClose: () => void }) {
     >
       <SettingsSection title="Time">
         <SettingRow label="Length" hint="∞ runs until you stop it">
+          <Key size="sm" kind="quiet" aria-label="Without an end">
+            ∞
+          </Key>
           {value("Length", "10", "s")}
         </SettingRow>
         <SettingRow
