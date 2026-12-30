@@ -234,8 +234,12 @@ export function PlotHead(props: PlotHeadProps) {
   );
 }
 
+/** The least a lone signal's key is cut to, and the plot's name beside it (px). */
+const KEY_LEAST = 56;
+const NAME_LEAST = 40;
+
 const Row = memo(
-  function Row({ latest }: { look: string; latest: RefObject<PlotHeadProps> }) {
+  function Row({ look, latest }: { look: string; latest: RefObject<PlotHeadProps> }) {
     const { name, nameTex, state, values, onAdd, addOpen, compact } = latest.current;
     const signals = (latest.current.signals ?? []).map((s) => {
       if (!s.menu) return s;
@@ -248,39 +252,61 @@ const Row = memo(
     const rest = useRef<HTMLElement | null>(null); // the "N more" key, which its list hangs from
     const press = (id: string) => latest.current.onSignal?.(id);
     const hidden = Math.max(0, signals.length - shown);
-    // measured after each render of the row and each change of its room or of a number's width
+    // How many show is worked out from the widths the row has, once for each change of what it holds, of its room or
+    // of a number's width, and never from the answer before: the "N more" key is as wide whatever count it says
+    // (plotBar.css), and nothing here runs again because the count changed. Within one such measuring it only falls.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `look` says what the row holds
     useLayoutEffect(() => {
       const el = box.current;
       if (!el) return;
       const head = el.parentElement!;
-      const count = () => {
-        const keys = [...el.querySelectorAll<HTMLElement>(":scope > .pb-plot-signal")];
-        const more = el.querySelector<HTMLElement>(":scope > .pb-plot-rest");
-        const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-        return fitCount(
-          keys.map((k) => k.offsetWidth),
-          gap,
-          el.clientWidth,
-          more?.offsetWidth ?? 0,
-        );
-      };
+      const keys = () => [...el.querySelectorAll<HTMLElement>(":scope > .pb-plot-signal")];
+      const rest = () => el.querySelector<HTMLElement>(":scope > .pb-plot-rest")!;
+      const gap = () => parseFloat(getComputedStyle(el).columnGap) || 0;
       /** Folds the row to a step and says how many signals show at it. */
       const at = (step: string) => {
         head.dataset.fold = step;
-        return count();
+        return fitCount(
+          keys().map((k) => k.offsetWidth),
+          gap(),
+          el.clientWidth,
+          rest().offsetWidth,
+        );
       };
-      let fit = 0; // how many show
+      // the first step at which every signal shows; else the fewest words gone at which one does
+      const steps: string[] = compact ? ["add values", "add state values"] : [...HEAD_STEPS];
+      let fit = 0; // how many the last pass found room for
+      let room = -1; // the row's width before any step: another one starts a new measuring
       const measure = () => {
-        // the first step at which every signal shows; else the fewest words gone at which one does
-        const steps: string[] = compact ? ["add values", "add state values"] : [...HEAD_STEPS];
+        delete el.dataset.tight;
+        el.style.minWidth = "";
+        head.dataset.fold = steps[0];
+        const was = room;
+        room = el.clientWidth;
         const all = steps.find((step) => at(step) === signals.length);
-        fit = all !== undefined ? at(all) : at(steps.find((step) => at(step) > 0) ?? steps[steps.length - 1]);
-        setShown(fit);
+        const found = at(all ?? steps.find((step) => at(step) > 0) ?? steps[steps.length - 1]);
+        fit = room === was ? Math.min(fit, found) : found;
+        if (!fit && signals.length) tighten();
+        setShown(fit || Math.min(1, signals.length));
+      };
+      // Not even one fits: the first shows all the same, and the plot's name gives it room, then its own name is cut.
+      const tighten = () => {
+        const one = keys()[0].offsetWidth;
+        const more = signals.length > 1 ? rest().offsetWidth + gap() : 0;
+        // what the row's other parts leave, the name aside, and a few letters of the name
+        const others = [...head.children].filter((c) => c !== el && !c.classList.contains("pb-plot-name"));
+        const left =
+          head.clientWidth -
+          others.reduce((sum, c) => sum + (c as HTMLElement).offsetWidth, 0) -
+          (head.children.length - 1) * (parseFloat(getComputedStyle(head).columnGap) || 0) -
+          NAME_LEAST;
+        el.dataset.tight = "";
+        el.style.minWidth = `${Math.max(more + Math.min(one, KEY_LEAST), Math.min(more + one, left))}px`;
       };
       measure();
       // a longer number can only push signals out: while as many fit, the row is left as it is
       const widened = values?.onWiden(() => {
-        if (count() !== fit) measure();
+        if (!fit || at(head.dataset.fold ?? "") !== fit) measure();
       });
       if (typeof ResizeObserver === "undefined") return widened;
       const ro = new ResizeObserver(measure);
@@ -289,14 +315,16 @@ const Row = memo(
         ro.disconnect();
         widened?.();
       };
-    });
+    }, [look]);
     useLayoutEffect(() => {
       if (!hidden) setOpen(false);
     }, [hidden]);
     return (
       <>
         {name !== undefined && (
-          <b className="pb-plot-name">{nameTex ? <TexText text={name} interpreter={nameTex} /> : name}</b>
+          <b className="pb-plot-name" data-tip={name}>
+            {nameTex ? <TexText text={name} interpreter={nameTex} /> : name}
+          </b>
         )}
         {state && <PlotStateText state={state} />}
         <div className="pb-plot-signals" ref={box}>
@@ -314,7 +342,12 @@ const Row = memo(
               setOpen(open ? false : e.detail === 0 ? "keys" : "pointer");
             }}
           >
-            {hidden || signals.length} more
+            <span>
+              <span className="pb-plot-count" style={{ minWidth: `${String(signals.length).length}ch` }}>
+                {hidden || signals.length}
+              </span>{" "}
+              more
+            </span>
             <Icon name="chevron-down" className="pb-plot-caret" />
           </Key>
         </div>

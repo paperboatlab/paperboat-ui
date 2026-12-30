@@ -32,6 +32,13 @@
 /* a number's box: as wide as its longest yet (values.ts), and nothing outside it moves as it changes */
 .pb-plot-value { flex: none; display: inline-block; height: 16px; line-height: 16px; text-align: right; overflow: hidden; contain: strict; color: var(--text); font-variant-numeric: tabular-nums; }
 .pb-plot-add, .pb-plot-rest { flex: none; }
+/* "N more" is as wide whatever N says, up to the count of the signals: what fits beside it can't depend on itself */
+.pb-plot-count { display: inline-block; text-align: center; font-variant-numeric: tabular-nums; }
+/* the name gives the keys their room; with not even one, the first shows cut short (PlotHead) */
+.pb-plothead:has(.pb-plot-signal) > .pb-plot-name { max-width: 45%; }
+.pb-plot-signals[data-tight] > .pb-plot-signal:not(.pb-plot-away) { flex: 0 1 auto; min-width: 0; }
+.pb-plot-signals[data-tight] > .split-key > .key:first-child { flex: 1 1 auto; min-width: 0; }
+.pb-plot-signals[data-tight] .pb-plot-signame { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* a unit with other choices stands in the part of its key that opens them */
 .pb-plot-signal > .split-caret.sm { gap: 3px; padding: 0 4px 0 6px; font: var(--size-2xs) var(--font-mono); color: var(--text-muted); }
 .pb-plot-signal > .split-caret.sm .pb-icon { width: 11px; height: 11px; }
