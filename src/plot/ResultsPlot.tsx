@@ -68,6 +68,9 @@ import {
   drawUnits,
   type Inks,
   laneLabels,
+  lanesTight,
+  oneTick,
+  unitsApart,
   pathOf,
   strokeOnly,
   timePaths,
@@ -690,7 +693,12 @@ export function ResultsPlot({
     const el = host.current;
     if (!el || !drawn.length || unpaired || !span) return;
     const ink = inks();
-    const font = `${screen ? 11 : 10}px ${ink.font}`;
+    const size = screen ? 11 : 10;
+    const font = `${size}px ${ink.font}`;
+    // What the plot keeps over its drawing and under it for the time labels. A small card keeps under it only what
+    // those take: its drawing has half of the screen.
+    const over = screen ? (screen.small ? 6 : 14) : 18;
+    const under = screen?.small ? 18 : 22;
     // A screen's grid is dotted, as an oscilloscope's graticule.
     const gridLine = grid ? { stroke: ink.line, width: 1, ...(screen ? { dash: [2, 4] } : {}) } : { show: false };
     // A screen writes its numbers as uPlot does; neighbouring ticks never read the same on either.
@@ -711,8 +719,7 @@ export function ResultsPlot({
       grid: withGrid ? gridLine : { show: false },
       ticks: { show: false },
       // a y axis: as wide as its labels and its unit need, `yAxisSize` at least
-      // (a small card keeps under it only what the time labels take: its drawing has half of the screen)
-      size: side === 2 ? (screen?.small ? 18 : 22) : yGutter(roomOf(scale, Y_SLACK), yAxisSize, font, 6, labels),
+      size: side === 2 ? under : yGutter(roomOf(scale, Y_SLACK), yAxisSize, font, 6, labels),
       gap: 4,
       // Round time ticks with room between them (the mockup's 0 … 5 s), the y axes' a little closer; a screen keeps
       // uPlot's own spacing.
@@ -774,8 +781,16 @@ export function ResultsPlot({
     yKeys.forEach((a, k) => {
       scales[a.scale] = { range: yRange(k, a.scale, a.unit), ...(ylog && !laned ? { distr: 3 } : {}) };
       if (laned) {
-        // the lanes' one axis: its width holds the labels drawLanes writes
-        const inLanes = () => bands.current.flatMap(([lo, hi]) => laneLabels(lo, hi).labels);
+        // The lanes' one axis: its width holds the labels drawLanes writes. Lanes too low to have the unit over
+        // their data have it left of them, beside a tick: the axis holds both, where units are written at all.
+        const inLanes = () => {
+          const high = el.clientHeight - over - under;
+          const beside = lanesTight(high, axes.length, size) && unitsApart(high, axes.length, size);
+          return bands.current.flatMap(([lo, hi], j) => {
+            const { ticks, labels } = laneLabels(lo, hi);
+            return beside ? [...labels, `${axes[j]?.unit} ${labels[oneTick(ticks)]}`] : labels;
+          });
+        };
         if (!k) yAxes.push({ ...axis(a.scale, 3, false, inLanes), splits: () => [] });
       } else yAxes.push(axis(a.scale, a.side === "left" ? 3 : 1, k === 0, screen ? undefined : () => [a.unit]));
     });
@@ -850,7 +865,7 @@ export function ResultsPlot({
       legend: { show: false },
       // Room for half the first and last x labels, and the unit after the last.
       padding: [
-        screen ? (screen.small ? 6 : 14) : 18,
+        over,
         xEdge(
           roomOf("x right", X_SLACK),
           screen ? 18 : axes.some((a) => a.side === "right") && !laned && mode === "time" ? 0 : 22,
