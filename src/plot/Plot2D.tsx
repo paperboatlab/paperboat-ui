@@ -3,7 +3,7 @@
 // + coordinate readout, and draggable dual measurement cursors A/B (with Δx, Δy).
 // Its parts are in plot2d/: the axes and scales, the curves' style, what it draws over uPlot, the legend, the row and
 // the bar, and the pointer; this file holds the state they share and builds the uPlot.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import uPlot from "uplot";
 import { AxisTitle } from "./AxisTitle.tsx";
@@ -20,10 +20,12 @@ import { isDarkColor, paperClass } from "./paper.ts";
 import { isLog, plotAxes, plotScales, tickFont } from "./plot2d/axes.ts";
 import { sameCurves, sameValues, tableOf } from "./plot2d/data.ts";
 import { useShort } from "./bar/short.ts";
+import { tipsRef } from "../menus/tips.ts";
 import { drawFrame, drawHover, drawPin, type PlotInks } from "./plot2d/draw.ts";
 import { choosesCorner, type Corner, freeCorner, legendShown } from "./plot2d/legend.ts";
 import { Plot2DControls } from "./plot2d/Plot2DControls.tsx";
 import { legendItems, Plot2DLegend } from "./plot2d/Plot2DLegend.tsx";
+import { TileHead } from "./plot2d/TileHead.tsx";
 import { isAlone, plotSeries, resolveColor } from "./plot2d/style.ts";
 import type { HoverReadout, Plot2DInput, Plot2DProps, PlotSeries, ViewLimitsRef } from "./plot2d/types.ts";
 import { axisSpans, pinAfter, sampleAt, usePlot2DPointer } from "./plot2d/usePointer.ts";
@@ -58,6 +60,7 @@ export function Plot2D({
   title,
   className,
   interactive = true,
+  tile = false,
   wheel = "always",
   viewLimits,
   onViewChange,
@@ -84,7 +87,16 @@ export function Plot2D({
   const [pinned, setPinned] = useState<HoverReadout | null>(null);
   const [hiddenSet, setHiddenSet] = useState<Set<string>>(() => new Set());
   const root = useRef<HTMLDivElement>(null);
-  const short = useShort(root);
+  const low = useShort(root);
+  const short = low || tile;
+  const tips = useCallback(
+    (el: HTMLDivElement | null) => {
+      root.current = el;
+      return tile ? tipsRef(el) : undefined;
+    },
+    [tile],
+  );
+  const [beside, setBeside] = useState(false);
 
   const initialGrid = Boolean(axes?.grid ?? (axes?.xgrid || axes?.ygrid));
   useEffect(() => {
@@ -124,7 +136,7 @@ export function Plot2D({
   // A preview's legend, and a short figure's, is text in the plot. With no place it takes the freest corner: chosen at
   // the next draw at Home once `pick` asks for it, which a build does, and new numbers; never for a zoom.
   const textLegend = showLegend && (!interactive || short);
-  const autoLegend = textLegend && choosesCorner(axes?.legend?.location);
+  const autoLegend = textLegend && !tile && choosesCorner(axes?.legend?.location);
   const [corner, setCorner] = useState<Corner>("ne");
   const cornerRef = useLatest(corner);
   const pick = useRef(true);
@@ -339,6 +351,7 @@ export function Plot2D({
     interactive,
     hasY2,
     autoLegend,
+    tile,
   ]);
 
   // the numbers uPlot was last given, and the ones the screen and the readouts were last made from
@@ -358,7 +371,8 @@ export function Plot2D({
     const inks: PlotInks = { frame: frameInk, cursor: cursorInk, bg: bgColor, dark };
     fitAgain();
     pick.current = true;
-    const right = hasY2 ? 6 : 7;
+    const right = tile ? 3 : hasY2 ? 6 : 7;
+    const top = tile ? 4 : 8;
 
     const opts: uPlot.Options = {
       width: Math.max(1, el.clientWidth),
@@ -366,8 +380,8 @@ export function Plot2D({
       pxAlign: 0,
       legend: { show: false },
       padding: axisOff
-        ? [8, right, 0, 0]
-        : [8, xEdge(held.current.right, right, tickFont()), 0, xEdge(held.current.left, 0, tickFont())],
+        ? [top, right, 0, 0]
+        : [top, xEdge(held.current.right, right, tickFont()), 0, xEdge(held.current.left, 0, tickFont())],
       scales: plotScales(axes, viewRef, layerBounds, hasY2, input.length > 0),
       axes: axisOff
         ? []
@@ -377,6 +391,7 @@ export function Plot2D({
             hasY2,
             { axis: axisInk, frame: frameInk, grid: () => (gridVisibleRef.current ? gridColor : "transparent") },
             held.current,
+            tile,
           ),
       series: plotSeries(input, hiddenSeriesRef.current),
       select: { show: interactive, left: 0, top: 0, width: 0, height: 0 },
@@ -613,11 +628,15 @@ export function Plot2D({
   const items = showLegend ? legendItems(axes, input, layers, interpreter) : [];
   const titleTex = axes?.title?.interpreter ?? interpreter;
   const titleAbove = !interactive || short; // else it stands in the row above
+  const xlabelText = axes?.xlabel?.text && axes?.axis !== "off" ? axes.xlabel.text : "";
+  // a tile draws neither its subtitle nor its x label: the tooltips of its title and of its plot say them
+  const titleTip = [titleText, subtitleText].filter(Boolean).join("\n");
+  const legendBeside = tile && !!titleText && beside;
 
   return (
     <div
-      ref={root}
-      className={`pb-plot2d${ownBg ? ` ${paperClass(bgColor)}` : ""}${className ? ` ${className}` : ""}`}
+      ref={tips}
+      className={`pb-plot2d${tile ? " pb-tile" : ""}${ownBg ? ` ${paperClass(bgColor)}` : ""}${className ? ` ${className}` : ""}`}
       style={{ background: bgColor, color: ink }}
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={onKeyDown}
@@ -645,10 +664,20 @@ export function Plot2D({
         samples={cursorSamples}
         spans={axisSpans(plot.current)}
       >
-        {titleAbove && titleText ? (
+        {tile && titleText ? (
+          <TileHead
+            title={titleText}
+            titleTex={titleTex}
+            tip={titleTip}
+            items={textLegend ? items : []}
+            hidden={hiddenSet}
+            beside={beside}
+            onBeside={setBeside}
+          />
+        ) : titleAbove && titleText ? (
           <TexText as="div" className="pb-plot2d-title" text={titleText} interpreter={titleTex} />
         ) : null}
-        {subtitleText ? (
+        {subtitleText && !(tile && titleText) ? (
           <TexText
             as="div"
             className="pb-plot2d-xlabel"
@@ -673,6 +702,7 @@ export function Plot2D({
             onPointerCancel={pointer.onPointerUp}
             onPointerLeave={pointer.onPointerLeave}
             onDoubleClick={pointer.onDoubleClick}
+            data-tip={(tile && xlabelText) || undefined}
           />
           {axes?.ylabel?.text && axes?.axis !== "off" && axes?.ySide === "right" ? (
             <AxisTitle
@@ -688,16 +718,22 @@ export function Plot2D({
               interpreter={axes.ylabel2.interpreter ?? interpreter}
             />
           ) : null}
-          {textLegend ? (
-            <Plot2DLegend items={items} hidden={hiddenSet} location={axes?.legend?.location} corner={corner} />
+          {textLegend && !legendBeside ? (
+            // a tile's is out of the way of the card's own keys, which come to its top right under the pointer
+            <Plot2DLegend
+              items={items}
+              hidden={hiddenSet}
+              location={tile ? undefined : axes?.legend?.location}
+              corner={tile ? "nw" : corner}
+            />
           ) : null}
         </div>
-        {axes?.xlabel?.text && axes?.axis !== "off" ? (
+        {xlabelText && !tile ? (
           <TexText
             as="div"
             className="pb-plot2d-xlabel"
-            text={axes.xlabel.text}
-            interpreter={axes.xlabel.interpreter ?? interpreter}
+            text={xlabelText}
+            interpreter={axes?.xlabel?.interpreter ?? interpreter}
           />
         ) : null}
       </Plot2DControls>

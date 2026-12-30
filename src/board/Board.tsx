@@ -248,6 +248,19 @@ function EditText({
   );
 }
 
+/** A card's keys lie over its top right: `--board-keys` on the card says how much of it they take, for what has to
+ *  make way (a tile's legend). */
+function keysRoom(keys: HTMLSpanElement | null) {
+  const card = keys?.parentElement;
+  if (!keys || !card || typeof ResizeObserver === "undefined") return;
+  const ro = new ResizeObserver(() => card.style.setProperty("--board-keys", `${keys.offsetWidth}px`));
+  ro.observe(keys);
+  return () => {
+    ro.disconnect();
+    card.style.removeProperty("--board-keys");
+  };
+}
+
 /** The columns a Board of `width` px shows of a layout made for `configured`: fewer when its cells would be narrower
  *  than 96 px. */
 export function fitColumns(width: number, asked: number, padding = 32): number {
@@ -770,7 +783,7 @@ export function Board<C extends BoardCard>({
                   {face(p, c)}
                   {!canEdit && (own || x) && (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
-                    <span className="board-cell-keys" onClick={(e) => e.stopPropagation()}>
+                    <span className="board-cell-keys" ref={keysRoom} onClick={(e) => e.stopPropagation()}>
                       {own}
                       {x}
                     </span>

@@ -413,3 +413,26 @@ test("10,000 rows: a key press draws a few of them, and is quick", options, asyn
   // loose floors, so that a busy machine passes: the limit of the plan is 16 ms a key press
   assert.ok(median < 250, `median ${median}`);
 });
+
+test("quick add stands at the pointer at any interface scale", options, async () => {
+  await page.resize(1600, 1200);
+  await page.navigate(`${url}?quick`);
+  await page.until('!!document.querySelector(".search input")');
+  await page.until("document.getAnimations().length === 0");
+  const corner = () =>
+    page.ev<number[]>(
+      `(({ left, top }) => [Math.round(left), Math.round(top)])(document.querySelector(".search-box").getBoundingClientRect())`,
+    );
+  const plain = await corner();
+  for (const zoom of [1.25, 0.75]) {
+    // a browser tab's interface scale: CSS zoom on the page, told of at the next letter
+    await page.ev(
+      `document.documentElement.style.zoom = "${zoom}", document.documentElement.style.setProperty("--page-zoom", "${zoom}")`,
+    );
+    await type(zoom > 1 ? "a" : "");
+    assert.deepEqual(await corner(), plain, `at ${zoom}`);
+  }
+  await page.ev(
+    `document.documentElement.style.zoom = "", document.documentElement.style.removeProperty("--page-zoom")`,
+  );
+});

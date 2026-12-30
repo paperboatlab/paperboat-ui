@@ -117,7 +117,7 @@ export function Plot2DControls(p: Plot2DControlsProps) {
       ) : (
         false
       )}
-      <div className="pb-plot2d-bar">
+      <div className={`pb-plot2d-bar pb-tile-foot${menu ? " open" : ""}`}>
         <div onPointerDown={own}>{p.short ? <PlotCaption bar={bar} /> : <PlotBar {...bar} />}</div>
         {gap &&
           point &&

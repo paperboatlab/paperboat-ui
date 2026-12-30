@@ -321,7 +321,7 @@ export function Search({
         ...(place.room !== undefined ? { "--search-room": `${place.room}px` } : {}),
       } as CSSProperties)
     : at
-      ? ({ "--search-x": `${at.x}px`, "--search-y": `${at.y}px` } as CSSProperties)
+      ? ({ "--search-x": `${at.x / z}px`, "--search-y": `${at.y / z}px` } as CSSProperties)
       : undefined;
   return (
     <div className={`search${floats ? " at" : ""}${line ? ` line ${side}` : ""}`} data-own-keys style={style}>
