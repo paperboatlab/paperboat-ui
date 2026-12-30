@@ -27,6 +27,8 @@
 /* its keys: its own (a pin, ⋯) and its × on hover or focus; the sizes and the × in Arrange; the corner of a resizable one */
 .board-cell-keys { position: absolute; top: 6px; right: 6px; z-index: 3; display: flex; align-items: center; gap: 4px; opacity: 0; pointer-events: none; transition: opacity var(--motion); }
 .board-cell:hover > .board-cell-keys, .board-cell:focus-within > .board-cell-keys { opacity: 1; pointer-events: auto; }
+/* they come over a tile's title line: its legend makes way (`--board-keys`, Board.tsx; a calc under 0 is 0) */
+.board-cell:is(:hover, :focus-within) .pb-plot2d-head { padding-right: calc(var(--board-keys, -8px) + 8px); }
 .board-cell-tools { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; pointer-events: none; }
 .board-cell-tools > * { pointer-events: auto; }
 .board-cell-tools .seg { box-shadow: var(--shadow-1); }

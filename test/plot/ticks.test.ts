@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatCoord, readCoord } from "../../src/plot/core/interact.ts";
-import { localTick, niceTicks, spacedTicks, tickLabels, tickSpace, tickText } from "../../src/plot/ticks.ts";
+import { fewTicks, localTick, niceTicks, spacedTicks, tickLabels, tickSpace, tickText } from "../../src/plot/ticks.ts";
 
 test("ticks step by 1, 2 or 5 times a power of ten, inside the range", () => {
   for (const [min, max, count, ticks] of [
@@ -96,4 +96,23 @@ test("a readout beside a narrow axis keeps the digits its points differ by", () 
   ])
     assert.equal(readCoord(x, span), formatCoord(x), String(x));
   assert.equal(readCoord(null, 1), "–");
+});
+
+test("fewTicks: at most three, apart, through 0", () => {
+  // 48 px for -0.6 to 1.7
+  const at = (v: number) => ((v + 0.6) / 2.3) * 48;
+  assert.deepEqual(fewTicks([-0.5, 0, 0.5, 1, 1.5], at), [0, 1]);
+  assert.deepEqual(
+    fewTicks([0, 10, 20], (v) => v * 3),
+    [0, 10, 20],
+  );
+  assert.deepEqual(
+    fewTicks([0, 10, 20], (v) => v),
+    [0, 20],
+  );
+  assert.deepEqual(
+    fewTicks([0, 1, 2], (v) => v),
+    [0],
+  );
+  assert.deepEqual(fewTicks([], at), []);
 });

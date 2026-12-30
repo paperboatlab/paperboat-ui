@@ -5,7 +5,7 @@ import type uPlot from "uplot";
 import { heldWidth, type Held, Y_SLACK, yGutter } from "../core/gutter.ts";
 import { token } from "../../theme/drawTokens.ts";
 import { isDrawable, LEAST_X } from "../../scope/interact.ts";
-import { niceTicks, spacedTicks, tickLabels } from "../ticks.ts";
+import { fewTicks, niceTicks, spacedTicks, tickLabels } from "../ticks.ts";
 import type { PlotAxes, ViewLimitsRef } from "./types.ts";
 
 export const isLog = (scale?: string) => scale === "log";
@@ -87,13 +87,14 @@ export type AxisInks = { axis: string; frame: string; grid: () => string };
 export const tickFont = () => `11px ${token("--font-mono", "ui-monospace, monospace")}`;
 
 /** The x axis, the y axis on its side, and the y2 axis on the other when there is one. `held` are the y axes' widths,
- * which grow with their labels. */
+ * which grow with their labels. A `tile`'s (Plot2D) take half the room, and its y axes have at most three numbers. */
 export function plotAxes(
   axes: PlotAxes | undefined,
   view: { current: ViewLimitsRef },
   hasY2: boolean,
   ink: AxisInks,
   held: { y: Held; y2: Held } = { y: heldWidth(Y_SLACK), y2: heldWidth(Y_SLACK) },
+  tile = false,
 ): uPlot.Axis[] {
   const xLog = isLog(axes?.xscale);
   const yLog = isLog(axes?.yscale);
@@ -112,14 +113,23 @@ export function plotAxes(
     stroke: ink.axis,
     font: tickFont(),
     labelFont: `11px ${token("--font-sans", "system-ui, sans-serif")}`,
-    gap: 4,
+    gap: tile ? 2 : 4,
     // the y axis: as wide as its labels need (the tick, the gap and a hair besides), `least` at least
     size: !showLabels
-      ? 10
+      ? tile
+        ? 5
+        : 10
       : side === 2
-        ? 24
-        : yGutter(scale === "y2" ? held.y2 : held.y, least, tickFont(), (showTicks ? 5 : 0) + 6),
-    ticks: showTicks ? { show: true, stroke: ink.frame, width: 1, size: 5 } : { show: false },
+        ? tile
+          ? 18
+          : 24
+        : yGutter(
+            scale === "y2" ? held.y2 : held.y,
+            tile ? 14 : least,
+            tickFont(),
+            (showTicks ? (tile ? 3 : 5) : 0) + (tile ? 3 : 6),
+          ),
+    ticks: showTicks ? { show: true, stroke: ink.frame, width: 1, size: tile ? 3 : 5 } : { show: false },
     values: showLabels ? (_u, splits) => linearLabels(splits) : () => [],
     grid: {
       show: true,
@@ -145,9 +155,17 @@ export function plotAxes(
           }
           return xLog ? splits.map(formatLogTick) : linearLabels(splits);
         };
-  yAxis.splits = (_u, _idx, smin, smax) => {
-    if (view.current.y === null && axes?.yticks?.length) return axes.yticks;
-    return yLog ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
+  /** A y axis's ticks, or the few of them a tile has room for. */
+  const fitted = (u: uPlot, scale: string, ticks: number[], min: number, max: number) =>
+    tile
+      ? fewTicks(
+          ticks.filter((v) => v >= min && v <= max),
+          (v) => u.valToPos(v, scale),
+        )
+      : ticks;
+  yAxis.splits = (u, _idx, smin, smax) => {
+    if (view.current.y === null && axes?.yticks?.length) return fitted(u, "y", axes.yticks, smin, smax);
+    return fitted(u, "y", yLog ? logTicks(smin, smax) : niceTicks(smin, smax, 8), smin, smax);
   };
   yAxis.values =
     axes?.yticklabelsvisible === false
@@ -164,9 +182,9 @@ export function plotAxes(
     const y2Least = tickGutterWidth(axes?.y2ticks, axes?.y2ticklabels, axes?.y2lim);
     const y2Axis = makeAxis("y2", primSide === 3 ? 1 : 3, true, true, y2Least);
     y2Axis.grid = { show: false };
-    y2Axis.splits = (_u, _idx, smin, smax) => {
-      if (view.current.y2 === null && axes?.y2ticks?.length) return axes.y2ticks;
-      return y2Log ? logTicks(smin, smax) : niceTicks(smin, smax, 8);
+    y2Axis.splits = (u, _idx, smin, smax) => {
+      if (view.current.y2 === null && axes?.y2ticks?.length) return fitted(u, "y2", axes.y2ticks, smin, smax);
+      return fitted(u, "y2", y2Log ? logTicks(smin, smax) : niceTicks(smin, smax, 8), smin, smax);
     };
     y2Axis.values = (_u, splits) => {
       if (view.current.y2 === null && axes?.y2ticks?.length && axes.y2ticklabels?.length) {
