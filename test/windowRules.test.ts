@@ -23,6 +23,7 @@ test("only the kit's type rules give a window a size or a scroll", () => {
     // a window with slots: its frame, the finder's own height, and in a narrow window the list over the work
     "ui.css: .dialog.frame { overflow }",
     "ui.css: .dialog.frame.finder { height }",
+    "ui.css: .dialog.frame.finder.open-file { min-height }",
     "ui.css: .dialog.frame > .dialog-body { overflow }",
     "ui.css: .dialog.frame > .dialog-body { overflow }",
     "ui.css: .dialog.frame > .dialog-body > .pb-win-list { max-height }",

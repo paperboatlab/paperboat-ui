@@ -131,6 +131,13 @@ test("Open's side comes with the picked file, and the rows stay where they are",
   assert.deepEqual(await at(), { ...before, side: 240 });
 });
 
+test("Open has room for a folder to unfold into, though the hub's are closed", options, async () => {
+  await open(1280, 800);
+  await show("openFolders");
+  assert.ok(await page.until('document.querySelectorAll(".open-tree [role=treeitem]").length === 2'));
+  assert.equal(await page.ev(`document.querySelector(".dialog").offsetHeight`), 520);
+});
+
 test(
   "Help's titles stand on one line, the kind with the explanation; its list and Export's are wider",
   options,
