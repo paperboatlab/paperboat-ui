@@ -44,13 +44,16 @@ test("a plot in a note: an empty x–y says why, a name is said once, the wheel 
     assert.ok(await axisName(), "and the axis stays");
     assert.deepEqual(await texts("#four .pb-plothead .pb-plot-signame"), ["Position"], "its second element is a curve");
 
-    const move = (id: string) => c.ev<string>(`document.querySelector('#${id} button[title^="Move"]').title`);
+    const move = (id: string) => c.ev<string>(`document.querySelector('#${id} button[data-tip^="Move"]').dataset.tip`);
     assert.match(await move("two"), /^Move: drag the plot along; (Ctrl|⌘) and the wheel zoom$/);
     assert.equal(await move("one"), "Move: drag the plot along; the wheel zooms");
 
     // picked with Add signal, the second one makes the plot
     await c.ev(`document.querySelector('#two .pb-plot-add').click()`);
     await c.until(`!!document.querySelector('.pb-results-picker')`);
+    await c.ev(`document.querySelector('.pb-results-picker input[type="search"]').focus(), true`);
+    await c.key("ArrowDown");
+    assert.equal(await c.ev(`document.activeElement.type`), "checkbox", "↓ from the search goes into the list");
     await c.ev(
       `[...document.querySelectorAll('.pb-results-picker label')].find((l) => l.textContent.includes('Speed')).querySelector('input').click()`,
     );

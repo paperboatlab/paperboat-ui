@@ -1,6 +1,7 @@
 // The signal picker (Results format, "A signal picker from the manifest"): the file's signals as a tree by `path`, a
 // search over name, id, path and unit, each with its unit and size (rows); a check shows or takes away a signal.
 import { useState } from "react";
+import { listKeys } from "../bar/listKeys.ts";
 import type { ResultsInput } from "./traces.ts";
 import { type PlotView, pickerRows } from "./model.ts";
 import type { ResultsSignal } from "../../results/resultsRead.ts";
@@ -25,7 +26,8 @@ export function ResultsPicker({
     });
   };
   return (
-    <div className="pb-results-picker">
+    // biome-ignore lint/a11y/noStaticElementInteractions: ↓ ↑ from the search go into the list of checks
+    <div className="pb-results-picker" onKeyDown={listKeys}>
       <div className="well">
         <input
           type="search"

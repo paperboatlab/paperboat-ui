@@ -231,6 +231,11 @@ test("trigger: the window holds at the last edge across the level, at its positi
   // a long run finds its last edge as fast: only the samples near the window are read first
   assert.ok(Math.abs(lastTrigger(src, rising, 4, 0.5)! - 2.995) < 0.01);
   assert.equal(lastTrigger(src, never, 10, 2), null);
+  // armed again at 7.5 s: the edges before don't fire it, the next one does
+  const again = { bounds: b, span: "tracking" as const, window: 2, running: true, trigger: rising, source: src };
+  assert.equal(liveRange({ ...again, after: 7.5 }).triggered, null);
+  assert.ok(Math.abs(liveRange({ ...again, bounds: [0, 12], after: 7.5 }).triggered! - 8.995) < 0.01);
+  assert.equal(lastTrigger(src, rising, 8.2, 2, 7.5), null);
   // the status a Scope's caption says
   assert.equal(liveStatus({ running: true, frozen: false, trigger: rising, triggered: null }), "armed");
   assert.equal(liveStatus({ running: true, frozen: false, trigger: rising, triggered: 7 }), "triggered");

@@ -10,7 +10,6 @@ import { Segmented, Switch } from "../../controls/controls.tsx";
 import { Key } from "../../controls/Key.tsx";
 import { Icon } from "../../icons/Icon.tsx";
 import { type MenuEntry, MenuKey } from "../../menus/Menu.tsx";
-import { tipsRef } from "../../menus/tips.ts";
 import type { TomlTable } from "../../pbr/manifest.ts";
 import { PlotBar, type PlotBarProps } from "../bar/PlotBar.tsx";
 import { PlotCaption } from "../bar/PlotCaption.tsx";
@@ -176,6 +175,8 @@ export function ResultsControls(p: ResultsControlsProps) {
       live && p.mode !== "xy"
         ? {
             label: live.span === "tracking" ? `Last ${live.window} s` : "Whole run",
+            open: menu === "span",
+            onOpen: (key, keyboard) => open("span", key, keyboard),
             items: [
               {
                 id: "tracking",
@@ -231,8 +232,14 @@ export function ResultsControls(p: ResultsControlsProps) {
       </>
     );
   const compare = p.onCompare && (
-    <Key size="sm" icon="add" data-tip="Compare with another results file" onClick={p.onCompare}>
-      Compare
+    <Key
+      size="sm"
+      icon="add"
+      className="pb-plot-compare"
+      data-tip="Compare with another results file"
+      onClick={p.onCompare}
+    >
+      <span>Compare</span>
     </Key>
   );
   return (
@@ -266,6 +273,11 @@ export function ResultsControls(p: ResultsControlsProps) {
             <ResultsPicker results={results} view={view} onView={onView} />
           </PlotPopover>
         )}
+        {menu === "span" && bar.span && (
+          <PlotPopover {...hangs} label="Time shown" size="narrow">
+            <PlotItems label="Time shown" items={bar.span.items} onClose={close} />
+          </PlotPopover>
+        )}
         {menu === "trigger" && trigger && (
           <PlotPopover {...hangs} label="Trigger">
             <TriggerForm {...trigger} />
@@ -290,7 +302,7 @@ export function ResultsControls(p: ResultsControlsProps) {
             <FoldedTools level={level} bar={bar} />
             {trigger && <TriggerRows level={level} trigger={trigger} />}
             <PlotRow label="Grid">
-              <span ref={tipsRef} data-tip="Grid" data-tip-keys="G">
+              <span data-tip="Grid" data-tip-keys="G">
                 <Switch label="Grid" checked={p.grid} onChange={p.onGrid} />
               </span>
             </PlotRow>

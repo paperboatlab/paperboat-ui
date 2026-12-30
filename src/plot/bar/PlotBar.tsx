@@ -76,7 +76,7 @@ export function ToolChoice({
               <span className="pb-w1">Move</span>
             </>
           ),
-          hint: `Move: drag the plot along; ${wheel === "ctrl" ? `${describe("Ctrl")} and the wheel zoom` : "the wheel zooms"}`,
+          tip: `Move: drag the plot along; ${wheel === "ctrl" ? `${describe("Ctrl")} and the wheel zoom` : "the wheel zooms"}`,
         },
         {
           value: "zoom",
@@ -86,7 +86,8 @@ export function ToolChoice({
               <span className="pb-w1">Zoom</span>
             </>
           ),
-          hint: `Zoom: drag a box to zoom into it, as a ${describe("Ctrl")} drag does (Z)`,
+          tip: `Zoom: drag a box to zoom into it, as a ${describe("Ctrl")} drag does`,
+          tipKeys: "Z",
         },
       ]}
     />

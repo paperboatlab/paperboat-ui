@@ -85,7 +85,7 @@ test("ResultsPlot live and the Scope on it: append, the window, freeze, trigger,
       const shown = async (time: string) => {
         await ev(`document.querySelector("${plot} .pb-plotbar [data-tip='Time shown']").click(), true`);
         await frame();
-        await clickText(".menu .menu-item", time);
+        await clickText(".pb-plot-items .menu-item", time);
       };
 
       // Appended rows: the last 4 s follow the run's end.
