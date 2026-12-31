@@ -13,6 +13,9 @@ export type { PeerSession, Person };
 
 type Peer = Person & { value: TextPresence; seen: number; moved: number };
 
+/** Whether they have text marked, not just a caret in it. */
+const marking = ({ value: { selection } }: Peer) => !!selection && selection.anchor !== selection.head;
+
 /** The layer for one view of `session`'s text, over `channel`; `people` hears who is in the file when that changes. */
 export function peerLayer(session: PeerSession, channel: PresenceChannel, people: (p: Person[]) => void) {
   return ViewPlugin.define((view) => {
@@ -101,6 +104,8 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
             // peers.css: the name goes a while after their caret last moved, however often the layer is drawn again
             el.style.setProperty("--pb-still", `${Date.now() - peer.moved}ms`);
             if (under.has(peer.by)) el.classList.add("pointed");
+            // and while they have text marked, it stays: it is the mark's one name
+            if (marking(peer)) el.classList.add("marking");
           }
           el.style.color = personColor(peer.color);
           el.style.left = `${box.left - v.scrollDOM.scrollLeft}px`;
@@ -112,13 +117,16 @@ export function peerLayer(session: PeerSession, channel: PresenceChannel, people
         const { selection, pointer } = peer.value;
         if (selection) {
           const { anchor, head } = selection;
-          if (anchor !== head) mark(peer, "selection", EditorSelection.range(anchor, head));
+          if (marking(peer)) mark(peer, "selection", EditorSelection.range(anchor, head));
           mark(peer, "caret", EditorSelection.cursor(head));
         }
         if (pointer) {
           const edge = v.coordsAtPos(pointer.pos);
-          if (edge)
-            pointers.push({ id: peer.by, name: peer.name, color: personColor(peer.color), pos: pointer.pos, edge });
+          if (edge) {
+            // text they have marked has their name at its caret alone: the pointer may be at its other end
+            const color = personColor(peer.color);
+            pointers.push({ id: peer.by, name: peer.name, quiet: marking(peer), color, pos: pointer.pos, edge });
+          }
         }
       }
       return {
