@@ -9,13 +9,7 @@ import { build } from "esbuild";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FlowFileGraph } from "../../src/flowfile.ts";
-import {
-  plateScale,
-  portFromMiddle,
-  previewDrawing,
-  previewLayout,
-  previewWirePath,
-} from "../../src/canvas/flowPreviewModel.ts";
+import { plateScale, portFromMiddle, previewDrawing, previewLayout } from "../../src/canvas/flowPreviewModel.ts";
 import { flowPreviewSvg } from "../../src/canvas/flowPreviewSvg.ts";
 import { PORT_PITCH, sideLength } from "../../src/canvas/ports.ts";
 import { CELL } from "../../src/canvas/icon.ts";
@@ -136,7 +130,7 @@ test("a starter flow without places still draws: in rows", () => {
   ]);
 });
 
-test("plates grow to read their names but never into a neighbour; wires go across, or round under", () => {
+test("plates grow to read their names but never into a neighbour", () => {
   const far = [
     { x: 0, y: 0, w: 64, h: 56 },
     { x: 400, y: 0, w: 64, h: 56 },
@@ -153,8 +147,105 @@ test("plates grow to read their names but never into a neighbour; wires go acros
     0.5,
     "never under the flow's own scale",
   );
-  assert.equal(previewWirePath(10, 20, 110, 40, 30), "M10 20H60V40H110");
-  assert.equal(previewWirePath(110, 20, 10, 40, 30), "M110 20h8V70H2V40H10");
+});
+
+/** The points a path goes through, its corners counted as sharp: M, L and Q as pairs, and the H, V, h and v of the
+ *  short forms. */
+function pathPoints(d: string): [number, number][] {
+  let [x, y] = [0, 0];
+  return [...d.matchAll(/([MLQHVhv ])\s*(-?[\d.]+)(?:[ ,](-?[\d.]+))?/g)].map(([, c, a, b]) => {
+    if (b !== undefined) [x, y] = [Number(a), Number(b)];
+    else if (c === "H") x = Number(a);
+    else if (c === "V") y = Number(a);
+    else if (c === "h") x += Number(a);
+    else y += Number(a);
+    return [x, y];
+  });
+}
+
+/** The names under the plates of a drawn SVG that a wire crosses: a name's box as its letters take it, half its size a
+ *  letter. */
+function crossedNames(svg: string): string[] {
+  const names = [
+    ...svg.matchAll(/class="fp-svg-cap" x="([^"]+)" y="([^"]+)"[^>]*? font-size="([^"]+)"[^>]*>([^<]+)</g),
+  ];
+  const wires = [...svg.matchAll(/class="fp-svg-wire[^"]*"><path d="([^"]+)"/g)].map(([, d]) => pathPoints(d));
+  assert.ok(names.length && wires.length && wires.every((w) => w.length > 1), "the names and wires were read");
+  return names
+    .filter(([, x, y, size, name]) => {
+      const half = 0.25 * Number(size) * name.length;
+      const [left, right, top, bottom] = [
+        Number(x) - half,
+        Number(x) + half,
+        Number(y) - 0.7 * Number(size),
+        Number(y),
+      ];
+      return wires.some((points) =>
+        points.slice(1).some(([bx, by], i) => {
+          const [ax, ay] = points[i];
+          const across = Math.max(ax, bx) > left && Math.min(ax, bx) < right;
+          return across && Math.max(ay, by) > top && Math.min(ay, by) < bottom;
+        }),
+      );
+    })
+    .map(([, , , , name]) => name);
+}
+
+/** A block and the ports it is wired at, at a place. */
+const at = (id: string, type: string, x: number, y: number) => ({ id, type, pos: [x, y] as [number, number] });
+const wired = (...wires: string[]) =>
+  wires.map((w) => {
+    const [from, to] = w.split(">").map((end) => end.split(".") as [string, string]);
+    return { from, to };
+  });
+
+// a balance loop: a mux feeds back under the blocks, and graphs behind it read what it reads
+const BALANCE: FlowFileGraph = {
+  nodes: [
+    at("push", "step", 0, 160),
+    at("force", "sum", 180, 40),
+    at("pendulum", "pendulum", 420, 0),
+    at("graph-F", "graph", 420, 170),
+    at("state", "mux", 660, -20),
+    at("gain-K", "variable", 660, -140),
+    at("feedback", "multiply", 900, -60),
+    at("sign", "gain", 1080, -60),
+    at("graph-theta", "graph", 900, 60),
+    at("graph-x", "graph", 900, 170),
+  ],
+  edges: wired(
+    "push.y>force.a",
+    "force.y>pendulum.F",
+    "force.y>graph-F.in",
+    ...["theta", "v", "w", "x"].map((p) => `pendulum.${p}>state.${p}`),
+    "gain-K.y>feedback.a",
+    "state.y>feedback.b",
+    "feedback.y>sign.u",
+    "sign.y>force.b",
+    "pendulum.theta>graph-theta.in",
+    "pendulum.x>graph-x.in",
+  ),
+};
+
+// wires back out of and into blocks whose names are far wider than their plates
+const LONG_NAMES: FlowFileGraph = {
+  nodes: [
+    at("error_of_the_left_wheel", "sum", 0, 0),
+    at("speed_controller_of_the_left_wheel", "gain", 240, 0),
+    at("motor", "transfer_fn", 480, 0),
+  ],
+  edges: wired(
+    "error_of_the_left_wheel.y>speed_controller_of_the_left_wheel.u",
+    "speed_controller_of_the_left_wheel.y>motor.u",
+    "speed_controller_of_the_left_wheel.y>speed_controller_of_the_left_wheel.state",
+    "motor.y>error_of_the_left_wheel.b",
+  ),
+};
+
+test("no wire crosses the box of a name, whatever width the flow is drawn at", () => {
+  for (const [what, graph] of Object.entries({ BALANCE, LONG_NAMES }))
+    for (const width of [420, 640, 900, 4000])
+      assert.deepEqual(crossedNames(flowPreviewSvg(graph, { width, maxHeight: 4000 })), [], `${what} at ${width}`);
 });
 
 test("the drawing: plates by id and type, ports, step wires with arrows, a frame, stubs; a subsystem from outside", async () => {
