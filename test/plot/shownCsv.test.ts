@@ -1,6 +1,6 @@
 // The CSV of what an app chooses to show (src/plot/resultsplot/shownCsv.ts): each file's time and its signals side by
-// side, a renamed signal under its own name, a shorter file padded, what isn't a number an empty cell; of one plot or of
-// several; x–y with no time; and a live run as far as it is.
+// side, a renamed signal under its own name, a column named as its signal is in that file, a shorter file padded, what
+// isn't a number an empty cell; of one plot or of several; x–y with no time; and a live run as far as it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pbrClient } from "../../src/pbr/client.ts";
@@ -82,6 +82,31 @@ test("a renamed signal under its file's name; a name the file lacks leaves it ou
   );
   // a file that has it, told to draw nothing of it (a run that has it in another unit)
   assert.equal(await shownCsv([time(["load.w"], { results: old, names: { "load.w": "" } })]), "");
+});
+
+test("a column is named as its signal is: an element's with its index, quoted", async () => {
+  const w = new ResultsWriter({
+    store: memoryStore(),
+    manifest: {
+      created: new Date("2026-12-09T14:42:09Z"),
+      title: "Run",
+      results: {
+        table: [{ id: "main", kind: "variable" }],
+        signal: [
+          { id: "R(1,1)", name: "R[1,1]", table: "main", unit: "m" },
+          { id: "v", name: 'Speed, "fast"', table: "main" },
+        ],
+      },
+    },
+  });
+  await (await w.table("main", ["t", "R(1,1)", "v"])).row([0, 1, 2]);
+  const r = await readResults(await new Response((await w.finish()).zip()).blob());
+  assert.equal(
+    await shownCsv([time(["R(1,1)", "v"], { results: r, label: "run 1" })]),
+    'time (run 1) (s),"R[1,1] (run 1) (m)","Speed, ""fast"" (run 1)"\n0,1,2\n',
+  );
+  const xy: CsvPlot = { results: [{ results: r, label: "run 1" }], shown: { mode: "xy", signals: ["v", "R(1,1)"] } };
+  assert.equal(await shownCsv([xy]), '"Speed, ""fast"" (run 1)","R[1,1] (run 1) (m)"\n2,1\n');
 });
 
 test("what is no finite number is an empty cell, a comma in a label is quoted, and the range cuts the rows", async () => {

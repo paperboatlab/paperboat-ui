@@ -84,7 +84,7 @@ import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resu
 import { shownCsv } from "./resultsplot/shownCsv.ts";
 import { convert } from "./resultsplot/units.ts";
 import { DifferenceSource } from "./resultsplot/difference.ts";
-import { type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
+import { labelOf, type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
 import { localTick, tickLabels, tickSpace, tickText } from "./ticks.ts";
 
 /** A file the plot shows: read results (or a live run), with what its chip says. */
@@ -1194,12 +1194,13 @@ export function ResultsPlot({
   const readouts = drawn
     .filter((d) => mode === "time" && (d.trace.file === 0 || d.diff || filesShown[d.trace.file]))
     .slice(0, 8);
-  /** What a readout calls a trace: its column and, of a compared file, the file's number; where the app chooses what is
-   * shown, so no chip says which file that is, the file's name. */
+  /** What a readout calls a trace: its name as its button says it, an element's with its index, and, of a compared
+   * file, the file's number; where the app chooses what is shown, so no chip says which file that is, the file's name. */
   const named = (d: Drawn) => {
+    const name = labelOf(d.trace.signal, d.trace.column);
     const label = chosen && files.length > 1 ? files[d.trace.file]?.label : undefined;
     const which = label ?? (d.trace.file ? d.trace.file + 1 : undefined);
-    return which === undefined ? d.trace.column : `${d.trace.column} (${which})`;
+    return which === undefined ? name : `${name} (${which})`;
   };
   const status = liveRun
     ? liveStatus({

@@ -1,6 +1,6 @@
 // The CSV of what plots draw where the app chooses it (`ResultsPlot`'s `shown`), of one plot or of the several a figure
-// has: file after file, each file's time and then its signals' columns, a column named by its signal's own id, the
-// file's label and, last, the unit (`motor.w (run 1) (rad/s)`, the time in s). Every sample as the file has it, in the
+// has: file after file, each file's time and then its signals' columns, a column named as its signal is in that file
+// (an element's with its index), the file's label and, last, the unit (`motor.w (run 1) (rad/s)`, the time in s). Every sample as the file has it, in the
 // file's unit (a long table the service holds is read whole); a value that is no finite number is an empty cell, and a
 // shorter file's columns end in empty cells. In x–y there is no time: a file's x column, then its y columns on x's times.
 // No DOM: it runs in Node.
@@ -49,7 +49,7 @@ function overTime({ label, time }: Gathered, from: number, to: number): Column[]
       const apart = tr.style === "hold" && rows.some(([, row]) => row[k] === undefined);
       const at = (t: number, row: (number | undefined)[], i: number) =>
         apart ? held(tr, t, rows[i + 1]?.[0] === t) : row[k];
-      return { head: headOf(tr.column, label, tr.unit), cells: rows.map(([t, row], i) => cell(at(t, row, i))) };
+      return { head: headOf(tr.label, label, tr.unit), cells: rows.map(([t, row], i) => cell(at(t, row, i))) };
     }),
   ];
 }
@@ -62,9 +62,9 @@ function against({ label, xy }: Gathered): Column[] {
     const at = (tr: Trace, i: number) =>
       tr.table === x.table ? tr.minmax.v[i] : (valueAt(tr, t[i], t[n - 1]) ?? undefined);
     return [
-      { head: headOf(x.column, label, x.unit), cells: rows.map((i) => cell(v[i])) },
+      { head: headOf(x.label, label, x.unit), cells: rows.map((i) => cell(v[i])) },
       ...[...y.values()].map((tr) => ({
-        head: headOf(tr.column, label, tr.unit),
+        head: headOf(tr.label, label, tr.unit),
         cells: rows.map((i) => cell(at(tr, i))),
       })),
     ];
