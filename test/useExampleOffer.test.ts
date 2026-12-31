@@ -12,7 +12,7 @@ Object.assign(globalThis, { window: dom.window, document: dom.window.document, I
 const out = path.join(import.meta.dirname, "../node_modules/.cache/use-example-offer-test.mjs");
 await build({
   stdin: {
-    contents: 'export { copyExampleTo, useExampleOffer } from "./src/offers/useExampleOffer.ts";',
+    contents: 'export { copyExampleTo, exampleNotCopied, useExampleOffer } from "./src/offers/useExampleOffer.ts";',
     resolveDir: path.join(import.meta.dirname, ".."),
     loader: "ts",
   },
@@ -24,7 +24,7 @@ await build({
   jsx: "automatic",
   logLevel: "silent",
 });
-const { copyExampleTo, useExampleOffer } = await import(pathToFileURL(out).href);
+const { copyExampleTo, exampleNotCopied, useExampleOffer } = await import(pathToFileURL(out).href);
 const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 
@@ -191,18 +191,100 @@ test("an example as Ctrl K lists it is offered as it is, one with no version or 
   await t.close();
 });
 
-test("the banner's Copy goes where the example came from, else to a folder picked or asked for", async () => {
+test("the banner's Copy goes where the example came from, else to a folder picked or asked for, and says how", async () => {
   const said: string[] = [];
+  let refused = "";
   const to = {
-    copy: (p: string) => said.push(`copy ${p}`),
+    name: "Furuta Lab",
+    copy: async (p: string) => {
+      said.push(`copy ${p}`);
+      if (refused) throw new Error(refused);
+      return `${p}/furuta`;
+    },
     ask: () => said.push("ask"),
-    failed: (e: unknown) => said.push(String(e)),
+    show: (t: { title: string; detail?: unknown; state?: string }) => said.push(`${t.state}: ${t.title}, ${t.detail}`),
   };
-  copyExampleTo({ ...to, from: "/home/kim/rig" });
+  const settled = () => new Promise((r) => setTimeout(r, 0));
+  copyExampleTo({ ...to, from: "~/rig" });
+  await settled();
   copyExampleTo(to);
-  const shell = { pickFolder: async (title: string) => (said.push(title), "/home/kim/copy") };
+  const shell = { pickFolder: async (title: string) => (said.push(title), "~/copy") };
   Object.assign(dom.window, { paperboatShell: shell });
   copyExampleTo(to);
-  await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(said, ["copy /home/kim/rig", "ask", "Copy the example to", "copy /home/kim/copy"]);
+  await settled();
+  refused = "~/copy/furuta is in the way";
+  copyExampleTo({ ...to, from: "~/copy" });
+  await settled();
+  assert.deepEqual(said, [
+    "copy ~/rig",
+    "done: Copied Furuta Lab, to ~/rig/furuta, opening in a new window",
+    "ask",
+    "Copy the example to",
+    "copy ~/copy",
+    "done: Copied Furuta Lab, to ~/copy/furuta, opening in a new window",
+    "copy ~/copy",
+    "failed: Couldn't copy Furuta Lab, ~/copy/furuta is in the way",
+  ]);
+});
+
+test("a refused copy says its first line, keeps the rest behind Details and the server's own Learn more", () => {
+  const refused = Object.assign(new Error("paperboat: the folder is not empty:\n  furuta/notes.md"), {
+    help: "https://docs.example/msg",
+    msg: "julix.msg.hub-folder-taken",
+  });
+  const t = exampleNotCopied("Furuta Lab", refused);
+  assert.equal(t.detail, "the folder is not empty");
+  assert.deepEqual(
+    t.actions?.map((a: { label: string }) => a.label),
+    ["Details"],
+  );
+  assert.deepEqual([t.help, t.msg], [refused.help, refused.msg]);
+  assert.equal(exampleNotCopied("Furuta Lab", "no room").msg, "kit.msg.example-not-copied");
+});
+
+const newer = {
+  app: "simplicial",
+  label: "Simplicial",
+  needed: "0.19.0",
+  have: "0.18.0",
+  action: "update",
+  example: "Pendulum",
+};
+
+test("one that needs a newer app is offered in place of an error, and its key opens the Launcher on it", async () => {
+  for (const open of [
+    async () => {
+      throw Object.assign(new Error("needs Simplicial 0.19.0"), { needs_app: newer });
+    },
+    async () => ({ needs_app: newer }),
+  ]) {
+    const opened: unknown[] = [];
+    const t = await hook({ open, app: { open: (n: unknown) => opened.push(n) } });
+    await t.run(() => t.now().openExample("Rigs/Pendulum"));
+    const { onOk, onClose, ...offer } = t.now().offer.props;
+    assert.deepEqual(offer, { needs: newer, inApp: true, guest: undefined, paperboatKey: "Update Paperboat" });
+    assert.deepEqual(t.failures, []);
+    await t.run(() => onOk());
+    assert.deepEqual(opened, [newer]);
+    assert.equal(t.now().offer, null);
+    await t.close();
+  }
+});
+
+test("a guest's is offered as such; without `app` it is a failure as before", async () => {
+  const refused = Object.assign(new Error("needs Simplicial 0.19.0"), { needs_app: newer });
+  const open = async () => {
+    throw refused;
+  };
+  const guest = await hook({ open, app: { guest: true, open: () => {} } });
+  await guest.run(() => guest.now().openExample("Rigs/Pendulum"));
+  assert.equal(guest.now().offer.props.guest, true);
+  await guest.run(() => guest.now().offer.props.onClose());
+  assert.equal(guest.now().offer, null);
+  await guest.close();
+  const bare = await hook({ open });
+  await bare.run(() => bare.now().openExample("Rigs/Pendulum"));
+  assert.equal(bare.now().offer, null);
+  assert.deepEqual(bare.failures, [refused]);
+  await bare.close();
 });

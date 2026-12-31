@@ -39,7 +39,7 @@ export function appOffer(extra: unknown): NeedsApp | undefined {
 /** The offer's title, its sentence and its primary key: none where there is nothing to press, only Close. */
 export function appOfferWords(
   n: NeedsApp,
-  { guest = false, paperboatKey }: { guest?: boolean; paperboatKey?: string } = {},
+  { guest = false, paperboatKey, inApp = false }: { guest?: boolean; paperboatKey?: string; inApp?: boolean } = {},
 ): { title: string; text: string; ok?: string } {
   const opens = `${n.example} opens with ${n.needed ? `${n.label} ${n.needed}` : n.label}`,
     install = n.action === "install";
@@ -60,9 +60,12 @@ export function appOfferWords(
       text: `${opens}${there}. The host has to ${n.action} it.`,
     };
   }
-  return {
-    title: `${install ? "Install" : "Update"} ${n.label}?`,
-    text: install ? `${opens}, which you don't have.` : `${opens}; you have ${n.have}.`,
-    ok: install ? "Install and open" : "Update and open",
-  };
+  const title = `${install ? "Install" : "Update"} ${n.label}?`,
+    why = install ? `${opens}, which you don't have.` : `${opens}; you have ${n.have}.`;
+  if (inApp) {
+    // an app isn't updated while it runs: the person closes it, and the Launcher does the rest
+    const then = install ? "Install it in the Launcher." : `Close ${n.label}, then update it in the Launcher.`;
+    return { title, text: `${why} ${then}`, ok: "Open Launcher" };
+  }
+  return { title, text: why, ok: install ? "Install and open" : "Update and open" };
 }

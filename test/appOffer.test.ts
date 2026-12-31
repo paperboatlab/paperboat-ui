@@ -61,3 +61,18 @@ test("a guest reads that the host has to, and has nothing to press", () => {
     assert.equal(said.ok, undefined);
   }
 });
+
+test("inside the app itself, the key opens the Launcher, and the sentence says to close the app first", () => {
+  assert.deepEqual(appOfferWords(update, { inApp: true }), {
+    title: "Update Rig?",
+    text: "Motor rig opens with Rig 0.2.0; you have 0.1.0. Close Rig, then update it in the Launcher.",
+    ok: "Open Launcher",
+  });
+  assert.equal(
+    appOfferWords(install, { inApp: true }).text,
+    "Motor rig opens with Rig 0.2.0, which you don't have. Install it in the Launcher.",
+  );
+  // Paperboat first and a guest read as everywhere else
+  assert.deepEqual(appOfferWords(later, { inApp: true, paperboatKey: "Update Paperboat" }).ok, "Update Paperboat");
+  assert.equal(appOfferWords(update, { inApp: true, guest: true }).ok, undefined);
+});

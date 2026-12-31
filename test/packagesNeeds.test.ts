@@ -29,7 +29,7 @@ test("a need in words, by state: the install known to fit, or why none is offere
   assert.equal(needWords(row({ install: control }), true), "isn't installed. The host has to install it.");
   assert.equal(
     needWords(row({ state: "old", have: "0.2.0", install: control }), true),
-    "you have 0.2.0, older. The host has to update it.",
+    "the host has 0.2.0, older, and has to update it.",
   );
   assert.equal(
     needWords(
