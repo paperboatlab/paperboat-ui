@@ -57,7 +57,10 @@
 .scope-value { display: inline-flex; flex: none; align-items: center; margin-left: auto; }
 /* opened, on a card too narrow for both: the value drops under its name, which stays whole */
 .scope-legend[data-opens]:is(:hover, :focus-visible) > .scope-entry { flex-wrap: wrap; }
-/* and a name too long for the row is cut beside its line (12 px and the gap), not sent under it */
+.scope-legend[data-opens]:is(:hover, :focus-visible) > .scope-entry > .scope-value {
+  flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0;  /* the unit under the number where it must */
+}
+/* and a name too long for the row wraps beside its line (12 px and the gap), not under it */
 .scope-legend[data-opens]:is(:hover, :focus-visible) > .scope-entry > svg + .pb-name-text { max-width: calc(100% - 16px); }
 .instrument.scope .screen > .pb-names-slot { flex: none; }
 .scope-entry b { font-weight: 600; font-variant-numeric: tabular-nums; }
