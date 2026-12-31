@@ -1,7 +1,9 @@
-// The page namesBrowser.test.ts drives: a figure and a live Scope, six names each, on a Board's S and M cards (board), a
-// Scope in a box of a width (narrow), one sample more in every channel (sample), a line as an app writes its own: keys in
-// its names, and names set aside (chips); and where one line of the three kinds cuts a name (cuts). Lines measured are
-// counted.
+// The page namesBrowser.test.ts drives: a figure and a live Scope, six names each, on a Board's S and M cards (board;
+// with names longer than a line, long), an app's own line with keys in its names on an S card (app), a Scope in a box
+// of a width (narrow; with one long name, lone), one sample more in every channel (sample), a line as an app writes its
+// own: keys in its names, and names set aside (chips); and where one line of the three kinds cuts a name (cuts). Lines
+// measured are counted.
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
@@ -15,6 +17,9 @@ import { Scope } from "../../src/plot/scope/index.ts";
 declare global {
   interface Window {
     board: () => void;
+    long: () => void;
+    app: (width: number, touch?: boolean) => void;
+    lone: (width: number) => void;
     narrow: (width: number) => void;
     sample: (value: number) => void;
     chips: () => void;
@@ -26,10 +31,14 @@ declare global {
 type Kind = "figure" | "scope" | "app";
 
 const NAMES = ["pendulum.theta", "arm.alpha", "motor.current", "motor.voltage", "load.torque", "ref.theta"];
+// two that no line of an S card holds; the underscores are typeset as TeX on a figure
+const LONG = ["pendulum.joint.angular_velocity_estimate", "arm.alpha", "controller.output_voltage_saturated"];
 const x = Array.from({ length: 101 }, (_, i) => i / 50);
 const series = NAMES.map((label, k) => ({ label, x, y: x.map((t) => Math.sin(3 * t + k)) }));
 const bufs = series.map((s) => ({ times: [...s.x], values: [...s.y] }));
 const channels = NAMES.map((label, k) => ({ id: label, label, unit: "rad", buf: bufs[k]! }));
+const longSeries = LONG.map((label, k) => ({ ...series[k]!, label }));
+const longChannels = LONG.map((label, k) => ({ ...channels[k]!, id: label, label }));
 
 // NamesLine.tsx marks a line so while it takes its parts' widths
 window.measured = 0;
@@ -43,9 +52,18 @@ const box = document.getElementById("root")!;
 const root = createRoot(box);
 let version = 1;
 
-const scope = (name: string) => <Scope name={name} channels={channels} version={version} live settings={{}} small />;
+const scope = (name: string, of = channels) => (
+  <Scope name={name} channels={of} version={version} live settings={{}} small />
+);
 
-const board = () => (
+const keys = () => (
+  <>
+    <Key round size="sm" icon="pin" label="Pin" onClick={() => undefined} />
+    <Key round size="sm" icon="kebab-vertical" label="More" onClick={() => undefined} />
+  </>
+);
+
+const board = (curves = series, of = channels) => (
   <Board
     cards={{ figureS: {}, figureM: {}, scopeS: {}, scopeM: {} }}
     layout={{
@@ -60,11 +78,11 @@ const board = () => (
     onLayout={() => undefined}
     face={(p) =>
       p.block.startsWith("scope") ? (
-        scope(p.block)
+        scope(p.block, of)
       ) : (
         <figure className="instrument">
           <div className="screen" style={{ display: "flex" }}>
-            <Plot2D tile series={series} axes={{ title: { text: "Step" }, ylim: [-1.2, 1.2] }} />
+            <Plot2D tile series={curves} axes={{ title: { text: "Step" }, ylim: [-1.2, 1.2] }} />
           </div>
           <figcaption>
             <b>{p.block}</b>
@@ -72,12 +90,7 @@ const board = () => (
         </figure>
       )
     }
-    tools={() => (
-      <>
-        <Key round size="sm" icon="pin" label="Pin" onClick={() => undefined} />
-        <Key round size="sm" icon="kebab-vertical" label="More" onClick={() => undefined} />
-      </>
-    )}
+    tools={keys}
     arrange={false}
     tab=""
     onTab={() => undefined}
@@ -85,14 +98,49 @@ const board = () => (
   />
 );
 
-let drawn = board;
+/** One S card with a line as Articula writes it, a × in every name, drawn over the card's top. */
+const app = (touch?: boolean) => (
+  <Board
+    cards={{ appS: {} }}
+    layout={{ columns: 6, instruments: [{ block: "appS", size: "compact", at: [0, 0] }] }}
+    onLayout={() => undefined}
+    face={() => (
+      <figure className="instrument">
+        <div className="screen" style={{ position: "relative", alignSelf: "stretch", color: "var(--text)" }}>
+          <NamesLine names={NAMES.slice(0, 3)}>
+            {NAMES.slice(0, 3).map((name) => (
+              <span key={name} className="pb-name">
+                <span className="pb-name-text">{name}</span>
+                <button type="button" className="pb-names-key" aria-label={`Take ${name} out`} style={{ width: 17 }}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </NamesLine>
+        </div>
+      </figure>
+    )}
+    tools={keys}
+    touch={touch}
+    arrange={false}
+    tab=""
+    onTab={() => undefined}
+    removable
+  />
+);
+
+let drawn: () => ReactNode = board;
 const draw = () => flushSync(() => root.render(drawn()));
 
-window.board = () => {
-  box.style.cssText = "width:1200px;height:200px;display:flex;flex-direction:column";
-  drawn = board;
+const show = (width: number, what: () => ReactNode) => {
+  box.style.cssText = `width:${width}px;height:200px;display:flex;flex-direction:column`;
+  drawn = what;
   draw();
 };
+window.board = () => show(1200, () => board());
+window.long = () => show(1200, () => board(longSeries, longChannels));
+window.app = (width, touch) => show(width, () => app(touch));
+window.lone = (width) => show(width, () => scope("lone", longChannels.slice(0, 1)));
 
 window.narrow = (width) => {
   box.style.cssText = `width:${width}px;height:130px;display:flex;flex-direction:column`;

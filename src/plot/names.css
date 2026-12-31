@@ -15,6 +15,8 @@
 /* one that stands alone and too long is cut */
 .pb-names > .pb-name:not([data-waits]) { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .pb-names .pb-name-text { min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+/* a name typeset as TeX (TexText.tsx) would be one box in the line, clipped with no "…" */
+.pb-names .pb-name-text .katex-base { display: inline; }
 .pb-names svg { flex: none; }
 .pb-names .pb-name-extra[data-waits] { display: none; }
 .pb-names > .pb-names-more { order: 1; color: var(--pb-names-muted, var(--text-muted)); }
@@ -49,12 +51,6 @@
   margin: 0 8px 2px 0;
   vertical-align: top;
 }
-/* every name whole: one wider than the line goes on over further rows */
-.pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) .pb-name-text {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) > [data-waits],
 .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) .pb-names-key {
   position: static;
@@ -65,13 +61,24 @@
 .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) .pb-name-extra { display: inline; }
 
 /* A Board card's keys come over its top right (`--board-keys`, Board.tsx; a calc under 0 is 0): the closed line ends
-   before them (a figure's title line does that itself, board.css), and the open one's first rows go round them. */
+   before them (a figure's title line does that itself, board.css), and the open one's first rows go round them. Its
+   first name is cut to what they leave, so the row beside them is not left empty; only where that is not even a stub
+   of it (`--pb-names-stub`, NamesLine.tsx) does it go under them. */
 .board-cell:is(:hover, :focus-within) :not(.pb-plot2d-head) > .pb-names-slot { margin-right: calc(var(--board-keys, -8px) + 8px); }
 .board-cell:is(:hover, :focus-within) .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus))::before {
   content: "";
   float: right;
-  width: calc(var(--board-keys, -8px) + 8px);
-  height: 28px;
+  width: var(--board-keys, 0px);
+  height: 30px; /* under the keys, also where the line starts at the card's top */
+}
+/* a finger's keys are 32 px (board.css) */
+.pb-board-touch .board-cell:is(:hover, :focus-within) .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus))::before {
+  height: 38px;
+}
+.board-cell:is(:hover, :focus-within) .pb-names[data-opens]:is(:hover, :focus-visible, :focus-within:not(:focus)) > .pb-name:first-child {
+  --pb-names-beside: calc(100% - var(--board-keys, -8px) - 8px); /* the keys, and the name's own margin */
+  /* short of the stub the middle term is huge, and the name has the whole line, under the keys */
+  max-width: clamp(var(--pb-names-beside), (var(--pb-names-stub, 10ch) - var(--pb-names-beside)) * 1000, 100%);
 }
 /* what a card's screen holds stacks among itself, under the card's keys */
 .board-cell :is(.instrument > .screen, .pb-tile) { isolation: isolate; }

@@ -53,6 +53,7 @@ test("every token the components use is defined", () => {
     "--band",
     "--band-out",
     "--pb-names-all",
+    "--pb-names-stub",
     "--win-top",
   ]);
   assert.deepEqual(
