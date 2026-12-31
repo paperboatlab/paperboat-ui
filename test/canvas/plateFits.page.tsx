@@ -61,6 +61,45 @@ const RAMP: BlockDef["view"] = {
   },
 };
 
+// A part whose ports are told apart by name, with a line between its two groups: a board's pins above its own ports.
+const port = (id: string, side: "left" | "right", at: number) => ({
+  id,
+  class: side === "left" ? "In" : "Out",
+  side,
+  at,
+});
+const PART = (w: number): BlockDef["view"] => ({
+  icon: {
+    w,
+    h: 2,
+    names: true,
+    g: [
+      {
+        t: "line",
+        p: [
+          [0, 50],
+          [100, 50],
+        ],
+      },
+      { t: "ellipse", x: 40, y: 15, w: 20, h: 20 },
+    ],
+    ports: [
+      port("D9", "left", 15),
+      port("D10", "left", 35),
+      port("angle", "left", 65),
+      port("load", "left", 85),
+      port("A0", "right", 15),
+      port("A1", "right", 35),
+      port("current", "right", 65),
+      port("speed", "right", 85),
+    ],
+  },
+});
+const CONNECTORS = {
+  In: { kind: "input" as const, handle: "circle" as const, size: 8 as const, weight: 1.2 as const },
+  Out: { kind: "output" as const, handle: "circle" as const, size: 8 as const, weight: 1.2 as const },
+};
+
 const shown: [BlockDef, Record<string, ParamValue>][] = [
   [block("Now", { glyph: "now" }), {}],
   [block("Series", { glyph: "1 2 3" }), {}],
@@ -76,11 +115,13 @@ const shown: [BlockDef, Record<string, ParamValue>][] = [
   [block("Sum", { glyph: "+" }, ports("a", "b", "c", "d")), { signs: "+-+-" }],
   [block("Replace", { glyph: "a→b", value: "{find}→{replace}" }), { find: "a long text to find", replace: "another" }],
   [block("Replace none", { glyph: "a→b", value: "{find}→{replace}" }), { find: "", replace: "" }],
+  [block("Part", PART(3), [], []), {}],
+  [block("Narrow part", PART(1), [], []), {}],
 ];
 shown[11][0].ports_from = "signs";
 
 const Plate = ({ id, data }: { id: string; data: { i: number } }) => (
-  <CompactBlock id={id} def={shown[data.i][0]} params={shown[data.i][1]} selected={false} />
+  <CompactBlock id={id} def={shown[data.i][0]} params={shown[data.i][1]} selected={false} connectors={CONNECTORS} />
 );
 const nodes: Node[] = shown.map(([def], i) => ({
   id: def.type,
@@ -89,7 +130,7 @@ const nodes: Node[] = shown.map(([def], i) => ({
   data: { i },
 }));
 createRoot(document.getElementById("root")!).render(
-  <div style={{ width: 1080, height: 470 }}>
+  <div style={{ width: 1080, height: 640 }}>
     <ReactFlow nodes={nodes} nodeTypes={{ plate: Plate }} defaultViewport={{ x: 0, y: 0, zoom: 1 }} />
   </div>,
 );

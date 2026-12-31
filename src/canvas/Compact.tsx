@@ -227,15 +227,24 @@ export function CompactBlock({
   };
   const labels = { left: says("left"), right: says("right"), top: says("top"), bottom: says("bottom") };
   // The plate is wider by its names, so the drawing stays between them.
+  const wide = (name: string) => Math.ceil(textWidth(name, 12.5)) + 2;
   const room = (side: "left" | "right") =>
-    hasIconPorts(icon)
-      ? 0
-      : Math.max(0, ...labels[side].map((l) => (l.name ? Math.ceil(textWidth(l.sign, 12.5)) + 2 : 0)));
+    hasIconPorts(icon) ? 0 : Math.max(0, ...labels[side].map((l) => (l.name ? wide(l.sign) : 0)));
   const before = room("left"),
     after = room("right");
-  // An icon with ports of its own places them itself; else the plate grows to fit its ports.
+  // An icon with ports of its own places them itself, and only names that would meet across it make it wider; else
+  // the plate grows to fit its ports.
+  const named = (side: "left" | "right") =>
+    icon?.names
+      ? Math.max(
+          0,
+          ...placeIconPorts(icon, params).map((p) =>
+            p.port.side === side && !p.hidden ? wide(portName(p.port.id)) : 0,
+          ),
+        )
+      : 0;
   const size = hasIconPorts(icon)
-    ? least
+    ? { w: Math.max(least.w, Math.ceil((named("left") + named("right") + NAMES_APART) / 8) * 8), h: least.h }
     : {
         w: Math.max(sideLength(most("top", "bottom"), 0) + 2, Math.ceil((least.w + before + after) / 8) * 8),
         h: sideLength(most("left", "right"), least.h - 2) + 2,
@@ -412,6 +421,9 @@ export function CompactBlock({
   );
 }
 
+/** The room between the names on the two sides of an icon's plate: their dots' margins and a gap. */
+const NAMES_APART = 28;
+
 const SIDE_POSITION = {
   left: Position.Left,
   right: Position.Right,
@@ -467,6 +479,15 @@ function IconPorts({
                 closed={hidden}
               />
             ))}
+            {icon.names && !hidden && (port.side === "left" || port.side === "right") && (
+              <span
+                className="plate-sign"
+                style={{ [port.side]: 6, ...along, transform: "translateY(-50%)" }}
+                aria-hidden="true"
+              >
+                {portName(port.id)}
+              </span>
+            )}
             {count !== undefined && !hidden && (
               <span className={`ip-count side-${port.side}`} style={along} aria-hidden="true">
                 {count}

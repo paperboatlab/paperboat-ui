@@ -197,6 +197,11 @@ export type IconDef = {
   h?: number;
   g: Prim[];
   ports?: IconPort[];
+  /** Each port on the left and right says its name inside the plate, for a part whose ports are told apart by name. The
+   * drawing keeps to the middle: the plate grows in width only where the names need it, and `h` gives them their room
+   * above one another, 16 px each. A turned part's ports on the top and bottom say their names on hover, as a plain
+   * plate's. */
+  names?: boolean;
 };
 
 export type ConnectorDef = {
