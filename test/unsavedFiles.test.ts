@@ -38,8 +38,8 @@ function asks() {
   return e.defaultPrevented;
 }
 
-function Page({ files, save }: { files: string[]; save: () => Promise<unknown> }) {
-  useUnsavedFiles(files, save);
+function Page({ files, save, running }: { files: string[]; save: () => Promise<unknown>; running?: boolean }) {
+  useUnsavedFiles(files, save, running);
   return null;
 }
 
@@ -99,5 +99,38 @@ test("in a browser tab, or an older Launcher, leaving still asks", async () => {
     assert.equal(asks(), true);
     await act(() => root.unmount());
     assert.equal(asks(), false);
+  }
+});
+
+test("when running, closing only reports and asks on the last window", async () => {
+  const reported: Array<[string[], boolean]> = [];
+  Object.assign(dom.window, {
+    paperboatWindow: {
+      unsaved: (files: string[], _save?: () => Promise<unknown>, running?: boolean) =>
+        void reported.push([files, !!running]),
+    },
+  });
+  const was = (globalThis as { paperboatWindows?: number }).paperboatWindows;
+  const root = createRoot(document.getElementById("root")!);
+  try {
+    (globalThis as { paperboatWindows?: number }).paperboatWindows = 2;
+    await act(() => root.render(h(Page, { files: [], save: async () => {}, running: true })));
+    assert.deepEqual(reported.at(-1), [[], false]);
+    assert.equal(asks(), false);
+
+    (globalThis as { paperboatWindows?: number }).paperboatWindows = 1;
+    await act(() => root.render(h(Page, { files: ["a.md"], save: async () => {}, running: true })));
+    assert.deepEqual(reported.at(-1), [["a.md"], true]);
+    assert.equal(asks(), true);
+
+    await act(() => root.render(h(Page, { files: [], save: async () => {}, running: true })));
+    assert.deepEqual(reported.at(-1), [[], true]);
+    assert.equal(asks(), true);
+
+    await act(() => root.unmount());
+    assert.deepEqual(reported.at(-1), [[], false]);
+    assert.equal(asks(), false);
+  } finally {
+    (globalThis as { paperboatWindows?: number }).paperboatWindows = was;
   }
 });
