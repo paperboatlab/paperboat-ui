@@ -25,6 +25,8 @@ import { SettingRow, Settings, SettingsSection } from "../src/settings/Settings.
 import { applyScale } from "../src/theme/scale.ts";
 import { TransferDialog } from "../src/transfer/Transfer.tsx";
 import { VariableEditor } from "../src/values/ValueTable.tsx";
+import { Key } from "../src/controls/Key.tsx";
+import { AccessEnded } from "../src/workspace/AccessEnded.tsx";
 import { OtherPlace } from "../src/workspace/OtherPlace.tsx";
 import { heardServer } from "../src/workspace/server.ts";
 import { ServerGone } from "../src/workspace/ServerGone.tsx";
@@ -133,6 +135,14 @@ const WINDOWS: Record<string, () => ReactNode> = {
     />
   ),
   stopped: () => <Stopped />,
+  accessEnded: () => <AccessEnded onClose={nothing} />,
+  takenOut: () => (
+    <AccessEnded
+      by="Somebody With A Rather Long Name Indeed"
+      keys={<Key kind="primary">Download draft</Key>}
+      onClose={nothing}
+    />
+  ),
   otherPlace: () => (
     <OtherPlace
       app="Julix"

@@ -168,6 +168,14 @@ of a window that has something unsaved while another one than its own is open. T
 what has unsaved changes, `onBack` (opens the window's own again), `onDiscard` and `text()` for Copy. A window with
 nothing unsaved is for the app to load again.
 
+## A guest who is out of a shared hub
+
+`AccessEnded` (`@paperboatlab/ui/workspace`) is the window a guest reads when their sign-in to the hub ended, or, with
+`by`, when the host took them out. Its words are the kit's, and so is its key back in: the hub's own address in a new
+tab, for somebody who wasn't taken out. The app gives `onClose`, its help id, and what it keeps of what wasn't sent:
+`keys` (Download draft), or a list with its Copy keys as `children`, which makes the window a sheet. When the window
+shows, and what happens once the sign-in works again, are the app's part.
+
 ## An example of a package that isn't installed
 
 `ExampleOffer` is the dialog, and `useExampleOffer` what an app does around it: it offers the package when opening an
