@@ -245,6 +245,21 @@ test("one refused is named beside what came; all refused leaves no step", async 
   assert.equal(k.added.length, 1);
 });
 
+test("Learn more is the app's own message's where its refusal is why nothing came", async () => {
+  const k = kit(async (path) => {
+    if (path.endsWith(".mo")) throw Object.assign(new Error("it is there already"), { msg: "app.msg.there" });
+    if (path.endsWith("big")) throw new Error("the disk is full");
+  });
+  await runDrop(k.drops, data("Tank.mo"), into);
+  assert.equal(k.said.at(-1)!.msg, "app.msg.there");
+  await runDrop(k.drops, data("Tank.mo", "Pipe.mo"), into);
+  assert.equal(k.said.at(-1)!.msg, "app.msg.there", "both for the one reason");
+  await runDrop(k.drops, data("Tank.mo", "big"), into);
+  assert.equal(k.said.at(-1)!.msg, "kit.msg.not-added", "two reasons: the drop's own page");
+  await runDrop(k.drops, data("big"), into);
+  assert.equal(k.said.at(-1)!.msg, "kit.msg.not-added");
+});
+
 test("a long drop shows its progress, which its Stop ends and its closing quiets", async () => {
   const slow: TreeDrops["write"] = (_path, _file, job) =>
     new Promise((done, failed) => {
