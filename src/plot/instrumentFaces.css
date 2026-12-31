@@ -174,7 +174,7 @@ line.dial-tick.major { stroke-width: 1.5; }
 .instrument.gauge-instrument .dial-face .dial-every { font-size: 11px; }
 .instrument.gauge-instrument .dial-face .dial-end { display: none; }
 /* One row high (S, M): the dial takes the card, only its ends are named, and the caption says the number. */
-@container (max-height: 140px) {
+@container (height < 141px) {
   .instrument.gauge-instrument .dial-every, .instrument.gauge-instrument:not(.full) line.dial-tick:not(.major) { display: none; }
   .instrument.gauge-instrument .dial-face .dial-end { display: inline; font-size: 21px; }
 }

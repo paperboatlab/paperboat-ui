@@ -108,7 +108,7 @@
 
 /* a narrow page (the note's own width, not the window's: an embed, F1's panel): one column, and the 8 px floor
    beside the text (paperboat-ui#348: on a phone the margin is practically none) */
-@container pb-reader-page (max-width: 520px) {
+@container pb-reader-page (width < 520px) {
   .pb-reader-doc { padding: 18px 8px 28px; }
   .pb-reader-pn { grid-template-columns: 1fr; padding: 0 8px 24px; }
   .pb-reader-pn .nx { grid-column: 1; }

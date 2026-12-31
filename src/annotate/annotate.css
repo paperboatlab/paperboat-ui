@@ -217,7 +217,7 @@ html.pb-shooting-quiet .toasts { opacity: 0 !important; }
 .shot-tools { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; container-type: inline-size; }
 /* ten tools stay on one row down to a 1024 px window: below the width that holds their key letters, the letters go (the
    title still names them); narrower than that they take a second row, not the list's room */
-@container (max-width: 780px) { .shot-tool kbd { display: none; } .shot-tool { padding: 0 8px; } }
+@container (width < 780px) { .shot-tool kbd { display: none; } .shot-tool { padding: 0 8px; } }
 .shot-tool[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) var(--tint, 14%), var(--surface-raised)); color: var(--accent-text);
   border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-raised));
