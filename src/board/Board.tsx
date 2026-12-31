@@ -257,18 +257,22 @@ function EditText({
   );
 }
 
-/** A card's keys lie over its top right: `--board-keys` on the card says how much of it they take, for what has to
- *  make way (a tile's legend). */
-function keysRoom(keys: HTMLSpanElement | null) {
-  const card = keys?.parentElement;
-  if (!keys || !card || typeof ResizeObserver === "undefined") return;
-  const ro = new ResizeObserver(() => card.style.setProperty("--board-keys", `${keys.offsetWidth}px`));
-  ro.observe(keys);
+/** A ref for what lies over a card's top: `property` on the card says how much of it that takes, for what has to make
+ *  way. */
+const room = (property: string, of: (over: HTMLElement) => number) => (over: HTMLSpanElement | null) => {
+  const card = over?.parentElement;
+  if (!over || !card || typeof ResizeObserver === "undefined") return;
+  const ro = new ResizeObserver(() => card.style.setProperty(property, `${of(over)}px`));
+  ro.observe(over);
   return () => {
     ro.disconnect();
-    card.style.removeProperty("--board-keys");
+    card.style.removeProperty(property);
   };
-}
+};
+/** A card's keys lie over its top right: a tile's legend makes way. */
+const keysRoom = room("--board-keys", (keys) => keys.offsetWidth);
+/** In Arrange its sizes and × lie across its top: a plot's name and line keys make way. */
+const toolsRoom = room("--board-tools", (tools) => tools.offsetHeight);
 
 /** The columns a Board of `width` px shows of a layout made for `configured`: fewer when its cells would be narrower
  *  than 96 px. */
@@ -888,7 +892,7 @@ export function Board<C extends BoardCard>({
                   )}
                   {canEdit && !bare && (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: only keeps a click on its keys from reaching the card
-                    <span className="board-cell-tools" onClick={(e) => e.stopPropagation()}>
+                    <span className="board-cell-tools" ref={toolsRoom} onClick={(e) => e.stopPropagation()}>
                       <Segmented<Size | "custom">
                         size="sm"
                         label={`Size of ${name}`}
