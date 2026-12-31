@@ -100,6 +100,7 @@ export {
   type Listen,
   type ServerHello,
 } from "./server.ts";
+export { AccessEnded } from "./AccessEnded.tsx";
 export { OtherPlace } from "./OtherPlace.tsx";
 export { ServerGone } from "./ServerGone.tsx";
 export { useUnsavedFiles } from "./useUnsavedFiles.ts";

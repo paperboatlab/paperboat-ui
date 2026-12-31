@@ -28,6 +28,7 @@ import {
   type RecentHubItem,
 } from "../src/hub/index.ts";
 import {
+  AccessEnded,
   addRecent,
   AskOpen,
   baseName,
@@ -306,7 +307,7 @@ function Demo() {
           />
         )}
         <span style={{ marginLeft: "auto", font: "12px var(--font-mono)", color: "var(--text-muted)" }}>{said}</span>
-        {["overview", "open", "save", "ask", "nothub", "path"].map((s) => (
+        {["overview", "open", "save", "ask", "nothub", "path", "ended", "taken out"].map((s) => (
           <button key={s} className="key sm" onClick={() => setShow(s)}>
             {s}
           </button>
@@ -438,6 +439,9 @@ function Demo() {
           It was changed outside Simplicial while it has unsaved changes here. Load from disk drops yours; Keep mine
           saves yours over it. Not now saves neither: Simplicial asks again when you save.
         </ChangedOnDisk>
+      )}
+      {(show === "ended" || show === "taken out") && (
+        <AccessEnded by={show === "taken out" ? "Alex" : undefined} onClose={() => setShow("")} />
       )}
       <ServerGone app={hubOnly ? "Malachite" : "Simplicial"} url={DEMO_EVENTS} />
       {show === "path" && (

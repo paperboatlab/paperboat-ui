@@ -640,8 +640,8 @@ select.read-only:disabled { opacity: 1; color: var(--text); appearance: none; }
 /* a name with tags: the name has the line first, and the tags go under it where they don't fit beside it */
 .dialog-titles { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
 .dialog-body > p { margin: 0; font-size: var(--size-sm); color: var(--text-muted); }
-/* OtherPlace puts the focus on its words, so that no key of it is pressed by accident */
-.dialog.other-place > .dialog-body > p:focus { outline: none; }
+/* OtherPlace and AccessEnded put the focus on their words, so that no key of them is pressed by accident */
+.dialog.other-place > .dialog-body > p:focus, .dialog.access-ended p:focus { outline: none; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
 .dialog-aside { color: var(--text-muted); font-size: var(--size-2xs); margin-right: 6px; }
 /* a finder and a workbench are framed: lines under the head and over the keys, and what is between from edge to edge, its
