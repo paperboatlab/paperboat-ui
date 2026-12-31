@@ -10,8 +10,8 @@ export declare function holdWindows(o: {
   /** The app's name, as `paperboat app open` has it. */
   app: string;
   port: number;
-  /** The folder or hub the server is on. */
-  project?: string;
+  /** The folder or hub the server is on: a function where it can change while the server runs. */
+  project?: string | (() => string);
   /** Whether something still runs that a person waits for. */
   running?: () => boolean | Promise<boolean>;
   /** A server a person started has no window left: what it may end. */

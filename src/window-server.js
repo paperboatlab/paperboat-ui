@@ -82,6 +82,12 @@ function holder(env, entry, idle) {
   };
   dial();
   return {
+    /** The server is on another folder now: its entry is said again. */
+    project(dir) {
+      if (dir === entry.project) return;
+      entry.project = dir;
+      say("session.hold", { ...entry, windows, seen });
+    },
     windows(count) {
       if (count === windows) return;
       windows = count;
@@ -122,15 +128,16 @@ function takeTag(env) {
  * still runs, which keeps a window that went to another app past its time.
  */
 export function holdWindows({ app, port, project = "", running, idle, env = process.env }) {
+  const folder = typeof project === "function" ? project : () => project;
   const hold =
     process.platform === "win32" // Paperboat lists nothing there
-      ? { windows() {}, close() {} }
+      ? { project() {}, windows() {}, close() {} }
       : holder(
           env,
           {
             id: `${app}-${port}`,
             app,
-            project,
+            project: folder(),
             example: env.PAPERBOAT_EXAMPLE ?? "",
             port,
             url: `http://127.0.0.1:${port}/`,
@@ -151,6 +158,7 @@ export function holdWindows({ app, port, project = "", running, idle, env = proc
   };
   let looking = false;
   const look = setInterval(async () => {
+    hold.project(folder());
     if (looking) return;
     looking = true;
     const now = Date.now();

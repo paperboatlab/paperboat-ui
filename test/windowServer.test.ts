@@ -61,7 +61,8 @@ server.on("upgrade", (req, socket, head) => {
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
 const port = (server.address() as AddressInfo).port;
-held = holdWindows({ app: "demo", port, project: "/work/demo", running: () => running, env });
+let folder = "/work/demo";
+held = holdWindows({ app: "demo", port, project: () => folder, running: () => running, env });
 after(() => {
   held.close();
   server.closeAllConnections();
@@ -157,5 +158,16 @@ test("a paperboatd that is dialled again is told the session and its windows aga
   connections.at(-1)!.destroy();
   await until("held again", () => said.some((s) => s.op === "session.hold" && s.args.windows === 1));
   assert.equal(said.find((s) => s.op === "session.hold")!.args.seen, true);
+  one.socket.close();
+});
+
+test("a server that goes to another folder says its entry again, with the windows it has", async () => {
+  const one = await open("switching");
+  await until("one window", () => windows() === 1);
+  said.length = 0;
+  folder = "/work/other";
+  await until("the new folder", () => said.some((s) => s.op === "session.hold"));
+  const again = said.find((s) => s.op === "session.hold")!.args;
+  assert.deepEqual([again.project, again.windows, again.seen, again.tag], ["/work/other", 1, true, "demo-tag"]);
   one.socket.close();
 });
