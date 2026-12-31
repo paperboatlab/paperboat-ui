@@ -49,7 +49,7 @@ for (const where of ["frame", "window"]) {
 
 test("in a Board's frame the screen keeps the frame's rounded corners", options, async () => {
   await page.navigate(url);
-  await page.until('!!document.querySelector(".board-deco-frame > .logs")');
+  await page.until('!!document.querySelector(".board-deco-frame .logs")');
   const r = await page.ev<{ frame: string; screen: string; fits: boolean }>(`(() => {
     const frame = document.querySelector(".board-deco-frame"), screen = frame.querySelector(".logs");
     const a = frame.getBoundingClientRect(), b = screen.getBoundingClientRect();
@@ -59,4 +59,58 @@ test("in a Board's frame the screen keeps the frame's rounded corners", options,
   assert.notEqual(r.frame, "0px");
   assert.equal(r.screen, r.frame);
   assert.ok(r.fits, "the screen fills the frame");
+});
+
+// Scrolled up, the Console stays where the reader is (paperboat-ui#1030): it went to its end at every new line.
+test("it follows its end while it is there; scrolled up it stays and says there is more", options, async () => {
+  await page.navigate(`${url}?follow`);
+  await page.until('!!document.querySelector(".logs li")');
+  await page.settle();
+  const at = () =>
+    page.ev<{ gap: number; top: number; key: boolean; first: string }>(`(() => {
+      const box = document.querySelector(".logs"), view = box.getBoundingClientRect();
+      const li = [...box.querySelectorAll("li")].find((e) => e.getBoundingClientRect().bottom > view.top + 1);
+      return { gap: box.scrollHeight - box.scrollTop - box.clientHeight, top: box.scrollTop,
+        key: !!document.querySelector(".pb-more-below"), first: li?.firstChild.textContent ?? "" };
+    })()`);
+  const then = async (js: string) => {
+    await page.ev(js);
+    await page.settle();
+    return at();
+  };
+  let now = await at();
+  assert.ok(now.gap < 1, "it opens at its end");
+  now = await then("add(3)");
+  assert.ok(now.gap < 1, "at its end it follows");
+  assert.equal(now.key, false);
+  now = await then('document.getElementById("place").style.height = "150px"');
+  assert.ok(now.gap < 1, "a lower window keeps the end in view");
+
+  now = await then('document.querySelector(".logs").scrollTop = 200');
+  assert.equal(now.key, false, "scrolled up, nothing new: no key");
+  const read = now.first;
+  now = await then("add(2)");
+  assert.equal(now.top, 200, "it stays where it was");
+  assert.equal(now.first, read);
+  assert.equal(now.key, true, "and says that there is more below");
+  page.save("CONSOLE_SHOTS", "console-more-below", await page.shot());
+
+  // only the last 35 kept: the lines above the reader go, the reader's line stays in place
+  now = await then("add(1, 35)");
+  now = await then("add(2, 35)");
+  assert.equal(now.first, read, "the text doesn't move up under the reader's eyes");
+
+  now = await then('document.querySelector(".pb-more-below").click()');
+  assert.ok(now.gap < 1, "the key goes to the end");
+  assert.equal(now.key, false);
+  now = await then("add(5, 35)");
+  assert.ok(now.gap < 1, "and it follows again, also while lines are dropped");
+
+  await then('document.querySelector(".logs").scrollTop = 0');
+  now = await then("add(1, 35)");
+  assert.equal(now.key, true);
+  now = await then("empty()");
+  assert.equal(now.key, false, "an emptied log has nothing below");
+  now = await then("add(30)");
+  assert.ok(now.gap < 1, "and is followed again");
 });
