@@ -191,18 +191,38 @@ test("an example as Ctrl K lists it is offered as it is, one with no version or 
   await t.close();
 });
 
-test("the banner's Copy goes where the example came from, else to a folder picked or asked for", async () => {
+test("the banner's Copy goes where the example came from, else to a folder picked or asked for, and says how", async () => {
   const said: string[] = [];
+  let refused = "";
   const to = {
-    copy: (p: string) => said.push(`copy ${p}`),
+    name: "Furuta Lab",
+    copy: async (p: string) => {
+      said.push(`copy ${p}`);
+      if (refused) throw new Error(refused);
+      return `${p}/furuta`;
+    },
     ask: () => said.push("ask"),
-    failed: (e: unknown) => said.push(String(e)),
+    show: (t: { title: string; detail?: unknown; state?: string }) => said.push(`${t.state}: ${t.title}, ${t.detail}`),
   };
-  copyExampleTo({ ...to, from: "/home/kim/rig" });
+  const settled = () => new Promise((r) => setTimeout(r, 0));
+  copyExampleTo({ ...to, from: "~/rig" });
+  await settled();
   copyExampleTo(to);
-  const shell = { pickFolder: async (title: string) => (said.push(title), "/home/kim/copy") };
+  const shell = { pickFolder: async (title: string) => (said.push(title), "~/copy") };
   Object.assign(dom.window, { paperboatShell: shell });
   copyExampleTo(to);
-  await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(said, ["copy /home/kim/rig", "ask", "Copy the example to", "copy /home/kim/copy"]);
+  await settled();
+  refused = "~/copy/furuta is in the way";
+  copyExampleTo({ ...to, from: "~/copy" });
+  await settled();
+  assert.deepEqual(said, [
+    "copy ~/rig",
+    "done: Copied Furuta Lab, to ~/rig/furuta, opening in a new window",
+    "ask",
+    "Copy the example to",
+    "copy ~/copy",
+    "done: Copied Furuta Lab, to ~/copy/furuta, opening in a new window",
+    "copy ~/copy",
+    "failed: Couldn't copy Furuta Lab, ~/copy/furuta is in the way",
+  ]);
 });
