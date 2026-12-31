@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { Tabs } from "../controls/controls.tsx";
 import { useDismiss } from "../dialogs/dismiss.tsx";
@@ -7,6 +7,7 @@ import { useHelpId } from "../help/HelpScope.tsx";
 import { RemoveKey } from "../controls/Key.tsx";
 import { useFocusBack } from "../dialogs/focusBack.ts";
 import { copyText } from "../plainHttp.ts";
+import { useFollowEnd } from "./followEnd.tsx";
 /** One Console line; `node` names the block it is about. */
 export type Log = { level: string; text: string; node?: string };
 type Logs = Log[];
@@ -47,34 +48,56 @@ function CopyKey({
   );
 }
 
+const sameLine = (a: Log, b: Log) => a.level === b.level && a.text === b.text && a.node === b.node;
+
+/** How many lines left the top between two lists of them: a log capped at its last lines loses its first ones. */
+function droppedLines(was: Logs, now: Logs): number {
+  let dropped = 0;
+  while (dropped < was.length && !was.slice(dropped, dropped + now.length).every((l, i) => sameLine(l, now[i])))
+    dropped++;
+  return dropped;
+}
+
+/** The number of the first line shown among all that ever came, so that a line keeps its element, and the reader's
+ *  view its place, when the lines above it are dropped. */
+function useFirstLine(logs: Logs): number {
+  const seen = useRef({ logs, first: 0 });
+  if (seen.current.logs !== logs)
+    seen.current = { logs, first: seen.current.first + droppedLines(seen.current.logs, logs) };
+  return seen.current.first;
+}
+
 /**
  * The Console: what the station and app logged, newest last. Active from startup before the
  * first run so non-run actions and errors are visible immediately. A line that names a block
  * has a button that shows the block on the Flow page; every line has a copy key on hover.
+ * It follows its end while it is there (useFollowEnd).
  */
 export function Console({ logs, onBlock }: { logs: Logs; onBlock?: (id: string) => void }) {
-  const list = useRef<HTMLOListElement | null>(null);
-  useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [logs.length]);
+  const first = useFirstLine(logs);
+  const last = logs.at(-1);
+  const { ref, onScroll, more } = useFollowEnd<HTMLOListElement>([first + logs.length, last?.level, last?.text]);
   return (
-    <ol ref={list} className="logs screen">
-      {logs.length === 0 ? (
-        <li className="log-info">Console ready.</li>
-      ) : (
-        logs.map((l, i) => (
-          <li key={i} className={`log-${l.level}`}>
-            {l.node && onBlock && (
-              <button className="log-node" title="Show this block on the Flow page" onClick={() => onBlock(l.node!)}>
-                {l.node}
-              </button>
-            )}
-            {l.node && l.text.startsWith(`${l.node}: `) ? l.text.slice(l.node.length + 2) : l.text}
-            <CopyKey text={() => logText(l)} title="Copy this line" />
-          </li>
-        ))
-      )}
-    </ol>
+    <div className="pb-follow">
+      <ol ref={ref} onScroll={onScroll} className="logs screen">
+        {logs.length === 0 ? (
+          <li className="log-info">Console ready.</li>
+        ) : (
+          logs.map((l, i) => (
+            <li key={first + i} className={`log-${l.level}`}>
+              {l.node && onBlock && (
+                <button className="log-node" title="Show this block on the Flow page" onClick={() => onBlock(l.node!)}>
+                  {l.node}
+                </button>
+              )}
+              {l.node && l.text.startsWith(`${l.node}: `) ? l.text.slice(l.node.length + 2) : l.text}
+              <CopyKey text={() => logText(l)} title="Copy this line" />
+            </li>
+          ))
+        )}
+      </ol>
+      {more}
+    </div>
   );
 }
 

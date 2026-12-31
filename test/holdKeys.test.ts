@@ -138,3 +138,41 @@ test("what has the focus has it again after the hold, whether what was typed is 
     assert.equal(old.value, replay ? "oldx note" : "old note");
   }
 });
+
+/** A dialog of the kit's kind with a field, as the page opens one. */
+function dialogWithField() {
+  const dialog = document.createElement("div"),
+    field = document.createElement("input");
+  dialog.setAttribute("role", "dialog");
+  dialog.append(field);
+  document.body.append(dialog);
+  return { dialog, field };
+}
+
+test("a dialog that opens and takes the focus ends the hold: what was held is dropped, what follows is its own", () => {
+  const { old, made } = fields();
+  const release = holdKeys();
+  key(old, "a");
+  const { field } = dialogWithField();
+  field.focus();
+  assert.equal(key(field, "b"), true, "the dialog hears its keys");
+  assert.equal(release.taken, true);
+  made.focus();
+  release(); // what the app was about to show has come
+  assert.deepEqual([old.value, field.value, made.value], ["old note", "", ""], "nothing held is given to anything");
+});
+
+test("the dialog the name was asked in, still there as the hold starts, does not end it", () => {
+  const { old, made } = fields();
+  const { dialog, field } = dialogWithField();
+  field.focus();
+  const release = holdKeys();
+  old.focus(); // closing, it gives the focus back
+  field.focus(); // and a focus inside it says nothing new
+  dialog.remove();
+  key(old, "a");
+  made.focus();
+  release();
+  assert.equal(release.taken, false);
+  assert.equal(made.value, "a");
+});

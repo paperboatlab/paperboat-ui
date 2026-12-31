@@ -9,6 +9,7 @@ export { copyText, newId } from "./plainHttp.ts";
  *  page over plain http has not. */
 export { sha256Hex } from "./pbr/sha256.ts";
 export { Console, ConsoleWindow, logText, type ConsoleWindowTab, type Log } from "./feedback/Console.tsx";
+export { useFollowEnd } from "./feedback/followEnd.tsx";
 export { Dialog, type DialogType } from "./dialogs/Dialog.tsx";
 export { DialogList, DialogSide, DialogWork } from "./dialogs/windowSlots.tsx";
 export { AskDialog, type Ask } from "./dialogs/AskDialog.tsx";
@@ -217,6 +218,7 @@ export { commandItems, exampleFooter, firstSteps, type CommandItemsOptions } fro
 export type { ListRow, Use } from "./commands/listItems.ts";
 export { usePaperboatRows, type PaperboatRowsOptions } from "./commands/usePaperboatRows.ts";
 export { commandsHeld, holdKeys, holdWindow } from "./menus/holdKeys.ts";
+export type { HeldKeys } from "./menus/holdKeys.ts";
 // commands.ts's `Menu` (a menu of the bar) is shadowed by the Menu component above: export it by another name.
 export type { Menu as CommandMenu } from "./commands/commands.ts";
 export { download } from "./controls/download.ts";
