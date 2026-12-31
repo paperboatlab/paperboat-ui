@@ -45,19 +45,7 @@ export function Settings({
       onClose={onClose}
     >
       <DialogList name="Settings pages" showName={false}>
-        <nav className="settings-nav" aria-label="Settings pages">
-          {pages.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-current={p.id === shown?.id ? "page" : undefined}
-              onClick={() => setPage(p.id)}
-            >
-              <Icon name={p.icon} />
-              {p.label}
-            </button>
-          ))}
-        </nav>
+        <SettingsNav label="Settings pages" pages={pages} page={shown?.id} onPage={setPage} />
       </DialogList>
       <DialogWork>
         <Panel name={shown?.label ?? "Settings"} fill>
@@ -67,6 +55,32 @@ export function Settings({
         </Panel>
       </DialogWork>
     </Dialog>
+  );
+}
+
+/** The list of pages at the left of a window of settings: Settings', or an app's own window of the kind. */
+export function SettingsNav({
+  label,
+  pages,
+  page,
+  onPage,
+}: {
+  /** The list's name for a screen reader. */
+  label: string;
+  pages: readonly Omit<SettingsPage, "body">[];
+  /** The id of the page on show. */
+  page: string | undefined;
+  onPage: (id: string) => void;
+}) {
+  return (
+    <nav className="settings-nav" aria-label={label}>
+      {pages.map((p) => (
+        <button key={p.id} type="button" aria-current={p.id === page ? "page" : undefined} onClick={() => onPage(p.id)}>
+          <Icon name={p.icon} />
+          {p.label}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -88,6 +102,8 @@ export function SettingRow({
   setting,
   className,
   changed,
+  title,
+  off,
   children,
 }: {
   label: string;
@@ -97,10 +113,18 @@ export function SettingRow({
   /** The setting's key: Settings opens at it (`page#key`). */
   setting?: string;
   className?: string;
+  /** The row's tooltip: when the setting applies, say. */
+  title?: string;
+  /** It doesn't apply as things are: the row is greyed (its control is the app's to disable). */
+  off?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={`set-row${className ? ` ${className}` : ""}`} data-setting={setting}>
+    <div
+      className={`set-row${className ? ` ${className}` : ""}${off ? " off" : ""}`}
+      title={title}
+      data-setting={setting}
+    >
       <div className="sl">
         <b>
           {label}
