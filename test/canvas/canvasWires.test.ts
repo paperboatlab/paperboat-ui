@@ -6,6 +6,7 @@ import type { ReactFlowState } from "@xyflow/react";
 import {
   bothWays,
   branchAnchor,
+  canvasWireSteps,
   noDirection,
   reconnectAnchor,
   routeCache,
@@ -739,7 +740,10 @@ test("a port that is a source and a target square in one place has no direction"
 // worked every route out again. What is counted is the routes worked out, never the time they took.
 test("routes are worked out again only when the wires or the geometry changed", () => {
   const nodes = new Map() as never;
-  const route = () => new Map();
+  // biome-ignore lint/correctness/useYield: a pass of no steps
+  function* route() {
+    return new Map();
+  }
   const cache = routeCache(route as never);
   // the wires shown are a new array, with new wire objects, on every render
   const wires = () => [wire("a", "b"), wire("b", "c")];
@@ -772,11 +776,15 @@ function timed(ms: number) {
   const passes: string[][] = [];
   const waiting: { again: () => void; ms: number }[] = [];
   const cache = routeCache(
-    (_, wires) => {
+    function* (_, wires) {
       passes.push(wires.map((w) => w.id));
       clock.now += ms;
+      // a step a wire, as the router has it: all of the time goes into the first
+      for (const _ of wires) yield;
       const route = { kind: "forward", path: "", labelX: 0, labelY: 0 } as const;
-      return new Map(wires.map((w) => [w.id, { ...route, id: w.id, points: [[0, passes.length]] }]));
+      return new Map(
+        wires.map((w) => [w.id, { ...route, id: w.id, points: [[0, passes.length]] as [number, number][] }]),
+      );
     },
     (again, after) => waiting.push({ again, ms: after }),
     () => clock.now,
@@ -824,31 +832,180 @@ test("where a pass is too slow for a frame, a move routes the wires at what move
   assert.equal(asked, 1);
   assert.equal(ran, waiting.length, "nothing more waits");
   assert.ok(waiting.every((w) => w.ms === 50));
-  const rest = ask({ i: 10, a: 10 });
+  const meanwhile = ask({ i: 10, a: 10 });
+  assert.equal(passes.length, 3, "the pass over every wire starts in a task of its own");
+  while (ran < waiting.length) step();
   assert.equal(passes.at(-1)!.length, 8);
+  assert.equal(asked, 2);
+  const rest = ask({ i: 10, a: 10 });
+  assert.notEqual(rest, meanwhile);
   assert.equal(ask({ i: 10, a: 10 }), rest);
   assert.equal(passes.length, 4);
 });
 
-test("a part let go has every wire routed in that render", () => {
-  const { cache, passes, waiting } = timed(20);
-  const names = "abcdefghi";
-  const wires = chain(names);
+/** A cache on a clock of its own whose passes take `each` ms a wire, over a row of parts; its slices run one by one. */
+function sliced(each: number, names = "abcdefghi") {
+  const clock = { now: 0 };
+  const tasks: (() => void)[] = [];
+  let passes = 0;
   let asked = 0;
-  const ask = (y: number, held: boolean) =>
+  let ran = 0;
+  const cache = routeCache(
+    function* (_, wires) {
+      const pass = ++passes;
+      for (const _ of wires) {
+        clock.now += each;
+        yield;
+      }
+      const route = { kind: "forward", path: "", labelX: 0, labelY: 0 } as const;
+      return new Map(wires.map((w) => [w.id, { ...route, id: w.id, points: [[0, pass]] as [number, number][] }]));
+    },
+    // the steps of the wait for parts to lie still are not slices: they are left out
+    (again, ms) => void (ms === 0 && tasks.push(again)),
+    () => clock.now,
+  );
+  const wires = chain(names);
+  const ask = (y: number, held = false) =>
     cache.routes(inRow(names, { i: y }), wires, String(y), () => asked++, false, undefined, held);
-  ask(0, false);
+  return {
+    cache,
+    clock,
+    ask,
+    asked: () => asked,
+    waiting: () => tasks.length - ran,
+    slice: () => tasks[ran++]!(),
+    drain() {
+      while (ran < tasks.length) tasks[ran++]!();
+    },
+  };
+}
+/** Which pass drew each wire. */
+const drawnBy = (routes: ReadonlyMap<string, { points: [number, number][] }>) =>
+  Object.fromEntries([...routes].map(([id, r]) => [id, r.points[0]![1]]));
+
+test("a part let go has its wires routed in that render, then every wire a slice a task, all swapped at the end", () => {
+  // 3 ms a wire: the pass over the 8 takes three slices
+  const { cache, ask, asked, waiting, slice } = sliced(3);
+  ask(0);
   ask(10, true);
-  assert.deepEqual(passes.at(-1), ["h-i"]);
-  ask(10, false);
-  assert.equal(passes.at(-1)!.length, 8, "nothing else changed but that it isn't held");
-  waiting[0]!.again();
-  assert.equal(asked, 0, "nothing left to do at rest");
-  assert.equal(waiting.length, 1, "and no step more");
-  // let go where it moved to in the same render
-  ask(20, true);
-  ask(30, false);
-  assert.equal(passes.at(-1)!.length, 8);
+  const released = ask(10);
+  const meanwhile = { "a-b": 1, "b-c": 1, "c-d": 1, "d-e": 1, "e-f": 1, "f-g": 1, "g-h": 1, "h-i": 2 };
+  assert.deepEqual(drawnBy(released), meanwhile, "as the drag drew them");
+  assert.equal(cache.passes, 2, "no pass over every wire in that render");
+  for (let i = 0; i < 2; i++) {
+    assert.equal(waiting(), 1);
+    slice();
+    assert.equal(asked(), 0);
+    assert.equal(ask(10), released, "none of them is swapped before all are routed");
+  }
+  slice();
+  assert.equal(asked(), 1);
+  assert.equal(waiting(), 0);
+  assert.deepEqual(new Set(Object.values(drawnBy(ask(10)))), new Set([3]));
+  assert.equal(cache.passes, 3);
+});
+
+test("a move drops the pass under way, and the pass after it draws every wire", () => {
+  const { cache, ask, asked, drain, slice } = sliced(3);
+  ask(0);
+  ask(10, true);
+  ask(10);
+  slice();
+  const moved = ask(20, true);
+  drain();
+  assert.equal(asked(), 0, "the old pass comes to nothing");
+  assert.equal(ask(20, true), moved);
+  assert.equal(cache.passes, 3);
+  ask(20);
+  drain();
+  assert.equal(asked(), 1);
+  assert.equal(new Set(Object.values(drawnBy(ask(20)))).size, 1);
+});
+
+test("finish runs a pass under way to its end, for what reads a route and not the screen", () => {
+  const { cache, ask, asked, drain, slice } = sliced(3);
+  ask(0);
+  assert.equal(cache.finish(), undefined, "nothing under way");
+  ask(10, true);
+  const released = ask(10);
+  slice();
+  const done = cache.finish()!;
+  assert.deepEqual(new Set(Object.values(drawnBy(done))), new Set([3]));
+  assert.notEqual(done, released);
+  assert.equal(asked(), 1, "and the canvas draws them");
+  assert.equal(ask(10), done);
+  drain();
+  assert.equal(asked(), 1, "the slice that waited has nothing left to do");
+  assert.equal(cache.finish(), undefined);
+});
+
+test("where most wires are at what is let go, they are left to React Flow until every wire is routed", () => {
+  const { clock, ask, drain } = sliced(10, "bi");
+  ask(0);
+  clock.now += 1000;
+  for (const y of [10, 20, 30, 40]) ask(y, true); // three at once, then the fourth waits
+  const released = ask(40);
+  assert.deepEqual([...released.keys()], []);
+  drain();
+  assert.deepEqual([...ask(40).keys()], ["b-i"]);
+});
+
+test("where a pass fits a frame, the release routes every wire in its render, as any change", () => {
+  const { cache, ask, waiting } = sliced(1);
+  ask(0);
+  ask(10, true);
+  const released = ask(20);
+  assert.deepEqual(new Set(Object.values(drawnBy(released))), new Set([3]));
+  assert.equal(cache.passes, 3);
+  assert.equal(waiting(), 0);
+});
+
+test("the pass a slice a task draws what one pass over every wire draws", () => {
+  const clock = { now: 0 };
+  const tasks: (() => void)[] = [];
+  // the router itself, its every step 3 ms
+  const cache = routeCache(
+    function* (...given) {
+      const pass = canvasWireSteps(...given);
+      let next = pass.next();
+      for (; !next.done; next = pass.next()) {
+        clock.now += 3;
+        yield;
+      }
+      return next.value;
+    },
+    (again, ms) => void (ms === 0 && tasks.push(again)),
+    () => clock.now,
+  );
+  const names = "abcdefghijklmnopqrstuvwx";
+  const parts = (moved: number) =>
+    lookup(
+      Object.fromEntries(
+        [...names].map((id, i) => [
+          id,
+          {
+            at: [180 * (i % 6) + (id === "h" ? moved : 0), 90 * Math.floor(i / 6) + (id === "h" ? moved : 0)],
+            source: [out],
+            target: [into],
+          },
+        ]),
+      ) as Parameters<typeof lookup>[0],
+    );
+  const wires = [
+    ...chain(names),
+    ...[...names].slice(7).map((to, i) => wire(names[i]!, to, { id: `${names[i]}~${to}` })),
+  ];
+  let swaps = 0;
+  const ask = (moved: number, held: boolean) =>
+    cache.routes(parts(moved), wires, String(moved), () => swaps++, false, undefined, held);
+  ask(0, false);
+  ask(40, true);
+  ask(40, false);
+  let slices = 0;
+  for (; tasks.length; slices++) tasks.shift()!();
+  assert.ok(slices > 5, `${slices} slices`);
+  assert.equal(swaps, 1);
+  assert.deepEqual([...ask(40, false)], [...routeCanvasWires(parts(40), wires)]);
 });
 
 test("where most wires are at what moved, a row of changes is routed three times at once, then once a task", () => {
@@ -881,9 +1038,9 @@ test("where most wires are at what moved, a row of changes is routed three times
 test("a wire that has left a line takes its dot with it, though the wires it left are not routed again", () => {
   let clock = 0;
   const cache = routeCache(
-    (...given) => {
+    function* (...given) {
       clock += 20;
-      return routeCanvasWires(...given);
+      return yield* canvasWireSteps(...given);
     },
     () => {},
     () => clock,
@@ -914,10 +1071,11 @@ test("a wire that has left a line takes its dot with it, though the wires it lef
 test("a big canvas opened over another: nothing is routed until its parts are measured, then at once", () => {
   let clock = 0;
   const cache = routeCache(
-    (() => {
+    // biome-ignore lint/correctness/useYield: a pass of one step
+    function* () {
       clock += 100;
       return new Map();
-    }) as never,
+    } as never,
     () => {},
     () => clock,
   );

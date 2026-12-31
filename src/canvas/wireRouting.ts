@@ -1,4 +1,5 @@
 import {
+  finished,
   lexLess,
   manhattanLength,
   portKey,
@@ -443,6 +444,14 @@ export function middleOf(points: readonly Point[]): Point {
   return best;
 }
 
+/** A pass under way: each `next` routes a wire, or takes one of the steps after the last. */
+export type RouteSteps = Generator<undefined, Map<string, WireRoute>, undefined>;
+
+/** Every wire's route, in one go (routeSteps). */
+export function routeWires(given: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
+  return finished(routeSteps(given, obstacles));
+}
+
 /**
  * Route all wires on the canvas in one deterministic pass:
  * 1. Forward wires (signal and step) run square, out of each port then across; wires into one
@@ -450,8 +459,11 @@ export function middleOf(points: readonly Point[]): Point {
  * 2. Back wires (loops) are assigned distinct horizontal tracks below all intermediate obstacles
  *    and nested so shorter loops sit closer to blocks without overlapping; out of a port with
  *    forward wires they drop down its trunk.
+ *
+ * It hands back after each wire and each step that follows them, so that a canvas can draw in between: the routes it
+ * returns at its end are the same however it was run.
  */
-export function routeWires(given: readonly RouteInput[], obstacles: readonly Obstacle[] = []): Map<string, WireRoute> {
+export function* routeSteps(given: readonly RouteInput[], obstacles: readonly Obstacle[] = []): RouteSteps {
   const results = new Map<string, WireRoute>();
   if (given.length === 0) return results;
   const { wires, turned } = fromHubs(given);
@@ -811,6 +823,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
       labelX,
       labelY,
     });
+    yield;
   }
 
   // --- Back-wires (loops) ---
@@ -884,6 +897,7 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
         // on the run below everything, wherever that ended up
         labelY: Math.max(...points.map((p) => p[1])),
       });
+      yield;
     }
   }
 
@@ -928,11 +942,14 @@ export function routeWires(given: readonly RouteInput[], obstacles: readonly Obs
   };
   const joined = joinNets([...nodes.values()], obstacles);
   move(joined);
+  yield;
   const parted = keepApart([...nodes.values()], obstacles, STUB);
   move(parted);
+  yield;
   // the widest gap a loop takes half of: its way out and another port's stub don't both fit
   const spread = spreadGaps([...nodes.values()], obstacles, backWireExitDistance(0) + STUB, PORT);
   move(spread);
+  yield;
   // what moved is drawn again, once
   for (const id of new Set([...joined.keys(), ...parted.keys(), ...spread.keys()])) {
     redraw(results.get(id)!, nodes.get(id)!.points as Point[]);

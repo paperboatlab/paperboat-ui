@@ -6,6 +6,7 @@ import {
   nearestOnRoute,
   orthoPoints,
   roundedPolyline,
+  routeSteps,
   routeWires,
   scoreWireRoutes,
   simplify,
@@ -716,4 +717,20 @@ test("small, crowded and large canvases are routed as they were, to the pixel", 
     largeSignal: "f0685d65fd764c29",
     largeWithoutDirection: "1570273f75c868df",
   });
+});
+
+// A canvas draws between the steps of the pass at a release, and may route the wires of a part that moved meanwhile.
+test("a pass run a step at a time, with other passes between its steps, draws what one go draws", () => {
+  const [between] = threeBlocks();
+  for (const { parts, wires } of [...crowded(), large(false), large(true)]) {
+    const pass = routeSteps(wires, parts);
+    let steps = 0;
+    let next = pass.next();
+    for (; !next.done; next = pass.next()) {
+      steps++;
+      routeWires(between!.wires, between!.parts);
+    }
+    assert.ok(steps > wires.length, "a step each wire, and more");
+    assert.deepEqual([...next.value], [...routeWires(wires, parts)]);
+  }
 });

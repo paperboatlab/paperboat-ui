@@ -55,6 +55,7 @@ export function WireEdge({ id, selected, markerEnd, ...ends }: EdgeProps) {
       branch={canvas.branch}
       bend={canvas.bend}
       remove={canvas.remove}
+      finish={canvas.finish}
     />
   );
 }
@@ -71,7 +72,7 @@ type DrawnProps = Pick<
   | "sourcePosition"
   | "targetPosition"
 > &
-  Pick<CanvasWiresState, "locked" | "pulled" | "branch" | "bend" | "remove"> & {
+  Pick<CanvasWiresState, "locked" | "pulled" | "branch" | "bend" | "remove" | "finish"> & {
     id: string;
     selected: boolean;
     wire: ShownWire | undefined;
@@ -111,7 +112,12 @@ function Wire({ id, selected, markerEnd, wire, route, follow, ...canvas }: Drawn
   const routed = wire?.bends
     ? squareUp(from, wire.bends, to)
     : (route?.points ?? untick(orthoPoints(from, sideOf(sourcePosition), to, sideOf(targetPosition))));
-  const { points, handles } = useWireBends(routed, selected && !canvas.locked, (bends) => canvas.bend(id, bends));
+  const { points, handles } = useWireBends(
+    routed,
+    selected && !canvas.locked,
+    (bends) => canvas.bend(id, bends),
+    () => canvas.finish(id),
+  );
   const dots = route?.branches ?? [];
   // The line at a pin starts at the port's edge (React Flow's own end), not in its middle: the board is under the
   // wires, and the pin is seen whole and takes a press.
@@ -135,9 +141,11 @@ function Wire({ id, selected, markerEnd, wire, route, follow, ...canvas }: Drawn
       if (Math.hypot(m.clientX - down.x, m.clientY - down.y) < 4) return;
       off();
       const at = screenToFlowPosition(down);
-      const on = nearestOnRoute(points, [at.x, at.y]);
+      // off the finished route: one still being worked out is run out first
+      const way = canvas.finish(id) ?? points;
+      const on = nearestOnRoute(way, [at.x, at.y]);
       const closed = closedPorts(store.getState().domNode);
-      const from = branchAnchor(wire, points, on, (n, h) => closed(n, h, "source") || closed(n, h, "target"));
+      const from = branchAnchor(wire, way, on, (n, h) => closed(n, h, "source") || closed(n, h, "target"));
       if (from) canvas.branch(id, from, on);
     };
     const off = () => {
