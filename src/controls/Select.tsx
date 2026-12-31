@@ -14,6 +14,7 @@ import { FLOATS_FROM_FIELD } from "../dialogs/dismissModel.ts";
 import { useDismiss } from "../dialogs/dismiss.tsx";
 import { usePanelShown } from "../layout/panelShown.ts";
 import { Icon } from "../icons/Icon.tsx";
+import type { IconName } from "../icons/iconSet.ts";
 import { Menu, type MenuEntry } from "../menus/Menu.tsx";
 import { useFloat } from "../dialogs/Popover.tsx";
 import { typeAhead } from "./typeAhead.ts";
@@ -21,7 +22,10 @@ import { composing } from "./composing.ts";
 
 export type SelectOption<T> = {
   value: T;
-  label: string /** Small text at the menu item's right. */;
+  label: string;
+  /** Drawn before its name, in the menu and in the well. */
+  icon?: IconName;
+  /** Small text at the menu item's right. */
   meta?: string;
   /** What it is for, under its name (a solver). */
   about?: string;
@@ -137,6 +141,7 @@ export function Select<T extends string | number>({
     const item = {
       id: String(o.value),
       label: o.label,
+      icon: o.icon,
       meta: o.meta,
       about: o.about,
       tag: o.tag,
@@ -165,6 +170,7 @@ export function Select<T extends string | number>({
         onClick={() => !still && setOpen((o) => !o)}
         onKeyDown={keys}
       >
+        {chosen?.icon && <Icon name={chosen.icon} />}
         <span id={valueId} className="select-value">
           {shown}
         </span>
