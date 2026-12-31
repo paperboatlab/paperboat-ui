@@ -489,8 +489,10 @@ const fig = await resultsFigure(results, { title: false, px: 360 }); // fig.lege
 const narrow = figureSvg({ ...fig, legend: [] }, { width: 360, height: 280 });
 ```
 
-A figure is drawn in a frame with a grid. For the look of a live plot set `frame: false` on it (open axes), `grid: "y"`
-(the lines across alone, as ResultsPlot) or `false`, and `ticks` (the marks' length, as Plot2D has them).
+A figure is drawn in a frame with a grid. For the look of a live plot set `frame: false` on it (open axes, their numbers
+muted), `grid: "y"` (the lines across alone, as ResultsPlot) or `false`, and for Plot2D's `ticks: 5` (the marks'
+length), `text: 11` (the numbers' size), `stroke: 2` (the lines' width) and `count: 8` (about how many numbers a y axis
+has).
 
 ## The file tree
 

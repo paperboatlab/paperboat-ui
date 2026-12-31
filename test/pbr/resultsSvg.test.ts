@@ -91,6 +91,25 @@ test("figureSvg: open axes, as a live plot: no frame, the lines across alone, ma
     /<text x="[\d.]+" y="12" text-anchor="end"[^>]*>deg</,
     "over its numbers",
   );
+  // Plot2D's own numbers and lines, asked for
+  const live = figureSvg({ ...fig, frame: false, grid: false, ticks: 5, text: 11, stroke: 2, count: 8 });
+  assert.match(live, /font-size="11"/);
+  assert.match(live, /stroke-width="2" stroke-linejoin/);
+  assert.match(live, />-50</, "a number every 50");
+  const under = (svg: string) => Number(/y="([\d.]+)" text-anchor="middle"/.exec(svg)![1]);
+  assert.equal(under(live), under(figureSvg(fig)) + 4, "the x axis' words clear its marks");
+  // two units share the plot: the numbers in their lines' colours in a frame, muted with open axes
+  const two = {
+    ...fig,
+    axes: [
+      { ...fig.axes[0], unit: "deg" },
+      { unit: "V", side: "right" as const, lane: 0, range: [-1, 1] as [number, number] },
+    ],
+    series: [fig.series[0]!, { x: [0, 2], y: [0, 1], axis: 1, slot: 1, dash: [] }],
+  };
+  const inks = (svg: string) => [...svg.matchAll(/fill="([^"]+)">(?:deg|V)</g)].map((m) => m[1]);
+  assert.deepEqual(inks(figureSvg(two)), [SVG_INKS.light.series[0], SVG_INKS.light.series[1]]);
+  assert.deepEqual(inks(figureSvg({ ...two, frame: false })), [SVG_INKS.light.muted, SVG_INKS.light.muted]);
 });
 
 test("drawnFigure: two signals in one colour each have their name", async () => {

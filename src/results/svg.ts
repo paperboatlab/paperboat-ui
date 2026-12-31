@@ -87,11 +87,16 @@ export type SvgFigure = {
   /** The grid: lines both ways (default), across from the y axis' numbers alone (`"y"`, as ResultsPlot has them), or
    *  none. */
   grid?: boolean | "y";
-  /** `false`: open axes, as the live plots have them: no frame round the plot, each unit over its numbers, and the
-   *  numbers' column no wider than they take. */
+  /** `false`: open axes, as the live plots have them: no frame round the plot, each unit over its numbers, the
+   *  numbers muted whatever their lines' colours, and their column no wider than they take. */
   frame?: boolean;
   /** The length of a mark at each number, outside the plot, as Plot2D has them; none by default. */
   ticks?: number;
+  /** The numbers' size (10 by default), the lines' width (1.5) and about how many numbers a y axis has (one every
+   *  40 px): Plot2D draws 11 px, 2 px and 8. */
+  text?: number;
+  stroke?: number;
+  count?: number;
 };
 
 export type SvgSize = { width?: number; height?: number; inks?: SvgInks };
@@ -128,11 +133,14 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const laneH = (bottom - top - LANE_GAP * (lanes - 1)) / lanes;
   const laneTop = (k: number) => top + k * (laneH + LANE_GAP);
   // Each y axis's ticks, and the width that holds their labels beside the unit.
-  const yTicks = fig.axes.map((a) => niceTicks(a.range[0], a.range[1], Math.max(2, Math.round(laneH / 40))));
+  const count = fig.count ?? Math.max(2, Math.round(laneH / 40));
+  const text = fig.text ?? 10,
+    char = (CHAR_W * text) / 10;
+  const yTicks = fig.axes.map((a) => niceTicks(a.range[0], a.range[1], count));
   const yLabels = yTicks.map((ticks) => tickLabels(ticks, tickText));
   const least = open ? OPEN_W : AXIS_W;
   const widths = yLabels.map((labels, i) =>
-    Math.max(least, widest(labels) + (open ? 14 : 20), open ? fig.axes[i].unit.length * CHAR_W + 8 : 0),
+    Math.max(least, widest(labels, char) + (open ? 14 : 20), open ? fig.axes[i].unit.length * char + 8 : 0),
   );
   const sum = (side: SvgAxis["side"]) => fig.axes.reduce((w, a, i) => (a.side === side ? w + widths[i] : w), 0);
   const left = Math.max(least, ...fig.axes.map((a, i) => (a.side === "left" ? widths[i] : 0)));
@@ -142,7 +150,7 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const room = W - beside - left;
   const xTicks = spacedTicks(x0, x1, Math.max(3, Math.round(room / 90)), room, tickText);
   const xLabels = tickLabels(xTicks, tickText);
-  const box = { left, top, right: W - Math.max(beside, Math.ceil(widest(xLabels) / 2) + 2), bottom };
+  const box = { left, top, right: W - Math.max(beside, Math.ceil(widest(xLabels, char) / 2) + 2), bottom };
   const names = legendPlaces(fig.legend, box.left, W);
   const high = H + (names.at(-1)?.row ?? 0) * LEGEND_ROW;
   const X = (x: number) => box.left + ((x - x0) / (x1 - x0 || 1)) * (box.right - box.left);
@@ -153,7 +161,7 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   };
   const out: string[] = [];
   out.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${high}" viewBox="0 0 ${W} ${high}" font-family="${esc(inks.font)}" font-size="10">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${high}" viewBox="0 0 ${W} ${high}" font-family="${esc(inks.font)}" font-size="${text}">`,
     `<rect width="${W}" height="${high}" fill="${inks.paper}"/>`,
   );
   if (fig.title) out.push(`<text x="${box.left}" y="18" font-size="12" fill="${inks.ink}">${esc(fig.title)}</text>`);
@@ -165,7 +173,8 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   out.push("</defs>");
 
   // The grid and the axes.
-  const mark = fig.ticks ?? 0;
+  const mark = fig.ticks ?? 0,
+    drop = Math.min(mark, 4); // the x axis' words stand clear of its marks
   const tick = (x1: number, y1: number, x2: number, y2: number) =>
     `<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${inks.strong}" stroke-width="1"/>`;
   for (let k = 0; k < lanes; k++) {
@@ -183,10 +192,10 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   if (mark) for (const x of xTicks) out.push(tick(X(x), box.bottom, X(x), box.bottom + mark));
   for (const [i, x] of xTicks.entries())
     out.push(
-      `<text x="${n(X(x))}" y="${n(box.bottom + 14)}" text-anchor="middle" fill="${inks.muted}">${esc(xLabels[i])}</text>`,
+      `<text x="${n(X(x))}" y="${n(box.bottom + 14 + drop)}" text-anchor="middle" fill="${inks.muted}">${esc(xLabels[i])}</text>`,
     );
   out.push(
-    `<text x="${n((box.left + box.right) / 2)}" y="${n(box.bottom + 28)}" text-anchor="middle" fill="${inks.ink}">${esc(fig.x.label)}</text>`,
+    `<text x="${n((box.left + box.right) / 2)}" y="${n(box.bottom + 28 + drop)}" text-anchor="middle" fill="${inks.ink}">${esc(fig.x.label)}</text>`,
   );
   let right = 0;
   fig.axes.forEach((a, i) => {
@@ -196,7 +205,7 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
     const left = a.side === "left";
     const edge = left ? box.left : box.right + right;
     if (!left) right += widths[i];
-    const ink = fig.axes.length > 1 && lanes === 1 ? axisInk(fig, i, inks) : inks.muted;
+    const ink = !open && fig.axes.length > 1 && lanes === 1 ? axisInk(fig, i, inks) : inks.muted;
     for (const [k, v] of ticks.entries()) {
       const py = y(v);
       if (fig.grid !== false && (left || lanes > 1) && i === fig.axes.findIndex((b) => b.lane === a.lane))
@@ -249,7 +258,7 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
     const d = alone ? "" : pathOf(s, X, Y(a));
     if (d)
       out.push(
-        `<path d="${d}" fill="none" stroke="${colour(inks, s.slot)}" stroke-width="1.5" stroke-linejoin="round"${dashAttr(s.dash)} clip-path="url(#lane${a.lane})"/>`,
+        `<path d="${d}" fill="none" stroke="${colour(inks, s.slot)}" stroke-width="${fig.stroke ?? 1.5}" stroke-linejoin="round"${dashAttr(s.dash)} clip-path="url(#lane${a.lane})"/>`,
       );
   }
 
@@ -284,7 +293,7 @@ function legendPlaces(legend: SvgFigure["legend"], left: number, width: number) 
 }
 
 /** The widest of the labels. */
-const widest = (labels: readonly string[]) => labels.reduce((w, s) => Math.max(w, s.length * CHAR_W), 0);
+const widest = (labels: readonly string[], char: number) => labels.reduce((w, s) => Math.max(w, s.length * char), 0);
 
 /** An axis's ink when several share the plot: its first trace's colour, as the plot's axes are. */
 function axisInk(fig: SvgFigure, axis: number, inks: SvgInks): string {
