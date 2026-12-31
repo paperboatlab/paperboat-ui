@@ -10,7 +10,7 @@
 import { Fragment, useId, type ReactNode } from "react";
 import { Icon } from "../icons/Icon.tsx";
 import type { IconName } from "../icons/iconSet.ts";
-import { composing } from "./composing.ts";
+import { FindField } from "./FindField.tsx";
 
 /** A row: its `key`, what it is (`head`), its muted line (`sub`). `group` puts it under a head; `note` goes under it. */
 export type Choice = {
@@ -121,27 +121,14 @@ export function ChoiceList({
     );
   };
   const well = find && (
-    <label className="well ask">
-      <Icon name="search" />
-      <input
-        value={find.value}
-        placeholder={find.label}
-        aria-label={find.label}
-        spellCheck={false}
-        autoFocus={find.autoFocus}
-        onChange={(e) => find.onChange(e.target.value)}
-        onKeyDown={
-          find.onEnter
-            ? (e) => {
-                if (e.key === "Enter" && !composing(e)) {
-                  e.preventDefault();
-                  find.onEnter!();
-                }
-              }
-            : undefined
-        }
-      />
-    </label>
+    <FindField
+      className="well ask"
+      label={find.label}
+      value={find.value}
+      onChange={find.onChange}
+      autoFocus={find.autoFocus}
+      onEnter={find.onEnter}
+    />
   );
   if (look === "stack")
     return (

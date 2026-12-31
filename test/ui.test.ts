@@ -99,6 +99,7 @@ const NO_RING: Record<string, string> = {
   ".well select": "the well round it has the ring",
   ".pb-results-picker .well input": "the well round it has the ring",
   ".tk-search input": "the field round it has the ring",
+  ".pb-emoji-search input": "the field round it has the ring",
   ".page-rail-item": "its chip has the ring",
   ".instrument.scope": "its screen has the ring",
   ".editor-tab-pin": "a picture, unless it is a button, which has the ring",

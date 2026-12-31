@@ -18,6 +18,7 @@ import { shortWhen } from "../values/when.ts";
 import { byParent, folderOf, opens, pickable, PLACE_NAMES, saveName, type Hub, type HubPlace } from "./hubModel.ts";
 import { FileIcon } from "../icons/FileIcon.tsx";
 import { composing } from "../controls/composing.ts";
+import { FindField } from "../controls/FindField.tsx";
 
 /** A hub's glyph (the registry's `hub`: a hub, in every app), in ink. */
 export function HubMark() {
@@ -451,15 +452,13 @@ function Pick({
           tools={
             // biome-ignore lint/a11y/noStaticElementInteractions: Enter in its find does what the window's key says
             <span className="open-tools" onKeyDown={onEnter}>
-              <label className="well find">
-                <Icon name="search" />
-                <input
-                  aria-label="Find a file"
-                  placeholder="Find…"
-                  value={find}
-                  onChange={(e) => setFind(e.target.value)}
-                />
-              </label>
+              <FindField
+                className="well find"
+                label="Find a file"
+                placeholder="Find…"
+                value={find}
+                onChange={setFind}
+              />
               {nest ? (
                 <Segmented
                   label="Show"

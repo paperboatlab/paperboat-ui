@@ -2,8 +2,8 @@
 // them, a section per toolkit, a grid of cards. A card says the block's name, kind, what it does and its ports, with
 // its plate (the app draws it). What a card does (add, drag onto a canvas) is the app's, through its props.
 import type { HTMLAttributes, KeyboardEvent, ReactNode } from "react";
-import { Icon } from "../icons/Icon.tsx";
 import { Tag } from "../controls/Pill.tsx";
+import { FindField } from "../controls/FindField.tsx";
 
 /** One block: `plate` its picture, then its name, kind, what it does, its ports and a note at the end (how many a flow
  *  has). Every other prop (onClick, draggable, onDragStart, data-…) goes to the card. */
@@ -101,21 +101,21 @@ export function BlockSearch({
   onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <label className="tk-search">
-      <Icon name="search" />
-      <input
-        autoFocus={autoFocus}
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-      />
-      {value && count !== undefined && (
-        <small>
-          {count} {count === 1 ? "match" : "matches"}
-        </small>
-      )}
-    </label>
+    <FindField
+      className="tk-search"
+      autoFocus={autoFocus}
+      label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={onChange}
+      onKeyDown={onKeyDown}
+      count={
+        value && count !== undefined ? (
+          <small>
+            {count} {count === 1 ? "match" : "matches"}
+          </small>
+        ) : null
+      }
+    />
   );
 }

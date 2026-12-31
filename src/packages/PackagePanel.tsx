@@ -5,9 +5,9 @@
 // the switch between the two, its words, search and the detail card.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Select } from "../controls/Select.tsx";
-import { Icon } from "../icons/Icon.tsx";
 import { Spinner } from "../icons/Spinner.tsx";
 import { searchRegistry } from "./pageModel.ts";
+import { FindField } from "../controls/FindField.tsx";
 
 export type RuntimeChannel = {
   name: string;
@@ -531,16 +531,12 @@ export function PackagePanel({
       ) : (
         <>
           <form onSubmit={(e) => e.preventDefault()}>
-            <label className="well pk-find">
-              <Icon name="search" />
-              <input
-                value={query}
-                onChange={(e) => (setQuery(e.target.value), setDetail(null))}
-                placeholder={placeholder}
-                aria-label={placeholder}
-                spellCheck={false}
-              />
-            </label>
+            <FindField
+              className="well pk-find"
+              label={placeholder}
+              value={query}
+              onChange={(v) => (setQuery(v), setDetail(null))}
+            />
           </form>
           {registry.notice && (
             <p className="pk-notice" role="status">

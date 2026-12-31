@@ -9,9 +9,9 @@ import { helpOrder, matches, SHORTCUTS, type HelpItem, type HelpPage, type HelpP
 import { Key } from "../controls/Key.tsx";
 import { Dialog } from "../dialogs/Dialog.tsx";
 import { DialogList, DialogWork } from "../dialogs/windowSlots.tsx";
-import { Icon } from "../icons/Icon.tsx";
 import { Panel } from "../layout/Panel.tsx";
 import { composing } from "../controls/composing.ts";
+import { FindField } from "../controls/FindField.tsx";
 
 // What documentation is made of: text, headings, lists, tables, pictures, links and code. Of any other element at
 // most its words stay.
@@ -209,22 +209,17 @@ export function HelpWindow({
         showName={false}
         width={280}
         find={
-          <label className="well find help-search">
-            <Icon name="search" />
-            <input
-              autoFocus
-              type="search"
-              value={query}
-              placeholder="Search help"
-              aria-label="Search help"
-              spellCheck={false}
-              onChange={(e) => {
-                setTyped(true);
-                setQuery(e.target.value);
-              }}
-              onKeyDown={onKey}
-            />
-          </label>
+          <FindField
+            className="well find help-search"
+            autoFocus
+            value={query}
+            label="Search help"
+            onChange={(v) => {
+              setTyped(true);
+              setQuery(v);
+            }}
+            onKeyDown={onKey}
+          />
         }
       >
         <ul className="help-list" role="listbox" aria-label="Help topics">

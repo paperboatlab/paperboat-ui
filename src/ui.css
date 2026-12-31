@@ -329,6 +329,10 @@ html[data-dragging], html[data-dragging] * { cursor: grabbing !important; }
   color: var(--text); border: 0;
 }
 .well:focus-within, .well:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+/* the field that filters a list (FindField), whatever look its place gives it: the kit's × takes its words out, and the
+   browser draws none of its own */
+.pb-find > .pb-icon { flex: none; }
+.pb-find input::-webkit-search-cancel-button { display: none; }
 .well.error { outline: 1.5px solid var(--danger); }
 .well.sm { min-height: 26px; height: 26px; padding: 0 8px; }  /* a compact form: an open row's editor */
 .well input, .well select { all: unset; flex: 1; min-width: 0; font: inherit; color: inherit; }
