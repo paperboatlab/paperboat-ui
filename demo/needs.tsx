@@ -3,7 +3,7 @@
 // (one met beside two unmet, one an update), of a hub (Install all from one), a need's states (installing, done,
 // refused, a range it can't read); the Make dialog as an app opens it (?make=app), as the Launcher does
 // (?make=launcher), with a name that is taken (?make=taken), one whose folder is there (?make=there), with a need that no
-// package has (?make=alone) and for a shared hub's guest (?make=guest).
+// package has (?make=alone) and for a shared hub's guest (?make=guest). ?guest=1: the notices as a guest reads them.
 // &theme=dark.
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { Key } from "../src/controls/Key.tsx";
@@ -34,6 +34,7 @@ const need = (more: Partial<NeedRow>): NeedRow => ({
   ...more,
 });
 const control = { package: "control", version: "0.3.1", update: false };
+const guest = q.has("guest");
 
 function Notices() {
   // the .pss notice is live (useNeeds, paperboat-ui#221): Install runs a stand-in for 1.5 s, then the file is checked again
@@ -147,6 +148,7 @@ function Notices() {
         onInstallAll={(all) => void needs.install("lift-control.pss", all)}
         onFind={nop}
         onHide={() => needs.hide("lift-control.pss")}
+        guest={guest}
       />
       <NeedsNotice
         title="PumpStation.mo uses 2 libraries you don't have."
@@ -155,6 +157,7 @@ function Notices() {
         onInstall={nop}
         onInstallAll={nop}
         onHide={nop}
+        guest={guest}
       />
       <NeedsNotice
         title="Pump study needs 2 packages."
@@ -164,6 +167,7 @@ function Notices() {
         onInstallAll={nop}
         allFrom={1}
         onHide={nop}
+        guest={guest}
       />
       <NeedsNotice title="A need's states" needs={states} onInstall={nop} onDetails={nop} onHide={nop} />
       <div style={{ width: 420 }}>
