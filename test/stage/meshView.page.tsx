@@ -1,5 +1,5 @@
 // The page meshViewBrowser.test.ts drives: a note of twenty mesh files, one under the other, each in a MeshView; and with
-// #paper meshPaperBrowser.test.ts's: three, a screen or more of text between them; and with #up meshUpBrowser.test.ts's:
+// #paper meshPaperBrowser.test.ts's: three, a screen or more of text between them (#own: two, one with its own shape); and with #up meshUpBrowser.test.ts's:
 // one file with z up and with y up.
 // window.brought is what the app was asked for, window.changed() gives a store whose arm.stl is another file.
 import { useState } from "react";
@@ -68,6 +68,13 @@ function Note() {
       </main>
     );
   }
+  if (location.hash === "#own")
+    return (
+      <main style={{ width: 300, padding: 20 }}>
+        <MeshView src="arm.stl" meshes={meshes} ownShape />
+        <MeshView src="arm.stl" meshes={meshes} />
+      </main>
+    );
   if (location.hash === "#paper")
     return (
       <main style={{ width: 600, padding: 20 }}>

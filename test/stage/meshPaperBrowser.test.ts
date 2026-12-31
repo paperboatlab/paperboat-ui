@@ -9,7 +9,7 @@ import { meshWorker } from "../../src/stage/build.js";
 import { type Chromium, NO_CHROMIUM, openChromium, sleep } from "../browser.ts";
 
 const options = { skip: NO_CHROMIUM, timeout: 120_000 };
-async function note(use: (chrome: Chromium) => Promise<void>, before = "") {
+async function note(use: (chrome: Chromium) => Promise<void>, before = "", hash = "paper") {
   const chrome = await openChromium("mesh-paper", {
     width: 700,
     height: 600,
@@ -19,7 +19,7 @@ async function note(use: (chrome: Chromium) => Promise<void>, before = "") {
     await meshWorker({ esbuild, outfile: join(chrome.dir, "mesh-worker.js") });
     await chrome.send("Page.enable");
     await chrome.send("Page.addScriptToEvaluateOnNewDocument", { source: before });
-    await chrome.navigate(`${await chrome.bundle("test/stage/meshView.page.tsx")}#paper`);
+    await chrome.navigate(`${await chrome.bundle("test/stage/meshView.page.tsx")}#${hash}`);
     await use(chrome);
   } finally {
     await chrome.close();
@@ -124,4 +124,20 @@ test(
       assert.ok((await tall(0)) > 300, "what is on the screen is there");
       assert.equal(await tall(1), 0);
     }, "requestIdleCallback = () => 0;"), // a page that never rests
+);
+
+test("ownShape: the picture for paper is as wide over its height as the view's place", options, () =>
+  note(
+    async (chrome) => {
+      assert.ok((await ready(chrome, 0)) && (await ready(chrome, 1)));
+      const [place, own, column] = await chrome.ev<number[]>(`(() => {
+        const frame = ${view(0)}.firstChild, shape = (p) => p.naturalWidth / p.naturalHeight;
+        return [frame.clientWidth / frame.clientHeight, shape(${still(0)}), shape(${still(1)})];
+      })()`);
+      assert.ok(Math.abs(own! - place!) < 0.02, `${own} of a place of ${place}`);
+      assert.ok(Math.abs(column! - 2.12) < 0.02, `${column} without it`);
+    },
+    "",
+    "own",
+  ),
 );
