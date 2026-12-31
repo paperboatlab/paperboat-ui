@@ -34,6 +34,11 @@
 .board-cell-tools .seg { box-shadow: var(--shadow-1); }
 .board-cell-keys .remove, .board-cell-tools .remove { width: 22px; height: 22px; box-shadow: var(--shadow-1); }
 .board-deco-grip, .board-cell-grip { position: absolute; right: -6px; bottom: -6px; z-index: 4; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-raised); box-shadow: 0 0 0 1.5px var(--accent-select); cursor: nwse-resize; touch-action: none; }
+/* on a page the corner is a key of the Board, not a part of the page: its own size however small the page is shown */
+.board-page :is(.board-deco-grip, .board-cell-grip) { zoom: calc(1 / var(--page-zoom)); }
+/* bare (Board's `bare`): nothing over a card until the pointer or the keyboard is in it */
+.board-grid.bare .board-cell-grip { opacity: 0; transition: opacity var(--motion); }
+.board-grid.bare .board-cell:is(:hover, :focus-within, .spanning) > .board-cell-grip { opacity: 1; }
 /* touch (Board's `touch`): the card's own keys beside its × as raised as the × on any face, light or dark, and each key
    at least 32 px across, for a finger; the sizes (S, M, L, XL) in Arrange and Arrange's bar the same */
 .pb-board-touch .board-cell-keys .key.round.sm, .pb-board-touch .board-cell-keys .remove, .pb-board-touch .board-cell-tools .remove {
