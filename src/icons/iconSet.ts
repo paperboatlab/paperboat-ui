@@ -308,6 +308,16 @@ export const ICONS = {
   "hub": ["0 0 16 16", "<rect x='2.5' y='2.5' width='11' height='11' rx='1'/><path d='M5.5 3.5v2.25L8 8l2.5-2.25V3.5M5.5 12.5v-2.25L8 8l2.5 2.25v2.25'/>", true],
   /** Measure: two cursors on a plot and the difference between them */
   "measure": ["0 0 16 16", "<path d='M4 2v12M12 2v12M4.5 8h7M6 6.3 4.4 8 6 9.7M10 6.3 11.6 8 10 9.7'/>", true],
+  /** Analog input: the board reads a voltage on the pin */
+  "pin-analog-in": ["0 0 16 16", "<path d='M2 9.5 4 5.5h2l2 3 2 3h2l2-4'/>", true],
+  /** Digital input: the board reads on or off on the pin */
+  "pin-digital-in": ["0 0 16 16", "<path d='M1.5 10.5h4L11 5.5M11 10.5h3.5'/>", true],
+  /** Digital input with pull-up: read as on until a switch to ground closes */
+  "pin-pull-up": ["0 0 16 16", "<path d='M1.5 11.5h4L9.5 8M9.5 11.5h5M12.5 11.5v-7M10.5 6.5l2-2 2 2'/>", true],
+  /** Digital output: the board sets the pin on or off */
+  "pin-digital-out": ["0 0 16 16", "<path d='M1.5 11.5h4v-7h5v7h4'/>", true],
+  /** PWM output: the board switches the pin on for a share of the time */
+  "pin-pwm-out": ["0 0 16 16", "<path d='M1.5 11.5v-7h5v7h3v-7h2v7h3'/>", true],
 } as const satisfies Record<string, readonly [string, string] | readonly [string, string, true]>;
 
 export type IconName = keyof typeof ICONS;

@@ -139,3 +139,21 @@ test("Custom…: the popup becomes the field; Enter sets the value, clamped; the
   assert.equal(document.querySelector(".select-custom"), null, "Esc closes it");
   await act(async () => root.unmount());
 });
+
+test("an option's icon stands before its name, in the well and in the menu", async () => {
+  const host = document.getElementById("r")!,
+    root = createRoot(host);
+  const options = [
+    { value: "out", label: "Digital output", icon: "pin-digital-out" },
+    { value: "pwm", label: "PWM output", icon: "pin-pwm-out" },
+  ];
+  await act(async () => root.render(h(Select, { label: "What pin D9 is", value: "pwm", options, onChange: () => {} })));
+  const drawn = (el: Element) => el.querySelector(".pb-icon:not(.chev):not(.check)")?.innerHTML;
+  const well = host.querySelector<HTMLButtonElement>(".well.select")!;
+  await act(async () => well.click());
+  const items = [...document.querySelectorAll(".select-menu .menu-item")];
+  assert.equal(items.length, 2);
+  assert.ok(drawn(items[0]!) && drawn(items[1]!) && drawn(items[0]!) !== drawn(items[1]!), "each its own");
+  assert.equal(drawn(well), drawn(items[1]!), "the well shows the chosen one's");
+  await act(async () => root.unmount());
+});

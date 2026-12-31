@@ -360,7 +360,8 @@ html[data-dragging], html[data-dragging] * { cursor: grabbing !important; }
 .well.select:disabled { opacity: 0.45; cursor: default; }
 .well.select.read-only { background: transparent; box-shadow: inset 0 0 0 1px var(--line); cursor: default; }
 .well.select .select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.well.select .chev { flex: none; color: var(--text-muted); transition: transform var(--motion); }
+.well.select .pb-icon { flex: none; color: var(--text-muted); }
+.well.select .chev { transition: transform var(--motion); }
 .well.select[aria-expanded="true"] .chev { transform: rotate(180deg); }
 /* the menu floats on the page (Select's portal), over dialogs (100) and toasts (150), under the floating search (200) */
 .select-float { position: fixed; z-index: var(--z-select); }
