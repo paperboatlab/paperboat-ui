@@ -211,6 +211,7 @@ export * from "./transfer/transferModel.ts";
 export { applyScale, isScale, pageZoom, placeIn, SCALES, useScale, type Placed, type Scale } from "./theme/scale.ts";
 export { useDismiss, useFocusReturn } from "./dialogs/dismiss.tsx";
 export { useInWindow } from "./dialogs/inWindow.ts";
+export { tickets, useTickets } from "./hooks/useTickets.ts";
 export { dialogOpen } from "./dialogs/modal.ts";
 export * from "./commands/commands.ts";
 export { oneRowPerId, type RowWords } from "./commands/commandWords.ts";
