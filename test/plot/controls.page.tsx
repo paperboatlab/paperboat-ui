@@ -1,5 +1,7 @@
 // The page controlsBrowser.test.ts drives: the Board's Slider and Knob at its card sizes, each keeping what it sends
 // (window.sent), and both before a run. Taller than its window, so a wheel that isn't taken scrolls it. ?theme=dark.
+// ?late=<ms>: the host answers that long after it is sent a value, as a run does; window.say sets a control's value from
+// outside, and window.stop ends its run.
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/tokens.css";
@@ -9,23 +11,30 @@ import { KnobInstrument, SliderInstrument, type SliderInstrumentProps } from "..
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") ?? "light";
 document.documentElement.dataset.app = "simplicial";
 
+const late = Number(new URLSearchParams(location.search).get("late") ?? 0);
 const sent: [string, number][] = [];
 const dragged: string[] = [];
-Object.assign(window, { sent, dragged });
+const say: Record<string, (value: number) => void> = {};
+const stop: Record<string, () => void> = {};
+Object.assign(window, { sent, dragged, say, stop });
 
 type Control = Omit<SliderInstrumentProps, "value" | "live" | "onChange"> & { live?: boolean };
 
 /** A control as a host has it: the value it latched is the one it is shown. */
 function Host({ as: Face, live = true, ...p }: Control & { as: typeof SliderInstrument }) {
   const [value, setValue] = useState(p.initial);
+  const [going, setGoing] = useState(true);
+  say[p.name] = setValue;
+  stop[p.name] = () => setGoing(false);
   return (
     <Face
       {...p}
       value={value}
-      live={live}
+      live={live && going}
       onChange={(v) => {
         sent.push([p.name, v]);
-        setValue(v);
+        if (late) setTimeout(() => setValue(v), late);
+        else setValue(v);
       }}
     />
   );
