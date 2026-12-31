@@ -1,0 +1,52 @@
+// The offer of an example's app (paperboat#1254): one sentence and one key, in the Launcher and in an app alike. The key
+// installs or updates the app, and then the example opens; where Paperboat comes first, it goes to Paperboat's update. A
+// guest of a shared hub, who may not install, reads that the host has to.
+import { Dialog } from "../dialogs/Dialog.tsx";
+import { Key } from "../controls/Key.tsx";
+import { appOfferWords, type NeedsApp } from "./appOfferModel.ts";
+
+export function AppOffer({
+  needs,
+  leaves,
+  guest,
+  paperboatKey,
+  onOk,
+  onClose,
+}: {
+  needs: NeedsApp;
+  /** What the update would leave waiting, a line each (`app list`'s `leaves`). */
+  leaves?: string;
+  /** A guest of a shared hub, who may not install. */
+  guest?: boolean;
+  /** The key where Paperboat comes first: "Update Paperboat"; none where this isn't the Paperboat to update. */
+  paperboatKey?: string;
+  /** The primary key: get the app and open the example, or go to Paperboat's update where `needs.paperboat`. */
+  onOk: () => void;
+  /** Cancel or Close, also Esc. */
+  onClose: () => void;
+}) {
+  const { title, text, ok } = appOfferWords(needs, { guest, paperboatKey });
+  return (
+    <Dialog
+      type="question"
+      title={title}
+      onClose={onClose}
+      actions={
+        <>
+          <Key shortcut="Esc" onClick={onClose}>
+            {ok ? "Cancel" : "Close"}
+          </Key>
+          {ok && (
+            <Key kind="primary" onClick={onOk}>
+              {ok}
+            </Key>
+          )}
+        </>
+      }
+    >
+      <p>{text}</p>
+      {/* what the update would switch off is part of what is decided, where there is something to decide */}
+      {ok && !needs.paperboat && leaves?.split("\n").map((line) => <p key={line}>{line}</p>)}
+    </Dialog>
+  );
+}

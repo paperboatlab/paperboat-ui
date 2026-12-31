@@ -1,6 +1,7 @@
 // An example opened read-only (paperboat-ui#85): the banner at the top of a bay, and the shared fields
 // editable beside read-only; a package's example (paperboat#296) and the offer to install one (?offer=1, or its key),
-// and a package offer's boxed look (?replace=1, Articula's offer of the Modelica Standard Library).
+// a package offer's boxed look (?replace=1, Articula's offer of the Modelica Standard Library), and the offer of an
+// example's app (?app-offer=1, with &paperboat=1 or &guest=1).
 // `npm run demo`, then open demo/example.html (?theme=dark&app=articula&scale=1.25).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,6 +12,7 @@ import { Banner } from "../src/feedback/Banner.tsx";
 import { NoConnection } from "../src/feedback/NoConnection.tsx";
 import { ExampleBanner } from "../src/offers/ExampleBanner.tsx";
 import { WebPageBar } from "../src/offers/WebPageBar.tsx";
+import { AppOffer } from "../src/offers/AppOffer.tsx";
 import { ExampleOffer } from "../src/offers/ExampleOffer.tsx";
 import { PackageOffer } from "../src/offers/PackageOffer.tsx";
 import { Key } from "../src/controls/Key.tsx";
@@ -104,6 +106,7 @@ function Example() {
   const width = q.get("width");
   const [offer, setOffer] = useState(q.has("offer"));
   const [replace, setReplace] = useState(q.has("replace"));
+  const [app, setApp] = useState(q.has("app-offer"));
   return (
     <div
       style={{
@@ -151,8 +154,28 @@ function Example() {
           </Key>{" "}
           <Key size="sm" onClick={() => setReplace(true)}>
             Replace a library…
+          </Key>{" "}
+          <Key size="sm" onClick={() => setApp(true)}>
+            Open Rover lander…
           </Key>
         </div>
+        {app && (
+          <AppOffer
+            needs={{
+              app: "simplicial",
+              label: "Simplicial",
+              needed: "0.19.0",
+              have: "0.18.0",
+              action: "update",
+              example: "Rover lander",
+              paperboat: q.has("paperboat") ? "0.22.0" : undefined,
+            }}
+            guest={q.has("guest")}
+            paperboatKey="Update Paperboat"
+            onOk={() => setApp(false)}
+            onClose={() => setApp(false)}
+          />
+        )}
         {replace && (
           <PackageOffer
             boxed
