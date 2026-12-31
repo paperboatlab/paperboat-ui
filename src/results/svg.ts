@@ -72,8 +72,9 @@ export type SvgSeries = {
   until?: number;
 };
 
-/** A y axis: its unit, its side (axes) or lane (lanes, top first), its range. */
-export type SvgAxis = { unit: string; side: "left" | "right"; lane: number; range: Range };
+/** A y axis: its unit, its side (axes) or lane (lanes, top first), its range; `title`, where lanes have names, is
+ * written over its lane. */
+export type SvgAxis = { unit: string; side: "left" | "right"; lane: number; range: Range; title?: string };
 
 /** What a picture shows. */
 export type SvgFigure = {
@@ -98,6 +99,8 @@ const LEGEND_H = 22;
 const LEGEND_ROW = 16;
 const X_AXIS_H = 34;
 const LANE_GAP = 8;
+/** The row over each lane where lanes have titles. */
+const LANE_HEAD = 16;
 
 /** A number for an attribute, short and the same on every machine. */
 const n = (x: number) => String(Math.round(x * 10) / 10);
@@ -115,8 +118,9 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   const top = fig.title ? 28 : 10;
   const bottom = H - X_AXIS_H - (fig.legend.length ? LEGEND_H : 0);
   const lanes = Math.max(1, ...fig.axes.map((a) => a.lane + 1));
-  const laneH = (bottom - top - LANE_GAP * (lanes - 1)) / lanes;
-  const laneTop = (k: number) => top + k * (laneH + LANE_GAP);
+  const head = fig.axes.some((a) => a.title) ? LANE_HEAD : 0;
+  const laneH = (bottom - top - LANE_GAP * (lanes - 1) - head * lanes) / lanes;
+  const laneTop = (k: number) => top + head + k * (laneH + LANE_GAP + head);
   // Each y axis's ticks, and the width that holds their labels beside the unit.
   const yTicks = fig.axes.map((a) => niceTicks(a.range[0], a.range[1], Math.max(2, Math.round(laneH / 40))));
   const yLabels = yTicks.map((ticks) => tickLabels(ticks, tickText));
@@ -170,6 +174,9 @@ export function figureSvg(fig: SvgFigure, size: SvgSize = {}): string {
   out.push(
     `<text x="${n((box.left + box.right) / 2)}" y="${n(box.bottom + 28)}" text-anchor="middle" fill="${inks.ink}">${esc(fig.x.label)}</text>`,
   );
+  for (const a of fig.axes)
+    if (a.title)
+      out.push(`<text x="${n(box.left)}" y="${n(laneTop(a.lane) - 5)}" fill="${inks.ink}">${esc(a.title)}</text>`);
   let right = 0;
   fig.axes.forEach((a, i) => {
     const y = Y(a);
