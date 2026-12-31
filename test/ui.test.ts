@@ -64,6 +64,7 @@ test("every token the components use is defined", () => {
     "--least",
     "--wire-ink",
     "--board-keys",
+    "--board-tools",
     "--band",
     "--band-out",
     "--pb-names-all",

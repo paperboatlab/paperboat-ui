@@ -39,7 +39,7 @@
 .arranging .board-cell .pb-plothead button { pointer-events: auto; }
 /* a card one cell wide: the sizes, its own size among them, stay inside it */
 .board-cell-tools { container-type: inline-size; }
-@container (max-width: 180px) { .board-cell-tools .seg.sm button { padding-inline: 5px; } }
+@container (width < 181px) { .board-cell-tools .seg.sm button { padding-inline: 5px; } }
 .board-cell-keys .remove, .board-cell-tools .remove { width: 22px; height: 22px; box-shadow: var(--shadow-1); }
 .board-deco-grip, .board-cell-grip { position: absolute; right: -6px; bottom: -6px; z-index: 4; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-raised); box-shadow: 0 0 0 1.5px var(--accent-select); cursor: nwse-resize; touch-action: none; }
 /* on a page the corner is a key of the Board, not a part of the page: its own size however small the page is shown */
