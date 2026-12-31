@@ -30,8 +30,16 @@
 /* they come over a tile's title line: its legend makes way (`--board-keys`, Board.tsx; a calc under 0 is 0) */
 .board-cell:is(:hover, :focus-within) .pb-plot2d-head { padding-right: calc(var(--board-keys, -8px) + 8px); }
 .board-cell-tools { position: absolute; top: 6px; right: 6px; left: 6px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; pointer-events: none; }
-.board-cell-tools > * { pointer-events: auto; }
+/* (the × by its own name too: `.remove` unsets all, and where ui.css comes after this file that took its press) */
+.board-cell-tools > *, .board-cell-tools .remove { pointer-events: auto; }
 .board-cell-tools .seg { box-shadow: var(--shadow-1); }
+/* they lie across the card's top: a plot's name and line keys step down under them (`--board-tools`, Board.tsx; unset,
+   the calc is 0), and its keys take a press though the rest of the card only drags */
+.arranging .board-cell .pb-plothead { margin-top: calc(var(--board-tools, -6px) + 6px); }
+.arranging .board-cell .pb-plothead button { pointer-events: auto; }
+/* a card one cell wide: the sizes, its own size among them, stay inside it */
+.board-cell-tools { container-type: inline-size; }
+@container (width < 181px) { .board-cell-tools .seg.sm button { padding-inline: 5px; } }
 .board-cell-keys .remove, .board-cell-tools .remove { width: 22px; height: 22px; box-shadow: var(--shadow-1); }
 .board-deco-grip, .board-cell-grip { position: absolute; right: -6px; bottom: -6px; z-index: 4; width: 10px; height: 10px; border-radius: 3px; background: var(--surface-raised); box-shadow: 0 0 0 1.5px var(--accent-select); cursor: nwse-resize; touch-action: none; }
 /* on a page the corner is a key of the Board, not a part of the page: its own size however small the page is shown */
