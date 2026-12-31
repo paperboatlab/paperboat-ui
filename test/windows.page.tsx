@@ -21,7 +21,7 @@ import { MakePackageDialog } from "../src/packages/MakePackageDialog.tsx";
 import { PackageWindow } from "../src/packages/PackageWindow.tsx";
 import type { PbrClient } from "../src/pbr/client.ts";
 import { SaveResults } from "../src/plot/SaveResults.tsx";
-import { Settings } from "../src/settings/Settings.tsx";
+import { SettingRow, Settings, SettingsSection } from "../src/settings/Settings.tsx";
 import { applyScale } from "../src/theme/scale.ts";
 import { TransferDialog } from "../src/transfer/Transfer.tsx";
 import { VariableEditor } from "../src/values/ValueTable.tsx";
@@ -88,7 +88,26 @@ function Details() {
   return <Toasts toasts={[]} onDismiss={nothing} />;
 }
 
+// a row with a short explanation, which stands beside its name wherever the card has 700 px
+const clockStep = (
+  <SettingsSection title="Time">
+    <SettingRow label="Clock step" hint="How often blocks run">
+      <label className="well">
+        <input aria-label="Clock step" defaultValue="0.01" />
+      </label>
+    </SettingRow>
+  </SettingsSection>
+);
+
 const WINDOWS: Record<string, () => ReactNode> = {
+  runSettings: () => (
+    <Dialog type="sheet" title="Run settings" onClose={nothing}>
+      {clockStep}
+    </Dialog>
+  ),
+  settingsRows: () => (
+    <Settings app="Simplicial" pages={[{ id: "run", label: "Run", icon: "file", body: clockStep }]} onClose={nothing} />
+  ),
   confirm: () => (
     <AskDialog
       ask={{ title: "Delete 12 files?", note: WORDS, ok: "Delete", danger: true, run: nothing }}

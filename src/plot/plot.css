@@ -23,7 +23,7 @@
 .pb-tile .pb-plot2d-bar { background: inherit; }
 /* a readout with no room on a tile would be all dots */
 .pb-tile .pb-plot-reads { container-type: inline-size; }
-@container (max-width: 117px) { .pb-tile .pb-plot2d-readout { display: none; } }
+@container (width < 117px) { .pb-tile .pb-plot2d-readout { display: none; } }
 /* `open`: a menu of the foot's is open, out in the page, so neither the pointer nor the keys are in the plot */
 :is(.pb-tile, .pb-tile *):is(:hover, :focus-within) > .pb-tile-foot,
 .pb-tile .pb-tile-foot.open { opacity: 1; }
@@ -197,7 +197,7 @@
 .pb-heatfigure-plot.with-colorbar { margin-right: 68px; }
 /* a map too narrow for its x labels (long colour bar labels take its room) writes every other one */
 .pb-heatfigure-plot { container-type: inline-size; }
-@container (max-width: 150px) { .pb-heatfigure-xtick.odd { display: none; } }
+@container (width < 150px) { .pb-heatfigure-xtick.odd { display: none; } }
 .pb-heatfigure-canvas { position: absolute; inset: 0; }
 .pb-heatfigure-canvas.box { border: 1px solid var(--text); }
 .pb-heatfigure-canvas .pb-heatmap { position: absolute; inset: 0; width: 100%; height: 100%; }

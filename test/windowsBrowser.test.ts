@@ -45,6 +45,32 @@ for (const [say, width, height, scale] of [
     assert.deepEqual(found, []);
   });
 
+// the kit's three interface sizes, and a browser's own steps between them
+for (const scale of [0.75, 0.9, 1, 1.1, 1.25])
+  test(
+    `at ${Math.round(scale * 100)} % an explanation stands beside its name in a sheet and the big window, under it in a narrow card`,
+    options,
+    async () => {
+      /** Whether the first explanation of the window's rows stands under its name. */
+      const under = async (name: string, width: number) => {
+        await open(width, 760);
+        await page.ev(`window.at.scale(${scale})`);
+        await show(name);
+        return page.ev<boolean>(`(() => { const row = document.querySelector(".dialog .set-row .sl");
+          return row.querySelector("small").getBoundingClientRect().top >=
+            row.querySelector("b").getBoundingClientRect().bottom - 1; })()`);
+      };
+      // a tab's window wide enough for the sheet and the big window at each size, and one 640 px of the page wide
+      const wide = Math.ceil(1100 * scale),
+        narrow = Math.round(640 * scale);
+      assert.deepEqual(
+        [await under("runSettings", wide), await under("settingsRows", wide), await under("runSettings", narrow)],
+        [false, false, true],
+        "sheet, big window, narrow card",
+      );
+    },
+  );
+
 test("Make a package shows the licence's whole name", options, async () => {
   await open(960, 600);
   await show("makePackage");

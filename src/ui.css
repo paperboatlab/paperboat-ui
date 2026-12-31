@@ -1565,12 +1565,13 @@ button.editor-tab-pin:focus-visible { outline: 2px solid var(--focus); }
 .dialog.frame .settings-section > .settings-note { margin: 4px 0; }
 .dialog.frame .settings-note { margin-inline: 0; }  /* it starts where everything in the card does */
 .set-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: var(--radius-round); background: var(--accent); }
-/* where the card is narrow, every explanation goes under its name; narrower still, a group's name over its rows */
+/* where the card is narrow, every explanation goes under its name; narrower still, a group's name over its rows. Narrower
+   than, never "up to": at 75 % a sheet is just 700 px inside, its frame's borders being a screen pixel each all the same */
 .dialog.frame :is(.settings-page, .pb-sheet, .transfer-page) { container: rows / inline-size; }
-@container rows (max-width: 700px) {
+@container rows (width < 700px) {
   .dialog.frame .settings-section .set-row:not(.pb-set-cards) .sl small { flex-basis: 100%; }
 }
-@container rows (max-width: 520px) {
+@container rows (width < 520px) {
   .dialog.frame .settings-section { grid-template-columns: minmax(0, 1fr); }
   .dialog.frame .settings-section > * { grid-column: 1; }
   .dialog.frame .settings-section > h3 { grid-row: auto; }

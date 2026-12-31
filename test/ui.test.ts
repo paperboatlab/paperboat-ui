@@ -27,6 +27,20 @@ const STYLES = [
 ];
 const css = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
 
+// A container's width moves with the interface size (a border stays a screen pixel), and a window made for just over a
+// bound can stand on it: a narrow card is narrower than the bound, and two bounds that meet leave no size between.
+test("a container rule's upper bound is left out: (width < N), never max-width or <=", () => {
+  const sheets = fs.readdirSync(new URL("../src", import.meta.url), { recursive: true, encoding: "utf8" });
+  const bounds = sheets
+    .filter((f) => f.endsWith(".css"))
+    .flatMap((f) => (css(f).match(/@container[^{]*/g) ?? []).map((rule) => [f, rule.trim()] as const));
+  assert.ok(bounds.length > 10, "the rules are read");
+  assert.deepEqual(
+    bounds.filter(([, rule]) => /\bmax-(width|height|inline-size|block-size)\b|<=/.test(rule)),
+    [],
+  );
+});
+
 test("every token the components use is defined", () => {
   const all = STYLES.map(read).join("\n");
   const defined = new Set([...(read("tokens.css") + all).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));

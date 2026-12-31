@@ -15,7 +15,7 @@
 .instrument > figcaption > b { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .instrument > figcaption > .detail { flex: 1 1 0; min-width: 0; margin-left: -8px; container-type: inline-size; }  /* its gap goes with it */
 .instrument > figcaption > .detail > span { display: block; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: calc(8px + 3ch)) { .instrument > figcaption > .detail > span { visibility: hidden; } }
+@container (width < calc(8px + 3ch)) { .instrument > figcaption > .detail > span { visibility: hidden; } }
 .instrument > figcaption > output {
   flex: none; max-width: 50%; margin-left: auto; font-family: var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums;
   overflow: hidden; text-overflow: ellipsis;

@@ -156,7 +156,7 @@
   text-align: left;
 }
 /* narrow, the words go under the name; the key stays beside the name where both fit, else it takes a line of its own */
-@container (max-width: 520px) {
+@container (width < 520px) {
   .needs-rows { display: block; }
   .needs-row { display: flex; flex-wrap: wrap; }
   .needs-row > :first-child { flex: none; margin-right: 2px; }
