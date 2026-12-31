@@ -5,10 +5,10 @@
 import type { Connection, Edge, ReactFlowState } from "@xyflow/react";
 import type { Anchor } from "./wireSnap.tsx";
 import type { NameRoom } from "./nameBeside.ts";
-import { partGeometry, routeFromNodeLookup } from "./nodeLookupRoutes.ts";
-import { portKey } from "./routeSearch.ts";
+import { partGeometry, routeStepsFromNodeLookup } from "./nodeLookupRoutes.ts";
+import { finished, portKey } from "./routeSearch.ts";
 import { branchPoints, netsOf } from "./wireNets.ts";
-import type { Point, WireRoute } from "./wireRouting.ts";
+import type { Point, RouteSteps, WireRoute } from "./wireRouting.ts";
 
 /** What the kit reads of one wire shown, besides its two ends. */
 export type CanvasWire = {
@@ -53,7 +53,17 @@ export function routeCanvasWires(
   either = false,
   names?: ReadonlyMap<string, NameRoom>,
 ) {
-  return routeFromNodeLookup(
+  return finished(canvasWireSteps(nodeLookup, wires, either, names));
+}
+
+/** The same pass in steps (routeSteps), of the parts as they lie now. */
+export function canvasWireSteps(
+  nodeLookup: ReactFlowState["nodeLookup"],
+  wires: readonly ShownWire[],
+  either = false,
+  names?: ReadonlyMap<string, NameRoom>,
+): RouteSteps {
+  return routeStepsFromNodeLookup(
     nodeLookup,
     wires.map((w) => ({
       id: w.id,
@@ -88,7 +98,10 @@ const wiresKey = (wires: readonly ShownWire[]) =>
 export const wholePixels = (geometry: string) =>
   geometry.replace(/-?\d+\.\d+(?:e[-+]?\d+)?/g, (n) => String(Math.round(Number(n))));
 
-/** A pass that fits a frame (ms): while the last one did, every change routes every wire at once. */
+/**
+ * A pass that fits a frame (ms): while the last one did, every change routes every wire at once. Where it did not, the
+ * pass at a release or a rest routes this long a task.
+ */
 const FRAME_MS = 8;
 /**
  * How long parts lie still (ms) before every wire is routed again after a move that routed only some, and in how many
@@ -102,8 +115,8 @@ const AT_ONCE = 3;
 const STILL_MS = 100;
 
 /**
- * `whole` with the wires `at` what moved routed anew as `routed`. The dots of their nodes are found again among the routes
- * as they now lie, so that none stays where a wire has left.
+ * `whole` with the wires `at` what moved routed anew as `routed`, and none for those left out of it. The dots of their
+ * nodes are found again among the routes as they now lie, so that none stays where a wire has left.
  */
 function patched(
   shown: readonly ShownWire[],
@@ -115,17 +128,18 @@ function patched(
   for (const w of at) routes.delete(w.id);
   for (const [id, r] of routed) routes.set(id, r);
   // as the router names a wire's two ports (routeWires): an output and an input of one name are two
-  const wires = shown.flatMap((w) => {
-    const route = routes.get(w.id);
-    if (!route) return [];
+  const portsOf = (w: ShownWire) => {
     const from = portKey(w.source, w.sourceHandle, w.sourceName);
     const to = portKey(w.target, w.targetHandle, w.targetName);
-    const ports = noDirection(w.kind) ? ([from, to] as const) : ([`${from}>`, `${to}<`] as const);
-    return [{ id: w.id, ports, points: route.points }];
+    return noDirection(w.kind) ? ([from, to] as const) : ([`${from}>`, `${to}<`] as const);
+  };
+  const wires = shown.flatMap((w) => {
+    const route = routes.get(w.id);
+    return route ? [{ id: w.id, ports: portsOf(w), points: route.points }] : [];
   });
-  const moved = new Set(at.map((w) => w.id));
+  const touched = new Set<string>(at.flatMap(portsOf));
   for (const net of netsOf(wires)) {
-    if (!net.some((w) => moved.has(w.id))) continue;
+    if (!net.some((w) => w.ports.some((port) => touched.has(port)))) continue;
     const dots = branchPoints(net);
     for (const { id } of net) routes.set(id, { ...routes.get(id)!, branches: dots.get(id) });
   }
@@ -145,19 +159,21 @@ const places = (nodeLookup: ReactFlowState["nodeLookup"]) =>
  * While a pass over every wire fits a frame, each change gets one. Where the last one took longer, a change of where
  * parts are (a part dragged, or moved with the arrow keys) routes only the wires at the parts that moved since then, and
  * the others stay as they are; every wire is routed again once the parts have lain still for REST_MS, or as soon as they
- * are let go (`held`: a part is being dragged). So at rest the routes are always those of a pass over every wire. The
- * size of a canvas decides nothing, only the time its last pass took.
+ * are let go (`held`: a part is being dragged). That pass runs a slice a task, so that the window goes on drawing: the
+ * routes stay as they are meanwhile and are all swapped at its end. A move drops it, and `finish` runs it out for what
+ * reads a route and not the screen. So at rest the routes are always those of a pass over every wire. The size of a
+ * canvas decides nothing, only the time its last pass took.
  *
  * Where most wires are at the parts that moved (a canvas just measured, or arranged anew), routing only those saves
  * nothing: there a row of changes is routed at once three times, so that parts turned, flipped or brought back by an undo
  * have their wires on their ports from the first frame, and after that once per task, the wires keeping their last
- * routes meanwhile: `schedule` calls back, after `ms`, when to look again. Other wires than before (another canvas, a
- * wire more) are never a move, and are routed at once. Parts that have just come in are hidden until React Flow has
- * measured them, so nothing is routed until then. `passes` counts the routes worked out, for a test that counts work, not
- * time.
+ * routes meanwhile: `schedule` calls back, after `ms`, when to look again. Where so many are let go, they are drawn as
+ * React Flow draws them until the pass is done. Other wires than before (another canvas, a wire more) are never a move,
+ * and are routed at once. Parts that have just come in are hidden until React Flow has measured them, so nothing is
+ * routed until then. `passes` counts the routes worked out, for a test that counts work, not time.
  */
 export function routeCache(
-  route: typeof routeCanvasWires = routeCanvasWires,
+  steps: typeof canvasWireSteps = canvasWireSteps,
   schedule: (again: () => void, ms: number) => void = (again, ms) => void setTimeout(again, ms),
   now: () => number = () => performance.now(),
 ) {
@@ -171,11 +187,33 @@ export function routeCache(
   let waiting = false; // for the next task, to route a row of changes
   let resting = false; // for the parts to lie still
   let partly = 0; // the moves that routed only some wires
-  let due = false;
+  let rested = false; // they have
+  let due = false; // the task that a row of changes waited for
   let row = 0; // the changes since the last still moment, or since the wires were others
   let last = -Infinity; // when the last change was seen or routed
   let othersBefore: string | undefined;
   let heldBefore = false;
+  /** The pass over every wire that is under way, a slice a task. */
+  let pass: { of: string; steps: RouteSteps; at: Map<string, string>; took: number; again: () => void } | undefined;
+  /** A pass over every wire is done: `found` are the canvas's routes. */
+  const landed = (found: Map<string, WireRoute>, ms: number, at: () => Map<string, string>) => {
+    some = false;
+    cache.passes++;
+    routes = whole = found;
+    took = ms;
+    placed = took > FRAME_MS ? at() : undefined;
+  };
+  /** Routes on with `under` until it is done or `ms` have gone. Done, the canvas is asked to draw its routes. */
+  const run = (under: NonNullable<typeof pass>, ms: number) => {
+    const start = now();
+    let next = under.steps.next();
+    while (!next.done && now() - start < ms) next = under.steps.next();
+    under.took += now() - start;
+    if (!next.done) return schedule(() => pass === under && run(under, FRAME_MS), 0);
+    pass = undefined;
+    landed(next.value, under.took, () => under.at);
+    under.again();
+  };
   const cache = {
     passes: 0,
     /** `again`: asked to be called when the canvas should ask again, after a change that waited. */
@@ -193,20 +231,25 @@ export function routeCache(
       const letGo = heldBefore && !held;
       heldBefore = held;
       const all = () => {
-        some = false;
-        due = false;
+        pass = undefined;
+        due = rested = false;
         key = asked;
-        cache.passes++;
         const start = now();
-        routes = whole = route(nodeLookup, shown, either, names);
+        const found = finished(steps(nodeLookup, shown, either, names));
         last = now();
-        took = last - start;
-        placed = took > FRAME_MS ? places(nodeLookup) : undefined;
-        return routes;
+        landed(found, last - start, () => places(nodeLookup));
+        return found;
+      };
+      /** A pass over every wire, from the next task on; one that is under way for the same goes on. */
+      const inSlices = () => {
+        if (pass?.of === asked) return;
+        const parts = steps(nodeLookup, shown, either, names);
+        const under = (pass = { of: asked, steps: parts, at: places(nodeLookup), took: 0, again });
+        schedule(() => pass === under && run(under, FRAME_MS), 0);
       };
       if (routes && asked === key) {
-        if (some && (due || letGo)) return all();
-        due = false;
+        if (some && (rested || letGo)) inSlices();
+        due = rested = false;
         return routes;
       }
       if (routes && [...nodeLookup.values()].some((n) => !n.hidden && !n.internals.handleBounds)) return routes;
@@ -215,17 +258,24 @@ export function routeCache(
       if (changed || now() - last > STILL_MS) row = 0;
       last = now();
       row++;
-      if (!routes || changed || !placed || due || letGo) return all();
+      if (!routes || changed || !placed || due) return all();
+      pass = undefined; // what it was routing has moved
       const moved = new Set([...places(nodeLookup)].filter(([id, is]) => placed!.get(id) !== is).map(([id]) => id));
       const at = shown.filter((w) => moved.has(w.source) || moved.has(w.target));
-      if (at.length * 4 <= shown.length) {
+      const few = at.length * 4 <= shown.length;
+      const settled = letGo || rested;
+      rested = false;
+      if (few || letGo) {
         key = asked;
         some = true;
         cache.passes++;
-        routes = patched(shown, whole!, at, route(nodeLookup, at, either, names));
+        // routed alone where they are a few; where not, they are left to React Flow until every wire is routed
+        const alone = few ? finished(steps(nodeLookup, at, either, names)) : new Map<string, WireRoute>();
+        routes = patched(shown, whole!, at, alone);
         last = now();
         partly++;
-        if (!resting) {
+        if (settled) inSlices();
+        else if (!resting) {
           resting = true;
           let seen = partly;
           let still = 0;
@@ -235,7 +285,7 @@ export function routeCache(
             if (some && still < REST_STEPS) return schedule(step, REST_MS / REST_STEPS);
             resting = false;
             if (!some) return;
-            due = true;
+            rested = true;
             again();
           };
           schedule(step, REST_MS / REST_STEPS);
@@ -254,6 +304,15 @@ export function routeCache(
         return routes;
       }
       return all();
+    },
+    /**
+     * A pass under way run to its end here and now, for what reads a route and not the screen (a drag of a wire's run
+     * writes its corners into the app's model): the finished routes. Nothing where none was under way.
+     */
+    finish() {
+      if (!pass) return;
+      run(pass, Number.POSITIVE_INFINITY);
+      return routes;
     },
   };
   return cache;

@@ -3,8 +3,16 @@
 
 import type { ReactFlowState } from "@xyflow/react";
 import type { NameRoom } from "./nameBeside.ts";
-import { portKey } from "./routeSearch.ts";
-import { routeWires, type Obstacle, type Point, type RouteInput, type Side, type WireRoute } from "./wireRouting.ts";
+import { finished, portKey } from "./routeSearch.ts";
+import {
+  routeSteps,
+  type Obstacle,
+  type Point,
+  type RouteInput,
+  type RouteSteps,
+  type Side,
+  type WireRoute,
+} from "./wireRouting.ts";
 
 type NodeLookup = ReactFlowState["nodeLookup"];
 
@@ -59,8 +67,17 @@ const sideOf = (position: string | undefined, none: Side): Side =>
 export function routeFromNodeLookup(
   nodeLookup: NodeLookup,
   wires: readonly LookupWire[],
-  { unmeasured, acausal = false, names }: LookupRouteOptions = {},
+  options: LookupRouteOptions = {},
 ): Map<string, WireRoute> {
+  return finished(routeStepsFromNodeLookup(nodeLookup, wires, options));
+}
+
+/** The same pass in steps (routeSteps). The lookup is read now: a step later, its parts may have moved. */
+export function routeStepsFromNodeLookup(
+  nodeLookup: NodeLookup,
+  wires: readonly LookupWire[],
+  { unmeasured, acausal = false, names }: LookupRouteOptions = {},
+): RouteSteps {
   // a hidden part, one in a closed group say, isn't drawn: no wire goes round it or leaves room for it
   const obstacles: Obstacle[] = [];
   for (const n of nodeLookup.values()) {
@@ -103,7 +120,7 @@ export function routeFromNodeLookup(
       ...(w.bends && { bends: w.bends }),
     });
   }
-  return routeWires(inputs, obstacles);
+  return routeSteps(inputs, obstacles);
 }
 
 /** How far apart the wires of two elements of one port leave it, and across how much of it all of them at most. */

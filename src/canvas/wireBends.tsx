@@ -9,11 +9,16 @@ const MIN_GRAB = 14;
  * Movable wire segments (both canvases' wires): while `editable`, every segment shows a handle
  * at its middle; dragging one moves it across itself. The drag is drawn live and handed to
  * `onBends` once, on release, as the bends between the two ports. The caller draws `points`.
+ *
+ * `finish`, where the route may still be being worked out: run out on a press, it gives the finished
+ * corners. Where those are others than `points`, the press only puts the wire there: nothing is read
+ * off a half-finished route.
  */
 export function useWireBends(
   points: Point[],
   editable: boolean,
   onBends: (bends: Point[]) => void | Promise<void>,
+  finish?: () => Point[] | undefined,
 ): { points: Point[]; handles: ReactNode } {
   const { screenToFlowPosition } = useReactFlow();
   const [draft, setDraft] = useState<Point[] | null>(null);
@@ -35,6 +40,8 @@ export function useWireBends(
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.stopPropagation();
+                const done = finish?.();
+                if (done && String(done) !== String(shown)) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 grab.current = { i, base: shown, moved: null };
               }}

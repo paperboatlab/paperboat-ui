@@ -8,6 +8,13 @@ import type { Obstacle, Point, RouteInput, Side } from "./wireRouting.ts";
 export const portKey = (node: string, handle: string | null | undefined, name?: string) =>
   `${node}:${handle ?? ""}:${name ?? ""}`;
 
+/** `pass` run to its end, or what is left of it. */
+export function finished<T>(pass: Generator<undefined, T, undefined>): T {
+  let next = pass.next();
+  while (!next.done) next = pass.next();
+  return next.value;
+}
+
 export function manhattanLength(points: readonly Point[]): number {
   let len = 0;
   for (let i = 0; i + 1 < points.length; i++) {

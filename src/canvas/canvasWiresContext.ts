@@ -22,6 +22,9 @@ export type CanvasWiresState = {
   branch: (wire: string, from: Anchor, at: Point) => void;
   bend: (id: string, bends: Point[]) => void | Promise<void>;
   remove: (id: string) => void;
+  /** Runs out a routing pass that is under way, for what reads a route: the wire's finished corners, or nothing where
+   *  none was under way. */
+  finish: (id: string) => Point[] | undefined;
   /** The look of the wire being pulled; absent: ink, 1.2 px (ConnectionLine, and a branch out of a wire). */
   pulled?: (from: Anchor, onto: Anchor | null) => CanvasWire;
 };
