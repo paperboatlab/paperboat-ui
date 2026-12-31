@@ -5,6 +5,7 @@
 // hides. Where an install would update other things too (its dry run, `plan`), they are asked about first, in one dialog.
 // Articula's useModelNeeds, Simplicial's checkFile and installNeeds, and Malachite's installNeed, once.
 import { createElement, type ReactNode, useCallback, useRef, useState } from "react";
+import { reopenLines, reopenSentence } from "../offers/appOfferModel.ts";
 import { PackageOffer } from "../offers/PackageOffer.tsx";
 import {
   installName,
@@ -35,9 +36,11 @@ export type NeedsCalls<T extends NeedRow, C> = {
   plan?: (row: T) => Promise<unknown>;
   /** The key that goes to Paperboat's update, where an app wants a newer Paperboat first; none: the install says why. */
   paperboat?: { key: string; run: () => void };
-  /** This app, where an install would update it (by its dry run, `plan`): it isn't updated while it runs, so the one key
-   *  opens the Launcher. */
-  app?: { id: string; label: string; open: () => void };
+  /** This app, where an install would update it (by its dry run, `plan`): it isn't updated while it runs. Where the dry
+   *  run says `ends` (it had `--reopen`, and Paperboat can), the key updates and opens again, and `install` gets the app
+   *  among its `apps`: it runs with `--reopen` and answers false, as this window closes. Else the key opens the Launcher.
+   *  `working`: something is still calculating here. */
+  app?: { id: string; label: string; open: () => void; working?: () => boolean };
   /** After installs of which one went in: by default the key is checked again 1.5 s later (the ticks a moment, then a
    *  met row goes, and the notice once all are). Simplicial restarts its station instead. */
   after?: (key: string, ctx: C) => void;
@@ -216,6 +219,7 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
     const later = callsNow.current.paperboat && changes.paperboat;
     const self = !later && changes.apps.includes(callsNow.current.app?.id ?? "") ? callsNow.current.app : undefined;
     const needs = rows.length === 1 ? `${what} needs` : "They need";
+    const reopens = self && changes.ends;
     offer = createElement(PackageOffer, {
       title: later
         ? "Update Paperboat first"
@@ -225,13 +229,22 @@ export function useNeeds<T extends NeedRow, C = undefined>(calls: NeedsCalls<T, 
       question: later
         ? `${what} needs ${later.needs}, which needs Paperboat ${later.version}.`
         : self
-          ? `${needs} a newer ${self.label}. Close ${self.label}, then update it in the Launcher.`
+          ? `${needs} a newer ${self.label}. ${reopens ? reopenSentence(self.label) : `Close ${self.label}, then update it in the Launcher.`}`
           : `${needs} newer versions of what you have.`,
-      rows: later || self ? [] : changes.rows,
+      lines: reopens ? reopenLines(self.label, { ends: reopens, working: self.working?.() }) : [],
+      rows: later || (self && !reopens) ? [] : changes.rows,
       rowsLabel: "What is updated",
-      ok: later ? callsNow.current.paperboat!.key : self ? "Open Launcher" : updates ? "Update" : "Install and update",
+      ok: later
+        ? callsNow.current.paperboat!.key
+        : reopens
+          ? "Update and open"
+          : self
+            ? "Open Launcher"
+            : updates
+              ? "Update"
+              : "Install and update",
       onOk: () => {
-        if (!later && !self) return answer(true);
+        if (!later && (!self || reopens)) return answer(true);
         answer(false);
         if (self) self.open();
         else callsNow.current.paperboat!.run();

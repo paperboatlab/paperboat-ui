@@ -288,3 +288,40 @@ test("a guest's is offered as such; without `app` it is a failure as before", as
   assert.deepEqual(bare.failures, [refused]);
   await bare.close();
 });
+
+test("where this app can be closed and opened again, the key updates it and opens the example", async () => {
+  const open = async () => ({ needs_app: newer });
+  const ran: unknown[] = [];
+  const reopen = {
+    app: "simplicial",
+    plan: async () => ({ ends: [{ words: "2 people are in Lab; what runs there ends" }] }),
+    run: async (n: unknown, example: string) => void ran.push([n, example]),
+    working: () => true,
+  };
+  const t = await hook({ open, app: { open: () => assert.fail("not the Launcher"), reopen } });
+  await t.run(() => t.now().openExample("Rigs/Pendulum"));
+  assert.deepEqual(t.now().offer.props.reopen, {
+    self: true,
+    ends: ["2 people are in Lab; what runs there ends."],
+    working: true,
+  });
+  await t.run(() => t.now().offer.props.onOk());
+  assert.deepEqual(ran, [[newer, "Rigs/Pendulum"]]);
+  assert.equal(t.now().offer, null);
+  await t.close();
+
+  // a Paperboat too old for it: its dry run fails, and the key opens the Launcher as before
+  const opened: unknown[] = [];
+  const old = await hook({
+    open,
+    app: {
+      open: (n: unknown) => opened.push(n),
+      reopen: { ...reopen, plan: async () => Promise.reject(new Error("unknown flag --reopen")) },
+    },
+  });
+  await old.run(() => old.now().openExample("Rigs/Pendulum"));
+  assert.equal(old.now().offer.props.reopen, undefined);
+  await old.run(() => old.now().offer.props.onOk());
+  assert.deepEqual(opened, [newer]);
+  await old.close();
+});

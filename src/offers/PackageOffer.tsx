@@ -38,6 +38,7 @@ export function OfferAdds({
 export function PackageOffer({
   title,
   question,
+  lines,
   rows,
   rowsLabel,
   boxed = false,
@@ -53,6 +54,8 @@ export function PackageOffer({
   title: string;
   /** The question, a paragraph's content. */
   question: ReactNode;
+  /** More that is said before the keys, a paragraph each. */
+  lines?: readonly string[];
   /** What the package removes and adds; undefined while it is read (a spinner says so). */
   rows?: readonly OfferRow[];
   /** The list's name for a screen reader ("What optimization adds"). */
@@ -93,6 +96,9 @@ export function PackageOffer({
       }
     >
       <p>{question}</p>
+      {lines?.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
       {rows === undefined ? (
         <p className="offer-wait">
           <Spinner /> Reading what it adds…

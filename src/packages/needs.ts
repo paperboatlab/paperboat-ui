@@ -1,6 +1,7 @@
 // What a file needs, in words (paperboat#259, P7): the rows of `paperboat package check --json`, as the NeedsNotice
 // says them. Pure: NeedsNotice.tsx draws them; an app adds what only it knows (a row's `sub`, `detail`, its work).
 import { refusal } from "../feedback/details.ts";
+import { reopenEnds } from "../offers/appOfferModel.ts";
 
 /** One row of `paperboat package check`: what you have, and the install known to fit (none: nothing is offered). */
 export type NeedCheck = {
@@ -173,6 +174,8 @@ export type PlanChanges = {
   apps: string[];
   /** One of those apps wants a newer Paperboat first: "Simplicial 0.19.0", and that Paperboat. */
   paperboat?: { needs: string; version: string };
+  /** The dry run had `--reopen`, and Paperboat can do it: what would end and not come back, a sentence each. */
+  ends?: string[];
 };
 
 /** `package install … --dry-run --json`'s `updates` (packages it needs newer) and `app_updates` (apps updated first).
@@ -185,6 +188,8 @@ export function planChanges(plan: unknown): PlanChanges {
     app_updates?: unknown;
   };
   if (p.ok === false) return out;
+  const ends = reopenEnds(plan);
+  if (ends) out.ends = ends;
   const each = (v: unknown) => (Array.isArray(v) ? (v as Record<string, string>[]) : []);
   for (const a of each(p.app_updates)) {
     const label = a.label || a.app;
@@ -200,5 +205,11 @@ export function planChanges(plan: unknown): PlanChanges {
 export function mergedChanges(all: readonly PlanChanges[]): PlanChanges {
   const rows = new Map(all.flatMap((c) => c.rows).map((r) => [r[0], r]));
   const paperboat = all.find((c) => c.paperboat)?.paperboat;
-  return { rows: [...rows.values()], apps: [...new Set(all.flatMap((c) => c.apps))], ...(paperboat && { paperboat }) };
+  const ends = all.some((c) => c.ends) ? [...new Set(all.flatMap((c) => c.ends ?? []))] : undefined;
+  return {
+    rows: [...rows.values()],
+    apps: [...new Set(all.flatMap((c) => c.apps))],
+    ...(paperboat && { paperboat }),
+    ...(ends && { ends }),
+  };
 }

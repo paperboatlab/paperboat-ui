@@ -517,3 +517,37 @@ test("an install that would update this app, which runs: one sentence, and the k
   assert.deepEqual(did, ["launcher"]);
   await act(async () => root.unmount());
 });
+
+test("where Paperboat can close this app and open it again, one key updates and installs", async () => {
+  const did: unknown[] = [];
+  const { root, n, rows } = await mount({
+    check: async () => [row({ install: control })],
+    plan: async () => ({
+      updates: [optimization],
+      app_updates: [simplicial],
+      ends: [{ kind: "people", words: "2 people are in Lab; what runs there ends" }],
+    }),
+    app: { id: "simplicial", label: "Simplicial", open: () => did.push("launcher") },
+    install: async (_row: unknown, work: { apps: string[] }) => {
+      did.push(work.apps);
+      return false;
+    },
+  });
+  await act(async () => n().ask("lift.pss", undefined));
+  await settle();
+  let done!: Promise<boolean>;
+  await act(async () => {
+    done = n().install("lift.pss", rows("lift.pss")!);
+  });
+  await settle();
+  const dialog = document.querySelector(".dialog")!;
+  assert.match(
+    dialog.textContent!,
+    /control 0\.3\.1 needs a newer Simplicial\. Simplicial saves your work, closes, updates and opens again where you were\./,
+  );
+  assert.match(dialog.textContent!, /2 people are in Lab; what runs there ends\./);
+  await pressKey("Update and open");
+  await act(async () => void (await done));
+  assert.deepEqual(did, [["simplicial"]]);
+  await act(async () => root.unmount());
+});

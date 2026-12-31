@@ -1,7 +1,7 @@
 // What the offer of an example's app says (paperboat#1254).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appOffer, appOfferWords, type NeedsApp } from "../src/offers/appOfferModel.ts";
+import { appOffer, appOfferWords, type NeedsApp, reopenEnds, reopenLines } from "../src/offers/appOfferModel.ts";
 
 const update: NeedsApp = {
   app: "rig",
@@ -75,4 +75,37 @@ test("inside the app itself, the key opens the Launcher, and the sentence says t
   // Paperboat first and a guest read as everywhere else
   assert.deepEqual(appOfferWords(later, { inApp: true, paperboatKey: "Update Paperboat" }).ok, "Update Paperboat");
   assert.equal(appOfferWords(update, { inApp: true, guest: true }).ok, undefined);
+});
+
+test("where Paperboat can close the app and open it again, one key does it, and one sentence says so", () => {
+  const self = { self: true, ends: [] };
+  assert.deepEqual(appOfferWords(update, { inApp: true, reopen: self }), {
+    title: "Update Rig?",
+    text: "Motor rig opens with Rig 0.2.0; you have 0.1.0. Rig saves your work, closes, updates and opens again where you were.",
+    ok: "Update and open",
+  });
+  // another app's example: nothing here closes
+  assert.deepEqual(appOfferWords(install, { inApp: true, reopen: { self: false, ends: [] } }), {
+    title: "Install Rig?",
+    text: "Motor rig opens with Rig 0.2.0, which you don't have.",
+    ok: "Install and open",
+  });
+  // Paperboat first and a guest have no such key
+  assert.equal(
+    appOfferWords(later, { inApp: true, reopen: self, paperboatKey: "Update Paperboat" }).ok,
+    "Update Paperboat",
+  );
+  assert.equal(appOfferWords(update, { inApp: true, reopen: self, guest: true }).ok, undefined);
+});
+
+test("what ends, and an app that is still working, are said before the key", () => {
+  assert.equal(reopenEnds({ ok: true }), undefined);
+  assert.deepEqual(
+    reopenEnds({ app: "rig", ends: [{ kind: "people", words: "2 people are in Lab; what runs there ends" }] }),
+    ["2 people are in Lab; what runs there ends."],
+  );
+  assert.deepEqual(reopenLines("Rig", { ends: ["2 people are in Lab; what runs there ends"], working: true }), [
+    "Rig is still working. Closing now stops it; what it is doing or hasn't saved is lost.",
+    "2 people are in Lab; what runs there ends",
+  ]);
 });

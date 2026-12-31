@@ -1,7 +1,8 @@
 // An example opened read-only (paperboat-ui#85): the banner at the top of a bay, and the shared fields
 // editable beside read-only; a package's example (paperboat#296) and the offer to install one (?offer=1, or its key),
 // a package offer's boxed look (?replace=1, Articula's offer of the Modelica Standard Library), and the offer of an
-// example's app (?app-offer=1, with &paperboat=1 or &guest=1).
+// example's app (?app-offer=1, with &paperboat=1 or &guest=1; &reopen=1 where the app can be closed and opened again,
+// with &working=1 while it calculates).
 // `npm run demo`, then open demo/example.html (?theme=dark&app=articula&scale=1.25).
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -171,6 +172,12 @@ function Example() {
               paperboat: q.has("paperboat") ? "0.22.0" : undefined,
             }}
             guest={q.has("guest")}
+            inApp={q.has("reopen")}
+            reopen={
+              q.has("reopen")
+                ? { self: true, ends: ["2 people are in Lab; what runs there ends."], working: q.has("working") }
+                : undefined
+            }
             paperboatKey="Update Paperboat"
             onOk={() => setApp(false)}
             onClose={() => setApp(false)}
