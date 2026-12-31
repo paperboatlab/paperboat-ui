@@ -82,6 +82,7 @@ import { ResultsControls } from "./resultsplot/ResultsControls.tsx";
 import { ResultsFiles } from "./resultsplot/ResultsFiles.tsx";
 import { type ResultsScreen, screenColour, screenDash, screenInks } from "./resultsplot/screen.ts";
 import { shownCsv } from "./resultsplot/shownCsv.ts";
+import { type PlotFigure, type PlotPart, stacked } from "./resultsplot/together.ts";
 import { convert } from "./resultsplot/units.ts";
 import { DifferenceSource } from "./resultsplot/difference.ts";
 import { labelOf, type ResultsInput, timeSpan, type Trace, TraceSource } from "./resultsplot/traces.ts";
@@ -120,6 +121,9 @@ export type ResultsPlotProps = {
   onRemove?: (file: number) => void;
   /** Plots sharing a link show the same time span. */
   link?: PlotLink;
+  /** This plot is one of a figure's, one under the other, each under its title: More under any of them, and Copy
+   * picture, export them all. */
+  partOf?: { of: PlotFigure; title: string };
   /** The wheel zooms always, or only with Ctrl (a plot in a page that scrolls, as in a note). */
   wheel?: "always" | "ctrl";
   /** An axis per unit beside the plot (the default), or a lane per unit; the user can change it in More. */
@@ -162,6 +166,9 @@ type Hover = { x: number; px: number; py: number };
 
 const Y_AXIS = 44;
 const fileOf = (f: ResultsInput | ResultsPlotFile): ResultsPlotFile => ("results" in f ? f : { results: f });
+/** What a picture and a figure's export call a file. */
+const fileName = (f: ResultsPlotFile, i: number) =>
+  f.label ?? String(f.results.manifest.title ?? (i ? `compared ${i}` : ""));
 
 export function ResultsPlot({
   results,
@@ -170,6 +177,7 @@ export function ResultsPlot({
   onCompare,
   onRemove,
   link,
+  partOf,
   wheel = "always",
   layout: initialLayout = "axes",
   small = false,
@@ -1172,19 +1180,46 @@ export function ResultsPlot({
       end,
       title: typeof main?.manifest.title === "string" ? main.manifest.title : undefined,
       grid,
-      files: files.map((f, i) => f.label ?? String(f.results.manifest.title ?? (i ? `compared ${i}` : ""))),
+      files: files.map(fileName),
     });
   };
+  // What this plot gives an export of the figure it is part of; alone, it exports itself.
+  const part = useLatest(
+    (): PlotPart | null =>
+      host.current && {
+        element: host.current,
+        title: partOf?.title ?? "",
+        csv: chosen && { results: files, shown: chosen },
+        files: files.map((f, i) => ({ results: f.results, label: fileName(f, i) })),
+        drawn,
+        figure,
+      },
+  );
+  useEffect(() => partOf?.of.join(() => part.current()), [partOf?.of]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parts = () => partOf?.of.parts() ?? [];
   const exports = useResultsExport(
     {
       results: main,
-      drawn: () => drawn,
-      csv: chosen && ((range) => shownCsv([{ results: files, shown: chosen }], range)),
+      // .pbr and MAT hold one file: what the run shown draws, in this plot and the figure's others
+      drawn: () =>
+        parts().length
+          ? parts().flatMap((p) =>
+              p.drawn.flatMap((d) =>
+                p.files[d.trace.file]?.results === main ? [{ ...d, trace: { ...d.trace, file: 0 } }] : [],
+              ),
+            )
+          : drawn,
+      csv:
+        chosen &&
+        ((range) =>
+          shownCsv(partOf ? parts().flatMap((p) => p.csv ?? []) : [{ results: files, shown: chosen }], range)),
       visible,
-      figure,
+      figure: partOf ? () => stacked(parts()) : figure,
       size: () => {
         const b = host.current?.getBoundingClientRect();
-        return [b?.width || 720, b?.height || 360];
+        // a figure: its plots' heights, and a row for each one's title
+        const high = parts().reduce((h, p) => h + p.element.getBoundingClientRect().height + 16, 0);
+        return [b?.width || 720, high || b?.height || 360];
       },
       element: () => host.current,
     },

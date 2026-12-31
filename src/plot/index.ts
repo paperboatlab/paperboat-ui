@@ -37,6 +37,7 @@ export { MATLAB_COLORS, colormapCss, colormapStops, rgbHex, sampleColormap } fro
 export { niceTicks, tickLabels, tickText } from "./ticks.ts";
 export { formatCoord } from "./core/interact.ts";
 export { PlotLink } from "./core/link.ts";
+export { PlotFigure } from "./resultsplot/together.ts";
 export { MinMax } from "./core/thin.ts";
 // The plots' row and bar, for a plot an app draws itself (bar/).
 export { PlotBar, type PlotBarProps, type PlotTool } from "./bar/PlotBar.tsx";
