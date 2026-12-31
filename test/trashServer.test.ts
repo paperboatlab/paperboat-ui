@@ -1,6 +1,7 @@
 // The trash, written once for every app's server (paperboat-ui#205): `<trash>/<id>/<path>` plus `trashed.json`, restore
 // where it was (beside a newcomer as "name (restored)"), delete forever, clear old entries, and the disk check that
 // undo and redo rely on: a stamp of what an action left behind, compared before anything changes. On a real folder.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";

@@ -1,5 +1,6 @@
 // pbrRelay (app-server.js): a page's /__paperboat/pbr/ requests reach the pbr service on the folder the server has
 // open and no other, its kept runs only, from this server's own host, with trailers and event streams passed on.
+import "../ownFolders.ts";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";

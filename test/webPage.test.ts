@@ -1,5 +1,6 @@
 // A web page for the browser (webPage.ts, app-server.js servePage): Open in browser only on .html, the URL the app's
 // server answers at /page/<path>, the files beside the page served sandboxed, never a hidden one or one out of the folder.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";

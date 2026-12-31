@@ -1,5 +1,6 @@
 // Whose program has the other end of a connection (app-server.js): the server asks the system, before it reads a byte.
 // With real connections of this user's and, where sudo or podman lets the test be somebody else, of a second one's.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import http from "node:http";

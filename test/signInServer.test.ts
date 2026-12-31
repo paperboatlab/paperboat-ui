@@ -2,6 +2,7 @@
 // horizontal wordmark and tokens held to tokens.css, escaped hub display name, fields, errors, preserved values,
 // hidden same-origin next/returnTo forwarding, XSS escaping, accessibility, zero-script / zero-fetch isolation,
 // HTTP helpers, single-pass template placeholders, and unbundled Node ESM import from node_modules.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

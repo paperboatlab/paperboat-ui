@@ -1,5 +1,6 @@
 // What somebody reads who the host took out of a hub (paperboat-ui#822): one pair of sentences, for the kit's pages
 // (`HubGone`, what a refused request says) and for a server's page, whose Node loads them from node_modules.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

@@ -1,5 +1,6 @@
 // What a folder's own hub.toml says (app-server.js hubToml, hubAt; paperboat#751): a hub, no hub, or one that can't be
 // read. The third is an error that names the file and why, never "no hub".
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

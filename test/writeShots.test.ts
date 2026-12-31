@@ -1,5 +1,6 @@
 // Screenshot and annotate's Save on a server (paperboat-ui#277): the rule as data (annotate/shotRule.js, which the
 // page's names follow) and the Node writer (`writeShots`, @paperboatlab/ui/app-server), on a temporary folder.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

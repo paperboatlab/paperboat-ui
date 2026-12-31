@@ -1,5 +1,6 @@
 // The hubs the user trusts (app-server.js isTrustedHub), read from the list Paperboat and Malachite keep: a hub counts
 // only by its id and its real folder together, and a list that can't be read trusts nothing.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";

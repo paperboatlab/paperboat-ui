@@ -1,5 +1,6 @@
 // The trash never goes through a link: its folder and an entry are real folders, removing one follows no link, and
 // Delete and Restore stay out of `.git` and of the folders kept out. Each case has a folder outside that stays as it was.
+import "./ownFolders.ts";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
