@@ -12,6 +12,7 @@ declare global {
   interface Window {
     tileShow: (title: string, width: number, height: number) => void;
     tileCard: (title: string) => void;
+    tileApp: (width: number, height: number) => void;
   }
 }
 
@@ -70,6 +71,18 @@ window.tileCard = (title) => {
         onTab={() => undefined}
         removable
       />,
+    ),
+  );
+};
+
+// an app's own small card round a figure that is no `tile` (a note's plot on a slide): it says its x axis' name under it
+window.tileApp = (width, height) => {
+  box.style.cssText = `display:flex;width:${width}px;height:${height}px`;
+  flushSync(() =>
+    root.render(
+      <div key={++mounts} className="pb-tile" style={{ display: "flex", flex: 1, minWidth: 0 }}>
+        <Plot2D series={[{ x, y: x.map((v) => Math.cos(v)), label: "angle" }]} axes={{ xlabel: { text: "t (s)" } }} />
+      </div>,
     ),
   );
 };

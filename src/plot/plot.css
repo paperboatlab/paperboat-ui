@@ -21,6 +21,9 @@
   transition: opacity var(--motion);
 }
 .pb-tile .pb-plot2d-bar { background: inherit; }
+/* a figure that is no `tile` says its x axis' name under itself (on an app's own card): the bar starts at the frame, so
+   that the numbers and the name are under it whole */
+.pb-tile .pb-plot2d-main ~ .pb-plot2d-xlabel ~ .pb-plot2d-bar { padding-top: 16px; }
 /* a readout with no room on a tile would be all dots */
 .pb-tile .pb-plot-reads { container-type: inline-size; }
 @container (width < 117px) { .pb-tile .pb-plot2d-readout { display: none; } }
