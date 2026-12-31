@@ -144,7 +144,8 @@ const CLEAR = 8;
  * A drawing of several graphs, or of a graph and blocks beside it that no wire touches: `layOne` lays each graph out by
  * itself, graphs that stood in a row stay a row, in their order, and a block without wires stays where it stood beside
  * its nearest block, further down if something is there now. The rows start at 0, 0 (a block without wires may stand
- * before that). Undefined for a single graph.
+ * before that). Undefined for a single graph. `room`: what stands by a graph besides its blocks, placed as `layOne`
+ * placed them; it gets room among the graphs and has no say in which of them share a row.
  */
 export function placeApart(
   blocks: readonly DrawnBlock[],
@@ -152,6 +153,7 @@ export function placeApart(
   layOne: (own: DrawnBlock[]) => ReadonlyMap<string, LayoutPoint>,
   columnGap: number,
   rowGap: number,
+  room?: (own: DrawnBlock[], at: ReadonlyMap<string, LayoutPoint>) => readonly DrawnBlock[],
 ): Map<string, LayoutPoint> | undefined {
   const byNode = new Map(blocks.map((n) => [n.id, n]));
   const parent = new Map(blocks.map((n) => [n.id, n.id]));
@@ -177,7 +179,9 @@ export function placeApart(
   const drawn = (node: DrawnBlock) => boxAt(node, node);
   const parts = [...graphs.values()].map((own) => {
     const at = layOne(own);
-    return { at, was: around(own.map(drawn)), is: around(own.map((n) => boxAt(at.get(n.id)!, n))) };
+    const is = around(own.map((n) => boxAt(at.get(n.id)!, n)));
+    const all = around([is, ...(room?.(own, at) ?? []).map((b) => boxAt(b, b))]);
+    return { at, was: around(own.map(drawn)), is, all };
   });
   // in one row: graphs of which the lower one reaches up past half of the smaller
   const beside = (a: Box, b: Box) =>
@@ -192,11 +196,13 @@ export function placeApart(
   let top = 0;
   for (const row of rows) {
     let left = 0;
+    // the blocks of a row stay level with each other, under the most that stands over one of them
+    const above = Math.max(...row.map((p) => p.is.top - p.all.top));
     for (const part of row.sort((a, b) => a.was.left - b.was.left)) {
-      for (const [id, q] of part.at) out.set(id, { x: q.x - part.is.left + left, y: q.y - part.is.top + top });
-      left += part.is.right - part.is.left + 2 * columnGap;
+      for (const [id, q] of part.at) out.set(id, { x: q.x - part.all.left + left, y: q.y - part.is.top + top + above });
+      left += part.all.right - part.all.left + 2 * columnGap;
     }
-    top += Math.max(...row.map((p) => p.is.bottom - p.is.top)) + 2 * rowGap;
+    top += above + Math.max(...row.map((p) => p.all.bottom - p.is.top)) + 2 * rowGap;
   }
 
   const free = [...byNode.values()]
