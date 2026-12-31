@@ -132,7 +132,10 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
 
       // Export: every file's in the CSV, the lines in the picture, the whole run and what is zoomed to.
       const csv = await exported("CSV, all");
-      assert.equal(csv.split("\n")[0], "time (run 1),motor.w (run 1),time (run 2),rotor.w (run 2)");
+      assert.equal(
+        csv.split("\n")[0],
+        "time (run 1) (s),motor.w (run 1) (rad/s),time (run 2) (s),rotor.w (run 2) (rad/s)",
+      );
       assert.ok(+csv.trimEnd().split("\n").at(-1)!.split(",")[0]! > 4.99, "to the run's end");
       await boxZoom(0.2, 0.4);
       const [x0, x1] = await span();
@@ -192,7 +195,7 @@ test("ResultsPlot: what the app chooses to show, its lines and a renamed signal,
       );
       await strokes(["3", "3"], "still drawn");
       const now = await exported("CSV, all");
-      assert.equal(now.split("\n")[0], "time (live),motor.i (live),ctrl.u (live)");
+      assert.equal(now.split("\n")[0], "time (live) (s),motor.i (live) (A),ctrl.u (live) (V)");
       assert.equal(+now.trimEnd().split("\n").at(-1)!.split(",")[0]!, await ev("window.shown.live.t - 0.001"));
       await shot("live");
 
